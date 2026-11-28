@@ -1,0 +1,834 @@
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import type { ChangeEvent, ClipboardEvent, ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Loader2, Plus, X } from 'lucide-react'
+
+import { ParentalConsentRequiredError } from '../services/api'
+import {
+  ESSAY_MAX_CHARS, ESSAY_MAX_PLAN_POINTS, EssayStudioError, completeEssayDraft, getEssayDraft,
+  requestEssayCoaching, saveEssayDraft,
+} from '../services/essayStudioApi'
+import type { EssayCoaching, EssayDraft, EssayFields, EssayStage } from '../services/essayStudioApi'
+
+/** How long after the last keystroke the draft saves itself. */
+export const AUTOSAVE_DELAY_MS = 1500
+/** How long a failed save waits before it tries again. */
+export const SAVE_RETRY_MS = 5000
+/** The most a short plan or model line may hold. The contract states no
+ *  limit for these fields; this keeps a pasted page out of a one-line box. */
+export const SHORT_FIELD_MAX_CHARS = 400
+/** The most a position, opposing view, observation or reflection may hold. */
+export const LONG_FIELD_MAX_CHARS = 2000
+
+/** The device's safety copy of writing the server has not acknowledged yet.
+ *  One per learner and draft, in this tab only; cleared on a saved reply. */
+export function safetyCopyKey(studentName: string, draftId: string): string {
+  return `bede-essay-unsaved:${studentName}:${draftId}`
+}
+
+interface SafetyCopy { version: number; stage: EssayStage; fields: EssayFields }
+
+function readSafetyCopy(key: string): SafetyCopy | null {
+  try {
+    const raw = sessionStorage.getItem(key)
+    if (!raw) return null
+    const v = JSON.parse(raw)
+    if (!v || typeof v.version !== 'number' || !v.fields || typeof v.fields.text !== 'string') return null
+    return v as SafetyCopy
+  } catch { return null }
+}
+function writeSafetyCopy(key: string, copy: SafetyCopy) {
+  try { sessionStorage.setItem(key, JSON.stringify(copy)) } catch { /* storage unavailable */ }
+}
+function clearSafetyCopy(key: string) {
+  try { sessionStorage.removeItem(key) } catch { /* storage unavailable */ }
+}
+
+const EMPTY_FIELDS: EssayFields = {
+  model_source: '', model_observation: '', position: '', opposing_view: '', plan: [], text: '', reflection: '',
+}
+
+function fieldsOf(d: EssayDraft): EssayFields {
+  return {
+    model_source: d.model_source ?? '', model_observation: d.model_observation ?? '',
+    position: d.position ?? '', opposing_view: d.opposing_view ?? '',
+    plan: [...(d.plan ?? [])], text: d.text ?? '', reflection: d.reflection ?? '',
+  }
+}
+
+function sameFields(a: EssayFields, b: EssayFields): boolean {
+  return a.model_source === b.model_source && a.model_observation === b.model_observation
+    && a.position === b.position && a.opposing_view === b.opposing_view && a.text === b.text
+    && a.reflection === b.reflection
+    && a.plan.filter((p) => p.trim()).join('\n') === b.plan.filter((p) => p.trim()).join('\n')
+}
+
+function countWords(text: string): number {
+  const s = text.trim()
+  return s ? s.split(/\s+/).length : 0
+}
+
+type SaveState = 'idle' | 'saving' | 'saved' | 'error'
+type View = 'draft' | 'coaching'
+/** The steps shown in the stage line. "opposing" is a section, not a stored
+ *  stage: working there records the stage as "position". */
+type Step = EssayStage | 'opposing'
+
+const STEP_STAGE: Record<Step, EssayStage> = {
+  task: 'task', model: 'model', position: 'position', opposing: 'position', plan: 'plan',
+  draft: 'draft', examine: 'examine', revise: 'revise', reflect: 'reflect',
+}
+
+/**
+ * Essay Studio: a full-screen sheet over the chat where a grade 6-12 student
+ * works through one essay (docs/ESSAY_STUDIO.md): task, model, position, the
+ * other side (refutation and thesis), plan, draft, examine, revise, reflect.
+ *
+ * One workspace, not tabs. The draft is central; the earlier steps are compact
+ * sections above it, and the step line highlights where the student is. Any
+ * step can be visited at any time, and the draft resumes at its saved step.
+ *
+ * Bede's coaching sits beside the draft on a large screen and behind a
+ * Draft / Coaching switch below `lg`. Both panels stay mounted (hidden with
+ * CSS), and the editor's selection and scroll are put back on return. The
+ * coaching is shown, never inserted: no control here copies Bede's words into
+ * any field, and the model is a separate, labelled panel that holds only the
+ * student's notes about their own book.
+ *
+ * Saving: AUTOSAVE_DELAY_MS after typing stops, carrying the version it was
+ * based on and the typed/pasted character counts since the last save. "Saved"
+ * shows only after the server answers with a 2xx. Until then the writing is
+ * kept in component state and in a sessionStorage safety copy, and a failed
+ * save retries. A 409 loads the server's copy, says so, and shows the
+ * student's unsaved writing in a separate box to copy from.
+ */
+export default function EssayStudio({
+  token, studentName, draftId, onClose,
+}: {
+  token: string
+  studentName: string
+  draftId: string
+  onClose: () => void
+}) {
+  const { t } = useTranslation()
+  const ids = useId()
+  const draftPanelId = `${ids}-draft`
+  const coachingPanelId = `${ids}-coaching`
+  const copyKey = safetyCopyKey(studentName, draftId)
+
+  const [draft, setDraft] = useState<EssayDraft | null>(null)
+  const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [fields, setFields] = useState<EssayFields>(EMPTY_FIELDS)
+  const [stage, setStage] = useState<EssayStage>('task')
+  const [saveState, setSaveState] = useState<SaveState>('idle')
+  const [notice, setNotice] = useState<string | null>(null)
+  const [conflictCopy, setConflictCopy] = useState<string | null>(null)
+  const [safeguardingMessage, setSafeguardingMessage] = useState<string | null>(null)
+  const [view, setView] = useState<View>('draft')
+  const [unreadCoaching, setUnreadCoaching] = useState(false)
+  const [announcement, setAnnouncement] = useState('')
+  const [coachBusy, setCoachBusy] = useState(false)
+  const [completeBusy, setCompleteBusy] = useState(false)
+
+  // Everything a save reads lives in refs, so a save started by a timer sends
+  // what is on screen now, not what was there when it was armed.
+  const latest = useRef({ fields, stage })
+  const versionRef = useRef(0)
+  const dirtyRef = useRef(false)
+  const typedRef = useRef(0)
+  const pastedRef = useRef(0)
+  const pasteLenRef = useRef(0)
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const inFlightRef = useRef<Promise<boolean> | null>(null)
+  const mountedRef = useRef(true)
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const editorMemory = useRef<{ start: number; end: number; scroll: number; page: number } | null>(null)
+
+  const clearTimer = () => {
+    if (timerRef.current) clearTimeout(timerRef.current)
+    timerRef.current = null
+  }
+
+  const labelledCopy = useCallback((f: EssayFields): string => {
+    const parts: [string, string][] = [
+      [t('essayStudio.modelSource'), f.model_source],
+      [t('essayStudio.modelObservation'), f.model_observation],
+      [t('essayStudio.positionHeading'), f.position],
+      [t('essayStudio.opposingHeading'), f.opposing_view],
+      [t('essayStudio.planHeading'), f.plan.filter((p) => p.trim()).join('\n')],
+      [t('essayStudio.draftLabel'), f.text],
+      [t('essayStudio.reflectHeading'), f.reflection],
+    ]
+    return parts.filter(([, v]) => v.trim()).map(([k, v]) => `${k}:\n${v}`).join('\n\n')
+  }, [t])
+
+  const applyDraft = useCallback((d: EssayDraft) => {
+    const f = fieldsOf(d)
+    setDraft(d)
+    setFields(f)
+    setStage(d.stage)
+    latest.current = { fields: f, stage: d.stage }
+    versionRef.current = d.version
+    dirtyRef.current = false
+    typedRef.current = 0
+    pastedRef.current = 0
+  }, [])
+
+  const scheduleSave = () => {
+    clearTimer()
+    timerRef.current = setTimeout(() => { void saveRef.current() }, AUTOSAVE_DELAY_MS)
+  }
+
+  const markChanged = () => {
+    dirtyRef.current = true
+    writeSafetyCopy(copyKey, { version: versionRef.current, stage: latest.current.stage, fields: latest.current.fields })
+    scheduleSave()
+  }
+
+  const load = useCallback(async () => {
+    setLoadState('loading')
+    try {
+      const d = await getEssayDraft(token, studentName, draftId)
+      if (!mountedRef.current) return
+      applyDraft(d)
+      setLoadState('ready')
+      // Writing this device kept but the server never acknowledged.
+      const copy = readSafetyCopy(copyKey)
+      if (copy && !sameFields(copy.fields, fieldsOf(d))) {
+        if (copy.version === d.version && d.status === 'active') {
+          setFields(copy.fields)
+          setStage(copy.stage)
+          latest.current = { fields: copy.fields, stage: copy.stage }
+          setNotice(t('essayStudio.restoredLocal'))
+          dirtyRef.current = true
+          scheduleSave()
+        } else {
+          setConflictCopy(labelledCopy(copy.fields))
+        }
+      } else if (copy) {
+        clearSafetyCopy(copyKey)
+      }
+    } catch {
+      if (mountedRef.current) setLoadState('error')
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token, studentName, draftId, applyDraft, copyKey, labelledCopy, t])
+
+  /** Another device saved a newer copy: load it, say so plainly, and keep
+   *  the student's unsaved writing visible to copy from. Neither copy is
+   *  written over the other. */
+  const reloadAfterConflict = useCallback(async () => {
+    clearTimer()
+    const unsaved = latest.current.fields
+    try {
+      const d = await getEssayDraft(token, studentName, draftId)
+      if (!mountedRef.current) return
+      applyDraft(d)
+      setSaveState('saved')
+      if (!sameFields(unsaved, fieldsOf(d))) setConflictCopy(labelledCopy(unsaved))
+    } catch {
+      if (mountedRef.current) {
+        setConflictCopy(labelledCopy(unsaved))
+        setSaveState('error')
+      }
+    }
+    if (mountedRef.current) setNotice(t('essayStudio.conflict'))
+  }, [token, studentName, draftId, applyDraft, labelledCopy, t])
+
+  const save = useCallback(async (): Promise<boolean> => {
+    if (inFlightRef.current) {
+      const ok = await inFlightRef.current
+      if (!ok) return false
+    }
+    if (!dirtyRef.current) return true
+    clearTimer()
+    const { fields: f, stage: s } = latest.current
+    const sentTyped = typedRef.current
+    const sentPasted = pastedRef.current
+    dirtyRef.current = false
+    if (mountedRef.current) setSaveState('saving')
+    const attempt = (async () => {
+      try {
+        const res = await saveEssayDraft(token, studentName, draftId, {
+          version: versionRef.current,
+          stage: s,
+          model_source: f.model_source,
+          model_observation: f.model_observation,
+          position: f.position,
+          opposing_view: f.opposing_view,
+          plan: f.plan.filter((x) => x.trim()),
+          text: f.text,
+          reflection: f.reflection,
+          typed_chars: sentTyped,
+          pasted_chars: sentPasted,
+        })
+        versionRef.current = res.version
+        typedRef.current -= sentTyped
+        pastedRef.current -= sentPasted
+        if (!dirtyRef.current) clearSafetyCopy(copyKey)
+        else writeSafetyCopy(copyKey, { version: res.version, stage: latest.current.stage, fields: latest.current.fields })
+        if (mountedRef.current) {
+          setDraft((d) => d && { ...d, version: res.version, updated_at: res.updated_at, persistence: res.persistence })
+          setSaveState(dirtyRef.current ? 'saving' : 'saved')
+        }
+        return true
+      } catch (err) {
+        if (err instanceof EssayStudioError && err.status === 409) {
+          await reloadAfterConflict()
+          return false
+        }
+        // Not acknowledged: keep it, and keep the safety copy, and retry.
+        dirtyRef.current = true
+        writeSafetyCopy(copyKey, { version: versionRef.current, stage: latest.current.stage, fields: latest.current.fields })
+        if (mountedRef.current) {
+          setSaveState('error')
+          if (err instanceof ParentalConsentRequiredError) setNotice(t('essayStudio.consentNeeded'))
+          clearTimer()
+          timerRef.current = setTimeout(() => { void saveRef.current() }, SAVE_RETRY_MS)
+        }
+        return false
+      }
+    })()
+    inFlightRef.current = attempt
+    const ok = await attempt
+    if (inFlightRef.current === attempt) inFlightRef.current = null
+    // Typing that arrived while the save was out goes in the next one.
+    if (ok && dirtyRef.current && mountedRef.current && !timerRef.current) scheduleSave()
+    return ok
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token, studentName, draftId, reloadAfterConflict, copyKey, t])
+
+  const saveRef = useRef(save)
+  saveRef.current = save
+
+  useEffect(() => {
+    mountedRef.current = true
+    void load()
+    return () => {
+      mountedRef.current = false
+      clearTimer()
+      // Whatever was typed in the last moment before closing still saves;
+      // the safety copy stays until the server acknowledges it.
+      if (dirtyRef.current) void saveRef.current()
+    }
+  }, [load])
+
+  /** Typed characters are a field's growth minus whatever the paste that
+   *  caused this change put in; a deletion counts as nothing. */
+  const countChange = (before: string, after: string) => {
+    if (before === after) return
+    const delta = after.length - before.length
+    const pasted = pasteLenRef.current
+    pasteLenRef.current = 0
+    if (pasted > 0) {
+      pastedRef.current += pasted
+      typedRef.current += Math.max(0, delta - pasted)
+    } else {
+      typedRef.current += Math.max(0, delta)
+    }
+  }
+
+  const onPaste = (e: ClipboardEvent<HTMLTextAreaElement | HTMLInputElement>) => {
+    pasteLenRef.current = e.clipboardData?.getData('text')?.length ?? 0
+  }
+
+  const finished = draft?.status === 'finished'
+
+  const goToStage = (s: EssayStage) => {
+    if (finished || latest.current.stage === s) return
+    setStage(s)
+    latest.current = { ...latest.current, stage: s }
+    markChanged()
+  }
+
+  const updateField = <K extends keyof EssayFields>(key: K, next: EssayFields[K], before: string, after: string) => {
+    countChange(before, after)
+    const f = { ...latest.current.fields, [key]: next }
+    setFields(f)
+    latest.current = { ...latest.current, fields: f }
+    markChanged()
+  }
+
+  const onText = (key: Exclude<keyof EssayFields, 'plan'>) =>
+    (e: ChangeEvent<HTMLTextAreaElement | HTMLInputElement>) => {
+      const next = e.target.value
+      updateField(key, next, latest.current.fields[key], next)
+    }
+
+  const onPoint = (i: number) => (e: ChangeEvent<HTMLInputElement>) => {
+    const next = e.target.value
+    const plan = [...latest.current.fields.plan]
+    while (plan.length <= i) plan.push('')
+    const before = plan[i]
+    plan[i] = next
+    updateField('plan', plan, before, next)
+  }
+
+  const addPoint = () => {
+    const plan = [...latest.current.fields.plan]
+    if (plan.length === 0) plan.push('')
+    if (plan.length >= ESSAY_MAX_PLAN_POINTS) return
+    plan.push('')
+    const f = { ...latest.current.fields, plan }
+    setFields(f)
+    latest.current = { ...latest.current, fields: f }
+  }
+
+  const onDraftFocus = () => {
+    const s = latest.current.stage
+    goToStage(s === 'examine' || s === 'revise' ? 'revise' : 'draft')
+  }
+
+  // ── The small-screen switch keeps the editor exactly where it was ────────
+  const showView = (v: View) => {
+    if (v === view) return
+    const ta = textareaRef.current
+    if (view === 'draft' && ta) {
+      editorMemory.current = {
+        start: ta.selectionStart, end: ta.selectionEnd, scroll: ta.scrollTop,
+        page: scrollRef.current?.scrollTop ?? 0,
+      }
+    }
+    setView(v)
+    if (v === 'coaching') setUnreadCoaching(false)
+  }
+  useLayoutEffect(() => {
+    if (view !== 'draft' || !editorMemory.current) return
+    const m = editorMemory.current
+    const ta = textareaRef.current
+    if (ta) {
+      try { ta.setSelectionRange(m.start, m.end) } catch { /* not focusable yet */ }
+      ta.scrollTop = m.scroll
+    }
+    if (scrollRef.current) scrollRef.current.scrollTop = m.page
+    editorMemory.current = null
+  }, [view])
+
+  const askBede = async () => {
+    setCoachBusy(true)
+    setNotice(null)
+    setSafeguardingMessage(null)
+    try {
+      const saved = await save()
+      if (!saved) {
+        if (mountedRef.current) setNotice((n) => n ?? t('essayStudio.saveFirst'))
+        return
+      }
+      const res = await requestEssayCoaching(token, studentName, draftId, versionRef.current)
+      if (!mountedRef.current) return
+      if (res.safeguarding) {
+        setSafeguardingMessage(res.message)
+        return
+      }
+      const coaching: EssayCoaching = res.coaching
+      setDraft((d) => d && { ...d, coaching })
+      const s = latest.current.stage
+      if (s !== 'examine' && s !== 'revise' && s !== 'reflect') goToStage('examine')
+      setAnnouncement(t('essayStudio.coachingReady'))
+      // Below lg the coaching may be behind the switch: say it is ready and
+      // offer it, but never move the student away from the draft.
+      setUnreadCoaching(view === 'draft')
+      // The next step is the draft's own field; read it without touching
+      // anything the student is writing.
+      try {
+        const fresh = await getEssayDraft(token, studentName, draftId)
+        if (mountedRef.current) setDraft((d) => d && { ...d, next_step: fresh.next_step, coaching: fresh.coaching ?? coaching })
+      } catch { /* the coaching itself is already shown */ }
+    } catch (err) {
+      if (!mountedRef.current) return
+      if (err instanceof EssayStudioError && err.status === 409) await reloadAfterConflict()
+      else if (err instanceof ParentalConsentRequiredError) setNotice(t('essayStudio.consentNeeded'))
+      else if (err instanceof EssayStudioError && err.status === 429) setNotice(t('essayStudio.rateLimited'))
+      else if (err instanceof EssayStudioError && err.status === 503) setNotice(t('essayStudio.unavailable'))
+      else setNotice(t('essayStudio.coachFailed'))
+    } finally {
+      if (mountedRef.current) setCoachBusy(false)
+    }
+  }
+
+  /** "Finish for today": closes only once the server has the writing. */
+  const finishForToday = async () => {
+    const ok = await save()
+    if (ok) { onClose(); return }
+    if (mountedRef.current) setNotice((n) => n ?? t('essayStudio.notSavedYet'))
+  }
+
+  const markComplete = async () => {
+    setCompleteBusy(true)
+    setNotice(null)
+    try {
+      const saved = await save()
+      if (!saved) { setNotice((n) => n ?? t('essayStudio.saveFirst')); return }
+      const d = await completeEssayDraft(token, studentName, draftId)
+      if (!mountedRef.current) return
+      clearTimer()
+      clearSafetyCopy(copyKey)
+      applyDraft(d)
+      setAnnouncement(t('essayStudio.completed'))
+    } catch (err) {
+      if (!mountedRef.current) return
+      if (err instanceof ParentalConsentRequiredError) setNotice(t('essayStudio.consentNeeded'))
+      else setNotice(t('essayStudio.completeFailed'))
+    } finally {
+      if (mountedRef.current) setCompleteBusy(false)
+    }
+  }
+
+  const statusText = saveState === 'saving' ? t('essayStudio.saving')
+    : saveState === 'saved' ? t('essayStudio.saved')
+      : saveState === 'error' ? t('essayStudio.saveFailed') : ''
+
+  const usesOpposing = draft?.uses_opposing_view ?? false
+  const steps: Step[] = ['task', 'model', 'position', ...(usesOpposing ? ['opposing' as Step] : []), 'plan', 'draft', 'examine', 'revise', 'reflect']
+  const stepOrder = (s: EssayStage) => steps.indexOf(s)
+  const onStep = (s: Step) => {
+    goToStage(STEP_STAGE[s])
+    if (s === 'examine') showView('coaching')
+    else if (view === 'coaching') showView('draft')
+    const target = document.getElementById(`${ids}-section-${s === 'examine' ? 'coaching' : s === 'revise' ? 'draft' : s}`)
+    target?.scrollIntoView?.({ block: 'start' })
+  }
+  const current = (s: Step) => !finished && s !== 'opposing' && stage === s
+  const section = (s: Step) => `rounded-lg border bg-white p-3 ${
+    !finished && STEP_STAGE[s] === stage ? 'border-navy-400 ring-2 ring-navy-200' : 'border-sage-200'
+  }`
+  const textClass = 'text-base leading-[var(--bede-line-height,1.625)]'
+  const inputClass = `mt-1 w-full rounded-lg border border-sage-300 bg-white px-3 py-2 focus:outline-none focus:ring-2 focus:ring-sage-400 read-only:bg-gray-50 ${textClass}`
+  const planInputs = Math.max(1, fields.plan.length)
+  const coaching = draft?.coaching ?? null
+
+  return (
+    <div
+      role="dialog" aria-modal="true" aria-label={t('essayStudio.title')}
+      className="fixed inset-0 z-40 flex flex-col overflow-hidden bg-parchment-50 short:overflow-y-auto"
+    >
+      {/* Same frame as the K-2 routines (RoutineShell): the right padding
+          keeps everything clear of the floating text-size button. */}
+      <header className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-sage-200 bg-white py-2 pl-3 pr-16 sm:pl-4 short:py-1">
+        <div className="order-1 min-w-0 flex-1">
+          <h2 className="truncate text-base font-semibold text-navy-700">{t('essayStudio.title')}</h2>
+          <p className="truncate text-xs text-gray-600">{t('essayStudio.promise')}</p>
+        </div>
+        <button
+          type="button" onClick={onClose} aria-label={t('routine.back')} title={t('routine.back')}
+          className="order-2 flex min-h-14 min-w-14 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100"
+        >
+          <X size={20} />
+        </button>
+        {loadState === 'ready' && (
+          <nav className="order-3 w-full overflow-x-auto" aria-label={t('essayStudio.stagesLabel')}>
+            <ol className="flex w-max items-center gap-1.5 pb-0.5">
+              {steps.map((s) => {
+                const now = current(s)
+                const past = finished || (s !== 'opposing' && stepOrder(s) < stepOrder(stage))
+                return (
+                  <li key={s}>
+                    <button
+                      type="button" onClick={() => onStep(s)} disabled={finished}
+                      aria-current={now ? 'step' : undefined}
+                      className={`min-h-[44px] whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium ${
+                        now ? 'bg-navy-700 text-white' : past ? 'bg-sage-100 text-sage-800' : 'bg-gray-100 text-gray-600'
+                      }`}
+                    >
+                      {t(`essayStudio.stage.${s}`)}
+                    </button>
+                  </li>
+                )
+              })}
+            </ol>
+          </nav>
+        )}
+      </header>
+
+      {/* Coaching arriving, and the essay being marked complete. Polite, so a
+          student mid-sentence is never interrupted. */}
+      <div className="sr-only" aria-live="polite" data-testid="essay-announcement">{announcement}</div>
+
+      {loadState === 'loading' && (
+        <div className="flex flex-1 items-center justify-center gap-2 text-sm text-gray-600">
+          <Loader2 size={18} className="motion-safe:animate-spin" /> {t('essayStudio.loading')}
+        </div>
+      )}
+      {loadState === 'error' && (
+        <div className="flex flex-1 flex-col items-center justify-center gap-3 px-4 text-center">
+          <p className="text-sm text-gray-700">{t('essayStudio.loadError')}</p>
+          <button type="button" onClick={() => void load()} className="min-h-[44px] rounded-lg bg-navy-700 px-4 py-2 text-sm font-medium text-white hover:bg-navy-600">
+            {t('essayStudio.tryAgain')}
+          </button>
+        </div>
+      )}
+
+      {loadState === 'ready' && draft && (
+        <>
+          <div ref={scrollRef} className="flex-1 overflow-y-auto overflow-x-hidden short:flex-none short:overflow-visible">
+            <div className="mx-auto w-full max-w-6xl px-4 py-4 short:py-2">
+              {draft.persistence === 'session' && (
+                <p className="mb-3 rounded-lg border border-navy-200 bg-navy-50 px-3 py-2 text-sm text-gray-800" data-testid="essay-session-only">
+                  {t('essayStudio.sessionOnly')}
+                </p>
+              )}
+              {notice && (
+                <p role="status" className="mb-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-gray-800" data-testid="essay-notice">
+                  {notice}
+                </p>
+              )}
+              {conflictCopy && (
+                <div className="mb-3 rounded-lg border border-amber-300 bg-white p-3" data-testid="essay-conflict-copy">
+                  <label htmlFor={`${ids}-conflict`} className="text-sm font-semibold text-navy-700">{t('essayStudio.conflictCopyLabel')}</label>
+                  <textarea id={`${ids}-conflict`} readOnly value={conflictCopy} rows={5} className={`${inputClass} bg-gray-50`} />
+                  <button
+                    type="button" onClick={() => { setConflictCopy(null); clearSafetyCopy(copyKey) }}
+                    className="mt-2 min-h-[44px] rounded-lg border border-sage-300 px-3 py-2 text-sm font-medium text-navy-700 hover:bg-sage-50"
+                  >
+                    {t('essayStudio.conflictCopyClose')}
+                  </button>
+                </div>
+              )}
+              {finished && (
+                <p className="mb-3 rounded-lg border border-sage-300 bg-sage-50 px-3 py-2 text-sm text-gray-800">{t('essayStudio.completed')}</p>
+              )}
+
+              {/* Below lg one panel shows at a time. Both stay mounted. */}
+              <div role="group" aria-label={t('essayStudio.viewLabel')} className="mb-3 flex gap-2 lg:hidden" data-testid="essay-view-switch">
+                {(['draft', 'coaching'] as View[]).map((v) => (
+                  <button
+                    key={v} type="button"
+                    aria-pressed={view === v}
+                    aria-controls={v === 'draft' ? draftPanelId : coachingPanelId}
+                    onClick={() => showView(v)}
+                    className={`min-h-[44px] flex-1 rounded-lg px-3 py-2 text-sm font-medium ${
+                      view === v ? 'bg-navy-700 text-white' : 'border border-sage-300 bg-white text-navy-700 hover:bg-sage-50'
+                    }`}
+                  >
+                    {t(v === 'draft' ? 'essayStudio.viewDraft' : 'essayStudio.viewCoaching')}
+                    {v === 'coaching' && unreadCoaching && (
+                      <span className="ml-2 rounded-full bg-amber-300 px-2 py-0.5 text-xs text-navy-800">{t('essayStudio.newCoaching')}</span>
+                    )}
+                  </button>
+                ))}
+              </div>
+              {unreadCoaching && view === 'draft' && (
+                <button
+                  type="button" onClick={() => showView('coaching')}
+                  className="mb-3 min-h-[44px] rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-medium text-navy-700 lg:hidden"
+                >
+                  {t('essayStudio.readCoaching')}
+                </button>
+              )}
+
+              <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-6">
+                <div id={draftPanelId} className={`${view === 'draft' ? '' : 'hidden'} min-w-0 space-y-3 lg:block`} data-testid="essay-draft-panel">
+                  <Section id={`${ids}-section-task`} title={t('essayStudio.taskHeading')} className={section('task')}>
+                    <p className="text-xs font-medium text-gray-600">{draft.title}</p>
+                    <p className={`text-gray-800 ${textClass}`}>{draft.prompt || t('essayStudio.taskNone')}</p>
+                  </Section>
+
+                  {/* The model is the student's own book: a separate, labelled
+                      panel holding their notes about it, never model text in
+                      the draft. */}
+                  <Section id={`${ids}-section-model`} title={t('essayStudio.modelHeading')} className={`${section('model')} border-dashed bg-parchment-100`} testId="essay-model-panel">
+                    <p className="mb-2 text-sm text-gray-700">{t('essayStudio.modelIntro')}</p>
+                    <label htmlFor={`${ids}-model-source`} className="block text-sm font-medium text-gray-700">{t('essayStudio.modelSource')}</label>
+                    <input
+                      id={`${ids}-model-source`} type="text" value={fields.model_source} readOnly={finished}
+                      maxLength={SHORT_FIELD_MAX_CHARS} placeholder={t('essayStudio.modelSourcePlaceholder')}
+                      onChange={onText('model_source')} onPaste={onPaste} onFocus={() => goToStage('model')}
+                      className={`${inputClass} min-h-[44px]`}
+                    />
+                    <label htmlFor={`${ids}-model-obs`} className="mt-2 block text-sm font-medium text-gray-700">{t('essayStudio.modelObservation')}</label>
+                    <textarea
+                      id={`${ids}-model-obs`} value={fields.model_observation} readOnly={finished} rows={2}
+                      maxLength={LONG_FIELD_MAX_CHARS}
+                      onChange={onText('model_observation')} onPaste={onPaste} onFocus={() => goToStage('model')}
+                      className={inputClass}
+                    />
+                  </Section>
+
+                  <div className={`grid gap-3 ${usesOpposing ? 'md:grid-cols-2' : ''}`}>
+                    <Section id={`${ids}-section-position`} title={t('essayStudio.positionHeading')} className={section('position')}>
+                      <label htmlFor={`${ids}-position`} className="block text-sm font-medium text-gray-700">{t('essayStudio.positionLabel')}</label>
+                      <textarea
+                        id={`${ids}-position`} value={fields.position} readOnly={finished} rows={2}
+                        maxLength={LONG_FIELD_MAX_CHARS}
+                        onChange={onText('position')} onPaste={onPaste} onFocus={() => goToStage('position')}
+                        className={inputClass}
+                      />
+                    </Section>
+                    {usesOpposing && (
+                      <Section id={`${ids}-section-opposing`} title={t('essayStudio.opposingHeading')} className="rounded-lg border border-sage-200 bg-white p-3">
+                        <label htmlFor={`${ids}-opposing`} className="block text-sm font-medium text-gray-700">{t('essayStudio.opposingLabel')}</label>
+                        <textarea
+                          id={`${ids}-opposing`} value={fields.opposing_view} readOnly={finished} rows={2}
+                          maxLength={LONG_FIELD_MAX_CHARS}
+                          onChange={onText('opposing_view')} onPaste={onPaste} onFocus={() => goToStage('position')}
+                          className={inputClass}
+                        />
+                      </Section>
+                    )}
+                  </div>
+
+                  <Section id={`${ids}-section-plan`} title={t('essayStudio.planHeading')} className={section('plan')}>
+                    <ol className="space-y-2">
+                      {Array.from({ length: planInputs }, (_, i) => (
+                        <li key={i}>
+                          <label className="block text-sm font-medium text-gray-700" htmlFor={`${ids}-point-${i}`}>{t('essayStudio.planPoint', { n: i + 1 })}</label>
+                          <input
+                            id={`${ids}-point-${i}`} type="text" value={fields.plan[i] ?? ''} readOnly={finished}
+                            maxLength={SHORT_FIELD_MAX_CHARS}
+                            onChange={onPoint(i)} onPaste={onPaste} onFocus={() => goToStage('plan')}
+                            className={`${inputClass} min-h-[44px]`}
+                          />
+                        </li>
+                      ))}
+                    </ol>
+                    {!finished && planInputs < ESSAY_MAX_PLAN_POINTS && (
+                      <button type="button" onClick={addPoint} className="mt-2 inline-flex min-h-[44px] items-center gap-1 rounded-lg px-3 py-2 text-sm font-medium text-sage-700 hover:bg-sage-50">
+                        <Plus size={16} /> {t('essayStudio.addPoint')}
+                      </button>
+                    )}
+                  </Section>
+
+                  <section id={`${ids}-section-draft`} className={`${section('draft')} ${stage === 'revise' && !finished ? 'border-navy-400 ring-2 ring-navy-200' : ''}`}>
+                    <div className="mb-1 flex items-baseline justify-between gap-2">
+                      <label htmlFor={`${ids}-text`} className="text-sm font-semibold text-navy-700">{t('essayStudio.draftLabel')}</label>
+                      <span className="text-xs text-gray-600">{t('essayStudio.wordCount', { count: countWords(fields.text) })}</span>
+                    </div>
+                    <textarea
+                      ref={textareaRef}
+                      id={`${ids}-text`} value={fields.text} readOnly={finished}
+                      maxLength={ESSAY_MAX_CHARS}
+                      onChange={onText('text')} onPaste={onPaste} onFocus={onDraftFocus}
+                      placeholder={t('essayStudio.draftPlaceholder')}
+                      rows={12}
+                      className={`block min-h-[12rem] w-full resize-y rounded-lg border border-sage-300 bg-white px-3 py-2 focus:outline-none focus:ring-2 focus:ring-sage-400 read-only:bg-gray-50 short:min-h-[8rem] ${textClass}`}
+                    />
+                  </section>
+
+                  <Section id={`${ids}-section-reflect`} title={t('essayStudio.reflectHeading')} className={section('reflect')}>
+                    {draft.reflect_questions?.length > 0 && (
+                      <ul className="mb-2 list-disc space-y-1 pl-5" data-testid="essay-reflect-questions">
+                        {draft.reflect_questions.map((q) => <li key={q} className={`text-gray-800 ${textClass}`}>{q}</li>)}
+                      </ul>
+                    )}
+                    <label htmlFor={`${ids}-reflection`} className="block text-sm font-medium text-gray-700">{t('essayStudio.reflectLabel')}</label>
+                    <textarea
+                      id={`${ids}-reflection`} value={fields.reflection} readOnly={finished} rows={3}
+                      maxLength={LONG_FIELD_MAX_CHARS}
+                      onChange={onText('reflection')} onPaste={onPaste} onFocus={() => goToStage('reflect')}
+                      className={inputClass}
+                    />
+                  </Section>
+                </div>
+
+                <div id={coachingPanelId} className={`${view === 'coaching' ? '' : 'hidden'} min-w-0 lg:block`} data-testid="essay-coaching-panel">
+                  <section id={`${ids}-section-coaching`} aria-labelledby={`${ids}-coach-heading`} className={`rounded-lg border bg-white p-3 lg:sticky lg:top-0 ${!finished && stage === 'examine' ? 'border-navy-400 ring-2 ring-navy-200' : 'border-sage-200'}`}>
+                    <h3 id={`${ids}-coach-heading`} className="text-sm font-semibold text-navy-700">{t('essayStudio.coachingHeading')}</h3>
+                    <p className="mb-2 text-xs font-medium text-gray-600" data-testid="essay-formative">{t('essayStudio.formative')}</p>
+                    {safeguardingMessage && (
+                      <p className={`mb-2 rounded-lg bg-parchment-100 px-3 py-2 text-gray-800 ${textClass}`} data-testid="essay-safeguarding">{safeguardingMessage}</p>
+                    )}
+                    {!coaching && !safeguardingMessage && (
+                      <>
+                        <p className={`text-gray-700 ${textClass}`}>{t('essayStudio.coachingEmpty')}</p>
+                        {draft.criteria?.length > 0 && (
+                          <>
+                            <h4 className="mt-3 text-xs font-semibold text-gray-600">{t('essayStudio.lookingAt')}</h4>
+                            <ul className="mt-1 flex flex-wrap gap-1.5">
+                              {draft.criteria.map((c) => <li key={c.id} className="rounded-full bg-sage-50 px-2 py-0.5 text-xs text-sage-800">{c.label}</li>)}
+                            </ul>
+                          </>
+                        )}
+                      </>
+                    )}
+                    {coaching && !safeguardingMessage && (
+                      <CoachingView coaching={coaching} nextStep={draft.next_step} stale={coaching.draft_version < versionRef.current} textClass={textClass} />
+                    )}
+                    {!finished && (
+                      <button
+                        type="button" onClick={() => void askBede()} disabled={coachBusy || completeBusy}
+                        className="mt-3 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-navy-700 px-4 py-2 text-sm font-medium text-white hover:bg-navy-600 disabled:opacity-60"
+                      >
+                        {coachBusy && <Loader2 size={16} className="motion-safe:animate-spin" />}
+                        {coachBusy ? t('essayStudio.asking') : t('essayStudio.ask')}
+                      </button>
+                    )}
+                  </section>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <footer className="flex flex-wrap items-center gap-2 border-t border-sage-200 bg-white px-4 py-2 short:sticky short:bottom-0 short:py-1">
+            <p className="min-w-0 flex-1 text-xs text-gray-700" aria-live="polite" data-testid="essay-save-status">{statusText}</p>
+            {!finished && (
+              <>
+                <button
+                  type="button" onClick={() => void finishForToday()}
+                  className="min-h-[44px] rounded-lg border border-sage-300 bg-white px-3 py-2 text-sm font-medium text-navy-700 hover:bg-sage-50"
+                >
+                  {t('essayStudio.finishToday')}
+                </button>
+                <button
+                  type="button" onClick={() => void markComplete()} disabled={completeBusy || coachBusy}
+                  className="min-h-[44px] rounded-lg bg-sage-600 px-3 py-2 text-sm font-medium text-white hover:bg-sage-700 disabled:opacity-50"
+                >
+                  {completeBusy ? t('essayStudio.completing') : t('essayStudio.markComplete')}
+                </button>
+              </>
+            )}
+          </footer>
+        </>
+      )}
+    </div>
+  )
+}
+
+function Section({ id, title, className, children, testId }: {
+  id: string; title: string; className: string; children: ReactNode; testId?: string
+}) {
+  return (
+    <section id={id} aria-labelledby={`${id}-h`} className={className} data-testid={testId}>
+      <h3 id={`${id}-h`} className="mb-1 text-sm font-semibold text-navy-700">{title}</h3>
+      {children}
+    </section>
+  )
+}
+
+/** Bede's latest coaching: one criterion, one note, one question, marked as
+ *  formative. Read-only: nothing here can be copied into the essay by a
+ *  control. Also used by the parent's view on Progress. */
+export function CoachingView({ coaching, nextStep, stale = false, textClass = 'text-sm leading-[var(--bede-line-height,1.625)]' }: {
+  coaching: EssayCoaching
+  nextStep?: string | null
+  stale?: boolean
+  textClass?: string
+}) {
+  const { t } = useTranslation()
+  return (
+    <div data-testid="essay-coaching">
+      {stale && <p className="mb-2 text-xs italic text-gray-600">{t('essayStudio.olderCoaching')}</p>}
+      <div className="rounded-lg border-l-[3px] border-amber-400 bg-amber-50/70 px-3 py-2">
+        <p className="text-xs font-semibold text-navy-700">
+          {coaching.label}
+          <span className="font-normal text-gray-600"> · {t(`essayStudio.tier.${coaching.tier}`)}</span>
+        </p>
+        <p className={`text-gray-800 ${textClass}`}>{coaching.note}</p>
+        {coaching.question && <p className={`italic text-gray-700 ${textClass}`}>{coaching.question}</p>}
+      </div>
+      <p className="mt-2 text-xs text-gray-600">
+        {t('essayStudio.analysis', {
+          words: coaching.analysis.word_count,
+          paragraphs: coaching.analysis.paragraph_count,
+          sentences: coaching.analysis.sentence_count,
+        })}
+      </p>
+      {nextStep && (
+        <div className="mt-3 rounded-lg bg-navy-50/70 px-3 py-2">
+          <p className="text-xs font-semibold text-navy-700">{t('essayStudio.nextStep')}</p>
+          <p className={`text-gray-800 ${textClass}`}>{nextStep}</p>
+        </div>
+      )}
+    </div>
+  )
+}

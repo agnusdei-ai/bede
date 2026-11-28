@@ -18,6 +18,8 @@ import { useBetaSurvey } from '../hooks/useBetaSurvey'
 import { SUBJECT_MAP, CORE_AREAS } from '../types'
 import { readCycle, describeWindow, DEFAULT_MASTERY_CYCLE_DAYS } from '../utils/masteryCycle'
 import { isUpperSchoolGrade } from '../utils/gradeStage'
+import { isEssayStudioGrade } from '../utils/essayRhetoric'
+import EssayStudioParentCard from '../components/EssayStudioParentCard'
 import type { SubjectCoverage as SubjectCoverageData } from '../services/api'
 import type { NarrationAssessmentData, LearnerProfileData, LearnerBehaviorCheck, SessionConfig, MasteryProfileSummary, UsageSummary, WorkLedger as WorkLedgerData, PodWorkRoster as PodWorkRosterData } from '../types'
 import {
@@ -932,6 +934,11 @@ export default function Progress() {
                 <PracticeCoach token={token} studentName={activeStudent} />
                 <QuizBuilder token={token} studentName={activeStudent} />
               </>
+            )}
+            {/* Essay Studio drafts (grades 6-12): read-only, with the pasted
+                count, and delete. Renders nothing when there are none. */}
+            {isEssayStudioGrade(podStudents.find((s) => s.student_name === activeStudent)?.grade) && (
+              <EssayStudioParentCard key={activeStudent} token={token} studentName={activeStudent} />
             )}
             <SubjectCoverage coverage={coverage} loading={loading} studentName={activeStudent} />
             <WorkLedger ledger={workLedger} loading={loading} studentName={activeStudent} />

@@ -262,7 +262,7 @@ to the lesson's own AI provider, with credential-shaped text redacted.
 
 When a student finishes an Essay Studio piece, Bede proposes a reading for the
 parent: the piece's parts, each with a short phrase of the student's own words
-and an observation, a 1-5 rating per writing domain, whether it looks secure,
+and an observation, a rating in words (not yet, developing, secure) per writing domain, whether it looks secure,
 and a support level. It is stored pending in `essay_proposals` under the
 student's own key, bound to the row, with the parent's later decision (who,
 when, each edit, whether mastery was updated). Nothing reaches the student's

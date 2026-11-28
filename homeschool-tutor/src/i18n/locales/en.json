@@ -1763,7 +1763,7 @@
         "reply": "The reply"
       },
       "ratingsHeading": "How it went",
-      "ratingsHint": "1 to 5, where 3 is what this stage of learning expects. These are notes for you, not a grade.",
+      "ratingsHint": "For each part of writing: Not yet, Developing, or Secure, where Secure means what this stage of learning expects. These are notes for you, not a grade.",
       "domain": {
         "completeness": "Beginning, middle and end",
         "sequence": "Order",
@@ -1805,7 +1805,12 @@
       "overrideSupport": "Help Bede gives",
       "overrideRung": "Kind of writing to work on",
       "followWork": "Follow the accepted work ({{level}})",
-      "overrideFailed": "That didn't save. Try again in a minute."
+      "overrideFailed": "That didn't save. Try again in a minute.",
+      "rating": {
+        "not_yet": "Not yet",
+        "developing": "Developing",
+        "secure": "Secure"
+      }
     },
     "tellBackFirst": "Tell the fable you read back in your own words first. Then you can write your own."
   }

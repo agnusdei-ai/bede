@@ -381,8 +381,8 @@ a rung or a label.
 When the student marks a piece done, Bede reads it in its natural parts
 (beginning, middle, end; claim, test, reply for refutation and thesis), notes
 in one sentence what the student did in each with a phrase of their own words,
-and proposes one rating per domain (1 to 5, where 3 is what the stage
-expects), whether the piece looks secure, and a support level. The reading is
+and proposes one rating per domain **in words** (Not yet, Developing,
+Secure, where Secure means what the stage expects), whether the piece looks secure, and a support level. The reading is
 stored **pending** (`essay_proposals`, encrypted under the student's key).
 
 - The parent sees the student's own words beside the parts and can **accept**,
@@ -475,14 +475,26 @@ makes the parent the one who decides, not a guarantee that they checked.
   defaults chosen by the owner, not research values.
 - The classical-educator review is pending; the map rests on publisher and
   educator sources.
-- **Days are UTC.** "Two different days" and "one essay a day" use the server's
-  UTC date, not the family's local date.
 - **Delete has no server-side confirm.** The confirm is in the parent's screen
   (Delete is offered only on archived essays, behind a confirm step); the route
   itself deletes any draft, as in phase 1, whose tests call it that way.
-- **Ratings shown to the parent.** The approval card shows 1-5 notes per
-  domain (decisions 20-21) to the parent only, framed as notes and not a grade;
-  whether this fits "no score shown to anyone" (decision 1) is for the owner.
+- **Ratings are words everywhere a person sees them** (decision 21): the
+  reading, the decision, the edit record, the export and the screen hold "not
+  yet", "developing" or "secure". A word becomes a number (2, 3, 4 on the
+  existing 1-5 scale) only on the way into the existing composition update,
+  and that number is never stored or shown. The mapping is a product default.
+- **Days follow the household.** "Two different days" and "one essay a day"
+  are calendar days in the approver's own time zone, which their browser sends
+  with each decision (no household time zone is stored anywhere in Bede; the
+  child's device already sends its local date with each lesson turn the same
+  way). A missing or unknown zone falls back to UTC, and every decision records
+  the zone it used.
+- **BLOCKED: a server-side confirm for Delete.** The server refuses Delete to
+  anyone but a parent. The confirm step itself is in the parent's screen
+  (Delete appears only on archived essays, behind a confirm). Requiring the
+  confirm on the server would break phase 1's existing test, which deletes a
+  finished essay without one (`tests/test_essay_studio.py`, the parent-only
+  routes test), and existing assertions may not change without the owner.
 - **No teacher approval.** Essay Studio has no school path: an educator token
   gets 404 everywhere in it. Approval and the readiness confirmation are the
   parent's.

@@ -1763,7 +1763,7 @@
         "reply": "La respuesta"
       },
       "ratingsHeading": "Cómo le fue",
-      "ratingsHint": "De 1 a 5, donde 3 es lo que se espera en esta etapa. Son notas para ti, no una calificación.",
+      "ratingsHint": "Para cada parte de la escritura: Todavía no, En camino o Seguro, donde Seguro es lo que se espera en esta etapa. Son notas para ti, no una calificación.",
       "domain": {
         "completeness": "Principio, mitad y final",
         "sequence": "Orden",
@@ -1805,7 +1805,12 @@
       "overrideSupport": "Ayuda que da Bede",
       "overrideRung": "Tipo de escritura que trabaja",
       "followWork": "Seguir el trabajo aceptado ({{level}})",
-      "overrideFailed": "No se guardó. Inténtalo de nuevo en un minuto."
+      "overrideFailed": "No se guardó. Inténtalo de nuevo en un minuto.",
+      "rating": {
+        "not_yet": "Todavía no",
+        "developing": "En camino",
+        "secure": "Seguro"
+      }
     },
     "tellBackFirst": "Primero cuenta con tus palabras la fábula que leíste. Luego puedes escribir la tuya."
   }

@@ -19,7 +19,7 @@ const proposal = {
   id: 'p1', draft_id: 'd1', status: 'pending', created_at: 'now', title: 'The fox', exercise_label: 'Write your own fable (fable)',
   text: 'A fox wanted the grapes. He jumped and jumped.',
   proposal: { parts: [{ part: 'beginning', quote: 'He jumped and jumped', observation: 'The fox tries hard.' }],
-    ratings: { completeness: 4, sequence: 4, detail: 3, language_quality: 4 }, secure: true, support: 'guided',
+    ratings: { completeness: 'secure', sequence: 'secure', detail: 'developing', language_quality: 'secure' }, secure: true, support: 'guided',
     band: 'grammar', exercise: 'fable' },
   decision: null,
 }
@@ -72,24 +72,26 @@ describe('approval', () => {
     const card = await show()
     fireEvent.click(within(card).getByRole('button', { name: en.essayStudio.approval.accept }))
     await waitFor(() => expect(calls('/decision').length).toBe(1))
-    expect(JSON.parse(String(calls('/decision')[0][1]!.body))).toEqual({ action: 'accept' })
+    const body = JSON.parse(String(calls('/decision')[0][1]!.body))
+    expect(body.action).toBe('accept')
+    expect(typeof body.time_zone).toBe('string')
   })
 
   it('sends an edit when the parent changes a rating', async () => {
     const card = await show()
-    fireEvent.change(within(card).getByLabelText(en.essayStudio.approval.domain.detail), { target: { value: '2' } })
+    fireEvent.change(within(card).getByLabelText(en.essayStudio.approval.domain.detail), { target: { value: 'not_yet' } })
     fireEvent.click(within(card).getByRole('button', { name: en.essayStudio.approval.saveEdits }))
     await waitFor(() => expect(calls('/decision').length).toBe(1))
     const body = JSON.parse(String(calls('/decision')[0][1]!.body))
     expect(body.action).toBe('edit')
-    expect(body.ratings.detail).toBe(2)
+    expect(body.ratings.detail).toBe('not_yet')
   })
 
   it('rejects', async () => {
     const card = await show()
     fireEvent.click(within(card).getByRole('button', { name: en.essayStudio.approval.reject }))
     await waitFor(() => expect(calls('/decision').length).toBe(1))
-    expect(JSON.parse(String(calls('/decision')[0][1]!.body))).toEqual({ action: 'reject' })
+    expect(JSON.parse(String(calls('/decision')[0][1]!.body)).action).toBe('reject')
   })
 
   it('lets the parent override the support level', async () => {
@@ -99,6 +101,19 @@ describe('approval', () => {
     await waitFor(() => expect(calls('/support').some(([, i]) => i?.method === 'PUT')).toBe(true))
     const put = calls('/support').find(([, i]) => i?.method === 'PUT')!
     expect(JSON.parse(String(put[1]!.body)).support).toBe('independent')
+  })
+})
+
+describe('words, not numbers', () => {
+  it('shows each rating as a word and never a 1-5 number', async () => {
+    const card = await show()
+    const selects = within(card).getAllByRole('combobox').slice(0, 4) as HTMLSelectElement[]
+    for (const sel of selects) {
+      const options = [...sel.options].map((o) => o.textContent)
+      expect(options).toEqual([en.essayStudio.approval.rating.not_yet, en.essayStudio.approval.rating.developing,
+        en.essayStudio.approval.rating.secure])
+    }
+    expect(card.textContent).not.toMatch(/\b[1-5]\b/)
   })
 })
 

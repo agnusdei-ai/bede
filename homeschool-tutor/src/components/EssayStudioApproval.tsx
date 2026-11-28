@@ -5,10 +5,16 @@ import {
   decideEssayProposal, getEssaySupport, listEssayProposals, requestEssayProposal, setEssaySupport,
 } from '../services/essayStudioApi'
 import type {
-  EssayParentDraftSummary, EssayProposal, EssaySupportLevel, EssaySupportView,
+  EssayParentDraftSummary, EssayProposal, EssayRatingWord, EssaySupportLevel, EssaySupportView,
 } from '../services/essayStudioApi'
 
 const LEVELS: EssaySupportLevel[] = ['modeled', 'guided', 'independent']
+const RATINGS: EssayRatingWord[] = ['not_yet', 'developing', 'secure']
+
+/** The approver's own time zone, so "one essay a day" follows the household's calendar. */
+function householdZone(): string | undefined {
+  try { return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined } catch { return undefined }
+}
 
 /**
  * The parent's half of Essay Studio's approval (docs/ESSAY_STUDIO.md,
@@ -177,7 +183,7 @@ function ProposalCard({ proposal, token, studentName, onDone, onError }: {
 }) {
   const { t } = useTranslation()
   const p = proposal.proposal
-  const [ratings, setRatings] = useState<Record<string, number>>({ ...p.ratings })
+  const [ratings, setRatings] = useState<Record<string, EssayRatingWord>>({ ...p.ratings })
   const [secure, setSecure] = useState(p.secure)
   const [level, setLevel] = useState<EssaySupportLevel>(p.support)
   const [sending, setSending] = useState(false)
@@ -187,8 +193,9 @@ function ProposalCard({ proposal, token, studentName, onDone, onError }: {
   const send = async (action: 'accept' | 'edit' | 'reject') => {
     setSending(true)
     try {
+      const time_zone = householdZone()
       await decideEssayProposal(token, studentName, proposal.id, action === 'edit'
-        ? { action, ratings, secure, support: level } : { action })
+        ? { action, ratings, secure, support: level, time_zone } : { action, time_zone })
       await onDone()
     } catch { onError() } finally { setSending(false) }
   }
@@ -223,9 +230,9 @@ function ProposalCard({ proposal, token, studentName, onDone, onError }: {
           {Object.keys(p.ratings).map((d) => (
             <label key={d} className="flex items-center justify-between gap-2 text-sm text-gray-700">
               <span>{t(`essayStudio.approval.domain.${d}`, { defaultValue: d })}</span>
-              <select value={ratings[d]} onChange={(e) => setRatings((r) => ({ ...r, [d]: Number(e.target.value) }))}
+              <select value={ratings[d]} onChange={(e) => setRatings((r) => ({ ...r, [d]: e.target.value as EssayRatingWord }))}
                 className="min-h-[44px] rounded-lg border border-sage-300 bg-white px-2 text-sm">
-                {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>)}
+                {RATINGS.map((w) => <option key={w} value={w}>{t(`essayStudio.approval.rating.${w}`)}</option>)}
               </select>
             </label>
           ))}

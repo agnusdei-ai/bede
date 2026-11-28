@@ -971,13 +971,25 @@ class DecisionRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     action: Literal["accept", "edit", "reject"]
-    ratings: Optional[dict[str, int]] = None
+    ratings: Optional[dict[str, Literal["not_yet", "developing", "secure"]]] = None
     secure: Optional[bool] = None
     support: Optional[Literal["modeled", "guided", "independent"]] = None
+    #: The approver's IANA time zone (the browser sends it), so "a day" is a
+    #: calendar day in the household's zone, not UTC (owner decision 24).
+    time_zone: Optional[str] = Field(default=None, max_length=64)
 
 
-def _today() -> str:
-    return datetime.now(timezone.utc).date().isoformat()
+def household_day(now: datetime, zone: Optional[str]) -> tuple[str, str]:
+    """(calendar day, zone used). A zone that is not a real IANA name falls
+    back to UTC, and the decision records which zone it used."""
+    from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+    if zone:
+        try:
+            return now.astimezone(ZoneInfo(zone)).date().isoformat(), zone
+        except (ZoneInfoNotFoundError, ValueError):
+            pass
+    return now.astimezone(timezone.utc).date().isoformat(), "UTC"
 
 
 @router.post("/{student_name}/proposals/{proposal_id}/decision")
@@ -1023,9 +1035,8 @@ async def _decide_locked(student_name, proposal_id, body, request, auth, db) -> 
     edits: dict[str, dict] = {}
     if body.action == "edit":
         if body.ratings is not None:
-            if set(body.ratings) - set(domains) or any(
-                    isinstance(v, bool) or not 1 <= int(v) <= 5 for v in body.ratings.values()):
-                raise HTTPException(status_code=422, detail="Ratings are 1 to 5 for this piece's domains only.")
+            if set(body.ratings) - set(domains):
+                raise HTTPException(status_code=422, detail="Only this piece's domains can be rated.")
             for k, v in body.ratings.items():
                 if final["ratings"].get(k) != v:
                     edits[f"ratings.{k}"] = {"proposed": final["ratings"].get(k), "chosen": v}
@@ -1037,12 +1048,13 @@ async def _decide_locked(student_name, proposal_id, body, request, auth, db) -> 
                 final[field] = value
     status = {"accept": "approved", "edit": "edited" if edits else "approved", "reject": "rejected"}[body.action]
     now = datetime.now(timezone.utc)
-    day = now.date().isoformat()
+    day, zone_used = household_day(now, body.time_zone)
     already_counted = any(
         (x.get("decision") or {}).get("counted") and (x.get("decision") or {}).get("day") == day
         for x in proposals if x["id"] != proposal_id)
     counts = status != "rejected" and not already_counted
     decision = {"status": status, "by_role": auth.get("role"), "decided_at": now.isoformat(), "day": day,
+                "time_zone": zone_used,
                 "final": final if status != "rejected" else None, "edits": edits,
                 "counted": counts, "applied": {"composition": False, "argument": False}}
     key = await student_keys.get_or_create(db, student_name)
@@ -1063,7 +1075,9 @@ async def _decide_locked(student_name, proposal_id, body, request, auth, db) -> 
         raise HTTPException(status_code=409, detail={"code": "already_decided"})
     await db.commit()
     if counts and settings.retain_mastery_profiles:
-        ratings = final["ratings"]
+        # Words become numbers here and only here, on the way into the
+        # existing update; nothing numeric is stored or shown.
+        ratings = es.rating_scores(final["ratings"])
         composition = {k: v for k, v in ratings.items() if k in es.COMPOSITION_DOMAINS}
         argument = {k: v for k, v in ratings.items() if k in es.ARGUMENT_DOMAINS}
         if composition:

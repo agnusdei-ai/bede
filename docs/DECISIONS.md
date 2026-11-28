@@ -3082,6 +3082,10 @@ following; three items await a ruling and are marked.
   invitation prompt and the grades 3-5 coaching opening (not in the brief's
   text; builder wording stands in).
 - Archive is the parent's usual action; Delete is separate and confirmed.
+- Ratings are words everywhere a person sees them (not yet, developing,
+  secure); numbers exist only on the way into the existing update. A day is a
+  calendar day in the household's time zone, and a decision applies once even
+  under a double click.
 - The classical model map (progymnasmata, trivium, Charlotte Mason narration,
   Adler's Paideia; the Classic Learning Test as context only) is in
   docs/ESSAY_STUDIO.md with its departures, and awaits a classical educator's

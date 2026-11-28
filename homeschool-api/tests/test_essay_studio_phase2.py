@@ -85,7 +85,8 @@ STORY = ("A fox wanted the grapes on the high vine. He jumped and jumped but cou
 
 GOOD = {"parts": [{"part": "beginning", "quote": "He jumped and jumped", "observation": "The fox tries hard."},
                   {"part": "end", "quote": "the grapes were sour anyway", "observation": "The ending gives the lesson."}],
-        "ratings": {"completeness": 4, "sequence": 4, "detail": 3, "language_quality": 4},
+        "ratings": {"completeness": "secure", "sequence": "secure", "detail": "developing",
+                    "language_quality": "secure"},
         "secure": True, "support": "guided"}
 
 
@@ -260,7 +261,8 @@ async def test_finishing_makes_one_pending_proposal_with_parts_beside_the_studen
 @pytest.mark.asyncio
 @pytest.mark.parametrize("bad", [
     {**GOOD, "parts": [{"part": "beginning", "quote": "a sly old wolf", "observation": "x"}]},   # invented words
-    {**GOOD, "ratings": {**GOOD["ratings"], "detail": 7}},
+    {**GOOD, "ratings": {**GOOD["ratings"], "detail": 4}},          # a number, never accepted
+    {**GOOD, "ratings": {**GOOD["ratings"], "detail": "great"}},
     {**GOOD, "ratings": {k: v for k, v in GOOD["ratings"].items() if k != "detail"}},
     {**GOOD, "secure": "yes"},
     {**GOOD, "support": "expert"},
@@ -307,12 +309,12 @@ async def test_accept_applies_the_four_domains_and_leaves_synthesis_untouched(db
 async def test_an_edit_applies_the_edited_values_and_records_each_edit(db, model):
     await _finish(db)
     [p] = await _pending(db)
-    out = await _decide(db, p["id"], action="edit", ratings={"detail": 1}, secure=False)
+    out = await _decide(db, p["id"], action="edit", ratings={"detail": "not_yet"}, secure=False)
     assert out["status"] == "edited"
-    assert out["decision"]["edits"] == {"ratings.detail": {"proposed": 3, "chosen": 1},
+    assert out["decision"]["edits"] == {"ratings.detail": {"proposed": "developing", "chosen": "not_yet"},
                                         "secure": {"proposed": True, "chosen": False}}
     vector, _ = await _vector(db, "Gil", "composition")
-    assert vector["detail"] < 0.5     # the edited 1, not the proposed 3
+    assert vector["detail"] < 0.5     # the edited "not yet", not the proposed "developing"
     assert out["decision"]["by_role"] == "parent" and out["decision"]["decided_at"]
 
 
@@ -327,11 +329,12 @@ async def test_a_rejection_applies_nothing_and_a_decision_is_final(db, model):
 
 
 @pytest.mark.asyncio
-async def test_an_edit_may_not_add_a_domain_or_leave_one_to_five(db, model):
+async def test_an_edit_may_not_add_a_domain_or_use_a_number(db, model):
     await _finish(db)
     [p] = await _pending(db)
-    assert (await _code(_decide(db, p["id"], action="edit", ratings={"synthesis": 3})))[0] == 422
-    assert (await _code(_decide(db, p["id"], action="edit", ratings={"detail": 9})))[0] == 422
+    assert (await _code(_decide(db, p["id"], action="edit", ratings={"synthesis": "secure"})))[0] == 422
+    with pytest.raises(Exception):
+        routes.DecisionRequest(action="edit", ratings={"detail": 3})
 
 
 @pytest.mark.asyncio
@@ -358,8 +361,9 @@ async def test_only_domain_ratings_reach_mastery_never_the_parts(db, model):
 @pytest.mark.asyncio
 async def test_argument_ratings_go_to_their_own_row(db, model):
     model.reply = {"parts": [{"part": "claim", "quote": "It was not fair", "observation": "States the claim."}],
-                   "ratings": {"completeness": 3, "sequence": 3, "detail": 3, "language_quality": 3,
-                               "synthesis": 3, "position": 5, "opposing_view": 4},
+                   "ratings": {"completeness": "developing", "sequence": "developing", "detail": "developing",
+                               "language_quality": "developing", "synthesis": "developing", "position": "secure",
+                               "opposing_view": "secure"},
                    "secure": False, "support": "guided"}
     await _finish(db, "Ada", "refutation", "It was not fair to anyone.", opposing="Its makers said it kept order.")
     await _decide(db, (await _pending(db, "Ada"))[0]["id"], "Ada", action="accept")
@@ -375,7 +379,7 @@ def test_the_argument_blend_mirrors_the_composition_blend():
     assert es.ARGUMENT_CALIBRATION_THRESHOLD == CALIBRATION_THRESHOLD
     for n in range(4):
         assert es.argument_weight(n) == calibration_weight_for(n, CALIBRATION_THRESHOLD)
-        mine = es.blend_argument({"position": 0.5}, {"position": 5}, n)["position"]
+        mine = es.blend_argument({"position": 0.5}, {"position": 5}, n)["position"]   # numbers only inside
         theirs = apply_assessment({"sequence": 0.5}, {"sequence": 5}, calibration_weight_for(n, CALIBRATION_THRESHOLD))[0]["sequence"]
         assert mine == theirs
 
@@ -422,7 +426,7 @@ async def test_a_decision_is_audited_without_any_writing(db, model):
     await _finish(db)
     [p] = await _pending(db)
     with patch.object(routes, "log_event", AsyncMock()) as log:
-        await _decide(db, p["id"], action="edit", ratings={"detail": 2})
+        await _decide(db, p["id"], action="edit", ratings={"detail": "not_yet"})
     kw = log.await_args.kwargs
     assert kw["detail"].startswith(f"draft={p['draft_id']} proposal={p['id']} decision=edited edited=ratings.detail")
     assert "fox" not in kw["detail"]
@@ -738,8 +742,11 @@ def test_the_consistency_check_reports_passes_failures_and_gaps():
     ref = {"expect": [{"higher": "a", "lower": "b", "domain": "detail"},
                       {"higher": "a", "lower": "c", "domain": "detail"}],
            "secure_expected": {"a": True, "b": False}}
-    out = essay_reference.check({"a": {"ratings": {"detail": 4}, "secure": True},
-                                 "b": {"ratings": {"detail": 4}, "secure": True}}, ref)
+    out = essay_reference.check({"a": {"ratings": {"detail": "secure"}, "secure": True},
+                                 "b": {"ratings": {"detail": "secure"}, "secure": True}}, ref)
+    assert essay_reference.check({"a": {"ratings": {"detail": "secure"}, "secure": True},
+                                  "b": {"ratings": {"detail": "developing"}, "secure": False},
+                                  "c": {"ratings": {"detail": "not_yet"}}}, ref)["failed"] == []
     assert out == {"passed": ["a secure=True"], "failed": ["a > b on detail", "b secure=False"],
                    "missing": ["a > c on detail"]}
 
@@ -812,3 +819,78 @@ def test_descent_stops_at_the_upper_rung_of_a_secure_pair_even_when_that_rung_st
           + [_dec("logic", "narrative", False, d) for d in ("2026-10-20", "2026-10-21")]
           + [_dec("logic", "refutation", False, d) for d in ("2026-11-01", "2026-11-02")])
     assert es.placement("logic", ds) == 3
+
+
+
+# ── Words, never numbers; the household's day ──────────────────────────────
+
+def _numbers_in(value):
+    if isinstance(value, bool):
+        return []
+    if isinstance(value, (int, float)):
+        return [value]
+    if isinstance(value, dict):
+        return [n for v in value.values() for n in _numbers_in(v)]
+    if isinstance(value, list):
+        return [n for v in value for n in _numbers_in(v)]
+    return []
+
+
+@pytest.mark.asyncio
+async def test_ratings_are_words_everywhere_a_person_sees_them(db, model):
+    await _finish(db)
+    [p] = await _pending(db)
+    assert set(p["proposal"]["ratings"].values()) <= set(es.RATING_WORDS)
+    out = await _decide(db, p["id"], action="edit", ratings={"detail": "secure"})
+    assert _numbers_in(out["decision"]["final"]["ratings"]) == []
+    assert _numbers_in(out["decision"]["edits"]) == []
+    # The parent's export holds the same words.
+    from services.student_export import export_student
+    exported = await export_student(db, "Gil")
+    readings = json.dumps({k: v for k, v in exported.get("tables", exported).items() if "essay_proposals" in k},
+                          default=str)
+    assert "essay_proposals" in json.dumps(exported, default=str)
+    assert '"developing"' in readings or '"secure"' in readings
+    # The existing mastery vector's probabilities are the engine's own record
+    # (unchanged by this work); the readings themselves carry words only.
+    for domain in ("completeness", "sequence", "detail", "language_quality"):
+        for n in "12345":
+            assert f'"{domain}": {n}' not in readings
+
+
+def test_words_become_numbers_only_on_the_way_into_the_existing_update():
+    assert es.rating_scores({"detail": "not_yet", "sequence": "developing", "completeness": "secure"}) == {
+        "detail": 2, "sequence": 3, "completeness": 4}
+
+
+def test_a_day_is_a_calendar_day_in_the_households_zone():
+    from datetime import datetime, timezone
+    late = datetime(2026, 11, 29, 3, 30, tzinfo=timezone.utc)       # still the 28th in Chicago
+    assert routes.household_day(late, "America/Chicago") == ("2026-11-28", "America/Chicago")
+    assert routes.household_day(late, None) == ("2026-11-29", "UTC")
+    assert routes.household_day(late, "Not/AZone") == ("2026-11-29", "UTC")
+
+
+@pytest.mark.asyncio
+async def test_two_essays_on_one_household_evening_count_once(db, model, monkeypatch):
+    """At 21:00 and 23:30 in Chicago the UTC date changes between them; in the
+    household's zone it is one evening, so only one counts."""
+    for stamp in ("2026-11-29T03:00:00", "2026-11-29T05:30:00"):
+        monkeypatch.setattr(routes, "datetime", _FrozenAt(stamp))
+        await _finish(db)
+        out = await _decide(db, (await _pending(db))[0]["id"], action="accept", time_zone="America/Chicago")
+        assert out["decision"]["day"] == "2026-11-28" and out["decision"]["time_zone"] == "America/Chicago"
+    assert (await _vector(db, "Gil", "composition"))[1] == 1
+
+
+class _FrozenAt:
+    def __init__(self, stamp):
+        from datetime import datetime as real, timezone as tz
+        self._now = real.fromisoformat(stamp).replace(tzinfo=tz.utc)
+        self._real = real
+
+    def now(self, tz=None):
+        return self._now
+
+    def __getattr__(self, name):
+        return getattr(self._real, name)

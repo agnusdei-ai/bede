@@ -261,6 +261,8 @@ export const restoreEssayDraft = (token: string, studentName: string, draftId: s
 
 export type EssaySupportLevel = 'modeled' | 'guided' | 'independent'
 
+export type EssayRatingWord = 'not_yet' | 'developing' | 'secure'
+
 export interface EssayProposalPart { part: string; quote: string; observation: string }
 
 export interface EssayProposal {
@@ -274,7 +276,7 @@ export interface EssayProposal {
   text: string
   proposal: {
     parts: EssayProposalPart[]
-    ratings: Record<string, number>
+    ratings: Record<string, EssayRatingWord>
     secure: boolean
     support: EssaySupportLevel
     band: string
@@ -301,7 +303,9 @@ export const requestEssayProposal = (token: string, studentName: string, draftId
 
 export interface EssayDecisionRequest {
   action: 'accept' | 'edit' | 'reject'
-  ratings?: Record<string, number>
+  ratings?: Record<string, EssayRatingWord>
+  /** The approver's time zone, so "a day" is the household's calendar day. */
+  time_zone?: string
   secure?: boolean
   support?: EssaySupportLevel
 }

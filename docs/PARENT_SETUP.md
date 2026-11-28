@@ -1322,8 +1322,8 @@ own (narration) stays in the ordinary lessons.
 
 When your child marks a piece done, Bede reads it and suggests how it went: what
 they did in the beginning, middle and end (or the claim, test and reply), each
-beside a phrase of their own words; a 1 to 5 note on each part of writing, where
-3 is what this stage expects; whether it looks done well; and how much help to
+beside a phrase of their own words; a word for each part of writing (Not yet,
+Developing or Secure, where Secure is what this stage expects); whether it looks done well; and how much help to
 give next time. **Nothing is added to your child's progress until you accept
 it.** You can change any part first, or reject it, and a reading that waits is
 never approved for you. Your child never sees any of it.

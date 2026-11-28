@@ -21,6 +21,12 @@ def load() -> dict:
     return json.loads(REFERENCE_PATH.read_text())
 
 
+def _order(word: str) -> int:
+    # Ratings are words; their order is not_yet < developing < secure.
+    from services.essay_studio import RATING_WORDS
+    return RATING_WORDS.index(word) if word in RATING_WORDS else -1
+
+
 def check(proposals: dict[str, dict], reference: dict | None = None) -> dict:
     """`proposals` maps a piece id to a cleaned proposal (`ratings`, `secure`).
     Returns `{passed, failed, missing}`: each relation or secure expectation
@@ -33,7 +39,7 @@ def check(proposals: dict[str, dict], reference: dict | None = None) -> dict:
         a, b = proposals.get(hi), proposals.get(lo)
         if a is None or b is None or d not in a.get("ratings", {}) or d not in b.get("ratings", {}):
             missing.append(label)
-        elif a["ratings"][d] > b["ratings"][d]:
+        elif _order(a["ratings"][d]) > _order(b["ratings"][d]):
             passed.append(label)
         else:
             failed.append(label)

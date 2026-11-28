@@ -407,6 +407,21 @@ def starting_ideas(exercise: str, support: str, locale: str = "en") -> list[str]
 # it never approves itself and never expires into approval. Only the domain
 # ratings of an accepted or edited proposal reach mastery.
 
+#: Ratings are words, never numbers, wherever a person sees them (owner
+#: decision 21): in the reading, the decision, the export and the screen.
+RATING_WORDS = ("not_yet", "developing", "secure")
+#: The only place a rating becomes a number: the existing composition update
+#: takes 1-5 (observed = (r - 1) / 4). "Secure" means the stage's expectation
+#: is met. Product default, owner ruling pending.
+RATING_SCORE = {"not_yet": 2, "developing": 3, "secure": 4}
+
+
+def rating_scores(ratings: dict) -> dict:
+    """Words to the numbers the existing mastery update reads. Called only on
+    the way into that update; never stored or shown."""
+    return {d: RATING_SCORE[w] for d, w in ratings.items() if w in RATING_SCORE}
+
+
 NARRATIVE_PARTS = ("beginning", "middle", "end")
 ARGUMENT_PARTS = ("claim", "test", "reply")
 
@@ -444,13 +459,15 @@ def proposal_system_prompt(exercise: str, band: str) -> str:
         "You read a student's finished piece of writing for their parent. You do not write to the student.\n"
         f"Read it in its natural parts: {parts}. For each part, note in one sentence what the student did, and "
         "copy a short phrase of their own words that shows it, exactly as they wrote it.\n"
-        f"Then rate each of these domains from 1 to 5: {domains}. 3 means what this stage of learning expects; "
-        "it is not a grade and is never shown to the student.\n"
+        f"Then rate each of these domains in words: {domains}. Use \"secure\" when the piece meets what this "
+        "stage of learning expects, \"developing\" when it is on the way, and \"not_yet\" when it is not there "
+        "yet. It is not a grade, and it is never shown to the student.\n"
         f"Say whether the piece looks secure: the student {_SECURE_CONDITION[band]}.\n"
         "Suggest a support level: modeled, guided or independent.\n"
         "Never invent words the student did not write. Never judge the piece against a source text.\n"
         'Reply with JSON only: {"parts": [{"part": one of the parts, "quote": the student\'s exact words, '
-        '"observation": one sentence}], "ratings": {domain: 1-5}, "secure": true or false, '
+        '"observation": one sentence}], "ratings": {domain: "not_yet" | "developing" | "secure"}, '
+        '"secure": true or false, '
         '"support": "modeled" | "guided" | "independent"}'
     )
 
@@ -489,7 +506,7 @@ def clean_proposal(data: dict, *, draft: dict, band: str) -> dict:
     ratings = {}
     for d in domains:
         v = raw.get(d)
-        if isinstance(v, bool) or not isinstance(v, int) or not 1 <= v <= 5:
+        if v not in RATING_WORDS:
             raise ProposalUnusable(f"rating {d}")
         ratings[d] = v
     if not isinstance(data.get("secure"), bool) or data.get("support") not in SUPPORT_LEVELS or not parts:
@@ -513,6 +530,7 @@ def argument_weight(evidence_count: int, threshold: int = ARGUMENT_CALIBRATION_T
 
 
 def blend_argument(vector: dict, ratings: dict, evidence_count: int) -> dict:
+    """`ratings` are the 1-5 numbers from `rating_scores`."""
     out = dict(vector)
     w = argument_weight(evidence_count)
     for d in ARGUMENT_DOMAINS:

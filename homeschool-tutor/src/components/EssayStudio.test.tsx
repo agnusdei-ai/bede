@@ -106,7 +106,7 @@ describe('autosave', () => {
     await open()
     fireEvent.change(screen.getByLabelText('Your essay'), { target: { value: 'Hello, kept safe' } })
     await tick(AUTOSAVE_DELAY_MS + 50)
-    expect(status()).toBe('Not saved — will retry')
+    expect(status()).toBe(en.essayStudio.saveFailed)
     expect((screen.getByLabelText('Your essay') as HTMLTextAreaElement).value).toBe('Hello, kept safe')
     expect(JSON.parse(sessionStorage.getItem(safetyCopyKey('Ada', 'd1'))!).fields.text).toBe('Hello, kept safe')
     fail = false
@@ -151,7 +151,7 @@ describe('coaching', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Ask Bede' }))
     expect(await screen.findByText('Your reply answers the other side directly.')).toBeTruthy()
     expect(screen.getByText('What would a friend of Caesar say first?')).toBeTruthy()
-    expect(screen.getByTestId('essay-formative').textContent).toBe('Practice, not a grade.')
+    expect(screen.getByTestId('essay-formative').textContent).toBe(en.essayStudio.formative)
     expect((screen.getByLabelText('Your essay') as HTMLTextAreaElement).value).toBe('Hello')
     for (const box of screen.getAllByRole('textbox')) {
       expect((box as HTMLInputElement).value).not.toContain('Caesar')
@@ -218,7 +218,7 @@ describe('the workspace', () => {
   it('keeps the model in its own labelled panel and shows the reflect questions', async () => {
     await open()
     const model = screen.getByTestId('essay-model-panel')
-    expect(within(model).getByRole('heading').textContent).toBe('Read in your book')
+    expect(within(model).getByRole('heading').textContent).toBe(en.essayStudio.modelHeading)
     expect(model.contains(screen.getByLabelText('Your essay'))).toBe(false)
     expect(screen.getByTestId('essay-reflect-questions').textContent).toContain('Did I state the other side fairly?')
     expect(screen.getByLabelText(en.essayStudio.opposingLabel)).toBeTruthy()
@@ -242,7 +242,7 @@ describe('the workspace', () => {
     expect((screen.getByLabelText('Your essay') as HTMLTextAreaElement).readOnly).toBe(true)
     for (const box of screen.getAllByRole('textbox')) expect((box as HTMLInputElement).readOnly).toBe(true)
     expect(screen.queryByRole('button', { name: 'Ask Bede' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Mark complete' })).toBeNull()
+    expect(screen.queryByRole('button', { name: en.essayStudio.markComplete })).toBeNull()
   })
 
   it('Finish for today saves and then closes', async () => {

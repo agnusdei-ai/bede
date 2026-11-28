@@ -87,8 +87,19 @@ examine and revise, and **Check it** is reflect.
   source and the other side fairly; did I invent anything). Written by the app,
   not by a model.
 
-**Finish for today** saves and closes. **Mark complete** finishes the essay.
+**Finish for today** saves and closes. **I'm finished** completes the essay.
 Neither grades anything.
+
+## Wording
+
+Everything a student or parent reads is written the way a teacher would say it
+across a desk: short, plain sentences that say what happened and what to do
+next. The copy avoids dashes, "this, not that" contrasts and lists of three,
+which read as machine-written. Criterion names are things a student would say
+("The order of your ideas", "Your reader"). Bede's coaching prompt asks for the
+same voice in its notes and questions. The one line kept as written is the
+promise, "Your ideas. Your words. Bede helps you make them stronger.", which
+the owner chose.
 
 ## Coaching
 

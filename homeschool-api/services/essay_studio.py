@@ -66,31 +66,31 @@ _EXERCISE_LABELS = {
 #: (id, tier, English, Spanish). The first five are the composition
 #: dimensions in services/diagnostic/composition.py, reused by name only.
 CRITERIA: tuple[tuple[str, str, str, str], ...] = (
-    ("sequence", "form", "Logical order", "Orden lógico"),
-    ("language_quality", "form", "Own words and voice", "Palabras y voz propias"),
-    ("completeness", "reasoning", "Covers the main ideas", "Cubre las ideas principales"),
-    ("detail", "reasoning", "Evidence and detail", "Evidencia y detalle"),
-    ("synthesis", "reasoning", "Connects to what you know", "Conecta con lo que sabes"),
-    ("position", "reasoning", "Clear position", "Postura clara"),
-    ("opposing_view", "reasoning", "Fair opposing view", "Postura contraria justa"),
-    ("audience", "audience", "Audience and persuasion", "Público y persuasión"),
+    ("sequence", "form", "The order of your ideas", "El orden de tus ideas"),
+    ("language_quality", "form", "Your own voice", "Tu propia voz"),
+    ("completeness", "reasoning", "The main ideas", "Las ideas principales"),
+    ("detail", "reasoning", "Evidence", "La evidencia"),
+    ("synthesis", "reasoning", "Tying it together", "Cómo se une todo"),
+    ("position", "reasoning", "What you're arguing", "Lo que defiendes"),
+    ("opposing_view", "reasoning", "The other side", "La otra postura"),
+    ("audience", "audience", "Your reader", "Tu lector"),
 )
 _DIALECTIC_ONLY = frozenset({"position", "opposing_view"})
 _AUDIENCE_STAGES = frozenset({"examine", "revise"})
 
 _REFLECT = {
     "en": (
-        "Did you describe your source fairly, in a way its author would recognize?",
-        "Is every fact and quotation in your essay really from your source, word for word where you quoted it?",
+        "If the author of your source read your essay, would they say you described their work fairly?",
+        "Did every fact and quotation come from your source, and is each quotation copied exactly?",
     ),
     "es": (
-        "¿Describiste tu fuente con justicia, de un modo que su autor reconocería?",
-        "¿Cada dato y cita de tu ensayo viene de verdad de tu fuente, palabra por palabra donde citaste?",
+        "Si el autor de tu fuente leyera tu ensayo, ¿diría que describiste bien su obra?",
+        "¿Cada dato y cada cita vienen de tu fuente, y copiaste cada cita tal como está?",
     ),
 }
 _REFLECT_DIALECTIC = {
-    "en": "Did you state the other side as its best defenders would, before you answered it?",
-    "es": "¿Presentaste la otra postura como la defenderían sus mejores defensores, antes de responderla?",
+    "en": "Would someone on the other side agree that you put their case fairly before you answered it?",
+    "es": "¿Alguien de la otra postura diría que presentaste bien sus razones antes de responderlas?",
 }
 
 
@@ -229,6 +229,9 @@ Rules you must follow:
   Allowed criteria by tier — {by_tier}.
 - Do not impose one template on every essay. Work with how this student is building theirs.
 {dialectic}{support_line}- The note is at most two short sentences. The question is one question.
+- Sound like a thoughtful teacher talking to one student across a desk: plain, warm, specific
+  to what they wrote. Point at their actual words. No dashes, no "this, not that" contrasts,
+  no lists of three, no stock praise ("Great job!", "This is a strong start").
 - {language}
 
 Reply with ONLY a JSON object:

@@ -55,9 +55,18 @@ The full fourteen-exercise sequence is deferred.
 
 ## The writing flow
 
-Understand the task, model, position, plan, draft, examine, revise, reflect.
-The student can move between stages freely; none is forced. A draft resumes at
-its saved stage.
+The student sees **three plain steps**, one at a time: **1 Get ready**,
+**2 Write**, **3 Check it**. They can move between them freely; none is forced,
+and a draft reopens at the step it was left on. The question is shown once, at
+the top, on every step. The interface uses no technical vocabulary: no stage
+names, no word-count dashboard, no tier labels, and each exercise is offered in
+plain words with its classical name in brackets ("Show why a claim is wrong
+(refutation)").
+
+Underneath, the server still records the finer stages (task, model, position,
+plan, draft, examine, revise, reflect), so the API and stored drafts are
+unchanged: **Get ready** covers task through plan, **Write** covers draft,
+examine and revise, and **Check it** is reflect.
 
 - **Task.** The question or topic (from Bede's invitation, or the student's own).
 - **Model.** The student reads a passage from their assigned book that does what
@@ -71,7 +80,9 @@ its saved stage.
   other side for them.
 - **Plan.** Up to six points, in the student's words.
 - **Draft.** One paragraph at a time. Saving is automatic.
-- **Examine and revise.** "Ask Bede" returns one focused note and one question.
+- **Examine and revise.** "Ask Bede" returns one focused note and one question,
+  shown beside the draft (or behind a Draft / Bede switch on a small screen).
+  The question is shown once; there is no separate "next step" repeating it.
 - **Reflect.** A fixed question about honesty and fairness (did I represent the
   source and the other side fairly; did I invent anything). Written by the app,
   not by a model.

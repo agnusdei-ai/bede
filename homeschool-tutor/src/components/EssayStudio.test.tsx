@@ -151,7 +151,7 @@ describe('coaching', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Ask Bede' }))
     expect(await screen.findByText('Your reply answers the other side directly.')).toBeTruthy()
     expect(screen.getByText('What would a friend of Caesar say first?')).toBeTruthy()
-    expect(screen.getByTestId('essay-formative').textContent).toBe('Formative feedback — not a grade')
+    expect(screen.getByTestId('essay-formative').textContent).toBe('Practice, not a grade.')
     expect((screen.getByLabelText('Your essay') as HTMLTextAreaElement).value).toBe('Hello')
     for (const box of screen.getAllByRole('textbox')) {
       expect((box as HTMLInputElement).value).not.toContain('Caesar')
@@ -183,7 +183,7 @@ describe('the small-screen switch', () => {
     await open()
     const group = screen.getByRole('group', { name: 'Show' })
     const draftBtn = within(group).getByRole('button', { name: 'Draft' })
-    const coachBtn = within(group).getByRole('button', { name: 'Coaching' })
+    const coachBtn = within(group).getByRole('button', { name: 'Bede' })
     expect(draftBtn.getAttribute('aria-pressed')).toBe('true')
     expect(coachBtn.getAttribute('aria-pressed')).toBe('false')
     expect(document.getElementById(coachBtn.getAttribute('aria-controls')!)).toBe(screen.getByTestId('essay-coaching-panel'))
@@ -203,10 +203,22 @@ describe('the small-screen switch', () => {
 })
 
 describe('the workspace', () => {
+  it('shows the question once and three plain steps, with no stage jargon', async () => {
+    await open()
+    const dialog = screen.getByRole('dialog')
+    const text = dialog.textContent ?? ''
+    expect(text.split('Was Brutus right').length - 1).toBe(1)
+    const steps = within(screen.getByRole('navigation', { name: en.essayStudio.partsLabel })).getAllByRole('button')
+    expect(steps.map((b) => b.textContent)).toEqual(['1Get ready', '2Write', '3Check it'])
+    // A draft at the "draft" stage opens on Write.
+    expect(steps[1].getAttribute('aria-current')).toBe('step')
+    for (const jargon of ['Examine', 'Revise', 'Tier', 'Form', 'Next step']) expect(text).not.toContain(jargon)
+  })
+
   it('keeps the model in its own labelled panel and shows the reflect questions', async () => {
     await open()
     const model = screen.getByTestId('essay-model-panel')
-    expect(within(model).getByRole('heading').textContent).toBe('Model — from your book')
+    expect(within(model).getByRole('heading').textContent).toBe('Read in your book')
     expect(model.contains(screen.getByLabelText('Your essay'))).toBe(false)
     expect(screen.getByTestId('essay-reflect-questions').textContent).toContain('Did I state the other side fairly?')
     expect(screen.getByLabelText(en.essayStudio.opposingLabel)).toBeTruthy()

@@ -35,7 +35,7 @@ export default function EssayStudioCardActions({
   const { t } = useTranslation()
   const ids = useId()
   const [status, setStatus] = useState<EssayStudioStatus | null>(null)
-  const [exercise, setExercise] = useState<EssayExercise | ''>('')
+  const [picked, setPicked] = useState<EssayExercise | ''>('')
   const [confirmingReplace, setConfirmingReplace] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -49,14 +49,11 @@ export default function EssayStudioCardActions({
   }, [token, studentName, subject, refreshKey])
 
   const exercises = status?.exercises ?? []
-  useEffect(() => {
-    if (!exercises.length) return
-    setExercise((cur) => {
-      if (cur && exercises.some((e) => e.id === cur)) return cur
-      const suggested = exercises.find((e) => e.id === suggestedExercise)
-      return (suggested ?? exercises[0]).id
-    })
-  }, [exercises, suggestedExercise])
+  // Derived during render, so the buttons never show before a choice exists
+  // (an effect would leave one frame where a tap does nothing).
+  const fallback = (exercises.find((e) => e.id === suggestedExercise) ?? exercises[0])?.id ?? ''
+  const exercise: EssayExercise | '' = picked && exercises.some((e) => e.id === picked) ? picked : fallback
+  const setExercise = setPicked
 
   if (!status?.available) return null
 

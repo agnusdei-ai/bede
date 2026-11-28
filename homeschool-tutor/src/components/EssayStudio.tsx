@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { ChangeEvent, ClipboardEvent, ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Loader2, Plus, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Loader2, Plus, X } from 'lucide-react'
 
 import { ParentalConsentRequiredError } from '../services/api'
 import {
@@ -70,13 +70,14 @@ function countWords(text: string): number {
 
 type SaveState = 'idle' | 'saving' | 'saved' | 'error'
 type View = 'draft' | 'coaching'
-/** The steps shown in the stage line. "opposing" is a section, not a stored
- *  stage: working there records the stage as "position". */
-type Step = EssayStage | 'opposing'
-
-const STEP_STAGE: Record<Step, EssayStage> = {
-  task: 'task', model: 'model', position: 'position', opposing: 'position', plan: 'plan',
-  draft: 'draft', examine: 'examine', revise: 'revise', reflect: 'reflect',
+/** Three plain steps. Each covers several stored stages, so the server's
+ *  stage list (docs/ESSAY_STUDIO.md) stays as it is. */
+export type Part = 'ready' | 'write' | 'check'
+const PARTS: Part[] = ['ready', 'write', 'check']
+export function partOf(stage: EssayStage): Part {
+  if (stage === 'draft' || stage === 'examine' || stage === 'revise') return 'write'
+  if (stage === 'reflect') return 'check'
+  return 'ready'
 }
 
 /**
@@ -480,21 +481,16 @@ export default function EssayStudio({
       : saveState === 'error' ? t('essayStudio.saveFailed') : ''
 
   const usesOpposing = draft?.uses_opposing_view ?? false
-  const steps: Step[] = ['task', 'model', 'position', ...(usesOpposing ? ['opposing' as Step] : []), 'plan', 'draft', 'examine', 'revise', 'reflect']
-  const stepOrder = (s: EssayStage) => steps.indexOf(s)
-  const onStep = (s: Step) => {
-    goToStage(STEP_STAGE[s])
-    if (s === 'examine') showView('coaching')
-    else if (view === 'coaching') showView('draft')
-    const target = document.getElementById(`${ids}-section-${s === 'examine' ? 'coaching' : s === 'revise' ? 'draft' : s}`)
-    target?.scrollIntoView?.({ block: 'start' })
+  const part = partOf(stage)
+  const goToPart = (p: Part) => {
+    if (view === 'coaching') showView('draft')
+    goToStage(p === 'ready' ? 'task' : p === 'write' ? (draft?.coaching ? 'revise' : 'draft') : 'reflect')
+    scrollRef.current?.scrollTo?.({ top: 0 })
   }
-  const current = (s: Step) => !finished && s !== 'opposing' && stage === s
-  const section = (s: Step) => `rounded-lg border bg-white p-3 ${
-    !finished && STEP_STAGE[s] === stage ? 'border-navy-400 ring-2 ring-navy-200' : 'border-sage-200'
-  }`
   const textClass = 'text-base leading-[var(--bede-line-height,1.625)]'
   const inputClass = `mt-1 w-full rounded-lg border border-sage-300 bg-white px-3 py-2 focus:outline-none focus:ring-2 focus:ring-sage-400 read-only:bg-gray-50 ${textClass}`
+  const card = 'rounded-lg border border-sage-200 bg-white p-4'
+  const navButton = 'inline-flex min-h-[44px] items-center gap-1 rounded-lg px-4 py-2 text-sm font-medium'
   const planInputs = Math.max(1, fields.plan.length)
   const coaching = draft?.coaching ?? null
 
@@ -508,7 +504,7 @@ export default function EssayStudio({
       <header className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-sage-200 bg-white py-2 pl-3 pr-16 sm:pl-4 short:py-1">
         <div className="order-1 min-w-0 flex-1">
           <h2 className="truncate text-base font-semibold text-navy-700">{t('essayStudio.title')}</h2>
-          <p className="truncate text-xs text-gray-600">{t('essayStudio.promise')}</p>
+          <p className="text-xs text-gray-600">{t('essayStudio.promise')}</p>
         </div>
         <button
           type="button" onClick={onClose} aria-label={t('routine.back')} title={t('routine.back')}
@@ -516,26 +512,22 @@ export default function EssayStudio({
         >
           <X size={20} />
         </button>
-        {loadState === 'ready' && (
-          <nav className="order-3 w-full overflow-x-auto" aria-label={t('essayStudio.stagesLabel')}>
-            <ol className="flex w-max items-center gap-1.5 pb-0.5">
-              {steps.map((s) => {
-                const now = current(s)
-                const past = finished || (s !== 'opposing' && stepOrder(s) < stepOrder(stage))
-                return (
-                  <li key={s}>
-                    <button
-                      type="button" onClick={() => onStep(s)} disabled={finished}
-                      aria-current={now ? 'step' : undefined}
-                      className={`min-h-[44px] whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium ${
-                        now ? 'bg-navy-700 text-white' : past ? 'bg-sage-100 text-sage-800' : 'bg-gray-100 text-gray-600'
-                      }`}
-                    >
-                      {t(`essayStudio.stage.${s}`)}
-                    </button>
-                  </li>
-                )
-              })}
+        {loadState === 'ready' && !finished && (
+          <nav className="order-3 w-full" aria-label={t('essayStudio.partsLabel')}>
+            <ol className="grid grid-cols-3 gap-1.5">
+              {PARTS.map((p, i) => (
+                <li key={p}>
+                  <button
+                    type="button" onClick={() => goToPart(p)}
+                    aria-current={part === p ? 'step' : undefined}
+                    className={`min-h-[44px] w-full rounded-lg px-2 py-1 text-sm font-medium ${
+                      part === p ? 'bg-navy-700 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                    }`}
+                  >
+                    <span className="mr-1 opacity-70">{i + 1}</span>{t(`essayStudio.part.${p}`)}
+                  </button>
+                </li>
+              ))}
             </ol>
           </nav>
         )}
@@ -562,7 +554,7 @@ export default function EssayStudio({
       {loadState === 'ready' && draft && (
         <>
           <div ref={scrollRef} className="flex-1 overflow-y-auto overflow-x-hidden short:flex-none short:overflow-visible">
-            <div className="mx-auto w-full max-w-6xl px-4 py-4 short:py-2">
+            <div className={`mx-auto w-full px-4 py-4 short:py-2 ${part === 'write' && !finished ? 'max-w-6xl' : 'max-w-2xl'}`}>
               {draft.persistence === 'session' && (
                 <p className="mb-3 rounded-lg border border-navy-200 bg-navy-50 px-3 py-2 text-sm text-gray-800" data-testid="essay-session-only">
                   {t('essayStudio.sessionOnly')}
@@ -589,171 +581,196 @@ export default function EssayStudio({
                 <p className="mb-3 rounded-lg border border-sage-300 bg-sage-50 px-3 py-2 text-sm text-gray-800">{t('essayStudio.completed')}</p>
               )}
 
-              {/* Below lg one panel shows at a time. Both stay mounted. */}
-              <div role="group" aria-label={t('essayStudio.viewLabel')} className="mb-3 flex gap-2 lg:hidden" data-testid="essay-view-switch">
-                {(['draft', 'coaching'] as View[]).map((v) => (
-                  <button
-                    key={v} type="button"
-                    aria-pressed={view === v}
-                    aria-controls={v === 'draft' ? draftPanelId : coachingPanelId}
-                    onClick={() => showView(v)}
-                    className={`min-h-[44px] flex-1 rounded-lg px-3 py-2 text-sm font-medium ${
-                      view === v ? 'bg-navy-700 text-white' : 'border border-sage-300 bg-white text-navy-700 hover:bg-sage-50'
-                    }`}
-                  >
-                    {t(v === 'draft' ? 'essayStudio.viewDraft' : 'essayStudio.viewCoaching')}
-                    {v === 'coaching' && unreadCoaching && (
-                      <span className="ml-2 rounded-full bg-amber-300 px-2 py-0.5 text-xs text-navy-800">{t('essayStudio.newCoaching')}</span>
-                    )}
-                  </button>
-                ))}
-              </div>
-              {unreadCoaching && view === 'draft' && (
-                <button
-                  type="button" onClick={() => showView('coaching')}
-                  className="mb-3 min-h-[44px] rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-medium text-navy-700 lg:hidden"
-                >
-                  {t('essayStudio.readCoaching')}
-                </button>
-              )}
+              {/* The question, once. */}
+              <section aria-labelledby={`${ids}-q`} className="mb-3 rounded-lg border-l-[3px] border-navy-400 bg-white px-4 py-3">
+                <h3 id={`${ids}-q`} className="text-xs font-semibold uppercase tracking-wide text-gray-600">{t('essayStudio.taskHeading')}</h3>
+                <p className={`text-gray-900 ${textClass}`} data-testid="essay-question">{draft.prompt || t('essayStudio.taskNone')}</p>
+              </section>
 
-              <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-6">
-                <div id={draftPanelId} className={`${view === 'draft' ? '' : 'hidden'} min-w-0 space-y-3 lg:block`} data-testid="essay-draft-panel">
-                  <Section id={`${ids}-section-task`} title={t('essayStudio.taskHeading')} className={section('task')}>
-                    <p className="text-xs font-medium text-gray-600">{draft.title}</p>
-                    <p className={`text-gray-800 ${textClass}`}>{draft.prompt || t('essayStudio.taskNone')}</p>
-                  </Section>
+              {/* Step 1: get ready. Hidden, not unmounted, on the other steps. */}
+              <div className={part === 'ready' && !finished ? 'space-y-3' : 'hidden'} data-testid="essay-part-ready">
+                {/* The model is the student's own book: a separate, labelled
+                    panel holding their notes about it, never model text in
+                    the draft. */}
+                <Section id={`${ids}-section-model`} title={t('essayStudio.modelHeading')} className={`${card} border-dashed bg-parchment-100`} testId="essay-model-panel">
+                  <p className={`mb-2 text-gray-700 ${textClass}`}>{t('essayStudio.modelIntro')}</p>
+                  <label htmlFor={`${ids}-model-source`} className="block text-sm font-medium text-gray-700">{t('essayStudio.modelSource')}</label>
+                  <input
+                    id={`${ids}-model-source`} type="text" value={fields.model_source} readOnly={finished}
+                    maxLength={SHORT_FIELD_MAX_CHARS} placeholder={t('essayStudio.modelSourcePlaceholder')}
+                    onChange={onText('model_source')} onPaste={onPaste} onFocus={() => goToStage('model')}
+                    className={`${inputClass} min-h-[44px]`}
+                  />
+                  <label htmlFor={`${ids}-model-obs`} className="mt-3 block text-sm font-medium text-gray-700">{t('essayStudio.modelObservation')}</label>
+                  <textarea
+                    id={`${ids}-model-obs`} value={fields.model_observation} readOnly={finished} rows={2}
+                    maxLength={LONG_FIELD_MAX_CHARS}
+                    onChange={onText('model_observation')} onPaste={onPaste} onFocus={() => goToStage('model')}
+                    className={inputClass}
+                  />
+                </Section>
 
-                  {/* The model is the student's own book: a separate, labelled
-                      panel holding their notes about it, never model text in
-                      the draft. */}
-                  <Section id={`${ids}-section-model`} title={t('essayStudio.modelHeading')} className={`${section('model')} border-dashed bg-parchment-100`} testId="essay-model-panel">
-                    <p className="mb-2 text-sm text-gray-700">{t('essayStudio.modelIntro')}</p>
-                    <label htmlFor={`${ids}-model-source`} className="block text-sm font-medium text-gray-700">{t('essayStudio.modelSource')}</label>
-                    <input
-                      id={`${ids}-model-source`} type="text" value={fields.model_source} readOnly={finished}
-                      maxLength={SHORT_FIELD_MAX_CHARS} placeholder={t('essayStudio.modelSourcePlaceholder')}
-                      onChange={onText('model_source')} onPaste={onPaste} onFocus={() => goToStage('model')}
-                      className={`${inputClass} min-h-[44px]`}
-                    />
-                    <label htmlFor={`${ids}-model-obs`} className="mt-2 block text-sm font-medium text-gray-700">{t('essayStudio.modelObservation')}</label>
+                <Section id={`${ids}-section-position`} title={t('essayStudio.positionHeading')} className={card}>
+                  <label htmlFor={`${ids}-position`} className="block text-sm text-gray-600">{t('essayStudio.positionLabel')}</label>
+                  <textarea
+                    id={`${ids}-position`} value={fields.position} readOnly={finished} rows={2}
+                    maxLength={LONG_FIELD_MAX_CHARS}
+                    onChange={onText('position')} onPaste={onPaste} onFocus={() => goToStage('position')}
+                    className={inputClass}
+                  />
+                </Section>
+
+                {usesOpposing && (
+                  <Section id={`${ids}-section-opposing`} title={t('essayStudio.opposingHeading')} className={card}>
+                    <label htmlFor={`${ids}-opposing`} className="block text-sm text-gray-600">{t('essayStudio.opposingLabel')}</label>
                     <textarea
-                      id={`${ids}-model-obs`} value={fields.model_observation} readOnly={finished} rows={2}
+                      id={`${ids}-opposing`} value={fields.opposing_view} readOnly={finished} rows={2}
                       maxLength={LONG_FIELD_MAX_CHARS}
-                      onChange={onText('model_observation')} onPaste={onPaste} onFocus={() => goToStage('model')}
+                      onChange={onText('opposing_view')} onPaste={onPaste} onFocus={() => goToStage('position')}
                       className={inputClass}
                     />
                   </Section>
+                )}
 
-                  <div className={`grid gap-3 ${usesOpposing ? 'md:grid-cols-2' : ''}`}>
-                    <Section id={`${ids}-section-position`} title={t('essayStudio.positionHeading')} className={section('position')}>
-                      <label htmlFor={`${ids}-position`} className="block text-sm font-medium text-gray-700">{t('essayStudio.positionLabel')}</label>
-                      <textarea
-                        id={`${ids}-position`} value={fields.position} readOnly={finished} rows={2}
-                        maxLength={LONG_FIELD_MAX_CHARS}
-                        onChange={onText('position')} onPaste={onPaste} onFocus={() => goToStage('position')}
-                        className={inputClass}
-                      />
-                    </Section>
-                    {usesOpposing && (
-                      <Section id={`${ids}-section-opposing`} title={t('essayStudio.opposingHeading')} className="rounded-lg border border-sage-200 bg-white p-3">
-                        <label htmlFor={`${ids}-opposing`} className="block text-sm font-medium text-gray-700">{t('essayStudio.opposingLabel')}</label>
-                        <textarea
-                          id={`${ids}-opposing`} value={fields.opposing_view} readOnly={finished} rows={2}
-                          maxLength={LONG_FIELD_MAX_CHARS}
-                          onChange={onText('opposing_view')} onPaste={onPaste} onFocus={() => goToStage('position')}
-                          className={inputClass}
-                        />
-                      </Section>
-                    )}
-                  </div>
-
-                  <Section id={`${ids}-section-plan`} title={t('essayStudio.planHeading')} className={section('plan')}>
-                    <ol className="space-y-2">
-                      {Array.from({ length: planInputs }, (_, i) => (
-                        <li key={i}>
-                          <label className="block text-sm font-medium text-gray-700" htmlFor={`${ids}-point-${i}`}>{t('essayStudio.planPoint', { n: i + 1 })}</label>
+                <Section id={`${ids}-section-plan`} title={t('essayStudio.planHeading')} className={card}>
+                  <ol className="space-y-2">
+                    {Array.from({ length: planInputs }, (_, i) => (
+                      <li key={i}>
+                        <label className="sr-only" htmlFor={`${ids}-point-${i}`}>{t('essayStudio.planPoint', { n: i + 1 })}</label>
+                        <div className="flex items-center gap-2">
+                          <span aria-hidden="true" className="w-5 text-right text-sm text-gray-500">{i + 1}.</span>
                           <input
                             id={`${ids}-point-${i}`} type="text" value={fields.plan[i] ?? ''} readOnly={finished}
                             maxLength={SHORT_FIELD_MAX_CHARS}
                             onChange={onPoint(i)} onPaste={onPaste} onFocus={() => goToStage('plan')}
-                            className={`${inputClass} min-h-[44px]`}
+                            className={`${inputClass} mt-0 min-h-[44px]`}
                           />
-                        </li>
-                      ))}
-                    </ol>
-                    {!finished && planInputs < ESSAY_MAX_PLAN_POINTS && (
-                      <button type="button" onClick={addPoint} className="mt-2 inline-flex min-h-[44px] items-center gap-1 rounded-lg px-3 py-2 text-sm font-medium text-sage-700 hover:bg-sage-50">
-                        <Plus size={16} /> {t('essayStudio.addPoint')}
-                      </button>
-                    )}
-                  </Section>
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
+                  {!finished && planInputs < ESSAY_MAX_PLAN_POINTS && (
+                    <button type="button" onClick={addPoint} className="mt-2 inline-flex min-h-[44px] items-center gap-1 rounded-lg px-3 py-2 text-sm font-medium text-sage-700 hover:bg-sage-50">
+                      <Plus size={16} /> {t('essayStudio.addPoint')}
+                    </button>
+                  )}
+                </Section>
 
-                  <section id={`${ids}-section-draft`} className={`${section('draft')} ${stage === 'revise' && !finished ? 'border-navy-400 ring-2 ring-navy-200' : ''}`}>
-                    <div className="mb-1 flex items-baseline justify-between gap-2">
-                      <label htmlFor={`${ids}-text`} className="text-sm font-semibold text-navy-700">{t('essayStudio.draftLabel')}</label>
-                      <span className="text-xs text-gray-600">{t('essayStudio.wordCount', { count: countWords(fields.text) })}</span>
-                    </div>
-                    <textarea
-                      ref={textareaRef}
-                      id={`${ids}-text`} value={fields.text} readOnly={finished}
-                      maxLength={ESSAY_MAX_CHARS}
-                      onChange={onText('text')} onPaste={onPaste} onFocus={onDraftFocus}
-                      placeholder={t('essayStudio.draftPlaceholder')}
-                      rows={12}
-                      className={`block min-h-[12rem] w-full resize-y rounded-lg border border-sage-300 bg-white px-3 py-2 focus:outline-none focus:ring-2 focus:ring-sage-400 read-only:bg-gray-50 short:min-h-[8rem] ${textClass}`}
-                    />
-                  </section>
-
-                  <Section id={`${ids}-section-reflect`} title={t('essayStudio.reflectHeading')} className={section('reflect')}>
-                    {draft.reflect_questions?.length > 0 && (
-                      <ul className="mb-2 list-disc space-y-1 pl-5" data-testid="essay-reflect-questions">
-                        {draft.reflect_questions.map((q) => <li key={q} className={`text-gray-800 ${textClass}`}>{q}</li>)}
-                      </ul>
-                    )}
-                    <label htmlFor={`${ids}-reflection`} className="block text-sm font-medium text-gray-700">{t('essayStudio.reflectLabel')}</label>
-                    <textarea
-                      id={`${ids}-reflection`} value={fields.reflection} readOnly={finished} rows={3}
-                      maxLength={LONG_FIELD_MAX_CHARS}
-                      onChange={onText('reflection')} onPaste={onPaste} onFocus={() => goToStage('reflect')}
-                      className={inputClass}
-                    />
-                  </Section>
+                <div className="flex justify-end">
+                  <button type="button" onClick={() => goToPart('write')} className={`${navButton} bg-navy-700 text-white hover:bg-navy-600`}>
+                    {t('essayStudio.toWrite')} <ChevronRight size={16} />
+                  </button>
                 </div>
+              </div>
 
-                <div id={coachingPanelId} className={`${view === 'coaching' ? '' : 'hidden'} min-w-0 lg:block`} data-testid="essay-coaching-panel">
-                  <section id={`${ids}-section-coaching`} aria-labelledby={`${ids}-coach-heading`} className={`rounded-lg border bg-white p-3 lg:sticky lg:top-0 ${!finished && stage === 'examine' ? 'border-navy-400 ring-2 ring-navy-200' : 'border-sage-200'}`}>
-                    <h3 id={`${ids}-coach-heading`} className="text-sm font-semibold text-navy-700">{t('essayStudio.coachingHeading')}</h3>
-                    <p className="mb-2 text-xs font-medium text-gray-600" data-testid="essay-formative">{t('essayStudio.formative')}</p>
-                    {safeguardingMessage && (
-                      <p className={`mb-2 rounded-lg bg-parchment-100 px-3 py-2 text-gray-800 ${textClass}`} data-testid="essay-safeguarding">{safeguardingMessage}</p>
-                    )}
-                    {!coaching && !safeguardingMessage && (
-                      <>
-                        <p className={`text-gray-700 ${textClass}`}>{t('essayStudio.coachingEmpty')}</p>
-                        {draft.criteria?.length > 0 && (
-                          <>
-                            <h4 className="mt-3 text-xs font-semibold text-gray-600">{t('essayStudio.lookingAt')}</h4>
-                            <ul className="mt-1 flex flex-wrap gap-1.5">
-                              {draft.criteria.map((c) => <li key={c.id} className="rounded-full bg-sage-50 px-2 py-0.5 text-xs text-sage-800">{c.label}</li>)}
-                            </ul>
-                          </>
-                        )}
-                      </>
-                    )}
-                    {coaching && !safeguardingMessage && (
-                      <CoachingView coaching={coaching} nextStep={draft.next_step} stale={coaching.draft_version < versionRef.current} textClass={textClass} />
-                    )}
-                    {!finished && (
+              {/* Step 2: write, with Bede beside the draft. Always mounted, so
+                  the editor keeps its text, cursor and scroll. */}
+              <div className={part === 'write' || finished ? '' : 'hidden'} data-testid="essay-part-write">
+                {!finished && (
+                  <div role="group" aria-label={t('essayStudio.viewLabel')} className="mb-3 flex gap-2 lg:hidden" data-testid="essay-view-switch">
+                    {(['draft', 'coaching'] as View[]).map((v) => (
                       <button
-                        type="button" onClick={() => void askBede()} disabled={coachBusy || completeBusy}
-                        className="mt-3 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-navy-700 px-4 py-2 text-sm font-medium text-white hover:bg-navy-600 disabled:opacity-60"
+                        key={v} type="button"
+                        aria-pressed={view === v}
+                        aria-controls={v === 'draft' ? draftPanelId : coachingPanelId}
+                        onClick={() => showView(v)}
+                        className={`min-h-[44px] flex-1 rounded-lg px-3 py-2 text-sm font-medium ${
+                          view === v ? 'bg-navy-700 text-white' : 'border border-sage-300 bg-white text-navy-700 hover:bg-sage-50'
+                        }`}
                       >
-                        {coachBusy && <Loader2 size={16} className="motion-safe:animate-spin" />}
-                        {coachBusy ? t('essayStudio.asking') : t('essayStudio.ask')}
+                        {t(v === 'draft' ? 'essayStudio.viewDraft' : 'essayStudio.viewCoaching')}
+                        {v === 'coaching' && unreadCoaching && (
+                          <span className="ml-2 rounded-full bg-amber-300 px-2 py-0.5 text-xs text-navy-800">{t('essayStudio.newCoaching')}</span>
+                        )}
                       </button>
+                    ))}
+                  </div>
+                )}
+                {unreadCoaching && view === 'draft' && (
+                  <button
+                    type="button" onClick={() => showView('coaching')}
+                    className="mb-3 min-h-[44px] rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-medium text-navy-700 lg:hidden"
+                  >
+                    {t('essayStudio.readCoaching')}
+                  </button>
+                )}
+
+                <div className={finished ? '' : 'lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-6'}>
+                  <div id={draftPanelId} className={`${view === 'draft' || finished ? '' : 'hidden'} min-w-0 lg:block`} data-testid="essay-draft-panel">
+                    <section className={card}>
+                      <div className="mb-1 flex items-baseline justify-between gap-2">
+                        <label htmlFor={`${ids}-text`} className="text-sm font-semibold text-navy-700">{t('essayStudio.draftLabel')}</label>
+                        <span className="text-xs text-gray-600">{t('essayStudio.wordCount', { count: countWords(fields.text) })}</span>
+                      </div>
+                      <textarea
+                        ref={textareaRef}
+                        id={`${ids}-text`} value={fields.text} readOnly={finished}
+                        maxLength={ESSAY_MAX_CHARS}
+                        onChange={onText('text')} onPaste={onPaste} onFocus={onDraftFocus}
+                        placeholder={t('essayStudio.draftPlaceholder')}
+                        rows={14}
+                        className={`block min-h-[14rem] w-full resize-y rounded-lg border border-sage-300 bg-white px-3 py-2 focus:outline-none focus:ring-2 focus:ring-sage-400 read-only:bg-gray-50 short:min-h-[8rem] ${textClass}`}
+                      />
+                    </section>
+                    {!finished && (
+                      <div className="mt-3 flex flex-wrap justify-between gap-2">
+                        <button type="button" onClick={() => goToPart('ready')} className={`${navButton} border border-sage-300 bg-white text-navy-700 hover:bg-sage-50`}>
+                          <ChevronLeft size={16} /> {t('essayStudio.backToReady')}
+                        </button>
+                        <button type="button" onClick={() => goToPart('check')} className={`${navButton} bg-navy-700 text-white hover:bg-navy-600`}>
+                          {t('essayStudio.toCheck')} <ChevronRight size={16} />
+                        </button>
+                      </div>
                     )}
-                  </section>
+                  </div>
+
+                  {!finished && (
+                    <div id={coachingPanelId} className={`${view === 'coaching' ? '' : 'hidden'} min-w-0 lg:block`} data-testid="essay-coaching-panel">
+                      <section aria-labelledby={`${ids}-coach-heading`} className={`${card} lg:sticky lg:top-0`}>
+                        <h3 id={`${ids}-coach-heading`} className="text-sm font-semibold text-navy-700">{t('essayStudio.coachingHeading')}</h3>
+                        <p className="mb-2 text-xs text-gray-600" data-testid="essay-formative">{t('essayStudio.formative')}</p>
+                        {safeguardingMessage && (
+                          <p className={`mb-2 rounded-lg bg-parchment-100 px-3 py-2 text-gray-800 ${textClass}`} data-testid="essay-safeguarding">{safeguardingMessage}</p>
+                        )}
+                        {!coaching && !safeguardingMessage && (
+                          <p className={`text-gray-700 ${textClass}`}>{t('essayStudio.coachingEmpty')}</p>
+                        )}
+                        {coaching && !safeguardingMessage && (
+                          <CoachingView coaching={coaching} stale={coaching.draft_version < versionRef.current} textClass={textClass} />
+                        )}
+                        <button
+                          type="button" onClick={() => void askBede()} disabled={coachBusy || completeBusy}
+                          className="mt-3 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-navy-700 px-4 py-2 text-sm font-medium text-white hover:bg-navy-600 disabled:opacity-60"
+                        >
+                          {coachBusy && <Loader2 size={16} className="motion-safe:animate-spin" />}
+                          {coachBusy ? t('essayStudio.asking') : t('essayStudio.ask')}
+                        </button>
+                      </section>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Step 3: check it, with questions the app wrote, not a model. */}
+              <div className={part === 'check' && !finished ? 'space-y-3' : 'hidden'} data-testid="essay-part-check">
+                <Section id={`${ids}-section-reflect`} title={t('essayStudio.reflectHeading')} className={card}>
+                  {draft.reflect_questions?.length > 0 && (
+                    <ul className="mb-3 list-disc space-y-1 pl-5" data-testid="essay-reflect-questions">
+                      {draft.reflect_questions.map((q) => <li key={q} className={`text-gray-800 ${textClass}`}>{q}</li>)}
+                    </ul>
+                  )}
+                  <label htmlFor={`${ids}-reflection`} className="block text-sm font-medium text-gray-700">{t('essayStudio.reflectLabel')}</label>
+                  <textarea
+                    id={`${ids}-reflection`} value={fields.reflection} readOnly={finished} rows={3}
+                    maxLength={LONG_FIELD_MAX_CHARS}
+                    onChange={onText('reflection')} onPaste={onPaste} onFocus={() => goToStage('reflect')}
+                    className={inputClass}
+                  />
+                </Section>
+                <div className="flex justify-start">
+                  <button type="button" onClick={() => goToPart('write')} className={`${navButton} border border-sage-300 bg-white text-navy-700 hover:bg-sage-50`}>
+                    <ChevronLeft size={16} /> {t('essayStudio.backToWrite')}
+                  </button>
                 </div>
               </div>
             </div>
@@ -769,12 +786,14 @@ export default function EssayStudio({
                 >
                   {t('essayStudio.finishToday')}
                 </button>
-                <button
-                  type="button" onClick={() => void markComplete()} disabled={completeBusy || coachBusy}
-                  className="min-h-[44px] rounded-lg bg-sage-600 px-3 py-2 text-sm font-medium text-white hover:bg-sage-700 disabled:opacity-50"
-                >
-                  {completeBusy ? t('essayStudio.completing') : t('essayStudio.markComplete')}
-                </button>
+                {part === 'check' && (
+                  <button
+                    type="button" onClick={() => void markComplete()} disabled={completeBusy || coachBusy}
+                    className="min-h-[44px] rounded-lg bg-sage-600 px-3 py-2 text-sm font-medium text-white hover:bg-sage-700 disabled:opacity-50"
+                  >
+                    {completeBusy ? t('essayStudio.completing') : t('essayStudio.markComplete')}
+                  </button>
+                )}
               </>
             )}
           </footer>
@@ -789,18 +808,17 @@ function Section({ id, title, className, children, testId }: {
 }) {
   return (
     <section id={id} aria-labelledby={`${id}-h`} className={className} data-testid={testId}>
-      <h3 id={`${id}-h`} className="mb-1 text-sm font-semibold text-navy-700">{title}</h3>
+      <h3 id={`${id}-h`} className="mb-1 text-base font-semibold text-navy-700">{title}</h3>
       {children}
     </section>
   )
 }
 
-/** Bede's latest coaching: one criterion, one note, one question, marked as
- *  formative. Read-only: nothing here can be copied into the essay by a
- *  control. Also used by the parent's view on Progress. */
-export function CoachingView({ coaching, nextStep, stale = false, textClass = 'text-sm leading-[var(--bede-line-height,1.625)]' }: {
+/** Bede's latest suggestion: what it is about, one note, one question.
+ *  Read-only: nothing here can be copied into the essay by a control. Also
+ *  used by the parent's view on Progress. */
+export function CoachingView({ coaching, stale = false, textClass = 'text-sm leading-[var(--bede-line-height,1.625)]' }: {
   coaching: EssayCoaching
-  nextStep?: string | null
   stale?: boolean
   textClass?: string
 }) {
@@ -809,26 +827,10 @@ export function CoachingView({ coaching, nextStep, stale = false, textClass = 't
     <div data-testid="essay-coaching">
       {stale && <p className="mb-2 text-xs italic text-gray-600">{t('essayStudio.olderCoaching')}</p>}
       <div className="rounded-lg border-l-[3px] border-amber-400 bg-amber-50/70 px-3 py-2">
-        <p className="text-xs font-semibold text-navy-700">
-          {coaching.label}
-          <span className="font-normal text-gray-600"> · {t(`essayStudio.tier.${coaching.tier}`)}</span>
-        </p>
+        <p className="text-xs font-semibold text-navy-700">{coaching.label}</p>
         <p className={`text-gray-800 ${textClass}`}>{coaching.note}</p>
-        {coaching.question && <p className={`italic text-gray-700 ${textClass}`}>{coaching.question}</p>}
+        {coaching.question && <p className={`mt-1 font-medium text-navy-800 ${textClass}`}>{coaching.question}</p>}
       </div>
-      <p className="mt-2 text-xs text-gray-600">
-        {t('essayStudio.analysis', {
-          words: coaching.analysis.word_count,
-          paragraphs: coaching.analysis.paragraph_count,
-          sentences: coaching.analysis.sentence_count,
-        })}
-      </p>
-      {nextStep && (
-        <div className="mt-3 rounded-lg bg-navy-50/70 px-3 py-2">
-          <p className="text-xs font-semibold text-navy-700">{t('essayStudio.nextStep')}</p>
-          <p className={`text-gray-800 ${textClass}`}>{nextStep}</p>
-        </div>
-      )}
     </div>
   )
 }

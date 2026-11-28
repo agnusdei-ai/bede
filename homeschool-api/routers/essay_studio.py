@@ -39,7 +39,7 @@ from core import consent, student_keys
 from core.audit import AuditEvent, audit_from_request, log_event
 from core.config import settings
 from core.database import EssayDraft, get_db
-from core.deps import require_learner_access, require_parent, require_real_user
+from core.deps import require_family_data_write, require_learner_access, require_parent, require_real_user
 from core.encryption import decrypt_json, encrypt_json, student_aad
 from core.log_redaction import learner_ref
 from models.schemas import SessionConfig, Subject
@@ -264,7 +264,7 @@ class StartRequest(BaseModel):
 async def start(
     student_name: str,
     body: StartRequest,
-    auth: dict = Depends(require_real_user),
+    auth: dict = Depends(require_family_data_write),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
     from services.action_governance import MIN_SECONDS_FOR_LONG_FORM_TASK
@@ -347,7 +347,7 @@ async def save(
     student_name: str,
     draft_id: str,
     body: SaveRequest,
-    auth: dict = Depends(require_real_user),
+    auth: dict = Depends(require_family_data_write),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
     await _learner(auth, student_name, db)
@@ -407,7 +407,7 @@ async def coach(
     draft_id: str,
     body: CoachRequest,
     request: Request,
-    auth: dict = Depends(require_real_user),
+    auth: dict = Depends(require_family_data_write),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
     from services import ai_service, safeguarding_alerts
@@ -466,7 +466,7 @@ async def coach(
 async def complete(
     student_name: str,
     draft_id: str,
-    auth: dict = Depends(require_real_user),
+    auth: dict = Depends(require_family_data_write),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
     await _learner(auth, student_name, db)

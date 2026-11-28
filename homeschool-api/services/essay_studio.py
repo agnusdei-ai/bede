@@ -56,9 +56,11 @@ STAGE_EXERCISES = {
 }
 
 _EXERCISE_LABELS = {
-    "narrative": ("Narrative", "Narración"),
-    "refutation": ("Refutation", "Refutación"),
-    "thesis": ("Thesis", "Tesis"),
+    # Plain words first: a student picks what they will do, and the
+    # exercise's classical name follows in brackets for those who know it.
+    "narrative": ("Tell what happened (narrative)", "Cuenta lo que pasó (narración)"),
+    "refutation": ("Show why a claim is wrong (refutation)", "Muestra por qué una afirmación es falsa (refutación)"),
+    "thesis": ("Argue a big question (thesis)", "Defiende tu respuesta a una gran pregunta (tesis)"),
 }
 
 #: (id, tier, English, Spanish). The first five are the composition

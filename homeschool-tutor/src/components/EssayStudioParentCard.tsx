@@ -4,7 +4,7 @@ import { PenLine } from 'lucide-react'
 
 import { deleteEssayDraft, getEssayDraft, listEssayDrafts } from '../services/essayStudioApi'
 import type { EssayDraft, EssayParentDraftSummary } from '../services/essayStudioApi'
-import { CoachingView } from './EssayStudio'
+import { CoachingView, partOf } from './EssayStudio'
 
 /**
  * The parent's view of a learner's Essay Studio drafts on Progress
@@ -75,7 +75,7 @@ export default function EssayStudioParentCard({ token, studentName }: { token: s
             <li key={s.id} className="rounded-lg border border-sage-200 p-3" data-testid="essay-parent-row">
               <p className="font-medium text-gray-800">{s.title}</p>
               <p className="text-xs text-gray-600">
-                {s.status === 'finished' ? t('essayStudio.statusFinished') : `${t('essayStudio.statusActive')} · ${t(`essayStudio.stage.${s.stage}`)}`}
+                {s.status === 'finished' ? t('essayStudio.statusFinished') : `${t('essayStudio.statusActive')} · ${t(`essayStudio.part.${partOf(s.stage)}`)}`}
                 {' · '}{t('essayStudio.wordCount', { count: s.word_count })}
                 {' · '}{t('essayStudio.parentUpdated', { date: date(s.updated_at) })}
               </p>
@@ -125,7 +125,7 @@ export default function EssayStudioParentCard({ token, studentName }: { token: s
                   {d.reflection && <p><span className="font-semibold">{t('essayStudio.reflectHeading')}: </span>{d.reflection}</p>}
                   <p className="font-semibold">{t('essayStudio.latestCoaching')}</p>
                   {d.coaching
-                    ? <><p className="text-xs text-gray-600">{t('essayStudio.formative')}</p><CoachingView coaching={d.coaching} nextStep={d.next_step} /></>
+                    ? <><p className="text-xs text-gray-600">{t('essayStudio.formative')}</p><CoachingView coaching={d.coaching} /></>
                     : <p className="text-gray-600">{t('essayStudio.noCoaching')}</p>}
                 </div>
               )}

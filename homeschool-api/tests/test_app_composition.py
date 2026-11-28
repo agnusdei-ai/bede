@@ -148,6 +148,15 @@ GUARDS = {
     # Any real (non-demo) learner session may load a lesson; recording an
     # answer writes family data, so it needs the family-data write guard.
     ('GET', '/k2-practice/{student_name}/math/lesson'): 'require_real_user',
+    ('GET', '/essay-studio/{student_name}/status'): 'require_real_user',
+    ('GET', '/essay-studio/{student_name}/drafts'): 'require_parent',
+    ('POST', '/essay-studio/{student_name}/drafts'): 'require_family_data_write',
+    ('GET', '/essay-studio/{student_name}/drafts/active'): 'require_real_user',
+    ('GET', '/essay-studio/{student_name}/drafts/{draft_id}'): 'require_real_user',
+    ('PUT', '/essay-studio/{student_name}/drafts/{draft_id}'): 'require_family_data_write',
+    ('POST', '/essay-studio/{student_name}/drafts/{draft_id}/coach'): 'require_family_data_write',
+    ('POST', '/essay-studio/{student_name}/drafts/{draft_id}/complete'): 'require_family_data_write',
+    ('DELETE', '/essay-studio/{student_name}/drafts/{draft_id}'): 'require_parent',
     ('POST', '/k2-practice/{student_name}/math/lessons/{lesson_id}/answers'): 'require_family_data_write',
     # Public-demo Number Time uses the demo identity and remains temporary.
     ('GET', '/k2-practice/demo/math/lesson'): 'require_demo_practice_preview',

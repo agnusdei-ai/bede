@@ -667,6 +667,13 @@ class SessionConfig(BaseModel):
     #: default (None means grade 9). Never reaches a prompt as a label.
     essay_rhetoric_from_grade: Optional[int] = None
 
+    #: Essay Studio's readiness gate for grades 3-5 (docs/ESSAY_STUDIO.md,
+    #: "Grades 3-5"): the parent confirms the student tells a piece back
+    #: fluently, writes comfortably, and spells well enough to be understood.
+    #: Until then the student keeps to narration in the ordinary lessons.
+    #: Grades 6-12 are unaffected by it.
+    essay_ready_to_write: bool = False
+
     @field_validator("essay_rhetoric_from_grade", mode="before")
     @classmethod
     def _clean_essay_rhetoric_from_grade(cls, value):

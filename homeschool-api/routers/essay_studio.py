@@ -8,11 +8,20 @@
     PUT    /essay-studio/{student}/drafts/{id}     save (must carry the current version)
     POST   /essay-studio/{student}/drafts/{id}/coach     one note and one question
     POST   /essay-studio/{student}/drafts/{id}/complete  mark the essay finished
-    DELETE /essay-studio/{student}/drafts/{id}     delete (parent)
+    POST   /essay-studio/{student}/drafts/{id}/support   "More help" or "Try it myself"
+    POST   /essay-studio/{student}/drafts/{id}/archive   archive (parent)
+    POST   /essay-studio/{student}/drafts/{id}/restore   undo an archive (parent)
+    DELETE /essay-studio/{student}/drafts/{id}     delete (parent, after a confirm step)
+    GET    /essay-studio/{student}/support         ladder rung and support level (parent)
+    PUT    /essay-studio/{student}/support         the parent's override (parent)
+    GET    /essay-studio/{student}/proposals       Bede's proposed readings (parent)
+    POST   /essay-studio/{student}/drafts/{id}/proposal  ask for a reading again (parent)
+    POST   /essay-studio/{student}/proposals/{id}/decision  accept, edit or reject (parent)
 
 Every route resolves the learner through `require_learner_access`, so a child
 token reaches its own learner and nothing else, and every failure that names
-a draft is the same 404. Eligibility (grades 6-12) comes from the SAVED
+a draft is the same 404. Eligibility (grades 6-12, and grades 3-5 once the
+parent confirms the student is ready to write) comes from the SAVED
 config, never the request. Writes need collection consent. Coaching goes
 through the lesson's own routed client, so it follows the installation's
 adapter order and any local-only pin; it never changes the draft.
@@ -55,6 +64,7 @@ SESSION_TTL_SECONDS = 6 * 60 * 60
 _MAX_SESSION_DRAFTS = 2048
 
 Stage = Literal["task", "model", "position", "plan", "draft", "examine", "revise", "reflect"]
+Exercise = Literal["fable", "narrative", "description", "refutation", "thesis"]
 
 
 # ── Who, and may they ────────────────────────────────────────────────────────
@@ -94,6 +104,7 @@ class _Record:
         # Bede's latest note, the next step and the coaching log. Stored apart
         # from `detail` so a save and a coaching reply never overwrite each other.
         self.coaching = coaching if coaching is not None else {}
+        self.archived_from: Optional[str] = None
 
 
 _session_drafts: dict[tuple[str, str], dict[str, dict]] = {}
@@ -123,9 +134,13 @@ def _aad(student_name: str, draft_id: str, column: str = "detail_enc") -> bytes:
 
 async def _all(db: AsyncSession, student_name: str, auth: dict) -> list[_Record]:
     if _persistence() == "session":
-        return [_Record(i, d["status"], d["version"], d["detail"], d["created_at"], d["updated_at"],
-                        coaching=d.get("coaching") or {})
-                for i, d in _session_bucket(student_name, auth).items()]
+        out = []
+        for i, d in _session_bucket(student_name, auth).items():
+            record = _Record(i, d["status"], d["version"], d["detail"], d["created_at"], d["updated_at"],
+                             coaching=d.get("coaching") or {})
+            record.archived_from = d.get("archived_from")
+            out.append(record)
+        return out
     # populate_existing: the writes are bulk UPDATEs, so a row already in this
     # session must be re-read rather than served from the identity map.
     rows = (await db.execute(select(EssayDraft).where(EssayDraft.student_name == student_name)
@@ -142,7 +157,9 @@ async def _all(db: AsyncSession, student_name: str, auth: dict) -> list[_Record]
         except Exception:  # an unreadable row is skipped, never shown half-read
             log.warning("Unreadable essay draft for %s", learner_ref(student_name))
             continue
-        out.append(_Record(row.id, row.status, row.version, detail, row.created_at, row.updated_at, row, coaching))
+        record = _Record(row.id, row.status, row.version, detail, row.created_at, row.updated_at, row, coaching)
+        record.archived_from = row.archived_from
+        out.append(record)
     return out
 
 
@@ -163,7 +180,7 @@ async def _write(db: AsyncSession, student_name: str, auth: dict, record: _Recor
     if _persistence() == "session":
         _session_bucket(student_name, auth)[record.id] = {
             "status": record.status, "version": record.version, "detail": record.detail,
-            "coaching": record.coaching,
+            "coaching": record.coaching, "archived_from": record.archived_from,
             "created_at": record.created_at, "updated_at": record.updated_at, "touched": time.monotonic(),
         }
         return
@@ -182,7 +199,7 @@ async def _write(db: AsyncSession, student_name: str, auth: dict, record: _Recor
     result = await db.execute(
         update(EssayDraft)
         .where(EssayDraft.id == record.id, EssayDraft.student_name == student_name)
-        .values(status=record.status, updated_at=record.updated_at)
+        .values(status=record.status, archived_from=record.archived_from, updated_at=record.updated_at)
         .execution_options(synchronize_session=False)
     )
     if result.rowcount != 1:
@@ -225,18 +242,117 @@ async def _remove(db: AsyncSession, student_name: str, auth: dict, record: _Reco
         await db.commit()
 
 
+# ── Placement and support: approved evidence only ────────────────────────────
+
+
+def _proposal_aad(student_name: str, proposal_id: str, column: str) -> bytes:
+    return student_aad("essay_proposals", column, student_name, proposal_id)
+
+
+def _setting_aad(student_name: str) -> bytes:
+    return student_aad("essay_support_settings", "setting_enc", student_name)
+
+
+async def _proposals(db: AsyncSession, student_name: str) -> list[dict]:
+    """Every proposal for this student, decrypted, oldest first. Saved mode
+    only: with drafts kept in memory there are no proposals."""
+    from core.database import EssayProposal
+
+    if _persistence() != "saved":
+        return []
+    rows = (await db.execute(select(EssayProposal).where(EssayProposal.student_name == student_name)
+                             .order_by(EssayProposal.created_at))).scalars().all()
+    if not rows:
+        return []
+    key = await student_keys.get_existing(db, student_name)
+    out = []
+    for row in rows:
+        try:
+            proposal = decrypt_json(row.proposal_enc, _proposal_aad(student_name, row.id, "proposal_enc"), key)
+            decision = (decrypt_json(row.decision_enc, _proposal_aad(student_name, row.id, "decision_enc"), key)
+                        if row.decision_enc else None)
+        except Exception:
+            log.warning("Essay proposal unreadable for %s", learner_ref(student_name))
+            continue
+        out.append({"id": row.id, "draft_id": row.draft_id, "status": row.status,
+                    "created_at": row.created_at.isoformat(), "proposal": proposal, "decision": decision,
+                    "_row": row})
+    return out
+
+
+def _decisions(proposals: list[dict]) -> list[dict]:
+    """What placement and support read: decided proposals only, with the
+    FINAL (approved or edited) values. Pending and rejected ones carry no
+    weight, so nothing a model proposed moves anything by itself."""
+    out = []
+    for p in proposals:
+        dec = p.get("decision") or {}
+        if p["status"] not in ("approved", "edited"):
+            continue
+        final = dec.get("final") or {}
+        out.append({"status": p["status"], "band": p["proposal"].get("band"),
+                    "exercise": p["proposal"].get("exercise"), "secure": bool(final.get("secure")),
+                    "support": final.get("support"), "day": dec.get("day"), "decided_at": dec.get("decided_at")})
+    return out
+
+
+async def _load_setting(db: AsyncSession, student_name: str) -> dict:
+    from core.database import EssaySupportSetting
+
+    if _persistence() != "saved":
+        return {}
+    row = await db.get(EssaySupportSetting, student_name)
+    if row is None:
+        return {}
+    try:
+        value = decrypt_json(row.setting_enc, _setting_aad(student_name), await student_keys.get_existing(db, student_name))
+        return value if isinstance(value, dict) else {}
+    except Exception:
+        log.warning("Essay support setting unreadable for %s", learner_ref(student_name))
+        return {}
+
+
+async def _context(db: AsyncSession, student_name: str, auth: dict, config: SessionConfig,
+                   records: Optional[list[_Record]] = None) -> Optional[dict]:
+    band = es.band_for(config)
+    if band is None:
+        return None
+    decisions = _decisions(await _proposals(db, student_name))
+    setting = await _load_setting(db, student_name)
+    rung_override = setting.get("rung") if isinstance(setting.get("rung"), int) else None
+    index = es.placement(band, decisions, rung_override)
+    inferred_index = es.placement(band, decisions)
+    support_override = setting.get("support") if setting.get("support") in es.SUPPORT_LEVELS else None
+    return {"band": band, "index": index, "inferred_index": inferred_index,
+            "offered": es.offered_exercises(band, index),
+            "support": es.support_level(band, decisions, support_override),
+            "inferred_support": es.support_level(band, decisions),
+            "override": {k: v for k, v in (("support", support_override), ("rung", rung_override)) if v is not None},
+            "decisions": decisions}
+
+
+def _draft_support(record: _Record, ctx: Optional[dict]) -> str:
+    base = ctx["support"] if ctx else es.DEFAULT_SUPPORT.get(record.detail.get("band") or "", "guided")
+    return es.shifted(base, record.coaching.get("support_shift") or 0)
+
+
 # ── What a client sees ───────────────────────────────────────────────────────
 
 def _summary(record: _Record, locale: str) -> dict:
     d = record.detail
-    return {"id": record.id, "title": es.title_for(d.get("prompt", ""), d["exercise"], locale),
+    return {"id": record.id, "title": es.title_for(d.get("prompt", ""), d["exercise"], locale, d.get("band")),
             "exercise": d["exercise"], "stage": d["stage"], "status": record.status,
             "word_count": es.word_count(d.get("text", "")), "updated_at": record.updated_at.isoformat()}
 
 
-def _full(record: _Record, locale: str) -> dict:
+def _full(record: _Record, locale: str, ctx: Optional[dict] = None) -> dict:
+    """A draft as the studio shows it. Carries the fixed structure prompts for
+    the student's current support, never the support level itself."""
     d = record.detail
     text = d.get("text", "")
+    band = d.get("band")
+    grammar = band == "grammar"
+    lang = "es" if locale == "es" else "en"
     return {
         **_summary(record, locale),
         "subject": d["subject"], "prompt": d.get("prompt", ""),
@@ -247,9 +363,18 @@ def _full(record: _Record, locale: str) -> dict:
         "word_count": es.word_count(text), "paragraph_count": es.paragraph_count(text),
         "typed_chars": d.get("typed_chars", 0), "pasted_chars": d.get("pasted_chars", 0),
         "coaching": record.coaching.get("coaching"),
-        "reflect_questions": es.reflect_questions(d["exercise"], locale),
+        "reflect_questions": es.reflect_questions(d["exercise"], locale, band),
         "uses_opposing_view": es.uses_opposing_view(d["exercise"]),
-        "criteria": es.criteria_for(d["exercise"], None, locale),
+        "criteria": es.criteria_for(d["exercise"], None, locale, band=band),
+        "grammar_stage": grammar,
+        "exercise_label": es.exercise_label(d["exercise"], locale, band),
+        "model_read": bool(d.get("model_read")),
+        "structure_labels": es.structure_labels(d["exercise"], _draft_support(record, ctx), locale),
+        "starting_ideas": es.starting_ideas(d["exercise"], _draft_support(record, ctx), locale)
+        if grammar else [],
+        "tell_back_prompt": es.TELL_BACK[lang] if d["exercise"] == "fable" else None,
+        "read_aloud_prompt": es.READ_ALOUD[lang] if grammar else None,
+        "optional_follow_up": (es.OPTIONAL_FOLLOW_UP.get(d["exercise"]) or {}).get(lang),
         "persistence": _persistence(),
         "created_at": record.created_at.isoformat(),
     }
@@ -266,19 +391,28 @@ async def status(
 ) -> dict:
     config = await _learner(auth, student_name, db)
     locale = _locale(auth)
-    band = es.stage_band(config)
+    band = es.band_for(config)
     reason = None
     if band is None:
         reason = "grade"
     elif subject is not None and (subject not in es.ESSAY_SUBJECTS or subject not in config.subjects):
         reason = "subject"
     available = reason is None
-    active = _active(await _all(db, student_name, auth)) if band else None
+    records = await _all(db, student_name, auth) if band else []
+    ctx = await _context(db, student_name, auth, config, records) if band else None
+    active = _active(records) if band else None
+    offered = ctx["offered"] if ctx else ()
+    rung = es.LADDER[ctx["index"]] if ctx else None
     return {
         "available": available, "reason": reason, "persistence": _persistence(),
         "stage_band": band,
-        "exercises": [{"id": e, "label": es.exercise_label(e, locale)} for e in es.exercises_for(config)]
+        "exercises": [{"id": e, "label": es.exercise_label(e, locale, b)} for b, e in offered]
         if available else [],
+        # The rung the ladder suggests next, when it is offered. Never a level.
+        "suggested": rung[1] if available and rung in offered else None,
+        # Grades 3-5 not yet confirmed ready to write keep to narration in
+        # the ordinary lessons (the readiness gate).
+        "narration_first": band is None and es.is_grammar_grade(config),
         "active": _summary(active, locale) if active else None,
     }
 
@@ -300,7 +434,7 @@ class StartRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     subject: Subject
-    exercise: Literal["narrative", "refutation", "thesis"]
+    exercise: Exercise
     prompt: str = Field(default="", max_length=es.MAX_PROMPT_CHARS)
     replace: bool = False
     time_remaining_seconds: Optional[int] = Field(default=None, ge=0)
@@ -317,16 +451,22 @@ async def start(
     from services.ai_service import _redact_credentials
 
     config = await _learner(auth, student_name, db)
-    if (es.stage_band(config) is None or body.subject not in es.ESSAY_SUBJECTS
+    if (es.band_for(config) is None or body.subject not in es.ESSAY_SUBJECTS
             or body.subject not in config.subjects):
         raise HTTPException(status_code=404, detail=NOT_FOUND)
-    if body.exercise not in es.exercises_for(config):
-        raise HTTPException(status_code=422, detail="That exercise is not offered at this student's stage.")
+    records = await _all(db, student_name, auth)
+    ctx = await _context(db, student_name, auth, config, records)
+    # Eligibility is the student's place on the ladder (or the parent's
+    # override), worked out here on the server from approved evidence, never
+    # from a request.
+    pair = next((p for p in ctx["offered"] if p[1] == body.exercise), None)
+    if pair is None:
+        raise HTTPException(status_code=422, detail="That exercise is not offered to this student now.")
     if body.time_remaining_seconds is not None and body.time_remaining_seconds < MIN_SECONDS_FOR_LONG_FORM_TASK:
         raise HTTPException(status_code=409, detail={"code": "not_enough_time"})
     await consent.require_collection(db, student_name)
     locale = _locale(auth)
-    active = _active(await _all(db, student_name, auth))
+    active = _active(records)
     if active is not None:
         if not body.replace:
             raise HTTPException(status_code=409, detail={"code": "active_draft_exists",
@@ -337,12 +477,12 @@ async def start(
         await _write(db, student_name, auth, active)
     now = datetime.now(timezone.utc)
     record = _Record(str(uuid.uuid4()), "active", 1, {
-        "subject": body.subject.value, "exercise": body.exercise,
+        "subject": body.subject.value, "exercise": body.exercise, "band": pair[0],
         "prompt": _redact_credentials(body.prompt.strip()) or "", "stage": "task",
         "plan": [], "text": "", "typed_chars": 0, "pasted_chars": 0,
     }, now, now)
     await _write(db, student_name, auth, record, new=True)
-    return _full(record, locale)
+    return _full(record, locale, ctx)
 
 
 @router.get("/{student_name}/drafts/active")
@@ -351,11 +491,12 @@ async def active_draft(
     auth: dict = Depends(require_real_user),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
-    await _learner(auth, student_name, db)
-    record = _active(await _all(db, student_name, auth))
+    config = await _learner(auth, student_name, db)
+    records = await _all(db, student_name, auth)
+    record = _active(records)
     if record is None:
         raise HTTPException(status_code=404, detail=NOT_FOUND)
-    return _full(record, _locale(auth))
+    return _full(record, _locale(auth), await _context(db, student_name, auth, config, records))
 
 
 @router.get("/{student_name}/drafts/{draft_id}")
@@ -365,11 +506,12 @@ async def get_draft(
     auth: dict = Depends(require_real_user),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
-    await _learner(auth, student_name, db)
-    record = await _one(db, student_name, auth, draft_id)
-    if record.status != "active" and auth.get("role") != "parent":
+    config = await _learner(auth, student_name, db)
+    records = await _all(db, student_name, auth)
+    record = next((r for r in records if r.id == draft_id), None)
+    if record is None or (record.status != "active" and auth.get("role") != "parent"):
         raise HTTPException(status_code=404, detail=NOT_FOUND)
-    return _full(record, _locale(auth))
+    return _full(record, _locale(auth), await _context(db, student_name, auth, config, records))
 
 
 class SaveRequest(BaseModel):
@@ -384,6 +526,8 @@ class SaveRequest(BaseModel):
     plan: Optional[list[str]] = Field(default=None, max_length=es.MAX_PLAN_POINTS)
     text: Optional[str] = Field(default=None, max_length=es.MAX_TEXT_CHARS)
     reflection: Optional[str] = Field(default=None, max_length=es.MAX_FIELD_CHARS)
+    #: The student marked the model as read (the "Listen or read" step).
+    model_read: Optional[bool] = None
     typed_chars: int = Field(default=0, ge=0, le=es.MAX_TEXT_CHARS * 4)
     pasted_chars: int = Field(default=0, ge=0, le=es.MAX_TEXT_CHARS * 4)
 
@@ -407,17 +551,34 @@ async def save(
         raise HTTPException(status_code=404, detail=NOT_FOUND)
     if body.version != record.version:
         raise _conflict(record)
-    d = record.detail
+    # Work on a copy: a refused save must leave the stored draft untouched,
+    # including the in-memory copy kept when drafts are not saved.
+    d = dict(record.detail)
+    had_text = bool((d.get("text") or "").strip())
     for field in ("stage", "model_source", "model_observation", "position", "reflection", "text"):
         value = getattr(body, field)
         if value is not None:
             d[field] = value
+    if body.model_read:
+        d["model_read"] = True
+    # A model is read before the student writes: in the grammar stage the
+    # server refuses the first writing until the model is marked read.
+    # Writing already saved is never refused, so no draft can get stuck.
+    starts_text = not had_text and bool((d.get("text") or "").strip())
+    if d.get("band") == "grammar" and starts_text and not d.get("model_read"):
+        raise HTTPException(status_code=409, detail={"code": "model_first"})
     if body.opposing_view is not None and es.uses_opposing_view(d["exercise"]):
         d["opposing_view"] = body.opposing_view
+    # Refutation and thesis: the other side is stated fairly, in the
+    # student's own words, before any reply is written.
+    if (es.uses_opposing_view(d["exercise"]) and starts_text
+            and not (d.get("opposing_view") or "").strip()):
+        raise HTTPException(status_code=409, detail={"code": "opposing_view_first"})
     if body.plan is not None:
         d["plan"] = [str(p)[: es.MAX_FIELD_CHARS] for p in body.plan if str(p).strip()][: es.MAX_PLAN_POINTS]
     d["typed_chars"] = d.get("typed_chars", 0) + body.typed_chars
     d["pasted_chars"] = d.get("pasted_chars", 0) + body.pasted_chars
+    record.detail = d
     record.version += 1
     if _persistence() == "saved":
         # The version check and the write are one guarded UPDATE, so two tabs
@@ -463,11 +624,12 @@ async def coach(
     config = await _learner(auth, student_name, db)
     await consent.require_collection(db, student_name)
     record = await _one(db, student_name, auth, draft_id)
-    band = es.stage_band(config)
-    if record.status != "active" or band is None:
+    if record.status != "active" or es.band_for(config) is None:
         raise HTTPException(status_code=404, detail=NOT_FOUND)
     if body.version != record.version:
         raise _conflict(record)
+    ctx = await _context(db, student_name, auth, config)
+    band = record.detail.get("band") or ctx["band"]
     d = record.detail
     # One reading at a time per student, and the daily limit counts every
     # draft, so neither parallel requests nor starting a new essay resets it.
@@ -475,10 +637,12 @@ async def coach(
     if lock.locked():
         raise HTTPException(status_code=409, detail={"code": "coaching_in_progress"})
     async with lock:
-        return await _coach_locked(db, student_name, auth, draft_id, record, config, band, request)
+        return await _coach_locked(db, student_name, auth, draft_id, record, config, band, request,
+                                   _draft_support(record, ctx))
 
 
-async def _coach_locked(db, student_name, auth, draft_id, record, config, band, request) -> dict:
+async def _coach_locked(db, student_name, auth, draft_id, record, config, band, request,
+                        support: str) -> dict:
     from services import ai_service, safeguarding_alerts
     from services.practice.extract import _text_of
 
@@ -500,7 +664,8 @@ async def _coach_locked(db, student_name, auth, draft_id, record, config, band, 
         "prompt", "model_observation", "position", "opposing_view", "text")},
         "plan": [ai_service._redact_credentials(p) or "" for p in d.get("plan", [])]}
     stage = d.get("stage", "draft")
-    system = es.coaching_system_prompt(d["exercise"], stage, band, locale, config.learning_support)
+    system = es.coaching_system_prompt(d["exercise"], stage, band, locale, config.learning_support,
+                                       support=support)
     try:
         # The lesson's own routed client: the installation's adapter order and
         # any BEDE_FORCE_ADAPTER pin, so a local-only install stays local.
@@ -516,9 +681,10 @@ async def _coach_locked(db, student_name, auth, draft_id, record, config, band, 
                                                     "Your writing is saved; try again in a moment.") from None
     # Coaching is stored without touching the draft's text or version, so a
     # save in flight never conflicts with it.
+    latest = (await _one(db, student_name, auth, draft_id)).coaching
     await _write_coaching(db, student_name, auth, draft_id, {
-        "coaching": coaching, "next_step": coaching["question"],
-        "log": (record.coaching.get("log", []) + [coaching["created_at"]])[-50:],
+        **latest, "coaching": coaching, "next_step": coaching["question"],
+        "log": (latest.get("log", []) + [coaching["created_at"]])[-50:],
     })
     return {"coaching": coaching}
 
@@ -527,17 +693,389 @@ async def _coach_locked(db, student_name, auth, draft_id, record, config, band, 
 async def complete(
     student_name: str,
     draft_id: str,
+    request: Request = None,
     auth: dict = Depends(require_family_data_write),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
-    await _learner(auth, student_name, db)
+    config = await _learner(auth, student_name, db)
     await consent.require_collection(db, student_name)
     record = await _one(db, student_name, auth, draft_id)
     if record.status != "active":
         raise HTTPException(status_code=404, detail=NOT_FOUND)
     record.status = "finished"
     await _write(db, student_name, auth, record)
-    return _full(record, _locale(auth))
+    # Bede's reading for the parent, PENDING until they decide. Best effort:
+    # finishing never fails because of it, and the student never sees it.
+    await _make_proposal(db, student_name, auth, record, config, request)
+    return _full(record, _locale(auth), None)
+
+
+class SupportStepRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    direction: Literal["more_help", "try_myself"]
+
+
+@router.post("/{student_name}/drafts/{draft_id}/support")
+async def support_step(
+    student_name: str,
+    draft_id: str,
+    body: SupportStepRequest,
+    auth: dict = Depends(require_family_data_write),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """The student's own "More help" or "Try it myself" for this essay. Moves
+    the support one step, within two steps of where it started. Answers with
+    the structure prompts to show, never a level."""
+    config = await _learner(auth, student_name, db)
+    await consent.require_collection(db, student_name)
+    records = await _all(db, student_name, auth)
+    record = next((r for r in records if r.id == draft_id and r.status == "active"), None)
+    if record is None:
+        raise HTTPException(status_code=404, detail=NOT_FOUND)
+    shift = int(record.coaching.get("support_shift") or 0) + (-1 if body.direction == "more_help" else 1)
+    shift = max(-es.MAX_SUPPORT_SHIFT, min(es.MAX_SUPPORT_SHIFT, shift))
+    await _write_coaching(db, student_name, auth, draft_id, {**record.coaching, "support_shift": shift})
+    record.coaching = {**record.coaching, "support_shift": shift}
+    ctx = await _context(db, student_name, auth, config, records)
+    support = _draft_support(record, ctx)
+    return {"structure_labels": es.structure_labels(record.detail["exercise"], support, _locale(auth)),
+            "starting_ideas": es.starting_ideas(record.detail["exercise"], support, _locale(auth))
+            if record.detail.get("band") == "grammar" else []}
+
+
+async def _parent_record(db, student_name, auth, draft_id) -> _Record:
+    await _learner(auth, student_name, db)
+    return await _one(db, student_name, auth, draft_id)
+
+
+@router.post("/{student_name}/drafts/{draft_id}/archive")
+async def archive_draft(
+    student_name: str,
+    draft_id: str,
+    auth: dict = Depends(require_parent),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """The parent's usual way to put an essay away. Nothing is deleted: an
+    archived essay keeps its writing, follows the same retention and deletion
+    rules as any other draft, and can be restored."""
+    record = await _parent_record(db, student_name, auth, draft_id)
+    if record.status != "archived":
+        record.archived_from, record.status = record.status, "archived"
+        await _write(db, student_name, auth, record)
+    return _summary(record, _locale(auth))
+
+
+@router.post("/{student_name}/drafts/{draft_id}/restore")
+async def restore_draft(
+    student_name: str,
+    draft_id: str,
+    auth: dict = Depends(require_parent),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """Undo an archive. An essay archived while unfinished comes back set
+    aside when the student has started another, so there is still one
+    unfinished essay at a time."""
+    await _learner(auth, student_name, db)
+    records = await _all(db, student_name, auth)
+    record = next((r for r in records if r.id == draft_id), None)
+    if record is None:
+        raise HTTPException(status_code=404, detail=NOT_FOUND)
+    if record.status == "archived":
+        back = record.archived_from or "set_aside"
+        if back == "active" and _active([r for r in records if r.id != draft_id]) is not None:
+            back = "set_aside"
+        record.status, record.archived_from = back, None
+        await _write(db, student_name, auth, record)
+    return _summary(record, _locale(auth))
+
+
+@router.get("/{student_name}/support")
+async def get_support(
+    student_name: str,
+    auth: dict = Depends(require_parent),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """Where the student is on the ladder and what support Essay Studio gives,
+    both worked out from approved evidence only; the parent's override if
+    any; and what is in effect. Parent only; the student never sees it."""
+    config = await _learner(auth, student_name, db)
+    ctx = await _context(db, student_name, auth, config)
+    if ctx is None:
+        raise HTTPException(status_code=404, detail=NOT_FOUND)
+    locale = _locale(auth)
+    ladder = [{"index": i, "band": b, "exercise": e, "label": es.exercise_label(e, locale, b),
+               "secure": es.rung_secure((b, e), ctx["decisions"])} for i, (b, e) in enumerate(es.LADDER)]
+    return {"band": ctx["band"], "ladder": ladder, "rung": ctx["index"], "inferred_rung": ctx["inferred_index"],
+            "support": ctx["support"], "inferred_support": ctx["inferred_support"],
+            "override": ctx["override"] or None,
+            "offered": [e for _, e in ctx["offered"]],
+            "can_override": _persistence() == "saved"}
+
+
+class SupportOverrideRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    support: Optional[Literal["modeled", "guided", "independent"]] = None
+    rung: Optional[int] = Field(default=None, ge=0, le=len(es.LADDER) - 1)
+
+
+@router.put("/{student_name}/support")
+async def set_support(
+    student_name: str,
+    body: SupportOverrideRequest,
+    auth: dict = Depends(require_parent),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """The parent's override, or nulls to go back to what approved evidence
+    suggests. The override always wins. Stored in its own row, encrypted with
+    the student's key, in the export, removed with the student."""
+    from core.database import EssaySupportSetting
+
+    config = await _learner(auth, student_name, db)
+    if es.band_for(config) is None:
+        raise HTTPException(status_code=404, detail=NOT_FOUND)
+    if _persistence() != "saved":
+        raise HTTPException(status_code=409, detail={"code": "not_saved"})
+    setting = {k: v for k, v in (("support", body.support), ("rung", body.rung)) if v is not None}
+    row = await db.get(EssaySupportSetting, student_name)
+    if not setting:
+        if row is not None:
+            await db.delete(row)
+    else:
+        blob = encrypt_json(setting, _setting_aad(student_name), await student_keys.get_or_create(db, student_name))
+        if row is None:
+            db.add(EssaySupportSetting(student_name=student_name, setting_enc=blob))
+        else:
+            row.setting_enc, row.updated_at = blob, datetime.now(timezone.utc)
+    await db.commit()
+    return await get_support(student_name, auth=auth, db=db)
+
+
+# ── Proposals and approval (owner decisions 19-26) ───────────────────────────
+
+PROPOSAL_TIMEOUT_SECONDS = 60
+
+
+async def _make_proposal(db: AsyncSession, student_name: str, auth: dict, record: _Record,
+                         config: SessionConfig, request: Optional[Request]) -> Optional[dict]:
+    """Ask the lesson's own routed client to read the finished piece, and
+    store what it proposes as PENDING. Best effort: on any failure there is
+    no proposal and the parent can ask again. Saved mode only."""
+    from core.database import EssayProposal
+    from services import ai_service, safeguarding_alerts
+    from services.practice.extract import _text_of
+
+    if _persistence() != "saved":
+        return None
+    d = record.detail
+    band = d.get("band") or es.band_for(config)
+    words = es.own_words(d)
+    if ai_service.check_safeguarding(words):
+        audit = audit_from_request(request) if request is not None else {}
+        await log_event(AuditEvent.SAFEGUARDING, role=auth.get("role"), student_name=student_name,
+                        success=True, detail="trigger:essay_studio_proposal", **audit)
+        asyncio.create_task(safeguarding_alerts.deliver(
+            role=auth.get("role"), student_name=student_name, display_name=config.display_name,
+            trigger_excerpt="(in an essay draft)", dedupe_source=words, audit=audit,
+        ))
+        return None
+    redacted = {**d, "text": ai_service._redact_credentials(d.get("text")) or "",
+                "prompt": ai_service._redact_credentials(d.get("prompt")) or ""}
+    try:
+        # The lesson's own routed client, as coaching: the installation's
+        # adapter order and any local-only pin hold on retry and failover.
+        response = await asyncio.wait_for(ai_service._client.messages.create(
+            model=settings.tutor_model, max_tokens=700, temperature=0, system=es.proposal_system_prompt(
+                d["exercise"], band),
+            messages=[{"role": "user", "content": [{"type": "text", "text": es.proposal_user_message(redacted)}]}],
+        ), timeout=PROPOSAL_TIMEOUT_SECONDS)
+        cleaned = es.clean_proposal(es.parse_model_json(_text_of(response)), draft=d, band=band)
+    except Exception as exc:  # never log the draft
+        log.warning("Essay proposal unavailable for %s: %s", learner_ref(student_name), type(exc).__name__)
+        return None
+    proposal_id = str(uuid.uuid4())
+    payload = {**cleaned, "exercise": d["exercise"], "band": band, "draft_version": record.version}
+    db.add(EssayProposal(
+        id=proposal_id, student_name=student_name, draft_id=record.id, status="pending",
+        proposal_enc=encrypt_json(payload, _proposal_aad(student_name, proposal_id, "proposal_enc"),
+                                  await student_keys.get_or_create(db, student_name)),
+    ))
+    await db.commit()
+    return {"id": proposal_id, "status": "pending"}
+
+
+def _proposal_view(p: dict, records: dict, locale: str) -> dict:
+    r = records.get(p["draft_id"])
+    return {"id": p["id"], "draft_id": p["draft_id"], "status": p["status"], "created_at": p["created_at"],
+            "title": _summary(r, locale)["title"] if r else "",
+            "exercise_label": es.exercise_label(p["proposal"].get("exercise"), locale, p["proposal"].get("band")),
+            "text": (r.detail.get("text") or "") if r else "",
+            "proposal": {k: p["proposal"].get(k) for k in ("parts", "ratings", "secure", "support", "band",
+                                                           "exercise")},
+            "decision": p["decision"]}
+
+
+@router.get("/{student_name}/proposals")
+async def list_proposals(
+    student_name: str,
+    auth: dict = Depends(require_parent),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """Parent only: Bede's proposed readings, each beside the student's own
+    words. The student never sees any of it."""
+    await _learner(auth, student_name, db)
+    records = {r.id: r for r in await _all(db, student_name, auth)}
+    locale = _locale(auth)
+    return {"proposals": [_proposal_view(p, records, locale) for p in reversed(await _proposals(db, student_name))]}
+
+
+@router.post("/{student_name}/drafts/{draft_id}/proposal", status_code=201)
+async def request_proposal(
+    student_name: str,
+    draft_id: str,
+    request: Request = None,
+    auth: dict = Depends(require_parent),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """Parent only: ask Bede again for a reading of a finished piece that has
+    none waiting (the one made on finishing failed, or was rejected)."""
+    config = await _learner(auth, student_name, db)
+    if _persistence() != "saved":
+        raise HTTPException(status_code=409, detail={"code": "not_saved"})
+    record = await _one(db, student_name, auth, draft_id)
+    status_now = record.archived_from if record.status == "archived" else record.status
+    if status_now != "finished":
+        raise HTTPException(status_code=404, detail=NOT_FOUND)
+    if any(p["draft_id"] == draft_id and p["status"] == "pending" for p in await _proposals(db, student_name)):
+        raise HTTPException(status_code=409, detail={"code": "proposal_pending"})
+    made = await _make_proposal(db, student_name, auth, record, config, request)
+    if made is None:
+        raise HTTPException(status_code=503, detail="Bede could not read this piece just now. Try again later.")
+    return made
+
+
+class DecisionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    action: Literal["accept", "edit", "reject"]
+    ratings: Optional[dict[str, int]] = None
+    secure: Optional[bool] = None
+    support: Optional[Literal["modeled", "guided", "independent"]] = None
+
+
+def _today() -> str:
+    return datetime.now(timezone.utc).date().isoformat()
+
+
+@router.post("/{student_name}/proposals/{proposal_id}/decision")
+async def decide_proposal(
+    student_name: str,
+    proposal_id: str,
+    body: DecisionRequest,
+    request: Request = None,
+    auth: dict = Depends(require_parent),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """Accept, edit or reject a pending proposal, once. A rejection applies
+    nothing. An accepted or edited proposal's domain ratings (never its part
+    observations) go to the existing composition update, at most one essay
+    per student per day, and the argument ratings to the separate "argument"
+    row. Who decided, when, and each edit are recorded."""
+    await _learner(auth, student_name, db)
+    proposals = await _proposals(db, student_name)
+    p = next((x for x in proposals if x["id"] == proposal_id), None)
+    if p is None:
+        raise HTTPException(status_code=404, detail=NOT_FOUND)
+    if p["status"] != "pending":
+        raise HTTPException(status_code=409, detail={"code": "already_decided"})
+    proposed = p["proposal"]
+    domains = es.proposal_domains(proposed.get("exercise", ""), proposed.get("band", ""))
+    final = {"ratings": dict(proposed.get("ratings") or {}), "secure": bool(proposed.get("secure")),
+             "support": proposed.get("support")}
+    edits: dict[str, dict] = {}
+    if body.action == "edit":
+        if body.ratings is not None:
+            if set(body.ratings) - set(domains) or any(
+                    isinstance(v, bool) or not 1 <= int(v) <= 5 for v in body.ratings.values()):
+                raise HTTPException(status_code=422, detail="Ratings are 1 to 5 for this piece's domains only.")
+            for k, v in body.ratings.items():
+                if final["ratings"].get(k) != v:
+                    edits[f"ratings.{k}"] = {"proposed": final["ratings"].get(k), "chosen": v}
+                    final["ratings"][k] = v
+        for field in ("secure", "support"):
+            value = getattr(body, field)
+            if value is not None and value != final[field]:
+                edits[field] = {"proposed": final[field], "chosen": value}
+                final[field] = value
+    status = {"accept": "approved", "edit": "edited" if edits else "approved", "reject": "rejected"}[body.action]
+    now = datetime.now(timezone.utc)
+    day = now.date().isoformat()
+    already_counted = any(
+        (x.get("decision") or {}).get("counted") and (x.get("decision") or {}).get("day") == day
+        for x in proposals if x["id"] != proposal_id)
+    counts = status != "rejected" and not already_counted
+    decision = {"status": status, "by_role": auth.get("role"), "decided_at": now.isoformat(), "day": day,
+                "final": final if status != "rejected" else None, "edits": edits,
+                "counted": counts, "applied": {"composition": False, "argument": False}}
+    row = p["_row"]
+    key = await student_keys.get_or_create(db, student_name)
+
+    def _store():
+        row.status, row.decided_at = status, now
+        row.decision_enc = encrypt_json(decision, _proposal_aad(student_name, row.id, "decision_enc"), key)
+
+    _store()
+    await db.commit()
+    if counts and settings.retain_mastery_profiles:
+        ratings = final["ratings"]
+        composition = {k: v for k, v in ratings.items() if k in es.COMPOSITION_DOMAINS}
+        argument = {k: v for k, v in ratings.items() if k in es.ARGUMENT_DOMAINS}
+        if composition:
+            # The one permitted contact with the diagnostic package: its
+            # existing entry point, called with approved values only.
+            from services.diagnostic.composition import process_assessment
+            decision["applied"]["composition"] = await process_assessment(db, student_name, composition) is not None
+        if argument:
+            decision["applied"]["argument"] = await _apply_argument(db, student_name, argument)
+        row = await db.merge(row)
+        _store()
+        await db.commit()
+    await log_event(AuditEvent.ESSAY_PROPOSAL_DECIDED, role=auth.get("role"), student_name=student_name,
+                    success=True, detail=(f"draft={p['draft_id']} proposal={proposal_id} decision={status} "
+                                          f"edited={','.join(sorted(edits)) or 'none'} counted={counts} "
+                                          f"composition={decision['applied']['composition']} "
+                                          f"argument={decision['applied']['argument']}"),
+                    **(audit_from_request(request) if request is not None else {}))
+    return {"id": proposal_id, "status": status, "decision": decision}
+
+
+async def _apply_argument(db: AsyncSession, student_name: str, ratings: dict) -> bool:
+    """The separate "argument" row (owner decision 23, ruling pending): the
+    same simple blend as composition, kept here so the composition vector
+    keeps its meaning. Reversible: drop the row."""
+    from core.database import MasteryProfile
+
+    aad = student_aad("mastery_profiles", "profile_enc", student_name, "argument")
+    try:
+        row = (await db.execute(select(MasteryProfile).where(
+            MasteryProfile.student_name == student_name, MasteryProfile.subject_area == "argument",
+        ))).scalar_one_or_none()
+        key = await student_keys.get_or_create(db, student_name)
+        vector = decrypt_json(row.profile_enc, aad, key) if row else {d: 0.5 for d in es.ARGUMENT_DOMAINS}
+        updated = es.blend_argument(vector, ratings, row.evidence_count if row else 0)
+        blob = encrypt_json(updated, aad, key)
+        if row is None:
+            db.add(MasteryProfile(student_name=student_name, subject_area="argument", evidence_count=1,
+                                  profile_enc=blob))
+        else:
+            row.profile_enc, row.evidence_count = blob, row.evidence_count + 1
+        await db.commit()
+        return True
+    except Exception as exc:
+        await db.rollback()
+        log.warning("Essay argument row not updated for %s: %s", learner_ref(student_name), type(exc).__name__)
+        return False
 
 
 @router.delete("/{student_name}/drafts/{draft_id}", status_code=204)
@@ -550,4 +1088,12 @@ async def delete_draft(
     await _learner(auth, student_name, db)
     record = await _one(db, student_name, auth, draft_id)
     await _remove(db, student_name, auth, record)
+    if _persistence() == "saved":
+        from sqlalchemy import delete
+
+        from core.database import EssayProposal
+
+        await db.execute(delete(EssayProposal).where(EssayProposal.student_name == student_name,
+                                                     EssayProposal.draft_id == draft_id))
+        await db.commit()
     return Response(status_code=204)

@@ -484,7 +484,7 @@ TUTOR_TOOLS = [
                 },
                 "exercise": {
                     "type": "string",
-                    "enum": ["narrative", "refutation", "thesis"],
+                    "enum": ["fable", "narrative", "description", "refutation", "thesis"],
                     "description": "The exercise that fits the question. Only one the <essay_studio> note names.",
                 },
             },
@@ -3048,8 +3048,11 @@ fill time, and do not mention that anything is recorded.
 
 
 def _essay_exercises(config: SessionConfig) -> tuple:
-    from services.essay_studio import exercises_for
-    return exercises_for(config)
+    """The exercises of this student's stage. The studio itself narrows this
+    to the student's place on the ladder when an essay is started."""
+    from services.essay_studio import STAGE_EXERCISES, band_for
+    band = band_for(config)
+    return STAGE_EXERCISES[band] if band else ()
 
 
 def essay_studio_card_prompt(tool_input: dict) -> str:
@@ -3065,14 +3068,15 @@ def _essay_studio_allowed(
     """Whether Bede may offer Essay Studio on this turn (docs/ESSAY_STUDIO.md).
 
     Checked when the note is built AND when the tool is dispatched. Refused:
-    the public demo; outside grades 6-12; a subject other than Language Arts
+    the public demo; outside grades 6-12 (and grades 3-5 until the parent
+    confirms the student is ready to write); a subject other than Language Arts
     or Living Books, or one not in today's plan; too little time left in the
     block to begin; and a second offer in one session.
     """
     from services import essay_studio, k2_practice
     from services.action_governance import MIN_SECONDS_FOR_LONG_FORM_TASK
 
-    if demo_code is not None or essay_studio.stage_band(config) is None:
+    if demo_code is not None or essay_studio.band_for(config) is None:
         return False
     if subject not in essay_studio.ESSAY_SUBJECTS or subject not in config.subjects:
         return False
@@ -3094,7 +3098,21 @@ def _essay_studio_note(
     if not _essay_studio_allowed(config, subject, demo_code, history,
                                  time_remaining_seconds=time_remaining_seconds, session_id=session_id):
         return ""
-    exercises = ", ".join(essay_studio.exercises_for(config))
+    exercises = ", ".join(_essay_exercises(config))
+    if essay_studio.band_for(config) == "grammar":
+        return f"""
+
+<essay_studio>
+This student may write in Essay Studio today. Exercises they may start: {exercises}
+(fable: they read a fable, tell it back, then invent their own; narrative: they write a story
+of their own; description: they describe something they choose). The ideas are theirs: never
+suggest a plot, a character or a setting, and never ask for names, places or family details.
+The parent's own plan comes first: if today's lesson focus or the note on where this subject
+left off points somewhere else, do not offer it. Otherwise, once a reading or discussion has
+given them something worth writing about, you may call `invite_essay_studio` once, with the
+question in their terms and the exercise that fits. It is an invitation: the student opens it
+or not. Never write any part of their writing, and never mention that anything is saved or recorded.
+</essay_studio>"""
     return f"""
 
 <essay_studio>

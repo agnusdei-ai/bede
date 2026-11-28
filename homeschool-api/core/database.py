@@ -925,7 +925,9 @@ class EssayDraft(Base):
     and the coaching log are in `coaching_enc`, a separate column, so a save
     (which writes only `detail_enc`, guarded by the version) and a coaching
     reply (which writes only `coaching_enc`) can never overwrite each other.
-    Kept until a parent deletes it or the student is deleted, which
+    `status` is active, finished, set_aside (replaced by a newer essay) or
+    archived (a parent put it away; `archived_from` keeps the status to
+    restore). Kept until a parent deletes it or the student is deleted, which
     crypto-shreds it.
     """
     __tablename__ = "essay_drafts"
@@ -936,9 +938,54 @@ class EssayDraft(Base):
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     detail_enc: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
     coaching_enc: Mapped[Optional[bytes]] = mapped_column(LargeBinary, nullable=True)
+    #: Set while archived: the status to return to on restore.
+    archived_from: Mapped[Optional[str]] = mapped_column(String(12), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False,
     )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False,
+    )
+
+
+class EssayProposal(Base):
+    """Bede's proposed reading of one finished Essay Studio piece, for a
+    parent to accept, edit or reject (docs/ESSAY_STUDIO.md, "Approval").
+
+    `proposal_enc` holds what Bede proposed: the piece read in its natural
+    parts (each with a phrase of the student's own words and a one-sentence
+    observation), one rating per domain, whether the exercise looks secure,
+    and a suggested support level. `decision_enc` holds the parent's
+    decision: who and when, the final values, each edited field with its
+    proposed and chosen value, and whether the ratings were applied to
+    mastery. Both are encrypted with the student's own key and bound to this
+    row. `status` is pending, approved, edited or rejected; a pending
+    proposal never approves itself and never expires into approval. Deleted
+    with its draft or with the student.
+    """
+    __tablename__ = "essay_proposals"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    student_name: Mapped[str] = mapped_column(String(100), index=True, nullable=False)
+    draft_id: Mapped[str] = mapped_column(String(36), index=True, nullable=False)
+    status: Mapped[str] = mapped_column(String(12), nullable=False, default="pending")
+    proposal_enc: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    decision_enc: Mapped[Optional[bytes]] = mapped_column(LargeBinary, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False,
+    )
+    decided_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class EssaySupportSetting(Base):
+    """A parent's Essay Studio overrides for one student: the support level
+    and the ladder rung, each optional (docs/ESSAY_STUDIO.md, "Support").
+    Encrypted with the student's own key. The override always wins over what
+    approved evidence suggests. Deleted with the student."""
+    __tablename__ = "essay_support_settings"
+
+    student_name: Mapped[str] = mapped_column(String(100), primary_key=True)
+    setting_enc: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False,
     )

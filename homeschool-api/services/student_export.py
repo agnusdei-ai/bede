@@ -89,6 +89,13 @@ def _enc_aads() -> dict[str, dict[str, Callable[[Any], bytes | None]]]:
             "detail_enc": lambda r: student_aad("essay_drafts", "detail_enc", r.student_name, r.id),
             "coaching_enc": lambda r: student_aad("essay_drafts", "coaching_enc", r.student_name, r.id),
         },
+        "essay_proposals": {
+            "proposal_enc": lambda r: student_aad("essay_proposals", "proposal_enc", r.student_name, r.id),
+            "decision_enc": lambda r: student_aad("essay_proposals", "decision_enc", r.student_name, r.id),
+        },
+        "essay_support_settings": {
+            "setting_enc": lambda r: student_aad("essay_support_settings", "setting_enc", r.student_name),
+        },
         "educator_roster_assignments": {},
         "session_transcripts": {
             "transcript_enc": lambda r: student_aad("session_transcripts", "transcript_enc", r.student_name),

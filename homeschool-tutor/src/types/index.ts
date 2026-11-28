@@ -96,6 +96,10 @@ export interface SessionConfig {
   // rhetoric stage begins, 6-12. Absent or null means the server default, 9.
   // Schools differ on where this line falls, so it is a family setting.
   essay_rhetoric_from_grade?: number | null
+  // Essay Studio's readiness gate for grades 3-5: the parent confirms the
+  // learner tells a piece back fluently, writes comfortably, and spells well
+  // enough to be understood. Until then, narration in the ordinary lessons.
+  essay_ready_to_write?: boolean
   // K-2 practice (docs/K2_PRACTICE.md §4): which rounds Bede may offer.
   // Absent = 'todays_subjects', the owner's default (decision 40(a)).
   practice_offers?: PracticeOffers

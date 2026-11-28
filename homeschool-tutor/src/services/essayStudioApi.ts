@@ -16,10 +16,10 @@ import { ApiRequestError } from '../utils/requestFailure'
 
 const BASE = '/api/essay-studio'
 
-export type EssayExercise = 'narrative' | 'refutation' | 'thesis'
+export type EssayExercise = 'fable' | 'narrative' | 'description' | 'refutation' | 'thesis'
 export type EssayStage = 'task' | 'model' | 'position' | 'plan' | 'draft' | 'examine' | 'revise' | 'reflect'
 export const ESSAY_STAGES: EssayStage[] = ['task', 'model', 'position', 'plan', 'draft', 'examine', 'revise', 'reflect']
-export type EssayStatus = 'active' | 'finished'
+export type EssayStatus = 'active' | 'finished' | 'set_aside' | 'archived'
 export type EssayPersistence = 'saved' | 'session'
 export type EssayTier = 'form' | 'reasoning' | 'audience'
 
@@ -45,6 +45,10 @@ export interface EssayStudioStatus {
   stage_band: 'logic' | 'rhetoric' | null
   exercises: EssayExerciseOption[]
   active: EssayDraftSummary | null
+  /** The exercise the ladder suggests next, when offered. Never a level. */
+  suggested?: EssayExercise | null
+  /** Grades 3-5 not yet confirmed ready to write: narration in the lessons. */
+  narration_first?: boolean
 }
 
 export interface EssayCoaching {
@@ -94,6 +98,20 @@ export interface EssayDraft {
   persistence: EssayPersistence
   created_at: string
   updated_at: string
+  /** Grades 3-5 creative composition (docs/ESSAY_STUDIO.md). */
+  grammar_stage?: boolean
+  exercise_label?: string
+  /** Whether the student has marked the model read (grades 3-5). */
+  model_read?: boolean
+  /** Fixed prompts authored in code; empty when working independently. */
+  structure_labels?: string[]
+  starting_ideas?: string[]
+  /** The fable's first step: tell the model back. */
+  tell_back_prompt?: string | null
+  /** "Read it again": read it aloud yourself; Bede plays no audio. */
+  read_aloud_prompt?: string | null
+  /** An optional reflection after a story; never required. */
+  optional_follow_up?: string | null
 }
 
 /** The student's own writing fields: everything a save may carry. */
@@ -112,6 +130,8 @@ export const ESSAY_FIELD_NAMES: (keyof EssayFields)[] = [
 
 export interface EssaySaveRequest extends Partial<EssayFields> {
   version: number
+  /** Grades 3-5: the student marked the model read. */
+  model_read?: boolean
   stage?: EssayStage
   /** Characters typed since the last save (an increment, not a total). */
   typed_chars?: number
@@ -223,3 +243,92 @@ export const listEssayDrafts = (token: string, studentName: string) =>
 /** Parent only. */
 export const deleteEssayDraft = (token: string, studentName: string, draftId: string) =>
   call<void>(token, studentName, `/drafts/${encodeURIComponent(draftId)}`, { method: 'DELETE' })
+
+/** The student's own "More help" or "Try it myself". Answers with the fixed
+ *  prompts to show, never a level. */
+export const stepEssaySupport = (token: string, studentName: string, draftId: string,
+  direction: 'more_help' | 'try_myself') =>
+  call<{ structure_labels: string[]; starting_ideas: string[] }>(token, studentName,
+    `/drafts/${encodeURIComponent(draftId)}/support`, { method: 'POST', body: JSON.stringify({ direction }) })
+
+/** Parent only: archive, the usual way to put an essay away. */
+export const archiveEssayDraft = (token: string, studentName: string, draftId: string) =>
+  call<EssayDraftSummary>(token, studentName, `/drafts/${encodeURIComponent(draftId)}/archive`, { method: 'POST' })
+
+/** Parent only: undo an archive. */
+export const restoreEssayDraft = (token: string, studentName: string, draftId: string) =>
+  call<EssayDraftSummary>(token, studentName, `/drafts/${encodeURIComponent(draftId)}/restore`, { method: 'POST' })
+
+export type EssaySupportLevel = 'modeled' | 'guided' | 'independent'
+
+export interface EssayProposalPart { part: string; quote: string; observation: string }
+
+export interface EssayProposal {
+  id: string
+  draft_id: string
+  status: 'pending' | 'approved' | 'edited' | 'rejected'
+  created_at: string
+  title: string
+  exercise_label: string
+  /** The student's own words, shown beside the parts. */
+  text: string
+  proposal: {
+    parts: EssayProposalPart[]
+    ratings: Record<string, number>
+    secure: boolean
+    support: EssaySupportLevel
+    band: string
+    exercise: EssayExercise
+  }
+  decision: null | {
+    status: string
+    by_role: string
+    decided_at: string
+    edits: Record<string, { proposed: unknown; chosen: unknown }>
+    counted: boolean
+    applied: { composition: boolean; argument: boolean }
+  }
+}
+
+/** Parent only: Bede's proposed readings, newest first. */
+export const listEssayProposals = (token: string, studentName: string) =>
+  call<{ proposals: EssayProposal[] }>(token, studentName, '/proposals')
+
+/** Parent only: ask Bede again for a reading of a finished piece. */
+export const requestEssayProposal = (token: string, studentName: string, draftId: string) =>
+  call<{ id: string; status: string }>(token, studentName, `/drafts/${encodeURIComponent(draftId)}/proposal`,
+    { method: 'POST' })
+
+export interface EssayDecisionRequest {
+  action: 'accept' | 'edit' | 'reject'
+  ratings?: Record<string, number>
+  secure?: boolean
+  support?: EssaySupportLevel
+}
+
+/** Parent only: accept, edit or reject, once. */
+export const decideEssayProposal = (token: string, studentName: string, proposalId: string,
+  body: EssayDecisionRequest) =>
+  call<{ id: string; status: string }>(token, studentName, `/proposals/${encodeURIComponent(proposalId)}/decision`,
+    { method: 'POST', body: JSON.stringify(body) })
+
+export interface EssaySupportView {
+  band: string
+  ladder: { index: number; band: string; exercise: EssayExercise; label: string; secure: boolean }[]
+  rung: number
+  inferred_rung: number
+  support: EssaySupportLevel
+  inferred_support: EssaySupportLevel
+  override: { support?: EssaySupportLevel; rung?: number } | null
+  offered: EssayExercise[]
+  can_override: boolean
+}
+
+/** Parent only: where the student is and what support Essay Studio gives. */
+export const getEssaySupport = (token: string, studentName: string) =>
+  call<EssaySupportView>(token, studentName, '/support')
+
+/** Parent only: the override (nulls go back to what approved work suggests). */
+export const setEssaySupport = (token: string, studentName: string,
+  body: { support?: EssaySupportLevel | null; rung?: number | null }) =>
+  call<EssaySupportView>(token, studentName, '/support', { method: 'PUT', body: JSON.stringify(body) })

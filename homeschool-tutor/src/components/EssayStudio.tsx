@@ -6,7 +6,7 @@ import { ChevronLeft, ChevronRight, Loader2, Plus, X } from 'lucide-react'
 import { ParentalConsentRequiredError } from '../services/api'
 import {
   ESSAY_MAX_CHARS, ESSAY_MAX_PLAN_POINTS, EssayStudioError, completeEssayDraft, getEssayDraft,
-  requestEssayCoaching, saveEssayDraft,
+  requestEssayCoaching, saveEssayDraft, stepEssaySupport,
 } from '../services/essayStudioApi'
 import type { EssayCoaching, EssayDraft, EssayFields, EssayStage } from '../services/essayStudioApi'
 
@@ -137,6 +137,8 @@ export default function EssayStudio({
   const latest = useRef({ fields, stage })
   const versionRef = useRef(0)
   const dirtyRef = useRef(false)
+  // Grades 3-5: the student marked the model read; travels with the next save.
+  const modelReadRef = useRef(false)
   const typedRef = useRef(0)
   const pastedRef = useRef(0)
   const pasteLenRef = useRef(0)
@@ -172,6 +174,7 @@ export default function EssayStudio({
     setStage(d.stage)
     latest.current = { fields: f, stage: d.stage }
     versionRef.current = d.version
+    modelReadRef.current = !!d.model_read
     dirtyRef.current = false
     typedRef.current = 0
     pastedRef.current = 0
@@ -262,6 +265,7 @@ export default function EssayStudio({
           plan: f.plan.filter((x) => x.trim()),
           text: f.text,
           reflection: f.reflection,
+          ...(modelReadRef.current ? { model_read: true } : {}),
           typed_chars: sentTyped,
           pasted_chars: sentPasted,
         })
@@ -276,6 +280,19 @@ export default function EssayStudio({
         }
         return true
       } catch (err) {
+        if (err instanceof EssayStudioError && (err.code === 'model_first' || err.code === 'opposing_view_first')) {
+          // The server keeps the order: read the model, or state the other
+          // side, before the essay itself. Nothing was changed; keep the
+          // writing on this device and say what comes first.
+          dirtyRef.current = true
+          writeSafetyCopy(copyKey, { version: versionRef.current, stage: latest.current.stage, fields: latest.current.fields })
+          if (mountedRef.current) {
+            clearTimer()
+            setSaveState('error')
+            setNotice(t(err.code === 'model_first' ? 'essayStudio.modelFirst' : 'essayStudio.opposingFirst'))
+          }
+          return false
+        }
         if (err instanceof EssayStudioError && err.status === 409) {
           await reloadAfterConflict()
           return false
@@ -493,11 +510,51 @@ export default function EssayStudio({
     }
   }
 
+  // Grades 3-5: reading the model comes first, and the server keeps it so.
+  const markModelRead = () => {
+    modelReadRef.current = true
+    setDraft((d) => d && { ...d, model_read: true })
+    dirtyRef.current = true
+    void saveRef.current()
+  }
+  const [supportBusy, setSupportBusy] = useState(false)
+  const stepSupport = async (direction: 'more_help' | 'try_myself') => {
+    setSupportBusy(true)
+    try {
+      const res = await stepEssaySupport(token, studentName, draftId, direction)
+      if (mountedRef.current) {
+        setDraft((d) => d && { ...d, structure_labels: res.structure_labels, starting_ideas: res.starting_ideas })
+      }
+    } catch { /* the prompts simply stay as they were */ } finally {
+      if (mountedRef.current) setSupportBusy(false)
+    }
+  }
+
   const statusText = saveState === 'saving' ? t('essayStudio.saving')
     : saveState === 'saved' ? t('essayStudio.saved')
       : saveState === 'error' ? t('essayStudio.saveFailed') : ''
 
   const usesOpposing = draft?.uses_opposing_view ?? false
+  const grammar = draft?.grammar_stage ?? false
+  const isFable = draft?.exercise === 'fable'
+  // The essay itself waits until the model is read (grades 3-5) and the other
+  // side is stated (refutation, thesis). Writing already there is never locked.
+  const writeLock: string | null = finished || fields.text.trim() ? null
+    : grammar && !draft?.model_read ? t('essayStudio.modelFirst')
+      : usesOpposing && !fields.opposing_view.trim() ? t('essayStudio.opposingFirst') : null
+  const partLabel = (p: Part) => t(grammar ? `essayStudio.partGrammar.${p}` : `essayStudio.part.${p}`)
+  const supportButtons = !finished && (
+    <div role="group" aria-label={t('essayStudio.supportLabel')} className="flex flex-wrap gap-2" data-testid="essay-support-buttons">
+      <button type="button" disabled={supportBusy} onClick={() => void stepSupport('more_help')}
+        className="min-h-[44px] rounded-lg border border-sage-300 bg-white px-3 py-2 text-sm font-medium text-navy-700 hover:bg-sage-50 disabled:opacity-60">
+        {t('essayStudio.moreHelp')}
+      </button>
+      <button type="button" disabled={supportBusy} onClick={() => void stepSupport('try_myself')}
+        className="min-h-[44px] rounded-lg border border-sage-300 bg-white px-3 py-2 text-sm font-medium text-navy-700 hover:bg-sage-50 disabled:opacity-60">
+        {t('essayStudio.tryMyself')}
+      </button>
+    </div>
+  )
   const part = partOf(stage)
   const goToPart = (p: Part) => {
     if (view === 'coaching') showView('draft')
@@ -541,7 +598,7 @@ export default function EssayStudio({
                       part === p ? 'border-b-2 border-navy-700 bg-navy-50 text-navy-800' : 'bg-transparent text-gray-600 hover:bg-gray-100'
                     }`}
                   >
-                    <span className="mr-1 opacity-70">{i + 1}</span>{t(`essayStudio.part.${p}`)}
+                    <span className="mr-1 opacity-70">{i + 1}</span>{partLabel(p)}
                   </button>
                 </li>
               ))}
@@ -610,7 +667,7 @@ export default function EssayStudio({
                     panel holding their notes about it, never model text in
                     the draft. */}
                 <Section id={`${ids}-section-model`} title={t('essayStudio.modelHeading')} className={`${card} bg-parchment-100`} testId="essay-model-panel">
-                  <p className={`mb-2 text-gray-700 ${textClass}`}>{t('essayStudio.modelIntro')}</p>
+                  <p className={`mb-2 text-gray-700 ${textClass}`}>{t(grammar ? 'essayStudio.modelIntroGrammar' : 'essayStudio.modelIntro')}</p>
                   <label htmlFor={`${ids}-model-source`} className="block text-sm font-medium text-gray-700">{t('essayStudio.modelSource')}</label>
                   <input
                     id={`${ids}-model-source`} type="text" value={fields.model_source} readOnly={finished}
@@ -618,7 +675,17 @@ export default function EssayStudio({
                     onChange={onText('model_source')} onPaste={onPaste} onFocus={() => goToStage('model')}
                     className={`${inputClass} min-h-[44px]`}
                   />
-                  <label htmlFor={`${ids}-model-obs`} className="mt-3 block text-sm font-medium text-gray-700">{t('essayStudio.modelObservation')}</label>
+                  {grammar && !finished && (
+                    draft.model_read
+                      ? <p className="mt-3 text-sm text-sage-800" data-testid="essay-model-read">{t('essayStudio.modelReadDone')}</p>
+                      : (
+                        <button type="button" onClick={markModelRead} data-testid="essay-model-read-button"
+                          className="mt-3 min-h-[44px] rounded-lg bg-navy-700 px-4 py-2 text-sm font-medium text-white hover:bg-navy-600">
+                          {t('essayStudio.modelReadButton')}
+                        </button>
+                      )
+                  )}
+                  <label htmlFor={`${ids}-model-obs`} className="mt-3 block text-sm font-medium text-gray-700">{isFable && draft.tell_back_prompt ? draft.tell_back_prompt : t('essayStudio.modelObservation')}</label>
                   <textarea
                     id={`${ids}-model-obs`} value={fields.model_observation} readOnly={finished} rows={2}
                     maxLength={LONG_FIELD_MAX_CHARS}
@@ -627,7 +694,7 @@ export default function EssayStudio({
                   />
                 </Section>
 
-                <Section id={`${ids}-section-position`} title={t('essayStudio.positionHeading')} className={card}>
+                {!grammar && <Section id={`${ids}-section-position`} title={t('essayStudio.positionHeading')} className={card}>
                   <label htmlFor={`${ids}-position`} className="block text-sm text-gray-600">{t('essayStudio.positionLabel')}</label>
                   <textarea
                     id={`${ids}-position`} value={fields.position} readOnly={finished} rows={2}
@@ -635,7 +702,7 @@ export default function EssayStudio({
                     onChange={onText('position')} onPaste={onPaste} onFocus={() => goToStage('position')}
                     className={inputClass}
                   />
-                </Section>
+                </Section>}
 
                 {usesOpposing && (
                   <Section id={`${ids}-section-opposing`} title={t(draft.exercise === 'refutation' ? 'essayStudio.opposingHeadingRefutation' : 'essayStudio.opposingHeading')} className={card}>
@@ -649,7 +716,23 @@ export default function EssayStudio({
                   </Section>
                 )}
 
-                <Section id={`${ids}-section-plan`} title={t('essayStudio.planHeading')} className={card}>
+                <Section id={`${ids}-section-plan`} title={t(grammar ? 'essayStudio.planHeadingGrammar' : 'essayStudio.planHeading')} className={card}>
+                  {(draft.structure_labels?.length ?? 0) > 0 && (
+                    <div className="mb-3" data-testid="essay-structure-labels">
+                      <p className="text-sm text-gray-600">{t('essayStudio.structureIntro')}</p>
+                      <ul className="mt-1 list-disc space-y-0.5 pl-5">
+                        {draft.structure_labels!.map((q) => <li key={q} className={`text-gray-800 ${textClass}`}>{q}</li>)}
+                      </ul>
+                    </div>
+                  )}
+                  {(draft.starting_ideas?.length ?? 0) > 0 && (
+                    <div className="mb-3" data-testid="essay-starting-ideas">
+                      <p className="text-sm text-gray-600">{t('essayStudio.ideasIntro')}</p>
+                      <ul className="mt-1 list-disc space-y-0.5 pl-5">
+                        {draft.starting_ideas!.map((q) => <li key={q} className={`text-gray-800 ${textClass}`}>{q}</li>)}
+                      </ul>
+                    </div>
+                  )}
                   <ol className="space-y-2">
                     {Array.from({ length: planInputs }, (_, i) => (
                       <li key={i}>
@@ -672,7 +755,7 @@ export default function EssayStudio({
                     </button>
                   )}
                 </Section>
-
+                {supportButtons}
               </div>
 
               {/* Step 2: write, with Bede beside the draft. Always mounted, so
@@ -706,9 +789,17 @@ export default function EssayStudio({
                         <label htmlFor={`${ids}-text`} className="text-sm font-semibold text-navy-700">{t('essayStudio.draftLabel')}</label>
                         <span className="text-xs text-gray-600">{t('essayStudio.wordCount', { count: countWords(fields.text) })}</span>
                       </div>
+                      {writeLock && (
+                        <p className="mb-2 rounded-lg border border-navy-200 bg-navy-50 px-3 py-2 text-sm text-gray-800" data-testid="essay-write-lock">{writeLock}</p>
+                      )}
+                      {grammar && (draft.structure_labels?.length ?? 0) > 0 && (
+                        <ul className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-gray-700" data-testid="essay-write-prompts">
+                          {draft.structure_labels!.map((q) => <li key={q}>{q}</li>)}
+                        </ul>
+                      )}
                       <textarea
                         ref={textareaRef}
-                        id={`${ids}-text`} value={fields.text} readOnly={finished}
+                        id={`${ids}-text`} value={fields.text} readOnly={finished || !!writeLock}
                         maxLength={ESSAY_MAX_CHARS}
                         onChange={onText('text')} onPaste={onPaste} onFocus={onDraftFocus}
                         placeholder={t('essayStudio.draftPlaceholder')}
@@ -716,6 +807,7 @@ export default function EssayStudio({
                         className={`block min-h-[14rem] w-full resize-y lg:min-h-[60vh] rounded-lg border border-sage-300 bg-white px-3 py-2 focus:outline-none focus:ring-2 focus:ring-sage-400 read-only:bg-gray-50 short:min-h-[8rem] ${textClass}`}
                       />
                     </section>
+                    <div className="mt-3">{supportButtons}</div>
                   </div>
 
                   {!finished && (
@@ -748,7 +840,9 @@ export default function EssayStudio({
               {/* Step 3: check it, with questions the app wrote, not a model. */}
               <div className={part === 'check' && !finished ? 'space-y-3' : 'hidden'} data-testid="essay-part-check">
                 <Section id={`${ids}-section-reflect`} title={t('essayStudio.reflectHeading')} className={card}>
-                  <p className={`mb-2 text-gray-700 ${textClass}`}>{t('essayStudio.reflectIntro')}</p>
+                  {draft.read_aloud_prompt
+                    ? <p className={`mb-2 font-medium text-gray-800 ${textClass}`} data-testid="essay-read-aloud">{draft.read_aloud_prompt}</p>
+                    : <p className={`mb-2 text-gray-700 ${textClass}`}>{t('essayStudio.reflectIntro')}</p>}
                   {draft.reflect_questions?.length > 0 && (
                     <ol className="mb-3 list-decimal space-y-1 pl-5" data-testid="essay-reflect-questions">
                       {draft.reflect_questions.map((q) => <li key={q} className={`text-gray-800 ${textClass}`}>{q}</li>)}
@@ -761,7 +855,11 @@ export default function EssayStudio({
                     onChange={onText('reflection')} onPaste={onPaste} onFocus={() => goToStage('reflect')}
                     className={inputClass}
                   />
+                  {draft.optional_follow_up && (
+                    <p className={`mt-3 text-gray-700 ${textClass}`} data-testid="essay-optional-follow-up">{draft.optional_follow_up}</p>
+                  )}
                 </Section>
+                {supportButtons}
               </div>
             </div>
           </div>

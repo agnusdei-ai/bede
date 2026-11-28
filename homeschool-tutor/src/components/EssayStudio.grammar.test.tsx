@@ -31,7 +31,7 @@ const grammarDraft = (over: Partial<EssayDraft> = {}): EssayDraft => ({
   ...over,
 })
 
-const json = (body: unknown, status = 400 > 0 ? 200 : 200) =>
+const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 
 let current: EssayDraft

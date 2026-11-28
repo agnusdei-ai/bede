@@ -349,6 +349,24 @@ async def test_only_one_approved_essay_a_day_counts(db, model):
 
 
 @pytest.mark.asyncio
+async def test_the_once_a_day_count_reads_decisions_the_session_already_holds(db, model):
+    """The decision is written by UPDATEs that bypass the session's identity
+    map. A proposal row still held in that map (here, deliberately) must be
+    re-read, or the first decision looks pending and a second essay counts
+    the same day. CI hit this; CPython freeing the rows hid it locally."""
+    from core.database import EssayProposal
+
+    await _finish(db)
+    held = (await db.execute(select(EssayProposal))).scalars().all()
+    await _decide(db, (await _pending(db))[0]["id"], action="accept")
+    await _finish(db)
+    held += (await db.execute(select(EssayProposal))).scalars().all()
+    second = await _decide(db, (await _pending(db))[0]["id"], action="accept")
+    assert held and second["decision"]["counted"] is False
+    assert (await _vector(db, "Gil", "composition"))[1] == 1
+
+
+@pytest.mark.asyncio
 async def test_only_domain_ratings_reach_mastery_never_the_parts(db, model):
     await _finish(db)
     await _decide(db, (await _pending(db))[0]["id"], action="accept")

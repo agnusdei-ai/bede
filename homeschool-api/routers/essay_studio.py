@@ -261,7 +261,11 @@ async def _proposals(db: AsyncSession, student_name: str) -> list[dict]:
     if _persistence() != "saved":
         return []
     rows = (await db.execute(select(EssayProposal).where(EssayProposal.student_name == student_name)
-                             .order_by(EssayProposal.created_at))).scalars().all()
+                             .order_by(EssayProposal.created_at)
+                             # The decision is written by guarded UPDATEs that
+                             # bypass the identity map, so a row already in
+                             # this session must be re-read, never trusted.
+                             .execution_options(populate_existing=True))).scalars().all()
     if not rows:
         return []
     key = await student_keys.get_existing(db, student_name)

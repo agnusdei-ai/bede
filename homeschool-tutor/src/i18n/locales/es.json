@@ -1806,6 +1806,7 @@
       "overrideRung": "Tipo de escritura que trabaja",
       "followWork": "Seguir el trabajo aceptado ({{level}})",
       "overrideFailed": "No se guardó. Inténtalo de nuevo en un minuto."
-    }
+    },
+    "tellBackFirst": "Primero cuenta con tus palabras la fábula que leíste. Luego puedes escribir la tuya."
   }
 }

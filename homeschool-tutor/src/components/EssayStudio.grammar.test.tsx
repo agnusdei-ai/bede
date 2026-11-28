@@ -82,6 +82,9 @@ describe('grades 3-5', () => {
     fireEvent.click(screen.getByTestId('essay-model-read-button'))
     await tick(10)
     expect(puts().at(-1)?.model_read).toBe(true)
+    // A fable is told back before the student invents their own.
+    expect(screen.getByTestId('essay-write-lock').textContent).toBe(en.essayStudio.tellBackFirst)
+    fireEvent.change(screen.getByLabelText('Tell the fable you read back in your own words.'), { target: { value: 'A fox and a crow.' } })
     expect(ta.readOnly).toBe(false)
     expect(screen.queryByTestId('essay-write-lock')).toBeNull()
     expect(screen.getByTestId('essay-model-read').textContent).toBe(en.essayStudio.modelReadDone)

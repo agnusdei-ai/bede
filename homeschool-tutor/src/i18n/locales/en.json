@@ -1806,6 +1806,7 @@
       "overrideRung": "Kind of writing to work on",
       "followWork": "Follow the accepted work ({{level}})",
       "overrideFailed": "That didn't save. Try again in a minute."
-    }
+    },
+    "tellBackFirst": "Tell the fable you read back in your own words first. Then you can write your own."
   }
 }

@@ -335,8 +335,8 @@ def _struggling(rung: tuple[str, str], decisions: list[dict]) -> bool:
 def placement(band: str, decisions: list[dict], override: Optional[int] = None) -> int:
     """The ladder index to work at. The grade sets the starting rung; a rung
     approved secure on two days advances; two approved not-secure pieces in
-    a row step down one rung at a time, never into a secure rung, so never
-    below two consecutive secure rungs. A parent's override (a ladder index) always
+    a row step down one rung at a time, stopping at the upper rung of two
+    consecutive secure rungs. A parent's override (a ladder index) always
     wins."""
     if override is not None and 0 <= override < len(LADDER):
         return override
@@ -344,9 +344,13 @@ def placement(band: str, decisions: list[dict], override: Optional[int] = None) 
     last = len(LADDER) - 1
     while i < last and rung_secure(LADDER[i], decisions):
         i += 1
-    # One rung at a time, never into a secure rung: so placement can never
-    # fall below two consecutive secure rungs (it would have to pass one).
-    while i > 0 and _struggling(LADDER[i], decisions) and not rung_secure(LADDER[i - 1], decisions):
+    # Descent stops above two consecutive secure rungs (owner decision 13):
+    # the floor is the upper rung of the highest such pair below.
+    floor = 0
+    for k in range(i - 1):
+        if rung_secure(LADDER[k], decisions) and rung_secure(LADDER[k + 1], decisions):
+            floor = k + 1
+    while i > floor and _struggling(LADDER[i], decisions):
         i -= 1
     return i
 
@@ -570,7 +574,7 @@ _SUPPORT_LINES = {
 
 def coaching_system_prompt(exercise: str, stage: str, band: str, locale: str = "en",
                            learning_support: Optional[list[str]] = None,
-                           support: Optional[str] = None) -> str:
+                           support: Optional[str] = None, student_band: Optional[str] = None) -> str:
     from services.ai_service import _constitution_preamble, _sanitize_parent_field
 
     allowed = criteria_for(exercise, stage, band=band)
@@ -582,6 +586,10 @@ def coaching_system_prompt(exercise: str, stage: str, band: str, locale: str = "
         for t in tiers
     )
     grammar = band == "grammar"
+    # The wording follows the STUDENT's grade (a grade 7 student placed on a
+    # grades 3-5 rung is still spoken to as a grade 7 student); the criteria
+    # follow the rung.
+    young = (student_band or band) == "grammar"
     exercise_line = {
         "fable": ("their own fable: after telling back a fable they read, they invent their own, with "
                   "animals or people, a beginning, a middle, an end and a lesson"),
@@ -608,15 +616,16 @@ def coaching_system_prompt(exercise: str, stage: str, band: str, locale: str = "
     )
     language = "Write the note and the question in Spanish." if locale == "es" else "Write in English."
     support_line = support_line + (f"- {_SUPPORT_LINES[support]}\n" if support in _SUPPORT_LINES else "")
-    if grammar:
+    if young:
         opening = (f"You are Bede, coaching a student in grades 3 to 5 who is writing {exercise_line}.\n"
                    "Use words a child of that age reads easily. Keep every sentence short, with one idea in it.\n"
                    "Never ask for names, places or family details.")
         invention = ("- The ideas are the student's. Never supply a plot, a character, a setting or an idea, and "
                      "never a sentence starter. Ask questions only.\n")
     else:
-        opening = f"You are Bede, coaching a student in grades 6 to 12 ({band} stage) who is writing {exercise_line}."
-        invention = ""
+        opening = f"You are Bede, coaching a student in grades 6 to 12 who is writing {exercise_line}."
+        invention = ("- The ideas are the student's. Never supply a plot, a character, a setting or an idea.\n"
+                     if grammar else "")
     return _constitution_preamble() + f"""
 
 <essay_studio_coaching>

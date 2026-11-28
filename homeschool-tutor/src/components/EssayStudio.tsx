@@ -280,7 +280,7 @@ export default function EssayStudio({
         }
         return true
       } catch (err) {
-        if (err instanceof EssayStudioError && (err.code === 'model_first' || err.code === 'opposing_view_first')) {
+        if (err instanceof EssayStudioError && (err.code === 'model_first' || err.code === 'tell_back_first' || err.code === 'opposing_view_first')) {
           // The server keeps the order: read the model, or state the other
           // side, before the essay itself. Nothing was changed; keep the
           // writing on this device and say what comes first.
@@ -289,7 +289,8 @@ export default function EssayStudio({
           if (mountedRef.current) {
             clearTimer()
             setSaveState('error')
-            setNotice(t(err.code === 'model_first' ? 'essayStudio.modelFirst' : 'essayStudio.opposingFirst'))
+            setNotice(t(err.code === 'model_first' ? 'essayStudio.modelFirst'
+              : err.code === 'tell_back_first' ? 'essayStudio.tellBackFirst' : 'essayStudio.opposingFirst'))
           }
           return false
         }
@@ -541,6 +542,7 @@ export default function EssayStudio({
   // side is stated (refutation, thesis). Writing already there is never locked.
   const writeLock: string | null = finished || fields.text.trim() ? null
     : grammar && !draft?.model_read ? t('essayStudio.modelFirst')
+      : isFable && !fields.model_observation.trim() ? t('essayStudio.tellBackFirst')
       : usesOpposing && !fields.opposing_view.trim() ? t('essayStudio.opposingFirst') : null
   const partLabel = (p: Part) => t(grammar ? `essayStudio.partGrammar.${p}` : `essayStudio.part.${p}`)
   const supportButtons = !finished && (

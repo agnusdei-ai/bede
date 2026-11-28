@@ -115,7 +115,8 @@ async def _finish(db, name="Gil", exercise="fable", text=STORY, *, opposing="", 
     v = d["version"]
     if opposing:
         v = (await _save(db, name, {**d, "version": v}, opposing_view=opposing))["version"]
-    await _save(db, name, {**d, "version": v}, model_read=True, text=text)
+    tell = {"model_observation": "A fox could not reach grapes and said they were sour."} if exercise == "fable" else {}
+    await _save(db, name, {**d, "version": v}, model_read=True, text=text, **tell)
     await routes.complete(name, d["id"], auth=PARENT, db=db)
     return d
 
@@ -453,10 +454,15 @@ def test_pending_and_rejected_evidence_carries_no_weight():
 def test_two_unsecure_pieces_step_down_one_rung_but_never_below_two_secure_rungs():
     down = [_dec("logic", "narrative", False, "2026-11-01"), _dec("logic", "narrative", False, "2026-11-02")]
     assert es.placement("logic", down) == 2                       # one rung down, to description
-    floor = [_dec("grammar", "narrative", True, d) for d in ("2026-10-01", "2026-10-02")] + \
-            [_dec("grammar", "description", True, d) for d in ("2026-10-03", "2026-10-04")]
-    stuck = floor + [_dec("logic", "narrative", False, d) for d in ("2026-11-01", "2026-11-02")]
-    assert es.placement("logic", stuck) == 3
+    # One secure rung below does not stop the descent (owner decision 13).
+    one = [_dec("grammar", "description", True, d) for d in ("2026-10-03", "2026-10-04")] + down
+    assert es.placement("logic", one) == 2
+    # Two consecutive secure rungs do: never below the upper one.
+    pair = [_dec("grammar", "narrative", True, d) for d in ("2026-10-01", "2026-10-02")] + one
+    refut = [_dec("logic", "refutation", False, d) for d in ("2026-11-05", "2026-11-06")]
+    two_secure_then_struggle = (pair + [_dec("logic", "narrative", True, d) for d in ("2026-11-03", "2026-11-04")]
+                                + refut)
+    assert es.placement("logic", two_secure_then_struggle) == 3   # stops at the upper rung of a secure pair
 
 
 def test_the_grade_sets_only_the_starting_rung():
@@ -611,7 +617,9 @@ async def test_another_familys_learner_cannot_be_archived_by_draft_id(db, model)
 async def test_contract_a_model_is_read_before_the_student_writes(db):
     d = await _start(db)
     assert (await _code(_save(db, "Gil", d, text=STORY)))[1] == {"code": "model_first"}
-    assert (await _save(db, "Gil", d, model_read=True, text=STORY))["version"] == 2
+    assert (await _code(_save(db, "Gil", d, model_read=True, text=STORY)))[1] == {"code": "tell_back_first"}
+    ok = await _save(db, "Gil", d, model_read=True, model_observation="A fox wanted grapes.", text=STORY)
+    assert ok["version"] == 2
 
 
 @pytest.mark.parametrize("text", [
@@ -734,3 +742,73 @@ def test_the_consistency_check_reports_passes_failures_and_gaps():
                                  "b": {"ratings": {"detail": 4}, "secure": True}}, ref)
     assert out == {"passed": ["a secure=True"], "failed": ["a > b on detail", "b secure=False"],
                    "missing": ["a > c on detail"]}
+
+
+@pytest.mark.asyncio
+async def test_concurrent_decisions_apply_once(db, model):
+    """Two decisions on one proposal at the same moment: one wins, the other
+    is told it was already decided, and mastery moves once (review B1)."""
+    await _finish(db)
+    [p] = await _pending(db)
+    results = await asyncio.gather(_decide(db, p["id"], action="accept"), _decide(db, p["id"], action="accept"),
+                                   return_exceptions=True)
+    wins = [r for r in results if isinstance(r, dict)]
+    losses = [r for r in results if isinstance(r, HTTPException)]
+    assert len(wins) == 1 and len(losses) == 1 and losses[0].detail == {"code": "already_decided"}
+    assert (await _vector(db, "Gil", "composition"))[1] == 1
+
+
+@pytest.mark.asyncio
+async def test_a_decided_proposal_cannot_be_claimed_twice_even_without_the_lock(db, model, monkeypatch):
+    """The guarded UPDATE holds on its own: with the per-student lock gone,
+    a stale second decision still finds nothing pending."""
+    await _finish(db)
+    [p] = await _pending(db)
+    await _decide(db, p["id"], action="accept")
+    stale = [{**x, "status": "pending"} for x in await routes._proposals(db, "Gil")]
+    monkeypatch.setattr(routes, "_proposals", AsyncMock(return_value=stale))
+    assert (await _code(routes._decide_locked("Gil", p["id"], routes.DecisionRequest(action="accept"),
+                                              None, PARENT, db)))[1] == {"code": "already_decided"}
+    assert (await _vector(db, "Gil", "composition"))[1] == 1
+
+
+@pytest.mark.asyncio
+async def test_the_parent_override_wins_over_the_childs_buttons_for_coaching(db, model):
+    await routes.set_support("Gil", routes.SupportOverrideRequest(support="modeled"), auth=PARENT, db=db)
+    d = await _start(db)
+    for _ in range(2):
+        await routes.support_step("Gil", d["id"], routes.SupportStepRequest(direction="try_myself"), auth=PARENT, db=db)
+    record = await routes._one(db, "Gil", PARENT, d["id"])
+    config = await routes._config(db, "Gil")
+    ctx = await routes._context(db, "Gil", PARENT, config)
+    assert routes._draft_support(record, ctx, for_coaching=True) == "modeled"
+    assert routes._draft_support(record, ctx) == "independent"     # the visible prompts still respond
+
+
+def test_a_grade_7_student_on_a_grades_3_to_5_rung_is_spoken_to_as_grade_7():
+    p = es.coaching_system_prompt("description", "draft", "grammar", student_band="logic")
+    assert "grades 6 to 12" in p and "grades 3 to 5" not in p
+    assert "form: sequence" in p and "Never supply a plot" in p
+
+
+@pytest.mark.asyncio
+async def test_the_child_path_never_carries_a_rating_level_or_proposal(db, model, monkeypatch):
+    monkeypatch.setattr("core.child_pin.token_is_live", AsyncMock(return_value=True))
+    gil = {"role": "child", "learner": "Gil", "learner_pin_nonce": "n"}
+    d = await routes.start("Gil", routes.StartRequest(subject=LA, exercise="fable", prompt="The fox."), auth=gil, db=db)
+    await routes.save("Gil", d["id"], routes.SaveRequest(version=1, model_read=True, model_observation="A fox.",
+                                                         text=STORY), auth=gil, db=db)
+    done = await routes.complete("Gil", d["id"], auth=gil, db=db)
+    status = await routes.status("Gil", subject=LA, auth=gil, db=db)
+    blob = json.dumps([d, done, status]).lower()
+    for word in ('"ratings"', '"secure"', '"proposal"', '"modeled"', '"guided"', '"independent"', '"rung"'):
+        assert word not in blob, word
+    assert len(await _pending(db)) == 1      # the reading exists, for the parent only
+
+
+def test_descent_stops_at_the_upper_rung_of_a_secure_pair_even_when_that_rung_struggles_later():
+    ds = ([_dec("grammar", "description", True, d) for d in ("2026-10-01", "2026-10-02")]
+          + [_dec("logic", "narrative", True, d) for d in ("2026-10-10", "2026-10-11")]
+          + [_dec("logic", "narrative", False, d) for d in ("2026-10-20", "2026-10-21")]
+          + [_dec("logic", "refutation", False, d) for d in ("2026-11-01", "2026-11-02")])
+    assert es.placement("logic", ds) == 3

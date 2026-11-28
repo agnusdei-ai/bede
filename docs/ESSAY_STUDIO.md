@@ -317,7 +317,8 @@ exercise. Creative work is never judged against a source text.
   and nothing anywhere asks for names, places or family details.
 - **The model comes first, enforced twice.** The editor stays closed until the
   model is marked read, and the server refuses (409 `model_first`) a save that
-  would start the writing before that.
+  would start the writing before that. For a fable the tell-back must be
+  written first too (409 `tell_back_first`).
 - **Fixed prompts and starting ideas.** `STRUCTURE_LABELS` ("Who is in your
   fable?", "How does it end?") and `STARTING_IDEAS` (kinds of idea, never a
   plot, a character or a setting) are authored in code. A model never writes
@@ -350,8 +351,11 @@ One ordered list of rungs, no prerequisite graph:
 - A rung is **secure** when the approver accepted a reading marked secure on
   two different days. One piece never makes a rung secure.
 - Secure advances one rung. Two accepted not-secure readings in a row step down
-  one rung, never into a secure rung, so placement never falls below two
-  consecutive secure rungs.
+  one rung at a time, stopping at the upper rung of two consecutive secure
+  rungs.
+- A student placed on a lower band's rung keeps the coaching wording of their
+  own grade (a grade 7 student on a grades 3-5 rung is not spoken to as a
+  younger child); the criteria and rules follow the rung.
 - Grades 3-5 may start every rung up to the current one. Grades 6-12 keep every
   exercise of their stage, as in phase 1, plus a lower rung they have been
   placed at; the ladder's next rung is offered as `suggested`. This keeps phase
@@ -367,7 +371,9 @@ One ordered list of rungs, no prerequisite graph:
 part that needs most work), `independent` (one next step, one question). The
 default follows the band (3-5 modeled, 6-8 guided, 9-12 independent); after
 that it is the level on the most recent accepted reading, which the parent may
-have edited. The parent's override always wins. The student never sees a level,
+have edited. The parent's override always wins: with an override set, the
+child's More help / Try it myself change only which fixed prompts show, never
+the level Bede coaches at. The student never sees a level,
 a rung or a label.
 
 ## Approval
@@ -380,7 +386,10 @@ expects), whether the piece looks secure, and a support level. The reading is
 stored **pending** (`essay_proposals`, encrypted under the student's key).
 
 - The parent sees the student's own words beside the parts and can **accept**,
-  **edit** or **reject**, once. Each edit is recorded with the proposed and the
+  **edit** or **reject**, once. The decision claims the reading in one guarded
+  UPDATE (only a row still pending becomes decided) and decisions for one
+  student run one at a time, so a double click or a second tab cannot apply it
+  twice or count two essays for one day. Each edit is recorded with the proposed and the
   chosen value; who decided and when are recorded; the audit entry
   (`essay.proposal_decided`) carries ids and field names, never writing.
 - **A pending reading never approves itself and never expires into approval.**
@@ -466,6 +475,14 @@ makes the parent the one who decides, not a guarantee that they checked.
   defaults chosen by the owner, not research values.
 - The classical-educator review is pending; the map rests on publisher and
   educator sources.
+- **Days are UTC.** "Two different days" and "one essay a day" use the server's
+  UTC date, not the family's local date.
+- **Delete has no server-side confirm.** The confirm is in the parent's screen
+  (Delete is offered only on archived essays, behind a confirm step); the route
+  itself deletes any draft, as in phase 1, whose tests call it that way.
+- **Ratings shown to the parent.** The approval card shows 1-5 notes per
+  domain (decisions 20-21) to the parent only, framed as notes and not a grade;
+  whether this fits "no score shown to anyone" (decision 1) is for the owner.
 - **No teacher approval.** Essay Studio has no school path: an educator token
   gets 404 everywhere in it. Approval and the readiness confirmation are the
   parent's.

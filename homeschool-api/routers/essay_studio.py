@@ -331,8 +331,14 @@ async def _context(db: AsyncSession, student_name: str, auth: dict, config: Sess
             "decisions": decisions}
 
 
-def _draft_support(record: _Record, ctx: Optional[dict]) -> str:
+def _draft_support(record: _Record, ctx: Optional[dict], *, for_coaching: bool = False) -> str:
+    """The support for this essay: the level in effect, moved by the
+    student's own "More help" / "Try it myself". A parent's override always
+    wins for coaching; the student's buttons then change only which fixed
+    prompts show."""
     base = ctx["support"] if ctx else es.DEFAULT_SUPPORT.get(record.detail.get("band") or "", "guided")
+    if for_coaching and ctx and "support" in (ctx.get("override") or {}):
+        return base
     return es.shifted(base, record.coaching.get("support_shift") or 0)
 
 
@@ -567,6 +573,11 @@ async def save(
     starts_text = not had_text and bool((d.get("text") or "").strip())
     if d.get("band") == "grammar" and starts_text and not d.get("model_read"):
         raise HTTPException(status_code=409, detail={"code": "model_first"})
+    # The fable: the model is told back in the student's own words before
+    # they invent their own.
+    if (d.get("exercise") == "fable" and starts_text
+            and not (d.get("model_observation") or "").strip()):
+        raise HTTPException(status_code=409, detail={"code": "tell_back_first"})
     if body.opposing_view is not None and es.uses_opposing_view(d["exercise"]):
         d["opposing_view"] = body.opposing_view
     # Refutation and thesis: the other side is stated fairly, in the
@@ -638,11 +649,12 @@ async def coach(
         raise HTTPException(status_code=409, detail={"code": "coaching_in_progress"})
     async with lock:
         return await _coach_locked(db, student_name, auth, draft_id, record, config, band, request,
-                                   _draft_support(record, ctx))
+                                   _draft_support(record, ctx, for_coaching=True),
+                                   ctx["band"] if ctx else None)
 
 
 async def _coach_locked(db, student_name, auth, draft_id, record, config, band, request,
-                        support: str) -> dict:
+                        support: str, student_band: Optional[str] = None) -> dict:
     from services import ai_service, safeguarding_alerts
     from services.practice.extract import _text_of
 
@@ -665,7 +677,7 @@ async def _coach_locked(db, student_name, auth, draft_id, record, config, band, 
         "plan": [ai_service._redact_credentials(p) or "" for p in d.get("plan", [])]}
     stage = d.get("stage", "draft")
     system = es.coaching_system_prompt(d["exercise"], stage, band, locale, config.learning_support,
-                                       support=support)
+                                       support=support, student_band=student_band)
     try:
         # The lesson's own routed client: the installation's adapter order and
         # any BEDE_FORCE_ADAPTER pin, so a local-only install stays local.
@@ -983,6 +995,21 @@ async def decide_proposal(
     per student per day, and the argument ratings to the separate "argument"
     row. Who decided, when, and each edit are recorded."""
     await _learner(auth, student_name, db)
+    # One decision at a time per student: the once-a-day count reads the
+    # other decisions, so two decided together must not both count.
+    lock = _decision_locks.setdefault(student_name, asyncio.Lock())
+    async with lock:
+        return await _decide_locked(student_name, proposal_id, body, request, auth, db)
+
+
+_decision_locks: dict[str, asyncio.Lock] = {}
+
+
+async def _decide_locked(student_name, proposal_id, body, request, auth, db) -> dict:
+    from sqlalchemy import update
+
+    from core.database import EssayProposal
+
     proposals = await _proposals(db, student_name)
     p = next((x for x in proposals if x["id"] == proposal_id), None)
     if p is None:
@@ -1018,14 +1045,22 @@ async def decide_proposal(
     decision = {"status": status, "by_role": auth.get("role"), "decided_at": now.isoformat(), "day": day,
                 "final": final if status != "rejected" else None, "edits": edits,
                 "counted": counts, "applied": {"composition": False, "argument": False}}
-    row = p["_row"]
     key = await student_keys.get_or_create(db, student_name)
 
-    def _store():
-        row.status, row.decided_at = status, now
-        row.decision_enc = encrypt_json(decision, _proposal_aad(student_name, row.id, "decision_enc"), key)
+    def _blob():
+        return encrypt_json(decision, _proposal_aad(student_name, proposal_id, "decision_enc"), key)
 
-    _store()
+    # The claim: only a row still pending becomes decided, in one guarded
+    # UPDATE, so a double click or a second tab can never decide it twice.
+    claimed = await db.execute(
+        update(EssayProposal)
+        .where(EssayProposal.id == proposal_id, EssayProposal.student_name == student_name,
+               EssayProposal.status == "pending")
+        .values(status=status, decided_at=now, decision_enc=_blob())
+        .execution_options(synchronize_session=False))
+    if claimed.rowcount != 1:
+        await db.rollback()
+        raise HTTPException(status_code=409, detail={"code": "already_decided"})
     await db.commit()
     if counts and settings.retain_mastery_profiles:
         ratings = final["ratings"]
@@ -1038,8 +1073,8 @@ async def decide_proposal(
             decision["applied"]["composition"] = await process_assessment(db, student_name, composition) is not None
         if argument:
             decision["applied"]["argument"] = await _apply_argument(db, student_name, argument)
-        row = await db.merge(row)
-        _store()
+        await db.execute(update(EssayProposal).where(EssayProposal.id == proposal_id)
+                         .values(decision_enc=_blob()).execution_options(synchronize_session=False))
         await db.commit()
     await log_event(AuditEvent.ESSAY_PROPOSAL_DECIDED, role=auth.get("role"), student_name=student_name,
                     success=True, detail=(f"draft={p['draft_id']} proposal={proposal_id} decision={status} "

@@ -1292,12 +1292,50 @@ part of the essay**, and nothing Bede says is put into the draft.
 - **When the rhetoric stage begins** (the setting for each student in grades
   6-12, default grade 9). Schools differ on this. Before that grade a student can
   start narrative and refutation; from it, thesis too.
-- **Coaching is practice, not a grade.** It adds nothing to the writing record on
-  the Progress page; narration is still what that reads.
+- **Coaching is practice, not a grade.** Coaching itself adds nothing to the
+  writing record on the Progress page.
 - **One unfinished essay at a time.** Starting a new one replaces the unfinished
   one, and Bede asks the child to confirm first.
-- **On the Progress page** you can read your child's essays, see how many
-  characters were pasted in rather than typed, and delete an essay.
+- **On the Progress page** you can read your child's essays and see how many
+  characters were pasted in rather than typed. **Archive** puts an essay away;
+  archived essays sit in their own list, where you can restore one or, after a
+  confirm, delete it.
+
+### Essay Studio for grades 3 to 5
+
+For a child in grades 3 to 5, Essay Studio is where they write their **own**
+fable, story or description, after reading one in their book. A fable starts
+with telling the one they read back in their own words. Bede asks questions and
+never gives them a plot, a character, a place or a sentence. Telling back on its
+own (narration) stays in the ordinary lessons.
+
+- **When it opens.** Only once you tick "ready to write in Essay Studio" for that
+  child in Setup. Tick it when they can tell a passage back easily, write without
+  struggling, and spell well enough to be understood. Until then, Bede keeps to
+  telling back in the lessons.
+- **The steps.** Read and plan (read the model and press "I've read it"; plan
+  with a few fixed questions such as "Who is in your fable?"), Write it, Read it
+  again (read it out loud, then two or three short questions). **More help** and
+  **Try it myself** are on every step. Nothing is read aloud by Bede.
+
+### Bede's readings, and what you approve (every grade)
+
+When your child marks a piece done, Bede reads it and suggests how it went: what
+they did in the beginning, middle and end (or the claim, test and reply), each
+beside a phrase of their own words; a 1 to 5 note on each part of writing, where
+3 is what this stage expects; whether it looks done well; and how much help to
+give next time. **Nothing is added to your child's progress until you accept
+it.** You can change any part first, or reject it, and a reading that waits is
+never approved for you. Your child never sees any of it.
+
+- Only one accepted piece a day counts toward their writing record.
+- A kind of writing counts as done well once you have accepted it as done well
+  on two different days. Then Essay Studio moves on to the next kind
+  (for grades 3 to 5: fable, then story, then description).
+- Under **Where your child is working** you can see this, and choose the kind of
+  writing and the amount of help yourself. Your choice always wins.
+- These notes are not a grade, a percentile or a test result, and Essay Studio
+  is not lined up with any standardized test.
 - **Where it is kept.** Essays are stored encrypted with your child's own key and
   deleted with the rest of their data. If your installation sets
   `ESSAY_STUDIO_SAVE_DRAFTS=false`, essays are kept only until the child signs out,

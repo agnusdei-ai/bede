@@ -3060,3 +3060,29 @@ Practice hub. Practice Coach, Quiz Builder and Teacher Quiz Studio are unchanged
   is pending.
 
 See docs/ESSAY_STUDIO.md.
+
+**Amended (2026-11-28, phase 2).** The owner's phase 2 brief settled the
+following; three items await a ruling and are marked.
+
+- Grades 3-5 write their own fable, story or description in Essay Studio,
+  each after reading a model (the fable first told back). Behind a parent's
+  readiness confirmation (`essay_ready_to_write`); not yet ready means
+  narration in the ordinary lessons. Narration is not an Essay Studio
+  exercise.
+- One placement ladder (fable, story, description; narrative, refutation;
+  refutation, thesis). The grade sets the starting rung; a rung is secure when
+  accepted as secure on two different days; support level and rung come only
+  from accepted readings; the parent's override always wins.
+- On finishing, Bede proposes a reading, pending until the parent accepts,
+  edits or rejects it. Only accepted or edited domain ratings reach the
+  existing composition update; grades 3-5 omit synthesis. No score,
+  percentile, benchmark or timed task is shown to anyone.
+- Ruling pending: argument domains in a separate "argument" mastery row; one
+  accepted essay per student per day counts; the exact wording of the revised
+  invitation prompt and the grades 3-5 coaching opening (not in the brief's
+  text; builder wording stands in).
+- Archive is the parent's usual action; Delete is separate and confirmed.
+- The classical model map (progymnasmata, trivium, Charlotte Mason narration,
+  Adler's Paideia; the Classic Learning Test as context only) is in
+  docs/ESSAY_STUDIO.md with its departures, and awaits a classical educator's
+  review.

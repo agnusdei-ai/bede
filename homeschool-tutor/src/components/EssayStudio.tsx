@@ -864,7 +864,7 @@ export default function EssayStudio({
             </div>
           </div>
 
-          <footer className="flex flex-wrap items-center gap-2 border-t border-sage-200 bg-white px-4 py-2 short:sticky short:bottom-0 short:py-1">
+          <footer className="flex flex-wrap items-center gap-2 border-t border-sage-200 bg-white px-4 py-2 short:py-1">
             {!finished && part !== 'ready' && (
               <button type="button" onClick={() => goToPart(part === 'check' ? 'write' : 'ready')}
                 className={`${navButton} border border-sage-300 bg-white text-navy-700 hover:bg-sage-50`}>

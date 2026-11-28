@@ -169,6 +169,14 @@ We can find a clearer path together without rushing.
   just tap a box, or tap the big buttons to put one in or take one out. When
   it looks right, tap **Check**. If it isn't the one, we look again and you
   try once more, and then I'll show you.
+- If you're in grade 3, 4 or 5, and your parent has said you're ready, I
+  might invite you to **Essay Studio** 📝 to write your very own fable, story
+  or description. First you read one in your book. Then you plan, with a few
+  questions to help, like "Who is in your fable?" The ideas are all yours: I
+  won't tell you what happens or who is in it. Then you write it, and then you
+  read it out loud to yourself and think about two or three questions. If you
+  want more help, press **More help**. If you want to try on your own, press
+  **Try it myself**.
 - If you're in grade 6 or above, I might invite you to **Essay Studio** 📝 in
   Language Arts or Living Books. It's a place to write a real essay, with me
   beside your page. Your ideas, your words: I help you make them stronger, but I

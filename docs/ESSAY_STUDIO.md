@@ -2,8 +2,9 @@
 
 **Your ideas. Your words. Bede helps you make them stronger.**
 
-Essay Studio is a lesson activity for grades 6-12 where a student writes an
-essay with Bede coaching beside the draft. It is built on classical writing
+Essay Studio is a lesson activity for grades 6-12, and for grades 3-5 once a
+parent confirms the child is ready to write, where a student writes with Bede
+coaching beside the draft. It is built on classical writing
 practice: read an excellent model, say what it does, then write your own,
 reason about it, and revise. It is not an essay grader and not a general chat.
 
@@ -198,7 +199,10 @@ parent deletes them or the student is deleted.
 | --- | --- | --- |
 | Start, write, ask Bede, finish for today, mark complete | yes | yes |
 | Replace an unfinished draft (after confirming; the old one is set aside) | yes | yes |
-| See finished and set-aside essays, and delete drafts | no | yes |
+| See finished, set-aside and archived essays | no | yes |
+| Archive and restore an essay | no | yes |
+| Delete an archived essay (after a confirm) | no | yes |
+| See, accept, edit or reject Bede's readings, and set the support override | no | yes |
 
 ## API
 
@@ -221,7 +225,20 @@ All routes are under `/essay-studio/{student_name}`.
   the daily limit, 503 when the model cannot be reached or its reply is refused
   (the draft is untouched).
 - `POST /drafts/{id}/complete` → `Draft`.
-- `GET /drafts` (parent) → `{drafts: [DraftSummary]}`. `DELETE /drafts/{id}` (parent) → 204.
+- `GET /drafts` (parent) → `{drafts: [DraftSummary]}`. `DELETE /drafts/{id}` (parent) → 204;
+  also removes that draft's readings.
+- Phase 2. `GET /status` also returns `suggested` (the ladder's next exercise
+  when offered, never a level) and `narration_first` (grades 3-5 not yet
+  confirmed ready). `PUT /drafts/{id}` takes `model_read: true` (grades 3-5);
+  starting writing before the model is read answers 409 `model_first`, and
+  before the other side is stated (refutation, thesis) 409 `opposing_view_first`.
+  Writing already saved is never refused. `POST /drafts/{id}/support` with
+  `{direction: "more_help"|"try_myself"}` → `{structure_labels, starting_ideas}`.
+  Parent only: `POST /drafts/{id}/archive`, `POST /drafts/{id}/restore`,
+  `GET /proposals`, `POST /drafts/{id}/proposal` (ask again), `POST
+  /proposals/{id}/decision` with `{action: "accept"|"edit"|"reject", ratings?,
+  secure?, support?}` (409 `already_decided`), `GET /support`, `PUT /support`
+  with `{support?, rung?}` (nulls clear).
 
 ```
 DraftSummary = {id, title, exercise, stage, status, word_count, updated_at}
@@ -253,7 +270,9 @@ Minor and reversible.
   has no family-wide settings table.
 - Offered at most once per session, only when the subject is in today's plan.
 - The model step uses the student's own assigned book only.
-- No work-ledger row on completion.
+- No work-ledger row on completion. (Phase 2: an approved reading may reach
+  the composition mastery record; see "Approval" below. Still no work-ledger
+  row.)
 - The repository bans one of the words the brief used for test data; tests use
   "sample" data.
 
@@ -267,5 +286,189 @@ Minor and reversible.
   the installed content (the catalog holds book titles, not text, and the
   Shakespeare supplement in #925 is unmerged). The student reads from their own
   assigned book.
-- Grades 3-5, a Practice Coach hand-off, teacher-authored prompts and models,
-  oral delivery and the rest of the fourteen exercises are deferred.
+- A Practice Coach hand-off, teacher-authored prompts and models, oral
+  delivery and the rest of the fourteen exercises are deferred. Grades 3-5
+  arrived in phase 2, below.
+
+# Phase 2: grades 3-5, approval, the ladder, Archive
+
+Base for this phase: PR #930 head `db266c15`, unmerged.
+
+## Grades 3-5: creative composition
+
+Grades 3-5 write their **own** fable, story (`narrative`) or description. Each
+starts by reading a model in the child's own book. The fable also starts by
+telling the model back in the child's own words, then inventing a fable of
+their own. That telling-back step is the only narration-like step here:
+**narration itself stays in the ordinary lessons** and is not an Essay Studio
+exercise. Creative work is never judged against a source text.
+
+- **Readiness gate.** `SessionConfig.essay_ready_to_write` (Parent Setup, grades
+  3-5 only, default off). The parent confirms the child tells a passage back
+  fluently, writes comfortably, and spells well enough to be understood. Until
+  then Essay Studio is not offered (`status.narration_first` is true) and the
+  child keeps telling back in the lessons. Teacher confirmation is not built:
+  Essay Studio has no school path (see Limitations).
+- **Steps.** Read and plan (the model, then "I've read it"; for a fable, tell
+  it back; then plan with fixed prompts), Write it, Read it again (read it
+  aloud yourself, then two or three fixed questions). The question shows once,
+  at the top. After a story, an optional reflection: "If you like: how will
+  doing something different change how you feel?" Nothing is required by it,
+  and nothing anywhere asks for names, places or family details.
+- **The model comes first, enforced twice.** The editor stays closed until the
+  model is marked read, and the server refuses (409 `model_first`) a save that
+  would start the writing before that.
+- **Fixed prompts and starting ideas.** `STRUCTURE_LABELS` ("Who is in your
+  fable?", "How does it end?") and `STARTING_IDEAS` (kinds of idea, never a
+  plot, a character or a setting) are authored in code. A model never writes
+  them, and coaching that hands over a sentence starter is refused.
+- **More help / Try it myself** at each step move this essay's support one
+  step (at most two) and change only which fixed prompts show.
+- **No audio.** "Read it again" asks the child to read aloud themselves; Essay
+  Studio plays nothing, so the installation's voice and routing policy is never
+  in question.
+- **Coaching** for grades 3-5 uses words the grade reads easily, short sentences
+  with one idea each, and the form-tier criteria only: sequence, completeness,
+  detail, language quality.
+
+## Placement: the ladder
+
+One ordered list of rungs, no prerequisite graph:
+
+| Rung | Band | Exercise |
+| --- | --- | --- |
+| 0 | 3-5 | fable |
+| 1 | 3-5 | story (narrative) |
+| 2 | 3-5 | description |
+| 3 | 6-8 | narrative |
+| 4 | 6-8 | refutation |
+| 5 | 9-12 | refutation |
+| 6 | 9-12 | thesis |
+
+- The grade sets only the **starting** rung (0, 3 or 5; 9-12 follows the
+  per-student rhetoric-stage setting).
+- A rung is **secure** when the approver accepted a reading marked secure on
+  two different days. One piece never makes a rung secure.
+- Secure advances one rung. Two accepted not-secure readings in a row step down
+  one rung, never into a secure rung, so placement never falls below two
+  consecutive secure rungs.
+- Grades 3-5 may start every rung up to the current one. Grades 6-12 keep every
+  exercise of their stage, as in phase 1, plus a lower rung they have been
+  placed at; the ladder's next rung is offered as `suggested`. This keeps phase
+  1's tested behavior; whether 6-12 should also climb strictly is a proposal
+  for the owner.
+- The parent can choose the rung; the choice always wins.
+- The mastery vector is never used to place anyone. It tracks growth against a
+  grade-stage expectation, not absolute skill.
+
+## Support level
+
+`modeled` (work from the model, one part at a time), `guided` (ask about the
+part that needs most work), `independent` (one next step, one question). The
+default follows the band (3-5 modeled, 6-8 guided, 9-12 independent); after
+that it is the level on the most recent accepted reading, which the parent may
+have edited. The parent's override always wins. The student never sees a level,
+a rung or a label.
+
+## Approval
+
+When the student marks a piece done, Bede reads it in its natural parts
+(beginning, middle, end; claim, test, reply for refutation and thesis), notes
+in one sentence what the student did in each with a phrase of their own words,
+and proposes one rating per domain (1 to 5, where 3 is what the stage
+expects), whether the piece looks secure, and a support level. The reading is
+stored **pending** (`essay_proposals`, encrypted under the student's key).
+
+- The parent sees the student's own words beside the parts and can **accept**,
+  **edit** or **reject**, once. Each edit is recorded with the proposed and the
+  chosen value; who decided and when are recorded; the audit entry
+  (`essay.proposal_decided`) carries ids and field names, never writing.
+- **A pending reading never approves itself and never expires into approval.**
+  A rejection applies nothing. Pending and rejected readings carry no weight in
+  placement or support.
+- Only accepted or edited **domain ratings** reach mastery, by calling the
+  existing `services.diagnostic.composition.process_assessment` with those
+  values; part observations stay in the reading. Grades 3-5 rate completeness,
+  sequence, detail and language quality only, so synthesis is untouched.
+  Nothing is routed through `assess_narration` or its automatic save, and no
+  essay text reaches the mastery record or the evidence log.
+- **Argument domains** (position, opposing view, audience) are not composition
+  domains, so they go to a separate `MasteryProfile` row, `subject_area =
+  "argument"`, with the same simple blend, written by Essay Studio's own code.
+  Owner ruling pending; reversible by deleting those rows.
+- **One accepted essay per student per day counts** toward evidence; a second
+  is recorded but not applied. Owner ruling pending.
+- With `RETAIN_MASTERY_PROFILES` off, decisions are recorded and nothing is
+  applied. With `ESSAY_STUDIO_SAVE_DRAFTS` off there are no readings.
+- If the reading fails (model unreachable, a quote that is not the student's
+  words, a rating out of range), there is no proposal and finishing still
+  succeeds; the parent can ask again.
+- Readings go through the lesson's own routed client, so an installation
+  pinned to its local model stays local on retry and failover.
+
+## Archive and Delete
+
+Starting a new essay over an unfinished one sets the old one aside, as before.
+**Archive** is the parent's usual action; archived essays sit in their own list
+with **Restore** and a separate **Delete** that asks first. Only a parent can
+delete. Archived work follows the same retention and deletion rules; deleting a
+draft removes its readings, and deleting the student removes drafts, readings,
+the support setting and both mastery rows.
+
+## The classical model map
+
+What each model contributes, and how far the claim goes. **The sources are
+mostly publisher and educator descriptions, not peer-reviewed research.** A
+classical educator must review this map before any copy calls Essay Studio
+classical without qualification; until then copy says "built on classical
+writing practice" and names no publisher, program or test.
+
+| Model | What it contributes | Where it appears |
+| --- | --- | --- |
+| Progymnasmata | An ordered series of writing exercises, fable and narrative first, later refutation, description and thesis; later exercises build on earlier ones | The ladder and "secure, then advance" |
+| Trivium (after Sayers) | Grammar, dialectic, rhetoric in that order; the move to dialectic follows readiness, not a fixed age | Band gating, the per-student rhetoric-stage setting, placement by evidence with grade as the default only |
+| Charlotte Mason narration | Oral telling back first, written narration when ready (around age ten in her scheme) | The readiness gate and the ordinary narration lessons. Grades 3-5 creative composition is **not** described as Charlotte Mason; it follows the progymnasmata, whose first fable books are commonly used around grades 3-4 |
+| Adler's Paideia | Didactic teaching, coaching, seminar | Support levels: modeled is close to didactic teaching, guided to coaching (observe and imitate before critique), independent adds open, seminar-style questions |
+| Classic Learning Test | A standardized test whose writing section tests recognizing and fixing errors; its essay is unscored | Context only. Essay Studio makes no alignment or preparation claim and reports nothing in its format |
+
+There is no normed, standardized measure of composition here: no timed task,
+score, percentile, benchmark or grade-equivalent is shown to anyone.
+
+**Departures and proposals, for the classical educator.**
+
+- Departure: description appears in grades 3-5, earlier than in the
+  traditional sequence.
+- Departure: the ladder places refutation in both 6-8 and 9-12, and narrative
+  in both 3-5 (as a story) and 6-8.
+- Proposal, not built: add confirmation beside refutation in grades 6-8.
+- Proposal, not built: consider moving description later.
+
+## Reference set
+
+`homeschool-api/data/essay_reference/reference_set.json` holds eight
+**constructed** pieces, two or three per band, each written by the builder to
+show one trait (a fable with no ending, a description with thin detail, a
+refutation that misstates the claim). They are **not human-scored**. Each
+`expect` entry is a relation Bede's readings should respect (the complete fable
+rates higher on completeness than the one with no ending), plus a few secure
+expectations. `services/essay_reference.check` scores proposals against them;
+`scripts/essay_reference_check.py` runs the configured model over the set (run
+by hand; it makes real model calls). Human scoring of real samples has not been
+done.
+
+A model's judgment of writing is less reliable than checking a math answer,
+and a parent can accept a reading without reading closely; the approval step
+makes the parent the one who decides, not a guarantee that they checked.
+
+## Phase 2 limitations
+
+- Thresholds (two days, one essay a day, the band defaults) are product
+  defaults chosen by the owner, not research values.
+- The classical-educator review is pending; the map rests on publisher and
+  educator sources.
+- **No teacher approval.** Essay Studio has no school path: an educator token
+  gets 404 everywhere in it. Approval and the readiness confirmation are the
+  parent's.
+- The owner's revised invitation prompt and grade 3-5 coaching opening were
+  not in the brief's text; the wording in `services/ai_service.py` and
+  `services/essay_studio.py` is the builder's and awaits the owner's.

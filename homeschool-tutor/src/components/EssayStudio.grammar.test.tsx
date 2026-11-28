@@ -156,3 +156,14 @@ describe('the other side first', () => {
     expect(screen.queryByTestId('essay-conflict-copy')).toBeNull()
   })
 })
+
+describe('short screens', () => {
+  // With the keyboard open at 200% text, a footer pinned to the bottom took
+  // most of the screen and sat over the editor (measured in Chromium,
+  // docs/ESSAY_STUDIO.md). jsdom evaluates no media query, so this pins the
+  // class contract; the layout itself was checked in a real browser.
+  it('never pins the footer on a short screen', async () => {
+    await open()
+    expect(document.querySelector('footer')!.className).not.toContain('short:sticky')
+  })
+})

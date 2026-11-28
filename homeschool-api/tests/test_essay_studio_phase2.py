@@ -706,3 +706,31 @@ def test_user_facing_copy_names_no_program_or_test_and_never_says_classical_alon
             assert name not in low, name
         for i in [m.start() for m in __import__("re").finditer("classical", low)]:
             assert low[max(0, i - 30):i].endswith("built on ") or "writing practice" in low[i:i + 30], text[i-40:i+40]
+
+
+# ── T10: the constructed reference set ───────────────────────────────────────
+
+def test_the_reference_set_is_well_formed_and_says_it_is_constructed():
+    from services import essay_reference
+    ref = essay_reference.load()
+    assert "NOT human-scored" in ref["_note"]
+    ids = {p["id"] for p in ref["pieces"]}
+    assert {p["band"] for p in ref["pieces"]} == {"grammar", "logic", "rhetoric"}
+    for p in ref["pieces"]:
+        assert p["exercise"] in es.STAGE_EXERCISES[p["band"]] and p["text"].strip() and p["trait"]
+    for rel in ref["expect"]:
+        assert rel["higher"] in ids and rel["lower"] in ids
+        band = next(p["band"] for p in ref["pieces"] if p["id"] == rel["higher"])
+        ex = next(p["exercise"] for p in ref["pieces"] if p["id"] == rel["higher"])
+        assert rel["domain"] in es.proposal_domains(ex, band), rel
+
+
+def test_the_consistency_check_reports_passes_failures_and_gaps():
+    from services import essay_reference
+    ref = {"expect": [{"higher": "a", "lower": "b", "domain": "detail"},
+                      {"higher": "a", "lower": "c", "domain": "detail"}],
+           "secure_expected": {"a": True, "b": False}}
+    out = essay_reference.check({"a": {"ratings": {"detail": 4}, "secure": True},
+                                 "b": {"ratings": {"detail": 4}, "secure": True}}, ref)
+    assert out == {"passed": ["a secure=True"], "failed": ["a > b on detail", "b secure=False"],
+                   "missing": ["a > c on detail"]}

@@ -258,6 +258,22 @@ written here: a draft lives only in the server's memory for the sign-in that
 wrote it, at most 6 hours. When the student asks for coaching, the draft is sent
 to the lesson's own AI provider, with credential-shaped text redacted.
 
+## Essay Studio readings and settings (`essay_proposals`, `essay_support_settings`)
+
+When a student finishes an Essay Studio piece, Bede proposes a reading for the
+parent: the piece's parts, each with a short phrase of the student's own words
+and an observation, a 1-5 rating per writing domain, whether it looks secure,
+and a support level. It is stored pending in `essay_proposals` under the
+student's own key, bound to the row, with the parent's later decision (who,
+when, each edit, whether mastery was updated). Nothing reaches the student's
+mastery record until the parent accepts or edits it; accepted domain ratings
+go to the composition row and argument ratings to a separate `argument` row of
+`mastery_profiles`, never any writing. `essay_support_settings` holds a
+parent's override of the support level and ladder rung. Both are deleted with
+the essay (readings) or the student, are in the parent's export, and are not
+written at all with `ESSAY_STUDIO_SAVE_DRAFTS=false`. Archived essays stay in
+`essay_drafts` under the same rules as any other draft.
+
 ## The work ledger (`skill_activity_log`)
 
 One row per completed learning activity — what a student actually finished,

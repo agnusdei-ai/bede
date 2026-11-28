@@ -1810,6 +1810,11 @@
         "not_yet": "Not yet",
         "developing": "Developing",
         "secure": "Secure"
+      },
+      "band": {
+        "grammar": "Grades 3-5",
+        "logic": "Grades 6-8",
+        "rhetoric": "Grades 9-12"
       }
     },
     "tellBackFirst": "Tell the fable you read back in your own words first. Then you can write your own."

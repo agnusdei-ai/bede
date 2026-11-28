@@ -43,6 +43,7 @@ async def db(monkeypatch):
     monkeypatch.setattr(settings, "retain_mastery_profiles", True)
     routes._session_drafts.clear()
     routes._coach_locks.clear()
+    routes._decision_locks.clear()
     engine = create_async_engine("sqlite+aiosqlite:///:memory:", poolclass=StaticPool,
                                  connect_args={"check_same_thread": False})
     async with engine.begin() as conn:
@@ -894,3 +895,23 @@ class _FrozenAt:
 
     def __getattr__(self, name):
         return getattr(self._real, name)
+
+
+@pytest.mark.asyncio
+async def test_two_readings_decided_at_once_count_one_essay_for_the_day(db, model):
+    """Two DIFFERENT readings accepted at the same moment: the per-student
+    lock means only one counts for the day (follow-up review, finding 1)."""
+    await _finish(db)
+    await _finish(db)
+    pending = await _pending(db)
+    assert len(pending) == 2
+    outs = await asyncio.gather(*(_decide(db, p["id"], action="accept") for p in pending))
+    assert sorted(o["decision"]["counted"] for o in outs) == [False, True]
+    assert (await _vector(db, "Gil", "composition"))[1] == 1
+
+
+def test_placement_never_leaves_a_secure_pair_at_the_top_of_the_ladder():
+    ds = ([_dec("rhetoric", "refutation", True, d) for d in ("2026-10-01", "2026-10-02")]
+          + [_dec("rhetoric", "thesis", True, d) for d in ("2026-10-03", "2026-10-04")]
+          + [_dec("rhetoric", "thesis", False, d) for d in ("2026-11-01", "2026-11-02")])
+    assert es.placement("rhetoric", ds) == 6

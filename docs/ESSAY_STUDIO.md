@@ -475,9 +475,6 @@ makes the parent the one who decides, not a guarantee that they checked.
   defaults chosen by the owner, not research values.
 - The classical-educator review is pending; the map rests on publisher and
   educator sources.
-- **Delete has no server-side confirm.** The confirm is in the parent's screen
-  (Delete is offered only on archived essays, behind a confirm step); the route
-  itself deletes any draft, as in phase 1, whose tests call it that way.
 - **Ratings are words everywhere a person sees them** (decision 21): the
   reading, the decision, the edit record, the export and the screen hold "not
   yet", "developing" or "secure". A word becomes a number (2, 3, 4 on the
@@ -489,12 +486,28 @@ makes the parent the one who decides, not a guarantee that they checked.
   child's device already sends its local date with each lesson turn the same
   way). A missing or unknown zone falls back to UTC, and every decision records
   the zone it used.
-- **BLOCKED: a server-side confirm for Delete.** The server refuses Delete to
-  anyone but a parent. The confirm step itself is in the parent's screen
-  (Delete appears only on archived essays, behind a confirm). Requiring the
-  confirm on the server would break phase 1's existing test, which deletes a
-  finished essay without one (`tests/test_essay_studio.py`, the parent-only
-  routes test), and existing assertions may not change without the owner.
+- **BLOCKED, owner decision: the server-side Delete token (decision 29,
+  Option A).** The server refuses Delete to anyone but a parent; the confirm
+  is in the parent's screen (Delete appears only on archived essays, behind a
+  confirm). The two-step token flow would have to guard Essay Studio's own
+  `DELETE /essay-studio/{student}/drafts/{id}`, and phase 1's existing test
+  calls that same route without a token (`routes.delete_draft` in
+  `tests/test_essay_studio.py`'s parent-only routes test). A token route added
+  beside it would leave the old route deleting without one, so it would not be
+  server enforcement. Per decision 29c the task stopped here. What it would
+  cost: that one test call gains a token argument (its assertions,
+  `count == 0`, stay the same); requiring archive-before-delete instead would
+  change what the test does, since it deletes a finished essay.
+- **The zone comes from the approver's browser.** Days are compared as dates
+  in whatever zone each decision carried, so an approver who switched their
+  device between distant zones could count two essays on one real day, or one
+  sitting as two days. The approver is the parent, so the effect is limited
+  to their own child's record; a stored household zone would close it.
+- **An invitation can name an exercise the ladder has not reached.** The
+  tutor's prompt knows the student's stage, not their rung (it runs without the
+  readings), so Bede may invite a grade 4 child to a description while the
+  ladder still offers only the fable. The server refuses to start it, and the
+  card then offers the ladder's suggested exercise instead.
 - **No teacher approval.** Essay Studio has no school path: an educator token
   gets 404 everywhere in it. Approval and the readiness confirmation are the
   parent's.

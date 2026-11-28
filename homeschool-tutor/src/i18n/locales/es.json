@@ -1810,6 +1810,11 @@
         "not_yet": "Todavía no",
         "developing": "En camino",
         "secure": "Seguro"
+      },
+      "band": {
+        "grammar": "Grados 3 a 5",
+        "logic": "Grados 6 a 8",
+        "rhetoric": "Grados 9 a 12"
       }
     },
     "tellBackFirst": "Primero cuenta con tus palabras la fábula que leíste. Luego puedes escribir la tuya."

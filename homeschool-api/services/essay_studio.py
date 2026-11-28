@@ -347,7 +347,7 @@ def placement(band: str, decisions: list[dict], override: Optional[int] = None) 
     # Descent stops above two consecutive secure rungs (owner decision 13):
     # the floor is the upper rung of the highest such pair below.
     floor = 0
-    for k in range(i - 1):
+    for k in range(i):
         if rung_secure(LADDER[k], decisions) and rung_secure(LADDER[k + 1], decisions):
             floor = k + 1
     while i > floor and _struggling(LADDER[i], decisions):
@@ -483,8 +483,8 @@ class ProposalUnusable(Exception):
 
 def clean_proposal(data: dict, *, draft: dict, band: str) -> dict:
     """Keep only what the contract allows: the exercise's parts, each with a
-    quote that is the student's own words verbatim; integer ratings 1-5 for
-    the allowed domains only; a boolean secure; a known support level.
+    quote that is the student's own words verbatim; a rating word (not_yet,
+    developing, secure) for each allowed domain; a boolean secure; a known support level.
     Anything else is refused whole."""
     if not isinstance(data, dict):
         raise ProposalUnusable("not an object")

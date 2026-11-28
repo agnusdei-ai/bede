@@ -51,7 +51,10 @@ export default function EssayStudioCardActions({
   const exercises = status?.exercises ?? []
   // Derived during render, so the buttons never show before a choice exists
   // (an effect would leave one frame where a tap does nothing).
-  const fallback = (exercises.find((e) => e.id === suggestedExercise) ?? exercises[0])?.id ?? ''
+  // The invited exercise when the student may start it; otherwise the one
+  // the ladder suggests next (never just the first listed).
+  const fallback = (exercises.find((e) => e.id === suggestedExercise)
+    ?? exercises.find((e) => e.id === status?.suggested) ?? exercises[0])?.id ?? ''
   const exercise: EssayExercise | '' = picked && exercises.some((e) => e.id === picked) ? picked : fallback
   const setExercise = setPicked
 

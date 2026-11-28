@@ -21,6 +21,33 @@ export const SHORT_FIELD_MAX_CHARS = 400
  *  the server's own limit, so a long answer never makes every save fail. */
 export const LONG_FIELD_MAX_CHARS = 1200
 
+/** How many lines of the reader's own text fit on screen before the studio
+ *  lets the whole page scroll instead of pinning its header and footer.
+ *  Measured in root-font units, so a larger text size on the same screen
+ *  counts as a smaller screen: at 200% on a phone the pinned frame left a
+ *  thin strip for the writing. */
+export const CRAMPED_HEIGHT_REM = 40
+
+/** True when the screen holds fewer than CRAMPED_HEIGHT_REM lines of the
+ *  current root text size. Follows resizes and text-size changes. */
+export function useCrampedScreen(): boolean {
+  const measure = () => {
+    try {
+      const root = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+      return window.innerHeight / root < CRAMPED_HEIGHT_REM
+    } catch { return false }
+  }
+  const [cramped, setCramped] = useState(measure)
+  useEffect(() => {
+    const update = () => setCramped(measure())
+    window.addEventListener('resize', update)
+    const watcher = new MutationObserver(update)
+    watcher.observe(document.documentElement, { attributes: true, attributeFilter: ['style'] })
+    return () => { window.removeEventListener('resize', update); watcher.disconnect() }
+  }, [])
+  return cramped
+}
+
 /** The device's safety copy of writing the server has not acknowledged yet.
  *  One per learner and draft, in this tab only; cleared on a saved reply. */
 export function safetyCopyKey(studentName: string, draftId: string): string {
@@ -114,6 +141,7 @@ export default function EssayStudio({
 }) {
   const { t } = useTranslation()
   const ids = useId()
+  const cramped = useCrampedScreen()
   const draftPanelId = `${ids}-draft`
   const coachingPanelId = `${ids}-coaching`
   const copyKey = safetyCopyKey(studentName, draftId)
@@ -573,7 +601,8 @@ export default function EssayStudio({
   return (
     <div
       role="dialog" aria-modal="true" aria-label={t('essayStudio.title')}
-      className="fixed inset-0 z-40 flex flex-col overflow-hidden bg-parchment-50 short:overflow-y-auto"
+      className={`fixed inset-0 z-40 flex flex-col bg-parchment-50 ${cramped ? 'overflow-y-auto' : 'overflow-hidden short:overflow-y-auto'}`}
+      data-cramped={cramped ? 'true' : undefined}
     >
       {/* Same frame as the K-2 routines (RoutineShell): the right padding
           keeps everything clear of the floating text-size button. */}
@@ -592,7 +621,7 @@ export default function EssayStudio({
           <nav className="order-4 w-full" aria-label={t('essayStudio.partsLabel')}>
             <ol className="flex flex-wrap gap-1.5">
               {PARTS.map((p, i) => (
-                <li key={p} className="flex-1 basis-[6.5rem]">
+                <li key={p} className="min-w-0 flex-1 basis-0">
                   <button
                     type="button" onClick={() => goToPart(p)}
                     aria-current={part === p ? 'step' : undefined}
@@ -629,7 +658,7 @@ export default function EssayStudio({
 
       {loadState === 'ready' && draft && (
         <>
-          <div ref={scrollRef} className="flex-1 overflow-y-auto overflow-x-hidden short:flex-none short:overflow-visible">
+          <div ref={scrollRef} className={cramped ? 'flex-none overflow-visible' : 'flex-1 overflow-y-auto overflow-x-hidden short:flex-none short:overflow-visible'}>
             <div className={`mx-auto w-full px-4 py-4 short:py-2 ${part === 'write' && !finished ? 'max-w-6xl' : 'max-w-2xl'}`}>
               {draft.persistence === 'session' && (
                 <p className="mb-3 rounded-lg border border-navy-200 bg-navy-50 px-3 py-2 text-sm text-gray-800" data-testid="essay-session-only">

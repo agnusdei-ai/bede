@@ -138,6 +138,7 @@ export default function EssayStudioApproval({ token, studentName, drafts }: {
           <ol className="mt-2 space-y-1 text-sm">
             {support.ladder.map((r) => (
               <li key={r.index} className={r.index === support.rung ? 'font-semibold text-navy-800' : 'text-gray-700'}>
+                <span className="text-gray-500">{t(`essayStudio.approval.band.${r.band}`, { defaultValue: '' })}</span>{' · '}
                 {r.label}{r.secure ? ` · ${t('essayStudio.approval.secure')}` : ''}
                 {r.index === support.rung ? ` · ${t('essayStudio.approval.workingHere')}` : ''}
               </li>
@@ -163,7 +164,7 @@ export default function EssayStudioApproval({ token, studentName, drafts }: {
                   onChange={(e) => void override({ ...(support.override ?? {}), rung: e.target.value === '' ? null : Number(e.target.value) })}
                   className="mt-1 block min-h-[44px] w-full rounded-lg border border-sage-300 bg-white px-2 text-sm">
                   <option value="">{t('essayStudio.approval.followWork', { level: support.ladder[support.inferred_rung]?.label ?? '' })}</option>
-                  {support.ladder.map((r) => <option key={r.index} value={r.index}>{r.label}</option>)}
+                  {support.ladder.map((r) => <option key={r.index} value={r.index}>{t(`essayStudio.approval.band.${r.band}`, { defaultValue: '' })} · {r.label}</option>)}
                 </select>
               </label>
             </div>
@@ -223,15 +224,15 @@ function ProposalCard({ proposal, token, studentName, onDone, onError }: {
           </ul>
         </div>
       </div>
-      <fieldset className="mt-3">
+      <fieldset className="mt-3 min-w-0">
         <legend className="text-sm font-semibold text-navy-700">{t('essayStudio.approval.ratingsHeading')}</legend>
         <p className="text-xs text-gray-600">{t('essayStudio.approval.ratingsHint')}</p>
         <div className="mt-2 grid gap-2 sm:grid-cols-2">
           {Object.keys(p.ratings).map((d) => (
-            <label key={d} className="flex items-center justify-between gap-2 text-sm text-gray-700">
+            <label key={d} className="flex min-w-0 flex-wrap items-center justify-between gap-2 text-sm text-gray-700">
               <span>{t(`essayStudio.approval.domain.${d}`, { defaultValue: d })}</span>
               <select value={ratings[d]} onChange={(e) => setRatings((r) => ({ ...r, [d]: e.target.value as EssayRatingWord }))}
-                className="min-h-[44px] rounded-lg border border-sage-300 bg-white px-2 text-sm">
+                className="min-h-[44px] max-w-full rounded-lg border border-sage-300 bg-white px-2 text-sm">
                 {RATINGS.map((w) => <option key={w} value={w}>{t(`essayStudio.approval.rating.${w}`)}</option>)}
               </select>
             </label>

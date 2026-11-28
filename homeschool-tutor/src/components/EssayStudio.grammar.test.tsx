@@ -170,3 +170,18 @@ describe('short screens', () => {
     expect(document.querySelector('footer')!.className).not.toContain('short:sticky')
   })
 })
+
+describe('a large text size counts as a smaller screen', () => {
+  it('lets the whole page scroll when few lines of text fit, and pins the frame otherwise', async () => {
+    const root = document.documentElement
+    const before = root.style.fontSize
+    vi.stubGlobal('innerHeight', 844)
+    root.style.fontSize = '16px'
+    await open()
+    expect(document.querySelector('[role=dialog]')!.getAttribute('data-cramped')).toBeNull()
+    await act(async () => { root.style.fontSize = '32px' })
+    await tick(10)
+    expect(document.querySelector('[role=dialog]')!.getAttribute('data-cramped')).toBe('true')
+    root.style.fontSize = before
+  })
+})

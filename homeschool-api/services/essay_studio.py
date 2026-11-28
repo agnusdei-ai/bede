@@ -59,8 +59,9 @@ _EXERCISE_LABELS = {
     # Plain words first: a student picks what they will do, and the
     # exercise's classical name follows in brackets for those who know it.
     "narrative": ("Tell what happened (narrative)", "Cuenta lo que pasó (narración)"),
-    "refutation": ("Show why a claim is wrong (refutation)", "Muestra por qué una afirmación es falsa (refutación)"),
-    "thesis": ("Argue a big question (thesis)", "Defiende tu respuesta a una gran pregunta (tesis)"),
+    "refutation": ("Show why a story or claim doesn't hold up (refutation)",
+                   "Muestra por qué una historia o afirmación no se sostiene (refutación)"),
+    "thesis": ("Answer a big question (thesis)", "Responde una gran pregunta (tesis)"),
 }
 
 #: (id, tier, English, Spanish). The first five are the composition
@@ -195,9 +196,13 @@ def coaching_system_prompt(exercise: str, stage: str, band: str, locale: str = "
         f"{t}: " + ", ".join(c["id"] for c in allowed if c["tier"] == t) for t in tiers
     )
     exercise_line = {
-        "narrative": "a narrative: telling one event clearly, in order, with the details that matter",
-        "refutation": "a refutation: showing why a stated claim does not hold, after stating it fairly",
-        "thesis": "a thesis: arguing a general question, stating and answering the other side fairly",
+        "narrative": ("a narrative: telling one event clearly, briefly and believably, with who did it, what "
+                      "was done, where, when, how and why"),
+        "refutation": ("a refutation: first telling fairly what a story, or the claim a story makes, says, "
+                       "then testing it: is it unclear, unlikely, impossible, inconsistent, unfitting or of "
+                       "no use? The student chooses which tests apply"),
+        "thesis": ("a thesis: answering a general question, one about no particular person, stating and "
+                   "answering the other side fairly"),
     }[exercise]
     dialectic = (
         "- If the student has not yet stated the opposing view fairly, your question asks them to state it, "
@@ -229,6 +234,8 @@ Rules you must follow:
   Allowed criteria by tier — {by_tier}.
 - Do not impose one template on every essay. Work with how this student is building theirs.
 {dialectic}{support_line}- The note is at most two short sentences. The question is one question.
+- Never offer wording to use: no colon before a sample sentence, no "something like", and no
+  question that proposes what a sentence or part of the essay should say.
 - Sound like a thoughtful teacher talking to one student across a desk: plain, warm, specific
   to what they wrote. Point at their actual words. No dashes, no "this, not that" contrasts,
   no lists of three, no stock praise ("Great job!", "This is a strong start").
@@ -254,6 +261,23 @@ def coaching_user_message(draft: dict) -> str:
 
 
 _QUOTED = re.compile(r"[\"“”«»]([^\"“”«»]{12,})[\"“”«»]")
+# Single quotes only count when they open after a space, bracket or colon and
+# close before punctuation or the end, so apostrophes ("don't", "it's") never do.
+_SINGLE_QUOTED = re.compile(r"(?:^|(?<=[\s(:]))['‘]([^'‘’\n]{12,}?)['’](?=[\s.,;:!?)]|$)")
+# The usual ways of handing a student a sentence without quotation marks:
+# an instruction followed by a colon, "something like", or a question that
+# proposes what a part of the essay should say. English and Spanish.
+_HANDOVER = (
+    re.compile(r"\b(?:try|write|start|begin|open|end|close|use|say|put|add|maybe)\b[^.?!:\n]{0,60}:\s*\S", re.I),
+    re.compile(r"\bsomething (?:like|along the lines)\b", re.I),
+    re.compile(r"\b(?:could|might|would|should|what if)\s+(?:your|the)\s+(?:opening|first|last|thesis|topic sentence|"
+               r"conclusion|closing|introduction|essay|paragraph|sentence)\b[^.?!\n]{0,30}\b(?:say|state|read|argue|claim)\b",
+               re.I),
+    re.compile(r"\b(?:prueba|escribe|empieza|comienza|usa|di|pon|agrega|termina)\b[^.?!:\n]{0,60}:\s*\S", re.I),
+    re.compile(r"\balgo (?:como|así como)\b", re.I),
+    re.compile(r"\b(?:tu|la)\s+(?:primera|última|tesis|introducción|conclusión|oración|ensayo|párrafo)\b[^.?!\n]{0,30}"
+               r"\b(?:podría|debería|puede)\s+decir\b", re.I),
+)
 
 
 def _norm(text: str) -> str:
@@ -264,7 +288,15 @@ def quotes_outside(value: str, own_words: str) -> bool:
     """True when `value` quotes a span of 12+ characters that the student's
     own words do not contain."""
     body = _norm(own_words)
-    return any(_norm(q) not in body for q in _QUOTED.findall(value or ""))
+    quoted = _QUOTED.findall(value or "") + _SINGLE_QUOTED.findall(value or "")
+    return any(_norm(q) not in body for q in quoted)
+
+
+def hands_over_wording(value: str) -> bool:
+    """True when `value` offers the student wording to use, quoted or not.
+    A pattern list, so it catches the common phrasings rather than every one;
+    the coaching prompt forbids the rest."""
+    return any(p.search(value or "") for p in _HANDOVER)
 
 
 def _short(value, limit: int = MAX_NOTE_CHARS) -> str:
@@ -308,7 +340,8 @@ def clean_coaching(data: dict, *, draft: dict, stage: str, draft_version: int,
     question = _short(data.get("question"))
     words = own_words(draft)
     if (choice is None or not note or not question.endswith("?")
-            or quotes_outside(note, words) or quotes_outside(question, words)):
+            or quotes_outside(note, words) or quotes_outside(question, words)
+            or hands_over_wording(note) or hands_over_wording(question)):
         raise CoachingUnusable
     return {
         "draft_version": draft_version,

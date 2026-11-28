@@ -921,8 +921,12 @@ class EssayDraft(Base):
     `detail_enc`, encrypted with the student's own key and bound to this row
     by its id (generated before insert, so the AAD can carry it). Only what
     the routes need to list and guard drafts is plaintext: the status, the
-    version every save must match, and the timestamps. Kept until a parent
-    deletes it or the student is deleted, which crypto-shreds it.
+    version every save must match, and the timestamps. Bede's latest coaching
+    and the coaching log are in `coaching_enc`, a separate column, so a save
+    (which writes only `detail_enc`, guarded by the version) and a coaching
+    reply (which writes only `coaching_enc`) can never overwrite each other.
+    Kept until a parent deletes it or the student is deleted, which
+    crypto-shreds it.
     """
     __tablename__ = "essay_drafts"
 
@@ -931,6 +935,7 @@ class EssayDraft(Base):
     status: Mapped[str] = mapped_column(String(12), nullable=False, default="active")
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     detail_enc: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    coaching_enc: Mapped[Optional[bytes]] = mapped_column(LargeBinary, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False,
     )

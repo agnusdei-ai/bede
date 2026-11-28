@@ -87,12 +87,18 @@ class _Record:
     """One draft as the routes handle it, whichever store it lives in."""
 
     def __init__(self, id: str, status: str, version: int, detail: dict,
-                 created_at: datetime, updated_at: datetime, row: Optional[EssayDraft] = None):
+                 created_at: datetime, updated_at: datetime, row: Optional[EssayDraft] = None,
+                 coaching: Optional[dict] = None):
         self.id, self.status, self.version, self.detail = id, status, version, detail
         self.created_at, self.updated_at, self.row = created_at, updated_at, row
+        # Bede's latest note, the next step and the coaching log. Stored apart
+        # from `detail` so a save and a coaching reply never overwrite each other.
+        self.coaching = coaching if coaching is not None else {}
 
 
 _session_drafts: dict[tuple[str, str], dict[str, dict]] = {}
+# One coaching request at a time per student (the API runs one process).
+_coach_locks: dict[str, asyncio.Lock] = {}
 
 
 def _session_bucket(student_name: str, auth: dict) -> dict[str, dict]:
@@ -111,15 +117,19 @@ def _session_bucket(student_name: str, auth: dict) -> dict[str, dict]:
     return bucket
 
 
-def _aad(student_name: str, draft_id: str) -> bytes:
-    return student_aad("essay_drafts", "detail_enc", student_name, draft_id)
+def _aad(student_name: str, draft_id: str, column: str = "detail_enc") -> bytes:
+    return student_aad("essay_drafts", column, student_name, draft_id)
 
 
 async def _all(db: AsyncSession, student_name: str, auth: dict) -> list[_Record]:
     if _persistence() == "session":
-        return [_Record(i, d["status"], d["version"], d["detail"], d["created_at"], d["updated_at"])
+        return [_Record(i, d["status"], d["version"], d["detail"], d["created_at"], d["updated_at"],
+                        coaching=d.get("coaching") or {})
                 for i, d in _session_bucket(student_name, auth).items()]
-    rows = (await db.execute(select(EssayDraft).where(EssayDraft.student_name == student_name))).scalars().all()
+    # populate_existing: the writes are bulk UPDATEs, so a row already in this
+    # session must be re-read rather than served from the identity map.
+    rows = (await db.execute(select(EssayDraft).where(EssayDraft.student_name == student_name)
+                             .execution_options(populate_existing=True))).scalars().all()
     if not rows:
         return []
     key = await student_keys.get_existing(db, student_name)
@@ -127,10 +137,12 @@ async def _all(db: AsyncSession, student_name: str, auth: dict) -> list[_Record]
     for row in rows:
         try:
             detail = decrypt_json(row.detail_enc, _aad(student_name, row.id), key)
+            coaching = (decrypt_json(row.coaching_enc, _aad(student_name, row.id, "coaching_enc"), key)
+                        if row.coaching_enc else {})
         except Exception:  # an unreadable row is skipped, never shown half-read
             log.warning("Unreadable essay draft for %s", learner_ref(student_name))
             continue
-        out.append(_Record(row.id, row.status, row.version, detail, row.created_at, row.updated_at, row))
+        out.append(_Record(row.id, row.status, row.version, detail, row.created_at, row.updated_at, row, coaching))
     return out
 
 
@@ -151,6 +163,7 @@ async def _write(db: AsyncSession, student_name: str, auth: dict, record: _Recor
     if _persistence() == "session":
         _session_bucket(student_name, auth)[record.id] = {
             "status": record.status, "version": record.version, "detail": record.detail,
+            "coaching": record.coaching,
             "created_at": record.created_at, "updated_at": record.updated_at, "touched": time.monotonic(),
         }
         return
@@ -160,12 +173,45 @@ async def _write(db: AsyncSession, student_name: str, auth: dict, record: _Recor
         db.add(EssayDraft(id=record.id, student_name=student_name, status=record.status,
                           version=record.version, detail_enc=blob,
                           created_at=record.created_at, updated_at=record.updated_at))
-    else:
-        row = record.row or await db.get(EssayDraft, record.id)
-        if row is None or row.student_name != student_name:
+        await db.commit()
+        return
+    # A status change only. The text and the coaching each have their own
+    # guarded write (save, coach), so neither is rewritten here.
+    from sqlalchemy import update
+
+    result = await db.execute(
+        update(EssayDraft)
+        .where(EssayDraft.id == record.id, EssayDraft.student_name == student_name)
+        .values(status=record.status, updated_at=record.updated_at)
+        .execution_options(synchronize_session=False)
+    )
+    if result.rowcount != 1:
+        await db.rollback()
+        raise HTTPException(status_code=404, detail=NOT_FOUND)
+    await db.commit()
+
+
+async def _write_coaching(db: AsyncSession, student_name: str, auth: dict, draft_id: str, coaching: dict) -> None:
+    """Store Bede's latest coaching without touching the draft's text or
+    version, so a save in flight never conflicts with it."""
+    if _persistence() == "session":
+        entry = _session_bucket(student_name, auth).get(draft_id)
+        if entry is None:
             raise HTTPException(status_code=404, detail=NOT_FOUND)
-        row.status, row.version, row.detail_enc, row.updated_at = (
-            record.status, record.version, blob, record.updated_at)
+        entry["coaching"], entry["touched"] = coaching, time.monotonic()
+        return
+    from sqlalchemy import update
+
+    key = await student_keys.get_or_create(db, student_name)
+    result = await db.execute(
+        update(EssayDraft)
+        .where(EssayDraft.id == draft_id, EssayDraft.student_name == student_name)
+        .values(coaching_enc=encrypt_json(coaching, _aad(student_name, draft_id, "coaching_enc"), key))
+        .execution_options(synchronize_session=False)
+    )
+    if result.rowcount != 1:
+        await db.rollback()
+        raise HTTPException(status_code=404, detail=NOT_FOUND)
     await db.commit()
 
 
@@ -197,10 +243,10 @@ def _full(record: _Record, locale: str) -> dict:
         "model_source": d.get("model_source", ""), "model_observation": d.get("model_observation", ""),
         "position": d.get("position", ""), "opposing_view": d.get("opposing_view", ""),
         "plan": d.get("plan", []), "text": text, "reflection": d.get("reflection", ""),
-        "next_step": d.get("next_step", ""), "version": record.version,
+        "next_step": record.coaching.get("next_step", ""), "version": record.version,
         "word_count": es.word_count(text), "paragraph_count": es.paragraph_count(text),
         "typed_chars": d.get("typed_chars", 0), "pasted_chars": d.get("pasted_chars", 0),
-        "coaching": d.get("coaching"),
+        "coaching": record.coaching.get("coaching"),
         "reflect_questions": es.reflect_questions(d["exercise"], locale),
         "uses_opposing_view": es.uses_opposing_view(d["exercise"]),
         "criteria": es.criteria_for(d["exercise"], None, locale),
@@ -224,7 +270,7 @@ async def status(
     reason = None
     if band is None:
         reason = "grade"
-    elif subject is not None and subject not in es.ESSAY_SUBJECTS:
+    elif subject is not None and (subject not in es.ESSAY_SUBJECTS or subject not in config.subjects):
         reason = "subject"
     available = reason is None
     active = _active(await _all(db, student_name, auth)) if band else None
@@ -271,7 +317,8 @@ async def start(
     from services.ai_service import _redact_credentials
 
     config = await _learner(auth, student_name, db)
-    if es.stage_band(config) is None or body.subject not in es.ESSAY_SUBJECTS:
+    if (es.stage_band(config) is None or body.subject not in es.ESSAY_SUBJECTS
+            or body.subject not in config.subjects):
         raise HTTPException(status_code=404, detail=NOT_FOUND)
     if body.exercise not in es.exercises_for(config):
         raise HTTPException(status_code=422, detail="That exercise is not offered at this student's stage.")
@@ -284,12 +331,15 @@ async def start(
         if not body.replace:
             raise HTTPException(status_code=409, detail={"code": "active_draft_exists",
                                                          "active": _summary(active, locale)})
-        await _remove(db, student_name, auth, active)
+        # Set aside, never deleted: a child cannot erase their own work this
+        # way, and the parent still sees it on Progress.
+        active.status = "set_aside"
+        await _write(db, student_name, auth, active)
     now = datetime.now(timezone.utc)
     record = _Record(str(uuid.uuid4()), "active", 1, {
         "subject": body.subject.value, "exercise": body.exercise,
         "prompt": _redact_credentials(body.prompt.strip()) or "", "stage": "task",
-        "plan": [], "text": "", "typed_chars": 0, "pasted_chars": 0, "coaching_log": [],
+        "plan": [], "text": "", "typed_chars": 0, "pasted_chars": 0,
     }, now, now)
     await _write(db, student_name, auth, record, new=True)
     return _full(record, locale)
@@ -410,9 +460,6 @@ async def coach(
     auth: dict = Depends(require_family_data_write),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
-    from services import ai_service, safeguarding_alerts
-    from services.practice.extract import _text_of
-
     config = await _learner(auth, student_name, db)
     await consent.require_collection(db, student_name)
     record = await _one(db, student_name, auth, draft_id)
@@ -422,8 +469,23 @@ async def coach(
     if body.version != record.version:
         raise _conflict(record)
     d = record.detail
-    if es.coaching_used_today(d.get("coaching_log", [])) >= es.MAX_COACHING_PER_DAY:
-        raise HTTPException(status_code=429, detail="That is all the coaching for this essay today.")
+    # One reading at a time per student, and the daily limit counts every
+    # draft, so neither parallel requests nor starting a new essay resets it.
+    lock = _coach_locks.setdefault(student_name, asyncio.Lock())
+    if lock.locked():
+        raise HTTPException(status_code=409, detail={"code": "coaching_in_progress"})
+    async with lock:
+        return await _coach_locked(db, student_name, auth, draft_id, record, config, band, request)
+
+
+async def _coach_locked(db, student_name, auth, draft_id, record, config, band, request) -> dict:
+    from services import ai_service, safeguarding_alerts
+    from services.practice.extract import _text_of
+
+    d = record.detail
+    used = sum(es.coaching_used_today(r.coaching.get("log", [])) for r in await _all(db, student_name, auth))
+    if used >= es.MAX_COACHING_PER_DAY:
+        raise HTTPException(status_code=429, detail="That is all the coaching for today.")
     locale = _locale(auth)
     words = es.own_words(d)
     if ai_service.check_safeguarding(words):
@@ -454,11 +516,10 @@ async def coach(
                                                     "Your writing is saved; try again in a moment.") from None
     # Coaching is stored without touching the draft's text or version, so a
     # save in flight never conflicts with it.
-    fresh = await _one(db, student_name, auth, draft_id)
-    fresh.detail["coaching"] = coaching
-    fresh.detail["next_step"] = coaching["question"]
-    fresh.detail["coaching_log"] = (fresh.detail.get("coaching_log", []) + [coaching["created_at"]])[-50:]
-    await _write(db, student_name, auth, fresh)
+    await _write_coaching(db, student_name, auth, draft_id, {
+        "coaching": coaching, "next_step": coaching["question"],
+        "log": (record.coaching.get("log", []) + [coaching["created_at"]])[-50:],
+    })
     return {"coaching": coaching}
 
 

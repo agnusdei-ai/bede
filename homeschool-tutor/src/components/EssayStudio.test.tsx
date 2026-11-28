@@ -148,7 +148,7 @@ describe('autosave', () => {
 describe('coaching', () => {
   it('shows one formative note and question, and never puts it in the draft', async () => {
     await open()
-    fireEvent.click(screen.getByRole('button', { name: 'Ask Bede' }))
+    fireEvent.click(screen.getByRole('button', { name: en.essayStudio.ask }))
     expect(await screen.findByText('Your reply answers the other side directly.')).toBeTruthy()
     expect(screen.getByText('What would a friend of Caesar say first?')).toBeTruthy()
     expect(screen.getByTestId('essay-formative').textContent).toBe(en.essayStudio.formative)
@@ -165,7 +165,7 @@ describe('coaching', () => {
   it('shows the safeguarding message and no coaching', async () => {
     onCoach = () => json({ safeguarding: true, message: 'Please talk to a grown-up you trust.' })
     await open()
-    fireEvent.click(screen.getByRole('button', { name: 'Ask Bede' }))
+    fireEvent.click(screen.getByRole('button', { name: en.essayStudio.ask }))
     expect((await screen.findByTestId('essay-safeguarding')).textContent).toBe('Please talk to a grown-up you trust.')
     expect(screen.queryByTestId('essay-coaching')).toBeNull()
   })
@@ -173,7 +173,7 @@ describe('coaching', () => {
   it.each([[429, en.essayStudio.rateLimited], [503, en.essayStudio.unavailable]])('says so plainly on %i', async (code, text) => {
     onCoach = () => json({ detail: 'x' }, code)
     await open()
-    fireEvent.click(screen.getByRole('button', { name: 'Ask Bede' }))
+    fireEvent.click(screen.getByRole('button', { name: en.essayStudio.ask }))
     expect((await screen.findByTestId('essay-notice')).textContent).toBe(text)
   })
 })
@@ -182,8 +182,8 @@ describe('the small-screen switch', () => {
   it('has correct pressed state, keeps both panels mounted, and keeps the cursor', async () => {
     await open()
     const group = screen.getByRole('group', { name: 'Show' })
-    const draftBtn = within(group).getByRole('button', { name: 'Draft' })
-    const coachBtn = within(group).getByRole('button', { name: 'Bede' })
+    const draftBtn = within(group).getByRole('button', { name: en.essayStudio.viewDraft })
+    const coachBtn = within(group).getByRole('button', { name: en.essayStudio.viewCoaching })
     expect(draftBtn.getAttribute('aria-pressed')).toBe('true')
     expect(coachBtn.getAttribute('aria-pressed')).toBe('false')
     expect(document.getElementById(coachBtn.getAttribute('aria-controls')!)).toBe(screen.getByTestId('essay-coaching-panel'))
@@ -221,13 +221,43 @@ describe('the workspace', () => {
     expect(within(model).getByRole('heading').textContent).toBe(en.essayStudio.modelHeading)
     expect(model.contains(screen.getByLabelText('Your essay'))).toBe(false)
     expect(screen.getByTestId('essay-reflect-questions').textContent).toContain('Did I state the other side fairly?')
-    expect(screen.getByLabelText(en.essayStudio.opposingLabel)).toBeTruthy()
+    expect(screen.getByLabelText(en.essayStudio.opposingLabelRefutation)).toBeTruthy()
   })
 
   it('has no other-side step for a narrative', async () => {
     onGet = () => json(sampleDraft({ exercise: 'narrative', uses_opposing_view: false }))
     await open()
+    expect(screen.queryByLabelText(en.essayStudio.opposingLabelRefutation)).toBeNull()
     expect(screen.queryByLabelText(en.essayStudio.opposingLabel)).toBeNull()
+  })
+
+  it('asks for the story or claim in a refutation, and the other side in a thesis', async () => {
+    await open()
+    expect(screen.getByRole('heading', { name: en.essayStudio.opposingHeadingRefutation })).toBeTruthy()
+    cleanup()
+    onGet = () => json(sampleDraft({ exercise: 'thesis' }))
+    await open()
+    expect(screen.getByRole('heading', { name: en.essayStudio.opposingHeading })).toBeTruthy()
+    expect(screen.getByLabelText(en.essayStudio.opposingLabel)).toBeTruthy()
+  })
+
+  it('stops retrying and keeps the writing when the essay is gone elsewhere', async () => {
+    onPut = () => json({ detail: 'Record not found' }, 404)
+    await open()
+    fireEvent.change(screen.getByLabelText('Your essay'), { target: { value: 'Hello there' } })
+    fireEvent.click(screen.getByRole('button', { name: en.essayStudio.finishToday }))
+    expect((await screen.findByTestId('essay-notice')).textContent).toBe(en.essayStudio.goneElsewhere)
+    expect((screen.getByTestId('essay-conflict-copy').querySelector('textarea') as HTMLTextAreaElement).value)
+      .toContain('Hello there')
+    const putCount = () => fetchMock.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === 'PUT').length
+    const puts = putCount()
+    vi.useFakeTimers()
+    try {
+      await act(async () => { vi.advanceTimersByTime(SAVE_RETRY_MS * 3) })
+    } finally {
+      vi.useRealTimers()
+    }
+    expect(putCount()).toBe(puts)
   })
 
   it('says before writing that a session-only draft goes when the sign-in ends', async () => {
@@ -241,14 +271,14 @@ describe('the workspace', () => {
     await open()
     expect((screen.getByLabelText('Your essay') as HTMLTextAreaElement).readOnly).toBe(true)
     for (const box of screen.getAllByRole('textbox')) expect((box as HTMLInputElement).readOnly).toBe(true)
-    expect(screen.queryByRole('button', { name: 'Ask Bede' })).toBeNull()
+    expect(screen.queryByRole('button', { name: en.essayStudio.ask })).toBeNull()
     expect(screen.queryByRole('button', { name: en.essayStudio.markComplete })).toBeNull()
   })
 
   it('Finish for today saves and then closes', async () => {
     const onClose = await open()
     fireEvent.change(screen.getByLabelText('Your essay'), { target: { value: 'Hello, last words' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Finish for today' }))
+    fireEvent.click(screen.getByRole('button', { name: en.essayStudio.finishToday }))
     await tick(10)
     expect(puts()).toHaveLength(1)
     expect(onClose).toHaveBeenCalled()

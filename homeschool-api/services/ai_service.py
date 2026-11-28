@@ -480,7 +480,7 @@ TUTOR_TOOLS = [
             "properties": {
                 "prompt": {
                     "type": "string",
-                    "description": "The essay question or topic, one short sentence, ending in a question mark when it is a question. Never a thesis, an outline or a sample sentence.",
+                    "description": "The essay question or topic, one short sentence, ending in a question mark when it is a question. For refutation, name the story or the claim from the reading to be tested; for thesis, a general question about no particular person. Never a thesis, an outline or a sample sentence.",
                 },
                 "exercise": {
                     "type": "string",
@@ -3099,8 +3099,9 @@ def _essay_studio_note(
 
 <essay_studio>
 This student may write an essay in Essay Studio today. Exercises they may start: {exercises}
-(narrative tells an event clearly and in order; refutation shows why a claim does not hold;
-thesis argues a general question and answers the other side). The parent's own plan comes
+(narrative tells one event clearly and in order; refutation shows why a story, or the claim
+a story makes, does not hold up; thesis answers a general question, one about no particular
+person, such as "Should one study history?", and answers the other side). The parent's own plan comes
 first: if today's lesson focus or the note on where this subject left off points somewhere
 else, do not offer it. Otherwise, once a reading or discussion has given them something worth
 writing about, you may call `invite_essay_studio` once, with the essay question in their terms

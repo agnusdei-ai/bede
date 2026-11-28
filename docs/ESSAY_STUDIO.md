@@ -38,12 +38,24 @@ order:
 
 | Exercise | What the student does | Opposing view step |
 | --- | --- | --- |
-| `narrative` | Tells an event clearly and in order | no |
-| `refutation` | Shows why a claim does not hold | yes |
-| `thesis` | Argues a general question, answering the other side | yes |
+| `narrative` | Tells one event clearly, briefly and believably: who, what, where, when, how and why | no |
+| `refutation` | Tells fairly what a story, or the claim a story makes, says, then shows why it does not hold up | yes |
+| `thesis` | Answers a general question about no particular person ("Should one study history?"), answering the other side | yes |
+
+These follow Aphthonius's order (narrative 2nd, refutation 5th, thesis 13th of
+fourteen). Two simplifications are deliberate and stated: narrative leaves
+Theon's full list of virtues to Bede's coaching rather than a checklist, and
+refutation offers the traditional tests (unclear, unlikely, impossible,
+inconsistent, unfitting, of no use) through coaching rather than as set
+headings. In refutation, the "other side" step is where the student tells the
+story or claim fairly before testing it, as Aphthonius's refutation begins by
+setting out what it will refute.
 
 Which exercises a student may start depends on their **stage**, which comes
-from the student's saved grade and a per-student setting:
+from the student's saved grade and a per-student setting. The logic and
+rhetoric stages come from the modern classical-education model (after Dorothy
+Sayers), not from the progymnasmata themselves; they decide only which
+exercises are offered.
 
 - `essay_rhetoric_from_grade` (`SessionConfig`, default 9, allowed 6-12) is the
   grade at which the rhetoric stage begins. Grades below it are the logic stage.
@@ -114,8 +126,10 @@ audience. Emphasis follows the task:
 | Reasoning and evidence | `completeness`, `detail`, `synthesis`, `position`, `opposing_view` | every stage |
 | Audience and persuasion | `audience` | examine and revise only |
 
-`position` and `opposing_view` exist only for refutation and thesis. Coaching
-is labelled formative. It is never a grade, score or level.
+`position` and `opposing_view` exist only for refutation and thesis. The
+order of emphasis (form, then reasoning, then audience) is this build's
+teaching choice, not part of the progymnasmata. Coaching is never a grade,
+score or level.
 
 **It writes nothing to the mastery record.** Narration's `assess_narration`
 remains the only input to the writing estimate, and Essay Studio reuses the
@@ -126,13 +140,21 @@ completing an essay writes no work-ledger row in this build.
 
 - **Authorship.** Drafts hold only what the student typed or pasted; the editor
   reports typed and pasted character counts and the parent sees the pasted
-  count. A coaching note is at most 240 characters, a question must end in a
-  question mark, and a note or question that quotes words not in the student's
-  own draft is dropped, so Bede cannot hand over sentences or invented
-  quotations. There is no "insert" or "apply" action anywhere.
-- **Eligibility, on the server.** Grades 6-12, Language Arts or Living Books,
-  a parent or the signed-in child for that learner only. Educators and the
-  public demo are refused.
+  count. A coaching note and question are each at most 240 characters, and the
+  question must end in a question mark. A note or question is dropped when it
+  quotes words not in the student's own fields (double, single or angle
+  quotes; the essay question counts as quotable), or when it offers wording in
+  the usual ways: an instruction followed by a colon, "something like", or a
+  question proposing what a sentence or part of the essay should say (English
+  and Spanish). This is a pattern list, so it catches the common phrasings,
+  not every possible one; the coaching prompt forbids the rest. There is no
+  "insert" or "apply" action anywhere.
+- **Eligibility, on the server.** Grades 6-12, Language Arts or Living Books
+  when that subject is in the learner's saved plan, a parent or the signed-in
+  child for that learner only. Educators and the public demo are refused.
+  Starting a draft is not tied to a card having been offered: a student whose
+  plan qualifies can open it from any card the lesson showed, but nothing
+  outside these checks.
 - **Time.** A new essay is refused with under three minutes left in the block
   (the same floor as narration). Saving, coaching on an existing draft and
   leaving are never blocked.
@@ -149,16 +171,25 @@ completing an essay writes no work-ledger row in this build.
   draft content is logged.
 - **Consent.** Saving and coaching require collection consent.
 - **One unfinished draft per student.** Starting a new essay while one is
-  unfinished needs an explicit, confirmed replace.
-- **Stale writes.** Every save carries the draft's version; a stale version is
-  refused (409) instead of overwriting newer text.
-- **Limits.** 20,000 characters of draft, 12 coaching requests per draft per day.
+  unfinished needs an explicit, confirmed replace. The old draft is set aside
+  (status `set_aside`), never deleted: the parent still sees it, and only a
+  parent deletes drafts.
+- **Stale writes.** Every save carries the draft's version and is one guarded
+  UPDATE, so a stale version is refused (409) instead of overwriting newer
+  text. Coaching is stored in its own encrypted column (`coaching_enc`), so a
+  save and a coaching reply never overwrite each other.
+- **Limits.** 20,000 characters of draft and 1,200 for each other field.
+  12 coaching requests per student per day across all their drafts, and one at
+  a time (a second request while Bede is reading gets 409
+  `coaching_in_progress`).
 
 ## Persistence
 
 `ESSAY_STUDIO_SAVE_DRAFTS` (default `true`). When `false`, drafts are kept only
 in the server's memory for that sign-in (up to 6 hours) and are gone after
-it; the studio says so before writing begins. Saved drafts are kept until a
+it; the studio says so before writing begins. In this mode a parent signed in
+separately does not see the child's drafts, since they belong to the child's
+sign-in. Saved drafts are kept until a
 parent deletes them or the student is deleted.
 
 ## Who can do what
@@ -166,8 +197,8 @@ parent deletes them or the student is deleted.
 | Action | Student | Parent |
 | --- | --- | --- |
 | Start, write, ask Bede, finish for today, mark complete | yes | yes |
-| Replace an unfinished draft (after confirming) | yes | yes |
-| See finished essays and delete drafts | no | yes |
+| Replace an unfinished draft (after confirming; the old one is set aside) | yes | yes |
+| See finished and set-aside essays, and delete drafts | no | yes |
 
 ## API
 
@@ -175,7 +206,8 @@ All routes are under `/essay-studio/{student_name}`.
 
 - `GET /status?subject=<Subject>` → `{available, reason, persistence: "saved"|"session",
   stage_band: "logic"|"rhetoric"|null, exercises: [{id, label}], active: DraftSummary|null}`.
-  `reason` is null when available, else `grade`, `subject` or `role`.
+  `reason` is null when available, else `grade` or `subject` (not in the essay
+  subjects or not in today's plan). An educator or the demo gets 404.
 - `POST /drafts` with `{subject, exercise, prompt, replace?: bool, time_remaining_seconds?: int}` → `Draft`.
   409 `{"detail": {"code": "active_draft_exists", "active": DraftSummary}}` without `replace`;
   409 `{"detail": {"code": "not_enough_time"}}`; 422 for an exercise not offered.
@@ -185,14 +217,15 @@ All routes are under `/essay-studio/{student_name}`.
   `{version, updated_at, persistence}`. Counts are increments. A stale version →
   409 `{"detail": {"code": "version_conflict", "current_version": int}}`.
 - `POST /drafts/{id}/coach` with `{version}` → `{coaching: Coaching}` or
-  `{safeguarding: true, message}`. 409 stale, 429 past the daily limit, 503 when
-  the model cannot be reached (the draft is untouched).
+  `{safeguarding: true, message}`. 409 stale or `coaching_in_progress`, 429 past
+  the daily limit, 503 when the model cannot be reached or its reply is refused
+  (the draft is untouched).
 - `POST /drafts/{id}/complete` → `Draft`.
 - `GET /drafts` (parent) → `{drafts: [DraftSummary]}`. `DELETE /drafts/{id}` (parent) → 204.
 
 ```
 DraftSummary = {id, title, exercise, stage, status, word_count, updated_at}
-Draft = {id, subject, exercise, prompt, title, stage, status: "active"|"finished",
+Draft = {id, subject, exercise, prompt, title, stage, status: "active"|"finished"|"set_aside",
          model_source, model_observation, position, opposing_view, plan: [str], text,
          reflection, next_step, version, word_count, paragraph_count, typed_chars,
          pasted_chars, coaching: Coaching|null, reflect_questions: [str],

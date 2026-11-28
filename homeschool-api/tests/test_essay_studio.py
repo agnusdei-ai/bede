@@ -112,6 +112,31 @@ def test_anything_else_is_refused(data):
         _clean(data)
 
 
+@pytest.mark.parametrize("text", [
+    "Try a thesis like: Rome fell because its leaders cared more about wealth than duty.",
+    "Write: 'Rome fell because its leaders cared more about wealth.'",
+    "Maybe something like greed was the real cause.",
+    "Could your opening say that greed, not barbarians, brought Rome down?",
+    "Prueba una tesis así: Roma cayó por la codicia de sus líderes.",
+])
+def test_wording_handed_over_without_double_quotes_is_refused(text):
+    """Found in review: the first gate only caught double-quoted spans."""
+    with pytest.raises(es.CoachingUnusable):
+        _clean({"criterion": "detail", "note": text, "question": "Does that fit?"})
+    with pytest.raises(es.CoachingUnusable):
+        _clean({"criterion": "detail", "note": "Look again at your reasons.", "question": text.rstrip(".") + "?"})
+
+
+@pytest.mark.parametrize("question", [
+    "Which sentence shows the wall was never finished?",
+    "Don't stop at one example. What's another place it's clear?",
+    "Where could you add the reason the farms burned?",
+    "¿Qué parte de tu ensayo muestra el orden de los hechos?",
+])
+def test_ordinary_coaching_questions_still_pass(question):
+    assert _clean({"criterion": "detail", "note": "You point to one thing so far.", "question": question})
+
+
 def test_quoting_the_students_own_words_is_allowed():
     c = _clean({"criterion": "detail", "note": 'You say "the wall was too costly."',
                 "question": "What shows how costly it was?"})
@@ -140,6 +165,7 @@ def test_the_coaching_prompt_forbids_writing_for_the_student_and_carries_the_dia
 async def db(monkeypatch):
     monkeypatch.setattr(settings, "essay_studio_save_drafts", True)
     routes._session_drafts.clear()
+    routes._coach_locks.clear()
     engine = create_async_engine("sqlite+aiosqlite:///:memory:", poolclass=StaticPool,
                                  connect_args={"check_same_thread": False})
     async with engine.begin() as conn:
@@ -147,7 +173,8 @@ async def db(monkeypatch):
     async with async_sessionmaker(engine, expire_on_commit=False)() as session:
         from core.encryption import initialize_encryption
         await initialize_encryption(settings.master_secret, session)
-        for config in (_cfg("Ada", "7"), _cfg("Ben", "10"), _cfg("Cal", "4"), _cfg("Dee", "11")):
+        for config in (_cfg("Ada", "7"), _cfg("Ben", "10"), _cfg("Cal", "4"), _cfg("Dee", "11"),
+                       _cfg("Eve", "8", subjects=[Subject.morning_time, LA])):
             key = await student_keys.get_or_create(session, config.student_name)
             session.add(StudentConfig(student_name=config.student_name, config_enc=encrypt_json(
                 config.model_dump(), _config_aad(config.student_name), key)))
@@ -194,13 +221,21 @@ async def test_start_is_refused_outside_its_grades_subjects_exercises_and_time(d
 
 
 @pytest.mark.asyncio
-async def test_one_unfinished_draft_and_replacing_it_needs_a_confirmed_replace(db):
+async def test_one_unfinished_draft_and_replacing_it_needs_a_confirmed_replace(db, monkeypatch):
     first = await _start(db)
     status, detail = await _code(_start(db, exercise="refutation"))
     assert status == 409 and detail["code"] == "active_draft_exists" and detail["active"]["id"] == first["id"]
     second = await _start(db, exercise="refutation", replace=True)
     assert (await routes.active_draft("Ada", auth=PARENT, db=db))["id"] == second["id"]
-    assert (await _code(routes.get_draft("Ada", first["id"], auth=PARENT, db=db)))[0] == 404
+    # Replacing sets the old draft aside; it is never deleted. A parent can
+    # still read it; the child cannot reopen it.
+    kept = await routes.get_draft("Ada", first["id"], auth=PARENT, db=db)
+    assert kept["status"] == "set_aside"
+    monkeypatch.setattr("core.child_pin.token_is_live", AsyncMock(return_value=True))
+    ada = {"role": "child", "learner": "Ada", "learner_pin_nonce": "n"}
+    assert (await _code(routes.get_draft("Ada", first["id"], auth=ada, db=db)))[0] == 404
+    listed = {d["id"]: d["status"] for d in (await routes.list_drafts("Ada", auth=PARENT, db=db))["drafts"]}
+    assert listed == {first["id"]: "set_aside", second["id"]: "active"}
 
 
 @pytest.mark.asyncio
@@ -355,6 +390,65 @@ async def test_coaching_is_limited_per_day_and_a_stale_version_is_refused(db, mo
         await routes.coach("Ada", draft["id"], routes.CoachRequest(version=1), request=None, auth=PARENT, db=db)
         assert (await _code(routes.coach("Ada", draft["id"], routes.CoachRequest(version=1), request=None,
                                          auth=PARENT, db=db)))[0] == 429
+
+
+@pytest.mark.asyncio
+async def test_a_save_and_a_coaching_reply_never_overwrite_each_other(db):
+    """Found in review: coaching rewrote the whole draft from a read taken
+    before the model call, so a save that landed meanwhile was undone; and a
+    later save dropped the coaching. Each now writes only its own column."""
+    draft = await _start(db)
+    await _save(db, draft, text="First words.")
+
+    async def save_during_the_model_call(**_kw):
+        await routes.save("Ada", draft["id"], routes.SaveRequest(version=2, text="Newer words while Bede read."),
+                          auth=PARENT, db=db)
+        return _reply(GOOD)
+
+    with patch.object(ai_service._client.messages, "create", AsyncMock(side_effect=save_during_the_model_call)):
+        await routes.coach("Ada", draft["id"], routes.CoachRequest(version=2), request=None, auth=PARENT, db=db)
+    after = await routes.get_draft("Ada", draft["id"], auth=PARENT, db=db)
+    assert after["text"] == "Newer words while Bede read." and after["version"] == 3
+    assert after["coaching"]["note"] == GOOD["note"]
+    await routes.save("Ada", draft["id"], routes.SaveRequest(version=3, text="Later still."), auth=PARENT, db=db)
+    later = await routes.get_draft("Ada", draft["id"], auth=PARENT, db=db)
+    assert later["text"] == "Later still." and later["coaching"]["note"] == GOOD["note"]
+
+
+@pytest.mark.asyncio
+async def test_one_reading_at_a_time_and_a_new_essay_does_not_reset_the_daily_limit(db, monkeypatch):
+    import asyncio
+
+    draft = await _start(db)
+    release = asyncio.Event()
+
+    async def slow(**_kw):
+        await release.wait()
+        return _reply(GOOD)
+
+    with patch.object(ai_service._client.messages, "create", AsyncMock(side_effect=slow)):
+        first = asyncio.create_task(routes.coach("Ada", draft["id"], routes.CoachRequest(version=1), request=None,
+                                                 auth=PARENT, db=db))
+        await asyncio.sleep(0)
+        status, detail = await _code(routes.coach("Ada", draft["id"], routes.CoachRequest(version=1),
+                                                  request=None, auth=PARENT, db=db))
+        assert status == 409 and detail == {"code": "coaching_in_progress"}
+        release.set()
+        await first
+    monkeypatch.setattr(es, "MAX_COACHING_PER_DAY", 1)
+    fresh = await _start(db, exercise="refutation", replace=True)
+    with patch.object(ai_service._client.messages, "create", AsyncMock(return_value=_reply(GOOD))):
+        assert (await _code(routes.coach("Ada", fresh["id"], routes.CoachRequest(version=1), request=None,
+                                         auth=PARENT, db=db)))[0] == 429
+
+
+@pytest.mark.asyncio
+async def test_a_subject_not_in_todays_plan_cannot_start_an_essay(db):
+    """Eve's plan has Language Arts and not Living Books."""
+    assert (await _code(_start(db, name="Eve", subject=Subject.living_books)))[0] == 404
+    status = await routes.status("Eve", subject=Subject.living_books, auth=PARENT, db=db)
+    assert (status["available"], status["reason"]) == (False, "subject")
+    assert (await _start(db, name="Eve", subject=LA))["status"] == "active"
 
 
 @pytest.mark.asyncio

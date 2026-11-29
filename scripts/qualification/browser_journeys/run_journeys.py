@@ -164,6 +164,32 @@ def make_fixtures(out: Path) -> Path:
     return fx
 
 
+#: A household saves at most this many students at once (PodConfigsRequest),
+#: and the parent's Setup save sends every student, so the learners and the
+#: essay writers together must fit.
+POD_MAX_STUDENTS = 10
+
+
+def essay_writers(slots: int, learners: int) -> dict:
+    """The Essay Studio writers, one per chosen slot (browser or emulated
+    device), alternating a grade 7 writer (narrative) and a grade 4 writer
+    marked ready (fable). The household must still fit one Setup save, so
+    there are at most POD_MAX_STUDENTS - learners writers, spread across the
+    slots so every engine still writes (a single slot gets one of each).
+    Seeded only when journeys.cjs reaches the essay journeys (ctl/seed_essay),
+    so the household the other journeys edit is unchanged while they run."""
+    room = POD_MAX_STUDENTS - learners
+    if slots == 1:
+        chosen = [0, 0]
+    else:
+        k = max(0, min(slots, room))
+        chosen = sorted({round(j * (slots - 1) / (k - 1)) for j in range(k)}) if k > 1 else list(range(k))
+    if len(chosen) > len(ESSAY_PINS) or len(chosen) > room:
+        raise SystemExit(f"{len(chosen)} essay writers do not fit ({room} places, {len(ESSAY_PINS)} PINs)")
+    return {f"Sample Writer {chr(65 + n)}{grade}": {"pin": ESSAY_PINS[n], "grade": grade, "slot": slot}
+            for n, (slot, grade) in enumerate((slot, "7" if n % 2 == 0 else "4") for n, slot in enumerate(chosen))}
+
+
 def seed_essayists(api_url: str, parent_password: str, notice: str, essayists: dict) -> None:
     """Add the Essay Studio writers to the household through the real API: a
     fresh parent sign-in (the API may have restarted), elevation for the PINs,
@@ -224,14 +250,7 @@ def main() -> int:
     # One learner per browser (or per emulated device); the household parent
     # and every child sign in at once.
     learners = {f"Sample Learner {chr(65 + i)}": pin for i, pin in enumerate(SAMPLE_PINS[:slots])}
-    if 2 * slots > len(ESSAY_PINS):
-        raise SystemExit(f"{2 * slots} essay writers requested, {len(ESSAY_PINS)} sample PINs available")
-    # Essay Studio writers, seeded only when journeys.cjs reaches the essay
-    # journeys (ctl/seed_essay), so the household the other journeys edit is
-    # exactly as before while they run. The boundary profile writes no essays.
-    essayists = {} if a.profile == "boundary" else {
-        f"Sample Writer {chr(65 + i)}{grade}": {"pin": ESSAY_PINS[2 * i + k], "grade": grade, "slot": i}
-        for i in range(slots) for k, grade in enumerate(("7", "4"))}
+    essayists = {} if a.profile == "boundary" else essay_writers(slots, len(learners))
     parent_password = "sample-" + secrets.token_hex(12)
     env = {k: v for k, v in os.environ.items()
            if not k.endswith("_API_KEY") and not k.startswith(("STRIPE_", "AZURE_"))}

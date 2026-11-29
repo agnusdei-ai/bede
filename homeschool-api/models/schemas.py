@@ -1495,6 +1495,25 @@ class RecordMusicEvidenceInput(WorkScoreFields):
     outcome: Literal["correct", "partial", "incorrect", "hint_dependent"]
 
 
+class RecordScienceEvidenceInput(WorkScoreFields):
+    """Server-side validation of the silent record_science_evidence tool's
+    input, see services/diagnostic/science.py: what a child knows and can do
+    in science, never how much they wondered at it. `domain` isn't validated
+    against science.DOMAINS here for the same reason as its siblings:
+    apply_evidence already degrades an unrecognized domain to a no-op."""
+    domain:  str = Field(..., max_length=40)
+    outcome: Literal["correct", "partial", "incorrect", "hint_dependent"]
+
+
+class RecordNatureStudyEvidenceInput(WorkScoreFields):
+    """Server-side validation of the silent record_nature_study_evidence
+    tool's input, see services/diagnostic/nature_study.py: what a child knows
+    and can do as a young naturalist, never their love of nature or the
+    quality of a drawing. Same unvalidated-domain reasoning as its siblings."""
+    domain:  str = Field(..., max_length=40)
+    outcome: Literal["correct", "partial", "incorrect", "hint_dependent"]
+
+
 class RecordLanguageEvidenceInput(WorkScoreFields):
     """Server-side validation of the silent record_language_evidence tool's
     input — see services/diagnostic/language_exposure.py. Never leaves the

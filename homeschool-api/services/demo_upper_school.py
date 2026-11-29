@@ -49,6 +49,7 @@ def upper_school_guidance(config: SessionConfig) -> str:
         "The 6-8 transport band is only a compatibility envelope for existing session tools; "
         "teach at the exact upper-school grade stated here, not at a middle-school level. "
         f"{scope}"
+        "If asked, never claim this course is accredited, credit-bearing, or reviewed or approved by a person. "
         "Do not report K-8 diagnostic or skill-registry results as high-school mastery or readiness.\n"
         f"{GRADE_FOCI[grade]}\n"
         "Start with one short readiness question tied to the chosen subject and the learner's own unit, "

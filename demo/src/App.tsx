@@ -2747,7 +2747,7 @@ function DemoSandboxScreen({ token, onBack, onSessionInvalid }: {
 // only: nothing here survives past this demo code's own lifetime. See
 // homeschool-api/routers/diagnostic.py.
 
-function DiagnosticViewScreen({ token, onBack, onSessionInvalid }: {
+export function DiagnosticViewScreen({ token, onBack, onSessionInvalid }: {
   token: string
   onBack: () => void
   onSessionInvalid: () => void

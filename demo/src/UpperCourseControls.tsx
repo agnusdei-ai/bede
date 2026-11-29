@@ -56,6 +56,7 @@ export default function UpperCourseControls({ grade, value, subjects, onChange, 
   if (release && !release.runtime_enabled && !value) return null
   return <fieldset className="space-y-3 rounded-xl border border-sage-200 p-4 text-sm">
     <legend className="px-1 font-semibold">{es ? `Currículo de ${g}.º grado` : `Grade ${g} curriculum`}</legend>
+    <p data-testid="course-provenance">{es ? 'Curso propio de Bede, escrito con ayuda de IA y verificado en revisiones independientes.' : 'Bede’s own course, written with AI assistance and checked in independent review passes.'}</p>
     {error ? <p role="alert">{es ? 'No se pudo cargar el currículo. Tu selección se conserva.' : 'Could not load the curriculum. Your selection is preserved.'}</p>
       : !release ? <p role="status">{es ? 'Cargando…' : 'Loading…'}</p> : null}
     <label className="flex items-start gap-2">

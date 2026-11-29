@@ -115,6 +115,13 @@ def test_the_frontend_sources_are_in_the_ci_change_filter():
 SOURCE_STATUS_PHRASES = ("separate AI review", "instructional draft", "not field evidence")
 
 
+# Owner review of #954: Bede never claims a course is accredited or reviewed
+# by a person. The rule is in every model-facing course context.
+NO_ACCREDITATION_CLAIM_RULE = (
+    "If asked, never claim this course is accredited, credit-bearing, or reviewed or approved by a person."
+)
+
+
 def _lesson_block(text: str, tag: str) -> str:
     start = text.index(f"<{tag}>")
     return text[start:text.index(f"</{tag}>", start)]
@@ -156,6 +163,7 @@ def test_the_upper_lesson_the_model_reads_has_no_status_wording(grade, week, mon
         block = _lesson_block(upper.context(cfg, subject), "reviewed_upper_school_lesson")
         assert '"sources"' in block
         assert _status_hits(block) == []
+        assert NO_ACCREDITATION_CLAIM_RULE in block
 
 
 @pytest.mark.parametrize("week", [1, 18, 36])
@@ -174,6 +182,7 @@ def test_the_grade8_lesson_the_model_reads_has_no_status_wording(week, pathway, 
         block = _lesson_block(g8.context(cfg, subject), "accepted_grade8_lesson")
         assert '"sources"' in block
         assert _status_hits(block) == []
+        assert NO_ACCREDITATION_CLAIM_RULE in block
 
 
 def test_third_party_sources_reach_the_model_unchanged():
@@ -187,3 +196,67 @@ def test_third_party_sources_reach_the_model_unchanged():
     assert out["sources"][0]["creator_editor_translator"] == "Bede"
     assert out["sources"][1] == lesson["sources"][1]
     assert lesson["sources"][0]["edition"] == "draft 1", "the release data itself is never mutated"
+
+
+@pytest.mark.parametrize("grade", ["9", "10", "11", "12"])
+@pytest.mark.parametrize("selected", [True, False])
+def test_upper_school_guidance_carries_the_no_accreditation_rule(grade, selected):
+    from models.schemas import SessionConfig, Subject
+    from services.demo_upper_school import upper_school_guidance
+
+    cfg = SessionConfig(student_name="Example learner", grade=grade, grade_stage="6-8",
+                        subjects=[Subject.mathematics],
+                        upper_curriculum={"week": 1} if selected else None)
+    assert NO_ACCREDITATION_CLAIM_RULE in upper_school_guidance(cfg)
+
+
+@pytest.mark.asyncio
+async def test_the_rule_reaches_the_real_9_12_tutor_prompt(monkeypatch):
+    from core.config import settings
+    from models.schemas import SessionConfig, Subject
+    from services.ai_service import _build_subject_prompt
+
+    monkeypatch.setattr(settings, "bede_upper_curriculum_enabled", True)
+    cfg = SessionConfig(student_name="Example learner", grade="10", grade_stage="6-8",
+                        subjects=[Subject.mathematics], upper_curriculum={"week": 18})
+    prompt = await _build_subject_prompt(cfg, Subject.mathematics)
+    # Once from the grade guidance, once from the selected lesson's context.
+    assert prompt.count(NO_ACCREDITATION_CLAIM_RULE) == 2
+
+
+# A claim, in user-visible copy, that a course is accredited or was reviewed or
+# approved by a person. "Teacher-approved" on the pilot form is a teacher
+# approving their own plan, and "aprobada por una persona adulta" is the
+# parent approving practice: neither is a claim about Bede's course.
+ACCREDITATION_CLAIM = re.compile(
+    r"accredit|acredit|human[- ]review|human[- ]approv|human[- ]accept"
+    r"|(reviewed|approved|checked|vetted|certified) by (a |an |our )?"
+    r"(teacher|educator|person|people|human|expert|specialist)"
+    r"|(revisad|aprobad|verificad)[oa]s? por (un |una |nuestr[oa]s? )?"
+    r"(maestr|docente|educador|persona(?! adulta)|humano|experto|especialista)",
+    re.I,
+)
+
+
+def _claim_hits(text: str) -> list[str]:
+    return [m.group(0) for m in ACCREDITATION_CLAIM.finditer(text)]
+
+
+@pytest.mark.parametrize("path", LOCALE_FILES, ids=lambda p: str(p.relative_to(ROOT)))
+def test_locale_files_claim_no_accreditation_or_human_review(path):
+    assert _claim_hits(path.read_text(encoding="utf-8")) == []
+
+
+def test_app_and_demo_sources_claim_no_accreditation_or_human_review():
+    found = {str(p.relative_to(ROOT)): h for p in _source_files()
+             if (h := _claim_hits(_ts_visible_text(p.read_text(encoding="utf-8"))))}
+    assert found == {}
+
+
+def test_the_claim_scan_catches_a_reintroduced_claim():
+    assert _claim_hits("'An accredited course.'")
+    assert _claim_hits("'Reviewed by teachers before release.'")
+    assert _claim_hits("'Aprobado por educadores.'")
+    assert _claim_hits("'Human-reviewed lessons.'")
+    assert _claim_hits("'Bede’s own course, written with AI assistance and checked in "
+                       "independent review passes.'") == []

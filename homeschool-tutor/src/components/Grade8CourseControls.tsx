@@ -59,6 +59,7 @@ export default function Grade8CourseControls({ grade, value, subjects, onChange,
   if (release && !release.runtime_enabled && !value) return null
   return <fieldset className="space-y-3 rounded-xl border border-sage-200 p-4 text-sm">
     <legend className="px-1 font-semibold">{es ? 'Currículo de 8.º grado' : 'Grade 8 curriculum'}</legend>
+    <p data-testid="course-provenance">{es ? 'Curso propio de Bede, escrito con ayuda de IA y verificado en revisiones independientes.' : 'Bede’s own course, written with AI assistance and checked in independent review passes.'}</p>
     {release && <p className="flex flex-wrap gap-4">
       {release.atlas_url && <a className="underline" href={release.atlas_url} target="_blank" rel="noopener noreferrer">{es ? 'Atlas del año' : 'Year atlas'}</a>}
       {release.visual_source_url && <a className="underline" href={release.visual_source_url} target="_blank" rel="noopener noreferrer">{es ? 'Fuente visual y guía de lectura' : 'Visual source and reading guide'}</a>}

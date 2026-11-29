@@ -86,4 +86,16 @@ describe('adult-selected Grade8 course', () => {
     await waitFor(() => expect(choice().lesson_id).toBeNull())
     expect(choice().week).toBe(1)
   })
+  it('names where the course comes from whenever the controls render', async () => {
+    const load = vi.fn().mockResolvedValue({ runtime_enabled: true, lessons })
+    render(<Harness load={load} />)
+    await waitFor(() => expect((screen.getByRole('checkbox') as HTMLInputElement).disabled).toBe(false))
+    expect(screen.getByTestId('course-provenance').textContent).toBe(
+      'Bede’s own course, written with AI assistance and checked in independent review passes.')
+    cleanup()
+    const off = vi.fn().mockResolvedValue({ runtime_enabled: false, lessons })
+    render(<Harness load={off} initial={{ week: 2, pathway: 'foundations' }} />)
+    await waitFor(() => expect(screen.queryByText('Loading…')).toBeNull())
+    expect(screen.getByTestId('course-provenance')).toBeTruthy()
+  })
 })

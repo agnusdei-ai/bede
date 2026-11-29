@@ -96,6 +96,7 @@ def context(config, subject):
         f"Adult-selected Grade {str(config.grade).strip()}, week {selection.week}. "
         "This is Bede's own student instruction for this week. "
         "Never tell the learner that finishing this lesson proves mastery or earns credit. "
+        "If asked, never claim this course is accredited, credit-bearing, or reviewed or approved by a person. "
         "Teach one manageable step at a time; do not attempt the entire weekly allocation in one sitting. "
         "Use Socratic questions and graduated hints. Never solve the active learning task, including guided, independent, delayed or transfer work, "
         "or supply a finished answer, translation, proof or thesis. Teacher models and keys are not provided here. "

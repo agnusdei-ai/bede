@@ -628,3 +628,27 @@ def test_the_full_journey_runs_and_every_check_is_expected():
     listed = set(re.findall(r"'(enrichment_[a-z_]+)'", src[src.index("const ENRICHMENT_CHECKS"):src.index("];", src.index("const ENRICHMENT_CHECKS"))]))
     assert names and names == listed
     assert "for (const c of ENRICHMENT_CHECKS) out.push" in src
+
+
+def test_the_readiness_tick_waits_for_every_other_parents_setup_save():
+    """A Setup save sends the whole household from that tab's own copy, so a
+    parent on another slot whose Setup page loaded before the full journey's
+    readiness tick, and saved after it, wrote "not ready" back. tick() waits
+    up to 15 s for network idle first and a Chromium Setup page never goes
+    idle, so on the mobile row the Pixel parent's save landed inside the
+    journey in most recent runs: no card, a card that opened nothing, or no
+    "Continue writing" after the reload. The tick must come after every other
+    slot's writer journeys (each ends with its parent's only save), and slot
+    0's own writers must not be in that wait (they finish before the journey
+    starts, and waiting on itself would never resolve)."""
+    src = (HARNESS / "journeys.cjs").read_text()
+    body = src[src.index("async function essayEnrichment("):src.index("const ENRICHMENT_CHECKS")]
+    assert body.startswith("async function essayEnrichment(br, tag, ctxOpts, otherSetupSaves")
+    wait = body.index("await otherSetupSaves;")
+    assert body.index("'enrichment_child_before_ready'") < wait < body.index("'enrichment_parent_marks_ready'")
+    runner = src[src.index("async function essayJourneys("):src.index("function essayExpectedChecks")]
+    assert "const otherSetupSaves = Promise.all(writers.slice(1)" in runner
+    assert "await writers[i];" in runner
+    assert "await essayEnrichment(slot.br, slot.tag, slot.opts, otherSetupSaves)" in runner
+    # The writers run at once, never one slot after another.
+    assert "const writers = slots.map((slot, i) => (async () => {" in runner

@@ -44,6 +44,7 @@ from services.diagnostic.science import (
     DOMAINS as _SCIENCE_DOMAINS,
     DOMAIN_CHECKIN_HINTS as _SCIENCE_DOMAIN_HINTS,
     DOMAIN_LABELS as _SCIENCE_DOMAIN_LABELS,
+    is_taught as _science_is_taught,
 )
 from services.diagnostic.nature_study import (
     DOMAINS as _NATURE_DOMAINS,
@@ -2488,6 +2489,16 @@ def _infer_year(config: SessionConfig) -> "int | None":
         return None
 
 
+# Book-list subjects whose subject_plan is rendered alongside the book note,
+# not only in place of it. A science year's plan is its scope and sequence
+# (which strands each term covers, which practices the year introduces) and
+# its books are read inside that sequence, so Bede needs both. Every other
+# book-list subject keeps the plan as the fallback for a year with no books;
+# tests/test_catalog_coverage.py reads this set to tell a live plan from a
+# dead one.
+_PLAN_WITH_BOOKS_SUBJECTS = frozenset({Subject.science})
+
+
 def _get_catalog_context(config: SessionConfig, subject: Subject) -> str:
     """
     Return a brief catalog note if a curriculum year can be inferred and no
@@ -2497,7 +2508,9 @@ def _get_catalog_context(config: SessionConfig, subject: Subject) -> str:
     a note built from the catalog's book entries. The remaining graded subjects
     (mathematics, art_music, language_arts, morning_time) have no book list —
     they get a curated per-year term plan instead, so they aren't left with only
-    generic, grade-agnostic guidance from _SUBJECT_CONTEXT.
+    generic, grade-agnostic guidance from _SUBJECT_CONTEXT. science gets
+    its book note AND its year plan (_PLAN_WITH_BOOKS_SUBJECTS), since the
+    plan is the year's scope and sequence the books are read inside.
 
     saints additionally gets a Faith and Life (Ignatius Press) grade-level
     orientation note appended, if this grade is in that series' range (1-8)
@@ -2528,6 +2541,10 @@ def _get_catalog_context(config: SessionConfig, subject: Subject) -> str:
         note = get_catalog_note(year, subject.value)
         if note:
             context = f"\nCatalog books for this subject: {note}"
+            if subject in _PLAN_WITH_BOOKS_SUBJECTS:
+                plan = get_subject_plan(year, subject.value)
+                if plan:
+                    context += f"\n{plan}"
         else:
             # No book entries for this subject in this year. Before this
             # fallback that meant the subject got NOTHING year-specific —
@@ -4957,12 +4974,18 @@ def _science_checkin_note(config: SessionConfig, subject: Subject) -> str:
     experiment is ever invented to produce evidence, so this note can never
     become a reason to suggest a hands-on activity
     `_physical_safety_guardrails()` would not already allow.
+
+    Lists only the domains the learner's curriculum year teaches
+    (science.taught_domains), the same set `_record_science_evidence`
+    accepts, so Bede is never nudged toward evidence the year has not
+    taught and the recorder would then drop.
     """
     if subject not in _SCIENCE_CHECKIN_SUBJECTS:
         return ""
     domain_lines = "\n".join(
         f"  - {domain} ({_SCIENCE_DOMAIN_LABELS[domain]}): {_SCIENCE_DOMAIN_HINTS[domain]}"
         for domain in _SCIENCE_DOMAINS
+        if _science_is_taught(config.grade, domain)
     )
     return f"""
 
@@ -5141,18 +5164,24 @@ async def _record_observational_evidence(
     input_model,
     process,
     label: str,
+    domain_allowed=None,
 ) -> bool:
     """Shared body of _record_science_evidence and
     _record_nature_study_evidence: music's gate, validation and
     demo/production split, parameterized by engine. Mastery only with a
     database (the estimate needs history a demo cannot produce); the work
-    ledger either way (an event is as true on day one as on day two hundred)."""
+    ledger either way (an event is as true on day one as on day two hundred).
+    `domain_allowed`, when given, refuses a domain the learner's year does
+    not teach before either write, so neither the estimate nor the ledger
+    holds evidence for untaught material."""
     if db is None and demo_code is None:
         return False
     if subject not in allowed_subjects or config.grade.strip() in DEMO_UPPER_GRADES:
         return False
     try:
         ev = input_model(**tool_input)  # validate/clamp
+        if domain_allowed is not None and not domain_allowed(ev.domain):
+            return False
         if db is not None:
             await process(db, config.student_name, ev.domain, ev.outcome)
             await _record_work_done(db, config.student_name, subject_area, ev.domain, ev.outcome, ev)
@@ -5173,13 +5202,16 @@ async def _record_science_evidence(
 ) -> bool:
     """Silently record science evidence, see services/diagnostic/science.py.
     Gated at the code level to Science, matching where the prompt guidance
-    is gated, as a second defensive backstop."""
+    is gated, as a second defensive backstop, and to the domains the
+    learner's curriculum year teaches (science.taught_domains), matching
+    the domains the check-in note lists."""
     from models.schemas import RecordScienceEvidenceInput
     from services.diagnostic.science import process_evidence as _process_science
     return await _record_observational_evidence(
         db, demo_code, config, subject, tool_input,
         allowed_subjects=_SCIENCE_CHECKIN_SUBJECTS, subject_area="science",
         input_model=RecordScienceEvidenceInput, process=_process_science, label="Science",
+        domain_allowed=lambda domain: _science_is_taught(config.grade, domain),
     )
 
 

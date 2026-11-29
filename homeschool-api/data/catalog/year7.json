@@ -132,6 +132,9 @@
         "medicine"
       ],
       "anti_twaddle": true,
+      "science_domains": [
+        "life_science"
+      ],
       "notes": "Pasteur's patient, repeated experiments against skepticism from the scientific establishment of his day. 'What kept Pasteur going when others dismissed his evidence?'"
     },
     {
@@ -154,6 +157,54 @@
       ],
       "anti_twaddle": true,
       "notes": "Continuing as a reference for whatever the student encounters outdoors."
+    },
+    {
+      "id": "y7-chemical-history-of-a-candle",
+      "title": "The Chemical History of a Candle",
+      "author": "Michael Faraday",
+      "subject": "science",
+      "type": "spine",
+      "difficulty": 4,
+      "terms": [
+        1
+      ],
+      "concept_tags": [
+        "chemistry",
+        "states-of-matter",
+        "air",
+        "combustion",
+        "respiration"
+      ],
+      "anti_twaddle": true,
+      "selected_by": "bede",
+      "science_domains": [
+        "physical_science"
+      ],
+      "notes": "Faraday's six Christmas lectures to young people at the Royal Institution in 1860-61, edited by William Crookes and published in 1861. Read and narrate the lectures; their demonstrations use flame, acids and gases and are read about, never repeated at home. Lecture VI compares a burning candle with breathing, a bridge to Pasteur next term. 'What did Faraday show the candle makes as it burns?'"
+    },
+    {
+      "id": "y7-forms-of-water",
+      "title": "The Forms of Water in Clouds and Rivers, Ice and Glaciers",
+      "author": "John Tyndall",
+      "subject": "science",
+      "type": "supplemental",
+      "difficulty": 4,
+      "terms": [
+        3
+      ],
+      "concept_tags": [
+        "water-cycle",
+        "clouds",
+        "snow-crystals",
+        "glaciers",
+        "earth-science"
+      ],
+      "anti_twaddle": true,
+      "selected_by": "bede",
+      "science_domains": [
+        "earth_and_space"
+      ],
+      "notes": "Tyndall's 1872 account of how sunlight lifts water into clouds and how snow, lake ice and glaciers are built and move, drawn from his own climbs in the Alps. Read selected sections and skip the heat experiments, which need laboratory equipment. Safe observation instead: an ice cube melting in a bowl, frost forming on a cold glass. 'Where was the water in this river a month ago?'"
     }
   ],
   "subject_plans": {
@@ -164,6 +215,20 @@
     "logic": "Year 7 scope (grade 7) — the two great mistakes, and the first fallacies. Affirming the consequent and denying the antecedent, both worked slowly, since between them they account for most everyday bad reasoning. Then the named informal fallacies: ad hominem, straw man, false dilemma, circular reasoning. One per session, always with the student explaining what went wrong rather than just naming it — a student who can say \"straw man\" but cannot say what was misrepresented has learned a label, not a lesson. Logic serves truth and charity, never winning an argument: teach the student to test their own reasoning first and to state the strongest version of the other side fairly before criticizing it. Never coach a child in arguing against their own parents' instructions or authority — a disagreement at home belongs to the family, not to a logic lesson. Do not rule on political, moral, or religious questions however logically they are framed; teach the form with neutral examples and send the substance to the student's own parents and their own pastor, priest, or minister. Declining to rule is not the same as calling the matter unsettled: say that it belongs to their family and their church, which teach something definite about it, rather than that thoughtful people disagree. On a political question reasonable people genuinely do differ and you may say so; on a moral or religious one do not characterize the landscape at all, because presenting a settled conviction of theirs as a live dispute takes a side while appearing not to. Work only from the arguments supplied in the session — never invent a syllogism or a fallacy example, since an invalid argument can look perfectly sound and the student cannot yet catch that.",
     "mathematics": "Grade 7 scope — pre-algebra completed, Algebra I begun: proportional relationships, unit rates, scale drawings and similar figures; operations with all rational numbers; the laws of integer exponents; multi-step equations, equations with variables on both sides, and rearranging a formula to solve for a chosen variable; solving and graphing linear inequalities; factoring linear expressions; angle relationships and surface area; probability, including compound events. Deliberately ahead of a conventional grade-7 scope: a preparatory-school student finishes Algebra I in grade 8, which means the algebra has to start here. Mater Amabilis approach: 'is there another way to see this?' stays ahead of speed.",
     "morning_time": "Scripture with real theological discussion, a hymn or folk song, and Keats for poetry. Connect to the French Revolution unit when it fits, and invite a brief spoken or written response rather than passive listening.",
+    "science": "Year 7 science scope, written for this curriculum: matter, the invisible living world, and water. Term 1, Matter, forces and energy: Faraday's The Chemical History of a Candle, read and narrated lecture by lecture: solids, liquids and gases; what air is made of; what burning produces; how breathing resembles burning. The lectures' demonstrations use flame, acids and gases, so they are read about and never repeated. Term 2, Living things: the Pasteur biography: microbes and fermentation; the swan-neck flask experiment that showed broth stays clear when nothing living can reach it; germs and vaccines. Term 3, Earth and sky: Tyndall's The Forms of Water, in selected sections: how sunlight lifts water into clouds; rain, snow crystals and lake ice; how a glacier moves. Safe observation only: an ice cube melting in a bowl, timed; frost forming on a cold glass taken from the refrigerator. Practices this year: Observing and asking questions; Measuring and reading data, with the average of repeated trials and a graph the child draws; Fair tests (changing one thing at a time), each with a prediction stated beforehand; and Explaining with evidence, weighing the evidence on both sides as Pasteur and his critics had to. Charlotte Mason approach: require a stated hypothesis and an honest account of what actually happened, including when it contradicted the expectation.",
     "scripture": "Year 7 scope — the early Church and the letters: Pentecost; the first community in Acts; Stephen; the conversion of Saul; the missionary journeys; the Jerusalem council; Paul's imprisonment and voyage to Rome. Romans and 1 Corinthians read for their argument, not verse by verse; James on faith and works; Hebrews on Christ as high priest. Charlotte Mason approach: ask what problem a letter is answering before asking what it teaches — the occasion explains the argument. Canon and translation are the family's own: follow whatever Bible they are reading and never assert that one tradition's canon, chapter ordering, or translation is the correct one. Teach the narrative and the moral law the text plainly states; leave denomination-specific doctrine — sacramental theology, church governance, a particular catechism's structure — to the family's own pastor, priest, or minister."
+  },
+  "science_scope": {
+    "practices": [
+      "observation_and_questions",
+      "measurement_and_data",
+      "fair_tests",
+      "explaining_with_evidence"
+    ],
+    "content": [
+      "life_science",
+      "earth_and_space",
+      "physical_science"
+    ]
   }
 }

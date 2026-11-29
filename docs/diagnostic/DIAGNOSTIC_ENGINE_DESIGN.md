@@ -1104,10 +1104,11 @@ sessions.
 
 **Science domains, and why its `next_steps` is a hybrid.** Four practices —
 observing and asking, measuring and reading data, fair tests, explaining
-with evidence — have a real order (K-2 observe and measure, 3-5 run fair
-tests, 6-8 argue from evidence; measuring precedes a fair test because
-keeping conditions the same needs a way to tell), so they are walked in
-order, phonics' rule. Three content strands — living things, earth and sky,
+with evidence — have a real order (the year scopes introduce them one at a
+time: observing from kindergarten, measuring from grade 2, fair tests from
+grade 3, explaining with evidence from grade 4; measuring precedes a fair
+test because keeping conditions the same needs a way to tell), so they are
+walked in order, phonics' rule. Three content strands — living things, earth and sky,
 matter and forces — have no prerequisite order among themselves, so they
 are sorted by probability, language exposure's rule. `next_steps` reports
 the first unsecured practice and then the weakest unsecured content strands,
@@ -1136,6 +1137,29 @@ composer study revisits one small repertoire on purpose; science and nature
 study move on through new material, so like phonics, literacy and language
 exposure these two are write-only for now. Calibration is sparse for the same
 reason as music's: one check-in a session at most.
+
+**Only what the year teaches (the taught-domains gate).** An engine that
+records any domain for any grade records evidence about material the year
+may never have taught, and reports the shortfall to a parent as the child's.
+Each catalog year from 1 to 7 (kindergarten through grade 7) therefore
+declares a `science_scope` in `data/catalog/yearN.json`: the practices the
+year has introduced and the content strands it covers, in this engine's
+domain ids. That block is the only copy of the map.
+`science.taught_domains(grade)` reads it through
+`catalog_service.get_science_scope`; `_science_checkin_note` lists only
+those domains, and `_record_science_evidence` refuses any other before
+either the profile or the ledger is written, in real and demo sessions
+alike. Every year 1-7 covers all three content strands, each one term's
+emphasis, so the gate's work today is the practices: a kindergartner is
+never recorded on a fair test, nor a second grader on explaining with
+evidence. A year with no declared scope (Year 8, which also has the
+reviewed Grade 8 course) keeps every domain open. `tests/test_science_spine.py`
+holds the scope to the year's plan (each taught domain named by its label,
+no untaught one named) and books (each science book's `science_domains`
+inside the scope, every strand book-backed from grade 6), and drives a real
+kindergarten turn through `stream_tutor_response` to show an untaught
+domain is dropped and a taught one recorded. `docs/SCIENCE_SPINE.md` is the
+year-by-year contract the weekly lessons follow.
 
 ## 14. Open-Standards Appendix
 

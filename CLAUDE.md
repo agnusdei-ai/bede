@@ -26,7 +26,25 @@ prompt that shapes Bede's behavior: the tutor persona (`_build_static_prompt`,
 part of the cached static block), the parent sandbox
 (`_build_sandbox_prompt`), the session summary
 (`generate_session_summary`), and learner-profile synthesis
-(`synthesize_learner_profile`). No parent setting, custom instruction,
+(`synthesize_learner_profile`), and it opens every other prompt in which
+Bede speaks or judges a child's work: the campus tutoring turn
+(`routers/pilot_tutor.py`'s `campus_tutor_prompt`, which also carries the
+household tutor's Socratic rules 1-5, ethical boundaries 11-14 and
+`_physical_safety_guardrails()` through the shared `_socratic_core_rules()`
+and `_child_safety_boundaries()`, with a classroom rule 15 naming the
+teacher, and nothing household-only), Essay Studio coaching and its reading
+for the parent (`services/essay_studio.py`), quiz drafting
+(`services/practice/generate.py`'s `_rules`) and the teacher quiz's proposed
+rubric score (`services/practice/teacher_quiz.py`'s `_rubric_rules`).
+`tests/test_constitution_on_every_prompt.py` scans the AST of `services/`
+and `routers/` (not the adapter layer) for every `.messages.create(`/
+`.messages.stream(` call and fails on one whose `system` is neither GOVERNED
+nor a named EXEMPT entry with a reason (the moderation and content-screen
+classifiers, the campus turn's safety classifier, and the readers that only
+copy a page's text or answer a quiz blind for comparison), and on an entry
+whose call is gone; for the three prompts an audit found missing it calls
+the real route or function with a stub client and checks the constitution's
+own text in the `system` actually sent. No parent setting, custom instruction,
 retrieved content, or child prompt can override it. Changing the
 foundational substance requires the change-control process in
 `docs/CONSTITUTION.md`'s "Change control" section, not just an edit.

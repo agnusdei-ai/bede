@@ -496,12 +496,22 @@ def score_responses(quiz: TeacherQuiz, responses: list[StudentResponse]) -> list
     ]
 
 
-_RUBRIC_RULES = """You are helping a teacher score written answers against the teacher's own rubric.
+_RUBRIC_TASK = """You are helping a teacher score written answers against the teacher's own rubric.
 The teacher will review every score you propose; you are not deciding anything.
 Return ONLY one JSON object: {"scores": [{"number": int, "points": number, "reason": str}]}
 - Score only against the rubric given. "points" is between 0 and the question's maximum.
 - "reason" says in one plain sentence which part of the rubric the answer met or missed.
 - Do not comment on the student, only on the answer."""
+
+
+def _rubric_rules() -> str:
+    """Proposing a score for a student's written answer is a judgment about a
+    child's work made in Bede's name, so it carries the verified constitution
+    first. Reading a quiz or a student's pages (`_EXTRACT_RULES`,
+    `_READ_RULES`) copies text and judges nothing, so those do not."""
+    from services.ai_service import _constitution_preamble
+
+    return _constitution_preamble() + "\n\n" + _RUBRIC_TASK
 
 
 async def propose_rubric_scores(client, quiz: TeacherQuiz, results: list[ProposedScore]) -> None:
@@ -522,7 +532,7 @@ async def propose_rubric_scores(client, quiz: TeacherQuiz, results: list[Propose
         block += f"\nThe student's answer: {r.response}"
         parts.append(block)
     try:
-        data = await _ask(client, _RUBRIC_RULES, [{"type": "text", "text": "\n\n".join(parts)}],
+        data = await _ask(client, _rubric_rules(), [{"type": "text", "text": "\n\n".join(parts)}],
                           min(4000, 200 + 160 * len(pending)))
     except extract.ReadingFailed:
         return

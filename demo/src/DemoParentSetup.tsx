@@ -6,6 +6,7 @@ import UpperCourseControls, { UPPER_GRADES, type UpperSelection } from './UpperC
 import CurriculumAvailability from './CurriculumAvailability'
 import { getGrade8Release, getUpperRelease, getCurriculumAvailability } from './api'
 import DemoEssayApproval from './DemoEssayApproval'
+import FaithTraditionSelect from './FaithTraditionSelect'
 
 import {
   BIBLE_TRANSLATIONS,
@@ -307,12 +308,10 @@ export default function DemoParentSetup({
                 <label className={label} htmlFor="dps-tradition">
                   {t('parentSetup.faithTradition', 'Your family’s church tradition')}
                 </label>
-                <input
+                <FaithTraditionSelect
                   id="dps-tradition"
                   value={faithTradition}
-                  onChange={(e) => setFaithTradition(e.target.value)}
-                  maxLength={60}
-                  placeholder={t('parentSetup.faithTraditionHint', 'e.g. Baptist, Catholic, Non-denominational')}
+                  onChange={setFaithTradition}
                   className={field}
                 />
               </div>

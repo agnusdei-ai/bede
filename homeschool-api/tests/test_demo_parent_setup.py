@@ -30,6 +30,7 @@ from models.schemas import (
     CHARACTER_VIRTUE_SUGGESTIONS,
     CURRICULUM_RESOURCE_SUGGESTIONS,
     DemoParentConfigRequest,
+    FAITH_TRADITIONS,
     GradeStage,
     LEARNING_SUPPORT_SUGGESTIONS,
     PUBLIC_DOMAIN_BIBLE_TRANSLATIONS,
@@ -149,6 +150,7 @@ def _ts_list(name: str, source: Path) -> list[str]:
         ("CURRICULUM_RESOURCE_SUGGESTIONS", list(CURRICULUM_RESOURCE_SUGGESTIONS)),
         ("CHARACTER_VIRTUE_SUGGESTIONS", list(CHARACTER_VIRTUE_SUGGESTIONS)),
         ("LEARNING_SUPPORT_SUGGESTIONS", list(LEARNING_SUPPORT_SUGGESTIONS)),
+        ("FAITH_TRADITIONS", list(FAITH_TRADITIONS)),
     ],
 )
 def test_the_demos_option_lists_match_the_products(ts_name, python_list):
@@ -159,6 +161,20 @@ def test_the_demos_option_lists_match_the_products(ts_name, python_list):
     assert _ts_list(ts_name, _DEMO_API) == python_list, (
         f"demo/src/api.ts's {ts_name} and models/schemas.py's have drifted."
     )
+
+
+def test_the_apps_church_tradition_list_matches_too():
+    """The dropdown's stored values live in three files; the app's copy is
+    what a family's own Parent Setup offers."""
+    app_types = Path(__file__).resolve().parents[2] / "homeschool-tutor" / "src" / "types" / "index.ts"
+    assert _ts_list("FAITH_TRADITIONS", app_types) == list(FAITH_TRADITIONS)
+
+
+def test_the_church_list_offers_nothing_outside_the_historic_consensus():
+    """The groups Bede deliberately does not teach from are not choices."""
+    from services.ai_service import _OUTSIDE_HISTORIC_CHRISTIAN_SCOPE
+    for value in FAITH_TRADITIONS:
+        assert not any(term in value.lower() for term in _OUTSIDE_HISTORIC_CHRISTIAN_SCOPE), value
 
 
 def test_the_public_domain_split_is_mirrored_too():

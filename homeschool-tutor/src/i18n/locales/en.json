@@ -1,6 +1,6 @@
 {
   "login": {
-    "tagline": "Your Classical Homeschool Tutor",
+    "tagline": "A classical tutor for your child",
     "welcome": "Welcome, {{name}}!",
     "roleParent": "Parent",
     "roleChild": "Student",
@@ -371,7 +371,6 @@
     "faithFocus": "Faith / Virtue Focus",
     "faithFocusPlaceholder": "e.g. Proverbs 3:5-6, Patience",
     "faithTradition": "Church Tradition",
-    "faithTraditionPlaceholder": "e.g. Baptist, Catholic, non-denominational",
     "faithTraditionHint": "Helps Bede frame Scripture & Bible Study / Saints & Catechism consistently with your own church, without assuming a specific tradition's doctrine.",
     "bibleTranslation": "Primary Bible Translation",
     "bibleTranslationDefault": "No preference",
@@ -1625,9 +1624,14 @@
   },
   "essayStudio": {
     "title": "Essay Studio",
+    "shortTitle": "Essay",
     "promise": "Your ideas. Your words. Bede helps you make them stronger.",
     "entryNotReady": "A parent marks a grade 3 to 5 writer ready to write in Parent Setup. Until then, Bede keeps to telling back what you read.",
     "entryOpenSetup": "Open Parent Setup",
+    "entryOpensInGrade3": "Essay Studio opens in grade 3. Until then, Bede keeps to telling back what you read.",
+    "entryNeedsSubject": "Essays are written in Language Arts or Living Books. A parent can add one to the plan in Parent Setup.",
+    "entryUnavailable": "Essay Studio isn't available right now. Try again in a moment.",
+    "entryClose": "Close",
     "cardStart": "Start an essay",
     "cardContinue": "Continue writing",
     "cardOpening": "Opening…",
@@ -1832,6 +1836,7 @@
     },
     "tellBackFirst": "Tell the fable you read back in your own words first. Then you can write your own."
   },
+<<<<<<< HEAD
   "recitation": {
     "open": "Practice reciting",
     "title": "Shakespeare recitation",
@@ -1864,5 +1869,13 @@
     "historyEmpty": "No recitation from memory yet.",
     "historyRow": "{{title}}: {{recalled}} of {{total}} words",
     "historyNote": "Words said back from memory in Art & Music. A count of one attempt, not a grade."
+=======
+  "faithTraditionOptions": {
+    "Catholic": "Catholic",
+    "Orthodox": "Orthodox",
+    "Protestant": "Protestant",
+    "Non-denominational Christian": "Non-denominational Christian",
+    "none": "Prefer not to say"
+>>>>>>> origin/main
   }
 }

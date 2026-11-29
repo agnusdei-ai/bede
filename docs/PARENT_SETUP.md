@@ -729,12 +729,14 @@ break every hour for every child, but it will not tell you that your
    Once you enable Scripture & Bible Study or Saints & Catechism, a
    **Church Tradition** field appears under that student's "session context"
    panel (the same collapsible section as Current Unit and Faith/Virtue
-   Focus): an optional short label like "Baptist," "Catholic," or
-   "Non-denominational." It doesn't change which subjects are taught; it
+   Focus): a dropdown with Catholic, Orthodox, Protestant, and
+   Non-denominational Christian, or "Prefer not to say". If you typed a
+   tradition there before the dropdown existed (say, "Baptist"), it is kept
+   and shown as its own choice. It doesn't change which subjects are taught; it
    just helps Bede avoid assuming devotional practices or doctrine outside
    your own tradition (e.g. not assuming Marian devotion or a specific
    catechism's structure for a family that hasn't enabled Saints &
-   Catechism). Leave it blank and Bede simply won't assume any particular
+   Catechism). Choose "Prefer not to say" and Bede simply won't assume any particular
    tradition beyond what your subject choices already signal.
 
    One boundary on that field: Bede teaches Scripture, saints, and faith
@@ -1308,10 +1310,11 @@ does what the exercise does, says what it does, then writes their own. Bede asks
 questions and points at one thing to work on at a time. **Bede never writes any
 part of the essay**, and nothing Bede says is put into the draft.
 
-- **How it starts.** Bede offers it in the lesson, once a session, when Language
-  Arts or Living Books is in today's plan. The child presses **Start an essay**,
-  or **Continue writing** when they have an unfinished one. There is no menu
-  item for it.
+- **How it starts.** An **Essay Studio** button sits at the top of every lesson.
+  The child presses it, then **Start an essay**, or **Continue writing** when
+  they have an unfinished one. The essay is filed under Language Arts (or Living
+  Books) whatever lesson is on screen, so one of them needs to be in the plan.
+  Bede may also invite them during Language Arts or Living Books.
 - **Exercises.** Narrative (tell an event clearly), refutation (show why a claim
   does not hold) and thesis (argue a general question). In refutation and thesis
   the student first states the other side fairly, in their own words.

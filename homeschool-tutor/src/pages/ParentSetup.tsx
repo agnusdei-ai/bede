@@ -33,6 +33,7 @@ import { tickRequiredToSave } from '../utils/consent'
 import BetaIntakeModal from '../components/BetaIntakeModal'
 import { FAMILY_GRADES, stageForGrade } from '../utils/gradeStage'
 import { DEFAULT_ESSAY_RHETORIC_FROM_GRADE, ESSAY_RHETORIC_GRADES, cleanEssayRhetoricGrade, isEssayGrammarGrade, isEssayStudioGrade } from '../utils/essayRhetoric'
+import FaithTraditionSelect from '../components/FaithTraditionSelect'
 
 // label is a numeric grade range, not a translated word — same across
 // locales. descriptionKey resolves through i18n at render time since this
@@ -1466,13 +1467,11 @@ function StudentCard({
               </div>
               {(student.selected_subjects.includes('scripture') || student.selected_subjects.includes('saints')) && (
                 <div>
-                  <label className="label">{t('parentSetup.faithTradition')}</label>
-                  <input
-                    type="text"
+                  <label className="label" htmlFor={`faith-tradition-${index}`}>{t('parentSetup.faithTradition')}</label>
+                  <FaithTraditionSelect
+                    id={`faith-tradition-${index}`}
                     value={student.faith_tradition}
-                    onChange={(e) => onUpdate({ faith_tradition: e.target.value })}
-                    placeholder={t('parentSetup.faithTraditionPlaceholder')}
-                    maxLength={60}
+                    onChange={(v) => onUpdate({ faith_tradition: v })}
                     className="input"
                   />
                   <p className="text-xs text-gray-400 mt-1">{t('parentSetup.faithTraditionHint')}</p>

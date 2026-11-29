@@ -46,7 +46,8 @@ import { clearPage as clearCanvasPage } from './canvasPersistence'
 import { pickBreakActivity, BREAK_ACTIVITIES } from './breakActivities'
 import { isDuplicateUtterance } from './dedupe'
 import VisualAidCard from './VisualAidCard'
-import { AgnusDeiLogo, AgnusDeiMark, BedeWordmark, TrademarkNotice } from './BedeMark'
+import { AgnusDeiLogo, AgnusDeiMark, TrademarkNotice, TrademarkSup } from './BedeMark'
+import { Fleuron, IlluminatedInitial, IlluminatedPage } from './IlluminatedPage'
 import { useConsent } from './useConsent'
 import ConsentModal from './ConsentModal'
 import { dismissKeyboard } from './dismissKeyboard'
@@ -58,6 +59,7 @@ import K2MathPractice from './K2MathPractice'
 import K2PhonicsPractice from './K2PhonicsPractice'
 import MapPractice from './MapPractice'
 import { demoMapTransport, demoMathTransport, demoPhonicsTransport } from './api'
+import FaithTraditionSelect from './FaithTraditionSelect'
 
 interface DisplayMessage {
   id: string
@@ -392,7 +394,8 @@ export function CodeScreen({ onLoggedIn }: {
         </span>
       </a>
 
-      <div className={`bg-white rounded-2xl shadow-lg border border-navy-100 w-full max-w-sm p-8 transition-opacity ${!hasConsented ? 'opacity-40' : ''}`}>
+      <div className={`w-full max-w-sm transition-opacity ${!hasConsented ? 'opacity-40' : ''}`}>
+      <IlluminatedPage width="max-w-sm">
         {/* Language toggle — only rendered when this deployment offers one */}
         {availableLocales.length > 0 && (
           <div className="flex items-center justify-center gap-2 mb-5">
@@ -426,17 +429,19 @@ export function CodeScreen({ onLoggedIn }: {
           </div>
         )}
 
-        <div className="text-center mb-6">
-          <div className="relative w-28 mx-auto mb-3">
-            <img src={`${import.meta.env.BASE_URL}bede-portrait.webp`} alt="Bede" className="w-28 h-28 rounded-full object-cover object-top drop-shadow-md" />
-            <AgnusDeiMark className="w-9 h-9 absolute -bottom-1 -right-2 drop-shadow-md" />
+        {/* The illuminated page (owner choice 2026-11-29): portrait in an
+            oval frame, the illuminated title, one line, a fleuron. */}
+        <div className="text-center">
+          <div className="relative mx-auto mb-4 w-[96px]">
+            <img src={`${import.meta.env.BASE_URL}bede-portrait.webp`} alt="Bede" className="h-[120px] w-[96px] rounded-[50%] border-2 border-sage-400 object-cover object-top shadow-md ring-2 ring-gold-300 ring-offset-4 ring-offset-parchment-50" />
+            <AgnusDeiMark className="absolute -bottom-1 -right-3 h-[36px] w-[36px] drop-shadow-md" />
           </div>
-          <h1 className="text-2xl font-display font-bold text-gray-800">
-            <BedeWordmark />{t('codeScreen.titleSuffix')}
+          <h1 className="font-display text-4xl font-bold tracking-wide text-sage-800">
+            <IlluminatedInitial word="Bede" /><TrademarkSup />
           </h1>
-          <p className="text-sm text-navy-600 font-medium mt-1">{t('codeScreen.tagline')}</p>
-          <p className="text-sm text-gray-500 mt-1">{t('codeScreen.subtitle')}</p>
+          <p className="mt-2 font-display text-base italic text-sage-700">{t('codeScreen.tagline')}</p>
         </div>
+        <Fleuron />
 
         {/* Both optional — Bede adapts tone, narration pacing (oral vs.
             written), and vocabulary to the grade via GradeStage either way;
@@ -444,7 +449,7 @@ export function CodeScreen({ onLoggedIn }: {
             default ("Guest", grade 4) instead of a personalized one. */}
         <div className="space-y-3 mb-5">
           <div>
-            <label htmlFor="student-name" className="block text-xs font-semibold text-navy-500 uppercase tracking-wide mb-1">
+            <label htmlFor="student-name" className="block text-sm font-semibold text-sage-700 mb-1">
               {t('codeScreen.learnerName')} <span className="font-normal normal-case text-gray-400">{t('codeScreen.optional')}</span>
             </label>
             <input
@@ -458,7 +463,7 @@ export function CodeScreen({ onLoggedIn }: {
             />
           </div>
           <div>
-            <label htmlFor="student-grade" className="block text-xs font-semibold text-navy-500 uppercase tracking-wide mb-1">
+            <label htmlFor="student-grade" className="block text-sm font-semibold text-sage-700 mb-1">
               {t('codeScreen.grade')} <span className="font-normal normal-case text-gray-400">{t('codeScreen.optional')}</span>
             </label>
             <select
@@ -485,7 +490,7 @@ export function CodeScreen({ onLoggedIn }: {
               SessionConfig.current_unit (see routers/tutor.py's
               _demo_session_config), exactly like a real parent's own field. */}
           <div>
-            <label htmlFor="student-unit" className="block text-xs font-semibold text-navy-500 uppercase tracking-wide mb-1">
+            <label htmlFor="student-unit" className="block text-sm font-semibold text-sage-700 mb-1">
               {t('codeScreen.currentUnit')} <span className="font-normal normal-case text-gray-400">{t('codeScreen.optional')}</span>
             </label>
             <input
@@ -505,18 +510,15 @@ export function CodeScreen({ onLoggedIn }: {
               a real family, who simply enables whichever module fits their
               own church) — see DemoCodeRequest.faith_tradition. */}
           <div>
-            <label htmlFor="student-faith-tradition" className="block text-xs font-semibold text-navy-500 uppercase tracking-wide mb-1">
+            <label htmlFor="student-faith-tradition" className="block text-sm font-semibold text-sage-700 mb-1">
               {t('codeScreen.faithTradition')} <span className="font-normal normal-case text-gray-400">{t('codeScreen.optional')}</span>
             </label>
-            <input
+            <FaithTraditionSelect
               id="student-faith-tradition"
-              type="text"
               value={faithTradition}
-              onChange={(e) => setFaithTradition(e.target.value)}
-              maxLength={60}
-              placeholder={t('codeScreen.faithTraditionPlaceholder')}
-              aria-describedby="student-faith-tradition-help"
-              className="w-full text-sm border border-navy-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-navy-400"
+              onChange={setFaithTradition}
+              describedBy="student-faith-tradition-help"
+              className="w-full text-sm border border-navy-200 rounded-lg bg-white px-3 py-2 focus:outline-none focus:ring-2 focus:ring-navy-400"
             />
             {/* Stated at the field itself, not only on the consent screen
                 before it. This is the one intake field touching religious
@@ -570,7 +572,7 @@ export function CodeScreen({ onLoggedIn }: {
         <button
           onClick={handleClick}
           disabled={loading}
-          className="w-full py-3 bg-navy-500 text-white rounded-lg font-medium hover:bg-navy-600 disabled:opacity-40 transition-colors flex items-center justify-center gap-2"
+          className="w-full py-3 bg-sage-600 text-white rounded-lg font-medium hover:bg-sage-700 disabled:opacity-40 transition-colors flex items-center justify-center gap-2"
         >
           {loading ? <Loader2 size={18} className="animate-spin" /> : t('codeScreen.generateCode')}
         </button>
@@ -579,6 +581,7 @@ export function CodeScreen({ onLoggedIn }: {
           <AgnusDeiLogo className="h-8 opacity-80" />
           <TrademarkNotice className="text-center" />
         </div>
+      </IlluminatedPage>
       </div>
 
       {/* A compact, non-interactive echo of the marketing site's "Bede
@@ -1841,6 +1844,12 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
           >
             <BookOpenCheck size={16} /><span className="hidden sm:inline">{t('demoPractice.title')}</span>
           </button>
+          {/* Essay Studio, on every subject (owner direction 2026-11-29). */}
+          <EssayStudioEntry
+            token={token} studentName={displayName} subject={subject} plan={activeSubjects}
+            disabled={isStreaming || sessionPaused} refreshKey={essayRefresh} onOpen={setEssayDraftId}
+            onOpenSetup={() => setShowParentSetup(true)}
+          />
           {['K', '1', '2'].includes(grade) && (
             <button
               type="button"
@@ -2154,11 +2163,6 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
           </div>
         </div>
       )}
-      <EssayStudioEntry
-        token={token} studentName={displayName} subject={subject}
-        disabled={isStreaming || sessionPaused} refreshKey={essayRefresh} onOpen={setEssayDraftId}
-        onOpenSetup={() => setShowParentSetup(true)}
-      />
       <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3">
         {approvedPractice.length > 0 && (
           <DemoPracticeDelivery

@@ -22,8 +22,11 @@ import HandwritingCanvas from './HandwritingCanvas'
 import VisualAidCard from './VisualAidCard'
 import PracticeDelivery from './PracticeDelivery'
 import EssayStudio from './EssayStudio'
+<<<<<<< HEAD
 import EssayStudioEntry from './EssayStudioEntry'
 import RecitationPractice from './RecitationPractice'
+=======
+>>>>>>> origin/main
 import EssayStudioCardActions from './EssayStudioCardActions'
 import { usePracticeCoachEnabled } from '../hooks/usePracticeCoachEnabled'
 import { dismissKeyboard } from '../hooks/dismissKeyboard'
@@ -115,7 +118,10 @@ export default function SocraticChat({
   const [showMath, setShowMath] = useState(false)
   // Essay Studio (grades 6-12), opened from its card by the student, never
   // when the card streams in. Holds the draft being written.
-  const [essayDraftId, setEssayDraftId] = useState<string | null>(null)
+  // The open essay lives in the store so the header's Essay Studio button
+  // (TutorSession) can open it too.
+  const essayDraftId = useSessionStore((st) => st.essayDraftId)
+  const setEssayDraftId = useSessionStore((st) => st.setEssayDraftId)
   // Bumped when the studio closes, so the card asks the server again (a new
   // draft now reads "Continue writing").
   const [essayCardRefresh, setEssayCardRefresh] = useState(0)
@@ -1050,6 +1056,7 @@ export default function SocraticChat({
           onAnswer={(prompt, response) => send(`${t('practiceDelivery.questionContext', { prompt })}\n${t('practiceDelivery.answerContext', { response })}`)}
         />
       )}
+<<<<<<< HEAD
       {/* The student's own way into Essay Studio, beside Bede's card. */}
       {token && sessionConfig?.student_name && (
         <EssayStudioEntry
@@ -1070,6 +1077,8 @@ export default function SocraticChat({
           </button>
         </div>
       )}
+=======
+>>>>>>> origin/main
       {/* Messages */}
       <div data-chat-messages className={`flex-1 overflow-y-auto px-4 py-4 space-y-3 ${fontClass}`}>
         {displayMessages.map((msg) => (

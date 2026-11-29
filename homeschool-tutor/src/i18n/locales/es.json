@@ -1,6 +1,6 @@
 {
   "login": {
-    "tagline": "Tu tutor de educación clásica en el hogar",
+    "tagline": "Un tutor clásico para tus hijos",
     "welcome": "¡Hola, {{name}}!",
     "roleParent": "Padres",
     "roleChild": "Estudiante",
@@ -371,7 +371,6 @@
     "faithFocus": "Enfoque de fe / virtud",
     "faithFocusPlaceholder": "p. ej. Proverbios 3:5-6, Paciencia",
     "faithTradition": "Tradición religiosa",
-    "faithTraditionPlaceholder": "p. ej. bautista, católica, no denominacional",
     "faithTraditionHint": "Ayuda a Bede a enmarcar Escritura y Estudio Bíblico / Santos y Catecismo de forma coherente con su propia iglesia, sin asumir la doctrina de una tradición específica.",
     "bibleTranslation": "Traducción Bíblica Preferida",
     "bibleTranslationDefault": "Sin preferencia",
@@ -1625,9 +1624,14 @@
   },
   "essayStudio": {
     "title": "Estudio de Ensayo",
+    "shortTitle": "Ensayo",
     "promise": "Tus ideas. Tus palabras. Bede te ayuda a hacerlas más fuertes.",
     "entryNotReady": "Un padre o una madre marca en la Configuración que un escritor de 3.º a 5.º grado está listo para escribir. Hasta entonces, Bede se queda en contar lo que leíste.",
     "entryOpenSetup": "Abrir la Configuración",
+    "entryOpensInGrade3": "El Estudio de Ensayo se abre en tercer grado. Hasta entonces, Bede se queda en contar lo que leíste.",
+    "entryNeedsSubject": "Los ensayos se escriben en Artes del Lenguaje o en Libros Vivos. Un padre o una madre puede añadir una de ellas al plan en la Configuración.",
+    "entryUnavailable": "El Estudio de Ensayo no está disponible ahora. Inténtalo de nuevo en un momento.",
+    "entryClose": "Cerrar",
     "cardStart": "Empezar un ensayo",
     "cardContinue": "Seguir escribiendo",
     "cardOpening": "Abriendo…",
@@ -1832,6 +1836,7 @@
     },
     "tellBackFirst": "Primero cuenta con tus palabras la fábula que leíste. Luego puedes escribir la tuya."
   },
+<<<<<<< HEAD
   "recitation": {
     "open": "Practicar la recitación",
     "title": "Recitación de Shakespeare",
@@ -1864,5 +1869,13 @@
     "historyEmpty": "Todavía no hay ninguna recitación de memoria.",
     "historyRow": "{{title}}: {{recalled}} de {{total}} palabras",
     "historyNote": "Palabras dichas de memoria en Arte y Música. Es el recuento de un intento, no una nota."
+=======
+  "faithTraditionOptions": {
+    "Catholic": "Católica",
+    "Orthodox": "Ortodoxa",
+    "Protestant": "Protestante",
+    "Non-denominational Christian": "Cristiana no denominacional",
+    "none": "Prefiero no decirlo"
+>>>>>>> origin/main
   }
 }

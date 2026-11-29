@@ -177,6 +177,8 @@ We can find a clearer path together without rushing.
   read it out loud to yourself and think about two or three questions. If you
   want more help, press **More help**. If you want to try on your own, press
   **Try it myself**.
+- You can always find **Essay Studio** at the top of your lesson: press the
+  button with the pencil. If it isn't open for you yet, it tells you why.
 - If you're in grade 6 or above, I might invite you to **Essay Studio** 📝 in
   Language Arts or Living Books.
 - In Art & Music, we learn a piece of Shakespeare by heart, a little at a

@@ -818,7 +818,9 @@ async function essayEnrichment(br, tag, ctxOpts) {
     if (!noEntry) {
       await pg.getByTestId('essay-entry').getByRole('button', { name: 'Essay Studio' }).click();
       const note = pg.getByTestId('essay-entry-not-ready');
-      noEntry = await note.isVisible({ timeout: 15000 }).catch(() => false) &&
+      // waitFor, not isVisible: isVisible answers at once, before the
+      // panel's status call has come back.
+      noEntry = await note.waitFor({ timeout: 15000 }).then(() => true).catch(() => false) &&
         !(await pg.getByTestId('essay-entry-panel').getByRole('button', { name: 'Start an essay' }).isVisible().catch(() => false));
       await pg.getByTestId('essay-entry').getByRole('button', { name: 'Essay Studio' }).click();
     }

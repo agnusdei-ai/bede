@@ -18,7 +18,7 @@ import { useBetaSurvey } from '../hooks/useBetaSurvey'
 import { SUBJECT_MAP, CORE_AREAS } from '../types'
 import { readCycle, describeWindow, DEFAULT_MASTERY_CYCLE_DAYS } from '../utils/masteryCycle'
 import { isUpperSchoolGrade } from '../utils/gradeStage'
-import { isEssayStudioGrade } from '../utils/essayRhetoric'
+import { hasEssayStudio } from '../utils/essayRhetoric'
 import EssayStudioParentCard from '../components/EssayStudioParentCard'
 import type { SubjectCoverage as SubjectCoverageData } from '../services/api'
 import type { NarrationAssessmentData, LearnerProfileData, LearnerBehaviorCheck, SessionConfig, MasteryProfileSummary, UsageSummary, WorkLedger as WorkLedgerData, PodWorkRoster as PodWorkRosterData } from '../types'
@@ -935,9 +935,11 @@ export default function Progress() {
                 <QuizBuilder token={token} studentName={activeStudent} />
               </>
             )}
-            {/* Essay Studio drafts (grades 6-12): read-only, with the pasted
-                count, and delete. Renders nothing when there are none. */}
-            {isEssayStudioGrade(podStudents.find((s) => s.student_name === activeStudent)?.grade) && (
+            {/* Essay Studio (grades 3-12): the drafts, Bede's readings waiting
+                for approval, the Decided record, and where the child is
+                working. Grades 3-5 are included: a parent approves their
+                readings here too. Renders nothing when there are no drafts. */}
+            {hasEssayStudio(podStudents.find((s) => s.student_name === activeStudent)?.grade) && (
               <EssayStudioParentCard key={activeStudent} token={token} studentName={activeStudent} />
             )}
             <SubjectCoverage coverage={coverage} loading={loading} studentName={activeStudent} />

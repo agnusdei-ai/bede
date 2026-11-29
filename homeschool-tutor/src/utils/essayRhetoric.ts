@@ -24,3 +24,9 @@ export function isEssayGrammarGrade(grade: string | undefined | null): boolean {
   const n = Number(grade)
   return Number.isInteger(n) && n >= 3 && n <= 5
 }
+
+/** Grades 3-12: every grade Essay Studio serves (3-5 once a parent marks the
+ * child ready, 6-12 always), so where a parent reviews and approves it. */
+export function hasEssayStudio(grade: string | undefined | null): boolean {
+  return isEssayGrammarGrade(grade) || isEssayStudioGrade(grade)
+}

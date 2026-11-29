@@ -401,6 +401,15 @@ stored **pending** (`essay_proposals`, encrypted under the student's key).
   sequence, detail and language quality only, so synthesis is untouched.
   Nothing is routed through `assess_narration` or its automatic save, and no
   essay text reaches the mastery record or the evidence log.
+- **The browser journeys cover it** (`scripts/qualification/browser_journeys/`,
+  desktop and mobile profiles, every browser CI runs). Two writers per browser
+  or device, a grade 7 student and a grade 4 student marked ready, open Essay
+  Studio from Bede's card, write, ask for a note, finish, and cannot read the
+  reading; the parent edits one rating and double-clicks accept, and the run
+  checks one decision, the Decided record, the edited value in the real writing
+  summary, no rating number and no sideways scroll. They found that Progress
+  showed the Essay Studio card for grades 6-12 only, so a grade 3-5 writer's
+  parent had nowhere to approve; Progress now shows it for grades 3-12.
 - **The composition record is not a record of approvals.** The same
   `subject_area = "composition"` row is also updated automatically by every
   narration assessment in ordinary lessons (`assess_narration`, unchanged by

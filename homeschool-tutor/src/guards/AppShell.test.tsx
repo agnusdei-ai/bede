@@ -15,6 +15,8 @@ import { useSessionStore } from '../store/sessionStore'
 import { IDLE_TIMEOUT_MS, IDLE_WARNING_MS } from '../utils/idleTimeout'
 import { takeLogoutNotice } from '../utils/logoutNotice'
 import AppShell from './AppShell'
+import { useLessonSaving } from '../hooks/useLessonSaving'
+import type { SessionConfig } from '../types'
 
 function renderShell() {
   return render(
@@ -139,5 +141,49 @@ describe('a token the server no longer accepts', () => {
 
     expect(useSessionStore.getState().token).toBe(null)
     expect(takeLogoutNotice()).toBe('session-expired')
+  })
+})
+
+
+describe('the idle sign-out saves the open lesson first', () => {
+  // Owner direction 2026-11-29: when the parent opted in, a lesson abandoned
+  // until the idle sign-out still keeps its last subject.
+  function Lesson() { useLessonSaving(); return <div>lesson</div> }
+  function seed(save: boolean) {
+    useSessionStore.setState({
+      sessionConfig: { student_name: 'Ada', grade: '4', grade_stage: '3-5', subjects: ['history'],
+        session_cap_minutes: 120, save_lesson_conversations: save } as unknown as SessionConfig,
+      currentSubject: 'history',
+      displayMessages: [
+        { id: '1', role: 'assistant', content: 'What did you notice about Rome?', timestamp: new Date() },
+        { id: '2', role: 'user', content: 'It had seven hills', timestamp: new Date() },
+      ],
+    })
+  }
+  const saves = () => (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls
+    .filter(([u, i]) => String(u).includes('/transcripts/') && (i as RequestInit | undefined)?.method === 'POST')
+    .map(([, i]) => i as RequestInit)
+
+  it('saves before signing out, with the session still signed in', async () => {
+    seed(true)
+    render(<MemoryRouter><AppShell><Lesson /></AppShell></MemoryRouter>)
+    await flush() // the lesson mounts once the sign-in is validated
+    await advance(IDLE_TIMEOUT_MS + 1000)
+    expect(useSessionStore.getState().token).toBe(null)
+    expect(saves()).toHaveLength(1)
+    const body = JSON.parse(String(saves()[0].body))
+    expect(body.subjects).toEqual(['history'])
+    expect(body.messages.map((m: { content: string }) => m.content))
+      .toEqual(['What did you notice about Rome?', 'It had seven hills'])
+    expect(JSON.stringify(saves()[0].headers)).toContain('live-token')
+  })
+
+  it('saves nothing when the parent has not turned saving on', async () => {
+    seed(false)
+    render(<MemoryRouter><AppShell><Lesson /></AppShell></MemoryRouter>)
+    await flush() // the lesson mounts once the sign-in is validated
+    await advance(IDLE_TIMEOUT_MS + 1000)
+    expect(useSessionStore.getState().token).toBe(null)
+    expect(saves()).toHaveLength(0)
   })
 })

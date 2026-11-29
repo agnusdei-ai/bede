@@ -91,7 +91,7 @@ describe('adult-selected Grade8 course', () => {
     render(<Harness load={load} />)
     await waitFor(() => expect((screen.getByRole('checkbox') as HTMLInputElement).disabled).toBe(false))
     expect(screen.getByTestId('course-provenance').textContent).toBe(
-      'Bede’s own course, written with AI assistance and checked in independent review passes.')
+      'Bede’s own course, written with AI assistance and checked in independent AI review passes.')
     cleanup()
     const off = vi.fn().mockResolvedValue({ runtime_enabled: false, lessons })
     render(<Harness load={off} initial={{ week: 2, pathway: 'foundations' }} />)

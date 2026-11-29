@@ -259,4 +259,4 @@ def test_the_claim_scan_catches_a_reintroduced_claim():
     assert _claim_hits("'Aprobado por educadores.'")
     assert _claim_hits("'Human-reviewed lessons.'")
     assert _claim_hits("'Bede’s own course, written with AI assistance and checked in "
-                       "independent review passes.'") == []
+                       "independent AI review passes.'") == []

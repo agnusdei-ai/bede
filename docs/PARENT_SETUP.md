@@ -371,7 +371,7 @@ the student. A grade 8 student also chooses a math pathway (foundations or
 Algebra I).
 
 These are Bede's own courses, written with AI assistance and checked in
-independent review passes. The box says so in one line whenever it is shown.
+independent AI review passes. The box says so in one line whenever it is shown.
 Bede does not describe a course as accredited, credit-bearing, or reviewed or
 approved by a person, and finishing a week does not by itself mean the student
 has mastered it or moves them on automatically: you choose the week.

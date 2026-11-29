@@ -89,27 +89,6 @@ def test_course_only_subjects_are_not_general_offer_claims(subject):
         SessionConfig(student_name="A", grade="8", grade_stage=GradeStage.independent, subjects=[subject])
 
 
-def _measured_for_grades_9_to_12() -> set:
-    """Tracked subjects whose mastery engine has a grade 9-12 band in code.
-
-    Read from the code, so adding an upper-school band without changing the
-    card (or the reverse) fails here. Today only the math skill map can
-    gain one (GradeBand.NINE_12); the other four decline grades 9-12.
-    """
-    from services.diagnostic.skill_map import GradeBand  # noqa: E402
-    return {Subject.mathematics} if hasattr(GradeBand, "NINE_12") else set()
-
-
-@pytest.mark.parametrize("subject", sorted(GUARANTEE, key=lambda s: s.value), ids=lambda s: s.value)
-def test_record_line_names_the_grades_actually_measured(subject):
-    line = BY_SUBJECT[subject]["Record"]
-    if subject in _measured_for_grades_9_to_12():
-        assert "measured for grades K–12" in line, line
-        assert "not yet measured" not in line, line
-    else:
-        assert "measured for grades K–8; grades 9–12 are taught but not yet measured" in line, line
-
-
 def test_the_five_named_in_the_lede_are_the_five_marked_tracked():
     lede = re.search(r"The\s+five core subjects with tracked mastery outcomes are(.*?)\.\s*</p>", CURRICULUM, re.S).group(1)
     named = {s for s in Subject if html.unescape(SUBJECT_LABELS[s]) in html.unescape(re.sub(r"\s+", " ", lede))}

@@ -1836,7 +1836,6 @@
     },
     "tellBackFirst": "Primero cuenta con tus palabras la fábula que leíste. Luego puedes escribir la tuya."
   },
-<<<<<<< HEAD
   "recitation": {
     "open": "Practicar la recitación",
     "title": "Recitación de Shakespeare",
@@ -1869,13 +1868,12 @@
     "historyEmpty": "Todavía no hay ninguna recitación de memoria.",
     "historyRow": "{{title}}: {{recalled}} de {{total}} palabras",
     "historyNote": "Palabras dichas de memoria en Arte y Música. Es el recuento de un intento, no una nota."
-=======
+  },
   "faithTraditionOptions": {
     "Catholic": "Católica",
     "Orthodox": "Ortodoxa",
     "Protestant": "Protestante",
     "Non-denominational Christian": "Cristiana no denominacional",
     "none": "Prefiero no decirlo"
->>>>>>> origin/main
   }
 }

@@ -1836,7 +1836,6 @@
     },
     "tellBackFirst": "Tell the fable you read back in your own words first. Then you can write your own."
   },
-<<<<<<< HEAD
   "recitation": {
     "open": "Practice reciting",
     "title": "Shakespeare recitation",
@@ -1869,13 +1868,12 @@
     "historyEmpty": "No recitation from memory yet.",
     "historyRow": "{{title}}: {{recalled}} of {{total}} words",
     "historyNote": "Words said back from memory in Art & Music. A count of one attempt, not a grade."
-=======
+  },
   "faithTraditionOptions": {
     "Catholic": "Catholic",
     "Orthodox": "Orthodox",
     "Protestant": "Protestant",
     "Non-denominational Christian": "Non-denominational Christian",
     "none": "Prefer not to say"
->>>>>>> origin/main
   }
 }

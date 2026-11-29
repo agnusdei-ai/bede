@@ -20,6 +20,7 @@ anyone (services/diagnostic/activity.py).
 """
 from __future__ import annotations
 
+import logging
 import time
 from typing import Literal
 
@@ -40,6 +41,8 @@ from core.encryption import decrypt_json, student_aad
 from models.schemas import VALID_GRADES
 from services import recitation, shakespeare_catalog
 from services.diagnostic.activity import record_activity
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/recitation", tags=["recitation"])
 
@@ -150,6 +153,9 @@ async def history(
             d = decrypt_json(row.detail_enc, student_aad(
                 "skill_activity_log", "detail_enc", student_name, row.subject_area, row.skill_id), key)
         except Exception:
+            # A row that will not decrypt is left out of the history; the
+            # type is logged, never the row's content.
+            logger.warning("recitation history row unreadable (%s)", row.skill_id)
             continue
         p = shakespeare_catalog.get(row.skill_id.removeprefix("recitation."))
         out.append({

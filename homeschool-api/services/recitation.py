@@ -108,7 +108,7 @@ def recall(lines: Sequence[str], variants: dict[int, Iterable[str]], attempt: st
     best = None
     for combo in product(*choices) if choices else [()]:
         chosen = list(lines)
-        for i, text in zip(keys, combo):
+        for i, text in zip(keys, combo, strict=True):
             chosen[i] = text
         reading = [words(l) for l in chosen]
         flat = [w for r in reading for w in r]
@@ -133,7 +133,7 @@ def recall(lines: Sequence[str], variants: dict[int, Iterable[str]], attempt: st
         sm = SequenceMatcher(None, base, reading[idx], autojunk=False)
         for op, i1, i2, j1, j2 in sm.get_opcodes():
             if op == "equal" or (op == "replace" and i2 - i1 == j2 - j1):
-                for a, b in zip(range(i1, i2), range(j1, j2)):
+                for a, b in zip(range(i1, i2), range(j1, j2), strict=True):
                     flags[a] = h[b]
             elif op == "replace":
                 ok = all(h[j1:j2])

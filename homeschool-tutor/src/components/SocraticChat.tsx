@@ -22,11 +22,7 @@ import HandwritingCanvas from './HandwritingCanvas'
 import VisualAidCard from './VisualAidCard'
 import PracticeDelivery from './PracticeDelivery'
 import EssayStudio from './EssayStudio'
-<<<<<<< HEAD
-import EssayStudioEntry from './EssayStudioEntry'
 import RecitationPractice from './RecitationPractice'
-=======
->>>>>>> origin/main
 import EssayStudioCardActions from './EssayStudioCardActions'
 import { usePracticeCoachEnabled } from '../hooks/usePracticeCoachEnabled'
 import { dismissKeyboard } from '../hooks/dismissKeyboard'
@@ -1056,15 +1052,6 @@ export default function SocraticChat({
           onAnswer={(prompt, response) => send(`${t('practiceDelivery.questionContext', { prompt })}\n${t('practiceDelivery.answerContext', { response })}`)}
         />
       )}
-<<<<<<< HEAD
-      {/* The student's own way into Essay Studio, beside Bede's card. */}
-      {token && sessionConfig?.student_name && (
-        <EssayStudioEntry
-          token={token} studentName={sessionConfig.student_name} subject={currentSubject}
-          timeRemainingSeconds={remainingSecs} disabled={breakActive || isStreaming}
-          refreshKey={essayCardRefresh} onOpen={(id: string) => setEssayDraftId(id)}
-        />
-      )}
       {/* Shakespeare recitation, Art & Music's third strand. */}
       {currentSubject === 'art_music' && token && sessionConfig?.student_name && (
         <div className="border-b border-sage-200 bg-parchment-50 px-4 py-2" data-testid="recitation-entry">
@@ -1077,8 +1064,6 @@ export default function SocraticChat({
           </button>
         </div>
       )}
-=======
->>>>>>> origin/main
       {/* Messages */}
       <div data-chat-messages className={`flex-1 overflow-y-auto px-4 py-4 space-y-3 ${fontClass}`}>
         {displayMessages.map((msg) => (

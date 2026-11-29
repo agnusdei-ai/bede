@@ -280,6 +280,26 @@ def test_the_parent_card_copy_has_no_forbidden_word(locale):
         assert not _offending(text), (key, text)
 
 
+# The card reports what Bede's lesson contained, never that anything was
+# finished: "in the lesson", never "completed" or "done" (owner direction
+# 2026-11-29). Words matched whole, in both locales.
+CARD_COMPLETION_WORDS = (
+    "complete", "completed", "done", "finished", "covered", "held",
+    "completado", "completada", "terminado", "terminada", "hecho", "hecha",
+    "cubrió", "cubierto", "hizo",
+)
+
+
+@pytest.mark.parametrize("locale", ["en", "es"])
+def test_the_card_says_in_the_lesson_and_never_completed(locale):
+    strings = json.loads((LOCALES / f"{locale}.json").read_text())["formation"]
+    for key, text in strings.items():
+        words = set(re.findall(r"[a-záéíóúñü]+", text.lower()))
+        assert not words & set(CARD_COMPLETION_WORDS), (key, text)
+    in_lesson = "in the lesson" if locale == "en" else "en la lección"
+    assert in_lesson in strings["heldDays_one"] and in_lesson in strings["heldDays_other"]
+
+
 def test_the_card_copy_exists_in_both_locales():
     en = json.loads((LOCALES / "en.json").read_text())["formation"]
     es = json.loads((LOCALES / "es.json").read_text())["formation"]

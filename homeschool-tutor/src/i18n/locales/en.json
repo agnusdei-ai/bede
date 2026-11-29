@@ -642,9 +642,9 @@
   },
   "formation": {
     "title": "Formation Routine",
-    "subtitle": "What {{name}}'s formation routine covered in the last {{days}} days.",
-    "heldDays_one": "{{subject}}: held on {{count}} day",
-    "heldDays_other": "{{subject}}: held on {{count}} days",
+    "subtitle": "What was in {{name}}'s formation lessons in the last {{days}} days.",
+    "heldDays_one": "{{subject}}: in the lesson on {{count}} day",
+    "heldDays_other": "{{subject}}: in the lesson on {{count}} days",
     "itemsTitle": "Prayers, poems and words in the lessons",
     "kind_opening_prayer": "Opening prayer",
     "kind_closing_prayer": "Closing prayer",
@@ -654,7 +654,7 @@
     "kind_greek_term": "Greek word",
     "kind_saint": "Saint",
     "empty": "Nothing recorded yet for {{name}} in the last {{days}} days.",
-    "caveat": "This is a record of the routine, not of your child. It lists the days each part was held and what was in Bede's lesson, and holds nothing about how your child took part."
+    "caveat": "This is a record of the routine, not of your child. It lists the days each part was in the lesson and what Bede's lesson contained, and holds nothing about how your child took part."
   },
   "mastery": {
     "title": "Where {{name}} Is",

@@ -642,9 +642,9 @@
   },
   "formation": {
     "title": "Rutina de formación",
-    "subtitle": "Lo que cubrió la rutina de formación de {{name}} en los últimos {{days}} días.",
-    "heldDays_one": "{{subject}}: se hizo {{count}} día",
-    "heldDays_other": "{{subject}}: se hizo {{count}} días",
+    "subtitle": "Lo que hubo en las lecciones de formación de {{name}} en los últimos {{days}} días.",
+    "heldDays_one": "{{subject}}: en la lección {{count}} día",
+    "heldDays_other": "{{subject}}: en la lección {{count}} días",
     "itemsTitle": "Oraciones, poemas y palabras de las lecciones",
     "kind_opening_prayer": "Oración de apertura",
     "kind_closing_prayer": "Oración de cierre",
@@ -654,7 +654,7 @@
     "kind_greek_term": "Palabra en griego",
     "kind_saint": "Santo",
     "empty": "Aún no hay nada registrado para {{name}} en los últimos {{days}} días.",
-    "caveat": "Es un registro de la rutina, no de su hijo. Muestra los días en que se hizo cada parte y lo que contenía la lección de Bede, y no guarda nada sobre cómo tomó parte su hijo."
+    "caveat": "Es un registro de la rutina, no de su hijo. Muestra los días en que cada parte estuvo en la lección y lo que contenía la lección de Bede, y no guarda nada sobre cómo tomó parte su hijo."
   },
   "mastery": {
     "title": "Dónde está {{name}}",

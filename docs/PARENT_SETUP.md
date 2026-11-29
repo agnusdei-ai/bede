@@ -1984,7 +1984,7 @@ Bede tutors. Setup instructions and the full reasoning are in
 ### The formation routine card
 
 On the Progress page, **Formation Routine** shows, for the last 30 days, the
-days each formation subject was held (Morning Time, Scripture & Bible Study,
+days each formation subject was in the lesson (Morning Time, Scripture & Bible Study,
 Saints & Catechism, Latin, Greek) and the prayers, poems and words that were
 part of Bede's lesson on those days: the day's opening and closing prayer, the
 week's prayer and poem, the week's Latin or Greek word, and St. Thomas Aquinas

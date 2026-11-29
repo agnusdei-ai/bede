@@ -47,14 +47,14 @@ describe('FormationRecord', () => {
     expect(fetchMock.mock.calls[0][0]).toContain('/diagnostic/Emma%20Rose/formation?days=30')
   })
 
-  it('names the days each part was held, in the server order', async () => {
+  it('names the days each part was in the lesson, in the server order', async () => {
     mockFetch(record())
     render(<FormationRecord token="tok" studentName="Emma" />)
     const card = await screen.findByTestId('formation-record')
     const text = card.textContent ?? ''
-    expect(text).toContain('Morning Time: held on 3 days')
-    expect(text).toContain('Latin & Christian Foundations: held on 12 days')
-    expect(text.indexOf('Morning Time: held')).toBeLessThan(text.indexOf('Latin & Christian Foundations: held'))
+    expect(text).toContain('Morning Time: in the lesson on 3 days')
+    expect(text).toContain('Latin & Christian Foundations: in the lesson on 12 days')
+    expect(text.indexOf('Morning Time: in the lesson')).toBeLessThan(text.indexOf('Latin & Christian Foundations: in the lesson'))
   })
 
   it('gathers an item shown on several days onto one line', () => {

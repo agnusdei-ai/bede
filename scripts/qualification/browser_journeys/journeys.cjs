@@ -673,9 +673,12 @@ async function essayParent(br, who, name, ctxOpts) {
     // device going straight to Progress shows "No students configured yet").
     await step(who, 'essay_parent_open_setup_and_save', async () => {
       await p.goto(F.ui + '/setup'); await p.getByText(name).first().waitFor({ timeout: 30000 });
-      const save = p.waitForResponse(r => r.url().includes('/api/pod/configs') && r.request().method() === 'POST', { timeout: 30000 });
+      const save = p.waitForResponse(r => r.url().includes('/api/pod/configs') && r.request().method() === 'POST', { timeout: 30000 }).catch(() => null);
       await p.getByRole('button', { name: /Open Pod Dashboard|Begin Session with Bede/ }).click();
-      const r = await save; if (![200, 201, 204].includes(r.status())) throw new Error(`POST /pod/configs -> ${r.status()}`);
+      const r = await save; if (!r || ![200, 201, 204].includes(r.status())) {
+        await p.screenshot({ path: path.join(OUT, `fail-${who}-setup.png`), fullPage: true }).catch(() => {});
+        throw new Error(`POST /pod/configs -> ${r ? r.status() : 'never sent'}`);
+      }
       await p.waitForURL(/pod|session/, { timeout: 30000 });
     });
     await p.goto(F.ui + '/progress?student=' + encodeURIComponent(name));

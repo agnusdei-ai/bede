@@ -57,7 +57,7 @@ async function show(students: SessionConfig[]) {
 const areasAsked = () => fetchSummary.mock.calls.map((c) => c[2])
 
 describe('Progress for grades 9-12', () => {
-  it('asks for math, explains the K-8 reading engine and does not ask for reading', async () => {
+  it('asks for math and does not ask for reading', async () => {
     await show([student('Wren', '10', '6-8')])
     expect(screen.getByTestId('upper-school-note').textContent).toContain('Wren')
     // Changed 2026-11-29: mathematics is measured for grades 9-12 now.
@@ -81,5 +81,10 @@ describe('Progress for grades 9-12', () => {
     expect(en.progress.upperSchoolNote).not.toMatch(/math skill map and the reading engine/)
     expect(en.progress.upperSchoolNote).toMatch(/high-school skill map/)
     expect(es.progress.upperSchoolNote).toMatch(/preparatoria/)
+    // Owner direction 2026-11-29: the note says what is recorded, never what
+    // is missing.
+    for (const note of [en.progress.upperSchoolNote, es.progress.upperSchoolNote]) {
+      expect(note).not.toMatch(/K–8|K-8|reading engine|motor de lectura|not shown|no se muestra/)
+    }
   })
 })

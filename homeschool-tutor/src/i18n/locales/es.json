@@ -473,7 +473,7 @@
     "attentionSustained": "Concentración sostenida",
     "attentionVariable": "Atención variable",
     "mathMasterySnapshotTitle": "Panorama del dominio de matemáticas",
-    "upperSchoolNote": "{{name}} está en los grados 9–12. Las matemáticas se miden con el mapa de habilidades de preparatoria (geometría, álgebra II, precálculo, y estadística y probabilidad). El motor de lectura todavía cubre los grados K–8, así que la fila de lectura no se muestra aquí. Las notas de trabajo, la escritura, la cobertura de materias y lo que {{name}} ha completado se siguen registrando como siempre.",
+    "upperSchoolNote": "{{name}} está en los grados 9–12. Las matemáticas se miden con el mapa de habilidades de preparatoria (geometría, álgebra II, precálculo, y estadística y probabilidad). Las notas de trabajo, la escritura, la cobertura de materias y lo que {{name}} ha completado se registran como siempre.",
     "noMathMasteryData": "Aún no hay datos de dominio de matemáticas. Esto se va formando silenciosamente mientras {{name}} trabaja en sesiones de matemáticas con Bede — vuelve a revisar después de una o dos sesiones.",
     "observation_one": "{{count}} observación",
     "observation_other": "{{count}} observaciones",

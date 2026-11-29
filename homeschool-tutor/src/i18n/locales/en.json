@@ -473,7 +473,7 @@
     "attentionSustained": "Sustained Focus",
     "attentionVariable": "Variable Attention",
     "mathMasterySnapshotTitle": "Math Mastery Snapshot",
-    "upperSchoolNote": "{{name}} is in grades 9–12. Math is measured against the high-school skill map (Geometry, Algebra II, precalculus, and statistics and probability). The reading engine still covers grades K–8, so the reading row is not shown here. Work notes, writing, subject coverage and what {{name}} has completed still record as usual.",
+    "upperSchoolNote": "{{name}} is in grades 9–12. Math is measured against the high-school skill map (Geometry, Algebra II, precalculus, and statistics and probability). Work notes, writing, subject coverage and what {{name}} has completed record as usual.",
     "noMathMasteryData": "No math mastery data yet. This builds silently as {{name}} works through math sessions with Bede — check back after a session or two.",
     "observation_one": "{{count}} observation",
     "observation_other": "{{count}} observations",

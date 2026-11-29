@@ -67,6 +67,10 @@ interface DisplayMessage {
   content: string
   tool?: string
   visualAid?: VisualAidData
+  /** The subject this message belongs to. Only the current subject's
+   *  messages go back to Bede, as in the app, so a new subject's opening
+   *  turn starts fresh rather than continuing the last subject's talk. */
+  subject?: Subject
 }
 
 // Real bug this fixes: history sent back to Claude on every subsequent turn
@@ -84,6 +88,18 @@ interface DisplayMessage {
 // ordinary assistant text — plus a synthesized description for visual aids,
 // which have no natural text of their own — gives Bede real continuity
 // instead of a blank spot for everything it did outside of typed prose.
+/** The history sent with a turn: this subject's messages only. The demo
+ * shows one running conversation across subjects, but Bede sees each
+ * subject on its own, as the app does (owner report 2026-11-29: Living
+ * Books opened by carrying on the Morning Time prayer). A message with no
+ * subject, saved before this rule, belongs to none and is left out. */
+export function historyFor(messages: DisplayMessage[], subject: Subject): ChatMessage[] {
+  return messages
+    .filter((m) => m.subject === subject)
+    .map(toApiMessage)
+    .filter((m): m is ChatMessage => m !== null)
+}
+
 function toApiMessage(m: DisplayMessage): ChatMessage | null {
   if (m.role === 'system') return null
   if (m.visualAid) {
@@ -1511,9 +1527,7 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
     }
   }, [messages, subjectsCompleted, sessionStateRef])
 
-  const historyForApi = useCallback((): ChatMessage[] => {
-    return messages.map(toApiMessage).filter((m): m is ChatMessage => m !== null)
-  }, [messages])
+  const historyForApi = useCallback((): ChatMessage[] => historyFor(messages, subject), [messages, subject])
 
   const runStream = useCallback(async (childMessage: string, drawingImage: string | null) => {
     // Cuts off any speech still playing from a PREVIOUS turn before this one
@@ -1531,7 +1545,7 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
     abortRef.current?.abort()
     abortRef.current = new AbortController()
     const assistantId = `assistant-${Date.now()}`
-    setMessages((prev) => [...prev, { id: assistantId, role: 'assistant', content: '' }])
+    setMessages((prev) => [...prev, { id: assistantId, role: 'assistant', content: '', subject }])
     let fullText = ''
     // Speak the whole turn as ONE synthesis call, not one call per chunk.
     // Separate independently-synthesized clips (main text, then each tool
@@ -1574,7 +1588,7 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
             // (see dedupe.ts; the deterministic CX backstop for the model
             // restating a tool card's content as plain text).
           } else {
-            setMessages((prev) => [...prev, { id: `tool-${Date.now()}-${Math.random()}`, role: 'assistant', content: chunk.content, tool: chunk.tool }])
+            setMessages((prev) => [...prev, { id: `tool-${Date.now()}-${Math.random()}`, role: 'assistant', content: chunk.content, tool: chunk.tool, subject }])
             speechSegments.push(chunk.content)
             turnText += ' ' + chunk.content
           }
@@ -1586,11 +1600,11 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
           // would throw. These two files are meant to mirror each other.
           if (!shownAidIds.has(chunk.visualAid.id)) {
             shownAidIds.add(chunk.visualAid.id)
-            setMessages((prev) => [...prev, { id: `aid-${Date.now()}-${Math.random()}`, role: 'assistant', content: '', visualAid: chunk.visualAid }])
+            setMessages((prev) => [...prev, { id: `aid-${Date.now()}-${Math.random()}`, role: 'assistant', content: '', visualAid: chunk.visualAid, subject }])
           }
         } else if (chunk.type === 'subject_complete') {
           flushPendingSpeech()
-          setMessages((prev) => [...prev, { id: `tool-${Date.now()}-${Math.random()}`, role: 'assistant', content: chunk.content, tool: 'subject_complete' }])
+          setMessages((prev) => [...prev, { id: `tool-${Date.now()}-${Math.random()}`, role: 'assistant', content: chunk.content, tool: 'subject_complete', subject }])
           speechSegments.push(chunk.content)
           setSubjectsCompleted((prev) => (prev.includes(subject) ? prev : [...prev, subject]))
           advanceSubjectRef.current = true
@@ -1724,7 +1738,7 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
     const fullMsg = pendingDrawing ? msg + (msg ? ' ' : '') + '[✏️ Drawing]' : msg
     const drawing = pendingDrawing
     setPendingDrawing(null)
-    setMessages((prev) => [...prev, { id: `user-${Date.now()}`, role: 'user', content: fullMsg }])
+    setMessages((prev) => [...prev, { id: `user-${Date.now()}`, role: 'user', content: fullMsg, subject }])
     runStream(fullMsg, drawing ? drawing.slice(drawing.indexOf(',') + 1) : null)
   }
 

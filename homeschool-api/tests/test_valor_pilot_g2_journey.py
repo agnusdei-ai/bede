@@ -736,7 +736,7 @@ SIX8_SENTINEL = "sp.two_way_tables"
 # under test IS a sentinel, the row reads this alternate leaf instead.
 SENTINEL_ALTERNATES = {K2_SENTINEL: "md.tell_time", SIX8_SENTINEL: "geo.volume"}
 EXPECTED_SEEDS = {  # band -> (K-2 sentinel, 6-8 sentinel), from new_vector
-    "K-2": (0.5, 0.1), "3-5": (0.70, 0.3), "6-8": (0.70, 0.5),
+    "K-2": (0.5, 0.1), "3-5": (0.70, 0.3), "6-8": (0.70, 0.5), "9-12": (0.70, 0.70),
 }
 
 
@@ -755,7 +755,7 @@ async def test_math_lifecycle_per_grade(
     )
 
 
-# ── Every mathematics skill, K-8 ───────────────────────────────────────────
+# ── Every mathematics skill, K-12 ───────────────────────────────────────────
 #
 # The rows above are hand-chosen, one per grade. These are GENERATED from
 # services/diagnostic/skill_map.py, so a skill added to the map is covered
@@ -765,7 +765,10 @@ async def test_math_lifecycle_per_grade(
 # first direct prerequisite as the gap. The two root skills, which have no
 # prerequisite, use themselves as the gap: an incorrect first attempt, then
 # a hinted one. Tutor text is still a deterministic local-model stub.
-_GRADES_IN_BAND = {"K-2": ("K", "1", "2"), "3-5": ("3", "4", "5"), "6-8": ("6", "7", "8")}
+_GRADES_IN_BAND = {
+    "K-2": ("K", "1", "2"), "3-5": ("3", "4", "5"), "6-8": ("6", "7", "8"),
+    "9-12": ("9", "10", "11", "12"),
+}
 
 
 def _every_math_skill_row():
@@ -794,16 +797,17 @@ EVERY_MATH_SKILL = _every_math_skill_row()
 
 
 def test_every_math_skill_row_covers_the_whole_map_and_every_grade():
-    """The generated rows are the whole skill map, and reach every grade K-8."""
+    """The generated rows are the whole skill map, and reach every grade K-12
+    (the 9-12 band was added 2026-11-29)."""
     from models.schemas import grade_to_stage
-    from services.diagnostic.skill_map import all_skill_ids, get_skill
+    from services.diagnostic.skill_map import all_skill_ids, band_for_grade, get_skill
 
     assert [row[2] for row in EVERY_MATH_SKILL] == all_skill_ids()
     assert {row[0] for row in EVERY_MATH_SKILL} == {
-        "K", "1", "2", "3", "4", "5", "6", "7", "8",
+        "K", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12",
     }
     for grade, _prerequisite, skill_id, _label, _line in EVERY_MATH_SKILL:
-        assert grade_to_stage(grade).value == get_skill(skill_id).band.value
+        assert band_for_grade(grade, grade_to_stage(grade).value) == get_skill(skill_id).band.value
     # Kindergarten has its own representative row too, not only generated ones.
     assert "K" in {row[0] for row in MATH_LIFECYCLE_GRADES}
 
@@ -842,7 +846,9 @@ async def _run_math_lifecycle(
     from models.schemas import grade_to_stage
     import routers.pilot_tutor as tutor
 
-    band = grade_to_stage(grade).value
+    from services.diagnostic.skill_map import band_for_grade
+
+    band = band_for_grade(grade, grade_to_stage(grade).value)
     ta, tb, campus, other_campus, learner, other_learner = await two_campuses(db)
     educator = await token(db, ta)
     other_educator = await token(db, tb)

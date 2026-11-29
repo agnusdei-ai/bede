@@ -9,6 +9,7 @@ import { setLogoutNotice, type LogoutReason } from '../utils/logoutNotice'
 import TextSizeControl from '../components/TextSizeControl'
 import TouchTitles from '../components/TouchTitles'
 import { AgnusDeiMark, BedeWordmark } from '../components/BedeMark'
+import { flushActiveLesson } from '../hooks/useLessonSaving'
 
 const VALIDATE_INTERVAL_MS = 5 * 60 * 1000   // re-validate token every 5 min
 // The 30-minute window and what counts as activity both live in
@@ -116,7 +117,12 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         return
       }
       const status = idleStatus({ lastActiveAt: lastActivityRef.current, now: Date.now() })
-      if (status === 'expired') forceLogout('inactivity', 'Inactivity timeout')
+      if (status === 'expired') {
+        // Save the open lesson first when the parent opted in; logout()
+        // clears the messages this would read.
+        flushActiveLesson()
+        forceLogout('inactivity', 'Inactivity timeout')
+      }
       else setIdleWarning(status === 'warning')
     }, IDLE_CHECK_INTERVAL_MS)
 

@@ -60,7 +60,11 @@ related tables (`DemoCodeSession`, `DemoCodeUnitNote`, `DemoCodeFaithNote`,
 the rate-limit table
 above — nothing else exists to hold a demo visitor's data, and in
 particular no table holds conversation transcript text or audio for any
-`demo_code` session.
+`demo_code` session. (The self-hosted product's `session_transcripts` table
+does hold conversation text, but only for a child whose parent turned on
+"Keep this child's lesson conversations", off by default, and each row is
+deleted after 90 days; the demo never writes to it. See
+`docs/DATA_RETENTION.md`'s "Saved lesson conversations".)
 
 **This count was wrong until 2026-08-14, and is recorded rather than
 quietly corrected**, for the same reason the vendor correction below is.

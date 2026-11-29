@@ -457,9 +457,15 @@ _SECURE_CONDITION = {
 
 
 def proposal_system_prompt(exercise: str, band: str) -> str:
+    """Bede reading a finished piece for the parent. Behaviour-shaping (it
+    judges a child's work in Bede's name), so the verified constitution comes
+    first, as in `coaching_system_prompt`; the JSON contract that
+    `clean_proposal` checks follows unchanged."""
+    from services.ai_service import _constitution_preamble
+
     parts = ", ".join(parts_for(exercise))
     domains = ", ".join(proposal_domains(exercise, band))
-    return (
+    return _constitution_preamble() + "\n\n" + (
         "You read a student's finished piece of writing for their parent. You do not write to the student.\n"
         f"Read it in its natural parts: {parts}. For each part, note in one sentence what the student did, and "
         "copy a short phrase of their own words that shows it, exactly as they wrote it.\n"

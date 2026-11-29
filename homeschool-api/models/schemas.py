@@ -59,6 +59,17 @@ BIBLE_TRANSLATIONS = [
 # verify it has permission or accurate memory to reproduce.
 PUBLIC_DOMAIN_BIBLE_TRANSLATIONS = {"KJV", "Douay-Rheims"}
 
+# The church-tradition dropdown's choices for SessionConfig.faith_tradition
+# (owner direction 2026-11-29: a dropdown of broad families, not a free-text
+# box). These are the values stored and sent; each screen translates the
+# label. "Prefer not to say" is the empty value (the field stays unset). The
+# field itself still accepts any short text, so a value saved before the
+# dropdown (e.g. "Baptist") keeps working and is shown as its own choice.
+# Groups outside the historic Christian consensus are deliberately not
+# offered (see ai_service._OUTSIDE_HISTORIC_CHRISTIAN_SCOPE). Mirrored in
+# homeschool-tutor/src/types/index.ts and demo/src/api.ts.
+FAITH_TRADITIONS = ["Catholic", "Orthodox", "Protestant", "Non-denominational Christian"]
+
 # What actually HELPS a particular child, in the parent's own words — never
 # what is "wrong" with them. Quick-pick suggestions only; a family's own
 # wording outside this list is kept exactly as typed (see

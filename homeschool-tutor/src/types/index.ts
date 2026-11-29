@@ -187,6 +187,13 @@ export type PracticeOffers = 'off' | 'approved_only' | 'todays_subjects'
 export const PRACTICE_OFFERS: PracticeOffers[] = ['off', 'approved_only', 'todays_subjects']
 export const DEFAULT_PRACTICE_OFFERS: PracticeOffers = 'todays_subjects'
 
+// The church-tradition dropdown's stored values for SessionConfig.faith_tradition
+// — mirrors homeschool-api/models/schemas.py's FAITH_TRADITIONS. "Prefer not
+// to say" is the empty value; a value saved before the dropdown is kept.
+export const FAITH_TRADITIONS = [
+  'Catholic', 'Orthodox', 'Protestant', 'Non-denominational Christian',
+] as const
+
 // Bible translations a parent can pick for SessionConfig.bible_translation —
 // mirrors homeschool-api/models/schemas.py's BIBLE_TRANSLATIONS, same
 // duplication convention as DEMO_GRADES/VALID_GRADES. Deliberately spans

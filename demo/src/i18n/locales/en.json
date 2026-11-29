@@ -14,10 +14,9 @@
     "kindergarten": "Kindergarten",
     "gradeN": "Grade {{n}}",
     "gradeHelp": "Grades 9–12 offer interactive practice, not complete full-year courses.",
-    "currentUnit": "Continuing a lesson from home?",
+    "currentUnit": "Lesson from home",
     "currentUnitPlaceholder": "e.g. reading Farmer Boy together, our own Ancient Egypt unit",
-    "faithTradition": "Your family's church tradition?",
-    "faithTraditionPlaceholder": "e.g. Baptist, Catholic, non-denominational",
+    "faithTradition": "Church tradition",
     "privacyNotice": "Your conversation is never stored. <privacyLink>Privacy Notice</privacyLink>",
     "generateCode": "Start Bede demo",
     "wakingUp": "Waking Bede up… this can take up to a minute.",
@@ -1148,5 +1147,12 @@
       }
     },
     "tellBackFirst": "Tell the fable you read back in your own words first. Then you can write your own."
+  },
+  "faithTraditionOptions": {
+    "Catholic": "Catholic",
+    "Orthodox": "Orthodox",
+    "Protestant": "Protestant",
+    "Non-denominational Christian": "Non-denominational Christian",
+    "none": "Prefer not to say"
   }
 }

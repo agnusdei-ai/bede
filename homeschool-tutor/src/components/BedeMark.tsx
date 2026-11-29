@@ -7,10 +7,16 @@
 export function BedeWordmark({ className = '' }: { className?: string }) {
   return (
     <span className={className}>
-      Bede
-      <sup className="text-[0.55em] font-normal align-super ml-0.5">™</sup>
+      Bede<TrademarkSup />
     </span>
   )
+}
+
+/** The ™ set tight against the word: raised with a relative offset rather
+ * than `vertical-align: super`, which in a large heading opened a visible
+ * gap ("Bede  ™") and pushed the line height up. */
+export function TrademarkSup() {
+  return <sup className="relative -top-[0.9em] ml-[0.04em] align-baseline text-[0.4em] font-normal leading-none">™</sup>
 }
 
 export function AgnusDeiMark({ className = 'w-10 h-10' }: { className?: string }) {

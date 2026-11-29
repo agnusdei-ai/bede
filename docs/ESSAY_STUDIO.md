@@ -402,14 +402,40 @@ stored **pending** (`essay_proposals`, encrypted under the student's key).
   Nothing is routed through `assess_narration` or its automatic save, and no
   essay text reaches the mastery record or the evidence log.
 - **The browser journeys cover it** (`scripts/qualification/browser_journeys/`,
-  desktop and mobile profiles, every browser CI runs). Two writers per browser
-  or device, a grade 7 student and a grade 4 student marked ready, open Essay
-  Studio from Bede's card, write, ask for a note, finish, and cannot read the
-  reading; the parent edits one rating and double-clicks accept, and the run
+  desktop and mobile profiles, every browser CI runs). Writers alternate a
+  grade 7 student and a grade 4 student marked ready, spread so every engine
+  writes and the household still fits one Setup save (10 students). They open
+  Essay Studio from Bede's card, write, ask for a note, finish, and cannot read
+  the reading; the parent edits one rating and double-clicks accept, and the run
   checks one decision, the Decided record, the edited value in the real writing
   summary, no rating number and no sideways scroll. They found that Progress
   showed the Essay Studio card for grades 6-12 only, so a grade 3-5 writer's
   parent had nowhere to approve; Progress now shows it for grades 3-12.
+- **One full writing journey, end to end** (`essayEnrichment` in
+  `journeys.cjs`, on the first browser or device of each profile). A dedicated
+  grade 4 writer (`ENRICHMENT_WRITER` in `run_journeys.py`) is seeded **not**
+  ready to write and goes through every stage in order:
+  1. Not offered: no card and no entry in Language Arts, and the server reports
+     `narration_first`.
+  2. The parent ticks "ready to write" in Setup; the server now offers it.
+  3. The child opens Bede's card. Starting to write before reading the model is
+     refused on screen ("Read your model first") and by the server (409
+     `model_first`); after reading, a fable is refused until it is told back
+     (409 `tell_back_first`). The child tells it back, writes, waits for
+     "Saved", presses **Save and close**, reloads the lesson and comes back
+     through the Essay Studio entry with **Continue writing**: the words are
+     exactly as left. A note from Bede ends in a question and changes nothing
+     in the essay; the child revises, checks, reflects and finishes, and still
+     cannot list drafts or read the reading.
+  4. The parent opens Progress: the reading quotes the child's revised words.
+     **Accept** adds exactly one observation to the writing record
+     (`evidence_count` goes up by one) and the Decided record says it counted;
+     the support panel shows where the child is working; archiving then
+     restoring leaves the one finished essay with its words.
+
+  Neither screen may scroll sideways. Fourteen checks, listed in
+  `ENRICHMENT_CHECKS` and required by the run's expected-check list, so a
+  journey that stops early fails rather than passing on fewer checks.
 - **The composition record is not a record of approvals.** The same
   `subject_area = "composition"` row is also updated automatically by every
   narration assessment in ordinary lessons (`assess_narration`, unchanged by

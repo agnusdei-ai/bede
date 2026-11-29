@@ -1282,10 +1282,11 @@ does what the exercise does, says what it does, then writes their own. Bede asks
 questions and points at one thing to work on at a time. **Bede never writes any
 part of the essay**, and nothing Bede says is put into the draft.
 
-- **How it starts.** Bede offers it in the lesson, once a session, when Language
-  Arts or Living Books is in today's plan. The child presses **Start an essay**,
-  or **Continue writing** when they have an unfinished one. There is no menu
-  item for it.
+- **How it starts.** An **Essay Studio** button sits at the top of every lesson.
+  The child presses it, then **Start an essay**, or **Continue writing** when
+  they have an unfinished one. The essay is filed under Language Arts (or Living
+  Books) whatever lesson is on screen, so one of them needs to be in the plan.
+  Bede may also invite them during Language Arts or Living Books.
 - **Exercises.** Narrative (tell an event clearly), refutation (show why a claim
   does not hold) and thesis (argue a general question). In refutation and thesis
   the student first states the other side fairly, in their own words.

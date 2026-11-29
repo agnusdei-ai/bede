@@ -1,39 +1,48 @@
 import { useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { PenLine } from 'lucide-react'
+import { PenLine, X } from 'lucide-react'
 
 import { fetchEssayStatus } from './essayStudioApi'
 import type { Subject } from './essayShared'
 import EssayStudioCardActions from './EssayStudioCardActions'
 
-/** The subjects Essay Studio is offered in (`ESSAY_SUBJECTS` in
- * services/essay_studio.py). Only saves a status call in other subjects: the
- * server still decides, so a subject missing here hides the entry and
- * nothing more. */
+/** The subjects an essay is written under (`ESSAY_SUBJECTS` in
+ * services/essay_studio.py), in the order the button prefers them. */
 export const ESSAY_ENTRY_SUBJECTS: readonly Subject[] = ['language_arts', 'living_books']
 
+/** The subject an essay started from this lesson is filed under: the lesson's
+ * own subject when it is one, else the first of them in the learner's plan.
+ * Null when the plan has neither. */
+export function essaySubjectFor(current: Subject, plan: readonly Subject[]): Subject | null {
+  if (ESSAY_ENTRY_SUBJECTS.includes(current)) return current
+  return ESSAY_ENTRY_SUBJECTS.find((s) => plan.includes(s)) ?? null
+}
+
+type Closed = 'grade' | 'not_ready' | 'subject' | 'unavailable'
+
 /**
- * The student's own way into Essay Studio during a lesson (owner direction
- * 2026-11-29), beside Bede's invitation card, which stays. Shown only when
- * the server says the studio is available right now for this student and
- * subject (grades 3-12, grades 3-5 once a parent marks them ready, the
- * subject in today's plan, enough time left), so every rule lives in one
- * place. Collapsed by default: one quiet button, never a prompt to write.
- * Opening it shows the same start / continue choices as Bede's card, with
- * no question set (the student writes on their own topic).
+ * Essay Studio's button in the lesson's top bar, on every subject (owner
+ * direction 2026-11-29: the earlier entry appeared only once the lesson
+ * reached Language Arts or Living Books, and every session opens on Morning
+ * Time, so a child never found it). Bede's invitation card stays as well.
  *
- * `onOpenSetup` (the public demo only, owner direction 2026-11-29): a grade
- * 3-5 student a parent has not yet marked ready to write also sees the
- * button, and opening it says so and offers the parent setup. Nothing opens
- * until the parent ticks it, the same readiness rule as everywhere else.
- * Without it (the household app) such a student sees nothing, as before.
+ * Tapping it opens a small panel. Where the studio is open to this child it
+ * shows the same start / continue choices as Bede's card, and the essay is
+ * filed under Language Arts (or Living Books) whatever lesson is on screen.
+ * Where it is not, it says why in one plain sentence: it opens in grade 3; a
+ * grade 3-5 writer waits for a parent's "ready to write" tick; or the plan
+ * has neither writing subject. The server still decides every rule.
+ *
+ * `onOpenSetup` adds a button to Parent Setup beside the readiness sentence
+ * where the caller can open it (the public demo).
  */
 export default function EssayStudioEntry({
-  token, studentName, subject, timeRemainingSeconds, disabled = false, refreshKey = 0, onOpen, onOpenSetup,
+  token, studentName, subject, plan, timeRemainingSeconds, disabled = false, refreshKey = 0, onOpen, onOpenSetup,
 }: {
   token: string
   studentName: string
   subject: Subject
+  plan: readonly Subject[]
   timeRemainingSeconds?: number | null
   disabled?: boolean
   refreshKey?: number
@@ -42,52 +51,76 @@ export default function EssayStudioEntry({
 }) {
   const { t } = useTranslation()
   const panelId = useId()
-  const [available, setAvailable] = useState(false)
-  const [notReady, setNotReady] = useState(false)
   const [open, setOpen] = useState(false)
-  const offered = ESSAY_ENTRY_SUBJECTS.includes(subject)
+  const [closed, setClosed] = useState<Closed | null>(null)
+  const [ready, setReady] = useState(false)
+  const writing = essaySubjectFor(subject, plan)
 
   useEffect(() => {
+    if (!open) return
     let live = true
-    setOpen(false)
-    if (!offered) { setAvailable(false); setNotReady(false); return }
-    fetchEssayStatus(token, studentName, subject)
-      .then((s) => { if (live) { setAvailable(Boolean(s.available)); setNotReady(Boolean(s.narration_first)) } })
-      .catch(() => { if (live) { setAvailable(false); setNotReady(false) } })
+    setReady(false)
+    setClosed(null)
+    fetchEssayStatus(token, studentName, writing ?? subject)
+      .then((s) => {
+        if (!live) return
+        if (s.available && writing) setClosed(null)
+        else if (s.narration_first) setClosed('not_ready')
+        else if (s.reason === 'grade') setClosed('grade')
+        else if (!writing || s.reason === 'subject') setClosed('subject')
+        else setClosed('unavailable')
+        setReady(true)
+      })
+      .catch(() => { if (live) { setClosed('unavailable'); setReady(true) } })
     return () => { live = false }
-  }, [token, studentName, subject, offered, refreshKey])
-
-  const waiting = !available && notReady && onOpenSetup !== undefined
-  if (!offered || (!available && !waiting)) return null
+  }, [open, token, studentName, writing, subject, refreshKey])
 
   return (
-    <div className="border-b border-sage-200 bg-parchment-50 px-4 py-2" data-testid="essay-entry">
+    <div className="relative order-last basis-full sm:order-none sm:basis-auto" data-testid="essay-entry">
       <button
         type="button" aria-expanded={open} aria-controls={panelId} disabled={disabled}
         onClick={() => setOpen((o) => !o)}
-        className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-navy-300 bg-white px-3 py-2 text-sm font-medium text-navy-700 hover:bg-navy-50 disabled:opacity-50"
+        className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-navy-300 bg-white px-3 py-2 text-sm font-medium text-navy-700 hover:bg-navy-50 disabled:opacity-50 sm:w-auto"
       >
-        <PenLine size={16} aria-hidden="true" /> {t('essayStudio.title')}
+        <PenLine size={16} aria-hidden="true" /> <span>{t('essayStudio.title')}</span>
       </button>
       {open && (
-        <div id={panelId} className="mt-2" data-testid="essay-entry-panel">
-          <p className="text-sm text-gray-700">{t('essayStudio.promise')}</p>
-          {waiting ? (
-            <div data-testid="essay-entry-not-ready">
-              <p className="mt-1 text-sm text-gray-700">{t('essayStudio.entryNotReady')}</p>
-              <button
-                type="button" onClick={() => { setOpen(false); onOpenSetup?.() }}
-                className="mt-2 min-h-[44px] rounded-lg border border-navy-300 bg-white px-3 py-2 text-sm font-medium text-navy-700 hover:bg-navy-50"
-              >
-                {t('essayStudio.entryOpenSetup')}
-              </button>
-            </div>
+        <div
+          id={panelId} data-testid="essay-entry-panel" role="region" aria-label={t('essayStudio.title')}
+          className="absolute left-0 right-0 top-full z-40 mt-2 rounded-xl border border-sage-200 bg-parchment-50 p-4 shadow-lg sm:left-0 sm:right-auto sm:w-96"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <p className="text-sm text-gray-700">{t('essayStudio.promise')}</p>
+            <button
+              type="button" onClick={() => setOpen(false)} aria-label={t('essayStudio.entryClose')}
+              className="-m-2 min-h-[44px] min-w-[44px] shrink-0 rounded-lg p-2 text-gray-500 hover:text-gray-700"
+            >
+              <X size={16} aria-hidden="true" />
+            </button>
+          </div>
+          {!ready ? null : closed === null && writing ? (
+            <EssayStudioCardActions
+              token={token} studentName={studentName} subject={writing} prompt=""
+              timeRemainingSeconds={timeRemainingSeconds} disabled={disabled} refreshKey={refreshKey}
+              onOpen={(id) => { setOpen(false); onOpen(id) }}
+            />
           ) : (
-          <EssayStudioCardActions
-            token={token} studentName={studentName} subject={subject} prompt=""
-            timeRemainingSeconds={timeRemainingSeconds} disabled={disabled} refreshKey={refreshKey}
-            onOpen={(id) => { setOpen(false); onOpen(id) }}
-          />
+            <div data-testid={closed === 'not_ready' ? 'essay-entry-not-ready' : 'essay-entry-closed'}>
+              <p className="mt-2 text-sm text-gray-700">
+                {t(closed === 'grade' ? 'essayStudio.entryOpensInGrade3'
+                  : closed === 'not_ready' ? 'essayStudio.entryNotReady'
+                  : closed === 'subject' ? 'essayStudio.entryNeedsSubject'
+                  : 'essayStudio.entryUnavailable')}
+              </p>
+              {closed === 'not_ready' && onOpenSetup && (
+                <button
+                  type="button" onClick={() => { setOpen(false); onOpenSetup() }}
+                  className="mt-2 min-h-[44px] rounded-lg border border-navy-300 bg-white px-3 py-2 text-sm font-medium text-navy-700 hover:bg-navy-50"
+                >
+                  {t('essayStudio.entryOpenSetup')}
+                </button>
+              )}
+            </div>
           )}
         </div>
       )}

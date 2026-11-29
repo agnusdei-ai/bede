@@ -10,6 +10,7 @@ import ThemePicker from '../components/ThemePicker'
 import MeetBede from '../components/MeetBede'
 import DebugOverlay from '../components/DebugOverlay'
 import LessonFocusClock from '../components/LessonFocusClock'
+import EssayStudioEntry from '../components/EssayStudioEntry'
 import { useChatTheme } from '../hooks/useChatTheme'
 import { useMeetBede } from '../hooks/useMeetBede'
 import { emailSessionSummary, fetchSessionSummary, fetchStudentConfig, isFeedbackEnabled } from '../services/api'
@@ -49,7 +50,7 @@ export default function TutorSession() {
   const {
     token, role, sessionConfig, currentSubject, subjectsCompleted,
     sessionStartedAt, subjectStartedAt, displayMessages, isStreaming, sessionId,
-    nextSubject, endSession, setSessionConfig, startSession, logout,
+    nextSubject, endSession, setSessionConfig, startSession, logout, setEssayDraftId,
   } = useSessionStore()
 
   // Declared here with the other hooks, well before the sessionConfig guard
@@ -380,7 +381,7 @@ export default function TutorSession() {
     <div className={`h-dvh flex flex-col ${theme.bgClass} overflow-hidden`}>
       {showDebug && <DebugOverlay onClose={() => setShowDebug(false)} />}
       {/* ── Minimal header ── */}
-      <header className="pt-safe bg-parchment-50 border-b border-sage-200 shrink-0 min-h-14 flex items-center px-4 py-2 gap-2">
+      <header className="pt-safe bg-parchment-50 border-b border-sage-200 shrink-0 min-h-14 flex flex-wrap sm:flex-nowrap items-center px-4 py-2 gap-2">
         <img src="/bede-icon.webp" alt="Bede" className="w-6 h-6 rounded-full object-cover shrink-0" />
 
         <span className="text-navy-700 font-semibold text-sm truncate max-w-[100px]">
@@ -401,6 +402,19 @@ export default function TutorSession() {
             <ChevronDown size={14} />
           </span>
         </button>
+
+        {/* Essay Studio, on every subject (owner direction 2026-11-29). It
+            opens over the lesson; where the studio is not open to this child
+            yet, its panel says why. */}
+        {token && (
+          <EssayStudioEntry
+            token={token} studentName={sessionConfig.student_name}
+            subject={currentSubject} plan={sessionConfig.subjects}
+            timeRemainingSeconds={isPaused || showConcludedMessage ? null : taskBudgetSecs}
+            disabled={isPaused || showConcludedMessage || isStreaming}
+            onOpen={setEssayDraftId}
+          />
+        )}
 
         <div className="flex-1" />
 

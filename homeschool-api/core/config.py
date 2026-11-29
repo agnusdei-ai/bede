@@ -553,6 +553,13 @@ class Settings(BaseSettings):
     # max_connections; Postgres ships with 100.
     db_pool_size: int = Field(default=20, ge=1, le=100)
     db_max_overflow: int = Field(default=20, ge=0, le=100)
+    # True when a separate migrator (core/db_migrate.py, docker-compose.yml's
+    # `migrate` service) owns the schema and has already run, so the API runs
+    # no DDL at startup and may connect as a runtime role (bede_app) that has
+    # no right to. False (the default) keeps the single-user behavior every
+    # developer, test and older deployment has: the API creates missing tables
+    # itself. docker-compose.yml pins it true for the api service.
+    db_schema_managed_by_migrator: bool = False
 
     # ── Encryption at rest ─────────────────────────────────────────────────────
     # MASTER_SECRET is used to derive the Key Encryption Key.

@@ -62,6 +62,9 @@ REQUIRED = {
 PINNED = {
     "DISABLE_API_DOCS": "true",
     "PRODUCTION": "true",
+    # The `migrate` service always runs first in this stack and owns the
+    # schema, so the API never runs DDL (core/db_migrate.py).
+    "DB_SCHEMA_MANAGED_BY_MIGRATOR": "true",
 }
 
 # Cases where compose's default deliberately differs from config.py's, with

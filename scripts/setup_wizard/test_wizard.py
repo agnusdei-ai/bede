@@ -291,6 +291,24 @@ def test_valid_local_db_submission_writes_correct_env(running_wizard):
     assert mode == 0o600
 
 
+def test_local_db_gives_the_api_the_runtime_role_and_the_migrator_the_owner(running_wizard):
+    """The API connects as bede_app, which cannot change the schema; only the
+    migrate service gets the `sage` owner connection (core/db_migrate.py)."""
+    _post(running_wizard, {
+        "anthropic_key": "sk-ant-real-key",
+        "db_choice": "local",
+        "parent_password": "parentpass123",
+        "child_pin": TEST_PIN,
+        "license_key": MOCK_ENTITLEMENT,
+    })
+    values = dict(line.split("=", 1) for line in open(wizard.ENV_PATH).read().splitlines()
+                  if "=" in line and not line.startswith("#"))
+    owner, app = values["POSTGRES_PASSWORD"], values["BEDE_APP_DB_PASSWORD"]
+    assert len(app) == 48 and app != owner
+    assert values["DATABASE_URL"] == f"postgresql+asyncpg://bede_app:{app}@db:5432/bede"
+    assert values["MIGRATOR_DATABASE_URL"] == f"postgresql+asyncpg://sage:{owner}@db:5432/bede"
+
+
 def test_valid_openai_submission_writes_correct_env(running_wizard):
     resp = _post(running_wizard, {
         "provider": "openai",
@@ -1221,7 +1239,8 @@ def test_a_voice_key_cannot_carry_another_env_line(running_wizard):
 def test_a_rerun_keeps_secrets_the_voice_key_and_a_deliberate_speech_off(running_wizard):
     first = _submit(running_wizard, voice_key="sk-voice-key-123")
     second = _submit(running_wizard)
-    for name in ("SECRET_KEY", "MASTER_SECRET", "POSTGRES_PASSWORD", "OPENAI_API_KEY"):
+    for name in ("SECRET_KEY", "MASTER_SECRET", "POSTGRES_PASSWORD", "BEDE_APP_DB_PASSWORD",
+                 "OPENAI_API_KEY"):
         assert second[name] == first[name], name
     with open(wizard.ENV_PATH, "a") as handle:
         handle.write("TTS_PROVIDER=none\n")

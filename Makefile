@@ -1,5 +1,5 @@
 SHELL := /bin/bash
-.PHONY: setup setup-gui start stop restart logs logs-api logs-ui status caddy-trust update backup-env db-backup db-restore clean help generate-wizard-narration
+.PHONY: setup setup-gui start stop restart logs logs-api logs-ui status caddy-trust update backup-env db-backup db-restore db-runtime-role clean help generate-wizard-narration
 
 ##@ First-time setup
 setup:           ## Run interactive terminal wizard (generates .env, pulls images, starts services)
@@ -96,8 +96,13 @@ generate-wizard-narration:  ## One-time: generate the setup wizard's spoken narr
 ##@ Maintenance
 update:          ## Pull latest images and restart
 	git pull
+	bash scripts/db_runtime_role_env.sh .env
 	docker compose pull
 	docker compose up -d --build
+
+db-runtime-role: ## Switch a local-Postgres .env so the API connects as bede_app (no schema rights), then restart
+	bash scripts/db_runtime_role_env.sh .env
+	docker compose up -d
 
 backup-env:      ## Copy .env to .env.backup (never commit either file)
 	cp .env .env.backup
@@ -117,6 +122,9 @@ db-restore:      ## Restore the LOCAL Postgres database from a backup: make db-r
 	@echo "This REPLACES all data currently in the local database. Ctrl-C now to cancel."
 	@sleep 5
 	docker compose exec -T db psql -U sage -d bede < $(FILE)
+	@# The migrator reapplies the runtime role's grants (a restore into a
+	@# recreated schema has none) and creates any table the backup predates.
+	docker compose run --rm migrate
 	@echo "Restored from $(FILE) — restart the API so it picks up any changed encryption keys: make restart"
 
 clean:           ## Remove stopped containers and dangling images (data stays in database)

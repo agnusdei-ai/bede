@@ -321,7 +321,7 @@ class StackBackend(Backend):
         self.out, self.procs = out, []
         env = dict(line.split("=", 1) for line in (REPO / ".env").read_text().splitlines() if "=" in line)
         self.parent_password = env["PARENT_PASSWORD"]
-        self.secrets = {k: env.get(k, "") for k in ("SECRET_KEY", "MASTER_SECRET", "PARENT_PASSWORD", "CHILD_PIN", "POSTGRES_PASSWORD")}
+        self.secrets = {k: env.get(k, "") for k in ("SECRET_KEY", "MASTER_SECRET", "PARENT_PASSWORD", "CHILD_PIN", "POSTGRES_PASSWORD", "BEDE_APP_DB_PASSWORD")}
         self.ids = {s: sh("docker", "compose", "ps", "-q", s).strip() for s in ("api", "db", "caddy", "ui")}
         if not self.ids["api"] or not self.ids["caddy"]:
             raise SystemExit("the compose stack is not running")

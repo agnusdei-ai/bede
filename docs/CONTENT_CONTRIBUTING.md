@@ -100,7 +100,53 @@ wiring.
 
 A year file can also carry a top-level `"subject_plans"` object (year1.json
 onward) for non-book-list subjects (`mathematics`, `art_music`,
-`language_arts`, `morning_time`) — see `get_subject_plan()`.
+`language_arts`, `morning_time`) — see `get_subject_plan()`. A book-list
+subject's plan is otherwise only the fallback for a year with no books, with
+one exception: Science's plan is its year's scope and sequence, and renders
+alongside its books (`ai_service._PLAN_WITH_BOOKS_SUBJECTS`).
+
+#### Science: the spine, its scope, and books chosen for this curriculum
+
+Science from kindergarten through grade 8 (catalog Years 1-8) follows the
+spine in [`docs/SCIENCE_SPINE.md`](SCIENCE_SPINE.md). Each of those year
+files carries three things that must agree, and
+`tests/test_science_spine.py` checks that they do:
+
+- a top-level `"science_scope"`: `{"practices": [...], "content": [...]}` in
+  `services/diagnostic/science.py`'s domain ids. This is the only copy of
+  which domains the year teaches; the science engine records evidence only
+  for these, and Bede's check-in note lists only these.
+- `subject_plans.science`: the term-by-term plan, which must name every
+  taught domain by its `DOMAIN_LABELS` text ("Living things", "Earth and
+  sky", "Matter, forces and energy", "Observing and asking questions",
+  "Measuring and reading data", "Fair tests (changing one thing at a time)",
+  "Explaining with evidence") and must not name one the scope leaves out.
+  Practices arrive in that order, one at a time, and are never withdrawn.
+- every `"subject": "science"` book carries `"science_domains"`: the
+  content strands it teaches, all inside the year's scope. From grade 6,
+  every strand the year teaches has a book behind it. Year 8 lists no
+  science books: grade 8 is taught by the reviewed 36-week Grade 8 science
+  course (`data/curriculum/grade8-student/`), and Year 8's plan takes the
+  strands in that course's order, which the test also checks.
+
+Hands-on steps in a plan or a book's notes keep to
+`_physical_safety_guardrails()`: ordinary things a child already handles,
+an adult for any cutting, and any flame, acid or gas demonstration in a book
+read about rather than repeated. Keep Science and Nature Study apart: a
+Nature Study book is never listed as a science book, and a science plan
+never borrows the nature notebook.
+
+A book that is **not** on the Mater Amabilis lists carries
+`"selected_by": "bede"`. `get_catalog_note` renders it under its own heading
+("chosen for this curriculum (not from the Mater Amabilis lists)") and never
+under "Mater Amabilis Year N", and it needs an entry in
+`data/catalog/bede_selections_provenance.json` giving its title, author,
+first publication year and publisher, its public-domain basis, and the pages
+those were checked against (a full-text scan or transcription at Project
+Gutenberg or the Internet Archive, plus a library record where the scan does
+not show the first-publication year). Only a book first published in 1930 or
+earlier, and so in the public domain in the United States, is added this way.
+A book you could not verify is left out.
 
 ### 2. Catechism orientation — `data/catechism/faith_and_life.json`
 

@@ -403,6 +403,30 @@
       ],
       "anti_twaddle": true,
       "notes": "Use a children's adaptation. The allegory is rich for narration — 'What do you think the Slough of Despond means for us today?' Connect to the child's own faith journey."
+    },
+    {
+      "id": "y1-seed-babies",
+      "title": "Seed-Babies",
+      "author": "Margaret Warner Morley",
+      "subject": "science",
+      "type": "spine",
+      "difficulty": 1,
+      "terms": [
+        1
+      ],
+      "concept_tags": [
+        "seeds",
+        "plants",
+        "germination",
+        "life-cycles",
+        "observation"
+      ],
+      "anti_twaddle": true,
+      "selected_by": "bede",
+      "science_domains": [
+        "life_science"
+      ],
+      "notes": "Short conversational chapters (1896) in which seeds explain themselves to two brothers. Read a chapter, then look at a real bean or pea the family has soaked overnight. An adult does any cutting open, and skip any seed the family avoids for allergies. 'What did the seed-baby need before it could grow?'"
     }
   ],
   "subject_plans": {
@@ -412,7 +436,17 @@
     "latin": "Year 1 scope (grades K-1) — Latin by ear alone. The child hears a word, says it back, and learns what it means in one short sentence; nothing is written, parsed, or translated. Across the year: Fides, Spes, Caritas as sounds and simple meanings (trust, looking forward, love that gives itself away), plus Deus, Amen, Lux, and Pax. The two halves of Christ's summary of the law — 'Diliges Dominum Deum tuum' and 'Diliges proximum tuum sicut teipsum' — are met as two short phrases to say aloud together, never as a translation exercise. Two or three words in a session is a full lesson, and saying last week's word again is better than adding a new one. Delight is the whole measure at this age: a child who shouts LUX for the joy of the sound is doing exactly what is asked. Everything in this year is the shared inheritance of all Christian traditions — the Vulgate, the theological virtues, and the ordinary vocabulary of the faith — so a family of any Christian tradition can teach it in full. Introduce nothing specific to one tradition here (devotion to the saints or to Mary, the sacraments, prayers for the dead, a particular church's authority or structure); a family that wants that has Saints & Catechism as its own subject. Send any doctrinal question that divides Christian traditions to the family's own pastor, priest, or minister. All Latin quoted must come from the verbatim block supplied in the session — never recited from memory, never composed.",
     "mathematics": "Grade K/1 scope: counting and cardinality to 20 and beyond; one-to-one correspondence; comparing quantities (more/fewer/equal); NUMBER BONDS — decomposing a number into parts and back, which is the single most load-bearing habit at this age because every later addition, subtraction, and eventually multiplication strategy rests on it; skip counting by 2s, 5s, and 10s; simple addition and subtraction within 10 using real objects, never abstract algorithms first; recognizing and naming 2D/3D shapes and composing them from each other; measurable attributes (longer/shorter, heavier/lighter). Mater Amabilis approach: manipulatives and real objects before any written notation, short lessons, and never a drill where a question would do.",
     "morning_time": "Opens with a short Scripture passage read aloud (a Gospel story or Psalm verse is ideal at this age), a simple hymn or folk song sung together, and a few lines of that term's poet (Christina Rossetti). Keep each element brief — a few minutes each — and warm rather than instructional.",
-    "science": "Year 1 scope — the science of noticing: living and non-living; what animals need; parts of a plant; the five senses; day and night; hot and cold; things that float and sink; weather from the window. Charlotte Mason approach: science at this age IS nature study plus honest wondering. Ask what the child observed, never what they remember being told.",
+    "science": "Year 1 science scope, written for this curriculum: the science of noticing. Term 1, Living things: living and non-living; what plants and animals need; the parts of a plant; a seed waking up, read alongside Seed-Babies. Term 2, Earth and sky: day and night; the sun's warmth on a sunny windowsill and in the shade; weather watched from the window. Term 3, Matter, forces and energy: things that float and things that sink in a bowl of water; rough and smooth, hard and soft; pushing and pulling a toy across the floor. Practice this year: Observing and asking questions, using the senses to say what was seen before saying what it means (nothing is tasted unless it is food). Nature Study keeps the child's own outdoor notebook; here the same looking turns to how and why. Hands-on work uses only ordinary things already meant for a child to handle, and an adult does any cutting. Charlotte Mason approach: science at this age is honest wondering. Ask what the child observed, never what they remember being told.",
     "scripture": "Year 1 scope — Bible narrative, told as story: creation; Noah; Abraham's call; Joseph and his brothers; the baby Moses; David and Goliath; the birth of Jesus; Jesus blessing the children; the Good Shepherd. One short memory verse per term, chosen by the family. Charlotte Mason approach: read or tell the passage once, unhurried, then ask the child to narrate it back in their own words before any discussion. The narration IS the comprehension check — no quiz. Keep to what the text plainly says; questions of doctrine belong to the family's own pastor or priest. Canon and translation are the family's own: follow whatever Bible they are reading and never assert that one tradition's canon, chapter ordering, or translation is the correct one. Teach the narrative and the moral law the text plainly states; leave denomination-specific doctrine — sacramental theology, church governance, a particular catechism's structure — to the family's own pastor, priest, or minister."
+  },
+  "science_scope": {
+    "practices": [
+      "observation_and_questions"
+    ],
+    "content": [
+      "life_science",
+      "earth_and_space",
+      "physical_science"
+    ]
   }
 }

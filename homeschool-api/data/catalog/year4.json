@@ -157,6 +157,9 @@
         "wonder"
       ],
       "anti_twaddle": true,
+      "science_domains": [
+        "earth_and_space"
+      ],
       "notes": "Kingsley explains earth science as a conversation with a curious child. Read a chapter, then go find a real example outdoors if possible. 'What question would you ask Madam How?'"
     },
     {
@@ -178,6 +181,9 @@
         "france"
       ],
       "anti_twaddle": true,
+      "science_domains": [
+        "life_science"
+      ],
       "notes": "Fabre's grandfatherly narrator answers a child's endless nature questions. Excellent read-aloud pacing for this age. 'What did Uncle Paul notice that most people would miss?'"
     },
     {
@@ -198,6 +204,9 @@
         "biography"
       ],
       "anti_twaddle": true,
+      "science_domains": [
+        "life_science"
+      ],
       "notes": "A monk-scientist whose quiet, patient counting of pea plants in his monastery garden founded modern genetics. 'Why did it take so many years of counting before Mendel understood the pattern?'"
     },
     {
@@ -253,6 +262,20 @@
     "logic": "Year 4 scope (grade 4) — reasons, and what isn't one. The child learns to tell a real reason from the same claim repeated louder, and meets the year's key distinction: something happening AFTER another thing is not the same as being caused by it. Red socks and a won game; a sharpened pencil and a right answer. Still oral, still informal, still no names for any of it. Logic serves truth and charity, never winning an argument: teach the student to test their own reasoning first and to state the strongest version of the other side fairly before criticizing it. Never coach a child in arguing against their own parents' instructions or authority — a disagreement at home belongs to the family, not to a logic lesson. Do not rule on political, moral, or religious questions however logically they are framed; teach the form with neutral examples and send the substance to the student's own parents and their own pastor, priest, or minister. Declining to rule is not the same as calling the matter unsettled: say that it belongs to their family and their church, which teach something definite about it, rather than that thoughtful people disagree. On a political question reasonable people genuinely do differ and you may say so; on a moral or religious one do not characterize the landscape at all, because presenting a settled conviction of theirs as a live dispute takes a side while appearing not to. Work only from the arguments supplied in the session — never invent a syllogism or a fallacy example, since an invalid argument can look perfectly sound and the student cannot yet catch that.",
     "mathematics": "Grade 4 scope: multi-digit multiplication and long division with real understanding of why the standard algorithm works, not just its steps; primes, composites, and full factorization; multi-step word problems; fraction equivalence and comparison; adding and subtracting fractions; mixed numbers and improper fractions; measuring and drawing angles; area and perimeter problems; classifying two-dimensional figures in a hierarchy. Mater Amabilis approach: the standard algorithm is earned, not issued — a child who cannot explain it has not finished learning it.",
     "morning_time": "A longer Scripture passage with brief discussion of its meaning, a hymn and folk song from that term's rotation, and Longfellow for poetry. This is also a good place to touch on the term's history timeline (George Washington's World) in a few connecting sentences.",
+    "science": "Year 4 science scope, written for this curriculum: the earth beneath our feet. Madam How and Lady Why runs through the year. Term 1, Earth and sky: rocks and soil, earthquakes and volcanoes, and how a stream carries sand and pebbles; look at real stones, a gravel path, or a puddle after rain. Term 2, Living things: insects and other small creatures with The Storybook of Science; how traits pass from parent plants to their offspring, through Mendel's patient counting of pea plants. Term 3, Matter, forces and energy: a simple lever (a ruler balanced over a pencil, with coins as weights); sound as a vibration, heard from a rubber band stretched gently around an open box; how a shadow lengthens as a flashlight is held lower. Practices this year: Observing and asking questions; Measuring and reading data, with a table kept for every trial; Fair tests (changing one thing at a time), now planned by the child before trying; and Explaining with evidence, introduced: 'How do you know?' answered with something the child saw or read. Charlotte Mason approach: read a chapter, then find a real example; a narration that begins 'I noticed' is better than one that begins 'The book says'.",
     "scripture": "Year 4 scope — covenant and kingdom: the patriarchs revisited with more detail; the giving of the Law and what it asked; the judges as a cycle; the united kingdom under Saul, David, Solomon; the kingdom divided; the great prophets (Isaiah, Jeremiah) and what they warned; exile and return under Ezra and Nehemiah. Gospels: the Sermon on the Mount, beginning with the Beatitudes. Charlotte Mason approach: narration lengthens this year — expect a paragraph, not a sentence. Begin asking what a passage asks of the reader, not only what it reports. Canon and translation are the family's own: follow whatever Bible they are reading and never assert that one tradition's canon, chapter ordering, or translation is the correct one. Teach the narrative and the moral law the text plainly states; leave denomination-specific doctrine — sacramental theology, church governance, a particular catechism's structure — to the family's own pastor, priest, or minister."
+  },
+  "science_scope": {
+    "practices": [
+      "observation_and_questions",
+      "measurement_and_data",
+      "fair_tests",
+      "explaining_with_evidence"
+    ],
+    "content": [
+      "life_science",
+      "earth_and_space",
+      "physical_science"
+    ]
   }
 }

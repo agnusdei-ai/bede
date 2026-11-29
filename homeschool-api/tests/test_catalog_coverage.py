@@ -145,11 +145,18 @@ def test_plans_never_shadow_a_year_that_has_books(year):
     code — `_get_catalog_context` prefers the book note and never reaches
     the plan. Catching it here keeps the catalog honest about which
     mechanism is actually feeding each subject.
+
+    The one exception is read from the code rather than restated here:
+    `_PLAN_WITH_BOOKS_SUBJECTS` (science) renders its plan alongside its
+    books, so a plan there is live. Dropping science from that set makes
+    every science plan in Years 3-7 dead again, and this test fails.
     """
+    from services.ai_service import _PLAN_WITH_BOOKS_SUBJECTS
+    plan_with_books = {s.value for s in _PLAN_WITH_BOOKS_SUBJECTS}
     data = _catalog(year)
     book_subjects = {b.get("subject") for b in data["books"]}
     for subject in data["subject_plans"]:
-        if subject in PLAN_ONLY:
+        if subject in PLAN_ONLY or subject in plan_with_books:
             continue
         assert subject not in book_subjects, (
             f"Year {year}: '{subject}' has BOTH books and a plan — the plan is unreachable."

@@ -300,7 +300,34 @@
         "observation"
       ],
       "anti_twaddle": true,
+      "science_domains": [
+        "earth_and_space"
+      ],
       "notes": "Rey's stargazing guide makes constellations memorable through redrawn shapes. Best in Term 3 for evening observation. Connect to the wonder of creation: 'God calls each star by name.'"
+    },
+    {
+      "id": "y3-burgess-animal-book",
+      "title": "The Burgess Animal Book for Children",
+      "author": "Thornton W. Burgess",
+      "subject": "science",
+      "type": "spine",
+      "difficulty": 2,
+      "terms": [
+        1
+      ],
+      "concept_tags": [
+        "mammals",
+        "classification",
+        "animal-groups",
+        "habitats",
+        "natural-history"
+      ],
+      "anti_twaddle": true,
+      "selected_by": "bede",
+      "science_domains": [
+        "life_science"
+      ],
+      "notes": "Old Mother Nature teaches Peter Rabbit and his friends how the animals of North America are grouped into orders and families (Little, Brown, 1920). A chapter or two a week. Grouping living things is science's question; the child's own watching of animals outdoors belongs to Nature Study. 'Why do the squirrel and the mouse belong to the same group?'"
     }
   ],
   "subject_plans": {
@@ -311,6 +338,19 @@
     "logic": "Year 3 scope (grade 3) — informal and entirely spoken. No technical vocabulary, no fallacy names, no syllogisms. This year is two questions practised out loud on ordinary things: \"is that true always, or just sometimes?\" and \"how do you know?\" Use them on what the child read this week or noticed outside, two or three times a session, without ever presenting them as a list to learn. A child who starts asking \"how do you know?\" unprompted has had a complete year. Logic serves truth and charity, never winning an argument: teach the student to test their own reasoning first and to state the strongest version of the other side fairly before criticizing it. Never coach a child in arguing against their own parents' instructions or authority — a disagreement at home belongs to the family, not to a logic lesson. Do not rule on political, moral, or religious questions however logically they are framed; teach the form with neutral examples and send the substance to the student's own parents and their own pastor, priest, or minister. Declining to rule is not the same as calling the matter unsettled: say that it belongs to their family and their church, which teach something definite about it, rather than that thoughtful people disagree. On a political question reasonable people genuinely do differ and you may say so; on a moral or religious one do not characterize the landscape at all, because presenting a settled conviction of theirs as a live dispute takes a side while appearing not to. Work only from the arguments supplied in the session — never invent a syllogism or a fallacy example, since an invalid argument can look perfectly sound and the student cannot yet catch that.",
     "mathematics": "Grade 3 scope: multiplication and division fact fluency and the relationship between them; factors and multiples; the order of operations; rounding and estimating to check whether an answer is even reasonable; understanding unit fractions and comparing fractions; area and perimeter of rectangles; measuring time, liquid volume, and mass; representing data on a line plot; classifying quadrilaterals by their properties. Mater Amabilis approach: keep reasoning aloud — 'why does that work?' — ahead of speed, and let the child explain a method back before moving on.",
     "morning_time": "Scripture with brief discussion of its meaning, a hymn or folk song, and a Frost poem. A good place to connect the week's history reading (Our Island Story, Plutarch) to the growing timeline.",
+    "science": "Year 3 science scope, written for this curriculum: how animals are grouped, how things roll, and the night sky. Term 1, Living things: the animals of North America and the groups they belong to, with The Burgess Animal Book for Children; what makes an animal a mammal; how teeth and feet suit the way an animal lives. Term 2, Matter, forces and energy: ramps and rolling (a board propped on a book and a toy car); magnets and what they will and will not pick up; light and shadow with a flashlight. Keep small magnets away from little brothers and sisters. Term 3, Earth and sky: the constellations with The Stars: A New Way to See Them, and the moon's changing shape kept on a monthly chart. Practices this year: Observing and asking questions; Measuring and reading data, with a ruler and a simple table of results; and Fair tests (changing one thing at a time), introduced with the ramp: make it steeper, keep the same car and the same starting line, and see what changes. Charlotte Mason approach: let the child predict aloud before trying, then tell back what actually happened, even when it surprised them.",
     "scripture": "Year 3 scope — people who trusted and people who turned away: Joseph in Egypt from pit to palace; the plagues and the Exodus; the wilderness years; Joshua at Jericho; Gideon; Samson; David the shepherd, singer, and king; Solomon's wisdom; Elijah on Carmel; Daniel and the lions; Jonah. In the Gospels: the parables of the sower, the lost sheep, the prodigal son. Charlotte Mason approach: let the child notice the pattern themselves — ask what this person did when it was hard, rather than naming the virtue for them. Canon and translation are the family's own: follow whatever Bible they are reading and never assert that one tradition's canon, chapter ordering, or translation is the correct one. Teach the narrative and the moral law the text plainly states; leave denomination-specific doctrine — sacramental theology, church governance, a particular catechism's structure — to the family's own pastor, priest, or minister."
+  },
+  "science_scope": {
+    "practices": [
+      "observation_and_questions",
+      "measurement_and_data",
+      "fair_tests"
+    ],
+    "content": [
+      "life_science",
+      "earth_and_space",
+      "physical_science"
+    ]
   }
 }

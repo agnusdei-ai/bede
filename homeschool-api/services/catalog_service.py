@@ -8,6 +8,7 @@ Functions:
   get_book(book_id)                         -> single book dict or None
   search_books(query)                       -> full-text search across title/author/tags
   get_catalog_note(year, subject)           -> brief context note for the AI subject prompt
+  get_science_scope(year)                   -> the science domains a year teaches (its science_scope)
   get_catechism_note(grade)                 -> Faith and Life grade-level orientation for `saints`
   get_bible_translation_permission(code)    -> sourced copyright-permission data for a translation
 """
@@ -231,6 +232,36 @@ def get_catalog_note(year: int | None, subject: str | None) -> str | None:
         return None
 
     books = get_books(year, subject)
+    # A book marked "selected_by": "bede" was chosen for this curriculum and
+    # is NOT on the Mater Amabilis lists, so it never renders under the
+    # "Mater Amabilis Year N" heading: presenting our own selection as though
+    # that published curriculum had made it is the misattribution
+    # tests/test_catalog_coverage.py already refuses for the authored plans.
+    # Each selection's provenance is data/catalog/bede_selections_provenance.json.
+    listed = [b for b in books if b.get("selected_by") != "bede"]
+    selected = [b for b in books if b.get("selected_by") == "bede"]
+
+    label = subject.replace("_", " ").title()
+    parts: list[str] = []
+    listed_lines = _book_lines(listed)
+    if listed_lines:
+        parts.append(" ".join([f"Mater Amabilis Year {year} — {label} books:", *listed_lines]))
+    selected_lines = _book_lines(selected)
+    if selected_lines:
+        parts.append(" ".join([f"Year {year} — {label} books {SELECTED_HEADING}:", *selected_lines]))
+    if not parts:
+        return None
+    return ". ".join(parts)
+
+
+#: The heading every "selected_by": "bede" book renders under, exported so a
+#: test can split a rendered note at it and prove no selection ever falls
+#: under the Mater Amabilis heading.
+SELECTED_HEADING = "chosen for this curriculum (not from the Mater Amabilis lists)"
+
+
+def _book_lines(books: list[dict]) -> list[str]:
+    """The core / supplemental / reference lines for one group of books."""
     spine_books = [b for b in books if b.get("type") == "spine"]
     supplemental_books = [b for b in books if b.get("type") == "supplemental"]
     # "reference" is a real third type in the catalog (5 entries — the
@@ -243,10 +274,7 @@ def get_catalog_note(year: int | None, subject: str | None) -> str | None:
     # Found by tests/test_catalog_coverage.py.
     reference_books = [b for b in books if b.get("type") == "reference"]
 
-    if not spine_books and not supplemental_books and not reference_books:
-        return None
-
-    lines = [f"Mater Amabilis Year {year} — {subject.replace('_', ' ').title()} books:"]
+    lines: list[str] = []
 
     if spine_books:
         titles = ", ".join(
@@ -267,7 +295,7 @@ def get_catalog_note(year: int | None, subject: str | None) -> str | None:
         titles = ", ".join(f"{b['title']}" for b in reference_books[:3])
         lines.append(f"Reference (for the parent to draw on, not read aloud whole): {titles}")
 
-    return " ".join(lines)
+    return lines
 
 
 def get_visual_aids(subject: str) -> list[dict]:
@@ -318,7 +346,9 @@ def get_subject_plan(year: int | None, subject: str) -> str | None:
     Return the term plan for a non-book-list subject (mathematics, art_music,
     language_arts, morning_time) for a given year, or None if unavailable.
     Used by ai_service._get_catalog_context() the same way get_catalog_note()
-    is used for the book-list subjects.
+    is used for the book-list subjects, and alongside the book note for
+    science, whose plan is the year's scope and sequence rather than a
+    fallback for a year with no books.
     """
     if year is None:
         return None
@@ -326,6 +356,23 @@ def get_subject_plan(year: int | None, subject: str) -> str | None:
     if year_data is None:
         return None
     return year_data.get("subject_plans", {}).get(subject)
+
+
+def get_science_scope(year: int | None) -> dict | None:
+    """
+    The science domains a curriculum year teaches, as its year file's
+    `science_scope` declares them: {"practices": [...], "content": [...]},
+    in services/diagnostic/science.py's domain ids. None for a year that
+    declares none. This is the one copy of the year-to-domains map: the
+    science engine's record gate (science.taught_domains) reads it, and
+    tests/test_science_spine.py checks it against that year's plan and books.
+    """
+    if year is None:
+        return None
+    scope = _CATALOG.get(year, {}).get("science_scope")
+    if scope is None:
+        return None
+    return {"practices": list(scope["practices"]), "content": list(scope["content"])}
 
 
 def get_catechism_note(grade: str | None) -> str | None:

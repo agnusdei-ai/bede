@@ -577,3 +577,54 @@ def test_the_essay_writer_pins_are_strong_and_unpublished():
     for pin in mod.ESSAY_PINS:
         assert pin_is_strong(pin) and not is_published_credential(pin), pin
     assert not set(mod.ESSAY_PINS) & set(mod.SAMPLE_PINS)
+
+
+# ── The full writing journey (journeys.cjs essayEnrichment) ──────────────────
+# One more student, seeded NOT ready to write, so the journey can watch a
+# parent open Essay Studio to them. These are new guards; the two above are
+# unchanged and still hold for essay_writers without a reserve.
+
+def test_the_household_still_fits_one_save_with_the_full_journey_writer():
+    from models.schemas import PodConfigsRequest
+
+    mod = _run_journeys_module()
+    cap = PodConfigsRequest.model_fields["configs"].metadata
+    limit = next(m.max_length for m in cap if getattr(m, "max_length", None))
+    profiles = {"desktop": [2, 3, 4], "mobile": [len([d for ds in mod.MOBILE_DEVICES.values() for d in ds])]}
+    for counts in profiles.values():
+        for slots in counts:
+            writers = mod.essay_writers(slots, slots, reserve=1)
+            assert slots + len(writers) + 1 <= limit, slots
+            grades = {w["grade"] for w in writers.values()} | {mod.ENRICHMENT_WRITER["grade"]}
+            assert grades == {"7", "4"}, slots
+
+
+def test_every_mobile_engine_still_writes_with_the_reserve():
+    mod = _run_journeys_module()
+    devices = [d for b in ("webkit", "chromium") for d in mod.MOBILE_DEVICES[b]]
+    engine = {d: b for b, ds in mod.MOBILE_DEVICES.items() for d in ds}
+    writers = mod.essay_writers(len(devices), len(devices), reserve=1)
+    assert {engine[devices[w["slot"]]] for w in writers.values()} == {"webkit", "chromium"}
+
+
+def test_the_full_journey_writer_starts_not_ready_and_has_its_own_strong_pin():
+    from core.pin_policy import is_published_credential, pin_is_strong
+
+    mod = _run_journeys_module()
+    w = mod.ENRICHMENT_WRITER
+    assert w["grade"] == "4"  # grades 3-5 are the ones a parent marks ready
+    assert pin_is_strong(w["pin"]) and not is_published_credential(w["pin"])
+    assert w["pin"] not in set(mod.ESSAY_PINS) | set(mod.SAMPLE_PINS)
+    src = (HARNESS / "run_journeys.py").read_text()
+    seed = src[src.index("def seed_essayists"):src.index("def npx")]
+    block = seed[seed.index("if enrichment:"):seed.index("r = api.post")]
+    assert "essay_ready_to_write" not in block
+
+
+def test_the_full_journey_runs_and_every_check_is_expected():
+    src = (HARNESS / "journeys.cjs").read_text()
+    assert "if (i === 0 && F.enrichment) await essayEnrichment(" in src
+    names = set(re.findall(r"check\(who, '(enrichment_[a-z_]+)'", src))
+    listed = set(re.findall(r"'(enrichment_[a-z_]+)'", src[src.index("const ENRICHMENT_CHECKS"):src.index("];", src.index("const ENRICHMENT_CHECKS"))]))
+    assert names and names == listed
+    assert "for (const c of ENRICHMENT_CHECKS) out.push" in src

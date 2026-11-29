@@ -760,6 +760,219 @@ async function essayParent(br, who, name, ctxOpts) {
   await ctx.close();
 }
 
+// ── The full writing journey: one writer, from not ready to a decided essay ─
+// One grade 4 writer (run_journeys.py ENRICHMENT_WRITER), seeded NOT ready to
+// write, runs the whole loop on the first browser or device:
+//   1. not yet ready: no card and no entry, the server agrees;
+//   2. the parent marks them ready in Setup;
+//   3. the child opens the card, meets the model-first and tell-back-first
+//      locks (on screen and on the server), reads, tells the fable back,
+//      writes, saves and closes, reloads, comes back through the entry with
+//      their words intact, asks Bede for a note that writes nothing into the
+//      essay, revises, checks, reflects and finishes;
+//   4. the parent accepts Bede's reading, sees it in the Decided record, in
+//      the writing record (evidence_count) and in where the child is
+//      working, then archives the essay and restores it.
+// Each student's collapsed Setup panel holding the Essay Studio settings.
+const CONTEXT_TOGGLE = /Session context \(optional\)/;
+const STORY_FIRST = 'A small fox lived at the edge of the wood. Every morning she watched the farmer carry water past her den.';
+const STORY_MORE = '\n\nOne dry summer the well ran low, and the fox showed the farmer a spring under the rocks.';
+const STORY_REVISION = ' The farmer shared his bread with her after that.';
+async function essaySignIn(c, name, pin) {
+  await c.goto(F.ui + '/?returnTo=' + encodeURIComponent('/session?student=' + name));
+  await c.getByRole('button', { name: /Student/ }).first().click();
+  const nm = c.getByPlaceholder('Emma'); if (await nm.count()) await nm.fill(name);
+  await c.getByPlaceholder('Enter PIN').fill(pin);
+  await c.getByRole('button', { name: /Continue/ }).click(); await c.waitForURL(/session/, { timeout: 30000 });
+  await passIntro(c);
+}
+async function parentSaveSetup(p, who, before) {
+  await p.goto(F.ui + '/setup');
+  await p.getByText(F.enrichment.name).first().waitFor({ timeout: 30000 });
+  if (before) await before();
+  const ack = p.getByRole('checkbox', { name: /I understand that Bede is an AI assistant/ });
+  if (!(await ack.isChecked())) await ack.check();
+  const save = p.waitForResponse(r => r.url().includes('/api/pod/configs') && r.request().method() === 'POST', { timeout: 30000 }).catch(() => null);
+  await p.getByRole('button', { name: /Open Pod Dashboard|Begin Session with Bede/ }).click();
+  const r = await save; if (!r || ![200, 201, 204].includes(r.status())) {
+    await p.screenshot({ path: path.join(OUT, `fail-${who}-setup.png`), fullPage: true }).catch(() => {});
+    throw new Error(`POST /pod/configs -> ${r ? r.status() : 'never sent'}`);
+  }
+  await p.waitForURL(/pod|session/, { timeout: 30000 });
+}
+async function essayEnrichment(br, tag, ctxOpts) {
+  const { name, pin } = F.enrichment;
+  const enc = encodeURIComponent(name);
+  const who = `essay_enrichment${tag}`;
+  const status = async (pg) => { const r = await apiCall(pg, `/essay-studio/${enc}/status?subject=language_arts`); return r.status === 200 ? JSON.parse(r.body) : { status: r.status }; };
+  let ctx = await br.newContext(ctxOpts); let pg = await ctx.newPage(); pg.on('dialog', d => d.accept());
+  try {
+    // 1. Not yet ready to write.
+    await step(who, 'enrichment_child_before_ready', async () => { await essaySignIn(pg, name, pin); await inputReady(pg); });
+    const early = await status(pg);
+    await pg.waitForTimeout(1500);
+    const noCard = !(await pg.getByRole('button', { name: 'Start an essay' }).isVisible().catch(() => false));
+    // Without the header button (older builds) there is no entry at all; with
+    // it, the entry opens to the readiness sentence and offers no Start.
+    let noEntry = (await pg.getByTestId('essay-entry').count()) === 0;
+    if (!noEntry) {
+      await pg.getByTestId('essay-entry').getByRole('button', { name: 'Essay Studio' }).click();
+      const note = pg.getByTestId('essay-entry-not-ready');
+      noEntry = await note.isVisible({ timeout: 15000 }).catch(() => false) &&
+        !(await pg.getByTestId('essay-entry-panel').getByRole('button', { name: 'Start an essay' }).isVisible().catch(() => false));
+      await pg.getByTestId('essay-entry').getByRole('button', { name: 'Essay Studio' }).click();
+    }
+    check(who, 'enrichment_not_offered_before_ready', noCard && noEntry && early.available === false && early.narration_first === true,
+      `card=${!noCard} entry=${!noEntry} status=${JSON.stringify(early).slice(0, 120)}`);
+    await ctx.close();
+
+    // 2. The parent marks the child ready.
+    ctx = await br.newContext(ctxOpts); pg = await ctx.newPage(); pg.on('dialog', d => d.accept());
+    await step(who, 'enrichment_parent_marks_ready', async () => {
+      await parentLogin(pg);
+      await parentSaveSetup(pg, who, async () => {
+        // The checkbox sits in each student's collapsed "session context"
+        // panel: open them one at a time until this writer's appears.
+        const ready = pg.getByRole('checkbox', { name: `${name} is ready to write in Essay Studio` });
+        const toggles = pg.getByRole('button', { name: CONTEXT_TOGGLE });
+        for (let i = 0, n = await toggles.count(); i < n && !(await ready.count()); i++) await toggles.nth(i).click();
+        await ready.scrollIntoViewIfNeeded(); await ready.check();
+      });
+    });
+    const ready = await status(pg);
+    check(who, 'enrichment_ready_after_the_parent_ticks', ready.available === true && ready.narration_first === false,
+      JSON.stringify(ready).slice(0, 120));
+    await ctx.close();
+
+    // 3. The child writes, from the model to a finished essay.
+    ctx = await br.newContext(ctxOpts); pg = await ctx.newPage(); pg.on('dialog', d => d.accept());
+    const c = pg;
+    await step(who, 'enrichment_child_sign_in', () => essaySignIn(c, name, pin));
+    const start = c.getByRole('button', { name: 'Start an essay' });
+    check(who, 'enrichment_card_offered', await start.waitFor({ timeout: 90000 }).then(() => true).catch(() => false));
+    await step(who, 'enrichment_open', async () => { await start.click(); await c.getByRole('dialog', { name: 'Essay Studio' }).waitFor({ timeout: 30000 }); });
+    const studio = c.getByRole('dialog', { name: 'Essay Studio' });
+    const draftOf = async () => JSON.parse((await apiCall(c, `/essay-studio/${enc}/drafts/active`)).body);
+    // Writing before the model is read is refused, on screen and on the server.
+    await step(who, 'enrichment_try_to_write_first', async () => {
+      await studio.getByLabel('Which passage?').fill('Our fables book, page twelve');
+      await studio.getByRole('button', { name: 'Start writing' }).click();
+      await studio.getByTestId('essay-write-lock').waitFor({ timeout: 15000 });
+    });
+    const lock1 = await studio.getByTestId('essay-write-lock').innerText().catch(() => '');
+    let d0 = await draftOf();
+    const early409 = await apiCall(c, `/essay-studio/${enc}/drafts/${d0.id}`, 'PUT', { version: d0.version, text: 'Too soon.' });
+    check(who, 'enrichment_model_comes_first', /Read your model first/.test(lock1) && early409.status === 409 && /model_first/.test(early409.body),
+      `lock="${lock1.slice(0, 60)}" put=${early409.status}`);
+    // Reading the model is not enough for a fable: it is told back first.
+    await step(who, 'enrichment_read_the_model', async () => {
+      await studio.getByRole('button', { name: 'Read and plan' }).click();
+      await studio.getByRole('button', { name: "I've read it" }).click();
+      await studio.getByTestId('essay-model-read').waitFor({ timeout: 15000 });
+      await studio.getByRole('button', { name: 'Start writing' }).click();
+    });
+    const lock2 = await studio.getByTestId('essay-write-lock').innerText().catch(() => '');
+    d0 = await draftOf();
+    const tell409 = await apiCall(c, `/essay-studio/${enc}/drafts/${d0.id}`, 'PUT', { version: d0.version, text: 'Too soon.' });
+    check(who, 'enrichment_fable_told_back_first', /Tell the fable you read back/.test(lock2) && tell409.status === 409 && /tell_back_first/.test(tell409.body),
+      `lock="${lock2.slice(0, 60)}" put=${tell409.status}`);
+    await step(who, 'enrichment_tell_back_and_write', async () => {
+      await studio.getByRole('button', { name: 'Read and plan' }).click();
+      await studio.getByTestId('essay-model-panel').locator('textarea').first().fill('A fox could not reach the grapes, so she said they were sour anyway.');
+      await studio.getByRole('button', { name: 'Start writing' }).click();
+      const box = studio.getByLabel('Your essay');
+      await c.waitForFunction(() => { const t = document.querySelector('[data-testid="essay-draft-panel"] textarea'); return t && !t.readOnly && !t.disabled; }, null, { timeout: 15000 });
+      await box.fill(STORY_FIRST);
+      await studio.getByTestId('essay-save-status').filter({ hasText: 'Saved' }).waitFor({ timeout: 30000 });
+      await studio.getByRole('button', { name: 'Save and close' }).click();
+      await studio.waitFor({ state: 'detached', timeout: 30000 });
+    });
+    // Coming back: reload the lesson and continue through the student's own entry.
+    await step(who, 'enrichment_come_back', async () => {
+      await c.reload(); await passIntro(c);
+      // A reload starts a fresh session at the plan's first subject, which
+      // for this writer is Language Arts, where the entry lives.
+      await c.getByTestId('essay-entry').getByRole('button', { name: 'Essay Studio' }).click({ timeout: 60000 });
+      await c.getByTestId('essay-entry-panel').getByRole('button', { name: 'Continue writing' }).click();
+      await c.getByRole('dialog', { name: 'Essay Studio' }).waitFor({ timeout: 30000 });
+    });
+    const box = studio.getByLabel('Your essay');
+    const resumed = await box.inputValue().catch(() => '');
+    check(who, 'enrichment_words_kept_across_a_reload', resumed === STORY_FIRST, `got ${JSON.stringify(resumed.slice(0, 60))}`);
+    await step(who, 'enrichment_ask_for_a_note', async () => {
+      if (!(await box.isVisible())) await studio.getByRole('button', { name: 'Write it' }).click();
+      await box.fill(STORY_FIRST + STORY_MORE);
+      await studio.getByTestId('essay-save-status').filter({ hasText: 'Saved' }).waitFor({ timeout: 30000 });
+      const ask = studio.getByRole('button', { name: 'Ask Bede to read it' });
+      if (!(await ask.isVisible())) await studio.getByRole('button', { name: "Bede's note" }).click();
+      await ask.click();
+      await studio.getByTestId('essay-coaching').waitFor({ timeout: 60000 });
+    });
+    const note = await studio.getByTestId('essay-coaching').innerText().catch(() => '');
+    const afterNote = (await draftOf()).text;
+    check(who, 'enrichment_note_writes_nothing_into_the_essay', /\?/.test(note) && afterNote === STORY_FIRST + STORY_MORE,
+      `note=${JSON.stringify(note.slice(0, 80))} text_changed=${afterNote !== STORY_FIRST + STORY_MORE}`);
+    await step(who, 'enrichment_revise_and_finish', async () => {
+      if (!(await box.isVisible())) await studio.getByRole('button', { name: 'My essay' }).click();
+      await box.fill(STORY_FIRST + STORY_MORE + STORY_REVISION);
+      await studio.getByTestId('essay-save-status').filter({ hasText: 'Saved' }).waitFor({ timeout: 30000 });
+      await studio.getByRole('button', { name: "I'm ready to check it" }).click();
+      await studio.getByLabel('What did you notice?').fill('I added what the farmer did at the end.');
+      await studio.getByRole('button', { name: 'My essay is done' }).click();
+      await studio.getByText('You finished this essay. You can still read it here.').first().waitFor({ timeout: 60000 });
+    });
+    const final = await apiCall(c, `/essay-studio/${enc}/drafts`);
+    check(who, 'enrichment_child_cannot_list_or_read_the_reading', final.status === 403 &&
+      (await apiCall(c, `/essay-studio/${enc}/proposals`)).status === 403, `list=${final.status}`);
+    const fits = await noHorizontalScrollOn(c);
+    check(who, 'enrichment_child_no_horizontal_scroll', fits, fits ? '' : await recordOverflow(c, who));
+    await ctx.close();
+
+    // 4. The parent decides, and the decision reaches the record.
+    ctx = await br.newContext(ctxOpts); pg = await ctx.newPage(); pg.on('dialog', d => d.accept());
+    const p = pg;
+    await step(who, 'enrichment_parent_opens_progress', async () => {
+      await parentLogin(p); await parentSaveSetup(p, who);
+      await p.goto(F.ui + '/progress?student=' + enc);
+      await p.getByTestId('essay-proposal').waitFor({ timeout: 90000 });
+    });
+    const summaryCount = async () => { const r = await apiCall(p, `/diagnostic/${enc}/summary?subject_area=composition`); if (r.status === 404) return 0; return r.status === 200 ? JSON.parse(r.body).evidence_count : -r.status; };
+    const before = await summaryCount();
+    const words = await p.getByTestId('essay-proposal').innerText().catch(() => '');
+    check(who, 'enrichment_reading_shows_the_childs_revised_words', words.includes('The farmer shared his bread'), words.replace(/\s+/g, ' ').slice(0, 120));
+    await step(who, 'enrichment_parent_accepts', async () => {
+      await p.getByTestId('essay-proposal').getByRole('button', { name: 'Accept', exact: true }).click();
+      await p.getByTestId('essay-decided-entry').first().waitFor({ state: 'attached', timeout: 60000 });
+    });
+    const after = await summaryCount();
+    await p.getByText(/^Decided \(/).click().catch(() => {});
+    const record = await p.getByTestId('essay-decided-entry').first().innerText().catch(() => '');
+    check(who, 'enrichment_accepted_reading_counts', after === before + 1 && /Counted as that day/.test(record),
+      `evidence ${before} -> ${after}; counted=${/Counted as that day/.test(record)}; record=${record.replace(/\s+/g, ' ').slice(0, 100)}`);
+    const support = await p.getByTestId('essay-support').innerText().catch(() => '');
+    check(who, 'enrichment_shows_where_the_child_is_working', /working here now/.test(support), support.replace(/\s+/g, ' ').slice(0, 120));
+    await step(who, 'enrichment_archive_and_restore', async () => {
+      const row = p.getByTestId('essay-parent-card').getByTestId('essay-parent-row').first();
+      await row.getByRole('button', { name: 'Archive' }).click();
+      const shelf = p.getByTestId('essay-archived'); await shelf.waitFor({ timeout: 30000 });
+      await shelf.locator('summary').click();
+      await shelf.getByRole('button', { name: 'Restore' }).click();
+      await shelf.waitFor({ state: 'detached', timeout: 30000 });
+    });
+    const listed = JSON.parse((await apiCall(p, `/essay-studio/${enc}/drafts`)).body).drafts || [];
+    check(who, 'enrichment_archive_then_restore_keeps_the_essay', listed.length === 1 && listed[0].status === 'finished' && listed[0].word_count > 30,
+      JSON.stringify(listed.map(x => [x.status, x.word_count])));
+    const pfits = await noHorizontalScrollOn(p);
+    check(who, 'enrichment_parent_no_horizontal_scroll', pfits, pfits ? '' : await recordOverflow(p, who));
+  } catch (e) { check(who, 'journey_completed', false, e.message); await pg.screenshot({ path: path.join(OUT, `fail-${who}.png`), fullPage: true }).catch(() => {}); }
+  await ctx.close().catch(() => {});
+}
+const ENRICHMENT_CHECKS = ['enrichment_not_offered_before_ready', 'enrichment_ready_after_the_parent_ticks', 'enrichment_card_offered',
+  'enrichment_model_comes_first', 'enrichment_fable_told_back_first', 'enrichment_words_kept_across_a_reload',
+  'enrichment_note_writes_nothing_into_the_essay', 'enrichment_child_cannot_list_or_read_the_reading', 'enrichment_child_no_horizontal_scroll',
+  'enrichment_reading_shows_the_childs_revised_words', 'enrichment_accepted_reading_counts', 'enrichment_shows_where_the_child_is_working',
+  'enrichment_archive_then_restore_keeps_the_essay', 'enrichment_parent_no_horizontal_scroll'];
+
 async function essayJourneys(browsers) {
   if (!essayWriters().length) return;
   fs.writeFileSync(path.join(CTL, 'seed_essay'), String(now()));
@@ -772,6 +985,7 @@ async function essayJourneys(browsers) {
       await essayChild(slot.br, `essay_child${slot.tag}_g${w.grade}`, name, w.grade, slot.opts);
       await essayParent(slot.br, `essay_parent${slot.tag}_g${w.grade}`, name, slot.opts);
     }
+    if (i === 0 && F.enrichment) await essayEnrichment(slot.br, slot.tag, slot.opts);
   }));
 }
 
@@ -787,6 +1001,7 @@ function essayExpectedChecks() {
         out.push([`essay_parent${tag}_g${w.grade}`, c]);
     }
   });
+  if (F.enrichment && tags.length) for (const c of ENRICHMENT_CHECKS) out.push([`essay_enrichment${tags[0]}`, c]);
   return out;
 }
 

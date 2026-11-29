@@ -1209,6 +1209,18 @@ subject to your child's stage: a K-2 child gets simple, physical questions
 starts noticing structure and asking why, and a 6th-8th grader gets real
 vocabulary, historical context, and comparisons across the term's pieces.
 
+**Bede stays with your books.** Bede discusses the books on your child's list,
+any book you name in Setup (today's unit, lesson focus or curriculum), and any
+book your child tells Bede your family is reading together. If your child brings
+up some other book on their own, Bede doesn't refuse coldly or judge it: he says
+it's a good one to talk about with you and comes back to the lesson. He won't
+summarize or teach it.
+
+**Bede may quote a line to look at together**, a sentence or a few lines, never a
+page or a chapter. When the wording isn't one Bede has verified, he says he's
+quoting from memory and asks your child to find the line in their own copy and
+read it aloud, so the book's own words lead.
+
 **Composition is encouraged, never required.** At least once per session,
 Bede invites your child to spend about ten minutes on a piece of their own
 handwritten work: a written narration, a nature journal entry, math worked

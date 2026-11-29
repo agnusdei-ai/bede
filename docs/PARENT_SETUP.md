@@ -1647,6 +1647,29 @@ not generate student records, use the separate Parent Sandbox.
 See [Bede Classical Core](BEDE_CLASSICAL_CORE.md) for the narrow
 supported first-release workflow and its limits.
 
+### Keep lesson conversations to read later (optional, off by default)
+
+Bede does not keep your child's lesson conversations unless you ask it to.
+To keep them, open the child's Setup card, open **Session context
+(optional)**, and tick **Keep this child's lesson conversations for me to
+read**, then save.
+
+- **What is kept:** each lesson's conversation, your child's own words and
+  Bede's replies, one entry per subject.
+- **Who can read it:** only you, signed in as the parent. Your child cannot
+  see or delete saved conversations.
+- **Where it is kept:** on your own Bede server, encrypted with your child's
+  own key. The saved copy is not sent anywhere else.
+- **How long:** each conversation is deleted automatically 90 days after it
+  was saved.
+- **Reading and deleting:** on the **Progress** page, the **Saved lesson
+  conversations** card lists them. **Read** opens one, **Delete** removes
+  one, and **Delete saved conversations** removes all of that child's. Bede
+  asks for your password again before deleting. Deleting the child removes
+  them too.
+- **Turning it off** stops new conversations being saved. It does not delete
+  the ones already saved; delete those yourself if you want them gone.
+
 ## 5a. Consent, pausing, and reviewing your child's records
 
 Bede does not record a child's lessons until consent is on record for that

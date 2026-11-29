@@ -703,6 +703,15 @@ class SessionConfig(BaseModel):
     #: Grades 6-12 are unaffected by it.
     essay_ready_to_write: bool = False
 
+    #: Keep this child's lesson conversations for the parent's own review
+    #: (routers/transcripts.py, docs/DATA_RETENTION.md). Off by default for
+    #: every student, new and existing: nothing is saved unless a parent
+    #: turns this on. The server reads the SAVED value on every save, never
+    #: the copy a tablet sent, and a saved conversation is deleted after
+    #: routers/transcripts.RETENTION_DAYS (90) days. Turning it off stops new
+    #: saves; it does not delete what was already saved.
+    save_lesson_conversations: bool = False
+
     @field_validator("essay_rhetoric_from_grade", mode="before")
     @classmethod
     def _clean_essay_rhetoric_from_grade(cls, value):

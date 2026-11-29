@@ -155,7 +155,7 @@ below, and `services/student_deletion.py` must cascade to it.
 | 9 | `skill_activity_log` | Completed-work events | Work ledger | `[COUNSEL]` | none | until student deleted | Delete all data | Yes |
 | 10 | `adaptive_instruction_traces` | Recommendations | Parent review | `[COUNSEL]` | none | until student deleted | Delete all data | Yes |
 | 11 | `educator_assessment_evidence` | External scores | Parent records | `[COUNSEL]` | none | until student deleted | Delete all data | Yes |
-| 12 | `session_transcripts` | Session transcript | Parent review | `[COUNSEL]` | `[AI PROVIDER — see VENDOR_DATA_FLOW]` | until student deleted | Delete all data | Yes |
+| 12 | `session_transcripts` | Saved lesson conversation: the child's words and Bede's replies. Written only when the parent turned on "Keep this child's lesson conversations" (off by default; server reads the saved setting) | Parent's own review | `[COUNSEL]` | none for the saved copy (each turn already went to the AI provider, see VENDOR_DATA_FLOW) | 90 days after saving, by the periodic purge; earlier by the parent (one or all, on Progress) or on student deletion | Delete one / delete all (elevated) / Delete all data | Yes (student key, row-bound AAD) |
 | 13 | `api_usage_events` | Token counts per student | Cost | `[COUNSEL]` | none | until student deleted | Delete all data | Yes |
 | 14 | `child_device_pairings` | Tablet id, user agent, token digest (no student name) | Child sign-in control | `[COUNSEL]` | none | until parent revokes | Revocation (not student deletion; device-level) | Digest only |
 | 15 | `audit_logs` | Event, IP, user agent | Security | `[COUNSEL]` | none | `[OPEN — C-18]` | Not deleted by student deletion | Yes |

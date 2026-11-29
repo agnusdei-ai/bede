@@ -46,7 +46,7 @@ years and nothing here assumes otherwise.
 | `skill_activity_log` | Encrypted events describing completed academic work, including the support needed; never child answers |
 | `adaptive_instruction_traces` | Encrypted, deduplicated teaching-method recommendations and references to source work events, for parent review; not proof that the model delivered the method or caused learning |
 | `educator_assessment_evidence` | Educator-entered external assessment scores and classical work observations, with provenance; scores do not feed Bede's diagnostic mastery model |
-| `session_transcripts` | The full encrypted session transcript, for parent review |
+| `session_transcripts` | Saved lesson conversations (the child's words and Bede's replies), for the parent's own review. **Written only for a child whose parent turned on "Keep this child's lesson conversations"** (off by default), and **deleted 90 days after each was saved**, the one exception to "retained until you delete the student". See "Saved lesson conversations" below |
 | `api_usage_events` | Per-call token counts (student-scoped rows only — see below) |
 | `child_pins` | Only for a child you gave their own PIN: a one-way PBKDF2 hash and salt of that PIN (never the PIN itself), a session nonce, and the failed-attempt count and lock time. Also removed the moment you tap **Remove PIN**; withheld from the parent export as a sign-in credential (see `core/child_pin.py`) |
 
@@ -133,6 +133,46 @@ at sign-out (including one forced by an expired session), and when the tab
 closes. A draft more than six hours old, or stamped with an impossible time, is
 discarded rather than restored. Only one draft is kept in a tab at a time, and
 another tab or device never sees it.
+
+## Saved lesson conversations (`session_transcripts`)
+
+Off by default for every child. Nothing is written to this table unless a
+parent ticks **Keep this child's lesson conversations for me to read** in
+that child's Setup card (`SessionConfig.save_lesson_conversations`). Until
+then the conversation exists only in the tablet's memory and in the request
+to the AI provider for each turn, as before.
+
+- **What is kept:** what the child and Bede said in each lesson, one row per
+  subject (saved when the child moves to the next subject, and when they
+  sign out or end the session). Not the opener sentinel, system notes, or
+  half-streamed replies. Credential-shaped text is redacted before saving.
+- **Enforced on the server, from the saved plan.** `POST /transcripts/{student}`
+  reads the parent's SAVED setting on every save, never the tablet's copy,
+  and refuses with `403 lesson_saving_off` otherwise; no saved plan, or one
+  that cannot be read, counts as off. The consent check runs first and is
+  unchanged (`routers/transcripts.py`).
+- **Encryption:** under the child's own key (`core/student_keys.py`), so
+  deleting the child crypto-shreds every saved conversation, backups
+  included. New rows are also bound to their own row (student plus the
+  row's saved-at time to the microsecond), so two of one child's saved
+  conversations cannot be swapped undetected. Rows saved before this change
+  used the student-only binding and stay readable.
+- **Who can read it:** the parent only (`require_parent` to list and read).
+  A child's session may only save, and only when the saved setting is on.
+- **Retention:** each saved conversation is deleted **90 days** after it
+  was saved (`routers/transcripts.py`'s `RETENTION_DAYS`) by the same
+  periodic purge in `main.py` that runs the demo's retention sweep.
+- **Turning it off** stops new saves and deletes nothing. The parent
+  deletes one conversation, or all of a child's, on the Progress page
+  (`DELETE /transcripts/{student}/{id}`, `DELETE /transcripts/{student}`,
+  both needing a current elevation like every other permanent deletion, and
+  audited as `transcript.deleted` with a count, never the content).
+  Deleting the student removes them too, and the parent export includes
+  them (`services/student_export.py`).
+- **The demo saves nothing.** It has no copy of the saving code.
+
+These 90 days, the off default, and "turning it off keeps what was saved"
+are defaults the owner can change.
 
 ## The public demo's data
 

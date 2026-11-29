@@ -194,6 +194,9 @@ interface StudentForm {
   essay_ready_to_write: boolean
   // K-2 only: which practice rounds Bede may offer (decision 40(a)).
   practice_offers: PracticeOffers
+  // Keep this child's lesson conversations for the parent's review. Off
+  // unless the parent ticks it; the server reads the saved value.
+  save_lesson_conversations: boolean
   voice_required: boolean
   appearance_locked: boolean
   session_cap_minutes: number
@@ -244,6 +247,7 @@ const blankStudent = (): StudentForm => ({
   recitation_passage: '',
   essay_ready_to_write: false,
   practice_offers: DEFAULT_PRACTICE_OFFERS,
+  save_lesson_conversations: false,
   voice_required: true,
   appearance_locked: false,
   // Derived from DEFAULT_SUBJECTS, not a literal — a new student's session
@@ -298,6 +302,7 @@ const formFromConfig = (c: SessionConfig): StudentForm => {
     essay_rhetoric_from_grade: cleanEssayRhetoricGrade(c.essay_rhetoric_from_grade),
     essay_ready_to_write: c.essay_ready_to_write === true,
     practice_offers: c.practice_offers ?? DEFAULT_PRACTICE_OFFERS,
+    save_lesson_conversations: c.save_lesson_conversations === true,
     voice_required: c.voice_required ?? true,
     appearance_locked: c.appearance_locked ?? false,
     session_cap_minutes: c.session_cap_minutes ?? 120,
@@ -454,6 +459,7 @@ export default function ParentSetup() {
       ...(isEssayStudioGrade(s.grade) ? { essay_rhetoric_from_grade: s.essay_rhetoric_from_grade } : {}),
       ...(isEssayGrammarGrade(s.grade) && s.essay_ready_to_write ? { essay_ready_to_write: true } : {}),
       practice_offers: s.practice_offers,
+      save_lesson_conversations: s.save_lesson_conversations,
       voice_required: s.voice_required,
       appearance_locked: s.appearance_locked,
       companion_mode: s.companion_mode,
@@ -1638,6 +1644,20 @@ function StudentCard({
                     ))}
                   </select>
                   <span className="block text-xs text-gray-500 mt-1">{t('parentSetup.sprintLengthHint')}</span>
+                </label>
+
+                <label className="flex items-start gap-2 mt-3 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={student.save_lesson_conversations}
+                    onChange={(e) => onUpdate({ save_lesson_conversations: e.target.checked })}
+                    className="mt-0.5"
+                    data-testid="save-lesson-conversations"
+                  />
+                  <span className="text-sm text-gray-700">
+                    {t('parentSetup.saveLessonConversations')}
+                    <span className="block text-xs text-gray-500 mt-1">{t('parentSetup.saveLessonConversationsHint')}</span>
+                  </span>
                 </label>
 
                 {isEssayStudioGrade(student.grade) && (

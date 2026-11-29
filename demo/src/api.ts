@@ -419,6 +419,12 @@ export const COMPANION_MODES: ReadonlyArray<{
   },
 ]
 
+/** Mirrors models/schemas.py's FAITH_TRADITIONS: the church-tradition
+ *  dropdown's stored values. "Prefer not to say" is the empty value. */
+export const FAITH_TRADITIONS = [
+  'Catholic', 'Orthodox', 'Protestant', 'Non-denominational Christian',
+] as const
+
 /** Mirrors models/schemas.py's BIBLE_TRANSLATIONS, both traditions. */
 export const BIBLE_TRANSLATIONS = [
   'KJV', 'NKJV', 'ESV', 'NIV', 'NASB', 'NLT', 'CSB',

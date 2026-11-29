@@ -729,12 +729,14 @@ break every hour for every child, but it will not tell you that your
    Once you enable Scripture & Bible Study or Saints & Catechism, a
    **Church Tradition** field appears under that student's "session context"
    panel (the same collapsible section as Current Unit and Faith/Virtue
-   Focus): an optional short label like "Baptist," "Catholic," or
-   "Non-denominational." It doesn't change which subjects are taught; it
+   Focus): a dropdown with Catholic, Orthodox, Protestant, and
+   Non-denominational Christian, or "Prefer not to say". If you typed a
+   tradition there before the dropdown existed (say, "Baptist"), it is kept
+   and shown as its own choice. It doesn't change which subjects are taught; it
    just helps Bede avoid assuming devotional practices or doctrine outside
    your own tradition (e.g. not assuming Marian devotion or a specific
    catechism's structure for a family that hasn't enabled Saints &
-   Catechism). Leave it blank and Bede simply won't assume any particular
+   Catechism). Choose "Prefer not to say" and Bede simply won't assume any particular
    tradition beyond what your subject choices already signal.
 
    One boundary on that field: Bede teaches Scripture, saints, and faith

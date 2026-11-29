@@ -59,6 +59,7 @@ import K2MathPractice from './K2MathPractice'
 import K2PhonicsPractice from './K2PhonicsPractice'
 import MapPractice from './MapPractice'
 import { demoMapTransport, demoMathTransport, demoPhonicsTransport } from './api'
+import FaithTraditionSelect from './FaithTraditionSelect'
 
 interface DisplayMessage {
   id: string
@@ -448,7 +449,7 @@ export function CodeScreen({ onLoggedIn }: {
             default ("Guest", grade 4) instead of a personalized one. */}
         <div className="space-y-3 mb-5">
           <div>
-            <label htmlFor="student-name" className="block text-xs font-semibold text-sage-700 uppercase tracking-wide mb-1">
+            <label htmlFor="student-name" className="block text-sm font-semibold text-sage-700 mb-1">
               {t('codeScreen.learnerName')} <span className="font-normal normal-case text-gray-400">{t('codeScreen.optional')}</span>
             </label>
             <input
@@ -462,7 +463,7 @@ export function CodeScreen({ onLoggedIn }: {
             />
           </div>
           <div>
-            <label htmlFor="student-grade" className="block text-xs font-semibold text-sage-700 uppercase tracking-wide mb-1">
+            <label htmlFor="student-grade" className="block text-sm font-semibold text-sage-700 mb-1">
               {t('codeScreen.grade')} <span className="font-normal normal-case text-gray-400">{t('codeScreen.optional')}</span>
             </label>
             <select
@@ -481,13 +482,6 @@ export function CodeScreen({ onLoggedIn }: {
               {t('codeScreen.gradeHelp')}
             </p>
           </div>
-          {/* The two rarer optional fields fold away (owner direction
-              2026-11-29: a simpler first screen); name and grade stay open. */}
-          <details className="group rounded-lg border border-sage-200 bg-white/60 px-3 py-2">
-            <summary className="cursor-pointer select-none text-xs font-semibold uppercase tracking-wide text-sage-700">
-              {t('codeScreen.moreAboutLearner')}
-            </summary>
-            <div className="mt-3 space-y-3">
           {/* Optional — the "outside the built-in curriculum" note behind
               the Continuing Mastery card (ChatScreen below): a book or unit
               the family is already covering at home, so Bede can anchor its
@@ -496,7 +490,7 @@ export function CodeScreen({ onLoggedIn }: {
               SessionConfig.current_unit (see routers/tutor.py's
               _demo_session_config), exactly like a real parent's own field. */}
           <div>
-            <label htmlFor="student-unit" className="block text-xs font-semibold text-sage-700 uppercase tracking-wide mb-1">
+            <label htmlFor="student-unit" className="block text-sm font-semibold text-sage-700 mb-1">
               {t('codeScreen.currentUnit')} <span className="font-normal normal-case text-gray-400">{t('codeScreen.optional')}</span>
             </label>
             <input
@@ -516,18 +510,15 @@ export function CodeScreen({ onLoggedIn }: {
               a real family, who simply enables whichever module fits their
               own church) — see DemoCodeRequest.faith_tradition. */}
           <div>
-            <label htmlFor="student-faith-tradition" className="block text-xs font-semibold text-sage-700 uppercase tracking-wide mb-1">
+            <label htmlFor="student-faith-tradition" className="block text-sm font-semibold text-sage-700 mb-1">
               {t('codeScreen.faithTradition')} <span className="font-normal normal-case text-gray-400">{t('codeScreen.optional')}</span>
             </label>
-            <input
+            <FaithTraditionSelect
               id="student-faith-tradition"
-              type="text"
               value={faithTradition}
-              onChange={(e) => setFaithTradition(e.target.value)}
-              maxLength={60}
-              placeholder={t('codeScreen.faithTraditionPlaceholder')}
-              aria-describedby="student-faith-tradition-help"
-              className="w-full text-sm border border-navy-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-navy-400"
+              onChange={setFaithTradition}
+              describedBy="student-faith-tradition-help"
+              className="w-full text-sm border border-navy-200 rounded-lg bg-white px-3 py-2 focus:outline-none focus:ring-2 focus:ring-navy-400"
             />
             {/* Stated at the field itself, not only on the consent screen
                 before it. This is the one intake field touching religious
@@ -538,8 +529,6 @@ export function CodeScreen({ onLoggedIn }: {
               {t('codeScreen.faithTraditionHelp')}
             </p>
           </div>
-            </div>
-          </details>
         </div>
 
         <div className="flex items-start gap-2.5 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2.5 mb-5 text-xs text-amber-800">

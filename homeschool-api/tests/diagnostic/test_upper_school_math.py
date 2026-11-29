@@ -284,7 +284,7 @@ def test_the_static_guidance_names_math_as_the_only_area():
     from services import ai_service
 
     static = ai_service._build_static_prompt(_config())
-    assert "Mathematics is the only area with a high-school skill registry" in static
+    assert "Record diagnostic evidence for these grades in mathematics lessons only." in static
     assert "Do not call any other diagnostic evidence tool" in static
 
 

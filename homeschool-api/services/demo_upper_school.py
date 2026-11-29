@@ -41,7 +41,8 @@ def upper_school_guidance(config: SessionConfig) -> str:
         return ""
     scope = (
         "When an adult-selected Bede full-year lesson is supplied below, teach from it. "
-        if getattr(config, "upper_curriculum", None) else ""
+        if getattr(config, "upper_curriculum", None) else
+        "Teach from the grade focus below and from the learner's own unit, if supplied. "
     )
     return (
         f"INTERACTIVE GRADE {grade} — upper-school Socratic practice.\n"

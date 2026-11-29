@@ -31,6 +31,8 @@ FORBIDDEN_PHRASES = (
     "sample practice directions",
     "full-year courses",
     "cursos completos",
+    "only area with a high-school",
+    "install yet",
 )
 
 LOCALE_FILES = [
@@ -43,6 +45,7 @@ PROMPT_MODULES = [
     ROOT / "homeschool-api/services/demo_upper_school.py",
     ROOT / "homeschool-api/services/upper_curriculum_service.py",
     ROOT / "homeschool-api/services/grade8_curriculum_service.py",
+    ROOT / "homeschool-api/services/ai_service.py",
 ]
 
 _BLOCK_COMMENT = re.compile(r"/\*.*?\*/", re.S)
@@ -105,3 +108,82 @@ def test_the_frontend_sources_are_in_the_ci_change_filter():
     alternatives = pattern.split("'^(", 1)[1].rsplit(")'", 1)[0].split("|")
     for needed in ("demo/src/", "homeschool-tutor/src/"):
         assert needed in alternatives, f"{needed} missing from test.yml's change filter"
+
+
+# Release-status wording carried in the pinned lesson data's source records.
+# The data keeps it (its digests must not move); the model must never see it.
+SOURCE_STATUS_PHRASES = ("separate AI review", "instructional draft", "not field evidence")
+
+
+def _lesson_block(text: str, tag: str) -> str:
+    start = text.index(f"<{tag}>")
+    return text[start:text.index(f"</{tag}>", start)]
+
+
+def _status_hits(block: str) -> list[str]:
+    # The instructions before the lesson JSON are Bede's own words and get the
+    # full phrase list; the lesson itself is teaching content (a history
+    # source can rightly be "not a complete account" of something), so it is
+    # held to the release-status wording only.
+    split = block.index("\n{")
+    prose, lesson = block[:split].lower(), block[split:].lower()
+    return ([p for p in FORBIDDEN_PHRASES if p.lower() in prose]
+            + [p for p in SOURCE_STATUS_PHRASES if p.lower() in lesson])
+
+
+def test_the_raw_release_data_does_carry_the_status_wording():
+    # Keeps the model-facing scans below from passing vacuously.
+    from services import grade8_curriculum_service as g8
+    from services import upper_curriculum_service as upper
+
+    raw = str(upper.week_lessons("9", 1)) + str(g8.week_plan(1, "foundations")[1])
+    assert all(p in raw for p in SOURCE_STATUS_PHRASES)
+
+
+@pytest.mark.parametrize("grade,week", [("9", 1), ("10", 18), ("11", 27), ("12", 36)])
+def test_the_upper_lesson_the_model_reads_has_no_status_wording(grade, week, monkeypatch):
+    from core.config import settings
+    from models.schemas import SessionConfig, Subject
+    from services import upper_curriculum_service as upper
+
+    monkeypatch.setattr(settings, "bede_upper_curriculum_enabled", True)
+    subjects = sorted({x["subject"] for x in upper.week_lessons(grade, week)})
+    assert subjects
+    for name in subjects:
+        subject = Subject(name)
+        cfg = SessionConfig(student_name="Example learner", grade=grade, grade_stage="6-8",
+                            subjects=[subject], upper_curriculum={"week": week})
+        block = _lesson_block(upper.context(cfg, subject), "reviewed_upper_school_lesson")
+        assert '"sources"' in block
+        assert _status_hits(block) == []
+
+
+@pytest.mark.parametrize("week", [1, 18, 36])
+@pytest.mark.parametrize("pathway", ["foundations", "algebra"])
+def test_the_grade8_lesson_the_model_reads_has_no_status_wording(week, pathway, monkeypatch):
+    from core.config import settings
+    from models.schemas import SessionConfig, Subject
+    from services import grade8_curriculum_service as g8
+
+    monkeypatch.setattr(settings, "bede_grade8_curriculum_enabled", True)
+    _, lessons = g8.week_plan(week, pathway)
+    for name in sorted({g8.STRAND_SUBJECT[x["strand"]] for x in lessons}):
+        subject = Subject(name)
+        cfg = SessionConfig(student_name="Example learner", grade="8", grade_stage="6-8",
+                            subjects=[subject], grade8_curriculum={"week": week, "pathway": pathway})
+        block = _lesson_block(g8.context(cfg, subject), "accepted_grade8_lesson")
+        assert '"sources"' in block
+        assert _status_hits(block) == []
+
+
+def test_third_party_sources_reach_the_model_unchanged():
+    from services.curriculum_delivery import model_facing_lesson
+
+    lesson = {"id": "x", "sources": [
+        {"url": "bede-original:x", "creator_editor_translator": "Bede; draft", "edition": "draft 1"},
+        {"url": "https://example.org/book", "creator_editor_translator": "A. Author", "edition": "1891"},
+    ]}
+    out = model_facing_lesson(lesson)
+    assert out["sources"][0]["creator_editor_translator"] == "Bede"
+    assert out["sources"][1] == lesson["sources"][1]
+    assert lesson["sources"][0]["edition"] == "draft 1", "the release data itself is never mutated"

@@ -125,7 +125,7 @@ describe('QuizBuilder', () => {
     render(<QuizBuilder token="t" studentName="Ava" />)
     fireEvent.click(screen.getByRole('button', { name: 'Start' }))
     fireEvent.change(await screen.findByLabelText('What to cover'), { target: { value: 'plants' } })
-    expect(screen.getByText(/Photos can't be read on this install yet/)).toBeTruthy()
+    expect(screen.getByText(/Photo reading is off on this installation/)).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Draft quiz' })).toHaveProperty('disabled', true)
     fireEvent.click(screen.getByRole('checkbox'))
     fireEvent.click(screen.getByRole('button', { name: 'Draft quiz' }))

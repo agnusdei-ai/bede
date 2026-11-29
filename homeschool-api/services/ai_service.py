@@ -2516,8 +2516,8 @@ def _diagnostic_guidance(config: SessionConfig) -> str:
         # only with a probe id the subject context actually lists (the
         # public demo lists none for these grades).
         return (
-            "\n<diagnostic_guidance>Mathematics is the only area with a high-school skill "
-            f"registry. In a mathematics lesson, when an exchange genuinely reveals how well "
+            "\n<diagnostic_guidance>Record diagnostic evidence for these grades in mathematics "
+            f"lessons only. In a mathematics lesson, when an exchange genuinely reveals how well "
             f"{config.display_name} grasps a listed high-school skill, call `record_skill_evidence` "
             "silently with a probe_id copied exactly from the math skill diagnostic block in the "
             "subject context; if no such block is present, record nothing. Never turn the lesson "
@@ -3793,7 +3793,7 @@ async def _build_subject_prompt(
     unit_note = f"\nCurrent unit of study: {unit_raw}" if unit_raw else ""
     if config.grade.strip() in DEMO_UPPER_GRADES:
         # The adult-selected reviewed Grades 9-12 lesson is the only curriculum
-        # source on this path; without it the guidance stays sample practice.
+        # source on this path; without it Bede teaches from the grade focus.
         upper_lesson = ""
         if config.upper_curriculum:
             from services.upper_curriculum_service import context as upper_context

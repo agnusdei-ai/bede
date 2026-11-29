@@ -76,18 +76,23 @@ export default function EssayStudioEntry({
   }, [open, token, studentName, writing, subject, refreshKey])
 
   return (
-    <div className="relative order-last basis-full sm:order-none sm:basis-auto" data-testid="essay-entry">
+    <div className="relative shrink-0" data-testid="essay-entry">
       <button
         type="button" aria-expanded={open} aria-controls={panelId} disabled={disabled}
-        onClick={() => setOpen((o) => !o)}
-        className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-navy-300 bg-white px-3 py-2 text-sm font-medium text-navy-700 hover:bg-navy-50 disabled:opacity-50 sm:w-auto"
+        onClick={() => setOpen((o) => !o)} aria-label={t('essayStudio.title')} title={t('essayStudio.title')}
+        className="inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-lg border border-navy-300 bg-white px-2.5 py-2 text-sm font-medium text-navy-700 hover:bg-navy-50 disabled:opacity-50"
       >
-        <PenLine size={16} aria-hidden="true" /> <span>{t('essayStudio.title')}</span>
+        {/* One header row, kept short: the full name from tablet width, a
+            shorter word on a phone, where the row is tightest (a wrapping
+            header left 64px for the conversation at 200% text). */}
+        <PenLine size={16} aria-hidden="true" />
+        <span className="sm:hidden" aria-hidden="true">{t('essayStudio.shortTitle')}</span>
+        <span className="hidden sm:inline" aria-hidden="true">{t('essayStudio.title')}</span>
       </button>
       {open && (
         <div
           id={panelId} data-testid="essay-entry-panel" role="region" aria-label={t('essayStudio.title')}
-          className="absolute left-0 right-0 top-full z-40 mt-2 rounded-xl border border-sage-200 bg-parchment-50 p-4 shadow-lg sm:left-0 sm:right-auto sm:w-96"
+          className="fixed inset-x-2 z-40 mt-2 rounded-xl border border-sage-200 bg-parchment-50 p-4 shadow-lg sm:absolute sm:inset-x-auto sm:left-0 sm:top-full sm:w-96"
         >
           <div className="flex items-start justify-between gap-2">
             <p className="text-sm text-gray-700">{t('essayStudio.promise')}</p>

@@ -13,6 +13,16 @@ import { saveLessonConversation } from '../services/api'
 import { logDebug } from './debugBus'
 import { savingEnabled, segmentMessages } from '../utils/lessonSaving'
 
+// The open lesson's save, for the one sign-out that happens above the lesson
+// screen: AppShell's 30-minute idle sign-out (owner direction 2026-11-29: it
+// saves too). logout() clears the messages, so AppShell calls this first.
+let activeFlush: (() => void) | null = null
+
+/** Saves whatever the open lesson has not saved yet. No lesson open: nothing. */
+export function flushActiveLesson(): void {
+  activeFlush?.()
+}
+
 export function useLessonSaving(): (subjects: string[]) => void {
   const savedUpTo = useRef(0)
   const segmentStartedAt = useRef(Date.now())
@@ -30,6 +40,12 @@ export function useLessonSaving(): (subjects: string[]) => void {
       token, sessionConfig.student_name, subjects, (Date.now() - startedAt) / 60000, messages,
     ).then((ok) => { if (!ok) logDebug('[lesson-saving] save not accepted (saving off, or offline)') })
   }, [])
+
+  useEffect(() => {
+    const own = () => flush([useSessionStore.getState().currentSubject])
+    activeFlush = own
+    return () => { if (activeFlush === own) activeFlush = null }
+  }, [flush])
 
   const completedCount = useSessionStore((s) => s.subjectsCompleted.length)
   const previousCount = useRef(completedCount)

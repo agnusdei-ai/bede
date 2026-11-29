@@ -773,6 +773,8 @@ async function essayParent(br, who, name, ctxOpts) {
 //   4. the parent accepts Bede's reading, sees it in the Decided record, in
 //      the writing record (evidence_count) and in where the child is
 //      working, then archives the essay and restores it.
+// Each student's collapsed Setup panel holding the Essay Studio settings.
+const CONTEXT_TOGGLE = /Session context \(optional\)/;
 const STORY_FIRST = 'A small fox lived at the edge of the wood. Every morning she watched the farmer carry water past her den.';
 const STORY_MORE = '\n\nOne dry summer the well ran low, and the fox showed the farmer a spring under the rocks.';
 const STORY_REVISION = ' The farmer shared his bread with her after that.';
@@ -820,7 +822,11 @@ async function essayEnrichment(br, tag, ctxOpts) {
     await step(who, 'enrichment_parent_marks_ready', async () => {
       await parentLogin(pg);
       await parentSaveSetup(pg, who, async () => {
+        // The checkbox sits in each student's collapsed "session context"
+        // panel: open them one at a time until this writer's appears.
         const ready = pg.getByRole('checkbox', { name: `${name} is ready to write in Essay Studio` });
+        const toggles = pg.getByRole('button', { name: CONTEXT_TOGGLE });
+        for (let i = 0, n = await toggles.count(); i < n && !(await ready.count()); i++) await toggles.nth(i).click();
         await ready.scrollIntoViewIfNeeded(); await ready.check();
       });
     });

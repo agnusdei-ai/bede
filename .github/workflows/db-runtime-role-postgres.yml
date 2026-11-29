@@ -1,0 +1,67 @@
+name: Database runtime role (PostgreSQL)
+# The API connects as bede_app, which cannot change the schema; only the
+# migrator (homeschool-api/core/db_migrate.py) does. These tests need a real
+# PostgreSQL superuser to create databases and roles, so they run here rather
+# than in test.yml's api-tests, where they skip.
+on:
+  pull_request:
+    paths:
+      - 'homeschool-api/core/db_migrate.py'
+      - 'homeschool-api/core/database.py'
+      - 'homeschool-api/core/config.py'
+      - 'homeschool-api/core/pilot_assessment_models.py'
+      - 'homeschool-api/core/pilot_journey_models.py'
+      - 'homeschool-api/main.py'
+      - 'homeschool-api/tests/test_db_runtime_role.py'
+      - 'docker-compose.yml'
+      - 'Makefile'
+      - 'setup.sh'
+      - 'scripts/db_runtime_role_env.sh'
+      - 'scripts/setup_wizard/wizard.py'
+      - '.github/workflows/db-runtime-role-postgres.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'homeschool-api/core/db_migrate.py'
+      - 'homeschool-api/core/database.py'
+      - 'homeschool-api/tests/test_db_runtime_role.py'
+      - 'docker-compose.yml'
+      - '.github/workflows/db-runtime-role-postgres.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  runtime-role:
+    name: Runtime role on real PostgreSQL
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: sample-runtime-role-admin
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 15
+    env:
+      BEDE_REQUIRE_PG: '1'
+      BEDE_ROLE_PG_ADMIN_URL: postgresql+asyncpg://postgres:sample-runtime-role-admin@127.0.0.1:5432/postgres
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7
+        with:
+          python-version: '3.12'
+      - name: Install hash-locked backend
+        working-directory: homeschool-api
+        run: pip install --require-hashes -r requirements-dev.lock.txt
+      - name: Run the runtime-role tests (BEDE_REQUIRE_PG=1, so none may skip)
+        working-directory: homeschool-api
+        run: python -m pytest -v -rs tests/test_db_runtime_role.py

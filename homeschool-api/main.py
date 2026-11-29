@@ -503,7 +503,8 @@ async def lifespan(app: FastAPI):
     try:
         constitution.get_constitution()
         log.info("Constitution verified ✓")
-        await create_tables()
+        if not await create_tables():
+            log.info("Schema owned by the migrator; no DDL at startup ✓")
         async with AsyncSessionLocal() as db:
             await initialize_encryption(settings.master_secret, db)
         log.info("Encryption initialised ✓")

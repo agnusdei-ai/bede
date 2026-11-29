@@ -152,6 +152,10 @@ that's the only honest place to start the next question from.
 - [docs/PARENT_SETUP.md](PARENT_SETUP.md) — the companion-mode picker,
   `current_unit`/`lesson_focus` notes, and everything else that shapes what
   Bede actually asks.
+- [docs/SOCRATIC_AUDIT.md](SOCRATIC_AUDIT.md) — how the owner checks, over
+  saved conversations, that Bede really does ask rather than tell and backs
+  off to a hint after a round or two. It counts Bede's replies, never your
+  child.
 - [docs/CONSTITUTION.md](CONSTITUTION.md) — the full philosophical and
   theological foundation this method rests on, if you want the whole
   picture, not just the practical summary above.

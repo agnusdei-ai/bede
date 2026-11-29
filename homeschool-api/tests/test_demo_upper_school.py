@@ -1,4 +1,7 @@
-"""Exact-grade demo sessions; no high-school curriculum or diagnostic promotion."""
+"""Exact-grade demo sessions; no high-school curriculum or demo diagnostic promotion.
+
+Real (non-demo) 9-12 sessions measure mathematics against the 9-12 skill
+band as of 2026-11-29; see tests/diagnostic/test_upper_school_math.py."""
 import pytest
 from fastapi import HTTPException
 from starlette.requests import Request
@@ -44,7 +47,12 @@ async def test_exact_grade_reaches_actual_tutor_prompts_without_k8_catalog(grade
     assert GRADE_FOCI[grade] in static
     assert "Rhetoric Stage (grades 6-8)" not in static
     assert "Grades 6-7 (Rhetoric stage" not in static
-    assert "Do not call diagnostic evidence tools" in static
+    # Changed 2026-11-29: mathematics now has a 9-12 band, so the static
+    # guidance names it as the only area with evidence to record, and only
+    # with a probe id the subject context lists. The demo lists none.
+    assert "Mathematics is the only area with a high-school skill registry" in static
+    assert "if no such block is present, record nothing" in static
+    assert "Do not call any other diagnostic evidence tool" in static
     if locale == "es":
         assert "Spanish" in static
     for subject in (Subject.mathematics, Subject.living_books, Subject.science, Subject.history):

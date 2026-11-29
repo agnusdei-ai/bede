@@ -1,9 +1,10 @@
 /**
- * Grades 9-12 are tutored, but the math skill map and the reading engine are
- * K-8 instruments (they decline for upper grades on the server). The
- * parent's Progress page says so once and leaves those two rows out, rather
- * than showing rows that can never fill, and does not even ask the server
- * for them. Writing and the other areas are untouched.
+ * Grades 9-12 are tutored. Mathematics has a 9-12 skill band (owner ruling
+ * 2026-11-29), so its row is asked for and shown as for any grade. The
+ * reading engine is still a K-8 instrument (it declines for upper grades on
+ * the server), so the parent's Progress page says so once and leaves that
+ * row out, and does not even ask the server for it. Writing and the other
+ * areas are untouched.
  */
 import { act, cleanup, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -56,10 +57,12 @@ async function show(students: SessionConfig[]) {
 const areasAsked = () => fetchSummary.mock.calls.map((c) => c[2])
 
 describe('Progress for grades 9-12', () => {
-  it('explains the K-8 instruments and does not ask the server for them', async () => {
+  it('asks for math, explains the K-8 reading engine and does not ask for reading', async () => {
     await show([student('Wren', '10', '6-8')])
     expect(screen.getByTestId('upper-school-note').textContent).toContain('Wren')
-    expect(areasAsked()).not.toContain('mathematics')
+    // Changed 2026-11-29: mathematics is measured for grades 9-12 now.
+    expect(areasAsked()).toContain('mathematics')
+    expect(screen.getByText(en.mastery.areaMathematics)).toBeTruthy()
     expect(areasAsked()).not.toContain('literacy')
     expect(areasAsked()).toContain('composition')
   })
@@ -74,5 +77,9 @@ describe('Progress for grades 9-12', () => {
   it('has the note in both languages', () => {
     expect(en.progress.upperSchoolNote).toMatch(/grades 9–12/)
     expect(es.progress.upperSchoolNote).toMatch(/grados 9–12/)
+    // The note no longer says math is a K-8 instrument.
+    expect(en.progress.upperSchoolNote).not.toMatch(/math skill map and the reading engine/)
+    expect(en.progress.upperSchoolNote).toMatch(/high-school skill map/)
+    expect(es.progress.upperSchoolNote).toMatch(/preparatoria/)
   })
 })

@@ -55,7 +55,7 @@ async def _require_diagnostic_quota(request: Request, auth: dict = Depends(requi
     if grade in DEMO_UPPER_GRADES:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="Upper-school tutoring is available; a Grades 9-12 mastery diagnostic is not yet supported.",
+            detail="Upper-school tutoring is available; the Grades 9-12 mastery diagnostic is not yet supported in the demo.",
         )
     if not await has_quota(ip, code):
         raise HTTPException(

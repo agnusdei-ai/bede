@@ -661,10 +661,11 @@ export default function Progress() {
   // never overlap. Skip the fetch for a K-2 student rather than showing a
   // card that can never have data — same reasoning as phonics above.
   const activeStudentIsBeyondFoundations = !activeStudentIsFoundations
-  // Grades 9-12 are tutored, but the math skill map and the reading engine
-  // are K-8 instruments and decline for upper grades. Say so once, plainly,
-  // and leave those two rows out rather than showing rows that can never
-  // fill. Work notes, coverage, writing and the rest still record.
+  // Grades 9-12: the math skill map has a 9-12 band (owner ruling
+  // 2026-11-29), so the Mathematics row shows as for any other grade. The
+  // reading engine is still a K-8 instrument and declines for upper grades,
+  // so that row is left out with one plain sentence rather than shown
+  // permanently empty. Work notes, coverage, writing and the rest record.
   const activeStudentIsUpperSchool = isUpperSchoolGrade(
     podStudents.find((s) => s.student_name === activeStudent)?.grade ?? '')
   // The Sound Time note is for a K-2 child whose practice is not switched
@@ -681,13 +682,13 @@ export default function Progress() {
   // never have data for this student is left out entirely rather than shown
   // permanently empty.
   const masteryAreas: MasteryArea[] = [
-    ...(activeStudentIsUpperSchool ? [] : [{
+    {
       key: 'mathematics',
       label: t('mastery.areaMathematics'),
       summary: masterySummary,
       noDataText: t('progress.noMathMasteryData', { name: activeStudent }),
       calibrationText: t('progress.mathMasteryCalibration', { name: activeStudent, count: masterySummary?.evidence_count ?? 0 }),
-    }]),
+    },
     ...(activeStudentIsFoundations ? [{
       key: 'phonics',
       label: t('mastery.areaPhonics'),
@@ -755,9 +756,7 @@ export default function Progress() {
       fetchNarrationAssessments(token, activeStudent),
       fetchLearnerProfile(token, activeStudent),
       fetchLearnerBehaviorCheck(token, activeStudent),
-      activeStudentIsUpperSchool
-        ? Promise.resolve(null)
-        : fetchMasteryProfileSummary(token, activeStudent, 'mathematics'),
+      fetchMasteryProfileSummary(token, activeStudent, 'mathematics'),
       fetchMasteryProfileSummary(token, activeStudent, 'composition'),
       activeStudentIsFoundations
         ? fetchMasteryProfileSummary(token, activeStudent, 'phonics')

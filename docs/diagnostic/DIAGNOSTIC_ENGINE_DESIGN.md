@@ -1,7 +1,7 @@
 # Bede Diagnostic Engine — Design Document
 
 **Status:** Design only. No implementation code lands with this document.
-**Scope of first build:** K–8 Mathematics.
+**Scope of first build:** K–8 Mathematics (extended to grades 9-12 on 2026-11-29; see "Upper-school scope" below).
 **Author's note on citations:** Every file path, function, class, and signature below was read from the actual `bede` source at design time. Anything asserted but *not* directly verified in source is marked **[to verify]**.
 
 ---
@@ -54,7 +54,7 @@ Domain              (e.g. "Number & Operations")
        └─ Sub-skill (atomic attribute, appears in Q-matrix, has mastery prob)
 ```
 
-Each sub-skill node carries: `id`, `domain`, `skill`, `label`, `grade_band` (`K-2` | `3-5` | `6-8`, mirroring `GradeStage` in `models/schemas.py`), and `prerequisites: list[skill_id]` (the surmise relation — "mastering X is presumed before Y").
+Each sub-skill node carries: `id`, `domain`, `skill`, `label`, `grade_band` (`K-2` | `3-5` | `6-8`, mirroring `GradeStage` in `models/schemas.py`, plus `9-12`, which has no `GradeStage` of its own and is reached through `skill_map.band_for_grade`), and `prerequisites: list[skill_id]` (the surmise relation — "mastering X is presumed before Y").
 
 > **Grade-band note (verified):** `models/schemas.py::GradeStage` = `foundations="K-2"`, `core_mastery="3-5"`, `independent="6-8"`. The frontend `utils/gradeTimer.ts` separately uses `grade<=3` as "younger" for *timer* purposes only. The skill map uses the **GradeStage** K-2 / 3-5 / 6-8 banding, not the timer's K-3 split, to stay consistent with `grade_to_stage()`. **[design choice — flagged so the user can override]**
 
@@ -760,7 +760,7 @@ import MasteryDashboard from './pages/MasteryDashboard'
 | File | Purpose |
 |------|---------|
 | `homeschool-api/services/diagnostic/__init__.py` | Façade: `process_evidence`, `get_next_probe_hint` |
-| `homeschool-api/services/diagnostic/skill_map.py` | K-8 math DAG data + lookups |
+| `homeschool-api/services/diagnostic/skill_map.py` | K-12 math DAG data + lookups |
 | `homeschool-api/services/diagnostic/qmatrix.py` | Probe archetypes, Q-rows, `EvidenceObservation` |
 | `homeschool-api/services/diagnostic/irt.py` | 1PL/2PL/3PL, Fisher info, theta estimation |
 | `homeschool-api/services/diagnostic/cdm.py` | DINA/DINO/G-DINA posteriors |
@@ -1216,3 +1216,69 @@ families who had used Bede longest. Both load paths now backfill against the
 current map (band-aware on the write path, neutral 0.5 on the render path, which
 has no grade to hand). Skills retired from the map are dropped rather than
 lingering in a rollup.
+
+### Upper-school scope (skill map 95 → 148, grades 9-12)
+
+Owner ruling 2026-11-29: mastery measurement for grades 9-12 starts with
+mathematics. A fourth band, `GradeBand.NINE_12` (`"9-12"`), adds 53 skills in
+four course domains, every one built on the 6-8 band's Algebra I year:
+
+| Domain | Skills | Scope |
+|---|---|---|
+| Geometry (high school) | 14 | Proof from definitions and postulates, parallel lines, triangle congruence and similarity, quadrilateral proofs, right-triangle trigonometry and special right triangles, circle angles and arcs, arc length and sector area, distance and midpoint, coordinate proof, the equation of a circle, volume of solids, how area and volume scale. |
+| Algebra II | 22 | Domain and range, function transformations, piecewise and absolute-value functions, completing the square, the quadratic formula and discriminant, quadratic graphs, complex numbers, polynomial division, zeros and graphs, rational expressions and equations, rational exponents and radical equations, exponential functions, logarithms, exponential and logarithmic equations, sequences and series, nonlinear and three-variable systems, systems of inequalities. |
+| Precalculus | 9 | Composition, inverse functions, rational-function graphs, radian measure, the unit circle, trigonometric graphs and identities, inverse trigonometric functions, the laws of sines and cosines. |
+| Statistics & Probability (high school) | 8 | Standard deviation, the normal distribution and z-scores, study design and bias, sampling and margin of error, correlation and causation, conditional probability and independence, counting methods, expected value. |
+
+Calculus is deliberately absent: it is a course a family chooses rather than one
+every 12th grader takes, and every skill in a band is a row on every summary for
+that band. The reviewed grades 9-12 lesson release
+(`data/curriculum/upper-student/`) teaches more than the band measures (vectors,
+parametric and polar equations, limits and derivatives in grade 12); the map
+measures a subset of what is taught, never the reverse.
+
+**Strictly additive, again.** No existing id, label, band, or prerequisite
+changed, and the new ids use their own namespaces (`hsg.`, `alg2.`, `pc.`,
+`hsp.`), so nothing can collide with an id already inside a stored vector.
+
+**The band is reached through `band_for_grade`, never `grade_stage`.**
+`grade_to_stage` files grades 9-12 under the `independent` stage, whose stored
+value is `"6-8"`. Every caller that hands a band to the engine
+(`_record_skill_evidence`'s three backends, `_diagnostic_context`,
+`select_instruction`, the marked-quiz path in `services/practice/evidence.py`)
+goes through `skill_map.band_for_grade(grade, grade_stage)`; reading the band
+off `grade_stage` would measure a 10th grader against Algebra I with every unit
+test still green. `tests/diagnostic/test_upper_school_math.py` asserts the band
+at each call site.
+
+**A K-8 vector does not carry the 9-12 band** (`mastery.vector_skill_ids`).
+An above-band skill seeds below the 0.40 gap floor, so carrying 53 high-school
+skills in a 3rd grader's vector would have put Algebra II at the top of that
+child's "gaps to focus on" the day the map grew. `new_vector` and
+`ensure_complete` therefore backfill the 9-12 band only for a 9-12 grade band;
+the render path (no band) keeps high-school rows already stored and adds none. A
+learner whose grade moves from 8 to 9 picks the band up on the next write. A
+9-12 learner seeds the band at 0.5 and everything beneath at the flat
+below-band prior (0.70).
+
+**Convergence, measured** (`tests/diagnostic/test_convergence.py`, the same
+DINA simulator, 40 students, 30 observations, seed 7). The K-8 cohorts give
+exactly the same numbers as before the extension; the 9-12 band clears every bar the
+other bands are held to:
+
+| Band | Cohort | False-secure | Right where decided | Decided | Messy world false-secure / right |
+|---|---|---|---|---|---|
+| 6-8 | struggling | 2.71% | 90.9% | 38.3% | 3.97% / 85.0% |
+| 9-12 | struggling | 1.84% | 93.7% | 38.1% | 3.02% / 88.7% |
+| 9-12 | middle | 0.39% | 97.0% | 40.6% | 0.93% / 92.1% |
+| 9-12 | advanced | 0.08% | 97.9% | 43.0% | 0.08% / 93.7% |
+
+The 9-12 numbers look better than 6-8's partly because the simulator only draws
+evidence for reachable skills and a 9-12 student has more of the map beneath
+them at a solid prior; it measures the estimator, not whether real high-school
+tutoring produces this evidence volume.
+
+**Still K-8, and declining for 9-12:** the reading and spelling engine
+(`literacy.py`, including marked reading and spelling quizzes), phonics, music,
+language exposure, DIBELS, the yearN catalog plans, and the public demo's
+diagnostic preview (opening the demo is the owner's call).

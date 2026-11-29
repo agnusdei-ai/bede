@@ -2374,10 +2374,21 @@ def _diagnostic_guidance(config: SessionConfig) -> str:
     on config.student_name, already part of the cached static block, so
     including it doesn't change per-turn cache safety."""
     if config.grade.strip() in DEMO_UPPER_GRADES:
+        # Owner ruling 2026-11-29: mathematics is the one area with a 9-12
+        # skill band (services/diagnostic/skill_map.py). Every other
+        # instrument is still K-8 and declines for these grades, so the
+        # guidance names math as the only evidence Bede may record, and
+        # only with a probe id the subject context actually lists (the
+        # public demo lists none for these grades).
         return (
-            "\n<diagnostic_guidance>Upper-school practice has no validated high-school "
-            "skill registry. Do not call diagnostic evidence tools, issue mastery scores, "
-            "or describe K-8 probes as high-school assessment.</diagnostic_guidance>\n"
+            "\n<diagnostic_guidance>Mathematics is the only area with a high-school skill "
+            f"registry. In a mathematics lesson, when an exchange genuinely reveals how well "
+            f"{config.display_name} grasps a listed high-school skill, call `record_skill_evidence` "
+            "silently with a probe_id copied exactly from the math skill diagnostic block in the "
+            "subject context; if no such block is present, record nothing. Never turn the lesson "
+            "into a test to generate evidence. Do not call any other diagnostic evidence tool, "
+            "issue mastery scores to the learner, or describe K-8 probes as high-school "
+            "assessment.</diagnostic_guidance>\n"
         )
     return f"""
 <diagnostic_guidance>
@@ -3390,15 +3401,20 @@ async def _diagnostic_context(
     session had 1-4 pieces of evidence (non-empty vector, but still
     genuinely calibrating by every other measure in the system).
     """
-    if subject != Subject.mathematics or config.grade.strip() in DEMO_UPPER_GRADES:
+    if subject != Subject.mathematics:
+        return ""
+    if demo_code is not None and config.grade.strip() in DEMO_UPPER_GRADES:
+        # The public demo's diagnostic preview stays K-8 for now: opening it
+        # changes what a public visitor is shown, which is the owner's call
+        # (see CLAUDE.md's site/demo carve-out). Real sessions measure 9-12.
         return ""
     try:
         from services.diagnostic.mastery import CALIBRATION_THRESHOLD, new_vector
         from services.diagnostic.qmatrix import Q_MATRIX, probes_for_skill
-        from services.diagnostic.skill_map import GradeBand, skills_in_band
+        from services.diagnostic.skill_map import GradeBand, band_for_grade, skills_in_band
         from services.diagnostic import get_next_probe_hint
 
-        band = GradeBand(config.grade_stage.value)
+        band = GradeBand(band_for_grade(config.grade, config.grade_stage.value))
         probe_lines = []
         for skill_id in skills_in_band(band):
             for probe_id in probes_for_skill(skill_id):
@@ -3642,10 +3658,17 @@ async def _build_subject_prompt(
             upper_lesson = upper_context(config, subject)
         # Do not inherit K-8 catalogs, probe IDs, or term/mastery targets
         # through the compatibility stage used by existing session tools.
+        # The one exception is mathematics, which has its own 9-12 skill
+        # band (owner ruling 2026-11-29): _diagnostic_context lists only
+        # that band's probes, and returns "" for the public demo.
+        upper_diagnostic_note = await _diagnostic_context(
+            config, subject, demo_code, db_vector, db_evidence_count,
+        )
         return (
             f"CURRENT SUBJECT: {subject_label(subject, locale)}\n"
             f"{upper_school_guidance(config)}{faith_note}{lesson_note}{unit_note}"
             f"{upper_lesson}"
+            f"{upper_diagnostic_note}"
             f"{_faith_tradition_note(config, subject)}"
             f"{_bible_translation_note(config, subject)}"
             f"{_lesson_resume_note(config, subject, locale)}"
@@ -4674,18 +4697,26 @@ async def _record_skill_evidence(
     _save_assessment, which this mirrors: a diagnostic hiccup must never
     break the child's tutoring turn.
     """
-    if subject != Subject.mathematics or config.grade.strip() in DEMO_UPPER_GRADES:
+    if subject != Subject.mathematics:
+        return False
+    if demo_code is not None and config.grade.strip() in DEMO_UPPER_GRADES:
+        # Matches _diagnostic_context: the demo preview stays K-8.
         return False
     try:
         from models.schemas import RecordSkillEvidenceInput
+        from services.diagnostic.skill_map import band_for_grade
 
         ev = RecordSkillEvidenceInput(**tool_input)  # validate/clamp
 
+        # "9-12" for grades 9-12, otherwise the grade stage's own band:
+        # grade_to_stage files 9-12 under the 6-8 stage, so reading the band
+        # off grade_stage would measure a 10th grader against Algebra I.
+        band = band_for_grade(config.grade, config.grade_stage.value)
         skill_id = ev.probe_id.removeprefix("probe.")
         if demo_code is not None:
             from services.diagnostic_demo import record_skill_evidence_demo
             await record_skill_evidence_demo(
-                demo_code, config.grade_stage.value, ev.probe_id, ev.outcome, ev.confidence,
+                demo_code, band, ev.probe_id, ev.outcome, ev.confidence,
             )
             # The demo's own ephemeral ledger — see _record_work_done_demo.
             await _record_work_done_demo(
@@ -4705,7 +4736,7 @@ async def _record_skill_evidence(
             if session_id:
                 from services import diagnostic_session
                 await diagnostic_session.record(
-                    session_id, config.grade_stage.value, ev.probe_id, ev.outcome, ev.confidence,
+                    session_id, band, ev.probe_id, ev.outcome, ev.confidence,
                 )
             if db is not None:
                 await _record_work_done(
@@ -4715,7 +4746,7 @@ async def _record_skill_evidence(
             from services.diagnostic import process_evidence
             await process_evidence(
                 db, config.student_name, ev.probe_id, ev.outcome, ev.confidence,
-                config.grade_stage.value,
+                band,
             )
             # The work ledger, alongside (not instead of) the mastery
             # update — the two answer different questions and both are
@@ -5222,7 +5253,10 @@ async def stream_tutor_response(
                 load_recent_math_work, render_instruction, select_instruction,
             )
             work = await load_recent_math_work(db, config.student_name)
-            adaptive_decision = select_instruction(work, config.grade_stage.value)
+            from services.diagnostic.skill_map import band_for_grade
+            adaptive_decision = select_instruction(
+                work, band_for_grade(config.grade, config.grade_stage.value),
+            )
             adaptive_instruction_note = render_instruction(
                 adaptive_decision, parent_focus=bool(config.lesson_focus or config.current_unit),
             )

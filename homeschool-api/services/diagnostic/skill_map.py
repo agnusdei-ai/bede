@@ -1,5 +1,5 @@
 """
-K-8 mathematics skill map — the DAG (domain -> skill -> sub-skill) that
+K-12 mathematics skill map — the DAG (domain -> skill -> sub-skill) that
 grounds the Diagnostic Engine's KST fringe computation (runtime-loop step
 S1, see docs/diagnostic/DIAGNOSTIC_LOOP.md). Pure data + accessors: no DB,
 no LLM, no third-party dependency (stdlib dataclasses/enum only), per
@@ -27,6 +27,30 @@ class GradeBand(str, Enum):
     K_2 = "K-2"
     THREE_5 = "3-5"
     SIX_8 = "6-8"
+    # Grades 9-12 (owner ruling 2026-11-29: mastery measurement for upper
+    # school starts with mathematics). models.schemas.GradeStage has no 9-12
+    # member — grade_to_stage files 9-12 under `independent` ("6-8") — so the
+    # math band cannot be read off grade_stage for these grades. Use
+    # band_for_grade() below, never GradeBand(config.grade_stage.value).
+    NINE_12 = "9-12"
+
+
+#: The grades whose math band is 9-12. Mirrors models.schemas.DEMO_UPPER_GRADES
+#: (asserted equal by tests/diagnostic/test_upper_school_math.py); copied
+#: rather than imported so this module stays stdlib-only and import-cycle
+#: free, per the Phase 1 hard rules in the module docstring.
+UPPER_SCHOOL_GRADES: tuple[str, ...] = ("9", "10", "11", "12")
+
+
+def band_for_grade(grade: str, grade_stage: str) -> str:
+    """The math skill-map band for a learner: "9-12" for grades 9-12,
+    otherwise the grade stage's own value ("K-2", "3-5", "6-8"). Every
+    caller that hands a band to the diagnostic engine goes through this,
+    so a 10th grader is measured against the 9-12 band rather than the
+    6-8 band grade_to_stage files them under."""
+    if (grade or "").strip() in UPPER_SCHOOL_GRADES:
+        return GradeBand.NINE_12.value
+    return grade_stage
 
 
 @dataclass(frozen=True)
@@ -318,6 +342,158 @@ _SKILLS: tuple[Skill, ...] = (
     _s("sp.compound_probability", "Computes probabilities of compound events",
        "Statistics & Probability", GradeBand.SIX_8,
        ("sp.basic_probability", "fr.multiply_fractions")),
+
+    # ══════════════════════════════════════════════════════════════════════
+    # UPPER-SCHOOL EXTENSION (grades 9-12), owner ruling 2026-11-29.
+    #
+    # The 6-8 band already ends at a full Algebra I year, so the 9-12 band
+    # starts where a prep-school 9th grader starts: Geometry, then Algebra
+    # II, then the precalculus foundations (the unit circle, trigonometric
+    # functions, composition and inverses), with a high-school statistics
+    # and probability strand alongside. Calculus is deliberately absent: it
+    # is a course a family chooses rather than one every 12th grader takes,
+    # and every skill in the band is a row on every 9-12 summary.
+    #
+    # STRICTLY ADDITIVE, exactly as the preparatory-school extension above
+    # was: no existing id, label, band, or prerequisite changed. Every id
+    # below uses a new namespace (hsg./alg2./pc./hsp.), so nothing can
+    # collide with an id already inside a stored vector.
+    #
+    # These skills are carried in a vector only for a 9-12 learner (see
+    # mastery.vector_skill_ids), so a K-8 learner's profile does not grow
+    # dozens of high-school "gaps" at an above-band prior simply because
+    # the map got bigger.
+    # ══════════════════════════════════════════════════════════════════════
+
+    # ── Geometry ──────────────────────────────────────────────────────────
+    _s("hsg.proof_basics", "Writes a logical proof from definitions and postulates",
+       "Geometry (high school)", GradeBand.NINE_12, ("geo.angle_relationships",)),
+    _s("hsg.parallel_lines", "Proves angle relationships for parallel lines",
+       "Geometry (high school)", GradeBand.NINE_12, ("hsg.proof_basics",)),
+    _s("hsg.triangle_congruence", "Proves triangles congruent (SSS, SAS, ASA, AAS, HL)",
+       "Geometry (high school)", GradeBand.NINE_12,
+       ("hsg.proof_basics", "geo.congruence_similarity")),
+    _s("hsg.quadrilateral_properties", "Proves properties of parallelograms and other quadrilaterals",
+       "Geometry (high school)", GradeBand.NINE_12,
+       ("hsg.triangle_congruence", "hsg.parallel_lines", "geo.classify_2d_hierarchy")),
+    _s("hsg.triangle_similarity", "Proves triangles similar and uses similarity to find lengths",
+       "Geometry (high school)", GradeBand.NINE_12,
+       ("hsg.triangle_congruence", "rp.scale_similar_figures")),
+    _s("hsg.right_triangle_trig", "Uses sine, cosine, and tangent ratios in right triangles",
+       "Geometry (high school)", GradeBand.NINE_12,
+       ("hsg.triangle_similarity", "geo.pythagorean")),
+    _s("hsg.special_right_triangles", "Uses 30-60-90 and 45-45-90 triangle relationships",
+       "Geometry (high school)", GradeBand.NINE_12,
+       ("hsg.triangle_similarity", "geo.pythagorean", "ns.irrational_numbers")),
+    _s("hsg.circle_angles_arcs", "Relates angles, arcs, and chords in a circle",
+       "Geometry (high school)", GradeBand.NINE_12, ("hsg.proof_basics",)),
+    _s("hsg.arc_length_sector_area", "Finds arc length and sector area",
+       "Geometry (high school)", GradeBand.NINE_12,
+       ("hsg.circle_angles_arcs", "geo.area_of_polygons", "rp.proportional_relationships")),
+    _s("hsg.distance_midpoint", "Uses the distance and midpoint formulas",
+       "Geometry (high school)", GradeBand.NINE_12, ("geo.pythagorean", "geo.coordinate_plane")),
+    _s("hsg.coordinate_proof", "Proves geometric properties with coordinates",
+       "Geometry (high school)", GradeBand.NINE_12,
+       ("hsg.distance_midpoint", "hsg.proof_basics", "fn.slope")),
+    _s("hsg.circle_equations", "Writes and graphs the equation of a circle",
+       "Geometry (high school)", GradeBand.NINE_12,
+       ("hsg.distance_midpoint", "alg2.complete_square")),
+    _s("hsg.solid_volume", "Finds the volume of cylinders, cones, pyramids, and spheres",
+       "Geometry (high school)", GradeBand.NINE_12, ("geo.volume", "geo.surface_area")),
+    _s("hsg.scaling_area_volume", "Explains how area and volume change when a figure is scaled",
+       "Geometry (high school)", GradeBand.NINE_12,
+       ("hsg.solid_volume", "hsg.triangle_similarity")),
+
+    # ── Algebra II ────────────────────────────────────────────────────────
+    _s("alg2.domain_range", "Uses function notation and finds domain and range",
+       "Algebra II", GradeBand.NINE_12, ("fn.function_concept", "ee.inequalities")),
+    _s("alg2.function_transformations", "Shifts, stretches, and reflects graphs of functions",
+       "Algebra II", GradeBand.NINE_12, ("alg2.domain_range", "geo.transformations")),
+    _s("alg2.piecewise_absolute", "Graphs piecewise and absolute-value functions",
+       "Algebra II", GradeBand.NINE_12, ("alg2.function_transformations", "ns.absolute_value")),
+    _s("alg2.complete_square", "Completes the square and writes a quadratic in vertex form",
+       "Algebra II", GradeBand.NINE_12, ("ee.quadratic_by_factoring", "ns.square_cube_roots")),
+    _s("alg2.quadratic_formula", "Uses the quadratic formula and the discriminant",
+       "Algebra II", GradeBand.NINE_12, ("alg2.complete_square",)),
+    _s("alg2.quadratic_graphs", "Graphs quadratics from standard, vertex, or intercept form",
+       "Algebra II", GradeBand.NINE_12, ("alg2.complete_square", "alg2.function_transformations")),
+    _s("alg2.complex_numbers", "Operates with complex numbers",
+       "Algebra II", GradeBand.NINE_12, ("alg2.quadratic_formula", "ee.polynomial_arithmetic")),
+    _s("alg2.polynomial_division", "Divides polynomials, including by a linear factor (x - a)",
+       "Algebra II", GradeBand.NINE_12, ("ee.polynomial_arithmetic", "nbt.long_division")),
+    _s("alg2.polynomial_zeros", "Finds polynomial zeros with the factor theorem",
+       "Algebra II", GradeBand.NINE_12, ("alg2.polynomial_division", "ee.factor_expressions")),
+    _s("alg2.polynomial_graphs", "Sketches a polynomial graph from its zeros and end behavior",
+       "Algebra II", GradeBand.NINE_12, ("alg2.polynomial_zeros", "alg2.domain_range")),
+    _s("alg2.rational_expressions", "Simplifies and operates on rational expressions",
+       "Algebra II", GradeBand.NINE_12, ("ee.factor_expressions", "fr.divide_fractions")),
+    _s("alg2.rational_equations", "Solves rational equations, checking extraneous roots",
+       "Algebra II", GradeBand.NINE_12, ("alg2.rational_expressions", "ee.multi_step_equations")),
+    _s("alg2.rational_exponents", "Rewrites radicals with rational exponents",
+       "Algebra II", GradeBand.NINE_12, ("ns.exponent_laws", "ns.square_cube_roots")),
+    _s("alg2.radical_equations", "Solves radical equations and checks for extraneous solutions",
+       "Algebra II", GradeBand.NINE_12, ("alg2.rational_exponents", "ee.quadratic_by_factoring")),
+    _s("alg2.exponential_functions", "Models growth and decay with exponential functions",
+       "Algebra II", GradeBand.NINE_12, ("ns.exponent_laws", "alg2.domain_range", "rp.percent")),
+    _s("alg2.logarithms", "Uses logarithms and their properties",
+       "Algebra II", GradeBand.NINE_12, ("alg2.exponential_functions",)),
+    _s("alg2.exp_log_equations", "Solves exponential and logarithmic equations",
+       "Algebra II", GradeBand.NINE_12, ("alg2.logarithms",)),
+    _s("alg2.sequences", "Writes arithmetic and geometric sequences",
+       "Algebra II", GradeBand.NINE_12,
+       ("oa.numeric_patterns", "fn.linear_functions", "ns.exponent_laws")),
+    _s("alg2.series", "Sums arithmetic and geometric series",
+       "Algebra II", GradeBand.NINE_12, ("alg2.sequences",)),
+    _s("alg2.nonlinear_systems", "Solves a system of a linear and a nonlinear equation",
+       "Algebra II", GradeBand.NINE_12, ("ee.systems_of_equations", "alg2.quadratic_formula")),
+    _s("alg2.three_variable_systems", "Solves a system of three linear equations",
+       "Algebra II", GradeBand.NINE_12, ("ee.systems_of_equations",)),
+    _s("alg2.inequality_systems", "Graphs systems of linear inequalities",
+       "Algebra II", GradeBand.NINE_12, ("ee.inequalities", "ee.systems_of_equations")),
+
+    # ── Precalculus foundations ───────────────────────────────────────────
+    _s("pc.function_composition", "Composes functions",
+       "Precalculus", GradeBand.NINE_12, ("alg2.domain_range",)),
+    _s("pc.inverse_functions", "Finds and verifies inverse functions",
+       "Precalculus", GradeBand.NINE_12, ("pc.function_composition", "ee.literal_equations")),
+    _s("pc.rational_function_graphs", "Graphs rational functions with their asymptotes",
+       "Precalculus", GradeBand.NINE_12, ("alg2.rational_expressions", "alg2.polynomial_graphs")),
+    _s("pc.radian_measure", "Converts between degrees and radians",
+       "Precalculus", GradeBand.NINE_12, ("md.angle_measure", "hsg.arc_length_sector_area")),
+    _s("pc.unit_circle", "Uses the unit circle to find exact trigonometric values",
+       "Precalculus", GradeBand.NINE_12,
+       ("pc.radian_measure", "hsg.special_right_triangles", "hsg.right_triangle_trig")),
+    _s("pc.trig_graphs", "Graphs trigonometric functions (amplitude, period, shift)",
+       "Precalculus", GradeBand.NINE_12, ("pc.unit_circle", "alg2.function_transformations")),
+    _s("pc.trig_identities", "Proves and applies basic trigonometric identities",
+       "Precalculus", GradeBand.NINE_12, ("pc.unit_circle", "alg2.rational_expressions")),
+    _s("pc.inverse_trig", "Uses inverse trigonometric functions",
+       "Precalculus", GradeBand.NINE_12, ("pc.inverse_functions", "pc.unit_circle")),
+    _s("pc.law_of_sines_cosines", "Uses the laws of sines and cosines in any triangle",
+       "Precalculus", GradeBand.NINE_12, ("hsg.right_triangle_trig",)),
+
+    # ── Statistics & probability ──────────────────────────────────────────
+    _s("hsp.standard_deviation", "Compares spread with standard deviation",
+       "Statistics & Probability (high school)", GradeBand.NINE_12,
+       ("sp.data_distribution", "ns.square_cube_roots")),
+    _s("hsp.normal_distribution", "Uses the normal distribution and z-scores",
+       "Statistics & Probability (high school)", GradeBand.NINE_12, ("hsp.standard_deviation",)),
+    _s("hsp.study_design", "Judges study design and spots bias",
+       "Statistics & Probability (high school)", GradeBand.NINE_12, ("sp.data_distribution",)),
+    _s("hsp.sampling_margin_of_error", "Estimates from a sample with a margin of error",
+       "Statistics & Probability (high school)", GradeBand.NINE_12,
+       ("hsp.study_design", "hsp.normal_distribution")),
+    _s("hsp.correlation_causation", "Interprets correlation and distinguishes it from causation",
+       "Statistics & Probability (high school)", GradeBand.NINE_12, ("sp.line_of_best_fit",)),
+    _s("hsp.conditional_probability", "Computes conditional probability and tests for independence",
+       "Statistics & Probability (high school)", GradeBand.NINE_12,
+       ("sp.compound_probability", "sp.two_way_tables")),
+    _s("hsp.counting_methods", "Counts outcomes with permutations and combinations",
+       "Statistics & Probability (high school)", GradeBand.NINE_12,
+       ("sp.compound_probability", "oa.multiplication_facts")),
+    _s("hsp.expected_value", "Computes expected value to weigh a decision",
+       "Statistics & Probability (high school)", GradeBand.NINE_12,
+       ("hsp.counting_methods", "ns.rational_operations")),
 )
 
 SKILL_MAP: dict[str, Skill] = {s.id: s for s in _SKILLS}
@@ -368,3 +544,9 @@ def skills_in_domain(domain: str) -> list[str]:
 
 def all_skill_ids() -> list[str]:
     return [s.id for s in _SKILLS]
+
+
+def k8_skill_ids() -> list[str]:
+    """Every skill outside the 9-12 band: what a K-8 learner's vector holds
+    (see mastery.vector_skill_ids)."""
+    return [s.id for s in _SKILLS if s.band != GradeBand.NINE_12]

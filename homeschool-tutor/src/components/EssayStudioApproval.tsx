@@ -84,7 +84,7 @@ export default function EssayStudioApproval({ token, studentName, drafts }: {
   }
 
   return (
-    <div className="mt-5 space-y-4" data-testid="essay-approval">
+    <div className="mt-5 min-w-0 space-y-4" data-testid="essay-approval">
       {error && <p role="status" className="text-sm text-red-700">{error}</p>}
 
       <section aria-labelledby="essay-approval-heading">
@@ -196,7 +196,7 @@ function ProposalCard({ proposal, token, studentName, onDone, onError }: {
   }
 
   return (
-    <li className="rounded-lg border border-amber-200 bg-amber-50/40 p-3" data-testid="essay-proposal">
+    <li className="min-w-0 rounded-lg border border-amber-200 bg-amber-50/40 p-3 [overflow-wrap:anywhere]" data-testid="essay-proposal">
       <p className="font-medium text-gray-800">{proposal.title || proposal.exercise_label}</p>
       <p className="text-xs text-gray-600">{proposal.exercise_label} · {t('essayStudio.approval.waiting')}</p>
       <div className="mt-2 grid grid-cols-1 gap-3 lg:grid-cols-2">
@@ -221,7 +221,7 @@ function ProposalCard({ proposal, token, studentName, onDone, onError }: {
       <fieldset className="mt-3 min-w-0">
         <legend className="text-sm font-semibold text-navy-700">{t('essayStudio.approval.ratingsHeading')}</legend>
         <p className="text-xs text-gray-600">{t('essayStudio.approval.ratingsHint')}</p>
-        <div className="mt-2 grid gap-2 sm:grid-cols-2">
+        <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
           {Object.keys(p.ratings).map((d) => (
             <label key={d} className="flex min-w-0 flex-wrap items-center justify-between gap-2 text-sm text-gray-700">
               <span>{t(`essayStudio.approval.domain.${d}`, { defaultValue: d })}</span>
@@ -276,7 +276,7 @@ function DecidedEntry({ proposal: p, date }: { proposal: EssayProposal; date: (i
     : key === 'secure' ? t('essayStudio.approval.secureLabel') : t('essayStudio.approval.levelLabel')
   const edits = Object.entries(d?.edits ?? {})
   return (
-    <li className="rounded-lg border border-gray-200 p-3" data-testid="essay-decided-entry">
+    <li className="min-w-0 rounded-lg border border-gray-200 p-3 [overflow-wrap:anywhere]" data-testid="essay-decided-entry">
       <p className="font-medium text-navy-800">
         {p.title || p.exercise_label} · {t(`essayStudio.approval.status.${p.status}`)}
         {d?.decided_at ? ` · ${date(d.decided_at)}` : ''}

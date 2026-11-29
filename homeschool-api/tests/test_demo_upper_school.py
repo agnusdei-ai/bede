@@ -50,13 +50,18 @@ async def test_exact_grade_reaches_actual_tutor_prompts_without_k8_catalog(grade
     # Changed 2026-11-29: mathematics now has a 9-12 band, so the static
     # guidance names it as the only area with evidence to record, and only
     # with a probe id the subject context lists. The demo lists none.
-    assert "Record diagnostic evidence for these grades in mathematics lessons only." in static
+    # Changed again 2026-11-29: Science and Nature Study have 9-12 domains
+    # too, so the guidance names all three, each only with an id its own
+    # subject context lists; the demo's subject context lists none (below).
+    assert "Mathematics, Science and Nature Study have high-school evidence areas" in static
     assert "if no such block is present, record nothing" in static
     assert "Do not call any other diagnostic evidence tool" in static
     if locale == "es":
         assert "Spanish" in static
-    for subject in (Subject.mathematics, Subject.living_books, Subject.science, Subject.history):
+    for subject in (Subject.mathematics, Subject.living_books, Subject.science, Subject.nature_study, Subject.history):
         prompt = await ai_service._build_subject_prompt(config, subject, demo_code=response.code, locale=locale)
+        assert "<science_checkin>" not in prompt
+        assert "<nature_study_checkin>" not in prompt
         assert f"INTERACTIVE GRADE {grade} — upper-school" in prompt
         assert "Our own unit" in prompt
         assert "Never complete active assignments" in prompt

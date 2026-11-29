@@ -9,6 +9,7 @@ Functions:
   search_books(query)                       -> full-text search across title/author/tags
   get_catalog_note(year, subject)           -> brief context note for the AI subject prompt
   get_science_scope(year)                   -> the science domains a year teaches (its science_scope)
+  get_upper_school_scope(area, grade)       -> the grades 9-12 Science/Nature Study domains a grade's courses teach
   get_catechism_note(grade)                 -> Faith and Life grade-level orientation for `saints`
   get_bible_translation_permission(code)    -> sourced copyright-permission data for a translation
 """
@@ -26,6 +27,7 @@ _VISUAL_AIDS_FILE = Path(__file__).parent.parent / "data" / "visual_aids.json"
 _CATECHISM_FILE = Path(__file__).parent.parent / "data" / "catechism" / "faith_and_life.json"
 _COMPOSER_CATALOG_FILE = Path(__file__).parent.parent / "data" / "composer_catalog.json"
 _BIBLE_PERMISSIONS_FILE = Path(__file__).parent.parent / "data" / "bible_translations" / "copyright_permissions.json"
+UPPER_SCHOOL_SCOPE_FILE = Path(__file__).parent.parent / "data" / "curriculum" / "upper-observational-scope.json"
 
 # _CATALOG: year (int) -> {"year": int, "description": str, "books": list[dict]}
 _CATALOG: dict[int, dict] = {}
@@ -373,6 +375,49 @@ def get_science_scope(year: int | None) -> dict | None:
     if scope is None:
         return None
     return {"practices": list(scope["practices"]), "content": list(scope["content"])}
+
+
+def _load_upper_school_scope() -> dict:
+    try:
+        with UPPER_SCHOOL_SCOPE_FILE.open("r", encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, json.JSONDecodeError) as exc:
+        log.warning("Grades 9-12 science and nature study scope unavailable: %s", exc)
+        return {}
+
+
+_UPPER_SCHOOL_SCOPE: dict = _load_upper_school_scope()
+
+
+def get_upper_school_scope(area: str, grade: str | None) -> dict[str, list[dict]] | None:
+    """
+    The Science (`area="science"`) or Nature Study (`area="nature_study"`)
+    domains a grade 9-12 learner's courses teach, read from
+    data/curriculum/upper-observational-scope.json: {domain_id: [{"strand":
+    ..., "week": ...}, ...]}, the course weeks that teach each domain. Only
+    domains with at least one cited week for this grade appear. None for a
+    grade outside 9-12 or an unknown area.
+
+    This is the one copy of the grade-to-domains map for grades 9-12, the
+    counterpart of `get_science_scope` for K-8: the engines' record gates
+    (science.taught_domains, nature_study.taught_domains) read it, and
+    tests/diagnostic/test_upper_school_science_nature.py checks every cited
+    week against the hash-pinned course files.
+    """
+    grade = (grade or "").strip()
+    section = _UPPER_SCHOOL_SCOPE.get(area)
+    if section is None or grade not in ("9", "10", "11", "12"):
+        return None
+    taught: dict[str, list[dict]] = {}
+    for domain, spec in section["domains"].items():
+        cited = [
+            {"strand": strand, "week": week}
+            for strand, weeks in spec["weeks"].get(grade, {}).items()
+            for week in weeks
+        ]
+        if cited:
+            taught[domain] = cited
+    return taught
 
 
 def get_catechism_note(grade: str | None) -> str | None:

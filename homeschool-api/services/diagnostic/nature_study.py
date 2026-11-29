@@ -46,6 +46,35 @@ to notice patterns that only appear over time (seasons, cycles, which
 need a record kept over weeks), and last to see relationships between
 living things and their place, which needs several named things to relate.
 So `next_steps` walks DOMAINS and reports the first unsecured ones.
+
+## Grades 9-12
+
+Grades 9-12 are measured against their own high-school domains
+(`UPPER_DOMAINS`, every id prefixed ``hs_`` so it can never collide with,
+or be read as, a K-8 id), the naturalist's work at a high-school depth and
+in the same kind of order: observe in the field and keep an accurate field
+record, identify by diagnostic features with a guide or key, record and
+explain change over time, explain the ecology of a place, and last apply
+all of it to stewardship and conservation.
+`hs_field_observation_and_record` is the accuracy of the record (labels,
+scale, date and place, observation kept apart from inference), never the
+artistry of a picture, the same line `recording_observations` draws.
+
+**Only what the grade's courses teach is recorded.** The reviewed Grades
+9-12 release delivers Nature Study through its practical arts course (nature
+journaling, plant identification, garden ecology, soil, stewardship), and
+the science courses carry field and observation weeks of their own
+(microhabitat and biodiversity surveys, plant keys, mineral identification,
+soil profiles, ecosystems, conservation).
+data/curriculum/upper-observational-scope.json cites the weeks of both
+that teach each domain, per grade, and `taught_domains()` reads it. If that
+file cannot be read, a grade 9-12 learner records nothing rather than
+everything.
+
+The band is read from the GRADE, never from grade_stage, which files
+grades 9-12 under "6-8". A K-8 vector never carries an ``hs_`` domain; a
+9-12 vector holds the high-school domains its grades have taught, and any
+K-8 values already stored are kept and never dropped.
 """
 from __future__ import annotations
 
@@ -56,6 +85,7 @@ from datetime import datetime, timezone
 from typing import Optional
 
 from services.diagnostic.mastery import calibration_weight_for, classify_level
+from services.diagnostic.skill_map import UPPER_SCHOOL_GRADES
 
 log = logging.getLogger(__name__)
 
@@ -85,6 +115,18 @@ DOMAINS: tuple[str, ...] = (
     "habitats_and_relationships",
 )
 
+#: Grades 9-12, in developmental order (see the module docstring).
+UPPER_DOMAINS: tuple[str, ...] = (
+    "hs_field_observation_and_record",
+    "hs_identification",
+    "hs_change_over_time",
+    "hs_ecology_of_place",
+    "hs_stewardship",
+)
+
+#: Every domain the tool may name. Each grade accepts only its own.
+ALL_DOMAINS: tuple[str, ...] = DOMAINS + UPPER_DOMAINS
+
 DOMAIN_LABELS: dict[str, str] = {
     "observing_closely": "Looking closely",
     "naming_living_things": "Naming living things",
@@ -92,6 +134,11 @@ DOMAIN_LABELS: dict[str, str] = {
     "comparing_and_classifying": "Comparing and sorting",
     "seasons_and_cycles": "Seasons and life cycles",
     "habitats_and_relationships": "Habitats and how living things depend on each other",
+    "hs_field_observation_and_record": "Field observation and the field record",
+    "hs_identification": "Identifying by diagnostic features",
+    "hs_change_over_time": "Change over time",
+    "hs_ecology_of_place": "The ecology of a place",
+    "hs_stewardship": "Stewardship and conservation",
 }
 
 DOMAIN_CHECKIN_HINTS: dict[str, str] = {
@@ -119,6 +166,31 @@ DOMAIN_CHECKIN_HINTS: dict[str, str] = {
         "Explaining how a living thing suits its place, what it needs from it, and how it "
         "depends on other living things there."
     ),
+    "hs_field_observation_and_record": (
+        "Describing a find or a site exactly before naming or explaining it, keeping what was "
+        "observed apart from what was inferred, and keeping an accurate dated, located, labeled "
+        "record with scale. This is about the accuracy of the record, never how it looks as a "
+        "picture."
+    ),
+    "hs_identification": (
+        "Identifying a plant, organism or mineral from its diagnostic features (leaf arrangement, "
+        "margin and venation, hardness, streak, cleavage) with a guide or key, and saying which "
+        "features separate it from similar ones."
+    ),
+    "hs_change_over_time": (
+        "Recording and explaining change: growth over days, how a site shifts through the seasons, "
+        "why the seasons change, and reading long records of a place."
+    ),
+    "hs_ecology_of_place": (
+        "Explaining the ecology of a real place they have surveyed or studied: microclimates and "
+        "microhabitats, populations, food webs and energy flow, soil as a living system, and "
+        "biodiversity."
+    ),
+    "hs_stewardship": (
+        "Explaining what careful stewardship of land, water and soil involves, weighing a "
+        "conservation or management claim against evidence, and what protecting a habitat or "
+        "resource would take."
+    ),
 }
 
 #: A domain, tool field or summary key containing any of these is refused,
@@ -135,9 +207,44 @@ FORBIDDEN_DOMAIN_SUBSTRINGS: frozenset[str] = frozenset({
 })
 
 
-def new_vector() -> MasteryVector:
-    """Cold start: flat 0.5 across every domain."""
-    return {domain: 0.5 for domain in DOMAINS}
+def is_upper_school_grade(grade: Optional[str]) -> bool:
+    """Grades 9-12, read from the grade itself and never from grade_stage."""
+    return (grade or "").strip() in UPPER_SCHOOL_GRADES
+
+
+def taught_domains(grade: Optional[str]) -> Optional[frozenset[str]]:
+    """The high-school domains a grade 9-12 learner's courses teach, read
+    from catalog_service.get_upper_school_scope (the empty set, never None,
+    if it cannot be read). None for K-8, where every K-8 domain is taught
+    by the Nature Study lesson itself."""
+    if not is_upper_school_grade(grade):
+        return None
+    from services.catalog_service import get_upper_school_scope
+
+    return frozenset(get_upper_school_scope(SUBJECT_AREA, grade) or ())
+
+
+def recordable_domains(grade: Optional[str]) -> tuple[str, ...]:
+    """The domains evidence may be recorded for at this grade, in order:
+    every K-8 domain for K-8 (or no grade), the taught high-school domains
+    for grades 9-12. The check-in note lists exactly these and the recorder
+    accepts exactly these."""
+    taught = taught_domains(grade)
+    if taught is None:
+        return DOMAINS
+    return tuple(d for d in UPPER_DOMAINS if d in taught)
+
+
+def is_taught(grade: Optional[str], domain: str) -> bool:
+    """Whether evidence for `domain` may be recorded at this grade."""
+    return domain in recordable_domains(grade)
+
+
+def new_vector(grade: Optional[str] = None) -> MasteryVector:
+    """Cold start: flat 0.5. K-8 (or no grade): every K-8 domain, exactly as
+    before grades 9-12 were measured. Grades 9-12: the high-school domains
+    that grade's courses teach, never a K-8 domain."""
+    return {domain: 0.5 for domain in recordable_domains(grade)}
 
 
 @dataclass
@@ -153,11 +260,13 @@ def apply_evidence(
     domain: str,
     outcome: str,
     calibration_weight: float = 1.0,
+    allowed: tuple[str, ...] = DOMAINS,
 ) -> tuple[MasteryVector, list[NatureStudyUpdate]]:
     """One check-in's evidence for exactly one domain, the same blend as
-    every sibling engine. An unrecognised domain or outcome is a true no-op
-    and never raises."""
-    if domain not in DOMAINS or outcome not in _OUTCOME_SCORES:
+    every sibling engine. An unrecognised domain or outcome, or one outside
+    `allowed` (the K-8 domains unless the caller passes a 9-12 grade's), is
+    a true no-op and never raises."""
+    if domain not in allowed or outcome not in _OUTCOME_SCORES:
         return dict(vector), []
 
     observed = _OUTCOME_SCORES[outcome]
@@ -179,10 +288,18 @@ def build_summary_view(
     updated_at: str,
 ) -> dict:
     """MasteryProfileSummary-shaped dict, the same contract as every sibling
-    engine. next_steps walks DOMAINS in developmental order."""
+    engine. next_steps walks DOMAINS in developmental order.
+
+    A vector carrying any high-school domain shows, and walks, the
+    high-school domains it holds; any other vector renders exactly as it
+    did before grades 9-12 were measured."""
+    if any(d in vector for d in UPPER_DOMAINS):
+        shown = tuple(d for d in UPPER_DOMAINS if d in vector)
+    else:
+        shown = DOMAINS
     domains = []
     gaps = []
-    for domain in DOMAINS:
+    for domain in shown:
         probability = vector.get(domain, 0.5)
         level = classify_level(probability)
         label = DOMAIN_LABELS[domain]
@@ -190,7 +307,7 @@ def build_summary_view(
             "skill_id": f"{SUBJECT_AREA}.{domain}",
             "label": label,
             "domain": label,
-            "grade_band": "",
+            "grade_band": "9-12" if domain in UPPER_DOMAINS else "",
             "probability": probability,
             "level": level,
         }
@@ -219,11 +336,21 @@ def build_summary_view(
     }
 
 
-async def process_evidence(db, student_name: str, domain: str, outcome: str) -> Optional[MasteryVector]:
+async def process_evidence(
+    db, student_name: str, domain: str, outcome: str, grade: Optional[str] = None,
+) -> Optional[MasteryVector]:
     """Persistence-backed entry point, mirroring music.process_evidence's
     load/update/store shape against
     MasteryProfile(subject_area="nature_study"). Best-effort: every
-    exception is caught and logged, never raised."""
+    exception is caught and logged, never raised.
+
+    `grade` picks the band. Omitted or K-8, only the K-8 domains are
+    accepted, exactly as before grades 9-12 were measured. Grades 9-12
+    accept only the high-school domains that grade's courses teach, and a
+    9-12 write adds those domains to a vector stored at an earlier grade,
+    keeping every value already there."""
+    upper = is_upper_school_grade(grade)
+    allowed = recordable_domains(grade)
     from sqlalchemy import select
 
     from core import student_keys
@@ -243,21 +370,25 @@ async def process_evidence(db, student_name: str, domain: str, outcome: str) -> 
         )
         row = result.scalar_one_or_none()
         if row is None:
-            vector = new_vector()
+            vector = new_vector(grade)
             vector_is_cold_start = True
         else:
             vector = decrypt_json(
                 row.profile_enc, aad, await student_keys.get_existing(db, student_name),
             )
+            if upper:
+                for d in allowed:
+                    vector.setdefault(d, 0.5)
     except Exception as exc:
         log.warning("Nature study mastery load failed for %s, treating as cold-start: %s", learner_ref(student_name), exc_text(exc, student_name))
-        vector = new_vector()
+        vector = new_vector(grade)
         vector_is_cold_start = True
 
     evidence_count_before = 0 if vector_is_cold_start else row.evidence_count
     updated_vector, updates = apply_evidence(
         vector, domain, outcome,
         calibration_weight=calibration_weight_for(evidence_count_before, CALIBRATION_THRESHOLD),
+        allowed=allowed,
     )
 
     if not updates:

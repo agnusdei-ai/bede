@@ -1153,8 +1153,8 @@ alike. Every year covers all three content strands (through Year 7 one
 per term; Year 8 in the order of the reviewed 36-week Grade 8 science
 course, which governs grade 8), so the gate's work today is the practices:
 a kindergartner is never recorded on a fair test, nor a second grader on
-explaining with evidence. A grade with no catalog year (9-12) is already
-declined by `DEMO_UPPER_GRADES`. `tests/test_science_spine.py`
+explaining with evidence. Grades 9-12 have no catalog year and read their
+own scope instead (below). `tests/test_science_spine.py`
 holds the scope to the year's plan (each taught domain named by its label,
 no untaught one named) and books (each science book's `science_domains`
 inside the scope, every strand book-backed from grade 6), and drives a real
@@ -1163,6 +1163,52 @@ domain is dropped and a taught one recorded, and a grade 8 turn to show a
 living-things observation is offered and recorded; it also holds Year 8's
 plan to the course's strand order. `docs/SCIENCE_SPINE.md` is the
 year-by-year contract the weekly lessons follow.
+
+**Grades 9-12 (owner ruling 2026-11-29).** Both engines gained a high-school
+band, mirroring mathematics' 9-12 band (`skill_map.band_for_grade`): additive ids,
+every one prefixed `hs_` (`UPPER_DOMAINS`; `ALL_DOMAINS = DOMAINS +
+UPPER_DOMAINS` is the tool enum), so no K-8 id is renamed and no stored
+vector needs migrating. The band is read from the GRADE
+(`is_upper_school_grade`), never from `grade_stage`, which files 9-12 under
+"6-8". **The domains come from the courses Bede teaches**, the reviewed,
+hash-pinned 36-week courses in `data/curriculum/upper-student/`. Science has
+three high-school practices in order (`hs_measurement_and_data` →
+`hs_investigation_design` → `hs_models_and_evidence`) and nineteen content
+strands following the four courses' own units (Biology in grade 9: cells,
+genetics, evolution, organism systems, ecology; Chemistry in 10: atoms and
+bonding, stoichiometry, gases/solutions/acids, reaction energy and
+equilibrium; Physics in 11: motion and forces, energy and momentum, waves and
+light, electricity and magnetism, modern physics; nuclear processes in both
+10 and 11; Earth and environmental science in 12: earth materials,
+water/atmosphere/climate, Earth in space, resources and human impact, plus
+the course's ecology and evolution weeks). The same hybrid `next_steps`
+holds. Nature study has five, walked in order: `hs_field_observation_and_record`
+→ `hs_identification` → `hs_change_over_time` → `hs_ecology_of_place` →
+`hs_stewardship`; the field record is judged on accuracy, never on how it
+looks as a picture. **The taught-domains gate extends to 9-12 through one
+file**, `data/curriculum/upper-observational-scope.json`, which cites for
+every domain the course weeks that teach it in each grade (Nature Study draws
+on the practical arts course, which the release files under Nature Study,
+and the science courses' field weeks). `catalog_service.get_upper_school_scope`
+reads it; `taught_domains`/`recordable_domains` answer from it and fail
+CLOSED (an unreadable file records nothing); the check-in note lists exactly
+those domains with a line to judge at the learner's exact grade, and the
+recorder refuses any other before either write. Practices follow what each
+course actually teaches: designing an investigation is taught in grade 9
+only, so grades 10-12 never record it, and grade 11's Nature Study is
+stewardship alone. A cold-start 9-12 vector holds only that grade's domains,
+a promoted learner keeps every K-8 value and gains the grade's domains, and
+a summary of a vector with any `hs_` domain shows the high-school rows. The
+public demo still declines 9-12 (no note, no record). The static
+`_diagnostic_guidance` names Mathematics, Science and Nature Study as the
+three areas with high-school evidence, and `GRADE_FOCI` (the grade's Science
+and Nature Study lines) is held to the scope file.
+`tests/diagnostic/test_upper_school_science_nature.py` reads every cited week
+from the pinned courses and checks its own teaching text names the domain,
+that every science week is cited or is a review week, that no domain is
+taught nowhere, the per-grade scopes, the band split, the real record path
+and a real `stream_tutor_response` turn, the prompt, the focus lines and the
+demo; each guard was verified by breaking it.
 
 ## 14. Open-Standards Appendix
 

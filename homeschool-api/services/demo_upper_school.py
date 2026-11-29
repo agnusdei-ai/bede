@@ -7,29 +7,55 @@ defined by curriculum_delivery, independently of account or delivery type.
 from models.schemas import DEMO_UPPER_GRADES, SessionConfig
 
 
+# The Science and Nature Study lines name what each grade's reviewed course
+# teaches (data/curriculum/upper-student/g9..g12-*.json), and
+# tests/diagnostic/test_upper_school_science_nature.py holds them to
+# data/curriculum/upper-observational-scope.json, the same scope the
+# Science and Nature Study engines record against.
 GRADE_FOCI = {
     "9": (
         "Mathematics: algebraic structure, linear and quadratic relationships, and explaining equivalent steps. "
         "Reading and writing: close reading, textual evidence, paragraph arguments, and revision. "
-        "Science: variables, measurement, energy and matter, and claims supported by data. "
+        "Science (Biology): cells and the chemistry of life, genetics, evolution, plant and animal systems, and "
+        "ecology, with measurement, data and uncertainty, designing an investigation, and models, claims and "
+        "their limits. "
+        "Nature Study: field observation and the field record (a nature journal that keeps what was seen apart "
+        "from what was inferred), identifying by diagnostic features with a key, change over time in growing "
+        "seedlings, the ecology of a place through microhabitat and biodiversity surveys, and stewardship and "
+        "conservation claims weighed against the learner's own fieldwork. "
         "History: ancient civilizations and evaluating a primary source in context."
     ),
     "10": (
         "Mathematics: geometric reasoning, similarity, proof, and connecting diagrams with algebra. "
         "Reading and writing: compare interpretations, analyze rhetoric, and develop a supported essay. "
-        "Science: biological systems, experimental controls, and distinguishing correlation from causation. "
+        "Science (Chemistry): atoms, the periodic table and bonding, the mole and stoichiometry, gases, solutions, "
+        "acids and bases, reaction energy and equilibrium, and nuclear processes, with measurement, data and "
+        "uncertainty, and models, claims and their limits. "
+        "Nature Study: field observation and the field record of a garden site and its soil, change over time "
+        "across the seasons, the ecology of a place (the garden as an ecosystem, soil as a living system), and "
+        "stewardship and conservation of soil. "
         "History: medieval and early modern societies, comparing sources and competing explanations."
     ),
     "11": (
         "Mathematics: polynomial, rational, exponential, and logarithmic relationships and checking domains. "
         "Reading and writing: sustained arguments, source synthesis, counterarguments, and citation practice. "
-        "Science: chemical models, proportional reasoning, and evaluating uncertainty in supplied data. "
+        "Science (Physics): motion and forces, energy and momentum, waves, sound and light, electricity and "
+        "magnetism, and modern and nuclear physics, with measurement, data and uncertainty, and models, claims "
+        "and their limits. "
+        "Nature Study: stewardship and conservation of land, water and soil, including composting and long-term "
+        "goals for the care of a household's own place. "
         "History: American history and civic arguments, using primary-source evidence and context."
     ),
     "12": (
         "Mathematics: functions, trigonometric and introductory rate-of-change reasoning, and modeling assumptions. "
         "Reading and writing: independent synthesis, research questions, argument revision, and oral defense. "
-        "Science: physical models, quantitative reasoning, uncertainty, and limitations of an explanation. "
+        "Science (Earth and environmental science): earth materials, water, atmosphere and climate, Earth in "
+        "space, ecosystems and the evidence for evolution, and resources and human impact, with measurement, "
+        "data and uncertainty, and models, claims and their limits. "
+        "Nature Study: field observation and the field record of soils and their horizons, identifying by "
+        "diagnostic features (minerals by hardness, streak and cleavage), change over time in the seasons and "
+        "in long records of a place, the ecology of a place, and stewardship and conservation of resources "
+        "and biodiversity. "
         "History: modern history, government, and economics, weighing evidence and tradeoffs across perspectives."
     ),
 }

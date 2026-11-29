@@ -1,6 +1,6 @@
 {
   "login": {
-    "tagline": "Your Classical Homeschool Tutor",
+    "tagline": "A classical tutor for your child",
     "welcome": "Welcome, {{name}}!",
     "roleParent": "Parent",
     "roleChild": "Student",
@@ -371,7 +371,6 @@
     "faithFocus": "Faith / Virtue Focus",
     "faithFocusPlaceholder": "e.g. Proverbs 3:5-6, Patience",
     "faithTradition": "Church Tradition",
-    "faithTraditionPlaceholder": "e.g. Baptist, Catholic, non-denominational",
     "faithTraditionHint": "Helps Bede frame Scripture & Bible Study / Saints & Catechism consistently with your own church, without assuming a specific tradition's doctrine.",
     "bibleTranslation": "Primary Bible Translation",
     "bibleTranslationDefault": "No preference",
@@ -1834,5 +1833,12 @@
       }
     },
     "tellBackFirst": "Tell the fable you read back in your own words first. Then you can write your own."
+  },
+  "faithTraditionOptions": {
+    "Catholic": "Catholic",
+    "Orthodox": "Orthodox",
+    "Protestant": "Protestant",
+    "Non-denominational Christian": "Non-denominational Christian",
+    "none": "Prefer not to say"
   }
 }

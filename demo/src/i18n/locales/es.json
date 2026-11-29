@@ -14,10 +14,9 @@
     "kindergarten": "Preescolar",
     "gradeN": "Grado {{n}}",
     "gradeHelp": "Los grados 9–12 ofrecen práctica interactiva, no cursos completos de un año.",
-    "currentUnit": "¿Continuando una lección de casa?",
+    "currentUnit": "Lección de casa",
     "currentUnitPlaceholder": "p. ej. leyendo Farmer Boy juntos, nuestra propia unidad sobre el Antiguo Egipto",
-    "faithTradition": "¿La tradición religiosa de su familia?",
-    "faithTraditionPlaceholder": "p. ej. bautista, católica, no denominacional",
+    "faithTradition": "Tradición de la iglesia",
     "privacyNotice": "Tu conversación nunca se guarda. <privacyLink>Aviso de Privacidad</privacyLink>",
     "generateCode": "Iniciar demo de Bede",
     "wakingUp": "Despertando a Bede… puede tardar hasta un minuto.",
@@ -1153,5 +1152,12 @@
       }
     },
     "tellBackFirst": "Primero cuenta con tus palabras la fábula que leíste. Luego puedes escribir la tuya."
+  },
+  "faithTraditionOptions": {
+    "Catholic": "Católica",
+    "Orthodox": "Ortodoxa",
+    "Protestant": "Protestante",
+    "Non-denominational Christian": "Cristiana no denominacional",
+    "none": "Prefiero no decirlo"
   }
 }

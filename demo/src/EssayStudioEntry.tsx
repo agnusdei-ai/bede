@@ -21,9 +21,15 @@ export const ESSAY_ENTRY_SUBJECTS: readonly Subject[] = ['language_arts', 'livin
  * place. Collapsed by default: one quiet button, never a prompt to write.
  * Opening it shows the same start / continue choices as Bede's card, with
  * no question set (the student writes on their own topic).
+ *
+ * `onOpenSetup` (the public demo only, owner direction 2026-11-29): a grade
+ * 3-5 student a parent has not yet marked ready to write also sees the
+ * button, and opening it says so and offers the parent setup. Nothing opens
+ * until the parent ticks it, the same readiness rule as everywhere else.
+ * Without it (the household app) such a student sees nothing, as before.
  */
 export default function EssayStudioEntry({
-  token, studentName, subject, timeRemainingSeconds, disabled = false, refreshKey = 0, onOpen,
+  token, studentName, subject, timeRemainingSeconds, disabled = false, refreshKey = 0, onOpen, onOpenSetup,
 }: {
   token: string
   studentName: string
@@ -32,24 +38,27 @@ export default function EssayStudioEntry({
   disabled?: boolean
   refreshKey?: number
   onOpen: (draftId: string) => void
+  onOpenSetup?: () => void
 }) {
   const { t } = useTranslation()
   const panelId = useId()
   const [available, setAvailable] = useState(false)
+  const [notReady, setNotReady] = useState(false)
   const [open, setOpen] = useState(false)
   const offered = ESSAY_ENTRY_SUBJECTS.includes(subject)
 
   useEffect(() => {
     let live = true
     setOpen(false)
-    if (!offered) { setAvailable(false); return }
+    if (!offered) { setAvailable(false); setNotReady(false); return }
     fetchEssayStatus(token, studentName, subject)
-      .then((s) => { if (live) setAvailable(Boolean(s.available)) })
-      .catch(() => { if (live) setAvailable(false) })
+      .then((s) => { if (live) { setAvailable(Boolean(s.available)); setNotReady(Boolean(s.narration_first)) } })
+      .catch(() => { if (live) { setAvailable(false); setNotReady(false) } })
     return () => { live = false }
   }, [token, studentName, subject, offered, refreshKey])
 
-  if (!offered || !available) return null
+  const waiting = !available && notReady && onOpenSetup !== undefined
+  if (!offered || (!available && !waiting)) return null
 
   return (
     <div className="border-b border-sage-200 bg-parchment-50 px-4 py-2" data-testid="essay-entry">
@@ -63,11 +72,23 @@ export default function EssayStudioEntry({
       {open && (
         <div id={panelId} className="mt-2" data-testid="essay-entry-panel">
           <p className="text-sm text-gray-700">{t('essayStudio.promise')}</p>
+          {waiting ? (
+            <div data-testid="essay-entry-not-ready">
+              <p className="mt-1 text-sm text-gray-700">{t('essayStudio.entryNotReady')}</p>
+              <button
+                type="button" onClick={() => { setOpen(false); onOpenSetup?.() }}
+                className="mt-2 min-h-[44px] rounded-lg border border-navy-300 bg-white px-3 py-2 text-sm font-medium text-navy-700 hover:bg-navy-50"
+              >
+                {t('essayStudio.entryOpenSetup')}
+              </button>
+            </div>
+          ) : (
           <EssayStudioCardActions
             token={token} studentName={studentName} subject={subject} prompt=""
             timeRemainingSeconds={timeRemainingSeconds} disabled={disabled} refreshKey={refreshKey}
             onOpen={(id) => { setOpen(false); onOpen(id) }}
           />
+          )}
         </div>
       )}
     </div>

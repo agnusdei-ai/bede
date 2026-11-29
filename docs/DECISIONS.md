@@ -2384,7 +2384,7 @@ This is the owner's effective v1.0 ruling. It updates the **policy** of the exis
 
 ## 40. `[PRODUCT]` K-2 practice: the choices the specification leaves open
 
-**Status:** open · needs: owner rulings on (c) to (h)
+**Status:** open · needs: owner rulings on (d) to (f) and (h)
 
 **Decided (2026-11-16, owner), for (a) and (b):**
 
@@ -2402,7 +2402,7 @@ This is the owner's effective v1.0 ruling. It updates the **policy** of the exis
 
 In Bede as built, a wrongly tapped choice stays tappable on the second try (the screen re-enables every choice and the server accepts the same choice again as the second miss), so the "repeats possible" column is what the code does; the owner treats "no repeats" as the realistic case either way. Kindergarten and grade 1 get three choices, grade 2 four. The one-recorded-round cap bounds this to three recorded answers per area per sign-in, and the record only picks the next practice domain, never a placement or a label.
 
-Built in step 1 of [`K2_PRACTICE.md`](K2_PRACTICE.md) §9. (c) to (h) stay open below.
+Built in step 1 of [`K2_PRACTICE.md`](K2_PRACTICE.md) §9. (d) to (f) and (h) stay open below.
 
 **The research behind (b) and (h).** [`K2_PRACTICE_RESEARCH.md`](K2_PRACTICE_RESEARCH.md) records the published work these defaults are consistent with, the one place they depart from it (only right answers count, where knowledge tracing models guessing), and recomputes the random-tap table above from the weights. It does not make any number here sourced: every weight stays a product default. The editorial-notice check for its six papers has not been done, so that document cannot be used to close (h) until the check's result is recorded there.
 
@@ -2414,12 +2414,12 @@ Built in step 1 of [`K2_PRACTICE.md`](K2_PRACTICE.md) §9. (c) to (h) stay open 
 practice for kindergarten to grade 2: phonics, handwriting, practical math,
 spelling and copying a sentence first, then memory work. Map reading, from the
 same design, shipped in #830. The specification cannot settle these, and each
-changes what gets built. Items (a), (b), and (g) are decided above; (c) to (f)
+changes what gets built. Items (a), (b), (c) and (g) are decided; (d) to (f)
 and (h) remain open:
 
 - **(a) The per-child setting's default.** *Decided above.*
 - **(b) How much a Your turn answer counts toward the phonics and math estimates.** *Decided above.*
-- **(c) The handwriting style.** Ball-and-stick print, a continuous-stroke print, or pre-cursive. *Recommended:* ask the family in Parent Setup, defaulting to ball-and-stick, so Bede never teaches a different form from the one at home. Each style is its own stroke data.
+- **(c) The handwriting style.** **Decided (2026-11-29, owner):** the family picks the style per child in Parent Setup, so Bede never teaches a different letter form from the one used at home, and the **default is pre-cursive** (an italic-style print that leads into cursive). Ball-and-stick and continuous-stroke print are the other choices. Each style is its own stroke data, so pre-cursive is built first and the others follow. The recommendation had been ball-and-stick as the default; the owner chose pre-cursive. Not built yet: this ruling unblocks step 2 of [`K2_PRACTICE.md`](K2_PRACTICE.md).
 - **(d) How word lists are approved.** Each list, or a pattern once. *Recommended:* approve a list when it comes from the parent or a quiz; approve a pattern once for the built-in bank.
 - **(e) A measured K-2 spelling skill.** *Recommended:* the work ledger only for now, and a K-2 spelling skill later as its own reviewed change, since a skill id is permanent once stored.
 - **(f) Poems in memory work.** Record a ledger row, or nothing. Devotional text records nothing either way. *Recommended:* a ledger row that a poem was practised, never whether it was said right.
@@ -2515,7 +2515,7 @@ built. The owner ruled on each:
 
 Decision entry 40's rulings (the per-child default, evidence weight,
 handwriting style, word lists, a K-2 spelling skill, poems, the demo) are
-separate: (a) and (b) were ruled the same day, and (c) to (h) are still open. So are the checklist's own pre-enrollment decisions:
+separate: (a) and (b) were ruled the same day, (c) on 2026-11-29, and (d) to (f) and (h) are still open. So are the checklist's own pre-enrollment decisions:
 supported devices and assistive technology, the final collected fields and
 vendors, and the pilot's learning objectives.
 

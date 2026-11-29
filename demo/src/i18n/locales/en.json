@@ -251,14 +251,13 @@
     "masteryPreviewTooltip": "Preview live mastery tracking for this session",
     "feedback": "Feedback",
     "feedbackTooltip": "Tell us what's working and what isn't",
-    "finishDemoTooltip": "Finish the demo and optionally get Bede's notes by email"
+    "finishDemoTooltip": "Finish the demo and optionally get Bede's notes by email",
+    "more": "More",
+    "finishDemo": "Finish the demo"
   },
   "continuingMastery": {
-    "heading": "Continuing Mastery",
     "followingOwnLesson": "Following your own lesson: {{unit}}",
-    "resume": "Resume →",
-    "inProgress_one": "{{count}} subject in progress",
-    "inProgress_other": "{{count}} subjects in progress"
+    "inProgressTag": "in progress"
   },
   "sessionPaused": {
     "greatWorkToday": "Great work today!",

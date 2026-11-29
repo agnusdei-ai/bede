@@ -14,14 +14,15 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "homeschool-api"))
-from models.schemas import SUBJECT_DURATIONS, SUBJECT_LABELS, Subject  # noqa: E402
+from models.schemas import MASTERY_SUBJECTS, SUBJECT_DURATIONS, SUBJECT_LABELS, Subject  # noqa: E402
 
 SITE = (ROOT / "site/faq/index.html").read_text()
 CURRICULUM = SITE[SITE.index('<section class="curriculum band-curriculum">'):]
 CURRICULUM = CURRICULUM[: CURRICULUM.index("</section>")]
 
 # The five the learner's guarantee tracks, as the page's own lede names them.
-GUARANTEE = {Subject.mathematics, Subject.language_arts, Subject.living_books, Subject.science, Subject.nature_study}
+
+GUARANTEE = set(MASTERY_SUBJECTS)
 FAITH = {Subject.saints, Subject.scripture}
 STAGE_GATED_FROM_GRADE_3 = {Subject.logic}
 # These are opt-in parts of the accepted Grade 8 course, not new K–12

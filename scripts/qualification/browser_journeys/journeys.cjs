@@ -812,7 +812,16 @@ async function essayEnrichment(br, tag, ctxOpts) {
     const early = await status(pg);
     await pg.waitForTimeout(1500);
     const noCard = !(await pg.getByRole('button', { name: 'Start an essay' }).isVisible().catch(() => false));
-    const noEntry = (await pg.getByTestId('essay-entry').count()) === 0;
+    // Without the header button (older builds) there is no entry at all; with
+    // it, the entry opens to the readiness sentence and offers no Start.
+    let noEntry = (await pg.getByTestId('essay-entry').count()) === 0;
+    if (!noEntry) {
+      await pg.getByTestId('essay-entry').getByRole('button', { name: 'Essay Studio' }).click();
+      const note = pg.getByTestId('essay-entry-not-ready');
+      noEntry = await note.isVisible({ timeout: 15000 }).catch(() => false) &&
+        !(await pg.getByTestId('essay-entry-panel').getByRole('button', { name: 'Start an essay' }).isVisible().catch(() => false));
+      await pg.getByTestId('essay-entry').getByRole('button', { name: 'Essay Studio' }).click();
+    }
     check(who, 'enrichment_not_offered_before_ready', noCard && noEntry && early.available === false && early.narration_first === true,
       `card=${!noCard} entry=${!noEntry} status=${JSON.stringify(early).slice(0, 120)}`);
     await ctx.close();

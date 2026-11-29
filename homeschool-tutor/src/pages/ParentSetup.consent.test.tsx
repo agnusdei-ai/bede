@@ -168,3 +168,24 @@ describe('ParentSetup consent', () => {
     expect(saveButton().disabled).toBe(true)
   })
 })
+
+describe('ParentSetup acknowledgement tap targets', () => {
+  // A 16 px checkbox in a label with no minimum height failed taps in the
+  // mobile WebKit journeys (#936, #943, #945). jsdom computes no layout, so
+  // this pins the class contract; the size itself is checked in a browser.
+  it('puts each acknowledgement box in a label at least 44 px tall', async () => {
+    m.fetchHouseholdConsent.mockResolvedValue(consent())
+    await fillForm()
+    const hitl = screen.getByRole('checkbox', { name: /I understand that Bede is an AI assistant/ })
+    const household = await waitFor(() => {
+      const [box] = consentBoxes()
+      expect(box).toBeTruthy()
+      return box
+    })
+    for (const box of [hitl, household]) {
+      expect(box.closest('label')?.className).toContain('min-h-[44px]')
+      expect(box.className).toContain('h-5')
+      expect(box.className).toContain('w-5')
+    }
+  })
+})

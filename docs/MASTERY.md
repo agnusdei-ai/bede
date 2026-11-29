@@ -59,6 +59,13 @@ of the same answer in a lesson with Bede, since Bede didn't see how it was
 reached. Mathematics counts at every grade, and spelling and reading count
 for grades 3–8. See [Parent Setup](PARENT_SETUP.md#turn-a-graded-quiz-into-practice).
 
+**Grades 9–12.** Math has its own high-school skill map (Geometry, Algebra
+II, precalculus foundations, and statistics and probability), so the math
+estimate works for a high-school learner the same way it does for a younger
+one. Reading and spelling are still measured for grades 3–8 only, so a 9–12
+learner's Progress page leaves that row out and says why. See
+[Parent Setup](PARENT_SETUP.md#grades-9-12-on-the-progress-page).
+
 **In your first weeks, trust the ledger.** Look at what was finished and
 how much help it took. That is real information from day one. The mastery
 picture will fill in, and it is worth waiting for rather than believing

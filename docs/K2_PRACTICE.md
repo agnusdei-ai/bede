@@ -10,7 +10,7 @@ style, which is still open. The rest of the first wave is not built. Map
 reading, from the second wave, shipped in
 #830 (`docs/MAP_PRACTICE.md`) and set the pattern this spec follows. The
 decisions this spec cannot make for itself are `docs/DECISIONS.md` entry 40;
-(a) and (b) were ruled by the owner on 2026-11-16, and (c) to (h) are open.
+(a) and (b) were ruled by the owner on 2026-11-16 and (c) on 2026-11-29 (the family picks the handwriting style, default pre-cursive); (d) to (f) and (h) are open.
 
 ## 1. What this is for
 
@@ -632,7 +632,7 @@ with a recommendation for each:
 
 - **(a)** the default of the per-child setting in §4 (ruled 2026-11-16: Bede may also choose from today's subjects, with the limits in §4);
 - **(b)** the weight of practice evidence in the phonics and math estimates (ruled 2026-11-16: 0.5, 0.25, and nothing for an answer shown; applied to phonics in step 1, §5.1, and to math in step 3, §5.3);
-- **(c)** the handwriting style;
+- **(c)** the handwriting style (decided 2026-11-29: the family picks per child, default pre-cursive; see decision 40);
 - **(d)** how parents approve word lists;
 - **(e)** whether K-2 spelling gets a measured skill;
 - **(f)** whether poems in memory work record anything;

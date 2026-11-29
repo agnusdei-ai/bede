@@ -44,7 +44,13 @@ def test_new_vector_below_band_prior_is_higher():
 
 
 def test_new_vector_covers_every_skill():
-    assert set(new_vector("K-2").keys()) == set(all_skill_ids())
+    # Changed 2026-11-29 with the 9-12 band: a K-8 vector carries every skill
+    # OUTSIDE the 9-12 band (the whole map as it stood before), and only a
+    # 9-12 vector carries the whole map. See mastery.vector_skill_ids.
+    from services.diagnostic.skill_map import k8_skill_ids
+    for band in ("K-2", "3-5", "6-8"):
+        assert set(new_vector(band).keys()) == set(k8_skill_ids())
+    assert set(new_vector("9-12").keys()) == set(all_skill_ids())
 
 
 def test_new_vector_unrecognized_band_defaults_to_flat_half():

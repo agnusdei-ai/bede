@@ -58,7 +58,9 @@ export function saveDemoParentControls(c: DemoParentControls) {
   }
 }
 
-export default function ParentControlsMenu({ controls, onChange, onOpenSetup, debugOn, onToggleDebug }: {
+export default function ParentControlsMenu({ controls, onChange, onOpenSetup, debugOn, onToggleDebug, label }: {
+  /** Shown beside the icon when the menu is a row in another menu. */
+  label?: string
   controls: DemoParentControls
   onChange: (next: DemoParentControls) => void
   /** Opens the full Parent Setup panel (DemoParentSetup.tsx). Optional so
@@ -97,9 +99,9 @@ export default function ParentControlsMenu({ controls, onChange, onOpenSetup, de
         title={t('parentControls.tooltip')}
         aria-label={t('parentControls.tooltip')}
         aria-expanded={open}
-        className="p-2 text-gray-400 hover:text-navy-600 rounded-lg hover:bg-navy-50 transition-colors"
+        className={label ? 'flex w-full min-h-[44px] items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-navy-800 hover:bg-sage-50' : 'p-2 text-gray-400 hover:text-navy-600 rounded-lg hover:bg-navy-50 transition-colors'}
       >
-        <Settings size={15} />
+        <Settings size={15} aria-hidden="true" />{label && <span>{label}</span>}
       </button>
 
       {open && (

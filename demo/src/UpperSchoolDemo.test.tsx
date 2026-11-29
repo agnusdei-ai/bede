@@ -32,7 +32,8 @@ describe.each(['en', 'es'])('interactive upper-school selection in %s', (locale)
     await act(async () => { render(<CodeScreen onLoggedIn={onLoggedIn} />) })
     const selector = document.getElementById('student-grade') as HTMLSelectElement
     expect(Array.from(selector.options).map(o => o.value)).toEqual(['', ...DEMO_GRADES])
-    expect(document.getElementById('demo-grade-help')?.textContent).toContain('9–12')
+    // Owner direction 2026-11-29: no line under Grade describing 9-12 as incomplete.
+    expect(document.getElementById('demo-grade-help')).toBeNull()
     fireEvent.change(document.getElementById('student-name') as HTMLInputElement, { target: { value: 'Ada' } })
     fireEvent.change(selector, { target: { value: grade } })
     expect(selector.value).toBe(grade)

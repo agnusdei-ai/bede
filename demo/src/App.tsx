@@ -485,7 +485,6 @@ export function CodeScreen({ onLoggedIn }: {
             </label>
             <select
               id="student-grade"
-              aria-describedby="demo-grade-help"
               required
               aria-required="true"
               aria-invalid={triedStart && missingGrade ? true : undefined}
@@ -498,9 +497,6 @@ export function CodeScreen({ onLoggedIn }: {
                 <option key={g} value={g}>{g === 'K' ? t('codeScreen.kindergarten') : t('codeScreen.gradeN', { n: g })}</option>
               ))}
             </select>
-            <p id="demo-grade-help" className="text-xs text-gray-500 mt-1">
-              {t('codeScreen.gradeHelp')}
-            </p>
           </div>
           {/* Optional — the "outside the built-in curriculum" note behind
               the Continuing Mastery card (ChatScreen below): a book or unit

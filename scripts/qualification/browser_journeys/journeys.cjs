@@ -881,6 +881,8 @@ async function essayEnrichment(br, tag, ctxOpts) {
     // Coming back: reload the lesson and continue through the student's own entry.
     await step(who, 'enrichment_come_back', async () => {
       await c.reload(); await passIntro(c);
+      // A reload starts a fresh session at the plan's first subject, which
+      // for this writer is Language Arts, where the entry lives.
       await c.getByTestId('essay-entry').getByRole('button', { name: 'Essay Studio' }).click({ timeout: 60000 });
       await c.getByTestId('essay-entry-panel').getByRole('button', { name: 'Continue writing' }).click();
       await c.getByRole('dialog', { name: 'Essay Studio' }).waitFor({ timeout: 30000 });

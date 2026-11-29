@@ -1,0 +1,154 @@
+name: WebKit tap matrix
+
+# Diagnosis only. Dispatch-only, read-only, never runs on a pull request or a schedule.
+# Runs the real browser journeys N times for each of five Playwright versions (five WebKit
+# builds) against one fixed candidate SHA, never stopping on a failure, so a failure that is
+# intermittent can be told apart from one that is tied to an engine build. Each version records
+# the WebKit build it actually installed. A run in Playwright's WebKit is never a Safari result.
+# The release pin (1.63.0) is unchanged: see docs/release/WEBKIT_RELOAD_CRASH.md and
+# homeschool-api/tests/test_playwright_pin.py. Sample data and a loopback model stub only.
+on:
+  workflow_dispatch:
+    inputs:
+      candidate_sha:
+        description: 'Full 40-character commit SHA to test'
+        required: true
+      repeats:
+        description: 'Journey runs per Playwright version (1-20)'
+        required: true
+        default: '5'
+      profile:
+        description: 'Journey profile to repeat'
+        required: true
+        type: choice
+        options: [mobile, desktop, boundary]
+        default: mobile
+
+permissions:
+  contents: read
+
+concurrency:
+  group: webkit-tap-matrix-${{ github.event.inputs.candidate_sha }}
+  cancel-in-progress: false
+
+jobs:
+  matrix:
+    name: Playwright ${{ matrix.playwright }} (${{ github.event.inputs.profile }})
+    runs-on: macos-15
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        playwright: ['1.56.0', '1.58.0', '1.60.0', '1.63.0', '1.64.0']
+    env:
+      CANDIDATE_SHA: ${{ github.event.inputs.candidate_sha }}
+      PROFILE: ${{ github.event.inputs.profile }}
+      REPEATS: ${{ github.event.inputs.repeats }}
+      MATRIX_PLAYWRIGHT: ${{ matrix.playwright }}
+    steps:
+      - name: Validate the inputs
+        shell: bash
+        run: |
+          [[ "$CANDIDATE_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "candidate_sha must be a full 40-character SHA"; exit 1; }
+          [[ "$REPEATS" =~ ^[0-9]+$ ]] && [ "$REPEATS" -ge 1 ] && [ "$REPEATS" -le 20 ] || { echo "repeats must be 1 to 20"; exit 1; }
+          case "$PROFILE" in
+            mobile)   echo "BROWSERS=webkit,chromium" >> "$GITHUB_ENV" ;;
+            desktop)  echo "BROWSERS=chrome,msedge,webkit,firefox" >> "$GITHUB_ENV" ;;
+            boundary) echo "BROWSERS=chrome,firefox,webkit" >> "$GITHUB_ENV" ;;
+            *) echo "unknown profile"; exit 1 ;;
+          esac
+      - name: Mark the job start for crash reports
+        shell: bash
+        run: touch "$RUNNER_TEMP/crash-report-marker"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.CANDIDATE_SHA }}
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: '24'
+      - name: Install the API from the hash-pinned development lockfile
+        shell: bash
+        run: |
+          python - <<'PY'
+          import re, sys
+          text = open("homeschool-api/requirements-dev.lock.txt", encoding="utf-8").read()
+          if sys.platform != "linux":
+              text = re.sub(r"(?ms)^(?:nvidia-[^=\s]+|cuda-[^=\s\[]+(?:\[[^\]]*\])?|triton)==.*?(?=^\S)", "", text)
+          open("lock-for-runner.txt", "w", encoding="utf-8").write(text)
+          PY
+          python -m pip install --require-hashes --no-deps -r lock-for-runner.txt
+      - name: Build the app UI
+        shell: bash
+        working-directory: homeschool-tutor
+        run: npm ci --no-audit --no-fund && npm run build
+      - name: Install this matrix entry's Playwright and record the WebKit build it holds
+        shell: bash
+        working-directory: scripts/qualification/browser_journeys
+        run: |
+          npm init -y >/dev/null
+          npm install --no-save --no-audit --no-fund "playwright@${MATRIX_PLAYWRIGHT}"
+          for engine in webkit firefox chromium; do
+            if [[ ",$BROWSERS," == *",$engine,"* ]]; then npx playwright install "$engine"; fi
+          done
+          mkdir -p "$RUNNER_TEMP/tap"
+          {
+            echo "playwright ${MATRIX_PLAYWRIGHT}"
+            node -e "const b=require('playwright-core/browsers.json').browsers.find(x=>x.name==='webkit'); console.log('webkit revision '+b.revision+' '+(b.browserVersion||''))"
+            sw_vers
+          } | tee "$RUNNER_TEMP/tap/environment.txt"
+      - name: Repeat the journeys, never stopping on a failure
+        shell: bash
+        run: |
+          : > "$RUNNER_TEMP/tap/tally.txt"
+          for i in $(seq 1 "$REPEATS"); do
+            out="$RUNNER_TEMP/tap/run-$i"; mkdir -p "$out"
+            if python scripts/qualification/browser_journeys/run_journeys.py --sha "$CANDIDATE_SHA" --profile "$PROFILE" --browsers "$BROWSERS" --out "$out" > "$out/console.log" 2>&1; then
+              echo "$i PASS" >> "$RUNNER_TEMP/tap/tally.txt"
+            else
+              echo "$i FAIL" >> "$RUNNER_TEMP/tap/tally.txt"
+            fi
+          done
+          cat "$RUNNER_TEMP/tap/tally.txt"
+      - name: Collect native crash reports (diagnostic only)
+        if: always()
+        continue-on-error: true
+        shell: bash
+        run: >-
+          python scripts/qualification/browser_journeys/collect_crash_reports.py
+          --marker "$RUNNER_TEMP/crash-report-marker"
+          --summary-dir "$RUNNER_TEMP/tap/crash-reports"
+          --raw-dir "$RUNNER_TEMP/crash-reports-raw-not-uploaded"
+          --wait 5
+          --dir "user=$HOME/Library/Logs/DiagnosticReports"
+          --dir "system=/Library/Logs/DiagnosticReports"
+      - name: Summarize
+        if: always()
+        shell: bash
+        run: |
+          t="$RUNNER_TEMP/tap"
+          {
+            echo "### Playwright ${MATRIX_PLAYWRIGHT}, profile ${PROFILE}, candidate ${CANDIDATE_SHA:0:12}"
+            echo '```'; cat "$t/environment.txt" 2>/dev/null; echo '```'
+            echo "passed: $(grep -c PASS "$t/tally.txt" 2>/dev/null || true) of ${REPEATS}; failed: $(grep -c FAIL "$t/tally.txt" 2>/dev/null || true)"
+            for n in $(grep FAIL "$t/tally.txt" 2>/dev/null | cut -d' ' -f1 | head -3); do
+              echo "<details><summary>run $n, last 40 lines</summary>"; echo; echo '```'
+              tail -n 40 "$t/run-$n/console.log"; echo '```'; echo "</details>"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Preserve the evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: tap-matrix-${{ matrix.playwright }}-${{ github.event.inputs.profile }}-${{ github.event.inputs.candidate_sha }}
+          path: |
+            ${{ runner.temp }}/tap/environment.txt
+            ${{ runner.temp }}/tap/tally.txt
+            ${{ runner.temp }}/tap/run-*/*.json
+            ${{ runner.temp }}/tap/run-*/*.log
+            ${{ runner.temp }}/tap/run-*/*.png
+            ${{ runner.temp }}/tap/crash-reports/
+          if-no-files-found: warn
+          retention-days: 30

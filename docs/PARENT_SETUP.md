@@ -2019,6 +2019,24 @@ Bede tutors. Setup instructions and the full reasoning are in
   cannot be undone. See `docs/DATA_RETENTION.md` for the full, table-by-table list
   of what's kept and for how long.
 
+### The formation routine card
+
+On the Progress page, **Formation Routine** shows, for the last 30 days, the
+days each formation subject was in the lesson (Morning Time, Scripture & Bible Study,
+Saints & Catechism, Latin, Greek) and the prayers, poems and words that were
+part of Bede's lesson on those days: the day's opening and closing prayer, the
+week's prayer and poem, the week's Latin or Greek word, and St. Thomas Aquinas
+in the week of his feast. A prayer or poem shown on several days sits on one
+line with its dates.
+
+It is a record of the routine, not of your child. Bede never scores a child's
+faith or character, and this card keeps to that: it holds nothing about whether
+your child took part, what they said, or how long it took, there is no total,
+streak or target, and it is never compared between your children. It lists
+what was in the lesson Bede was given, which is not the same as every word Bede
+said. Your child never sees it. It is deleted with the rest of a student's
+data and is part of the export.
+
 ## 14. The beta survey (during the beta only)
 
 Once your child has a few sessions behind them, the Progress page may ask

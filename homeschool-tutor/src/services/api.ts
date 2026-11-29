@@ -1270,6 +1270,49 @@ export async function fetchSubjectCoverage(
   return res.json()
 }
 
+export interface FormationRecord {
+  since_days: number
+  subjects: Array<{
+    subject: string
+    label: string
+    days_held: number
+    dates: string[]
+  }>
+  items: Array<{
+    date: string
+    subject: string
+    kind:
+      | 'opening_prayer'
+      | 'closing_prayer'
+      | 'weekly_prayer'
+      | 'poem'
+      | 'latin_term'
+      | 'greek_term'
+      | 'saint'
+    title: string
+  }>
+  note: string
+}
+
+/**
+ * The formation routine's record: which days Morning Time, Scripture,
+ * Saints, Latin and Greek were held, and the prayers, poems and words in
+ * Bede's lesson those days. Counts and dates of the routine, never anything
+ * about the child (services/formation_record.py). Parent-only.
+ */
+export async function fetchFormationRecord(
+  token: string,
+  studentName: string,
+  days = 30,
+): Promise<FormationRecord | null> {
+  const res = await fetch(
+    `${BASE}/diagnostic/${encodeURIComponent(studentName)}/formation?days=${days}`,
+    { headers: { Authorization: `Bearer ${token}` } }
+  )
+  if (!res.ok) return null
+  return res.json()
+}
+
 /**
  * The same ledger across the parent's own students, keyed by skill. Used
  * to arrange peer teaching from evidence of completed work — never to rank

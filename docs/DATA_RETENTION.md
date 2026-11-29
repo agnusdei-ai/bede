@@ -274,6 +274,21 @@ the essay (readings) or the student, are in the parent's export, and are not
 written at all with `ESSAY_STUDIO_SAVE_DRAFTS=false`. Archived essays stay in
 `essay_drafts` under the same rules as any other draft.
 
+## The formation record (`formation_records`)
+
+One row per student, per local day, per formation subject held that day
+(Morning Time, Scripture & Bible Study, Saints & Catechism, Latin, Greek),
+plus a row for any other subject whose lesson carried the day's opening or
+closing prayer. `items_enc` holds only the kind and title of the fixed
+catalog items that were in that lesson's prompt (the day's prayer, the week's
+prayer and poem, the week's Latin or Greek term, St. Thomas Aquinas in his
+feast week), encrypted under the student's own key and bound to the row. It
+is written from the prompt the server built, never from the model's reply,
+and holds nothing about the child: no taking part, no response, no time, no
+count of turns. The public demo writes none. Shown to the parent on Progress
+(`GET /diagnostic/{student}/formation`), included in the export, deleted with
+the student. See `services/formation_record.py`.
+
 ## The work ledger (`skill_activity_log`)
 
 One row per completed learning activity — what a student actually finished,

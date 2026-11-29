@@ -5288,6 +5288,21 @@ async def stream_tutor_response(
         except Exception as exc:
             log.warning("Adaptive recommendation trace unavailable: %s", type(exc).__name__)
 
+    # The formation record (services/formation_record.py): the day a
+    # formation subject was held and the fixed catalog items THIS prompt
+    # carried, at most once per subject per local day. Written from the
+    # prompt text just built, never from the model's reply, and only for a
+    # real parent or child lesson — never the demo (demo_code), never a call
+    # with no role (tests, scripts). Records nothing about the child.
+    if db is not None and demo_code is None and role in ("parent", "child"):
+        try:
+            from services.formation_record import record_from_prompt
+            await record_from_prompt(
+                db, config, subject, subject_prompt_text, locale=locale, today=local_date,
+            )
+        except Exception as exc:
+            log.warning("Formation record unavailable: %s", type(exc).__name__)
+
     system = [
         {
             "type": "text",

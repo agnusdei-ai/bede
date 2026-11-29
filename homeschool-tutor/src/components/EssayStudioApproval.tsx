@@ -142,21 +142,21 @@ export default function EssayStudioApproval({ token, studentName, drafts }: {
             {t('essayStudio.approval.supportNow', { level: t(`essayStudio.approval.level.${support.support}`) })}
           </p>
           {support.can_override && (
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              <label className="block text-sm text-gray-700">
+            <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <label className="block min-w-0 text-sm text-gray-700">
                 {t('essayStudio.approval.overrideSupport')}
                 <select value={support.override?.support ?? ''}
                   onChange={(e) => void override({ ...(support.override ?? {}), support: (e.target.value || null) as EssaySupportLevel | null })}
-                  className="mt-1 block min-h-[44px] w-full rounded-lg border border-sage-300 bg-white px-2 text-sm">
+                  className="mt-1 block min-h-[44px] w-full min-w-0 max-w-full rounded-lg border border-sage-300 bg-white px-2 text-sm">
                   <option value="">{t('essayStudio.approval.followWork', { level: t(`essayStudio.approval.level.${support.inferred_support}`) })}</option>
                   {LEVELS.map((l) => <option key={l} value={l}>{t(`essayStudio.approval.level.${l}`)}</option>)}
                 </select>
               </label>
-              <label className="block text-sm text-gray-700">
+              <label className="block min-w-0 text-sm text-gray-700">
                 {t('essayStudio.approval.overrideRung')}
                 <select value={support.override?.rung ?? ''}
                   onChange={(e) => void override({ ...(support.override ?? {}), rung: e.target.value === '' ? null : Number(e.target.value) })}
-                  className="mt-1 block min-h-[44px] w-full rounded-lg border border-sage-300 bg-white px-2 text-sm">
+                  className="mt-1 block min-h-[44px] w-full min-w-0 max-w-full rounded-lg border border-sage-300 bg-white px-2 text-sm">
                   <option value="">{t('essayStudio.approval.followWork', { level: support.ladder[support.inferred_rung]?.label ?? '' })}</option>
                   {support.ladder.map((r) => <option key={r.index} value={r.index}>{t(`essayStudio.approval.band.${r.band}`, { defaultValue: '' })} · {r.label}</option>)}
                 </select>
@@ -199,14 +199,14 @@ function ProposalCard({ proposal, token, studentName, onDone, onError }: {
     <li className="rounded-lg border border-amber-200 bg-amber-50/40 p-3" data-testid="essay-proposal">
       <p className="font-medium text-gray-800">{proposal.title || proposal.exercise_label}</p>
       <p className="text-xs text-gray-600">{proposal.exercise_label} · {t('essayStudio.approval.waiting')}</p>
-      <div className="mt-2 grid gap-3 lg:grid-cols-2">
-        <div>
+      <div className="mt-2 grid grid-cols-1 gap-3 lg:grid-cols-2">
+        <div className="min-w-0">
           <p className="text-xs font-semibold uppercase tracking-wide text-gray-600">{t('essayStudio.approval.theirWords')}</p>
           <div className="mt-1 max-h-72 overflow-y-auto whitespace-pre-wrap rounded-lg bg-white p-3 text-sm text-gray-800" data-testid="essay-proposal-text">
             {proposal.text}
           </div>
         </div>
-        <div>
+        <div className="min-w-0">
           <p className="text-xs font-semibold uppercase tracking-wide text-gray-600">{t('essayStudio.approval.parts')}</p>
           <ul className="mt-1 space-y-2">
             {p.parts.map((part, i) => (
@@ -226,7 +226,7 @@ function ProposalCard({ proposal, token, studentName, onDone, onError }: {
             <label key={d} className="flex min-w-0 flex-wrap items-center justify-between gap-2 text-sm text-gray-700">
               <span>{t(`essayStudio.approval.domain.${d}`, { defaultValue: d })}</span>
               <select value={ratings[d]} onChange={(e) => setRatings((r) => ({ ...r, [d]: e.target.value as EssayRatingWord }))}
-                className="min-h-[44px] max-w-full rounded-lg border border-sage-300 bg-white px-2 text-sm">
+                className="min-h-[44px] min-w-0 max-w-full rounded-lg border border-sage-300 bg-white px-2 text-sm">
                 {RATINGS.map((w) => <option key={w} value={w}>{t(`essayStudio.approval.rating.${w}`)}</option>)}
               </select>
             </label>
@@ -239,7 +239,7 @@ function ProposalCard({ proposal, token, studentName, onDone, onError }: {
         <label className="mt-1 block text-sm text-gray-700">
           {t('essayStudio.approval.levelLabel')}
           <select value={level} onChange={(e) => setLevel(e.target.value as EssaySupportLevel)}
-            className="mt-1 block min-h-[44px] w-full rounded-lg border border-sage-300 bg-white px-2 text-sm">
+            className="mt-1 block min-h-[44px] w-full min-w-0 max-w-full rounded-lg border border-sage-300 bg-white px-2 text-sm">
             {LEVELS.map((l) => <option key={l} value={l}>{t(`essayStudio.approval.level.${l}`)}</option>)}
           </select>
         </label>

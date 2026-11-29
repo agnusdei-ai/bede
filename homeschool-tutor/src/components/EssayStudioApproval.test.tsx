@@ -179,3 +179,22 @@ describe('the record of what the parent approved (refinement R4)', () => {
     expect((await screen.findByTestId('essay-decided-entry')).textContent).toContain(en.essayStudio.approval.notCounted)
   })
 })
+
+describe('fits a narrow phone (iPhone journey, refinement pass)', () => {
+  // WebKit sizes a <select> to its longest option and a grid item defaults to
+  // its content's width, so the support panel once pushed an iPhone 15 page
+  // sideways. jsdom lays nothing out: this pins the classes that stop it, and
+  // the mobile browser journeys check the real page on WebKit.
+  it('lets every select and every grid item shrink to the screen', async () => {
+    render(<EssayStudioParentCard token="tok" studentName="Gil" />)
+    await screen.findByTestId('essay-proposal')
+    await screen.findByTestId('essay-support')
+    const root = screen.getByTestId('essay-approval')
+    const selects = [...root.querySelectorAll('select')]
+    expect(selects.length).toBeGreaterThan(2)
+    for (const s of selects) expect(s.className).toMatch(/\bmin-w-0\b.*\bmax-w-full\b|\bmax-w-full\b.*\bmin-w-0\b/)
+    const grids = [...root.querySelectorAll('.grid')]
+    expect(grids.length).toBeGreaterThan(1)
+    for (const g of grids) for (const child of [...g.children]) expect(child.className).toMatch(/\bmin-w-0\b/)
+  })
+})

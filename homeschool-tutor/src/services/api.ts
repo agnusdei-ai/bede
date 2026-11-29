@@ -1312,7 +1312,7 @@ export async function fetchLearnerBehaviorCheck(
 export async function fetchMasteryProfileSummary(
   token: string,
   studentName: string,
-  subjectArea: 'mathematics' | 'composition' | 'phonics' | 'language_exposure' | 'literacy' | 'music_knowledge' = 'mathematics'
+  subjectArea: 'mathematics' | 'composition' | 'phonics' | 'language_exposure' | 'literacy' | 'music_knowledge' | 'science' | 'nature_study' = 'mathematics'
 ): Promise<MasteryProfileSummary | null> {
   const res = await fetch(
     `${BASE}/diagnostic/${encodeURIComponent(studentName)}/summary?subject_area=${subjectArea}`,
@@ -1367,6 +1367,49 @@ export async function fetchSubjectCoverage(
     { headers: { Authorization: `Bearer ${token}` } }
   )
   if (res.status === 404) return null
+  if (!res.ok) return null
+  return res.json()
+}
+
+export interface FormationRecord {
+  since_days: number
+  subjects: Array<{
+    subject: string
+    label: string
+    days_held: number
+    dates: string[]
+  }>
+  items: Array<{
+    date: string
+    subject: string
+    kind:
+      | 'opening_prayer'
+      | 'closing_prayer'
+      | 'weekly_prayer'
+      | 'poem'
+      | 'latin_term'
+      | 'greek_term'
+      | 'saint'
+    title: string
+  }>
+  note: string
+}
+
+/**
+ * The formation routine's record: which days Morning Time, Scripture,
+ * Saints, Latin and Greek were held, and the prayers, poems and words in
+ * Bede's lesson those days. Counts and dates of the routine, never anything
+ * about the child (services/formation_record.py). Parent-only.
+ */
+export async function fetchFormationRecord(
+  token: string,
+  studentName: string,
+  days = 30,
+): Promise<FormationRecord | null> {
+  const res = await fetch(
+    `${BASE}/diagnostic/${encodeURIComponent(studentName)}/formation?days=${days}`,
+    { headers: { Authorization: `Bearer ${token}` } }
+  )
   if (!res.ok) return null
   return res.json()
 }

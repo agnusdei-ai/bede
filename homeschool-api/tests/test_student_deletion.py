@@ -30,6 +30,7 @@ from core.database import (
     EssayDraft,
     EssayProposal,
     EssaySupportSetting,
+    FormationRecord,
     PracticeSetRecord,
     EducatorRosterAssignment,
     Base,
@@ -150,6 +151,8 @@ async def _seed_all_tables(db, student_name: str):
     db.add(EssayProposal(id=f"proposal-{next(_next_id)}", student_name=student_name, draft_id="x",
                          status="pending", proposal_enc=encrypt_json({"ratings": {}})))
     db.add(EssaySupportSetting(student_name=student_name, setting_enc=encrypt_json({"support": "guided"})))
+    db.add(FormationRecord(student_name=student_name, local_date="2026-11-10", subject="morning_time",
+                           items_enc=encrypt_json({"items": []})))
     db.add(ApiUsageEvent(student_name=student_name, model="claude-sonnet-4-6", input_tokens=10, output_tokens=5))
     # Parental consent ledger and per-child pause (core/consent.py, COPPA 312.5/312.6).
     db.add(ConsentRecord(
@@ -179,6 +182,7 @@ async def _row_counts_for(db, student_name: str) -> dict:
         ("essay_drafts", EssayDraft),
         ("essay_proposals", EssayProposal),
         ("essay_support_settings", EssaySupportSetting),
+        ("formation_records", FormationRecord),
         ("educator_roster_assignments", EducatorRosterAssignment),
         ("child_learner_bindings", ChildLearnerBinding),
         ("child_pins", ChildPin),

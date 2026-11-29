@@ -9,11 +9,11 @@
     "learnerName": "Learner's name",
     "optional": "(optional)",
     "namePlaceholder": "e.g. Ellie",
+    "nameHelp": "Any first name or nickname works.",
     "grade": "Grade",
-    "gradeDefault": "Use the default (grade 4)",
+    "gradeChoose": "Choose a grade",
     "kindergarten": "Kindergarten",
     "gradeN": "Grade {{n}}",
-    "gradeHelp": "Grades 9–12 offer interactive practice, not complete full-year courses.",
     "currentUnit": "Lesson from home",
     "currentUnitPlaceholder": "e.g. reading Farmer Boy together, our own Ancient Egypt unit",
     "faithTradition": "Church tradition",
@@ -28,7 +28,8 @@
     "whyBedeSocraticDesc": "Bede asks patient, well-paced questions instead of handing over answers.",
     "whyBedeFamilyTitle": "Built for real families",
     "whyBedeFamilyDesc": "From the kitchen table to a small co-op — encrypted, and built for children on purpose.",
-    "faithTraditionHelp": "Only used to frame Scripture and Saints lessons for this one session. Skip it and nothing changes."
+    "faithTraditionHelp": "Only used to frame Scripture and Saints lessons for this one session. Skip it and nothing changes.",
+    "requiredFields": "Enter the learner's name and choose a grade to start."
   },
   "chatScreen": {
     "withName": "with {{name}}",
@@ -251,14 +252,13 @@
     "masteryPreviewTooltip": "Preview live mastery tracking for this session",
     "feedback": "Feedback",
     "feedbackTooltip": "Tell us what's working and what isn't",
-    "finishDemoTooltip": "Finish the demo and optionally get Bede's notes by email"
+    "finishDemoTooltip": "Finish the demo and optionally get Bede's notes by email",
+    "more": "More",
+    "finishDemo": "Finish the demo"
   },
   "continuingMastery": {
-    "heading": "Continuing Mastery",
     "followingOwnLesson": "Following your own lesson: {{unit}}",
-    "resume": "Resume →",
-    "inProgress_one": "{{count}} subject in progress",
-    "inProgress_other": "{{count}} subjects in progress"
+    "inProgressTag": "in progress"
   },
   "sessionPaused": {
     "greatWorkToday": "Great work today!",
@@ -379,7 +379,7 @@
     "bullet1": "<strong>Your conversation is never stored.</strong> Nothing you or your learner says is saved, ever.",
     "bullet2": "<strong>Anonymized patterns may be reviewed</strong> — which teaching techniques were used, never what was said — to help us improve Bede.",
     "bullet2Ledger": "<strong>What your learner finishes is shown back to you during the session</strong> — which skill was worked, how much help it took, and what Bede noticed about the work. Never what was said. Like everything else here, it's kept only for this session and deleted when you log out.",
-    "bullet3": "<strong>What you tell us on the next screen personalizes this session</strong> — name, grade, anything you're already learning at home, and (if you choose to share it) your family's church tradition. Every field is optional. All of it is kept up to 6 hours (sooner if you log out), then deleted automatically. Never part of any permanent record.",
+    "bullet3": "<strong>What you tell us on the next screen personalizes this session</strong> — name, grade, anything you're already learning at home, and (if you choose to share it) your family's church tradition. Name and grade are needed to start (any first name or nickname works); the rest is optional. All of it is kept up to 6 hours (sooner if you log out), then deleted automatically. Never part of any permanent record.",
     "bullet3Faith": "<strong>Church tradition is optional and treated with extra care.</strong> It's used only so Bede frames Scripture and Saints lessons consistently with your own tradition instead of assuming one — never to categorize or profile your family. Leave it blank and the demo works exactly the same.",
     "bullet4": "<strong>Feedback is optional.</strong> Parents/guardians may leave an email for follow-up — we never ask a child for their own.",
     "readPrivacyNotice": "Read the full Privacy Notice, including our COPPA parental notice",

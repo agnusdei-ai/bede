@@ -51,6 +51,8 @@ AREA_LABEL_KEY = {
     "literacy": "areaLiteracy",
     "language_exposure": "areaLanguage",
     "music_knowledge": "areaMusic",
+    "science": "areaScience",
+    "nature_study": "areaNatureStudy",
 }
 
 

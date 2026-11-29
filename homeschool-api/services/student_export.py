@@ -96,6 +96,11 @@ def _enc_aads() -> dict[str, dict[str, Callable[[Any], bytes | None]]]:
         "essay_support_settings": {
             "setting_enc": lambda r: student_aad("essay_support_settings", "setting_enc", r.student_name),
         },
+        "formation_records": {
+            "items_enc": lambda r: student_aad(
+                "formation_records", "items_enc", r.student_name, r.local_date, r.subject
+            ),
+        },
         "educator_roster_assignments": {},
         "session_transcripts": {
             # Row-bound for rows saved since opt-in saving, student-only

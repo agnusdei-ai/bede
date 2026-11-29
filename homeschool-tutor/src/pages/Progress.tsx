@@ -12,6 +12,7 @@ import PracticeCoach from '../components/PracticeCoach'
 import QuizBuilder from '../components/QuizBuilder'
 import { usePracticeCoachEnabled } from '../hooks/usePracticeCoachEnabled'
 import SubjectCoverage from '../components/SubjectCoverage'
+import FormationRecord from '../components/FormationRecord'
 import MasteryOverview from '../components/MasteryOverview'
 import type { MasteryArea } from '../components/MasteryOverview'
 import PodWorkRoster from '../components/PodWorkRoster'
@@ -645,6 +646,8 @@ export default function Progress() {
   const [languageSummary, setLanguageSummary] = useState<MasteryProfileSummary | null>(null)
   const [literacySummary, setLiteracySummary] = useState<MasteryProfileSummary | null>(null)
   const [musicSummary, setMusicSummary] = useState<MasteryProfileSummary | null>(null)
+  const [scienceSummary, setScienceSummary] = useState<MasteryProfileSummary | null>(null)
+  const [natureStudySummary, setNatureStudySummary] = useState<MasteryProfileSummary | null>(null)
   const [workLedger, setWorkLedger] = useState<WorkLedgerData | null>(null)
   const [coverage, setCoverage] = useState<SubjectCoverageData | null>(null)
   const [podRoster, setPodRoster] = useState<PodWorkRosterData | null>(null)
@@ -663,10 +666,11 @@ export default function Progress() {
   // never overlap. Skip the fetch for a K-2 student rather than showing a
   // card that can never have data — same reasoning as phonics above.
   const activeStudentIsBeyondFoundations = !activeStudentIsFoundations
-  // Grades 9-12 are tutored, but the math skill map and the reading engine
-  // are K-8 instruments and decline for upper grades. Say so once, plainly,
-  // and leave those two rows out rather than showing rows that can never
-  // fill. Work notes, coverage, writing and the rest still record.
+  // Grades 9-12: the math skill map has a 9-12 band (owner ruling
+  // 2026-11-29), so the Mathematics row shows as for any other grade. The
+  // reading engine is still a K-8 instrument and declines for upper grades,
+  // so that row is left out with one plain sentence rather than shown
+  // permanently empty. Work notes, coverage, writing and the rest record.
   const activeStudentIsUpperSchool = isUpperSchoolGrade(
     podStudents.find((s) => s.student_name === activeStudent)?.grade ?? '')
   // The Sound Time note is for a K-2 child whose practice is not switched
@@ -683,13 +687,13 @@ export default function Progress() {
   // never have data for this student is left out entirely rather than shown
   // permanently empty.
   const masteryAreas: MasteryArea[] = [
-    ...(activeStudentIsUpperSchool ? [] : [{
+    {
       key: 'mathematics',
       label: t('mastery.areaMathematics'),
       summary: masterySummary,
       noDataText: t('progress.noMathMasteryData', { name: activeStudent }),
       calibrationText: t('progress.mathMasteryCalibration', { name: activeStudent, count: masterySummary?.evidence_count ?? 0 }),
-    }]),
+    },
     ...(activeStudentIsFoundations ? [{
       key: 'phonics',
       label: t('mastery.areaPhonics'),
@@ -710,6 +714,26 @@ export default function Progress() {
       summary: compositionSummary,
       noDataText: t('progress.noCompositionMasteryData', { name: activeStudent }),
       calibrationText: t('progress.compositionMasteryCalibration', { name: activeStudent, count: compositionSummary?.evidence_count ?? 0 }),
+    },
+    // Science and Nature Study sit with the core subjects, after writing and
+    // before the two lighter areas, because they are two of the five
+    // subjects the mastery outcome is promised for. Each reports what the
+    // child knows and can do, never their wonder, delight, drawing or
+    // faith; see the backend's services/diagnostic/science.py and
+    // nature_study.py for why that line is drawn in code.
+    {
+      key: 'science',
+      label: t('mastery.areaScience'),
+      summary: scienceSummary,
+      noDataText: t('progress.noScienceMasteryData', { name: activeStudent }),
+      calibrationText: t('progress.scienceMasteryCalibration', { name: activeStudent, count: scienceSummary?.evidence_count ?? 0 }),
+    },
+    {
+      key: 'nature_study',
+      label: t('mastery.areaNatureStudy'),
+      summary: natureStudySummary,
+      noDataText: t('progress.noNatureStudyMasteryData', { name: activeStudent }),
+      calibrationText: t('progress.natureStudyMasteryCalibration', { name: activeStudent, count: natureStudySummary?.evidence_count ?? 0 }),
     },
     {
       key: 'language_exposure',
@@ -748,6 +772,8 @@ export default function Progress() {
     setLanguageSummary(null)
     setLiteracySummary(null)
     setMusicSummary(null)
+    setScienceSummary(null)
+    setNatureStudySummary(null)
     setWorkLedger(null)
     setCoverage(null)
     setPodRoster(null)
@@ -757,9 +783,7 @@ export default function Progress() {
       fetchNarrationAssessments(token, activeStudent),
       fetchLearnerProfile(token, activeStudent),
       fetchLearnerBehaviorCheck(token, activeStudent),
-      activeStudentIsUpperSchool
-        ? Promise.resolve(null)
-        : fetchMasteryProfileSummary(token, activeStudent, 'mathematics'),
+      fetchMasteryProfileSummary(token, activeStudent, 'mathematics'),
       fetchMasteryProfileSummary(token, activeStudent, 'composition'),
       activeStudentIsFoundations
         ? fetchMasteryProfileSummary(token, activeStudent, 'phonics')
@@ -769,6 +793,8 @@ export default function Progress() {
         ? fetchMasteryProfileSummary(token, activeStudent, 'literacy')
         : Promise.resolve(null),
       fetchMasteryProfileSummary(token, activeStudent, 'music_knowledge'),
+      fetchMasteryProfileSummary(token, activeStudent, 'science'),
+      fetchMasteryProfileSummary(token, activeStudent, 'nature_study'),
       fetchStudentActivity(token, activeStudent),
       fetchSubjectCoverage(token, activeStudent),
       // The pod roster is about the whole pod, not the active student —
@@ -779,7 +805,7 @@ export default function Progress() {
         : Promise.resolve(null),
       fetchStudentUsage(token, activeStudent),
     ])
-      .then(([a, p, bc, m, c, ph, lang, lit, mus, act, cov, pod, u]) => {
+      .then(([a, p, bc, m, c, ph, lang, lit, mus, sci, nat, act, cov, pod, u]) => {
         setAssessments(a)
         setProfile(p)
         setBehaviorCheck(bc)
@@ -789,6 +815,8 @@ export default function Progress() {
         setLanguageSummary(lang)
         setLiteracySummary(lit)
         setMusicSummary(mus)
+        setScienceSummary(sci)
+        setNatureStudySummary(nat)
         setWorkLedger(act)
         setCoverage(cov)
         setPodRoster(pod)
@@ -945,6 +973,9 @@ export default function Progress() {
               <EssayStudioParentCard key={activeStudent} token={token} studentName={activeStudent} />
             )}
             <SubjectCoverage coverage={coverage} loading={loading} studentName={activeStudent} />
+            {/* The formation routine's days and catalog items: a record of the
+                routine, never of the child (services/formation_record.py). */}
+            <FormationRecord key={activeStudent} token={token} studentName={activeStudent} />
             <WorkLedger ledger={workLedger} loading={loading} studentName={activeStudent} />
             {token && activeStudent && <RecitationHistory token={token} studentName={activeStudent} />}
             {/* Only for a child whose parent turned on saving (or who still

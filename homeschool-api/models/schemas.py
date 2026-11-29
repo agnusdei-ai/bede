@@ -260,6 +260,19 @@ class Subject(str, Enum):
     movement_health = "movement_health" # Adapted movement and health literacy
 
 
+# The subjects with a tracked mastery outcome: the five the learning
+# guarantee names and the site's curriculum lists as "Tracked toward a
+# mastery outcome". Only these are ever offered as mastery "in progress" to
+# pick up again (owner direction 2026-11-29: Morning Time does not
+# constitute mastery, and neither do the faith subjects, which are never
+# scored). Mirrored in demo/src/api.ts and checked by
+# tests/test_site_subject_facts.py and tests/test_demo_parent_setup.py.
+MASTERY_SUBJECTS = frozenset({
+    Subject.mathematics, Subject.language_arts, Subject.living_books,
+    Subject.science, Subject.nature_study,
+})
+
+
 SUBJECT_DURATIONS = {
     Subject.morning_time: 20,
     Subject.living_books: 25,
@@ -1516,6 +1529,25 @@ class RecordMusicEvidenceInput(WorkScoreFields):
     a Literal would require importing the diagnostic package into the schema
     module, and music.apply_evidence already degrades an unrecognized domain
     to a true no-op."""
+    domain:  str = Field(..., max_length=40)
+    outcome: Literal["correct", "partial", "incorrect", "hint_dependent"]
+
+
+class RecordScienceEvidenceInput(WorkScoreFields):
+    """Server-side validation of the silent record_science_evidence tool's
+    input, see services/diagnostic/science.py: what a child knows and can do
+    in science, never how much they wondered at it. `domain` isn't validated
+    against science.DOMAINS here for the same reason as its siblings:
+    apply_evidence already degrades an unrecognized domain to a no-op."""
+    domain:  str = Field(..., max_length=40)
+    outcome: Literal["correct", "partial", "incorrect", "hint_dependent"]
+
+
+class RecordNatureStudyEvidenceInput(WorkScoreFields):
+    """Server-side validation of the silent record_nature_study_evidence
+    tool's input, see services/diagnostic/nature_study.py: what a child knows
+    and can do as a young naturalist, never their love of nature or the
+    quality of a drawing. Same unvalidated-domain reasoning as its siblings."""
     domain:  str = Field(..., max_length=40)
     outcome: Literal["correct", "partial", "incorrect", "hint_dependent"]
 

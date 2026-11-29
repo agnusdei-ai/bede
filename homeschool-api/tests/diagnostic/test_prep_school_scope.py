@@ -33,7 +33,7 @@ from services.diagnostic.skill_map import (
     skills_in_band,
 )
 
-BAND_ORDER = {"K-2": 0, "3-5": 1, "6-8": 2}
+BAND_ORDER = {"K-2": 0, "3-5": 1, "6-8": 2, "9-12": 3}
 
 
 # ── Algebra I by the end of 8th grade ────────────────────────────────────
@@ -200,7 +200,10 @@ def test_a_vector_stored_before_the_extension_is_backfilled():
     stale = {skill_id: 0.9 for skill_id in ORIGINAL_IDS}
     restored = ensure_complete(stale, "6-8")
 
-    assert set(restored) == set(all_skill_ids())
+    # A 6-8 vector is backfilled to every skill outside the 9-12 band (the
+    # 9-12 band is carried only by a 9-12 learner; changed 2026-11-29).
+    from services.diagnostic.skill_map import k8_skill_ids
+    assert set(restored) == set(k8_skill_ids())
     # Real history is preserved untouched...
     assert restored["oa.multiplication_facts"] == 0.9
     # ...and everything new arrives at its cold-start prior, not at zero.

@@ -21,10 +21,11 @@ export function stageForGrade(grade: string): GradeStage | null {
   return null
 }
 
-// Grades 9-12 are tutored, but the instruments behind the math and reading
-// mastery rows are K-8 (they decline for upper grades on the server,
-// DEMO_UPPER_GRADES in models/schemas.py). The Progress page uses this to say
-// so plainly instead of showing rows that can never fill.
+// Grades 9-12 are tutored. Mathematics has a 9-12 skill band (owner ruling
+// 2026-11-29), but the reading engine behind the reading mastery row is K-8
+// (it declines for upper grades on the server, DEMO_UPPER_GRADES in
+// models/schemas.py). The Progress page uses this to say so plainly instead
+// of showing a row that can never fill.
 export function isUpperSchoolGrade(grade: string): boolean {
   const n = Number(grade.trim())
   return Number.isInteger(n) && n >= 9 && n <= 12

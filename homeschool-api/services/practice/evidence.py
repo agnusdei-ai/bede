@@ -114,8 +114,13 @@ def evidence_from(assessment: GradedAssessment, grade_stage: str) -> list[QuizEv
     return out
 
 
-async def _grade_stage(db, student_name: str) -> Optional[str]:
+async def _grade_stage(db, student_name: str) -> Optional[tuple[str, str]]:
+    """(grade stage, math skill-map band). The two differ only for grades
+    9-12, which grade_to_stage files under the 6-8 stage while the math
+    map measures them against its own 9-12 band."""
     from sqlalchemy import select
+
+    from services.diagnostic.skill_map import band_for_grade
 
     from core import student_keys
     from core.database import StudentConfig
@@ -131,7 +136,7 @@ async def _grade_stage(db, student_name: str) -> Optional[str]:
     config = SessionConfig(**decrypt_json(
         row.config_enc, _config_aad(student_name), await student_keys.get_existing(db, student_name)
     ))
-    return config.grade_stage.value
+    return config.grade_stage.value, band_for_grade(config.grade, config.grade_stage.value)
 
 
 async def count_quiz(db, student_name: str, assessment_id: int, assessment: GradedAssessment) -> int:
@@ -149,10 +154,18 @@ async def count_quiz(db, student_name: str, assessment_id: int, assessment: Grad
     try:
         if await db.get(PracticeEvidenceMark, assessment_id) is not None:
             return 0
-        grade_stage = await _grade_stage(db, student_name)
-        if grade_stage is None:
+        stage_and_band = await _grade_stage(db, student_name)
+        if stage_and_band is None:
             return 0
+        grade_stage, math_band = stage_and_band
         observations = evidence_from(assessment, grade_stage)
+        if math_band == "9-12":
+            # The literacy engine is a grades 3-8 instrument and declines for
+            # 9-12 everywhere else (ai_service._record_literacy_evidence); a
+            # 9-12 learner's stage reads "6-8", so without this a marked
+            # reading or spelling quiz would write K-8 reading evidence for a
+            # high-school student. Mathematics has its own 9-12 band.
+            observations = [ev for ev in observations if ev.subject_area == "mathematics"]
         # The mark is claimed first and committed, so two confirmations racing
         # each other cannot both count the quiz: the second insert fails on
         # the primary key and records nothing.
@@ -178,7 +191,7 @@ async def count_quiz(db, student_name: str, assessment_id: int, assessment: Grad
                 if ev.subject_area == "mathematics":
                     await process_evidence(
                         db, student_name, f"probe.{ev.skill_id}", ev.outcome,
-                        QUIZ_EVIDENCE_WEIGHT, grade_stage,
+                        QUIZ_EVIDENCE_WEIGHT, math_band,
                     )
                 else:
                     await literacy.process_evidence(

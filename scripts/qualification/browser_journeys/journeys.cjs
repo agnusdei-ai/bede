@@ -668,8 +668,16 @@ async function essayParent(br, who, name, ctxOpts) {
   const ctx = await br.newContext(ctxOpts); const p = await ctx.newPage(); p.on('dialog', d => d.accept());
   try {
     await step(who, 'essay_parent_sign_in', () => parentLogin(p));
-    // Setup loads the household's students, as the Practice Coach journey does.
-    await p.goto(F.ui + '/setup'); await p.getByText(name).first().waitFor({ timeout: 30000 });
+    // Progress lists the students this tab has saved in Setup, so the parent
+    // opens Setup and saves first, as the Practice Coach journey does (a fresh
+    // device going straight to Progress shows "No students configured yet").
+    await step(who, 'essay_parent_open_setup_and_save', async () => {
+      await p.goto(F.ui + '/setup'); await p.getByText(name).first().waitFor({ timeout: 30000 });
+      const save = p.waitForResponse(r => r.url().includes('/api/pod/configs') && r.request().method() === 'POST', { timeout: 30000 });
+      await p.getByRole('button', { name: /Open Pod Dashboard|Begin Session with Bede/ }).click();
+      const r = await save; if (![200, 201, 204].includes(r.status())) throw new Error(`POST /pod/configs -> ${r.status()}`);
+      await p.waitForURL(/pod|session/, { timeout: 30000 });
+    });
     await p.goto(F.ui + '/progress?student=' + encodeURIComponent(name));
     const card = p.getByTestId('essay-proposal');
     const pending = await card.waitFor({ timeout: 90000 }).then(() => true).catch(() => false);

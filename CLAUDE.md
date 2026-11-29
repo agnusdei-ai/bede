@@ -117,8 +117,18 @@ npm install
 npm run dev        # http://localhost:5173 with HMR
 npm run build      # tsc + vite build (type errors fail the build)
 npx tsc --noEmit   # type-check without building
+npm run lint       # eslint; an error fails CI's homeschool-tutor-tests, warnings do not
 npm test           # vitest run
 ```
+
+**The lint gate and the tree it runs on.** `frontend-tests.yml` runs `npm run
+lint` before the tests (#923). On a pull request GitHub runs the workflow file
+from the merge ref, so the test jobs check out that same tree (`ref: ${{
+github.sha }}`), never the PR head: checking out the head paired main's Lint
+step with an older branch's `package.json`, and every branch cut before the
+gate failed with `Missing script: "lint"` for nothing it did. The selector still
+diffs the PR's own base and head. `homeschool-api/tests/test_frontend_lint_job.py`
+pins both, and that the gate cannot be softened or dropped.
 
 The native iOS wrapper's Capacitor version is also pinned in
 `homeschool-tutor/ios/App/CapApp-SPM/Package.swift`. After an iOS dependency

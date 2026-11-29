@@ -441,7 +441,9 @@
     "practiceOffers_approved_only": "Solo lo que yo aprobé",
     "practiceOffers_approved_onlyHelp": "Bede nunca elige por su cuenta. La práctica hecha de un examen que subiste sigue necesitando tu aprobación.",
     "practiceOffers_todays_subjects": "También las materias de hoy",
-    "practiceOffers_todays_subjectsHelp": "Bede también puede ofrecer una ronda de las materias de hoy, usando solo sus propias listas de palabras y problemas de números."
+    "practiceOffers_todays_subjectsHelp": "Bede también puede ofrecer una ronda de las materias de hoy, usando solo sus propias listas de palabras y problemas de números.",
+    "subjectAlwaysIncluded": "Siempre forma parte del plan: estudio de pintura, de compositores y de Shakespeare.",
+    "subjectAlwaysIncludedShort": "Siempre incluido"
   },
   "parentGreeting": {
     "title": "¿Cómo quiere que Bede lo llame? (opcional)",
@@ -1849,6 +1851,39 @@
       }
     },
     "tellBackFirst": "Primero cuenta con tus palabras la fábula que leíste. Luego puedes escribir la tuya."
+  },
+  "recitation": {
+    "open": "Practicar la recitación",
+    "title": "Recitación de Shakespeare",
+    "loading": "Abriendo tu pasaje…",
+    "loadFailed": "No se pudo abrir tu pasaje ahora. Ciérralo e inténtalo de nuevo.",
+    "source": "{{speaker}}, en {{play}}, acto {{act}}, escena {{scene}}",
+    "watchIntro": "Léelo despacio, en voz alta si puedes. ¿Quién habla, y a quién?",
+    "hear": "Escucharlo",
+    "toTogether": "Decirlo juntos",
+    "togetherIntro": "Ahora una de cada dos palabras es solo su primera letra. Dilo y luego escribe lo que dijiste.",
+    "togetherLabel": "Lo que dijiste",
+    "togetherResult": "Tenías {{recalled}} de las {{total}} palabras. En este paso no se guarda nada.",
+    "toYourTurn": "Ahora de memoria",
+    "yourTurnIntro": "Ahora las palabras están ocultas. Dilo de memoria y luego escríbelo aquí.",
+    "yourTurnLabel": "De memoria",
+    "yourTurnResult": "Recordaste {{recalled}} de las {{total}} palabras.",
+    "missedShown": "Las palabras que no dijiste están marcadas, para que sepas cuáles mirar la próxima vez.",
+    "notKept": "Tus palabras no se guardan. Solo se guarda para tu padre o tu madre cuántas recordaste.",
+    "check": "Comprobar",
+    "checkFailed": "No se pudo comprobar ahora. Inténtalo de nuevo en un momento.",
+    "tryAgain": "Intentarlo de nuevo",
+    "done": "Listo",
+    "pickerLabel": "Pasaje de Shakespeare para aprender de memoria",
+    "pickerHint": "Parte de Arte y Música. Bede enseña primero lo que significa y luego el niño lo aprende verso a verso.",
+    "pickerDefault": "La elección de Bede para este grado",
+    "pickerOption": "{{title}} ({{play}})",
+    "pickerChosen": "{{speaker}}, {{play}}, acto {{act}}, escena {{scene}}: {{lines}} versos.",
+    "pickerFailed": "No se pudo cargar la lista de pasajes. Se usará el pasaje habitual del grado.",
+    "historyTitle": "Recitación de Shakespeare",
+    "historyEmpty": "Todavía no hay ninguna recitación de memoria.",
+    "historyRow": "{{title}}: {{recalled}} de {{total}} palabras",
+    "historyNote": "Palabras dichas de memoria en Arte y Música. Es el recuento de un intento, no una nota."
   },
   "faithTraditionOptions": {
     "Catholic": "Católica",

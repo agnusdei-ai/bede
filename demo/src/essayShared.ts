@@ -30,5 +30,7 @@ export class ParentalConsentRequiredError extends Error {
 
 /** The demo visitor's own Essay Studio routes (homeschool-api's
  * routers/essay_studio.py, `demo_router`). No student name: the student is
- * the demo session's own. */
-export const DEMO_ESSAY_BASE = `${(import.meta.env.VITE_DEMO_API_BASE as string | undefined) ?? ''}/essay-studio/demo`
+ * the demo session's own. The configured address may end in a slash (the
+ * live demo's does), so it is stripped as api.ts's apiBase() does; left in,
+ * every Essay Studio request went to "//essay-studio" and got a 404. */
+export const DEMO_ESSAY_BASE = `${((import.meta.env.VITE_DEMO_API_BASE as string | undefined) ?? '').replace(/\/+$/, '')}/essay-studio/demo`

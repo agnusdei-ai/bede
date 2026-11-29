@@ -640,6 +640,22 @@
     "keptUp": "Al día en: {{subjects}}.",
     "caveat": "Esto habla del plan, no de su hijo. Una materia puede quedarse sin enseñar por la hora en que está programada, por el libro o simplemente por una quincena ajetreada: usted sabe cuál, y Bede no."
   },
+  "formation": {
+    "title": "Rutina de formación",
+    "subtitle": "Lo que cubrió la rutina de formación de {{name}} en los últimos {{days}} días.",
+    "heldDays_one": "{{subject}}: se hizo {{count}} día",
+    "heldDays_other": "{{subject}}: se hizo {{count}} días",
+    "itemsTitle": "Oraciones, poemas y palabras de las lecciones",
+    "kind_opening_prayer": "Oración de apertura",
+    "kind_closing_prayer": "Oración de cierre",
+    "kind_weekly_prayer": "Oración de la semana",
+    "kind_poem": "Poema de la semana",
+    "kind_latin_term": "Palabra en latín",
+    "kind_greek_term": "Palabra en griego",
+    "kind_saint": "Santo",
+    "empty": "Aún no hay nada registrado para {{name}} en los últimos {{days}} días.",
+    "caveat": "Es un registro de la rutina, no de su hijo. Muestra los días en que se hizo cada parte y lo que contenía la lección de Bede, y no guarda nada sobre cómo tomó parte su hijo."
+  },
   "mastery": {
     "title": "Dónde está {{name}}",
     "subtitle": "Una fila por área. Toque cualquiera para ver el detalle.",

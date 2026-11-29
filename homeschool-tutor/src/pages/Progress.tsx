@@ -10,6 +10,7 @@ import PracticeCoach from '../components/PracticeCoach'
 import QuizBuilder from '../components/QuizBuilder'
 import { usePracticeCoachEnabled } from '../hooks/usePracticeCoachEnabled'
 import SubjectCoverage from '../components/SubjectCoverage'
+import FormationRecord from '../components/FormationRecord'
 import MasteryOverview from '../components/MasteryOverview'
 import type { MasteryArea } from '../components/MasteryOverview'
 import PodWorkRoster from '../components/PodWorkRoster'
@@ -943,6 +944,9 @@ export default function Progress() {
               <EssayStudioParentCard key={activeStudent} token={token} studentName={activeStudent} />
             )}
             <SubjectCoverage coverage={coverage} loading={loading} studentName={activeStudent} />
+            {/* The formation routine's days and catalog items: a record of the
+                routine, never of the child (services/formation_record.py). */}
+            <FormationRecord key={activeStudent} token={token} studentName={activeStudent} />
             <WorkLedger ledger={workLedger} loading={loading} studentName={activeStudent} />
             {/* K-2 Sound Time records one round per sign-in, the first one
                 answered (owner ruling 2026-11-16); further rounds are practice only and write

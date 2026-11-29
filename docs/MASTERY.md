@@ -56,8 +56,8 @@ getting to know your learner.
 Coach and confirm adds to both: correct answers become completed work in the
 ledger, and every marked answer moves the estimate, at about half the weight
 of the same answer in a lesson with Bede, since Bede didn't see how it was
-reached. Mathematics counts at every grade, and spelling and reading count
-for grades 3–8. See [Parent Setup](PARENT_SETUP.md#turn-a-graded-quiz-into-practice).
+reached. Mathematics counts at every grade, and spelling and reading
+quizzes count for grades 3–8. See [Parent Setup](PARENT_SETUP.md#turn-a-graded-quiz-into-practice).
 
 **Grades 9–12.** Math has its own high-school skill map (Geometry, Algebra
 II, precalculus foundations, and statistics and probability), so the math
@@ -67,8 +67,14 @@ high-school course teaches: Biology in grade 9, Chemistry in 10, Physics in
 11, and Earth and environmental science in 12, and for Nature Study the
 field work each year teaches (field records, identification, change over
 time, the ecology of a place, stewardship). Bede records only what the
-learner's own course teaches. Reading and spelling are measured for grades
-3–8, so a 9–12 learner's Progress page leaves that row out. See
+learner's own course teaches. Reading is measured too, in Language Arts and
+Living Books, against what the year's literature, composition and logic
+courses teach a reader to do: close reading and textual evidence, academic
+vocabulary and etymology, literary analysis, figurative language and
+rhetorical devices, argument analysis, an author's purpose and context,
+comparative reading, and research and synthesis. That row is called
+"Reading" for grades 9–12, since spelling is measured for grades 3–8. Your
+learner's own essays are recorded by Essay Studio, never twice. See
 [Parent Setup](PARENT_SETUP.md#grades-9-12-on-the-progress-page).
 
 **In your first weeks, trust the ledger.** Look at what was finished and

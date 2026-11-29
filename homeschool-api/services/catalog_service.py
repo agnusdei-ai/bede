@@ -9,7 +9,7 @@ Functions:
   search_books(query)                       -> full-text search across title/author/tags
   get_catalog_note(year, subject)           -> brief context note for the AI subject prompt
   get_science_scope(year)                   -> the science domains a year teaches (its science_scope)
-  get_upper_school_scope(area, grade)       -> the grades 9-12 Science/Nature Study domains a grade's courses teach
+  get_upper_school_scope(area, grade)       -> the grades 9-12 Science/Nature Study/reading domains a grade's courses teach
   get_catechism_note(grade)                 -> Faith and Life grade-level orientation for `saints`
   get_bible_translation_permission(code)    -> sourced copyright-permission data for a translation
 """
@@ -382,7 +382,7 @@ def _load_upper_school_scope() -> dict:
         with UPPER_SCHOOL_SCOPE_FILE.open("r", encoding="utf-8") as f:
             return json.load(f)
     except (OSError, json.JSONDecodeError) as exc:
-        log.warning("Grades 9-12 science and nature study scope unavailable: %s", exc)
+        log.warning("Grades 9-12 science, nature study and reading scope unavailable: %s", exc)
         return {}
 
 
@@ -391,18 +391,20 @@ _UPPER_SCHOOL_SCOPE: dict = _load_upper_school_scope()
 
 def get_upper_school_scope(area: str, grade: str | None) -> dict[str, list[dict]] | None:
     """
-    The Science (`area="science"`) or Nature Study (`area="nature_study"`)
-    domains a grade 9-12 learner's courses teach, read from
-    data/curriculum/upper-observational-scope.json: {domain_id: [{"strand":
+    The Science (`area="science"`), Nature Study (`area="nature_study"`) or
+    reading (`area="literacy"`) domains a grade 9-12 learner's courses
+    teach, read from data/curriculum/upper-observational-scope.json: {domain_id: [{"strand":
     ..., "week": ...}, ...]}, the course weeks that teach each domain. Only
     domains with at least one cited week for this grade appear. None for a
     grade outside 9-12 or an unknown area.
 
     This is the one copy of the grade-to-domains map for grades 9-12, the
     counterpart of `get_science_scope` for K-8: the engines' record gates
-    (science.taught_domains, nature_study.taught_domains) read it, and
-    tests/diagnostic/test_upper_school_science_nature.py checks every cited
-    week against the hash-pinned course files.
+    (science.taught_domains, nature_study.taught_domains,
+    literacy.taught_domains) read it, and
+    tests/diagnostic/test_upper_school_science_nature.py and
+    test_upper_school_reading.py check every cited week against the
+    hash-pinned course files.
     """
     grade = (grade or "").strip()
     section = _UPPER_SCHOOL_SCOPE.get(area)

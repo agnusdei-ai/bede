@@ -488,7 +488,8 @@ async def get_student_mastery_summary(
     * "composition" — a rollup over assess_narration's own rubric.
     * "phonics" — K-2 reading foundations.
     * "literacy" — reading and spelling for grades 3-8, the complement of
-      phonics rather than an overlap with it.
+      phonics rather than an overlap with it, and high-school reading for
+      grades 9-12 against the domains their courses teach.
     * "language_exposure" — foreign-language check-ins woven into
       History/Saints/Art & Music.
     * "music_knowledge" — what a child knows about the music they have

@@ -123,7 +123,13 @@ def test_the_tool_is_registered_with_the_real_domain_enum():
 
     tool = next((t for t in TUTOR_TOOLS if t["name"] == "record_literacy_evidence"), None)
     assert tool is not None
-    assert tool["input_schema"]["properties"]["domain"]["enum"] == list(DOMAINS)
+    # Changed 2026-11-29: the enum also carries the grades 9-12 reading
+    # domains (each grade accepts only its own; see
+    # tests/diagnostic/test_upper_school_reading.py). The K-8 ids come first
+    # and are unchanged.
+    enum = tool["input_schema"]["properties"]["domain"]["enum"]
+    assert enum == list(literacy.ALL_DOMAINS)
+    assert enum[:len(DOMAINS)] == list(DOMAINS)
 
 
 def test_the_summary_endpoint_knows_this_subject_area():

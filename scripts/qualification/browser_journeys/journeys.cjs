@@ -673,6 +673,9 @@ async function essayParent(br, who, name, ctxOpts) {
     // device going straight to Progress shows "No students configured yet").
     await step(who, 'essay_parent_open_setup_and_save', async () => {
       await p.goto(F.ui + '/setup'); await p.getByText(name).first().waitFor({ timeout: 30000 });
+      // The parent's acknowledgement that Bede supports their role, by its own words.
+      const ack = p.getByRole('checkbox', { name: /I understand that Bede is an AI assistant/ });
+      if (!(await ack.isChecked())) await ack.check();
       const save = p.waitForResponse(r => r.url().includes('/api/pod/configs') && r.request().method() === 'POST', { timeout: 30000 }).catch(() => null);
       await p.getByRole('button', { name: /Open Pod Dashboard|Begin Session with Bede/ }).click();
       const r = await save; if (!r || ![200, 201, 204].includes(r.status())) {

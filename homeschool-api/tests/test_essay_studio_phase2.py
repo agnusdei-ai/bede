@@ -609,7 +609,9 @@ async def test_a_child_never_sees_an_archived_essay(db, model, monkeypatch):
 async def test_delete_removes_the_draft_and_its_proposal(db, model):
     from core.database import EssayProposal
     d = await _finish(db)
-    await routes.delete_draft("Gil", d["id"], auth=PARENT, db=db)
+    step_one = await routes.request_delete("Gil", d["id"], auth=PARENT, db=db)
+    await routes.delete_draft("Gil", d["id"], routes.DeleteConfirmation(confirm_token=step_one["confirm_token"]),
+                              auth=PARENT, db=db)
     assert (await db.execute(select(func.count()).select_from(EssayProposal))).scalar_one() == 0
 
 

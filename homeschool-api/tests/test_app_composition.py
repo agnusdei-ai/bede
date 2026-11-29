@@ -172,6 +172,7 @@ GUARDS = {
     ('POST', '/essay-studio/{student_name}/drafts/{draft_id}/coach'): 'require_family_data_write',
     ('POST', '/essay-studio/{student_name}/drafts/{draft_id}/complete'): 'require_family_data_write',
     ('DELETE', '/essay-studio/{student_name}/drafts/{draft_id}'): 'require_parent',
+    ('POST', '/essay-studio/{student_name}/drafts/{draft_id}/delete-request'): 'require_parent',
     ('POST', '/essay-studio/{student_name}/drafts/{draft_id}/support'): 'require_family_data_write',
     ('POST', '/essay-studio/{student_name}/drafts/{draft_id}/archive'): 'require_parent',
     ('POST', '/essay-studio/{student_name}/drafts/{draft_id}/restore'): 'require_parent',

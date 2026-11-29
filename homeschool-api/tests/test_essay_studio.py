@@ -311,7 +311,9 @@ async def test_a_finished_essay_is_the_parents_to_see_and_delete(db, monkeypatch
     for route in routes.router.routes:
         if route.endpoint in (routes.list_drafts, routes.delete_draft):
             assert any(d.call is require_parent for d in route.dependant.dependencies)
-    await routes.delete_draft("Ada", draft["id"], auth=PARENT, db=db)
+    step_one = await routes.request_delete("Ada", draft["id"], auth=PARENT, db=db)
+    await routes.delete_draft("Ada", draft["id"], routes.DeleteConfirmation(confirm_token=step_one["confirm_token"]),
+                              auth=PARENT, db=db)
     assert (await db.execute(select(func.count()).select_from(EssayDraft))).scalar_one() == 0
 
 

@@ -11,7 +11,8 @@
     POST   /essay-studio/{student}/drafts/{id}/support   "More help" or "Try it myself"
     POST   /essay-studio/{student}/drafts/{id}/archive   archive (parent)
     POST   /essay-studio/{student}/drafts/{id}/restore   undo an archive (parent)
-    DELETE /essay-studio/{student}/drafts/{id}     delete (parent, after a confirm step)
+    POST   /essay-studio/{student}/drafts/{id}/delete-request  step one of a delete (parent)
+    DELETE /essay-studio/{student}/drafts/{id}     delete (parent, with step one's token)
     GET    /essay-studio/{student}/support         ladder rung and support level (parent)
     PUT    /essay-studio/{student}/support         the parent's override (parent)
     GET    /essay-studio/{student}/proposals       Bede's proposed readings (parent)
@@ -33,7 +34,9 @@ that wrote them.
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import logging
+import secrets
 import time
 import uuid
 from contextvars import ContextVar
@@ -1217,14 +1220,87 @@ async def _apply_argument(db: AsyncSession, student_name: str, ratings: dict) ->
         return False
 
 
-@router.delete("/{student_name}/drafts/{draft_id}", status_code=204)
-async def delete_draft(
+# ── Deleting an essay takes two steps (owner decision 2026-11-29) ───────────
+# Archive is the usual way to put an essay away; delete removes the writing and
+# its readings for good, so the server asks for it twice. Step one names the
+# essay and returns a one-time token; step two presents it. The token is held
+# only as a SHA-256 digest, bound to the student, the essay and this parent's
+# sign-in, lasts DELETE_TOKEN_SECONDS, and is spent the moment it is presented,
+# whether or not it was the right one. Every refusal is the same 403, so the
+# answer says nothing about which part was wrong. In memory, like the API's
+# other short-lived stores (one worker process).
+
+DELETE_TOKEN_SECONDS = 300
+_MAX_DELETE_TOKENS = 1000
+DELETE_CONFIRMATION_REQUIRED = {"code": "delete_confirmation_required"}
+DELETE_CONFIRMATION_INVALID = {"code": "delete_confirmation_invalid"}
+_delete_tokens: dict[str, tuple[str, str, str, float]] = {}
+_clock = time.monotonic
+
+
+def _sign_in(auth: dict) -> str:
+    """This parent's sign-in, as a digest of the token's own claims: a new
+    sign-in is a different parent for the purpose of a pending delete."""
+    parts = [str(auth.get(k, "")) for k in ("role", "sub", "learner", "device_id", "iat", "exp")]
+    return hashlib.sha256("|".join(parts).encode()).hexdigest()
+
+
+def _token_digest(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def _issue_delete_token(student_name: str, draft_id: str, auth: dict) -> str:
+    now = _clock()
+    for key in [k for k, v in _delete_tokens.items() if v[3] <= now]:
+        _delete_tokens.pop(key, None)
+    while len(_delete_tokens) >= _MAX_DELETE_TOKENS:
+        _delete_tokens.pop(next(iter(_delete_tokens)))
+    token = secrets.token_urlsafe(32)
+    _delete_tokens[_token_digest(token)] = (student_name, draft_id, _sign_in(auth), now + DELETE_TOKEN_SECONDS)
+    return token
+
+
+def _spend_delete_token(token: Optional[str], student_name: str, draft_id: str, auth: dict) -> None:
+    if not token:
+        raise HTTPException(status_code=403, detail=DELETE_CONFIRMATION_REQUIRED)
+    held = _delete_tokens.pop(_token_digest(token), None)
+    if (held is None or held[3] <= _clock() or held[0] != student_name or held[1] != draft_id
+            or not secrets.compare_digest(held[2], _sign_in(auth))):
+        raise HTTPException(status_code=403, detail=DELETE_CONFIRMATION_INVALID)
+
+
+class DeleteConfirmation(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    confirm_token: str = Field(..., min_length=1, max_length=200)
+
+
+@router.post("/{student_name}/drafts/{draft_id}/delete-request")
+async def request_delete(
     student_name: str,
     draft_id: str,
     auth: dict = Depends(require_parent),
     db: AsyncSession = Depends(get_db),
-) -> Response:
+) -> dict:
+    """Step one of deleting an essay: names it and returns the token step two
+    must present. Nothing is deleted here."""
     await _learner(auth, student_name, db)
+    await _one(db, student_name, auth, draft_id)
+    return {"confirm_token": _issue_delete_token(student_name, draft_id, auth),
+            "expires_in_seconds": DELETE_TOKEN_SECONDS}
+
+
+@router.delete("/{student_name}/drafts/{draft_id}", status_code=204)
+async def delete_draft(
+    student_name: str,
+    draft_id: str,
+    confirmation: Optional[DeleteConfirmation] = None,
+    auth: dict = Depends(require_parent),
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    """Step two: deletes the essay and its readings, only with step one's
+    token for this essay, this student and this sign-in."""
+    await _learner(auth, student_name, db)
+    _spend_delete_token(confirmation.confirm_token if confirmation else None, student_name, draft_id, auth)
     record = await _one(db, student_name, auth, draft_id)
     await _remove(db, student_name, auth, record)
     if _persistence() == "saved":

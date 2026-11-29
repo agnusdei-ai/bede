@@ -864,12 +864,42 @@ function DemoWorkLedgerCard({ ledger }: { ledger: DemoWorkLedger | null }) {
 // `hover:` styling on the trigger is fine and present; hover as the way IN
 // is not.
 
+export type SubjectExchanges = Partial<Record<Subject, {
+  childText?: string
+  bedeText: string
+  updatedAt: number
+  /** The child has said something in this subject at least once. */
+  childSpoke?: boolean
+}>>
+
+/** Subjects never offered for resuming: Morning Time is the day's shared
+ * opening (prayer, poem, read-aloud) and does not count toward mastery
+ * (owner observation 2026-11-29), so there is nothing to continue. */
+export const NOT_RESUMED: readonly Subject[] = ['morning_time']
+
+/** The last exchange in a subject, after one more turn. Bede's own opener
+ * ([START]) and the idle nudge are not the child speaking, and a later one
+ * never erases that the child already spoke there. */
+export function recordExchange(prev: SubjectExchanges, subject: Subject, childMessage: string,
+  bedeText: string, now: number): SubjectExchanges {
+  const silent = childMessage === '[START]' || childMessage === IDLE_CONTINUE_SENTINEL
+  return {
+    ...prev,
+    [subject]: {
+      childText: silent ? undefined : childMessage,
+      bedeText,
+      updatedAt: now,
+      childSpoke: Boolean(prev[subject]?.childSpoke) || !silent,
+    },
+  }
+}
+
 // Exported for ContinuingMasteryCard.test.tsx — same reason CodeScreen is.
 export function ContinuingMasteryCard({ currentUnit, subjects, activeSubject, subjectLastExchange, onResume }: {
   currentUnit?: string | null
   subjects: readonly Subject[]
   activeSubject: Subject
-  subjectLastExchange: Partial<Record<Subject, { childText?: string; bedeText: string; updatedAt: number }>>
+  subjectLastExchange: SubjectExchanges
   onResume: (s: Subject) => void
 }) {
   const { t } = useTranslation()
@@ -879,8 +909,12 @@ export function ContinuingMasteryCard({ currentUnit, subjects, activeSubject, su
   // Most recently touched first, NOT Subject-enum order: this answers
   // "where was I just now", and enum order would put Morning Time at the
   // top of a list whose newest entry is Logic.
+  //
+  // Only a subject the child has actually worked in: opening a subject and
+  // hearing Bede's greeting is not work in progress, and counting it made
+  // the list stack up with every subject a visitor merely looked at.
   const touched = subjects
-    .filter((s) => s !== activeSubject && subjectLastExchange[s])
+    .filter((s) => s !== activeSubject && !NOT_RESUMED.includes(s) && subjectLastExchange[s]?.childSpoke)
     .sort((a, b) => subjectLastExchange[b]!.updatedAt - subjectLastExchange[a]!.updatedAt)
 
   // Escape closes and hands focus back to the trigger, so a keyboard user
@@ -1164,9 +1198,7 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
   // not see them fire), so there is nothing to react to in the stream and
   // a re-read afterwards is the only way to know one landed.
   const [workLedger, setWorkLedger] = useState<DemoWorkLedger | null>(null)
-  const [subjectLastExchange, setSubjectLastExchange] = useState<
-    Partial<Record<Subject, { childText?: string; bedeText: string; updatedAt: number }>>
-  >({})
+  const [subjectLastExchange, setSubjectLastExchange] = useState<SubjectExchanges>({})
   const [input, setInput] = useState('')
   const [isStreaming, setIsStreaming] = useState(false)
   const [showCanvas, setShowCanvas] = useState(false)
@@ -1607,14 +1639,7 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
       fetchDemoActivity(token).then(setWorkLedger).catch(() => {})
       const bedeReply = (fullText || turnText).trim()
       if (bedeReply) {
-        setSubjectLastExchange((prev) => ({
-          ...prev,
-          [subject]: {
-            childText: childMessage === '[START]' || childMessage === IDLE_CONTINUE_SENTINEL ? undefined : childMessage,
-            bedeText: bedeReply,
-            updatedAt: Date.now(),
-          },
-        }))
+        setSubjectLastExchange((prev) => recordExchange(prev, subject, childMessage, bedeReply, Date.now()))
       }
       // Fire-and-forget, deliberately not awaited: isSpeaking (a separate,
       // independently-tracked state from useTextToSpeech) already gates the

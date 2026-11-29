@@ -197,4 +197,19 @@ describe('fits a narrow phone (iPhone journey, refinement pass)', () => {
     expect(grids.length).toBeGreaterThan(1)
     for (const g of grids) for (const child of [...g.children]) expect(child.className).toMatch(/\bmin-w-0\b/)
   })
+
+  // Shrinking was not enough: on the iPhone 15 journey a select's own option
+  // text still carried 588px up through its full-width box (the journey's
+  // overflow chain ended at the support panel's select). Each select clips its
+  // text, and each label holding one clips what is left.
+  it('clips every select and the label that holds it', async () => {
+    render(<EssayStudioParentCard token="tok" studentName="Gil" />)
+    await screen.findByTestId('essay-proposal')
+    await screen.findByTestId('essay-support')
+    const root = screen.getByTestId('essay-approval')
+    for (const s of root.querySelectorAll('select')) {
+      expect(s.className).toMatch(/\boverflow-hidden\b/)
+      expect(s.closest('label')?.className ?? '').toMatch(/\boverflow-hidden\b/)
+    }
+  })
 })

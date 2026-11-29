@@ -1090,6 +1090,53 @@ records an event rather than an estimate: its first entry is as true as its
 two-hundredth, so a demo visitor's listening lesson lands in the real
 ledger and shows on the real card. A test asserts both halves.
 
+### 13.5 Science and Nature Study — the two subjects the guarantee named and nothing measured (implemented)
+
+Owner ruling 2026-11-29: the five subjects the site calls "tracked toward a
+mastery outcome" are Mathematics, Language Arts, Living Books, Science and
+Nature Study, and the last two had no engine. `services/diagnostic/science.py`
+(`subject_area="science"`) and `services/diagnostic/nature_study.py`
+(`subject_area="nature_study"`) are the sixth and seventh lighter-weight
+extensions on `MasteryProfile`, built on music's template (§13.4): one
+domain per call, the shared blend, `CALIBRATION_THRESHOLD` 3, a silent tool
+gated to the one subject, ledger in the demo and mastery plus ledger in real
+sessions.
+
+**Science domains, and why its `next_steps` is a hybrid.** Four practices —
+observing and asking, measuring and reading data, fair tests, explaining
+with evidence — have a real order (K-2 observe and measure, 3-5 run fair
+tests, 6-8 argue from evidence; measuring precedes a fair test because
+keeping conditions the same needs a way to tell), so they are walked in
+order, phonics' rule. Three content strands — living things, earth and sky,
+matter and forces — have no prerequisite order among themselves, so they
+are sorted by probability, language exposure's rule. `next_steps` reports
+the first unsecured practice and then the weakest unsecured content strands,
+so a parent sees one way of working and the knowledge most worth building.
+
+**Nature Study domains walk in order.** Looking closely, naming living
+things, keeping a record, comparing and sorting, seasons and life cycles,
+habitats and relationships: the order the nature notebook builds, since
+patterns over time need a record kept over weeks and relationships need
+several named things to relate.
+
+**What neither measures.** Wonder, awe, delight, love of the subject,
+curiosity as a trait, the quality or beauty of a drawing, and anything
+about faith or how a child thinks about creation. The same refusal music
+makes for aesthetic response and the constitution makes for spiritual
+engagement; each module's `FORBIDDEN_DOMAIN_SUBSTRINGS` is checked against
+the domains, the tool schema and the summary payload. Nature study's
+`recording_observations` is the record kept, never the drawing.
+
+**How evidence arrives.** From ordinary conversation only. The check-in note
+forbids inventing an experiment, an outing or a quiz to produce evidence and
+leaves every hands-on idea to `_physical_safety_guardrails()`.
+
+**Not built.** Music's read-back calibration note. It exists because
+composer study revisits one small repertoire on purpose; science and nature
+study move on through new material, so like phonics, literacy and language
+exposure these two are write-only for now. Calibration is sparse for the same
+reason as music's: one check-in a session at most.
+
 ## 14. Open-Standards Appendix
 
 Standards implemented from scratch (proprietary implementation of open, published algorithms):

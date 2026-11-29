@@ -16,6 +16,8 @@ from services.diagnostic.phonics import get_phonics_summary
 from services.diagnostic.language_exposure import get_language_summary
 from services.diagnostic.literacy import get_literacy_summary
 from services.diagnostic.music import get_music_summary
+from services.diagnostic.nature_study import get_nature_study_summary
+from services.diagnostic.science import get_science_summary
 from services.diagnostic_demo import get_mastery_summary_demo
 from services.assessment_interop import EducatorAssessmentSubmission
 
@@ -173,6 +175,8 @@ _SUMMARY_BUILDERS = {
     "language_exposure": get_language_summary,
     "literacy": get_literacy_summary,
     "music_knowledge": get_music_summary,
+    "science": get_science_summary,
+    "nature_study": get_nature_study_summary,
 }
 
 
@@ -257,6 +261,27 @@ async def get_subject_coverage(
     ))
     coverage = await coverage_for_student(db, student_name, config.subjects)
     return to_payload(coverage)
+
+
+@router.get("/{student_name}/formation")
+async def get_formation_record(
+    student_name: str,
+    days: int = Query(default=30, ge=1, le=90),
+    auth: dict = Depends(require_parent),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """
+    The formation routine's record for one student: on which days Morning
+    Time, Scripture & Bible Study, Saints & Catechism, Latin and Greek were
+    held, and which prayers, poems and words were part of Bede's lesson.
+
+    Counts and dates of the ROUTINE only. Nothing about the child is stored
+    or returned (services/formation_record.py). Parent-only: a child never
+    sees it.
+    """
+    from services.formation_record import summarize
+
+    return await summarize(db, student_name, since_days=days)
 
 
 @router.get("/{student_name}/adaptive-learning")
@@ -469,6 +494,9 @@ async def get_student_mastery_summary(
     * "music_knowledge" — what a child knows about the music they have
       listened to, and deliberately never how they responded to it; see
       services/diagnostic/music.py's docstring for that line.
+    * "science" and "nature_study" — what a child knows and can do in
+      those two subjects, and never their wonder, curiosity, delight or
+      the quality of a drawing; see each module's docstring.
 
     Every one reads the same mastery_profiles table keyed by (student_name,
     subject_area), so this one endpoint covers all of them without a

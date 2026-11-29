@@ -4,12 +4,14 @@ import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { ArrowLeft, Lock, BookOpen, AlertCircle } from 'lucide-react'
 import { useSessionStore } from '../store/sessionStore'
+import RecitationHistory from '../components/RecitationHistory'
 import WorkLedger from '../components/WorkLedger'
 import EducatorAssessments from '../components/EducatorAssessments'
 import PracticeCoach from '../components/PracticeCoach'
 import QuizBuilder from '../components/QuizBuilder'
 import { usePracticeCoachEnabled } from '../hooks/usePracticeCoachEnabled'
 import SubjectCoverage from '../components/SubjectCoverage'
+import FormationRecord from '../components/FormationRecord'
 import MasteryOverview from '../components/MasteryOverview'
 import type { MasteryArea } from '../components/MasteryOverview'
 import PodWorkRoster from '../components/PodWorkRoster'
@@ -643,6 +645,8 @@ export default function Progress() {
   const [languageSummary, setLanguageSummary] = useState<MasteryProfileSummary | null>(null)
   const [literacySummary, setLiteracySummary] = useState<MasteryProfileSummary | null>(null)
   const [musicSummary, setMusicSummary] = useState<MasteryProfileSummary | null>(null)
+  const [scienceSummary, setScienceSummary] = useState<MasteryProfileSummary | null>(null)
+  const [natureStudySummary, setNatureStudySummary] = useState<MasteryProfileSummary | null>(null)
   const [workLedger, setWorkLedger] = useState<WorkLedgerData | null>(null)
   const [coverage, setCoverage] = useState<SubjectCoverageData | null>(null)
   const [podRoster, setPodRoster] = useState<PodWorkRosterData | null>(null)
@@ -710,6 +714,26 @@ export default function Progress() {
       noDataText: t('progress.noCompositionMasteryData', { name: activeStudent }),
       calibrationText: t('progress.compositionMasteryCalibration', { name: activeStudent, count: compositionSummary?.evidence_count ?? 0 }),
     },
+    // Science and Nature Study sit with the core subjects, after writing and
+    // before the two lighter areas, because they are two of the five
+    // subjects the mastery outcome is promised for. Each reports what the
+    // child knows and can do, never their wonder, delight, drawing or
+    // faith; see the backend's services/diagnostic/science.py and
+    // nature_study.py for why that line is drawn in code.
+    {
+      key: 'science',
+      label: t('mastery.areaScience'),
+      summary: scienceSummary,
+      noDataText: t('progress.noScienceMasteryData', { name: activeStudent }),
+      calibrationText: t('progress.scienceMasteryCalibration', { name: activeStudent, count: scienceSummary?.evidence_count ?? 0 }),
+    },
+    {
+      key: 'nature_study',
+      label: t('mastery.areaNatureStudy'),
+      summary: natureStudySummary,
+      noDataText: t('progress.noNatureStudyMasteryData', { name: activeStudent }),
+      calibrationText: t('progress.natureStudyMasteryCalibration', { name: activeStudent, count: natureStudySummary?.evidence_count ?? 0 }),
+    },
     {
       key: 'language_exposure',
       label: t('mastery.areaLanguage'),
@@ -747,6 +771,8 @@ export default function Progress() {
     setLanguageSummary(null)
     setLiteracySummary(null)
     setMusicSummary(null)
+    setScienceSummary(null)
+    setNatureStudySummary(null)
     setWorkLedger(null)
     setCoverage(null)
     setPodRoster(null)
@@ -766,6 +792,8 @@ export default function Progress() {
         ? fetchMasteryProfileSummary(token, activeStudent, 'literacy')
         : Promise.resolve(null),
       fetchMasteryProfileSummary(token, activeStudent, 'music_knowledge'),
+      fetchMasteryProfileSummary(token, activeStudent, 'science'),
+      fetchMasteryProfileSummary(token, activeStudent, 'nature_study'),
       fetchStudentActivity(token, activeStudent),
       fetchSubjectCoverage(token, activeStudent),
       // The pod roster is about the whole pod, not the active student —
@@ -776,7 +804,7 @@ export default function Progress() {
         : Promise.resolve(null),
       fetchStudentUsage(token, activeStudent),
     ])
-      .then(([a, p, bc, m, c, ph, lang, lit, mus, act, cov, pod, u]) => {
+      .then(([a, p, bc, m, c, ph, lang, lit, mus, sci, nat, act, cov, pod, u]) => {
         setAssessments(a)
         setProfile(p)
         setBehaviorCheck(bc)
@@ -786,6 +814,8 @@ export default function Progress() {
         setLanguageSummary(lang)
         setLiteracySummary(lit)
         setMusicSummary(mus)
+        setScienceSummary(sci)
+        setNatureStudySummary(nat)
         setWorkLedger(act)
         setCoverage(cov)
         setPodRoster(pod)
@@ -942,7 +972,11 @@ export default function Progress() {
               <EssayStudioParentCard key={activeStudent} token={token} studentName={activeStudent} />
             )}
             <SubjectCoverage coverage={coverage} loading={loading} studentName={activeStudent} />
+            {/* The formation routine's days and catalog items: a record of the
+                routine, never of the child (services/formation_record.py). */}
+            <FormationRecord key={activeStudent} token={token} studentName={activeStudent} />
             <WorkLedger ledger={workLedger} loading={loading} studentName={activeStudent} />
+            {token && activeStudent && <RecitationHistory token={token} studentName={activeStudent} />}
             {/* K-2 Sound Time records one round per sign-in, the first one
                 answered (owner ruling 2026-11-16); further rounds are practice only and write
                 nothing, so they are absent from the ledger and the mastery

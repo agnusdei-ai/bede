@@ -251,14 +251,13 @@
     "masteryPreviewTooltip": "Vista previa del seguimiento del dominio en vivo para esta sesión",
     "feedback": "Comentarios",
     "feedbackTooltip": "Cuéntanos qué funciona y qué no",
-    "finishDemoTooltip": "Finaliza la demo y, si quieres, recibe las notas de Bede por correo electrónico"
+    "finishDemoTooltip": "Finaliza la demo y, si quieres, recibe las notas de Bede por correo electrónico",
+    "more": "Más",
+    "finishDemo": "Terminar la demostración"
   },
   "continuingMastery": {
-    "heading": "Continuando el dominio",
     "followingOwnLesson": "Siguiendo tu propia lección: {{unit}}",
-    "resume": "Continuar →",
-    "inProgress_one": "{{count}} materia en curso",
-    "inProgress_other": "{{count}} materias en curso"
+    "inProgressTag": "en curso"
   },
   "sessionPaused": {
     "greatWorkToday": "¡Excelente trabajo hoy!",

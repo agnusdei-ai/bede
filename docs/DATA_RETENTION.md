@@ -142,7 +142,7 @@ as possible, and what little it holds expires automatically:
 | Table | Retention | Mechanism |
 |---|---|---|
 | `demo_code_sessions` | ~6 hours | Opportunistic cleanup on every new code generation (`core/demo_code_session.py`) |
-| `demo_code_unit_notes` | ~6 hours (same window as `demo_code_sessions`) | Opportunistic cleanup on every new code generation; also deleted immediately on explicit logout, same as its `demo_code_sessions` row. Holds only the optional "what are we already covering at home" note behind the demo's Continuing Mastery card (see `CLAUDE.md`'s "Continuing Mastery (demo)" section) — never the conversation itself. |
+| `demo_code_unit_notes` | ~6 hours (same window as `demo_code_sessions`) | Opportunistic cleanup on every new code generation; also deleted immediately on explicit logout, same as its `demo_code_sessions` row. Holds only the optional "what are we already covering at home" note shown in the demo's More menu (see `CLAUDE.md`'s "Continuing Mastery (demo)" section) — never the conversation itself. |
 | `demo_code_activity_logs` | ~6 hours (same window as `demo_code_sessions`) | Opportunistic cleanup on every new code generation; also deleted immediately on explicit logout, same as its `demo_code_sessions` row. One encrypted blob per demo code holding that session's work ledger — which skill was worked, how much help it took, and what Bede noticed about the work. Derived and structural, in the same class as `demo_code_sessions.mastery_vector_enc`: never the child's words, never a transcript. Deliberately NOT `skill_activity_logs`, which is a real family's permanent per-student record — see `CLAUDE.md`'s "The work ledger in the public demo" section. |
 | `diagnostic_preview_uses` | Rolling window, per (hashed) IP | Opportunistic cleanup on each quota check (`core/diagnostic_preview_quota.py`) |
 | `demo_interaction_signals` | 30 days | **Automatic** background purge, every 6 hours, for the life of the process (`main.py`'s `_periodic_data_purge`, calling `services/interaction_signals.purge_old_signals()`) |
@@ -274,6 +274,21 @@ the essay (readings) or the student, are in the parent's export, and are not
 written at all with `ESSAY_STUDIO_SAVE_DRAFTS=false`. Archived essays stay in
 `essay_drafts` under the same rules as any other draft.
 
+## The formation record (`formation_records`)
+
+One row per student, per local day, per formation subject held that day
+(Morning Time, Scripture & Bible Study, Saints & Catechism, Latin, Greek),
+plus a row for any other subject whose lesson carried the day's opening or
+closing prayer. `items_enc` holds only the kind and title of the fixed
+catalog items that were in that lesson's prompt (the day's prayer, the week's
+prayer and poem, the week's Latin or Greek term, St. Thomas Aquinas in his
+feast week), encrypted under the student's own key and bound to the row. It
+is written from the prompt the server built, never from the model's reply,
+and holds nothing about the child: no taking part, no response, no time, no
+count of turns. The public demo writes none. Shown to the parent on Progress
+(`GET /diagnostic/{student}/formation`), included in the export, deleted with
+the student. See `services/formation_record.py`.
+
 ## The work ledger (`skill_activity_log`)
 
 One row per completed learning activity — what a student actually finished,
@@ -286,6 +301,14 @@ evidence log.
 K-2 map practice (`docs/MAP_PRACTICE.md`) writes here too, under subject
 area `map_skills`, and stores nothing else: no new table, no map, no answer
 text, and no place.
+
+Shakespeare recitation in Art & Music (`routers/recitation.py`) writes one row
+per "from memory" attempt, under subject area `shakespeare_recitation`, holding
+which passage and how many of its words were said back (`words_recalled`,
+`words_total`). The text the child typed is checked in memory and never stored
+or logged. The "say it together" step records nothing, at most five attempts a
+passage are recorded per sign-in, and an attempt with no words recalled records
+nothing.
 
 Deliberately *not* a psychometric record. The mastery tables hold an
 inference about the child; this holds an observation of an event. It is

@@ -41,15 +41,18 @@ from services.diagnostic.music import (
     DOMAIN_LABELS as _MUSIC_DOMAIN_LABELS,
 )
 from services.diagnostic.science import (
-    DOMAINS as _SCIENCE_DOMAINS,
+    ALL_DOMAINS as _SCIENCE_ALL_DOMAINS,
     DOMAIN_CHECKIN_HINTS as _SCIENCE_DOMAIN_HINTS,
     DOMAIN_LABELS as _SCIENCE_DOMAIN_LABELS,
     is_taught as _science_is_taught,
+    recordable_domains as _science_recordable_domains,
 )
 from services.diagnostic.nature_study import (
-    DOMAINS as _NATURE_DOMAINS,
+    ALL_DOMAINS as _NATURE_ALL_DOMAINS,
     DOMAIN_CHECKIN_HINTS as _NATURE_DOMAIN_HINTS,
     DOMAIN_LABELS as _NATURE_DOMAIN_LABELS,
+    is_taught as _nature_is_taught,
+    recordable_domains as _nature_recordable_domains,
 )
 from models.schemas import (
     SessionConfig,
@@ -907,7 +910,7 @@ TUTOR_TOOLS = [
             "properties": {
                 "domain": {
                     "type": "string",
-                    "enum": list(_SCIENCE_DOMAINS),
+                    "enum": list(_SCIENCE_ALL_DOMAINS),
                     "description": "Which kind of science knowledge or skill this observation is evidence about",
                 },
                 "outcome": {
@@ -943,7 +946,7 @@ TUTOR_TOOLS = [
             "properties": {
                 "domain": {
                     "type": "string",
-                    "enum": list(_NATURE_DOMAINS),
+                    "enum": list(_NATURE_ALL_DOMAINS),
                     "description": "Which kind of naturalist knowledge or skill this observation is evidence about",
                 },
                 "outcome": {
@@ -2510,21 +2513,24 @@ def _diagnostic_guidance(config: SessionConfig) -> str:
     on config.student_name, already part of the cached static block, so
     including it doesn't change per-turn cache safety."""
     if config.grade.strip() in DEMO_UPPER_GRADES:
-        # Owner ruling 2026-11-29: mathematics is the one area with a 9-12
-        # skill band (services/diagnostic/skill_map.py). Every other
-        # instrument is still K-8 and declines for these grades, so the
-        # guidance names math as the only evidence Bede may record, and
-        # only with a probe id the subject context actually lists (the
-        # public demo lists none for these grades).
+        # Owner rulings 2026-11-29: mathematics (services/diagnostic/
+        # skill_map.py), Science and Nature Study (services/diagnostic/
+        # science.py, nature_study.py) have grades 9-12 domains. Every other
+        # instrument is K-8 and declines for these grades, so the guidance
+        # names exactly these three, and each only with an id copied from
+        # the block its own subject context lists (the public demo lists
+        # none for these grades).
         return (
-            "\n<diagnostic_guidance>Mathematics is the only area with a high-school skill "
-            f"registry. In a mathematics lesson, when an exchange genuinely reveals how well "
+            "\n<diagnostic_guidance>Mathematics, Science and Nature Study have high-school "
+            "evidence areas. In a mathematics lesson, when an exchange genuinely reveals how well "
             f"{config.display_name} grasps a listed high-school skill, call `record_skill_evidence` "
             "silently with a probe_id copied exactly from the math skill diagnostic block in the "
-            "subject context; if no such block is present, record nothing. Never turn the lesson "
-            "into a test to generate evidence. Do not call any other diagnostic evidence tool, "
-            "issue mastery scores to the learner, or describe K-8 probes as high-school "
-            "assessment.</diagnostic_guidance>\n"
+            "subject context. In a Science or Nature Study lesson, call that subject's evidence tool "
+            "only with a domain id its check-in block in the subject context lists. In any subject, "
+            "if no such block is present, record nothing. Never turn the lesson into a test to "
+            "generate evidence. Do not "
+            "call any other diagnostic evidence tool, issue mastery scores to the learner, or "
+            "describe K-8 probes as high-school assessment.</diagnostic_guidance>\n"
         )
     return f"""
 <diagnostic_guidance>
@@ -3343,8 +3349,9 @@ _MUSIC_CHECKIN_SUBJECTS = (Subject.art_music,)
 
 # Science and Nature Study evidence is gated to its own subject, ungated by
 # GradeStage: every grade observes and reasons, and what changes with age is
-# the depth of the question. The K-8 instrument still declines grades 9-12
-# through DEMO_UPPER_GRADES at the recorder, as music's does.
+# the depth of the question. Grades 9-12 record against their own
+# high-school domains, chosen by the GRADE and never by grade_stage, and
+# only the domains their courses teach; the public demo declines them.
 _SCIENCE_CHECKIN_SUBJECTS = (Subject.science,)
 _NATURE_CHECKIN_SUBJECTS = (Subject.nature_study,)
 
@@ -3835,6 +3842,8 @@ async def _build_subject_prompt(
             f"{_time_of_day_note(time_of_day, already_greeted=previous_subject is not None)}"
             f"{_pacing_note(history, config.grade_stage)}"
             f"{_time_remaining_note(time_remaining_seconds)}"
+            f"{_science_checkin_note(config, subject, demo_code)}"
+            f"{_nature_study_checkin_note(config, subject, demo_code)}"
         )
     resume_note = _lesson_resume_note(config, subject, locale)
     # A parent's explicit lesson_resume note is a strictly more authoritative
@@ -5053,7 +5062,14 @@ is deliberately no field for any of that: those belong to the child and are not 
 scored. You may and should still wonder and delight with them; you simply never write it down."""
 
 
-def _science_checkin_note(config: SessionConfig, subject: Subject) -> str:
+# Grades 9-12 only: the check-in names high-school domains.
+_UPPER_DEPTH_LINE = """
+These are high-school domains: judge the answer at the depth of the learner's exact grade."""
+
+
+def _science_checkin_note(
+    config: SessionConfig, subject: Subject, demo_code: Optional[str] = None,
+) -> str:
     """
     Science: a nudge to record what the lesson showed about what the child
     KNOWS or CAN DO, and a hard refusal to record wonder, curiosity, drawing
@@ -5070,43 +5086,58 @@ def _science_checkin_note(config: SessionConfig, subject: Subject) -> str:
     (science.taught_domains), the same set `_record_science_evidence`
     accepts, so Bede is never nudged toward evidence the year has not
     taught and the recorder would then drop.
+
+    Grades 9-12 (read from the grade, never grade_stage) list the
+    high-school domains their course teaches and get no note at all in the
+    public demo, whose recorder declines them; K-8 renders byte for byte as
+    before.
     """
     if subject not in _SCIENCE_CHECKIN_SUBJECTS:
         return ""
+    upper = config.grade.strip() in DEMO_UPPER_GRADES
+    domains = _science_recordable_domains(config.grade)
+    if upper and (demo_code is not None or not domains):
+        return ""
     domain_lines = "\n".join(
         f"  - {domain} ({_SCIENCE_DOMAIN_LABELS[domain]}): {_SCIENCE_DOMAIN_HINTS[domain]}"
-        for domain in _SCIENCE_DOMAINS
-        if _science_is_taught(config.grade, domain)
+        for domain in domains
     )
     return f"""
 
 <science_checkin>
 If this lesson genuinely showed you something about what this child KNOWS or CAN DO in science,
-call `record_science_evidence` once with that domain id and an honest outcome:
+call `record_science_evidence` once with that domain id and an honest outcome:{_UPPER_DEPTH_LINE if upper else ""}
 {domain_lines}
 {_OBSERVATIONAL_EVIDENCE_RULES}
 </science_checkin>"""
 
 
-def _nature_study_checkin_note(config: SessionConfig, subject: Subject) -> str:
+def _nature_study_checkin_note(
+    config: SessionConfig, subject: Subject, demo_code: Optional[str] = None,
+) -> str:
     """
     Nature Study: the same shape as _science_checkin_note, for what the child
     knows and can do as a young naturalist. `recording_observations` is about
     the record kept, never the drawing, which the subject's own context
     already tells Bede never to correct. See
-    services/diagnostic/nature_study.py.
+    services/diagnostic/nature_study.py. Grades 9-12 list the high-school
+    domains their courses teach, exactly as _science_checkin_note does.
     """
     if subject not in _NATURE_CHECKIN_SUBJECTS:
         return ""
+    upper = config.grade.strip() in DEMO_UPPER_GRADES
+    domains = _nature_recordable_domains(config.grade)
+    if upper and (demo_code is not None or not domains):
+        return ""
     domain_lines = "\n".join(
         f"  - {domain} ({_NATURE_DOMAIN_LABELS[domain]}): {_NATURE_DOMAIN_HINTS[domain]}"
-        for domain in _NATURE_DOMAINS
+        for domain in domains
     )
     return f"""
 
 <nature_study_checkin>
 If this lesson genuinely showed you something about what this child KNOWS or CAN DO as a young
-naturalist, call `record_nature_study_evidence` once with that domain id and an honest outcome:
+naturalist, call `record_nature_study_evidence` once with that domain id and an honest outcome:{_UPPER_DEPTH_LINE if upper else ""}
 {domain_lines}
 {_OBSERVATIONAL_EVIDENCE_RULES}
 </nature_study_checkin>"""
@@ -5264,17 +5295,23 @@ async def _record_observational_evidence(
     ledger either way (an event is as true on day one as on day two hundred).
     `domain_allowed`, when given, refuses a domain the learner's year does
     not teach before either write, so neither the estimate nor the ledger
-    holds evidence for untaught material."""
+    holds evidence for untaught material.
+
+    Grades 9-12 record against the high-school domains their courses teach
+    (the grade is passed to the engine, which picks the band from it, never
+    from grade_stage); the public demo declines them here."""
     if db is None and demo_code is None:
         return False
-    if subject not in allowed_subjects or config.grade.strip() in DEMO_UPPER_GRADES:
+    if subject not in allowed_subjects:
+        return False
+    if demo_code is not None and config.grade.strip() in DEMO_UPPER_GRADES:
         return False
     try:
         ev = input_model(**tool_input)  # validate/clamp
         if domain_allowed is not None and not domain_allowed(ev.domain):
             return False
         if db is not None:
-            await process(db, config.student_name, ev.domain, ev.outcome)
+            await process(db, config.student_name, ev.domain, ev.outcome, config.grade)
             await _record_work_done(db, config.student_name, subject_area, ev.domain, ev.outcome, ev)
         else:
             await _record_work_done_demo(demo_code, subject_area, ev.domain, ev.outcome, ev)
@@ -5294,8 +5331,8 @@ async def _record_science_evidence(
     """Silently record science evidence, see services/diagnostic/science.py.
     Gated at the code level to Science, matching where the prompt guidance
     is gated, as a second defensive backstop, and to the domains the
-    learner's curriculum year teaches (science.taught_domains), matching
-    the domains the check-in note lists."""
+    learner's curriculum year (K-8) or course (9-12) teaches
+    (science.taught_domains), matching the domains the check-in note lists."""
     from models.schemas import RecordScienceEvidenceInput
     from services.diagnostic.science import process_evidence as _process_science
     return await _record_observational_evidence(
@@ -5315,13 +5352,16 @@ async def _record_nature_study_evidence(
 ) -> bool:
     """Silently record nature-study evidence, see
     services/diagnostic/nature_study.py. Gated at the code level to Nature
-    Study, matching where the prompt guidance is gated."""
+    Study, matching where the prompt guidance is gated, and to the domains
+    the learner's grade records (every K-8 domain for K-8, the domains a
+    grade 9-12 learner's courses teach), matching the check-in note."""
     from models.schemas import RecordNatureStudyEvidenceInput
     from services.diagnostic.nature_study import process_evidence as _process_nature
     return await _record_observational_evidence(
         db, demo_code, config, subject, tool_input,
         allowed_subjects=_NATURE_CHECKIN_SUBJECTS, subject_area="nature_study",
         input_model=RecordNatureStudyEvidenceInput, process=_process_nature, label="Nature-study",
+        domain_allowed=lambda domain: _nature_is_taught(config.grade, domain),
     )
 
 

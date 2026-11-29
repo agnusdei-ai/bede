@@ -2645,6 +2645,21 @@ evidence. Bede assumes a high-school learner has probably met the earlier
 material, never that they have mastered it, so nothing shows as secure until
 Bede has seen it.
 
+**Science and Nature Study are measured for grades 9-12 too**, against what
+that year's course teaches. Science follows the year's course: Biology in
+grade 9, Chemistry in grade 10, Physics in grade 11, and Earth and
+environmental science in grade 12, with the practices the course teaches
+(measurement, data and uncertainty every year, designing an investigation in
+grade 9, and models, claims and their limits). Nature Study follows the field
+work the year teaches: keeping an accurate field record, identifying by
+diagnostic features, change over time, the ecology of a place, and
+stewardship and conservation. Bede records only what your learner's own
+course teaches, so a physics student is never marked on cell biology. A
+learner moving up from grade 8 keeps everything already recorded; the
+Science and Nature Study rows then show the high-school picture. As in every
+grade, Bede never records wonder, delight, how a drawing looks, or anything
+about faith.
+
 The reading and spelling engine behind the reading row is still a
 kindergarten-through-grade-8 instrument, so for a learner in grades 9-12
 Progress says so in one sentence and leaves that row out instead of showing a

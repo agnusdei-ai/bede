@@ -1,0 +1,748 @@
+{
+  "about": "What the reviewed Grades 9-12 courses teach for Science and Nature Study, domain by domain, cited by course week. services/diagnostic/science.py and nature_study.py read it to decide which high-school domains a grade may record, and tests/diagnostic/test_upper_school_science_nature.py checks every cited week against the hash-pinned course files. Edit this file, never the course files.",
+  "release_id": "bede-upper-2026-reviewed",
+  "science": {
+    "courses": {
+      "9": "Biology",
+      "10": "Chemistry",
+      "11": "Physics",
+      "12": "Earth and environmental science"
+    },
+    "review_weeks": {
+      "9": [
+        9,
+        27,
+        34,
+        36
+      ],
+      "10": [
+        9,
+        18,
+        27,
+        35,
+        36
+      ],
+      "11": [
+        9,
+        18,
+        27,
+        36
+      ],
+      "12": [
+        9,
+        18,
+        27,
+        36
+      ]
+    },
+    "domains": {
+      "hs_measurement_and_data": {
+        "evidence_terms": [
+          "uncertainty",
+          "significant figure",
+          "percent error",
+          "precision",
+          "graph",
+          "data set",
+          "dataset",
+          "si unit",
+          "repeatab",
+          "residual"
+        ],
+        "weeks": {
+          "9": {
+            "science": [
+              1,
+              2,
+              32
+            ]
+          },
+          "10": {
+            "science": [
+              1,
+              2,
+              33
+            ]
+          },
+          "11": {
+            "science": [
+              1
+            ]
+          },
+          "12": {
+            "science": [
+              25,
+              26
+            ]
+          }
+        }
+      },
+      "hs_investigation_design": {
+        "evidence_terms": [
+          "independent variable",
+          "dependent variable",
+          "controlled variable",
+          "control group",
+          "hypothes",
+          "procedure",
+          "protocol"
+        ],
+        "weeks": {
+          "9": {
+            "science": [
+              22,
+              32,
+              35
+            ]
+          }
+        }
+      },
+      "hs_models_and_evidence": {
+        "evidence_terms": [
+          "limitation",
+          "limits of",
+          "correlation",
+          "causation",
+          "cautious interpretation",
+          "claim",
+          "models are",
+          "bohr model",
+          "evidence for",
+          "approximation"
+        ],
+        "weeks": {
+          "9": {
+            "science": [
+              16,
+              18,
+              26,
+              33
+            ]
+          },
+          "10": {
+            "science": [
+              33
+            ]
+          },
+          "11": {
+            "science": [
+              30
+            ]
+          },
+          "12": {
+            "science": [
+              12,
+              25
+            ]
+          }
+        }
+      },
+      "hs_cell_biology": {
+        "evidence_terms": [
+          "cell",
+          "membrane",
+          "enzyme",
+          "respiration",
+          "photosynthesis",
+          "mitosis",
+          "polarity"
+        ],
+        "weeks": {
+          "9": {
+            "science": [
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ]
+          }
+        }
+      },
+      "hs_genetics": {
+        "evidence_terms": [
+          "meiosis",
+          "inherit",
+          "dna",
+          "transcription",
+          "gene",
+          "chromosome",
+          "biotechnolog"
+        ],
+        "weeks": {
+          "9": {
+            "science": [
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16
+            ]
+          }
+        }
+      },
+      "hs_evolution": {
+        "evidence_terms": [
+          "selection",
+          "adaptation",
+          "evolution",
+          "phylogen",
+          "classification"
+        ],
+        "weeks": {
+          "9": {
+            "science": [
+              17,
+              18,
+              19
+            ]
+          },
+          "12": {
+            "science": [
+              19
+            ]
+          }
+        }
+      },
+      "hs_organism_systems": {
+        "evidence_terms": [
+          "plant",
+          "animal",
+          "homeostasis",
+          "gas exchange",
+          "transport",
+          "organ"
+        ],
+        "weeks": {
+          "9": {
+            "science": [
+              20,
+              21,
+              22,
+              23,
+              25,
+              26
+            ]
+          }
+        }
+      },
+      "hs_ecology": {
+        "evidence_terms": [
+          "ecolog",
+          "ecosystem",
+          "population",
+          "nutrient",
+          "decompos",
+          "biodiversity",
+          "habitat"
+        ],
+        "weeks": {
+          "9": {
+            "science": [
+              24,
+              28,
+              29,
+              30,
+              31
+            ]
+          },
+          "12": {
+            "science": [
+              14,
+              20,
+              32
+            ]
+          }
+        }
+      },
+      "hs_atoms_and_bonding": {
+        "evidence_terms": [
+          "atom",
+          "isotope",
+          "periodic",
+          "electron",
+          "bond",
+          "molecul",
+          "nomenclature"
+        ],
+        "weeks": {
+          "10": {
+            "science": [
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              10,
+              34
+            ]
+          }
+        }
+      },
+      "hs_stoichiometry": {
+        "evidence_terms": [
+          "mole",
+          "empirical formula",
+          "stoichiometr",
+          "limiting"
+        ],
+        "weeks": {
+          "10": {
+            "science": [
+              11,
+              12,
+              13,
+              14,
+              15,
+              20,
+              32
+            ]
+          }
+        }
+      },
+      "hs_gases_solutions_acids": {
+        "evidence_terms": [
+          "gas",
+          "solution",
+          "solubility",
+          "acid",
+          "base",
+          "titration"
+        ],
+        "weeks": {
+          "10": {
+            "science": [
+              16,
+              17,
+              19,
+              20,
+              21,
+              22
+            ]
+          }
+        }
+      },
+      "hs_reaction_energy_equilibrium": {
+        "evidence_terms": [
+          "energy",
+          "calorimet",
+          "hess",
+          "kinetic",
+          "rate",
+          "equilibrium",
+          "chatelier"
+        ],
+        "weeks": {
+          "10": {
+            "science": [
+              23,
+              24,
+              25,
+              26,
+              28,
+              29
+            ]
+          }
+        }
+      },
+      "hs_motion_and_forces": {
+        "evidence_terms": [
+          "kinematic",
+          "motion",
+          "vector",
+          "projectile",
+          "newton",
+          "friction",
+          "circular",
+          "gravitation"
+        ],
+        "weeks": {
+          "11": {
+            "science": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ]
+          }
+        }
+      },
+      "hs_energy_and_momentum": {
+        "evidence_terms": [
+          "work",
+          "energy",
+          "momentum",
+          "collision",
+          "impulse"
+        ],
+        "weeks": {
+          "11": {
+            "science": [
+              10,
+              11,
+              12,
+              13,
+              14
+            ]
+          }
+        }
+      },
+      "hs_waves_and_light": {
+        "evidence_terms": [
+          "harmonic",
+          "wave",
+          "sound",
+          "resonance",
+          "light",
+          "optic"
+        ],
+        "weeks": {
+          "11": {
+            "science": [
+              15,
+              16,
+              17,
+              25,
+              26
+            ]
+          }
+        }
+      },
+      "hs_electricity_magnetism": {
+        "evidence_terms": [
+          "electrostatic",
+          "electric",
+          "circuit",
+          "magnet",
+          "induction",
+          "charge"
+        ],
+        "weeks": {
+          "11": {
+            "science": [
+              19,
+              20,
+              21,
+              22,
+              23,
+              24
+            ]
+          }
+        }
+      },
+      "hs_modern_physics": {
+        "evidence_terms": [
+          "modern physics",
+          "photoelectric",
+          "quantum",
+          "atomic model",
+          "bohr",
+          "relativity",
+          "particle",
+          "cosmolog"
+        ],
+        "weeks": {
+          "11": {
+            "science": [
+              28,
+              29,
+              30,
+              33,
+              34,
+              35
+            ]
+          }
+        }
+      },
+      "hs_nuclear": {
+        "evidence_terms": [
+          "nuclear",
+          "nucleus",
+          "radioactiv",
+          "decay"
+        ],
+        "weeks": {
+          "10": {
+            "science": [
+              30,
+              31
+            ]
+          },
+          "11": {
+            "science": [
+              31,
+              32
+            ]
+          }
+        }
+      },
+      "hs_earth_materials": {
+        "evidence_terms": [
+          "earth",
+          "rock",
+          "mineral",
+          "weathering",
+          "soil",
+          "hazard",
+          "plate"
+        ],
+        "weeks": {
+          "12": {
+            "science": [
+              1,
+              2,
+              3,
+              4,
+              17
+            ]
+          }
+        }
+      },
+      "hs_water_atmosphere_climate": {
+        "evidence_terms": [
+          "water",
+          "hydrolog",
+          "atmospher",
+          "weather",
+          "climate",
+          "ocean"
+        ],
+        "weeks": {
+          "12": {
+            "science": [
+              5,
+              6,
+              7,
+              8,
+              10,
+              11,
+              12,
+              13
+            ]
+          }
+        }
+      },
+      "hs_earth_in_space": {
+        "evidence_terms": [
+          "moon",
+          "sun",
+          "stellar",
+          "star"
+        ],
+        "weeks": {
+          "12": {
+            "science": [
+              15,
+              16
+            ]
+          }
+        }
+      },
+      "hs_resources_human_impact": {
+        "evidence_terms": [
+          "resource",
+          "fossil",
+          "renewable",
+          "energy",
+          "policy",
+          "human impact",
+          "waste",
+          "air quality",
+          "governance",
+          "infrastructure",
+          "trade-off"
+        ],
+        "weeks": {
+          "12": {
+            "science": [
+              21,
+              22,
+              23,
+              24,
+              28,
+              29,
+              30,
+              31,
+              33,
+              34,
+              35
+            ]
+          }
+        }
+      }
+    }
+  },
+  "nature_study": {
+    "domains": {
+      "hs_field_observation_and_record": {
+        "evidence_terms": [
+          "observ",
+          "journal",
+          "record",
+          "log",
+          "report",
+          "profile"
+        ],
+        "weeks": {
+          "9": {
+            "practical_arts": [
+              1,
+              3,
+              5
+            ],
+            "science": [
+              1,
+              24
+            ]
+          },
+          "10": {
+            "practical_arts": [
+              11,
+              22
+            ]
+          },
+          "12": {
+            "science": [
+              4
+            ]
+          }
+        }
+      },
+      "hs_identification": {
+        "evidence_terms": [
+          "identif",
+          "key",
+          "diagnostic",
+          "classification",
+          "trait"
+        ],
+        "weeks": {
+          "9": {
+            "practical_arts": [
+              5
+            ],
+            "science": [
+              19,
+              20
+            ]
+          },
+          "12": {
+            "science": [
+              3
+            ]
+          }
+        }
+      },
+      "hs_change_over_time": {
+        "evidence_terms": [
+          "season",
+          "over time",
+          "growth",
+          "rates",
+          "trend",
+          "track"
+        ],
+        "weeks": {
+          "9": {
+            "practical_arts": [
+              21
+            ]
+          },
+          "10": {
+            "practical_arts": [
+              22
+            ]
+          },
+          "12": {
+            "science": [
+              12,
+              15
+            ]
+          }
+        }
+      },
+      "hs_ecology_of_place": {
+        "evidence_terms": [
+          "ecolog",
+          "ecosystem",
+          "microclimate",
+          "microhabitat",
+          "population",
+          "biodiversity",
+          "habitat",
+          "living system",
+          "food web"
+        ],
+        "weeks": {
+          "9": {
+            "practical_arts": [
+              19
+            ],
+            "science": [
+              24,
+              28,
+              31
+            ]
+          },
+          "10": {
+            "practical_arts": [
+              10,
+              22,
+              31
+            ]
+          },
+          "12": {
+            "science": [
+              14,
+              20
+            ]
+          }
+        }
+      },
+      "hs_stewardship": {
+        "evidence_terms": [
+          "steward",
+          "conserv",
+          "management",
+          "sustainab",
+          "resource"
+        ],
+        "weeks": {
+          "9": {
+            "science": [
+              33
+            ]
+          },
+          "10": {
+            "practical_arts": [
+              31
+            ]
+          },
+          "11": {
+            "practical_arts": [
+              14,
+              16,
+              28,
+              31
+            ]
+          },
+          "12": {
+            "science": [
+              21,
+              32
+            ]
+          }
+        }
+      }
+    }
+  }
+}

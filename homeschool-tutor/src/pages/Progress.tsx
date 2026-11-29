@@ -667,7 +667,8 @@ export default function Progress() {
   // card that can never have data — same reasoning as phonics above.
   const activeStudentIsBeyondFoundations = !activeStudentIsFoundations
   // Grades 9-12: the math skill map has a 9-12 band (owner ruling
-  // 2026-11-29), so the Mathematics row shows as for any other grade. The
+  // 2026-11-29), so the Mathematics row shows as for any other grade, and
+  // Science and Nature Study record against their own 9-12 domains. The
   // reading engine is still a K-8 instrument and declines for upper grades,
   // so that row is left out with one plain sentence rather than shown
   // permanently empty. Work notes, coverage, writing and the rest record.

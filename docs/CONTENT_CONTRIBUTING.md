@@ -383,6 +383,22 @@ Three rules specific to this subject, all enforced by
   religious dispute. Each guarantee travels in both the prompt block and
   every year plan, so softening one doesn't quietly soften the feature.
 
+### 7c. Shakespeare recitation — `services/shakespeare_catalog.py`
+
+Passages a parent picks for Art & Music's recitation. Shakespeare's words are in
+the public domain; the stored text is the Moby edition as published by MIT
+(shakespeare.mit.edu), read line by line, and every passage is compared word for
+word with a second edition (Project Gutenberg #100) before it lands. Where the
+editions differ in spelling the matcher already treats them as one word; where
+they differ in **words**, record the other reading in `variants` (line index to
+the whole line) so a child taught from either is never marked as forgetting a
+word; where the base text has an evident slip (a stray full stop, two lines run
+together), fix it and say so in `corrections`. `min_grade` is the lowest grade
+the passage is offered to. Leave out anything a child should not be asked to say
+aloud without the play around it, and say why in the module docstring, as it
+does for "To be, or not to be" and "Once more unto the breach" (whose "Hold hard
+the breath" is an instruction to the speaker's own body).
+
 ### 8. Subject/stage guidance — `services/ai_service.py`
 
 Not a data file — plain Python dicts that are part of the system prompt:

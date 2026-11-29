@@ -1158,6 +1158,32 @@ not Bede's place. Bede still delights in the music with your child; it simply
 never writes that part down. If you want to know whether they love Bach, ask
 them.
 
+**Art & Music is always part of the plan.** Its card in the subject list is
+ticked and cannot be unticked, every starting preset (Book Companion, A Bit More
+Structure, Full Daily Plan) includes it, and a plan saved without it gets it
+back. The arts are not optional in Bede: picture study, composer study and
+Shakespeare recitation are part of every child's day.
+
+**Art & Music also includes Shakespeare, learned by heart.** Under the subject
+list you pick the passage your child is learning from a short list for their
+grade: a fairy song from *A Midsummer Night's Dream* or Ariel's song from *The
+Tempest* for the youngest, Puck's goodbye or "Under the greenwood tree" from
+grade 3, Portia's "The quality of mercy" or "All the world's a stage" from grade
+6, and Mark Antony's funeral speech, St Crispin's Day from *Henry V* or John of
+Gaunt's "This royal throne of kings" from grade 9. You can pick an easier
+passage; a harder one is not offered. Leave it on "Bede's choice" and Bede uses
+the usual passage for the grade. Bede teaches what the passage means first, who
+is speaking and why, then a line or two at a time, and never drills or marks a
+slip. When your child is ready, **Practice reciting** (at the top of the chat in
+Art & Music) opens three steps: read and hear it, say it with every other word
+cut to its first letter, then say it from memory and type it. The last step
+counts how many of the passage's words your child said back, and only that
+count is saved for you, on the **Progress** page under "Shakespeare
+recitation", as "38 of 44 words". What your child typed is not kept. Every
+passage was checked word for word against two editions of Shakespeare, and
+where those editions differ (for example "Crispin's day" and "Crispian's day")
+either reading counts.
+
 **Art & Music also includes composer study — talked through, not played.**
 Alongside picture study, Bede introduces one composer at a time (currently
 Antonio Vivaldi, with more composers to be added over time) and, each week,

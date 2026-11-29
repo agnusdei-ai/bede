@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Send, Loader2, Mic, Radio, Volume2, VolumeX, PenLine, FileUp, ImagePlus, X, Sparkles } from 'lucide-react'
+import { Send, Loader2, Mic, Radio, Volume2, VolumeX, PenLine, FileUp, ImagePlus, X, Sparkles, Drama } from 'lucide-react'
 import {
   streamTutorChat, updateVoiceNarrationPreference, extractNarrationText,
   ParentalConsentRequiredError, fetchMathLesson, answerMathTask,
@@ -23,6 +23,7 @@ import VisualAidCard from './VisualAidCard'
 import PracticeDelivery from './PracticeDelivery'
 import EssayStudio from './EssayStudio'
 import EssayStudioEntry from './EssayStudioEntry'
+import RecitationPractice from './RecitationPractice'
 import EssayStudioCardActions from './EssayStudioCardActions'
 import { usePracticeCoachEnabled } from '../hooks/usePracticeCoachEnabled'
 import { dismissKeyboard } from '../hooks/dismissKeyboard'
@@ -109,6 +110,7 @@ export default function SocraticChat({
   const [showMapPractice, setShowMapPractice] = useState(false)
   // K-2 phonics practice, opened by Bede's invite_practice card (area "phonics").
   const [showPhonics, setShowPhonics] = useState(false)
+  const [showRecitation, setShowRecitation] = useState(false)
   // K-2 practical math, opened by the same card with area "math".
   const [showMath, setShowMath] = useState(false)
   // Essay Studio (grades 6-12), opened from its card by the student, never
@@ -120,7 +122,7 @@ export default function SocraticChat({
   // A K-2 round or Essay Studio is open: the chat waits (no auto-continue,
   // no mic prewarm or auto-start, no idle [CONTINUE]) and Bede's voice stays
   // quiet.
-  const practiceOpen = showPhonics || showMath || essayDraftId !== null
+  const practiceOpen = showPhonics || showMath || showRecitation || essayDraftId !== null
   // Read at fire time by the idle [CONTINUE] timer, whose callback was armed
   // when the turn ended and so holds that moment's sendContinue: Essay Studio
   // is opened by a press AFTER the turn ends, so the closure alone would
@@ -1056,6 +1058,18 @@ export default function SocraticChat({
           refreshKey={essayCardRefresh} onOpen={(id: string) => setEssayDraftId(id)}
         />
       )}
+      {/* Shakespeare recitation, Art & Music's third strand. */}
+      {currentSubject === 'art_music' && token && sessionConfig?.student_name && (
+        <div className="border-b border-sage-200 bg-parchment-50 px-4 py-2" data-testid="recitation-entry">
+          <button
+            type="button" disabled={breakActive || isStreaming}
+            onClick={() => { stopSpeech(); setShowRecitation(true) }}
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-navy-300 bg-white px-3 py-2 text-sm font-medium text-navy-700 hover:bg-navy-50 disabled:opacity-50"
+          >
+            <Drama size={16} aria-hidden="true" /> {t('recitation.open')}
+          </button>
+        </div>
+      )}
       {/* Messages */}
       <div data-chat-messages className={`flex-1 overflow-y-auto px-4 py-4 space-y-3 ${fontClass}`}>
         {displayMessages.map((msg) => (
@@ -1307,6 +1321,14 @@ export default function SocraticChat({
 
       {/* K-2 phonics practice overlay. Built and checked by the server, nothing
           kept after it closes. Spoken in Bede's own voice, like the chat. */}
+      {showRecitation && token && sessionConfig?.student_name && (
+        <RecitationPractice
+          token={token} studentName={sessionConfig.student_name}
+          onClose={() => { stopSpeech(); setShowRecitation(false) }}
+          onSpeak={roundsSpeak ? speakInBedesVoice : undefined}
+        />
+      )}
+
       {showPhonics && token && sessionConfig?.student_name && (
         <K2PhonicsPractice
           transport={phonicsTransport(token, sessionConfig.student_name)}

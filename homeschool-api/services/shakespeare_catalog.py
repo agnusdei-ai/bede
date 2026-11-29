@@ -388,7 +388,7 @@ def recitation_note(p: Passage) -> str:
         "line or two at a time. Recitation is a pleasure, never a test: never count or "
         "announce how many words the child got right, never correct their voice or "
         "accent, and praise only what they actually said. When they are ready to say "
-        "it from memory, invite them to press \"Practise reciting\", where the words "
+        "it from memory, invite them to press \"Practice reciting\", where the words "
         "they remember are counted for their parent; you do not count them in the chat.\n"
         "</recitation_passage>"
     )

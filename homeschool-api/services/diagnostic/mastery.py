@@ -21,7 +21,7 @@ from datetime import datetime, timezone
 from services.diagnostic.cdm import CdmParams, update_attribute_posteriors
 from services.diagnostic.kst import fringe, propagate_prerequisites
 from services.diagnostic.qmatrix import EvidenceObservation, q_row
-from services.diagnostic.skill_map import GradeBand, all_skill_ids, get_skill
+from services.diagnostic.skill_map import GradeBand, all_skill_ids, get_skill, k8_skill_ids
 
 MasteryVector = dict[str, float]
 
@@ -31,7 +31,7 @@ _MASTERY_LEVELS = (
     ("gap", 0.0),
 )
 
-_BAND_ORDER = (GradeBand.K_2, GradeBand.THREE_5, GradeBand.SIX_8)
+_BAND_ORDER = (GradeBand.K_2, GradeBand.THREE_5, GradeBand.SIX_8, GradeBand.NINE_12)
 _BAND_INDEX = {band.value: index for index, band in enumerate(_BAND_ORDER)}
 
 # Per-subject evidence-point count (MasteryProfile.evidence_count's own
@@ -156,6 +156,24 @@ class MasteryUpdate:
 UNEVIDENCED_BELOW_BAND_PRIOR = 0.70
 
 
+def vector_skill_ids(grade_band: str | None) -> list[str]:
+    """The skills a learner's vector carries.
+
+    A 9-12 learner carries the whole map. Everyone else carries every skill
+    OUTSIDE the 9-12 band, which is exactly the map as it stood before the
+    upper-school extension. That is deliberate, not an economy: a vector is
+    what the parent-facing summary rolls up, and an above-band skill seeds
+    below the "gap" floor (0.40), so carrying 53 high-school skills in a
+    3rd grader's vector would put Algebra II and trigonometry at the top of
+    that child's "gaps to focus on" list the day the map grew. A grade 8
+    learner whose grade is moved to 9 picks the band up on their next write,
+    through ensure_complete.
+    """
+    if grade_band == GradeBand.NINE_12.value:
+        return all_skill_ids()
+    return k8_skill_ids()
+
+
 def new_vector(grade_band: str) -> MasteryVector:
     """Cold-start vector. The only thing a grade licenses assuming is that
     the child has probably MET the earlier material — never that they have
@@ -193,7 +211,7 @@ def new_vector(grade_band: str) -> MasteryVector:
     """
     student_index = _BAND_INDEX.get(grade_band)
     vector: MasteryVector = {}
-    for skill_id in all_skill_ids():
+    for skill_id in vector_skill_ids(grade_band):
         skill = get_skill(skill_id)
         if student_index is None or skill is None:
             vector[skill_id] = 0.5
@@ -240,12 +258,22 @@ def ensure_complete(vector: MasteryVector, grade_band: str | None = None) -> Mas
 
     Skills no longer in the map are dropped, so a retired id can't linger in
     a rollup forever.
+
+    The 9-12 band is backfilled only for a 9-12 grade_band (see
+    vector_skill_ids). With no band, as on the render path, high-school
+    skills already present in the stored vector are kept and none are
+    added, so a K-8 learner's summary never grows high-school rows and a
+    9-12 learner's (written complete by the write path) keeps them.
     """
     complete = new_vector(grade_band) if grade_band is not None else {
-        skill_id: 0.5 for skill_id in all_skill_ids()
+        skill_id: 0.5 for skill_id in k8_skill_ids()
     }
+    known = set(all_skill_ids())
     for skill_id, probability in vector.items():
-        if skill_id in complete:
+        # A skill already in the stored vector is kept even when it lies
+        # outside what this band would seed (a 9-12 vector rendered without
+        # a band keeps its high-school rows); only retired ids are dropped.
+        if skill_id in known:
             complete[skill_id] = probability
     return complete
 

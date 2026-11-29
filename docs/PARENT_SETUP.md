@@ -328,9 +328,10 @@ said there is ever saved: no transcript, no student record. Leave
    through Grade 12). Choosing a grade also selects the matching *stage* button
    (K–2 / 3–5 / 6–12), which sets Bede's tone; you can still change the stage by
    hand. The grade itself determines which curriculum content (books, composer
-   and artist study) Bede draws from. Grades 9–12 are accepted everywhere; some
-   tools that are built for K–8 (the math skill map, year plans) are not yet
-   available for those grades and say so rather than guessing.
+   and artist study) Bede draws from. Grades 9–12 are accepted everywhere.
+   Math is measured for grades 9–12 against its own high-school skill map;
+   some other tools that are built for K–8 (the reading engine, year plans)
+   are not yet available for those grades and say so rather than guessing.
 3. Choose **how you'd like to start with Bede**. This is a starting point, not
    a lock, and every part of it stays editable afterward:
    - **Book Companion**: the lightest touch. Bede joins whatever books your
@@ -2598,13 +2599,24 @@ never silently truncated into half a picture.
 
 ### Grades 9-12 on the Progress page
 
-Bede tutors every grade from kindergarten through 12. The math skill map and
-the reading and spelling engine behind two of the Progress page's mastery
-rows are kindergarten-through-grade-8 instruments, so for a learner in grades
-9-12 Progress says so in one sentence and leaves those two rows out instead
-of showing rows that can never fill. Everything else on the page works as it
-does for any grade: narration history, the writing row, subject coverage, the
-work you can see Bede noticed, and the pod view. On the educator's assessment
+Bede tutors every grade from kindergarten through 12. **Mathematics is
+measured for grades 9-12** against a high-school skill map: Geometry, Algebra
+II, the beginnings of precalculus (the unit circle, trigonometric functions,
+composing and inverting functions), and high-school statistics and
+probability. The Mathematics row on Progress fills in for a 9-12 learner just
+as it does for a younger child, starting from "still getting to know your
+learner" and settling as real math lessons and marked math quizzes add
+evidence. Bede assumes a high-school learner has probably met the earlier
+material, never that they have mastered it, so nothing shows as secure until
+Bede has seen it.
+
+The reading and spelling engine behind the reading row is still a
+kindergarten-through-grade-8 instrument, so for a learner in grades 9-12
+Progress says so in one sentence and leaves that row out instead of showing a
+row that can never fill (a marked reading or spelling quiz does not count
+toward it either). Everything else on the page works as it does for any
+grade: narration history, the writing row, subject coverage, the work you can
+see Bede noticed, and the pod view. On the educator's assessment
 screen, DIBELS 8 also covers only kindergarten through grade 8, so for a
 learner in grades 9-12 you choose the grade printed on the report you are
 entering.

@@ -638,7 +638,15 @@ async function overflowNote(pg) {
     }
     text.sort((a, b) => b.right - a.right);
     const words = text.slice(0, 4).map(x => `${x.parent} right=${x.right} "${x.t}"`);
-    return `viewport=${vw} clientWidth=${document.documentElement.clientWidth} scrollX=${Math.round(sx)} scrollWidth=${document.documentElement.scrollWidth} text: ${words.join(' | ')} inner: ${inner.join(' | ')} far: ${far.join(' | ')}`;
+    // The path down to what carries the width: at each level the child whose
+    // own extent reaches furthest right, zero-width boxes included.
+    const chain = []; let at = document.body;
+    for (let d = 0; d < 40 && at; d++) {
+      let best = null, bestRight = vw + 1;
+      for (const k of at.children) { const r = k.getBoundingClientRect(); const ext = r.left + sx + Math.max(k.scrollWidth, r.width); if (ext > bestRight) { best = k; bestRight = ext; } }
+      if (!best) break; chain.push(`${best.tagName.toLowerCase()}.${String(best.className).slice(0, 30)}(${Math.round(bestRight)})`); at = best;
+    }
+    return `chain: ${chain.slice(-5).join(' > ')} ## viewport=${vw} clientWidth=${document.documentElement.clientWidth} scrollX=${Math.round(sx)} scrollWidth=${document.documentElement.scrollWidth} text: ${words.join(' | ')} inner: ${inner.join(' | ')} far: ${far.join(' | ')}`;
   });
 }
 // The whole note, and the page as the browser drew it, kept beside the run:

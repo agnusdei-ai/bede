@@ -638,12 +638,12 @@ export default function ParentSetup() {
         )}
 
         {/* Parent HITL consent acknowledgment */}
-        <label className="mt-6 flex items-start gap-3 cursor-pointer group">
+        <label className="mt-6 flex items-start gap-3 min-h-[44px] cursor-pointer group">
           <input
             type="checkbox"
             checked={hitlConsent}
             onChange={(e) => setHitlConsent(e.target.checked)}
-            className="mt-0.5 w-4 h-4 accent-navy-600 flex-shrink-0"
+            className="mt-0.5 h-5 w-5 accent-navy-600 flex-shrink-0"
           />
           <span className="text-xs text-gray-600 leading-relaxed">
             <Trans i18nKey="parentSetup.hitlConsent" components={{ strong: <strong /> }} />

@@ -5,7 +5,9 @@ Tables carry no plaintext — every BYTEA column that holds user data is
 AES-256-GCM encrypted by core/encryption.py before it reaches the driver.
 
 Startup sequence (main.py lifespan):
-  1. create_tables()          — idempotent CREATE TABLE IF NOT EXISTS
+  1. create_tables()          — idempotent CREATE TABLE IF NOT EXISTS, or
+                                nothing when the migrator owns the schema
+                                (core/db_migrate.py, DB_SCHEMA_MANAGED_BY_MIGRATOR)
   2. initialize_encryption()  — reads/writes encryption_config rows
 
 DATABASE_URL is not hard-coded to PostgreSQL: every table already carries
@@ -1655,10 +1657,20 @@ class StudentCollectionState(Base):
     )
 
 
-async def create_tables() -> None:
-    """Idempotent table creation — safe to call on every startup."""
+async def create_tables() -> bool:
+    """Idempotent table creation — safe to call on every startup.
+
+    Returns False, having run no DDL at all, when the migrator owns the
+    schema (``DB_SCHEMA_MANAGED_BY_MIGRATOR``): the API may then be
+    connected as the runtime role, which has no right to create anything,
+    and core/db_migrate.py has already created every table before the API
+    started.
+    """
+    if settings.db_schema_managed_by_migrator:
+        return False
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+    return True
 
 
 async def get_db() -> AsyncIterator[AsyncSession]:

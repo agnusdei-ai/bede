@@ -19,7 +19,8 @@ if arch not in ("amd64", "arm64"):
     raise SystemExit("RELEASE_ARCH must be amd64 or arm64")
 repository = os.environ.get("RELEASE_REPOSITORY", "ghcr.io/agnusdei-ai/bede").lower()
 doc = yaml.safe_load((root / "docker-compose.yml").read_text())
-for name, image in {"api": "api", "locuto-ipc": "api", "ui": "ui", "trust": "trust"}.items():
+for name, image in {"api": "api", "migrate": "api", "locuto-ipc": "api", "ui": "ui",
+                    "trust": "trust"}.items():
     svc = doc["services"][name]
     if "build" not in svc:
         raise SystemExit(f"Missing image build context for {name}")

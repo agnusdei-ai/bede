@@ -60,6 +60,7 @@ def mint_license(licensing_path: Path, seats: int = 10) -> str:
 def env_lines(stub_url: str, license_key: str, overrides: dict) -> list[str]:
     from core.pin_policy import suggest_pin
     pg = secrets.token_hex(24)
+    app = secrets.token_hex(24)
     lines = [
         f"SECRET_KEY={secrets.token_hex(32)}",
         f"MASTER_SECRET={secrets.token_hex(32)}",
@@ -67,7 +68,9 @@ def env_lines(stub_url: str, license_key: str, overrides: dict) -> list[str]:
         f"CHILD_PIN={suggest_pin()}",
         "COMPOSE_PROFILES=local-db",
         f"POSTGRES_PASSWORD={pg}",
-        f"DATABASE_URL=postgresql+asyncpg://sage:{pg}@db:5432/bede",
+        f"BEDE_APP_DB_PASSWORD={app}",
+        f"MIGRATOR_DATABASE_URL=postgresql+asyncpg://sage:{pg}@db:5432/bede",
+        f"DATABASE_URL=postgresql+asyncpg://bede_app:{app}@db:5432/bede",
         f"LICENSE_KEY={license_key}",
         f"LOCAL_LLM_BASE_URL={stub_url}",
         "LOCAL_LLM_MODEL=sample-stub",

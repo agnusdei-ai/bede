@@ -233,7 +233,25 @@ is an architecture conflict, not a credential-only change. The backend and
 deployment engineers must design a migration/bootstrap path, then verify
 the role flags, grants, startup, upgrades, and recovery on the selected
 deployment. The database-role issue is a review finding, not a test of the
-customer's installed database. The read-only `code-review` agent task
+customer's installed database. **Built 2026-11-29 (branch
+`claude/db-runtime-role`, not yet on a selected candidate):** a one-shot
+`migrate` compose service (`homeschool-api/core/db_migrate.py`) holds the
+`sage` owner credentials, runs all startup DDL, and creates/updates
+`bede_app` (login; no superuser, createdb, createrole, replication or
+bypassrls; owns nothing; table DML and sequence usage only; default
+privileges; schema `CREATE` and database `TEMPORARY` revoked). The API waits
+for it, connects as `bede_app`, receives no owner credential, and runs no DDL
+(`DB_SCHEMA_MANAGED_BY_MIGRATOR=true`). Setup and the wizard write both
+users, `make update` switches an existing install in place, and
+`make db-restore` re-runs the migrator. `tests/test_db_runtime_role.py`
+covers flags, refused DDL, data access, an in-place upgrade from
+`sage`-owned tables, restore, and the real API booting as `bede_app`, on a
+real PostgreSQL in `.github/workflows/db-runtime-role-postgres.yml`, and
+`production-regression.yml` checks the running stack. What this does not
+yet show: a run on the selected candidate's installed package (fresh
+install, upgrade from the previous release, restore), and the contract's
+separate `bede_db_owner` and `bede_backup` roles, which are not built
+(`sage` remains the image's superuser, the owner, and the backup user). The read-only `code-review` agent task
 `b861f920-7cf8-46f3-a452-247d42f8fa07` initially reviewed
 `60dff17f19cdcb9ed4f42fa55c2efaec11e7d30a` and found that the official-record
 printout omitted the proposal rationale. That fix is committed in
@@ -450,7 +468,7 @@ close it:
 | --- | --- | --- |
 | Candidate source and open dependencies | Owner selects the source scope; integration engineer reconciles required PRs without merging on the owner's behalf. Preserve #862's hold. | One committed, clean, full 40-character SHA with a reviewed dependency list. |
 | Customer OS, architecture, topology, provider/model, and data scope | Owner supplies the choices above; release engineer records them without inference. | Approved scope record tied to the candidate. |
-| Database runtime privilege | Backend and deployment engineers resolve the conflict between API-startup `create_all` and the release contract's no-DDL `bede_app` role; the local Compose profile currently uses `sage` for both API access and PostgreSQL bootstrap. | On the selected package, prove separate bootstrap/migrator/app identities, required role flags and grants, successful startup and upgrade without app schema DDL, and restore without exposing bootstrap credentials to the runtime. |
+| Database runtime privilege | Built in code (2026-11-29, see "Agent reviews"): a `migrate` service owns the schema and the API connects as the no-DDL `bede_app`. Not yet run on the selected package; `bede_db_owner` and `bede_backup` are not built. | On the selected package, prove separate bootstrap/migrator/app identities, required role flags and grants, successful startup and upgrade without app schema DDL, and restore without exposing bootstrap credentials to the runtime. |
 | Production recovery | Deployment engineer provides encrypted backup, key custody, offsite policy if required, and a destructive restore rehearsal. | Dated backup/restore evidence with measured RTO/RPO on the selected deployment. |
 | Package and provenance | Release engineer finds an authorized compatible runner and an approved packaging route. The existing operator image build downloads faster-whisper `base` weights and publishes to GHCR; that path is not authorized here. | Customer-installable package, exact source and target provenance inside/alongside it where supported, SHA-256 from final bytes, and a separate verifier report. No model download or publication without separate approval. |
 | Installed-build security and access | Release engineer qualifies TLS, passkey setup, teacher/campus/learner isolation, persistence, provider connectivity, health, diagnostics, and rollback on the selected topology. | Requirement-mapped results tied to exact candidate and artifact; failures resolved or explicitly left blocking. |

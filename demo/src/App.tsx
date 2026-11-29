@@ -1844,6 +1844,12 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
           >
             <BookOpenCheck size={16} /><span className="hidden sm:inline">{t('demoPractice.title')}</span>
           </button>
+          {/* Essay Studio, on every subject (owner direction 2026-11-29). */}
+          <EssayStudioEntry
+            token={token} studentName={displayName} subject={subject} plan={activeSubjects}
+            disabled={isStreaming || sessionPaused} refreshKey={essayRefresh} onOpen={setEssayDraftId}
+            onOpenSetup={() => setShowParentSetup(true)}
+          />
           {['K', '1', '2'].includes(grade) && (
             <button
               type="button"
@@ -2157,11 +2163,6 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
           </div>
         </div>
       )}
-      <EssayStudioEntry
-        token={token} studentName={displayName} subject={subject}
-        disabled={isStreaming || sessionPaused} refreshKey={essayRefresh} onOpen={setEssayDraftId}
-        onOpenSetup={() => setShowParentSetup(true)}
-      />
       <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3">
         {approvedPractice.length > 0 && (
           <DemoPracticeDelivery

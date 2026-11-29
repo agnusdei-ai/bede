@@ -20,8 +20,18 @@ Starting SHA for this build: `4e53b265`.
   `invite_essay_studio` tool, in Language Arts or Living Books, when that
   subject is in today's plan. The tool puts an "Essay Studio" card in the chat.
   The card shows **Continue writing** when the student has an unfinished draft,
-  and **Start an essay** otherwise. There is no menu item, no header control and
-  no Practice hub.
+  and **Start an essay** otherwise.
+- **An Essay Studio button in the lesson's top bar, on every subject** (owner
+  direction 2026-11-29). Bede's card alone was not enough to find it: every
+  session opens on Morning Time, and an earlier in-chat entry appeared only once
+  the lesson reached Language Arts or Living Books. The button opens a small
+  panel with the same **Start an essay** / **Continue writing** choices, and an
+  essay started there is filed under Language Arts, or Living Books when that is
+  what the plan has, whatever lesson is on screen. Where the studio is not open
+  to this child, the panel says why in one sentence: it opens in grade 3, a
+  grade 3 to 5 writer waits for a parent's "ready to write" tick, or the plan
+  has neither writing subject. On a phone the button has its own row under the
+  header; from tablet width it sits beside the subject. There is no Practice hub.
 - **Not inside Practice Coach.** Practice Coach reads marked work and plans
   practice with code; Essay Studio is live coaching. Practice Coach, Quiz
   Builder and Teacher Quiz Studio are unchanged.

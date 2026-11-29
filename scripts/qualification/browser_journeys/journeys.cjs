@@ -91,11 +91,31 @@ async function logNav(pg, who, label) {
   })).catch(e => ({ error: String(e.message || e).slice(0, 120) }));
   console.log(`NAVSTATE ${who} ${label} ${JSON.stringify(s)}`);
 }
+// Ticks a checkbox and confirms it stayed ticked. On mobile WebKit a tap on
+// the setup page sometimes left the box unticked ("Clicking the checkbox did
+// not change its state", #936/#943/#945). Each retry is logged with the
+// navigation state, so a page that resets itself shows up in the log rather
+// than being hidden by the retry.
+async function tick(pg, who, box, label) {
+  await pg.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {});
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    if (await box.isChecked()) return;
+    await box.scrollIntoViewIfNeeded();
+    try { await box.check({ timeout: 10000 }); return; } catch (e) {
+      console.log(`TICK_RETRY ${who} ${label} attempt=${attempt} ${String(e.message || e).split('\n')[0].slice(0, 120)}`);
+      await logNav(pg, who, `tick_retry_${label}`);
+      if (attempt === 3) throw e;
+      await pg.waitForTimeout(500);
+    }
+  }
+}
 async function openCoach(p, learner, viaPodSave) {
   await p.goto(F.ui + '/setup'); await p.getByText(learner).first().waitFor({ timeout: 30000 });
   let status = 'not-saved';
   if (viaPodSave) {
-    const hitl = p.getByRole('checkbox').last(); if (!(await hitl.isChecked())) await hitl.check();
+    await tick(p, 'coach', p.getByRole('checkbox', { name: /I understand that Bede is an AI assistant/ }), 'hitl');
+    const household = p.getByRole('checkbox', { name: /I am the parent or legal guardian/ });
+    if (await household.count()) await tick(p, 'coach', household, 'household_consent');
     const save = p.waitForResponse(r => r.url().includes('/api/pod/configs') && r.request().method() === 'POST', { timeout: 30000 }).catch(() => null);
     await p.getByRole('button', { name: /Open Pod Dashboard|Begin Session with Bede/ }).click();
     const r = await save; status = r ? r.status() : null; await p.waitForURL(/pod|session/, { timeout: 30000 });
@@ -721,8 +741,7 @@ async function essayParent(br, who, name, ctxOpts) {
     await step(who, 'essay_parent_open_setup_and_save', async () => {
       await p.goto(F.ui + '/setup'); await p.getByText(name).first().waitFor({ timeout: 30000 });
       // The parent's acknowledgement that Bede supports their role, by its own words.
-      const ack = p.getByRole('checkbox', { name: /I understand that Bede is an AI assistant/ });
-      if (!(await ack.isChecked())) await ack.check();
+      await tick(p, who, p.getByRole('checkbox', { name: /I understand that Bede is an AI assistant/ }), 'hitl');
       const save = p.waitForResponse(r => r.url().includes('/api/pod/configs') && r.request().method() === 'POST', { timeout: 30000 }).catch(() => null);
       await p.getByRole('button', { name: /Open Pod Dashboard|Begin Session with Bede/ }).click();
       const r = await save; if (!r || ![200, 201, 204].includes(r.status())) {
@@ -790,8 +809,7 @@ async function parentSaveSetup(p, who, before) {
   await p.goto(F.ui + '/setup');
   await p.getByText(F.enrichment.name).first().waitFor({ timeout: 30000 });
   if (before) await before();
-  const ack = p.getByRole('checkbox', { name: /I understand that Bede is an AI assistant/ });
-  if (!(await ack.isChecked())) await ack.check();
+  await tick(p, who, p.getByRole('checkbox', { name: /I understand that Bede is an AI assistant/ }), 'hitl');
   const save = p.waitForResponse(r => r.url().includes('/api/pod/configs') && r.request().method() === 'POST', { timeout: 30000 }).catch(() => null);
   await p.getByRole('button', { name: /Open Pod Dashboard|Begin Session with Bede/ }).click();
   const r = await save; if (!r || ![200, 201, 204].includes(r.status())) {
@@ -818,7 +836,9 @@ async function essayEnrichment(br, tag, ctxOpts) {
     if (!noEntry) {
       await pg.getByTestId('essay-entry').getByRole('button', { name: 'Essay Studio' }).click();
       const note = pg.getByTestId('essay-entry-not-ready');
-      noEntry = await note.isVisible({ timeout: 15000 }).catch(() => false) &&
+      // waitFor, not isVisible: isVisible answers at once, before the
+      // panel's status call has come back.
+      noEntry = await note.waitFor({ timeout: 15000 }).then(() => true).catch(() => false) &&
         !(await pg.getByTestId('essay-entry-panel').getByRole('button', { name: 'Start an essay' }).isVisible().catch(() => false));
       await pg.getByTestId('essay-entry').getByRole('button', { name: 'Essay Studio' }).click();
     }
@@ -836,7 +856,7 @@ async function essayEnrichment(br, tag, ctxOpts) {
         const ready = pg.getByRole('checkbox', { name: `${name} is ready to write in Essay Studio` });
         const toggles = pg.getByRole('button', { name: CONTEXT_TOGGLE });
         for (let i = 0, n = await toggles.count(); i < n && !(await ready.count()); i++) await toggles.nth(i).click();
-        await ready.scrollIntoViewIfNeeded(); await ready.check();
+        await tick(pg, who, ready, 'essay_ready');
       });
     });
     const ready = await status(pg);

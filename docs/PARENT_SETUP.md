@@ -729,12 +729,14 @@ break every hour for every child, but it will not tell you that your
    Once you enable Scripture & Bible Study or Saints & Catechism, a
    **Church Tradition** field appears under that student's "session context"
    panel (the same collapsible section as Current Unit and Faith/Virtue
-   Focus): an optional short label like "Baptist," "Catholic," or
-   "Non-denominational." It doesn't change which subjects are taught; it
+   Focus): a dropdown with Catholic, Orthodox, Protestant, and
+   Non-denominational Christian, or "Prefer not to say". If you typed a
+   tradition there before the dropdown existed (say, "Baptist"), it is kept
+   and shown as its own choice. It doesn't change which subjects are taught; it
    just helps Bede avoid assuming devotional practices or doctrine outside
    your own tradition (e.g. not assuming Marian devotion or a specific
    catechism's structure for a family that hasn't enabled Saints &
-   Catechism). Leave it blank and Bede simply won't assume any particular
+   Catechism). Choose "Prefer not to say" and Bede simply won't assume any particular
    tradition beyond what your subject choices already signal.
 
    One boundary on that field: Bede teaches Scripture, saints, and faith
@@ -1158,6 +1160,32 @@ not Bede's place. Bede still delights in the music with your child; it simply
 never writes that part down. If you want to know whether they love Bach, ask
 them.
 
+**Art & Music is always part of the plan.** Its card in the subject list is
+ticked and cannot be unticked, every starting preset (Book Companion, A Bit More
+Structure, Full Daily Plan) includes it, and a plan saved without it gets it
+back. The arts are not optional in Bede: picture study, composer study and
+Shakespeare recitation are part of every child's day.
+
+**Art & Music also includes Shakespeare, learned by heart.** Under the subject
+list you pick the passage your child is learning from a short list for their
+grade: a fairy song from *A Midsummer Night's Dream* or Ariel's song from *The
+Tempest* for the youngest, Puck's goodbye or "Under the greenwood tree" from
+grade 3, Portia's "The quality of mercy" or "All the world's a stage" from grade
+6, and Mark Antony's funeral speech, St Crispin's Day from *Henry V* or John of
+Gaunt's "This royal throne of kings" from grade 9. You can pick an easier
+passage; a harder one is not offered. Leave it on "Bede's choice" and Bede uses
+the usual passage for the grade. Bede teaches what the passage means first, who
+is speaking and why, then a line or two at a time, and never drills or marks a
+slip. When your child is ready, **Practice reciting** (at the top of the chat in
+Art & Music) opens three steps: read and hear it, say it with every other word
+cut to its first letter, then say it from memory and type it. The last step
+counts how many of the passage's words your child said back, and only that
+count is saved for you, on the **Progress** page under "Shakespeare
+recitation", as "38 of 44 words". What your child typed is not kept. Every
+passage was checked word for word against two editions of Shakespeare, and
+where those editions differ (for example "Crispin's day" and "Crispian's day")
+either reading counts.
+
 **Art & Music also includes composer study — talked through, not played.**
 Alongside picture study, Bede introduces one composer at a time (currently
 Antonio Vivaldi, with more composers to be added over time) and, each week,
@@ -1294,10 +1322,11 @@ does what the exercise does, says what it does, then writes their own. Bede asks
 questions and points at one thing to work on at a time. **Bede never writes any
 part of the essay**, and nothing Bede says is put into the draft.
 
-- **How it starts.** Bede offers it in the lesson, once a session, when Language
-  Arts or Living Books is in today's plan. The child presses **Start an essay**,
-  or **Continue writing** when they have an unfinished one. There is no menu
-  item for it.
+- **How it starts.** An **Essay Studio** button sits at the top of every lesson.
+  The child presses it, then **Start an essay**, or **Continue writing** when
+  they have an unfinished one. The essay is filed under Language Arts (or Living
+  Books) whatever lesson is on screen, so one of them needs to be in the plan.
+  Bede may also invite them during Language Arts or Living Books.
 - **Exercises.** Narrative (tell an event clearly), refutation (show why a claim
   does not hold) and thesis (argue a general question). In refutation and thesis
   the student first states the other side fairly, in their own words.

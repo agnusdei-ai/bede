@@ -1,14 +1,14 @@
 import { useState, useRef, useCallback, useEffect, useMemo, lazy, Suspense } from 'react'
 import { useTranslation, Trans } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import { BookOpenCheck, Calculator, AudioLines, Map as MapIcon, Send, Loader2, Mic, Volume2, VolumeX, PenLine, FileUp, X, ShieldAlert, Lock, Sparkles, KeyRound, Mail, Check, FlaskConical, ArrowLeft, ChevronDown, ChevronUp, AlertCircle, MessageSquare, Star, GraduationCap, Coffee, Globe, LogOut, CheckCircle2, Radio, Footprints } from 'lucide-react'
+import { BookOpenCheck, Calculator, AudioLines, Map as MapIcon, Send, Loader2, Mic, Volume2, VolumeX, PenLine, FileUp, X, ShieldAlert, Lock, Sparkles, KeyRound, Mail, Check, FlaskConical, ArrowLeft, ChevronDown, ChevronUp, AlertCircle, MessageSquare, Star, GraduationCap, Coffee, Globe, LogOut, CheckCircle2, Radio, Footprints, Menu } from 'lucide-react'
 import {
   streamTutorChat, deriveTimeOfDay, logout, getDemoConfig,
   generateDemoCode, loginWithCode, emailTrialSummary, streamSandboxDemoChat,
   isFeedbackEnabled, submitFeedback, extractNarrationText,
   fetchDiagnosticSummary, streamDiagnosticChat, fetchAvailableLocales, fetchDemoActivity,
   TrialSessionEndedError, TrialEmailCappedError, DiagnosticPreviewQuotaExceededError, DEMO_GRADES,
-  SUBJECT_LABELS, type Subject, type ChatMessage, type VisualAidData, type StreamChunk, type SessionConfig,
+  SUBJECT_LABELS, MASTERY_SUBJECTS, type Subject, type ChatMessage, type VisualAidData, type StreamChunk, type SessionConfig,
   type DemoParentConfig,
   type FeedbackCategory, type MasteryProfileSummary, type AvailableLocale,
   type DemoWorkLedger,
@@ -46,7 +46,8 @@ import { clearPage as clearCanvasPage } from './canvasPersistence'
 import { pickBreakActivity, BREAK_ACTIVITIES } from './breakActivities'
 import { isDuplicateUtterance } from './dedupe'
 import VisualAidCard from './VisualAidCard'
-import { AgnusDeiLogo, AgnusDeiMark, BedeWordmark, TrademarkNotice } from './BedeMark'
+import { AgnusDeiLogo, AgnusDeiMark, TrademarkNotice, TrademarkSup } from './BedeMark'
+import { Fleuron, IlluminatedInitial, IlluminatedPage } from './IlluminatedPage'
 import { useConsent } from './useConsent'
 import ConsentModal from './ConsentModal'
 import { dismissKeyboard } from './dismissKeyboard'
@@ -58,6 +59,7 @@ import K2MathPractice from './K2MathPractice'
 import K2PhonicsPractice from './K2PhonicsPractice'
 import MapPractice from './MapPractice'
 import { demoMapTransport, demoMathTransport, demoPhonicsTransport } from './api'
+import FaithTraditionSelect from './FaithTraditionSelect'
 
 interface DisplayMessage {
   id: string
@@ -65,6 +67,10 @@ interface DisplayMessage {
   content: string
   tool?: string
   visualAid?: VisualAidData
+  /** The subject this message belongs to. Only the current subject's
+   *  messages go back to Bede, as in the app, so a new subject's opening
+   *  turn starts fresh rather than continuing the last subject's talk. */
+  subject?: Subject
 }
 
 // Real bug this fixes: history sent back to Claude on every subsequent turn
@@ -82,6 +88,18 @@ interface DisplayMessage {
 // ordinary assistant text — plus a synthesized description for visual aids,
 // which have no natural text of their own — gives Bede real continuity
 // instead of a blank spot for everything it did outside of typed prose.
+/** The history sent with a turn: this subject's messages only. The demo
+ * shows one running conversation across subjects, but Bede sees each
+ * subject on its own, as the app does (owner report 2026-11-29: Living
+ * Books opened by carrying on the Morning Time prayer). A message with no
+ * subject, saved before this rule, belongs to none and is left out. */
+export function historyFor(messages: DisplayMessage[], subject: Subject): ChatMessage[] {
+  return messages
+    .filter((m) => m.subject === subject)
+    .map(toApiMessage)
+    .filter((m): m is ChatMessage => m !== null)
+}
+
 function toApiMessage(m: DisplayMessage): ChatMessage | null {
   if (m.role === 'system') return null
   if (m.visualAid) {
@@ -392,7 +410,8 @@ export function CodeScreen({ onLoggedIn }: {
         </span>
       </a>
 
-      <div className={`bg-white rounded-2xl shadow-lg border border-navy-100 w-full max-w-sm p-8 transition-opacity ${!hasConsented ? 'opacity-40' : ''}`}>
+      <div className={`w-full max-w-sm transition-opacity ${!hasConsented ? 'opacity-40' : ''}`}>
+      <IlluminatedPage width="max-w-sm">
         {/* Language toggle — only rendered when this deployment offers one */}
         {availableLocales.length > 0 && (
           <div className="flex items-center justify-center gap-2 mb-5">
@@ -426,17 +445,19 @@ export function CodeScreen({ onLoggedIn }: {
           </div>
         )}
 
-        <div className="text-center mb-6">
-          <div className="relative w-28 mx-auto mb-3">
-            <img src={`${import.meta.env.BASE_URL}bede-portrait.webp`} alt="Bede" className="w-28 h-28 rounded-full object-cover object-top drop-shadow-md" />
-            <AgnusDeiMark className="w-9 h-9 absolute -bottom-1 -right-2 drop-shadow-md" />
+        {/* The illuminated page (owner choice 2026-11-29): portrait in an
+            oval frame, the illuminated title, one line, a fleuron. */}
+        <div className="text-center">
+          <div className="relative mx-auto mb-4 w-[96px]">
+            <img src={`${import.meta.env.BASE_URL}bede-portrait.webp`} alt="Bede" className="h-[120px] w-[96px] rounded-[50%] border-2 border-sage-400 object-cover object-top shadow-md ring-2 ring-gold-300 ring-offset-4 ring-offset-parchment-50" />
+            <AgnusDeiMark className="absolute -bottom-1 -right-3 h-[36px] w-[36px] drop-shadow-md" />
           </div>
-          <h1 className="text-2xl font-display font-bold text-gray-800">
-            <BedeWordmark />{t('codeScreen.titleSuffix')}
+          <h1 className="font-display text-4xl font-bold tracking-wide text-sage-800">
+            <IlluminatedInitial word="Bede" /><TrademarkSup />
           </h1>
-          <p className="text-sm text-navy-600 font-medium mt-1">{t('codeScreen.tagline')}</p>
-          <p className="text-sm text-gray-500 mt-1">{t('codeScreen.subtitle')}</p>
+          <p className="mt-2 font-display text-base italic text-sage-700">{t('codeScreen.tagline')}</p>
         </div>
+        <Fleuron />
 
         {/* Both optional — Bede adapts tone, narration pacing (oral vs.
             written), and vocabulary to the grade via GradeStage either way;
@@ -444,7 +465,7 @@ export function CodeScreen({ onLoggedIn }: {
             default ("Guest", grade 4) instead of a personalized one. */}
         <div className="space-y-3 mb-5">
           <div>
-            <label htmlFor="student-name" className="block text-xs font-semibold text-navy-500 uppercase tracking-wide mb-1">
+            <label htmlFor="student-name" className="block text-sm font-semibold text-sage-700 mb-1">
               {t('codeScreen.learnerName')} <span className="font-normal normal-case text-gray-400">{t('codeScreen.optional')}</span>
             </label>
             <input
@@ -458,7 +479,7 @@ export function CodeScreen({ onLoggedIn }: {
             />
           </div>
           <div>
-            <label htmlFor="student-grade" className="block text-xs font-semibold text-navy-500 uppercase tracking-wide mb-1">
+            <label htmlFor="student-grade" className="block text-sm font-semibold text-sage-700 mb-1">
               {t('codeScreen.grade')} <span className="font-normal normal-case text-gray-400">{t('codeScreen.optional')}</span>
             </label>
             <select
@@ -485,7 +506,7 @@ export function CodeScreen({ onLoggedIn }: {
               SessionConfig.current_unit (see routers/tutor.py's
               _demo_session_config), exactly like a real parent's own field. */}
           <div>
-            <label htmlFor="student-unit" className="block text-xs font-semibold text-navy-500 uppercase tracking-wide mb-1">
+            <label htmlFor="student-unit" className="block text-sm font-semibold text-sage-700 mb-1">
               {t('codeScreen.currentUnit')} <span className="font-normal normal-case text-gray-400">{t('codeScreen.optional')}</span>
             </label>
             <input
@@ -505,18 +526,15 @@ export function CodeScreen({ onLoggedIn }: {
               a real family, who simply enables whichever module fits their
               own church) — see DemoCodeRequest.faith_tradition. */}
           <div>
-            <label htmlFor="student-faith-tradition" className="block text-xs font-semibold text-navy-500 uppercase tracking-wide mb-1">
+            <label htmlFor="student-faith-tradition" className="block text-sm font-semibold text-sage-700 mb-1">
               {t('codeScreen.faithTradition')} <span className="font-normal normal-case text-gray-400">{t('codeScreen.optional')}</span>
             </label>
-            <input
+            <FaithTraditionSelect
               id="student-faith-tradition"
-              type="text"
               value={faithTradition}
-              onChange={(e) => setFaithTradition(e.target.value)}
-              maxLength={60}
-              placeholder={t('codeScreen.faithTraditionPlaceholder')}
-              aria-describedby="student-faith-tradition-help"
-              className="w-full text-sm border border-navy-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-navy-400"
+              onChange={setFaithTradition}
+              describedBy="student-faith-tradition-help"
+              className="w-full text-sm border border-navy-200 rounded-lg bg-white px-3 py-2 focus:outline-none focus:ring-2 focus:ring-navy-400"
             />
             {/* Stated at the field itself, not only on the consent screen
                 before it. This is the one intake field touching religious
@@ -570,7 +588,7 @@ export function CodeScreen({ onLoggedIn }: {
         <button
           onClick={handleClick}
           disabled={loading}
-          className="w-full py-3 bg-navy-500 text-white rounded-lg font-medium hover:bg-navy-600 disabled:opacity-40 transition-colors flex items-center justify-center gap-2"
+          className="w-full py-3 bg-sage-600 text-white rounded-lg font-medium hover:bg-sage-700 disabled:opacity-40 transition-colors flex items-center justify-center gap-2"
         >
           {loading ? <Loader2 size={18} className="animate-spin" /> : t('codeScreen.generateCode')}
         </button>
@@ -579,6 +597,7 @@ export function CodeScreen({ onLoggedIn }: {
           <AgnusDeiLogo className="h-8 opacity-80" />
           <TrademarkNotice className="text-center" />
         </div>
+      </IlluminatedPage>
       </div>
 
       {/* A compact, non-interactive echo of the marketing site's "Bede
@@ -694,8 +713,8 @@ interface ChatScreenProps {
 // (homeschool-api's DemoCodeActivityLog), deleted on logout and gone
 // within 6 hours regardless.
 //
-// A DISCLOSURE, NOT AN INLINE LIST, for the same reason ContinuingMasteryCard
-// below is one — and this card had the worse version of that problem. Its
+// A DISCLOSURE, NOT AN INLINE LIST, for the same reason the old Continuing Mastery card
+// was one — and this card had the worse version of that problem. Its
 // list grows with every distinct skill worked, which is unbounded and
 // climbs for as long as the visitor keeps going; an inline version would
 // eat the chat exactly the way thirteen subject rows did on a 390x844
@@ -818,170 +837,89 @@ function DemoWorkLedgerCard({ ledger }: { ledger: DemoWorkLedger | null }) {
 }
 
 
-// Surfaces lesson continuity in the demo — see CLAUDE.md's "Continuing
-// Mastery (demo)" section. Two things it can show, either independently:
-// (1) the parent-provided currentUnit note (an "outside the built-in
-// curriculum" book/unit the family is already covering — see CodeScreen's
-// currentUnit field above), so a visitor sees Bede is actually anchoring on
-// what they typed, not just its own bundled subjects; (2) a "resume" row
-// per subject already touched this sitting, sourced from the REAL last
-// exchange in that subject (subjectLastExchange, built in runStream above)
-// rather than a synthesized summary — there's no per-subject LLM bookmark
-// call available client-side for the demo the way the real app's
-// LessonBookmark has server-side. Renders nothing when there's neither.
-//
-// This card lives in the <header>, which is `shrink-0` above a `flex-1`
-// chat body — so every row it renders inline is a row taken away from the
-// conversation, permanently, with no scroll of its own to absorb it. The
-// demo hands every visitor all fourteen subjects (_demo_session_config
-// sets subjects=list(Subject)), so the original always-expanded list grew
-// to thirteen rows of unclamped free text: measured at 875px on a 390x844
-// phone, taller than the entire viewport, with the chat pushed off screen
-// entirely. Reported from a real session at three subjects, where it had
-// already taken better than half the screen.
-//
-// So the list is not inline any more. It is a DISCLOSURE: a one-line
-// trigger that always costs the same ~34px no matter how much of the demo
-// has been explored, opening a panel that floats OVER the chat rather than
-// displacing it. Two consequences worth keeping:
-//
-//   - The closed state is a constant, and a small one. Continuity is
-//     advertised ("3 subjects in progress") without being paid for in
-//     screen space until someone actually wants it.
-//   - The open state is unbounded and scrolls, so there is no row cap and
-//     nothing is hidden. An earlier cut of this fix capped the inline list
-//     at three rows and told the visitor where the rest had gone; a panel
-//     with its own scroll makes both the cap and that apology unnecessary,
-//     which is strictly simpler than explaining a limit.
-//
-// TAP, NOT HOVER, and that is not a detail. Bede's learners are on their
-// own tablets and this demo is opened on phones (the report that prompted
-// this came from one). Hover does not exist on touch: a hover-opened panel
-// either never opens, or gets synthesized into a first tap that only
-// reveals and a second that activates — the "double-tap to follow a link"
-// trap. It is also invisible to keyboard and screen-reader users. Nothing
-// else in this demo opens on hover, and this should not be first.
-// `hover:` styling on the trigger is fine and present; hover as the way IN
-// is not.
+export type SubjectExchanges = Partial<Record<Subject, {
+  childText?: string
+  bedeText: string
+  updatedAt: number
+  /** The child has said something in this subject at least once. */
+  childSpoke?: boolean
+}>>
 
-// Exported for ContinuingMasteryCard.test.tsx — same reason CodeScreen is.
-export function ContinuingMasteryCard({ currentUnit, subjects, activeSubject, subjectLastExchange, onResume }: {
-  currentUnit?: string | null
-  subjects: readonly Subject[]
-  activeSubject: Subject
-  subjectLastExchange: Partial<Record<Subject, { childText?: string; bedeText: string; updatedAt: number }>>
-  onResume: (s: Subject) => void
-}) {
+/** The last exchange in a subject, after one more turn. Bede's own opener
+ * ([START]) and the idle nudge are not the child speaking, and a later one
+ * never erases that the child already spoke there. */
+export function recordExchange(prev: SubjectExchanges, subject: Subject, childMessage: string,
+  bedeText: string, now: number): SubjectExchanges {
+  const silent = childMessage === '[START]' || childMessage === IDLE_CONTINUE_SENTINEL
+  return {
+    ...prev,
+    [subject]: {
+      childText: silent ? undefined : childMessage,
+      bedeText,
+      updatedAt: now,
+      childSpoke: Boolean(prev[subject]?.childSpoke) || !silent,
+    },
+  }
+}
+
+/** The subjects to mark "in progress" in the subject picker: one of the
+ * five with a tracked mastery outcome (MASTERY_SUBJECTS, owner direction
+ * 2026-11-29: Morning Time does not constitute mastery, and the faith
+ * subjects are never scored) in which the child has actually said
+ * something. Opening a subject and hearing Bede's greeting is not work in
+ * progress. This replaced the Continuing Mastery card, which floated over
+ * the conversation (owner choice 2026-11-29: mark it in the picker). */
+export function inProgressSubjects(subjects: readonly Subject[], exchanges: SubjectExchanges): Subject[] {
+  return subjects.filter((s) => (MASTERY_SUBJECTS as readonly string[]).includes(s) && Boolean(exchanges[s]?.childSpoke))
+}
+
+/** A subject's name in the picker, with "in progress" when there is
+ * mastery work to pick up again. */
+export function subjectOptionLabel(t: TFunction, s: Subject, inProgress: boolean): string {
+  const name = t(`subjects.${s}`, SUBJECT_LABELS[s])
+  return inProgress ? `${name} · ${t('continuingMastery.inProgressTag')}` : name
+}
+
+/** The top bar's More menu: everything that isn't the subject or Essay
+ * Studio, each with its name written out (owner direction 2026-11-29:
+ * buttons should say what they are). Taps outside or Escape close it. */
+export function MoreMenu({ children }: { children: (close: () => void) => React.ReactNode }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
-  const triggerRef = useRef<HTMLButtonElement>(null)
-
-  // Most recently touched first, NOT Subject-enum order: this answers
-  // "where was I just now", and enum order would put Morning Time at the
-  // top of a list whose newest entry is Logic.
-  const touched = subjects
-    .filter((s) => s !== activeSubject && subjectLastExchange[s])
-    .sort((a, b) => subjectLastExchange[b]!.updatedAt - subjectLastExchange[a]!.updatedAt)
-
-  // Escape closes and hands focus back to the trigger, so a keyboard user
-  // is never stranded inside the panel. Bound only while open.
+  const rootRef = useRef<HTMLDivElement>(null)
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  const close = useCallback(() => setOpen(false), [])
   useEffect(() => {
     if (!open) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setOpen(false)
-        triggerRef.current?.focus()
-      }
+    const onDown = (e: PointerEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false)
     }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { setOpen(false); buttonRef.current?.focus() }
+    }
+    document.addEventListener('pointerdown', onDown)
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    return () => { document.removeEventListener('pointerdown', onDown); window.removeEventListener('keydown', onKey) }
   }, [open])
-
-  // The panel's contents are the reason to open it, so if the last subject
-  // in it becomes the active one there is nothing left to show — close
-  // rather than leaving an empty panel floating over the chat.
-  useEffect(() => {
-    if (touched.length === 0) setOpen(false)
-  }, [touched.length])
-
-  if (!currentUnit && touched.length === 0) return null
-
-  const unitNote = currentUnit ? t('continuingMastery.followingOwnLesson', { unit: currentUnit }) : null
-
-  // Nothing touched yet: the unit note is a single short line and has no
-  // growth problem of its own, so it stays inline. Hiding "Bede is reading
-  // what you typed" behind a tap would cost the demo its best early moment
-  // to save nothing.
-  if (touched.length === 0) {
-    return (
-      <div className="mt-2 border-l-[3px] border-gold-400 bg-gold-50/70 rounded-r-xl px-3 py-2 animate-fade-in">
-        <p className="text-xs text-gray-600 leading-snug">{unitNote}</p>
-      </div>
-    )
-  }
-
   return (
-    <div className="mt-2 relative">
+    <div ref={rootRef} className="relative shrink-0" data-testid="more-menu">
       <button
-        ref={triggerRef}
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-        aria-controls="continuing-mastery-panel"
-        className="w-full flex items-center gap-1.5 border-l-[3px] border-gold-400 bg-gold-50/70 hover:bg-gold-100/70 rounded-r-xl px-3 py-2 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-700"
+        ref={buttonRef} type="button" onClick={() => setOpen((v) => !v)}
+        aria-expanded={open} aria-controls="more-menu-panel" title={t('header.more')} aria-label={t('header.more')}
+        className="inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-lg border border-sage-300 bg-white px-2.5 py-2 text-sm font-medium text-navy-700 hover:bg-sage-50"
       >
-        <GraduationCap size={13} className="text-gold-600 flex-shrink-0" aria-hidden="true" />
-        <span className="font-display font-bold text-gray-800">{t('continuingMastery.heading')}</span>
-        <span className="text-gray-600 truncate">{t('continuingMastery.inProgress', { count: touched.length })}</span>
-        {open
-          ? <ChevronUp size={14} className="text-gold-600 flex-shrink-0 ml-auto" aria-hidden="true" />
-          : <ChevronDown size={14} className="text-gold-600 flex-shrink-0 ml-auto" aria-hidden="true" />}
+        {/* The word shows from tablet width; on a phone the icon alone fits
+            beside Essay, and the button keeps its name for screen readers
+            and the tap-to-name tooltip. */}
+        <Menu size={16} aria-hidden="true" /><span className="hidden sm:inline">{t('header.more')}</span>
       </button>
-
       {open && (
-        <>
-          {/* Dismiss-on-tap-outside. A plain fixed sibling rather than a
-              document listener: no capture-phase ordering to reason about,
-              and it cannot fire on the same tap that opened the panel.
-              aria-hidden + no role, so it adds nothing for a screen reader
-              — Escape and the trigger are the accessible ways out. */}
-          <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} aria-hidden="true" />
-          <div
-            id="continuing-mastery-panel"
-            className="absolute left-0 right-0 top-full mt-1 z-20 bg-white border border-gold-200 rounded-xl shadow-xl px-3 py-2.5 max-h-[50vh] overflow-y-auto animate-fade-in"
-          >
-            {unitNote && <p className="text-xs text-gray-600 mb-2 leading-snug">{unitNote}</p>}
-            {/* No row cap: the panel floats over the chat and scrolls, so
-                length costs nothing the conversation has to pay for. */}
-            <ul className="flex flex-col gap-2">
-              {touched.map((s) => {
-                const entry = subjectLastExchange[s]!
-                const excerpt = entry.bedeText.length > 100 ? entry.bedeText.slice(0, 100).trimEnd() + '…' : entry.bedeText
-                return (
-                  <li key={s} className="flex items-start gap-2 text-xs leading-snug">
-                    <span className="w-1.5 h-1.5 rounded-full bg-sage-500 mt-1 flex-shrink-0" aria-hidden="true" />
-                    {/* min-w-0 so the clamped excerpt can actually shrink —
-                        a flex child defaults to min-width:auto and would
-                        refuse to go narrower than its longest word, which
-                        is how a long subject name pushes Resume off the
-                        row. */}
-                    <span className="flex-1 min-w-0 text-gray-700">
-                      <span className="font-semibold block">{t(`subjects.${s}`, SUBJECT_LABELS[s])}</span>
-                      <span className="text-gray-500 line-clamp-2">{excerpt}</span>
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => { onResume(s); setOpen(false) }}
-                      className="text-gold-700 font-semibold hover:text-gold-800 underline flex-shrink-0"
-                    >
-                      {t('continuingMastery.resume')}
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
-          </div>
-        </>
+        <div
+          id="more-menu-panel" role="region" aria-label={t('header.more')}
+          className="fixed inset-x-2 z-40 mt-2 max-h-[75vh] overflow-y-auto rounded-xl border border-sage-200 bg-parchment-50 py-2 shadow-lg sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:w-80"
+        >
+          {children(close)}
+        </div>
       )}
     </div>
   )
@@ -1164,9 +1102,8 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
   // not see them fire), so there is nothing to react to in the stream and
   // a re-read afterwards is the only way to know one landed.
   const [workLedger, setWorkLedger] = useState<DemoWorkLedger | null>(null)
-  const [subjectLastExchange, setSubjectLastExchange] = useState<
-    Partial<Record<Subject, { childText?: string; bedeText: string; updatedAt: number }>>
-  >({})
+  const [subjectLastExchange, setSubjectLastExchange] = useState<SubjectExchanges>({})
+  const inProgress = inProgressSubjects(activeSubjects, subjectLastExchange)
   const [input, setInput] = useState('')
   const [isStreaming, setIsStreaming] = useState(false)
   const [showCanvas, setShowCanvas] = useState(false)
@@ -1508,9 +1445,7 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
     }
   }, [messages, subjectsCompleted, sessionStateRef])
 
-  const historyForApi = useCallback((): ChatMessage[] => {
-    return messages.map(toApiMessage).filter((m): m is ChatMessage => m !== null)
-  }, [messages])
+  const historyForApi = useCallback((): ChatMessage[] => historyFor(messages, subject), [messages, subject])
 
   const runStream = useCallback(async (childMessage: string, drawingImage: string | null) => {
     // Cuts off any speech still playing from a PREVIOUS turn before this one
@@ -1528,7 +1463,7 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
     abortRef.current?.abort()
     abortRef.current = new AbortController()
     const assistantId = `assistant-${Date.now()}`
-    setMessages((prev) => [...prev, { id: assistantId, role: 'assistant', content: '' }])
+    setMessages((prev) => [...prev, { id: assistantId, role: 'assistant', content: '', subject }])
     let fullText = ''
     // Speak the whole turn as ONE synthesis call, not one call per chunk.
     // Separate independently-synthesized clips (main text, then each tool
@@ -1571,7 +1506,7 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
             // (see dedupe.ts; the deterministic CX backstop for the model
             // restating a tool card's content as plain text).
           } else {
-            setMessages((prev) => [...prev, { id: `tool-${Date.now()}-${Math.random()}`, role: 'assistant', content: chunk.content, tool: chunk.tool }])
+            setMessages((prev) => [...prev, { id: `tool-${Date.now()}-${Math.random()}`, role: 'assistant', content: chunk.content, tool: chunk.tool, subject }])
             speechSegments.push(chunk.content)
             turnText += ' ' + chunk.content
           }
@@ -1583,11 +1518,11 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
           // would throw. These two files are meant to mirror each other.
           if (!shownAidIds.has(chunk.visualAid.id)) {
             shownAidIds.add(chunk.visualAid.id)
-            setMessages((prev) => [...prev, { id: `aid-${Date.now()}-${Math.random()}`, role: 'assistant', content: '', visualAid: chunk.visualAid }])
+            setMessages((prev) => [...prev, { id: `aid-${Date.now()}-${Math.random()}`, role: 'assistant', content: '', visualAid: chunk.visualAid, subject }])
           }
         } else if (chunk.type === 'subject_complete') {
           flushPendingSpeech()
-          setMessages((prev) => [...prev, { id: `tool-${Date.now()}-${Math.random()}`, role: 'assistant', content: chunk.content, tool: 'subject_complete' }])
+          setMessages((prev) => [...prev, { id: `tool-${Date.now()}-${Math.random()}`, role: 'assistant', content: chunk.content, tool: 'subject_complete', subject }])
           speechSegments.push(chunk.content)
           setSubjectsCompleted((prev) => (prev.includes(subject) ? prev : [...prev, subject]))
           advanceSubjectRef.current = true
@@ -1607,14 +1542,7 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
       fetchDemoActivity(token).then(setWorkLedger).catch(() => {})
       const bedeReply = (fullText || turnText).trim()
       if (bedeReply) {
-        setSubjectLastExchange((prev) => ({
-          ...prev,
-          [subject]: {
-            childText: childMessage === '[START]' || childMessage === IDLE_CONTINUE_SENTINEL ? undefined : childMessage,
-            bedeText: bedeReply,
-            updatedAt: Date.now(),
-          },
-        }))
+        setSubjectLastExchange((prev) => recordExchange(prev, subject, childMessage, bedeReply, Date.now()))
       }
       // Fire-and-forget, deliberately not awaited: isSpeaking (a separate,
       // independently-tracked state from useTextToSpeech) already gates the
@@ -1721,7 +1649,7 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
     const fullMsg = pendingDrawing ? msg + (msg ? ' ' : '') + '[✏️ Drawing]' : msg
     const drawing = pendingDrawing
     setPendingDrawing(null)
-    setMessages((prev) => [...prev, { id: `user-${Date.now()}`, role: 'user', content: fullMsg }])
+    setMessages((prev) => [...prev, { id: `user-${Date.now()}`, role: 'user', content: fullMsg, subject }])
     runStream(fullMsg, drawing ? drawing.slice(drawing.indexOf(',') + 1) : null)
   }
 
@@ -1817,147 +1745,99 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
             the row overflowed, pushing Finish the demo under the fixed
             text-size button and Debug off the screen. The name keeps a
             small minimum width so it is what forces the wrap. */}
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 sm:flex-nowrap sm:gap-x-3">
-          <img
-            src={`${import.meta.env.BASE_URL}bede-icon.webp`}
-            alt="Bede"
-            className={`w-8 h-8 rounded-full object-cover shrink-0 transition-transform duration-150 ${
-              isSpeaking ? 'animate-bede-talk ring-2 ring-amber-300 shadow-[0_0_10px_rgba(217,180,90,0.6)]' : ''
-            }`}
-          />
-          <div className="flex-1 min-w-[4.5rem] truncate sm:min-w-0">
-            <span className="text-navy-700 font-semibold text-sm">Bede</span>
-            <span className="text-gray-400 text-xs ml-2">{t('chatScreen.withName', { name: displayName })}</span>
+        {/* One row (owner direction 2026-11-29, "Labels + More menu"): Bede,
+            the subject, Essay Studio, and a labelled More menu holding
+            everything else. The header used to wrap to four rows on a
+            phone and took half the screen at large text. */}
+        <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+          {/* Bede and the subject: first on a wide screen; on a phone, the
+              second row, full width, so the subject never gets squeezed. */}
+          <div className="order-last flex basis-full items-center gap-2 min-w-0 sm:order-none sm:basis-auto sm:flex-1">
+            <img
+              src={`${import.meta.env.BASE_URL}bede-icon.webp`}
+              alt="Bede"
+              className={`w-8 h-8 rounded-full object-cover shrink-0 transition-transform duration-150 ${
+                isSpeaking ? 'animate-bede-talk ring-2 ring-amber-300 shadow-[0_0_10px_rgba(217,180,90,0.6)]' : ''
+              }`}
+            />
+            {/* Subjects the child has started read "in progress" here; picking
+                one carries on where it stopped (owner choice 2026-11-29: the
+                Continuing Mastery card floated over the conversation). */}
+            <select
+              id="subject-select"
+              value={subject}
+              onChange={(e) => setSubject(e.target.value as Subject)}
+              aria-label={t('chatScreen.learningSubject')}
+              title={t('chatScreen.learningSubject')}
+              className="min-w-0 flex-1 text-sm font-medium border border-sage-300 rounded-lg pl-3 pr-2 py-2 min-h-[44px] bg-white text-sage-800 hover:border-sage-400 cursor-pointer transition-colors"
+            >
+              {activeSubjects.map((s) => (
+                <option key={s} value={s}>
+                  {subjectOptionLabel(t, s, inProgress.includes(s) && s !== subject)}
+                </option>
+              ))}
+            </select>
           </div>
-          {!parentControls.appearanceLocked && (
-            <ThemePicker theme={theme} onSelect={setThemeId} bubble={bubble} onSelectBubble={setBubbleId} />
-          )}
-          <button
-            type="button"
-            onClick={() => setShowPracticeCoach(true)}
-            title={t('demoPractice.title')}
-            aria-label={t('demoPractice.title')}
-            className="flex min-h-[44px] items-center gap-1 rounded-lg border border-sage-300 bg-sage-50 px-2 py-1.5 text-xs font-semibold text-sage-800"
-          >
-            <BookOpenCheck size={16} /><span className="hidden sm:inline">{t('demoPractice.title')}</span>
-          </button>
-          {['K', '1', '2'].includes(grade) && (
-            <button
-              type="button"
-              onClick={() => {
-                stopSpeech()
-                stopListening()
-                stopNumberTimeSpeech()
-                setShowNumberTime(true)
-              }}
-              disabled={isStreaming}
-              title={t('k2Math.open')}
-              aria-label={t('k2Math.open')}
-              className="flex min-h-[44px] items-center gap-1 rounded-lg border border-gold-300 bg-gold-50 px-2 py-1.5 text-xs font-semibold text-navy-800 disabled:opacity-40"
-            >
-              <Calculator size={16} /><span className="hidden sm:inline">{t('k2Math.open')}</span>
-            </button>
-          )}
-          {['K', '1', '2'].includes(grade) && (
-            <button
-              type="button"
-              onClick={() => {
-                stopSpeech()
-                stopListening()
-                stopNumberTimeSpeech()
-                setShowSoundTime(true)
-              }}
-              disabled={isStreaming}
-              title={t('demoK2Practice.soundTime')}
-              aria-label={t('demoK2Practice.soundTime')}
-              className="flex min-h-[44px] items-center gap-1 rounded-lg border border-gold-300 bg-gold-50 px-2 py-1.5 text-xs font-semibold text-navy-800 disabled:opacity-40"
-            >
-              <AudioLines size={16} /><span className="hidden sm:inline">{t('demoK2Practice.soundTime')}</span>
-            </button>
-          )}
-          {['K', '1', '2'].includes(grade) && (
-            <button
-              type="button"
-              onClick={() => {
-                stopSpeech()
-                stopListening()
-                stopNumberTimeSpeech()
-                setShowMapPractice(true)
-              }}
-              disabled={isStreaming}
-              title={t('demoK2Practice.mapPractice')}
-              aria-label={t('demoK2Practice.mapPractice')}
-              className="flex min-h-[44px] items-center gap-1 rounded-lg border border-gold-300 bg-gold-50 px-2 py-1.5 text-xs font-semibold text-navy-800 disabled:opacity-40"
-            >
-              <MapIcon size={16} /><span className="hidden sm:inline">{t('demoK2Practice.mapPractice')}</span>
-            </button>
-          )}
-          {/* Parent controls — the header's upper right, next to where the
-              appearance picker lives, under the fixed text-size control:
-              the familiar corner for settings. Stays visible when the
-              appearance lock hides the picker (it's how you unlock). */}
-          <ParentControlsMenu
-            controls={parentControls}
-            onChange={setParentControls}
+          {/* On a phone the subject takes the second row, full width, and the
+              buttons sit to the right of Bede on the first. */}
+          <span className="flex-1 sm:hidden" aria-hidden="true" />
+          {/* Essay Studio, on every subject (owner direction 2026-11-29). */}
+          <EssayStudioEntry
+            token={token} studentName={displayName} subject={subject} plan={activeSubjects}
+            disabled={isStreaming || sessionPaused} refreshKey={essayRefresh} onOpen={setEssayDraftId}
             onOpenSetup={() => setShowParentSetup(true)}
-            debugOn={showDebug}
-            onToggleDebug={() => setShowDebug((v) => !v)}
           />
-          {/* Ends the demo — an icon button living here, grouped with the
-              other real controls, rather than a text link forced onto its
-              own guaranteed line down in the flex-wrap info row (see that
-              row's own history: it used to hide behind the fixed
-              TextSizeControl button on some WebKit builds when crammed in
-              alongside four other links; living here sidesteps that class of
-              bug entirely instead of working around it in place). The
-              debug-panel toggle is not here: it lives in the Parent
-              controls menu beside it. */}
-          <button
-            onClick={onFinishDemo}
-            title={t('header.finishDemoTooltip')}
-            className="p-1.5 rounded-lg transition-colors text-gray-500 hover:text-navy-600 hover:bg-navy-50 flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-400"
-          >
-            <LogOut size={15} />
-          </button>
+          <MoreMenu>
+            {(close) => (
+              <>
+                <p className="px-3 pb-1 text-sm text-gray-600">
+                  <span className="font-semibold text-navy-800">Bede</span> {t('chatScreen.withName', { name: displayName })}
+                </p>
+                {currentUnit && (
+                  <p className="px-3 pb-2 text-xs text-gray-600">{t('continuingMastery.followingOwnLesson', { unit: currentUnit })}</p>
+                )}
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 pb-2 text-xs" onClick={close}>
+                  {header}
+                </div>
+                <div className="border-t border-sage-100 pt-1">
+                  <button type="button" className="flex w-full min-h-[44px] items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-navy-800 hover:bg-sage-50 disabled:opacity-40"
+                    onClick={() => { close(); setShowPracticeCoach(true) }}>
+                    <BookOpenCheck size={16} aria-hidden="true" /> {t('demoPractice.title')}
+                  </button>
+                  {['K', '1', '2'].includes(grade) && ([
+                    ['number', Calculator, t('k2Math.open'), () => setShowNumberTime(true)],
+                    ['sound', AudioLines, t('demoK2Practice.soundTime'), () => setShowSoundTime(true)],
+                    ['map', MapIcon, t('demoK2Practice.mapPractice'), () => setShowMapPractice(true)],
+                  ] as const).map(([key, Icon, label, open]) => (
+                    <button key={key} type="button" disabled={isStreaming} className="flex w-full min-h-[44px] items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-navy-800 hover:bg-sage-50 disabled:opacity-40"
+                      onClick={() => { close(); stopSpeech(); stopListening(); stopNumberTimeSpeech(); open() }}>
+                      <Icon size={16} aria-hidden="true" /> {label}
+                    </button>
+                  ))}
+                </div>
+                <div className="border-t border-sage-100 pt-1">
+                  {!parentControls.appearanceLocked && (
+                    <ThemePicker theme={theme} onSelect={setThemeId} bubble={bubble} onSelectBubble={setBubbleId}
+                      label={t('themePicker.backgroundTheme')} />
+                  )}
+                  {/* Parent controls stay reachable when the appearance lock
+                      hides the picker: it's how you unlock. */}
+                  <ParentControlsMenu
+                    controls={parentControls}
+                    onChange={setParentControls}
+                    onOpenSetup={() => { close(); setShowParentSetup(true) }}
+                    debugOn={showDebug}
+                    onToggleDebug={() => setShowDebug((v) => !v)}
+                    label={t('parentControls.tooltip')}
+                  />
+                  <button type="button" className="flex w-full min-h-[44px] items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-navy-800 hover:bg-sage-50 disabled:opacity-40" onClick={() => { close(); onFinishDemo() }}>
+                    <LogOut size={16} aria-hidden="true" /> {t('header.finishDemo')}
+                  </button>
+                </div>
+              </>
+            )}
+          </MoreMenu>
         </div>
-        {/* header (code/Ask Bede/Mastery preview/Feedback) gets its own
-            wrapping row instead of sharing the icon/name/settings row
-            above — on a phone, extra text links crammed into that one row
-            is what was actually crowding the top-left corner (every item
-            bunching up and wrapping unpredictably). flex-wrap here lets it
-            break across two lines cleanly on a narrow screen instead of
-            squeezing everything into one illegible strip. (Finish demo used
-            to live in this row too, forced onto its own guaranteed line to
-            dodge a WebKit wrap bug — it's now an icon button up in the row
-            above, beside Debug, which sidesteps that whole class of bug.) */}
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2 text-xs">
-          {header}
-        </div>
-        {/* Full-width row of its own — on a phone, cramming this into the row
-            above (with the icon, name, and the code/Ask Bede/Finish links)
-            pushed it off-screen or squeezed it down to a sliver, needing a
-            horizontal scroll to even see or tap it. Subject switching is
-            core to showing Bede's range, so it gets guaranteed full width. */}
-        <div className="mt-2">
-          <label htmlFor="subject-select" className="text-[10px] font-semibold text-navy-400 uppercase tracking-wide leading-none block mb-1">
-            {t('chatScreen.learningSubject')}
-          </label>
-          <select
-            id="subject-select"
-            value={subject}
-            onChange={(e) => setSubject(e.target.value as Subject)}
-            className="w-full text-sm font-medium border border-sage-300 rounded-lg pl-3 pr-2 py-2 bg-white text-sage-800 hover:border-sage-400 cursor-pointer transition-colors"
-          >
-            {activeSubjects.map((s) => <option key={s} value={s}>{t(`subjects.${s}`, SUBJECT_LABELS[s])}</option>)}
-          </select>
-        </div>
-        <ContinuingMasteryCard
-          currentUnit={currentUnit}
-          subjects={activeSubjects}
-          activeSubject={subject}
-          subjectLastExchange={subjectLastExchange}
-          onResume={setSubject}
-        />
         <DemoWorkLedgerCard ledger={workLedger} />
       </header>
       {showPracticeCoach && (
@@ -2154,11 +2034,6 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
           </div>
         </div>
       )}
-      <EssayStudioEntry
-        token={token} studentName={displayName} subject={subject}
-        disabled={isStreaming || sessionPaused} refreshKey={essayRefresh} onOpen={setEssayDraftId}
-        onOpenSetup={() => setShowParentSetup(true)}
-      />
       <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3">
         {approvedPractice.length > 0 && (
           <DemoPracticeDelivery
@@ -2234,7 +2109,10 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
       )}
 
       <div className="px-4 py-3 bg-parchment-50 border-t border-sage-200">
-        <div className="flex gap-2 items-end">
+        {/* On a phone the writing box and Send take a full row of their own
+            under the tool buttons: squeezed beside five buttons the box was
+            a sliver, and at large text it ran off the screen. */}
+        <div className="flex flex-wrap gap-2 items-end sm:flex-nowrap">
           <button onClick={() => { invitedCanvas.cancel(); setShowCanvas(true) }} disabled={isStreaming || sessionPaused} title={t('chatScreen.drawOrWrite')} aria-label={t('chatScreen.drawOrWrite')} className="p-2.5 rounded-lg bg-sage-100 text-sage-700 hover:bg-sage-200 disabled:opacity-40 transition-all hover:scale-110 active:scale-95 flex-shrink-0">
             <PenLine size={18} />
           </button>
@@ -2282,18 +2160,20 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
               {isTranscribing ? <Loader2 size={18} className="animate-spin" /> : <Mic size={18} />}
             </button>
           )}
-          <textarea
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }}
-            disabled={isStreaming || sessionPaused}
-            placeholder={isListening ? t('chatScreen.placeholderHoldListening') : awaitingChildTurn ? t('chatScreen.placeholderYourTurn') : t('chatScreen.placeholderTypeOrMic')}
-            rows={2}
-            className="flex-1 resize-none rounded-lg border border-sage-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sage-400 bg-white"
-          />
-          <button onClick={() => send()} disabled={isStreaming || sessionPaused || (!input.trim() && !pendingDrawing)} title={t('chatScreen.sendMessage')} className="p-2.5 rounded-lg bg-sage-500 text-white hover:bg-sage-600 disabled:opacity-40 transition-all hover:scale-110 active:scale-95 disabled:hover:scale-100 flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sage-400 focus-visible:ring-offset-1">
-            {isStreaming ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
-          </button>
+          <div className="flex min-w-0 basis-full items-end gap-2 sm:basis-auto sm:flex-1">
+            <textarea
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }}
+              disabled={isStreaming || sessionPaused}
+              placeholder={isListening ? t('chatScreen.placeholderHoldListening') : awaitingChildTurn ? t('chatScreen.placeholderYourTurn') : t('chatScreen.placeholderTypeOrMic')}
+              rows={2}
+              className="min-w-0 flex-1 resize-none rounded-lg border border-sage-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sage-400 bg-white"
+            />
+            <button onClick={() => send()} disabled={isStreaming || sessionPaused || (!input.trim() && !pendingDrawing)} title={t('chatScreen.sendMessage')} className="p-2.5 rounded-lg bg-sage-500 text-white hover:bg-sage-600 disabled:opacity-40 transition-all hover:scale-110 active:scale-95 disabled:hover:scale-100 flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sage-400 focus-visible:ring-offset-1">
+              {isStreaming ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
+            </button>
+          </div>
         </div>
       </div>
       </div>

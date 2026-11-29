@@ -14,10 +14,9 @@
     "kindergarten": "Kindergarten",
     "gradeN": "Grade {{n}}",
     "gradeHelp": "Grades 9–12 offer interactive practice, not complete full-year courses.",
-    "currentUnit": "Continuing a lesson from home?",
+    "currentUnit": "Lesson from home",
     "currentUnitPlaceholder": "e.g. reading Farmer Boy together, our own Ancient Egypt unit",
-    "faithTradition": "Your family's church tradition?",
-    "faithTraditionPlaceholder": "e.g. Baptist, Catholic, non-denominational",
+    "faithTradition": "Church tradition",
     "privacyNotice": "Your conversation is never stored. <privacyLink>Privacy Notice</privacyLink>",
     "generateCode": "Start Bede demo",
     "wakingUp": "Waking Bede up… this can take up to a minute.",
@@ -252,14 +251,13 @@
     "masteryPreviewTooltip": "Preview live mastery tracking for this session",
     "feedback": "Feedback",
     "feedbackTooltip": "Tell us what's working and what isn't",
-    "finishDemoTooltip": "Finish the demo and optionally get Bede's notes by email"
+    "finishDemoTooltip": "Finish the demo and optionally get Bede's notes by email",
+    "more": "More",
+    "finishDemo": "Finish the demo"
   },
   "continuingMastery": {
-    "heading": "Continuing Mastery",
     "followingOwnLesson": "Following your own lesson: {{unit}}",
-    "resume": "Resume →",
-    "inProgress_one": "{{count}} subject in progress",
-    "inProgress_other": "{{count}} subjects in progress"
+    "inProgressTag": "in progress"
   },
   "sessionPaused": {
     "greatWorkToday": "Great work today!",
@@ -942,9 +940,14 @@
   },
   "essayStudio": {
     "title": "Essay Studio",
+    "shortTitle": "Essay",
     "promise": "Your ideas. Your words. Bede helps you make them stronger.",
     "entryNotReady": "A parent marks a grade 3 to 5 writer ready to write in Parent Setup. Until then, Bede keeps to telling back what you read.",
     "entryOpenSetup": "Open Parent Setup",
+    "entryOpensInGrade3": "Essay Studio opens in grade 3. Until then, Bede keeps to telling back what you read.",
+    "entryNeedsSubject": "Essays are written in Language Arts or Living Books. A parent can add one to the plan in Parent Setup.",
+    "entryUnavailable": "Essay Studio isn't available right now. Try again in a moment.",
+    "entryClose": "Close",
     "cardStart": "Start an essay",
     "cardContinue": "Continue writing",
     "cardOpening": "Opening…",
@@ -1148,5 +1151,12 @@
       }
     },
     "tellBackFirst": "Tell the fable you read back in your own words first. Then you can write your own."
+  },
+  "faithTraditionOptions": {
+    "Catholic": "Catholic",
+    "Orthodox": "Orthodox",
+    "Protestant": "Protestant",
+    "Non-denominational Christian": "Non-denominational Christian",
+    "none": "Prefer not to say"
   }
 }

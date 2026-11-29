@@ -74,6 +74,8 @@ describe('a quiz started from Practice Coach', () => {
     await waitFor(() => expect(sent.length).toBe(1))  // the subject opener
     await act(async () => { releaseSpeech?.() })
 
+    // Practice Coach is in the top bar's More menu (owner direction 2026-11-29).
+    fireEvent.click(screen.getByRole('button', { name: 'More' }))
     fireEvent.click(screen.getByRole('button', { name: 'Practice Coach' }))
     fireEvent.click(screen.getByText('start-the-quiz'))
 
@@ -99,6 +101,8 @@ describe('a quiz started from Practice Coach', () => {
     }
     render(screenWith(runChat))
     await waitFor(() => expect(sent.length).toBe(1))
+    // Practice Coach is in the top bar's More menu (owner direction 2026-11-29).
+    fireEvent.click(screen.getByRole('button', { name: 'More' }))
     fireEvent.click(screen.getByRole('button', { name: 'Practice Coach' }))
     fireEvent.click(screen.getByText('start-the-quiz'))
     await screen.findByRole('dialog', { name: 'Leaves quiz' })

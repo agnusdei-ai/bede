@@ -139,6 +139,10 @@ interface SessionState {
   endSession: () => void
   setStreaming: (v: boolean) => void
   setVoiceActive: (v: boolean) => void
+  // The Essay Studio draft open over the lesson, if any. Set from the
+  // header's Essay Studio button or Bede's card; never persisted.
+  essayDraftId: string | null
+  setEssayDraftId: (id: string | null) => void
 }
 
 let msgIdCounter = 0
@@ -224,6 +228,7 @@ export const useSessionStore = create<SessionState>()(
       subjectsCompleted: [],
       timeOfDay: null,
       localDate: null,
+      essayDraftId: null,
     })
   },
 
@@ -239,6 +244,7 @@ export const useSessionStore = create<SessionState>()(
   displayMessages: [],
   isStreaming: false,
   voiceActive: false,
+  essayDraftId: null,
   sessionId: null,
   sessionStartedAt: null,
   subjectStartedAt: null,
@@ -271,6 +277,7 @@ export const useSessionStore = create<SessionState>()(
       isStreaming: false,
       subjectStart: 1, // API history starts after the welcome system message
       subjectsCompleted: [],
+      essayDraftId: null,
     })
   },
 
@@ -400,6 +407,7 @@ export const useSessionStore = create<SessionState>()(
 
       setStreaming: (v) => set({ isStreaming: v }),
       setVoiceActive: (v) => set({ voiceActive: v }),
+      setEssayDraftId: (id) => set({ essayDraftId: id }),
     }),
     {
       name: 'agnus-dei-session',

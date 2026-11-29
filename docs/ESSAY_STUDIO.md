@@ -428,6 +428,12 @@ stored **pending** (`essay_proposals`, encrypted under the student's key).
   1. Not offered: no card and no entry in Language Arts, and the server reports
      `narration_first`.
   2. The parent ticks "ready to write" in Setup; the server now offers it.
+     This waits until every other browser's or device's parent has finished
+     its own Setup save. A Setup save sends the whole household from that
+     tab's copy, so a parent whose Setup page loaded before the tick and
+     saved after it put "not ready" back; on the macOS mobile row that made
+     the journey fail intermittently (no card, a card that opened
+     nothing, or no **Continue writing** after the reload).
   3. The child opens Bede's card. Starting to write before reading the model is
      refused on screen ("Read your model first") and by the server (409
      `model_first`); after reading, a fable is refused until it is told back

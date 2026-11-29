@@ -818,7 +818,7 @@ async function parentSaveSetup(p, who, before) {
   }
   await p.waitForURL(/pod|session/, { timeout: 30000 });
 }
-async function essayEnrichment(br, tag, ctxOpts) {
+async function essayEnrichment(br, tag, ctxOpts, otherSetupSaves = Promise.resolve()) {
   const { name, pin } = F.enrichment;
   const enc = encodeURIComponent(name);
   const who = `essay_enrichment${tag}`;
@@ -846,7 +846,15 @@ async function essayEnrichment(br, tag, ctxOpts) {
       `card=${!noCard} entry=${!noEntry} status=${JSON.stringify(early).slice(0, 120)}`);
     await ctx.close();
 
-    // 2. The parent marks the child ready.
+    // 2. The parent marks the child ready, once no other parent can still
+    // save. A Setup save sends the whole household from that tab's own copy
+    // (POST /pod/configs upserts every student), so another slot's parent
+    // whose Setup page loaded before this tick and saved after it wrote the
+    // old "not ready" back: tick() waits up to 15 s for network idle first,
+    // and a Chromium Setup page never goes idle, so that window was 15 s
+    // wide. The child was then refused Essay Studio (no card, a card that
+    // opened nothing, or no "Continue writing" after the reload).
+    await otherSetupSaves;
     ctx = await br.newContext(ctxOpts); pg = await ctx.newPage(); pg.on('dialog', d => d.accept());
     await step(who, 'enrichment_parent_marks_ready', async () => {
       await parentLogin(pg);
@@ -1000,12 +1008,19 @@ async function essayJourneys(browsers) {
   const slots = PROFILE === 'mobile'
     ? F.devices.map((dev, i) => ({ br: browsers[F.browsers.indexOf(pw.devices[dev].defaultBrowserType)], tag: `${i + 1}_${dev.replace(/\s+/g, '_')}`, opts: { ...pw.devices[dev] } }))
     : F.browsers.map((b, i) => ({ br: browsers[i], tag: `${i + 1}_${b}`, opts: { viewport: { width: 1366, height: 900 } } }));
-  await Promise.all(slots.map(async (slot, i) => {
+  // Each slot's writer journeys end with its parent's only Setup save; the
+  // full writing journey changes a setting with one of its own, so it waits
+  // for every other slot's saves first (see essayEnrichment, step 2).
+  const writers = slots.map((slot, i) => (async () => {
     for (const [name, w] of essayWriters().filter(([, w]) => w.slot === i)) {
       await essayChild(slot.br, `essay_child${slot.tag}_g${w.grade}`, name, w.grade, slot.opts);
       await essayParent(slot.br, `essay_parent${slot.tag}_g${w.grade}`, name, slot.opts);
     }
-    if (i === 0 && F.enrichment) await essayEnrichment(slot.br, slot.tag, slot.opts);
+  })());
+  const otherSetupSaves = Promise.all(writers.slice(1).map(w => w.catch(() => {})));
+  await Promise.all(slots.map(async (slot, i) => {
+    await writers[i];
+    if (i === 0 && F.enrichment) await essayEnrichment(slot.br, slot.tag, slot.opts, otherSetupSaves);
   }));
 }
 

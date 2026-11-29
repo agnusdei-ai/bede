@@ -614,16 +614,20 @@ const ESSAY_TEXT = 'We missed the bus that morning and walked the long way to sc
   'On the way we found a lost dog and took it home to its owner.\n\nIt made us late, but the owner thanked us.';
 const essayWriters = () => Object.entries(F.essayists || {});
 async function noHorizontalScrollOn(pg) { return pg.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1); }
-// What sticks out past the right edge, for the failure note: the widest
-// elements whose right edge passes the viewport (tag, test id, classes, width).
+// What sticks out past the right edge, for the failure note: the elements
+// reaching furthest right in PAGE coordinates (a page WebKit has already
+// scrolled sideways reports viewport rects that all fit, so the viewport alone
+// names nothing), plus the scroll offset and any element wider inside than out.
 async function overflowNote(pg) {
   return pg.evaluate(() => {
-    const vw = window.innerWidth;
-    const out = [...document.querySelectorAll('body *')].map(e => ({ e, r: e.getBoundingClientRect() }))
-      .filter(({ r }) => r.right > vw + 1 && r.width > 0)
-      .sort((a, b) => b.r.right - a.r.right).slice(0, 4)
-      .map(({ e, r }) => `${e.tagName.toLowerCase()}${e.dataset.testid ? '[' + e.dataset.testid + ']' : ''}.${String(e.className).slice(0, 60)} right=${Math.round(r.right)} w=${Math.round(r.width)}`);
-    return `viewport=${vw} scrollWidth=${document.documentElement.scrollWidth} ${out.join(' | ')}`;
+    const vw = window.innerWidth, sx = window.scrollX;
+    const all = [...document.querySelectorAll('body *')].map(e => ({ e, r: e.getBoundingClientRect() })).filter(({ r }) => r.width > 0);
+    const name = e => `${e.tagName.toLowerCase()}${e.dataset.testid ? '[' + e.dataset.testid + ']' : ''}.${String(e.className).slice(0, 60)}`;
+    const far = all.map(x => ({ ...x, right: x.r.right + sx })).sort((a, b) => b.right - a.right).slice(0, 4)
+      .map(({ e, r, right }) => `${name(e)} right=${Math.round(right)} w=${Math.round(r.width)} pos=${getComputedStyle(e).position}`);
+    const inner = all.filter(({ e }) => e.scrollWidth > e.clientWidth + 1 && e.clientWidth > 0 && getComputedStyle(e).overflowX === 'visible')
+      .sort((a, b) => b.e.scrollWidth - a.e.scrollWidth).slice(0, 3).map(({ e }) => `${name(e)} scroll=${e.scrollWidth} client=${e.clientWidth}`);
+    return `viewport=${vw} scrollX=${Math.round(sx)} scrollWidth=${document.documentElement.scrollWidth} far: ${far.join(' | ')} inner: ${inner.join(' | ')}`;
   });
 }
 

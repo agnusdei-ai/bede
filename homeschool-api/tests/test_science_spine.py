@@ -1,5 +1,5 @@
 """
-The K-7 science spine: each catalog year's science scope, plan and books
+The K-8 science spine: each catalog year's science scope, plan and books
 agree with each other and with what the science engine may record.
 
 Before the spine, Years 1-2 had a one-paragraph science plan and no book,
@@ -11,7 +11,7 @@ reported to a parent as the child's gap.
 
 The contract, held here:
 
-- every year 1-7 declares a `science_scope` in the engine's own domain ids,
+- every year 1-8 declares a `science_scope` in the engine's own domain ids,
   and that scope is the only copy of the year-to-domains map: the engine's
   record gate and its check-in note both read it;
 - the year's plan names exactly the strands and practices the scope
@@ -53,10 +53,14 @@ from services.diagnostic import science
 CATALOG_DIR = pathlib.Path(__file__).resolve().parent.parent / "data" / "catalog"
 PROVENANCE = _json.loads((CATALOG_DIR / "bede_selections_provenance.json").read_text())["books"]
 
-SPINE_YEARS = list(range(1, 8))
+SPINE_YEARS = list(range(1, 9))
+# Years 1-7 carry their own science books; Year 8 is taught from the
+# reviewed 36-week Grade 8 science course, so its plan follows that course
+# and it lists no catalog books.
+BOOK_YEARS = list(range(1, 8))
 # One grade per catalog year (services/curriculum_delivery.catalog_year_for_grade:
 # K and 1 are Year 1, then grade N is Year N).
-GRADE_FOR_YEAR = {1: "K", 2: "2", 3: "3", 4: "4", 5: "5", 6: "6", 7: "7"}
+GRADE_FOR_YEAR = {1: "K", 2: "2", 3: "3", 4: "4", 5: "5", 6: "6", 7: "7", 8: "8"}
 ALLOWED_SOURCE_HOSTS = {
     "www.gutenberg.org", "gutenberg.org", "archive.org", "babel.hathitrust.org",
     "catalog.hathitrust.org", "en.wikisource.org", "digital.sciencehistory.org",
@@ -137,8 +141,8 @@ def test_the_plan_keeps_science_distinct_from_nature_study(year):
 
 # ── The books ────────────────────────────────────────────────────────────
 
-@pytest.mark.parametrize("year", SPINE_YEARS)
-def test_every_spine_year_has_a_science_spine_book(year):
+@pytest.mark.parametrize("year", BOOK_YEARS)
+def test_every_book_year_has_a_science_spine_book(year):
     assert any(b["type"] == "spine" for b in _science_books(year))
 
 
@@ -161,7 +165,7 @@ def test_grades_six_and_seven_read_actual_science_in_every_strand(year):
 
 
 def _selected_books() -> list[dict]:
-    return [b for n in SPINE_YEARS + [8] for b in _year(n)["books"] if b.get("selected_by")]
+    return [b for n in SPINE_YEARS for b in _year(n)["books"] if b.get("selected_by")]
 
 
 def test_selected_by_only_ever_says_bede():
@@ -188,7 +192,7 @@ def test_the_provenance_file_has_no_entry_without_a_book():
     assert set(PROVENANCE) == {b["id"] for b in _selected_books()}
 
 
-@pytest.mark.parametrize("year", SPINE_YEARS)
+@pytest.mark.parametrize("year", BOOK_YEARS)
 def test_a_selection_never_renders_under_the_mater_amabilis_heading(year):
     note = catalog_service.get_catalog_note(year, "science")
     assert note
@@ -358,3 +362,39 @@ async def test_the_real_turn_drops_untaught_evidence_and_keeps_taught_evidence(d
     await _run_turn(db_session, kinder, {"domain": "observation_and_questions", "outcome": "correct"})
     profiles, _ = await _rows(db_session)
     assert len(profiles) == 1 and profiles[0].evidence_count == 1
+
+
+# ── Year 8: the reviewed Grade 8 course governs ──────────────────────────
+
+COURSE = _json.loads(
+    (CATALOG_DIR.parent / "curriculum" / "grade8-student" / "science.json").read_text()
+)
+
+
+def test_year_eight_teaches_every_domain_in_the_grade_eight_courses_order():
+    """Grade 8 is taught by the reviewed 36-week course, which covers all
+    three strands: matter and forces first, then the earth, then living
+    things. Year 8's scope declares all seven domains, and its plan takes
+    the strands in the course's own order, so neither can quietly go back
+    to the physical-science-only plan it replaced."""
+    assert science.taught_domains("8") == frozenset(science.DOMAINS)
+    titles = [w["title"] for w in COURSE]
+    course_order = [
+        next(i for i, t in enumerate(titles) if marker in t)
+        for marker in ("Particle models", "Earth's layers", "Cells")
+    ]
+    assert course_order == sorted(course_order), "the course no longer runs matter, earth, life"
+    plan = _year(8)["subject_plans"]["science"]
+    plan_order = [plan.index(science.DOMAIN_LABELS[d])
+                  for d in ("physical_science", "earth_and_space", "life_science")]
+    assert plan_order == sorted(plan_order), "Year 8's plan takes the strands out of the course's order"
+
+
+@pytest.mark.asyncio
+async def test_a_grade_eight_life_science_observation_reaches_the_engine(db_session):
+    """The real turn for grade 8: a living-things observation, which the old
+    physical-only plan never taught, is offered in the prompt and recorded."""
+    captured = await _run_turn(db_session, _config("8"), {"domain": "life_science", "outcome": "correct"})
+    assert "life_science (" in _json.dumps(captured.get("system", []))
+    profiles, ledger = await _rows(db_session)
+    assert len(profiles) == 1 and len(ledger) == 1

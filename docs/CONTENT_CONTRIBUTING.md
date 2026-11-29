@@ -107,7 +107,7 @@ alongside its books (`ai_service._PLAN_WITH_BOOKS_SUBJECTS`).
 
 #### Science: the spine, its scope, and books chosen for this curriculum
 
-Science from kindergarten through grade 7 (catalog Years 1-7) follows the
+Science from kindergarten through grade 8 (catalog Years 1-8) follows the
 spine in [`docs/SCIENCE_SPINE.md`](SCIENCE_SPINE.md). Each of those year
 files carries three things that must agree, and
 `tests/test_science_spine.py` checks that they do:
@@ -124,7 +124,10 @@ files carries three things that must agree, and
   Practices arrive in that order, one at a time, and are never withdrawn.
 - every `"subject": "science"` book carries `"science_domains"`: the
   content strands it teaches, all inside the year's scope. From grade 6,
-  every strand the year teaches has a book behind it.
+  every strand the year teaches has a book behind it. Year 8 lists no
+  science books: grade 8 is taught by the reviewed 36-week Grade 8 science
+  course (`data/curriculum/grade8-student/`), and Year 8's plan takes the
+  strands in that course's order, which the test also checks.
 
 Hands-on steps in a plan or a book's notes keep to
 `_physical_safety_guardrails()`: ordinary things a child already handles,

@@ -1173,9 +1173,10 @@ Both rows fill in slowly, one observation a lesson at most, and Bede never
 invents an experiment or an outing to produce one.
 
 The Science row only ever reflects what your child's year teaches. From
-kindergarten through grade 7, each year has its own science plan: living
-things, the earth and sky, and how things move and change, one as each
-term's focus, with its own books. The ways of working build up a year at a
+kindergarten through grade 8, each year has its own science plan covering
+living things, the earth and sky, and how things move and change. Through
+grade 7 each of those is one term's focus, with its own books; grade 8
+follows the order of the 36-week Grade 8 science course. The ways of working build up a year at a
 time: observing from kindergarten, measuring from grade 2, fair tests from
 grade 3, and explaining with evidence from grade 4. So a kindergartner is
 never marked on a fair test their year has not reached yet. Alongside the

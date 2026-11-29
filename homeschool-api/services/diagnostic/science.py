@@ -175,8 +175,9 @@ def taught_domains(grade: Optional[str]) -> Optional[frozenset[str]]:
     Evidence is only meaningful for what the year teaches: recording a fair
     test for a kindergartner whose year has not introduced one, or any domain
     a year never reaches, would be probing untaught material and reporting
-    the gap to a parent as the child's. The year files K-7 (catalog Years
-    1-7) declare their scope; docs/SCIENCE_SPINE.md states it in prose."""
+    the gap to a parent as the child's. Every catalog year K-8 (Years 1-8)
+    declares its scope; docs/SCIENCE_SPINE.md states it in prose. Grades
+    9-12 have no catalog year, and the recorder declines them anyway."""
     from services.catalog_service import get_science_scope
     from services.curriculum_delivery import catalog_year_for_grade
 

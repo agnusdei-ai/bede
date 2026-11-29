@@ -1,6 +1,6 @@
-# The K-7 science spine
+# The K-8 science spine
 
-This is the scope and sequence for Science from kindergarten through grade 7,
+This is the scope and sequence for Science from kindergarten through grade 8,
 written as the contract every weekly science lesson follows. It states, for
 each year, which content strands are taught and at what depth, which
 scientific practices the year has introduced, which books carry it, and the
@@ -24,8 +24,9 @@ is kindergarten and grade 1; from Year 2 on, Year N is grade N.
 
 ## How a weekly lesson uses the spine
 
-1. **Teach the term's strand.** Each year covers all three content strands,
-   one as each term's emphasis, in the order the year's plan gives.
+1. **Teach the term's strand.** Each year covers all three content strands
+   in the order the year's plan gives: through Year 7 one strand is each
+   term's emphasis, and Year 8 follows the week order of the Grade 8 course.
 2. **Read the year's books inside that strand.** A book's `terms` say when it
    is read; a book that runs through the year is read alongside every term.
 3. **Practice only what the year has introduced.** The practices arrive one
@@ -50,10 +51,10 @@ is kindergarten and grade 1; from Year 2 on, Year N is grade N.
 
 | Practice (engine id) | Introduced | Depth as the years go on |
 |---|---|---|
-| Observing and asking questions (`observation_and_questions`) | Year 1 (K-1) | Saying what was seen before what it means; by Year 7, an observation recorded precisely enough for someone else to check. |
-| Measuring and reading data (`measurement_and_data`) | Year 2 | A ruler and a weather tally; a table of results (3-4); standard units (5); repeated trials and a graph (6); the average of repeated trials (7). |
-| Fair tests, changing one thing at a time (`fair_tests`) | Year 3 | Introduced with a ramp; planned by the child before trying (4); naming what changed, what stayed the same and what was watched (5-6); a prediction stated beforehand (7). |
-| Explaining with evidence (`explaining_with_evidence`) | Year 4 | "How do you know?" answered with something seen or read (4); in written narration (5); an explanation that fits every measurement (6); weighing evidence on both sides (7). |
+| Observing and asking questions (`observation_and_questions`) | Year 1 (K-1) | Saying what was seen before what it means; by Years 7-8, an observation recorded precisely enough for someone else to check. |
+| Measuring and reading data (`measurement_and_data`) | Year 2 | A ruler and a weather tally; a table of results (3-4); standard units (5); repeated trials and a graph (6); the average of repeated trials (7); units, resolution and uncertainty (8). |
+| Fair tests, changing one thing at a time (`fair_tests`) | Year 3 | Introduced with a ramp; planned by the child before trying (4); naming what changed, what stayed the same and what was watched (5-6); a prediction stated beforehand (7); with replication (8). |
+| Explaining with evidence (`explaining_with_evidence`) | Year 4 | "How do you know?" answered with something seen or read (4); in written narration (5); an explanation that fits every measurement (6); weighing evidence on both sides (7); a claim weighed against more than one line of evidence, its limits said plainly (8). |
 
 ## Year by year
 
@@ -151,6 +152,32 @@ is kindergarten and grade 1; from Year 2 on, Year N is grade N.
   Term 1; *The Story of Louis Pasteur*, all year; *The Forms of Water in
   Clouds and Rivers, Ice and Glaciers*, John Tyndall (1872), selected
   sections, Term 3.
+
+### Year 8 (grade 8): the Grade 8 science course
+
+Grade 8 is taught by the reviewed 36-week Grade 8 science course
+(`homeschool-api/data/curriculum/grade8-student/science.json`), and Year 8's
+plan follows its order rather than one strand per term.
+
+- **Term 1, Matter, forces and energy:** three opening weeks on
+  investigation (observation and inference, variables and replication,
+  units and uncertainty), then particles and states, density, physical and
+  chemical change, atoms and compounds, motion, forces and energy.
+- **Term 2:** waves, light, sound and gravity finish the strand; then
+  **Earth and sky** (the earth's layers, plate motion, the rock cycle, the
+  water cycle, weather and climate, the seasons); then **Living things**
+  begins with cells, photosynthesis and respiration, and ecosystems.
+- **Term 3, Living things continues:** populations, inheritance,
+  variation, natural selection, fossils and classification; then the year
+  closes on investigation itself: a fair investigation designed on paper,
+  graphs, models, engineering trade-offs, sources, and an independent
+  portfolio.
+- **Practices:** all four, with units, resolution, uncertainty and
+  replication, and claims weighed against more than one line of evidence.
+- **Safety:** paper, pencils, rulers, books and ordinary materials on a
+  clear tabletop; chemical change is worked on paper with atom models, and
+  nothing is heated, burned or mixed.
+- **Books:** none in the catalog; the course carries the year.
 
 ## The books chosen for this curriculum
 

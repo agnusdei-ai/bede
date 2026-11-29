@@ -1141,7 +1141,7 @@ reason as music's: one check-in a session at most.
 **Only what the year teaches (the taught-domains gate).** An engine that
 records any domain for any grade records evidence about material the year
 may never have taught, and reports the shortfall to a parent as the child's.
-Each catalog year from 1 to 7 (kindergarten through grade 7) therefore
+Each catalog year from 1 to 8 (kindergarten through grade 8) therefore
 declares a `science_scope` in `data/catalog/yearN.json`: the practices the
 year has introduced and the content strands it covers, in this engine's
 domain ids. That block is the only copy of the map.
@@ -1149,16 +1149,19 @@ domain ids. That block is the only copy of the map.
 `catalog_service.get_science_scope`; `_science_checkin_note` lists only
 those domains, and `_record_science_evidence` refuses any other before
 either the profile or the ledger is written, in real and demo sessions
-alike. Every year 1-7 covers all three content strands, each one term's
-emphasis, so the gate's work today is the practices: a kindergartner is
-never recorded on a fair test, nor a second grader on explaining with
-evidence. A year with no declared scope (Year 8, which also has the
-reviewed Grade 8 course) keeps every domain open. `tests/test_science_spine.py`
+alike. Every year covers all three content strands (through Year 7 one
+per term; Year 8 in the order of the reviewed 36-week Grade 8 science
+course, which governs grade 8), so the gate's work today is the practices:
+a kindergartner is never recorded on a fair test, nor a second grader on
+explaining with evidence. A grade with no catalog year (9-12) is already
+declined by `DEMO_UPPER_GRADES`. `tests/test_science_spine.py`
 holds the scope to the year's plan (each taught domain named by its label,
 no untaught one named) and books (each science book's `science_domains`
 inside the scope, every strand book-backed from grade 6), and drives a real
 kindergarten turn through `stream_tutor_response` to show an untaught
-domain is dropped and a taught one recorded. `docs/SCIENCE_SPINE.md` is the
+domain is dropped and a taught one recorded, and a grade 8 turn to show a
+living-things observation is offered and recorded; it also holds Year 8's
+plan to the course's strand order. `docs/SCIENCE_SPINE.md` is the
 year-by-year contract the weekly lessons follow.
 
 ## 14. Open-Standards Appendix

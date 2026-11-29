@@ -113,6 +113,18 @@ def _enc_aads() -> dict[str, dict[str, Callable[[Any], bytes | None]]]:
     }
 
 
+def _decrypt_any(blob: bytes, aads: tuple, key: bytes | None) -> Any:
+    """The first binding that opens the blob, or the unreadable marker: an
+    unreadable row must not fail the whole export."""
+    failures = 0
+    for aad in aads:
+        try:
+            return decrypt_json(blob, aad, key)
+        except Exception:  # noqa: BLE001 — try the next binding
+            failures += 1
+    return {"unreadable": True} if failures else None
+
+
 def _transcript_aads(row) -> tuple:
     from routers.transcripts import candidate_aads
     return candidate_aads(row)
@@ -144,13 +156,7 @@ def _render_row(row, label: str, encrypted: dict, key: bytes | None) -> dict:
             out[column] = None
             continue
         aads = aad_for(row)
-        out[column] = {"unreadable": True}
-        for aad in (aads if isinstance(aads, tuple) else (aads,)):
-            try:
-                out[column] = decrypt_json(blob, aad, key)
-                break
-            except Exception:  # noqa: BLE001 — an unreadable row must not fail the whole export
-                continue
+        out[column] = _decrypt_any(blob, aads if isinstance(aads, tuple) else (aads,), key)
     return out
 
 

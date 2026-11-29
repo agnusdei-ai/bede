@@ -328,8 +328,21 @@ export function CodeScreen({ onLoggedIn }: {
     if (formContainerRef.current) formContainerRef.current.inert = !hasConsented || reviewConsent
   }, [hasConsented, reviewConsent])
 
+  // The learner's name and grade are required on this screen (owner
+  // direction 2026-11-29). The API keeps both optional, because the survey
+  // pages mint demo codes with neither, so the requirement lives here.
+  const missingName = !studentName.trim()
+  const missingGrade = !grade
+  const [triedStart, setTriedStart] = useState(false)
+
   const handleClick = async () => {
     unlockSpeechForSession() // must happen synchronously in this gesture — see useTextToSpeech.ts
+    if (missingName || missingGrade) {
+      setTriedStart(true)
+      setError(t('codeScreen.requiredFields'))
+      document.getElementById(missingName ? 'student-name' : 'student-grade')?.focus()
+      return
+    }
     setLoading(true)
     setError('')
     const slowTimer = setTimeout(() => setSlowHint(true), 2500)
@@ -443,37 +456,44 @@ export function CodeScreen({ onLoggedIn }: {
         </div>
         <Fleuron />
 
-        {/* Both optional — Bede adapts tone, narration pacing (oral vs.
-            written), and vocabulary to the grade via GradeStage either way;
-            leaving these blank just uses the operator's configured
-            default ("Guest", grade 4) instead of a personalized one. */}
+        {/* Both required (owner direction 2026-11-29): Bede addresses the
+            learner by name and adapts tone, narration pacing and vocabulary
+            to the grade via GradeStage. */}
         <div className="space-y-3 mb-5">
           <div>
             <label htmlFor="student-name" className="block text-sm font-semibold text-sage-700 mb-1">
-              {t('codeScreen.learnerName')} <span className="font-normal normal-case text-gray-400">{t('codeScreen.optional')}</span>
+              {t('codeScreen.learnerName')}
             </label>
             <input
               id="student-name"
               type="text"
+              aria-describedby="demo-name-help"
+              required
+              aria-required="true"
+              aria-invalid={triedStart && missingName ? true : undefined}
               value={studentName}
               onChange={(e) => setStudentName(e.target.value)}
               maxLength={50}
               placeholder={t('codeScreen.namePlaceholder')}
               className="w-full text-sm border border-navy-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-navy-400"
             />
+            <p id="demo-name-help" className="text-xs text-gray-500 mt-1">{t('codeScreen.nameHelp')}</p>
           </div>
           <div>
             <label htmlFor="student-grade" className="block text-sm font-semibold text-sage-700 mb-1">
-              {t('codeScreen.grade')} <span className="font-normal normal-case text-gray-400">{t('codeScreen.optional')}</span>
+              {t('codeScreen.grade')}
             </label>
             <select
               id="student-grade"
               aria-describedby="demo-grade-help"
+              required
+              aria-required="true"
+              aria-invalid={triedStart && missingGrade ? true : undefined}
               value={grade}
               onChange={(e) => setGrade(e.target.value)}
               className="w-full text-sm border border-navy-200 rounded-lg px-3 py-2 bg-white cursor-pointer focus:outline-none focus:ring-2 focus:ring-navy-400"
             >
-              <option value="">{t('codeScreen.gradeDefault')}</option>
+              <option value="" disabled>{t('codeScreen.gradeChoose')}</option>
               {DEMO_GRADES.map((g) => (
                 <option key={g} value={g}>{g === 'K' ? t('codeScreen.kindergarten') : t('codeScreen.gradeN', { n: g })}</option>
               ))}

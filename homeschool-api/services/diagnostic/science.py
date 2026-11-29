@@ -38,14 +38,24 @@ bite.
 invented to produce it.** The check-in note says so, and every physical
 activity stays governed by `_physical_safety_guardrails()`.
 
+**Only what the learner's year teaches is recorded.** Each catalog year
+declares its `science_scope` (the practices it has introduced and the
+content strands it covers), and `taught_domains()` reads it. The check-in
+note lists only those domains and `_record_science_evidence` drops anything
+else, so a kindergartner is never recorded on a fair test their year has
+not reached. docs/SCIENCE_SPINE.md is the year-by-year contract, and
+tests/test_science_spine.py holds the scope, the plans and the books to it.
+
 ## Why next_steps is a hybrid
 
 The first four domains are scientific PRACTICES and they do have an order:
 noticing and asking precedes measuring, measuring precedes running a fair
 test (you cannot keep things the same without a way to tell), and all
-three precede explaining a result with evidence. That is the K-2 / 3-5 /
-6-8 progression the year plans already teach, so the practices are walked
-in DOMAINS order, phonics' and music's rule.
+three precede explaining a result with evidence. That is the order the year
+scopes introduce them in (observing from kindergarten, measuring from grade
+2, fair tests from grade 3, explaining with evidence from grade 4; see
+docs/SCIENCE_SPINE.md), so the practices are walked in DOMAINS order,
+phonics' and music's rule.
 
 The last three domains are CONTENT strands (life, earth and space,
 physical) and they have no prerequisite order among themselves; a child
@@ -155,6 +165,37 @@ FORBIDDEN_DOMAIN_SUBSTRINGS: frozenset[str] = frozenset({
     "faith", "spirit", "devotion", "creation", "creator", "god", "prayer",
     "worship", "reverence",
 })
+
+
+def taught_domains(grade: Optional[str]) -> Optional[frozenset[str]]:
+    """The domains the learner's curriculum year actually teaches, read from
+    that year's `science_scope` (catalog_service.get_science_scope), or None
+    when the year declares no scope.
+
+    Evidence is only meaningful for what the year teaches: recording a fair
+    test for a kindergartner whose year has not introduced one, or any domain
+    a year never reaches, would be probing untaught material and reporting
+    the gap to a parent as the child's. Every catalog year K-8 (Years 1-8)
+    declares its scope; docs/SCIENCE_SPINE.md states it in prose. Grades
+    9-12 have no catalog year, and the recorder declines them anyway."""
+    from services.catalog_service import get_science_scope
+    from services.curriculum_delivery import catalog_year_for_grade
+
+    try:
+        year = catalog_year_for_grade(grade or "")
+    except ValueError:
+        return None
+    scope = get_science_scope(year)
+    if scope is None:
+        return None
+    return frozenset(scope["practices"]) | frozenset(scope["content"])
+
+
+def is_taught(grade: Optional[str], domain: str) -> bool:
+    """Whether evidence for `domain` may be recorded for a learner in
+    `grade`. A year with no declared scope keeps every domain open."""
+    taught = taught_domains(grade)
+    return taught is None or domain in taught
 
 
 def new_vector() -> MasteryVector:

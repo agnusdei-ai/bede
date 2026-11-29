@@ -1,0 +1,85 @@
+{
+  "_comment": "Provenance for every catalog book marked \"selected_by\": \"bede\": books chosen for this curriculum that do NOT come from the Mater Amabilis book lists, so get_catalog_note renders them under their own heading rather than the 'Mater Amabilis Year N' one. Each entry records the facts its catalog entry states (title, author, first publication, publisher) and the pages they were checked against on verified_on: a full-text scan or transcription at Project Gutenberg or the Internet Archive, plus a library or publisher record where the scan itself does not show the first-publication year. Every book here was first published in 1930 or earlier and is therefore in the public domain in the United States. Metadata only, never the books' text, the same rule docs/CONTENT_CONTRIBUTING.md states for the whole catalog. tests/test_science_spine.py fails if a selected book has no entry here, an entry has no matching book, or a title or author disagrees.",
+  "verified_on": "2026-11-29",
+  "books": {
+    "y1-seed-babies": {
+      "title": "Seed-Babies",
+      "author": "Margaret Warner Morley",
+      "first_published": 1896,
+      "publisher": "Ginn & Company, Boston (the 1898 printing checked)",
+      "public_domain": "First published 1896; public domain in the United States.",
+      "sources": [
+        "https://archive.org/details/seed-babies",
+        "https://archive.org/details/cu31924001171895",
+        "https://en.wikisource.org/wiki/Author:Margaret_Warner_Morley"
+      ]
+    },
+    "y2-star-people": {
+      "title": "The Star People",
+      "author": "Gaylord Johnson",
+      "first_published": 1921,
+      "publisher": "The Macmillan Company, New York",
+      "public_domain": "First published June 1921; public domain in the United States.",
+      "sources": [
+        "https://www.gutenberg.org/ebooks/37916",
+        "https://www.gutenberg.org/cache/epub/37916/pg37916-images.html"
+      ]
+    },
+    "y3-burgess-animal-book": {
+      "title": "The Burgess Animal Book for Children",
+      "author": "Thornton W. Burgess",
+      "first_published": 1920,
+      "publisher": "Little, Brown, and Company, Boston",
+      "public_domain": "First published 1920; public domain in the United States.",
+      "sources": [
+        "https://www.gutenberg.org/ebooks/2441",
+        "https://archive.org/details/cu31924022526457"
+      ]
+    },
+    "y5-fairy-land-of-science": {
+      "title": "The Fairy-Land of Science",
+      "author": "Arabella B. Buckley",
+      "first_published": 1878,
+      "publisher": "London; the 1883 printing checked is Edward Stanford's",
+      "public_domain": "Lectures given to children in spring 1878 and published in London that year; public domain in the United States.",
+      "sources": [
+        "https://www.gutenberg.org/ebooks/5726",
+        "https://digital.sciencehistory.org/works/o6hvpac"
+      ]
+    },
+    "y6-fabre-insect-life": {
+      "title": "Insect Life: Souvenirs of a Naturalist",
+      "author": "Jean-Henri Fabre",
+      "first_published": 1901,
+      "publisher": "Macmillan and Co., London (English translation, preface by David Sharp)",
+      "public_domain": "English translation first published 1901 (the scan is the 1913 reprint); public domain in the United States.",
+      "sources": [
+        "https://www.gutenberg.org/ebooks/68186",
+        "https://www.gutenberg.org/cache/epub/68186/pg68186-images.html"
+      ]
+    },
+    "y7-chemical-history-of-a-candle": {
+      "title": "The Chemical History of a Candle",
+      "author": "Michael Faraday",
+      "first_published": 1861,
+      "publisher": "Griffin, Bohn and Company, London (edited by William Crookes)",
+      "public_domain": "Christmas lectures of 1860-61, first published as a book in 1861; public domain in the United States.",
+      "sources": [
+        "https://www.gutenberg.org/ebooks/14474",
+        "https://catalog.princeton.edu/catalog/9914698073506421",
+        "https://edu.rsc.org/feature/the-chemistry-of-candles/3007566.article"
+      ]
+    },
+    "y7-forms-of-water": {
+      "title": "The Forms of Water in Clouds and Rivers, Ice and Glaciers",
+      "author": "John Tyndall",
+      "first_published": 1872,
+      "publisher": "D. Appleton and Company, New York",
+      "public_domain": "Copyright 1872; public domain in the United States.",
+      "sources": [
+        "https://www.gutenberg.org/ebooks/63803",
+        "https://www.gutenberg.org/cache/epub/63803/pg63803-images.html"
+      ]
+    }
+  }
+}

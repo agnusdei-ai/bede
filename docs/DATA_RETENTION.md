@@ -245,6 +245,35 @@ student is deleted, like the work ledger. `delete_all_student_data()`
 removes them with the same transaction and per-student cryptographic
 key destruction; the public demo never creates this table's records.
 
+## Essay Studio drafts (`essay_drafts`)
+
+One row per essay a student writes in Essay Studio (docs/ESSAY_STUDIO.md): the
+task, their model note, position, opposing view, plan, draft, reflection, typed
+and pasted character counts, and Bede's latest coaching note and question, all
+in `detail_enc` under the student's own key, bound to the row's id. Status,
+version and timestamps are plain columns. Kept until a parent deletes the essay
+on the Progress page or the student is deleted (which crypto-shreds it), and
+included in the parent's export. With `ESSAY_STUDIO_SAVE_DRAFTS=false` nothing is
+written here: a draft lives only in the server's memory for the sign-in that
+wrote it, at most 6 hours. When the student asks for coaching, the draft is sent
+to the lesson's own AI provider, with credential-shaped text redacted.
+
+## Essay Studio readings and settings (`essay_proposals`, `essay_support_settings`)
+
+When a student finishes an Essay Studio piece, Bede proposes a reading for the
+parent: the piece's parts, each with a short phrase of the student's own words
+and an observation, a rating in words (not yet, developing, secure) per writing domain, whether it looks secure,
+and a support level. It is stored pending in `essay_proposals` under the
+student's own key, bound to the row, with the parent's later decision (who,
+when, each edit, whether mastery was updated). Nothing reaches the student's
+mastery record until the parent accepts or edits it; accepted domain ratings
+go to the composition row and argument ratings to a separate `argument` row of
+`mastery_profiles`, never any writing. `essay_support_settings` holds a
+parent's override of the support level and ladder rung. Both are deleted with
+the essay (readings) or the student, are in the parent's export, and are not
+written at all with `ESSAY_STUDIO_SAVE_DRAFTS=false`. Archived essays stay in
+`essay_drafts` under the same rules as any other draft.
+
 ## The work ledger (`skill_activity_log`)
 
 One row per completed learning activity — what a student actually finished,

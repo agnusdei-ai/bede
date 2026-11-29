@@ -92,6 +92,14 @@ export interface SessionConfig {
   // (docs/GLOSSARY.md). Absent keeps the usual rhythm for the grade. It sets
   // when a pause is offered; it cannot touch the required hourly break.
   sprint_minutes?: 20 | 30 | 60 | null
+  // Essay Studio (docs/ESSAY_STUDIO.md): the grade at which this learner's
+  // rhetoric stage begins, 6-12. Absent or null means the server default, 9.
+  // Schools differ on where this line falls, so it is a family setting.
+  essay_rhetoric_from_grade?: number | null
+  // Essay Studio's readiness gate for grades 3-5: the parent confirms the
+  // learner tells a piece back fluently, writes comfortably, and spells well
+  // enough to be understood. Until then, narration in the ordinary lessons.
+  essay_ready_to_write?: boolean
   // K-2 practice (docs/K2_PRACTICE.md §4): which rounds Bede may offer.
   // Absent = 'todays_subjects', the owner's default (decision 40(a)).
   practice_offers?: PracticeOffers
@@ -269,6 +277,10 @@ export interface StreamChunk {
   tool?: string
   /** invite_practice only: which K-2 practice area the card opens. */
   area?: string
+  /** invite_essay_studio only: the question Bede set (may be empty). */
+  essay_prompt?: string
+  /** invite_essay_studio only: the exercise Bede suggested, or null. */
+  exercise?: string | null
   reason?: 'mastery' | 'frustration'
   data?: { subject: string; total_score: number; adaptive_signal: string }
   visualAid?: VisualAidData

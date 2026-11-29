@@ -3030,3 +3030,76 @@ Catechism and to Logic, with early exposure to the Summa Theologiae.
 
 `homeschool-api/tests/test_aquinas_content.py` pins the wiring, the stage
 pictures, the feast week, the retelling labels and the Logic guardrails.
+
+
+## 48. `[PRODUCT]` Essay Studio: a lesson activity for grades 6-12, separate from Practice Coach
+
+**Status:** closed
+
+**Decided (2026-11-28).** The owner asked for Essay Studio, a lesson-native
+workspace for essay writing, analysis, formative evaluation and Socratic
+coaching, with Bede as coach and the student as author, built on classical
+writing practice. It is opened from the lesson like Sound Time and Number Time,
+not placed inside Practice Coach, and adds no menu item, header control or
+Practice hub. Practice Coach, Quiz Builder and Teacher Quiz Studio are unchanged.
+
+- Grades 6-12, Language Arts and Living Books. Three progymnasmata exercises
+  (narrative, refutation, thesis); the grade at which the rhetoric stage begins
+  is a per-student setting, default 9, because schools disagree.
+- Model first, from the student's own assigned book (no model passages are
+  bundled); the opposing view stated fairly before it is answered, in
+  refutation and thesis only; coaching one criterion and one question at a time,
+  emphasis moving from clarity and form to reasoning to audience.
+- Bede never writes the student's text; coaching writes nothing to the mastery
+  record; one unfinished draft per student; `ESSAY_STUDIO_SAVE_DRAFTS` can make
+  drafts session-only.
+- Deferred: grades 3-5, a Practice Coach hand-off, teacher-authored prompts and
+  models, oral delivery and the rest of the fourteen exercises. User-facing copy
+  says "built on classical writing practice" and nothing stronger until a
+  classical educator has reviewed the exercises and coaching prompts; that review
+  is pending.
+
+See docs/ESSAY_STUDIO.md.
+
+**Amended (2026-11-28, phase 2).** The owner's phase 2 brief settled the
+following; three items await a ruling and are marked.
+
+- Grades 3-5 write their own fable, story or description in Essay Studio,
+  each after reading a model (the fable first told back). Behind a parent's
+  readiness confirmation (`essay_ready_to_write`); not yet ready means
+  narration in the ordinary lessons. Narration is not an Essay Studio
+  exercise.
+- One placement ladder (fable, story, description; narrative, refutation;
+  refutation, thesis). The grade sets the starting rung; a rung is secure when
+  accepted as secure on two different days; support level and rung come only
+  from accepted readings; the parent's override always wins.
+- On finishing, Bede proposes a reading, pending until the parent accepts,
+  edits or rejects it. Only accepted or edited domain ratings reach the
+  existing composition update; grades 3-5 omit synthesis. No score,
+  percentile, benchmark or timed task is shown to anyone.
+- Ruling pending: argument domains in a separate "argument" mastery row; one
+  accepted essay per student per day counts; the exact wording of the revised
+  invitation prompt and the grades 3-5 coaching opening (not in the brief's
+  text; builder wording stands in).
+- Archive is the parent's usual action; Delete is separate and confirmed.
+- Ratings are words everywhere a person sees them (not yet, developing,
+  secure); numbers exist only on the way into the existing update. A day is a
+  calendar day in the household's time zone, and a decision applies once even
+  under a double click.
+- The classical model map (progymnasmata, trivium, Charlotte Mason narration,
+  Adler's Paideia; the Classic Learning Test as context only) is in
+  docs/ESSAY_STUDIO.md with its departures, and awaits a classical educator's
+  review.
+
+**Amended (2026-11-29, refinement pass).** The owner's refinement brief:
+Secure maps to 4.5 (Not yet 2, Developing 3) because at 4 a run of approved
+Secure pieces settled below the 0.80 "secure" cutoff; the argument blend takes
+decimal scores. The diagnostic package is unchanged by Essay Studio (a
+`services/diagnostic/activity.py` source name added in phase 2 was reverted,
+and a test reads the git diff against main and fails if an Essay Studio change
+also touches `services/diagnostic/`). The composition vector is not a record of
+what a parent approved, since narration updates it too; the parent's record is
+Essay Studio's own Decided list (day, words, edits, whether it counted). Still
+open for the owner: the two-step Delete token (it changes one existing test's
+call), a per-student saved time zone, and the text of the invitation prompt and
+the grades 3-5 coaching opening.

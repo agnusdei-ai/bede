@@ -660,6 +660,28 @@ class SessionConfig(BaseModel):
             return None
         return value if value in SPRINT_MINUTES_OPTIONS else None
 
+    #: Essay Studio (docs/ESSAY_STUDIO.md): the grade at which this student's
+    #: rhetoric stage begins; grades below it are the logic stage, which
+    #: decides which essay exercises they may start. Classical schools draw
+    #: this line differently, so it is a parent setting with a conservative
+    #: default (None means grade 9). Never reaches a prompt as a label.
+    essay_rhetoric_from_grade: Optional[int] = None
+
+    #: Essay Studio's readiness gate for grades 3-5 (docs/ESSAY_STUDIO.md,
+    #: "Grades 3-5"): the parent confirms the student tells a piece back
+    #: fluently, writes comfortably, and spells well enough to be understood.
+    #: Until then the student keeps to narration in the ordinary lessons.
+    #: Grades 6-12 are unaffected by it.
+    essay_ready_to_write: bool = False
+
+    @field_validator("essay_rhetoric_from_grade", mode="before")
+    @classmethod
+    def _clean_essay_rhetoric_from_grade(cls, value):
+        """Clean, never reject: anything but a whole grade 6-12 means "not set"."""
+        if isinstance(value, bool) or not isinstance(value, int):
+            return None
+        return value if 6 <= value <= 12 else None
+
     #: K-2 practice (docs/K2_PRACTICE.md §4): which practice rounds Bede may
     #: offer this child. "off": none. "approved_only": only practice sets the
     #: parent approved (Practice Coach), so Bede never chooses on its own.

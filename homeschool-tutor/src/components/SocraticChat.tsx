@@ -21,6 +21,8 @@ import { renderEmphasis } from '../utils/renderEmphasis'
 import HandwritingCanvas from './HandwritingCanvas'
 import VisualAidCard from './VisualAidCard'
 import PracticeDelivery from './PracticeDelivery'
+import EssayStudio from './EssayStudio'
+import EssayStudioCardActions from './EssayStudioCardActions'
 import { usePracticeCoachEnabled } from '../hooks/usePracticeCoachEnabled'
 import { dismissKeyboard } from '../hooks/dismissKeyboard'
 import { logDebug } from '../hooks/debugBus'
@@ -108,8 +110,22 @@ export default function SocraticChat({
   const [showPhonics, setShowPhonics] = useState(false)
   // K-2 practical math, opened by the same card with area "math".
   const [showMath, setShowMath] = useState(false)
-  // Either K-2 round is open: the chat waits, and Bede's voice stays quiet.
-  const practiceOpen = showPhonics || showMath
+  // Essay Studio (grades 6-12), opened from its card by the student, never
+  // when the card streams in. Holds the draft being written.
+  const [essayDraftId, setEssayDraftId] = useState<string | null>(null)
+  // Bumped when the studio closes, so the card asks the server again (a new
+  // draft now reads "Continue writing").
+  const [essayCardRefresh, setEssayCardRefresh] = useState(0)
+  // A K-2 round or Essay Studio is open: the chat waits (no auto-continue,
+  // no mic prewarm or auto-start, no idle [CONTINUE]) and Bede's voice stays
+  // quiet.
+  const practiceOpen = showPhonics || showMath || essayDraftId !== null
+  // Read at fire time by the idle [CONTINUE] timer, whose callback was armed
+  // when the turn ended and so holds that moment's sendContinue: Essay Studio
+  // is opened by a press AFTER the turn ends, so the closure alone would
+  // still see it closed.
+  const practiceOpenRef = useRef(practiceOpen)
+  practiceOpenRef.current = practiceOpen
   const { bubble } = useChatTheme()
   const [pendingDrawing, setPendingDrawing] = useState<string | null>(null)
   const [uploadingNarration, setUploadingNarration] = useState(false)
@@ -221,6 +237,13 @@ export default function SocraticChat({
   // Bede's chat voice stops when a round opens, so two voices never talk
   // over each other.
   useEffect(() => { if (practiceOpen) stopSpeech() }, [practiceOpen, stopSpeech])
+  const closeEssay = useCallback(() => {
+    setEssayDraftId(null)
+    setEssayCardRefresh((n) => n + 1)
+  }, [])
+  // A break covers the lesson; the studio must never sit above the break
+  // card. Closing it unmounts the studio, which saves what is unsaved.
+  useEffect(() => { if (breakActive && essayDraftId) closeEssay() }, [breakActive, essayDraftId, closeEssay])
   // Every feature speaks in Bede's own voice, the same voice as the chat
   // (owner direction 2026-11-18), with no other voice as a default: a
   // practice round goes through useTextToSpeech exactly as a chat reply does.
@@ -582,11 +605,18 @@ export default function SocraticChat({
             openedPracticeRound = true
             setShowMath(true)
           }
-          if (isDuplicateUtterance(chunk.content, turnText)) {
+          // The Essay Studio card is how the student opens the studio, so it
+          // is always shown, even when the turn already said the same words.
+          if (chunk.tool !== 'invite_essay_studio' && isDuplicateUtterance(chunk.content, turnText)) {
             // The turn already said this — don't render or speak it twice.
             continue
           }
-          addToolMessage(chunk.tool ?? 'tool', chunk.content)
+          addToolMessage(
+            chunk.tool ?? 'tool', chunk.content,
+            chunk.tool === 'invite_essay_studio'
+              ? { prompt: chunk.essay_prompt ?? '', exercise: chunk.exercise ?? null }
+              : undefined,
+          )
           speechSegments.push(chunk.content)
           turnText += ' ' + chunk.content
         } else if (chunk.type === 'assessment') {
@@ -687,7 +717,7 @@ export default function SocraticChat({
     // Don't interrupt a child who's mid-drawing, has a drawing ready to
     // send, is uploading narration, or has unsent text sitting in the box —
     // the whole point is to fire only once they've genuinely gone quiet.
-    if (showCanvas || invitedCanvas.waiting || showMapPractice || practiceOpen || pendingDrawing || uploadingNarration || inputRef.current.trim()) return
+    if (showCanvas || invitedCanvas.waiting || showMapPractice || practiceOpen || practiceOpenRef.current || pendingDrawing || uploadingNarration || inputRef.current.trim()) return
     if (consecutiveContinuesRef.current >= MAX_CONSECUTIVE_CONTINUES) return
     consecutiveContinuesRef.current += 1
 
@@ -964,6 +994,20 @@ export default function SocraticChat({
     }
   }, [breakActive, isStreaming, isSpeaking, clearInactivityTimer, sendContinue])
 
+  // Essay Studio: no silence timer while the student writes (writing is not
+  // silence), and a fresh one once they come back to the chat.
+  const prevEssayOpenRef = useRef(false)
+  useEffect(() => {
+    const open = essayDraftId !== null
+    const wasOpen = prevEssayOpenRef.current
+    prevEssayOpenRef.current = open
+    if (open && !wasOpen) clearInactivityTimer()
+    if (!open && wasOpen && !isStreaming && !isSpeaking && !breakActive) {
+      clearInactivityTimer()
+      inactivityTimerRef.current = setTimeout(() => { sendContinue() }, INACTIVITY_TIMEOUT_MS)
+    }
+  }, [essayDraftId, isStreaming, isSpeaking, breakActive, clearInactivityTimer, sendContinue])
+
   // Lets a child bring narration written offline with a smart pen/notebook
   // (e.g. inq — its own AI already transcribed the handwriting to a
   // .txt/.pdf) straight into the chat input, same as anything typed or
@@ -1006,7 +1050,15 @@ export default function SocraticChat({
       {/* Messages */}
       <div data-chat-messages className={`flex-1 overflow-y-auto px-4 py-4 space-y-3 ${fontClass}`}>
         {displayMessages.map((msg) => (
-          <MessageBubble key={msg.id} msg={msg} studentName={displayNameOf(sessionConfig) || t('chat.youFallback')} bubbleClass={bubble.className} onOpenMap={() => setShowMapPractice(true)} onOpenPhonics={() => setShowPhonics(true)} onOpenMath={() => setShowMath(true)} />
+          <MessageBubble
+            key={msg.id} msg={msg} studentName={displayNameOf(sessionConfig) || t('chat.youFallback')} bubbleClass={bubble.className}
+            onOpenMap={() => setShowMapPractice(true)} onOpenPhonics={() => setShowPhonics(true)} onOpenMath={() => setShowMath(true)}
+            essayCard={token && sessionConfig?.student_name ? {
+              token, studentName: sessionConfig.student_name, subject: currentSubject,
+              timeRemainingSeconds: remainingSecs, disabled: breakActive || isStreaming,
+              refreshKey: essayCardRefresh, onOpen: (id: string) => setEssayDraftId(id),
+            } : undefined}
+          />
         ))}
         {isStreaming &&
           displayMessages.find((m) => m.id === 'streaming-response')?.content === '' && (
@@ -1272,6 +1324,17 @@ export default function SocraticChat({
         />
       )}
 
+      {/* Essay Studio (grades 6-12). The draft saves itself; closing (or a
+          break starting) saves whatever is left before the sheet goes. */}
+      {essayDraftId && token && sessionConfig?.student_name && (
+        <EssayStudio
+          token={token}
+          studentName={sessionConfig.student_name}
+          draftId={essayDraftId}
+          onClose={closeEssay}
+        />
+      )}
+
       {/* Handwriting overlay */}
       {showCanvas && (
         <HandwritingCanvas
@@ -1299,6 +1362,7 @@ interface MsgProps {
     content: string
     tool?: string
     visualAid?: import('../types').VisualAidData
+    essay?: import('../store/sessionStore').EssayInvitation
     timestamp: Date
   }
   studentName: string
@@ -1312,13 +1376,23 @@ interface MsgProps {
   onOpenPhonics?: () => void
   /** Reopens math practice from its card. */
   onOpenMath?: () => void
+  /** What the Essay Studio card's buttons need. */
+  essayCard?: {
+    token: string
+    studentName: string
+    subject: import('../types').Subject
+    timeRemainingSeconds: number | null
+    disabled: boolean
+    refreshKey: number
+    onOpen: (draftId: string) => void
+  }
 }
 
 /** The math card's prefix (services/k2_practice's CARD_PREFIX["math"]), the
  * same in every locale, so a stored card reopens the right round. */
 const MATH_CARD_PREFIX = '\u{1F522} '
 
-function MessageBubble({ msg, studentName, bubbleClass, onOpenMap, onOpenPhonics, onOpenMath }: MsgProps) {
+function MessageBubble({ msg, studentName, bubbleClass, onOpenMap, onOpenPhonics, onOpenMath, essayCard }: MsgProps) {
   const { t } = useTranslation()
   if (msg.role === 'system') {
     return (
@@ -1341,6 +1415,7 @@ function MessageBubble({ msg, studentName, bubbleClass, onOpenMap, onOpenPhonics
       invite_handwriting:  'border-l-[3px] border-purple-400 bg-purple-50/70',
       invite_map_practice: 'border-l-[3px] border-sage-400 bg-sage-50/70',
       invite_practice:     'border-l-[3px] border-sage-400 bg-sage-50/70',
+      invite_essay_studio: 'border-l-[3px] border-navy-400 bg-parchment-100/80',
       offer_socratic_hint: 'border-l-[3px] border-navy-300 bg-navy-50/70',
       celebrate_discovery: 'border-l-[3px] border-emerald-400 bg-gradient-to-r from-emerald-50 to-emerald-50/40 shadow-sm shadow-emerald-100',
       connect_to_faith:    'border-l-[3px] border-gold-400 bg-gold-50/70',
@@ -1366,6 +1441,13 @@ function MessageBubble({ msg, studentName, bubbleClass, onOpenMap, onOpenPhonics
           >
             {t('k2Phonics.open')}
           </button>
+        )}
+        {msg.tool === 'invite_essay_studio' && essayCard && (
+          <EssayStudioCardActions
+            {...essayCard}
+            prompt={msg.essay?.prompt ?? ''}
+            suggestedExercise={msg.essay?.exercise ?? null}
+          />
         )}
         {msg.tool === 'invite_map_practice' && onOpenMap && (
           <button

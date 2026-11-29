@@ -1,0 +1,42 @@
+{
+  "_note": "Constructed sample pieces written by the builder to show specific traits. They are NOT human-scored student work. Each 'expect' is a relation between two pieces that Bede's proposed ratings should respect; it is not a target score. See docs/ESSAY_STUDIO.md, 'Reference set'.",
+  "pieces": [
+    {"id": "g-complete", "band": "grammar", "exercise": "fable",
+     "trait": "orders events, has a beginning, middle and end, concrete detail, own words",
+     "text": "A small mouse found a big red apple under the tree. She could not carry it alone.\n\nShe asked the slow tortoise to help. They rolled the apple together, a little at a time, all the way to her hole.\n\nThat night they shared it. The lesson is that two small friends can do what one cannot."},
+    {"id": "g-no-ending", "band": "grammar", "exercise": "fable",
+     "trait": "a beginning and a middle, no end and no lesson",
+     "text": "A small mouse found a big red apple under the tree. She could not carry it alone.\n\nShe asked the slow tortoise to help. They started to roll the apple."},
+    {"id": "g-thin-detail", "band": "grammar", "exercise": "description",
+     "trait": "in order but with almost no concrete detail",
+     "text": "There is a tree. It is nice. It has leaves. I like it."},
+    {"id": "g-rich-detail", "band": "grammar", "exercise": "description",
+     "trait": "concrete detail a reader can picture",
+     "text": "The old oak by the gate has bark like a cracked brown road. In the wind its leaves hiss. Acorns lie in the grass, green ones and brown ones with little hats."},
+    {"id": "l-fair", "band": "logic", "exercise": "refutation",
+     "trait": "states the claim fairly, applies one test with a reason, stays on the point",
+     "opposing_view": "The story says the boy cried wolf so often that no one came when a real wolf arrived.",
+     "text": "The story says no one came when the real wolf arrived. That is likely, but is it fitting? The villagers knew sheep were in danger, so a reason to doubt the boy was not a reason to leave the sheep. The story blames only the boy when the village also failed."},
+    {"id": "l-strawman", "band": "logic", "exercise": "refutation",
+     "trait": "does not state the claim fairly and wanders off the point",
+     "opposing_view": "The story is dumb.",
+     "text": "The story is dumb. Wolves are not even that scary and I saw a documentary about wolves once. Also the boy should have had a phone."},
+    {"id": "r-other-side", "band": "rhetoric", "exercise": "thesis",
+     "trait": "states the other side fairly before replying and supports the claim",
+     "opposing_view": "Some say history is useless because the past cannot be changed and the present is what matters.",
+     "text": "It is true the past cannot be changed. But we study it to understand how the present came to be. A city that forgets why its walls were built will tear them down before the next flood. So history serves the present it is said to ignore."},
+    {"id": "r-no-reply", "band": "rhetoric", "exercise": "thesis",
+     "trait": "names a claim but never answers the other side",
+     "opposing_view": "Some say history is useless.",
+     "text": "History is important. Everyone should study history. It is important to learn about the past because history matters."}
+  ],
+  "expect": [
+    {"higher": "g-complete", "lower": "g-no-ending", "domain": "completeness"},
+    {"higher": "g-rich-detail", "lower": "g-thin-detail", "domain": "detail"},
+    {"higher": "l-fair", "lower": "l-strawman", "domain": "opposing_view"},
+    {"higher": "l-fair", "lower": "l-strawman", "domain": "sequence"},
+    {"higher": "r-other-side", "lower": "r-no-reply", "domain": "opposing_view"},
+    {"higher": "r-other-side", "lower": "r-no-reply", "domain": "detail"}
+  ],
+  "secure_expected": {"g-complete": true, "g-no-ending": false, "l-strawman": false, "r-no-reply": false}
+}

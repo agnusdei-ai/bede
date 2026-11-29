@@ -1273,6 +1273,81 @@ mistake, remove the erroneous entry and create a replacement. All records
 are encrypted and included in student-data deletion. Read the full scope and
 limitations in [Assessment Interoperability](ASSESSMENT_INTEROPERABILITY.md).
 
+### Essay Studio (grades 6-12)
+
+Essay Studio is where a student in grades 6 to 12 writes an essay in Language
+Arts or Living Books, with Bede coaching beside the draft. It is built on
+classical writing practice: the student reads a passage from their own book that
+does what the exercise does, says what it does, then writes their own. Bede asks
+questions and points at one thing to work on at a time. **Bede never writes any
+part of the essay**, and nothing Bede says is put into the draft.
+
+- **How it starts.** Bede offers it in the lesson, once a session, when Language
+  Arts or Living Books is in today's plan. The child presses **Start an essay**,
+  or **Continue writing** when they have an unfinished one. There is no menu
+  item for it.
+- **Exercises.** Narrative (tell an event clearly), refutation (show why a claim
+  does not hold) and thesis (argue a general question). In refutation and thesis
+  the student first states the other side fairly, in their own words.
+- **When the rhetoric stage begins** (the setting for each student in grades
+  6-12, default grade 9). Schools differ on this. Before that grade a student can
+  start narrative and refutation; from it, thesis too.
+- **Coaching is practice, not a grade.** Coaching itself adds nothing to the
+  writing record on the Progress page.
+- **One unfinished essay at a time.** Starting a new one replaces the unfinished
+  one, and Bede asks the child to confirm first.
+- **On the Progress page** you can read your child's essays and see how many
+  characters were pasted in rather than typed. **Archive** puts an essay away;
+  archived essays sit in their own list, where you can restore one or, after a
+  confirm, delete it.
+
+### Essay Studio for grades 3 to 5
+
+For a child in grades 3 to 5, Essay Studio is where they write their **own**
+fable, story or description, after reading one in their book. A fable starts
+with telling the one they read back in their own words. Bede asks questions and
+never gives them a plot, a character, a place or a sentence. Telling back on its
+own (narration) stays in the ordinary lessons.
+
+- **When it opens.** Only once you tick "ready to write in Essay Studio" for that
+  child in Setup. Tick it when they can tell a passage back easily, write without
+  struggling, and spell well enough to be understood. Until then, Bede keeps to
+  telling back in the lessons.
+- **The steps.** Read and plan (read the model and press "I've read it"; plan
+  with a few fixed questions such as "Who is in your fable?"), Write it, Read it
+  again (read it out loud, then two or three short questions). **More help** and
+  **Try it myself** are on every step. Nothing is read aloud by Bede.
+
+### Bede's readings, and what you approve (every grade)
+
+When your child marks a piece done, Bede reads it and suggests how it went: what
+they did in the beginning, middle and end (or the claim, test and reply), each
+beside a phrase of their own words; a word for each part of writing (Not yet,
+Developing or Secure, where Secure is what this stage expects); whether it looks done well; and how much help to
+give next time. **Nothing is added to your child's progress until you accept
+it.** You can change any part first, or reject it, and a reading that waits is
+never approved for you. Your child never sees any of it.
+
+- Only one accepted piece a day counts toward their writing record.
+- **Your record of what you approved is the "Decided" list in Essay Studio**,
+  not the writing record on the Progress page. That record is also updated on
+  its own by every narration Bede hears in ordinary lessons, so it shows your
+  child's writing overall rather than only what you approved here. The Decided
+  list shows, for each piece, the day you decided, the words you approved for
+  each part of writing, each change you made to Bede's suggestion, and whether
+  it counted as that day's piece.
+- A kind of writing counts as done well once you have accepted it as done well
+  on two different days. Then Essay Studio moves on to the next kind
+  (for grades 3 to 5: fable, then story, then description).
+- Under **Where your child is working** you can see this, and choose the kind of
+  writing and the amount of help yourself. Your choice always wins.
+- These notes are not a grade, a percentile or a test result, and Essay Studio
+  is not lined up with any standardized test.
+- **Where it is kept.** Essays are stored encrypted with your child's own key and
+  deleted with the rest of their data. If your installation sets
+  `ESSAY_STUDIO_SAVE_DRAFTS=false`, essays are kept only until the child signs out,
+  and the studio says so before they start writing.
+
 ### Turn a graded quiz into practice
 
 When your child brings home a graded quiz or worksheet, open **Pod

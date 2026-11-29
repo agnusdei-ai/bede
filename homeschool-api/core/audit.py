@@ -72,6 +72,10 @@ class AuditEvent:
     ANOMALY_ALERT            = "security.anomaly_alert"
     MODERATION_FLAGGED       = "moderation.flagged"
     TOOL_INVOKED             = "tool.invoked"
+    #: A parent accepted, edited or rejected Bede's proposed reading of an
+    #: Essay Studio piece. Detail: draft and proposal ids, the decision, which
+    #: fields were edited, whether mastery was updated. Never any writing.
+    ESSAY_PROPOSAL_DECIDED   = "essay.proposal_decided"
     TOOL_CALL_SUPPRESSED     = "tool.call_suppressed"
     ADVERSARIAL_DETECTED     = "adversarial.detected"
     AGENTIC_LOOP_CAPPED      = "agentic.loop_capped"

@@ -536,3 +536,44 @@ def test_the_parent_password_stays_out_of_the_uploaded_fixture():
     src = JOURNEYS.read_text()
     assert "process.env.JOURNEY_PARENT_PASSWORD" in src
     assert "JOURNEY_PARENT_PASSWORD=parent_password" in (HARNESS / "run_journeys.py").read_text()
+
+
+def _run_journeys_module():
+    spec = importlib.util.spec_from_file_location("run_journeys_essay", HARNESS / "run_journeys.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_the_essay_writers_always_fit_one_setup_save():
+    """The parent's Setup save sends every student and a save holds at most
+    10 (PodConfigsRequest). Two writers per slot made a 12-student household
+    on the macOS runner and every Setup save there answered 422."""
+    from models.schemas import PodConfigsRequest
+
+    mod = _run_journeys_module()
+    cap = PodConfigsRequest.model_fields["configs"].metadata
+    limit = next(m.max_length for m in cap if getattr(m, "max_length", None))
+    assert mod.POD_MAX_STUDENTS == limit
+    for slots in range(1, len(mod.SAMPLE_PINS) + 1):
+        writers = mod.essay_writers(slots, slots)
+        assert slots + len(writers) <= limit, slots
+        assert {w["grade"] for w in writers.values()} == {"7", "4"}, slots
+        assert len({w["pin"] for w in writers.values()}) == len(writers)
+
+
+def test_every_mobile_engine_writes_an_essay():
+    mod = _run_journeys_module()
+    devices = [d for b in ("webkit", "chromium") for d in mod.MOBILE_DEVICES[b]]
+    engine = {d: b for b, ds in mod.MOBILE_DEVICES.items() for d in ds}
+    writers = mod.essay_writers(len(devices), len(devices))
+    assert {engine[devices[w["slot"]]] for w in writers.values()} == {"webkit", "chromium"}
+
+
+def test_the_essay_writer_pins_are_strong_and_unpublished():
+    from core.pin_policy import is_published_credential, pin_is_strong
+
+    mod = _run_journeys_module()
+    for pin in mod.ESSAY_PINS:
+        assert pin_is_strong(pin) and not is_published_credential(pin), pin
+    assert not set(mod.ESSAY_PINS) & set(mod.SAMPLE_PINS)

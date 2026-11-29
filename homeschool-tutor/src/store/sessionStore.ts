@@ -11,7 +11,15 @@ interface DisplayMessage {
   content: string
   tool?: string
   visualAid?: VisualAidData
+  /** invite_essay_studio only: the question Bede set and the exercise it
+   *  suggested, carried on the tool chunk (never parsed from the card text). */
+  essay?: EssayInvitation
   timestamp: Date
+}
+
+export interface EssayInvitation {
+  prompt: string
+  exercise: string | null
 }
 
 export type TimeOfDay = 'morning' | 'afternoon' | 'evening'
@@ -124,7 +132,7 @@ interface SessionState {
   startAssistantStream: () => void
   addUserMessage: (content: string) => void
   appendAssistantChunk: (content: string) => void
-  addToolMessage: (tool: string, content: string) => void
+  addToolMessage: (tool: string, content: string, essay?: EssayInvitation) => void
   addVisualAidMessage: (visualAid: VisualAidData) => void
   finalizeAssistantMessage: () => void
   nextSubject: () => void
@@ -297,7 +305,7 @@ export const useSessionStore = create<SessionState>()(
     }))
   },
 
-  addToolMessage: (tool, content) => {
+  addToolMessage: (tool, content, essay) => {
     set((s) => ({
       displayMessages: [
         ...s.displayMessages.filter((m) => m.id !== 'streaming-response'),
@@ -305,7 +313,7 @@ export const useSessionStore = create<SessionState>()(
         ...s.displayMessages
           .filter((m) => m.id === 'streaming-response' && m.content)
           .map((m) => ({ ...m, id: nextId() })),
-        { id: nextId(), role: 'assistant' as const, content, tool, timestamp: new Date() },
+        { id: nextId(), role: 'assistant' as const, content, tool, ...(essay ? { essay } : {}), timestamp: new Date() },
         // Reopen streaming slot for any text that follows the tool call
         { id: 'streaming-response', role: 'assistant' as const, content: '', timestamp: new Date() },
       ],

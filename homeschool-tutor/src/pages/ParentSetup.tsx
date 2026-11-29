@@ -31,6 +31,7 @@ import { useHouseholdConsent } from '../hooks/useHouseholdConsent'
 import { tickRequiredToSave } from '../utils/consent'
 import BetaIntakeModal from '../components/BetaIntakeModal'
 import { FAMILY_GRADES, stageForGrade } from '../utils/gradeStage'
+import { DEFAULT_ESSAY_RHETORIC_FROM_GRADE, ESSAY_RHETORIC_GRADES, cleanEssayRhetoricGrade, isEssayGrammarGrade, isEssayStudioGrade } from '../utils/essayRhetoric'
 
 // label is a numeric grade range, not a translated word — same across
 // locales. descriptionKey resolves through i18n at render time since this
@@ -177,6 +178,9 @@ interface StudentForm {
   line_spacing: 'normal' | 'relaxed' | 'loose'
   frequent_break_offers: boolean
   sprint_minutes: SprintMinutes | null
+  // Grades 6-12 only: where Essay Studio's rhetoric stage begins (6-12).
+  essay_rhetoric_from_grade: number
+  essay_ready_to_write: boolean
   // K-2 only: which practice rounds Bede may offer (decision 40(a)).
   practice_offers: PracticeOffers
   voice_required: boolean
@@ -225,6 +229,8 @@ const blankStudent = (): StudentForm => ({
   line_spacing: 'normal' as const,
   frequent_break_offers: false,
   sprint_minutes: null,
+  essay_rhetoric_from_grade: DEFAULT_ESSAY_RHETORIC_FROM_GRADE,
+  essay_ready_to_write: false,
   practice_offers: DEFAULT_PRACTICE_OFFERS,
   voice_required: true,
   appearance_locked: false,
@@ -276,6 +282,8 @@ const formFromConfig = (c: SessionConfig): StudentForm => {
     line_spacing: c.line_spacing ?? 'normal',
     frequent_break_offers: c.frequent_break_offers ?? false,
     sprint_minutes: cleanSprintMinutes(c.sprint_minutes),
+    essay_rhetoric_from_grade: cleanEssayRhetoricGrade(c.essay_rhetoric_from_grade),
+    essay_ready_to_write: c.essay_ready_to_write === true,
     practice_offers: c.practice_offers ?? DEFAULT_PRACTICE_OFFERS,
     voice_required: c.voice_required ?? true,
     appearance_locked: c.appearance_locked ?? false,
@@ -428,6 +436,8 @@ export default function ParentSetup() {
       line_spacing: s.line_spacing,
       frequent_break_offers: s.frequent_break_offers,
       sprint_minutes: s.sprint_minutes,
+      ...(isEssayStudioGrade(s.grade) ? { essay_rhetoric_from_grade: s.essay_rhetoric_from_grade } : {}),
+      ...(isEssayGrammarGrade(s.grade) && s.essay_ready_to_write ? { essay_ready_to_write: true } : {}),
       practice_offers: s.practice_offers,
       voice_required: s.voice_required,
       appearance_locked: s.appearance_locked,
@@ -1605,6 +1615,36 @@ function StudentCard({
                   </select>
                   <span className="block text-xs text-gray-500 mt-1">{t('parentSetup.sprintLengthHint')}</span>
                 </label>
+
+                {isEssayStudioGrade(student.grade) && (
+                  <label className="block mt-3">
+                    <span className="text-sm text-gray-700">{t('essayStudio.setupRhetoricLabel')}</span>
+                    <select
+                      value={student.essay_rhetoric_from_grade}
+                      onChange={(e) => onUpdate({ essay_rhetoric_from_grade: cleanEssayRhetoricGrade(Number(e.target.value)) })}
+                      className="input mt-1"
+                      data-testid="essay-rhetoric-from-grade"
+                    >
+                      {ESSAY_RHETORIC_GRADES.map((g) => (
+                        <option key={g} value={g}>{t('essayStudio.setupGrade', { n: g })}</option>
+                      ))}
+                    </select>
+                    <span className="block text-xs text-gray-500 mt-1">{t('essayStudio.setupRhetoricHint')}</span>
+                  </label>
+                )}
+                {isEssayGrammarGrade(student.grade) && (
+                  <label className="mt-3 flex items-start gap-2">
+                    <input
+                      type="checkbox" checked={student.essay_ready_to_write}
+                      onChange={(e) => onUpdate({ essay_ready_to_write: e.target.checked })}
+                      className="mt-1 h-5 w-5" data-testid="essay-ready-to-write"
+                    />
+                    <span>
+                      <span className="text-sm text-gray-700">{t('essayStudio.setupReadyLabel', { name: student.student_name || t('essayStudio.setupThisChild') })}</span>
+                      <span className="block text-xs text-gray-500 mt-1">{t('essayStudio.setupReadyHint')}</span>
+                    </span>
+                  </label>
+                )}
               </div>
               <div>
                 <label className="label">{t('parentSetup.curriculumResources')}</label>

@@ -8,6 +8,13 @@ verdict, a picture-check verdict, a moderation verdict, or streamed tutor text. 
 token, then chunks) so concurrent requests genuinely overlap.
 Logs t_start/t_end/kind per request (never content) to <dir>/stub.jsonl.
 
+Essay Studio (the essay journeys): when the system prompt carries the
+<essay_studio> note and the child's message is the opening "[START]", the
+stream ends with an `invite_essay_studio` tool call for the first exercise the
+note names; coaching gets one allowed criterion and a question; a reading of a
+finished piece quotes the student's own first words, so the real checks in
+services/essay_studio.py accept both.
+
 The capacity run (scripts/qualification/capacity/) sets the delays with
 STUB_NONSTREAM_DELAY_S, STUB_FIRST_TOKEN_DELAY_S and STUB_CHUNK_DELAY_S
 ("low-high" seconds) and, inside its docker network, STUB_BIND. Unset, every
@@ -42,6 +49,59 @@ CHUNK = _range("STUB_CHUNK_DELAY_S", "0.05-0.2")
 REPLY = "STUB-TUTOR sample reply. Good thinking. What clue in the question helped you decide?"
 
 
+# The opening words of the Essay Studio prompts (services/essay_studio.py);
+# tests/test_browser_journey_stub.py checks they still match the real ones.
+ESSAY_NOTE_MARK = "Exercises they may start:"
+ESSAY_READING_MARK = "You read a student's finished piece of writing for their parent."
+ESSAY_COACHING_MARK = "<essay_studio_coaching>"
+
+
+def _last_user_text(body):
+    for m in reversed(body.get("messages", [])):
+        if m.get("role") == "user":
+            c = m.get("content")
+            return c if isinstance(c, str) else " ".join(p.get("text", "") for p in c if isinstance(p, dict))
+    return ""
+
+
+def _essay_invitation(body, sysmsg):
+    """The tool call arguments when this is the opening turn of a lesson whose
+    prompt offers Essay Studio, else None."""
+    tools = {t.get("function", {}).get("name") for t in body.get("tools") or []}
+    if "invite_essay_studio" not in tools or ESSAY_NOTE_MARK not in sysmsg or _last_user_text(body).strip() != "[START]":
+        return None
+    line = sysmsg.split(ESSAY_NOTE_MARK, 1)[1].splitlines()[0]
+    first = line.strip().split(",")[0].strip()
+    return {"prompt": "Write about a time a small choice mattered.", "exercise": first}
+
+
+def _listed(sysmsg, lead):
+    return [x.strip() for x in sysmsg.split(lead, 1)[1].split(".", 1)[0].split(",") if x.strip()]
+
+
+def _essay_reading(body, sysmsg):
+    """A reading the real clean_proposal accepts: each named part quotes the
+    student's first words, every named domain gets a word."""
+    try:
+        draft = json.loads(_last_user_text(body))
+    except ValueError:
+        draft = {}
+    words = (draft.get("text") or "").split()
+    quote = " ".join(words[:4])
+    parts = _listed(sysmsg, "Read it in its natural parts:")
+    domains = _listed(sysmsg, "rate each of these domains in words:")
+    return {"parts": [{"part": parts[0], "quote": quote, "observation": "The student opens with their own point."}],
+            "ratings": {d: ("developing" if i == 0 else "secure") for i, d in enumerate(domains)},
+            "secure": False, "support": "guided"}
+
+
+def _essay_coaching(sysmsg):
+    import re as _re
+    m = _re.search(r"tier \u2014 [a-z]+: ([a-z_]+) \(", sysmsg) or _re.search(r"tier — [a-z]+: ([a-z_]+) \(", sysmsg)
+    return {"criterion": m.group(1) if m else "sequence", "note": "Your opening tells the reader where the story starts.",
+            "question": "What happens next for the people in your story?"}
+
+
 def log(entry):
     with LOCK, LOG.open("a") as f:
         f.write(json.dumps(entry) + "\n")
@@ -69,6 +129,9 @@ class H(BaseHTTPRequestHandler):
                    for p in m["content"] if p.get("type") == "image_url")
         if body.get("stream"):
             kind = "stream"
+            essay_call = _essay_invitation(body, sysmsg)
+            if essay_call:
+                kind = "stream-essay-card"
             try:
                 self.send_response(200); self.send_header("Content-Type", "text/event-stream")
                 self.send_header("Connection", "close"); self.end_headers()
@@ -79,7 +142,14 @@ class H(BaseHTTPRequestHandler):
                           "choices": [{"index": 0, "delta": {"role": "assistant", "content": " ".join(words[i:i+2]) + " "}, "finish_reason": None}]}
                     self.wfile.write(b"data: " + json.dumps(ch).encode() + b"\n\n"); self.wfile.flush()
                     time.sleep(random.uniform(*CHUNK))
-                end = {"id": "x", "object": "chat.completion.chunk", "created": 0, "model": "sample-stub", "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]}
+                if essay_call:
+                    tc = {"id": "x", "object": "chat.completion.chunk", "created": 0, "model": "sample-stub",
+                          "choices": [{"index": 0, "delta": {"tool_calls": [{"index": 0, "id": "call_essay", "type": "function",
+                                       "function": {"name": "invite_essay_studio", "arguments": json.dumps(essay_call)}}]},
+                                       "finish_reason": None}]}
+                    self.wfile.write(b"data: " + json.dumps(tc).encode() + b"\n\n"); self.wfile.flush()
+                end = {"id": "x", "object": "chat.completion.chunk", "created": 0, "model": "sample-stub",
+                       "choices": [{"index": 0, "delta": {}, "finish_reason": "tool_calls" if essay_call else "stop"}]}
                 self.wfile.write(b"data: " + json.dumps(end).encode() + b"\n\ndata: [DONE]\n\n"); self.wfile.flush()
             except (BrokenPipeError, ConnectionResetError):
                 kind = "stream-cancelled"
@@ -95,6 +165,10 @@ class H(BaseHTTPRequestHandler):
             kind, content = "screen", json.dumps({"shows": ["worksheet_or_test"] * max(imgs, 1), "verdict": "ok"})
         elif "Subject:" in sysmsg or imgs:
             kind, content = "reading", json.dumps(READING)
+        elif ESSAY_READING_MARK in sysmsg:
+            kind, content = "essay-reading", json.dumps(_essay_reading(body, sysmsg))
+        elif ESSAY_COACHING_MARK in sysmsg:
+            kind, content = "essay-coaching", json.dumps(_essay_coaching(sysmsg))
         elif '{"safe":true}' in sysmsg:
             kind, content = "safety", json.dumps({"safe": True})
         elif '"flagged"' in sysmsg:

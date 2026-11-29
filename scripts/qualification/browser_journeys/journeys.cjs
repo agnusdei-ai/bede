@@ -614,6 +614,18 @@ const ESSAY_TEXT = 'We missed the bus that morning and walked the long way to sc
   'On the way we found a lost dog and took it home to its owner.\n\nIt made us late, but the owner thanked us.';
 const essayWriters = () => Object.entries(F.essayists || {});
 async function noHorizontalScrollOn(pg) { return pg.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1); }
+// What sticks out past the right edge, for the failure note: the widest
+// elements whose right edge passes the viewport (tag, test id, classes, width).
+async function overflowNote(pg) {
+  return pg.evaluate(() => {
+    const vw = window.innerWidth;
+    const out = [...document.querySelectorAll('body *')].map(e => ({ e, r: e.getBoundingClientRect() }))
+      .filter(({ r }) => r.right > vw + 1 && r.width > 0)
+      .sort((a, b) => b.r.right - a.r.right).slice(0, 4)
+      .map(({ e, r }) => `${e.tagName.toLowerCase()}${e.dataset.testid ? '[' + e.dataset.testid + ']' : ''}.${String(e.className).slice(0, 60)} right=${Math.round(r.right)} w=${Math.round(r.width)}`);
+    return `viewport=${vw} scrollWidth=${document.documentElement.scrollWidth} ${out.join(' | ')}`;
+  });
+}
 
 async function essayChild(br, who, name, grade, ctxOpts) {
   const ctx = await br.newContext(ctxOpts); const c = await ctx.newPage(); c.on('dialog', d => d.accept());
@@ -632,7 +644,8 @@ async function essayChild(br, who, name, grade, ctxOpts) {
     check(who, 'essay_card_offered', offered);
     await step(who, 'essay_open', async () => { await start.click(); await c.getByRole('dialog', { name: 'Essay Studio' }).waitFor({ timeout: 30000 }); });
     const studio = c.getByRole('dialog', { name: 'Essay Studio' });
-    check(who, 'essay_no_horizontal_scroll', await noHorizontalScrollOn(c));
+    const childFits = await noHorizontalScrollOn(c);
+    check(who, 'essay_no_horizontal_scroll', childFits, childFits ? '' : await overflowNote(c));
     await step(who, 'essay_get_ready', async () => {
       await studio.getByLabel('Which passage?').fill('Our reading book, chapter two');
       if (grade === '4') await studio.getByRole('button', { name: "I've read it" }).click();
@@ -688,7 +701,8 @@ async function essayParent(br, who, name, ctxOpts) {
     const card = p.getByTestId('essay-proposal');
     const pending = await card.waitFor({ timeout: 90000 }).then(() => true).catch(() => false);
     check(who, 'essay_reading_waits_for_the_parent', pending);
-    check(who, 'essay_parent_no_horizontal_scroll', await noHorizontalScrollOn(p));
+    const parentFits = await noHorizontalScrollOn(p);
+    check(who, 'essay_parent_no_horizontal_scroll', parentFits, parentFits ? '' : await overflowNote(p));
     await step(who, 'essay_edit_and_accept', async () => {
       await card.getByLabel('Detail').selectOption('not_yet');
       await card.getByRole('button', { name: 'Accept with my changes' }).dblclick();

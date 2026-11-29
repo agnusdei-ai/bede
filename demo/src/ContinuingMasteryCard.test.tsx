@@ -19,16 +19,21 @@
  *   - nothing is hidden once open (no row cap), and the order is by
  *     recency rather than Subject-enum order;
  *   - Escape closes it and returns focus to the trigger.
+ *
+ * And two rules about WHAT is listed (owner observation 2026-11-29): only a
+ * subject the child actually said something in (Bede's greeting alone made
+ * the list stack up), and never Morning Time, which does not count toward
+ * mastery.
  */
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { ContinuingMasteryCard } from './App'
+import { ContinuingMasteryCard, recordExchange } from './App'
 import type { Subject } from './api'
 
 afterEach(cleanup)
 
-const exchange = (bedeText: string, updatedAt: number) => ({ bedeText, updatedAt })
+const exchange = (bedeText: string, updatedAt: number) => ({ bedeText, updatedAt, childSpoke: true })
 
 const ALL: Subject[] = [
   'morning_time', 'living_books', 'mathematics', 'nature_study', 'history',
@@ -42,7 +47,7 @@ const allTouched = () => Object.fromEntries(
 )
 
 function renderCard(
-  touched: Partial<Record<Subject, { bedeText: string; updatedAt: number }>>,
+  touched: Partial<Record<Subject, { bedeText: string; updatedAt: number; childSpoke?: boolean }>>,
   { activeSubject = 'mathematics' as Subject, currentUnit = undefined as string | undefined, onResume = vi.fn() } = {},
 ) {
   const result = render(
@@ -125,18 +130,19 @@ describe('opening', () => {
 })
 
 describe('open panel', () => {
-  it('hides nothing — every touched subject is reachable, with no row cap', () => {
+  it('hides nothing — every subject worked in is reachable, with no row cap', () => {
     renderCard(allTouched())
     fireEvent.click(trigger())
 
-    expect(resumeRows()).toHaveLength(13)
+    // Thirteen touched, less Morning Time, which is never resumed.
+    expect(resumeRows()).toHaveLength(12)
   })
 
   it('orders subjects by recency, not by Subject-enum order', () => {
-    // Morning Time is FIRST in enum order and OLDEST in time — the exact
+    // Living Books is early in enum order and OLDEST in time — the exact
     // pairing that made the original ordering wrong.
     renderCard({
-      morning_time: exchange('oldest, but first in enum order', 100),
+      living_books: exchange('oldest, but early in enum order', 100),
       greek: exchange('middle', 900),
       logic: exchange('newest', 1000),
     })
@@ -146,7 +152,7 @@ describe('open panel', () => {
     expect(headings).toEqual([
       'Logic',
       'Greek & New Testament Foundations',
-      'Morning Time',
+      'Living Books',
     ])
   })
 
@@ -218,5 +224,43 @@ describe('the visitor’s own lesson note', () => {
   it('renders nothing at all when there is no note and nothing touched', () => {
     const { container } = renderCard({})
     expect(container.firstChild).toBeNull()
+  })
+})
+
+describe('what is listed', () => {
+  it('leaves out a subject where only Bede has spoken', () => {
+    renderCard({ greek: { bedeText: 'Welcome to Greek!', updatedAt: 900 }, logic: exchange('b', 1000) })
+    expect(screen.getByText(/1 subject in progress/i)).toBeTruthy()
+  })
+
+  it('never offers Morning Time, which does not count toward mastery', () => {
+    renderCard({ morning_time: exchange('a', 1000), logic: exchange('b', 900) })
+    fireEvent.click(trigger())
+    expect(resumeRows()).toHaveLength(1)
+    expect(screen.queryByText('Morning Time')).toBeNull()
+  })
+
+  it('shows nothing when Morning Time is the only subject worked in', () => {
+    const { container } = renderCard({ morning_time: exchange('a', 1000) })
+    expect(container.firstChild).toBeNull()
+  })
+
+  it('records the child speaking, and a later greeting or nudge does not erase it', () => {
+    let s = recordExchange({}, 'logic', '[START]', 'Welcome to Logic!', 1)
+    expect(s.logic?.childSpoke).toBe(false)
+    s = recordExchange(s, 'logic', 'Is every bird able to fly?', 'Good question…', 2)
+    expect(s.logic?.childSpoke).toBe(true)
+    s = recordExchange(s, 'logic', '[CONTINUE]', 'Still thinking?', 3)
+    expect(s.logic).toMatchObject({ childSpoke: true, childText: undefined, bedeText: 'Still thinking?' })
+  })
+})
+
+describe('the chat records turns through recordExchange', () => {
+  it('is the one place a turn reaches the card', async () => {
+    const { readFileSync } = await import('node:fs')
+    const { join } = await import('node:path')
+    const src = readFileSync(join(__dirname, 'App.tsx'), 'utf8')
+    expect(src).toContain('setSubjectLastExchange((prev) => recordExchange(prev, subject, childMessage, bedeReply, Date.now()))')
+    expect(src.match(/setSubjectLastExchange\(/g)).toHaveLength(1)
   })
 })

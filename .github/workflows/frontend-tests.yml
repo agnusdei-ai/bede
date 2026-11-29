@@ -201,7 +201,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          # The tree this workflow file came from: on a pull request, the
+          # merge commit (the PR on top of today's main); on a push, the
+          # pushed commit. Checking out the PR head instead paired main's
+          # steps with the branch's own package.json, so a branch cut before
+          # a new step (the Lint step, #923) failed with "Missing script:
+          # lint" for nothing it did. The selector below still diffs the PR's
+          # own base and head SHAs. tests/test_frontend_lint_job.py.
+          ref: ${{ github.sha }}
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
         with:
           node-version: 24
@@ -246,7 +253,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          # The tree this workflow file came from: on a pull request, the
+          # merge commit (the PR on top of today's main); on a push, the
+          # pushed commit. Checking out the PR head instead paired main's
+          # steps with the branch's own package.json, so a branch cut before
+          # a new step (the Lint step, #923) failed with "Missing script:
+          # lint" for nothing it did. The selector below still diffs the PR's
+          # own base and head SHAs. tests/test_frontend_lint_job.py.
+          ref: ${{ github.sha }}
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
         with:
           node-version: 24
@@ -285,7 +299,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          # The tree this workflow file came from: on a pull request, the
+          # merge commit (the PR on top of today's main); on a push, the
+          # pushed commit. Checking out the PR head instead paired main's
+          # steps with the branch's own package.json, so a branch cut before
+          # a new step (the Lint step, #923) failed with "Missing script:
+          # lint" for nothing it did. The selector below still diffs the PR's
+          # own base and head SHAs. tests/test_frontend_lint_job.py.
+          ref: ${{ github.sha }}
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
         with:
           node-version: 24

@@ -1,6 +1,6 @@
-# The K-8 science spine
+# The K-12 science spine
 
-This is the scope and sequence for Science from kindergarten through grade 8,
+This is the scope and sequence for Science from kindergarten through grade 12,
 written as the contract every weekly science lesson follows. It states, for
 each year, which content strands are taught and at what depth, which
 scientific practices the year has introduced, which books carry it, and the
@@ -179,6 +179,61 @@ plan follows its order rather than one strand per term.
   nothing is heated, burned or mixed.
 - **Books:** none in the catalog; the course carries the year.
 
+## Grades 9-12: the high-school courses
+
+Grades 9-12 are taught by the reviewed 36-week courses in
+`homeschool-api/data/curriculum/upper-student/` (`g9-science.json` through
+`g12-science.json`): **Biology** in grade 9, **Chemistry** in grade 10,
+**Physics** in grade 11, and **Earth and environmental science** in grade 12.
+Those files are hash-pinned by the release manifest and are never edited for
+the spine. What each grade teaches, in the science engine's high-school ids
+(every one prefixed `hs_`), lives in one place:
+
+| Where | What it holds |
+|---|---|
+| `homeschool-api/data/curriculum/upper-observational-scope.json`, `science` | Every high-school domain, the course weeks that teach it in each grade, and each course's review and synthesis weeks. The only copy of the map. |
+| `homeschool-api/services/demo_upper_school.py`, `GRADE_FOCI` | The grade's Science line, which Bede reads in every grade 9-12 Science lesson. |
+
+`homeschool-api/tests/diagnostic/test_upper_school_science_nature.py` reads
+each cited week from the pinned course and fails if its own teaching text does
+not teach the domain, if any course week is left unmapped (other than its
+review weeks), if a domain is taught nowhere, or if a Science line names a
+practice the grade's course does not teach (or misses one it does). The engine
+records only what the grade's course teaches.
+
+| Grade | Course | Content strands | Practices |
+|---|---|---|---|
+| 9 | Biology | Cells and the chemistry of life (weeks 2-8), genetics and heredity (10-16), evolution and classification (17-19), how plants and animals are built and work (20-23, 25-26), ecology (24, 28-31) | Measurement, data and uncertainty (1, 2, 32); designing an investigation (22, 32, 35); models, claims and their limits (16, 18, 26, 33) |
+| 10 | Chemistry | Atoms, the periodic table and bonding (3-8, 10, 34), the mole and stoichiometry (11-15, 20, 32), gases, solutions, acids and bases (16-17, 19-22), reaction energy, rates and equilibrium (23-26, 28-29), nuclear processes (30-31) | Measurement, data and uncertainty (1, 2, 33); models, claims and their limits (33) |
+| 11 | Physics | Motion and forces (1-8), energy and momentum (10-14), waves, sound and light (15-17, 25-26), electricity and magnetism (19-24), modern physics (28-30, 33-35), nuclear processes (31-32) | Measurement, data and uncertainty (1); models, claims and their limits (30) |
+| 12 | Earth and environmental science | Earth materials and processes (1-4, 17), water, atmosphere and climate (5-8, 10-13), Earth in space (15-16), resources and human impact (21-24, 28-31, 33-35), ecology (14, 20, 32), evolution and classification (19) | Measurement, data and uncertainty (25, 26); models, claims and their limits (12, 25) |
+
+Designing an investigation is taught in the grade 9 course and nowhere after
+it, so a grade 10-12 learner is never recorded on it. Each course's quarter
+synthesis, review and assessment weeks gather what came before and are not
+cited for any one domain. A learner promoted from grade 8 keeps every value
+already recorded; the high-school domains are added beside them and the
+Progress page shows the high-school picture.
+
+## Nature Study, grades 9-12
+
+The release teaches Nature Study through its practical arts course (which it
+files under Nature Study) and through the field weeks of the science courses.
+`upper-observational-scope.json`'s `nature_study` section cites the weeks of
+both for each of the five high-school nature-study domains, and each grade's
+Nature Study line in `GRADE_FOCI` names exactly the domains its weeks teach.
+
+| Grade | Field observation and the field record | Identifying by diagnostic features | Change over time | The ecology of a place | Stewardship and conservation |
+|---|---|---|---|---|---|
+| 9 | Practical arts 1, 3, 5; science 1, 24 | Practical arts 5; science 19, 20 | Practical arts 21 | Practical arts 19; science 24, 28, 31 | Science 33 |
+| 10 | Practical arts 11, 22 | | Practical arts 22 | Practical arts 10, 22, 31 | Practical arts 31 |
+| 11 | | | | | Practical arts 14, 16, 28, 31 |
+| 12 | Science 4 | Science 3 | Science 12, 15 | Science 14, 20 | Science 21, 32 |
+
+The field record is judged on its accuracy (labels, scale, date and place,
+what was seen kept apart from what was inferred), never on how it looks as a
+picture.
+
 ## The books chosen for this curriculum
 
 Seven of the science books above are this curriculum's own choices rather
@@ -194,7 +249,8 @@ title, author, first publication and the pages each fact was checked against.
 
 ## Changing the spine
 
-Change the year file and this document in the same pull request. Adding a
+Change the year file (or, for grades 9-12, `upper-observational-scope.json`)
+and this document in the same pull request. Adding a
 domain to a year's `science_scope` means naming it in that year's plan and
 teaching it; the test will say which side is missing. A new science book
 names its `science_domains`, and a book chosen for this curriculum also needs

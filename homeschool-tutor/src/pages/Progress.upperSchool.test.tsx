@@ -3,7 +3,9 @@
  * 2026-11-29), so its row is asked for and shown as for any grade. The
  * reading engine is still a K-8 instrument (it declines for upper grades on
  * the server), so the parent's Progress page says so once and leaves that
- * row out, and does not even ask the server for it. Writing and the other
+ * row out, and does not even ask the server for it. Science and Nature
+ * Study are measured against their own high-school domains (owner ruling
+ * 2026-11-29), so both rows are asked for and shown. Writing and the other
  * areas are untouched.
  */
 import { act, cleanup, render, screen } from '@testing-library/react'
@@ -65,7 +67,23 @@ describe('Progress for grades 9-12', () => {
     expect(screen.getByText(en.mastery.areaMathematics)).toBeTruthy()
     expect(areasAsked()).not.toContain('literacy')
     expect(areasAsked()).toContain('composition')
+    // Grades 9-12 Science and Nature Study are measured against their own
+    // high-school domains (services/diagnostic/science.py, nature_study.py).
+    expect(areasAsked()).toContain('science')
+    expect(areasAsked()).toContain('nature_study')
+    expect(screen.getByText(en.mastery.areaScience)).toBeTruthy()
+    expect(screen.getByText(en.mastery.areaNatureStudy)).toBeTruthy()
   })
+
+  for (const grade of ['9', '11', '12']) {
+    it(`shows the Science and Nature Study rows for grade ${grade}`, async () => {
+      await show([student('Wren', grade, '6-8')])
+      expect(areasAsked()).toContain('science')
+      expect(areasAsked()).toContain('nature_study')
+      expect(screen.getByText(en.mastery.areaScience)).toBeTruthy()
+      expect(screen.getByText(en.mastery.areaNatureStudy)).toBeTruthy()
+    })
+  }
 
   it('says nothing of the kind for a grade 8 learner, who is still asked for both', async () => {
     await show([student('Cal', '8', '6-8')])
@@ -81,6 +99,11 @@ describe('Progress for grades 9-12', () => {
     expect(en.progress.upperSchoolNote).not.toMatch(/math skill map and the reading engine/)
     expect(en.progress.upperSchoolNote).toMatch(/high-school skill map/)
     expect(es.progress.upperSchoolNote).toMatch(/preparatoria/)
+    // It names what Science and Nature Study record for these grades.
+    expect(en.progress.upperSchoolNote).toMatch(/Science against the year's course/)
+    expect(en.progress.upperSchoolNote).toMatch(/Nature Study against the field work/)
+    expect(es.progress.upperSchoolNote).toMatch(/las ciencias con el curso del año/)
+    expect(es.progress.upperSchoolNote).toMatch(/estudio de la naturaleza/)
     // Owner direction 2026-11-29: the note says what is recorded, never what
     // is missing.
     for (const note of [en.progress.upperSchoolNote, es.progress.upperSchoolNote]) {

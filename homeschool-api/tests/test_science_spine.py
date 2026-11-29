@@ -24,7 +24,8 @@ The contract, held here:
 - the real subject prompt carries the plan and the books, and the real
   record path drops evidence for a domain the year does not teach.
 
-docs/SCIENCE_SPINE.md is the prose form of the same contract.
+docs/SCIENCE_SPINE.md is the prose form of the same contract. Grades 9-12
+are held to their own courses in tests/diagnostic/test_upper_school_science_nature.py.
 """
 
 import json as _json

@@ -347,7 +347,11 @@ def test_the_tool_is_registered_silent_and_its_enum_is_the_engines(e):
     from services import tool_registry
     assert e.tool in tool_registry.SILENT_TOOLS
     assert tool_registry.is_dispatchable_by_tutor(e.tool)
-    assert _tool(e)["input_schema"]["properties"]["domain"]["enum"] == list(e.m.DOMAINS)
+    # Changed 2026-11-29: the enum also carries the grades 9-12 domains
+    # (ALL_DOMAINS = DOMAINS + UPPER_DOMAINS); each grade accepts only its
+    # own at the recorder (tests/diagnostic/test_upper_school_science_nature.py).
+    assert _tool(e)["input_schema"]["properties"]["domain"]["enum"] == list(e.m.ALL_DOMAINS)
+    assert list(e.m.ALL_DOMAINS)[:len(e.m.DOMAINS)] == list(e.m.DOMAINS)
 
 
 @engines

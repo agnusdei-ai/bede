@@ -62,8 +62,13 @@ for grades 3–8. See [Parent Setup](PARENT_SETUP.md#turn-a-graded-quiz-into-pra
 **Grades 9–12.** Math has its own high-school skill map (Geometry, Algebra
 II, precalculus foundations, and statistics and probability), so the math
 estimate works for a high-school learner the same way it does for a younger
-one. Reading and spelling are still measured for grades 3–8 only, so a 9–12
-learner's Progress page leaves that row out and says why. See
+one. Science and Nature Study are measured too, against what the year's
+high-school course teaches: Biology in grade 9, Chemistry in 10, Physics in
+11, and Earth and environmental science in 12, and for Nature Study the
+field work each year teaches (field records, identification, change over
+time, the ecology of a place, stewardship). Bede records only what the
+learner's own course teaches. Reading and spelling are measured for grades
+3–8, so a 9–12 learner's Progress page leaves that row out. See
 [Parent Setup](PARENT_SETUP.md#grades-9-12-on-the-progress-page).
 
 **In your first weeks, trust the ledger.** Look at what was finished and

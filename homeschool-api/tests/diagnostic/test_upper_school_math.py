@@ -280,11 +280,14 @@ async def test_only_mathematics_gets_a_diagnostic_block_for_upper_grades():
         assert "probe." not in prompt
 
 
-def test_the_static_guidance_names_math_as_the_only_area():
+def test_the_static_guidance_names_math_science_and_nature_study():
     from services import ai_service
 
     static = ai_service._build_static_prompt(_config())
-    assert "Mathematics is the only area with a high-school skill registry" in static
+    # Changed 2026-11-29: Science and Nature Study gained 9-12 domains, so
+    # the guidance now names those two beside mathematics; every other
+    # instrument still declines (the test below).
+    assert "Mathematics, Science and Nature Study have high-school evidence areas" in static
     assert "Do not call any other diagnostic evidence tool" in static
 
 

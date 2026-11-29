@@ -56,7 +56,9 @@ ASSISTANCE_LEVELS = ("unaided", "with_a_hint", "with_help")
 # Where work was seen, when it was not in a session with Bede.
 # "practice_round": a K-2 practice round's recorded answer (routers/k2_practice.py),
 # counted separately on the parent's mastery summary from Bede's own check-ins.
-ACTIVITY_SOURCES = ("marked_quiz", "practice_round")
+# "recitation": an Art & Music Shakespeare recitation from memory (routers/recitation.py),
+# which also carries words_recalled/words_total, the one count it records.
+ACTIVITY_SOURCES = ("marked_quiz", "practice_round", "recitation")
 
 # Maps the outcome vocabulary every diagnostic in this package already uses
 # onto that factual scale. `incorrect` is deliberately absent: a task that
@@ -86,6 +88,8 @@ async def record_activity(
     distinction: Optional[str] = None,
     speed: Optional[str] = None,
     source: Optional[str] = None,
+    words_recalled: Optional[int] = None,
+    words_total: Optional[int] = None,
 ) -> bool:
     """
     Append one completed-activity row. Returns True if a row was written.
@@ -131,6 +135,9 @@ async def record_activity(
                     "distinction": distinction if distinction in WORK_DISTINCTION_LEVELS else None,
                     "speed": speed if speed in WORK_SPEED_LEVELS else None,
                     **({"source": source} if source in ACTIVITY_SOURCES else {}),
+                    # A count of words said back, never a percentage or a mark.
+                    **({"words_recalled": int(words_recalled), "words_total": int(words_total)}
+                       if words_recalled is not None and words_total else {}),
                 },
                 student_aad("skill_activity_log", "detail_enc", student_name,
                             subject_area, skill_id),

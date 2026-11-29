@@ -8,7 +8,8 @@ import { useSessionStore } from '../store/sessionStore'
 import VoiceVerification from '../components/VoiceVerification'
 import ParentMfaVerification from '../components/ParentMfaVerification'
 import AccountRecovery from '../components/AccountRecovery'
-import { AgnusDeiLogo, AgnusDeiMark, BedeWordmark, TrademarkNotice } from '../components/BedeMark'
+import { AgnusDeiLogo, AgnusDeiMark, TrademarkNotice, TrademarkSup } from '../components/BedeMark'
+import { Fleuron, IlluminatedInitial, IlluminatedPage } from '../components/IlluminatedPage'
 import type { VerifyResult } from '../services/voiceApi'
 import { safeReturnTo } from '../utils/safeRedirect'
 import { detectPasskeyReadiness, passkeyGuidance, type PasskeyReadiness } from '../services/webauthn'
@@ -239,28 +240,31 @@ export default function Login() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-parchment-100 via-parchment-50 to-gold-100 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-lg border border-navy-100 w-full max-w-md p-8">
-        {/* Header */}
-        <div className="text-center mb-8">
-          <div className="relative w-44 mx-auto mb-4">
+    <div className="min-h-screen bg-gradient-to-br from-parchment-100 via-parchment-50 to-sage-100 flex items-center justify-center px-4 pb-4 pt-16 sm:p-4">
+      <IlluminatedPage>
+        {/* Header: Bede's portrait in an oval frame, the illuminated title,
+            one line, then a fleuron (owner choice 2026-11-29). */}
+        <div className="text-center">
+          <div className="relative mx-auto mb-5 w-32">
             <img
               src="/bede-portrait.webp"
               alt="Bede"
-              className="w-44 h-44 rounded-full drop-shadow-md object-cover object-top"
+              className="h-40 w-32 rounded-[50%] border-2 border-sage-400 object-cover object-top shadow-md ring-2 ring-gold-300 ring-offset-4 ring-offset-parchment-50"
             />
-            <AgnusDeiMark className="w-14 h-14 absolute -bottom-2 -right-3 drop-shadow-md" />
+            <AgnusDeiMark className="absolute -bottom-1 -right-4 h-12 w-12 drop-shadow-md" />
           </div>
-          <h1 className="text-2xl font-display font-bold text-gray-800">
-            <BedeWordmark />
+          <h1 className="font-display text-4xl font-bold tracking-wide text-sage-800">
+            <IlluminatedInitial word="Bede" /><TrademarkSup />
           </h1>
-          <p className="text-sm text-gray-500 mt-1">{t('login.tagline')}</p>
+          <p className="mt-2 font-display text-base italic text-sage-700">{t('login.tagline')}</p>
           {studentFromUrl && (
             <p className="text-sm font-medium text-navy-700 mt-2">
               {t('login.welcome', { name: studentFromUrl })}
             </p>
           )}
         </div>
+
+        <Fleuron />
 
         {/* Language toggle — only rendered when this deployment offers one */}
         {availableLocales.length > 0 && (
@@ -325,13 +329,13 @@ export default function Login() {
         )}
 
         {/* Role toggle */}
-        {modeCheck === 'ready' && <div className="flex rounded-lg border border-navy-200 overflow-hidden mb-6">
+        {modeCheck === 'ready' && <div className="flex rounded-lg border border-sage-300 overflow-hidden mb-6">
           {(educatorMode ? ['parent', 'educator'] as const : ['parent', 'child'] as const).map((r) => (
             <button
               key={r}
               onClick={() => { setRole(r); setCredential('') }}
               className={`flex-1 py-2.5 text-sm font-medium transition-colors capitalize ${
-                role === r ? 'bg-navy-500 text-white' : 'bg-white text-gray-600 hover:bg-navy-50'
+                role === r ? 'bg-sage-600 text-white' : 'bg-white text-sage-800 hover:bg-sage-50'
               }`}
             >
               {r === 'parent'
@@ -427,7 +431,7 @@ export default function Login() {
           <button
             type="submit"
             disabled={loading || (role === 'educator' ? !educatorUsername.trim() : !credential)}
-            className="w-full py-3 bg-navy-500 text-white rounded-lg font-medium hover:bg-navy-600 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            className="w-full py-3 bg-sage-600 text-white rounded-lg font-medium hover:bg-sage-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
           >
             {loading ? t('login.checking') : role === 'parent' ? t('login.submitParent') : role === 'educator' ? 'Continue with passkey' : t('login.submitChild')}
           </button>
@@ -440,7 +444,7 @@ export default function Login() {
           <AgnusDeiLogo className="h-10 opacity-80" />
           <TrademarkNotice className="text-center" />
         </div>
-      </div>
+      </IlluminatedPage>
     </div>
   )
 }

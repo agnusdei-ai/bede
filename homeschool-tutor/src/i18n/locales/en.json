@@ -1,6 +1,6 @@
 {
   "login": {
-    "tagline": "Your Classical Homeschool Tutor",
+    "tagline": "A classical tutor for your child",
     "welcome": "Welcome, {{name}}!",
     "roleParent": "Parent",
     "roleChild": "Student",

@@ -40,10 +40,8 @@ def upper_school_guidance(config: SessionConfig) -> str:
     if grade not in DEMO_UPPER_GRADES:
         return ""
     scope = (
-        "When an adult-selected, reviewed Bede full-year lesson is supplied below, teach from it; it is not accredited, "
-        "credit-bearing, human-accepted or evidence of mastery. "
-        if getattr(config, "upper_curriculum", None) else
-        "These are sample practice directions, not a complete, accredited, or approved full-year curriculum. "
+        "When an adult-selected Bede full-year lesson is supplied below, teach from it. "
+        if getattr(config, "upper_curriculum", None) else ""
     )
     return (
         f"INTERACTIVE GRADE {grade} — upper-school Socratic practice.\n"

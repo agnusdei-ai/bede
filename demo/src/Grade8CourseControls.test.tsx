@@ -40,11 +40,20 @@ describe('adult-selected Grade8 course', () => {
     expect(screen.queryByRole('checkbox')).toBeNull()
     expect(load).not.toHaveBeenCalled()
   })
-  it('never lets publication switch on an operator-disabled release', async () => {
+  it('shows nothing for an operator-disabled release when no year is chosen', async () => {
     const load = vi.fn().mockResolvedValue({ runtime_enabled: false, lessons })
     render(<Harness load={load} />)
-    await screen.findByText(/This complete Grade 8 year is not active yet/)
-    expect((screen.getByRole('checkbox') as HTMLInputElement).disabled).toBe(true)
+    await waitFor(() => expect(screen.queryByText('Loading…')).toBeNull())
+    expect(screen.queryByRole('checkbox')).toBeNull()
+    expect(screen.queryByText(/not active/)).toBeNull()
+    expect(choice()).toBeNull()
+  })
+  it('keeps an already chosen year switchable off, with no status sentence', async () => {
+    const load = vi.fn().mockResolvedValue({ runtime_enabled: false, lessons })
+    render(<Harness load={load} initial={{ week: 2, pathway: 'foundations' }} />)
+    await waitFor(() => expect(screen.queryByText('Loading…')).toBeNull())
+    expect(screen.queryByText(/not active/)).toBeNull()
+    fireEvent.click(screen.getByRole('checkbox'))
     expect(choice()).toBeNull()
   })
   it('selects weeks and pathways explicitly, clearing stale lesson IDs', async () => {

@@ -56,6 +56,7 @@ export default function Grade8CourseControls({ grade, value, subjects, onChange,
     if (value && lesson && !subjects.includes(lesson.subject)) onChange({ ...value, lesson_id: null })
   }, [release, value, subjects, onChange])
   if (grade.trim() !== '8') return null
+  if (release && !release.runtime_enabled && !value) return null
   return <fieldset className="space-y-3 rounded-xl border border-sage-200 p-4 text-sm">
     <legend className="px-1 font-semibold">{es ? 'Currículo de 8.º grado' : 'Grade 8 curriculum'}</legend>
     {release && <p className="flex flex-wrap gap-4">
@@ -63,8 +64,7 @@ export default function Grade8CourseControls({ grade, value, subjects, onChange,
       {release.visual_source_url && <a className="underline" href={release.visual_source_url} target="_blank" rel="noopener noreferrer">{es ? 'Fuente visual y guía de lectura' : 'Visual source and reading guide'}</a>}
     </p>}
     {error ? <p role="alert">{es ? 'No se pudo cargar el currículo. Tu selección se conserva.' : 'Could not load the curriculum. Your selection is preserved.'}</p>
-      : !release ? <p role="status">{es ? 'Cargando…' : 'Loading…'}</p>
-      : !release.runtime_enabled ? <p>{es ? 'Este currículo completo de 8.º grado aún no está activo.' : 'This complete Grade 8 year is not active yet.'}</p> : null}
+      : !release ? <p role="status">{es ? 'Cargando…' : 'Loading…'}</p> : null}
     <label className="flex items-start gap-2">
       <input type="checkbox" checked={!!value} disabled={!release?.runtime_enabled && !value}
         onChange={e => onChange(e.target.checked ? { release_id: 'bede-grade8-2026-accepted', week, pathway, lesson_id: null } : null)} />

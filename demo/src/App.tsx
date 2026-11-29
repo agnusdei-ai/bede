@@ -2886,7 +2886,7 @@ function DiagnosticViewScreen({ token, onBack, onSessionInvalid }: {
                   <span className="text-xs text-gray-600 bg-parchment-100 rounded-lg px-2 py-1">{summary.evidence_count} observation{summary.evidence_count === 1 ? '' : 's'}</span>
                 </div>
                 <p className="text-sm text-gray-600 leading-relaxed">{summary.calibration || summary.evidence_count < 3
-                  ? 'Early evidence only. These observations are not a complete assessment. Skills without direct evidence are not confirmed gaps.'
+                  ? 'Early evidence only. Skills without direct evidence are not confirmed gaps.'
                   : 'These are estimated learning signals. Review the evidence before making teaching decisions.'}</p>
                 <p className="text-xs text-gray-500">Session preview only. Progress across sessions is not recorded here.</p>
               </div>

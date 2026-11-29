@@ -32,7 +32,7 @@ describe('adult-selected Grades 9-12 year', () => {
     fireEvent.change(screen.getByLabelText('Curriculum week'), { target: { value: '36' } })
     expect(choice()).toMatchObject({ week: 36, lesson_id: null })
     await waitFor(() => expect(load).toHaveBeenCalledWith('10', 36))
-    expect(screen.getByText(/not human acceptance/)).toBeTruthy()
+    expect(screen.queryByText(/not human acceptance|separate AI passes/)).toBeNull()
   })
   it('does not appear for other grades', () => {
     const load = vi.fn()
@@ -40,11 +40,20 @@ describe('adult-selected Grades 9-12 year', () => {
     expect(screen.queryByRole('checkbox')).toBeNull()
     expect(load).not.toHaveBeenCalled()
   })
-  it('cannot be switched on when the operator disabled the release', async () => {
+  it('shows nothing when the operator disabled the release and no year is chosen', async () => {
     const load = vi.fn().mockResolvedValue({ runtime_enabled: false, lessons })
     render(<Harness load={load} />)
-    await screen.findByText(/not active yet/)
-    expect((screen.getByRole('checkbox') as HTMLInputElement).disabled).toBe(true)
+    await waitFor(() => expect(screen.queryByText('Loading…')).toBeNull())
+    expect(screen.queryByRole('checkbox')).toBeNull()
+    expect(screen.queryByText(/not active/)).toBeNull()
+    expect(choice()).toBeNull()
+  })
+  it('keeps an already chosen year switchable off, with no status sentence', async () => {
+    const load = vi.fn().mockResolvedValue({ runtime_enabled: false, lessons })
+    render(<Harness load={load} initial={{ week: 3, lesson_id: null }} />)
+    await waitFor(() => expect(screen.queryByText('Loading…')).toBeNull())
+    expect(screen.queryByText(/not active/)).toBeNull()
+    fireEvent.click(screen.getByRole('checkbox'))
     expect(choice()).toBeNull()
   })
 })

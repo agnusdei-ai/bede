@@ -12,8 +12,7 @@ import { DEFAULT_MASTERY_CYCLE_DAYS } from '../utils/masteryCycle'
 import VoiceEnrollment from '../components/VoiceEnrollment'
 import Grade8CourseControls from '../components/Grade8CourseControls'
 import UpperCourseControls, { UPPER_GRADES } from '../components/UpperCourseControls'
-import CurriculumAvailability from '../components/CurriculumAvailability'
-import { getGrade8Release, getUpperRelease, getCurriculumAvailability } from '../services/api'
+import { getGrade8Release, getUpperRelease } from '../services/api'
 import ChildPinSettings from '../components/ChildPinSettings'
 import RecitationPassagePicker from '../components/RecitationPassagePicker'
 import ParentSecuritySettings from '../components/ParentSecuritySettings'
@@ -973,7 +972,6 @@ function StudentCard({
         )}
 
         {/* Subjects */}
-        <CurriculumAvailability grade={student.grade} load={getCurriculumAvailability} />
         <Grade8CourseControls grade={student.grade} value={student.grade8_curriculum}
           subjects={student.selected_subjects}
           onChange={grade8_curriculum => onUpdate({

@@ -338,6 +338,11 @@ try {
   });
   if (report.failedStep) finish(1);
 
+  // The learner's name and grade are required (owner direction 2026-11-29),
+  // so fill them as a visitor would. Harmless on a deploy where they were
+  // still optional, which keeps this check valid across the change.
+  await page.locator('#student-name').fill('Sample').catch(() => {});
+  await page.locator('#student-grade').selectOption('4').catch(() => {});
   await button.click();
 
   // ── Step 3: did a session actually start? ────────────────────────────

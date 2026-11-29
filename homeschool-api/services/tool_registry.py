@@ -154,7 +154,7 @@ _SPECS: Tuple[ToolSpec, ...] = (
     # Terminal: the frontend is already navigating away from this subject, so
     # the model never gets a further round to keep reasoning about it.
     ToolSpec("suggest_next_subject", terminal=True),
-    # The four silent diagnostic writes. No SSE chunk, no return value, no
+    # The silent diagnostic writes. No SSE chunk, no return value, no
     # model-visible surface — deliberately excluded from the reactable set so
     # they keep exactly the contract their own test suites already pin.
     ToolSpec("record_skill_evidence", silent=True),
@@ -162,6 +162,8 @@ _SPECS: Tuple[ToolSpec, ...] = (
     ToolSpec("record_phonics_evidence", silent=True),
     ToolSpec("record_language_evidence", silent=True),
     ToolSpec("record_music_evidence", silent=True),
+    ToolSpec("record_science_evidence", silent=True),
+    ToolSpec("record_nature_study_evidence", silent=True),
 )
 
 TUTOR_TOOL_SPECS: Dict[str, ToolSpec] = {spec.name: spec for spec in _SPECS}

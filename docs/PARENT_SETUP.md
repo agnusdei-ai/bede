@@ -328,9 +328,10 @@ said there is ever saved: no transcript, no student record. Leave
    through Grade 12). Choosing a grade also selects the matching *stage* button
    (K–2 / 3–5 / 6–12), which sets Bede's tone; you can still change the stage by
    hand. The grade itself determines which curriculum content (books, composer
-   and artist study) Bede draws from. Grades 9–12 are accepted everywhere; some
-   tools that are built for K–8 (the math skill map, year plans) are not yet
-   available for those grades and say so rather than guessing.
+   and artist study) Bede draws from. Grades 9–12 are accepted everywhere.
+   Math is measured for grades 9–12 against its own high-school skill map;
+   some other tools that are built for K–8 (the reading engine, year plans)
+   are not yet available for those grades and say so rather than guessing.
 3. Choose **how you'd like to start with Bede**. This is a starting point, not
    a lock, and every part of it stays editable afterward:
    - **Book Companion**: the lightest touch. Bede joins whatever books your
@@ -1160,6 +1161,24 @@ not Bede's place. Bede still delights in the music with your child; it simply
 never writes that part down. If you want to know whether they love Bach, ask
 them.
 
+**The Progress page also has a Science row and a Nature study row.** In
+Science, Bede notices what your child knows and can do: whether they say what
+they saw before what it means, can measure and read a simple chart, can explain
+how to test an idea fairly by changing one thing at a time, can back a claim
+with something they observed, and what they know about living things, the earth
+and sky, and how things move and change. In Nature Study, Bede notices whether
+they look closely, can name the living things around them, keep a useful record
+(what, a label, a date, where), compare and sort what they find, notice the
+seasons and life cycles, and understand how living things depend on their place.
+Both rows fill in slowly, one observation a lesson at most, and Bede never
+invents an experiment or an outing to produce one.
+
+What neither row will ever show you is how curious or full of wonder your child
+is, how much they love being outdoors, or how good their nature-notebook drawings
+look. Bede still wonders and delights with them, and never corrects a drawing;
+it simply does not score any of that. Nothing about your child's faith, or how
+they think about God's creation, is recorded either.
+
 **Art & Music is always part of the plan.** Its card in the subject list is
 ticked and cannot be unticked, every starting preset (Book Companion, A Bit More
 Structure, Full Daily Plan) includes it, and a plan saved without it gets it
@@ -1208,6 +1227,18 @@ subject to your child's stage: a K-2 child gets simple, physical questions
 ("does it feel fast or slow? can you tap the beat?"), a 3rd-5th grader
 starts noticing structure and asking why, and a 6th-8th grader gets real
 vocabulary, historical context, and comparisons across the term's pieces.
+
+**Bede stays with your books.** Bede discusses the books on your child's list,
+any book you name in Setup (today's unit, lesson focus or curriculum), and any
+book your child tells Bede your family is reading together. If your child brings
+up some other book on their own, Bede doesn't refuse coldly or judge it: he says
+it's a good one to talk about with you and comes back to the lesson. He won't
+summarize or teach it.
+
+**Bede may quote a line to look at together**, a sentence or a few lines, never a
+page or a chapter. When the wording isn't one Bede has verified, he says he's
+quoting from memory and asks your child to find the line in their own copy and
+read it aloud, so the book's own words lead.
 
 **Composition is encouraged, never required.** At least once per session,
 Bede invites your child to spend about ten minutes on a piece of their own
@@ -1616,6 +1647,29 @@ not generate student records, use the separate Parent Sandbox.
 See [Bede Classical Core](BEDE_CLASSICAL_CORE.md) for the narrow
 supported first-release workflow and its limits.
 
+### Keep lesson conversations to read later (optional, off by default)
+
+Bede does not keep your child's lesson conversations unless you ask it to.
+To keep them, open the child's Setup card, open **Session context
+(optional)**, and tick **Keep this child's lesson conversations for me to
+read**, then save.
+
+- **What is kept:** each lesson's conversation, your child's own words and
+  Bede's replies, one entry per subject.
+- **Who can read it:** only you, signed in as the parent. Your child cannot
+  see or delete saved conversations.
+- **Where it is kept:** on your own Bede server, encrypted with your child's
+  own key. The saved copy is not sent anywhere else.
+- **How long:** each conversation is deleted automatically 90 days after it
+  was saved.
+- **Reading and deleting:** on the **Progress** page, the **Saved lesson
+  conversations** card lists them. **Read** opens one, **Delete** removes
+  one, and **Delete saved conversations** removes all of that child's. Bede
+  asks for your password again before deleting. Deleting the child removes
+  them too.
+- **Turning it off** stops new conversations being saved. It does not delete
+  the ones already saved; delete those yourself if you want them gone.
+
 ## 5a. Consent, pausing, and reviewing your child's records
 
 Bede does not record a child's lessons until consent is on record for that
@@ -2006,6 +2060,24 @@ Bede tutors. Setup instructions and the full reasoning are in
   session transcripts, voice enrollment, all of it, not just today's plan. It
   cannot be undone. See `docs/DATA_RETENTION.md` for the full, table-by-table list
   of what's kept and for how long.
+
+### The formation routine card
+
+On the Progress page, **Formation Routine** shows, for the last 30 days, the
+days each formation subject was in the lesson (Morning Time, Scripture & Bible Study,
+Saints & Catechism, Latin, Greek) and the prayers, poems and words that were
+part of Bede's lesson on those days: the day's opening and closing prayer, the
+week's prayer and poem, the week's Latin or Greek word, and St. Thomas Aquinas
+in the week of his feast. A prayer or poem shown on several days sits on one
+line with its dates.
+
+It is a record of the routine, not of your child. Bede never scores a child's
+faith or character, and this card keeps to that: it holds nothing about whether
+your child took part, what they said, or how long it took, there is no total,
+streak or target, and it is never compared between your children. It lists
+what was in the lesson Bede was given, which is not the same as every word Bede
+said. Your child never sees it. It is deleted with the rest of a student's
+data and is part of the export.
 
 ## 14. The beta survey (during the beta only)
 
@@ -2550,13 +2622,24 @@ never silently truncated into half a picture.
 
 ### Grades 9-12 on the Progress page
 
-Bede tutors every grade from kindergarten through 12. The math skill map and
-the reading and spelling engine behind two of the Progress page's mastery
-rows are kindergarten-through-grade-8 instruments, so for a learner in grades
-9-12 Progress says so in one sentence and leaves those two rows out instead
-of showing rows that can never fill. Everything else on the page works as it
-does for any grade: narration history, the writing row, subject coverage, the
-work you can see Bede noticed, and the pod view. On the educator's assessment
+Bede tutors every grade from kindergarten through 12. **Mathematics is
+measured for grades 9-12** against a high-school skill map: Geometry, Algebra
+II, the beginnings of precalculus (the unit circle, trigonometric functions,
+composing and inverting functions), and high-school statistics and
+probability. The Mathematics row on Progress fills in for a 9-12 learner just
+as it does for a younger child, starting from "still getting to know your
+learner" and settling as real math lessons and marked math quizzes add
+evidence. Bede assumes a high-school learner has probably met the earlier
+material, never that they have mastered it, so nothing shows as secure until
+Bede has seen it.
+
+The reading and spelling engine behind the reading row is still a
+kindergarten-through-grade-8 instrument, so for a learner in grades 9-12
+Progress says so in one sentence and leaves that row out instead of showing a
+row that can never fill (a marked reading or spelling quiz does not count
+toward it either). Everything else on the page works as it does for any
+grade: narration history, the writing row, subject coverage, the work you can
+see Bede noticed, and the pod view. On the educator's assessment
 screen, DIBELS 8 also covers only kindergarten through grade 8, so for a
 learner in grades 9-12 you choose the grade printed on the report you are
 entering.

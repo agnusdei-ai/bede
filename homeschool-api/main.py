@@ -169,7 +169,9 @@ async def _periodic_data_purge():
     scripts/export_interaction_signals.py — see docs/DATA_RETENTION.md for
     the full retention policy this is one piece of. A real family's own
     data (StudentConfig, VoiceProfile, narration history, etc.) is
-    deliberately NOT swept here — that data is retained until the parent
+    deliberately NOT swept here, with one exception: lesson conversations a
+    parent chose to keep are deleted after routers/transcripts.py's
+    RETENTION_DAYS, below. The rest is retained until the parent
     explicitly deletes it (routers/pod.py's DELETE /pod/configs/{student}),
     never on a timer, since a family may use the same student profile for
     years. Self-contained and best-effort: one failed sweep logs a warning
@@ -199,6 +201,20 @@ async def _periodic_data_purge():
                 )
         except Exception:
             log.warning("Periodic audit purge failed — will retry next interval", exc_info=True)
+
+        # Saved lesson conversations past their retention window
+        # (routers/transcripts.py's RETENTION_DAYS, docs/DATA_RETENTION.md).
+        # Only exists for a child whose parent turned saving on. Its own try
+        # so a failure here cannot stop the sweeps around it.
+        try:
+            from core import database as _database
+            from routers.transcripts import purge_expired as purge_expired_transcripts
+            async with _database.AsyncSessionLocal() as db:
+                removed = await purge_expired_transcripts(db)
+            if removed:
+                log.info("Periodic data purge: removed %d saved conversation(s) past retention", removed)
+        except Exception:
+            log.warning("Saved-conversation purge failed — will retry next interval", exc_info=True)
 
         # Expired privileged-access grants (core/elevation.py). Hygiene, not
         # a security control — is_elevated() checks the timestamp, so an

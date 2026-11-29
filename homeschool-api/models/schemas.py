@@ -703,6 +703,15 @@ class SessionConfig(BaseModel):
     #: Grades 6-12 are unaffected by it.
     essay_ready_to_write: bool = False
 
+    #: Keep this child's lesson conversations for the parent's own review
+    #: (routers/transcripts.py, docs/DATA_RETENTION.md). Off by default for
+    #: every student, new and existing: nothing is saved unless a parent
+    #: turns this on. The server reads the SAVED value on every save, never
+    #: the copy a tablet sent, and a saved conversation is deleted after
+    #: routers/transcripts.RETENTION_DAYS (90) days. Turning it off stops new
+    #: saves; it does not delete what was already saved.
+    save_lesson_conversations: bool = False
+
     @field_validator("essay_rhetoric_from_grade", mode="before")
     @classmethod
     def _clean_essay_rhetoric_from_grade(cls, value):
@@ -1520,6 +1529,25 @@ class RecordMusicEvidenceInput(WorkScoreFields):
     a Literal would require importing the diagnostic package into the schema
     module, and music.apply_evidence already degrades an unrecognized domain
     to a true no-op."""
+    domain:  str = Field(..., max_length=40)
+    outcome: Literal["correct", "partial", "incorrect", "hint_dependent"]
+
+
+class RecordScienceEvidenceInput(WorkScoreFields):
+    """Server-side validation of the silent record_science_evidence tool's
+    input, see services/diagnostic/science.py: what a child knows and can do
+    in science, never how much they wondered at it. `domain` isn't validated
+    against science.DOMAINS here for the same reason as its siblings:
+    apply_evidence already degrades an unrecognized domain to a no-op."""
+    domain:  str = Field(..., max_length=40)
+    outcome: Literal["correct", "partial", "incorrect", "hint_dependent"]
+
+
+class RecordNatureStudyEvidenceInput(WorkScoreFields):
+    """Server-side validation of the silent record_nature_study_evidence
+    tool's input, see services/diagnostic/nature_study.py: what a child knows
+    and can do as a young naturalist, never their love of nature or the
+    quality of a drawing. Same unvalidated-domain reasoning as its siblings."""
     domain:  str = Field(..., max_length=40)
     outcome: Literal["correct", "partial", "incorrect", "hint_dependent"]
 

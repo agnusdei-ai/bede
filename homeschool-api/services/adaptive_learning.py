@@ -31,7 +31,7 @@ _READ_LIMIT = 48
 _MAX_AGE_DAYS = 120
 _REVISIT_AFTER_DAYS = 21
 _ASSISTANCE = frozenset({"unaided", "with_a_hint", "with_help"})
-_BAND_ORDER = {GradeBand.K_2: 0, GradeBand.THREE_5: 1, GradeBand.SIX_8: 2}
+_BAND_ORDER = {GradeBand.K_2: 0, GradeBand.THREE_5: 1, GradeBand.SIX_8: 2, GradeBand.NINE_12: 3}
 
 # Entirely server-authored, bounded behavioral choices. No child-supplied
 # text is ever interpolated into these instructions.

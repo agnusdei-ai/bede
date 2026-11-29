@@ -147,10 +147,23 @@ At runtime:
    governs the parent sandbox, parent session summary, and learner-profile
    synthesis (`services/ai_service.py`'s `_constitution_preamble`, prepended
    to `_build_static_prompt`, `_build_sandbox_prompt`,
-   `generate_session_summary`, and `synthesize_learner_profile`). Runtime
+   `generate_session_summary`, and `synthesize_learner_profile`). It also
+   opens every other prompt in which Bede speaks or judges a child's work:
+   the campus tutoring turn (`routers/pilot_tutor.py`'s
+   `campus_tutor_prompt`, which also carries the household tutor's Socratic
+   rules 1-5, ethical boundaries 11-14 and physical-safety guardrails),
+   Essay Studio coaching and its reading of a finished piece for the parent
+   (`services/essay_studio.py`), quiz drafting
+   (`services/practice/generate.py`), and the teacher quiz's proposed
+   rubric score (`services/practice/teacher_quiz.py`). Runtime
    settings and custom prompts cannot turn it off. For the tutor persona
    specifically, it's part of the prompt-cached static block, so verifying
    and rendering it costs nothing extra per turn.
+   `homeschool-api/tests/test_constitution_on_every_prompt.py` keeps this
+   list honest: it finds every model call in `services/` and `routers/` and
+   fails on one that neither carries the constitution nor is a named
+   exemption with a reason (classifiers that return labels, and readers
+   that only copy a page's text), and on an exemption whose call is gone.
 6. Regression tests (`homeschool-api/tests/test_constitution.py`) alter a
    copy by one word and prove that verification fails closed, alongside
    structural-validation and read-only-data checks.

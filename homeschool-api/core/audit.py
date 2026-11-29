@@ -66,6 +66,7 @@ class AuditEvent:
     DIAGNOSTIC_VIEW          = "diagnostic.view"
     FEEDBACK_SUBMITTED       = "feedback.submitted"
     STUDENT_DATA_DELETED     = "student.data_deleted"
+    TRANSCRIPT_DELETED       = "transcript.deleted"
     LICENSE_APPLIED          = "license.applied"
     AI_PROVIDER_CHANGED      = "ai_provider.changed"
     PARENT_PROFILE_CHANGED   = "parent_profile.changed"

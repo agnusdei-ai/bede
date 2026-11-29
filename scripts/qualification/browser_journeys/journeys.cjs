@@ -627,8 +627,27 @@ async function overflowNote(pg) {
       .map(({ e, r, right }) => `${name(e)} right=${Math.round(right)} w=${Math.round(r.width)} pos=${getComputedStyle(e).position}`);
     const inner = all.filter(({ e }) => e.scrollWidth > e.clientWidth + 1 && e.clientWidth > 0 && getComputedStyle(e).overflowX === 'visible')
       .sort((a, b) => b.e.scrollWidth - a.e.scrollWidth).slice(0, 3).map(({ e }) => `${name(e)} scroll=${e.scrollWidth} client=${e.clientWidth}`);
-    return `viewport=${vw} scrollX=${Math.round(sx)} scrollWidth=${document.documentElement.scrollWidth} far: ${far.join(' | ')} inner: ${inner.join(' | ')}`;
+    // Text that runs past the edge while its own box fits (a long word, a
+    // select's label): measured by range, since an element's rect misses it.
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const text = []; const range = document.createRange();
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if (!n.textContent.trim()) continue; range.selectNodeContents(n);
+      const r = range.getBoundingClientRect();
+      if (r.right + sx > vw + 1) text.push({ right: Math.round(r.right + sx), parent: name(n.parentElement), t: n.textContent.trim().slice(0, 40) });
+    }
+    text.sort((a, b) => b.right - a.right);
+    const words = text.slice(0, 4).map(x => `${x.parent} right=${x.right} "${x.t}"`);
+    return `viewport=${vw} clientWidth=${document.documentElement.clientWidth} scrollX=${Math.round(sx)} scrollWidth=${document.documentElement.scrollWidth} text: ${words.join(' | ')} inner: ${inner.join(' | ')} far: ${far.join(' | ')}`;
   });
+}
+// The whole note, and the page as the browser drew it, kept beside the run:
+// a check's note is cut to fit the summary.
+async function recordOverflow(pg, who) {
+  const note = await overflowNote(pg);
+  fs.writeFileSync(path.join(OUT, `overflow-${who}.log`), note + '\n');
+  await pg.screenshot({ path: path.join(OUT, `overflow-${who}.png`), fullPage: true }).catch(() => {});
+  return note;
 }
 
 async function essayChild(br, who, name, grade, ctxOpts) {
@@ -649,7 +668,7 @@ async function essayChild(br, who, name, grade, ctxOpts) {
     await step(who, 'essay_open', async () => { await start.click(); await c.getByRole('dialog', { name: 'Essay Studio' }).waitFor({ timeout: 30000 }); });
     const studio = c.getByRole('dialog', { name: 'Essay Studio' });
     const childFits = await noHorizontalScrollOn(c);
-    check(who, 'essay_no_horizontal_scroll', childFits, childFits ? '' : await overflowNote(c));
+    check(who, 'essay_no_horizontal_scroll', childFits, childFits ? '' : await recordOverflow(c, who));
     await step(who, 'essay_get_ready', async () => {
       await studio.getByLabel('Which passage?').fill('Our reading book, chapter two');
       if (grade === '4') await studio.getByRole('button', { name: "I've read it" }).click();
@@ -706,7 +725,7 @@ async function essayParent(br, who, name, ctxOpts) {
     const pending = await card.waitFor({ timeout: 90000 }).then(() => true).catch(() => false);
     check(who, 'essay_reading_waits_for_the_parent', pending);
     const parentFits = await noHorizontalScrollOn(p);
-    check(who, 'essay_parent_no_horizontal_scroll', parentFits, parentFits ? '' : await overflowNote(p));
+    check(who, 'essay_parent_no_horizontal_scroll', parentFits, parentFits ? '' : await recordOverflow(p, who));
     await step(who, 'essay_edit_and_accept', async () => {
       await card.getByLabel('Detail').selectOption('not_yet');
       await card.getByRole('button', { name: 'Accept with my changes' }).dblclick();

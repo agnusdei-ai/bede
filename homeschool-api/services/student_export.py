@@ -98,7 +98,9 @@ def _enc_aads() -> dict[str, dict[str, Callable[[Any], bytes | None]]]:
         },
         "educator_roster_assignments": {},
         "session_transcripts": {
-            "transcript_enc": lambda r: student_aad("session_transcripts", "transcript_enc", r.student_name),
+            # Row-bound for rows saved since opt-in saving, student-only
+            # for older ones; both are tried (routers/transcripts.py).
+            "transcript_enc": lambda r: _transcript_aads(r),
         },
         "api_usage_events": {},
         "consent_records": {
@@ -109,6 +111,11 @@ def _enc_aads() -> dict[str, dict[str, Callable[[Any], bytes | None]]]:
         },
         "student_collection_state": {},
     }
+
+
+def _transcript_aads(row) -> tuple:
+    from routers.transcripts import candidate_aads
+    return candidate_aads(row)
 
 
 def _plain(value: Any) -> Any:
@@ -136,10 +143,14 @@ def _render_row(row, label: str, encrypted: dict, key: bytes | None) -> dict:
         if blob is None:
             out[column] = None
             continue
-        try:
-            out[column] = decrypt_json(blob, aad_for(row), key)
-        except Exception:  # noqa: BLE001 — an unreadable row must not fail the whole export
-            out[column] = {"unreadable": True}
+        aads = aad_for(row)
+        out[column] = {"unreadable": True}
+        for aad in (aads if isinstance(aads, tuple) else (aads,)):
+            try:
+                out[column] = decrypt_json(blob, aad, key)
+                break
+            except Exception:  # noqa: BLE001 — an unreadable row must not fail the whole export
+                continue
     return out
 
 

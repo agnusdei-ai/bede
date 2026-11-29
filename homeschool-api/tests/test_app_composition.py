@@ -348,6 +348,10 @@ GUARDS = {
     ('GET', '/transcripts/{student_name}'): 'require_parent',
     ('POST', '/transcripts/{student_name}'): 'require_real_user',
     ('GET', '/transcripts/{student_name}/{transcript_id}'): 'require_parent',
+    # Permanent deletion of saved conversations needs a current elevation,
+    # like every other permanent deletion of a child's data.
+    ('DELETE', '/transcripts/{student_name}'): 'require_elevated_parent',
+    ('DELETE', '/transcripts/{student_name}/{transcript_id}'): 'require_elevated_parent',
     ('POST', '/tutor/chat'): 'require_auth',
     ('GET', '/tutor/demo-config'): 'require_auth',
     ('POST', '/tutor/email-summary'): 'require_email_summary',

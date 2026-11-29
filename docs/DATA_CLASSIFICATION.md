@@ -365,7 +365,7 @@ compared to transcripts.
 | `parent_webauthn_credentials.credential_enc` | WebAuthn credential | **T2** | Shared key + AAD ✅ | Reached |
 | `parent_credential_override` | Password hash + salt | **T2** | PBKDF2 one-way ✅ | Unchanged — one-way is strictly stronger than this app's reversible default |
 | `parent_recovery_*` | Recovery PIN / code | **T2** | PBKDF2 one-way ✅ | Unchanged |
-| `session_transcripts.transcript_enc` | Full session transcript | **T3** | Per-student key + AAD ✅ | Reached |
+| `session_transcripts.transcript_enc` | Saved lesson conversation (opt-in, 90 days) | **T3** | Per-student key + row-bound AAD (student plus saved-at microseconds) ✅ | Reached; rows saved before opt-in saving keep the student-only binding and stay readable |
 | `student_configs.config_enc` | Daily plan, grade, context | **T3** | Per-student key + AAD ✅ | Reached |
 | `narration_assessments.assessment_enc` | Rubric scores | **T3** | Per-student key + AAD ✅ | Reached |
 | `learner_profiles.profile_enc` | Synthesized learner read | **T3** | Per-student key + AAD ✅ | Reached |

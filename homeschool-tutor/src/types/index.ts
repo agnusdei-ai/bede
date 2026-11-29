@@ -103,6 +103,11 @@ export interface SessionConfig {
   // K-2 practice (docs/K2_PRACTICE.md §4): which rounds Bede may offer.
   // Absent = 'todays_subjects', the owner's default (decision 40(a)).
   practice_offers?: PracticeOffers
+  // Keep this learner's lesson conversations for the parent's own review.
+  // Off unless a parent turns it on; the server reads the SAVED value on
+  // every save (routers/transcripts.py) and deletes a saved conversation
+  // after 90 days. Turning it off deletes nothing already saved.
+  save_lesson_conversations?: boolean
   voice_required?: boolean  // false for mute students — PIN-only auth, no voice passphrase
   // The session's hard stop, in minutes — on by default and there by design
   // (2-hour default, 4-hour maximum; absent = 2 hours, and gradeTimer.ts's

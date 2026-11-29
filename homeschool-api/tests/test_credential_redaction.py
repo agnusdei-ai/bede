@@ -179,7 +179,7 @@ async def db_session():
     await engine.dispose()
 
 
-async def test_transcript_save_redacts_credentials_before_encrypting(db_session):
+async def test_transcript_save_redacts_credentials_before_encrypting(db_session, monkeypatch):
     """The transcript-save path is a separate client upload, not derived
     from the already-redacted /tutor/chat path — it needs its own pass."""
     from sqlalchemy import event
@@ -194,6 +194,15 @@ async def test_transcript_save_redacts_credentials_before_encrypting(db_session)
         if target.id is None:
             target.id = 1
     event.listen(SessionTranscript, "before_insert", _assign_id)
+
+    # This test is about redaction, not the per-child saving setting
+    # (tests/test_lesson_saving.py); "Sam" has no saved StudentConfig.
+    import routers.transcripts as transcripts_module
+
+    async def _on(db, student_name):
+        return True
+
+    monkeypatch.setattr(transcripts_module, "saved_lesson_saving", _on)
 
     req = TranscriptSaveRequest(
         student_name="Sam",
@@ -212,11 +221,10 @@ async def test_transcript_save_redacts_credentials_before_encrypting(db_session)
         event.remove(SessionTranscript, "before_insert", _assign_id)
 
     row = (await db_session.execute(select(SessionTranscript))).scalar_one()
-    data = decrypt_json(
-        row.transcript_enc,
-        student_aad("session_transcripts", "transcript_enc", row.student_name),
-        await student_keys.get_existing(db_session, row.student_name),
-    )
+    # New rows are bound to the row as well as the student
+    # (routers/transcripts.py's _row_aad, opt-in lesson saving).
+    from routers.transcripts import decrypt_row
+    data = decrypt_row(row, await student_keys.get_existing(db_session, row.student_name))
     stored_messages = data["messages"]
 
     assert _AWS_KEY not in json.dumps(stored_messages)

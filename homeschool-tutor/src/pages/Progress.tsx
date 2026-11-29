@@ -5,6 +5,7 @@ import type { TFunction } from 'i18next'
 import { ArrowLeft, Lock, BookOpen, AlertCircle } from 'lucide-react'
 import { useSessionStore } from '../store/sessionStore'
 import WorkLedger from '../components/WorkLedger'
+import SavedConversations from '../components/SavedConversations'
 import EducatorAssessments from '../components/EducatorAssessments'
 import PracticeCoach from '../components/PracticeCoach'
 import QuizBuilder from '../components/QuizBuilder'
@@ -944,6 +945,9 @@ export default function Progress() {
             )}
             <SubjectCoverage coverage={coverage} loading={loading} studentName={activeStudent} />
             <WorkLedger ledger={workLedger} loading={loading} studentName={activeStudent} />
+            {/* Only for a child whose parent turned on saving (or who still
+                has conversations saved from before it was turned off). */}
+            <SavedConversations key={activeStudent} token={token} studentName={activeStudent} />
             {/* K-2 Sound Time records one round per sign-in, the first one
                 answered (owner ruling 2026-11-16); further rounds are practice only and write
                 nothing, so they are absent from the ledger and the mastery

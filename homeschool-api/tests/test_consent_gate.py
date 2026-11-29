@@ -60,6 +60,21 @@ def _reset_rate_limiter():
     reset_rate_limiter()
 
 
+@pytest.fixture(autouse=True)
+def _lesson_saving_on(monkeypatch):
+    """This module uses POST /transcripts as its probe of a collection route,
+    and is about the consent gate, not the per-child saving setting (which
+    tests/test_lesson_saving.py covers). These students have no saved
+    StudentConfig, so without this every permitted save would answer
+    lesson_saving_off. The consent check still runs first and is unchanged."""
+    import routers.transcripts as transcripts_module
+
+    async def _on(db, student_name):
+        return True
+
+    monkeypatch.setattr(transcripts_module, "saved_lesson_saving", _on)
+
+
 @pytest.fixture
 def client(monkeypatch, test_client_with_database_context):
     """The real app, with its database pointed at a fresh SQLite file.

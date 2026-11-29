@@ -215,6 +215,13 @@
           <td>Tab close / logout</td>
         </tr>
         <tr>
+          <td><code>bede-essay-unsaved:&lt;name&gt;:&lt;draft&gt;</code></td>
+          <td>sessionStorage</td>
+          <td>Strictly necessary</td>
+          <td>Essay Studio's safety copy of writing the server has not saved yet, so a dropped connection does not lose it. Kept only in the browser tab and cleared as soon as the writing saves, and on logout.</td>
+          <td>Saved / tab close / logout</td>
+        </tr>
+        <tr>
           <td><code>bede-demo-canvas-v3:&lt;code&gt;</code></td>
           <td>sessionStorage</td>
           <td>Functional</td>

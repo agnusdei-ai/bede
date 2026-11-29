@@ -5,6 +5,7 @@ import Grade8CourseControls, { type Grade8Selection } from './Grade8CourseContro
 import UpperCourseControls, { UPPER_GRADES, type UpperSelection } from './UpperCourseControls'
 import CurriculumAvailability from './CurriculumAvailability'
 import { getGrade8Release, getUpperRelease, getCurriculumAvailability } from './api'
+import DemoEssayApproval from './DemoEssayApproval'
 
 import {
   BIBLE_TRANSLATIONS,
@@ -104,6 +105,11 @@ export default function DemoParentSetup({
   const [resources, setResources] = useState((initial?.curriculum_resources ?? []).join(', '))
   const [virtues, setVirtues] = useState((initial?.character_virtues ?? []).join(', '))
   const [support, setSupport] = useState((initial?.learning_support ?? []).join(', '))
+  // Essay Studio: grades 3-5 wait for this tick, as in the product's Setup.
+  const gradeNumber = Number(grade.trim())
+  const essayGrammarGrade = Number.isInteger(gradeNumber) && gradeNumber >= 3 && gradeNumber <= 5
+  const essayGrade = Number.isInteger(gradeNumber) && gradeNumber >= 3 && gradeNumber <= 12
+  const [essayReady, setEssayReady] = useState(initial?.essay_ready_to_write === true)
 
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -158,6 +164,7 @@ export default function DemoParentSetup({
       curriculum_resources: parseList(resources, MAX_RESOURCES),
       character_virtues: parseList(virtues, MAX_VIRTUES),
       learning_support: parseList(support, MAX_SUPPORT),
+      ...(essayGrammarGrade ? { essay_ready_to_write: essayReady } : {}),
     }
     try {
       await setDemoParentConfig(token, config)
@@ -425,6 +432,25 @@ export default function DemoParentSetup({
               )}
             </p>
           </div>
+
+          {essayGrade && (
+            <div data-testid="demo-essay-section">
+              <p className={label}>{t('essayStudio.title')}</p>
+              {essayGrammarGrade && (
+                <label className="flex items-start gap-2">
+                  <input
+                    type="checkbox" checked={essayReady} onChange={(e) => setEssayReady(e.target.checked)}
+                    className="mt-1 h-5 w-5" data-testid="essay-ready-to-write"
+                  />
+                  <span>
+                    <span className="text-sm text-gray-700">{t('essayStudio.setupReadyLabel', { name: t('essayStudio.setupThisChild') })}</span>
+                    <span className="block text-xs text-gray-500 mt-1">{t('essayStudio.setupReadyHint')}</span>
+                  </span>
+                </label>
+              )}
+              <DemoEssayApproval token={token} />
+            </div>
+          )}
 
           {error && <p className="text-sm text-red-600">{error}</p>}
         </div>

@@ -29,10 +29,13 @@ function householdZone(): string | undefined {
  * Essay Studio gives, both worked out from approved readings only, with the
  * parent's override, which always wins.
  */
-export default function EssayStudioApproval({ token, studentName, drafts }: {
+export default function EssayStudioApproval({ token, studentName, drafts, demo = false }: {
   token: string
   studentName: string
   drafts: EssayParentDraftSummary[]
+  /** The public demo: the record says nothing is kept rather than pointing
+   * at a Progress page the demo does not have. */
+  demo?: boolean
 }) {
   const { t, i18n } = useTranslation()
   const [proposals, setProposals] = useState<EssayProposal[] | null>(null)
@@ -117,7 +120,7 @@ export default function EssayStudioApproval({ token, studentName, drafts }: {
             <summary className="min-h-[44px] cursor-pointer py-2 text-sm font-medium text-navy-700">
               {t('essayStudio.approval.decidedHeading', { count: decided.length })}
             </summary>
-            <p className="text-xs text-gray-600">{t('essayStudio.approval.recordIntro')}</p>
+            <p className="text-xs text-gray-600">{t(demo ? 'essayStudio.approval.recordIntroDemo' : 'essayStudio.approval.recordIntro')}</p>
             <ul className="mt-2 space-y-3 text-sm text-gray-700" data-testid="essay-decided">
               {decided.map((p) => <DecidedEntry key={p.id} proposal={p} date={date} />)}
             </ul>

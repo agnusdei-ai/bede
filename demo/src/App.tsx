@@ -36,6 +36,8 @@ import ThemePicker from './ThemePicker'
 import { useChatTheme } from './useChatTheme'
 import ParentControlsMenu, { readDemoParentControls, type DemoParentControls } from './ParentControls'
 import DemoParentSetup from './DemoParentSetup'
+import EssayStudio from './EssayStudio'
+import EssayStudioEntry from './EssayStudioEntry'
 import {
   getPhase, effectiveSessionCap, fmtTime, SESSION_STUDY_MINUTES, SESSION_BREAK_MINUTES,
   getTimerConfig, getSuggestedBreak, SUGGESTED_BREAK_INTERVAL_MINUTES,
@@ -204,6 +206,11 @@ function saveChatState(code: string, state: PersistedChatState): void {
 function clearChatState(code: string): void {
   try {
     sessionStorage.removeItem(CHAT_STORAGE_PREFIX + code)
+    // Essay Studio's safety copies of writing not yet saved (EssayStudio.tsx):
+    // gone with the demo session, like the chat.
+    for (const key of Object.keys(sessionStorage)) {
+      if (key.startsWith('bede-essay-unsaved:')) sessionStorage.removeItem(key)
+    }
   } catch {
     // best-effort
   }
@@ -1010,7 +1017,12 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
   // Any K-2 round open: chat, auto-continue and chat speech wait until it closes.
   // A running quiz counts too: Bede waits while the visitor takes it.
   const [runningQuiz, setRunningQuiz] = useState<{ title: string; questions: QuizQuestion[] } | null>(null)
-  const practiceOpen = showNumberTime || showSoundTime || showMapPractice || runningQuiz !== null
+  // Essay Studio (owner direction 2026-11-29): the visitor's own draft, open
+  // on its own sheet. Session only: it lives in the server's memory for this
+  // demo session and is never kept.
+  const [essayDraftId, setEssayDraftId] = useState<string | null>(null)
+  const [essayRefresh, setEssayRefresh] = useState(0)
+  const practiceOpen = showNumberTime || showSoundTime || showMapPractice || runningQuiz !== null || essayDraftId !== null
   const [approvedPractice, setApprovedPractice] = useState<DemoPracticeDeliveryItem[]>([])
   const [practiceRun, setPracticeRun] = useState(0)
   // A drafted quiz the adult started (runningQuiz, declared above): taken on
@@ -1083,6 +1095,8 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
   // and the break-inactivity logout below applies, exactly as for a mandatory
   // one. It just ends when the child says so rather than on a clock.
   const sessionPaused = isSessionBreak || isConcluded || voluntaryBreakActive
+  // A break closes Essay Studio, as in the product; the draft saves itself on close.
+  useEffect(() => { if (sessionPaused && essayDraftId) { setEssayDraftId(null); setEssayRefresh((n) => n + 1) } }, [sessionPaused, essayDraftId])
   // Offset by the mark so the 20- and 40-minute breaks in one hour don't
   // suggest the identical activity twice. Unlike the app's BreakActivity,
   // the demo's carries no index field, so the rotation position is derived
@@ -2140,6 +2154,10 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
           </div>
         </div>
       )}
+      <EssayStudioEntry
+        token={token} studentName={displayName} subject={subject}
+        disabled={isStreaming || sessionPaused} refreshKey={essayRefresh} onOpen={setEssayDraftId}
+      />
       <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3">
         {approvedPractice.length > 0 && (
           <DemoPracticeDelivery
@@ -2278,6 +2296,13 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
         </div>
       </div>
       </div>
+
+      {essayDraftId && (
+        <EssayStudio
+          token={token} studentName={displayName} draftId={essayDraftId}
+          onClose={() => { setEssayDraftId(null); setEssayRefresh((n) => n + 1) }}
+        />
+      )}
 
       {showParentSetup && (
         <DemoParentSetup

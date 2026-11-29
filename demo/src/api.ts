@@ -138,6 +138,8 @@ export interface DemoParentConfig {
   curriculum_resources?: string[]
   character_virtues?: string[]
   learning_support?: string[]
+  /** Grades 3-5: the visitor marks the child ready to write in Essay Studio. */
+  essay_ready_to_write?: boolean
 }
 
 export interface DemoPracticeAssessment {

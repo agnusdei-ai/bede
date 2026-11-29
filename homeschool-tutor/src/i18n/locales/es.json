@@ -1798,6 +1798,7 @@
       "editedCount_one": "{{count}} cambio",
       "editedCount_other": "{{count}} cambios",
       "recordIntro": "Este es tu registro de lo que aprobaste. El registro de escritura de tu hijo en la página de Progreso también se actualiza con cada narración que Bede escucha en las lecciones, así que no es un registro solo de estas decisiones.",
+      "recordIntroDemo": "En la demostración no se guarda nada: estas decisiones muestran cómo funciona aprobar, no cambian ningún registro y desaparecen al cerrar sesión.",
       "yes": "Sí",
       "no": "No",
       "notSet": "Sin definir",

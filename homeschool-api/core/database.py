@@ -5,7 +5,9 @@ Tables carry no plaintext — every BYTEA column that holds user data is
 AES-256-GCM encrypted by core/encryption.py before it reaches the driver.
 
 Startup sequence (main.py lifespan):
-  1. create_tables()          — idempotent CREATE TABLE IF NOT EXISTS
+  1. create_tables()          — idempotent CREATE TABLE IF NOT EXISTS, or
+                                nothing when the migrator owns the schema
+                                (core/db_migrate.py, DB_SCHEMA_MANAGED_BY_MIGRATOR)
   2. initialize_encryption()  — reads/writes encryption_config rows
 
 DATABASE_URL is not hard-coded to PostgreSQL: every table already carries
@@ -794,6 +796,41 @@ class SkillActivityLog(Base):
         nullable=False,
     )
 
+
+class FormationRecord(Base):
+    """
+    The record of the formation ROUTINE: on which days Morning Time,
+    Scripture & Bible Study, Saints & Catechism, Latin and Greek were held,
+    and which fixed catalog items (the day's opening or closing prayer, the
+    week's prayer and poem, the week's Latin or Greek term, the feast-week
+    saint) were part of Bede's lesson that day. See services/formation_record.py.
+
+    One row per (student, the child's local date, subject): the composite
+    primary key is what makes "at most once per subject per day" a database
+    guarantee rather than a check. `items_enc` holds encrypt_json({"items":
+    [{"kind", "title"}]}) under the student's own key, bound to the row.
+
+    It records what the routine covered and NOTHING about the child: no
+    participation, no response, no time, no count of the child's turns,
+    nothing a model judged. A separate table rather than rows in
+    SkillActivityLog on purpose: the work ledger records completed WORK and
+    feeds the mastery views, and a held Morning Time is not work the child
+    completed or a skill they showed. Mixing the two would put formation on
+    the same screen as skill counts, which is the first step toward measuring
+    it.
+    """
+    __tablename__ = "formation_records"
+
+    student_name: Mapped[str] = mapped_column(String(100), primary_key=True)
+    #: The child's own local date, YYYY-MM-DD.
+    local_date: Mapped[str] = mapped_column(String(10), primary_key=True)
+    subject: Mapped[str] = mapped_column(String(50), primary_key=True)
+    items_enc: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
 
 
 class AdaptiveInstructionTrace(Base):
@@ -1655,10 +1692,20 @@ class StudentCollectionState(Base):
     )
 
 
-async def create_tables() -> None:
-    """Idempotent table creation — safe to call on every startup."""
+async def create_tables() -> bool:
+    """Idempotent table creation — safe to call on every startup.
+
+    Returns False, having run no DDL at all, when the migrator owns the
+    schema (``DB_SCHEMA_MANAGED_BY_MIGRATOR``): the API may then be
+    connected as the runtime role, which has no right to create anything,
+    and core/db_migrate.py has already created every table before the API
+    started.
+    """
+    if settings.db_schema_managed_by_migrator:
+        return False
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+    return True
 
 
 async def get_db() -> AsyncIterator[AsyncSession]:

@@ -110,9 +110,11 @@ def student_aad(table: str, column: str, student_name: str, *scope: str) -> byte
     subject), mastery_profiles is (student_name, subject_area).
 
     For tables whose real primary key is an autoincrement id that does not
-    exist at insert time (session_transcripts, narration_assessments,
-    diagnostic_evidence_log, api_usage_events), the student_name is used
-    alone. That blocks the attack that matters — moving one student's record
+    exist at insert time (narration_assessments, diagnostic_evidence_log,
+    api_usage_events), the student_name is used alone. session_transcripts
+    used to be on this list; new rows there are now bound to their own
+    saved-at time as an extra scope part (routers/transcripts.py's _row_aad),
+    which the route sets in the same insert, so no two-phase write is needed. That blocks the attack that matters — moving one student's record
     into another student's history, or into a different table or column —
     and leaves swaps between two rows of the SAME student in the SAME column
     undetected. Binding the id would require a two-phase insert (write,

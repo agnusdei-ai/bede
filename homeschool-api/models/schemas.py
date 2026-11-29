@@ -260,6 +260,19 @@ class Subject(str, Enum):
     movement_health = "movement_health" # Adapted movement and health literacy
 
 
+# The subjects with a tracked mastery outcome: the five the learning
+# guarantee names and the site's curriculum lists as "Tracked toward a
+# mastery outcome". Only these are ever offered as mastery "in progress" to
+# pick up again (owner direction 2026-11-29: Morning Time does not
+# constitute mastery, and neither do the faith subjects, which are never
+# scored). Mirrored in demo/src/api.ts and checked by
+# tests/test_site_subject_facts.py and tests/test_demo_parent_setup.py.
+MASTERY_SUBJECTS = frozenset({
+    Subject.mathematics, Subject.language_arts, Subject.living_books,
+    Subject.science, Subject.nature_study,
+})
+
+
 SUBJECT_DURATIONS = {
     Subject.morning_time: 20,
     Subject.living_books: 25,
@@ -677,6 +690,11 @@ class SessionConfig(BaseModel):
     #: this line differently, so it is a parent setting with a conservative
     #: default (None means grade 9). Never reaches a prompt as a label.
     essay_rhetoric_from_grade: Optional[int] = None
+    # Art & Music's Shakespeare recitation: the passage the parent picked
+    # (services/shakespeare_catalog.py). Cleaned, never rejected: an unknown
+    # id, or one not offered for this grade, becomes None, and None means the
+    # catalog's default for the grade.
+    recitation_passage: Optional[str] = None
 
     #: Essay Studio's readiness gate for grades 3-5 (docs/ESSAY_STUDIO.md,
     #: "Grades 3-5"): the parent confirms the student tells a piece back
@@ -684,6 +702,15 @@ class SessionConfig(BaseModel):
     #: Until then the student keeps to narration in the ordinary lessons.
     #: Grades 6-12 are unaffected by it.
     essay_ready_to_write: bool = False
+
+    #: Keep this child's lesson conversations for the parent's own review
+    #: (routers/transcripts.py, docs/DATA_RETENTION.md). Off by default for
+    #: every student, new and existing: nothing is saved unless a parent
+    #: turns this on. The server reads the SAVED value on every save, never
+    #: the copy a tablet sent, and a saved conversation is deleted after
+    #: routers/transcripts.RETENTION_DAYS (90) days. Turning it off stops new
+    #: saves; it does not delete what was already saved.
+    save_lesson_conversations: bool = False
 
     @field_validator("essay_rhetoric_from_grade", mode="before")
     @classmethod
@@ -828,6 +855,17 @@ class SessionConfig(BaseModel):
         # these, and a list long enough to dilute each one is worse than a
         # short list that is actually held.
         self.learning_support = list(seen.values())[:10]
+        return self
+
+    @model_validator(mode="after")
+    def _validate_recitation_passage(self):
+        """Keep only a passage the catalog offers for this grade. Clean,
+        never reject: anything else falls back to the grade's default."""
+        if self.recitation_passage is not None:
+            from services import shakespeare_catalog
+            p = shakespeare_catalog.get(self.recitation_passage)
+            if p is None or p not in shakespeare_catalog.passages_for_grade(self.grade):
+                self.recitation_passage = None
         return self
 
     @model_validator(mode="after")

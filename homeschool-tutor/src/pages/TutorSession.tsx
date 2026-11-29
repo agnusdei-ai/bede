@@ -26,6 +26,7 @@ import { readingStyle } from '../utils/readingPresentation'
 import { useReadingPresentation } from '../hooks/useReadingPresentation'
 import { pickBreakActivity } from '../utils/breakActivities'
 import { setLogoutNotice } from '../utils/logoutNotice'
+import { useLessonSaving } from '../hooks/useLessonSaving'
 import { Coffee, Eye, Footprints } from 'lucide-react'
 import { subjectLabel } from '../utils/subjectLabel'
 
@@ -52,6 +53,11 @@ export default function TutorSession() {
     sessionStartedAt, subjectStartedAt, displayMessages, isStreaming, sessionId,
     nextSubject, endSession, setSessionConfig, startSession, logout, setEssayDraftId,
   } = useSessionStore()
+
+  // Opt-in lesson saving (utils/lessonSaving.ts): saves each subject as the
+  // child moves on, and the rest at the end. Does nothing unless the parent
+  // turned on "Keep this child's lesson conversations".
+  const flushLessonSaving = useLessonSaving()
 
   // Declared here with the other hooks, well before the sessionConfig guard
   // below — every hook in this component has to be, and this one reads the
@@ -172,6 +178,7 @@ export default function TutorSession() {
         // screen. docs/CHILD_GUIDE.md already promises them this rule in
         // words; the notice is that promise kept at the moment it applies.
         setLogoutNotice('break-inactivity')
+        flushLessonSaving([useSessionStore.getState().currentSubject])
         logout()
         navigate('/', { replace: true })
       }
@@ -180,7 +187,7 @@ export default function TutorSession() {
       events.forEach((e) => window.removeEventListener(e, resetBreakActivity))
       clearInterval(id)
     }
-  }, [logout, navigate])
+  }, [logout, navigate, flushLessonSaving])
   useEffect(() => {
     if (!sessionConfig || !sessionStartedAt) return
     const { phase } = getPhase(
@@ -331,6 +338,9 @@ export default function TutorSession() {
     // deployments that keep no profile between sessions, so reading it off
     // a stale hook closure afterwards would work only by accident.
     const endingSessionId = sessionId
+    // Before endSession() and before any sign-out: the save reads the live
+    // token and messages, which logout() clears.
+    flushLessonSaving([currentSubject])
     endSession()
     if (role === 'parent' && token) {
       setSummaryLoading(true)
@@ -492,7 +502,7 @@ export default function TutorSession() {
         )}
 
         <button
-          onClick={() => { logout(); navigate('/') }}
+          onClick={() => { flushLessonSaving([currentSubject]); logout(); navigate('/') }}
           title={t('tutorSession.logoutTooltip')}
           className="p-2 text-gray-400 hover:text-gray-600 rounded-lg hover:bg-gray-50 transition-colors"
         >

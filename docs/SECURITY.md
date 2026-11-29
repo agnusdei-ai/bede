@@ -282,6 +282,45 @@ list as items are closed.
 
 ## Closed gaps
 
+- **The API connected to its database as the schema owner — closed in code
+  2026-11-29 (release finding, `docs/release/PILOT_V1_RELEASE_DECISION.md`,
+  "Agent reviews").** On local Postgres the API used `sage`, the user the
+  PostgreSQL image creates as its bootstrap superuser, and ran
+  `Base.metadata.create_all` at every startup, so anything that took over
+  the API process could alter or drop any table. The release contract
+  (`docs/release/NATIVE_INSTALLER_RELEASE_CONTRACT.md`) asks for a runtime
+  role with only the data access it needs and a separate migrator. Now
+  `homeschool-api/core/db_migrate.py`, run as docker-compose.yml's one-shot
+  `migrate` service, is the only process with the owner's credentials
+  (`MIGRATOR_DATABASE_URL`) and the only one that runs DDL: it creates
+  missing tables (and the canonical-assessment immutability triggers), then
+  creates or updates `bede_app` with `LOGIN NOSUPERUSER NOCREATEDB
+  NOCREATEROLE NOREPLICATION NOBYPASSRLS`, owning nothing,
+  `SELECT/INSERT/UPDATE/DELETE` on tables and `USAGE/SELECT` on sequences
+  only, default privileges for tables it creates later, and `CREATE` on the
+  schema and `TEMPORARY` on the database revoked. It refuses (exit 2) a role
+  that is the owner, inherits the owner, or owns a table, and resets a role's
+  extra attributes rather than trusting them. The API starts only after it
+  completes (`service_completed_successfully`), connects as `bede_app`, never
+  receives the owner's password, and runs no DDL
+  (`DB_SCHEMA_MANAGED_BY_MIGRATOR=true`, pinned in compose; the default stays
+  `false`, so development and tests are unchanged). Setup and the wizard write
+  both users; an existing install is switched by `make update`
+  (`scripts/db_runtime_role_env.sh`) with no data touched, and
+  `make db-restore` re-runs the migrator so restored tables get their grants
+  back. `homeschool-api/tests/test_db_runtime_role.py` runs against a real
+  PostgreSQL (`.github/workflows/db-runtime-role-postgres.yml`): the role's
+  flags, nine kinds of DDL refused, rows read and written, a later table
+  covered, an in-place upgrade from `sage`-owned tables with data, a restore
+  into a recreated schema, the three refusals, and the real API booting and
+  serving as `bede_app` (with the control that, without the setting, a missing
+  table stops it at boot). `production-regression.yml`'s full-stack boot
+  checks the running stack the same way. Each guard was verified by breaking
+  it. **Still open:** the contract's separate `bede_db_owner` (non-login
+  owner) and `bede_backup` roles are not built (`sage` is both owner and the
+  backup user, and remains the image's superuser), and none of this has run
+  on the selected release candidate's installed package yet.
+
 - **Files that reached the tutor without the upload checks, and a voice
   check that trusted a file's name — closed 2026-11-22 (owner direction:
   "If a child's input file or lesson is infected, Bede should be able to

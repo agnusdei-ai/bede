@@ -57,7 +57,7 @@ async def _require_diagnostic_quota(request: Request, auth: dict = Depends(requi
     if grade in DEMO_UPPER_GRADES:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="Upper-school tutoring is available; a Grades 9-12 mastery diagnostic is not yet supported.",
+            detail="Upper-school tutoring is available; the Grades 9-12 mastery diagnostic is not yet supported in the demo.",
         )
     if not await has_quota(ip, code):
         raise HTTPException(
@@ -261,6 +261,27 @@ async def get_subject_coverage(
     ))
     coverage = await coverage_for_student(db, student_name, config.subjects)
     return to_payload(coverage)
+
+
+@router.get("/{student_name}/formation")
+async def get_formation_record(
+    student_name: str,
+    days: int = Query(default=30, ge=1, le=90),
+    auth: dict = Depends(require_parent),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """
+    The formation routine's record for one student: on which days Morning
+    Time, Scripture & Bible Study, Saints & Catechism, Latin and Greek were
+    held, and which prayers, poems and words were part of Bede's lesson.
+
+    Counts and dates of the ROUTINE only. Nothing about the child is stored
+    or returned (services/formation_record.py). Parent-only: a child never
+    sees it.
+    """
+    from services.formation_record import summarize
+
+    return await summarize(db, student_name, since_days=days)
 
 
 @router.get("/{student_name}/adaptive-learning")

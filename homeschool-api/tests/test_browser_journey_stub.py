@@ -132,8 +132,10 @@ def test_the_stubs_essay_marks_match_the_real_prompts():
 
     stub = STUB.read_text()
     assert 'ESSAY_READING_MARK = "You read a student\'s finished piece of writing for their parent."' in stub
-    assert es.proposal_system_prompt("narrative", "logic").startswith(
-        "You read a student's finished piece of writing for their parent.")
+    # The constitution now opens this prompt (test_constitution_on_every_prompt.py);
+    # the stub looks for its mark anywhere in the system message, as checked here.
+    assert "You read a student's finished piece of writing for their parent." in es.proposal_system_prompt(
+        "narrative", "logic")
     assert "<essay_studio_coaching>" in es.coaching_system_prompt("narrative", "draft", "logic")
     assert "Exercises they may start:" in inspect.getsource(ai_service._essay_studio_note)
     assert inspect.getsource(ai_service._essay_studio_note).count("Exercises they may start:") >= 2

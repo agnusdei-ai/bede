@@ -364,11 +364,19 @@ if [[ "${USE_LOCAL_DB,,}" != "n" ]]; then
   # created with it and would refuse a new one.
   POSTGRES_PASSWORD="$(prior_raw POSTGRES_PASSWORD "$PRIOR_ENV")"
   [[ -n "$POSTGRES_PASSWORD" ]] || POSTGRES_PASSWORD=$(openssl rand -hex 24)
-  DATABASE_URL="postgresql+asyncpg://sage:${POSTGRES_PASSWORD}@db:5432/bede"
+  # Two database users: `sage` owns the schema and is used only by the
+  # migrate service; the API connects as bede_app, which cannot change the
+  # schema (homeschool-api/core/db_migrate.py). A re-run keeps both passwords.
+  BEDE_APP_DB_PASSWORD="$(prior_raw BEDE_APP_DB_PASSWORD "$PRIOR_ENV")"
+  [[ -n "$BEDE_APP_DB_PASSWORD" ]] || BEDE_APP_DB_PASSWORD=$(openssl rand -hex 24)
+  MIGRATOR_DATABASE_URL="postgresql+asyncpg://sage:${POSTGRES_PASSWORD}@db:5432/bede"
+  DATABASE_URL="postgresql+asyncpg://bede_app:${BEDE_APP_DB_PASSWORD}@db:5432/bede"
   success "Will run a local Postgres container — remember 'make db-backup' regularly."
 else
   COMPOSE_PROFILES=""
   POSTGRES_PASSWORD=""
+  BEDE_APP_DB_PASSWORD=""
+  MIGRATOR_DATABASE_URL=""
   blank
   echo "     Format: postgresql+asyncpg://user:pass@host/dbname?ssl=require"
   while true; do
@@ -503,6 +511,8 @@ if [[ -n "$COMPOSE_PROFILES" ]]; then
   cat >> .env <<EOF
 COMPOSE_PROFILES=${COMPOSE_PROFILES}
 POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+BEDE_APP_DB_PASSWORD=${BEDE_APP_DB_PASSWORD}
+MIGRATOR_DATABASE_URL=${MIGRATOR_DATABASE_URL}
 EOF
 fi
 # Written only when the choice differs from the code default, as the browser
@@ -524,7 +534,7 @@ if [[ -n "$PRIOR_ENV" && -f "$PRIOR_ENV" ]]; then
     key="${line%%=*}"
     case "$key" in
       ANTHROPIC_API_KEY|OPENAI_API_KEY|MISTRAL_API_KEY|BEDE_ADAPTER_ORDER|LOCAL_LLM_BASE_URL|LOCAL_LLM_MODEL|\
-      COMPOSE_PROFILES|POSTGRES_PASSWORD|DATABASE_URL|TTS_PROVIDER|PRACTICE_COACH_ENABLED|\
+      COMPOSE_PROFILES|POSTGRES_PASSWORD|BEDE_APP_DB_PASSWORD|MIGRATOR_DATABASE_URL|DATABASE_URL|TTS_PROVIDER|PRACTICE_COACH_ENABLED|\
       CURRICULUM_ENGINE_ENABLED|BEDE_GRADE8_CURRICULUM_ENABLED|RETAIN_MASTERY_PROFILES|CORS_ORIGINS) continue ;;
     esac
     grep -q "^${key}=" .env && continue

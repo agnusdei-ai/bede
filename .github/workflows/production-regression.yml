@@ -142,13 +142,16 @@ jobs:
           MASTER_SECRET=test
           PARENT_PASSWORD=test
           CHILD_PIN=${CI_CHILD_PIN}
-          DATABASE_URL=postgresql+asyncpg://sage:testpass@db:5432/bede
+          DATABASE_URL=postgresql+asyncpg://bede_app:apppass@db:5432/bede
+          MIGRATOR_DATABASE_URL=postgresql+asyncpg://sage:testpass@db:5432/bede
+          BEDE_APP_DB_PASSWORD=apppass
           COMPOSE_PROFILES=local-db
           POSTGRES_PASSWORD=testpass
           LICENSE_KEY=${CI_TEST_LICENSE_KEY}
           EOF
           docker compose config --quiet
           docker compose config --services | grep -q '^db$'
+          docker compose config --services | grep -q '^migrate$'
           rm .env
       - name: Validate no-Anthropic mode (local self-hosted provider only)
         # The actual point of removing docker-compose.yml's old
@@ -312,6 +315,9 @@ jobs:
           grep -q "^CHILD_PIN=${CI_CHILD_PIN}\$" .env
           grep -q "^LICENSE_KEY=${CI_TEST_LICENSE_KEY}\$" .env
           grep -q '@db:5432/bede$' .env
+          grep -q '^DATABASE_URL=postgresql+asyncpg://bede_app:' .env
+          grep -q '^MIGRATOR_DATABASE_URL=postgresql+asyncpg://sage:' .env
+          grep -q '^BEDE_APP_DB_PASSWORD=' .env
           [ "$(stat -c '%a' .env)" = "600" ]
 
       - name: Upload .env as an artifact for the next job
@@ -581,6 +587,34 @@ jobs:
             docker compose logs trust caddy
             exit 1
           fi
+
+      - name: Confirm the API runs as the no-DDL runtime role
+        if: success() || steps.license_check.conclusion == 'failure'
+        # The release contract's runtime identity (docs/release/
+        # NATIVE_INSTALLER_RELEASE_CONTRACT.md): the API connects as bede_app,
+        # which can read and write rows and cannot change the schema; only the
+        # one-shot `migrate` service uses the `sage` owner. Checked against the
+        # running stack the wizard configured, not a replica of it.
+        run: |
+          set -euo pipefail
+          grep -q '^DATABASE_URL=postgresql+asyncpg://bede_app:' .env
+          grep -q '^MIGRATOR_DATABASE_URL=postgresql+asyncpg://sage:' .env
+          test "$(docker compose ps -a migrate --format '{{.ExitCode}}')" = "0"
+          psql_sage() { docker compose exec -T db psql -U sage -d bede -At -v ON_ERROR_STOP=1 -c "$1"; }
+          users=$(psql_sage "SELECT DISTINCT usename FROM pg_stat_activity WHERE datname = 'bede' AND pid <> pg_backend_pid() AND usename IS NOT NULL")
+          echo "Database users connected: $users"
+          echo "$users" | grep -qx bede_app
+          if echo "$users" | grep -qx sage; then echo "the API is connected as the owner"; exit 1; fi
+          test "$(psql_sage "SELECT rolsuper::text || rolcreatedb::text || rolcreaterole::text || rolbypassrls::text FROM pg_roles WHERE rolname = 'bede_app'")" = "falsefalsefalsefalse"
+          test "$(psql_sage "SELECT count(*) FROM pg_class c JOIN pg_roles r ON r.oid = c.relowner WHERE r.rolname = 'bede_app'")" = "0"
+          app_pw=$(sed -n 's/^BEDE_APP_DB_PASSWORD=//p' .env | tail -n 1)
+          if docker compose exec -T -e PGPASSWORD="$app_pw" db psql -h 127.0.0.1 -U bede_app -d bede -v ON_ERROR_STOP=1 -c 'CREATE TABLE intruder (id int)'; then
+            echo "bede_app was able to create a table"; exit 1
+          fi
+          if docker compose exec -T api env | grep -E '^(POSTGRES_PASSWORD|MIGRATOR_DATABASE_URL|BEDE_APP_DB_PASSWORD)='; then
+            echo "the api container received database owner credentials"; exit 1
+          fi
+          echo "API connected as bede_app (no superuser, no DDL); only migrate uses sage." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Confirm local Postgres backup/restore actually restores lost data
         if: success() || steps.license_check.conclusion == 'failure'

@@ -150,6 +150,12 @@ GUARDS = {
     ('GET', '/k2-practice/{student_name}/math/lesson'): 'require_real_user',
     # The public demo's Essay Studio: demo identity only, memory only (owner
     # direction 2026-11-29). Never a family token, never a family's data.
+    # English Drama recitation: the passage list is the parent's; a child
+    # reads and recites only their own learner's passage.
+    ('GET', '/recitation/passages'): 'require_parent',
+    ('GET', '/recitation/{student_name}/passage'): 'require_real_user',
+    ('POST', '/recitation/{student_name}/attempts'): 'require_family_data_write',
+    ('GET', '/recitation/{student_name}/history'): 'require_parent',
     ('GET', '/essay-studio/demo/status'): 'require_demo_practice_preview',
     ('GET', '/essay-studio/demo/drafts'): 'require_demo_practice_preview',
     ('POST', '/essay-studio/demo/drafts'): 'require_demo_practice_preview',
@@ -282,6 +288,7 @@ GUARDS = {
     # for the same reason the ledger is: a child shown "you have not done
     # History in three weeks" has been handed a reproach.
     ('GET', '/diagnostic/{student_name}/coverage'): 'require_parent',
+    ('GET', '/diagnostic/{student_name}/formation'): 'require_parent',
     # Parent-only, and deliberately not merely by convention: the plan's
     # reasons say things like "this hasn't come up in a while", which is a
     # statement about the schedule that a CHILD would read as a statement
@@ -348,6 +355,10 @@ GUARDS = {
     ('GET', '/transcripts/{student_name}'): 'require_parent',
     ('POST', '/transcripts/{student_name}'): 'require_real_user',
     ('GET', '/transcripts/{student_name}/{transcript_id}'): 'require_parent',
+    # Permanent deletion of saved conversations needs a current elevation,
+    # like every other permanent deletion of a child's data.
+    ('DELETE', '/transcripts/{student_name}'): 'require_elevated_parent',
+    ('DELETE', '/transcripts/{student_name}/{transcript_id}'): 'require_elevated_parent',
     ('POST', '/tutor/chat'): 'require_auth',
     ('GET', '/tutor/demo-config'): 'require_auth',
     ('POST', '/tutor/email-summary'): 'require_email_summary',

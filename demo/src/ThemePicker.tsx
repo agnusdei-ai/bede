@@ -14,11 +14,13 @@ import { MENU_GUTTER, MENU_WIDTH, placeThemeMenu } from './themeMenuPlacement'
  */
 export { MENU_GUTTER, MENU_WIDTH, placeThemeMenu }
 
-export default function ThemePicker({ theme, onSelect, bubble, onSelectBubble }: {
+export default function ThemePicker({ theme, onSelect, bubble, onSelectBubble, label }: {
   theme: ChatTheme
   onSelect: (id: string) => void
   bubble: BubbleColor
   onSelectBubble: (id: string) => void
+  /** Shown beside the icon when the picker is a row in a menu. */
+  label?: string
 }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
@@ -72,9 +74,9 @@ export default function ThemePicker({ theme, onSelect, bubble, onSelectBubble }:
         title={t('themePicker.backgroundTheme')}
         aria-label={t('themePicker.backgroundThemeAria', { name: theme.name })}
         aria-expanded={open}
-        className="p-2 text-gray-400 hover:text-navy-600 rounded-lg hover:bg-navy-50 transition-colors"
+        className={label ? 'flex w-full min-h-[44px] items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-navy-800 hover:bg-sage-50' : 'p-2 text-gray-400 hover:text-navy-600 rounded-lg hover:bg-navy-50 transition-colors'}
       >
-        <Palette size={15} />
+        <Palette size={15} aria-hidden="true" />{label && <span>{label}</span>}
       </button>
 
       {open && place && (

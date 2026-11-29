@@ -26,7 +26,7 @@ from core.middleware import (
     ExfiltrationGuard, InstanceIdHeaderMiddleware, LicenseGateMiddleware, RateLimitMiddleware,
     SecurityHeadersMiddleware,
 )
-from routers import admin, auth, catalog, consent, diagnostic, educator_passkeys, essay_studio, educators, feedback, inquiries, k2_practice, map_practice, mfa, narration, pilot_assessments, pilot_campuses, pilot_diagnostic, pilot_journey, pilot_owner, pilot_tutor, pilot_tutor_history, pod, practice, recovery, sandbox, transcripts, tutor, voice
+from routers import admin, auth, catalog, consent, diagnostic, educator_passkeys, essay_studio, educators, feedback, inquiries, k2_practice, map_practice, mfa, narration, pilot_assessments, pilot_campuses, pilot_diagnostic, pilot_journey, pilot_owner, pilot_tutor, pilot_tutor_history, pod, practice, recitation, recovery, sandbox, transcripts, tutor, voice
 
 logging.basicConfig(
     level=logging.INFO,
@@ -169,7 +169,9 @@ async def _periodic_data_purge():
     scripts/export_interaction_signals.py — see docs/DATA_RETENTION.md for
     the full retention policy this is one piece of. A real family's own
     data (StudentConfig, VoiceProfile, narration history, etc.) is
-    deliberately NOT swept here — that data is retained until the parent
+    deliberately NOT swept here, with one exception: lesson conversations a
+    parent chose to keep are deleted after routers/transcripts.py's
+    RETENTION_DAYS, below. The rest is retained until the parent
     explicitly deletes it (routers/pod.py's DELETE /pod/configs/{student}),
     never on a timer, since a family may use the same student profile for
     years. Self-contained and best-effort: one failed sweep logs a warning
@@ -199,6 +201,20 @@ async def _periodic_data_purge():
                 )
         except Exception:
             log.warning("Periodic audit purge failed — will retry next interval", exc_info=True)
+
+        # Saved lesson conversations past their retention window
+        # (routers/transcripts.py's RETENTION_DAYS, docs/DATA_RETENTION.md).
+        # Only exists for a child whose parent turned saving on. Its own try
+        # so a failure here cannot stop the sweeps around it.
+        try:
+            from core import database as _database
+            from routers.transcripts import purge_expired as purge_expired_transcripts
+            async with _database.AsyncSessionLocal() as db:
+                removed = await purge_expired_transcripts(db)
+            if removed:
+                log.info("Periodic data purge: removed %d saved conversation(s) past retention", removed)
+        except Exception:
+            log.warning("Saved-conversation purge failed — will retry next interval", exc_info=True)
 
         # Expired privileged-access grants (core/elevation.py). Hygiene, not
         # a security control — is_elevated() checks the timestamp, so an
@@ -487,7 +503,8 @@ async def lifespan(app: FastAPI):
     try:
         constitution.get_constitution()
         log.info("Constitution verified ✓")
-        await create_tables()
+        if not await create_tables():
+            log.info("Schema owned by the migrator; no DDL at startup ✓")
         async with AsyncSessionLocal() as db:
             await initialize_encryption(settings.master_secret, db)
         log.info("Encryption initialised ✓")
@@ -688,6 +705,7 @@ app.include_router(map_practice.router)
 app.include_router(k2_practice.router)
 app.include_router(essay_studio.demo_router)  # before `router`: /essay-studio/demo is not a student
 app.include_router(essay_studio.router)
+app.include_router(recitation.router)
 app.include_router(practice.status_router)
 app.include_router(practice.router)
 app.include_router(educators.router)

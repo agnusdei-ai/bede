@@ -30,7 +30,12 @@
 #      `make db-backup`). Enabled by setting in .env:
 #        COMPOSE_PROFILES=local-db
 #        POSTGRES_PASSWORD=<openssl rand -hex 24>
-#        DATABASE_URL=postgresql+asyncpg://sage:<same password>@db:5432/bede
+#        BEDE_APP_DB_PASSWORD=<openssl rand -hex 24>
+#        MIGRATOR_DATABASE_URL=postgresql+asyncpg://sage:<POSTGRES_PASSWORD>@db:5432/bede
+#        DATABASE_URL=postgresql+asyncpg://bede_app:<BEDE_APP_DB_PASSWORD>@db:5432/bede
+#      `sage` owns the schema and is used only by the `migrate` service; the
+#      API connects as bede_app, which cannot run DDL. `make update` switches
+#      an older install's .env over (scripts/db_runtime_role_env.sh).
 #   setup.sh asks which you want and wires this up for you either way.
 #
 #   Either way, the api container itself stays fully stateless — no local
@@ -45,10 +50,16 @@ services:
       - "8000"
     # `required: false` means this is a no-op when the local-db profile isn't
     # active (managed Postgres path) — api starts immediately either way.
+    # The migrator (below) creates the schema and the runtime role and must
+    # finish successfully before the API starts: the API runs no DDL here
+    # (DB_SCHEMA_MANAGED_BY_MIGRATOR=true) and, on local Postgres, connects
+    # as bede_app, which has no right to.
     depends_on:
       db:
         condition: service_healthy
         required: false
+      migrate:
+        condition: service_completed_successfully
     environment:
       - SECRET_KEY=${SECRET_KEY:?SECRET_KEY is required}
       - MASTER_SECRET=${MASTER_SECRET:?MASTER_SECRET is required}
@@ -258,6 +269,12 @@ services:
       - CORS_ORIGINS=${CORS_ORIGINS:-https://localhost,http://ui:80}
       - DISABLE_API_DOCS=true
       - PRODUCTION=true
+      # Pinned: in this deployment the `migrate` service always runs first and
+      # owns the schema, so the API never runs DDL (core/database.py's
+      # create_tables). DATABASE_URL above is the runtime role on local
+      # Postgres (bede_app); the owner's credentials never reach this
+      # container.
+      - DB_SCHEMA_MANAGED_BY_MIGRATOR=true
     # mem_limit (legacy top-level key, NOT deploy.resources.limits — the
     # latter is only reliably honored by `docker compose up` on some
     # versions without the --compatibility flag, a config-that-looks-right-
@@ -454,6 +471,50 @@ services:
     networks:
       - internal
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  # ── Schema migrator (homeschool-api/core/db_migrate.py) ─────────────────
+  # Runs once, to completion, on every `docker compose up`, before `api`
+  # starts. It is the only process that holds the schema owner's credentials
+  # (MIGRATOR_DATABASE_URL, the `sage` user on local Postgres) and the only
+  # one that runs DDL: it creates missing tables (and the canonical
+  # assessment immutability triggers), then creates or updates the runtime
+  # role the API connects as (BEDE_APP_DB_USER, default bede_app: login, no
+  # superuser/createdb/createrole/replication/bypassrls, owns nothing,
+  # SELECT/INSERT/UPDATE/DELETE on tables and USAGE/SELECT on sequences only,
+  # with default privileges for tables created later). Idempotent, so it is
+  # also the upgrade step for an install whose tables already belong to
+  # `sage`, and it reapplies the grants after `make db-restore`.
+  #
+  # Without BEDE_APP_DB_PASSWORD (a managed Postgres whose provider gives one
+  # user, or an install not yet switched over by `make update`) it only
+  # creates tables and the API keeps using the same user, as before.
+  # MIGRATOR_DATABASE_URL falls back to DATABASE_URL for the same reason.
+  migrate:
+    build:
+      context: ./homeschool-api
+      dockerfile: Dockerfile
+    command: ["python", "-m", "core.db_migrate"]
+    depends_on:
+      db:
+        condition: service_healthy
+        required: false
+    environment:
+      - DATABASE_URL=${MIGRATOR_DATABASE_URL:-${DATABASE_URL:?DATABASE_URL is required}}
+      - BEDE_APP_DB_USER=${BEDE_APP_DB_USER:-bede_app}
+      - BEDE_APP_DB_PASSWORD=${BEDE_APP_DB_PASSWORD:-}
+    healthcheck:
+      disable: true
+    mem_limit: ${MIGRATE_MEM_LIMIT:-256m}
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    networks:
+      - internal
+    restart: "no"
     security_opt:
       - no-new-privileges:true
     cap_drop:

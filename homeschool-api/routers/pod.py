@@ -20,7 +20,7 @@ from core.database import StudentConfig, get_db
 from core.deps import require_elevated_parent, require_parent, require_real_user, require_learner_access
 from core import student_keys
 from core.encryption import decrypt_json, encrypt_json, student_aad
-from models.schemas import PodConfigsRequest, SessionConfig, VoiceNarrationPreferenceRequest
+from models.schemas import PodConfigsRequest, SessionConfig, Subject, VoiceNarrationPreferenceRequest
 from services.student_deletion import delete_all_student_data
 
 router = APIRouter(prefix="/pod", tags=["pod"])
@@ -136,6 +136,13 @@ async def save_pod_configs(
         await consent.require_collection(db, config.student_name)
 
     for config in req.configs:
+        # Art & Music (picture study, composer study and Shakespeare
+        # recitation) is part of every saved daily plan (owner ruling
+        # 2026-11-29: the arts are mandatory). Added here, where the parent's
+        # plan is saved, rather than in SessionConfig, so a lesson built from
+        # the plan (a focused one-subject lesson, say) is not changed.
+        if Subject.art_music not in config.subjects:
+            config.subjects = [*config.subjects, Subject.art_music]
         _key = await student_keys.get_or_create(db, config.student_name)
         enc = encrypt_json(config.model_dump(), _config_aad(config.student_name), _key)
         result = await db.execute(

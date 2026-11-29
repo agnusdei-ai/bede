@@ -56,7 +56,7 @@ from services.diagnostic.skill_map import (
 
 SECURE_CUTOFF = 0.8
 DEVELOPING_CUTOFF = 0.4
-BAND_ORDER = [GradeBand.K_2.value, GradeBand.THREE_5.value, GradeBand.SIX_8.value]
+BAND_ORDER = [GradeBand.K_2.value, GradeBand.THREE_5.value, GradeBand.SIX_8.value, GradeBand.NINE_12.value]
 
 # Fixed so a failure is reproducible and a pass is not luck. Raising the
 # student count narrows the noise band; 40 keeps the suite fast while leaving
@@ -255,7 +255,7 @@ def test_accuracy_does_not_degrade_as_evidence_accumulates():
 # replaced it — assume the child has probably MET earlier material, never
 # that they have mastered it.
 
-@pytest.mark.parametrize("band", ["K-2", "3-5", "6-8"])
+@pytest.mark.parametrize("band", ["K-2", "3-5", "6-8", "9-12"])
 def test_no_skill_is_ever_reported_secure_without_evidence(band):
     """
     The hard invariant, and the reason the prior scheme changed. A grade is
@@ -270,7 +270,7 @@ def test_no_skill_is_ever_reported_secure_without_evidence(band):
     )
 
 
-@pytest.mark.parametrize("band", ["K-2", "3-5", "6-8"])
+@pytest.mark.parametrize("band", ["K-2", "3-5", "6-8", "9-12"])
 def test_the_below_band_prior_stays_inside_its_window(band):
     """
     The other half of the rule, and it is NOT "assume nothing" — the window
@@ -294,6 +294,9 @@ def test_the_below_band_prior_stays_inside_its_window(band):
     ]
     if not below:
         pytest.skip(f"{band} has no band beneath it")
+    # A K-8 vector does not carry the 9-12 band at all (vector_skill_ids),
+    # so only the skills it holds are checked; the 9-12 case holds them all.
+    below = [s for s in below if s in vector]
     assert all(vector[s] > prereq_hi for s in below), (
         "an unprobed earlier-band skill would block its dependents"
     )
@@ -321,6 +324,30 @@ def test_the_false_secure_collapse_this_bought_stays_bought():
         f"only {result['accuracy_where_decided']:.1%} of committed verdicts "
         f"were right for a struggling 6-8 student"
     )
+
+
+@pytest.mark.parametrize("cohort", sorted(COHORTS))
+def test_the_upper_school_band_meets_the_same_bars(cohort):
+    """Grades 9-12 (owner ruling 2026-11-29). The 9-12 band is measured
+    against the same three bars as every other band: false-secure under 7%,
+    committed verdicts over 80% right, and a struggling child not served far
+    worse than an advanced one. A 9-12 student sits on three bands beneath
+    them, every one at the flat below-band prior, so this is the band with
+    the most unevidenced presumption in it and the one most worth checking.
+    """
+    result = _cohort(COHORTS[cohort], band="9-12")
+    assert result["false_secure_rate"] < 0.07, (
+        f"9-12 {cohort}: {result['false_secure_rate']:.2%} false-secure"
+    )
+    assert result["accuracy_where_decided"] > 0.80, (
+        f"9-12 {cohort}: only {result['accuracy_where_decided']:.1%} right where decided"
+    )
+
+
+def test_the_upper_school_struggling_child_is_not_served_far_worse():
+    struggling = _cohort(COHORTS["struggling"], band="9-12")["false_secure_rate"]
+    advanced = _cohort(COHORTS["advanced"], band="9-12")["false_secure_rate"]
+    assert struggling < advanced + 0.06
 
 
 # ── No child is ever restarted by a tuning change ────────────────────────

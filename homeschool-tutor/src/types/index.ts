@@ -96,6 +96,9 @@ export interface SessionConfig {
   // rhetoric stage begins, 6-12. Absent or null means the server default, 9.
   // Schools differ on where this line falls, so it is a family setting.
   essay_rhetoric_from_grade?: number | null
+  // Art & Music's Shakespeare recitation passage (homeschool-api/services/
+  // shakespeare_catalog.py); absent or null means the grade's default.
+  recitation_passage?: string | null
   // Essay Studio's readiness gate for grades 3-5: the parent confirms the
   // learner tells a piece back fluently, writes comfortably, and spells well
   // enough to be understood. Until then, narration in the ordinary lessons.
@@ -103,6 +106,11 @@ export interface SessionConfig {
   // K-2 practice (docs/K2_PRACTICE.md §4): which rounds Bede may offer.
   // Absent = 'todays_subjects', the owner's default (decision 40(a)).
   practice_offers?: PracticeOffers
+  // Keep this learner's lesson conversations for the parent's own review.
+  // Off unless a parent turns it on; the server reads the SAVED value on
+  // every save (routers/transcripts.py) and deletes a saved conversation
+  // after 90 days. Turning it off deletes nothing already saved.
+  save_lesson_conversations?: boolean
   voice_required?: boolean  // false for mute students — PIN-only auth, no voice passphrase
   // The session's hard stop, in minutes — on by default and there by design
   // (2-hour default, 4-hour maximum; absent = 2 hours, and gradeTimer.ts's

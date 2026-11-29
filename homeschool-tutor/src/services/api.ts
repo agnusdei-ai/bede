@@ -1037,6 +1037,107 @@ export async function fetchStudentConfig(token: string, studentName: string): Pr
   return res.json()
 }
 
+// ── Saved lesson conversations (routers/transcripts.py) ────────────────────
+// Saved only when the parent turned on "Keep this child's lesson
+// conversations" (SessionConfig.save_lesson_conversations); the server reads
+// the SAVED setting on every save and answers 403 lesson_saving_off
+// otherwise. Listing and reading are parent-only; deleting needs a current
+// elevation, which ElevationPrompt handles. See docs/DATA_RETENTION.md.
+
+export interface TranscriptMessage {
+  role: 'user' | 'assistant'
+  content: string
+  timestamp: string
+}
+
+export interface SavedConversationSummary {
+  id: number
+  session_date?: string
+  subjects?: string[]
+  duration_minutes?: number
+  message_count?: number
+  expires_on?: string
+  _corrupt?: boolean
+}
+
+export interface SavedConversationList {
+  transcripts: SavedConversationSummary[]
+  retention_days: number
+  saving_on: boolean
+}
+
+export interface SavedConversation {
+  id: number
+  student_name: string
+  subjects: string[]
+  duration_minutes: number
+  messages: TranscriptMessage[]
+  saved_at: string
+  expires_on: string
+}
+
+/** Fire-and-forget save of one lesson segment. Returns whether it was saved;
+ *  never throws, since a failed save must never interrupt a lesson or an
+ *  end-of-session sign-out. `keepalive` lets it finish while the page
+ *  navigates away, within the browser's 64 KB limit for such requests. */
+export async function saveLessonConversation(
+  token: string,
+  studentName: string,
+  subjects: string[],
+  durationMinutes: number,
+  messages: TranscriptMessage[],
+): Promise<boolean> {
+  try {
+    const body = JSON.stringify({
+      student_name: studentName,
+      subjects,
+      duration_minutes: Math.max(0, Math.round(durationMinutes)),
+      messages,
+    })
+    const res = await fetch(`${BASE}/transcripts/${encodeURIComponent(studentName)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body,
+      keepalive: body.length < 60_000,
+    })
+    return res.ok
+  } catch {
+    return false
+  }
+}
+
+export async function fetchSavedConversations(token: string, studentName: string): Promise<SavedConversationList> {
+  const res = await fetch(`${BASE}/transcripts/${encodeURIComponent(studentName)}?limit=100`, {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+  if (!res.ok) throw new Error('Failed to load saved conversations')
+  return res.json()
+}
+
+export async function fetchSavedConversation(token: string, studentName: string, id: number): Promise<SavedConversation> {
+  const res = await fetch(`${BASE}/transcripts/${encodeURIComponent(studentName)}/${id}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+  if (!res.ok) throw new Error('Failed to load saved conversation')
+  return res.json()
+}
+
+export async function deleteSavedConversation(token: string, studentName: string, id: number): Promise<void> {
+  const res = await fetch(`${BASE}/transcripts/${encodeURIComponent(studentName)}/${id}`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${token}` },
+  })
+  if (!res.ok) throw new Error('Failed to delete saved conversation')
+}
+
+export async function deleteAllSavedConversations(token: string, studentName: string): Promise<void> {
+  const res = await fetch(`${BASE}/transcripts/${encodeURIComponent(studentName)}`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${token}` },
+  })
+  if (!res.ok) throw new Error('Failed to delete saved conversations')
+}
+
 /**
  * Permanently deletes a student and ALL of their data — narration history,
  * learner profile, mastery tracking, session transcripts, usage events,
@@ -1266,6 +1367,49 @@ export async function fetchSubjectCoverage(
     { headers: { Authorization: `Bearer ${token}` } }
   )
   if (res.status === 404) return null
+  if (!res.ok) return null
+  return res.json()
+}
+
+export interface FormationRecord {
+  since_days: number
+  subjects: Array<{
+    subject: string
+    label: string
+    days_held: number
+    dates: string[]
+  }>
+  items: Array<{
+    date: string
+    subject: string
+    kind:
+      | 'opening_prayer'
+      | 'closing_prayer'
+      | 'weekly_prayer'
+      | 'poem'
+      | 'latin_term'
+      | 'greek_term'
+      | 'saint'
+    title: string
+  }>
+  note: string
+}
+
+/**
+ * The formation routine's record: which days Morning Time, Scripture,
+ * Saints, Latin and Greek were held, and the prayers, poems and words in
+ * Bede's lesson those days. Counts and dates of the routine, never anything
+ * about the child (services/formation_record.py). Parent-only.
+ */
+export async function fetchFormationRecord(
+  token: string,
+  studentName: string,
+  days = 30,
+): Promise<FormationRecord | null> {
+  const res = await fetch(
+    `${BASE}/diagnostic/${encodeURIComponent(studentName)}/formation?days=${days}`,
+    { headers: { Authorization: `Bearer ${token}` } }
+  )
   if (!res.ok) return null
   return res.json()
 }

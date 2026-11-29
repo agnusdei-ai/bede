@@ -4,12 +4,15 @@ import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { ArrowLeft, Lock, BookOpen, AlertCircle } from 'lucide-react'
 import { useSessionStore } from '../store/sessionStore'
+import RecitationHistory from '../components/RecitationHistory'
 import WorkLedger from '../components/WorkLedger'
+import SavedConversations from '../components/SavedConversations'
 import EducatorAssessments from '../components/EducatorAssessments'
 import PracticeCoach from '../components/PracticeCoach'
 import QuizBuilder from '../components/QuizBuilder'
 import { usePracticeCoachEnabled } from '../hooks/usePracticeCoachEnabled'
 import SubjectCoverage from '../components/SubjectCoverage'
+import FormationRecord from '../components/FormationRecord'
 import MasteryOverview from '../components/MasteryOverview'
 import type { MasteryArea } from '../components/MasteryOverview'
 import PodWorkRoster from '../components/PodWorkRoster'
@@ -663,10 +666,11 @@ export default function Progress() {
   // never overlap. Skip the fetch for a K-2 student rather than showing a
   // card that can never have data — same reasoning as phonics above.
   const activeStudentIsBeyondFoundations = !activeStudentIsFoundations
-  // Grades 9-12 are tutored, but the math skill map and the reading engine
-  // are K-8 instruments and decline for upper grades. Say so once, plainly,
-  // and leave those two rows out rather than showing rows that can never
-  // fill. Work notes, coverage, writing and the rest still record.
+  // Grades 9-12: the math skill map has a 9-12 band (owner ruling
+  // 2026-11-29), so the Mathematics row shows as for any other grade. The
+  // reading engine is still a K-8 instrument and declines for upper grades,
+  // so that row is left out with one plain sentence rather than shown
+  // permanently empty. Work notes, coverage, writing and the rest record.
   const activeStudentIsUpperSchool = isUpperSchoolGrade(
     podStudents.find((s) => s.student_name === activeStudent)?.grade ?? '')
   // The Sound Time note is for a K-2 child whose practice is not switched
@@ -683,13 +687,13 @@ export default function Progress() {
   // never have data for this student is left out entirely rather than shown
   // permanently empty.
   const masteryAreas: MasteryArea[] = [
-    ...(activeStudentIsUpperSchool ? [] : [{
+    {
       key: 'mathematics',
       label: t('mastery.areaMathematics'),
       summary: masterySummary,
       noDataText: t('progress.noMathMasteryData', { name: activeStudent }),
       calibrationText: t('progress.mathMasteryCalibration', { name: activeStudent, count: masterySummary?.evidence_count ?? 0 }),
-    }]),
+    },
     ...(activeStudentIsFoundations ? [{
       key: 'phonics',
       label: t('mastery.areaPhonics'),
@@ -779,9 +783,7 @@ export default function Progress() {
       fetchNarrationAssessments(token, activeStudent),
       fetchLearnerProfile(token, activeStudent),
       fetchLearnerBehaviorCheck(token, activeStudent),
-      activeStudentIsUpperSchool
-        ? Promise.resolve(null)
-        : fetchMasteryProfileSummary(token, activeStudent, 'mathematics'),
+      fetchMasteryProfileSummary(token, activeStudent, 'mathematics'),
       fetchMasteryProfileSummary(token, activeStudent, 'composition'),
       activeStudentIsFoundations
         ? fetchMasteryProfileSummary(token, activeStudent, 'phonics')
@@ -971,7 +973,14 @@ export default function Progress() {
               <EssayStudioParentCard key={activeStudent} token={token} studentName={activeStudent} />
             )}
             <SubjectCoverage coverage={coverage} loading={loading} studentName={activeStudent} />
+            {/* The formation routine's days and catalog items: a record of the
+                routine, never of the child (services/formation_record.py). */}
+            <FormationRecord key={activeStudent} token={token} studentName={activeStudent} />
             <WorkLedger ledger={workLedger} loading={loading} studentName={activeStudent} />
+            {token && activeStudent && <RecitationHistory token={token} studentName={activeStudent} />}
+            {/* Only for a child whose parent turned on saving (or who still
+                has conversations saved from before it was turned off). */}
+            <SavedConversations key={activeStudent} token={token} studentName={activeStudent} />
             {/* K-2 Sound Time records one round per sign-in, the first one
                 answered (owner ruling 2026-11-16); further rounds are practice only and write
                 nothing, so they are absent from the ledger and the mastery

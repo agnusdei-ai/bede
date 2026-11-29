@@ -3729,6 +3729,12 @@ async def _build_subject_prompt(
         subject_catalog_note = _CATALOG_NOTE_SUBJECTS[subject](
             config.grade, config.grade_stage, week_salt=config.current_term, today=local_date,
         )
+    if subject == Subject.art_music:
+        # Shakespeare recitation, Art & Music's third strand: the parent's
+        # passage, quoted verbatim from the verified catalog.
+        from services import shakespeare_catalog
+        subject_catalog_note += "\n\n" + shakespeare_catalog.recitation_note(
+            shakespeare_catalog.chosen(config.recitation_passage, config.grade))
     term_note = _term_outcomes_note(config, subject)
     diagnostic_note = await _diagnostic_context(config, subject, demo_code, db_vector, db_evidence_count)
     processing_style_note = _processing_style_note(processing_style)

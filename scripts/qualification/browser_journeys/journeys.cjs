@@ -642,6 +642,9 @@ async function essayChild(br, who, name, grade, ctxOpts) {
     const start = c.getByRole('button', { name: 'Start an essay' });
     const offered = await start.waitFor({ timeout: 90000 }).then(() => true).catch(() => false);
     check(who, 'essay_card_offered', offered);
+    // The student's own way in, beside Bede's card (owner direction 2026-11-29).
+    const entry = c.getByTestId('essay-entry').getByRole('button', { name: 'Essay Studio' });
+    check(who, 'essay_entry_shown', await entry.isVisible().catch(() => false));
     await step(who, 'essay_open', async () => { await start.click(); await c.getByRole('dialog', { name: 'Essay Studio' }).waitFor({ timeout: 30000 }); });
     const studio = c.getByRole('dialog', { name: 'Essay Studio' });
     const childFits = await noHorizontalScrollOn(c);
@@ -746,7 +749,7 @@ function essayExpectedChecks() {
   const out = [];
   tags.forEach((tag, i) => {
     for (const [, w] of essayWriters().filter(([, w]) => w.slot === i)) {
-      for (const c of ['essay_card_offered', 'essay_no_horizontal_scroll', 'essay_coaching_shown', 'essay_finished', 'essay_child_cannot_read_the_reading'])
+      for (const c of ['essay_card_offered', 'essay_entry_shown', 'essay_no_horizontal_scroll', 'essay_coaching_shown', 'essay_finished', 'essay_child_cannot_read_the_reading'])
         out.push([`essay_child${tag}_g${w.grade}`, c]);
       for (const c of ['essay_reading_waits_for_the_parent', 'essay_parent_no_horizontal_scroll', 'essay_double_click_decides_once',
         'essay_decided_record_shows_the_change', 'essay_edited_rating_reached_the_writing_record', 'essay_no_rating_number_on_screen'])

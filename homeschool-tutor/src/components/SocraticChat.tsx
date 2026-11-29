@@ -22,6 +22,7 @@ import HandwritingCanvas from './HandwritingCanvas'
 import VisualAidCard from './VisualAidCard'
 import PracticeDelivery from './PracticeDelivery'
 import EssayStudio from './EssayStudio'
+import EssayStudioEntry from './EssayStudioEntry'
 import EssayStudioCardActions from './EssayStudioCardActions'
 import { usePracticeCoachEnabled } from '../hooks/usePracticeCoachEnabled'
 import { dismissKeyboard } from '../hooks/dismissKeyboard'
@@ -1045,6 +1046,14 @@ export default function SocraticChat({
           studentName={sessionConfig.student_name}
           busy={isStreaming}
           onAnswer={(prompt, response) => send(`${t('practiceDelivery.questionContext', { prompt })}\n${t('practiceDelivery.answerContext', { response })}`)}
+        />
+      )}
+      {/* The student's own way into Essay Studio, beside Bede's card. */}
+      {token && sessionConfig?.student_name && (
+        <EssayStudioEntry
+          token={token} studentName={sessionConfig.student_name} subject={currentSubject}
+          timeRemainingSeconds={remainingSecs} disabled={breakActive || isStreaming}
+          refreshKey={essayCardRefresh} onOpen={(id: string) => setEssayDraftId(id)}
         />
       )}
       {/* Messages */}

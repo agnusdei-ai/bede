@@ -327,6 +327,14 @@ K-2 map practice (`docs/MAP_PRACTICE.md`) writes here too, under subject
 area `map_skills`, and stores nothing else: no new table, no map, no answer
 text, and no place.
 
+Shakespeare recitation in Art & Music (`routers/recitation.py`) writes one row
+per "from memory" attempt, under subject area `shakespeare_recitation`, holding
+which passage and how many of its words were said back (`words_recalled`,
+`words_total`). The text the child typed is checked in memory and never stored
+or logged. The "say it together" step records nothing, at most five attempts a
+passage are recorded per sign-in, and an attempt with no words recalled records
+nothing.
+
 Deliberately *not* a psychometric record. The mastery tables hold an
 inference about the child; this holds an observation of an event. It is
 parent-facing only, is never shown to a child, and is removed in full by

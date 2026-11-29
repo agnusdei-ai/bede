@@ -15,6 +15,7 @@ import UpperCourseControls, { UPPER_GRADES } from '../components/UpperCourseCont
 import CurriculumAvailability from '../components/CurriculumAvailability'
 import { getGrade8Release, getUpperRelease, getCurriculumAvailability } from '../services/api'
 import ChildPinSettings from '../components/ChildPinSettings'
+import RecitationPassagePicker from '../components/RecitationPassagePicker'
 import ParentSecuritySettings from '../components/ParentSecuritySettings'
 import DeviceSettings from '../components/DeviceSettings'
 import LicenseSettings from '../components/LicenseSettings'
@@ -73,6 +74,13 @@ const blankResume = (): ResumeForm => ({
 // are documented with. `free_study` was already excluded for its own
 // reasons and keeps that behavior.
 const ELECTIVE_SUBJECTS: Subject[] = ['latin', 'greek', 'logic', 'free_study', 'spanish', 'computing', 'movement_health']
+// Always part of a saved plan (owner ruling 2026-11-29: the arts are
+// mandatory). Art & Music carries picture study, composer study and
+// Shakespeare recitation. The card cannot be unticked, every preset includes
+// it, and POST /pod/configs adds it back to any plan that lacks it.
+export const MANDATORY_SUBJECTS: readonly Subject[] = ['art_music']
+const withMandatory = (subjects: Subject[]): Subject[] =>
+  [...subjects, ...MANDATORY_SUBJECTS.filter((m) => !subjects.includes(m))]
 const DEFAULT_SUBJECTS: Subject[] = SUBJECTS
   .filter((s) => !ELECTIVE_SUBJECTS.includes(s.id))
   .map((s) => s.id)
@@ -123,17 +131,17 @@ const COMPANION_MODES: Array<{
     labelKey: 'parentSetup.companionModeBookCompanion',
     descriptionKey: 'parentSetup.companionModeBookCompanionDesc',
     emoji: '📖',
-    subjects: ['living_books', 'morning_time', 'mathematics'],
-    sessionCapMinutes: capForStudyMinutes(studyMinutesFor(['living_books', 'morning_time', 'mathematics'])),
+    subjects: ['living_books', 'morning_time', 'mathematics', 'art_music'],
+    sessionCapMinutes: capForStudyMinutes(studyMinutesFor(['living_books', 'morning_time', 'mathematics', 'art_music'])),
   },
   {
     value: 'guided',
     labelKey: 'parentSetup.companionModeGuided',
     descriptionKey: 'parentSetup.companionModeGuidedDesc',
     emoji: '🧭',
-    subjects: ['living_books', 'morning_time', 'mathematics', 'language_arts', 'nature_study'],
+    subjects: ['living_books', 'morning_time', 'mathematics', 'language_arts', 'nature_study', 'art_music'],
     sessionCapMinutes: capForStudyMinutes(
-      studyMinutesFor(['living_books', 'morning_time', 'mathematics', 'language_arts', 'nature_study']),
+      studyMinutesFor(['living_books', 'morning_time', 'mathematics', 'language_arts', 'nature_study', 'art_music']),
     ),
   },
   {
@@ -181,6 +189,8 @@ interface StudentForm {
   sprint_minutes: SprintMinutes | null
   // Grades 6-12 only: where Essay Studio's rhetoric stage begins (6-12).
   essay_rhetoric_from_grade: number
+  // Art & Music's Shakespeare passage; '' means the grade's default.
+  recitation_passage: string
   essay_ready_to_write: boolean
   // K-2 only: which practice rounds Bede may offer (decision 40(a)).
   practice_offers: PracticeOffers
@@ -234,6 +244,7 @@ const blankStudent = (): StudentForm => ({
   frequent_break_offers: false,
   sprint_minutes: null,
   essay_rhetoric_from_grade: DEFAULT_ESSAY_RHETORIC_FROM_GRADE,
+  recitation_passage: '',
   essay_ready_to_write: false,
   practice_offers: DEFAULT_PRACTICE_OFFERS,
   save_lesson_conversations: false,
@@ -272,7 +283,8 @@ const formFromConfig = (c: SessionConfig): StudentForm => {
     grade: c.grade,
     grade_stage: c.grade_stage,
     sex: c.sex ?? '',
-    selected_subjects: c.subjects,
+    selected_subjects: withMandatory(c.subjects),
+    recitation_passage: c.recitation_passage ?? '',
     lesson_focus: c.lesson_focus ?? '',
     faith_emphasis: c.faith_emphasis ?? '',
     current_unit: c.current_unit ?? '',
@@ -382,6 +394,7 @@ export default function ParentSetup() {
     setStudents((prev) => prev.map((s, idx) => (idx === i ? { ...s, ...patch } : s)))
 
   const toggleSubject = (i: number, id: Subject) => {
+    if (MANDATORY_SUBJECTS.includes(id)) return
     const s = students[i]
     update(i, {
       selected_subjects: s.selected_subjects.includes(id)
@@ -423,7 +436,8 @@ export default function ParentSetup() {
       grade: s.grade.trim(),
       grade_stage: s.grade_stage,
       sex: s.sex || undefined,
-      subjects: s.selected_subjects,
+      subjects: withMandatory(s.selected_subjects),
+      recitation_passage: s.recitation_passage || null,
       lesson_focus: s.lesson_focus.trim() || undefined,
       faith_emphasis: s.faith_emphasis.trim() || undefined,
       current_unit: s.current_unit.trim() || undefined,
@@ -1012,11 +1026,15 @@ function StudentCard({
               comment in types/index.ts. */}
           <div className="grid grid-cols-1 gap-1.5">
             {availableSubjects.map((s) => {
-              const active = student.selected_subjects.includes(s.id)
+              const required = MANDATORY_SUBJECTS.includes(s.id)
+              const active = required || student.selected_subjects.includes(s.id)
               return (
                 <button
                   key={s.id}
                   onClick={() => onToggleSubject(s.id)}
+                  aria-pressed={active}
+                  aria-disabled={required || undefined}
+                  title={required ? t('parentSetup.subjectAlwaysIncluded') : undefined}
                   style={{ borderLeftColor: s.color, borderLeftWidth: '4px' }}
                   className={`flex items-center gap-2 rounded-xl border-2 pl-2 pr-3 py-2 text-left transition-all hover:scale-[1.02] active:scale-[0.98] min-w-0 ${
                     active ? 'border-navy-400 bg-navy-50 shadow-sm' : 'border-gray-200 bg-white opacity-50'
@@ -1027,10 +1045,17 @@ function StudentCard({
                     <span className="text-xs font-medium text-gray-800 truncate" title={s.label}>{s.label}</span>
                     <span className="text-xs text-gray-400 flex-shrink-0">{t('parentSetup.minutesShort', { count: s.durationMin })}</span>
                   </div>
+                  {required && <span className="text-[11px] text-sage-700 flex-shrink-0">{t('parentSetup.subjectAlwaysIncludedShort')}</span>}
                 </button>
               )
             })}
           </div>
+          {token && (
+            <RecitationPassagePicker
+              token={token} grade={student.grade} value={student.recitation_passage}
+              onChange={(id) => onUpdate({ recitation_passage: id })}
+            />
+          )}
         </div>
 
         {/* Voice / accessibility */}

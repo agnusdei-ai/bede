@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { ArrowLeft, Lock, BookOpen, AlertCircle } from 'lucide-react'
 import { useSessionStore } from '../store/sessionStore'
+import RecitationHistory from '../components/RecitationHistory'
 import WorkLedger from '../components/WorkLedger'
 import SavedConversations from '../components/SavedConversations'
 import EducatorAssessments from '../components/EducatorAssessments'
@@ -945,6 +946,7 @@ export default function Progress() {
             )}
             <SubjectCoverage coverage={coverage} loading={loading} studentName={activeStudent} />
             <WorkLedger ledger={workLedger} loading={loading} studentName={activeStudent} />
+            {token && activeStudent && <RecitationHistory token={token} studentName={activeStudent} />}
             {/* Only for a child whose parent turned on saving (or who still
                 has conversations saved from before it was turned off). */}
             <SavedConversations key={activeStudent} token={token} studentName={activeStudent} />

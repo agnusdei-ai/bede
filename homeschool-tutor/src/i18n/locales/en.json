@@ -443,7 +443,9 @@
     "practiceOffers_approved_only": "Only sets I approved",
     "practiceOffers_approved_onlyHelp": "Bede never chooses on its own. Practice made from a quiz you uploaded still needs your approval.",
     "practiceOffers_todays_subjects": "Today’s subjects too",
-    "practiceOffers_todays_subjectsHelp": "Bede may also offer a round from today’s subjects, using only its own word lists and number problems."
+    "practiceOffers_todays_subjectsHelp": "Bede may also offer a round from today’s subjects, using only its own word lists and number problems.",
+    "subjectAlwaysIncluded": "Always part of the plan: picture study, composer study and Shakespeare.",
+    "subjectAlwaysIncludedShort": "Always included"
   },
   "parentGreeting": {
     "title": "What should Bede call you? (optional)",
@@ -1854,6 +1856,39 @@
       }
     },
     "tellBackFirst": "Tell the fable you read back in your own words first. Then you can write your own."
+  },
+  "recitation": {
+    "open": "Practice reciting",
+    "title": "Shakespeare recitation",
+    "loading": "Opening your passage…",
+    "loadFailed": "Your passage couldn't be opened just now. Close this and try again.",
+    "source": "{{speaker}}, in {{play}}, Act {{act}}, Scene {{scene}}",
+    "watchIntro": "Read it slowly, out loud if you can. Who is speaking, and to whom?",
+    "hear": "Hear it",
+    "toTogether": "Say it together",
+    "togetherIntro": "Every other word is only its first letter now. Say it, then type or write what you said.",
+    "togetherLabel": "What you said",
+    "togetherResult": "You had {{recalled}} of the {{total}} words. Nothing is recorded in this step.",
+    "toYourTurn": "Now from memory",
+    "yourTurnIntro": "The words are hidden now. Say it from memory, then type it here.",
+    "yourTurnLabel": "From memory",
+    "yourTurnResult": "You remembered {{recalled}} of the {{total}} words.",
+    "missedShown": "The words you didn't say are marked, so you know which to look at next time.",
+    "notKept": "Your words are not kept. Only how many you remembered is saved for your parent.",
+    "check": "Check",
+    "checkFailed": "That couldn't be checked just now. Try again in a moment.",
+    "tryAgain": "Try again",
+    "done": "Done",
+    "pickerLabel": "Shakespeare passage to learn by heart",
+    "pickerHint": "Part of Art & Music. Bede teaches what it means first, then the child learns it a line at a time.",
+    "pickerDefault": "Bede's choice for this grade",
+    "pickerOption": "{{title}} ({{play}})",
+    "pickerChosen": "{{speaker}}, {{play}}, Act {{act}}, Scene {{scene}}: {{lines}} lines.",
+    "pickerFailed": "The passage list couldn't be loaded. The grade's usual passage will be used.",
+    "historyTitle": "Shakespeare recitation",
+    "historyEmpty": "No recitation from memory yet.",
+    "historyRow": "{{title}}: {{recalled}} of {{total}} words",
+    "historyNote": "Words said back from memory in Art & Music. A count of one attempt, not a grade."
   },
   "faithTraditionOptions": {
     "Catholic": "Catholic",

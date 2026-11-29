@@ -150,6 +150,12 @@ GUARDS = {
     ('GET', '/k2-practice/{student_name}/math/lesson'): 'require_real_user',
     # The public demo's Essay Studio: demo identity only, memory only (owner
     # direction 2026-11-29). Never a family token, never a family's data.
+    # English Drama recitation: the passage list is the parent's; a child
+    # reads and recites only their own learner's passage.
+    ('GET', '/recitation/passages'): 'require_parent',
+    ('GET', '/recitation/{student_name}/passage'): 'require_real_user',
+    ('POST', '/recitation/{student_name}/attempts'): 'require_family_data_write',
+    ('GET', '/recitation/{student_name}/history'): 'require_parent',
     ('GET', '/essay-studio/demo/status'): 'require_demo_practice_preview',
     ('GET', '/essay-studio/demo/drafts'): 'require_demo_practice_preview',
     ('POST', '/essay-studio/demo/drafts'): 'require_demo_practice_preview',

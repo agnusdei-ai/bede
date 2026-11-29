@@ -26,7 +26,7 @@ from core.middleware import (
     ExfiltrationGuard, InstanceIdHeaderMiddleware, LicenseGateMiddleware, RateLimitMiddleware,
     SecurityHeadersMiddleware,
 )
-from routers import admin, auth, catalog, consent, diagnostic, educator_passkeys, essay_studio, educators, feedback, inquiries, k2_practice, map_practice, mfa, narration, pilot_assessments, pilot_campuses, pilot_diagnostic, pilot_journey, pilot_owner, pilot_tutor, pilot_tutor_history, pod, practice, recovery, sandbox, transcripts, tutor, voice
+from routers import admin, auth, catalog, consent, diagnostic, educator_passkeys, essay_studio, educators, feedback, inquiries, k2_practice, map_practice, mfa, narration, pilot_assessments, pilot_campuses, pilot_diagnostic, pilot_journey, pilot_owner, pilot_tutor, pilot_tutor_history, pod, practice, recitation, recovery, sandbox, transcripts, tutor, voice
 
 logging.basicConfig(
     level=logging.INFO,
@@ -704,6 +704,7 @@ app.include_router(map_practice.router)
 app.include_router(k2_practice.router)
 app.include_router(essay_studio.demo_router)  # before `router`: /essay-studio/demo is not a student
 app.include_router(essay_studio.router)
+app.include_router(recitation.router)
 app.include_router(practice.status_router)
 app.include_router(practice.router)
 app.include_router(educators.router)

@@ -722,6 +722,73 @@ def test_scope_fence_the_only_contact_with_the_diagnostic_package_is_the_composi
             assert name not in src, (path, name)
 
 
+ESSAY_STUDIO_FILES = ("homeschool-api/routers/essay_studio.py", "homeschool-api/services/essay_studio.py")
+
+
+def _changed_since_main():
+    """Files this change touches relative to main, from git itself. None when
+    there is no git history or no main to compare with (a source tarball)."""
+    import pathlib
+    import subprocess
+
+    root = pathlib.Path(__file__).resolve().parents[2]
+
+    def git(*args):
+        return subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, check=True).stdout
+
+    try:
+        base = None
+        for ref in ("origin/main", "main"):
+            try:
+                base = git("merge-base", "HEAD", ref).strip()
+                break
+            except subprocess.CalledProcessError:
+                continue
+        if not base:
+            return None
+        # The working tree against the merge base: what this change would
+        # land (in CI the working tree is the commit under test).
+        return set(git("diff", "--name-only", base).split())
+    except (OSError, subprocess.CalledProcessError):
+        return None
+
+
+def _fence_violations(changed):
+    if not changed or not (changed & set(ESSAY_STUDIO_FILES)):
+        return []
+    return sorted(f for f in changed if f.startswith("homeschool-api/services/diagnostic/"))
+
+
+def test_scope_fence_a_change_to_essay_studio_touches_no_file_in_the_diagnostic_package():
+    """The import scan above cannot see an edit to the diagnostic package
+    itself (refinement R1: a source name had been added to activity.py).
+    This reads the real diff against main: a change that touches Essay
+    Studio and any file under services/diagnostic/ fails. A diagnostic
+    change belongs in its own, separately reviewed change. In CI the
+    history is always present (fetch-depth 0); only a checkout with no git
+    history may skip, and GitHub Actions never does."""
+    import os
+
+    changed = _changed_since_main()
+    if changed is None:
+        assert os.environ.get("GITHUB_ACTIONS") != "true", "CI must be able to read the diff against main"
+        pytest.skip("no git history to compare with main")
+    assert _fence_violations(changed) == []
+
+
+def test_the_fence_check_itself_catches_a_diagnostic_edit():
+    """The rule, on fixed inputs, so it is proven even when the real diff is clean."""
+    diag = "homeschool-api/services/diagnostic/activity.py"
+    assert _fence_violations({ESSAY_STUDIO_FILES[0], diag}) == [diag]
+    assert _fence_violations({ESSAY_STUDIO_FILES[1], "homeschool-api/core/database.py"}) == []
+    assert _fence_violations({diag}) == []  # a diagnostic-only change is not Essay Studio's to judge
+
+
+def test_no_activity_source_is_named_for_essay_studio():
+    from services.diagnostic.activity import ACTIVITY_SOURCES
+    assert "essay_studio" not in ACTIVITY_SOURCES
+
+
 def test_user_facing_copy_names_no_program_or_test_and_never_says_classical_alone():
     import pathlib
     root = pathlib.Path(__file__).resolve().parents[2]
@@ -879,7 +946,7 @@ async def test_ratings_are_words_everywhere_a_person_sees_them(db, model):
 
 def test_words_become_numbers_only_on_the_way_into_the_existing_update():
     assert es.rating_scores({"detail": "not_yet", "sequence": "developing", "completeness": "secure"}) == {
-        "detail": 2, "sequence": 3, "completeness": 4}
+        "detail": 2, "sequence": 3, "completeness": 4.5}
 
 
 def test_a_day_is_a_calendar_day_in_the_households_zone():
@@ -933,3 +1000,241 @@ def test_placement_never_leaves_a_secure_pair_at_the_top_of_the_ladder():
           + [_dec("rhetoric", "thesis", True, d) for d in ("2026-10-03", "2026-10-04")]
           + [_dec("rhetoric", "thesis", False, d) for d in ("2026-11-01", "2026-11-02")])
     assert es.placement("rhetoric", ds) == 6
+
+
+# ── Refinement pass (R2-R5, owner brief 2026-11-29) ──────────────────────────
+
+ALL_SECURE = {"parts": [{"part": "beginning", "quote": "It was not fair", "observation": "Opens with the point."}],
+              "ratings": {d: "secure" for d in ("completeness", "sequence", "detail", "language_quality", "synthesis")},
+              "secure": True, "support": "guided"}
+ARGUMENT_REPLY = {"parts": [{"part": "claim", "quote": "It was not fair", "observation": "States the claim."}],
+                  "ratings": {**{d: "secure" for d in ("completeness", "sequence", "detail", "language_quality",
+                                                         "synthesis")}, "position": "secure", "opposing_view": "secure"},
+                  "secure": True, "support": "guided"}
+NARRATIVE_TEXT = "It was not fair to anyone in the town, and everyone knew it by the end of the week."
+
+
+def _req():
+    from starlette.requests import Request
+    return Request({"type": "http", "client": ("127.0.0.1", 1), "headers": [(b"user-agent", b"pytest")]})
+
+
+async def _composition_levels(db, name):
+    """The REAL parent summary route, as Progress reads it."""
+    from routers.diagnostic import get_student_mastery_summary
+    summary = await get_student_mastery_summary(name, _req(), subject_area="composition", auth=PARENT, db=db)
+    return {d.skills[0].skill_id.split(".", 1)[1]: d.level for d in summary.domains}
+
+
+async def _essay_on(db, monkeypatch, day, name="Ada", **decide):
+    monkeypatch.setattr(routes, "datetime", _FrozenDatetime(day))
+    await _finish(db, name, "narrative", NARRATIVE_TEXT)
+    pid = (await _pending(db, name))[0]["id"]
+    return await _decide(db, pid, name, **({"action": "accept"} | decide))
+
+
+def test_secure_is_four_and_a_half_and_never_shows():
+    assert es.RATING_SCORE == {"not_yet": 2, "developing": 3, "secure": 4.5}
+
+
+def test_the_argument_blend_takes_a_decimal_score():
+    """R2: blend_argument used to skip anything not an int, so a Secure (4.5)
+    never moved the argument row."""
+    assert es.blend_argument({"position": 0.5}, {"position": 4.5}, 2)["position"] == 0.875
+    assert es.blend_argument({"position": 0.5}, {"position": True}, 2)["position"] == 0.5
+
+
+@pytest.mark.asyncio
+async def test_three_secure_essays_on_three_days_read_secure_after_the_second_and_third(db, model, monkeypatch):
+    """R2 integration, real update and real summary route. At the old Secure=4
+    the second essay left every domain at "developing" (0.625)."""
+    model.reply = {**ALL_SECURE, "ratings": {**ALL_SECURE["ratings"], "completeness": "not_yet",
+                                             "sequence": "developing"}}
+    for n, day in enumerate(("2026-11-01", "2026-11-02", "2026-11-03"), start=1):
+        out = await _essay_on(db, monkeypatch, day)
+        assert out["decision"]["counted"] is True
+        levels = await _composition_levels(db, "Ada")
+        if n >= 2:
+            assert levels == {"completeness": "gap", "sequence": "developing", "detail": "secure",
+                              "language_quality": "secure", "synthesis": "secure"}, (n, levels)
+
+
+@pytest.mark.asyncio
+async def test_secure_argument_ratings_move_the_argument_row(db, model, monkeypatch):
+    model.reply = ARGUMENT_REPLY
+    monkeypatch.setattr(routes, "datetime", _FrozenDatetime("2026-11-01"))
+    await _finish(db, "Ada", "refutation", "It was not fair to anyone.", opposing="Its makers said it kept order.")
+    out = await _decide(db, (await _pending(db, "Ada"))[0]["id"], "Ada", action="accept")
+    assert out["decision"]["applied"]["argument"] is True
+    argument, count = await _vector(db, "Ada", "argument")
+    assert count == 1 and argument["position"] == argument["opposing_view"] == 1.0 and argument["audience"] == 0.5
+
+
+@pytest.mark.asyncio
+async def test_no_rating_number_reaches_a_screen_an_export_or_a_log(db, model, monkeypatch, caplog):
+    import logging
+    caplog.set_level(logging.DEBUG)
+    model.reply = ALL_SECURE
+    out = await _essay_on(db, monkeypatch, "2026-11-01")
+    listed = await routes.list_proposals("Ada", auth=PARENT, db=db)
+    views = json.dumps([listed, out])
+    from services.student_export import export_student
+    exported = await export_student(db, "Ada")
+    essay_rows = json.dumps({k: exported["tables"][k] for k in ("essay_proposals", "essay_support_settings")})
+    words = set(es.RATING_SCORE)
+
+    def ratings_are_words(node):
+        if isinstance(node, dict):
+            for k, v in node.items():
+                if k == "ratings" and isinstance(v, dict):
+                    assert set(v.values()) <= words, v
+                ratings_are_words(v)
+        elif isinstance(node, list):
+            for v in node:
+                ratings_are_words(v)
+
+    for text in (views, essay_rows):
+        ratings_are_words(json.loads(text))
+    for text in (views, essay_rows, caplog.text):
+        assert "4.5" not in text
+
+
+# R3: every reader of mastery_profiles, with an "argument" row present.
+
+async def _seed_every_area(db, monkeypatch):
+    model_reply = ARGUMENT_REPLY
+    from services.diagnostic import process_evidence
+    await process_evidence(db, "Ada", "probe.cc.rote_count_20", "correct", 1.0, "K-2")
+    return model_reply
+
+
+@pytest.mark.asyncio
+async def test_an_argument_row_breaks_no_summary_reader(db, model, monkeypatch):
+    from routers.diagnostic import _SUMMARY_BUILDERS, get_student_mastery_summary
+    model.reply = await _seed_every_area(db, monkeypatch)
+    monkeypatch.setattr(routes, "datetime", _FrozenDatetime("2026-11-01"))
+    await _finish(db, "Ada", "refutation", "It was not fair to anyone.", opposing="Its makers said it kept order.")
+    await _decide(db, (await _pending(db, "Ada"))[0]["id"], "Ada", action="accept")
+    assert (await _vector(db, "Ada", "argument"))[1] == 1
+    for area in _SUMMARY_BUILDERS:
+        try:
+            summary = await get_student_mastery_summary("Ada", _req(), subject_area=area, auth=PARENT, db=db)
+        except HTTPException as exc:
+            assert exc.status_code == 404, area      # no data for that area, not an error
+            continue
+        assert summary.subject_area == area
+        assert not any(s.skill_id.startswith("argument") or s.skill_id in es.ARGUMENT_DOMAINS
+                       for d in summary.domains for s in d.skills), area
+    # "argument" has no summary builder: the route answers "nothing to show", as for any unknown area.
+    assert (await _code(get_student_mastery_summary("Ada", _req(), subject_area="argument", auth=PARENT, db=db)))[0] == 404
+
+
+@pytest.mark.asyncio
+async def test_an_argument_row_breaks_no_prompt_or_practice_reader(db, model, monkeypatch):
+    from routers.k2_practice import _saved_math_vector
+    model.reply = await _seed_every_area(db, monkeypatch)
+    monkeypatch.setattr(routes, "datetime", _FrozenDatetime("2026-11-01"))
+    await _finish(db, "Ada", "refutation", "It was not fair to anyone.", opposing="Its makers said it kept order.")
+    await _decide(db, (await _pending(db, "Ada"))[0]["id"], "Ada", action="accept")
+    ai_service._mastery_vector_cache.clear() if hasattr(ai_service, "_mastery_vector_cache") else None
+    vector, count = await ai_service._load_mastery_vector_readonly(db, "Ada")
+    assert count == 1 and not set(es.ARGUMENT_DOMAINS) & set(vector)
+    assert not set(es.ARGUMENT_DOMAINS) & set(await _saved_math_vector(db, "Ada") or {})
+    music, music_count = await ai_service._load_music_vector_readonly(db, "Ada")
+    assert music is None and music_count == 0
+
+
+@pytest.mark.asyncio
+async def test_an_argument_row_exports_and_deletes_with_the_student(db, model, monkeypatch):
+    from services.student_deletion import delete_all_student_data
+    from services.student_export import export_student
+    model.reply = ARGUMENT_REPLY
+    monkeypatch.setattr(routes, "datetime", _FrozenDatetime("2026-11-01"))
+    await _finish(db, "Ada", "refutation", "It was not fair to anyone.", opposing="Its makers said it kept order.")
+    await _decide(db, (await _pending(db, "Ada"))[0]["id"], "Ada", action="accept")
+    exported = await export_student(db, "Ada")
+    areas = {r["subject_area"]: r for r in exported["tables"]["mastery_profiles"]}
+    assert set(areas) == {"composition", "argument"}
+    assert set(areas["argument"]["profile_enc"]) == set(es.ARGUMENT_DOMAINS)   # decrypted, not an error marker
+    await delete_all_student_data(db, "Ada")
+    await db.commit()
+    assert (await db.execute(select(func.count()).select_from(MasteryProfile)
+                             .where(MasteryProfile.student_name == "Ada"))).scalar_one() == 0
+
+
+# R4: placement and support read only approved decisions, end to end.
+
+@pytest.mark.asyncio
+async def test_pending_and_rejected_readings_never_move_placement_or_support(db, model, monkeypatch):
+    model.reply = {**GOOD, "secure": True, "support": "independent"}
+    before = await routes.get_support("Gil", auth=PARENT, db=db)
+    for day in ("2026-11-01", "2026-11-02", "2026-11-03"):
+        monkeypatch.setattr(routes, "datetime", _FrozenDatetime(day))
+        await _finish(db)
+    pending = await _pending(db)
+    assert len(pending) == 3
+    await _decide(db, pending[0]["id"], action="reject")
+    after = await routes.get_support("Gil", auth=PARENT, db=db)
+    for key in ("rung", "inferred_rung", "support", "inferred_support"):
+        assert after[key] == before[key], key
+    assert (await _vector(db, "Gil", "composition"))[0] is None
+
+
+# R5: the whole path, real update, no stub of anything but the model's reply.
+
+@pytest.mark.asyncio
+async def test_end_to_end_finish_edit_accept_reject_same_day_and_double_click(db, model, monkeypatch):
+    model.reply = ALL_SECURE
+    monkeypatch.setattr(routes, "datetime", _FrozenDatetime("2026-11-01"))
+    await _finish(db, "Ada", "narrative", NARRATIVE_TEXT)
+    [p] = await _pending(db, "Ada")
+    assert p["proposal"]["ratings"]["detail"] == "secure"
+    # The parent changes one rating, and accepts. Clicked twice at once.
+    outs = await asyncio.gather(*(_decide(db, p["id"], "Ada", action="edit", ratings={"detail": "not_yet"})
+                                  for _ in range(2)), return_exceptions=True)
+    done = [o for o in outs if isinstance(o, dict)]
+    refused = [o for o in outs if isinstance(o, HTTPException)]
+    assert len(done) == 1 and len(refused) == 1 and refused[0].status_code == 409
+    assert done[0]["decision"]["edits"] == {"ratings.detail": {"proposed": "secure", "chosen": "not_yet"}}
+    levels = await _composition_levels(db, "Ada")
+    assert levels["detail"] == "gap" and levels["sequence"] == "secure"       # the EDITED value, not Bede's
+    _, count = await _vector(db, "Ada", "composition")
+    assert count == 1
+    # A rejection changes nothing.
+    await _finish(db, "Ada", "narrative", NARRATIVE_TEXT)
+    [q] = await _pending(db, "Ada")
+    before = await _vector(db, "Ada", "composition")
+    await _decide(db, q["id"], "Ada", action="reject")
+    assert await _vector(db, "Ada", "composition") == before
+    # A second accepted essay the same household day does not count.
+    await _finish(db, "Ada", "narrative", NARRATIVE_TEXT)
+    [r] = await _pending(db, "Ada")
+    second = await _decide(db, r["id"], "Ada", action="accept")
+    assert second["decision"]["counted"] is False and await _vector(db, "Ada", "composition") == before
+
+
+@pytest.mark.asyncio
+async def test_local_only_mode_never_reaches_a_cloud_client_for_a_reading(db, monkeypatch):
+    """The reading on finishing goes through the routed client. Pinned to
+    local with a cloud key configured, a failing local model never falls back."""
+    from services.adapters import router as adapter_router
+    monkeypatch.setattr(settings, "bede_force_adapter", "local")
+    monkeypatch.setattr(settings, "local_llm_base_url", "http://127.0.0.1:9/v1")
+    monkeypatch.setattr(settings, "openai_api_key", "sk-sample")
+    monkeypatch.setattr(settings, "anthropic_api_key", "sk-ant-sample")
+    calls = []
+
+    def build(name, _settings):
+        async def create(**_kw):
+            calls.append(name)
+            raise ConnectionError("local model is down")
+        return SimpleNamespace(messages=SimpleNamespace(create=create))
+
+    monkeypatch.setattr(adapter_router, "_build", build)
+    monkeypatch.setattr(ai_service, "_client", adapter_router.resolve_with_failover(settings))
+    await _finish(db, "Ada", "narrative", NARRATIVE_TEXT)
+    assert await _pending(db, "Ada") == []          # no reading, never a cloud one
+    d = (await routes.list_drafts("Ada", auth=PARENT, db=db))["drafts"][0] if hasattr(routes, "list_drafts") else None
+    if d:
+        assert (await _code(routes.request_proposal("Ada", d["id"], auth=PARENT, db=db)))[0] in (502, 503)
+    assert calls and set(calls) == {"local"}

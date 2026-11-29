@@ -401,6 +401,16 @@ stored **pending** (`essay_proposals`, encrypted under the student's key).
   sequence, detail and language quality only, so synthesis is untouched.
   Nothing is routed through `assess_narration` or its automatic save, and no
   essay text reaches the mastery record or the evidence log.
+- **The composition record is not a record of approvals.** The same
+  `subject_area = "composition"` row is also updated automatically by every
+  narration assessment in ordinary lessons (`assess_narration`, unchanged by
+  Essay Studio), so its values mix approved essays with narration Bede scored
+  on its own. What a parent approved is Essay Studio's own history: each
+  decided reading keeps its day, the final words per domain, every edit
+  (proposed and chosen) and whether it counted, and the parent's card shows it
+  as the **Decided** list. Placement and support read only that history
+  (approved and edited decisions), never the composition vector
+  (`test_pending_and_rejected_readings_never_move_placement_or_support`).
 - **Argument domains** (position, opposing view, audience) are not composition
   domains, so they go to a separate `MasteryProfile` row, `subject_area =
   "argument"`, with the same simple blend, written by Essay Studio's own code.
@@ -477,9 +487,16 @@ makes the parent the one who decides, not a guarantee that they checked.
   educator sources.
 - **Ratings are words everywhere a person sees them** (decision 21): the
   reading, the decision, the edit record, the export and the screen hold "not
-  yet", "developing" or "secure". A word becomes a number (2, 3, 4 on the
-  existing 1-5 scale) only on the way into the existing composition update,
-  and that number is never stored or shown. The mapping is a product default.
+  yet", "developing" or "secure". A word becomes a number (Not yet 2, Developing 3,
+  Secure 4.5 on the existing 1-5 scale; owner refinement R2, 2026-11-29) only on
+  the way into the existing composition update, and that number is never
+  stored or shown. Secure is 4.5 rather than 4 because the update normalises a
+  score as (score-1)/4: 4 is 0.75, below the 0.80 "secure" cutoff, so a run of
+  approved Secure pieces settled at "developing". At 4.5 (0.875) the second and
+  third of three Secure essays on different days read "secure", Developing
+  lands as developing and Not yet as a gap
+  (`test_three_secure_essays_on_three_days_read_secure_after_the_second_and_third`).
+  The argument blend takes the same decimal score.
 - **Days follow the household.** "Two different days" and "one essay a day"
   are calendar days in the approver's own time zone, which their browser sends
   with each decision (no household time zone is stored anywhere in Bede; the

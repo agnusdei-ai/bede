@@ -3090,3 +3090,16 @@ following; three items await a ruling and are marked.
   Adler's Paideia; the Classic Learning Test as context only) is in
   docs/ESSAY_STUDIO.md with its departures, and awaits a classical educator's
   review.
+
+**Amended (2026-11-29, refinement pass).** The owner's refinement brief:
+Secure maps to 4.5 (Not yet 2, Developing 3) because at 4 a run of approved
+Secure pieces settled below the 0.80 "secure" cutoff; the argument blend takes
+decimal scores. The diagnostic package is unchanged by Essay Studio (a
+`services/diagnostic/activity.py` source name added in phase 2 was reverted,
+and a test reads the git diff against main and fails if an Essay Studio change
+also touches `services/diagnostic/`). The composition vector is not a record of
+what a parent approved, since narration updates it too; the parent's record is
+Essay Studio's own Decided list (day, words, edits, whether it counted). Still
+open for the owner: the two-step Delete token (it changes one existing test's
+call), a per-student saved time zone, and the text of the invitation prompt and
+the grades 3-5 coaching opening.

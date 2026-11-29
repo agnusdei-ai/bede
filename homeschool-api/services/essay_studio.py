@@ -413,7 +413,11 @@ RATING_WORDS = ("not_yet", "developing", "secure")
 #: The only place a rating becomes a number: the existing composition update
 #: takes 1-5 (observed = (r - 1) / 4). "Secure" means the stage's expectation
 #: is met. Product default, owner ruling pending.
-RATING_SCORE = {"not_yet": 2, "developing": 3, "secure": 4}
+#: Owner refinement R2 (2026-11-29). "Secure" is 4.5, not 4. The existing
+#: update normalises a 1-5 score as (score-1)/4, so 4 is 0.75, below the 0.80
+#: "secure" cutoff: a run of approved "Secure" pieces settled there and read as
+#: "developing". 4.5 is 0.875.
+RATING_SCORE = {"not_yet": 2, "developing": 3, "secure": 4.5}
 
 
 def rating_scores(ratings: dict) -> dict:
@@ -530,12 +534,13 @@ def argument_weight(evidence_count: int, threshold: int = ARGUMENT_CALIBRATION_T
 
 
 def blend_argument(vector: dict, ratings: dict, evidence_count: int) -> dict:
-    """`ratings` are the 1-5 numbers from `rating_scores`."""
+    """`ratings` are the 1-5 numbers (whole or decimal) from `rating_scores`."""
     out = dict(vector)
     w = argument_weight(evidence_count)
     for d in ARGUMENT_DOMAINS:
         raw = ratings.get(d)
-        if not isinstance(raw, int) or isinstance(raw, bool):
+        # Whole or decimal scores (Secure is 4.5); a bool is never a score.
+        if not isinstance(raw, (int, float)) or isinstance(raw, bool):
             continue
         observed = max(0.0, min(1.0, (raw - 1) / 4))
         prior = out.get(d, 0.5)

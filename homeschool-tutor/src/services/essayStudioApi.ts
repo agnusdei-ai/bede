@@ -286,6 +286,14 @@ export interface EssayProposal {
     status: string
     by_role: string
     decided_at: string
+    /** The household calendar day it was decided on (the approver's zone). */
+    day?: string
+    /** What the parent approved, in words. Absent for a rejection. */
+    final?: null | {
+      ratings: Record<string, EssayRatingWord>
+      secure: boolean
+      support: EssaySupportLevel | null
+    }
     edits: Record<string, { proposed: unknown; chosen: unknown }>
     counted: boolean
     applied: { composition: boolean; argument: boolean }

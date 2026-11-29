@@ -117,15 +117,9 @@ export default function EssayStudioApproval({ token, studentName, drafts }: {
             <summary className="min-h-[44px] cursor-pointer py-2 text-sm font-medium text-navy-700">
               {t('essayStudio.approval.decidedHeading', { count: decided.length })}
             </summary>
-            <ul className="space-y-1 text-sm text-gray-700" data-testid="essay-decided">
-              {decided.map((p) => (
-                <li key={p.id}>
-                  {p.title || p.exercise_label} · {t(`essayStudio.approval.status.${p.status}`)}
-                  {p.decision?.decided_at ? ` · ${date(p.decision.decided_at)}` : ''}
-                  {p.decision && Object.keys(p.decision.edits ?? {}).length > 0
-                    ? ` · ${t('essayStudio.approval.editedCount', { count: Object.keys(p.decision.edits).length })}` : ''}
-                </li>
-              ))}
+            <p className="text-xs text-gray-600">{t('essayStudio.approval.recordIntro')}</p>
+            <ul className="mt-2 space-y-3 text-sm text-gray-700" data-testid="essay-decided">
+              {decided.map((p) => <DecidedEntry key={p.id} proposal={p} date={date} />)}
             </ul>
           </details>
         )}
@@ -260,6 +254,56 @@ function ProposalCard({ proposal, token, studentName, onDone, onError }: {
           {t('essayStudio.approval.reject')}
         </button>
       </div>
+    </li>
+  )
+}
+
+
+/** One decided reading, as the record of what the parent approved: the date,
+ * the final ratings in words, each change from Bede's proposal, and whether
+ * it counted for that day. Words only; no number is ever shown. */
+function DecidedEntry({ proposal: p, date }: { proposal: EssayProposal; date: (iso: string) => string }) {
+  const { t } = useTranslation()
+  const d = p.decision
+  const word = (v: unknown) => {
+    if (typeof v === 'boolean') return v ? t('essayStudio.approval.yes') : t('essayStudio.approval.no')
+    if (v === 'not_yet' || v === 'developing' || v === 'secure') return t(`essayStudio.approval.rating.${v}`)
+    if (v === 'modeled' || v === 'guided' || v === 'independent') return t(`essayStudio.approval.level.${v}`)
+    return t('essayStudio.approval.notSet')
+  }
+  const field = (key: string) => key.startsWith('ratings.')
+    ? t(`essayStudio.approval.domain.${key.slice(8)}`, { defaultValue: key.slice(8) })
+    : key === 'secure' ? t('essayStudio.approval.secureLabel') : t('essayStudio.approval.levelLabel')
+  const edits = Object.entries(d?.edits ?? {})
+  return (
+    <li className="rounded-lg border border-gray-200 p-3" data-testid="essay-decided-entry">
+      <p className="font-medium text-navy-800">
+        {p.title || p.exercise_label} · {t(`essayStudio.approval.status.${p.status}`)}
+        {d?.decided_at ? ` · ${date(d.decided_at)}` : ''}
+      </p>
+      {d?.final && (
+        <ul className="mt-1 space-y-0.5">
+          {Object.entries(d.final.ratings).map(([k, v]) => (
+            <li key={k}>{t(`essayStudio.approval.domain.${k}`, { defaultValue: k })}: {word(v)}</li>
+          ))}
+          {d.final.secure && <li>{t('essayStudio.approval.secureLabel')}</li>}
+        </ul>
+      )}
+      {edits.length > 0 && (
+        <div className="mt-1">
+          <p className="text-xs font-semibold text-gray-600">{t('essayStudio.approval.yourChanges')}</p>
+          <ul className="space-y-0.5">
+            {edits.map(([k, e]) => (
+              <li key={k}>{t('essayStudio.approval.changeLine', { field: field(k), from: word(e.proposed), to: word(e.chosen) })}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {d && p.status !== 'rejected' && (
+        <p className="mt-1 text-xs text-gray-600">
+          {d.counted ? t('essayStudio.approval.counted') : t('essayStudio.approval.notCounted')}
+        </p>
+      )}
     </li>
   )
 }

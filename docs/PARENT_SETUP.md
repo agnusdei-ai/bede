@@ -1329,6 +1329,13 @@ it.** You can change any part first, or reject it, and a reading that waits is
 never approved for you. Your child never sees any of it.
 
 - Only one accepted piece a day counts toward their writing record.
+- **Your record of what you approved is the "Decided" list in Essay Studio**,
+  not the writing record on the Progress page. That record is also updated on
+  its own by every narration Bede hears in ordinary lessons, so it shows your
+  child's writing overall rather than only what you approved here. The Decided
+  list shows, for each piece, the day you decided, the words you approved for
+  each part of writing, each change you made to Bede's suggestion, and whether
+  it counted as that day's piece.
 - A kind of writing counts as done well once you have accepted it as done well
   on two different days. Then Essay Studio moves on to the next kind
   (for grades 3 to 5: fable, then story, then description).

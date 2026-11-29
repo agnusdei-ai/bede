@@ -139,3 +139,43 @@ describe('archive and delete', () => {
     await waitFor(() => expect(fetchMock.mock.calls.some(([, i]) => i?.method === 'DELETE')).toBe(true))
   })
 })
+
+describe('the record of what the parent approved (refinement R4)', () => {
+  const decided = {
+    ...proposal, id: 'p2', status: 'edited',
+    decision: {
+      status: 'edited', by_role: 'parent', decided_at: '2026-11-28T15:00:00Z', day: '2026-11-28',
+      final: { ratings: { completeness: 'secure', detail: 'not_yet' }, secure: true, support: 'guided' },
+      edits: { 'ratings.detail': { proposed: 'developing', chosen: 'not_yet' } },
+      counted: true, applied: { composition: true, argument: false },
+    },
+  }
+
+  it('shows the date, the final words, each change, and whether it counted', async () => {
+    proposals = [decided]
+    render(<EssayStudioParentCard token="tok" studentName="Gil" />)
+    const entry = await screen.findByTestId('essay-decided-entry')
+    const text = entry.textContent ?? ''
+    const a = en.essayStudio.approval
+    expect(text).toContain(`${a.domain.detail}: ${a.rating.not_yet}`)
+    expect(text).toContain(`${a.domain.completeness}: ${a.rating.secure}`)
+    expect(text).toContain(`${a.domain.detail}: Bede suggested ${a.rating.developing}, you chose ${a.rating.not_yet}`)
+    expect(text).toContain(a.counted)
+    expect(text).toContain(new Date(decided.decision.decided_at).toLocaleDateString('en'))
+    expect(screen.getByText(a.recordIntro)).toBeTruthy()
+  })
+
+  it('never shows a number for a rating', async () => {
+    proposals = [decided]
+    render(<EssayStudioParentCard token="tok" studentName="Gil" />)
+    const entry = await screen.findByTestId('essay-decided-entry')
+    const withoutDate = (entry.textContent ?? '').replace(new Date(decided.decision.decided_at).toLocaleDateString('en'), '')
+    expect(withoutDate).not.toMatch(/\d/)
+  })
+
+  it('says when an essay did not count for the day', async () => {
+    proposals = [{ ...decided, decision: { ...decided.decision, counted: false, edits: {} } }]
+    render(<EssayStudioParentCard token="tok" studentName="Gil" />)
+    expect((await screen.findByTestId('essay-decided-entry')).textContent).toContain(en.essayStudio.approval.notCounted)
+  })
+})

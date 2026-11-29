@@ -260,6 +260,19 @@ class Subject(str, Enum):
     movement_health = "movement_health" # Adapted movement and health literacy
 
 
+# The subjects with a tracked mastery outcome: the five the learning
+# guarantee names and the site's curriculum lists as "Tracked toward a
+# mastery outcome". Only these are ever offered as mastery "in progress" to
+# pick up again (owner direction 2026-11-29: Morning Time does not
+# constitute mastery, and neither do the faith subjects, which are never
+# scored). Mirrored in demo/src/api.ts and checked by
+# tests/test_site_subject_facts.py and tests/test_demo_parent_setup.py.
+MASTERY_SUBJECTS = frozenset({
+    Subject.mathematics, Subject.language_arts, Subject.living_books,
+    Subject.science, Subject.nature_study,
+})
+
+
 SUBJECT_DURATIONS = {
     Subject.morning_time: 20,
     Subject.living_books: 25,

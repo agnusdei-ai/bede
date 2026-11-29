@@ -655,7 +655,7 @@ async function essayChild(br, who, name, grade, ctxOpts) {
       await studio.getByRole('button', { name: "I'm ready to check it" }).click();
       await studio.getByLabel('What did you notice?').fill('I put the dog part in the middle.');
       await studio.getByRole('button', { name: 'My essay is done' }).click();
-      await studio.getByText('You finished this essay. You can still read it here.').waitFor({ timeout: 60000 });
+      await studio.getByText('You finished this essay. You can still read it here.').first().waitFor({ timeout: 60000 });
     });
     check(who, 'essay_finished', true);
     const seen = await apiCall(c, `/essay-studio/${encodeURIComponent(name)}/proposals`);
@@ -668,6 +668,8 @@ async function essayParent(br, who, name, ctxOpts) {
   const ctx = await br.newContext(ctxOpts); const p = await ctx.newPage(); p.on('dialog', d => d.accept());
   try {
     await step(who, 'essay_parent_sign_in', () => parentLogin(p));
+    // Setup loads the household's students, as the Practice Coach journey does.
+    await p.goto(F.ui + '/setup'); await p.getByText(name).first().waitFor({ timeout: 30000 });
     await p.goto(F.ui + '/progress?student=' + encodeURIComponent(name));
     const card = p.getByTestId('essay-proposal');
     const pending = await card.waitFor({ timeout: 90000 }).then(() => true).catch(() => false);

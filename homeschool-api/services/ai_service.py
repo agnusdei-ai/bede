@@ -40,6 +40,16 @@ from services.diagnostic.music import (
     DOMAIN_CHECKIN_HINTS as _MUSIC_DOMAIN_HINTS,
     DOMAIN_LABELS as _MUSIC_DOMAIN_LABELS,
 )
+from services.diagnostic.science import (
+    DOMAINS as _SCIENCE_DOMAINS,
+    DOMAIN_CHECKIN_HINTS as _SCIENCE_DOMAIN_HINTS,
+    DOMAIN_LABELS as _SCIENCE_DOMAIN_LABELS,
+)
+from services.diagnostic.nature_study import (
+    DOMAINS as _NATURE_DOMAINS,
+    DOMAIN_CHECKIN_HINTS as _NATURE_DOMAIN_HINTS,
+    DOMAIN_LABELS as _NATURE_DOMAIN_LABELS,
+)
 from models.schemas import (
     SessionConfig,
     Subject,
@@ -869,6 +879,77 @@ TUTOR_TOOLS = [
                     "enum": ["correct", "partial", "incorrect", "hint_dependent"],
                     "description": (
                         "How it went: correct=knew it unaided, partial=some grasp, "
+                        "incorrect=didn't have it, hint_dependent=only after you helped"
+                    ),
+                },
+                **_WORK_SCORE_TOOL_FIELDS,
+            },
+            "required": ["domain", "outcome"],
+        },
+    },
+    {
+        "name": "record_science_evidence",
+        "description": (
+            "SILENTLY record what a Science lesson showed about what this child KNOWS or CAN DO "
+            "in science: observing before explaining, measuring, running a fair test, backing a "
+            "claim with evidence, or what they know about living things, the earth and sky, or "
+            "matter and forces. Call this at most once per session, only when the child's own "
+            "answers or narration genuinely showed you something in ordinary conversation, and "
+            "never after inventing an experiment or a quiz to produce it. "
+            "Record only knowledge and skill. NEVER record, score, or infer the child's wonder, "
+            "curiosity, delight, enjoyment, or love of science, how well they draw, or anything "
+            "about their faith or how they think about God's creation. There is deliberately no "
+            "field here to put any of that in. The child never sees this."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "domain": {
+                    "type": "string",
+                    "enum": list(_SCIENCE_DOMAINS),
+                    "description": "Which kind of science knowledge or skill this observation is evidence about",
+                },
+                "outcome": {
+                    "type": "string",
+                    "enum": ["correct", "partial", "incorrect", "hint_dependent"],
+                    "description": (
+                        "How it went: correct=knew or did it unaided, partial=some grasp, "
+                        "incorrect=didn't have it, hint_dependent=only after you helped"
+                    ),
+                },
+                **_WORK_SCORE_TOOL_FIELDS,
+            },
+            "required": ["domain", "outcome"],
+        },
+    },
+    {
+        "name": "record_nature_study_evidence",
+        "description": (
+            "SILENTLY record what a Nature Study lesson showed about what this child KNOWS or CAN "
+            "DO as a young naturalist: looking closely, naming living things, keeping a dated and "
+            "labeled record, comparing and sorting, noticing seasons and life cycles, or how "
+            "living things depend on their place. Call this at most once per session, only when "
+            "the child's own observation or narration genuinely showed you something, and never "
+            "after inventing an outing or an activity to produce it. "
+            "Record only knowledge and skill. NEVER record, score, or infer the child's wonder, "
+            "delight, enjoyment, curiosity, or love of nature, the beauty or skill of a drawing "
+            "(the nature notebook is never corrected), or anything about their faith or how they "
+            "think about God's creation. There is deliberately no field here to put any of that "
+            "in. The child never sees this."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "domain": {
+                    "type": "string",
+                    "enum": list(_NATURE_DOMAINS),
+                    "description": "Which kind of naturalist knowledge or skill this observation is evidence about",
+                },
+                "outcome": {
+                    "type": "string",
+                    "enum": ["correct", "partial", "incorrect", "hint_dependent"],
+                    "description": (
+                        "How it went: correct=knew or did it unaided, partial=some grasp, "
                         "incorrect=didn't have it, hint_dependent=only after you helped"
                     ),
                 },
@@ -3204,6 +3285,13 @@ _LANGUAGE_CHECKIN_SUBJECTS = (Subject.history, Subject.saints, Subject.art_music
 # already carries.
 _MUSIC_CHECKIN_SUBJECTS = (Subject.art_music,)
 
+# Science and Nature Study evidence is gated to its own subject, ungated by
+# GradeStage: every grade observes and reasons, and what changes with age is
+# the depth of the question. The K-8 instrument still declines grades 9-12
+# through DEMO_UPPER_GRADES at the recorder, as music's does.
+_SCIENCE_CHECKIN_SUBJECTS = (Subject.science,)
+_NATURE_CHECKIN_SUBJECTS = (Subject.nature_study,)
+
 # Subjects that carry their own weekly, stage-filtered catalog block, each
 # mapped to the function that renders it. All three share the signature
 # (grade, grade_stage, week_salt, today) -> str and the same VERBATIM
@@ -3779,6 +3867,8 @@ async def _build_subject_prompt(
     literacy_note = _literacy_checkin_note(config, subject)
     language_note = _language_checkin_note(config, subject)
     music_note = _music_checkin_note(config, subject)
+    science_note = _science_checkin_note(config, subject)
+    nature_study_note = _nature_study_checkin_note(config, subject)
     music_so_far_note = _music_calibration_note(subject, music_vector, music_evidence_count)
     guadalupe_note = _guadalupe_note(subject, locale)
     faith_tradition_note = _faith_tradition_note(config, subject)
@@ -3791,7 +3881,7 @@ async def _build_subject_prompt(
     time_note = _time_remaining_note(time_remaining_seconds)
 
     return f"""CURRENT SUBJECT: {subject_label(subject, locale)}
-{_SUBJECT_CONTEXT[subject]}{faith_note}{lesson_note}{unit_note}{resume_note}{bookmark_note}{catalog_note}{fable_note}{visual_aids_note}{composer_note}{poetry_note}{prayer_recitation_note}{subject_catalog_note}{term_note}{session_position_note}{time_of_day_note}{transition_note}{processing_style_note}{composition_note}{phonics_note}{map_practice_note}{practice_note}{essay_studio_note}{literacy_note}{language_note}{music_so_far_note}{music_note}{work_scoring_note}{diagnostic_note}{guadalupe_note}{faith_tradition_note}{bible_translation_note}{companion_note}{pacing_note}{time_note}{adaptive_instruction_note}"""
+{_SUBJECT_CONTEXT[subject]}{faith_note}{lesson_note}{unit_note}{resume_note}{bookmark_note}{catalog_note}{fable_note}{visual_aids_note}{composer_note}{poetry_note}{prayer_recitation_note}{subject_catalog_note}{term_note}{session_position_note}{time_of_day_note}{transition_note}{processing_style_note}{composition_note}{phonics_note}{map_practice_note}{practice_note}{essay_studio_note}{literacy_note}{language_note}{music_so_far_note}{music_note}{science_note}{nature_study_note}{work_scoring_note}{diagnostic_note}{guadalupe_note}{faith_tradition_note}{bible_translation_note}{companion_note}{pacing_note}{time_note}{adaptive_instruction_note}"""
 
 
 def _processing_style_note(processing_style: Optional[str]) -> str:
@@ -4604,6 +4694,10 @@ def _work_label(subject_area: str, skill_id: str) -> str:
         return _EXPOSURE_LANGUAGE_LABELS.get(skill_id, skill_id)
     if subject_area == "music_knowledge":
         return _MUSIC_DOMAIN_LABELS.get(skill_id, skill_id)
+    if subject_area == "science":
+        return _SCIENCE_DOMAIN_LABELS.get(skill_id, skill_id)
+    if subject_area == "nature_study":
+        return _NATURE_DOMAIN_LABELS.get(skill_id, skill_id)
     if subject_area == "map_skills":
         from services.map_practice import SKILL_LABELS
         return SKILL_LABELS.get(skill_id, skill_id)
@@ -4869,6 +4963,73 @@ You may and should still delight in it with them; you simply never write it down
 </music_checkin>"""
 
 
+# The two notes below share one paragraph on what is never recorded and how
+# evidence is gathered, so the refusals cannot drift between them.
+_OBSERVATIONAL_EVIDENCE_RULES = """Record only what the child actually showed in the ordinary course of the lesson: their own
+answers, telling back, and what they noticed. Do NOT invent an experiment, an outing, or a quiz to
+produce evidence, do not announce that you are noting anything, and never record more than one
+domain in a session. Any hands-on idea still follows your physical-safety rules exactly as it
+would without this note.
+
+Never record anything about the child's wonder, curiosity, delight, or love of the subject, how
+good a drawing looks, or anything about their faith or how they think about God's creation. There
+is deliberately no field for any of that: those belong to the child and are not things to be
+scored. You may and should still wonder and delight with them; you simply never write it down."""
+
+
+def _science_checkin_note(config: SessionConfig, subject: Subject) -> str:
+    """
+    Science: a nudge to record what the lesson showed about what the child
+    KNOWS or CAN DO, and a hard refusal to record wonder, curiosity, drawing
+    quality or faith. See services/diagnostic/science.py.
+
+    Observational, never probing, and at most once per session, the same
+    prompt-only limit the music check-in carries, since
+    `record_science_evidence` is fully silent. It also says plainly that no
+    experiment is ever invented to produce evidence, so this note can never
+    become a reason to suggest a hands-on activity
+    `_physical_safety_guardrails()` would not already allow.
+    """
+    if subject not in _SCIENCE_CHECKIN_SUBJECTS:
+        return ""
+    domain_lines = "\n".join(
+        f"  - {domain} ({_SCIENCE_DOMAIN_LABELS[domain]}): {_SCIENCE_DOMAIN_HINTS[domain]}"
+        for domain in _SCIENCE_DOMAINS
+    )
+    return f"""
+
+<science_checkin>
+If this lesson genuinely showed you something about what this child KNOWS or CAN DO in science,
+call `record_science_evidence` once with that domain id and an honest outcome:
+{domain_lines}
+{_OBSERVATIONAL_EVIDENCE_RULES}
+</science_checkin>"""
+
+
+def _nature_study_checkin_note(config: SessionConfig, subject: Subject) -> str:
+    """
+    Nature Study: the same shape as _science_checkin_note, for what the child
+    knows and can do as a young naturalist. `recording_observations` is about
+    the record kept, never the drawing, which the subject's own context
+    already tells Bede never to correct. See
+    services/diagnostic/nature_study.py.
+    """
+    if subject not in _NATURE_CHECKIN_SUBJECTS:
+        return ""
+    domain_lines = "\n".join(
+        f"  - {domain} ({_NATURE_DOMAIN_LABELS[domain]}): {_NATURE_DOMAIN_HINTS[domain]}"
+        for domain in _NATURE_DOMAINS
+    )
+    return f"""
+
+<nature_study_checkin>
+If this lesson genuinely showed you something about what this child KNOWS or CAN DO as a young
+naturalist, call `record_nature_study_evidence` once with that domain id and an honest outcome:
+{domain_lines}
+{_OBSERVATIONAL_EVIDENCE_RULES}
+</nature_study_checkin>"""
+
+
 def _literacy_checkin_note(config: SessionConfig, subject: Subject) -> str:
     """
     Grades 3-8, Language Arts and Living Books: a nudge to notice what the
@@ -4998,6 +5159,79 @@ async def _record_music_evidence(
     except Exception as exc:
         log.warning("Music-evidence record failed for %s: %s", learner_ref(config.student_name), exc_text(exc, config.student_name))
         return False
+
+
+async def _record_observational_evidence(
+    db: Optional["AsyncSession"],
+    demo_code: Optional[str],
+    config: SessionConfig,
+    subject: Subject,
+    tool_input: dict,
+    *,
+    allowed_subjects: tuple,
+    subject_area: str,
+    input_model,
+    process,
+    label: str,
+) -> bool:
+    """Shared body of _record_science_evidence and
+    _record_nature_study_evidence: music's gate, validation and
+    demo/production split, parameterized by engine. Mastery only with a
+    database (the estimate needs history a demo cannot produce); the work
+    ledger either way (an event is as true on day one as on day two hundred)."""
+    if db is None and demo_code is None:
+        return False
+    if subject not in allowed_subjects or config.grade.strip() in DEMO_UPPER_GRADES:
+        return False
+    try:
+        ev = input_model(**tool_input)  # validate/clamp
+        if db is not None:
+            await process(db, config.student_name, ev.domain, ev.outcome)
+            await _record_work_done(db, config.student_name, subject_area, ev.domain, ev.outcome, ev)
+        else:
+            await _record_work_done_demo(demo_code, subject_area, ev.domain, ev.outcome, ev)
+        return True
+    except Exception as exc:
+        log.warning("%s-evidence record failed for %s: %s", label, learner_ref(config.student_name), exc_text(exc, config.student_name))
+        return False
+
+
+async def _record_science_evidence(
+    db: Optional["AsyncSession"],
+    demo_code: Optional[str],
+    config: SessionConfig,
+    subject: Subject,
+    tool_input: dict,
+) -> bool:
+    """Silently record science evidence, see services/diagnostic/science.py.
+    Gated at the code level to Science, matching where the prompt guidance
+    is gated, as a second defensive backstop."""
+    from models.schemas import RecordScienceEvidenceInput
+    from services.diagnostic.science import process_evidence as _process_science
+    return await _record_observational_evidence(
+        db, demo_code, config, subject, tool_input,
+        allowed_subjects=_SCIENCE_CHECKIN_SUBJECTS, subject_area="science",
+        input_model=RecordScienceEvidenceInput, process=_process_science, label="Science",
+    )
+
+
+async def _record_nature_study_evidence(
+    db: Optional["AsyncSession"],
+    demo_code: Optional[str],
+    config: SessionConfig,
+    subject: Subject,
+    tool_input: dict,
+) -> bool:
+    """Silently record nature-study evidence, see
+    services/diagnostic/nature_study.py. Gated at the code level to Nature
+    Study, matching where the prompt guidance is gated."""
+    from models.schemas import RecordNatureStudyEvidenceInput
+    from services.diagnostic.nature_study import process_evidence as _process_nature
+    return await _record_observational_evidence(
+        db, demo_code, config, subject, tool_input,
+        allowed_subjects=_NATURE_CHECKIN_SUBJECTS, subject_area="nature_study",
+        input_model=RecordNatureStudyEvidenceInput, process=_process_nature, label="Nature-study",
+    )
 
 
 async def _record_phonics_evidence(
@@ -5642,6 +5876,20 @@ async def stream_tutor_response(
                                     await _gated_save(
                                         record_gate, _effect_name(tc["name"], tool_input),
                                         lambda: _record_music_evidence(db, demo_code, config, subject, tool_input),
+                                    )
+                                elif tc["name"] == "record_science_evidence":
+                                    # Fully silent — see _record_science_evidence and
+                                    # services/diagnostic/science.py.
+                                    await _gated_save(
+                                        record_gate, _effect_name(tc["name"], tool_input),
+                                        lambda: _record_science_evidence(db, demo_code, config, subject, tool_input),
+                                    )
+                                elif tc["name"] == "record_nature_study_evidence":
+                                    # Fully silent — see _record_nature_study_evidence and
+                                    # services/diagnostic/nature_study.py.
+                                    await _gated_save(
+                                        record_gate, _effect_name(tc["name"], tool_input),
+                                        lambda: _record_nature_study_evidence(db, demo_code, config, subject, tool_input),
                                     )
                                 elif tc["name"] == "invite_map_practice" and not _map_practice_allowed(
                                     config, subject, demo_code, history

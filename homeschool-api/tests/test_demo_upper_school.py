@@ -66,6 +66,8 @@ async def test_k8_diagnostic_evidence_and_preview_are_not_reused(grade):
         (ai_service._record_skill_evidence, Subject.mathematics),
         (ai_service._record_literacy_evidence, Subject.living_books),
         (ai_service._record_music_evidence, Subject.art_music),
+        (ai_service._record_science_evidence, Subject.science),
+        (ai_service._record_nature_study_evidence, Subject.nature_study),
         (ai_service._record_phonics_evidence, Subject.language_arts),
         (ai_service._record_language_evidence, Subject.latin),
     ):

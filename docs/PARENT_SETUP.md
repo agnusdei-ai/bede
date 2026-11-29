@@ -1160,6 +1160,24 @@ not Bede's place. Bede still delights in the music with your child; it simply
 never writes that part down. If you want to know whether they love Bach, ask
 them.
 
+**The Progress page also has a Science row and a Nature study row.** In
+Science, Bede notices what your child knows and can do: whether they say what
+they saw before what it means, can measure and read a simple chart, can explain
+how to test an idea fairly by changing one thing at a time, can back a claim
+with something they observed, and what they know about living things, the earth
+and sky, and how things move and change. In Nature Study, Bede notices whether
+they look closely, can name the living things around them, keep a useful record
+(what, a label, a date, where), compare and sort what they find, notice the
+seasons and life cycles, and understand how living things depend on their place.
+Both rows fill in slowly, one observation a lesson at most, and Bede never
+invents an experiment or an outing to produce one.
+
+What neither row will ever show you is how curious or full of wonder your child
+is, how much they love being outdoors, or how good their nature-notebook drawings
+look. Bede still wonders and delights with them, and never corrects a drawing;
+it simply does not score any of that. Nothing about your child's faith, or how
+they think about God's creation, is recorded either.
+
 **Art & Music is always part of the plan.** Its card in the subject list is
 ticked and cannot be unticked, every starting preset (Book Companion, A Bit More
 Structure, Full Daily Plan) includes it, and a plan saved without it gets it

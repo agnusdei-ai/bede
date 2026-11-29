@@ -113,3 +113,18 @@
   # where — as here — there is no upload path and no user-controlled
   # same-origin content to point one at.
   Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://upload.wikimedia.org https://thumb.wikimedia.org; font-src 'self'; connect-src 'self' https://*.onrender.com https://en.wikipedia.org; media-src 'self' blob: data:; worker-src 'self' blob:; object-src 'none'; frame-src https://www.youtube-nocookie.com; frame-ancestors 'none'; form-action 'self'; base-uri 'self';
+
+# The demo's page itself is re-checked on every visit (2026-11-29). Safari
+# reused its saved copy of /bede/ after a fix shipped, so a visitor kept the
+# old demo (Essay Studio calling a wrong address) until a private tab. Only
+# the HTML: the scripts it names carry a content hash in their file names, so
+# a new page always loads new scripts, and those may still be cached. This
+# block sets Cache-Control only; the security headers stay in the one /* block.
+/bede/
+  Cache-Control: no-cache
+/bede/index.html
+  Cache-Control: no-cache
+/bede/tour/
+  Cache-Control: no-cache
+/bede/tour/index.html
+  Cache-Control: no-cache

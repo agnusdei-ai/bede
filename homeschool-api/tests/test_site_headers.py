@@ -378,3 +378,19 @@ def test_a_live_check_asserts_the_headers_on_every_merge():
         "the live check no longer reads its expected header set from "
         "site/_headers, so the two can drift"
     )
+
+
+@pytest.mark.parametrize("path", ["/bede/", "/bede/index.html", "/bede/tour/", "/bede/tour/index.html"])
+def test_the_demo_page_is_revalidated_on_every_visit(path):
+    """Safari kept a saved copy of /bede/ after a fix shipped (2026-11-29).
+
+    The demo's HTML must say no-cache so a visitor always gets the page that
+    names the current scripts. The hashed scripts themselves stay cacheable.
+    """
+    values = [h["cache-control"] for p, h in RULES if "cache-control" in h and _matches(p, path)]
+    assert values == ["no-cache"], (path, values)
+
+
+def test_the_hashed_demo_scripts_stay_cacheable():
+    for path in ("/bede/assets/index-abc123.js", "/assets/site.css", "/"):
+        assert not [p for p, h in RULES if "cache-control" in h and _matches(p, path)], path

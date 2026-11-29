@@ -795,6 +795,41 @@ class SkillActivityLog(Base):
     )
 
 
+class FormationRecord(Base):
+    """
+    The record of the formation ROUTINE: on which days Morning Time,
+    Scripture & Bible Study, Saints & Catechism, Latin and Greek were held,
+    and which fixed catalog items (the day's opening or closing prayer, the
+    week's prayer and poem, the week's Latin or Greek term, the feast-week
+    saint) were part of Bede's lesson that day. See services/formation_record.py.
+
+    One row per (student, the child's local date, subject): the composite
+    primary key is what makes "at most once per subject per day" a database
+    guarantee rather than a check. `items_enc` holds encrypt_json({"items":
+    [{"kind", "title"}]}) under the student's own key, bound to the row.
+
+    It records what the routine covered and NOTHING about the child: no
+    participation, no response, no time, no count of the child's turns,
+    nothing a model judged. A separate table rather than rows in
+    SkillActivityLog on purpose: the work ledger records completed WORK and
+    feeds the mastery views, and a held Morning Time is not work the child
+    completed or a skill they showed. Mixing the two would put formation on
+    the same screen as skill counts, which is the first step toward measuring
+    it.
+    """
+    __tablename__ = "formation_records"
+
+    student_name: Mapped[str] = mapped_column(String(100), primary_key=True)
+    #: The child's own local date, YYYY-MM-DD.
+    local_date: Mapped[str] = mapped_column(String(10), primary_key=True)
+    subject: Mapped[str] = mapped_column(String(50), primary_key=True)
+    items_enc: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+
 
 class AdaptiveInstructionTrace(Base):
     """

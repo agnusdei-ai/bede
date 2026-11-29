@@ -1178,6 +1178,32 @@ look. Bede still wonders and delights with them, and never corrects a drawing;
 it simply does not score any of that. Nothing about your child's faith, or how
 they think about God's creation, is recorded either.
 
+**Art & Music is always part of the plan.** Its card in the subject list is
+ticked and cannot be unticked, every starting preset (Book Companion, A Bit More
+Structure, Full Daily Plan) includes it, and a plan saved without it gets it
+back. The arts are not optional in Bede: picture study, composer study and
+Shakespeare recitation are part of every child's day.
+
+**Art & Music also includes Shakespeare, learned by heart.** Under the subject
+list you pick the passage your child is learning from a short list for their
+grade: a fairy song from *A Midsummer Night's Dream* or Ariel's song from *The
+Tempest* for the youngest, Puck's goodbye or "Under the greenwood tree" from
+grade 3, Portia's "The quality of mercy" or "All the world's a stage" from grade
+6, and Mark Antony's funeral speech, St Crispin's Day from *Henry V* or John of
+Gaunt's "This royal throne of kings" from grade 9. You can pick an easier
+passage; a harder one is not offered. Leave it on "Bede's choice" and Bede uses
+the usual passage for the grade. Bede teaches what the passage means first, who
+is speaking and why, then a line or two at a time, and never drills or marks a
+slip. When your child is ready, **Practice reciting** (at the top of the chat in
+Art & Music) opens three steps: read and hear it, say it with every other word
+cut to its first letter, then say it from memory and type it. The last step
+counts how many of the passage's words your child said back, and only that
+count is saved for you, on the **Progress** page under "Shakespeare
+recitation", as "38 of 44 words". What your child typed is not kept. Every
+passage was checked word for word against two editions of Shakespeare, and
+where those editions differ (for example "Crispin's day" and "Crispian's day")
+either reading counts.
+
 **Art & Music also includes composer study — talked through, not played.**
 Alongside picture study, Bede introduces one composer at a time (currently
 Antonio Vivaldi, with more composers to be added over time) and, each week,
@@ -1200,6 +1226,18 @@ subject to your child's stage: a K-2 child gets simple, physical questions
 ("does it feel fast or slow? can you tap the beat?"), a 3rd-5th grader
 starts noticing structure and asking why, and a 6th-8th grader gets real
 vocabulary, historical context, and comparisons across the term's pieces.
+
+**Bede stays with your books.** Bede discusses the books on your child's list,
+any book you name in Setup (today's unit, lesson focus or curriculum), and any
+book your child tells Bede your family is reading together. If your child brings
+up some other book on their own, Bede doesn't refuse coldly or judge it: he says
+it's a good one to talk about with you and comes back to the lesson. He won't
+summarize or teach it.
+
+**Bede may quote a line to look at together**, a sentence or a few lines, never a
+page or a chapter. When the wording isn't one Bede has verified, he says he's
+quoting from memory and asks your child to find the line in their own copy and
+read it aloud, so the book's own words lead.
 
 **Composition is encouraged, never required.** At least once per session,
 Bede invites your child to spend about ten minutes on a piece of their own
@@ -1998,6 +2036,24 @@ Bede tutors. Setup instructions and the full reasoning are in
   session transcripts, voice enrollment, all of it, not just today's plan. It
   cannot be undone. See `docs/DATA_RETENTION.md` for the full, table-by-table list
   of what's kept and for how long.
+
+### The formation routine card
+
+On the Progress page, **Formation Routine** shows, for the last 30 days, the
+days each formation subject was in the lesson (Morning Time, Scripture & Bible Study,
+Saints & Catechism, Latin, Greek) and the prayers, poems and words that were
+part of Bede's lesson on those days: the day's opening and closing prayer, the
+week's prayer and poem, the week's Latin or Greek word, and St. Thomas Aquinas
+in the week of his feast. A prayer or poem shown on several days sits on one
+line with its dates.
+
+It is a record of the routine, not of your child. Bede never scores a child's
+faith or character, and this card keeps to that: it holds nothing about whether
+your child took part, what they said, or how long it took, there is no total,
+streak or target, and it is never compared between your children. It lists
+what was in the lesson Bede was given, which is not the same as every word Bede
+said. Your child never sees it. It is deleted with the rest of a student's
+data and is part of the export.
 
 ## 14. The beta survey (during the beta only)
 

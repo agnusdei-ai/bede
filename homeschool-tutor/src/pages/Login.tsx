@@ -245,13 +245,13 @@ export default function Login() {
         {/* Header: Bede's portrait in an oval frame, the illuminated title,
             one line, then a fleuron (owner choice 2026-11-29). */}
         <div className="text-center">
-          <div className="relative mx-auto mb-5 w-32">
+          <div className="relative mx-auto mb-5 w-[128px]">
             <img
               src="/bede-portrait.webp"
               alt="Bede"
-              className="h-40 w-32 rounded-[50%] border-2 border-sage-400 object-cover object-top shadow-md ring-2 ring-gold-300 ring-offset-4 ring-offset-parchment-50"
+              className="h-[160px] w-[128px] rounded-[50%] border-2 border-sage-400 object-cover object-top shadow-md ring-2 ring-gold-300 ring-offset-4 ring-offset-parchment-50"
             />
-            <AgnusDeiMark className="absolute -bottom-1 -right-4 h-12 w-12 drop-shadow-md" />
+            <AgnusDeiMark className="absolute -bottom-1 -right-4 h-[48px] w-[48px] drop-shadow-md" />
           </div>
           <h1 className="font-display text-4xl font-bold tracking-wide text-sage-800">
             <IlluminatedInitial word="Bede" /><TrademarkSup />
@@ -329,12 +329,12 @@ export default function Login() {
         )}
 
         {/* Role toggle */}
-        {modeCheck === 'ready' && <div className="flex rounded-lg border border-sage-300 overflow-hidden mb-6">
+        {modeCheck === 'ready' && <div className="flex flex-wrap rounded-lg border border-sage-300 overflow-hidden mb-6">
           {(educatorMode ? ['parent', 'educator'] as const : ['parent', 'child'] as const).map((r) => (
             <button
               key={r}
               onClick={() => { setRole(r); setCredential('') }}
-              className={`flex-1 py-2.5 text-sm font-medium transition-colors capitalize ${
+              className={`min-w-[8rem] flex-1 py-2.5 text-sm font-medium transition-colors capitalize ${
                 role === r ? 'bg-sage-600 text-white' : 'bg-white text-sage-800 hover:bg-sage-50'
               }`}
             >

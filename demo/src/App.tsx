@@ -431,9 +431,9 @@ export function CodeScreen({ onLoggedIn }: {
         {/* The illuminated page (owner choice 2026-11-29): portrait in an
             oval frame, the illuminated title, one line, a fleuron. */}
         <div className="text-center">
-          <div className="relative mx-auto mb-4 w-24">
-            <img src={`${import.meta.env.BASE_URL}bede-portrait.webp`} alt="Bede" className="h-[7.5rem] w-24 rounded-[50%] border-2 border-sage-400 object-cover object-top shadow-md ring-2 ring-gold-300 ring-offset-4 ring-offset-parchment-50" />
-            <AgnusDeiMark className="absolute -bottom-1 -right-3 h-9 w-9 drop-shadow-md" />
+          <div className="relative mx-auto mb-4 w-[96px]">
+            <img src={`${import.meta.env.BASE_URL}bede-portrait.webp`} alt="Bede" className="h-[120px] w-[96px] rounded-[50%] border-2 border-sage-400 object-cover object-top shadow-md ring-2 ring-gold-300 ring-offset-4 ring-offset-parchment-50" />
+            <AgnusDeiMark className="absolute -bottom-1 -right-3 h-[36px] w-[36px] drop-shadow-md" />
           </div>
           <h1 className="font-display text-4xl font-bold tracking-wide text-sage-800">
             <IlluminatedInitial word="Bede" /><TrademarkSup />

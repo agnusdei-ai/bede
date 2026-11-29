@@ -37,13 +37,17 @@ function Grapes({ transform }: { transform: string }) {
   )
 }
 
+/* Decoration is sized in px, never rem: a child's text-size setting (up to
+ * 200%) scales rem, and ornaments that grew with the text took the room the
+ * enlarged text needed. */
+
 /** One corner's grapevine: a winding stem with tendrils, four leaves and a
  * hanging bunch, inside a faint ruled bracket. Drawn for the top-left
  * corner; the other three are the same drawing flipped. */
 function Vine({ className }: { className: string }) {
   return (
     <svg viewBox="0 0 120 120" aria-hidden="true" focusable="false"
-      className={`pointer-events-none absolute h-24 w-24 sm:h-32 sm:w-32 ${className}`}>
+      className={`pointer-events-none absolute h-[96px] w-[96px] sm:h-[128px] sm:w-[128px] ${className}`}>
       <path d="M4 118 V22 Q4 4 22 4 H118" fill="none" className="stroke-sage-300" strokeWidth="1" />
       <g fill="none" strokeLinecap="round" className="stroke-sage-500">
         <path d="M9 118 C6 82 10 52 20 36 C31 19 52 9 80 9 C96 9 108 11 118 9" strokeWidth="2.4" />
@@ -65,7 +69,7 @@ function Vine({ className }: { className: string }) {
 
 export function IlluminatedPage({ children, width = 'max-w-md' }: { children: ReactNode; width?: string }) {
   return (
-    <div className={`relative w-full ${width} rounded-md border border-sage-300 bg-parchment-50 px-7 py-14 shadow-[0_8px_30px_-12px_rgba(23,41,17,0.35)] sm:px-12 sm:py-16`}>
+    <div className={`relative w-full ${width} rounded-md border border-sage-300 bg-parchment-50 px-[20px] pt-[60px] pb-[92px] shadow-[0_8px_30px_-12px_rgba(23,41,17,0.35)] sm:px-[48px] sm:pt-[68px] sm:pb-[120px]`}>
       {/* The ruled inner border, a hand's width in from the edge. */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-2.5 rounded-sm border border-sage-200" />
       <Vine className="left-0.5 top-0.5" />
@@ -78,17 +82,14 @@ export function IlluminatedPage({ children, width = 'max-w-md' }: { children: Re
 }
 
 /** A word whose first letter is an illuminated initial: a gilt-ruled sage
- * square with the letter in gold. The word still reads as one word. */
+ * square with the letter in gold. Drawn with ::first-letter, so the word is
+ * one word of text to a screen reader, to find-in-page and to copy and paste.
+ * It never breaks across lines. */
 export function IlluminatedInitial({ word }: { word: string }) {
   return (
-    <>
-      <span aria-hidden="true"
-        className="mr-0.5 inline-flex h-[1.35em] w-[1.25em] items-center justify-center rounded-[0.2em] border border-gold-400 bg-sage-600 align-[-0.18em] font-display text-gold-200 shadow-[inset_0_0_0_2px_rgba(234,204,151,0.35)]">
-        {word.charAt(0)}
-      </span>
-      <span aria-hidden="true">{word.slice(1)}</span>
-      <span className="sr-only">{word}</span>
-    </>
+    <span className="inline-block whitespace-nowrap first-letter:mr-[0.08em] first-letter:rounded-[0.15em] first-letter:border first-letter:border-gold-400 first-letter:bg-sage-600 first-letter:px-[0.18em] first-letter:text-gold-200">
+      {word}
+    </span>
   )
 }
 

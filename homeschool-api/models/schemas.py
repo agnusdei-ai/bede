@@ -690,6 +690,11 @@ class SessionConfig(BaseModel):
     #: this line differently, so it is a parent setting with a conservative
     #: default (None means grade 9). Never reaches a prompt as a label.
     essay_rhetoric_from_grade: Optional[int] = None
+    # Art & Music's Shakespeare recitation: the passage the parent picked
+    # (services/shakespeare_catalog.py). Cleaned, never rejected: an unknown
+    # id, or one not offered for this grade, becomes None, and None means the
+    # catalog's default for the grade.
+    recitation_passage: Optional[str] = None
 
     #: Essay Studio's readiness gate for grades 3-5 (docs/ESSAY_STUDIO.md,
     #: "Grades 3-5"): the parent confirms the student tells a piece back
@@ -841,6 +846,17 @@ class SessionConfig(BaseModel):
         # these, and a list long enough to dilute each one is worse than a
         # short list that is actually held.
         self.learning_support = list(seen.values())[:10]
+        return self
+
+    @model_validator(mode="after")
+    def _validate_recitation_passage(self):
+        """Keep only a passage the catalog offers for this grade. Clean,
+        never reject: anything else falls back to the grade's default."""
+        if self.recitation_passage is not None:
+            from services import shakespeare_catalog
+            p = shakespeare_catalog.get(self.recitation_passage)
+            if p is None or p not in shakespeare_catalog.passages_for_grade(self.grade):
+                self.recitation_passage = None
         return self
 
     @model_validator(mode="after")

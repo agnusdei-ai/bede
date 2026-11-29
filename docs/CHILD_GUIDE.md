@@ -180,7 +180,12 @@ We can find a clearer path together without rushing.
 - You can always find **Essay Studio** at the top of your lesson: press the
   button with the pencil. If it isn't open for you yet, it tells you why.
 - If you're in grade 6 or above, I might invite you to **Essay Studio** 📝 in
-  Language Arts or Living Books. It's a place to write a real essay, with me
+  Language Arts or Living Books.
+- In Art & Music, we learn a piece of Shakespeare by heart, a little at a
+  time. When you're ready, press **Practice reciting**. First you read it and
+  hear it. Then you say it with only the first letter of every other word to
+  help you. Then you say it all by yourself and type it, and I show you which
+  words to look at again next time. Nobody keeps what you typed. It's a place to write a real essay, with me
   beside your page. Your ideas, your words: I help you make them stronger, but I
   will never write any of it for you, not even one sentence. We go step by step.
   First, what is the question? Then you read a passage in your book that does

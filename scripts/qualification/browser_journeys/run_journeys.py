@@ -63,6 +63,10 @@ MOBILE_DEVICES = {
 # Sample learner PINs, each strong under core/pin_policy.pin_is_strong and
 # none a published example (checked when they were chosen).
 SAMPLE_PINS = ["582916", "694217", "815372", "927481", "361948", "472915", "538164", "619382"]
+# The Essay Studio writers' PINs: two writers per browser or device (a grade 7
+# student and a grade 4 student marked ready to write), the same rules.
+ESSAY_PINS = ["852884", "836221", "733888", "273016", "127220", "845513",
+              "440942", "562369", "405149", "497113", "257856", "105665"]
 EVENTS: list[dict] = []
 
 
@@ -160,6 +164,26 @@ def make_fixtures(out: Path) -> Path:
     return fx
 
 
+def seed_essayists(api_url: str, parent_password: str, notice: str, essayists: dict) -> None:
+    """Add the Essay Studio writers to the household through the real API: a
+    fresh parent sign-in (the API may have restarted), elevation for the PINs,
+    one save of their plans, and a PIN each. Upserts only these students."""
+    api = httpx.Client(base_url=api_url, headers={"User-Agent": "journeys-seed"}, timeout=30)
+    tok = api.post("/auth/login", json={"role": "parent", "credential": parent_password}).json()["access_token"]
+    h = {"Authorization": f"Bearer {tok}"}
+    api.post("/auth/elevate", json={"password": parent_password}, headers=h).raise_for_status()
+    cfgs = [{"student_name": n, "grade": w["grade"], "grade_stage": "6-8" if w["grade"] == "7" else "3-5",
+             "subjects": ["language_arts"], "voice_required": False,
+             **({"essay_ready_to_write": True} if w["grade"] == "4" else {})} for n, w in essayists.items()]
+    r = api.post("/pod/configs", json={"configs": cfgs, "consent_notice_hash": notice}, headers=h)
+    if r.status_code not in (200, 201, 204):
+        raise SystemExit(f"seed essay writers -> {r.status_code} {r.text[:200]}")
+    for n, w in essayists.items():
+        r = api.put(f"/pod/child-pins/{n}", json={"pin": w["pin"]}, headers=h)
+        if r.status_code != 204:
+            raise SystemExit(f"seed essay writer pin -> {r.status_code}")
+
+
 def npx() -> str:
     exe = shutil.which("npx") or shutil.which("npx.cmd")
     if not exe:
@@ -200,6 +224,14 @@ def main() -> int:
     # One learner per browser (or per emulated device); the household parent
     # and every child sign in at once.
     learners = {f"Sample Learner {chr(65 + i)}": pin for i, pin in enumerate(SAMPLE_PINS[:slots])}
+    if 2 * slots > len(ESSAY_PINS):
+        raise SystemExit(f"{2 * slots} essay writers requested, {len(ESSAY_PINS)} sample PINs available")
+    # Essay Studio writers, seeded only when journeys.cjs reaches the essay
+    # journeys (ctl/seed_essay), so the household the other journeys edit is
+    # exactly as before while they run. The boundary profile writes no essays.
+    essayists = {} if a.profile == "boundary" else {
+        f"Sample Writer {chr(65 + i)}{grade}": {"pin": ESSAY_PINS[2 * i + k], "grade": grade, "slot": i}
+        for i in range(slots) for k, grade in enumerate(("7", "4"))}
     parent_password = "sample-" + secrets.token_hex(12)
     env = {k: v for k, v in os.environ.items()
            if not k.endswith("_API_KEY") and not k.startswith(("STRIPE_", "AZURE_"))}
@@ -263,7 +295,7 @@ def main() -> int:
     wait_http(f"http://127.0.0.1:{UI_PORT}/", preview, "vite preview", timeout=90)
 
     fixture = {"ui": f"http://127.0.0.1:{UI_PORT}", "api": f"http://127.0.0.1:{API_PORT}",
-               "learners": learners, "browsers": browsers, "fixtures": str(fixtures),
+               "learners": learners, "essayists": essayists, "browsers": browsers, "fixtures": str(fixtures),
                "out": str(out), "ctl": str(out / "ctl"),
                "os": sys.platform, "os_detail": platform.platform(), "sha": a.sha,
                "profile": a.profile, "devices": devices}
@@ -276,6 +308,12 @@ def main() -> int:
     try:
         while rc is None:
             rc = load.poll()
+            seed = out / "ctl" / "seed_essay"
+            if seed.exists():
+                seed.unlink()
+                seed_essayists(f"http://127.0.0.1:{API_PORT}", parent_password, notice, essayists)
+                ev(e="essayists_seeded", writers=len(essayists))
+                (out / "ctl" / "essay_seeded").write_text(str(time.time()))
             req = out / "ctl" / "restart"
             if req.exists():
                 req.unlink()

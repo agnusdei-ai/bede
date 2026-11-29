@@ -602,6 +602,130 @@ async function boundaryLockout(br) {
   await ctx.close();
 }
 
+// ── Essay Studio (grades 3-12): the child writes, the parent approves ─────────
+// After the other journeys, so the household they edit is unchanged while
+// those run. run_journeys.py seeds two writers per browser (or device) when
+// asked through ctl/seed_essay: a grade 7 student (narrative) and a grade 4
+// student marked ready to write (fable). Bede's opening turn carries the
+// Essay Studio card (the stub's tool call); the child opens it, writes and
+// finishes; the parent edits one rating, accepts (double clicked), and sees
+// it in the Decided record and in the real writing summary.
+const ESSAY_TEXT = 'We missed the bus that morning and walked the long way to school. ' +
+  'On the way we found a lost dog and took it home to its owner.\n\nIt made us late, but the owner thanked us.';
+const essayWriters = () => Object.entries(F.essayists || {});
+async function noHorizontalScrollOn(pg) { return pg.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1); }
+
+async function essayChild(br, who, name, grade, ctxOpts) {
+  const ctx = await br.newContext(ctxOpts); const c = await ctx.newPage(); c.on('dialog', d => d.accept());
+  const pin = F.essayists[name].pin;
+  try {
+    await step(who, 'essay_sign_in', async () => {
+      await c.goto(F.ui + '/?returnTo=' + encodeURIComponent('/session?student=' + name));
+      await c.getByRole('button', { name: /Student/ }).first().click();
+      const nm = c.getByPlaceholder('Emma'); if (await nm.count()) await nm.fill(name);
+      await c.getByPlaceholder('Enter PIN').fill(pin);
+      await c.getByRole('button', { name: /Continue/ }).click(); await c.waitForURL(/session/, { timeout: 30000 });
+      await passIntro(c);
+    });
+    const start = c.getByRole('button', { name: 'Start an essay' });
+    const offered = await start.waitFor({ timeout: 90000 }).then(() => true).catch(() => false);
+    check(who, 'essay_card_offered', offered);
+    await step(who, 'essay_open', async () => { await start.click(); await c.getByRole('dialog', { name: 'Essay Studio' }).waitFor({ timeout: 30000 }); });
+    const studio = c.getByRole('dialog', { name: 'Essay Studio' });
+    check(who, 'essay_no_horizontal_scroll', await noHorizontalScrollOn(c));
+    await step(who, 'essay_get_ready', async () => {
+      await studio.getByLabel('Which passage?').fill('Our reading book, chapter two');
+      if (grade === '4') await studio.getByRole('button', { name: "I've read it" }).click();
+      await studio.getByTestId('essay-model-panel').locator('textarea').first().fill('The writer tells what happened in order.');
+      await studio.getByRole('button', { name: 'Start writing' }).click();
+    });
+    await step(who, 'essay_write', async () => {
+      const box = studio.getByLabel('Your essay'); await box.waitFor({ timeout: 15000 });
+      await c.waitForFunction(() => { const t = document.querySelector('[data-testid="essay-draft-panel"] textarea'); return t && !t.readOnly && !t.disabled; }, null, { timeout: 15000 });
+      await box.fill(ESSAY_TEXT);
+    });
+    await step(who, 'essay_coaching', async () => {
+      const ask = studio.getByRole('button', { name: 'Ask Bede to read it' });
+      if (!(await ask.isVisible())) await studio.getByRole('button', { name: "Bede's note" }).click();
+      await ask.click();
+      await studio.getByTestId('essay-coaching').waitFor({ timeout: 60000 });
+    });
+    check(who, 'essay_coaching_shown', /What happens next/.test(await studio.getByTestId('essay-coaching').innerText().catch(() => '')));
+    await step(who, 'essay_finish', async () => {
+      await studio.getByRole('button', { name: "I'm ready to check it" }).click();
+      await studio.getByLabel('What did you notice?').fill('I put the dog part in the middle.');
+      await studio.getByRole('button', { name: 'My essay is done' }).click();
+      await studio.getByText('You finished this essay. You can still read it here.').waitFor({ timeout: 60000 });
+    });
+    check(who, 'essay_finished', true);
+    const seen = await apiCall(c, `/essay-studio/${encodeURIComponent(name)}/proposals`);
+    check(who, 'essay_child_cannot_read_the_reading', seen.status === 403, `GET proposals as the child -> ${seen.status}`);
+  } catch (e) { check(who, 'journey_completed', false, e.message); await c.screenshot({ path: path.join(OUT, `fail-${who}.png`), fullPage: true }).catch(() => {}); }
+  await ctx.close();
+}
+
+async function essayParent(br, who, name, ctxOpts) {
+  const ctx = await br.newContext(ctxOpts); const p = await ctx.newPage(); p.on('dialog', d => d.accept());
+  try {
+    await step(who, 'essay_parent_sign_in', () => parentLogin(p));
+    await p.goto(F.ui + '/progress?student=' + encodeURIComponent(name));
+    const card = p.getByTestId('essay-proposal');
+    const pending = await card.waitFor({ timeout: 90000 }).then(() => true).catch(() => false);
+    check(who, 'essay_reading_waits_for_the_parent', pending);
+    check(who, 'essay_parent_no_horizontal_scroll', await noHorizontalScrollOn(p));
+    await step(who, 'essay_edit_and_accept', async () => {
+      await card.getByLabel('Detail').selectOption('not_yet');
+      await card.getByRole('button', { name: 'Accept with my changes' }).dblclick();
+      await p.getByTestId('essay-decided-entry').first().waitFor({ state: 'attached', timeout: 60000 });
+    });
+    const listed = JSON.parse((await apiCall(p, `/essay-studio/${encodeURIComponent(name)}/proposals`)).body).proposals || [];
+    const decided = listed.filter(x => x.status !== 'pending');
+    check(who, 'essay_double_click_decides_once', listed.length === 1 && decided.length === 1 && decided[0].status === 'edited',
+      JSON.stringify(listed.map(x => x.status)));
+    await p.getByText(/^Decided \(/).click().catch(() => {});
+    const record = await p.getByTestId('essay-decided-entry').first().innerText().catch(() => '');
+    check(who, 'essay_decided_record_shows_the_change', /Detail: Bede suggested Secure, you chose Not yet/.test(record) && /Counted as that day/.test(record),
+      record.replace(/\s+/g, ' ').slice(0, 200));
+    const summary = await apiCall(p, `/diagnostic/${encodeURIComponent(name)}/summary?subject_area=composition`);
+    const doms = summary.status === 200 ? JSON.parse(summary.body).domains : [];
+    const detail = doms.find(d => d.skills[0].skill_id === 'composition.detail');
+    check(who, 'essay_edited_rating_reached_the_writing_record', summary.status === 200 && detail && detail.level === 'gap',
+      `summary ${summary.status} detail=${detail && detail.level}`);
+    check(who, 'essay_no_rating_number_on_screen', !/\b4\.5\b/.test(await p.locator('body').innerText()));
+  } catch (e) { check(who, 'journey_completed', false, e.message); await p.screenshot({ path: path.join(OUT, `fail-${who}.png`), fullPage: true }).catch(() => {}); }
+  await ctx.close();
+}
+
+async function essayJourneys(browsers) {
+  if (!essayWriters().length) return;
+  fs.writeFileSync(path.join(CTL, 'seed_essay'), String(now()));
+  await waitFile('essay_seeded', 120000);
+  const slots = PROFILE === 'mobile'
+    ? F.devices.map((dev, i) => ({ br: browsers[F.browsers.indexOf(pw.devices[dev].defaultBrowserType)], tag: `${i + 1}_${dev.replace(/\s+/g, '_')}`, opts: { ...pw.devices[dev] } }))
+    : F.browsers.map((b, i) => ({ br: browsers[i], tag: `${i + 1}_${b}`, opts: { viewport: { width: 1366, height: 900 } } }));
+  await Promise.all(slots.map(async (slot, i) => {
+    for (const [name, w] of essayWriters().filter(([, w]) => w.slot === i)) {
+      await essayChild(slot.br, `essay_child${slot.tag}_g${w.grade}`, name, w.grade, slot.opts);
+      await essayParent(slot.br, `essay_parent${slot.tag}_g${w.grade}`, name, slot.opts);
+    }
+  }));
+}
+
+function essayExpectedChecks() {
+  const tags = PROFILE === 'mobile' ? F.devices.map((dev, i) => `${i + 1}_${dev.replace(/\s+/g, '_')}`) : F.browsers.map((b, i) => `${i + 1}_${b}`);
+  const out = [];
+  tags.forEach((tag, i) => {
+    for (const [, w] of essayWriters().filter(([, w]) => w.slot === i)) {
+      for (const c of ['essay_card_offered', 'essay_no_horizontal_scroll', 'essay_coaching_shown', 'essay_finished', 'essay_child_cannot_read_the_reading'])
+        out.push([`essay_child${tag}_g${w.grade}`, c]);
+      for (const c of ['essay_reading_waits_for_the_parent', 'essay_parent_no_horizontal_scroll', 'essay_double_click_decides_once',
+        'essay_decided_record_shows_the_change', 'essay_edited_rating_reached_the_writing_record', 'essay_no_rating_number_on_screen'])
+        out.push([`essay_parent${tag}_g${w.grade}`, c]);
+    }
+  });
+  return out;
+}
+
 // Every check a complete run must produce. A journey that stops early writes
 // fewer checks than it should, and a check that never ran is not a pass: the
 // run fails if any of these is missing, not only if one recorded ok=false.
@@ -624,7 +748,7 @@ function expectedChecks() {
         'approved_set_saved_for_the_right_learner', 'logged_out_no_stale_content']) out.push([`parent${i + 1}_${d}`, c]);
       for (const c of ['session_no_horizontal_scroll', 'answer_box_visible_after_reply']) out.push([`child${i + 1}_${d}`, c]);
     });
-    return out;
+    return out.concat(essayExpectedChecks());
   }
   F.browsers.forEach((b, i) => {
     for (const c of ['overlapping_pod_save_ok', 'planning_blocked_while_flagged', 'approved_set_saved_for_the_right_learner',
@@ -636,7 +760,7 @@ function expectedChecks() {
     child.push('answer_persisted_after_restart', 'answer_retry_is_idempotent');
     for (const c of child) out.push([`child${i + 1}_${b}`, c]);
   });
-  return out;
+  return out.concat(essayExpectedChecks());
 }
 
 function pct(a, q) { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.min(s.length - 1, Math.ceil(q * s.length) - 1)] : null; }
@@ -653,11 +777,13 @@ function pct(a, q) { const s = [...a].sort((x, y) => x - y); return s.length ? s
     const engineOf = dev => pw.devices[dev].defaultBrowserType;
     const brFor = dev => { const k = F.browsers.indexOf(engineOf(dev)); if (k < 0) throw new Error(`no ${engineOf(dev)} browser launched for ${dev}`); return browsers[k]; };
     await Promise.all(F.devices.flatMap((dev, i) => [mobileParent(brFor(dev), dev, i), mobileChild(brFor(dev), dev, i)]));
+    await essayJourneys(browsers);
   } else if (PROFILE === 'boundary') {
     await Promise.all(F.browsers.flatMap((b, i) => [boundaryParent(browsers[i], b, i), boundaryChild(browsers[i], b, i)]));
     await boundaryLockout(browsers[0]);
   } else {
     await Promise.all(F.browsers.flatMap((b, i) => [parent(browsers[i], b, i), child(browsers[i], b, i)]));
+    await essayJourneys(browsers);
   }
   const versions = Object.fromEntries(F.browsers.map((b, i) => [b, `${browsers[i].browserType().name()} ${browsers[i].version()}`]));
   for (const br of browsers) await br.close();

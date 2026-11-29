@@ -104,6 +104,12 @@ export default function TutorSession() {
 
   useEffect(() => {
     if (!token) { navigate('/'); return }
+    // A reload keeps the saved plan (sessionStorage) but not the session
+    // itself, which is deliberately not persisted. Without starting one, the
+    // lesson sat on the store's default subject (Morning Time, even when the
+    // plan never included it) and with no start time the session cap and the
+    // mandatory hourly break never ran. Start a fresh session from the plan.
+    if (sessionConfig && !sessionStartedAt) { startSession(); return }
     if (!sessionConfig) {
       if (studentParam && token) {
         setConfigLoading(true)
@@ -116,7 +122,7 @@ export default function TutorSession() {
         navigate('/setup')
       }
     }
-  }, [token, sessionConfig, role, studentParam, navigate, setSessionConfig, startSession])
+  }, [token, sessionConfig, sessionStartedAt, role, studentParam, navigate, setSessionConfig, startSession])
 
   // The session-level cap — every grade, by design: the session concludes
   // at session_cap_minutes (2-hour default, 4-hour ceiling, enforced by

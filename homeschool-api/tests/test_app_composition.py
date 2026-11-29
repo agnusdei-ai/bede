@@ -148,6 +148,21 @@ GUARDS = {
     # Any real (non-demo) learner session may load a lesson; recording an
     # answer writes family data, so it needs the family-data write guard.
     ('GET', '/k2-practice/{student_name}/math/lesson'): 'require_real_user',
+    # The public demo's Essay Studio: demo identity only, memory only (owner
+    # direction 2026-11-29). Never a family token, never a family's data.
+    ('GET', '/essay-studio/demo/status'): 'require_demo_practice_preview',
+    ('GET', '/essay-studio/demo/drafts'): 'require_demo_practice_preview',
+    ('POST', '/essay-studio/demo/drafts'): 'require_demo_practice_preview',
+    ('GET', '/essay-studio/demo/drafts/active'): 'require_demo_practice_preview',
+    ('GET', '/essay-studio/demo/drafts/{draft_id}'): 'require_demo_practice_preview',
+    ('PUT', '/essay-studio/demo/drafts/{draft_id}'): 'require_demo_practice_preview',
+    ('POST', '/essay-studio/demo/drafts/{draft_id}/coach'): 'require_demo_practice_preview',
+    ('POST', '/essay-studio/demo/drafts/{draft_id}/complete'): 'require_demo_practice_preview',
+    ('POST', '/essay-studio/demo/drafts/{draft_id}/support'): 'require_demo_practice_preview',
+    ('GET', '/essay-studio/demo/proposals'): 'require_demo_practice_preview',
+    ('POST', '/essay-studio/demo/drafts/{draft_id}/proposal'): 'require_demo_practice_preview',
+    ('POST', '/essay-studio/demo/proposals/{proposal_id}/decision'): 'require_demo_practice_preview',
+    ('GET', '/essay-studio/demo/support'): 'require_demo_practice_preview',
     ('GET', '/essay-studio/{student_name}/status'): 'require_real_user',
     ('GET', '/essay-studio/{student_name}/drafts'): 'require_parent',
     ('POST', '/essay-studio/{student_name}/drafts'): 'require_family_data_write',

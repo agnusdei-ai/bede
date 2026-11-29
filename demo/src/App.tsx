@@ -2157,6 +2157,7 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
       <EssayStudioEntry
         token={token} studentName={displayName} subject={subject}
         disabled={isStreaming || sessionPaused} refreshKey={essayRefresh} onOpen={setEssayDraftId}
+        onOpenSetup={() => setShowParentSetup(true)}
       />
       <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3">
         {approvedPractice.length > 0 && (
@@ -2319,7 +2320,7 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
               if (!config.subjects.includes(subject)) setSubject(config.subjects[0])
             }
           }}
-          onClose={() => setShowParentSetup(false)}
+          onClose={() => { setShowParentSetup(false); setEssayRefresh((n) => n + 1) }}
         />
       )}
 

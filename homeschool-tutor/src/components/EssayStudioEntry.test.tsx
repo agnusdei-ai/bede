@@ -70,4 +70,37 @@ describe('EssayStudioEntry', () => {
     fireEvent.click(await screen.findByRole('button', { name: en.essayStudio.cardContinue }))
     expect(onOpen).toHaveBeenCalledWith('d1')
   })
+
+  // Grades 3-5 a parent has not marked ready to write (narration_first).
+  const notReady = { ...available, available: false, reason: 'grade', exercises: [], stage_band: null, narration_first: true }
+
+  it('shows a not-yet-ready writer nothing in the household app', async () => {
+    status = notReady
+    render(<EssayStudioEntry token="t" studentName="Ada" subject="language_arts" onOpen={() => {}} />)
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled())
+    await new Promise((r) => setTimeout(r, 20))
+    expect(screen.queryByTestId('essay-entry')).toBeNull()
+  })
+
+  it('in the demo, tells a not-yet-ready writer a parent marks them ready, and opens Parent Setup', async () => {
+    status = notReady
+    const onOpen = vi.fn(); const onOpenSetup = vi.fn()
+    render(<EssayStudioEntry token="t" studentName="Ada" subject="language_arts" onOpen={onOpen} onOpenSetup={onOpenSetup} />)
+    fireEvent.click(await screen.findByRole('button', { name: en.essayStudio.title }))
+    const note = await screen.findByTestId('essay-entry-not-ready')
+    expect(note.textContent).toContain(en.essayStudio.entryNotReady)
+    expect(screen.queryByRole('button', { name: en.essayStudio.cardStart })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: en.essayStudio.entryOpenSetup }))
+    expect(onOpenSetup).toHaveBeenCalledTimes(1)
+    expect(onOpen).not.toHaveBeenCalled()
+    expect(fetchMock.mock.calls.some(([, i]) => i?.method === 'POST')).toBe(false)
+  })
+
+  it('in the demo, still shows nothing to a grade the studio does not serve', async () => {
+    status = { ...notReady, narration_first: false }
+    render(<EssayStudioEntry token="t" studentName="Ada" subject="language_arts" onOpen={() => {}} onOpenSetup={() => {}} />)
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled())
+    await new Promise((r) => setTimeout(r, 20))
+    expect(screen.queryByTestId('essay-entry')).toBeNull()
+  })
 })

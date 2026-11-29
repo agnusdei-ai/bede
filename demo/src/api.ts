@@ -419,6 +419,12 @@ export const COMPANION_MODES: ReadonlyArray<{
   },
 ]
 
+/** Mirrors models/schemas.py's MASTERY_SUBJECTS: the five subjects with a
+ *  tracked mastery outcome, the only ones ever shown as "in progress". */
+export const MASTERY_SUBJECTS = [
+  'mathematics', 'language_arts', 'living_books', 'science', 'nature_study',
+] as const
+
 /** Mirrors models/schemas.py's FAITH_TRADITIONS: the church-tradition
  *  dropdown's stored values. "Prefer not to say" is the empty value. */
 export const FAITH_TRADITIONS = [

@@ -927,7 +927,7 @@ async function essayEnrichment(br, tag, ctxOpts) {
       await p.goto(F.ui + '/progress?student=' + enc);
       await p.getByTestId('essay-proposal').waitFor({ timeout: 90000 });
     });
-    const summaryCount = async () => { const r = await apiCall(p, `/diagnostic/${enc}/summary?subject_area=composition`); return r.status === 200 ? JSON.parse(r.body).evidence_count : -1; };
+    const summaryCount = async () => { const r = await apiCall(p, `/diagnostic/${enc}/summary?subject_area=composition`); if (r.status === 404) return 0; return r.status === 200 ? JSON.parse(r.body).evidence_count : -r.status; };
     const before = await summaryCount();
     const words = await p.getByTestId('essay-proposal').innerText().catch(() => '');
     check(who, 'enrichment_reading_shows_the_childs_revised_words', words.includes('The farmer shared his bread'), words.replace(/\s+/g, ' ').slice(0, 120));
@@ -939,7 +939,7 @@ async function essayEnrichment(br, tag, ctxOpts) {
     await p.getByText(/^Decided \(/).click().catch(() => {});
     const record = await p.getByTestId('essay-decided-entry').first().innerText().catch(() => '');
     check(who, 'enrichment_accepted_reading_counts', after === before + 1 && /Counted as that day/.test(record),
-      `evidence ${before} -> ${after}; record=${record.replace(/\s+/g, ' ').slice(0, 100)}`);
+      `evidence ${before} -> ${after}; counted=${/Counted as that day/.test(record)}; record=${record.replace(/\s+/g, ' ').slice(0, 100)}`);
     const support = await p.getByTestId('essay-support').innerText().catch(() => '');
     check(who, 'enrichment_shows_where_the_child_is_working', /working here now/.test(support), support.replace(/\s+/g, ' ').slice(0, 120));
     await step(who, 'enrichment_archive_and_restore', async () => {

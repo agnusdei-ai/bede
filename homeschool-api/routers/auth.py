@@ -202,6 +202,7 @@ async def set_demo_parent_config(
             **({"subjects": req.subjects} if req.subjects else {}),
             **({"companion_mode": req.companion_mode} if req.companion_mode else {}),
             **({"bible_translation": req.bible_translation} if req.bible_translation else {}),
+            **({"essay_ready_to_write": req.essay_ready_to_write} if req.essay_ready_to_write is not None else {}),
             **text,
             **lists,
         )
@@ -224,6 +225,7 @@ async def set_demo_parent_config(
         "curriculum_resources": validated.curriculum_resources,
         "character_virtues": validated.character_virtues,
         "learning_support": validated.learning_support,
+        "essay_ready_to_write": validated.essay_ready_to_write,
     })
 
 

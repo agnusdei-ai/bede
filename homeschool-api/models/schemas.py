@@ -1110,6 +1110,9 @@ class DemoParentConfigRequest(BaseModel):
     curriculum_resources: Optional[List[str]] = None
     character_virtues: Optional[List[str]] = None
     learning_support: Optional[List[str]] = None
+    #: Grades 3-5: the visitor marks their child ready to write in Essay
+    #: Studio, as a parent does in Setup (the readiness gate).
+    essay_ready_to_write: Optional[bool] = None
 
 
 class DemoCodeResponse(BaseModel):

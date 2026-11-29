@@ -170,6 +170,7 @@ async def _demo_session_config(code: str | None = None) -> SessionConfig:
         curriculum_resources=parent_config.get("curriculum_resources") or [],
         character_virtues=parent_config.get("character_virtues") or [],
         learning_support=parent_config.get("learning_support") or [],
+        essay_ready_to_write=bool(parent_config.get("essay_ready_to_write")),
     )
 
 

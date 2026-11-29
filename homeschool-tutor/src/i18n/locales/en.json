@@ -1798,6 +1798,7 @@
       "editedCount_one": "{{count}} change",
       "editedCount_other": "{{count}} changes",
       "recordIntro": "This is your record of what you approved. Your child's writing record on the Progress page is updated by every narration Bede hears in lessons as well, so it is not a record of these decisions alone.",
+      "recordIntroDemo": "In the demo nothing is kept: these decisions show how approving works, change no record, and are gone when you sign out.",
       "yes": "Yes",
       "no": "No",
       "notSet": "Not set",

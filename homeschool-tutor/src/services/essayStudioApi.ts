@@ -15,6 +15,10 @@ import { ParentalConsentRequiredError } from './api'
 import { ApiRequestError } from '../utils/requestFailure'
 
 const BASE = '/api/essay-studio'
+/** Where one learner's routes live. The public demo's mirror of this file
+ * differs in this line only: its routes are the demo visitor's own, under
+ * `/essay-studio/demo` (demo/src/essayParity.test.ts). */
+const root = (studentName: string) => `${BASE}/${encodeURIComponent(studentName)}`
 
 export type EssayExercise = 'fable' | 'narrative' | 'description' | 'refutation' | 'thesis'
 export type EssayStage = 'task' | 'model' | 'position' | 'plan' | 'draft' | 'examine' | 'revise' | 'reflect'
@@ -183,7 +187,7 @@ async function failure(res: Response): Promise<Error> {
 }
 
 async function call<T>(token: string, studentName: string, path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${BASE}/${encodeURIComponent(studentName)}${path}`, {
+  const res = await fetch(`${root(studentName)}${path}`, {
     ...init,
     headers: {
       Authorization: `Bearer ${token}`,

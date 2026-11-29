@@ -36,6 +36,7 @@ import asyncio
 import logging
 import time
 import uuid
+from contextvars import ContextVar
 from datetime import datetime, timezone
 from typing import Literal, Optional
 
@@ -75,7 +76,30 @@ async def _config(db: AsyncSession, student_name: str) -> SessionConfig:
     return await _saved_config(db, student_name)
 
 
+#: Set by `_learner` for the request in hand: the demo visitor's own key when
+#: the caller is the public demo, else None. Every route calls `_learner`
+#: first, so storage and persistence below follow the caller, not a global.
+_DEMO_KEY: ContextVar[Optional[str]] = ContextVar("essay_studio_demo_key", default=None)
+
+
+def _is_demo(auth: dict) -> bool:
+    return auth.get("role") == "demo_code"
+
+
 async def _learner(auth: dict, student_name: str, db: AsyncSession) -> SessionConfig:
+    if _is_demo(auth):
+        # The public demo (owner direction 2026-11-29): the visitor's own demo
+        # configuration, everything in memory for this demo session only,
+        # never the database and never the writing record.
+        from routers.tutor import _demo_session_config
+
+        code = auth.get("code")
+        config = await _demo_session_config(code) if code else None
+        if config is None or student_name != config.student_name:
+            raise HTTPException(status_code=404, detail=NOT_FOUND)
+        _DEMO_KEY.set(f"demo:{code}")
+        return config
+    _DEMO_KEY.set(None)
     await require_learner_access(auth, student_name, db)
     try:
         return await _config(db, student_name)
@@ -83,11 +107,33 @@ async def _learner(auth: dict, student_name: str, db: AsyncSession) -> SessionCo
         raise HTTPException(status_code=404, detail=NOT_FOUND) from None
 
 
+async def _require_collection(auth: dict, db: AsyncSession, student_name: str) -> None:
+    """The family's consent ledger. The demo has none: a visitor agrees on the
+    demo's own consent screen, and nothing here outlives the demo session."""
+    if not _is_demo(auth):
+        await consent.require_collection(db, student_name)
+
+
+async def _charge_demo_message(auth: dict) -> None:
+    """A demo model call counts against the demo's message quota, checked
+    before the call (core/demo_code_session.py)."""
+    if not _is_demo(auth):
+        return
+    from core.demo_code_session import has_message_quota, record_message
+
+    code = auth.get("code") or ""
+    if not await has_message_quota(code):
+        raise HTTPException(status_code=429, detail={"code": "demo_quota"})
+    await record_message(code)
+
+
 def _locale(auth: dict) -> str:
     return "es" if auth.get("locale") == "es" else "en"
 
 
 def _persistence() -> str:
+    if _DEMO_KEY.get() is not None:
+        return "session"
     return "saved" if settings.essay_studio_save_drafts else "session"
 
 
@@ -122,7 +168,7 @@ def _session_bucket(student_name: str, auth: dict) -> dict[str, dict]:
             _session_drafts.pop(key, None)
         while len(_session_drafts) >= _MAX_SESSION_DRAFTS:
             _session_drafts.pop(next(iter(_session_drafts)))
-    bucket = _session_drafts.setdefault((student_name, sign_in_key(auth)), {})
+    bucket = _session_drafts.setdefault((student_name, _DEMO_KEY.get() or sign_in_key(auth)), {})
     for draft_id in [i for i, d in bucket.items() if now - d["touched"] > SESSION_TTL_SECONDS]:
         bucket.pop(draft_id, None)
     return bucket
@@ -253,11 +299,29 @@ def _setting_aad(student_name: str) -> bytes:
     return student_aad("essay_support_settings", "setting_enc", student_name)
 
 
+#: The demo's readings, in memory per demo visitor, gone with the session.
+_demo_proposals: dict[str, list[dict]] = {}
+_MAX_DEMO_PROPOSAL_KEYS = 2048
+
+
+def _demo_proposal_list() -> Optional[list[dict]]:
+    key = _DEMO_KEY.get()
+    if key is None:
+        return None
+    if key not in _demo_proposals and len(_demo_proposals) >= _MAX_DEMO_PROPOSAL_KEYS:
+        _demo_proposals.pop(next(iter(_demo_proposals)))
+    return _demo_proposals.setdefault(key, [])
+
+
 async def _proposals(db: AsyncSession, student_name: str) -> list[dict]:
     """Every proposal for this student, decrypted, oldest first. Saved mode
-    only: with drafts kept in memory there are no proposals."""
+    only: with drafts kept in memory there are no proposals, except in the
+    demo, which keeps its readings in memory for the demo session."""
     from core.database import EssayProposal
 
+    demo = _demo_proposal_list()
+    if demo is not None:
+        return [dict(p) for p in demo]
     if _persistence() != "saved":
         return []
     rows = (await db.execute(select(EssayProposal).where(EssayProposal.student_name == student_name)
@@ -474,7 +538,7 @@ async def start(
         raise HTTPException(status_code=422, detail="That exercise is not offered to this student now.")
     if body.time_remaining_seconds is not None and body.time_remaining_seconds < MIN_SECONDS_FOR_LONG_FORM_TASK:
         raise HTTPException(status_code=409, detail={"code": "not_enough_time"})
-    await consent.require_collection(db, student_name)
+    await _require_collection(auth, db, student_name)
     locale = _locale(auth)
     active = _active(records)
     if active is not None:
@@ -519,7 +583,8 @@ async def get_draft(
     config = await _learner(auth, student_name, db)
     records = await _all(db, student_name, auth)
     record = next((r for r in records if r.id == draft_id), None)
-    if record is None or (record.status != "active" and auth.get("role") != "parent"):
+    # A finished piece is the parent's to read; a demo visitor is both.
+    if record is None or (record.status != "active" and auth.get("role") not in ("parent", "demo_code")):
         raise HTTPException(status_code=404, detail=NOT_FOUND)
     return _full(record, _locale(auth), await _context(db, student_name, auth, config, records))
 
@@ -555,7 +620,7 @@ async def save(
     db: AsyncSession = Depends(get_db),
 ) -> dict:
     await _learner(auth, student_name, db)
-    await consent.require_collection(db, student_name)
+    await _require_collection(auth, db, student_name)
     record = await _one(db, student_name, auth, draft_id)
     if record.status != "active":
         raise HTTPException(status_code=404, detail=NOT_FOUND)
@@ -637,7 +702,7 @@ async def coach(
     db: AsyncSession = Depends(get_db),
 ) -> dict:
     config = await _learner(auth, student_name, db)
-    await consent.require_collection(db, student_name)
+    await _require_collection(auth, db, student_name)
     record = await _one(db, student_name, auth, draft_id)
     if record.status != "active" or es.band_for(config) is None:
         raise HTTPException(status_code=404, detail=NOT_FOUND)
@@ -648,10 +713,11 @@ async def coach(
     d = record.detail
     # One reading at a time per student, and the daily limit counts every
     # draft, so neither parallel requests nor starting a new essay resets it.
-    lock = _coach_locks.setdefault(student_name, asyncio.Lock())
+    lock = _coach_locks.setdefault(_DEMO_KEY.get() or student_name, asyncio.Lock())
     if lock.locked():
         raise HTTPException(status_code=409, detail={"code": "coaching_in_progress"})
     async with lock:
+        await _charge_demo_message(auth)
         return await _coach_locked(db, student_name, auth, draft_id, record, config, band, request,
                                    _draft_support(record, ctx, for_coaching=True),
                                    ctx["band"] if ctx else None)
@@ -714,7 +780,7 @@ async def complete(
     db: AsyncSession = Depends(get_db),
 ) -> dict:
     config = await _learner(auth, student_name, db)
-    await consent.require_collection(db, student_name)
+    await _require_collection(auth, db, student_name)
     record = await _one(db, student_name, auth, draft_id)
     if record.status != "active":
         raise HTTPException(status_code=404, detail=NOT_FOUND)
@@ -744,7 +810,7 @@ async def support_step(
     the support one step, within two steps of where it started. Answers with
     the structure prompts to show, never a level."""
     config = await _learner(auth, student_name, db)
-    await consent.require_collection(db, student_name)
+    await _require_collection(auth, db, student_name)
     records = await _all(db, student_name, auth)
     record = next((r for r in records if r.id == draft_id and r.status == "active"), None)
     if record is None:
@@ -882,7 +948,8 @@ async def _make_proposal(db: AsyncSession, student_name: str, auth: dict, record
     from services import ai_service, safeguarding_alerts
     from services.practice.extract import _text_of
 
-    if _persistence() != "saved":
+    demo = _demo_proposal_list()
+    if demo is None and _persistence() != "saved":
         return None
     d = record.detail
     band = d.get("band") or es.band_for(config)
@@ -898,6 +965,11 @@ async def _make_proposal(db: AsyncSession, student_name: str, auth: dict, record
         return None
     redacted = {**d, "text": ai_service._redact_credentials(d.get("text")) or "",
                 "prompt": ai_service._redact_credentials(d.get("prompt")) or ""}
+    if demo is not None:
+        try:
+            await _charge_demo_message(auth)
+        except HTTPException:
+            return None
     try:
         # The lesson's own routed client, as coaching: the installation's
         # adapter order and any local-only pin hold on retry and failover.
@@ -912,6 +984,10 @@ async def _make_proposal(db: AsyncSession, student_name: str, auth: dict, record
         return None
     proposal_id = str(uuid.uuid4())
     payload = {**cleaned, "exercise": d["exercise"], "band": band, "draft_version": record.version}
+    if demo is not None:
+        demo.append({"id": proposal_id, "draft_id": record.id, "status": "pending",
+                     "created_at": datetime.now(timezone.utc).isoformat(), "proposal": payload, "decision": None})
+        return {"id": proposal_id, "status": "pending"}
     db.add(EssayProposal(
         id=proposal_id, student_name=student_name, draft_id=record.id, status="pending",
         proposal_enc=encrypt_json(payload, _proposal_aad(student_name, proposal_id, "proposal_enc"),
@@ -957,7 +1033,7 @@ async def request_proposal(
     """Parent only: ask Bede again for a reading of a finished piece that has
     none waiting (the one made on finishing failed, or was rejected)."""
     config = await _learner(auth, student_name, db)
-    if _persistence() != "saved":
+    if _persistence() != "saved" and _demo_proposal_list() is None:
         raise HTTPException(status_code=409, detail={"code": "not_saved"})
     record = await _one(db, student_name, auth, draft_id)
     status_now = record.archived_from if record.status == "archived" else record.status
@@ -1013,7 +1089,7 @@ async def decide_proposal(
     await _learner(auth, student_name, db)
     # One decision at a time per student: the once-a-day count reads the
     # other decisions, so two decided together must not both count.
-    lock = _decision_locks.setdefault(student_name, asyncio.Lock())
+    lock = _decision_locks.setdefault(_DEMO_KEY.get() or student_name, asyncio.Lock())
     async with lock:
         return await _decide_locked(student_name, proposal_id, body, request, auth, db)
 
@@ -1061,6 +1137,16 @@ async def _decide_locked(student_name, proposal_id, body, request, auth, db) -> 
                 "time_zone": zone_used,
                 "final": final if status != "rejected" else None, "edits": edits,
                 "counted": counts, "applied": {"composition": False, "argument": False}}
+    demo = _demo_proposal_list()
+    if demo is not None:
+        # The demo records the decision for the visitor to see and applies
+        # nothing: no writing record, no placement, nothing outlives the session.
+        entry = next((x for x in demo if x["id"] == proposal_id), None)
+        if entry is None or entry["status"] != "pending":
+            raise HTTPException(status_code=409, detail={"code": "already_decided"})
+        decision.update({"counted": False, "demo": True})
+        entry["status"], entry["decision"] = status, decision
+        return {"id": proposal_id, "status": status, "decision": decision}
     key = await student_keys.get_or_create(db, student_name)
 
     def _blob():
@@ -1150,3 +1236,109 @@ async def delete_draft(
                                                      EssayProposal.draft_id == draft_id))
         await db.commit()
     return Response(status_code=204)
+
+
+# ── The public demo (owner direction 2026-11-29) ─────────────────────────────
+# The same handlers as above, for a demo visitor, under /essay-studio/demo with
+# no student name in the path: the student is the demo session's own. Drafts
+# and Bede's readings stay in memory for the demo session; nothing reaches the
+# database, the writing record or placement beyond the session; each coaching
+# note and each reading counts against the demo's message quota. Registered
+# before `router` in main.py so "/essay-studio/demo/..." is never read as a
+# student named "demo".
+
+from core.deps import require_demo_practice_preview  # noqa: E402
+
+demo_router = APIRouter(prefix="/essay-studio/demo", tags=["essay-studio"])
+
+
+async def _demo_name(auth: dict) -> str:
+    from routers.tutor import _demo_session_config
+
+    code = auth.get("code")
+    if not code:
+        raise HTTPException(status_code=404, detail=NOT_FOUND)
+    return (await _demo_session_config(code)).student_name
+
+
+@demo_router.get("/status")
+async def demo_status(subject: Optional[Subject] = Query(default=None),
+                      auth: dict = Depends(require_demo_practice_preview),
+                      db: AsyncSession = Depends(get_db)) -> dict:
+    return await status(await _demo_name(auth), subject=subject, auth=auth, db=db)
+
+
+@demo_router.get("/drafts")
+async def demo_list_drafts(auth: dict = Depends(require_demo_practice_preview),
+                           db: AsyncSession = Depends(get_db)) -> dict:
+    return await list_drafts(await _demo_name(auth), auth=auth, db=db)
+
+
+@demo_router.post("/drafts", status_code=201)
+async def demo_start(body: StartRequest, auth: dict = Depends(require_demo_practice_preview),
+                     db: AsyncSession = Depends(get_db)) -> dict:
+    return await start(await _demo_name(auth), body, auth=auth, db=db)
+
+
+@demo_router.get("/drafts/active")
+async def demo_active(auth: dict = Depends(require_demo_practice_preview),
+                      db: AsyncSession = Depends(get_db)) -> dict:
+    return await active_draft(await _demo_name(auth), auth=auth, db=db)
+
+
+@demo_router.get("/drafts/{draft_id}")
+async def demo_get(draft_id: str, auth: dict = Depends(require_demo_practice_preview),
+                   db: AsyncSession = Depends(get_db)) -> dict:
+    return await get_draft(await _demo_name(auth), draft_id, auth=auth, db=db)
+
+
+@demo_router.put("/drafts/{draft_id}")
+async def demo_save(draft_id: str, body: SaveRequest, auth: dict = Depends(require_demo_practice_preview),
+                    db: AsyncSession = Depends(get_db)) -> dict:
+    return await save(await _demo_name(auth), draft_id, body, auth=auth, db=db)
+
+
+@demo_router.post("/drafts/{draft_id}/coach")
+async def demo_coach(draft_id: str, body: CoachRequest, request: Request,
+                     auth: dict = Depends(require_demo_practice_preview),
+                     db: AsyncSession = Depends(get_db)) -> dict:
+    return await coach(await _demo_name(auth), draft_id, body, request, auth=auth, db=db)
+
+
+@demo_router.post("/drafts/{draft_id}/complete")
+async def demo_complete(draft_id: str, request: Request, auth: dict = Depends(require_demo_practice_preview),
+                        db: AsyncSession = Depends(get_db)) -> dict:
+    return await complete(await _demo_name(auth), draft_id, request, auth=auth, db=db)
+
+
+@demo_router.post("/drafts/{draft_id}/support")
+async def demo_support_step(draft_id: str, body: SupportStepRequest,
+                            auth: dict = Depends(require_demo_practice_preview),
+                            db: AsyncSession = Depends(get_db)) -> dict:
+    return await support_step(await _demo_name(auth), draft_id, body, auth=auth, db=db)
+
+
+@demo_router.get("/proposals")
+async def demo_list_proposals(auth: dict = Depends(require_demo_practice_preview),
+                              db: AsyncSession = Depends(get_db)) -> dict:
+    return await list_proposals(await _demo_name(auth), auth=auth, db=db)
+
+
+@demo_router.post("/drafts/{draft_id}/proposal", status_code=201)
+async def demo_request_proposal(draft_id: str, request: Request,
+                                auth: dict = Depends(require_demo_practice_preview),
+                                db: AsyncSession = Depends(get_db)) -> dict:
+    return await request_proposal(await _demo_name(auth), draft_id, request, auth=auth, db=db)
+
+
+@demo_router.post("/proposals/{proposal_id}/decision")
+async def demo_decide(proposal_id: str, body: DecisionRequest, request: Request,
+                      auth: dict = Depends(require_demo_practice_preview),
+                      db: AsyncSession = Depends(get_db)) -> dict:
+    return await decide_proposal(await _demo_name(auth), proposal_id, body, request, auth=auth, db=db)
+
+
+@demo_router.get("/support")
+async def demo_get_support(auth: dict = Depends(require_demo_practice_preview),
+                           db: AsyncSession = Depends(get_db)) -> dict:
+    return await get_support(await _demo_name(auth), auth=auth, db=db)

@@ -50,7 +50,7 @@ async def test_exact_grade_reaches_actual_tutor_prompts_without_k8_catalog(grade
     # Changed 2026-11-29: mathematics now has a 9-12 band, so the static
     # guidance names it as the only area with evidence to record, and only
     # with a probe id the subject context lists. The demo lists none.
-    assert "Mathematics is the only area with a high-school skill registry" in static
+    assert "Record diagnostic evidence for these grades in mathematics lessons only." in static
     assert "if no such block is present, record nothing" in static
     assert "Do not call any other diagnostic evidence tool" in static
     if locale == "es":

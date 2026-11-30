@@ -10,8 +10,10 @@ import { fetchVoiceStatus, type VoiceStatus } from '../services/api'
  * of this: in a lesson an unspoken line is simply shown, with no error. Every feature speaks only in Bede's own voice; with none set
  * up, or a voice set up but not responding, Bede continues without narration
  * and never uses another voice (docs/DECISIONS.md entry 46), and this is
- * where a parent learns why. Bede's usual voice is the cloud one; the local
- * Piper voice is an optional development voice and is described as such. Shows nothing when the
+ * where a parent learns why. An installed Bede is local-only for voice (owner
+ * ruling 2026-11-30): it never speaks through a cloud voice, so "not set up"
+ * points to the local voice or to staying text-first, never to an OpenAI key.
+ * The cloud wording is reached only on the public demo. Shows nothing when the
  * status cannot be read.
  */
 export default function VoiceStatusNotice({ token }: { token: string }) {

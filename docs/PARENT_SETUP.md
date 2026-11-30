@@ -55,9 +55,9 @@ Two things genuinely depend on how strong that machine is, and one that doesn't:
   never leaves your house. On a low-power machine like a Pi, expect each spoken
   answer to take noticeably longer to come back than it would on a modern
   desktop. It works; it's just slower per turn, and typing an answer instead is
-  always available if a child would rather not wait. (The paid OpenAI voice
-  option affects *Bede's* spoken voice, not this. It won't speed the
-  microphone up. See `docs/VOICE_SETUP.md`.)
+  always available if a child would rather not wait. (An OpenAI key does not
+  change this: an installed Bede never sends your child's voice, or its own
+  spoken lines, to an online service. See `docs/VOICE_SETUP.md`.)
 - **Encryption is not something you need to worry about here.** Protecting your
   child's data costs almost nothing per lesson: the actual encrypting and
   decrypting of saved work is far too fast to notice on any machine on this
@@ -1838,25 +1838,38 @@ email) so they land straight on their own login screen.
 
 ## 7. *(Optional)* Giving Bede a real voice
 
-Bede speaks only in Bede's own voice: an English, male voice that suits a
-monk, which comes with Bede and runs on your computer itself, so nothing Bede
-says aloud leaves it. Spanish lessons are read in the same voice. There is
-nothing to set up. See `docs/VOICE_SETUP.md`.
+Bede keeps its voice on your computer. Nothing Bede says aloud, and no
+recording of your child, is ever sent to an online voice or transcription
+service from an installed Bede, even if you use an online service such as
+OpenAI for tutoring and even if an OpenAI key is in your settings (owner
+ruling 2026-11-30; see `docs/VOICE_SETUP.md`). Bede reads lessons aloud only
+through a voice that runs on your computer itself, and one has to be set up
+on purpose. Until then lessons are **text-first**: everything appears on
+screen and nothing is read aloud. That is a complete way to use Bede, not a
+broken one.
+
+**If Bede used to read aloud for you.** Before this change, an installation
+with an OpenAI key spoke in OpenAI's voice. After updating, it is text-first
+until a voice on your computer is set up; there is nothing you need to do
+and nothing is broken. Your OpenAI key stays where it is, because Bede may
+still use it for tutoring.
 
 Bede never uses another voice in its place: not your browser's built-in voice
-and not an online voice service, even if you use one for tutoring. If the
-voice is not set up, stops responding, or fails a line, everything still
-works: every question, answer and piece of feedback stays on screen, and
-practice rounds leave out the questions that only work by listening. Your
-child is never shown a voice error. The **Bede's voice** card in Parent Setup
-tells you which of these your computer has, and what to do:
+and not an online voice service. If the voice is not set up, stops
+responding, or fails a line, everything still works: every question, answer
+and piece of feedback stays on screen, and practice rounds leave out the
+questions that only work by listening. Your child is never shown a voice
+error. The **Bede's voice** card in Parent Setup tells you which of these your
+computer has, and what to do:
 
 - **Speaking in its own voice:** nothing to do.
 - **Set up but not answering right now:** nothing to do straight away; Bede
   checks again within a minute. If it lasts, restart Bede.
-- **Not installed:** lessons are on screen only. Bede's voice comes with
-  Bede, so updating Bede installs it; if the card still shows, the voice setup
-  guide explains why.
+- **No local voice set up:** lessons are on screen only, which works fully.
+  Whoever set up Bede can add a voice that runs on this computer; the voice
+  setup guide (`docs/VOICE_SETUP.md`) shows how. The card never asks for an
+  OpenAI key.
+- **Turned off:** speech was switched off on purpose for this installation.
 
 ## 8. Handing off to your child: what to actually tell them
 

@@ -366,8 +366,10 @@ full list, with comments: `SECRET_KEY`, `MASTER_SECRET`,
 `LOCAL_LLM_BASE_URL` (see **Choosing an AI provider** above and
 `docs/PROVIDER_ADAPTERS.md`) — `core/config.py` rejects startup in
 production if none of the four is set. Optional:
-`OPENAI_API_KEY` also powers voice (see `docs/VOICE_SETUP.md`) — the same
-key doubles for both if you're already using OpenAI as your AI provider.
+`OPENAI_API_KEY` serves only the text model on an installed Bede: since the
+owner ruling of 2026-11-30 an installed Bede is local-only for its voice and
+for transcription, so the key never voices Bede and never transcribes a child
+(see `docs/VOICE_SETUP.md`).
 `RESEND_API_KEY`
 for the post-session diagnostic email, `PARENT_EMAIL` for an urgent alert
 when Bede detects a child in distress or danger (reuses `RESEND_API_KEY`),

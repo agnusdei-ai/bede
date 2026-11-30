@@ -27,6 +27,13 @@ just push to `main` and it redeploys itself.
      instance uses, or a separate one if you want the demo's usage billed
      separately).
    - `OPENAI_API_KEY` — for the voice feature (see `docs/VOICE_SETUP.md`).
+     It voices Bede and transcribes the mic only because `render.yaml` also
+     sets `BEDE_DEPLOYMENT=public_demo`; without that line the API treats the
+     deployment as a product install, which is local-only for voice and
+     transcription and refuses `TRANSCRIPTION_PROVIDER=openai` at boot (owner
+     ruling 2026-11-30, `docs/DECISIONS.md` entry 46). If the service is
+     managed in the dashboard rather than by Blueprint sync, add that variable
+     there before deploying this change.
    - `CHILD_PIN` — must satisfy `pin_is_strong()` (6+ digits, no sequential
      run/repeated block/palindrome, and not one of Bede's own published example PINs). Unused in
      practice (this instance's parent/child roles aren't advertised), but

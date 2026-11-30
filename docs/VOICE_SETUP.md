@@ -1,34 +1,48 @@
 # Setting up Bede's spoken voice
 
-Every feature speaks in Bede's own voice and in no other. Bede's reference
-voice is OpenAI's, the voice the public demo uses (owner direction 2026-11-20,
-`docs/DECISIONS.md` entry 46). Installed Bede speaks in that same voice when
-cloud speech is configured. A different voice, Piper included,
-is never switched in automatically, and any future change to Bede's voice needs
-a separate proposal and the owner's approval after hearing the actual candidate.
+Every feature speaks in Bede's own voice and in no other. A different voice,
+Piper included, is never switched in automatically, and any future change to
+Bede's voice needs a separate proposal and the owner's approval after hearing
+the actual candidate (`docs/DECISIONS.md` entry 46).
 
-**Installed Bede** (`docker-compose.yml`, every installer) speaks in OpenAI's
-voice when `OPENAI_API_KEY` is set and `TTS_PROVIDER` is empty. That means each
-line Bede speaks (never what the child said) is sent to OpenAI to be voiced; see
-`docs/VENDOR_DATA_FLOW.md`. To use no speech at all, set `TTS_PROVIDER=none` or
-leave the key unset. There is no second activation step: a key in `.env` is the
-whole setup, and the voice works on the next start. The setup wizard and
-`setup.sh` write `OPENAI_API_KEY` when OpenAI is the chosen provider; a family
-that chose Claude, Mistral or a local model adds `OPENAI_API_KEY=` to `.env`
-itself and restarts Bede to get the voice. With no voice, a switched-off voice, or a voice that is
-not answering, Bede **continues without narration**: every prompt and piece of
-feedback stays on screen, a practice round leaves out the items that only work
-by ear, and Parent Setup's **Bede's voice** card says which of these it is:
-setup unfinished (with how to finish it, and not presented as voice-ready),
-turned off on purpose, or not answering.
-Bede stays fully usable. It never falls back to the browser's own built-in
-voice or to a different voice, and screen readers are untouched.
+**Installed Bede is local-only for voice and transcription** (owner ruling
+2026-11-30, entry 46). On any product install (`docker-compose.yml`, every
+installer, the Mac bundle) no line Bede speaks is sent to a cloud voice and no
+recording of a child is sent to a cloud transcription service, whatever key is
+set and whether or not `BEDE_FORCE_ADAPTER` is set. Bede speaks aloud only
+through a local voice set up on purpose (`TTS_PROVIDER=local` with
+`LOCAL_TTS_URL`, see "The optional Piper voice" below); without one it is
+**text-first**: every prompt and piece of feedback stays on screen, a practice
+round leaves out the items that only work by ear, and Parent Setup's **Bede's
+voice** card says which state it is in: no local voice set up (with the next
+step, which is the local voice or simply staying text-first, never an OpenAI
+key), turned off on purpose (`TTS_PROVIDER=none`), or not answering. Bede stays
+fully usable. It never falls back to the browser's own voice, to a cloud voice,
+or to a different voice, and screen readers are untouched.
 
-**The public demo** is not run from compose and behaves the same way: with
-`TTS_PROVIDER` empty (`core/config.py`'s default) it uses OpenAI TTS
-(`gpt-4o-mini-tts`) when `OPENAI_API_KEY` is set. Its frontend has no
-browser-voice path (2026-11-19): a line that fails or times out is silent, and
-the visitor reads on. The demo is unchanged by the optional Piper voice below.
+**What changes for a family that already had Bede speaking.** Until this
+ruling, an installed Bede with `OPENAI_API_KEY` set spoke in OpenAI's voice.
+After updating, that installation is **text-first** until a local voice ships
+or is set up; matching a local voice to the voice families hear today is a
+separate piece of work. Nothing else is needed and nothing breaks: Bede still
+starts with `OPENAI_API_KEY` in `.env`, because that key may still serve the
+text model (for example OpenAI chosen for tutoring, or picked as a backup in
+the app). Only two explicit settings now stop Bede from starting, each with a
+message saying what to change: `TTS_PROVIDER=openai` (remove the line, or set
+`TTS_PROVIDER=local` with `LOCAL_TTS_URL`) and `TRANSCRIPTION_PROVIDER=openai`
+(remove the line, or set it to `local`). No installer ever wrote either.
+
+**The public demo is the one exception**: the public demo, which runs until
+its beta ends on December 31, 2026 (`docs/marketing/PUBLIC_DEMO_CLOSURE.md`),
+keeps OpenAI for its voice, its transcription and its text model, exactly as
+before. It is not run from compose and is marked explicitly with
+`BEDE_DEPLOYMENT=public_demo` in `render.yaml`, a setting nothing a family
+installs from ever sets (`tests/test_product_install_local_only.py`). With
+`TTS_PROVIDER` empty it uses OpenAI TTS (`gpt-4o-mini-tts`) when
+`OPENAI_API_KEY` is set. Its frontend has no browser-voice path (2026-11-19): a
+line that fails or times out is silent, and the visitor reads on. Forcing the
+local model (`BEDE_FORCE_ADAPTER=local`, or `BEDE_OFFLINE_INSTALLATION`) refuses
+a cloud voice on any deployment, the demo included.
 
 **Piper is optional development and testing only.** It is not the default voice,
 not a fallback for a failed cloud line and not a launch dependency. It runs only
@@ -50,11 +64,13 @@ keep the microphone from listening. Nothing about any of this is ever shown
 to the child: no error, no key prompt, no interruption to a round. Screen
 readers are untouched; they read the page on their own terms.
 
-`TTS_PROVIDER` values: empty (OpenAI when a key is set, otherwise nothing; it
-never picks Piper, even with `LOCAL_TTS_URL` set), `openai`, `none`, and `local`
-(the optional Piper voice or nothing, never OpenAI). An unknown value or a
-`LOCAL_TTS_URL` that is not this computer or its own network stops Bede from
-starting, with the reason; `local` with no URL starts and is silent.
+`TTS_PROVIDER` values: empty (on the public demo, OpenAI when a key is set;
+on a product install, nothing: text-first; it never picks Piper, even with
+`LOCAL_TTS_URL` set), `none`, `local` (the local Piper voice or nothing, never
+OpenAI), and `openai` (the demo's explicit opt-in, refused at boot on a product
+install). An unknown value or a `LOCAL_TTS_URL` that is not this computer or
+its own network stops Bede from starting, with the reason; `local` with no URL
+starts and is silent.
 `homeschool-tutor/src/bedesVoiceOnly.test.ts` fails if any shipped file in
 either app, the voice hooks included, speaks through the browser's voice, and
 if a round could hand anything but its own fixed lines to Bede's voice.
@@ -117,34 +133,36 @@ BEDE_VOICE_ES=/voices/<spanish voice>.onnx   # optional; otherwise the English v
 The tests are `homeschool-api/tests/test_local_voice.py`, which drive the
 real server over HTTP with a stand-in voice.
 
-## Connecting Bede's voice during installation
+## Bede's voice during installation
 
 Every installer (`setup.sh`, the browser wizard and the native installers that
-hand off to it) offers Bede's voice whichever service you chose for tutoring.
-Bede speaks in one reference voice, OpenAI's speech service, the same voice the
-demo uses, so a key is the only thing it needs:
+hand off to it) asks **nothing** about a voice key: an installed Bede is
+local-only for voice, so there is no cloud voice to connect. The installer
+says that Bede keeps its voice on this computer, that no local voice is set up
+so lessons are text-first, and that a local voice can be set up later (this
+document). Running setup again keeps:
 
-- **Tutoring on OpenAI:** the same key is used. Nothing more is asked.
-- **Tutoring on Claude, Mistral or a local model:** a separate, optional
-  question asks for an OpenAI key. Adding it does **not** change which service
-  tutors or the adapter order; it only lets Bede speak. Each spoken line is sent
-  to OpenAI and billed to that OpenAI account, and the screen says so.
-- **Pressing Enter** chooses "Continue with text". Lessons show on screen, and
-  the installer says how to add the voice later (`OPENAI_API_KEY=<key>` in
-  `.env`, then `make restart`, or run setup again).
-- **Running setup again** keeps the key already in `.env` and does not ask
-  twice. A deliberate `TTS_PROVIDER=none` is kept and reported as "Speaking is
-  off", with how to restore it.
+- an `OPENAI_API_KEY` already in `.env`, because it may still serve the text
+  model (it never voices Bede);
+- a deliberate `TTS_PROVIDER=none`, reported as "Speaking is off", with how to
+  restore it;
+- a local voice (`TTS_PROVIDER=local`, with its `LOCAL_TTS_URL`), reported as
+  kept;
+- `TRANSCRIPTION_PROVIDER=local`.
 
-When a key is entered the installer says "Bede's voice is connected." If speech
-later fails (the key is refused, the service is unreachable, or school policy
-does not allow cloud speech), the app's voice status notice
-(`GET /tutor/voice`) names the actual problem and the next step. Installer
+Running setup again drops `TTS_PROVIDER=openai` and
+`TRANSCRIPTION_PROVIDER=openai`, because an installed Bede refuses both at
+boot, so a re-run always leaves an `.env` Bede starts on.
+
+If a local voice is set up and later stops answering, the app's voice status
+notice (`GET /tutor/voice`) says so and gives the next step. Installer
 verification gaps are kept in the acceptance record
 (`docs/release/FIRST_RUN_AUDIT.md`), not in the product wording.
 
-## Setting up OpenAI TTS
+## Setting up OpenAI TTS (public demo only)
 
+This section applies only to the public demo (`BEDE_DEPLOYMENT=public_demo`);
+an installed Bede refuses `TTS_PROVIDER=openai` and never uses these settings.
 Get an API key from [platform.openai.com](https://platform.openai.com/), then
 set in `.env`:
 
@@ -175,8 +193,8 @@ see "Applying this to a running deployment" below — and test in a real
 session; there's no local script for this path since it's a live API call,
 not a local model to benchmark offline.
 
-Leave `OPENAI_API_KEY` unset to skip cloud voice entirely — the browser's own
-speech takes over automatically, with no other changes needed.
+Leave `OPENAI_API_KEY` unset to skip the cloud voice entirely: Bede is then
+text-first. The browser's own voice is never used in its place.
 
 ## "It stopped hearing me after a while" — a leaked worker per abandoned turn
 
@@ -914,13 +932,17 @@ message blamed the microphone for both. The memory half is fixed by
 `core/config.py`'s `transcription_provider` selects the backend behind
 `services/transcription.py`'s single `transcribe_audio()`:
 
-- **`local` (the default).** `faster-whisper` runs in the API process. This
-  is the right setting for a family, and it is not a performance
-  preference: the premise of self-hosting Bede is that a child's voice
-  never leaves the house. Every `WHISPER_*` knob applies only here. A
+- **`local` (the default, and the only choice on a product install).**
+  `faster-whisper` runs in the API process. This is the right setting for a
+  family, and it is not a performance preference: the premise of
+  self-hosting Bede is that a child's voice never leaves the house. Since the
+  owner ruling of 2026-11-30 (entry 46) a product install cannot choose
+  anything else: `TRANSCRIPTION_PROVIDER=openai` stops it from starting, with
+  a message saying to remove the line, and `services/transcription.py`
+  transcribes locally there whatever the setting says. Every `WHISPER_*` knob applies only here. A
   deployment that never touches this setting behaves exactly as it always
   has.
-- **`openai`.** The recorded audio is POSTed to
+- **`openai` (the public demo only).** The recorded audio is POSTed to
   `https://api.openai.com/v1/audio/transcriptions`
   (`OPENAI_TRANSCRIPTION_MODEL`, default `gpt-4o-mini-transcribe`), and
   **nothing imports `faster_whisper` at all** — which is the entire point.
@@ -938,8 +960,8 @@ Privacy Notice (both languages), `docs/RETENTION_POLICY.md`,
 were all updated in the same change.
 
 Misconfiguration fails at boot rather than at the first child who presses
-the mic: an unrecognized value, or `openai` with no `OPENAI_API_KEY`, both
-raise from `core/config.py`. There is deliberately no silent fallback to
+the mic: an unrecognized value, `openai` on a product install, or `openai`
+with no `OPENAI_API_KEY`, each raise from `core/config.py`. There is deliberately no silent fallback to
 the local model on the `openai` setting, since falling back would
 reintroduce the import the setting exists to avoid.
 
@@ -1176,10 +1198,11 @@ choosing hardware.
 Everything else in a tutoring turn is either a network call to whichever AI
 provider you configured or a fast database write. Speech-to-text is the
 exception: `faster-whisper` inference runs locally on the host CPU, always.
-There is deliberately **no cloud speech-to-text option** in Bede — the child's
-audio never leaves the house — so this work cannot be offloaded the way the
-tutoring model can. (`OPENAI_API_KEY` buys cloud **TTS**, Bede's spoken output;
-it does nothing for microphone input.)
+An installed Bede has deliberately **no cloud speech-to-text option** (the
+`openai` backend above is the public demo's only) — the child's audio never
+leaves the house — so this work cannot be offloaded the way the tutoring model
+can. (On an installed Bede `OPENAI_API_KEY` serves only the text model; it does
+nothing for microphone input or for Bede's voice.)
 
 Practical consequences on a Pi-class host:
 

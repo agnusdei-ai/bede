@@ -5,8 +5,13 @@ Owner decisions 2026-11-18 (docs/DECISIONS.md entry 46): every feature speaks
 in Bede's voice and never in another. Bede's voice comes from exactly one
 place per deployment, chosen by `active_provider()`:
 
-- **openai** (`_synthesize_openai`): OpenAI's TTS, Bede's reference voice, the
-  default whenever OPENAI_API_KEY is set (installed Bede and the demo alike).
+- **openai** (`_synthesize_openai`): OpenAI's TTS, Bede's reference voice, used
+  ONLY on the public demo (BEDE_DEPLOYMENT=public_demo, render.yaml), where it
+  is the default whenever OPENAI_API_KEY is set. A product install is
+  local-only (owner ruling 2026-11-30, docs/DECISIONS.md entry 46): no line
+  Bede speaks goes to a cloud voice there, whatever key is set, and the same
+  holds wherever the local model is forced (BEDE_FORCE_ADAPTER=local or
+  BEDE_OFFLINE_INSTALLATION). `Settings.cloud_audio_permitted` decides it.
 - **local** (`_synthesize_local`): an OPTIONAL Piper voice server,
   `voice-service/`, run as a separate process, used only when
   TTS_PROVIDER=local asks for it. It is development and testing, never the
@@ -169,6 +174,14 @@ def active_provider() -> Optional[str]:
         return None
     if choice == "local":
         return "local" if settings.local_tts_url else None
+    # Every remaining answer is the cloud voice, so ask first whether one may
+    # be used at all. On a product install, or wherever the local model is
+    # forced, it may not (owner ruling 2026-11-30): Bede is then text-first
+    # until a local voice is set up, and never falls back to the cloud. The
+    # boot validator already refuses an explicit TTS_PROVIDER=openai there;
+    # this holds the same line at runtime whatever the settings say.
+    if not settings.cloud_audio_permitted:
+        return None
     if choice == "openai":
         return "openai" if settings.openai_api_key else None
     # Auto (the default) never picks the local voice: Piper is an optional
@@ -180,10 +193,10 @@ def active_provider() -> Optional[str]:
 
 def unconfigured_reason() -> Optional[str]:
     """Why Bede has no voice, for Parent Setup: "off" when an operator turned
-    speech off on purpose (TTS_PROVIDER=none), "not_set_up" when nothing is
-    configured yet (no OpenAI key, or the optional Piper voice asked for with
-    no URL), and None when a voice is configured. Names no provider, key or
-    address."""
+    speech off on purpose (TTS_PROVIDER=none), "not_set_up" when no local
+    voice is set up (on a product install that is the only way to a voice:
+    an OpenAI key never is), and None when a voice is configured. Names no
+    provider, key or address."""
     if active_provider() is not None:
         return None
     if (settings.tts_provider or "").strip().lower() == "none":
@@ -254,12 +267,18 @@ async def _synthesize_local(text: str, locale: str) -> Optional[bytes]:
 
 
 async def _synthesize_openai(text: str) -> Optional[bytes]:
-    from core.coppa_provider_policy import require_external_feature
-    require_external_feature("speech synthesis")
     """OpenAI TTS — returns AAC bytes (see AUDIO_FORMAT), or None if every attempt fails
     (network error, auth failure, or a non-retryable/exhausted-retry
     status). See module docstring for why retrying transient failures
     matters here specifically."""
+    from core.coppa_provider_policy import require_external_feature
+    require_external_feature("speech synthesis")
+    # The last gate before a line leaves this machine: a product install, or
+    # one forcing the local model, never sends speech to a cloud voice, even
+    # if a caller reached this function some other way.
+    if not settings.cloud_audio_permitted:
+        log.error("Refused to send a line to a cloud voice on a local-only install")
+        return None
     payload = {
         "model": settings.openai_tts_model,
         "voice": settings.openai_tts_voice,
@@ -301,12 +320,13 @@ async def _synthesize_openai(text: str) -> Optional[bytes]:
 async def synthesize_speech(text: str, locale: str = "en") -> Optional[SpokenAudio]:
     """Speak `text` in Bede's voice. None when no voice is configured or the
     configured one fails: the caller stays silent for that line rather than
-    switching to another voice."""
+    switching to another voice. A failed local line returns here, never
+    reaching the cloud branch below."""
     provider = active_provider()
     if provider == "local":
         audio = await _synthesize_local(text, locale)
         return SpokenAudio(audio, LOCAL_AUDIO_MEDIA_TYPE) if audio else None
-    if provider == "openai":
+    if provider == "openai" and settings.cloud_audio_permitted:
         audio = await _synthesize_openai(text)
         return SpokenAudio(audio, AUDIO_MEDIA_TYPE) if audio else None
     return None

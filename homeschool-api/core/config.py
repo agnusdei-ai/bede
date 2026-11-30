@@ -488,6 +488,12 @@ class Settings(BaseSettings):
     # "recovery isn't configured on this instance" — see docs/SECURITY.md.
     # RATE_LIMIT_ACCOUNT_RECOVERY_PER_MINUTE env var.
     rate_limit_account_recovery_per_minute: int = 10
+    # Own bucket for POST /tutor/speak. A reply is now spoken a sentence at a
+    # time, while it streams (useTextToSpeech's openSpeechStream), so one
+    # long reply can be a dozen speak requests; sharing "api" let a talkative
+    # lesson eat the budget its own next turn needed, and the reverse.
+    # RATE_LIMIT_SPEAK_PER_MINUTE env var.
+    rate_limit_speak_per_minute: int = 240
 
     # ── Sandbox mode (optional, parent-only) ──────────────────────────────────
     # An extra PIN — same "empty = disabled" pattern and strength rules as

@@ -8,7 +8,7 @@ import {
 import { getApiMessages, previousSubjectOf, useSessionStore } from '../store/sessionStore'
 import { useHybridVoiceInput } from '../hooks/useHybridVoiceInput'
 import { useTranscriptWords } from '../hooks/useTranscriptWords'
-import { useTextToSpeech, voiceSpeaks } from '../hooks/useTextToSpeech'
+import { useTextToSpeech, voiceSpeaks, type SpeechStream } from '../hooks/useTextToSpeech'
 import MapPractice from './MapPractice'
 import K2PhonicsPractice from './K2PhonicsPractice'
 import K2MathPractice from './K2MathPractice'
@@ -244,7 +244,7 @@ export default function SocraticChat({
 
   // ── Text-to-speech: Bede speaks its responses ────────────────────────────
   const {
-    speak, stop: stopSpeech, toggle: toggleTTSLocal, isSpeaking,
+    speak, openSpeechStream, stop: stopSpeech, toggle: toggleTTSLocal, isSpeaking,
     enabled: ttsEnabled, isSupported: ttsSupported,
   } = useTextToSpeech(token, sessionConfig?.voice_narration_enabled ?? true)
   // The writing pad Bede invites the child to opens once Bede has finished
@@ -567,14 +567,16 @@ export default function SocraticChat({
 
   // Shared by sendOpener/send/sendContinue below — each just sets up the
   // request differently (history, message text, whether a user bubble gets
-  // added), then hands the resulting stream here. Speaks the whole turn as
-  // ONE synthesis call, not one call per chunk: separate independently-
-  // synthesized clips (main text, then each tool card) stitched together
-  // with a network round-trip gap between them read as choppy and
-  // mechanical even when each clip's own voice quality is fine — a single
-  // continuous take sounds like one person talking.
+  // added), then hands the resulting stream here. Bede speaks the turn
+  // WHILE it streams (useTextToSpeech's openSpeechStream, owner direction
+  // 2026-11-30): the text, then each card's words, in order, a clause or a
+  // sentence at a time, so the first sound comes after the reply's first
+  // clause instead of its last word. The pieces still play back to back, the
+  // next one fetched while the current one plays.
   const consumeTurnStream = useCallback(async (stream: ReturnType<typeof streamTutorChat>) => {
     invitedCanvas.cancel()
+    // Every segment the turn speaks, kept only to tell the canvas whether
+    // this turn is being read aloud.
     const speechSegments: string[] = []
     let pendingText = ''
     // Everything this turn has already said (text + rendered cards) — the
@@ -598,6 +600,11 @@ export default function SocraticChat({
     // its error and its "finished" mark belong to a session that has gone.
     const owner = turnOwnerKey()
     const mine = () => turnOwnerKey() === owner
+    // This turn's speech. Opened after the turn's own stopSpeech() (in
+    // send/sendOpener/sendContinue), so it belongs to this turn alone: a
+    // barge-in, muting, or the next turn's stopSpeech() ends it, and nothing
+    // this turn pushes afterwards is spoken.
+    let voice: SpeechStream | null = ttsEnabled ? openSpeechStream() : null
     const flush = () => {
       if (pendingText.trim()) speechSegments.push(pendingText)
       pendingText = ''
@@ -609,6 +616,7 @@ export default function SocraticChat({
           appendAssistantChunk(chunk.content)
           pendingText += chunk.content
           turnText += chunk.content
+          voice?.push(chunk.content)
         } else if (chunk.type === 'tool' && chunk.content) {
           flush()
           // Side effects (opening the canvas) still fire even for a card we
@@ -627,6 +635,12 @@ export default function SocraticChat({
             openedPracticeRound = true
             setShowHandwriting(true)
           }
+          if (openedPracticeRound && voice) {
+            // The round speaks on its own, and Bede's voice must not talk
+            // over it: this turn stops speaking now and says nothing more.
+            voice = null
+            stopSpeech()
+          }
           // The Essay Studio card is how the student opens the studio, so it
           // is always shown, even when the turn already said the same words.
           if (chunk.tool !== 'invite_essay_studio' && chunk.tool !== 'invite_orators_studio'
@@ -641,6 +655,7 @@ export default function SocraticChat({
               : undefined,
           )
           speechSegments.push(chunk.content)
+          voice?.push(` ${chunk.content} `)
           turnText += ' ' + chunk.content
         } else if (chunk.type === 'assessment') {
           // Silent server-side narration score — no UI change for child
@@ -652,6 +667,7 @@ export default function SocraticChat({
           flush()
           addToolMessage('subject_complete', chunk.content ?? t('chat.nextSubjectFallback'))
           speechSegments.push(chunk.content ?? '')
+          voice?.push(` ${chunk.content ?? ''} `)
           advanceSubjectRef.current = true
         } else if (chunk.type === 'done') {
           break
@@ -659,7 +675,9 @@ export default function SocraticChat({
       }
       flush()
       const willSpeak = ttsEnabled && speechSegments.length > 0 && mine() && !openedPracticeRound
-      if (willSpeak) speak(speechSegments.join(' '))
+      // The rest of the last sentence: everything else is already queued.
+      if (mine()) voice?.end()
+      voice = null
       if (mine()) invitedCanvas.turnEnded(willSpeak)
     } catch (err: unknown) {
       if (mine() && err instanceof Error && err.name !== 'AbortError') {
@@ -681,6 +699,12 @@ export default function SocraticChat({
         )
       }
     } finally {
+      // A turn that failed or was cut short speaks what it already showed;
+      // a turn whose session has gone (a logout, another learner) stops.
+      if (voice) {
+        if (mine()) voice.end()
+        else stopSpeech()
+      }
       if (mine()) {
         // A turn that failed or was cut short still opens the pad it invited.
         invitedCanvas.turnEnded(false)
@@ -690,7 +714,7 @@ export default function SocraticChat({
       // advanceSubjectRef, if set, is picked up by the turn-completion effect
       // below once streaming AND any queued speech have both finished.
     }
-  }, [appendAssistantChunk, addToolMessage, addVisualAidMessage, finalizeAssistantMessage, setStreaming, speak, t, ttsEnabled, invitedCanvas])
+  }, [appendAssistantChunk, addToolMessage, addVisualAidMessage, finalizeAssistantMessage, setStreaming, openSpeechStream, stopSpeech, t, ttsEnabled, invitedCanvas])
 
   // sendOpener reads live store state to avoid stale-closure issues during streaming
   const sendOpener = useCallback(async () => {

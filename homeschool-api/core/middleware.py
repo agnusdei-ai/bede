@@ -77,7 +77,7 @@ _max_window_seen = 60.0
 # Per-minute limits come from settings (RATE_LIMIT_*_PER_MINUTE env vars —
 # see core/config.py), so an operator expecting a crowd behind one shared IP
 # can raise them from the deployment dashboard instead of editing code.
-# Defaults: auth 10, api 120, voice 20, voice_stream_session 120 per IP per minute.
+# Defaults: auth 10, api 120, voice 20, voice_stream_session 120, speak 240 per IP per minute.
 
 # Matches the sub-resource calls of an already-started streaming-transcription
 # session — POST /voice/stream/{id}/chunk, POST /voice/stream/{id}/finish,
@@ -355,6 +355,12 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             bucket, limit = "voice_stream_session", settings.rate_limit_voice_stream_session_per_minute
         elif "/voice/" in path:
             bucket, limit = "voice", settings.rate_limit_voice_per_minute
+        elif path.rstrip("/").endswith("/tutor/speak"):
+            # Bede's voice: a reply is spoken a sentence at a time while it
+            # streams, so one reply can be a dozen requests. Its own bucket,
+            # so speech never spends the general "api" budget a lesson's own
+            # turns need, and the reverse (RATE_LIMIT_SPEAK_PER_MINUTE).
+            bucket, limit = "speak", settings.rate_limit_speak_per_minute
         else:
             bucket, limit = "api", settings.rate_limit_api_per_minute
         allowed = _check_rate(ip, bucket, limit)

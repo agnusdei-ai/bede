@@ -1,7 +1,7 @@
 import { useState, useRef, useCallback, useEffect } from 'react'
 import { logDebug } from './debugBus'
 import { currentVoiceRate, VOICE_SPEED_CHANGE_EVENT } from './useVoiceSpeed'
-import { splitForSpeech } from '../utils/speechPieces'
+import { createSpeechChunker, splitForSpeech } from '../utils/speechPieces'
 
 /**
  * Bede's spoken voice, and the only voice anything in this app speaks with:
@@ -125,7 +125,7 @@ export function unlockSpeechForSession() {
 
 // Once a real response confirms the backend has TTS configured, remember it
 // for the rest of the tab session. A network-level exception in
-// speakViaBackend below (timeout, connection reset, a transient hiccup) says
+// fetchPiece below (timeout, connection reset, a transient hiccup) says
 // nothing about whether TTS is configured — it's a failure of that one call,
 // not a fact about the deployment. Treating it as "unconfigured" was the
 // actual cause of voice audibly flipping from the backend voice to the
@@ -139,7 +139,14 @@ let lastKnownTtsConfigured = false
  *  given up and left silent. Applies to each piece of a line (below). */
 export const SPEAK_REQUEST_TIMEOUT_MS = 20_000
 
-export { FIRST_PIECE_MAX_CHARS, PIECE_MAX_CHARS, splitForSpeech } from '../utils/speechPieces'
+export { FIRST_PIECE_MAX_CHARS, PIECE_MAX_CHARS, splitForSpeech, createSpeechChunker } from '../utils/speechPieces'
+
+/** A reply being spoken while it streams: see useTextToSpeech's
+ *  openSpeechStream. */
+export interface SpeechStream {
+  push(text: string): void
+  end(): void
+}
 
 // Whether Bede's voice can speak right now (GET /tutor/voice: a voice is set
 // up and answering in this session's language). A "yes" is remembered for
@@ -201,13 +208,12 @@ export function stripSpokenMarkers(text: string): string {
 export function useTextToSpeech(token: string | null = null, initialEnabled: boolean = true) {
   const [isSpeaking, setIsSpeaking] = useState(false)
   const [enabled, setEnabled] = useState(initialEnabled)
-  const queueRef = useRef<string[]>([])
   const speakingRef = useRef(false)
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const stoppedRef = useRef(false)
   // Bumped by stop() only (never by speak() — a second queued item within
   // the same still-active turn must NOT invalidate an earlier one still
-  // mid-flight; see queueRef above). Each processQueue() pass captures the
+  // mid-flight; see piecesRef below). Each pump() pass captures the
   // current value once and threads it through as myGeneration. Without
   // this, a slow /api/tutor/speak response from an OLD turn could resolve
   // AFTER a NEWER turn's own stop()-then-speak() sequence had already
@@ -299,97 +305,154 @@ export function useTextToSpeech(token: string | null = null, initialEnabled: boo
     return played
   }, [])
 
-  /** Speaks a whole line a piece at a time (splitForSpeech): each piece is
-   *  requested in order, the next one fetched while the current one plays,
-   *  so the first sound starts after one short piece rather than the whole
-   *  line, and the pieces play back to back. A piece that fails is skipped
-   *  silently and the rest of the line goes on. stop() ends it all. */
-  const speakViaBackend = useCallback(async (text: string, myGeneration: number): Promise<{ spoke: boolean; configured: boolean }> => {
-    const pieces = splitForSpeech(text)
-    const live = () => !stoppedRef.current && generationRef.current === myGeneration
-    let spoke = false
-    let configured = lastKnownTtsConfigured
-    let next: Promise<{ blob: Blob | null; configured: boolean }> | null = pieces.length ? fetchPiece(pieces[0]) : null
-    for (let i = 0; i < pieces.length && next && live(); i++) {
-      const fetched = await next
-      configured = fetched.configured
-      if (!live()) break
-      // Prefetch: ask for the next piece before this one starts playing.
-      next = i + 1 < pieces.length ? fetchPiece(pieces[i + 1]) : null
-      logDebug(`TTS piece ${i + 1}/${pieces.length} gen=${myGeneration} ${fetched.blob ? 'playing' : 'silent'}`)
-      if (fetched.blob && await playPiece(fetched.blob, myGeneration)) spoke = true
-    }
-    return { spoke, configured }
-  }, [fetchPiece, playPiece])
+  // The pieces waiting to be spoken, in order, each tagged with the
+  // generation it was queued in. A whole line (speak) and a reply still
+  // streaming (openSpeechStream) both feed this one queue, so pieces play
+  // back to back whichever way they arrived. `result` is the piece's
+  // /tutor/speak request once it has been started.
+  type Piece = { text: string; gen: number; result?: Promise<{ blob: Blob | null; configured: boolean }> }
+  const piecesRef = useRef<Piece[]>([])
+  // True while a piece is playing (the piece is no longer in piecesRef). Only
+  // then is the NEXT piece fetched ahead: the first piece of a line is asked
+  // for alone, so the first sound waits on one short request.
+  const playingRef = useRef(false)
+  // Streams still open in the current generation: Bede is "speaking" until
+  // each has ended and every piece it queued has played.
+  const openStreamsRef = useRef(new Set<object>())
 
-  const processQueue = useCallback(async () => {
-    if (speakingRef.current || queueRef.current.length === 0) return
-    speakingRef.current = true
-    setIsSpeaking(true)
-
-    const text = queueRef.current.shift()!
-    // Strip tool-result prefixes (📖, 🔍, ✨, 🌿) for natural speech. No `^`
-    // anchor: callers now batch a whole turn's segments (main text + any
-    // tool cards) into one string before calling speak(), so a marker
-    // emoji can appear mid-string, not just at position 0.
-    const cleanText = stripSpokenMarkers(text)
-    const myGeneration = generationRef.current
-
-    logDebug(`TTS processQueue start gen=${myGeneration} remaining=${queueRef.current.length} text="${ttsPreview(cleanText)}"`)
-
-    // No voice configured, or the voice switched off here: the line is
-    // shown, not spoken, and no speech request is made.
-    const allowed = !!token && cleanText.trim() !== '' && !stoppedRef.current && await voiceSpeaks(token)
-    if (!allowed && generationRef.current === myGeneration && cleanText.trim()) {
-      logDebug('TTS voice not available on this deployment: line shown, not spoken')
-    }
-
-    if (allowed && !stoppedRef.current && generationRef.current === myGeneration) {
-      const { spoke, configured } = await speakViaBackend(cleanText, myGeneration)
-      // A stop() while this call was in flight (fetching, or actually
-      // mid-playback — see stop()'s own onended-firing comment) bumps
-      // generationRef and resets stoppedRef.current to false again for
-      // whatever NEW call comes next, so stoppedRef.current alone can no
-      // longer tell a resumed-but-superseded call apart from a live one.
-      if (generationRef.current === myGeneration) {
-        // A line that did not play stays silent. Bede never switches to the
-        // browser's own voice, whatever the reason: no voice configured on
-        // this deployment, a failed line, or a browser that blocked
-        // playback (armAutoReUnlock self-heals that on the next real tap).
-        if (!spoke) {
-          logDebug(`TTS line not spoken, staying silent: configured=${configured}`)
-        }
+  /** Starts a piece's request, once, after asking whether Bede's voice can
+   *  speak at all (no voice, or one switched off: nothing is requested). */
+  const startFetch = useCallback((piece: Piece) => {
+    if (piece.result) return
+    piece.result = (async () => {
+      if (!token || !(await voiceSpeaks(token))) {
+        logDebug('TTS voice not available on this deployment: line shown, not spoken')
+        return { blob: null, configured: lastKnownTtsConfigured }
       }
-    }
+      if (generationRef.current !== piece.gen) return { blob: null, configured: lastKnownTtsConfigured }
+      return fetchPiece(piece.text)
+    })()
+  }, [fetchPiece, token])
 
-    // Same generation guard as above: stop() already reset speakingRef/
-    // isSpeaking itself when it interrupted this call, and any newer call
-    // manages its own state independently — a superseded call resuming
-    // here has nothing left to clean up and must not re-trigger the queue
-    // (stop() already cleared it) or touch state a newer call now owns.
-    if (generationRef.current === myGeneration) {
+  // True while a pump() pass owns the queue (one at a time per generation).
+  const pumpingRef = useRef(false)
+
+  /** Bede has stopped speaking once nothing is queued, playing, or still
+   *  streaming in this generation. */
+  const settleIfIdle = useCallback(() => {
+    if (!pumpingRef.current && piecesRef.current.length === 0 && openStreamsRef.current.size === 0) {
       speakingRef.current = false
       setIsSpeaking(false)
-      processQueue()
     }
-  }, [speakViaBackend, token])
+  }, [])
+
+  /** Plays the queued pieces in order: each requested, the next fetched while
+   *  the current one plays, and played back to back. A piece that fails is
+   *  skipped silently and the rest goes on. stop() ends it all. */
+  const pump = useCallback(async () => {
+    if (pumpingRef.current) return
+    pumpingRef.current = true
+    const myGeneration = generationRef.current
+    const live = () => !stoppedRef.current && generationRef.current === myGeneration
+    let spokeAny = false
+    let configured = lastKnownTtsConfigured
+    while (live() && piecesRef.current.length > 0) {
+      const piece = piecesRef.current[0]
+      startFetch(piece)
+      const fetched = await piece.result!
+      configured = fetched.configured
+      if (!live()) break
+      piecesRef.current.shift()
+      // Prefetch: ask for the next piece before this one starts playing.
+      if (piecesRef.current[0]) startFetch(piecesRef.current[0])
+      logDebug(`TTS piece gen=${myGeneration} queued=${piecesRef.current.length} ${fetched.blob ? 'playing' : 'silent'} text="${ttsPreview(piece.text)}"`)
+      playingRef.current = true
+      if (fetched.blob && await playPiece(fetched.blob, myGeneration)) spokeAny = true
+      if (generationRef.current === myGeneration) playingRef.current = false
+    }
+    // A stop() while this pass was in flight bumped the generation and reset
+    // the state itself; any newer pass manages its own, so a superseded pass
+    // has nothing left to clean up.
+    if (generationRef.current === myGeneration) {
+      pumpingRef.current = false
+      // A line that did not play stays silent. Bede never switches to the
+      // browser's own voice, whatever the reason: no voice configured, a
+      // failed line, or a browser that blocked playback (armAutoReUnlock
+      // self-heals that on the next real tap).
+      if (!spokeAny) logDebug(`TTS line not spoken, staying silent: configured=${configured}`)
+      settleIfIdle()
+    }
+  }, [playPiece, settleIfIdle, startFetch])
+
+  /** Queues pieces in the generation they belong to (a piece from an older
+   *  generation, after a stop(), is dropped) and keeps the queue moving. */
+  const enqueue = useCallback((texts: string[], gen: number) => {
+    if (gen !== generationRef.current) return
+    const clean = texts.map((t) => stripSpokenMarkers(t).replace(/\s+/g, ' ').trim()).filter(Boolean)
+    if (clean.length === 0) return
+    for (const text of clean) piecesRef.current.push({ text, gen })
+    speakingRef.current = true
+    setIsSpeaking(true)
+    // A piece arriving while another plays is the next one: fetch it now.
+    if (playingRef.current && piecesRef.current[0]) startFetch(piecesRef.current[0])
+    pump()
+  }, [pump, startFetch])
 
   const speak = useCallback((text: string) => {
     if (!enabled || !text.trim()) return
     stoppedRef.current = false
-    queueRef.current.push(text.trim())
+    // Strip tool-result prefixes (📖, 🔍, ✨, 🌿) for natural speech. No `^`
+    // anchor: a marker emoji can appear mid-string, not just at position 0.
+    const cleanText = stripSpokenMarkers(text.trim())
     // The first thing to check for any "Bede said it twice" report: if this
     // line appears twice for one turn, the duplication is upstream in
     // consumeTurnStream, not in playback below.
-    logDebug(`TTS speak() queued depth=${queueRef.current.length} gen=${generationRef.current} speaking=${speakingRef.current} text="${ttsPreview(text)}"`)
-    processQueue()
-  }, [enabled, processQueue])
+    logDebug(`TTS speak() queued depth=${piecesRef.current.length} gen=${generationRef.current} speaking=${speakingRef.current} text="${ttsPreview(cleanText)}"`)
+    enqueue(splitForSpeech(cleanText), generationRef.current)
+  }, [enabled, enqueue])
+
+  /**
+   * Speaks a reply WHILE it streams (createSpeechChunker): push() each chunk
+   * of text as it arrives and end() when the reply is done. The first sound
+   * comes after the reply's first clause, not its last word. The stream
+   * belongs to the generation it was opened in: a stop() (a barge-in, a new
+   * turn, muting) ends it, and anything pushed after that is dropped, so one
+   * turn's speech never mixes with the next turn's. With speech switched off
+   * it is a stream that says nothing.
+   */
+  const openSpeechStream = useCallback((): SpeechStream => {
+    if (!enabled) return { push: () => {}, end: () => {} }
+    stoppedRef.current = false
+    const gen = generationRef.current
+    const chunker = createSpeechChunker()
+    const handle = {}
+    openStreamsRef.current.add(handle)
+    let open = true
+    logDebug(`TTS stream opened gen=${gen}`)
+    return {
+      push: (text: string) => {
+        if (!open || gen !== generationRef.current) return
+        enqueue(chunker.push(text), gen)
+      },
+      end: () => {
+        if (!open) return
+        open = false
+        if (gen !== generationRef.current) return
+        openStreamsRef.current.delete(handle)
+        enqueue(chunker.end(), gen)
+        settleIfIdle()
+      },
+    }
+  }, [enabled, enqueue, settleIfIdle])
 
   const stop = useCallback(() => {
-    logDebug(`TTS stop() gen=${generationRef.current}->${generationRef.current + 1} wasSpeaking=${speakingRef.current} queued=${queueRef.current.length}`)
+    logDebug(`TTS stop() gen=${generationRef.current}->${generationRef.current + 1} wasSpeaking=${speakingRef.current} queued=${piecesRef.current.length}`)
     stoppedRef.current = true
     generationRef.current += 1
-    queueRef.current = []
+    piecesRef.current = []
+    openStreamsRef.current.clear()
+    pumpingRef.current = false
+    playingRef.current = false
     speakingRef.current = false
     setIsSpeaking(false)
     // Drop the pieces of this line still being fetched.
@@ -398,7 +461,7 @@ export function useTextToSpeech(token: string | null = null, initialEnabled: boo
     if (audioRef.current) {
       const el = audioRef.current
       el.pause()
-      // pause() alone never fires 'ended'/'error' — a speakViaBackend() call
+      // pause() alone never fires 'ended'/'error' — a pump() pass
       // still awaiting one of those to resolve its playback promise (see
       // that function) would otherwise hang forever the moment stop()
       // interrupts mid-playback, which is exactly what a mic barge-in does
@@ -448,5 +511,5 @@ export function useTextToSpeech(token: string | null = null, initialEnabled: boo
   }, [])
 
   // Bede's voice is the server's, so every browser that can play audio supports it.
-  return { speak, stop, toggle, isSpeaking, enabled, isSupported: true }
+  return { speak, openSpeechStream, stop, toggle, isSpeaking, enabled, isSupported: true }
 }

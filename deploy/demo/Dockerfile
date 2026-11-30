@@ -18,6 +18,12 @@ FROM python:3.12-slim AS voice
 RUN python -m venv /opt/voice-venv
 COPY voice-service/requirements.lock.txt /opt/voice/requirements.lock.txt
 RUN /opt/voice-venv/bin/pip install --no-cache-dir --require-hashes -r /opt/voice/requirements.lock.txt
+# The demo's one addition to the voice: the AAC encoder (PyAV, hash-locked),
+# so a line crosses the internet at about 7.7 KB a second of speech instead of
+# WAV's 48 (voice-service/server.py's to_aac; about 127 MB installed). The
+# product voice image does not install it and answers in WAV.
+COPY voice-service/requirements-demo.lock.txt /opt/voice/requirements-demo.lock.txt
+RUN /opt/voice-venv/bin/pip install --no-cache-dir --require-hashes -r /opt/voice/requirements-demo.lock.txt
 COPY voice-service/bede-voice.json voice-service/fetch_voice.py /opt/voice/
 # The same hash gate: the voice files are kept only if every pinned SHA-256
 # matches, otherwise none and the demo is text-first. Never fails the build.

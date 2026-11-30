@@ -19,7 +19,7 @@ import i18n from './i18n'
 import { usePublicDemoClosed } from './publicDemoBeta'
 import { useHybridVoiceInput } from './useHybridVoiceInput'
 import { useTranscriptWords } from './useTranscriptWords'
-import { useTextToSpeech, unlockSpeechForSession } from './useTextToSpeech'
+import { useTextToSpeech, unlockSpeechForSession, type SpeechStream } from './useTextToSpeech'
 import { renderEmphasis } from './renderEmphasis'
 import DebugOverlay from './DebugOverlay'
 import { logDebug } from './debugBus'
@@ -1167,7 +1167,7 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
   const inputRef = useRef(input)  // mirrors `input` for the idle-continue timer's closure below
   const consecutiveAutoContinues = useRef(0)
 
-  const { speak, stop: stopSpeech, isSpeaking } = useTextToSpeech(speakToken ?? null)
+  const { speak, openSpeechStream, stop: stopSpeech, isSpeaking } = useTextToSpeech(speakToken ?? null)
   // The writing pad Bede invites the visitor to opens once Bede has finished
   // saying what to draw, never under his voice (useCanvasAfterSpeech.ts).
   const invitedCanvas = useCanvasAfterSpeech(isSpeaking, () => setShowCanvas(true))
@@ -1481,8 +1481,7 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
     // now just playing back audio (e.g. the subject-opener effect firing
     // while the prior subject's response is still being spoken). Without
     // this, two turns' audio can play concurrently — "two Bedes talking at
-    // once" — since playBackendVoice creates a fresh <audio> element per
-    // call rather than replacing whatever's already playing.
+    // once".
     stopSpeech()
     stopListening()
     invitedCanvas.cancel()
@@ -1492,11 +1491,16 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
     const assistantId = `assistant-${Date.now()}`
     setMessages((prev) => [...prev, { id: assistantId, role: 'assistant', content: '', subject }])
     let fullText = ''
-    // Speak the whole turn as ONE synthesis call, not one call per chunk.
-    // Separate independently-synthesized clips (main text, then each tool
-    // card) stitched together with a network round-trip gap between them
-    // read as choppy and mechanical even when each clip's own voice quality
-    // is fine — a single continuous take sounds like one person talking.
+    // Bede speaks the turn WHILE it streams (useTextToSpeech's
+    // openSpeechStream, owner direction 2026-11-30), exactly as the app does:
+    // the text, then each card's words, in order, a clause or a sentence at
+    // a time, so the first sound comes after the reply's first clause rather
+    // than its last word. Opened after this turn's own stopSpeech() above,
+    // so a barge-in, muting or the next turn ends it. With a practice round
+    // open, the turn is not read aloud, as before.
+    let voice: SpeechStream | null = ttsEnabled && !practiceOpen ? openSpeechStream() : null
+    // Every segment the turn speaks, kept only to tell the canvas whether
+    // this turn is being read aloud.
     const speechSegments: string[] = []
     let pendingSpeech = ''
     const flushPendingSpeech = () => {
@@ -1522,6 +1526,7 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
           fullText += chunk.content
           pendingSpeech += chunk.content
           turnText += chunk.content
+          voice?.push(chunk.content)
           setMessages((prev) => prev.map((m) => (m.id === assistantId ? { ...m, content: fullText } : m)))
         } else if (chunk.type === 'tool') {
           flushPendingSpeech()
@@ -1535,6 +1540,7 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
           } else {
             setMessages((prev) => [...prev, { id: `tool-${Date.now()}-${Math.random()}`, role: 'assistant', content: chunk.content, tool: chunk.tool, subject }])
             speechSegments.push(chunk.content)
+            voice?.push(` ${chunk.content} `)
             turnText += ' ' + chunk.content
           }
         } else if (chunk.type === 'visual_aid' && chunk.visualAid) {
@@ -1551,6 +1557,7 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
           flushPendingSpeech()
           setMessages((prev) => [...prev, { id: `tool-${Date.now()}-${Math.random()}`, role: 'assistant', content: chunk.content, tool: 'subject_complete', subject }])
           speechSegments.push(chunk.content)
+          voice?.push(` ${chunk.content} `)
           setSubjectsCompleted((prev) => (prev.includes(subject) ? prev : [...prev, subject]))
           advanceSubjectRef.current = true
         } else if (chunk.type === 'done') {
@@ -1571,16 +1578,13 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
       if (bedeReply) {
         setSubjectLastExchange((prev) => recordExchange(prev, subject, childMessage, bedeReply, Date.now()))
       }
-      // Fire-and-forget, deliberately not awaited: isSpeaking (a separate,
-      // independently-tracked state from useTextToSpeech) already gates the
-      // mic/turn-coordination effects below on its own, so nothing else
-      // needs isStreaming to stay true for however long TTS synthesis takes
-      // — including its own retries against a slow or rate-limited OpenAI.
-      // Awaiting here used to mean the send button, mic, and text input all
-      // sat blocked/spinning for the full duration of every TTS attempt;
-      // homeschool-tutor's SocraticChat.tsx never had this coupling.
+      // Speech is never awaited here: isSpeaking (tracked by useTextToSpeech
+      // itself) gates the mic/turn-coordination effects below on its own, so
+      // the send button, mic and text input never wait on the voice.
       const willSpeak = ttsEnabled && !practiceOpen && speechSegments.length > 0
-      if (willSpeak) speak(speechSegments.join(' '))
+      // The rest of the last sentence: everything else is already queued.
+      voice?.end()
+      voice = null
       invitedCanvas.turnEnded(willSpeak)
     } catch (err) {
       setMessages((prev) => prev.filter((m) => m.id !== assistantId || m.content))
@@ -1599,6 +1603,8 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
         setMessages((prev) => [...prev, { id: `err-${Date.now()}`, role: 'system', content: `⚠️ ${content}` }])
       }
     } finally {
+      // A turn that failed or was cut short speaks what it already showed.
+      voice?.end()
       // A turn that failed or was cut short still opens the pad it invited.
       invitedCanvas.turnEnded(false)
       setIsStreaming(false)
@@ -1607,7 +1613,7 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
       // advancing while Bede's own transition line is still playing would
       // cut it off mid-sentence.
     }
-  }, [runChat, subject, activeSubjects, historyForApi, ttsEnabled, practiceOpen, speak, stopSpeech, stopListening, onSessionInvalid, t, invitedCanvas])
+  }, [runChat, subject, activeSubjects, historyForApi, ttsEnabled, practiceOpen, openSpeechStream, stopSpeech, stopListening, onSessionInvalid, t, invitedCanvas])
 
   // Fires once when a turn's text AND speech have both genuinely finished
   // (not just the text) — see the fire-and-forget speak() comment above for

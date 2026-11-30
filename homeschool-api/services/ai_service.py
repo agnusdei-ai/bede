@@ -1,3 +1,4 @@
+import functools
 import json
 import logging
 import random
@@ -2191,6 +2192,7 @@ def _character_virtues_note(config: SessionConfig) -> str:
     )
 
 
+@functools.cache
 def _constitution_preamble() -> str:
     """
     Renders Bede's verified, tamper-evident constitution (core/constitution.py)
@@ -2209,6 +2211,11 @@ def _constitution_preamble() -> str:
     startup, per main.py's lifespan) — by the time this function runs,
     get_constitution() is guaranteed to return the real, verified data, so
     this is pure rendering with no error handling of its own.
+
+    Cached: the constitution is immutable, verified data (recursively
+    read-only), so the rendered text cannot change within a process.
+    Rendering it once rather than on every call is identical in output;
+    tests/test_constitution_preamble_cache.py checks both.
     """
     c = get_constitution()
     virtues = "; ".join(f"{v['name']} ({v.get('traditional_name', v['name'])}): {v['function']}" for v in c["theological_virtues"])

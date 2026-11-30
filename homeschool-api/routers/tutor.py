@@ -10,19 +10,15 @@ from sse_starlette.sse import EventSourceResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from services.adapters.openai_compatible_adapter import backend_failure_detail
-from core.audit import AuditEvent, audit_from_request, log_event, log_event_nowait
+from core.audit import AuditEvent, audit_from_request, log_event, log_event_nowait, run_in_background
 from core.log_redaction import exc_summary, learner_ref
 from core.config import settings
 from core import consent
 from core.database import get_db, release_idle_connection
 from core.demo_code_session import (
     claim_email_send as demo_code_claim_email_send,
-    get_current_unit as get_demo_current_unit,
-    get_faith_tradition as get_demo_faith_tradition,
-    get_parent_config as get_demo_parent_config,
-    get_personalization as get_demo_personalization,
-    has_message_quota as demo_code_has_message_quota,
-    record_message as demo_code_record_message,
+    load_session_settings as load_demo_session_settings,
+    claim_message as demo_code_claim_message,
 )
 from core.deps import require_auth, require_email_summary, require_parent, require_learner_access
 from core.sse_utils import STREAM_STALL_TIMEOUT_SECONDS, with_stall_timeout
@@ -131,10 +127,12 @@ async def _demo_session_config(code: str | None = None) -> SessionConfig:
     faith_tradition = None
     parent_config: dict = {}
     if code:
-        student_name, grade = await get_demo_personalization(code)
-        current_unit = await get_demo_current_unit(code)
-        faith_tradition = await get_demo_faith_tradition(code)
-        parent_config = await get_demo_parent_config(code) or {}
+        # One database session for all four per-code settings.
+        stored = await load_demo_session_settings(code)
+        student_name, grade = stored.student_name, stored.grade
+        current_unit = stored.current_unit
+        faith_tradition = stored.faith_tradition
+        parent_config = stored.parent_config or {}
 
     # The visitor's own Parent Setup, if they opened it (POST
     # /auth/demo-code/config). Every value was already validated by
@@ -338,13 +336,10 @@ async def chat(
     if is_demo_code:
         demo_code = auth.get("code", "")
         # The actual LLM10 enforcement point (see core/demo_code_session.py's
-        # _MAX_MESSAGES_PER_CODE) — checked BEFORE record_message increments,
-        # so an over-quota turn is never double-counted and never reaches
-        # stream_tutor_response below, i.e. no model call is spent refusing it.
-        if await demo_code_has_message_quota(demo_code):
-            await demo_code_record_message(demo_code)
-        else:
-            demo_quota_exceeded = True
+        # _MAX_MESSAGES_PER_CODE): one atomic claim, before any model call,
+        # so an over-quota turn never reaches stream_tutor_response below
+        # and two concurrent turns cannot both spend the last message.
+        demo_quota_exceeded = not await demo_code_claim_message(demo_code)
 
     # Fire-and-forget — log_event() runs in its own independent DB session
     # and already swallows its own failures (see core/audit.py), so there's
@@ -353,13 +348,13 @@ async def chat(
     # streaming. This was the single biggest per-message latency cost once
     # the demo started routing every message through this backend instead
     # of straight to Anthropic.
-    asyncio.create_task(log_event(
+    log_event_nowait(
         AuditEvent.TUTOR_CHAT,
         role=auth.get("role"),
         student_name=req.session_config.student_name,
         success=True,
         **audit_from_request(request),
-    ))
+    )
 
     async def _trigger_safeguarding(trigger_excerpt: str, detail_prefix: str = "trigger",
                                     picture: str | None = None, dedupe_source: str | None = None) -> None:
@@ -376,7 +371,7 @@ async def chat(
         # record whatever happens to the email. safeguarding_alerts routes it
         # (the parent, or the school's own route in school mode), sends it
         # once even if the client retries the turn, and audits the outcome.
-        asyncio.create_task(safeguarding_alerts.deliver(
+        run_in_background(safeguarding_alerts.deliver(
             role=auth.get("role"),
             student_name=req.session_config.student_name,
             display_name=req.session_config.display_name,

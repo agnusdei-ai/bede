@@ -47,7 +47,7 @@ import threading
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.config import settings
-from core.credential_hash import hash_secret, verify_secret
+from core.credential_hash import hash_secret, verify_secret_off_loop
 from core.database import ParentCredentialOverride
 
 _KEY = "password"
@@ -121,7 +121,7 @@ async def verify_parent_password(db: AsyncSession, submitted: str) -> bool:
     in-app sees zero behavior change."""
     row = await db.get(ParentCredentialOverride, _KEY)
     if row is not None:
-        return verify_secret(submitted, row.hash, row.salt)
+        return await verify_secret_off_loop(submitted, row.hash, row.salt)
     return hmac.compare_digest(submitted, settings.parent_password)
 
 

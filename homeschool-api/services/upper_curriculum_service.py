@@ -9,12 +9,13 @@ import hashlib
 import json
 from pathlib import Path
 
+from core.grades import UPPER_SCHOOL_GRADES
 from services.curriculum_delivery import model_facing_lesson
 
 RELEASE_ID = "bede-upper-2026-reviewed"
 MANIFEST_SHA256 = "3ad1f1cf5dd9a39ee1422da3813db3b835fe4f1490d3d413c6fc081fda9c7aba"
 DATA_FILE = Path(__file__).resolve().parents[1] / "data" / "curriculum" / "upper-student.json"
-GRADES = ("9", "10", "11", "12")
+GRADES = UPPER_SCHOOL_GRADES  # one source: core/grades.py
 STRAND_SUBJECT = {
     "literature": "living_books", "composition": "language_arts", "history": "history",
     "mathematics": "mathematics", "science": "science", "latin": "latin", "spanish": "spanish",

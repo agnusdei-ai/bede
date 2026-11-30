@@ -21,6 +21,8 @@ touching engine logic elsewhere in this package.
 from dataclasses import dataclass, field
 from enum import Enum
 
+from core.grades import UPPER_SCHOOL_GRADES
+
 
 class GradeBand(str, Enum):
     """Mirrors models.schemas.GradeStage's values exactly."""
@@ -35,11 +37,10 @@ class GradeBand(str, Enum):
     NINE_12 = "9-12"
 
 
-#: The grades whose math band is 9-12. Mirrors models.schemas.DEMO_UPPER_GRADES
-#: (asserted equal by tests/diagnostic/test_upper_school_math.py); copied
-#: rather than imported so this module stays stdlib-only and import-cycle
-#: free, per the Phase 1 hard rules in the module docstring.
-UPPER_SCHOOL_GRADES: tuple[str, ...] = ("9", "10", "11", "12")
+#: The grades whose math band is 9-12, from core/grades.py: the one source
+#: models.schemas.DEMO_UPPER_GRADES also reads. That module is stdlib-only and
+#: imports nothing from this codebase, so this module stays dependency- and
+#: cycle-free per the Phase 1 hard rules in the module docstring.
 
 
 def band_for_grade(grade: str, grade_stage: str) -> str:

@@ -1721,7 +1721,8 @@ async def release_idle_connection(db) -> bool:
     transaction ends, and a request's session otherwise ends only when the
     request does. A tutoring turn streams its reply for many seconds, so each
     child in a turn kept a connection idle for the whole reply, and ten
-    children exhausted the default pool of 5 + 5 (docs/CAPACITY.md). Every
+    children exhausted the then-default pool of 5 + 5 (docs/CAPACITY.md; the
+    default is now 20 + 20, DB_POOL_SIZE/DB_MAX_OVERFLOW). Every
     writer on that path commits its own write at once, so ending the open
     transaction here writes nothing; the session simply checks a connection
     out again on its next query.

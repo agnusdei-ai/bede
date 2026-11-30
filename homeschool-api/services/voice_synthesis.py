@@ -86,18 +86,35 @@ _OPENAI_TTS_URL = "https://api.openai.com/v1/audio/speech"
 # media type is derived here rather than restated.
 AUDIO_FORMAT = "aac"
 AUDIO_MEDIA_TYPE = "audio/aac"
-# The local voice server answers with WAV: it runs on the same machine or
-# network, so the size that made AAC worth it over the internet costs little.
-LOCAL_AUDIO_MEDIA_TYPE = "audio/wav"
-# A local voice runs on the family's own CPU, where a long line can take a
-# few seconds to synthesize; this bounds a hung server, not a slow sentence.
-_LOCAL_REQUEST_TIMEOUT_SECONDS = 30.0
-_HEALTH_TIMEOUT_SECONDS = 2.0
 
 
 class SpokenAudio(NamedTuple):
     audio: bytes
     media_type: str
+
+# The local voice server answers with WAV: it runs on the same machine or
+# network, so the size that made AAC worth it over the internet costs little.
+LOCAL_AUDIO_MEDIA_TYPE = "audio/wav"
+# The public demo is the exception: it runs Bede's local voice inside its own
+# Render service and sends every line over the internet, where WAV's 48 KB a
+# second of speech was the slow part (a 9.4-second line was 900 KB). There
+# the API asks the voice for AAC (`_local_audio_format`), and the voice answers
+# AAC when its encoder is installed (only the demo image installs it,
+# deploy/demo/Dockerfile) and WAV otherwise. Whatever comes back is passed on
+# with the media type the voice named, so a voice without the encoder still
+# speaks, in WAV. A product install never asks.
+_LOCAL_MEDIA_TYPES = {"audio/wav", AUDIO_MEDIA_TYPE}
+
+
+def _local_audio_format() -> str:
+    """"aac" on the public demo only; "wav" on every product install."""
+    return "aac" if settings.is_public_demo else "wav"
+
+# A local voice runs on the family's own CPU, where a long line can take a
+# few seconds to synthesize; this bounds a hung server, not a slow sentence.
+_LOCAL_REQUEST_TIMEOUT_SECONDS = 30.0
+_HEALTH_TIMEOUT_SECONDS = 2.0
+
 
 # Retried: a rate limit or transient server error is worth a second try.
 # NOT retried: 400 (bad request — e.g. text too long) and 401/403 (bad key)
@@ -232,11 +249,12 @@ async def voice_available(locale: str) -> bool:
     return (locale or "en").split("-", 1)[0].lower() in voices
 
 
-async def _synthesize_local(text: str, locale: str) -> Optional[bytes]:
+async def _synthesize_local(text: str, locale: str) -> Optional[SpokenAudio]:
     """Bede's local voice: POST the line to voice-service/'s /synthesize and
-    get WAV back. Never falls back to another voice. The text goes only to
-    LOCAL_TTS_URL, which core/voice_url.py has already held to this machine or
-    its private network, and is never logged."""
+    get audio back (WAV, or AAC on the public demo; see _local_audio_format).
+    Never falls back to another voice. The text goes only to LOCAL_TTS_URL,
+    which core/voice_url.py has already held to this machine or its private
+    network, and is never logged."""
     from core.voice_url import parse_voice_url
     base = parse_voice_url(settings.local_tts_url)
     if not base:
@@ -246,14 +264,17 @@ async def _synthesize_local(text: str, locale: str) -> Optional[bytes]:
         try:
             resp = await client.post(
                 f"{base}/synthesize",
-                json={"text": text, "locale": locale},
+                json={"text": text, "locale": locale, "format": _local_audio_format()},
                 timeout=_LOCAL_REQUEST_TIMEOUT_SECONDS,
             )
             resp.raise_for_status()
             if not resp.content:
                 log.warning("Local voice returned no audio")
                 return None
-            return resp.content
+            media_type = resp.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+            if media_type not in _LOCAL_MEDIA_TYPES:
+                media_type = LOCAL_AUDIO_MEDIA_TYPE
+            return SpokenAudio(resp.content, media_type)
         except httpx.HTTPStatusError as exc:
             if exc.response.status_code not in _RETRYABLE_STATUS_CODES:
                 log.warning("Local voice request failed with a non-retryable status: %s", exc.response.status_code)
@@ -331,8 +352,7 @@ async def synthesize_speech(text: str, locale: str = "en") -> Optional[SpokenAud
     reaching the cloud branch below."""
     provider = active_provider()
     if provider == "local":
-        audio = await _synthesize_local(text, locale)
-        return SpokenAudio(audio, LOCAL_AUDIO_MEDIA_TYPE) if audio else None
+        return await _synthesize_local(text, locale)
     if provider == "openai" and settings.cloud_audio_permitted:
         audio = await _synthesize_openai(text)
         return SpokenAudio(audio, AUDIO_MEDIA_TYPE) if audio else None

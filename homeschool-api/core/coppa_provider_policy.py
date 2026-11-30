@@ -11,7 +11,6 @@ import os
 from ipaddress import ip_address, ip_network
 from urllib.parse import urlsplit
 
-_EXTERNAL = frozenset({"openai", "anthropic", "mistral"})
 _TRUE = frozenset({"1", "true", "yes", "on"})
 _PRIVATE_MODEL_NETWORKS = tuple(ip_network(cidr) for cidr in (
     "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7",

@@ -46,7 +46,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.config import settings
-from core.credential_hash import hash_secret, verify_secret
+from core.credential_hash import hash_secret, verify_secret_off_loop
 from core.database import ChildLearnerBinding, ChildPin
 from core.pin_policy import is_published_credential, pin_is_strong
 
@@ -81,10 +81,10 @@ def is_locked(row: ChildPin, now: Optional[datetime] = None) -> bool:
     return locked_until is not None and locked_until > (now or _now())
 
 
-def burn_dummy_verify(credential: str) -> None:
+async def burn_dummy_verify(credential: str) -> None:
     """Spend one verify's worth of work so a named attempt against a learner
     with no PIN takes as long as one against a learner that has one."""
-    verify_secret(credential, _DUMMY_HASH, _DUMMY_SALT)
+    await verify_secret_off_loop(credential, _DUMMY_HASH, _DUMMY_SALT)
 
 
 async def get(db: AsyncSession, student_name: Optional[str]) -> Optional[ChildPin]:
@@ -99,10 +99,10 @@ async def check(db: AsyncSession, row: ChildPin, credential: str) -> bool:
     row still pays for the hash, so a lock is not visible by timing."""
     now = _now()
     if is_locked(row, now):
-        verify_secret(credential, row.pin_hash, row.pin_salt)
+        await verify_secret_off_loop(credential, row.pin_hash, row.pin_salt)
         return False
 
-    if verify_secret(credential, row.pin_hash, row.pin_salt):
+    if await verify_secret_off_loop(credential, row.pin_hash, row.pin_salt):
         if row.failure_count or row.locked_until is not None:
             row.failure_count = 0
             row.locked_until = None
@@ -152,8 +152,9 @@ async def validate_new_pin(db: AsyncSession, student_name: str, pin: str) -> Non
             "That PIN is already used for another sign-in on this deployment. Please choose another."
         )
     others = (await db.execute(select(ChildPin).where(ChildPin.student_name != student_name))).scalars().all()
-    if any(verify_secret(pin, other.pin_hash, other.pin_salt) for other in others):
-        raise ChildPinRejected("Another child already uses that PIN. Each child needs their own.")
+    for other in others:
+        if await verify_secret_off_loop(pin, other.pin_hash, other.pin_salt):
+            raise ChildPinRejected("Another child already uses that PIN. Each child needs their own.")
 
 
 async def set_pin(db: AsyncSession, student_name: str, pin: str) -> None:

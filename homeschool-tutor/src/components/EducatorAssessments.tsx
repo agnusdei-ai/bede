@@ -10,6 +10,7 @@ import type {
   EducatorAssessmentFramework, EducatorAssessmentRecord,
   EducatorAssessmentScoreUnit, AssessmentFrameworkMetadata, DibelsGrade, DibelsWindow,
 } from '../services/api'
+import { localIsoDate } from '../utils/localDate'
 
 // The backend catalog is authoritative for current framework measures,
 // required units, grades and risk-band options. Do not copy those rules here.
@@ -19,12 +20,6 @@ const UNITS: EducatorAssessmentScoreUnit[] = [
 const ASSISTANCE: EducatorAssessmentAssistance[] = [
   'unaided', 'with_a_hint', 'with_help',
 ]
-
-function todayLocal() {
-  const d = new Date()
-  const local = new Date(d.getTime() - d.getTimezoneOffset() * 60000)
-  return local.toISOString().slice(0, 10)
-}
 
 export default function EducatorAssessments({
   token, studentName,
@@ -41,7 +36,7 @@ export default function EducatorAssessments({
   const [saving, setSaving] = useState(false)
   const [framework, setFramework] = useState<EducatorAssessmentFramework>('dibels8')
   const [measure, setMeasure] = useState('ORF_WC')
-  const [assessedOn, setAssessedOn] = useState(todayLocal)
+  const [assessedOn, setAssessedOn] = useState(localIsoDate)
   const [sourceName, setSourceName] = useState('')
   const [score, setScore] = useState('')
   const [scoreUnit, setScoreUnit] = useState<EducatorAssessmentScoreUnit>('correct_per_minute')
@@ -240,7 +235,7 @@ export default function EducatorAssessments({
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label htmlFor="assessment-date" className="label">{t('assessmentStudio.date')}</label>
-              <input id="assessment-date" type="date" required max={todayLocal()}
+              <input id="assessment-date" type="date" required max={localIsoDate()}
                 className={inputStyle} value={assessedOn} onChange={(e) => setAssessedOn(e.target.value)} />
             </div>
             <div>

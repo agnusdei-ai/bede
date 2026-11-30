@@ -53,8 +53,6 @@ Grade = Literal["K", "1", "2", "3", "4", "5", "6", "7", "8"]
 #: The two label vocabularies a composite (or measure) may be printed with.
 #: Both are stored exactly as printed; neither is computed from the other
 #: or from a score.
-BENCHMARK_LABELS = ("Well Below Benchmark", "Below Benchmark", "At Benchmark", "Above Benchmark")
-SUPPORT_LABELS = ("Most Support", "Some Support", "Goal", "Above Goal")
 BenchmarkLabel = Literal["Well Below Benchmark", "Below Benchmark", "At Benchmark", "Above Benchmark"]
 SupportLabel = Literal["Most Support", "Some Support", "Goal", "Above Goal"]
 

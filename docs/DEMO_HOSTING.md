@@ -668,6 +668,23 @@ service:
   for the API; a short line takes a few seconds to make, and the app fetches
   the next piece while the current one plays, so the gaps measured between
   pieces were 7 to 16 ms.
+- **Loudness and size on the wire** (2026-11-30, after a mobile test found
+  Bede "barely audible or decipherable"). The voice levels every line to
+  -18 dBFS with no peak above -1 dBFS, as it does for every install, and on
+  the demo the API asks it for AAC instead of WAV: about 7.7 KB a second of
+  speech instead of 48 KB (a 15-second line, 720 KB as WAV, is 115 KB). The
+  encoder is PyAV, installed by `deploy/demo/Dockerfile` into the voice's own
+  environment from `voice-service/requirements-demo.lock.txt` (about 127 MB
+  installed, measured in a venv; the image build itself was not run from the
+  sandbox), so the product voice image and the API's own environment gain
+  nothing. Without the encoder the voice answers WAV, never silence.
+- **Speaking while the reply streams.** Both apps now send Bede's reply to the
+  voice a clause or a sentence at a time while it is still streaming, rather
+  than once at the end, so the first sound comes after the first clause (see
+  `docs/VOICE_SETUP.md`). One reply can be a dozen `POST /tutor/speak`
+  requests, so speech has its own rate-limit bucket,
+  `RATE_LIMIT_SPEAK_PER_MINUTE` (default 240 a minute per IP), separate from
+  the general `api` bucket the lesson's own turns use.
 - **Transcription and the text model are unchanged**: both stay on OpenAI
   until the demo's beta ends on December 31, 2026.
 

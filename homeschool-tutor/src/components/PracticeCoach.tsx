@@ -14,6 +14,7 @@ import {
 import type {
   GradedAssessment, PracticePlan, PracticeReading, PracticeSetDraft, ReadingRoute, TeacherMark,
 } from '../services/api'
+import { readFileAsBase64 } from '../utils/fileBase64'
 
 // Parent-only (docs/PRACTICE_COACH.md). Photos of a graded quiz are read,
 // the parent settles anything the reader was unsure of, Bede diagnoses the
@@ -32,13 +33,6 @@ export const PRACTICE_ACCEPT =
 
 type Stage = 'start' | 'reading' | 'review' | 'planning' | 'plan' | 'done'
 
-/** A data: URL from FileReader becomes the bare base64 the API expects —
- *  the same shape the handwriting canvas sends. */
-export function toBase64Payload(dataUrl: string): string {
-  const comma = dataUrl.indexOf(',')
-  return comma >= 0 ? dataUrl.slice(comma + 1) : dataUrl
-}
-
 /** Mirrors AssessmentItem.needs_parent: a question the parent left out is
  *  settled by leaving it out. */
 export function isFlagged(item: { confidence: number; ask_parent?: string | null; excluded?: boolean }): boolean {
@@ -53,15 +47,6 @@ export function flaggedCount(a: GradedAssessment): number {
 export function teacherCount(a: GradedAssessment) {
   const marked = a.sections.flatMap((s) => s.items).filter((i) => !i.excluded && i.teacher_mark !== 'unmarked')
   return { correct: marked.filter((i) => i.teacher_mark === 'correct').length, total: marked.length }
-}
-
-function readFile(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => resolve(toBase64Payload(String(reader.result)))
-    reader.onerror = () => reject(reader.error)
-    reader.readAsDataURL(file)
-  })
 }
 
 export default function PracticeCoach({ token, studentName }: { token: string; studentName: string }) {
@@ -124,7 +109,7 @@ export default function PracticeCoach({ token, studentName }: { token: string; s
       let result: PracticeReading | null = null
       let firstPage = 1
       await withProgress(splitIntoParts(files), async (part, _index, progressId) => {
-        const pages = await Promise.all(part.map(async (f) => ({ data: await readFile(f) })))
+        const pages = await Promise.all(part.map(async (f) => ({ data: await readFileAsBase64(f) })))
         result = await readPracticePhotos(token, studentName, {
           subject, pages, cloud_consent: usesCloud && consent,
           first_page: firstPage, continues_record: result?.id, progress_id: progressId,

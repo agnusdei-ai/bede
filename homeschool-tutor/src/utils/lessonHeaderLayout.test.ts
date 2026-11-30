@@ -33,7 +33,10 @@ describe('the lesson bar is laid out by its own width in rem', () => {
     expect(layout.MORE_WORD_CLASS).toContain(`[@container(min-width:${layout.MORE_WORD_REM}rem)]:not-sr-only`)
     expect(layout.ORATOR_LABEL_CLASS).toContain(`[@container(min-width:${layout.ORATOR_WORD_REM}rem)]:inline`)
     expect(layout.ESSAY_FULL_LABEL_CLASS).toContain(`[@container(min-width:${layout.WIDE_REM}rem)]:inline`)
+    // One row from WIDE, and the name gives way before the subject does.
     expect(layout.HEADER_ROW_CLASS).toContain(`[@container(min-width:${layout.WIDE_REM}rem)]:flex-nowrap`)
+    expect(layout.BRAND_CLASS).toContain(`[@container(min-width:${layout.WIDE_REM}rem)]:flex-[0_8_auto]`)
+    expect(layout.SUBJECT_BUTTON_CLASS).toContain(`[@container(min-width:${layout.WIDE_REM}rem)]:flex-[0_1_auto]`)
     expect(layout.BRAND_CLASS).toContain(`[@container(min-width:${layout.NARROW_REM}rem)]:flex`)
     expect(layout.ORATOR_MENU_SLOT_CLASS).toBe(`[@container(min-width:${layout.NARROW_REM}rem)]:hidden`)
   })
@@ -75,7 +78,9 @@ describe('the bar keeps clear of the floating text-size button', () => {
   })
 
   it('opens More below the button, by the same clearance plus the safe area', () => {
-    expect(layout.MORE_PANEL_TOP_CLASS).toBe('top-[calc(max(3.75rem,calc(1rem_+_44px))_+_env(safe-area-inset-top,0px))]')
+    expect(layout.MORE_PANEL_TOP_CLASS).toContain('top-[calc(max(3.75rem,calc(1rem_+_44px))_+_env(safe-area-inset-top,0px))]')
+    // ...and runs to the bottom of the screen rather than stopping short.
+    expect(layout.MORE_PANEL_TOP_CLASS).toContain('max-h-[calc(100dvh_-_max(3.75rem,calc(1rem_+_44px))_-_env(safe-area-inset-top,0px)_-_0.5rem)]')
   })
 })
 

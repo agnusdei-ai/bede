@@ -38,7 +38,8 @@
  * quarter rem of air. That is pr-14 in the demo; here it is written so it
  * also holds below 100% text, where the 44px floor is wider than 2.75rem.
  *
- * Top padding is on the row, half a rem (an eighth in NARROW), and the header
+ * Top padding is on the row, half a rem (a quarter when WIDE, so a phone on
+ * its side keeps its old 60 px bar; an eighth in NARROW), and the header
  * adds the safe-area inset. The old bar used `pt-safe py-2`, and pt-safe's
  * padding-top overrides py-2's, so on a screen with no notch it had no top
  * padding at all; it was one centred row and nothing showed it.
@@ -50,8 +51,13 @@ export const NARROW_REM = 12
 export const NAME_REM = 16
 /** From this content width (rem), the More button shows its word. */
 export const MORE_WORD_REM = 20
-/** From this content width (rem), the bar is one row. */
-export const WIDE_REM = 42
+/** From this content width (rem), the bar is one row. 36, not higher: an
+ * iPhone 15 on its side (734 x 343) has a 41-rem bar at 100% text, and the
+ * two-row layout there left the conversation 32 px tall (the mobile browser
+ * journey's session start timed out in WebKit on exactly that screen).
+ * Measured to fit one row at 36 rem with the clock, all three buttons and a
+ * truncated name and subject. */
+export const WIDE_REM = 36
 /** From this content width (rem), Orator's Studio shows its name. */
 export const ORATOR_WORD_REM = 58
 
@@ -64,14 +70,16 @@ export const HEADER_CLASS =
   'bg-parchment-50 border-b border-sage-200 shrink-0 pl-4 pr-[max(3.75rem,calc(1rem_+_44px))] pt-safe [container-type:inline-size]'
 
 export const HEADER_ROW_CLASS =
-  'flex flex-wrap items-center gap-2 py-2 [@container(min-width:42rem)]:flex-nowrap '
+  'flex flex-wrap items-center gap-2 py-2 [@container(min-width:36rem)]:flex-nowrap [@container(min-width:36rem)]:py-1 '
   + '[@container(max-width:11.99rem)]:gap-1 [@container(max-width:11.99rem)]:py-0.5'
 
 /** Bede's picture and the learner's name. A zero flex-basis, so a long name
- * never wraps the buttons beside it onto a row of their own; it truncates. */
+ * never wraps the buttons beside it onto a row of their own; it truncates.
+ * From WIDE it shrinks eight times as fast as the subject, so on a tight
+ * single row the name gives way before the subject name does. */
 export const BRAND_CLASS =
   'hidden min-w-0 flex-[1_1_0%] items-center gap-2 [@container(min-width:12rem)]:flex '
-  + '[@container(min-width:42rem)]:flex-none'
+  + '[@container(min-width:36rem)]:flex-[0_8_auto]'
 
 export const NAME_CLASS =
   'hidden min-w-0 max-w-[8rem] truncate text-sm font-semibold text-navy-700 [@container(min-width:16rem)]:block'
@@ -80,15 +88,15 @@ export const NAME_CLASS =
  * dissolved into the two rows when NARROW. */
 export const LESSON_CLASS =
   'order-last flex min-w-0 basis-full flex-wrap items-center gap-2 '
-  + '[@container(min-width:42rem)]:order-none [@container(min-width:42rem)]:basis-auto '
-  + '[@container(min-width:42rem)]:flex-1 [@container(min-width:42rem)]:flex-nowrap '
+  + '[@container(min-width:36rem)]:order-none [@container(min-width:36rem)]:basis-auto '
+  + '[@container(min-width:36rem)]:flex-1 [@container(min-width:36rem)]:flex-nowrap '
   + '[@container(max-width:11.99rem)]:contents'
 
 /** The subject button grows to fill its row and never squeezes below 9rem
  * there; the clocks wrap under it instead. From WIDE it may shrink. NARROW:
  * first, beside More, and wide enough that the clocks always wrap. */
 export const SUBJECT_BUTTON_CLASS =
-  'flex min-w-0 flex-[1_1_9rem] flex-col items-start [@container(min-width:42rem)]:flex-[0_1_auto] '
+  'flex min-w-0 flex-[1_1_9rem] flex-col items-start [@container(min-width:36rem)]:flex-[0_1_auto] '
   + '[@container(max-width:11.99rem)]:order-1 [@container(max-width:11.99rem)]:flex-[1_1_60%]'
 
 /** The small "Learning Subject" label: kept for screen readers in NARROW. */
@@ -124,8 +132,8 @@ export const NARROW_BUTTON_PADDING_CLASS = '[@container(max-width:11.99rem)]:px-
 /** Essay Studio's labels: none in NARROW, a short word when STACKED, the
  * full name from WIDE. */
 export const ESSAY_SHORT_LABEL_CLASS =
-  'hidden [@container(min-width:12rem)]:inline [@container(min-width:42rem)]:hidden'
-export const ESSAY_FULL_LABEL_CLASS = 'hidden [@container(min-width:42rem)]:inline'
+  'hidden [@container(min-width:12rem)]:inline [@container(min-width:36rem)]:hidden'
+export const ESSAY_FULL_LABEL_CLASS = 'hidden [@container(min-width:36rem)]:inline'
 
 export const ORATOR_LABEL_CLASS = 'hidden [@container(min-width:58rem)]:inline'
 
@@ -142,7 +150,12 @@ export const BAR_PANEL_CLASS =
 
 /** The More panel opens at the right edge, under the text-size button, so it
  * starts just below that button (the same clearance as the bar's right
- * padding, plus the safe-area inset). Its own button is always on the first
- * row, which ends above this line at every text size. */
+ * padding, plus the safe-area inset) and may run to half a rem above the
+ * bottom of the screen. Its own button is always on the first row, which
+ * ends above that line. The panel used to stop 8rem short of the bottom,
+ * which at 200% text on a phone on its side left it 87 px tall: tapping a
+ * half-hidden row scrolled the panel and the theme picker, which closes on
+ * any outside scroll, shut as it opened. */
 export const MORE_PANEL_TOP_CLASS =
-  'top-[calc(max(3.75rem,calc(1rem_+_44px))_+_env(safe-area-inset-top,0px))]'
+  'top-[calc(max(3.75rem,calc(1rem_+_44px))_+_env(safe-area-inset-top,0px))] '
+  + 'max-h-[calc(100dvh_-_max(3.75rem,calc(1rem_+_44px))_-_env(safe-area-inset-top,0px)_-_0.5rem)]'

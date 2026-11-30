@@ -1216,7 +1216,9 @@ def test_the_form_asks_for_no_voice_key(running_wizard):
     assert 'name="voice_key"' not in page and 'id="voice_key_field"' not in page
     assert "OpenAI key for the voice" not in page
     assert "never sends what it says to a cloud voice" in page
-    assert "text-first" in page and "local voice" in page
+    # The local voice is on by default (owner ruling 2026-11-30).
+    assert "reads aloud in its local voice" in page and "text-first" in page
+    assert "No local voice is set up" not in page
 
 
 def test_a_submitted_voice_key_is_ignored(running_wizard):

@@ -262,7 +262,7 @@ function expectNoVoiceErrorShown() {
 describe("installed Bede with no working voice", () => {
   it.each([
     ['no voice set up', { configured: false, where: null, available: false }],
-    ['Piper set up but not answering', { configured: true, where: 'local', available: false }],
+    ['the local voice set up but not answering', { configured: true, where: 'local', available: false }],
   ] as const)('%s: the round and chat carry on, nothing is spoken, nothing is sent', async (_name, status) => {
     voiceStatus = status
     lessonFor = () => TOGETHER_LESSON

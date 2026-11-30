@@ -337,14 +337,18 @@ def _provider_number(sandbox, name):
     raise AssertionError(f"no provider menu entry for {name}:\n{out}")
 
 
-def test_setup_asks_for_no_voice_key_and_says_lessons_are_text_first(sandbox):
+def test_setup_asks_for_no_voice_key_and_says_bede_reads_aloud_locally(sandbox):
+    # Owner ruling 2026-11-30: the local voice is on by default, so the step
+    # says Bede reads aloud in it (it used to say lessons were text-first).
     env, out = _run_setup(sandbox, _answers())
     assert "OPENAI_API_KEY" not in env
     assert env["BEDE_ADAPTER_ORDER"] == "anthropic"
     assert "TTS_PROVIDER" not in env
     assert "OpenAI key for Bede's voice" not in out
     assert "never sends what it says to a" in out and "cloud voice" in out
-    assert "text-first" in out and "local voice" in out
+    assert "reads aloud in its local voice" in out and "text-first" in out
+    assert "Bede reads aloud with its local voice, on this computer." in out
+    assert "No local voice is set up" not in out
     assert "OPENAI_API_KEY=<key>" not in out
     assert "Bede's voice is connected" not in out
 

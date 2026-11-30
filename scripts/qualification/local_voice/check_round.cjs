@@ -23,7 +23,9 @@ const F = JSON.parse(process.env.ROUND_FIXTURE);
     }
     const play = HTMLMediaElement.prototype.play;
     HTMLMediaElement.prototype.play = function () {
-      const entry = { src: String(this.currentSrc || this.src).slice(0, 30), ok: null };
+      // src, not currentSrc: currentSrc still names the previous clip (the
+      // unlock clip) at the moment play() is called on a newly set src.
+      const entry = { src: String(this.src || this.currentSrc).slice(0, 30), ok: null };
       window.__plays.push(entry);
       const p = play.call(this);
       p.then(() => { entry.ok = true; }, (e) => { entry.ok = false; entry.err = String(e && e.name); });
@@ -98,7 +100,10 @@ const F = JSON.parse(process.env.ROUND_FIXTURE);
     await box.fill('I liked the cat one.'); await box.press('Enter');
     await page.waitForFunction((n) => (document.body.innerText.match(/STUB-TUTOR/g) || []).length > n, before, { timeout: 60000 });
     step('chat_reply');
-    await page.waitForTimeout(2500); // narration of the reply, or silence
+    // Narration of the reply, or silence. Long enough for a real local voice
+    // (Kokoro takes several seconds a line on a laptop CPU, and may still be
+    // finishing lines the round abandoned) within the app's 20 s line limit.
+    await page.waitForTimeout(Number(process.env.REPLY_WAIT_MS || 25000));
   } catch (e) {
     out.error = String(e).split('\n')[0];
     out.screen = (await page.locator('body').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 400);

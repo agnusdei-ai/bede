@@ -64,17 +64,29 @@ PROCESS_ROLE_LOCUTO_IPC = "locuto_ipc"
 PROCESS_ROLES = (PROCESS_ROLE_API, PROCESS_ROLE_LOCUTO_IPC)
 
 
-# What kind of deployment this is (owner ruling 2026-11-30, docs/DECISIONS.md
-# entry 46): "" is a product install (a family's or school's own Bede, the
-# default) and "public_demo" is the operator's public Render demo. Only
-# render.yaml sets "public_demo"; docker-compose.yml, both .env.example
-# files, the setup wizard, setup.sh and the native installers never do
-# (tests/test_product_install_local_only.py). A product install is
-# local-only for Bede's voice and for transcription: no line Bede speaks
-# goes to a cloud voice and no audio goes to a cloud transcription service.
-DEPLOYMENT_PRODUCT = ""
+# What kind of deployment this is: its deployment profile (owner rulings
+# 2026-11-30, docs/DECISIONS.md entries 46 and 49, docs/DEPLOYMENT_PROFILES.md).
+#   "product"      a family's own Bede, the default when BEDE_DEPLOYMENT is
+#                  unset. Local-only for Bede's voice and for transcription.
+#   "public_demo"  the operator's public Render demo. Only render.yaml sets
+#                  it; docker-compose.yml, both .env.example files, the setup
+#                  wizard, setup.sh and the native installers never do
+#                  (tests/test_product_install_local_only.py).
+#   "school_pilot" a school's own Bede. DERIVED rather than set: a deployment
+#                  is a school pilot when BEDE_LOCATION_ID is set (a campus
+#                  key is bound to it, and safeguarding alerts already route
+#                  to the school on it) or EDUCATOR_PILOT_ENABLED is true.
+#                  Those two settings are what every pilot already has and
+#                  what the pilot rules already read, so deriving keeps one
+#                  source of truth and no pilot .env needs a new line.
+#                  BEDE_DEPLOYMENT may still name it, but only where it agrees.
+# "" (unset) means "derive it", which is "product" unless a pilot marker is set.
+DEPLOYMENT_UNSET = ""
+DEPLOYMENT_PRODUCT = "product"
 DEPLOYMENT_PUBLIC_DEMO = "public_demo"
-DEPLOYMENTS = (DEPLOYMENT_PRODUCT, DEPLOYMENT_PUBLIC_DEMO)
+DEPLOYMENT_SCHOOL_PILOT = "school_pilot"
+DEPLOYMENT_PROFILES = (DEPLOYMENT_PRODUCT, DEPLOYMENT_PUBLIC_DEMO, DEPLOYMENT_SCHOOL_PILOT)
+DEPLOYMENTS = (DEPLOYMENT_UNSET,) + DEPLOYMENT_PROFILES
 
 
 def role_is_exempt_from_provider_requirement(role: str) -> bool:
@@ -117,8 +129,9 @@ TTS_PROVIDERS = frozenset({"", "local", "openai", "none"})
 class Settings(BaseSettings):
     # Opt-in only for offline school/family installations, never the hosted demo.
     bede_offline_installation: bool = False
-    # "public_demo" on the operator's public Render demo (render.yaml) and
-    # nowhere else; empty on every product install. See DEPLOYMENTS above.
+    # The deployment profile, see DEPLOYMENT_PROFILES above: "public_demo" on
+    # the operator's public Render demo (render.yaml) and nowhere else; empty
+    # (derived: "product", or "school_pilot" on a pilot) everywhere else.
     bede_deployment: str = ""
     # ── AI models ──────────────────────────────────────────────────────────────
     anthropic_api_key: str = ""
@@ -246,10 +259,12 @@ class Settings(BaseSettings):
     # alone (BEDE_DEPLOYMENT=public_demo), and never where the local model is
     # forced (reject_cloud_voice_on_a_product_install, cloud_audio_permitted).
     #   ""       (auto, the default) on the public demo, OpenAI's voice when
-    #            OPENAI_API_KEY is set; on a product install, no voice (text
-    #            first) whatever key is set. Auto never picks the local voice,
-    #            even with a LOCAL_TTS_URL set.
-    #   "local"  the local Piper voice only, and nothing else ever: with no
+    #            OPENAI_API_KEY is set; everywhere else (a product install, a
+    #            school pilot, or wherever the local model is forced), Bede's
+    #            local voice at LOCAL_TTS_URL when one is named, otherwise no
+    #            voice (text first), whatever key is set (owner ruling
+    #            2026-11-30: the provisional local voice is on by default).
+    #   "local"  the local voice only, and nothing else ever: with no
     #            LOCAL_TTS_URL, or the voice down, Bede is silent. Never a
     #            fallback to the cloud.
     #   "openai" OpenAI's voice only: the public demo's explicit opt-in to a
@@ -258,10 +273,13 @@ class Settings(BaseSettings):
     # With no voice configured Bede is silent: the browser's own voice is never
     # used, since it is not Bede's (both frontends' useTextToSpeech).
     tts_provider: str = ""
-    # Where Bede's local voice is served: the `voice` service in
-    # docker-compose.yml (`http://voice:5000`, profile `piper`, off by default), or a
-    # voice server on this machine or its private network. Refused at boot if
-    # it names anything else (core/voice_url.py).
+    # Where Bede's local voice is served (voice-service/: Kokoro-82M with the
+    # bm_fable voice). docker-compose.yml runs it as the `voice` service and
+    # passes `http://voice:5000` by default, so an installed Bede speaks with
+    # no .env edit; this code default stays empty because a developer running
+    # uvicorn directly has no voice service. It may also name a voice server
+    # on this machine or its private network. Refused at boot if it names
+    # anything else (core/voice_url.py).
     local_tts_url: str = ""
     # On the public demo, OPENAI_API_KEY also makes OpenAI's TTS API Bede's
     # voice (auto, above, uses it whenever the key is set). On a product
@@ -958,10 +976,36 @@ class Settings(BaseSettings):
         if value not in DEPLOYMENTS:
             raise ValueError(
                 f"BEDE_DEPLOYMENT={self.bede_deployment!r} is not known: leave it unset on an "
-                f"installed Bede; only the public demo sets it, to {DEPLOYMENT_PUBLIC_DEMO!r}"
+                f"installed Bede (it is then {DEPLOYMENT_PRODUCT!r}, or {DEPLOYMENT_SCHOOL_PILOT!r} "
+                f"on a school pilot); only the public demo sets it, to {DEPLOYMENT_PUBLIC_DEMO!r}"
             )
         self.bede_deployment = value
+        # A school pilot is derived from BEDE_LOCATION_ID / EDUCATOR_PILOT_ENABLED
+        # (see DEPLOYMENT_PROFILES). Naming a profile that contradicts them
+        # would leave the profile saying one thing while the pilot rules,
+        # which read those two settings, do another; refuse it instead.
+        pilot_markers = bool((self.bede_location_id or "").strip() or self.educator_pilot_enabled)
+        if value == DEPLOYMENT_PUBLIC_DEMO and pilot_markers:
+            raise ValueError(
+                "BEDE_DEPLOYMENT='public_demo' cannot be combined with BEDE_LOCATION_ID or "
+                "EDUCATOR_PILOT_ENABLED: the public demo is never a school pilot "
+                "(see docs/DEPLOYMENT_PROFILES.md)"
+            )
+        if value and value != self._derived_profile():
+            raise ValueError(
+                f"BEDE_DEPLOYMENT={value!r} contradicts this deployment's other settings, which "
+                f"make it {self._derived_profile()!r} (a school pilot is one with BEDE_LOCATION_ID "
+                f"or EDUCATOR_PILOT_ENABLED set). Remove the BEDE_DEPLOYMENT line "
+                f"(see docs/DEPLOYMENT_PROFILES.md)"
+            )
         return self
+
+    def _derived_profile(self) -> str:
+        if self.bede_deployment == DEPLOYMENT_PUBLIC_DEMO:
+            return DEPLOYMENT_PUBLIC_DEMO
+        if (self.bede_location_id or "").strip() or self.educator_pilot_enabled:
+            return DEPLOYMENT_SCHOOL_PILOT
+        return DEPLOYMENT_PRODUCT
 
     @model_validator(mode="after")
     def reject_unknown_process_role(self) -> "Settings":
@@ -1193,6 +1237,12 @@ class Settings(BaseSettings):
         (is_demo_deployment below), which .env.example documents and a family
         could set."""
         return (self.bede_deployment or "").strip().lower() == DEPLOYMENT_PUBLIC_DEMO
+
+    @property
+    def deployment_profile(self) -> str:
+        """"product", "public_demo" or "school_pilot" (DEPLOYMENT_PROFILES;
+        docs/DEPLOYMENT_PROFILES.md lists what each may reach)."""
+        return self._derived_profile()
 
     @property
     def local_model_forced(self) -> bool:

@@ -7,7 +7,7 @@ import { logDebug } from './debugBus'
  * entry 46).
  *
  * Every line goes to the server's /tutor/speak. In installed Bede that is
- * Bede's own Piper voice on the family's computer; cloud speech is never
+ * Bede's own local voice (Kokoro, voice-service/) on the family's computer; cloud speech is never
  * used there. When no voice is set up, or Bede's voice is not answering
  * (asked once, then again after VOICE_RECHECK_MS), no line is requested at
  * all. When a line fails or times out, or the browser blocks playback, the

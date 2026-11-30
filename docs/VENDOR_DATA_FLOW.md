@@ -106,11 +106,17 @@ on a setting:
   sent to OpenAI to be voiced. **An installed Bede sends nothing** (owner
   ruling 2026-11-30, entry 46, which superseded the 2026-11-20 direction that
   had installed Bede speak in OpenAI's voice): it is local-only for voice
-  whatever key is set, refuses `TTS_PROVIDER=openai` at boot, and is
-  text-first unless a local voice is set up. The Piper voice
-  (`TTS_PROVIDER=local`, off by default) keeps lines on the family's own
-  computer or network (`voice-service/`); it is never chosen automatically,
-  and a failed local line never falls back to a cloud voice.
+  whatever key is set and refuses `TTS_PROVIDER=openai` at boot. It speaks in
+  its **local voice** instead, on by default since a later 2026-11-30 ruling:
+  Kokoro-82M with the `bm_fable` voice (`voice-service/`, the `voice` compose
+  service), which keeps every line on the family's own computer, on a
+  network with no route to the internet; a failed local line never falls
+  back to a cloud voice. Its model files are downloaded once, at image build,
+  from the `kokoro-onnx` project's GitHub release (`model-files-v1.0`) and
+  checked against pinned SHA-256 hashes; nothing about a family or a child is
+  sent in that download, and nothing is downloaded at run time. onnxruntime's
+  telemetry is turned off in that service. The operator bundle ships without
+  the voice service for now and is text-first.
 - **Speech-to-text (`services/transcription.py`) — always local on an
   installed Bede; a real API call only on the public demo.** This is what turns a child's
   microphone audio into the text Bede answers. On the default

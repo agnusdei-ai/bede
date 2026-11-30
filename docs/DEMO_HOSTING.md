@@ -26,8 +26,11 @@ just push to `main` and it redeploys itself.
    - `ANTHROPIC_API_KEY` — your real Claude key (same one your production
      instance uses, or a separate one if you want the demo's usage billed
      separately).
-   - `OPENAI_API_KEY` — for the voice feature (see `docs/VOICE_SETUP.md`).
-     It voices Bede and transcribes the mic only because `render.yaml` also
+   - `OPENAI_API_KEY` — for the text model and microphone transcription
+     (see `docs/VOICE_SETUP.md`); Bede's spoken voice runs inside the
+     service itself (see "Bede's voice on the demo" below), and the key voices
+     Bede only after the one-setting revert there. It transcribes the mic only
+     because `render.yaml` also
      sets `BEDE_DEPLOYMENT=public_demo`; without that line the API treats the
      deployment as a product install, which is local-only for voice and
      transcription and refuses `TRANSCRIPTION_PROVIDER=openai` at boot (owner
@@ -528,7 +531,8 @@ on one call site staying correct.
 
 Why this is the right trade **for the demo specifically and nowhere else**:
 this deployment already sends the whole conversation to OpenAI's chat
-models and already uses OpenAI for TTS, so transcribing locally was buying
+models (and, when this was decided, used OpenAI for TTS; it no longer does,
+see "Bede's voice on the demo"), so transcribing locally was buying
 a privacy property it does not claim. A family's self-hosted instance does
 claim it — a child's voice staying on their own LAN is the entire premise
 — so `core/config.py`'s default stays `local` and a deployment has to opt
@@ -630,12 +634,60 @@ one family at one kitchen table; a co-op running many tablets at once should
 raise it on hardware with real cores to spare, or accept that voice turns
 serialize.
 
+## Bede's voice on the demo
+
+Since 2026-11-30 (owner direction, `docs/DECISIONS.md` entry 46) the demo
+speaks in Bede's own local voice, Kokoro-82M with `bm_fable` at speed 0.7, the
+same voice an installed Bede uses, and no line it speaks leaves the service.
+It runs **inside the existing `bede-demo-api` service**, not as a second Render
+service:
+
+- **One image, two programs.** `render.yaml` builds `deploy/demo/Dockerfile`
+  from the repository root (`dockerContext: .`, no `rootDir`, since a Docker
+  service on Render reads nothing outside its root and the image needs both
+  `homeschool-api/` and `voice-service/`). Its final stage is the product API
+  image step for step (`tests/test_demo_voice_image.py` checks every
+  instruction of `homeschool-api/Dockerfile` appears in it); a first stage
+  installs the voice into its own virtual environment (`/opt/voice-venv`) from
+  `voice-service/requirements.lock.txt` with `--require-hashes`, and fetches
+  the pinned voice files behind the same hash check as the product's voice
+  image. The product API image gains none of it: espeak-ng and phonemizer are
+  GPL, and the voice stays a separate program reached only over HTTP.
+- **Start order.** `deploy/demo/start.sh` starts the voice in the background
+  on `127.0.0.1:5000` at `nice 10` (so a long line never slows the API's own
+  turns), then `exec`s uvicorn with exactly the product image's flags. It never
+  waits for the voice: if the voice program is missing or fails to load, the
+  API starts anyway and the demo is text-first (`GET /tutor/voice` reports the
+  voice not available, and the app sends no line to it).
+- **Settings.** `TTS_PROVIDER=local`, `LOCAL_TTS_URL=http://127.0.0.1:5000`,
+  and `BEDE_VOICE_THREADS=2`.
+- **Memory and threads.** Measured with the real voice files and the real
+  `start.sh` against the demo's own settings: the voice process peaked at
+  656 MiB through a 1,531-character reply spoken in ten pieces, and the API at
+  232 MiB, well inside the Pro plan's 4 GB. The voice speaks a long line a
+  sentence at a time, so its memory stays bounded however long a reply is.
+  `BEDE_VOICE_THREADS=2` keeps it to two of the plan's cores, leaving the rest
+  for the API; a short line takes a few seconds to make, and the app fetches
+  the next piece while the current one plays, so the gaps measured between
+  pieces were 7 to 16 ms.
+- **Transcription and the text model are unchanged**: both stay on OpenAI
+  until the demo's beta ends on December 31, 2026.
+
+**Reverting the demo's voice is one setting.** Set `TTS_PROVIDER=openai` on
+`bede-demo-api` (in `render.yaml` or the dashboard's **Environment** tab) and
+redeploy: the demo then speaks in OpenAI's voice again with the `OPENAI_TTS_*`
+settings `render.yaml` still carries, and the voice process goes unused. Change
+the privacy copy back in the same change, since the voice would again leave
+the service (`demo/public/privacy.html`, `privacy.es.html`,
+`site/privacy/index.html`, `docs/VENDOR_DATA_FLOW.md`). To drop the voice
+instead, set `TTS_PROVIDER=none`; the demo is then text-first.
+
 ## Staying up to date
 
 Render auto-deploys on every push to `main` by default — once this is set
 up, there's no `make update`/SSH step for the demo backend specifically;
-pushing code (like this session's OpenAI TTS work) is enough. `.env`-only
-changes (a new `OPENAI_TTS_VOICE`, say) are edited directly in Render's
+pushing code is enough. `.env`-only
+changes (the voice revert above, say) are edited directly in Render's
 dashboard under the service's **Environment** tab, which redeploys
 automatically on save.
 

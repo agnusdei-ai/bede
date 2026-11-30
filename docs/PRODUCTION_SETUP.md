@@ -105,12 +105,12 @@ Running setup again (browser wizard, or `setup.sh` and answering "y" to
 replace your settings) starts from the choices already in `.env`, so pressing
 Enter or submitting unchanged keeps them. It also keeps `SECRET_KEY`,
 `MASTER_SECRET` and `POSTGRES_PASSWORD` (replacing them would leave the
-existing encrypted records and database volume unreadable), the OpenAI key used
-for Bede's voice, and a deliberate `TTS_PROVIDER=none`. Other settings you added
-(a mail key, a sandbox PIN, a custom port) are carried over too; only what you
-answer again in setup is replaced. The previous file is saved as
-`.env.backup`. Both installers also offer
-Bede's voice whichever service tutors, see `docs/VOICE_SETUP.md`. `make update` leaves these settings alone; the one change made to `.env` before a start is adding a missing database user, described under "Database users" below. To
+existing encrypted records and database volume unreadable), an OpenAI key
+(which on an installed Bede serves only the text model), and a deliberate
+`TTS_PROVIDER=none`. Other settings you added (a mail key, a sandbox PIN, a
+custom port) are carried over too; only what you answer again in setup is
+replaced. The previous file is saved as `.env.backup`. Bede's local voice
+needs no setup question: it runs by default (see `docs/VOICE_SETUP.md`). `make update` leaves these settings alone; the one change made to `.env` before a start is adding a missing database user, described under "Database users" below. To
 change either later without rerunning setup, edit the line in `.env` and run
 `make start` (or `docker compose up -d`). `CURRICULUM_ENGINE_ENABLED` must be
 `true` or `false`: a misspelling stops the API at startup rather than quietly
@@ -298,10 +298,22 @@ leaving the Pi for the provider's cloud.
 **Memory: every service in `docker-compose.yml` now carries an explicit
 `mem_limit`**, overridable per service (`API_MEM_LIMIT`, `DB_MEM_LIMIT`,
 `LOCUTO_IPC_MEM_LIMIT`, `UI_MEM_LIMIT`, `TRUST_MEM_LIMIT`,
-`CADDY_MEM_LIMIT` — defaults `1024m`/`384m`/`256m`/`128m`/`128m`/`256m`,
-roughly 2.2GB combined worst case with every service running; the two
-one-shot services, `MIGRATE_MEM_LIMIT` and `BACKUP_MEM_LIMIT`, `256m` each,
-run only briefly at start and during a backup). This exists
+`CADDY_MEM_LIMIT`, `VOICE_MEM_LIMIT` — defaults
+`1024m`/`384m`/`256m`/`128m`/`128m`/`256m`/`1536m`, roughly 3.7GB combined
+worst case with every service running; the two one-shot services,
+`MIGRATE_MEM_LIMIT` and `BACKUP_MEM_LIMIT`, `256m` each, run only briefly at
+start and during a backup). `VOICE_MEM_LIMIT` is Bede's local
+voice (`voice-service/`, Kokoro-82M, which runs by default since 2026-11-30)
+and was set from a measurement on 2026-11-30 (4-core x86-64, the image run
+read-only with `cap_drop: ALL` as compose runs it): about 0.43GB idle with the
+voice loaded, about 0.6GB speaking an ordinary line, and a peak of about
+0.87GB (0.97GB measured outside a container) on the longest line Bede speaks,
+2000 characters, which the server speaks a sentence at a time. Given that
+line in one piece, Kokoro peaked near 1.9GB, which is why it does not. The
+voice image is about 0.35GB of voice files plus Python and onnxruntime.
+To drop the voice on a small machine and run text-first, set
+`TTS_PROVIDER=none` in `.env` and stop the service
+(`docker compose stop voice`), or remove it from your compose override. This exists
 because of how the Linux kernel behaves under memory pressure, not as
 general-purpose tuning: without an explicit limit, the OOM killer picks
 *any* process to SIGKILL when memory runs out — on a Pi that could just as

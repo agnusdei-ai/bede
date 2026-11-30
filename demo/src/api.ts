@@ -621,11 +621,18 @@ export const SPEAK_REQUEST_TIMEOUT_MS = 20_000
 export async function speakViaBackend(
   token: string,
   text: string,
+  // Aborted by the voice hook's stop(), so a barge-in drops the pieces of a
+  // reply still being fetched.
+  cancel?: AbortSignal,
 ): Promise<{ audio: Blob | null; configured: boolean }> {
   // A speech service that never answers must not leave Bede "speaking":
-  // the line is given up and stays silent, and the visitor carries on.
+  // the piece is given up and stays silent, and the visitor carries on.
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), SPEAK_REQUEST_TIMEOUT_MS)
+  if (cancel) {
+    if (cancel.aborted) controller.abort()
+    else cancel.addEventListener('abort', () => controller.abort(), { once: true })
+  }
   try {
     const res = await fetch(`${apiBase()}/tutor/speak`, {
       method: 'POST',
@@ -641,6 +648,22 @@ export async function speakViaBackend(
     return { audio: null, configured: lastKnownTtsConfigured }
   } finally {
     clearTimeout(timer)
+  }
+}
+
+/** Whether Bede's voice can speak right now for this demo session (GET
+ *  /tutor/voice: a voice is set up and answering in the session's language),
+ *  the same answer the app's voiceSpeaks() reads. False when it cannot be
+ *  told. The voice speed choice in the More menu shows only when this is
+ *  true, so it never offers a speed for a voice that is not speaking. */
+export async function fetchVoiceAvailable(token: string): Promise<boolean> {
+  try {
+    const res = await fetch(`${apiBase()}/tutor/voice`, { headers: { Authorization: `Bearer ${token}` } })
+    if (!res.ok) return false
+    const body = await res.json()
+    return body?.configured === true && body?.available === true
+  } catch {
+    return false
   }
 }
 

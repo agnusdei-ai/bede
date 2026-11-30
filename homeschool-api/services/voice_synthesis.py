@@ -12,12 +12,12 @@ place per deployment, chosen by `active_provider()`:
   Bede speaks goes to a cloud voice there, whatever key is set, and the same
   holds wherever the local model is forced (BEDE_FORCE_ADAPTER=local or
   BEDE_OFFLINE_INSTALLATION). `Settings.cloud_audio_permitted` decides it.
-- **local** (`_synthesize_local`): an OPTIONAL Piper voice server,
-  `voice-service/`, run as a separate process, used only when
-  TTS_PROVIDER=local asks for it. It is development and testing, never the
-  default, never a fallback for a failed cloud line, and never a launch
-  dependency. When it is asked for, a cloud voice is NOT used for that
-  deployment, not even when a line fails.
+- **local** (`_synthesize_local`): Bede's local voice, `voice-service/`
+  (Kokoro-82M with the bm_fable voice at speed 0.7, owner ruling 2026-11-30),
+  run as a separate process and reached over HTTP at LOCAL_TTS_URL. It is the
+  default everywhere but the public demo: docker-compose.yml runs it and names
+  it, so an installed Bede speaks with no .env edit. When it is used, a cloud
+  voice is NOT used for that deployment, not even when a line fails.
 - **none**: no voice. Bede is silent; neither frontend substitutes the
   browser's own voice, because it is not Bede's.
 
@@ -174,20 +174,21 @@ def active_provider() -> Optional[str]:
         return None
     if choice == "local":
         return "local" if settings.local_tts_url else None
-    # Every remaining answer is the cloud voice, so ask first whether one may
-    # be used at all. On a product install, or wherever the local model is
-    # forced, it may not (owner ruling 2026-11-30): Bede is then text-first
-    # until a local voice is set up, and never falls back to the cloud. The
-    # boot validator already refuses an explicit TTS_PROVIDER=openai there;
-    # this holds the same line at runtime whatever the settings say.
+    # Auto (the default). Wherever a cloud voice may not be used (a product
+    # install, a school pilot, or anywhere the local model is forced; owner
+    # ruling 2026-11-30), auto is Bede's local voice when one is named
+    # (docker-compose.yml names its own `voice` service by default), and
+    # otherwise nothing: Bede is text-first and never falls back to the
+    # cloud. The boot validator already refuses an explicit
+    # TTS_PROVIDER=openai there; this holds the same line at runtime.
     if not settings.cloud_audio_permitted:
-        return None
+        if choice == "openai":
+            return None  # asked for a cloud voice where none may be used: silence
+        return "local" if settings.local_tts_url else None
     if choice == "openai":
         return "openai" if settings.openai_api_key else None
-    # Auto (the default) never picks the local voice: Piper is an optional
-    # development voice that has to be asked for with TTS_PROVIDER=local
-    # (owner direction 2026-11-20, docs/DECISIONS.md entry 46). Merely having
-    # a LOCAL_TTS_URL set changes nothing.
+    # The public demo (render.yaml), unchanged: OpenAI's voice when a key is
+    # set, and auto never picks a local voice there.
     return "openai" if settings.openai_api_key else None
 
 
@@ -258,6 +259,12 @@ async def _synthesize_local(text: str, locale: str) -> Optional[bytes]:
                 log.warning("Local voice request failed with a non-retryable status: %s", exc.response.status_code)
                 return None
             log.warning("Local voice request failed with status %s (attempt %d/%d)", exc.response.status_code, attempt + 1, _MAX_ATTEMPTS)
+        except httpx.TimeoutException:
+            # Not retried: the local voice is still speaking the line it timed
+            # out on (one line at a time), so a second request would only
+            # queue behind it on the family's own CPU.
+            log.warning("Local voice timed out after %ss; this line will be silent", _LOCAL_REQUEST_TIMEOUT_SECONDS)
+            return None
         except httpx.HTTPError as exc:
             log.warning("Local voice request failed (attempt %d/%d): %s", attempt + 1, _MAX_ATTEMPTS, type(exc).__name__)
         if attempt < _MAX_ATTEMPTS - 1:

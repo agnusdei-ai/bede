@@ -83,6 +83,13 @@ DIVERGENT_DEFAULTS = {
         "works; a self-hosted family setting their own RESEND_API_KEY must "
         "also set this to a domain verified in their own Resend account."
     ),
+    "LOCAL_TTS_URL": (
+        "config.py's default is empty because a developer running uvicorn "
+        "directly has no voice service. The compose stack runs its own `voice` "
+        "service by default, and naming it here is what makes an installed "
+        "Bede speak in its local voice with no .env edit (owner ruling "
+        "2026-11-30, docs/DECISIONS.md entry 46)."
+    ),
 }
 
 

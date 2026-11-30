@@ -160,7 +160,7 @@ The full review is in [`K2_DYSLEXIA_RESEARCH.md`](K2_DYSLEXIA_RESEARCH.md). How 
 
 ## Spanish phonics (Mexico)
 
-Spanish is taught as its own native phonics year, not as a translation of the English one. Grade names follow Mexico: K is 3° de preescolar. A daily one-minute reread of known syllables and words starts in late K, because speed is the main warning sign in Spanish. Spanish frequent words are taught inside phonics; Spanish spelling is regular enough that no separate memorization list is needed. Voices: Bede's Piper `es_MX` voices.
+Spanish is taught as its own native phonics year, not as a translation of the English one. Grade names follow Mexico: K is 3° de preescolar. A daily one-minute reread of known syllables and words starts in late K, because speed is the main warning sign in Spanish. Spanish frequent words are taught inside phonics; Spanish spelling is regular enough that no separate memorization list is needed. Voice: Bede's local voice, which reads Spanish in the same `bm_fable` voice as English (docs/DECISIONS.md entry 46).
 
 | Semana | K (3° de preescolar) | 1° de primaria | 2° de primaria |
 |---|---|---|---|

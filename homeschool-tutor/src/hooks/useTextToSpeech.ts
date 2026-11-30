@@ -1,6 +1,7 @@
 import { useState, useRef, useCallback, useEffect } from 'react'
 import { logDebug } from './debugBus'
 import { currentVoiceRate, VOICE_SPEED_CHANGE_EVENT } from './useVoiceSpeed'
+import { splitForSpeech } from '../utils/speechPieces'
 
 /**
  * Bede's spoken voice, and the only voice anything in this app speaks with:
@@ -8,7 +9,7 @@ import { currentVoiceRate, VOICE_SPEED_CHANGE_EVENT } from './useVoiceSpeed'
  * entry 46).
  *
  * Every line goes to the server's /tutor/speak. In installed Bede that is
- * Bede's own Piper voice on the family's computer; cloud speech is never
+ * Bede's own local voice (Kokoro, voice-service/) on the family's computer; cloud speech is never
  * used there. When no voice is set up, or Bede's voice is not answering
  * (asked once, then again after VOICE_RECHECK_MS), no line is requested at
  * all. When a line fails or times out, or the browser blocks playback, the
@@ -135,8 +136,10 @@ export function unlockSpeechForSession() {
 let lastKnownTtsConfigured = false
 
 /** How long one line may take to come back from /tutor/speak before it is
- *  given up and left silent. Longer than any real line takes. */
+ *  given up and left silent. Applies to each piece of a line (below). */
 export const SPEAK_REQUEST_TIMEOUT_MS = 20_000
+
+export { FIRST_PIECE_MAX_CHARS, PIECE_MAX_CHARS, splitForSpeech } from '../utils/speechPieces'
 
 // Whether Bede's voice can speak right now (GET /tutor/voice: a voice is set
 // up and answering in this session's language). A "yes" is remembered for
@@ -216,22 +219,20 @@ export function useTextToSpeech(token: string | null = null, initialEnabled: boo
   // one that should be allowed to play."
   const generationRef = useRef(0)
 
-  /** Tries the backend's cloud TTS. `spoke` is whether audio actually
-   *  started playing — NOT just whether the fetch succeeded; a caught
-   *  play() rejection or an 'error' event used to be reported as spoke:
-   *  true unconditionally, which permanently masked real playback failures
-   *  (see the module comment on getSharedAudioElement). `configured` (from
-   *  the X-TTS-Configured header) is whether SOME backend TTS is set up at
-   *  all. `fetchedAudio` distinguishes "the /tutor/speak request itself
-   *  failed" from "we got real audio bytes back but this browser refused
-   *  to play them" — see processQueue() below for why the caller needs all
-   *  three, not just whether this one call succeeded. */
-  const speakViaBackend = useCallback(async (text: string, myGeneration: number): Promise<{ spoke: boolean; configured: boolean; fetchedAudio: boolean }> => {
-    if (!token) return { spoke: false, configured: false, fetchedAudio: false }
+  // Every /tutor/speak request still in flight, so stop() can drop them all
+  // (a barge-in must not leave the next pieces of a reply being fetched).
+  const inFlightRef = useRef(new Set<AbortController>())
+
+  /** Fetches one piece of a line from /tutor/speak. `blob` is null when the
+   *  request failed, timed out, was dropped by stop(), or the server had no
+   *  audio for it (204). `configured` is the X-TTS-Configured header. */
+  const fetchPiece = useCallback(async (text: string): Promise<{ blob: Blob | null; configured: boolean }> => {
+    if (!token) return { blob: null, configured: false }
     // A provider that never answers must not leave Bede "speaking" forever:
-    // isSpeaking holds the mic back in continuous voice mode. The line is
+    // isSpeaking holds the mic back in continuous voice mode. The piece is
     // given up and stays silent; the lesson goes on.
     const controller = new AbortController()
+    inFlightRef.current.add(controller)
     const timer = setTimeout(() => controller.abort(), SPEAK_REQUEST_TIMEOUT_MS)
     try {
       const res = await fetch('/api/tutor/speak', {
@@ -242,54 +243,84 @@ export function useTextToSpeech(token: string | null = null, initialEnabled: boo
       })
       const configured = res.headers.get('X-TTS-Configured') === 'True'
       lastKnownTtsConfigured = configured
-      if (res.status !== 200) return { spoke: false, configured, fetchedAudio: false } // 204 = synthesis unavailable
-      const blob = await res.blob()
-      clearTimeout(timer)
-      // A newer stop() has superseded this call while we were fetching —
-      // see generationRef's own comment for why stoppedRef alone can't
-      // catch this. Nothing between here and audio.play() below awaits
-      // anything, so one check here is sufficient — there's no gap left
-      // for another stop()/speak() to interleave into.
-      if (stoppedRef.current || generationRef.current !== myGeneration) return { spoke: true, configured, fetchedAudio: true }
-      const url = URL.createObjectURL(blob)
-      const audio = getSharedAudioElement()
-      audioRef.current = audio
-      let played = false
-      await new Promise<void>((resolve) => {
-        audio.onended = () => {
-          logDebug(`TTS backend playback ENDED gen=${myGeneration}`)
-          resolve()
-        }
-        audio.onerror = () => {
-          logDebug(`TTS backend playback ERROR gen=${myGeneration}`)
-          resolve()
-        }
-        audio.src = url
-        applyVoiceRate(audio)
-        audio.play()
-          // Two STARTs without an ENDED between them means two clips are
-          // overlapping on the shared element — that is what a doubled or
-          // "reverby" Bede sounds like.
-          .then(() => { played = true; logDebug(`TTS backend playback STARTED gen=${myGeneration}`) })
-          .catch((err) => {
-            // autoplay-blocked or decode error — playback never started.
-            // Arm a self-healing retry for the next real tap rather than
-            // staying silently blocked for the rest of the session — see
-            // armAutoReUnlock's own comment.
-            logDebug(`backend TTS audio.play() rejected: ${err instanceof Error ? err.message : String(err)}`)
-            armAutoReUnlock()
-            resolve()
-          })
-      })
-      URL.revokeObjectURL(url)
-      if (generationRef.current === myGeneration) audioRef.current = null
-      return { spoke: played, configured, fetchedAudio: true }
+      if (res.status !== 200) return { blob: null, configured } // 204 = synthesis unavailable
+      return { blob: await res.blob(), configured }
     } catch {
-      return { spoke: false, configured: lastKnownTtsConfigured, fetchedAudio: false }
+      return { blob: null, configured: lastKnownTtsConfigured }
     } finally {
       clearTimeout(timer)
+      inFlightRef.current.delete(controller)
     }
   }, [token])
+
+  /** Plays one fetched piece on the shared element, at the child's chosen
+   *  speed, and resolves when it ends (or fails, or stop() interrupts it).
+   *  Returns whether audio actually started: a refused play() is reported
+   *  as not spoken, never assumed. */
+  const playPiece = useCallback(async (blob: Blob, myGeneration: number): Promise<boolean> => {
+    // A newer stop() has superseded this line while it was being fetched —
+    // see generationRef's own comment for why stoppedRef alone can't catch
+    // this. Nothing between here and audio.play() below awaits anything, so
+    // one check here is sufficient.
+    if (stoppedRef.current || generationRef.current !== myGeneration) return false
+    const url = URL.createObjectURL(blob)
+    const audio = getSharedAudioElement()
+    audioRef.current = audio
+    let played = false
+    await new Promise<void>((resolve) => {
+      audio.onended = () => {
+        logDebug(`TTS backend playback ENDED gen=${myGeneration}`)
+        resolve()
+      }
+      audio.onerror = () => {
+        logDebug(`TTS backend playback ERROR gen=${myGeneration}`)
+        resolve()
+      }
+      // Every piece, not only the first: loading a new source resets the rate.
+      audio.src = url
+      applyVoiceRate(audio)
+      audio.play()
+        // Two STARTs without an ENDED between them means two clips are
+        // overlapping on the shared element — that is what a doubled or
+        // "reverby" Bede sounds like.
+        .then(() => { played = true; logDebug(`TTS backend playback STARTED gen=${myGeneration}`) })
+        .catch((err) => {
+          // autoplay-blocked or decode error — playback never started.
+          // Arm a self-healing retry for the next real tap rather than
+          // staying silently blocked for the rest of the session — see
+          // armAutoReUnlock's own comment.
+          logDebug(`backend TTS audio.play() rejected: ${err instanceof Error ? err.message : String(err)}`)
+          armAutoReUnlock()
+          resolve()
+        })
+    })
+    URL.revokeObjectURL(url)
+    if (generationRef.current === myGeneration) audioRef.current = null
+    return played
+  }, [])
+
+  /** Speaks a whole line a piece at a time (splitForSpeech): each piece is
+   *  requested in order, the next one fetched while the current one plays,
+   *  so the first sound starts after one short piece rather than the whole
+   *  line, and the pieces play back to back. A piece that fails is skipped
+   *  silently and the rest of the line goes on. stop() ends it all. */
+  const speakViaBackend = useCallback(async (text: string, myGeneration: number): Promise<{ spoke: boolean; configured: boolean }> => {
+    const pieces = splitForSpeech(text)
+    const live = () => !stoppedRef.current && generationRef.current === myGeneration
+    let spoke = false
+    let configured = lastKnownTtsConfigured
+    let next: Promise<{ blob: Blob | null; configured: boolean }> | null = pieces.length ? fetchPiece(pieces[0]) : null
+    for (let i = 0; i < pieces.length && next && live(); i++) {
+      const fetched = await next
+      configured = fetched.configured
+      if (!live()) break
+      // Prefetch: ask for the next piece before this one starts playing.
+      next = i + 1 < pieces.length ? fetchPiece(pieces[i + 1]) : null
+      logDebug(`TTS piece ${i + 1}/${pieces.length} gen=${myGeneration} ${fetched.blob ? 'playing' : 'silent'}`)
+      if (fetched.blob && await playPiece(fetched.blob, myGeneration)) spoke = true
+    }
+    return { spoke, configured }
+  }, [fetchPiece, playPiece])
 
   const processQueue = useCallback(async () => {
     if (speakingRef.current || queueRef.current.length === 0) return
@@ -314,26 +345,19 @@ export function useTextToSpeech(token: string | null = null, initialEnabled: boo
     }
 
     if (allowed && !stoppedRef.current && generationRef.current === myGeneration) {
-      const { spoke, configured, fetchedAudio } = await speakViaBackend(cleanText, myGeneration)
+      const { spoke, configured } = await speakViaBackend(cleanText, myGeneration)
       // A stop() while this call was in flight (fetching, or actually
       // mid-playback — see stop()'s own onended-firing comment) bumps
       // generationRef and resets stoppedRef.current to false again for
       // whatever NEW call comes next, so stoppedRef.current alone can no
-      // longer tell a resumed-but-superseded call apart from a live one —
-      // same reasoning generationRef.current already exists to fix
-      // elsewhere in this file. Without this check, a call unblocked by
-      // stop()'s onended fix could resume after a newer call has already
-      // started, and its own unconditional speakingRef/isSpeaking reset
-      // below would stomp that newer call's in-progress state — the exact
-      // "two Bedes talking at once" class of bug generationRef exists to
-      // prevent.
+      // longer tell a resumed-but-superseded call apart from a live one.
       if (generationRef.current === myGeneration) {
         // A line that did not play stays silent. Bede never switches to the
         // browser's own voice, whatever the reason: no voice configured on
         // this deployment, a failed line, or a browser that blocked
         // playback (armAutoReUnlock self-heals that on the next real tap).
         if (!spoke) {
-          logDebug(`TTS line not spoken, staying silent: configured=${configured} fetchedAudio=${fetchedAudio}`)
+          logDebug(`TTS line not spoken, staying silent: configured=${configured}`)
         }
       }
     }
@@ -368,6 +392,9 @@ export function useTextToSpeech(token: string | null = null, initialEnabled: boo
     queueRef.current = []
     speakingRef.current = false
     setIsSpeaking(false)
+    // Drop the pieces of this line still being fetched.
+    for (const controller of inFlightRef.current) controller.abort()
+    inFlightRef.current.clear()
     if (audioRef.current) {
       const el = audioRef.current
       el.pause()

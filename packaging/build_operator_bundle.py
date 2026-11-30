@@ -19,8 +19,11 @@ if arch not in ("amd64", "arm64"):
     raise SystemExit("RELEASE_ARCH must be amd64 or arm64")
 repository = os.environ.get("RELEASE_REPOSITORY", "ghcr.io/agnusdei-ai/bede").lower()
 doc = yaml.safe_load((root / "docker-compose.yml").read_text())
+# Bede's local voice ships in the bundle like the API: its own release image
+# (build-bede-operator.yml builds it with the pinned voice files, publishes it
+# and embeds it in images.tar), so the pilot Mac speaks in Bede's voice.
 for name, image in {"api": "api", "migrate": "api", "locuto-ipc": "api", "ui": "ui",
-                    "trust": "trust"}.items():
+                    "trust": "trust", "voice": "voice"}.items():
     svc = doc["services"][name]
     if "build" not in svc:
         raise SystemExit(f"Missing image build context for {name}")

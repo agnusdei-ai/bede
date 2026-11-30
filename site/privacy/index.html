@@ -250,6 +250,13 @@
           <td>Indefinite, until cleared</td>
         </tr>
         <tr>
+          <td><code>bede-voice-speed</code></td>
+          <td>localStorage</td>
+          <td>Functional</td>
+          <td>The voice speed chosen in the More menu: Slow, Normal or Faster. Kept on this device only.</td>
+          <td>Indefinite, until cleared</td>
+        </tr>
+        <tr>
           <td><code>bede-demo-text-scale</code></td>
           <td>localStorage</td>
           <td>Functional (accessibility)</td>
@@ -291,8 +298,8 @@
         <tr role="row"><th scope="col">Service</th><th scope="col">What reaches it</th><th scope="col">Purpose</th></tr>
         <tr>
           <td>OpenAI</td>
-          <td>The conversation text, to generate Bede's replies; Bede's reply text, to synthesize its spoken voice if you use audio; and your microphone audio, if you use the mic, to transcribe it into text</td>
-          <td>Primary AI tutoring &amp; voice provider for this demo</td>
+          <td>The conversation text, to generate Bede's replies; and your microphone audio, if you use the mic, to transcribe it into text. Bede's spoken voice is now hosted by Bede itself, inside its own server; the text model and transcription stay on OpenAI until December 31, 2026</td>
+          <td>Primary AI tutoring &amp; transcription provider for this demo</td>
         </tr>
         <tr>
           <td>Mistral, or Claude (Anthropic)</td>

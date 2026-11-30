@@ -50,8 +50,8 @@ proceeds. Both calls go through the same adapter as ordinary tutoring.
   Policy and Commercial Terms of Service](https://www.anthropic.com/legal)
   for their retention and training-use commitments.
 - **OpenAI** — `https://api.openai.com` (the chat adapter; distinct from
-  OpenAI TTS below, a separate feature/use of the same vendor that only the
-  public demo uses). See
+  OpenAI TTS below, a separate feature/use of the same vendor that nothing
+  uses today; it is the public demo's one-setting revert). See
   [OpenAI's Privacy Policy and API data usage
   policies](https://openai.com/policies/).
 - **Mistral** — `https://api.mistral.ai`. See [Mistral's Privacy
@@ -99,18 +99,32 @@ on a setting:
   are sent to `https://api.openai.com/v1/audio/speech` (model
   `gpt-4o-mini-tts` by default, configurable voice/instructions) to
   synthesize the audio the child hears. Nothing the child said is ever
-  part of this payload. **This applies to the public demo only**
-  (`BEDE_DEPLOYMENT=public_demo`, `render.yaml`), which runs until its beta
-  ends on December 31, 2026 (`docs/marketing/PUBLIC_DEMO_CLOSURE.md`): there,
-  with `OPENAI_API_KEY` set and `TTS_PROVIDER` empty, every line Bede speaks is
-  sent to OpenAI to be voiced. **An installed Bede sends nothing** (owner
+  part of this payload. **Nothing sends this today.** It can apply only to
+  the public demo (`BEDE_DEPLOYMENT=public_demo`, `render.yaml`), which runs
+  until its beta ends on December 31, 2026
+  (`docs/marketing/PUBLIC_DEMO_CLOSURE.md`), and since 2026-11-30 (owner
+  direction, entry 46) the demo speaks in the same local voice as an installed
+  Bede, run inside its own Render service (`deploy/demo/`,
+  `TTS_PROVIDER=local`), so no line it speaks leaves that server. The demo
+  would send its lines to OpenAI again only after its one-setting revert,
+  `TTS_PROVIDER=openai` (`docs/VOICE_SETUP.md`), which must change this
+  document and the demo's privacy copy in the same change. **An installed
+  Bede sends nothing** (owner
   ruling 2026-11-30, entry 46, which superseded the 2026-11-20 direction that
   had installed Bede speak in OpenAI's voice): it is local-only for voice
-  whatever key is set, refuses `TTS_PROVIDER=openai` at boot, and is
-  text-first unless a local voice is set up. The Piper voice
-  (`TTS_PROVIDER=local`, off by default) keeps lines on the family's own
-  computer or network (`voice-service/`); it is never chosen automatically,
-  and a failed local line never falls back to a cloud voice.
+  whatever key is set and refuses `TTS_PROVIDER=openai` at boot. It speaks in
+  its **local voice** instead, on by default since a later 2026-11-30 ruling:
+  Kokoro-82M with the `bm_fable` voice (`voice-service/`, the `voice` compose
+  service), which keeps every line on the family's own computer, on a
+  network with no route to the internet; a failed local line never falls
+  back to a cloud voice. Its model files are downloaded once, at image build,
+  from the `kokoro-onnx` project's GitHub release (`model-files-v1.0`) and
+  checked against pinned SHA-256 hashes; nothing about a family or a child is
+  sent in that download, and nothing is downloaded at run time. onnxruntime's
+  telemetry is turned off in that service and in the API (onnxruntime's
+  client, which would otherwise record a device id for a Microsoft
+  collector). The operator bundle carries the voice as its own release
+  image.
 - **Speech-to-text (`services/transcription.py`) — always local on an
   installed Bede; a real API call only on the public demo.** This is what turns a child's
   microphone audio into the text Bede answers. On the default
@@ -129,7 +143,8 @@ on a setting:
   more memory than a small cloud instance has — see
   `docs/DEMO_HOSTING.md`'s memory section. **The public demo at
   agnusdei.ai runs on this setting** (`render.yaml`), which is why its
-  Privacy Notice names OpenAI for voice; a deployment that already sends
+  Privacy Notice names OpenAI for microphone transcription (and not for
+  Bede's spoken voice, which that service makes itself); a deployment that already sends
   the whole conversation to a cloud model is not buying privacy from
   transcribing locally. A family's own instance cannot be on this setting:
   since the owner ruling of 2026-11-30 (entry 46) a product install refuses

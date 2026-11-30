@@ -1,74 +1,111 @@
 # Setting up Bede's spoken voice
 
-Every feature speaks in Bede's own voice and in no other. A different voice,
-Piper included, is never switched in automatically, and any future change to
-Bede's voice needs a separate proposal and the owner's approval after hearing
-the actual candidate (`docs/DECISIONS.md` entry 46).
+Every feature speaks in Bede's own voice and in no other. A different voice is
+never switched in automatically, and any future change to Bede's voice needs a
+separate proposal and the owner's approval after hearing the actual candidate
+(`docs/DECISIONS.md` entry 46).
+
+**An installed Bede reads aloud in its local voice, on by default** (owner
+ruling 2026-11-30, entry 46). The voice is **Kokoro-82M** with the voice
+**`bm_fable`** at speed **0.7**, for English and for Spanish, running on the
+family's own computer in the `voice` service (`voice-service/`, see "Bede's
+local voice" below). `docker-compose.yml` runs that service by default and
+points the API at it (`LOCAL_TTS_URL=http://voice:5000`), so a family keeps
+Bede's voice when they update, with nothing to set up and no new installer
+question. Nothing Bede says leaves the computer.
 
 **Installed Bede is local-only for voice and transcription** (owner ruling
 2026-11-30, entry 46). On any product install (`docker-compose.yml`, every
-installer, the Mac bundle) no line Bede speaks is sent to a cloud voice and no
-recording of a child is sent to a cloud transcription service, whatever key is
-set and whether or not `BEDE_FORCE_ADAPTER` is set. Bede speaks aloud only
-through a local voice set up on purpose (`TTS_PROVIDER=local` with
-`LOCAL_TTS_URL`, see "The optional Piper voice" below); without one it is
-**text-first**: every prompt and piece of feedback stays on screen, a practice
-round leaves out the items that only work by ear, and Parent Setup's **Bede's
-voice** card says which state it is in: no local voice set up (with the next
-step, which is the local voice or simply staying text-first, never an OpenAI
-key), turned off on purpose (`TTS_PROVIDER=none`), or not answering. Bede stays
-fully usable. It never falls back to the browser's own voice, to a cloud voice,
-or to a different voice, and screen readers are untouched.
+installer, the Mac bundle) and on a school pilot no line Bede speaks is sent to
+a cloud voice and no recording of a child is sent to a cloud transcription
+service, whatever key is set and whether or not `BEDE_FORCE_ADAPTER` is set
+(`docs/DEPLOYMENT_PROFILES.md` lists what each kind of deployment may reach).
+When the local voice cannot speak (the voice files were not installed, the
+service is stopped, or speech is turned off) Bede is **text-first**: every
+prompt and piece of feedback stays on screen, a practice round leaves out the
+items that only work by ear, and Parent Setup's **Bede's voice** card says
+which state it is in: no local voice set up, turned off on purpose
+(`TTS_PROVIDER=none`), or not answering. Bede stays fully usable. It never
+falls back to the browser's own voice, to a cloud voice, or to a different
+voice, and screen readers are untouched.
 
-**What changes for a family that already had Bede speaking.** Until this
-ruling, an installed Bede with `OPENAI_API_KEY` set spoke in OpenAI's voice.
-After updating, that installation is **text-first** until a local voice ships
-or is set up; matching a local voice to the voice families hear today is a
-separate piece of work. Nothing else is needed and nothing breaks: Bede still
+**Turning the voice off.** Add `TTS_PROVIDER=none` to `.env` and run
+`make restart`: Bede is then silent and text-first, and the voice card says
+speech was turned off. To free the voice's memory too, stop the service with
+`docker compose stop voice`. Remove the line and restart to turn it back on.
+
+**What changed for a family that had Bede speaking before 2026-11-30.** An
+installed Bede with `OPENAI_API_KEY` set used to speak in OpenAI's voice. After
+updating it speaks in the local voice instead; nothing is needed. Bede still
 starts with `OPENAI_API_KEY` in `.env`, because that key may still serve the
 text model (for example OpenAI chosen for tutoring, or picked as a backup in
-the app). Only two explicit settings now stop Bede from starting, each with a
-message saying what to change: `TTS_PROVIDER=openai` (remove the line, or set
-`TTS_PROVIDER=local` with `LOCAL_TTS_URL`) and `TRANSCRIPTION_PROVIDER=openai`
-(remove the line, or set it to `local`). No installer ever wrote either.
+the app). Only two explicit settings stop Bede from starting, each with a
+message saying what to change: `TTS_PROVIDER=openai` (remove the line) and
+`TRANSCRIPTION_PROVIDER=openai` (remove the line, or set it to `local`). No
+installer ever wrote either.
 
-**The public demo is the one exception**: the public demo, which runs until
-its beta ends on December 31, 2026 (`docs/marketing/PUBLIC_DEMO_CLOSURE.md`),
-keeps OpenAI for its voice, its transcription and its text model, exactly as
-before. It is not run from compose and is marked explicitly with
-`BEDE_DEPLOYMENT=public_demo` in `render.yaml`, a setting nothing a family
-installs from ever sets (`tests/test_product_install_local_only.py`). With
-`TTS_PROVIDER` empty it uses OpenAI TTS (`gpt-4o-mini-tts`) when
-`OPENAI_API_KEY` is set. Its frontend has no browser-voice path (2026-11-19): a
-line that fails or times out is silent, and the visitor reads on. Forcing the
-local model (`BEDE_FORCE_ADAPTER=local`, or `BEDE_OFFLINE_INSTALLATION`) refuses
-a cloud voice on any deployment, the demo included.
+**The operator bundle (the pilot Mac) carries the voice like the API.** It
+starts from release images, so `.github/workflows/build-bede-operator.yml`
+builds `ghcr.io/agnusdei-ai/bede-voice:sha-<release>-<arch>` from
+`voice-service/` (the build fetches the pinned voice files, and the release
+fails if it kept none), publishes it with the other release images, records its
+digest in `IMAGE_DIGESTS` and embeds it in `images.tar`.
+`packaging/build_operator_bundle.py` points the bundle's `voice` service at that
+image, and the bundle's API names it, so the pilot Mac speaks.
 
-**Piper is optional development and testing only.** It is not the default voice,
-not a fallback for a failed cloud line and not a launch dependency. It runs only
-when the `piper` compose profile is started and `TTS_PROVIDER=local` asks for
-it. See "The optional Piper voice" below. Sample-voice checks verify integration
-mechanics; they say nothing about how the real alan voice sounds and are not
-approval of it.
+**The public demo speaks in the same local voice** (owner direction
+2026-11-30, entry 46). It is not run from compose: the one Render service
+`bede-demo-api` builds `deploy/demo/Dockerfile`, which carries the product API
+unchanged plus the voice in its own virtual environment, and
+`deploy/demo/start.sh` starts the voice on `127.0.0.1:5000` in the background
+and then the API with the product image's own uvicorn flags (see
+`docs/DEMO_HOSTING.md`). `render.yaml` sets `TTS_PROVIDER=local` and
+`LOCAL_TTS_URL=http://127.0.0.1:5000`, so no line the demo speaks leaves that
+server. If the voice is missing or stops, the API still starts and the demo is
+text-first. Transcription and the text model stay on OpenAI for the public
+demo, which runs until its beta ends on December 31, 2026
+(`docs/marketing/PUBLIC_DEMO_CLOSURE.md`). It is marked with `BEDE_DEPLOYMENT=public_demo`, a setting nothing a family installs
+from ever sets (`tests/test_product_install_local_only.py`). Its frontend has
+no browser-voice path: a line that fails or times out is silent, and the
+visitor reads on.
+
+**Reverting the voice is one setting, on each side.**
+
+- **The public demo:** set `TTS_PROVIDER=openai` on `bede-demo-api` (in
+  `render.yaml`, or in the Render dashboard's environment for that service)
+  and redeploy. The demo then speaks in OpenAI's voice again, with the
+  `OPENAI_TTS_*` settings `render.yaml` still carries (below), and the local
+  voice process simply goes unused. This works only on the demo:
+  `tests/test_product_install_local_only.py` checks that the demo with
+  `TTS_PROVIDER=openai` resolves to OpenAI. Forcing the local model
+  (`BEDE_FORCE_ADAPTER=local`, or `BEDE_OFFLINE_INSTALLATION`) refuses a cloud
+  voice on any deployment, the demo included.
+- **A product install** (compose, every installer, the Mac bundle, a school
+  pilot) has no cloud voice to go back to: the same test checks that no
+  setting makes it resolve to OpenAI, and `TTS_PROVIDER=openai` there stops
+  Bede from starting. Its one setting is `TTS_PROVIDER=none` in `.env`, then
+  `make restart`: Bede is silent and text-first, everything else unchanged
+  (see "Turning the voice off" above).
 
 **What the app does when Bede's voice cannot speak.** The app asks
 `GET /tutor/voice` once per sign-in, before the first line. If no voice is
-set up, it is switched off (`TTS_PROVIDER=none`), or an asked-for Piper voice is
+set up, it is switched off (`TTS_PROVIDER=none`), or the local voice is
 not answering its health check, **no line is sent to `/tutor/speak` at all**; a "not
 answering" result is asked again after a minute, so a voice that comes back
 is picked up within the lesson. A status request that itself fails is not
-remembered and is silent meanwhile. A line that is sent but takes longer
-than 20 seconds is given up and left silent (`SPEAK_REQUEST_TIMEOUT_MS`, in
+remembered and is silent meanwhile. A line is asked for a sentence-sized piece
+at a time (below), and a piece that takes longer than 20 seconds is given up
+and left silent (`SPEAK_REQUEST_TIMEOUT_MS`, in
 both apps), so a hung voice never holds Bede in a "speaking" state that would
 keep the microphone from listening. Nothing about any of this is ever shown
 to the child: no error, no key prompt, no interruption to a round. Screen
 readers are untouched; they read the page on their own terms.
 
-`TTS_PROVIDER` values: empty (on the public demo, OpenAI when a key is set;
-on a product install, nothing: text-first; it never picks Piper, even with
-`LOCAL_TTS_URL` set), `none`, `local` (the local Piper voice or nothing, never
-OpenAI), and `openai` (the demo's explicit opt-in, refused at boot on a product
-install). An unknown value or a `LOCAL_TTS_URL` that is not this computer or
+`TTS_PROVIDER` values: empty (auto: on the public demo, OpenAI when a key is
+set; everywhere else, the local voice named by `LOCAL_TTS_URL`, which compose
+sets, or nothing), `none` (silent), `local` (the local voice or nothing, never
+OpenAI; what the demo sets), and `openai` (the demo's revert, refused at boot on
+a product install). An unknown value or a `LOCAL_TTS_URL` that is not this computer or
 its own network stops Bede from starting, with the reason; `local` with no URL
 starts and is silent.
 `homeschool-tutor/src/bedesVoiceOnly.test.ts` fails if any shipped file in
@@ -76,95 +113,123 @@ either app, the voice hooks included, speaks through the browser's voice, and
 if a round could hand anything but its own fixed lines to Bede's voice.
 
 **Checking it end to end.** `scripts/qualification/local_voice/run_local_voice_check.py`
-runs five cases (Piper works; Piper set up but failing; no voice; voice
-switched off with `TTS_PROVIDER=none`; a voice that answers its health check
-and never answers a line) against the real API, real Piper with sample voices
-built from code, and one Sound Time round plus a chat turn in real Chromium,
-with every outbound connection refused and recorded. It also records the text
-of every line the page sends, so it shows only the round's fixed lines and
-Bede's reply are spoken, never what the child chose, and that a page that
-cannot speak sends nothing.
-It makes no paid call and downloads nothing; see `voice-service/README.md`.
-It proves the plumbing, not how a real voice sounds.
+runs five cases (the local voice works; it is set up but failing; no voice;
+voice switched off with `TTS_PROVIDER=none`; a voice that answers its health
+check and never answers a line) against the real API, the real voice server
+with the real Kokoro voice files, and one Sound Time round plus a chat turn in
+real Chromium, with every outbound connection refused and recorded. It also
+records the text of every line the page sends, so it shows only the round's
+fixed lines and Bede's reply are spoken, never what the child chose, and that a
+page that cannot speak sends nothing. It makes no paid call and downloads
+nothing (the voice files are given to it); see `voice-service/README.md`.
 
-## The optional Piper voice
+## Bede's local voice
 
-The `voice` service in `docker-compose.yml` does not run unless the `piper`
-profile is started (`COMPOSE_PROFILES=piper`). It is
-[Piper](https://github.com/OHF-Voice/piper1-gpl), the open-source engine the
-Open Home Foundation maintains under GPL-3.0-or-later, behind Bede's own
-small server, `voice-service/server.py`. The server is a separate program in
-its own container, and Bede's API reaches it only over HTTP at
-`LOCAL_TTS_URL=http://voice:5000`. The container is on a network with no
-internet access and publishes no port, and it downloads nothing at run time.
+The `voice` service in `docker-compose.yml` runs by default. It is Bede's own
+small server, `voice-service/server.py`, around **Kokoro-82M** (Apache-2.0)
+through **kokoro-onnx** (MIT), which turns text into phonemes with espeak-ng
+and phonemizer (GPL-3.0-or-later). The server is a separate program in its own
+container, licensed GPL-3.0-or-later (`voice-service/COPYING`), and Bede's API
+reaches it only over HTTP at `LOCAL_TTS_URL=http://voice:5000`. The container
+is on a network with no internet access, publishes no port, runs read-only
+(only `/tmp` is writable, and allows exec because phonemizer loads espeak-ng
+from a copy it makes there), and downloads nothing at run time.
 
-It does not use Piper's bundled HTTP server, which keeps the last sentence it
-spoke in memory and shows it at `/info`, and can download voices at
-`/download`. Bede's server logs only the method and path, keeps nothing once a
-line is spoken, and has no route but `/synthesize` and `/health`.
+- **The voice.** `bm_fable` at speed 0.7, English read with lang `en-gb` and
+  Spanish with lang `es`, in the same voice. The owner listened to samples and
+  chose it on 2026-11-30. **Greek is never spoken**: Greek-script text is left
+  out of what is spoken and stays on screen, so the voice never reads out
+  letter names or character codes (a line that is only Greek is silent). Latin
+  is spoken like any other text.
+- **Privacy.** The server logs only the method and path, never the text;
+  kokoro-onnx (which logs every line's phonemes at DEBUG) and phonemizer keep
+  only their errors, and a failure is logged by its type alone. It keeps
+  nothing once a line is spoken, has no route but `/synthesize` and `/health`,
+  and has onnxruntime's telemetry turned off.
+- **Provenance caution**, recorded verbatim from the owner's ruling: "Kokoro's
+  model card says training included speech generated by closed TTS models from
+  large providers; bm_fable's name matches an OpenAI preset. Unconfirmed. The
+  owner chose this voice on 2026-11-30 with that caution stated."
+- **Piper is retired.** It and its `en_GB-alan-medium` voice were removed,
+  because that voice is not commercially clean (its dataset is "All Rights
+  Reserved" and its lineage traces to a non-commercial voice).
 
-**A voice is in the image only if verified.** The candidate voice, named for testing only, is
-named in `voice-service/bede-voice.json`: `en_GB-alan-medium`, an English male
-voice chosen for Bede's monk persona. When the image is built,
-`fetch_voice.py` downloads its model, its config and its model card, and keeps
-them only if every file's pinned SHA-256 matches. If a hash is not pinned yet,
-the download fails, or a hash differs, it keeps nothing and the build carries
-on: the voice server then runs with no voice. It never speaks from a file
-nobody verified. Naming it in the manifest is not approval of it as Bede's voice.
+**A voice is in the image only if verified.** `voice-service/bede-voice.json`
+names the two files (`kokoro-v1.0.onnx` and `voices-v1.0.bin`, from the
+`kokoro-onnx` GitHub release `model-files-v1.0`), pins their SHA-256 and
+records their licence and lineage. When the image is built, `fetch_voice.py`
+downloads them and keeps them only if every hash matches. If the download fails
+or a hash differs, it keeps nothing and the build carries on: the voice server
+then runs with no voice and Bede is text-first. It never speaks from a file
+nobody verified, and a family's install never fails because of the voice.
 
-**Pinning the voice.** On a machine that can reach huggingface.co, run
-`python3 scripts/voice/pin_bede_voice.py`. It prints each file's SHA-256 and
-the full model card; `--write` stores the hashes. Then record `license`,
-`training_lineage` and `redistribution` in `bede-voice.json` from that card.
-`homeschool-api/tests/test_local_voice.py` fails while a hash is pinned and
-those fields are empty. The voice's license is separate from Piper's GPL, and
-a voice that can be downloaded publicly is not necessarily licensed for
-commercial use or redistribution, so the card of the exact file shipped is
-what counts (docs/DECISIONS.md entry 46).
+**Memory and speed** (measured 2026-11-30 on a 4-core x86-64 machine, the
+image run as compose runs it): about 0.43 GB idle with the voice loaded, about
+0.6 GB on an ordinary line, and about 0.87 GB at peak on the longest line Bede
+speaks (2000 characters), which the server speaks a sentence at a time; given
+in one piece, Kokoro peaked near 1.9 GB. `VOICE_MEM_LIMIT` defaults to 1536m
+(`docs/PRODUCTION_SETUP.md`). A line of about ten seconds of speech took about
+4 to 6 seconds to make. A timed-out local line is not retried, since the voice
+is still busy with it.
 
-**Another voice** can be put in `./voices` (read-only to the container) and
-named in `.env`:
+**Long replies are spoken a piece at a time** (`homeschool-tutor/src/hooks/useTextToSpeech.ts`,
+`splitForSpeech`). A tutoring reply can run to about 1,500 characters, which
+the local voice could not make inside the app's 20-second limit for one
+request, so it would have been silent. The app splits what it speaks into
+sentence-sized pieces (the first at most 120 characters, so the first sound
+comes soon; the rest at most 220), asks for them in order, fetches the next
+piece while the current one plays, and plays them back to back at the child's
+chosen speed with the pitch kept. A piece that fails is skipped and the rest
+goes on; stopping Bede (the mic, a new turn) drops the pieces still being
+fetched. Measured in real Chromium against the real API and the real voice on a 4-core x86-64 machine: a 1,531-character reply in 10 pieces, first sound 3.2 s after the reply appeared, 8 to 14 ms between pieces, all 10 played, the whole reply spoken in 133 s. The public demo's hook
+(`demo/src/useTextToSpeech.ts`, with its mirrored `demo/src/speechPieces.ts`)
+does the same; measured the same way against the demo image's own two
+processes: 10 of 10 pieces played, first sound 3.8 s, 7 to 16 ms between
+pieces, 134 s in all.
 
-```bash
-BEDE_VOICE_EN=/voices/<english voice>.onnx
-BEDE_VOICE_ES=/voices/<spanish voice>.onnx   # optional; otherwise the English voice reads Spanish
-```
+| Variable | Meaning |
+| --- | --- |
+| `TTS_PROVIDER` | Empty (the local voice); `none` turns speech off |
+| `LOCAL_TTS_URL` | Where the voice is; compose sets `http://voice:5000` |
+| `VOICE_MEM_LIMIT` | The voice container's memory limit (default `1536m`) |
 
 The tests are `homeschool-api/tests/test_local_voice.py`, which drive the
-real server over HTTP with a stand-in voice.
+real server over HTTP with a stand-in voice, and
+`homeschool-api/tests/test_deployment_profiles.py`.
 
 ## Bede's voice during installation
 
 Every installer (`setup.sh`, the browser wizard and the native installers that
-hand off to it) asks **nothing** about a voice key: an installed Bede is
-local-only for voice, so there is no cloud voice to connect. The installer
-says that Bede keeps its voice on this computer, that no local voice is set up
-so lessons are text-first, and that a local voice can be set up later (this
-document). Running setup again keeps:
+hand off to it) asks **nothing** about a voice: an installed Bede is
+local-only for voice, so there is no cloud voice to connect, and the local
+voice runs by default. The installer says that Bede reads aloud in its local
+voice on this computer and that, if the voice is ever unavailable, lessons are
+text-first. Running setup again keeps:
 
 - an `OPENAI_API_KEY` already in `.env`, because it may still serve the text
   model (it never voices Bede);
 - a deliberate `TTS_PROVIDER=none`, reported as "Speaking is off", with how to
   restore it;
-- a local voice (`TTS_PROVIDER=local`, with its `LOCAL_TTS_URL`), reported as
-  kept;
+- a local voice setting (`TTS_PROVIDER=local`, with its `LOCAL_TTS_URL`),
+  reported as kept;
 - `TRANSCRIPTION_PROVIDER=local`.
 
 Running setup again drops `TTS_PROVIDER=openai` and
 `TRANSCRIPTION_PROVIDER=openai`, because an installed Bede refuses both at
 boot, so a re-run always leaves an `.env` Bede starts on.
 
-If a local voice is set up and later stops answering, the app's voice status
-notice (`GET /tutor/voice`) says so and gives the next step. Installer
-verification gaps are kept in the acceptance record
-(`docs/release/FIRST_RUN_AUDIT.md`), not in the product wording.
+If the local voice stops answering, the app's voice status notice
+(`GET /tutor/voice`) says so and gives the next step. Installer verification
+gaps are kept in the acceptance record (`docs/release/FIRST_RUN_AUDIT.md`), not
+in the product wording.
 
-## Setting up OpenAI TTS (public demo only)
+## OpenAI TTS (the public demo's revert only)
 
-This section applies only to the public demo (`BEDE_DEPLOYMENT=public_demo`);
-an installed Bede refuses `TTS_PROVIDER=openai` and never uses these settings.
-Get an API key from [platform.openai.com](https://platform.openai.com/), then
-set in `.env`:
+This section applies only to the public demo (`BEDE_DEPLOYMENT=public_demo`),
+and only after its voice is reverted with `TTS_PROVIDER=openai` (above); the
+demo speaks in the local voice otherwise. An installed Bede refuses
+`TTS_PROVIDER=openai` and never uses these settings. `render.yaml` keeps them
+for the demo so the revert needs nothing else:
 
 ```bash
 OPENAI_API_KEY=sk-...

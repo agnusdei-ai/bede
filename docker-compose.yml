@@ -125,13 +125,16 @@ services:
       # docs/DECISIONS.md entry 46). An installed Bede is local-only for voice
       # and transcription (owner ruling 2026-11-30): nothing Bede says goes to
       # a cloud voice, whatever key is set, and TTS_PROVIDER=openai stops boot.
-      # Without a local voice Bede is text-first and fully usable: never the
-      # browser's voice, never a different voice. TTS_PROVIDER=local turns on
-      # the local Piper voice (the `voice` service, profile `piper`, off by
-      # default, with LOCAL_TTS_URL=http://voice:5000). It is never chosen
-      # automatically, and a failed local line is never sent to the cloud.
+      # Bede's local voice is the `voice` service below, which runs by default,
+      # and LOCAL_TTS_URL names it, so Bede speaks with no .env edit. With the
+      # voice down or not installed, Bede is text-first and fully usable:
+      # never the browser's voice, never a different voice, never the cloud.
+      # TTS_PROVIDER=none keeps Bede silent. LOCAL_TTS_URL's default differs
+      # from core/config.py's empty one on purpose (a developer running
+      # uvicorn directly has no voice service); see DIVERGENT_DEFAULTS in
+      # tests/test_compose_settings_passthrough.py.
       - TTS_PROVIDER=${TTS_PROVIDER:-}
-      - LOCAL_TTS_URL=${LOCAL_TTS_URL:-}
+      - LOCAL_TTS_URL=${LOCAL_TTS_URL:-http://voice:5000}
       # OpenAI TTS settings: used only by the public demo (render.yaml), never
       # by this stack; passed so the settings stay in step with core/config.py.
       - OPENAI_TTS_MODEL=${OPENAI_TTS_MODEL:-gpt-4o-mini-tts}
@@ -325,34 +328,31 @@ services:
     cap_drop:
       - ALL
 
-  # ── Optional Piper development voice (voice-service/) ───────────────────
-  # Piper (GPL-3.0-or-later) behind Bede's own small server, in its own
-  # container and its own process: the API reaches it only over HTTP at
-  # LOCAL_TTS_URL=http://voice:5000, and only when TTS_PROVIDER=local asks for
-  # it. OFF by default (profile `piper`; owner direction 2026-11-20,
-  # docs/DECISIONS.md entry 46): it is not Bede's voice, not a fallback and
-  # not a launch dependency. Its image carries a voice only if the pinned
-  # SHA-256 in voice-service/bede-voice.json matched at build time; without
-  # one it runs with no voice. It is on the
-  # `voice` network only, which has no route to the internet: it is sent
-  # every line Bede speaks and never needs to reach anything. No port is
-  # published. Another voice can be put in ./voices (read-only) and named by
-  # BEDE_VOICE_EN / BEDE_VOICE_ES; nothing is downloaded at run time.
+  # ── Bede's local voice (voice-service/) ─────────────────────────────────
+  # Kokoro-82M (bm_fable, speed 0.7) behind Bede's own small server, in its
+  # own container and its own process: the API reaches it only over HTTP at
+  # LOCAL_TTS_URL=http://voice:5000. Runs by default (owner ruling 2026-11-30,
+  # docs/DECISIONS.md entry 46), so a family keeps Bede's voice when they
+  # update. Its image carries the voice only if the pinned SHA-256 in
+  # voice-service/bede-voice.json matched at build time; without it the
+  # service runs with no voice and Bede is text-first. It is on the `voice`
+  # network only, which has no route to the internet: it is sent every line
+  # Bede speaks and never needs to reach anything. No port is published.
+  # Nothing is downloaded at run time.
   voice:
-    profiles: ["piper"]
     build:
       context: ./voice-service
-    environment:
-      - BEDE_VOICE_EN=${BEDE_VOICE_EN:-}
-      - BEDE_VOICE_ES=${BEDE_VOICE_ES:-}
-    volumes:
-      - ./voices:/voices:ro
-    # See `api`'s own mem_limit comment above. One small Piper voice per
-    # language held in memory, plus onnxruntime.
-    mem_limit: ${VOICE_MEM_LIMIT:-512m}
+    # Measured 2026-11-30 (docs/PRODUCTION_SETUP.md): about 0.45 GB with the
+    # voice loaded, peaking near 1 GB on the longest line Bede speaks (2000
+    # characters, spoken a sentence at a time). See `api`'s own mem_limit
+    # comment above for why every service has one.
+    mem_limit: ${VOICE_MEM_LIMIT:-1536m}
     read_only: true
+    # phonemizer loads espeak-ng from a private copy it makes in /tmp for each
+    # line and removes afterwards, so /tmp must allow exec (Docker mounts a
+    # tmpfs noexec by default). The rest of the filesystem stays read-only.
     tmpfs:
-      - /tmp:size=16m,mode=1777
+      - /tmp:size=64m,mode=1777,exec
     networks:
       - voice
     restart: unless-stopped

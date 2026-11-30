@@ -285,7 +285,7 @@ describe('useTextToSpeech — backend (Fable) voice priority', () => {
     }
   })
 
-  it('when Piper is not answering, nothing is requested; once it is back, Bede speaks again', async () => {
+  it('when the local voice is not answering, nothing is requested; once it is back, Bede speaks again', async () => {
     let up = false
     const speakMock = vi.fn().mockResolvedValue({
       status: 200, headers: new Headers({ 'X-TTS-Configured': 'True' }), blob: async () => new Blob(['a']),

@@ -79,14 +79,18 @@ describe('VoiceStatusNotice', () => {
     expect(en.voiceStatus.down.next).toMatch(/checks again/)
   })
 
-  it('the cloud voice is the usual one and the local voice is only an optional test voice', () => {
-    // Owner direction 2026-11-20 (docs/DECISIONS.md entry 46): the cloud voice
-    // is Bede's reference voice, and Piper is never described as the default
-    // or as something every installation is meant to switch to.
-    expect(en.voiceStatus.cloud.what).toMatch(/usual voice/)
-    expect(en.voiceStatus.cloud.next).not.toMatch(/switch|own voice/i)
-    expect(en.voiceStatus.local.what).toMatch(/optional/i)
-    expect(en.voiceStatus.local.next).toMatch(/not Bede's usual voice/)
-    expect(JSON.stringify(en.voiceStatus)).not.toMatch(/comes with Bede|installed Bede is meant/i)
+  it('the local voice is Bede\'s own voice, and the cloud voice is the public demo\'s alone', () => {
+    // Owner rulings 2026-11-30 (docs/DECISIONS.md entry 46): an installed
+    // Bede speaks in its local voice by default and never in a cloud voice.
+    // (This replaced a test that pinned the cloud voice as "the usual one"
+    // and the local voice as an optional test voice.)
+    expect(en.voiceStatus.local.what).toMatch(/its own voice, which runs on this computer/)
+    expect(en.voiceStatus.local.what).not.toMatch(/optional|Piper|testing/i)
+    expect(en.voiceStatus.local.next).toMatch(/TTS_PROVIDER=none/)
+    expect(en.voiceStatus.cloud.what).not.toMatch(/usual voice/)
+    expect(en.voiceStatus.cloud.what).toMatch(/public demo/)
+    for (const locale of [en, es]) {
+      expect(JSON.stringify(locale.voiceStatus)).not.toMatch(/Piper/)
+    }
   })
 })

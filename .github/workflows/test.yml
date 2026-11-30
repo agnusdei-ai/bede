@@ -141,6 +141,8 @@ jobs:
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7
         with:
           python-version: '3.12'
+          cache: pip
+          cache-dependency-path: homeschool-api/requirements-dev.lock.txt
       - name: Install dependencies
         working-directory: homeschool-api
         # From the hash-locked lockfile, not requirements-dev.in directly —
@@ -205,19 +207,18 @@ jobs:
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7
         with:
           python-version: '3.12'
-      - name: Install dependencies
-        working-directory: homeschool-api
-        # The same hash-locked install api-tests does: pip-audit reads the
-        # lockfile directly, but installing first keeps this job's
-        # environment identical to the one being audited.
-        run: pip install --require-hashes -r requirements-dev.lock.txt
+          cache: pip
+          cache-dependency-path: homeschool-api/requirements-dev.lock.txt
+      # No install of the lockfiles here: `pip-audit -r` resolves each file
+      # in its own temporary environment and never reads the runner's
+      # site-packages, and scripts/pip_audit_gate.py is standard library only.
       - name: Audit dependencies for known vulnerabilities
         working-directory: homeschool-api
         # Hard gate — see this file's header. Both lockfiles are audited: a
         # dev-only CVE still runs on this runner against this repo's code.
         # Audited against the LOCKFILE (exact pinned versions), not the
-        # floor-pinned .in files, since the lockfile is what's actually
-        # installed above. IGNORE_ARGS is built from
+        # floor-pinned .in files, since the lockfile is what api-tests
+        # installs. IGNORE_ARGS is built from
         # .github/audit-allowlist.json's recorded, justified exceptions —
         # see that file for what's listed and why. Anything not listed
         # there still fails this gate; upgrade the pin, or add a new
@@ -346,6 +347,8 @@ jobs:
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7
         with:
           python-version: '3.12'
+          cache: pip
+          cache-dependency-path: homeschool-api/requirements-dev.lock.txt
       - name: Install dependencies
         working-directory: homeschool-api
         run: pip install --require-hashes -r requirements-dev.lock.txt

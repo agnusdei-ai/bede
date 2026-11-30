@@ -45,7 +45,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Optional
 
-from services.diagnostic.mastery import calibration_weight_for, classify_level
+from services.diagnostic.mastery import _blend, calibration_weight_for, classify_level
 
 log = logging.getLogger(__name__)
 
@@ -137,8 +137,7 @@ def apply_evidence(
 
     observed = _OUTCOME_SCORES[outcome]
     prior = vector.get(language, 0.5)
-    blended = prior + calibration_weight * (observed - prior)
-    blended = max(0.0, min(1.0, blended))
+    blended = _blend(prior, observed, calibration_weight)
 
     updated = dict(vector)
     updated[language] = blended

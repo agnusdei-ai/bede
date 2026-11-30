@@ -4,7 +4,6 @@ No external authenticator, cloud account, child data or test booklets.
 """
 from datetime import datetime, timedelta, timezone
 
-import pyotp
 import pytest
 import pytest_asyncio
 from fastapi import HTTPException
@@ -22,7 +21,7 @@ from routers.educators import (
 )
 from services.assessment_interop import EducatorAssessmentSubmission, record_assessment
 from services.educator_access import (
-    assign_class_roster, authenticate_educator,
+    assign_class_roster,
     disable_educator, live_educator, locuto_pod_plan, provision_educator,
     require_assignment, roster_configs,
 )
@@ -54,18 +53,17 @@ def student(name, grade="4"):
 
 
 @pytest.mark.asyncio
-async def test_authenticated_teacher_cannot_grant_self_learner_or_administer_system(db):
+async def test_teacher_cannot_grant_self_learner_or_administer_system(db):
+    # The password+TOTP login is retired (its routes answer 410); a teacher's
+    # session now comes from the passkey ceremony. This checks what such a
+    # token may and may not do, using the claims that ceremony issues.
     issued = await provision_educator(db, "instructor.one", PASSWORD)
-    code = pyotp.TOTP(issued["totp_secret"]).now()
-    token = await authenticate_educator(db, "INSTRUCTOR.ONE", PASSWORD, code)
-    assert token["role"] == "educator"
+    token = {"role": "educator", "sub": issued["id"], "ev": 1}
     assert (await live_educator(db, token)).username == "instructor.one"
     assert not decide(PolicySubject.from_token(token), "admin.manage").allowed
     assert not decide(PolicySubject.from_token(token), "admin.privileged").allowed
     assert not decide(PolicySubject.from_token(token), "family.data.read").allowed
     assert decide(PolicySubject.from_token(token), "educator.roster").allowed
-    # One-time TOTP cannot be replayed even inside its otherwise-valid window.
-    assert await authenticate_educator(db, "instructor.one", PASSWORD, code) is None
     with pytest.raises(HTTPException) as exc:
         await require_assignment(db, token, "Unknown")
     assert exc.value.status_code == 404
@@ -100,18 +98,6 @@ async def test_teacher_scope_and_existing_parent_config_untouched(db):
     fake_change = first.model_copy(update={"current_unit": "UNAPPROVED CHANGE"})
     await assign_class_roster(db, a["id"], [fake_change])
     assert (await my_student_config("Alice", auth=token_a, db=db)).current_unit == "Fractions"
-
-
-@pytest.mark.asyncio
-async def test_educator_mfa_login_locks_out_and_does_not_issue_without_second_factor(db):
-    account = await provision_educator(db, "teacher.lock", PASSWORD)
-    for _ in range(5):
-        assert await authenticate_educator(
-            db, "teacher.lock", "incorrect", "000000"
-        ) is None
-    code = pyotp.TOTP(account["totp_secret"]).now()
-    assert await authenticate_educator(db, "teacher.lock", PASSWORD, code) is None
-    assert await authenticate_educator(db, "unlisted", PASSWORD, code) is None
 
 
 def test_locuto_roster_capacity_not_a_messaging_connector():

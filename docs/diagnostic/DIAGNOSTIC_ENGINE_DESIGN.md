@@ -443,7 +443,7 @@ A config flag (`settings.diagnostic_evidence_log_enabled`) governs whether this 
 
 ## 6. Pydantic Schemas — additions to `models/schemas.py`
 
-Mirrors the existing `NarrationAssessmentData` / `LearnerProfileData` block at the end of `schemas.py`.
+Written to mirror the `NarrationAssessmentData` / `LearnerProfileData` block that then sat at the end of `schemas.py`. Those two Python models were never used and were removed in 2026-11; the frontend types of the same names in `homeschool-tutor/src/types/index.ts` are what the Progress page reads.
 
 ```python
 # ── Diagnostic engine (mastery profile) ──────────────────────────────────────

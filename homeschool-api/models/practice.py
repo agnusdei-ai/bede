@@ -48,9 +48,6 @@ class _Strict(BaseModel):
 # can neither inject anything into the page nor draw a picture that disagrees
 # with the answer, and services/practice/diagrams.py can work the answer out.
 
-_Label = Field(default="", max_length=12)
-
-
 class FractionDiagram(_Strict):
     kind: Literal["fraction_bar", "fraction_circle"]
     parts: int = Field(..., ge=1, le=24)

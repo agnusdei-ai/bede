@@ -136,11 +136,6 @@ def normalize_turns(raw: Iterable[Any]) -> tuple[list[Turn], int]:
 
 # ── Small classifiers ────────────────────────────────────────────────────────
 
-def is_card(text: str) -> bool:
-    t = (text or "").strip()
-    return t.startswith(_HINT_CARD_PREFIX) or t.startswith(_CELEBRATION_CARD_PREFIX)
-
-
 def is_hint_card(text: str) -> bool:
     return (text or "").strip().startswith(_HINT_CARD_PREFIX)
 

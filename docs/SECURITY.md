@@ -305,10 +305,10 @@ list as items are closed.
   receives the owner's password, and runs no DDL
   (`DB_SCHEMA_MANAGED_BY_MIGRATOR=true`, pinned in compose; the default stays
   `false`, so development and tests are unchanged). Setup and the wizard write
-  both users; an existing install is switched by `make update`
-  (`scripts/db_runtime_role_env.sh`) with no data touched, and
-  `make db-restore` re-runs the migrator so restored tables get their grants
-  back. `homeschool-api/tests/test_db_runtime_role.py` runs against a real
+  every user's password; an existing install is converted before its next
+  start (`scripts/db_runtime_role_env.sh`, see the backup-role entry below)
+  with no data touched, and `make db-restore` re-runs the migrator so
+  restored tables get their grants back. `homeschool-api/tests/test_db_runtime_role.py` runs against a real
   PostgreSQL (`.github/workflows/db-runtime-role-postgres.yml`): the role's
   flags, nine kinds of DDL refused, rows read and written, a later table
   covered, an in-place upgrade from `sage`-owned tables with data, a restore
@@ -316,10 +316,78 @@ list as items are closed.
   serving as `bede_app` (with the control that, without the setting, a missing
   table stops it at boot). `production-regression.yml`'s full-stack boot
   checks the running stack the same way. Each guard was verified by breaking
-  it. **Still open:** the contract's separate `bede_db_owner` (non-login
-  owner) and `bede_backup` roles are not built (`sage` is both owner and the
-  backup user, and remains the image's superuser), and none of this has run
-  on the selected release candidate's installed package yet.
+  it. The backup role and the owner-role decision are the next entry. **Still
+  open:** none of this has run on the selected release candidate's installed
+  package yet.
+
+- **Backups ran as the database's superuser — closed in code 2026-11-30
+  (owner direction 2026-11-30: "a read-only backup role is wanted, so a backup
+  credential can never change data").** `make db-backup` and
+  `scripts/campus_backup.py` ran `pg_dump -U sage` inside the `db` container,
+  so the backup path held the same identity that can drop every table. Now
+  `core/db_migrate.py` also creates or updates `bede_backup`
+  (`BEDE_BACKUP_DB_USER`/`BEDE_BACKUP_DB_PASSWORD`): `LOGIN NOSUPERUSER
+  NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS`, owning nothing, a member
+  of no role, `SELECT` on every table and sequence (no sequence `USAGE`, since
+  `nextval` advances one), and default privileges that reset any earlier
+  default grant and give later tables `SELECT` only. It refuses (exit 2) a
+  backup role that is the owner, has the runtime role's name, is a member of
+  any role (it could inherit or `SET ROLE` to that role's rights), or owns a
+  relation, and, after granting, checks the role's EFFECTIVE rights and
+  refuses if it can still write anywhere (a write grant to `PUBLIC`, a column
+  grant, sequence `UPDATE`, schema `CREATE` or database `TEMPORARY`). The dump
+  runs in docker-compose.yml's one-shot `backup` service (`postgres:16-alpine`,
+  its own profile so `up` never starts it, entrypoint `pg_dump`), which
+  connects to `db` over the network and receives `PGUSER`/`PGPASSWORD` for
+  this role and no other database secret; the api container never receives
+  it. `make db-backup` runs the `.env` conversion and the migrator first (so
+  the role exists even on an install not started since the update), writes
+  under `umask 077`, and deletes the file if the dump fails instead of
+  reporting success over an empty file as it used to. Restores still run as
+  `sage` (a restore writes), followed by the migrator; `campus_backup.py`
+  also runs the migrator before its single-transaction restore, so the roles
+  the dump grants to exist on a new machine.
+
+  **No separate owner role, deliberately.** The contract lists a non-login
+  `bede_db_owner` and a `bede_migrator`. They would move ownership off the
+  superuser, but the migrator has to hold `sage`'s credentials on every start
+  regardless (it creates and resets the two roles, and converts an older
+  install in place, which needs the superuser that owns the existing tables),
+  so a separate owner adds a role, a password and an ownership transfer of
+  every table without taking the superuser credential out of any process.
+  `sage` stays confined to the one-shot migrator and the `db` container.
+
+  **Upgrades convert on start, with no manual step.** The `make
+  db-runtime-role` target and the "run `make update` twice" instruction are
+  gone. `make start`, `make restart`, `make update`, `make db-backup`,
+  `make db-restore` and the operator bundle's `start.sh` (which now ships
+  `db_runtime_role_env.sh`) run the conversion before `docker compose up`
+  reads `.env`, and re-running the wizard writes the current shape. It
+  converts both older shapes (the API as `sage`, and #952's shape without a
+  backup password), keeps every existing password, and leaves any other
+  `.env` byte for byte. It cannot run earlier than the code that calls it, so
+  a copy whose Makefile predates #952 still comes up once as before on that
+  old `make update`; Compose reads `.env` once and passes `DATABASE_URL` to
+  the API by design (a managed database needs it), so no change to the
+  compose file alone can keep the owner URL out of the API on that one start.
+
+  `tests/test_db_runtime_role.py` covers it on a real PostgreSQL: the role's
+  flags, ownership and memberships, `SELECT` on every table and sequence,
+  thirteen kinds of write and DDL refused, a later table readable and not
+  writable, a role made by hand with extra attributes, a table grant and a
+  default grant brought back to read-only, the five refusals, the CLI passing
+  the settings through, both upgrade paths with data intact, and a dump taken
+  with the real `pg_dump` as `bede_backup`, the schema wiped, the dump
+  replayed by the owner and the migrator run, with every row, table and
+  sequence grant and default privilege identical afterwards (plus the
+  control: with its `SELECT` on one table revoked, the dump fails).
+  `production-regression.yml` proves on the running stack that the backup
+  service's session is `bede_backup`, that it cannot delete a row, and that a
+  dump through it fails once that role's grant is revoked (a superuser's would
+  not), then takes the real backup with `make db-backup` and compares grants
+  as well as data after the restore; those steps' exact shell was run here
+  against real containers, but the job itself has not run on this branch.
+  Each guard was verified by breaking it.
 
 - **Files that reached the tutor without the upload checks, and a voice
   check that trusted a file's name — closed 2026-11-22 (owner direction:

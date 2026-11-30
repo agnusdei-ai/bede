@@ -1,29 +1,33 @@
 #!/usr/bin/env bash
-# Switch a local-Postgres install's .env to the no-DDL runtime role.
+# Bring a local-Postgres install's .env up to the current database roles.
 #
-# Before this release the API connected to the local database as `sage`, the
-# PostgreSQL image's bootstrap user, which owns the schema. Now only the
-# `migrate` service (homeschool-api/core/db_migrate.py) uses `sage`, and the
-# API connects as bede_app, which cannot create, alter or drop anything.
+# Three database users, each used by one thing:
+#   sage         owns the schema; only the one-shot `migrate` service uses it
+#   bede_app     what the API connects as; reads and writes rows, no DDL
+#   bede_backup  what backups connect as (the `backup` service); reads only
+# The migrator (homeschool-api/core/db_migrate.py) creates bede_app and
+# bede_backup on every start, before the API, from the passwords in .env.
 #
-# This script makes that change to an existing .env, once:
+# This script adds whatever an older .env is missing, once, and is run before
+# every start: by `make start`, `make restart`, `make update`, `make
+# db-backup`, `make db-restore` and the operator bundle's start.sh. The setup
+# wizard and setup.sh write the current shape themselves. It:
 #   - keeps POSTGRES_PASSWORD (the database volume was created with it),
-#   - adds BEDE_APP_DB_PASSWORD (generated here, kept on every later run),
-#   - adds MIGRATOR_DATABASE_URL (the `sage` connection, for `migrate` only),
+#   - keeps BEDE_APP_DB_PASSWORD and BEDE_BACKUP_DB_PASSWORD once they exist,
+#     and generates whichever is missing,
+#   - writes MIGRATOR_DATABASE_URL (the `sage` connection, for `migrate` only),
 #   - points DATABASE_URL (what the API receives) at bede_app.
-# No data is touched: the migrator creates the role and its grants on the next
-# `docker compose up`, before the API starts.
+# No data is touched.
 #
-# It changes nothing unless the .env is the standard local-Postgres shape that
-# setup.sh and the browser wizard write (COMPOSE_PROFILES=local-db and
-# DATABASE_URL=postgresql+asyncpg://sage:<POSTGRES_PASSWORD>@db:5432/bede).
-# A managed database, a hand-edited URL, or an .env already switched over is
-# left exactly as it is. Safe to run any number of times. Called by
-# `make update` and `make db-runtime-role`.
+# Two older shapes are converted: an install from before the API had its own
+# user (DATABASE_URL is the `sage` connection), and one from before the backup
+# user existed (DATABASE_URL is already bede_app). Anything else (a managed
+# database, a hand-edited URL) is left exactly as it is. Safe to run any
+# number of times; an .env that is already current is not rewritten.
 set -euo pipefail
 
 ENV_FILE="${1:-.env}"
-[[ -f "$ENV_FILE" ]] || { echo "db-runtime-role: no $ENV_FILE, nothing to do"; exit 0; }
+[[ -f "$ENV_FILE" ]] || { echo "db-roles: no $ENV_FILE, nothing to do"; exit 0; }
 
 value() {
   # The last assignment wins, as it does for docker compose.
@@ -35,41 +39,51 @@ value() {
 profiles="$(value COMPOSE_PROFILES)"
 pg_password="$(value POSTGRES_PASSWORD)"
 database_url="$(value DATABASE_URL)"
+migrator_url="$(value MIGRATOR_DATABASE_URL)"
 app_user="$(value BEDE_APP_DB_USER)"
 app_user="${app_user:-bede_app}"
 app_password="$(value BEDE_APP_DB_PASSWORD)"
+backup_password="$(value BEDE_BACKUP_DB_PASSWORD)"
 
 case ",$profiles," in
   *,local-db,*) ;;
-  *) echo "db-runtime-role: not using local Postgres, $ENV_FILE left unchanged"; exit 0 ;;
+  *) echo "db-roles: not using local Postgres, $ENV_FILE left unchanged"; exit 0 ;;
 esac
-[[ -n "$pg_password" ]] || { echo "db-runtime-role: POSTGRES_PASSWORD is empty, $ENV_FILE left unchanged"; exit 0; }
+[[ -n "$pg_password" ]] || { echo "db-roles: POSTGRES_PASSWORD is empty, $ENV_FILE left unchanged"; exit 0; }
 
 owner_url="postgresql+asyncpg://sage:${pg_password}@db:5432/bede"
-if [[ "$database_url" == "postgresql+asyncpg://${app_user}:"*"@db:5432/bede" && -n "$app_password" ]]; then
-  echo "db-runtime-role: already using ${app_user}"
-  exit 0
-fi
-if [[ "$database_url" != "$owner_url" ]]; then
-  echo "db-runtime-role: DATABASE_URL is not the standard local one, $ENV_FILE left unchanged"
+app_url() { printf 'postgresql+asyncpg://%s:%s@db:5432/bede' "$app_user" "$1"; }
+
+if [[ "$database_url" == "$owner_url" ]]; then
+  : # The API still connects as sage: give it bede_app.
+elif [[ -n "$app_password" && "$database_url" == "$(app_url "$app_password")" \
+        && ( -z "$migrator_url" || "$migrator_url" == "$owner_url" ) ]]; then
+  if [[ -n "$backup_password" && "$migrator_url" == "$owner_url" ]]; then
+    echo "db-roles: already using ${app_user} and the backup user"
+    exit 0
+  fi
+else
+  echo "db-roles: DATABASE_URL is not the standard local one, $ENV_FILE left unchanged"
   exit 0
 fi
 
-if [[ -z "$app_password" ]]; then
-  app_password="$(openssl rand -hex 24)"
-fi
+[[ -n "$app_password" ]] || app_password="$(openssl rand -hex 24)"
+[[ -n "$backup_password" ]] || backup_password="$(openssl rand -hex 24)"
 
 tmp="$(mktemp "${ENV_FILE}.XXXXXX")"
 chmod 600 "$tmp"
-grep -vE '^(DATABASE_URL|MIGRATOR_DATABASE_URL|BEDE_APP_DB_PASSWORD)=' "$ENV_FILE" > "$tmp" || true
+grep -vE '^(DATABASE_URL|MIGRATOR_DATABASE_URL|BEDE_APP_DB_PASSWORD|BEDE_BACKUP_DB_PASSWORD)=' \
+  "$ENV_FILE" > "$tmp" || true
 {
   echo ""
-  echo "# Database roles (scripts/db_runtime_role_env.sh): the API connects as"
-  echo "# ${app_user}, which cannot change the schema; only the migrate service uses sage."
+  echo "# Database users (scripts/db_runtime_role_env.sh): the API connects as"
+  echo "# ${app_user} (no schema rights), backups as bede_backup (read-only), and"
+  echo "# only the migrate service uses sage."
   echo "BEDE_APP_DB_PASSWORD=${app_password}"
+  echo "BEDE_BACKUP_DB_PASSWORD=${backup_password}"
   echo "MIGRATOR_DATABASE_URL=${owner_url}"
-  echo "DATABASE_URL=postgresql+asyncpg://${app_user}:${app_password}@db:5432/bede"
+  echo "DATABASE_URL=$(app_url "$app_password")"
 } >> "$tmp"
 mv "$tmp" "$ENV_FILE"
 chmod 600 "$ENV_FILE"
-echo "db-runtime-role: the API now connects as ${app_user}; the migrate service creates it on the next start"
+echo "db-roles: the API connects as ${app_user} and backups as bede_backup; the migrate service creates them on this start"

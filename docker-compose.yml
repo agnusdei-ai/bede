@@ -31,11 +31,14 @@
 #        COMPOSE_PROFILES=local-db
 #        POSTGRES_PASSWORD=<openssl rand -hex 24>
 #        BEDE_APP_DB_PASSWORD=<openssl rand -hex 24>
+#        BEDE_BACKUP_DB_PASSWORD=<openssl rand -hex 24>
 #        MIGRATOR_DATABASE_URL=postgresql+asyncpg://sage:<POSTGRES_PASSWORD>@db:5432/bede
 #        DATABASE_URL=postgresql+asyncpg://bede_app:<BEDE_APP_DB_PASSWORD>@db:5432/bede
 #      `sage` owns the schema and is used only by the `migrate` service; the
-#      API connects as bede_app, which cannot run DDL. `make update` switches
-#      an older install's .env over (scripts/db_runtime_role_env.sh).
+#      API connects as bede_app, which cannot run DDL; backups connect as
+#      bede_backup (the `backup` service), which can only read. The setup
+#      wizard writes all of this; an older install's .env is brought up to
+#      date before every start (scripts/db_runtime_role_env.sh).
 #   setup.sh asks which you want and wires this up for you either way.
 #
 #   Either way, the api container itself stays fully stateless — no local
@@ -485,14 +488,19 @@ services:
   # role the API connects as (BEDE_APP_DB_USER, default bede_app: login, no
   # superuser/createdb/createrole/replication/bypassrls, owns nothing,
   # SELECT/INSERT/UPDATE/DELETE on tables and USAGE/SELECT on sequences only,
-  # with default privileges for tables created later). Idempotent, so it is
-  # also the upgrade step for an install whose tables already belong to
-  # `sage`, and it reapplies the grants after `make db-restore`.
+  # with default privileges for tables created later), and the backup role
+  # (BEDE_BACKUP_DB_USER, default bede_backup: the same attributes, a member
+  # of no role, SELECT on every table and sequence and nothing else).
+  # Idempotent, so it is also the upgrade step for an install whose tables
+  # already belong to `sage`, and it reapplies the grants after
+  # `make db-restore`.
   #
   # Without BEDE_APP_DB_PASSWORD (a managed Postgres whose provider gives one
-  # user, or an install not yet switched over by `make update`) it only
-  # creates tables and the API keeps using the same user, as before.
-  # MIGRATOR_DATABASE_URL falls back to DATABASE_URL for the same reason.
+  # user, or a local install whose .env has not yet been converted, which
+  # scripts/db_runtime_role_env.sh does before every start) it only creates
+  # tables and the API keeps using the same user, as before; without
+  # BEDE_BACKUP_DB_PASSWORD it makes no backup role. MIGRATOR_DATABASE_URL
+  # falls back to DATABASE_URL for the same reason.
   migrate:
     build:
       context: ./homeschool-api
@@ -506,9 +514,45 @@ services:
       - DATABASE_URL=${MIGRATOR_DATABASE_URL:-${DATABASE_URL:?DATABASE_URL is required}}
       - BEDE_APP_DB_USER=${BEDE_APP_DB_USER:-bede_app}
       - BEDE_APP_DB_PASSWORD=${BEDE_APP_DB_PASSWORD:-}
+      - BEDE_BACKUP_DB_USER=${BEDE_BACKUP_DB_USER:-bede_backup}
+      - BEDE_BACKUP_DB_PASSWORD=${BEDE_BACKUP_DB_PASSWORD:-}
     healthcheck:
       disable: true
     mem_limit: ${MIGRATE_MEM_LIMIT:-256m}
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    networks:
+      - internal
+    restart: "no"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  # ── Backups (`make db-backup`, scripts/campus_backup.py) ────────────────
+  # One-shot, never started by `docker compose up` (its own profile; `docker
+  # compose run --rm -T backup > file` starts it, and passes any arguments on
+  # to pg_dump). It connects to `db` over the network as bede_backup, the
+  # read-only role the migrator keeps (SELECT on every table and sequence,
+  # nothing else), and holds that one credential: never the owner's, never
+  # the API's. The dump goes to stdout; nothing is written in the container.
+  backup:
+    image: postgres:16-alpine
+    profiles: ["backup"]
+    entrypoint: ["pg_dump", "--no-password"]
+    user: postgres
+    depends_on:
+      db:
+        condition: service_healthy
+        required: false
+    environment:
+      - PGHOST=db
+      - PGPORT=5432
+      - PGDATABASE=bede
+      - PGUSER=${BEDE_BACKUP_DB_USER:-bede_backup}
+      - PGPASSWORD=${BEDE_BACKUP_DB_PASSWORD:-}
+    mem_limit: ${BACKUP_MEM_LIMIT:-256m}
     read_only: true
     tmpfs:
       - /tmp:size=16m,mode=1777

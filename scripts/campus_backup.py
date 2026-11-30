@@ -23,6 +23,13 @@ TAG_SIZE = 16
 HEADER_SIZE = len(MAGIC) + SALT_SIZE + NONCE_SIZE
 CHUNK_SIZE = 1024 * 1024
 
+# The backup service's entrypoint is pg_dump; these are its arguments. Only
+# the read-only backup role's credential reaches that container.
+BACKUP_COMMAND = ["docker", "compose", "run", "--rm", "-T", "backup", "--clean", "--if-exists"]
+# The migrator, before a restore so the roles the dump grants to exist (a
+# restore onto a new machine), and after, to put every grant back.
+MIGRATE_COMMAND = ["docker", "compose", "run", "--rm", "migrate"]
+
 
 def _key(secret: str, salt: bytes) -> bytes:
     if len(secret) < 20:
@@ -80,13 +87,10 @@ def backup(path: Path, secret: str) -> None:
         fd, temp_name = tempfile.mkstemp(prefix=".bede-backup-", dir=path.parent)
         os.fchmod(fd, 0o600)
         with os.fdopen(fd, "wb") as out:
-            # pg_dump is executed INSIDE the existing local PostgreSQL service.
+            # pg_dump runs in docker-compose.yml's `backup` service, connected
+            # as bede_backup, which can read every table and change none.
             # No plaintext SQL is written to host disk.
-            proc = subprocess.Popen(
-                ["docker", "compose", "exec", "-T", "db", "pg_dump",
-                 "-U", "sage", "-d", "bede", "--clean", "--if-exists"],
-                stdout=subprocess.PIPE,
-            )
+            proc = subprocess.Popen(BACKUP_COMMAND, stdout=subprocess.PIPE)
             try:
                 assert proc.stdout is not None
                 encrypt_stream(proc.stdout, out, secret)
@@ -111,6 +115,7 @@ def restore(path: Path, secret: str, *, acknowledge: bool) -> None:
     if not acknowledge:
         raise ValueError("Restore needs explicit --ack-replace-local-db")
     verified_backup(path, secret)
+    subprocess.run(MIGRATE_COMMAND, check=True)
     proc = subprocess.Popen(
         ["docker", "compose", "exec", "-T", "db", "psql", "-X",
          "--set", "ON_ERROR_STOP=1", "--single-transaction", "-U", "sage", "-d", "bede"],
@@ -129,6 +134,7 @@ def restore(path: Path, secret: str, *, acknowledge: bool) -> None:
         if proc.poll() is None:
             proc.kill()
             proc.wait()
+    subprocess.run(MIGRATE_COMMAND, check=True)
 
 
 def main() -> int:

@@ -651,6 +651,22 @@ export async function speakViaBackend(
   }
 }
 
+/** Whether Bede's voice can speak right now for this demo session (GET
+ *  /tutor/voice: a voice is set up and answering in the session's language),
+ *  the same answer the app's voiceSpeaks() reads. False when it cannot be
+ *  told. The voice speed choice in the More menu shows only when this is
+ *  true, so it never offers a speed for a voice that is not speaking. */
+export async function fetchVoiceAvailable(token: string): Promise<boolean> {
+  try {
+    const res = await fetch(`${apiBase()}/tutor/voice`, { headers: { Authorization: `Bearer ${token}` } })
+    if (!res.ok) return false
+    const body = await res.json()
+    return body?.configured === true && body?.available === true
+  } catch {
+    return false
+  }
+}
+
 export type FeedbackCategory = 'cx' | 'ux' | 'content_quality' | 'plans' | 'other' | 'beta_close'
 
 /** Wakes the demo backend the moment the page loads. The demo API sleeps

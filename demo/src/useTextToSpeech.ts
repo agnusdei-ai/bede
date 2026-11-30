@@ -2,6 +2,7 @@ import { useState, useRef, useCallback, useEffect } from 'react'
 import { speakViaBackend } from './api'
 import { splitForSpeech } from './speechPieces'
 import { logDebug } from './debugBus'
+import { currentVoiceRate, VOICE_SPEED_CHANGE_EVENT } from './useVoiceSpeed'
 
 // Bede's spoken voice in the demo, and the only voice the demo speaks with:
 // the chat and Number Time (docs/DECISIONS.md, the beta voice decision).
@@ -31,6 +32,25 @@ let sharedAudioEl: HTMLAudioElement | null = null
 function getSharedAudioElement(): HTMLAudioElement {
   if (!sharedAudioEl) sharedAudioEl = new Audio()
   return sharedAudioEl
+}
+
+/**
+ * Plays Bede's line at the child's chosen speed (useVoiceSpeed.ts: Slow 0.5,
+ * Normal 1, Faster 1.5) with the pitch kept, so Bede still sounds like Bede.
+ * It scales playback only: the voice's own base pace is set on the server
+ * and is not changed here.
+ *
+ * Call it AFTER setting `src`: loading a new source resets playbackRate to
+ * defaultPlaybackRate, so both are set, and pitch preservation is set every
+ * time rather than trusted to have stuck. `webkitPreservesPitch` is the
+ * older Safari name for the same switch.
+ */
+export function applyVoiceRate(audio: HTMLAudioElement, rate: number = currentVoiceRate()) {
+  const el = audio as HTMLAudioElement & { webkitPreservesPitch?: boolean }
+  el.preservesPitch = true
+  el.webkitPreservesPitch = true
+  el.defaultPlaybackRate = rate
+  el.playbackRate = rate
 }
 
 const SILENT_WAV_DATA_URI = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA='
@@ -152,6 +172,7 @@ export function useTextToSpeech(speakToken: string | null = null) {
         resolve()
       }
       audio.src = url
+      applyVoiceRate(audio)
       audio.play()
         // Two STARTs with no ENDED between them means two clips overlapping
         // on the shared element — a doubled/"reverby" Bede.
@@ -250,6 +271,14 @@ export function useTextToSpeech(speakToken: string | null = null) {
     }
     if (generationRef.current === myGeneration) setIsSpeaking(false)
   }, [playBackendVoice])
+
+  // A speed chosen while Bede is speaking applies to the line already
+  // playing, not only the next one.
+  useEffect(() => {
+    const onSpeedChange = () => { if (audioRef.current) applyVoiceRate(audioRef.current) }
+    window.addEventListener(VOICE_SPEED_CHANGE_EVENT, onSpeedChange)
+    return () => window.removeEventListener(VOICE_SPEED_CHANGE_EVENT, onSpeedChange)
+  }, [])
 
   // Unmount cleanup — a screen switch (e.g. main chat -> Mastery preview)
   // unmounts this hook's owning component; without this, any audio that

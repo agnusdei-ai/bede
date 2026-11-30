@@ -118,6 +118,8 @@ PostgreSQL role design (implement and verify before certification):
 - `bede_backup`: backup-only permissions appropriate to the selected backup method, separate from ordinary app identity.
 - PostgreSQL bootstrap superuser: provision/recovery only, isolated from application environment and client endpoints; never embedded in installers, logs, artifacts, or browser responses.
 
+As built (owner direction 2026-11-30, "keep the number of roles to what the safety argument actually needs"): `bede_app` and `bede_backup` exist as described; `bede_db_owner` and `bede_migrator` are folded into the bootstrap superuser, which owns the schema and is used only by the one-shot migrator (`homeschool-api/core/db_migrate.py`) and the database container. The migrator must hold the superuser credential on every start to create and reset the other two roles and to convert an older install in place, so a separate owner would add a role and a password without removing the superuser credential from any process. The reasoning and the tests are in `docs/SECURITY.md`'s closed-gap entry.
+
 Use secret generation on the target host and OS-appropriate protected storage; rotate/revoke credentials, avoid shell-history or diagnostics disclosure, and require audit records for privileged operations. Institutional RBAC and campus isolation must be enforced server-side and in the database where applicable; a client UI hiding a control is not an authorization boundary.
 
 ### Mac full-pass privileged-access acceptance

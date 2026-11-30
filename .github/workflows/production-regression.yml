@@ -145,6 +145,7 @@ jobs:
           DATABASE_URL=postgresql+asyncpg://bede_app:apppass@db:5432/bede
           MIGRATOR_DATABASE_URL=postgresql+asyncpg://sage:testpass@db:5432/bede
           BEDE_APP_DB_PASSWORD=apppass
+          BEDE_BACKUP_DB_PASSWORD=backpass
           COMPOSE_PROFILES=local-db
           POSTGRES_PASSWORD=testpass
           LICENSE_KEY=${CI_TEST_LICENSE_KEY}
@@ -152,6 +153,10 @@ jobs:
           docker compose config --quiet
           docker compose config --services | grep -q '^db$'
           docker compose config --services | grep -q '^migrate$'
+          # The backup service is never started by `up`; `docker compose run
+          # backup` (make db-backup) is the only thing that starts it.
+          test -z "$(docker compose config --services | grep '^backup$')"
+          docker compose --profile local-db --profile backup config --services | grep -q '^backup$'
           rm .env
       - name: Validate no-Anthropic mode (local self-hosted provider only)
         # The actual point of removing docker-compose.yml's old
@@ -318,6 +323,7 @@ jobs:
           grep -q '^DATABASE_URL=postgresql+asyncpg://bede_app:' .env
           grep -q '^MIGRATOR_DATABASE_URL=postgresql+asyncpg://sage:' .env
           grep -q '^BEDE_APP_DB_PASSWORD=' .env
+          grep -q '^BEDE_BACKUP_DB_PASSWORD=' .env
           [ "$(stat -c '%a' .env)" = "600" ]
 
       - name: Upload .env as an artifact for the next job
@@ -588,12 +594,13 @@ jobs:
             exit 1
           fi
 
-      - name: Confirm the API runs as the no-DDL runtime role
+      - name: Confirm the API runs as the no-DDL runtime role and backups as the read-only role
         if: success() || steps.license_check.conclusion == 'failure'
         # The release contract's runtime identity (docs/release/
         # NATIVE_INSTALLER_RELEASE_CONTRACT.md): the API connects as bede_app,
         # which can read and write rows and cannot change the schema; only the
-        # one-shot `migrate` service uses the `sage` owner. Checked against the
+        # one-shot `migrate` service uses the `sage` owner; backups connect as
+        # bede_backup, which can read and not write. Checked against the
         # running stack the wizard configured, not a replica of it.
         run: |
           set -euo pipefail
@@ -611,10 +618,20 @@ jobs:
           if docker compose exec -T -e PGPASSWORD="$app_pw" db psql -h 127.0.0.1 -U bede_app -d bede -v ON_ERROR_STOP=1 -c 'CREATE TABLE intruder (id int)'; then
             echo "bede_app was able to create a table"; exit 1
           fi
-          if docker compose exec -T api env | grep -E '^(POSTGRES_PASSWORD|MIGRATOR_DATABASE_URL|BEDE_APP_DB_PASSWORD)='; then
-            echo "the api container received database owner credentials"; exit 1
+          if docker compose exec -T api env | grep -E '^(POSTGRES_PASSWORD|MIGRATOR_DATABASE_URL|BEDE_APP_DB_PASSWORD|BEDE_BACKUP_DB_PASSWORD)='; then
+            echo "the api container received database owner or backup credentials"; exit 1
           fi
-          echo "API connected as bede_app (no superuser, no DDL); only migrate uses sage." >> "$GITHUB_STEP_SUMMARY"
+          test "$(psql_sage "SELECT rolcanlogin::text || rolsuper::text || rolcreatedb::text || rolcreaterole::text || rolreplication::text || rolbypassrls::text FROM pg_roles WHERE rolname = 'bede_backup'")" = "truefalsefalsefalsefalsefalse"
+          test "$(psql_sage "SELECT count(*) FROM pg_class c JOIN pg_roles r ON r.oid = c.relowner WHERE r.rolname = 'bede_backup'")" = "0"
+          test "$(psql_sage "SELECT count(*) FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.member WHERE r.rolname = 'bede_backup'")" = "0"
+          # The backup container's only database secret is its own password.
+          docker compose --profile local-db --profile backup config --format json | python3 -c '
+          import json, sys
+          env = json.load(sys.stdin)["services"]["backup"]["environment"]
+          assert sorted(env) == ["PGDATABASE", "PGHOST", "PGPASSWORD", "PGPORT", "PGUSER"], sorted(env)
+          assert env["PGUSER"] == "bede_backup", env["PGUSER"]
+          '
+          echo "API connected as bede_app (no superuser, no DDL); backups as bede_backup (read-only); only migrate uses sage." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Confirm local Postgres backup/restore actually restores lost data
         if: success() || steps.license_check.conclusion == 'failure'
@@ -661,11 +678,38 @@ jobs:
         # schema-ownership noise entirely; the two `grep -Fv` calls strip
         # the random restrict/unrestrict wrapper lines, the only other
         # legitimately-nondeterministic-but-harmless output pg_dump adds.
+        #
+        # The backup runs as bede_backup, the read-only role (make db-backup
+        # dumps through the `backup` service). Proved here three ways before
+        # the backup is taken: the service's own session reports that role, it
+        # cannot delete a row, and with that role's SELECT on one table
+        # revoked a dump through the service FAILS, which a superuser's would
+        # not. The migrator then puts the grant back. After the restore the
+        # grants are compared too, not only the data.
         run: |
           set -e
-          echo "--- Snapshotting data before the wipe (comparison only — the real backup below is untouched) ---"
+          psql_sage() { docker compose exec -T db psql -U sage -d bede -At -v ON_ERROR_STOP=1 -c "$1"; }
+          acls="SELECT c.relname || ' ' || coalesce(array_to_string(ARRAY(SELECT x::text FROM unnest(c.relacl) x ORDER BY 1), ','), '-') FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relkind IN ('r', 'S') ORDER BY 1"
+          default_acls="SELECT defaclobjtype::text || ' ' || array_to_string(ARRAY(SELECT x::text FROM unnest(defaclacl) x ORDER BY 1), ',') FROM pg_default_acl ORDER BY 1"
+
+          echo "--- Proving backups connect as the read-only bede_backup role ---"
+          test "$(docker compose run --rm -T --entrypoint psql backup -At -c 'SELECT current_user')" = "bede_backup"
+          if docker compose run --rm -T --entrypoint psql backup -v ON_ERROR_STOP=1 -c 'DELETE FROM audit_log'; then
+            echo "the backup role was able to delete rows"; exit 1
+          fi
+          psql_sage "REVOKE SELECT ON audit_log FROM bede_backup"
+          if docker compose run --rm -T backup > /dev/null; then
+            echo "a dump succeeded without bede_backup's grant: the backup is not running as bede_backup"; exit 1
+          fi
+          docker compose run --rm migrate
+          test "$(psql_sage "SELECT has_table_privilege('bede_backup', 'audit_log', 'SELECT')")" = "t"
+
+          echo "--- Snapshotting data and grants before the wipe (comparison only — the real backup below is untouched) ---"
           docker compose exec -T db pg_dump -U sage --data-only --no-owner --no-privileges --no-comments --no-security-labels bede \
             | grep -Fv '\restrict' | grep -Fv '\unrestrict' > before-data.sql
+          psql_sage "$acls" > before-acls.txt
+          psql_sage "$default_acls" > before-default-acls.txt
+          grep -q 'bede_backup=r/' before-acls.txt
 
           echo "--- Taking the real backup a family would actually restore from ---"
           make db-backup
@@ -686,7 +730,12 @@ jobs:
             cat dump-diff.txt
             exit 1
           fi
-          echo "Backup/restore verified: every table's data survived a full wipe-and-restore round trip intact." >> "$GITHUB_STEP_SUMMARY"
+          psql_sage "$acls" > after-acls.txt
+          psql_sage "$default_acls" > after-default-acls.txt
+          if ! diff before-acls.txt after-acls.txt || ! diff before-default-acls.txt after-default-acls.txt; then
+            echo "The restore did not bring back the same grants for bede_app and bede_backup"; exit 1
+          fi
+          echo "Backup/restore verified: the backup ran as bede_backup, and every table's data and every grant survived a full wipe-and-restore round trip intact." >> "$GITHUB_STEP_SUMMARY"
 
           echo "--- Confirming the API boots cleanly against the restored (previously wiped) database ---"
           # restart so the API re-reads a freshly-restored DB cleanly

@@ -2100,5 +2100,14 @@
     "setupRemove": "Quitar este pasaje",
     "setupLimit": "Hasta seis pasajes.",
     "checkedOpening": "Este pasaje es largo, así que Bede revisó la primera parte."
+  },
+  "voiceSpeed": {
+    "label": "Qué tan rápido habla Bede",
+    "slow": "Lento",
+    "normal": "Normal",
+    "faster": "Rápido",
+    "slowHint": "Bede habla más despacio",
+    "normalHint": "Bede habla a su ritmo de siempre",
+    "fasterHint": "Bede habla un poco más rápido"
   }
 }

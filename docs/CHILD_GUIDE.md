@@ -99,6 +99,10 @@ You can answer me in whichever way feels easiest:
   the middle — thinking pauses are part of narrating, and I won't cut in
   just because you went quiet for a moment. Tap the microphone anytime to
   go back to press-and-hold instead.
+- Do I talk too fast, or too slowly? You choose! Tap **More**, then pick
+  🐢 **Slow**, 🚶 **Normal** or 🐇 **Faster** under **How fast Bede talks**.
+  I'll sound just like me, only slower or quicker, and I'll remember your
+  choice on this tablet.
 - **Tap the pencil** ✏️ to draw or write your answer by hand. I can look at your
   drawing directly. You can pick your paper, too: lined paper for writing, graph
   paper for math, dots for shapes and patterns, music staff paper, a nature

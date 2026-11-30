@@ -13,6 +13,8 @@ import LessonFocusClock from '../components/LessonFocusClock'
 import EssayStudioEntry from '../components/EssayStudioEntry'
 import OratorsStudioEntry from '../components/OratorsStudioEntry'
 import MoreMenu, { MORE_ITEM_CLASS } from '../components/MoreMenu'
+import VoiceSpeedControl from '../components/VoiceSpeedControl'
+import { voiceSpeaks } from '../hooks/useTextToSpeech'
 import {
   ACTIONS_CLASS, BRAND_CLASS, ESSAY_SLOT_CLASS, HEADER_CLASS, HEADER_ROW_CLASS, LESSON_CLASS,
   MORE_SLOT_CLASS, NAME_CLASS, ORATOR_MENU_SLOT_CLASS, ORATOR_SLOT_CLASS, STATUS_CLASS,
@@ -84,6 +86,17 @@ export default function TutorSession() {
   const { theme, setThemeId, bubble, setBubbleId } = useChatTheme()
   const [feedbackEnabled, setFeedbackEnabled] = useState(false)
   const [showFeedback, setShowFeedback] = useState(false)
+  // Whether Bede's voice can speak for this sign-in (GET /tutor/voice, the
+  // same remembered answer the voice hook and the chat read). The voice
+  // speed row in More shows only when it can, so it never offers a speed
+  // for a voice that is not speaking.
+  const [voiceCanSpeak, setVoiceCanSpeak] = useState(false)
+  useEffect(() => {
+    if (!token) { setVoiceCanSpeak(false); return }
+    let live = true
+    voiceSpeaks(token).then((ok) => { if (live) setVoiceCanSpeak(ok) })
+    return () => { live = false }
+  }, [token])
   // Voice-flow debug panel — a developer/tester tool, not something an
   // ordinary parent or child ever needs. Lives here in the header, not
   // among SocraticChat's own input-bar controls (mic, pencil, send), so
@@ -516,6 +529,13 @@ export default function TutorSession() {
                         theme={theme} onSelect={setThemeId} bubble={bubble} onSelectBubble={setBubbleId}
                         label={t('themePicker.backgroundTheme')}
                       />
+                    )}
+
+                    {/* How fast Bede talks: the child's own per-device choice
+                        (useVoiceSpeed). Only while Bede's voice can speak and
+                        is not muted, so it never offers a speed for silence. */}
+                    {voiceCanSpeak && sessionConfig.voice_narration_enabled !== false && (
+                      <VoiceSpeedControl />
                     )}
   
                     {role === 'child' && (

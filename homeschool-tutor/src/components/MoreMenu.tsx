@@ -116,7 +116,7 @@ export default function MoreMenu({ label, children }: {
         <div
           ref={panelRef} id={panelId} role="group" aria-label={label} onKeyDown={onPanelKey}
           data-testid="more-menu-panel"
-          className={`${BAR_PANEL_CLASS} ${MORE_PANEL_TOP_CLASS} max-h-[calc(100dvh-8rem)] overflow-y-auto rounded-xl border border-sage-200 bg-parchment-50 py-2 shadow-lg`}
+          className={`${BAR_PANEL_CLASS} ${MORE_PANEL_TOP_CLASS} overflow-y-auto rounded-xl border border-sage-200 bg-parchment-50 py-2 shadow-lg`}
         >
           {children(close)}
         </div>

@@ -613,5 +613,5 @@ class LoggingCORSMiddleware(CORSMiddleware):
                     f" instance={_q(_clean(instance_id.INSTANCE_ID, 64))}"
                 )
             )
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception:  # noqa: BLE001 - logging must never change a response
+            cors_log.info("cors.origin_not_allowed unlogged")

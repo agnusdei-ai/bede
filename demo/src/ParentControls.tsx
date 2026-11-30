@@ -105,7 +105,11 @@ export default function ParentControlsMenu({ controls, onChange, onOpenSetup, de
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full mt-1 z-50 bg-white rounded-xl border border-parchment-200 shadow-lg p-3 w-72 space-y-3 text-left">
+        // Inside the More menu (label set) the panel is part of that scrolling list, so it
+        // takes its place in the flow. Absolutely positioned, it was clipped by the menu.
+        <div className={label
+          ? "mt-1 bg-white rounded-xl border border-parchment-200 p-3 space-y-3 text-left"
+          : "absolute right-0 top-full mt-1 z-50 bg-white rounded-xl border border-parchment-200 shadow-lg p-3 w-72 space-y-3 text-left"}>
           <div className="text-[10px] font-semibold text-gray-400 uppercase tracking-wide">{t('parentControls.heading')}</div>
 
           {/* Session hard stop */}

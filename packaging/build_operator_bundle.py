@@ -43,6 +43,9 @@ shutil.copy2(root / "Caddyfile", out / "Caddyfile")
 shutil.copy2(root / "packaging" / "bundle" / "compose.lan.yaml", out / "compose.lan.yaml")
 shutil.copy2(root / "packaging" / "bundle" / "TWO_MAC_TEACHER_PILOT.md", out / "TWO_MAC_TEACHER_PILOT.md")
 shutil.copy2(root / "packaging" / "bundle" / "start.sh", out / "start.sh")
+# start.sh brings an existing .env up to the current database users before
+# every start, so an update needs no manual step.
+shutil.copy2(root / "scripts" / "db_runtime_role_env.sh", out / "db_runtime_role_env.sh")
 shutil.copy2(root / "packaging" / "bundle" / "record-local-ai.sh", out / "record-local-ai.sh")
 shutil.copy2(root / "packaging" / "bundle" / "Install-Bede.command", out / "Install-Bede.command")
 shutil.copy2(root / "packaging" / "bundle" / "Verify-Bede.command", out / "Verify-Bede.command")

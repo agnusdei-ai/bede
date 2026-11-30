@@ -57,6 +57,25 @@ describe("Bede's voice is the only voice", () => {
     expect(offenders).toEqual([])
   })
 
+  it("the child's voice speed changes playback only, in the voice hook, with Bede's pitch kept", () => {
+    // Speed is a playback-rate multiplier on Bede's own audio (useVoiceSpeed),
+    // never a second voice or a changed pitch. Only the hook sets a rate,
+    // through applyVoiceRate, which keeps pitch, and it applies it after the
+    // line's source is set (loading a source resets the rate).
+    const RATE = /\.(?:default)?[pP]laybackRate\s*=(?!=)/
+    const appRoot = resolve(__dirname)
+    const offenders = sourceFiles(appRoot)
+      .filter((path) => !ALLOWED.has(relative(appRoot, path)))
+      .filter((path) => RATE.test(readFileSync(path, 'utf8')))
+      .map((path) => relative(appRoot, path))
+    expect(offenders).toEqual([])
+    const hook = readFileSync(resolve(__dirname, 'hooks/useTextToSpeech.ts'), 'utf8')
+    expect(hook).toMatch(/el\.preservesPitch = true/)
+    expect(hook).toMatch(/el\.webkitPreservesPitch = true/)
+    expect(hook).toMatch(/audio\.src = url\n\s+applyVoiceRate\(audio\)\n\s+audio\.play\(\)/)
+    expect(RATE.test('el.playbackRate = rate')).toBe(true)
+  })
+
   it("every speaking screen in the chat is handed Bede's voice and nothing else", () => {
     const chat = readFileSync(resolve(__dirname, 'components/SocraticChat.tsx'), 'utf8')
     const props = [...chat.matchAll(/onSpeak=\{([^}]*)\}/g)].map((m) => m[1].trim())

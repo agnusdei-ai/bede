@@ -1,8 +1,10 @@
 name: Database runtime role (PostgreSQL)
-# The API connects as bede_app, which cannot change the schema; only the
-# migrator (homeschool-api/core/db_migrate.py) does. These tests need a real
-# PostgreSQL superuser to create databases and roles, so they run here rather
-# than in test.yml's api-tests, where they skip.
+# The API connects as bede_app, which cannot change the schema; backups
+# connect as bede_backup, which can only read; only the migrator
+# (homeschool-api/core/db_migrate.py) changes the schema. These tests need a
+# real PostgreSQL superuser to create databases and roles, and the PostgreSQL
+# client tools for the pg_dump round trip, so they run here rather than in
+# test.yml's api-tests, where they skip.
 on:
   pull_request:
     paths:
@@ -17,7 +19,14 @@ on:
       - 'Makefile'
       - 'setup.sh'
       - 'scripts/db_runtime_role_env.sh'
+      - 'scripts/campus_backup.py'
+      - 'scripts/db_dump.sh'
+      - 'scripts/db_restore.sh'
       - 'scripts/setup_wizard/wizard.py'
+      - 'packaging/bundle/start.sh'
+      - 'packaging/build_operator_bundle.py'
+      - '.github/workflows/production-regression.yml'
+      - '.github/workflows/campus-backup.yml'
       - '.github/workflows/db-runtime-role-postgres.yml'
   push:
     branches: [main]
@@ -26,12 +35,18 @@ on:
       - 'homeschool-api/core/database.py'
       - 'homeschool-api/tests/test_db_runtime_role.py'
       - 'docker-compose.yml'
+      - 'Makefile'
+      - 'scripts/db_runtime_role_env.sh'
+      - 'scripts/campus_backup.py'
+      - 'scripts/db_dump.sh'
+      - 'scripts/db_restore.sh'
       - '.github/workflows/db-runtime-role-postgres.yml'
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   runtime-role:
+    # Name kept as it was: it may be a required status check.
     name: Runtime role on real PostgreSQL
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -62,6 +77,11 @@ jobs:
       - name: Install hash-locked backend
         working-directory: homeschool-api
         run: pip install --require-hashes -r requirements-dev.lock.txt
-      - name: Run the runtime-role tests (BEDE_REQUIRE_PG=1, so none may skip)
+      - name: Show the PostgreSQL client tools the dump round trip uses
+        # The runner image ships PostgreSQL 16's client tools; with
+        # BEDE_REQUIRE_PG=1 a missing pg_dump or psql fails the tests rather
+        # than skipping them.
+        run: pg_dump --version && psql --version
+      - name: Run the role tests (BEDE_REQUIRE_PG=1, so none may skip)
         working-directory: homeschool-api
         run: python -m pytest -v -rs tests/test_db_runtime_role.py

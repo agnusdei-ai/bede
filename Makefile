@@ -1,5 +1,5 @@
 SHELL := /bin/bash
-.PHONY: setup setup-gui start stop restart logs logs-api logs-ui status caddy-trust update backup-env db-backup db-restore db-runtime-role clean help generate-wizard-narration
+.PHONY: setup setup-gui start stop restart logs logs-api logs-ui status caddy-trust update backup-env db-backup db-restore clean help generate-wizard-narration
 
 ##@ First-time setup
 setup:           ## Run interactive terminal wizard (generates .env, pulls images, starts services)
@@ -10,6 +10,7 @@ setup-gui:       ## Same as setup, but as a form in your browser instead of term
 
 ##@ Day-to-day operations
 start:           ## Start Bede in the background
+	bash scripts/db_runtime_role_env.sh .env
 	docker compose up -d
 	@echo ""
 	@echo "Bede is starting — run 'make status' to check readiness."
@@ -18,6 +19,7 @@ stop:            ## Stop all services (data stays in your database)
 	docker compose down
 
 restart:         ## Restart all services (picks up .env changes)
+	bash scripts/db_runtime_role_env.sh .env
 	docker compose down
 	docker compose up -d
 
@@ -100,10 +102,6 @@ update:          ## Pull latest images and restart
 	docker compose pull
 	docker compose up -d --build
 
-db-runtime-role: ## Switch a local-Postgres .env so the API connects as bede_app (no schema rights), then restart
-	bash scripts/db_runtime_role_env.sh .env
-	docker compose up -d
-
 backup-env:      ## Copy .env to .env.backup (never commit either file)
 	cp .env .env.backup
 	@echo ".env backed up to .env.backup"
@@ -111,8 +109,13 @@ backup-env:      ## Copy .env to .env.backup (never commit either file)
 db-backup:       ## Back up the LOCAL Postgres database (only if COMPOSE_PROFILES=local-db) to backups/
 	@mkdir -p backups
 	@chmod 700 backups
+	@# scripts/db_dump.sh brings an older .env up to date, runs the migrator so
+	@# the read-only backup user exists, and dumps as that user (the `backup`
+	@# service, which can read every table and change none). An install with
+	@# no backup user is dumped as the owner, as before, with one note.
 	@F=backups/bede-$$(date -u +%Y%m%d-%H%M%S).sql; \
-	docker compose exec -T db pg_dump -U sage bede > $$F; \
+	umask 077; \
+	if ! bash scripts/db_dump.sh > $$F; then rm -f $$F; echo "Backup failed; nothing was saved."; exit 1; fi; \
 	chmod 600 $$F; \
 	echo "Saved to $$F (permissions 600 — this is a raw SQL dump, same file-permission bar as .env: most columns are pre-encrypted at the application layer, but the encryption_config table with the KEK-wrapped DATA_KEY is in this file too). Using a MANAGED database instead? Your provider (Neon/Supabase/etc.) handles backups for you."
 
@@ -121,9 +124,14 @@ db-restore:      ## Restore the LOCAL Postgres database from a backup: make db-r
 	@test -f "$(FILE)" || { echo "File not found: $(FILE)"; exit 1; }
 	@echo "This REPLACES all data currently in the local database. Ctrl-C now to cancel."
 	@sleep 5
-	docker compose exec -T db psql -U sage -d bede < $(FILE)
-	@# The migrator reapplies the runtime role's grants (a restore into a
-	@# recreated schema has none) and creates any table the backup predates.
+	@# Grant lines for database users this install does not have are left
+	@# out (scripts/db_restore.sh says why); the migrator below grants this
+	@# install's own users what they need.
+	bash scripts/db_restore.sh < $(FILE)
+	@# The migrator reapplies the runtime and backup roles' grants (a restore
+	@# into a recreated schema has none) and creates any table the backup
+	@# predates.
+	bash scripts/db_runtime_role_env.sh .env
 	docker compose run --rm migrate
 	@echo "Restored from $(FILE) — restart the API so it picks up any changed encryption keys: make restart"
 

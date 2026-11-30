@@ -309,6 +309,33 @@ def test_local_db_gives_the_api_the_runtime_role_and_the_migrator_the_owner(runn
     assert values["MIGRATOR_DATABASE_URL"] == f"postgresql+asyncpg://sage:{owner}@db:5432/bede"
 
 
+def test_local_db_gets_a_backup_password_and_a_rerun_keeps_every_database_password(running_wizard):
+    """Backups connect as bede_backup, which can only read. The wizard makes
+    its password with the others, never asks for it, and keeps all three on a
+    re-run: the database already has them."""
+    first = _submit(running_wizard)
+    backup = first["BEDE_BACKUP_DB_PASSWORD"]
+    assert len(backup) == 48
+    assert len({backup, first["BEDE_APP_DB_PASSWORD"], first["POSTGRES_PASSWORD"]}) == 3
+    second = _submit(running_wizard)
+    for name in ("POSTGRES_PASSWORD", "BEDE_APP_DB_PASSWORD", "BEDE_BACKUP_DB_PASSWORD"):
+        assert second[name] == first[name], name
+
+
+def test_a_rerun_over_an_env_without_a_backup_password_adds_one(running_wizard):
+    """An install set up before the backup user existed: the next run of the
+    wizard (what the native installers do) adds it and changes nothing else."""
+    first = _submit(running_wizard)
+    lines = [line for line in open(wizard.ENV_PATH).read().splitlines()
+             if not line.startswith("BEDE_BACKUP_DB_PASSWORD=")]
+    with open(wizard.ENV_PATH, "w") as handle:
+        handle.write("\n".join(lines) + "\n")
+    second = _submit(running_wizard)
+    assert len(second["BEDE_BACKUP_DB_PASSWORD"]) == 48
+    for name in ("POSTGRES_PASSWORD", "BEDE_APP_DB_PASSWORD", "DATABASE_URL"):
+        assert second[name] == first[name], name
+
+
 def test_valid_openai_submission_writes_correct_env(running_wizard):
     resp = _post(running_wizard, {
         "provider": "openai",

@@ -3,7 +3,12 @@ on:
   pull_request:
     paths:
       - 'scripts/campus_backup.py'
+      - 'scripts/db_dump.sh'
+      - 'scripts/db_restore.sh'
+      - 'scripts/db_runtime_role_env.sh'
       - 'homeschool-api/tests/test_campus_encrypted_backup.py'
+      - 'homeschool-api/core/db_migrate.py'
+      - 'docker-compose.yml'
       - '.github/workflows/campus-backup.yml'
   workflow_dispatch:
 permissions:
@@ -37,6 +42,9 @@ jobs:
       CHILD_PIN: ci-only-student-pin
       LICENSE_KEY: ci-only-license-never-used
       BEDE_BACKUP_PASSPHRASE: ci-test-backup-passphrase-for-disposable-data-only
+      # The dump runs as the read-only bede_backup role (docker-compose.yml's
+      # `backup` service); the migrator creates it from this password.
+      BEDE_BACKUP_DB_PASSWORD: ci-only-backup-role-password
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7
@@ -59,6 +67,9 @@ jobs:
             "CREATE TABLE ci_recovery_proof (id INTEGER PRIMARY KEY, marker TEXT NOT NULL);"
           docker compose exec -T db psql -U sage -d bede -v ON_ERROR_STOP=1 -c \
             "INSERT INTO ci_recovery_proof VALUES (1, 'first'), (2, 'second');"
+          # The migrator creates bede_backup and grants it SELECT, including on
+          # the table just made. The dump below runs as that role.
+          docker compose run --rm migrate
           python scripts/campus_backup.py backup backups/sample-ci.enc
           python scripts/campus_backup.py verify backups/sample-ci.enc
           if grep -a -q 'first' backups/sample-ci.enc; then

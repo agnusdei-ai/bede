@@ -109,15 +109,13 @@ backup-env:      ## Copy .env to .env.backup (never commit either file)
 db-backup:       ## Back up the LOCAL Postgres database (only if COMPOSE_PROFILES=local-db) to backups/
 	@mkdir -p backups
 	@chmod 700 backups
-	@# The dump runs in the `backup` service as bede_backup, which can read
-	@# every table and change none. The migrator runs first so the role and
-	@# its grants exist even on an install that has not been started since
-	@# the update that added it.
-	@bash scripts/db_runtime_role_env.sh .env
-	@docker compose run --rm migrate
+	@# scripts/db_dump.sh brings an older .env up to date, runs the migrator so
+	@# the read-only backup user exists, and dumps as that user (the `backup`
+	@# service, which can read every table and change none). An install with
+	@# no backup user is dumped as the owner, as before, with one note.
 	@F=backups/bede-$$(date -u +%Y%m%d-%H%M%S).sql; \
 	umask 077; \
-	if ! docker compose run --rm -T backup > $$F; then rm -f $$F; echo "Backup failed; nothing was saved."; exit 1; fi; \
+	if ! bash scripts/db_dump.sh > $$F; then rm -f $$F; echo "Backup failed; nothing was saved."; exit 1; fi; \
 	chmod 600 $$F; \
 	echo "Saved to $$F (permissions 600 — this is a raw SQL dump, same file-permission bar as .env: most columns are pre-encrypted at the application layer, but the encryption_config table with the KEK-wrapped DATA_KEY is in this file too). Using a MANAGED database instead? Your provider (Neon/Supabase/etc.) handles backups for you."
 
@@ -126,7 +124,10 @@ db-restore:      ## Restore the LOCAL Postgres database from a backup: make db-r
 	@test -f "$(FILE)" || { echo "File not found: $(FILE)"; exit 1; }
 	@echo "This REPLACES all data currently in the local database. Ctrl-C now to cancel."
 	@sleep 5
-	docker compose exec -T db psql -U sage -d bede < $(FILE)
+	@# Grant lines for database users this install does not have are left
+	@# out (scripts/db_restore.sh says why); the migrator below grants this
+	@# install's own users what they need.
+	bash scripts/db_restore.sh < $(FILE)
 	@# The migrator reapplies the runtime and backup roles' grants (a restore
 	@# into a recreated schema has none) and creates any table the backup
 	@# predates.

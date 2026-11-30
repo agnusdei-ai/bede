@@ -20,6 +20,8 @@ on:
       - 'setup.sh'
       - 'scripts/db_runtime_role_env.sh'
       - 'scripts/campus_backup.py'
+      - 'scripts/db_dump.sh'
+      - 'scripts/db_restore.sh'
       - 'scripts/setup_wizard/wizard.py'
       - 'packaging/bundle/start.sh'
       - 'packaging/build_operator_bundle.py'
@@ -36,6 +38,8 @@ on:
       - 'Makefile'
       - 'scripts/db_runtime_role_env.sh'
       - 'scripts/campus_backup.py'
+      - 'scripts/db_dump.sh'
+      - 'scripts/db_restore.sh'
       - '.github/workflows/db-runtime-role-postgres.yml'
   workflow_dispatch:
 permissions:

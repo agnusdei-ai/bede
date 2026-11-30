@@ -219,13 +219,20 @@ the setup wizard (and `setup.sh`) generates them into `.env`.
   Its password is `BEDE_APP_DB_PASSWORD`.
 - **`bede_backup`** is what backups connect as. It can read every table and
   nothing else: it cannot add, change or delete a row, advance a sequence,
-  or create anything, it owns nothing and is a member of no other role, and
-  tables a later release adds are readable by it automatically. `make
-  db-backup` runs `pg_dump` in its own short-lived container (the `backup`
-  service) that receives this user's password (`BEDE_BACKUP_DB_PASSWORD`)
-  and no other. If the migrator ever finds that this user could change
-  something (say a table was granted to everyone by hand), it stops and says
-  which, rather than starting Bede with a backup user that can write.
+  create a table, schema or temporary table, or create or change a large
+  object, it owns nothing and is a member of no other role, and tables a
+  later release adds are readable by it automatically. `make db-backup` runs
+  `pg_dump` in its own short-lived container (the `backup` service) that
+  receives this user's password (`BEDE_BACKUP_DB_PASSWORD`) and no other. If
+  the migrator ever finds that this user could change something (say a
+  table was granted to everyone by hand), it stops and says which, rather
+  than starting Bede with a backup user that can write.
+
+  An install that has no backup user (one whose `DATABASE_URL` or
+  `MIGRATOR_DATABASE_URL` you edited by hand, which the update leaves
+  alone) is still backed up: `make db-backup` then takes the dump as `sage`,
+  as it always did before, and prints one note saying so. The same happens
+  if the migrator cannot finish.
 
 Why not a fourth, separate owner user? The migrator has to hold `sage`'s
 credentials on every start anyway, since it is what creates and resets the
@@ -251,6 +258,10 @@ over.
 
 `make db-restore` replays the backup as `sage` (a restore has to write) and
 then runs the migrator, so the restored tables get both users' access back.
+A backup made on another install may grant access to a user this install
+does not have (for example `bede_backup`, on an install without one); those
+grant lines are left out of the replay, since they would only fail, and the
+migrator gives this install's own users their access.
 
 A managed database keeps one user unless you set up the second one yourself:
 if your provider lets you create roles, set `MIGRATOR_DATABASE_URL` to the

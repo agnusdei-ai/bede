@@ -43,6 +43,8 @@ migrator_url="$(value MIGRATOR_DATABASE_URL)"
 app_user="$(value BEDE_APP_DB_USER)"
 app_user="${app_user:-bede_app}"
 app_password="$(value BEDE_APP_DB_PASSWORD)"
+backup_user="$(value BEDE_BACKUP_DB_USER)"
+backup_user="${backup_user:-bede_backup}"
 backup_password="$(value BEDE_BACKUP_DB_PASSWORD)"
 
 case ",$profiles," in
@@ -59,7 +61,7 @@ if [[ "$database_url" == "$owner_url" ]]; then
 elif [[ -n "$app_password" && "$database_url" == "$(app_url "$app_password")" \
         && ( -z "$migrator_url" || "$migrator_url" == "$owner_url" ) ]]; then
   if [[ -n "$backup_password" && "$migrator_url" == "$owner_url" ]]; then
-    echo "db-roles: already using ${app_user} and the backup user"
+    echo "db-roles: already using ${app_user} and ${backup_user}"
     exit 0
   fi
 else
@@ -77,7 +79,7 @@ grep -vE '^(DATABASE_URL|MIGRATOR_DATABASE_URL|BEDE_APP_DB_PASSWORD|BEDE_BACKUP_
 {
   echo ""
   echo "# Database users (scripts/db_runtime_role_env.sh): the API connects as"
-  echo "# ${app_user} (no schema rights), backups as bede_backup (read-only), and"
+  echo "# ${app_user} (no schema rights), backups as ${backup_user} (read-only), and"
   echo "# only the migrate service uses sage."
   echo "BEDE_APP_DB_PASSWORD=${app_password}"
   echo "BEDE_BACKUP_DB_PASSWORD=${backup_password}"
@@ -86,4 +88,4 @@ grep -vE '^(DATABASE_URL|MIGRATOR_DATABASE_URL|BEDE_APP_DB_PASSWORD|BEDE_BACKUP_
 } >> "$tmp"
 mv "$tmp" "$ENV_FILE"
 chmod 600 "$ENV_FILE"
-echo "db-roles: the API connects as ${app_user} and backups as bede_backup; the migrate service creates them on this start"
+echo "db-roles: the API connects as ${app_user} and backups as ${backup_user}; the migrate service creates them on this start"

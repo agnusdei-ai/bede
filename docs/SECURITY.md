@@ -333,20 +333,46 @@ list as items are closed.
   default grant and give later tables `SELECT` only. It refuses (exit 2) a
   backup role that is the owner, has the runtime role's name, is a member of
   any role (it could inherit or `SET ROLE` to that role's rights), or owns a
-  relation, and, after granting, checks the role's EFFECTIVE rights and
-  refuses if it can still write anywhere (a write grant to `PUBLIC`, a column
-  grant, sequence `UPDATE`, schema `CREATE` or database `TEMPORARY`). The dump
+  relation. It also revokes `EXECUTE` from `PUBLIC` on the functions that
+  create a large object (`lo_creat`, `lo_create`, `lo_from_bytea`,
+  `lo_import`): any role may call them by default and owns what it creates,
+  and Bede stores nothing in large objects (its binary columns are `bytea`).
+  After granting, it checks the role's EFFECTIVE rights against exactly this
+  list and refuses if any allows a write: a write privilege on a table, view
+  or foreign table (a `PUBLIC` or column grant counts), sequence `USAGE` or
+  `UPDATE`, schema `CREATE`, database `CREATE` or `TEMPORARY`, a function
+  that makes a large object, or an existing large object it owns or may
+  update (or any, with `lo_compat_privileges` on). That is what "read-only"
+  means here; things that store no data, such as `NOTIFY` or advisory locks,
+  are not checked. The dump
   runs in docker-compose.yml's one-shot `backup` service (`postgres:16-alpine`,
   its own profile so `up` never starts it, entrypoint `pg_dump`), which
   connects to `db` over the network and receives `PGUSER`/`PGPASSWORD` for
   this role and no other database secret; the api container never receives
-  it. `make db-backup` runs the `.env` conversion and the migrator first (so
-  the role exists even on an install not started since the update), writes
-  under `umask 077`, and deletes the file if the dump fails instead of
-  reporting success over an empty file as it used to. Restores still run as
-  `sage` (a restore writes), followed by the migrator; `campus_backup.py`
-  also runs the migrator before its single-transaction restore, so the roles
-  the dump grants to exist on a new machine.
+  it. `make db-backup` and `campus_backup.py backup` both dump through
+  `scripts/db_dump.sh`, which runs the `.env` conversion and the migrator
+  first (so the role exists even on an install not started since the
+  update); `make db-backup` writes under `umask 077` and deletes the file if
+  the dump fails instead of reporting success over an empty file as it used
+  to. **A backup that worked before keeps working:** when there is no
+  `BEDE_BACKUP_DB_PASSWORD` (an install whose hand-edited `DATABASE_URL` or
+  `MIGRATOR_DATABASE_URL` the conversion leaves alone) or the migrator cannot
+  finish, `db_dump.sh` takes the dump as `sage` inside the `db` container, as
+  every backup was taken before, with one plain note. A dump that fails as
+  `bede_backup` is not retried as the owner (part of it may already be
+  written). Restores still run as `sage` (a restore writes), followed by the
+  migrator, and both `make db-restore` and `campus_backup.py restore` replay
+  through `scripts/db_restore.sh`, which leaves out only the grant, revoke
+  and default-privilege lines naming a role this database does not have.
+  Without that, a dump carrying `GRANT ... TO bede_backup` restored onto an
+  install with no such user (an older one, or one the conversion leaves
+  alone) failed on those lines, and `campus_backup.py`'s `ON_ERROR_STOP`
+  single-transaction restore aborted entirely. Leaving them out loses
+  nothing (a role that does not exist holds no grant, and the migrator that
+  runs next grants this install's own users what they need), and it works
+  whatever the source install called its users, which creating the missing
+  roles first would not. `campus_backup.py restore` also runs the conversion
+  and the migrator before the replay.
 
   **No separate owner role, deliberately.** The contract lists a non-login
   `bede_db_owner` and a `bede_migrator`. They would move ownership off the
@@ -373,14 +399,26 @@ list as items are closed.
 
   `tests/test_db_runtime_role.py` covers it on a real PostgreSQL: the role's
   flags, ownership and memberships, `SELECT` on every table and sequence,
-  thirteen kinds of write and DDL refused, a later table readable and not
+  seventeen kinds of write, DDL and large-object creation refused, a
+  re-granted large-object function reset, the read-only check catching a
+  large object the role owns or may update and `lo_compat_privileges`, a
+  later table readable and not
   writable, a role made by hand with extra attributes, a table grant and a
   default grant brought back to read-only, the five refusals, the CLI passing
   the settings through, both upgrade paths with data intact, and a dump taken
   with the real `pg_dump` as `bede_backup`, the schema wiped, the dump
   replayed by the owner and the migrator run, with every row, table and
   sequence grant and default privilege identical afterwards (plus the
-  control: with its `SELECT` on one table revoked, the dump fails).
+  control: with its `SELECT` on one table revoked, the dump fails). It also
+  restores a dump taken as the backup user through `campus_backup.py`
+  (`ON_ERROR_STOP`, one transaction, the real scripts and migrator) onto an
+  install whose `.env` has no backup password and so no such user, after
+  showing that the same dump replayed unfiltered aborts. `scripts/db_dump.sh`
+  and `scripts/db_restore.sh` are run for real with `docker` replaced: the
+  conversion, migrator and dump order, the owner fallback with one note for
+  an `.env` the conversion leaves alone or a migrator that cannot finish, no
+  owner retry after a failed read-only dump, the real `make db-backup`
+  recipe, and a grant filter that leaves table data alone.
   `production-regression.yml` proves on the running stack that the backup
   service's session is `bede_backup`, that it cannot delete a row, and that a
   dump through it fails once that role's grant is revoked (a superuser's would

@@ -531,9 +531,9 @@ services:
       - ALL
 
   # ── Backups (`make db-backup`, scripts/campus_backup.py) ────────────────
-  # One-shot, never started by `docker compose up` (its own profile; `docker
-  # compose run --rm -T backup > file` starts it, and passes any arguments on
-  # to pg_dump). It connects to `db` over the network as bede_backup, the
+  # One-shot, never started by `docker compose up` (its own profile;
+  # scripts/db_dump.sh, which both of those use, starts it with `docker
+  # compose run --rm -T backup`, passing any arguments on to pg_dump). It connects to `db` over the network as bede_backup, the
   # read-only role the migrator keeps (SELECT on every table and sequence,
   # nothing else), and holds that one credential: never the owner's, never
   # the API's. The dump goes to stdout; nothing is written in the container.

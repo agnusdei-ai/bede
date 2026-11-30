@@ -26,10 +26,12 @@ from ``MIGRATOR_DATABASE_URL`` in ``.env``) and does two things:
    ``backup`` service, which ``make db-backup`` runs): the same role
    attributes, owning nothing, a member of no role, and ``SELECT`` only on
    every table and sequence and, by default privileges, on every table the
-   migrator creates later. It can read everything a backup needs and change
-   nothing. After granting, the migrator checks that the role can in fact
-   write nowhere (a write grant to ``PUBLIC`` would give it a way) and
-   refuses to finish if it can.
+   migrator creates later. It can read everything a backup needs. EXECUTE on
+   the functions that create a large object is revoked from ``PUBLIC`` (Bede
+   stores none). After granting, the migrator checks the role's effective
+   rights against exactly what ``_BACKUP_WRITE_RIGHTS`` lists (tables, views,
+   sequences, schemas, the database, and large objects; a write grant to
+   ``PUBLIC`` counts) and refuses to finish if any of them allows a write.
 
 The owner is the PostgreSQL image's bootstrap superuser (``sage``), used by
 this one-shot process and by no long-running one. A separate, non-login
@@ -214,10 +216,28 @@ async def ensure_runtime_role(conn: AsyncConnection, role: str, password: str) -
     return notes
 
 
-# Every way a role could change data in this database: a write privilege on
-# a table or view (column grants included), USAGE or UPDATE on a sequence
-# (nextval/setval), or CREATE/TEMPORARY. Checked against the role's EFFECTIVE
-# rights, so a grant to PUBLIC counts too.
+# The large-object functions that create a new large object (or, for the
+# server-side lo_import, read a server file into one). Any role may call the
+# first three by default, and the creator owns, and so can write, what it
+# creates. Bede stores nothing in large objects (its binary columns are
+# bytea), so EXECUTE on these is revoked from PUBLIC in this database; the
+# API's role never calls them, and pg_dump reads large objects without them.
+LARGE_OBJECT_WRITERS = (
+    "pg_catalog.lo_creat(integer)",
+    "pg_catalog.lo_create(oid)",
+    "pg_catalog.lo_from_bytea(oid, bytea)",
+    "pg_catalog.lo_import(text)",
+    "pg_catalog.lo_import(text, oid)",
+)
+
+# What the check below covers, and so exactly what "read-only" means for the
+# backup role: no write privilege on any table, view or foreign table (column
+# grants included), no USAGE or UPDATE on a sequence (nextval/setval), no
+# CREATE on a schema, no CREATE or TEMPORARY on the database, no way to make a
+# large object, and no existing large object it may change (one it owns or is
+# granted UPDATE on, or any at all with lo_compat_privileges on). Checked
+# against the role's EFFECTIVE rights, so a grant to PUBLIC counts too. It does
+# not cover things that store no data, such as NOTIFY or advisory locks.
 _BACKUP_WRITE_RIGHTS = """
 SELECT n.nspname || '.' || c.relname
 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
@@ -236,6 +256,28 @@ WHERE nspname NOT IN ('pg_catalog', 'information_schema') AND nspname !~ '^pg_'
 UNION ALL
 SELECT 'database ' || current_database()
 WHERE has_database_privilege(CAST(:r AS name), current_database(), 'CREATE, TEMPORARY')
+UNION ALL
+SELECT 'function ' || f
+FROM unnest(CAST(:writers AS text[])) AS f
+WHERE has_function_privilege(CAST(:r AS name), CAST(f AS regprocedure), 'EXECUTE')
+UNION ALL
+SELECT 'setting lo_compat_privileges'
+WHERE current_setting('lo_compat_privileges') <> 'off'
+   OR EXISTS (
+     SELECT 1 FROM pg_db_role_setting s, unnest(s.setconfig) AS cfg
+     WHERE s.setdatabase IN (0, (SELECT oid FROM pg_database
+                                 WHERE datname = current_database()))
+       AND s.setrole IN (0, (SELECT oid FROM pg_roles WHERE rolname = CAST(:r AS name)))
+       AND split_part(lower(cfg), '=', 1) = 'lo_compat_privileges'
+       AND split_part(lower(cfg), '=', 2) NOT IN ('off', 'false', 'no', '0'))
+UNION ALL
+SELECT 'large object ' || m.oid
+FROM pg_largeobject_metadata m
+WHERE m.lomowner = (SELECT oid FROM pg_roles WHERE rolname = CAST(:r AS name))
+   OR EXISTS (
+     SELECT 1 FROM aclexplode(m.lomacl) a
+     WHERE a.privilege_type = 'UPDATE'
+       AND a.grantee IN (0, (SELECT oid FROM pg_roles WHERE rolname = CAST(:r AS name))))
 ORDER BY 1
 """
 
@@ -303,15 +345,19 @@ async def ensure_backup_role(conn: AsyncConnection, role: str, password: str,
         f"{defaults} GRANT {BACKUP_TABLE_PRIVILEGES} ON TABLES TO {q}",
         f"{defaults} REVOKE ALL ON SEQUENCES FROM {q}",
         f"{defaults} GRANT {BACKUP_SEQUENCE_PRIVILEGES} ON SEQUENCES TO {q}",
+        # No new large objects (LARGE_OBJECT_WRITERS says why this is safe).
+        *(f"REVOKE EXECUTE ON FUNCTION {fn} FROM PUBLIC, {q}" for fn in LARGE_OBJECT_WRITERS),
     ):
         await conn.execute(text(sql))
 
-    writable = (await conn.execute(text(_BACKUP_WRITE_RIGHTS), {"r": role})).scalars().all()
+    writable = (await conn.execute(
+        text(_BACKUP_WRITE_RIGHTS), {"r": role, "writers": list(LARGE_OBJECT_WRITERS)}
+    )).scalars().all()
     if writable:
         shown = ", ".join(writable[:5]) + (" and more" if len(writable) > 5 else "")
         raise MigrationRefused(
             f"backup role {role!r} can still change data ({shown}), for example through "
-            "a grant to PUBLIC; remove that grant first"
+            "a grant to PUBLIC; remove that grant or setting first"
         )
     notes.append(f"granted {role} read-only access")
     return notes

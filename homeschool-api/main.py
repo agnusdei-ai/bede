@@ -10,7 +10,6 @@ from core.offline_boundary import install_offline_boundary
 install_offline_boundary(settings)
 
 from fastapi import FastAPI, Response, status
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
@@ -23,8 +22,8 @@ from core.audit import AuditEvent, log_event
 from core.database import AsyncSessionLocal, LicenseConfig, create_tables, engine
 from core.encryption import get_or_create_install_id, initialize_encryption
 from core.middleware import (
-    ExfiltrationGuard, InstanceIdHeaderMiddleware, LicenseGateMiddleware, RateLimitMiddleware,
-    SecurityHeadersMiddleware,
+    ExfiltrationGuard, InstanceIdHeaderMiddleware, LicenseGateMiddleware, LoggingCORSMiddleware,
+    RateLimitMiddleware, SecurityHeadersMiddleware,
 )
 from routers import admin, auth, catalog, consent, diagnostic, educator_passkeys, essay_studio, educators, feedback, inquiries, k2_practice, map_practice, mfa, narration, orators_studio, pilot_assessments, pilot_campuses, pilot_diagnostic, pilot_journey, pilot_owner, pilot_tutor, pilot_tutor_history, pod, practice, recitation, recovery, sandbox, transcripts, tutor, voice
 
@@ -657,8 +656,12 @@ app.add_middleware(SecurityHeadersMiddleware)
 app.add_middleware(InstanceIdHeaderMiddleware)
 app.add_middleware(ExfiltrationGuard)
 app.add_middleware(RateLimitMiddleware)
+# LoggingCORSMiddleware is Starlette's CORSMiddleware with identical
+# behaviour plus one log line saying why a cross-origin request was refused
+# (cors.preflight_refused / cors.origin_not_allowed). See core/middleware.py
+# and docs/DIAGNOSTICS.md.
 app.add_middleware(
-    CORSMiddleware,
+    LoggingCORSMiddleware,
     allow_origins=settings.cors_origins_list,
     allow_credentials=True,
     allow_methods=["GET", "POST", "DELETE"],

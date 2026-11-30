@@ -5,6 +5,8 @@
  * is trusted — so each case here asserts that a specific failure SHOWS UP
  * in the buffer, not merely that the code runs.
  */
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearDebugEntries, getDebugEntries } from './debugBus'
 import { installDiagnostics } from './diagnostics'
@@ -65,6 +67,19 @@ describe('fetch logging', () => {
 
     expect(found('✗ GET https://example.test/auth/demo-code')).toBe(true)
     expect(found('TypeError: Failed to fetch')).toBe(true)
+  })
+
+  it("names the page's own origin when a request fails", async () => {
+    // A preflight the server's CORS check refuses rejects here exactly like
+    // an outage. The API logs cors.preflight_refused with the Origin it saw;
+    // page= puts the matching value in the same screenshot as the URL.
+    underlying.mockRejectedValueOnce(new TypeError('Load failed'))
+    await expect(fetch('https://api.example.test/auth/demo-code', { method: 'POST' })).rejects.toThrow()
+
+    const line = messages().find((m) => m.startsWith('✗ POST https://api.example.test/auth/demo-code'))
+    expect(line).toBeDefined()
+    expect(line).toContain(`page=${window.location.origin} `)
+    expect(line).toContain('TypeError: Load failed')
   })
 
   it('re-throws rather than swallowing — diagnostics must not change behaviour', async () => {
@@ -139,5 +154,21 @@ describe('privacy', () => {
     expect(found('Emma')).toBe(false)
     expect(found('secret123')).toBe(false)
     expect(found('?')).toBe(false)
+  })
+})
+
+describe('parity with the app', () => {
+  // The two copies differ only in their header comment. Everything from the
+  // first import onward must be identical, so a fix made to one (such as the
+  // page= origin on a failed request) cannot be missing from the other.
+  const body = (path: string) => {
+    const src = readFileSync(path, 'utf8')
+    return src.slice(src.indexOf('import { getDebugEntries'))
+  }
+  it('runs the same code as homeschool-tutor/src/hooks/diagnostics.ts', () => {
+    const demo = body(join(__dirname, 'diagnostics.ts'))
+    const app = body(join(__dirname, '../../homeschool-tutor/src/hooks/diagnostics.ts'))
+    expect(demo.length).toBeGreaterThan(1000)
+    expect(demo).toBe(app)
   })
 })

@@ -125,10 +125,15 @@ export function installDiagnostics(): void {
       // fetch` (Chrome) / `Load failed` (Safari) covers CSP blocks, CORS
       // rejections, DNS failures and genuine offline alike — the
       // securitypolicyviolation line above is what separates the first
-      // from the rest.
+      // from the rest. `page=` is this page's own origin: a cross-origin
+      // request refused by the server's CORS check fails here exactly like
+      // an outage, and the API logs it as cors.preflight_refused naming the
+      // Origin it saw (see docs/DIAGNOSTICS.md). With both in one
+      // screenshot, the two can be matched.
       const e = err as Error
       logDebug(
         `✗ ${method} ${url} (${Math.round(performance.now() - started)}ms) ` +
+          `page=${window.location.origin} ` +
           `${e?.name ?? 'Error'}: ${e?.message ?? String(err)}`
       )
       throw err

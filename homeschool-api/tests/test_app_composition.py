@@ -36,7 +36,7 @@ from fastapi.routing import APIRoute, _IncludedRouter
 EXPECTED_MIDDLEWARE = [
     "GZipMiddleware",
     "LicenseGateMiddleware",
-    "CORSMiddleware",
+    "LoggingCORSMiddleware",
     "RateLimitMiddleware",
     "ExfiltrationGuard",
     "InstanceIdHeaderMiddleware",
@@ -508,10 +508,31 @@ def test_the_instance_id_header_is_actually_exposed_cross_origin():
     no error anywhere, on the one deployment it exists for.
     """
     import main
-    from fastapi.middleware.cors import CORSMiddleware
+    from core.middleware import LoggingCORSMiddleware
 
-    cors = next(m for m in main.app.user_middleware if m.cls is CORSMiddleware)
+    cors = next(m for m in main.app.user_middleware if m.cls is LoggingCORSMiddleware)
     assert "X-Bede-Instance" in cors.kwargs.get("expose_headers", [])
+
+
+def test_the_logging_cors_middleware_keeps_the_exact_cors_settings():
+    """Swapping Starlette's CORSMiddleware for LoggingCORSMiddleware must
+    change logging and nothing else. Reads main.app's own registration, so a
+    settings drift in main.py fails here rather than in production."""
+    import main
+    from core.config import settings
+    from core.middleware import LoggingCORSMiddleware
+    from starlette.middleware.cors import CORSMiddleware
+
+    assert issubclass(LoggingCORSMiddleware, CORSMiddleware)
+    entries = [m for m in main.app.user_middleware if issubclass(m.cls, CORSMiddleware)]
+    assert len(entries) == 1 and entries[0].cls is LoggingCORSMiddleware
+    assert entries[0].kwargs == {
+        "allow_origins": settings.cors_origins_list,
+        "allow_credentials": True,
+        "allow_methods": ["GET", "POST", "DELETE"],
+        "allow_headers": ["Authorization", "Content-Type"],
+        "expose_headers": ["X-Bede-Instance"],
+    }
 
 
 # ── Guard composition ───────────────────────────────────────────────────────

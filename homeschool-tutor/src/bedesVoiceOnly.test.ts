@@ -79,6 +79,33 @@ describe("Bede's voice is the only voice", () => {
     expect(RATE.test('el.playbackRate = rate')).toBe(true)
   })
 
+  it("a reply is spoken while it streams, in both apps, through the voice hook's one playback path", () => {
+    // Owner direction 2026-11-30: the chat feeds each streamed chunk to the
+    // hook's openSpeechStream instead of speaking the joined turn at its end.
+    // Every streamed piece still plays through playPiece (the rate after the
+    // source, pitch kept), and a practice round still silences the turn.
+    const chats = [
+      readFileSync(resolve(__dirname, 'components/SocraticChat.tsx'), 'utf8'),
+      readFileSync(resolve(__dirname, '../../demo/src/App.tsx'), 'utf8'),
+    ]
+    for (const chat of chats) {
+      expect(chat).toMatch(/voice\?\.push\(chunk\.content\)/)
+      expect(chat).toMatch(/voice\?\.end\(\)/)
+      expect(chat).not.toMatch(/speak\(speechSegments\.join/)
+    }
+    expect(chats[0]).toMatch(/let voice: SpeechStream \| null = ttsEnabled \? openSpeechStream\(\) : null/)
+    expect(chats[0]).toMatch(/if \(openedPracticeRound && voice\) \{[\s\S]*?voice = null\n\s+stopSpeech\(\)/)
+    expect(chats[1]).toMatch(/let voice: SpeechStream \| null = ttsEnabled && !practiceOpen \? openSpeechStream\(\) : null/)
+    for (const hookPath of [resolve(__dirname, 'hooks/useTextToSpeech.ts'), resolve(__dirname, '../../demo/src/useTextToSpeech.ts')]) {
+      const hook = readFileSync(hookPath, 'utf8')
+      expect(hook, hookPath).toMatch(/enqueue\(chunker\.push\(text\), gen\)/)
+      // pump() is the one place queued pieces play, and it plays them with playPiece.
+      expect(hook, hookPath).toMatch(/const pump = useCallback[\s\S]*?await playPiece\(/)
+      expect((hook.match(/await playPiece\(/g) ?? []).length, hookPath).toBe(1)
+      expect(hook, hookPath).toMatch(/stripSpokenMarkers\(t\)/)
+    }
+  })
+
   it("every speaking screen in the chat is handed Bede's voice and nothing else", () => {
     const chat = readFileSync(resolve(__dirname, 'components/SocraticChat.tsx'), 'utf8')
     const props = [...chat.matchAll(/onSpeak=\{([^}]*)\}/g)].map((m) => m[1].trim())

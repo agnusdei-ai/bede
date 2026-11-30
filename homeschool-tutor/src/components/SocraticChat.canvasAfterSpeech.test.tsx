@@ -28,6 +28,7 @@ function sse(chunks: object[]): Response {
 
 let voiceAvailable = true
 let releaseSpeech: (() => void) | null = null
+let pending: (() => void)[] = []
 const fetchMock = vi.fn(async (url: string) => {
   const u = String(url)
   if (u.includes('/tutor/chat')) {
@@ -41,9 +42,12 @@ const fetchMock = vi.fn(async (url: string) => {
     return new Response(JSON.stringify({ configured: voiceAvailable, where: 'local', available: voiceAvailable }), { status: 200, headers: { 'Content-Type': 'application/json' } })
   }
   if (u.includes('/tutor/speak')) {
-    // Bede is "speaking" until the test lets the line finish.
+    // Bede is "speaking" until the test lets the pieces asked for so far
+    // finish. The turn is spoken a piece at a time while it streams, so it
+    // can be more than one request.
     return new Promise<Response>((resolve) => {
-      releaseSpeech = () => resolve(new Response(null, { status: 204, headers: { 'X-TTS-Configured': 'True' } }))
+      pending.push(() => resolve(new Response(null, { status: 204, headers: { 'X-TTS-Configured': 'True' } })))
+      releaseSpeech = () => { for (const r of pending.splice(0)) r() }
     })
   }
   return new Response('{}', { status: 404 })
@@ -59,6 +63,7 @@ beforeEach(() => {
   resetVoiceGateForTests()
   voiceAvailable = true
   releaseSpeech = null
+  pending = []
   Element.prototype.scrollIntoView = vi.fn()
   act(() => {
     useSessionStore.getState().logout()
@@ -78,8 +83,13 @@ describe('the writing pad Bede invites the child to', () => {
     // Still speaking: no pad over his voice.
     await new Promise((r) => setTimeout(r, 50))
     expect(padIsOpen()).toBe(false)
-    await act(async () => { releaseSpeech!() })
-    await waitFor(() => expect(padIsOpen()).toBe(true))
+    // Every piece of the turn finishes: then, and only then, the pad opens.
+    await waitFor(async () => {
+      await act(async () => { releaseSpeech!() })
+      expect(padIsOpen()).toBe(true)
+    })
+    const spoken = fetchMock.mock.calls.filter(([u]) => String(u).includes('/tutor/speak')).length
+    expect(spoken).toBeGreaterThan(1)
   })
 
   it('opens as soon as the turn ends when there is no voice to wait for', async () => {

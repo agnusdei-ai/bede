@@ -112,6 +112,10 @@ def _rate_limited_app() -> FastAPI:
     def other():
         return {"ok": True}
 
+    @app.post("/tutor/speak")
+    def speak():
+        return {"ok": True}
+
     @app.get("/auth/recovery/methods")
     def recovery_methods():
         return {"ok": True}
@@ -205,6 +209,40 @@ def test_voice_stream_session_bucket_has_its_own_limit(monkeypatch):
     assert client.post("/voice/stream/sess-1/chunk").status_code == 429
     # Still independent from the "voice" (new-session) bucket.
     assert client.post("/voice/stream/start").status_code == 200
+
+
+# Bede's voice is spoken a sentence at a time while a reply streams, so one
+# reply can be a dozen POST /tutor/speak requests. They have their own bucket,
+# so speech never spends the "api" budget the lesson's turns need, nor the
+# reverse.
+def test_speak_has_its_own_bucket_and_limit(monkeypatch):
+    from core.config import settings
+
+    monkeypatch.setattr(settings, "rate_limit_speak_per_minute", 3)
+    monkeypatch.setattr(settings, "rate_limit_api_per_minute", 1)
+    client = TestClient(_rate_limited_app())
+    assert client.get("/tutor/chat").status_code == 200
+    assert client.get("/tutor/chat").status_code == 429
+    # The api bucket is spent; speech still goes through, up to its own limit.
+    for _ in range(3):
+        assert client.post("/tutor/speak").status_code == 200
+    assert client.post("/tutor/speak").status_code == 429
+
+
+def test_speak_requests_do_not_spend_the_api_budget(monkeypatch):
+    from core.config import settings
+
+    monkeypatch.setattr(settings, "rate_limit_api_per_minute", 2)
+    client = TestClient(_rate_limited_app())
+    for _ in range(20):
+        assert client.post("/tutor/speak").status_code == 200
+    assert client.get("/tutor/chat").status_code == 200
+
+
+def test_the_speak_budget_is_sized_for_sentence_pieces():
+    from core.config import Settings
+
+    assert Settings.model_fields["rate_limit_speak_per_minute"].default == 240
 
 
 # Regression coverage for a real failure found during live browser

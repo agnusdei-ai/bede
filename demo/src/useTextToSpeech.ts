@@ -1,6 +1,6 @@
 import { useState, useRef, useCallback, useEffect } from 'react'
 import { speakViaBackend } from './api'
-import { splitForSpeech } from './speechPieces'
+import { createSpeechChunker, splitForSpeech } from './speechPieces'
 import { logDebug } from './debugBus'
 import { currentVoiceRate, VOICE_SPEED_CHANGE_EVENT } from './useVoiceSpeed'
 
@@ -124,14 +124,19 @@ export function stripSpokenMarkers(text: string): string {
   return text.replace(/(?:📖|🔍|✨|🌿|⚠\uFE0F?)\s*/gu, '').replace(/\*[^*]+\*/g, '')
 }
 
+/** A reply being spoken while it streams: see openSpeechStream. */
+export interface SpeechStream {
+  push(text: string): void
+  end(): void
+}
+
 export function useTextToSpeech(speakToken: string | null = null) {
   const [isSpeaking, setIsSpeaking] = useState(false)
   const audioRef = useRef<HTMLAudioElement | null>(null)
-  // Unlike homeschool-tutor's version of this hook, speak() here has no
-  // queue at all — every call is a fresh, standalone utterance that fully
-  // supersedes whatever came before it (callers already batch a whole
-  // turn into one joined string before calling speak() once). So this is
-  // bumped on EVERY speak() call, not just stop(): the moment a new
+  // Unlike homeschool-tutor's version of this hook, every speak() (and
+  // every openSpeechStream()) here is a fresh, standalone utterance that
+  // fully supersedes whatever came before it. So this is bumped on EVERY
+  // speak() call, not just stop(): the moment a new
   // speak() starts, any earlier call's still-in-flight backend request
   // must never be allowed to start playing once it finally resolves —
   // without this, a slow response from an OLD turn could land after a
@@ -143,15 +148,6 @@ export function useTextToSpeech(speakToken: string | null = null) {
   // being replaced that are still being fetched.
   const fetchesRef = useRef<AbortController | null>(null)
 
-  // `spoke` reflects whether audio actually started playing — not just
-  // whether the fetch succeeded (see getSharedAudioElement's comment above
-  // for why a caught play() rejection must not be reported as a success).
-  // `configured` is whether some backend TTS is set up at all. `fetchedAudio`
-  // distinguishes "the backend request itself failed" from "we got real
-  // audio bytes back but this browser refused to play them" — see speak()
-  // below for why all three matter. Named distinctly from api.ts's imported
-  // speakViaBackend (fetch-only): this wraps that call with actual playback
-  // + generation tracking on top.
   /** Plays one fetched piece on the shared element and resolves when it
    *  ends (or fails, or stop() interrupts it). Whether audio started. */
   const playPiece = useCallback(async (blob: Blob, myGeneration: number): Promise<boolean> => {
@@ -192,85 +188,158 @@ export function useTextToSpeech(speakToken: string | null = null) {
     return played
   }, [])
 
-  /** Speaks a line a piece at a time, exactly as homeschool-tutor's hook
-   *  does (speechPieces.ts, owner direction 2026-11-30): the demo speaks in
-   *  Bede's local voice, which takes a few seconds per sentence, so a whole
-   *  reply asked for at once would run past SPEAK_REQUEST_TIMEOUT_MS and be
-   *  silent. Each piece is requested in order, the next fetched while the
-   *  current one plays; a failed piece is skipped; a newer speak() or stop()
-   *  ends it and drops the pieces still being fetched. */
-  const playBackendVoice = useCallback(async (text: string, myGeneration: number): Promise<{ spoke: boolean; configured: boolean; fetchedAudio: boolean }> => {
-    if (!speakToken) return { spoke: false, configured: false, fetchedAudio: false }
-    const fetches = new AbortController()
-    fetchesRef.current = fetches
-    const pieces = splitForSpeech(text)
+  // The pieces waiting to be spoken, in order, each tagged with the
+  // generation it was queued in. A whole line (speak) and a reply still
+  // streaming (openSpeechStream) both feed this one queue, exactly as in the
+  // app's hook. `result` is the piece's /tutor/speak request once started.
+  type Piece = { text: string; gen: number; result?: Promise<{ audio: Blob | null; configured: boolean }> }
+  const piecesRef = useRef<Piece[]>([])
+  // True while a piece plays: only then is the NEXT piece fetched ahead, so
+  // the first piece of a line is asked for alone.
+  const playingRef = useRef(false)
+  const pumpingRef = useRef(false)
+  // Streams still open in this generation: Bede is "speaking" until each has
+  // ended and every piece it queued has played.
+  const openStreamsRef = useRef(new Set<object>())
+
+  const startFetch = useCallback((piece: Piece) => {
+    if (piece.result) return
+    if (!speakToken || generationRef.current !== piece.gen || !fetchesRef.current) {
+      piece.result = Promise.resolve({ audio: null, configured: false })
+      return
+    }
+    piece.result = speakViaBackend(speakToken, piece.text, fetchesRef.current.signal)
+  }, [speakToken])
+
+  const settleIfIdle = useCallback(() => {
+    if (!pumpingRef.current && piecesRef.current.length === 0 && openStreamsRef.current.size === 0) setIsSpeaking(false)
+  }, [])
+
+  /** Plays the queued pieces in order: each requested, the next fetched
+   *  while the current one plays, a failed piece skipped. A newer speak() or
+   *  stop() ends it and drops the pieces still being fetched. */
+  const pump = useCallback(async () => {
+    if (pumpingRef.current) return
+    pumpingRef.current = true
+    const myGeneration = generationRef.current
     let spoke = false
     let configured = false
     let fetchedAudio = false
-    let next: ReturnType<typeof speakViaBackend> | null = pieces.length ? speakViaBackend(speakToken, pieces[0], fetches.signal) : null
-    for (let i = 0; i < pieces.length && next && generationRef.current === myGeneration; i++) {
-      const { audio: blob, configured: c } = await next
+    while (generationRef.current === myGeneration && piecesRef.current.length > 0) {
+      const piece = piecesRef.current[0]
+      startFetch(piece)
+      const { audio: blob, configured: c } = await piece.result!
       configured = c
       if (generationRef.current !== myGeneration) break
+      piecesRef.current.shift()
       // Prefetch: ask for the next piece before this one starts playing.
-      next = i + 1 < pieces.length ? speakViaBackend(speakToken, pieces[i + 1], fetches.signal) : null
+      if (piecesRef.current[0]) startFetch(piecesRef.current[0])
       if (!blob) continue
       fetchedAudio = true
+      playingRef.current = true
       if (await playPiece(blob, myGeneration)) spoke = true
+      if (generationRef.current === myGeneration) playingRef.current = false
     }
-    if (fetchesRef.current === fetches) fetchesRef.current = null
-    return { spoke, configured, fetchedAudio }
-  }, [speakToken, playPiece])
+    if (generationRef.current === myGeneration) {
+      pumpingRef.current = false
+      // A line that did not play stays silent, whatever the reason: no voice
+      // configured, a failed or timed-out line, or a browser that blocked
+      // playback (armAutoReUnlock self-heals that on the next real tap).
+      // Bede never switches to the browser's own voice.
+      if (!spoke) logDebug(`TTS line not spoken, staying silent: configured=${configured} fetchedAudio=${fetchedAudio}`)
+      settleIfIdle()
+    }
+  }, [playPiece, settleIfIdle, startFetch])
 
-  const stop = useCallback(() => {
+  const enqueue = useCallback((texts: string[], gen: number) => {
+    if (gen !== generationRef.current) return
+    const clean = texts.map((t) => stripSpokenMarkers(t).replace(/\s+/g, ' ').trim()).filter(Boolean)
+    if (clean.length === 0) return
+    for (const text of clean) piecesRef.current.push({ text, gen })
+    setIsSpeaking(true)
+    if (playingRef.current && piecesRef.current[0]) startFetch(piecesRef.current[0])
+    pump()
+  }, [pump, startFetch])
+
+  /** Starts a new generation: everything earlier is superseded and its
+   *  pieces still being fetched are dropped. */
+  const newGeneration = useCallback(() => {
     generationRef.current += 1
     fetchesRef.current?.abort()
-    fetchesRef.current = null
+    fetchesRef.current = new AbortController()
+    piecesRef.current = []
+    openStreamsRef.current.clear()
+    pumpingRef.current = false
+    playingRef.current = false
     if (audioRef.current) {
       const el = audioRef.current
       el.pause()
-      // pause() alone never fires 'ended'/'error' — a playBackendVoice()
-      // call still awaiting one of those to resolve its playback promise
-      // (see that function) would otherwise hang forever the moment stop()
-      // interrupts mid-playback, which is exactly what a mic barge-in does
-      // every time it cuts off Bede's backend-voice audio. Firing onended
-      // manually resolves it the same way a natural end-of-playback would,
-      // then detaches both handlers so the next reuse of this shared
-      // element starts clean rather than possibly firing into a stale
-      // closure from the call being abandoned here.
+      // pause() alone never fires 'ended'/'error' — a pump() pass still
+      // awaiting one of those to resolve its playback promise would
+      // otherwise hang forever the moment a barge-in cuts Bede off. Firing
+      // onended manually resolves it the same way a natural end of playback
+      // would, then both handlers are detached so the next reuse of this
+      // shared element starts clean.
       el.onended?.(new Event('ended'))
       el.onended = null
       el.onerror = null
       audioRef.current = null
     }
-    logDebug(`TTS stop() gen=${generationRef.current}`)
-    setIsSpeaking(false)
+    return generationRef.current
   }, [])
 
+  const stop = useCallback(() => {
+    newGeneration()
+    fetchesRef.current?.abort()
+    fetchesRef.current = null
+    logDebug(`TTS stop() gen=${generationRef.current}`)
+    setIsSpeaking(false)
+  }, [newGeneration])
+
   const speak = useCallback(async (text: string) => {
-    // No `^` anchor: callers now batch a whole turn's segments (main text +
-    // any tool cards) into one string before calling speak(), so a marker
-    // emoji can appear mid-string, not just at position 0.
+    // No `^` anchor: a marker emoji can appear mid-string, not just at
+    // position 0.
     const clean = stripSpokenMarkers(text).trim()
     if (!clean) return
-    generationRef.current += 1
-    fetchesRef.current?.abort()
-    const myGeneration = generationRef.current
+    // Every speak() is a fresh line that supersedes whatever came before it.
+    const myGeneration = newGeneration()
     // First thing to check for any "Bede said it twice" report: this line
     // appearing twice for one turn means the duplication is upstream in the
     // turn-stream consumer, not in playback below.
     logDebug(`TTS speak() gen=${myGeneration} text="${ttsPreview(clean)}"`)
-    setIsSpeaking(true)
-    const { spoke, configured, fetchedAudio } = await playBackendVoice(clean, myGeneration)
-    // A line that did not play stays silent, whatever the reason: no voice
-    // configured, a failed or timed-out line, or a browser that blocked
-    // playback (armAutoReUnlock self-heals that on the next real tap). Bede
-    // never switches to the browser's own voice.
-    if (generationRef.current === myGeneration && !spoke) {
-      logDebug(`TTS line not spoken, staying silent: configured=${configured} fetchedAudio=${fetchedAudio}`)
+    enqueue(splitForSpeech(clean), myGeneration)
+  }, [enqueue, newGeneration])
+
+  /**
+   * Speaks a reply WHILE it streams, exactly as the app's hook does
+   * (createSpeechChunker): push() each chunk of text as it arrives, end()
+   * when the reply is done. Opening a stream supersedes whatever was being
+   * said, as speak() does; a later stop() or speak() ends the stream, and
+   * anything pushed after that is dropped, so one turn's speech never mixes
+   * with the next turn's.
+   */
+  const openSpeechStream = useCallback((): SpeechStream => {
+    const gen = newGeneration()
+    const chunker = createSpeechChunker()
+    const handle = {}
+    openStreamsRef.current.add(handle)
+    let open = true
+    logDebug(`TTS stream opened gen=${gen}`)
+    return {
+      push: (text: string) => {
+        if (!open || gen !== generationRef.current) return
+        enqueue(chunker.push(text), gen)
+      },
+      end: () => {
+        if (!open) return
+        open = false
+        if (gen !== generationRef.current) return
+        openStreamsRef.current.delete(handle)
+        enqueue(chunker.end(), gen)
+        settleIfIdle()
+      },
     }
-    if (generationRef.current === myGeneration) setIsSpeaking(false)
-  }, [playBackendVoice])
+  }, [enqueue, newGeneration, settleIfIdle])
 
   // A speed chosen while Bede is speaking applies to the line already
   // playing, not only the next one.
@@ -299,5 +368,5 @@ export function useTextToSpeech(speakToken: string | null = null) {
     }
   }, [])
 
-  return { speak, stop, isSpeaking }
+  return { speak, openSpeechStream, stop, isSpeaking }
 }

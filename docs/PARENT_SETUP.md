@@ -1491,8 +1491,15 @@ aloud in Bede's own voice.
 - **Rehearsing.** Your child chooses how much of the text to see (all the words,
   first letters, blanks, or hidden) and can ask to **Show a line** at any time.
   They say the passage aloud (Bede writes down what it hears) or type it; typing
-  always works, even with no microphone. A clock counts up from zero for their
-  own interest. It is never a target, and Bede never mentions pace.
+  always works, even with no microphone. A small clock counts up from zero for
+  their own interest. It is never a target, nothing reacts to it, and Bede never
+  mentions pace.
+- **Prayers and Scripture are kept for praying and pondering.** A prayer (and a
+  passage of your own you marked as a prayer or Scripture) is shown in full for
+  your child to pray, with Bede reading along: no first letters, blanks, hidden
+  lines or "Show a line", no word check, no clock, and nothing recorded.
+  Scripture keeps the memory aids, since learning a verse by heart is part of
+  the Scripture subject, but it too has no word check, no clock and no record.
 - **Check my words.** If your child presses it, Bede lines their words up with
   the passage and marks plainly any word left out, said differently, or added.
   It is there to help them learn, and nothing more: there is no score, no

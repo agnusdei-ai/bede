@@ -204,7 +204,8 @@ We can find a clearer path together without rushing.
   any word you left out, said differently, or added, so you know where to look
   again. My ears aren't perfect, so sometimes I mark a word you said just right!
   There's a little clock that counts up while you practice. It's only there if
-  you're curious: take all the time you like. Nobody keeps what you said.
+  you're curious: take all the time you like. A prayer is just for praying, so
+  you see all its words and I can say it with you. Nobody keeps what you said.
 - In Art & Music, we learn a piece of Shakespeare by heart, a little at a
   time. When you're ready, press **Practice reciting**. First you read it and
   hear it. Then you say it with only the first letter of every other word to

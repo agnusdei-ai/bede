@@ -21,6 +21,9 @@ export interface StudioPassageSummary {
   parts: string[]
   /** Whether the word comparison is offered (never for prayer or Scripture). */
   checks: boolean
+  /** Whether the memorization aids are offered (not for a prayer, which is
+   * shown in full for the child to pray with Bede reading along). */
+  aids: boolean
   lines: number
 }
 
@@ -49,6 +52,21 @@ export interface ComparedWord {
 export interface Comparison {
   lines: ComparedWord[][]
   heard_nothing: boolean
+  /** False when the turn was too long to line up in full: only its opening
+   * was checked. */
+  checked_all?: boolean
+}
+
+/** As long as an attempt may be (the server cuts anything longer). */
+export const MAX_ATTEMPT_CHARS = 4000
+
+/** Add a newly heard stretch to what is already in the box, never past the
+ * length the server checks. */
+export function appendHeard(prev: string, heard: string): string {
+  const next = heard.trim()
+  if (!next) return prev
+  const joined = prev.trim() ? `${prev.trim()} ${next}` : next
+  return joined.slice(0, MAX_ATTEMPT_CHARS)
 }
 
 export interface StudioStatus {

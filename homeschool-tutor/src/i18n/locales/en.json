@@ -2085,6 +2085,7 @@
     "setupFaith": "This is a prayer or Scripture (Bede won't check the words or record it)",
     "setupAdd": "Add a passage",
     "setupRemove": "Remove this passage",
-    "setupLimit": "Up to six passages."
+    "setupLimit": "Up to six passages.",
+    "checkedOpening": "This passage is long, so Bede checked its opening part."
   }
 }

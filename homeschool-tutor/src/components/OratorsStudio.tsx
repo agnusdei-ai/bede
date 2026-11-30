@@ -4,7 +4,7 @@ import { Eye, Mic, Pause, Play, RotateCcw, Square, Volume2, X } from 'lucide-rea
 
 import { useHybridVoiceInput } from '../hooks/useHybridVoiceInput'
 import {
-  compareAttempt, fetchOratorPassage, fetchOratorPassages, finishRehearsal,
+  appendHeard, compareAttempt, fetchOratorPassage, fetchOratorPassages, finishRehearsal, MAX_ATTEMPT_CHARS,
   type Comparison, type StudioPassage, type StudioPassageSummary, type StudioTurn,
 } from '../services/oratorsStudioApi'
 import { AIDS, applyAid, elapsedLabel, isMine, speechLanguage, type Aid } from '../utils/oratorAids'
@@ -66,6 +66,9 @@ export default function OratorsStudio({ token, studentName, onClose, onSpeak }: 
   const [checkFailed, setCheckFailed] = useState(false)
   const [seconds, setSeconds] = useState(0)
   const [paused, setPaused] = useState(false)
+  // Bumped by every (re)start, so "Start again from the top" reads the other
+  // part's opening line again even though the turn is already 0.
+  const [run, setRun] = useState(0)
   const rehearsalIdRef = useRef(newRehearsalId())
   const onSpeakRef = useRef(onSpeak)
   onSpeakRef.current = onSpeak
@@ -73,7 +76,7 @@ export default function OratorsStudio({ token, studentName, onClose, onSpeak }: 
   const voice = useHybridVoiceInput({
     token,
     language: passage ? speechLanguage(passage.lang) : i18n.language === 'es' ? 'es-MX' : 'en-US',
-    onFinal: (heard) => { if (heard.trim()) setAttempt((prev) => (prev.trim() ? `${prev.trim()} ${heard.trim()}` : heard.trim())) },
+    onFinal: (heard) => setAttempt((prev) => appendHeard(prev, heard)),
   })
   const stopVoiceRef = useRef(voice.stop)
   stopVoiceRef.current = voice.stop
@@ -107,7 +110,7 @@ export default function OratorsStudio({ token, studentName, onClose, onSpeak }: 
   // Another part's line is read aloud by Bede when it comes up.
   useEffect(() => {
     if (stage === 'rehearse' && current && !mine) speakTurn(turn)
-  }, [stage, turn, current, mine, speakTurn])
+  }, [stage, turn, current, mine, speakTurn, run])
 
   const resetTurn = () => {
     voice.stop()
@@ -116,6 +119,9 @@ export default function OratorsStudio({ token, studentName, onClose, onSpeak }: 
 
   const begin = (p: StudioPassage, chosenPart: string | null) => {
     setPassage(p); setPart(chosenPart); setTurn(0); setRevealed({}); setSeconds(0); setPaused(false)
+    // A prayer is shown in full; the aids are not offered for it.
+    if (!p.aids) setAid('full')
+    setRun((n) => n + 1)
     rehearsalIdRef.current = newRehearsalId()
     resetTurn()
     setStage('rehearse')
@@ -227,7 +233,9 @@ export default function OratorsStudio({ token, studentName, onClose, onSpeak }: 
     )
   } else if (passage && current) {
     const multi = passage.parts.length > 0
-    const hiddenLeft = mine && aid !== 'full' && (revealed[turn] ?? 0) < current.lines.length
+    const hiddenLeft = passage.aids && mine && aid !== 'full' && (revealed[turn] ?? 0) < current.lines.length
+    // Prayer and Scripture (the passages never checked) show no clock.
+    const showTimer = passage.checks
     body = (
       <>
         <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
@@ -236,21 +244,25 @@ export default function OratorsStudio({ token, studentName, onClose, onSpeak }: 
             <p className="text-sm text-gray-600 [overflow-wrap:anywhere]">{passage.source}</p>
             {part && <p className="text-sm text-gray-700">{t('oratorsStudio.yourPart', { part })}</p>}
           </div>
-          {/* The time counts up from zero and is only ever shown, never a target. */}
-          <div className="flex items-center gap-1" data-testid="orator-timer">
-            <span className="text-sm text-gray-600">{t('oratorsStudio.time')}</span>
-            <span className="min-w-[3.5ch] font-mono text-base tabular-nums text-navy-800" aria-live="off">{elapsedLabel(seconds)}</span>
-            <button
-              type="button" onClick={() => setPaused((p) => !p)}
-              aria-label={paused ? t('oratorsStudio.resume') : t('oratorsStudio.pause')}
-              title={paused ? t('oratorsStudio.resume') : t('oratorsStudio.pause')}
-              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-gray-600 hover:bg-gray-100"
-            >
-              {paused ? <Play size={16} aria-hidden="true" /> : <Pause size={16} aria-hidden="true" />}
-            </button>
-          </div>
+          {/* A quiet clock that counts up from zero. It is only ever shown:
+              nothing on this screen reads the count but elapsedLabel. */}
+          {showTimer && (
+            <div className="flex items-center gap-1 text-xs text-gray-500" data-testid="orator-timer">
+              <span>{t('oratorsStudio.time')}</span>
+              <span className="min-w-[3.5ch] tabular-nums" aria-live="off">{elapsedLabel(seconds)}</span>
+              <button
+                type="button" onClick={() => setPaused((p) => !p)}
+                aria-label={paused ? t('oratorsStudio.resume') : t('oratorsStudio.pause')}
+                title={paused ? t('oratorsStudio.resume') : t('oratorsStudio.pause')}
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-gray-400 hover:bg-gray-100"
+              >
+                {paused ? <Play size={14} aria-hidden="true" /> : <Pause size={14} aria-hidden="true" />}
+              </button>
+            </div>
+          )}
         </div>
 
+        {passage.aids && (
         <fieldset className="mb-3">
           <legend className="mb-1 text-sm font-medium text-gray-700">{t('oratorsStudio.aidLabel')}</legend>
           <div className="flex flex-wrap gap-1.5" role="radiogroup">
@@ -265,6 +277,7 @@ export default function OratorsStudio({ token, studentName, onClose, onSpeak }: 
             ))}
           </div>
         </fieldset>
+        )}
 
         <div className="space-y-2" data-testid="orator-script">
           {turns.map((tn, i) => {
@@ -323,7 +336,7 @@ export default function OratorsStudio({ token, studentName, onClose, onSpeak }: 
                   <Volume2 size={16} aria-hidden="true" /> {t('oratorsStudio.hear')}
                 </button>
               )}
-              {voice.isSupported && (
+              {passage.checks && voice.isSupported && (
                 voice.isListening ? (
                   <button type="button" onClick={() => voice.release()} className={PRIMARY} data-testid="orator-mic">
                     <Square size={16} aria-hidden="true" /> {t('oratorsStudio.done')}
@@ -347,17 +360,19 @@ export default function OratorsStudio({ token, studentName, onClose, onSpeak }: 
                   : voice.micError === 'no-speech-heard' ? 'oratorsStudio.noSpeech' : 'oratorsStudio.micNetwork')}
               </p>
             )}
-            <label htmlFor="orator-attempt" className="mt-3 block text-sm font-medium text-gray-700">{t('oratorsStudio.attemptLabel')}</label>
-            <textarea
-              id="orator-attempt" value={attempt} rows={4} maxLength={4000}
-              onChange={(e) => { setAttempt(e.target.value); setResult(null) }}
-              className="mt-1 w-full rounded-xl border border-gray-300 p-3 text-base"
-            />
-            <p className="mt-1 text-xs text-gray-500">{t('oratorsStudio.notKept')}</p>
             {passage.checks ? (
-              <button type="button" onClick={check} disabled={checking || !attempt.trim()} className={`mt-2 ${SECONDARY}`}>
-                {t('oratorsStudio.compare')}
-              </button>
+              <>
+                <label htmlFor="orator-attempt" className="mt-3 block text-sm font-medium text-gray-700">{t('oratorsStudio.attemptLabel')}</label>
+                <textarea
+                  id="orator-attempt" value={attempt} rows={4} maxLength={MAX_ATTEMPT_CHARS}
+                  onChange={(e) => { setAttempt(e.target.value.slice(0, MAX_ATTEMPT_CHARS)); setResult(null) }}
+                  className="mt-1 w-full rounded-xl border border-gray-300 p-3 text-base"
+                />
+                <p className="mt-1 text-xs text-gray-500">{t('oratorsStudio.notKept')}</p>
+                <button type="button" onClick={check} disabled={checking || !attempt.trim()} className={`mt-2 ${SECONDARY}`}>
+                  {t('oratorsStudio.compare')}
+                </button>
+              </>
             ) : (
               <p className="mt-2 text-sm text-gray-700" data-testid="orator-not-checked">{t('oratorsStudio.notChecked')}</p>
             )}
@@ -408,6 +423,9 @@ export function ComparisonView({ result }: { result: Comparison }) {
     <div className="mt-3 rounded-xl border border-sage-200 bg-white p-3" role="status" data-testid="orator-comparison">
       <p className="mb-1 text-sm text-gray-700">{t('oratorsStudio.legend')}</p>
       <p className="mb-2 text-xs text-gray-500">{t('oratorsStudio.heardNote')}</p>
+      {result.checked_all === false && (
+        <p className="mb-2 text-xs text-gray-500" data-testid="orator-partial">{t('oratorsStudio.checkedOpening')}</p>
+      )}
       <div className="font-serif text-base leading-relaxed">
         {result.lines.map((line, i) => (
           <p key={i} className="[overflow-wrap:anywhere]">

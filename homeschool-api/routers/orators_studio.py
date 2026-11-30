@@ -21,10 +21,11 @@ recorded (services/orators_studio.py's docstring).
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -45,10 +46,17 @@ NOT_FOUND = "Passage not found."
 #: a child going over the same lines cannot flood the ledger.
 MAX_RECORDED_PER_SIGN_IN = 5
 _SIGN_IN_TTL = 6 * 3600
+#: Each in-memory map holds at most this many entries; when one is full,
+#: entries past the sign-in TTL are swept, then the oldest go (as
+#: routers/k2_practice.py bounds `_rounds`).
+_MAX_TRACKED = 4096
 _recorded: dict[tuple[str, str, str], tuple[int, float]] = {}
-#: Rehearsals already recorded (or refused) in this process, so a retried
+#: Rehearsals recorded (or being recorded) in this process, so a retried
 #: "finished" request does not write a second row.
 _seen_rehearsals: dict[str, float] = {}
+#: An attempt longer than this is refused outright; anything up to it is cut
+#: to MAX_ATTEMPT_CHARS and checked (a long transcript is not the child's fault).
+_MAX_ATTEMPT_BODY = 4 * studio.MAX_ATTEMPT_CHARS
 
 
 def _locale(auth: dict) -> str:
@@ -119,7 +127,12 @@ class CompareRequest(BaseModel):
 
     passage_id: str = Field(max_length=60)
     turn: int = Field(ge=0, le=500)
-    text: str = Field(max_length=studio.MAX_ATTEMPT_CHARS)
+    text: str = Field(max_length=_MAX_ATTEMPT_BODY)
+
+    @field_validator("text")
+    @classmethod
+    def _truncate(cls, value: str) -> str:
+        return value[:studio.MAX_ATTEMPT_CHARS]
 
 
 @router.post("/{student_name}/compare")
@@ -137,8 +150,9 @@ async def compare(
         raise HTTPException(status_code=409, detail={"code": "not_checked"})
     if body.turn >= len(p.turns):
         raise HTTPException(status_code=404, detail=NOT_FOUND)
-    # The attempt is compared in memory and dropped; it is never logged.
-    return studio.compare(p.turns[body.turn], body.text)
+    # The attempt is compared in memory and dropped; it is never logged. The
+    # alignment runs off the event loop (the API is one worker process).
+    return await asyncio.to_thread(studio.compare, p.turns[body.turn], body.text)
 
 
 class RehearsalDone(BaseModel):
@@ -148,31 +162,50 @@ class RehearsalDone(BaseModel):
     rehearsal_id: str = Field(min_length=8, max_length=64, pattern=r"^[A-Za-z0-9-]+$")
 
 
-def _sweep(now: float) -> None:
-    for k, (_, at) in list(_recorded.items()):
-        if now - at > _SIGN_IN_TTL:
-            del _recorded[k]
-    for k, at in list(_seen_rehearsals.items()):
-        if now - at > _SIGN_IN_TTL:
-            del _seen_rehearsals[k]
+def _make_room(store: dict, at_of, now: float) -> None:
+    """Called before an insert: only when the map is full, sweep what is past
+    the TTL, then drop the oldest until there is room."""
+    if len(store) < _MAX_TRACKED:
+        return
+    for k in [k for k, v in store.items() if now - at_of(v) > _SIGN_IN_TTL]:
+        store.pop(k, None)
+    while len(store) >= _MAX_TRACKED:
+        store.pop(next(iter(store)))
 
 
-def _take_slot(student_name: str, auth: dict, passage_id: str, rehearsal_id: str) -> bool:
+def _take_slot(student_name: str, auth: dict, passage_id: str, rehearsal_id: str):
+    """Reserve one recording for this rehearsal, or None when it is a repeat
+    or the per-sign-in cap is reached. The reservation is taken before the
+    write (so two concurrent retries cannot both record) and handed back with
+    `_release` if the write fails, so a retry with the same id still records."""
     from routers.k2_practice import sign_in_key
 
     now = time.monotonic()
-    _sweep(now)
     sign_in = sign_in_key(auth)
     seen = f"{student_name}|{sign_in}|{rehearsal_id}"
     if seen in _seen_rehearsals:
-        return False
-    _seen_rehearsals[seen] = now
+        return None
     key = (student_name, sign_in, passage_id)
     n, _ = _recorded.get(key, (0, now))
     if n >= MAX_RECORDED_PER_SIGN_IN:
-        return False
+        return None
+    _make_room(_seen_rehearsals, lambda at: at, now)
+    _seen_rehearsals[seen] = now
+    if key not in _recorded:
+        _make_room(_recorded, lambda v: v[1], now)
     _recorded[key] = (n + 1, now)
-    return True
+    return seen, key
+
+
+def _release(slot) -> None:
+    seen, key = slot
+    _seen_rehearsals.pop(seen, None)
+    if key in _recorded:
+        n, at = _recorded[key]
+        if n <= 1:
+            del _recorded[key]
+        else:
+            _recorded[key] = (n - 1, at)
 
 
 @router.post("/{student_name}/rehearsals")
@@ -186,12 +219,24 @@ async def finish(
     await consent.require_collection(db, student_name)
     p = _passage(config, body.passage_id, auth)
     recorded = False
-    if p.records and _take_slot(student_name, auth, p.id, body.rehearsal_id):
-        recorded = await record_activity(
-            db, student_name, studio.LEDGER_SUBJECT_AREA, f"orator.{p.id}",
-            f"Rehearsed \"{p.title}\"", "correct", source=studio.LEDGER_SOURCE,
-        )
+    slot = _take_slot(student_name, auth, p.id, body.rehearsal_id) if p.records else None
+    if slot is not None:
+        try:
+            recorded = await record_activity(
+                db, student_name, studio.LEDGER_SUBJECT_AREA, f"orator.{p.id}",
+                f"Rehearsed \"{p.title}\"", "correct", source=studio.LEDGER_SOURCE, title=p.title,
+            )
+        finally:
+            if not recorded:
+                _release(slot)
     return {"recorded": recorded}
+
+
+def _title_from_label(label: object) -> str:
+    text = str(label or "").removeprefix("Rehearsed ")
+    if len(text) >= 2 and text[0] == '"' and text[-1] == '"':
+        text = text[1:-1]
+    return text
 
 
 @router.get("/{student_name}/history")
@@ -221,7 +266,9 @@ async def history(
             continue
         out.append({
             "passage_id": row.skill_id.removeprefix("orator."),
-            "title": str(d.get("label", "")).removeprefix("Rehearsed ").strip('"'),
+            # The title is its own field; rows written before it was read
+            # back from the label, which wraps the title in one pair of quotes.
+            "title": d["title"] if isinstance(d.get("title"), str) else _title_from_label(d.get("label")),
             "at": row.completed_at.replace(microsecond=0).isoformat(),
         })
     return {"rehearsals": out}

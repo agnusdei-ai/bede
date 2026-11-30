@@ -93,6 +93,7 @@ async def record_activity(
     source: Optional[str] = None,
     words_recalled: Optional[int] = None,
     words_total: Optional[int] = None,
+    title: Optional[str] = None,
 ) -> bool:
     """
     Append one completed-activity row. Returns True if a row was written.
@@ -141,6 +142,10 @@ async def record_activity(
                     # A count of words said back, never a percentage or a mark.
                     **({"words_recalled": int(words_recalled), "words_total": int(words_total)}
                        if words_recalled is not None and words_total else {}),
+                    # The title of a passage rehearsed (Orator's Studio), kept as
+                    # its own field so the parent's list never has to parse it
+                    # back out of the label.
+                    **({"title": str(title)} if title else {}),
                 },
                 student_aad("skill_activity_log", "detail_enc", student_name,
                             subject_area, skill_id),

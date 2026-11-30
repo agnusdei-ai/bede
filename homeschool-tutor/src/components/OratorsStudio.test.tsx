@@ -10,6 +10,9 @@ import i18n from '../i18n'
 import en from '../i18n/locales/en.json'
 import es from '../i18n/locales/es.json'
 import { applyAid, elapsedLabel, isMine, speechLanguage } from '../utils/oratorAids'
+import { appendHeard, MAX_ATTEMPT_CHARS } from '../services/oratorsStudioApi'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 
 const voice = vi.hoisted(() => ({
   onFinal: null as null | ((t: string) => void),
@@ -38,7 +41,7 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 
 const SUMMARY = (id: string, title: string, kind: string, extra = {}) => ({
-  id, title, kind, source: `${title} source`, lang: 'en', parts: [], checks: true, lines: 2, ...extra,
+  id, title, kind, source: `${title} source`, lang: 'en', parts: [], checks: true, aids: true, lines: 2, ...extra,
 })
 const LIBRARY = {
   suggested: 'shakespeare.where_the_bee',
@@ -46,7 +49,8 @@ const LIBRARY = {
     SUMMARY('scene.witches', 'When shall we three meet again', 'scene',
       { parts: ['First Witch', 'Second Witch', 'Third Witch'] }),
     SUMMARY('shakespeare.where_the_bee', 'Where the bee sucks', 'shakespeare'),
-    SUMMARY('prayer.glory_be', 'Glory Be (Doxology)', 'prayer', { checks: false }),
+    SUMMARY('prayer.glory_be', 'Glory Be (Doxology)', 'prayer', { checks: false, aids: false }),
+    SUMMARY('scripture.great_commandment', 'The Great Commandment', 'scripture', { checks: false }),
   ],
 }
 const BEE = { ...LIBRARY.passages[1], note: '', turns: [{ speaker: null, lines: ['Where the bee sucks, there suck I:', "In a cowslip's bell I lie;"] }] }
@@ -58,7 +62,8 @@ const WITCHES = {
     { speaker: 'All', lines: ['Fair is foul, and foul is fair:'] },
   ],
 }
-const PRAYER = { ...LIBRARY.passages[2], note: '', turns: [{ speaker: null, lines: ['Glory be to the Father.'] }] }
+const PRAYER = { ...LIBRARY.passages[2], note: '', turns: [{ speaker: null, lines: ['Glory be to the Father.', 'As it was in the beginning.'] }] }
+const SCRIPTURE = { ...LIBRARY.passages[3], note: '', turns: [{ speaker: null, lines: ['Thou shalt love the Lord thy God.'] }] }
 const COMPARISON = {
   heard_nothing: false,
   lines: [
@@ -68,20 +73,23 @@ const COMPARISON = {
   ],
 }
 
-const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => {
+const route = async (url: string, _init?: RequestInit) => {
   const u = String(url)
   if (u.endsWith('/passages')) return json(LIBRARY)
   if (u.endsWith('/passages/shakespeare.where_the_bee')) return json(BEE)
   if (u.endsWith('/passages/scene.witches')) return json(WITCHES)
   if (u.endsWith('/passages/prayer.glory_be')) return json(PRAYER)
+  if (u.endsWith('/passages/scripture.great_commandment')) return json(SCRIPTURE)
   if (u.endsWith('/compare')) return json(COMPARISON)
   if (u.endsWith('/rehearsals')) return json({ recorded: true })
   return json({}, 404)
-})
+}
+const fetchMock = vi.fn(route)
 
 beforeEach(() => {
   i18n.changeLanguage('en')
   fetchMock.mockClear()
+  fetchMock.mockImplementation(route)
   voice.start.mockClear(); voice.release.mockClear(); voice.stop.mockClear()
   voice.isListening = false
   voice.isSupported = true
@@ -214,11 +222,80 @@ describe('OratorsStudio', () => {
     expect(await screen.findByText("When the hurlyburly's done,")).toBeTruthy()
   })
 
-  it('never checks the words of a prayer', async () => {
-    await open('Glory Be')
+  it('shows a prayer in full, with Bede reading along: no check, no aids, no clock', async () => {
+    const onSpeak = vi.fn()
+    await open('Glory Be', onSpeak)
     expect(await screen.findByTestId('orator-not-checked')).toBeTruthy()
     expect(screen.queryByRole('button', { name: en.oratorsStudio.compare })).toBeNull()
+    expect(screen.queryByRole('radiogroup')).toBeNull()
+    expect(screen.queryByRole('button', { name: en.oratorsStudio.showLine })).toBeNull()
+    expect(screen.queryByTestId('orator-timer')).toBeNull()
+    // Nothing to check, so no words box and no microphone either.
+    expect(screen.queryByLabelText(en.oratorsStudio.attemptLabel)).toBeNull()
+    expect(screen.queryByTestId('orator-mic')).toBeNull()
+    expect(screen.getByText('Glory be to the Father.')).toBeTruthy()
+    expect(screen.getByText('As it was in the beginning.')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: en.oratorsStudio.hear }))
+    expect(onSpeak).toHaveBeenCalledWith('Glory be to the Father. As it was in the beginning.')
     expect(posts('/compare')).toEqual([])
+  })
+
+  it('Scripture keeps the memory aids but has no check and no clock', async () => {
+    await open('The Great Commandment')
+    expect(await screen.findByTestId('orator-not-checked')).toBeTruthy()
+    expect(screen.getByRole('radio', { name: en.oratorsStudio.aid.first_letters })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: en.oratorsStudio.compare })).toBeNull()
+    expect(screen.queryByTestId('orator-timer')).toBeNull()
+  })
+
+  it('keeps the words within what the server checks, however long the speaking', async () => {
+    expect(appendHeard('', '  hello  ')).toBe('hello')
+    expect(appendHeard('one', 'two')).toBe('one two')
+    expect(appendHeard('a'.repeat(3998), 'bcdef')).toHaveLength(MAX_ATTEMPT_CHARS)
+    await open('Where the bee sucks')
+    await screen.findByText('Where the bee sucks, there suck I:')
+    act(() => voice.onFinal!('word '.repeat(900)))
+    act(() => voice.onFinal!('and still more words'))
+    const box = screen.getByLabelText(en.oratorsStudio.attemptLabel) as HTMLTextAreaElement
+    expect(box.value.length).toBe(MAX_ATTEMPT_CHARS)
+    fireEvent.click(screen.getByRole('button', { name: en.oratorsStudio.compare }))
+    await screen.findByTestId('orator-comparison')
+    expect(posts('/compare')[0].text.length).toBeLessThanOrEqual(MAX_ATTEMPT_CHARS)
+  })
+
+  it('says when only the opening of a long passage was checked', async () => {
+    fetchMock.mockImplementation(async (url: string) => {
+      const u = String(url)
+      if (u.endsWith('/compare')) return json({ ...COMPARISON, checked_all: false })
+      if (u.endsWith('/passages')) return json(LIBRARY)
+      if (u.endsWith('/passages/shakespeare.where_the_bee')) return json(BEE)
+      return json({}, 404)
+    })
+    await open('Where the bee sucks')
+    await screen.findByText('Where the bee sucks, there suck I:')
+    fireEvent.change(screen.getByLabelText(en.oratorsStudio.attemptLabel), { target: { value: 'where' } })
+    fireEvent.click(screen.getByRole('button', { name: en.oratorsStudio.compare }))
+    expect((await screen.findByTestId('orator-partial')).textContent).toBe(en.oratorsStudio.checkedOpening)
+  })
+
+  it('"Start again from the top" reads the other part\'s opening line again', async () => {
+    const onSpeak = vi.fn()
+    await open('When shall we three', onSpeak)
+    fireEvent.click(await screen.findByRole('button', { name: 'Second Witch' }))
+    await waitFor(() => expect(onSpeak).toHaveBeenCalledTimes(1))
+    fireEvent.click(screen.getByRole('button', { name: en.oratorsStudio.startOver }))
+    await waitFor(() => expect(onSpeak).toHaveBeenCalledTimes(2))
+    expect(onSpeak.mock.calls[1][0]).toBe('When shall we three meet again In thunder, lightning, or in rain?')
+  })
+
+  it('nothing on the screen reacts to the time: it is only shown', () => {
+    const src = readFileSync(resolve(__dirname, 'OratorsStudio.tsx'), 'utf8')
+    const uses = [...src.matchAll(/\bseconds\b/g)].map((m) => src.slice(Math.max(0, m.index! - 30), m.index! + 10))
+    // Declared, reset at a (re)start, and shown through elapsedLabel: nothing else.
+    expect(uses.length).toBe(2)
+    expect(src).toMatch(/const \[seconds, setSeconds\] = useState\(0\)/)
+    expect(src).toMatch(/\{elapsedLabel\(seconds\)\}/)
+    expect(src).not.toMatch(/seconds\s*[<>]=?|[<>]=?\s*seconds/)
   })
 
   it('counts the time up from zero and never shows a target', async () => {

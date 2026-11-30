@@ -153,6 +153,19 @@ def test_prayer_and_scripture_are_never_checked_or_recorded_and_devotional_verse
             assert p.checks and p.records, p.id
 
 
+def test_a_prayer_is_shown_in_full_and_scripture_keeps_the_aids():
+    lib = studio.library(_cfg(grade="8", subjects=[LA, Subject.latin],
+                              orator_passages=[{"title": "Creed", "text": "I believe", "kind": "prayer_or_scripture"}]))
+    for p in lib:
+        if p.kind == "prayer" or (p.kind == "parent" and not p.records):
+            assert not p.aids, p.id
+        elif p.kind == "scripture":
+            assert p.aids and not p.checks and not p.records, p.id
+        else:
+            assert p.aids, p.id
+    assert studio.summary(next(p for p in lib if p.kind == "prayer"))["aids"] is False
+
+
 def test_the_parents_pick_for_art_music_is_suggested():
     assert studio.suggested_id(_cfg(recitation_passage="seven_ages")) == "shakespeare.seven_ages"
     assert studio.suggested_id(_cfg()) is None
@@ -195,6 +208,10 @@ def test_a_pasted_scene_becomes_parts_and_anything_else_stays_as_pasted():
     assert [t.speaker for t in caps] == ["Quince", "Bottom"]
     one = studio.parse_turns("Note: learn this by Friday\nThe rest of the poem")
     assert len(one) == 1 and one[0].speaker is None and one[0].lines[0] == "Note: learn this by Friday"
+    verse = studio.parse_turns("He said: come away with me\nShe said: I cannot go\nThe wind cried: hush\nAnd so the night came down")
+    assert len(verse) == 1 and verse[0].speaker is None and len(verse[0].lines) == 4
+    sparse = studio.parse_turns("Mother: hush\nthe stars are out\nthe moon is high\nChild: why\nand still the night")
+    assert len(sparse) == 1 and sparse[0].speaker is None          # most lines carry no name
     late = studio.parse_turns("A poem first\nMARY: then a name")
     assert len(late) == 1 and late[0].speaker is None
 
@@ -255,12 +272,43 @@ def test_accents_case_spelling_and_split_words_are_the_same_word():
 def test_the_comparison_carries_no_count_score_or_percentage():
     t = studio.find(_cfg(), "shakespeare.mercy").turns[0]
     r = studio.compare(t, "The quality of mercy is not strained")
-    assert set(r) == {"lines", "heard_nothing"}
+    assert set(r) == {"lines", "heard_nothing", "checked_all"}
+    assert r["checked_all"] is True
     keys = {k for line in r["lines"] for w in line for k in w}
     assert keys <= {"word", "status", "heard"}
     assert {w["status"] for w in _flat(r)} <= {"said", "missed", "swapped", "added"}
     assert not any(isinstance(v, (int, float)) and not isinstance(v, bool) for v in _walk(r))
     assert studio.compare(t, "")["heard_nothing"] is True
+
+
+def test_a_worst_case_check_finishes_quickly_and_bounded():
+    """Words of five letters or more that differ by one letter make every cell
+    of the alignment run the spelling comparison; twelve lines with variants
+    would be 4096 readings. Bound: under 5 seconds on a CI runner (1.4 s
+    measured in the development sandbox), and it runs in a worker thread."""
+    import time
+
+    long_words = [f"wor{chr(97 + i % 26)}{chr(97 + (i // 26) % 26)}d" for i in range(2000)]
+    turn = studio.Turn(None, tuple(" ".join(long_words[i:i + 20]) for i in range(0, 2000, 20)),
+                       {i: (f"variant reading {i}",) for i in range(12)})
+    assert studio.reading_count(turn) == 4096 > studio.MAX_READINGS
+    assert len(list(studio._readings(turn))) == 1
+    attempt = " ".join(w[::-1] for w in long_words)[: studio.MAX_ATTEMPT_CHARS * 3]
+    t0 = time.perf_counter()
+    r = studio.compare(turn, attempt)
+    took = time.perf_counter() - t0
+    assert took < 5, took
+    assert r["checked_all"] is False
+    assert sum(1 for line in r["lines"] for w in line if w["status"] != "added") == studio.MAX_COMPARE_WORDS
+    # And no more of the attempt than the cap is lined up either.
+    assert sum(1 for line in r["lines"] for w in line if w["status"] != "missed") <= studio.MAX_COMPARE_WORDS
+
+
+def test_a_few_variants_are_all_tried_but_many_fall_back_to_the_first_reading():
+    few = studio.Turn(None, ("a b", "c d"), {0: ("x y",), 1: ("z w",)})
+    assert len(list(studio._readings(few))) == 4
+    many = studio.Turn(None, tuple(f"l{i}" for i in range(5)), {i: ("p", "q") for i in range(5)})
+    assert studio.reading_count(many) == 243 and list(studio._readings(many)) == [many.lines]
 
 
 def test_nothing_in_the_studio_calls_a_model():
@@ -478,7 +526,7 @@ def test_compare_checks_a_turn_and_writes_nothing(ctx):
                json={"passage_id": "scene.witches", "turn": 0, "text": "When shall we three meet in thunder"})
     assert r.status_code == 200
     body = r.json()
-    assert set(body) == {"lines", "heard_nothing"}
+    assert set(body) == {"lines", "heard_nothing", "checked_all"}
     assert [w["word"] for line in body["lines"] for w in line if w["status"] == "missed"] == [
         "again", "lightning,", "or", "in", "rain?"]
     prayer = next(p["id"] for p in c.get(f"/orators-studio/{ADA}/passages", headers=parent).json()["passages"]
@@ -501,10 +549,80 @@ def test_a_finished_rehearsal_is_one_ledger_row_and_nothing_else(ctx):
     assert detail == {"skill_id": "orator.shakespeare.mercy", "label": 'Rehearsed "The quality of mercy"',
                       "assistance": "unaided", "subject_area": "orators_studio", "source": "recitation_rehearsal",
                       # The ledger's three work scores, never given for a rehearsal.
-                      "quality": None, "distinction": None, "speed": None}
+                      "quality": None, "distinction": None, "speed": None,
+                      # The title on its own, so the parent's list never parses the label.
+                      "title": "The quality of mercy"}
     hist = c.get(f"/orators-studio/{ADA}/history", headers=parent).json()["rehearsals"]
     assert [(h["passage_id"], h["title"]) for h in hist] == [("shakespeare.mercy", "The quality of mercy")]
     assert set(hist[0]) == {"passage_id", "title", "at"}
+
+
+def test_a_long_attempt_is_cut_and_checked_not_refused(ctx):
+    c, parent, _ = ctx
+    long_text = ("When shall we three meet again " * 400)[:9000]
+    r = c.post(f"/orators-studio/{ADA}/compare", headers=parent,
+               json={"passage_id": "scene.witches", "turn": 0, "text": long_text})
+    assert r.status_code == 200
+    r = c.post(f"/orators-studio/{ADA}/compare", headers=parent,
+               json={"passage_id": "scene.witches", "turn": 0, "text": "x" * (routes._MAX_ATTEMPT_BODY + 1)})
+    assert r.status_code == 422
+    assert len(routes.CompareRequest(passage_id="p", turn=0, text="y" * 6000).text) == studio.MAX_ATTEMPT_CHARS
+
+
+def test_the_check_runs_off_the_event_loop():
+    assert "await asyncio.to_thread(studio.compare," in inspect.getsource(routes.compare)
+
+
+def test_a_failed_write_then_a_retry_records_once(ctx, monkeypatch):
+    c, parent, ledger = ctx
+    real = routes.record_activity
+    calls = {"n": 0}
+
+    async def flaky(*a, **k):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            return False                      # the database write failed
+        return await real(*a, **k)
+
+    monkeypatch.setattr(routes, "record_activity", flaky)
+    assert _finish(c, parent, ADA, "shakespeare.mercy", rid="rehearsal-flaky").json() == {"recorded": False}
+    assert _finish(c, parent, ADA, "shakespeare.mercy", rid="rehearsal-flaky").json() == {"recorded": True}
+    assert _finish(c, parent, ADA, "shakespeare.mercy", rid="rehearsal-flaky").json() == {"recorded": False}
+    assert len(ledger(ADA)) == 1
+    # The failed attempt did not use up a slot of the per-sign-in cap either.
+    assert next(iter(routes._recorded.values()))[0] == 1
+
+
+def test_the_in_memory_maps_stay_bounded(monkeypatch):
+    from routers import k2_practice as k2
+
+    monkeypatch.setattr(routes, "_MAX_TRACKED", 8)
+    routes._recorded.clear()
+    routes._seen_rehearsals.clear()
+    for i in range(40):
+        auth = {"role": "child", "learner": f"L{i}", "iat": i}
+        assert routes._take_slot(f"L{i}", auth, f"p{i}", f"rehearsal-{i:04d}") is not None
+        assert len(routes._seen_rehearsals) <= 8 and len(routes._recorded) <= 8
+    assert k2.sign_in_key  # the same per-sign-in key the K-2 rounds use
+    routes._recorded.clear()
+    routes._seen_rehearsals.clear()
+
+
+def test_a_title_with_quotes_comes_back_whole(ctx):
+    c, parent, ledger = ctx
+    r = c.post("/pod/configs", headers=parent, json={"configs": [
+        dict(student_name=ADA, grade="7", grade_stage="6-8", subjects=["language_arts", "art_music"],
+             orator_passages=[{"title": '"Hope" is the thing', "text": "A line", "kind": "recitation"}]),
+    ], "consent_notice_hash": consent.notice_hash()})
+    assert r.status_code == 204, r.text
+    pid = studio.parent_passage_id('"Hope" is the thing', "A line")
+    assert _finish(c, parent, ADA, pid).json() == {"recorded": True}
+    assert ledger(ADA)[0][2]["title"] == '"Hope" is the thing'
+    hist = c.get(f"/orators-studio/{ADA}/history", headers=parent).json()["rehearsals"]
+    assert hist[0]["title"] == '"Hope" is the thing'
+    # A row written before the title had its own field is read from the label.
+    assert routes._title_from_label('Rehearsed ""Hope" is the thing"') == '"Hope" is the thing'
+    assert routes._title_from_label('Rehearsed "The quality of mercy"') == "The quality of mercy"
 
 
 def test_prayer_scripture_and_devotional_verse_are_never_recorded(ctx):

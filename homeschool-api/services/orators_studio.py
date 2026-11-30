@@ -32,12 +32,18 @@ child said correctly, and the screen says so.
 PRAYER AND SCRIPTURE ARE NOT CHECKED OR RECORDED. Bede's constitution never
 measures a child's faith, and the prayer catalog's own rule is that prayer is
 "worship, not a memorization drill ... never something you score or measure".
-So prayers and Scripture (and the devotional poems of the poetry catalog,
-which are prayers and hymn-texts) are offered with every reading aid and with
-Bede reading along, but `checks`/`records` say what may happen with each
-passage: prayers and Scripture are never compared word by word, and no
-devotional text is ever written to the work ledger. A parent's own passage
-says which kind it is.
+Three flags say what may happen with each passage:
+  * `checks`: the word comparison is offered. Never for a prayer or Scripture.
+  * `records`: a finished rehearsal is written to the work ledger. Never for
+    anything devotional (prayer, Scripture, or the poetry catalog's devotional
+    verse, which is prayers and hymn-texts).
+  * `aids`: the memorization aids (first letters, blanks, hidden, "Show a
+    line") and the count-up timer are offered. NOT for a prayer, which is
+    shown in full for the child to pray with Bede reading along, never turned
+    into a drill. Scripture keeps the aids, since memory verses are part of the
+    Scripture subject, but is still never checked or recorded.
+A parent's own passage marked "prayer or Scripture" counts as a prayer here,
+since nothing in the text says which of the two it is.
 
 WHAT IS KEPT. One work-ledger row per finished rehearsal of a passage that
 records (routers/orators_studio.py): which passage, and that it was rehearsed.
@@ -67,6 +73,13 @@ LEDGER_SUBJECT_AREA = "orators_studio"
 LEDGER_SOURCE = "recitation_rehearsal"
 
 MAX_ATTEMPT_CHARS = 4000
+#: The comparison is an alignment costing passage words x attempt words, so
+#: both sides are capped, and so is the number of edition readings tried
+#: (variants multiply). Past the passage cap the rest of the turn is not
+#: checked and the result says so (`checked_all`); past the readings cap only
+#: the base reading is tried. tests/test_orators_studio.py bounds the worst case.
+MAX_COMPARE_WORDS = 400
+MAX_READINGS = 16
 MAX_PARENT_PASSAGES = 6
 MAX_PARENT_TITLE = 80
 MAX_PARENT_TEXT = 4000
@@ -121,6 +134,7 @@ class StudioPassage:
     checks: bool                    # the word comparison is offered
     records: bool                   # a finished rehearsal is written to the ledger
     note: str = ""
+    aids: bool = True               # memorization aids and the timer are offered
 
     @property
     def parts(self) -> tuple[str, ...]:
@@ -227,7 +241,7 @@ def _prayers(config: SessionConfig, locale: str) -> list[StudioPassage]:
             id=f"prayer.{_slug(e['title'])}", title=PRAYER_TITLES_ES[e["title"]] if es else e["title"],
             kind="prayer", lang="es" if es else "en", source=_labels(locale)["prayer"],
             turns=(Turn(None, _sentences(e["text_es"] if es else e["text_en"])),),
-            checks=False, records=False,
+            checks=False, records=False, aids=False,
         ))
     return out
 
@@ -263,7 +277,7 @@ def _parent(config: SessionConfig, locale: str) -> list[StudioPassage]:
         out.append(StudioPassage(
             id=parent_passage_id(p.title, p.text), title=p.title, kind="parent", lang="es" if locale == "es" else "en",
             source=_labels(locale)["parent"], turns=parse_turns(p.text),
-            checks=not faith, records=not faith,
+            checks=not faith, records=not faith, aids=not faith,
         ))
     return out
 
@@ -289,7 +303,8 @@ def suggested_id(config: SessionConfig) -> Optional[str]:
 
 def summary(p: StudioPassage) -> dict:
     return {"id": p.id, "title": p.title, "source": p.source, "kind": p.kind, "lang": p.lang,
-            "parts": list(p.parts), "checks": p.checks, "lines": sum(len(t.lines) for t in p.turns)}
+            "parts": list(p.parts), "checks": p.checks, "aids": p.aids,
+            "lines": sum(len(t.lines) for t in p.turns)}
 
 
 def full(p: StudioPassage) -> dict:
@@ -323,11 +338,18 @@ def clean_text(value: object) -> str:
     return "\n".join(out.split("\n")[:MAX_PARENT_LINES]).strip()
 
 
+_NAME_WORD = re.compile(r"^[A-ZÀ-Þ][A-Za-zÀ-ÿ'’.-]*$")
+
+
 def _speaker_of(line: str) -> Optional[tuple[str, str]]:
+    """A speaker tag: a short name of at most three capitalised words, such as
+    "QUINCE", "First Witch" or "Lady Macbeth". "He said" or "The wind cried"
+    is verse, not a name."""
     for rx in (_SPEAKER, _CAPS_SPEAKER):
         m = rx.match(line)
-        if m and len(m.group(1).split()) <= 4:
-            name = " ".join(m.group(1).split())
+        words = m.group(1).split() if m else []
+        if m and 1 <= len(words) <= 3 and len(m.group(1)) <= 24 and all(_NAME_WORD.match(w) for w in words):
+            name = " ".join(words)
             if name.lower() in _ALL_NAMES:
                 name = ALL
             elif name.isupper():
@@ -337,14 +359,17 @@ def _speaker_of(line: str) -> Optional[tuple[str, str]]:
 
 
 def parse_turns(text: str) -> tuple[Turn, ...]:
-    """A pasted passage as turns. "NAME: words" (or "NAME. words" in capitals)
-    starts a turn when the passage names two or more speakers and its first
-    line names one; a line without a name continues the turn before it.
-    Anything else is one passage with one speaker, kept exactly as pasted."""
+    """A pasted passage as turns. It is a scene only when its first line and
+    most of its lines start with a speaker tag (a short capitalised name and a
+    colon, or a name in capitals and a full stop) and it names two or more
+    speakers; a line without a tag then continues the turn before it.
+    Anything else, verse with "He said:" in it included, is one passage with
+    one speaker, kept exactly as pasted."""
     lines = _lines(text)
     found = [_speaker_of(line) for line in lines]
     names = {f[0] for f in found if f and f[0] != ALL}
-    if not lines or not found[0] or len(names) < 2:
+    tagged = sum(1 for f in found if f)
+    if not lines or not found[0] or len(names) < 2 or tagged * 2 <= len(lines):
         return (Turn(None, lines),)
     turns: list[Turn] = []
     for line, hit in zip(lines, found, strict=True):
@@ -396,6 +421,14 @@ def _align(target: Sequence[str], said: Sequence[str]) -> tuple[int, list[tuple[
     """Edit-distance alignment. Returns the cost and the operations, each
     ("said"|"swapped", t, s), ("missed", t, -1) or ("added", -1, s)."""
     n, m = len(target), len(said)
+    close_cache: dict[tuple[str, str], bool] = {}
+
+    def close(a: str, b: str) -> bool:
+        hit = close_cache.get((a, b))
+        if hit is None:
+            hit = close_cache[(a, b)] = recitation._close(a, b)
+        return hit
+
     dp = [[0] * (m + 1) for _ in range(n + 1)]
     for i in range(n + 1):
         dp[i][0] = i
@@ -405,13 +438,13 @@ def _align(target: Sequence[str], said: Sequence[str]) -> tuple[int, list[tuple[
         ti = target[i - 1]
         row, prev = dp[i], dp[i - 1]
         for j in range(1, m + 1):
-            same = 0 if recitation._close(ti, said[j - 1]) else 1
+            same = 0 if close(ti, said[j - 1]) else 1
             row[j] = min(prev[j - 1] + same, prev[j] + 1, row[j - 1] + 1)
     ops: list[tuple[str, int, int]] = []
     i, j = n, m
     while i > 0 or j > 0:
         if i > 0 and j > 0:
-            same = 0 if recitation._close(target[i - 1], said[j - 1]) else 1
+            same = 0 if close(target[i - 1], said[j - 1]) else 1
             # A repeated word: the later copy is the one missed or added, so
             # "good night" for "good night, good night" stops at the end.
             tie = same == 0 and (dp[i][j] == dp[i - 1][j] + 1 or dp[i][j] == dp[i][j - 1] + 1)
@@ -429,7 +462,18 @@ def _align(target: Sequence[str], said: Sequence[str]) -> tuple[int, list[tuple[
     return dp[n][m], ops
 
 
+def reading_count(turn: Turn) -> int:
+    n = 1
+    for alts in turn.variants.values():
+        n *= 1 + len(alts)
+    return n
+
+
 def _readings(turn: Turn) -> Iterable[tuple[str, ...]]:
+    if reading_count(turn) > MAX_READINGS:
+        # Too many combinations to try: the base reading only.
+        yield tuple(turn.lines)
+        return
     keys = sorted(turn.variants)
     choices = [[turn.lines[i], *turn.variants[i]] for i in keys]
     for combo in product(*choices) if choices else [()]:
@@ -446,12 +490,24 @@ def compare(turn: Turn, attempt: str) -> dict:
     "heard_nothing": bool}, where each line holds the passage's words in order
     ("said", "missed", or "swapped" with what was heard instead) and any words
     the child added ("added"), placed where they were said. Every recorded
-    reading of a line is tried and the one the attempt fits best is shown.
-    Nothing else is returned: no count, no total, no percentage."""
-    said_raw = _tokens((attempt or "")[:MAX_ATTEMPT_CHARS])
+    reading of a line is tried (up to MAX_READINGS) and the one the attempt
+    fits best is shown. Only the first MAX_COMPARE_WORDS words of the turn and
+    of the attempt are lined up; `checked_all` is False when the turn was
+    longer. Nothing else is returned: no count, no total, no percentage."""
+    said_raw = _tokens((attempt or "")[:MAX_ATTEMPT_CHARS])[:MAX_COMPARE_WORDS]
     best = None
+    checked_all = True
     for reading in _readings(turn):
-        per_line = [_tokens(line) for line in reading]
+        per_line, budget = [], MAX_COMPARE_WORDS
+        for line in reading:
+            toks = _tokens(line)
+            if len(toks) > budget:
+                checked_all = False
+                if budget:
+                    per_line.append(toks[:budget])
+                break
+            per_line.append(toks)
+            budget -= len(toks)
         flat = [tok for line in per_line for tok in line]
         said = _join_split(said_raw, {k for _, k in flat})
         cost, ops = _align([k for _, k in flat], [k for _, k in said])
@@ -473,4 +529,4 @@ def compare(turn: Turn, attempt: str) -> dict:
             item["heard"] = said[s][0]
         line.append(item)
     out[-1].extend(pending)
-    return {"lines": out, "heard_nothing": not said_raw}
+    return {"lines": out, "heard_nothing": not said_raw, "checked_all": checked_all}

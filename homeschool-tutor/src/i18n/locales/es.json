@@ -2085,6 +2085,7 @@
     "setupFaith": "Es una oración o un pasaje de la Escritura (Bede no revisará las palabras ni lo registrará)",
     "setupAdd": "Añadir un pasaje",
     "setupRemove": "Quitar este pasaje",
-    "setupLimit": "Hasta seis pasajes."
+    "setupLimit": "Hasta seis pasajes.",
+    "checkedOpening": "Este pasaje es largo, así que Bede revisó la primera parte."
   }
 }

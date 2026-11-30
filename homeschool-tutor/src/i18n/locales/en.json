@@ -953,7 +953,7 @@
     "secondAnswer": "A second check said: {{answer}}",
     "teacherDescription": "Start from a quiz, a past exam or a topic. Bede drafts it for your class on the school’s own AI model.",
     "noLocalModel": "Teacher quizzes are drafted on the school’s own AI model, and none is set up here.",
-    "noPhotos": "Photos can't be read on this install yet. A typed topic or pasted quiz works.",
+    "noPhotos": "Photo reading is off on this installation. A typed topic or pasted quiz works.",
     "uploadTooLarge": "These files add up to more than 1 GB. Choose fewer pages.",
     "fileTooLarge": "One file is larger than 25 MB. Split it, or scan it at a lower resolution.",
     "sourceTrimmed": "This source is very long, so Bede drafted the quiz from its first pages.",

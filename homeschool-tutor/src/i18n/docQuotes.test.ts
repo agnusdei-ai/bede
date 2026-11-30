@@ -51,3 +51,14 @@ describe('UI labels quoted in the parent guide', () => {
     }
   })
 })
+
+describe('full-year course provenance', () => {
+  // The course controls name where Bede's full-year courses come from, and
+  // the parent guide states the same provenance (owner review of #954).
+  const PROVENANCE = 'written with AI assistance and checked in independent AI review passes'
+  it.each(['UpperCourseControls.tsx', 'Grade8CourseControls.tsx'])('%s and the guide agree', (file) => {
+    const source = readFileSync(join(__dirname, '../components', file), 'utf8')
+    expect(source).toContain(`Bede’s own course, ${PROVENANCE}.`)
+    expect(PARENT_SETUP.replace(/\s+/g, ' ')).toContain(PROVENANCE)
+  })
+})

@@ -26,7 +26,9 @@ duplicate authoring stream or expose adult keys while connecting student content
 ## Shared contract
 
 `GET /catalog/curriculum-availability` returns one ordered K–12 inventory,
-independent of authentication role or delivery type. Both setup clients use it.
+independent of authentication role or delivery type. Neither setup client
+displays it (owner direction 2026-11-29: a setup screen shows no status line
+about Bede's own curriculum); the route stays for operators and other callers.
 The response contains only source metadata, not learner records, private
 assessments, or lesson answers:
 
@@ -43,9 +45,7 @@ upper-school prompt guidance applies to all sessions, not a special demo course.
 K–8-only diagnostic instruments remain K–8-only; curriculum parity does not
 validate them for high-school learners.
 
-Clients refresh availability on focus and once per minute. Unknown schema
-versions, missing grades, failed requests, and malformed enable flags are not
-shown as successful activation. Metadata does not choose or advance a course:
+Metadata does not choose or advance a course:
 the existing adult-authoritative Grade 8 selection/save/reload contract remains
 unchanged.
 

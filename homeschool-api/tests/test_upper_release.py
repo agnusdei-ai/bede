@@ -235,8 +235,9 @@ async def test_subject_prompt_carries_the_selected_lesson(grade, week, monkeypat
     cfg = config(grade=grade, upper_curriculum={"week": week, "lesson_id": lesson_id})
     prompt = await _build_subject_prompt(cfg, Subject.mathematics)
     assert f'"id": "{lesson_id}"' in prompt
-    assert "sample practice directions" not in prompt
+    assert "When an adult-selected Bede full-year lesson is supplied below, teach from it." in prompt
     walk(json.loads(prompt[prompt.index("\n{", prompt.index("<reviewed_upper_school_lesson>")) + 1:
                           prompt.index("\n</reviewed_upper_school_lesson>")]))
     plain = await _build_subject_prompt(config(grade=grade, upper_curriculum=None), Subject.mathematics)
-    assert "<reviewed_upper_school_lesson>" not in plain and "sample practice directions" in plain
+    assert "<reviewed_upper_school_lesson>" not in plain and "sample practice directions" not in plain
+    assert "teach from it" not in plain and "INTERACTIVE GRADE" in plain

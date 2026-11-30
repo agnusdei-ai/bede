@@ -1,5 +1,6 @@
 import { useState, useRef, useCallback, useEffect } from 'react'
 import { logDebug } from './debugBus'
+import { currentVoiceRate, VOICE_SPEED_CHANGE_EVENT } from './useVoiceSpeed'
 
 /**
  * Bede's spoken voice, and the only voice anything in this app speaks with:
@@ -42,6 +43,25 @@ let sharedAudioEl: HTMLAudioElement | null = null
 function getSharedAudioElement(): HTMLAudioElement {
   if (!sharedAudioEl) sharedAudioEl = new Audio()
   return sharedAudioEl
+}
+
+/**
+ * Plays Bede's line at the child's chosen speed (useVoiceSpeed.ts: Slow 0.5,
+ * Normal 1, Faster 1.5) with the pitch kept, so Bede still sounds like Bede.
+ * It scales playback only: the voice's own base pace is set on the server
+ * and is not changed here.
+ *
+ * Call it AFTER setting `src`: loading a new source resets playbackRate to
+ * defaultPlaybackRate, so both are set, and pitch preservation is set every
+ * time rather than trusted to have stuck. `webkitPreservesPitch` is the
+ * older Safari name for the same switch.
+ */
+export function applyVoiceRate(audio: HTMLAudioElement, rate: number = currentVoiceRate()) {
+  const el = audio as HTMLAudioElement & { webkitPreservesPitch?: boolean }
+  el.preservesPitch = true
+  el.webkitPreservesPitch = true
+  el.defaultPlaybackRate = rate
+  el.playbackRate = rate
 }
 
 const SILENT_WAV_DATA_URI = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA='
@@ -245,6 +265,7 @@ export function useTextToSpeech(token: string | null = null, initialEnabled: boo
           resolve()
         }
         audio.src = url
+        applyVoiceRate(audio)
         audio.play()
           // Two STARTs without an ENDED between them means two clips are
           // overlapping on the shared element — that is what a doubled or
@@ -370,6 +391,14 @@ export function useTextToSpeech(token: string | null = null, initialEnabled: boo
     if (enabled) stop()
     setEnabled((v) => !v)
   }, [enabled, stop])
+
+  // A speed chosen while Bede is speaking applies to the line already
+  // playing, not only the next one.
+  useEffect(() => {
+    const onSpeedChange = () => { if (audioRef.current) applyVoiceRate(audioRef.current) }
+    window.addEventListener(VOICE_SPEED_CHANGE_EVENT, onSpeedChange)
+    return () => window.removeEventListener(VOICE_SPEED_CHANGE_EVENT, onSpeedChange)
+  }, [])
 
   // Cleans up on unmount too, not just when a caller explicitly calls
   // stop() — navigating away from a screen that's mid-speech (e.g. this

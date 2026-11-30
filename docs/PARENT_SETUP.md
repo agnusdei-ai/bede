@@ -1871,6 +1871,17 @@ computer has, and what to do:
   OpenAI key.
 - **Turned off:** speech was switched off on purpose for this installation.
 
+**How fast Bede talks is your child's own choice.** While Bede's voice is
+speaking, the lesson's **More** menu shows **How fast Bede talks** with three
+buttons: **Slow** (a turtle), **Normal** (a person) and **Faster** (a rabbit).
+Slow plays Bede's voice at half speed and Faster at one and a half times,
+with the pitch kept, so it is still Bede's voice, just slower or quicker.
+It changes nothing else: not what Bede says, not the lesson clock, and not
+the timing of practice rounds. The choice is kept on that tablet only (in
+the browser, never sent to Bede's server), so it is not a parent setting and
+does not follow your child to another device. The row is hidden when Bede's
+voice is muted or not set up, since there is nothing to speed up.
+
 ## 8. Handing off to your child: what to actually tell them
 
 Once a student is enrolled, that's genuinely all they need:

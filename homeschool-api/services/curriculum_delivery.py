@@ -3,6 +3,7 @@
 This describes existing adapters, not a second content engine or a promotion
 path. A selectable grade is not evidence of an authored full-year release.
 """
+from copy import deepcopy
 from hashlib import sha256
 from pathlib import Path
 
@@ -27,6 +28,28 @@ def catalog_year_for_grade(grade: str) -> int | None:
     if value in ("K", "1"):
         return 1
     return int(value) if int(value) <= 8 else None
+
+
+# What the tutor model is told about a Bede-original lesson's own source
+# record. The pinned release data keeps its full authoring provenance (its
+# digests must not move); the model is given a plain attribution instead, so
+# it cannot repeat release-status wording to a learner (owner direction
+# 2026-11-29). Third-party sources pass through unchanged.
+BEDE_ORIGINAL_SOURCE = {
+    "creator_editor_translator": "Bede",
+    "edition": "Bede original instructional text",
+    "attribution": "Bede-original explanation, tasks and invented contexts/data",
+}
+
+
+def model_facing_lesson(lesson: dict) -> dict:
+    """A copy of ``lesson`` whose Bede-original source records carry a plain
+    attribution rather than release-status provenance."""
+    out = deepcopy(lesson)
+    for source in out.get("sources") or ():
+        if isinstance(source, dict) and str(source.get("url", "")).startswith("bede-original:"):
+            source.update(BEDE_ORIGINAL_SOURCE)
+    return out
 
 
 def curriculum_availability() -> dict:

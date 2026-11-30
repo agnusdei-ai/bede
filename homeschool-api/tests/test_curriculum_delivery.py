@@ -94,16 +94,23 @@ def test_upper_school_guidance_is_not_a_demo_only_curriculum(grade):
     note = upper_school_guidance(config)
     assert f"INTERACTIVE GRADE {grade} —" in note
     assert " DEMO" not in note
-    assert "not a complete" in note
+    assert "not a complete" not in note
+    assert "sample practice directions" not in note
     assert "Do not report K-8 diagnostic" in note
 
 
-def test_both_client_displays_use_the_same_contract():
-    demo = ROOT / "demo/src/CurriculumAvailability.tsx"
-    enrolled = ROOT / "homeschool-tutor/src/components/CurriculumAvailability.tsx"
-    assert demo.read_bytes() == enrolled.read_bytes()
-    for path in (ROOT / "demo/src/api.ts", ROOT / "homeschool-tutor/src/services/api.ts"):
-        assert "/catalog/curriculum-availability" in path.read_text()
+def test_neither_setup_screen_shows_a_curriculum_status_line():
+    # Owner direction 2026-11-29: a complete product shows no status line about
+    # its own curriculum. The backend route stays for other callers.
+    for path in (ROOT / "demo/src/CurriculumAvailability.tsx",
+                 ROOT / "homeschool-tutor/src/components/CurriculumAvailability.tsx"):
+        assert not path.exists()
+    for path in (ROOT / "demo/src/api.ts", ROOT / "homeschool-tutor/src/services/api.ts",
+                 ROOT / "demo/src/DemoParentSetup.tsx",
+                 ROOT / "homeschool-tutor/src/pages/ParentSetup.tsx"):
+        text = path.read_text()
+        assert "/catalog/curriculum-availability" not in text
+        assert "CurriculumAvailability" not in text
 
 
 @pytest.mark.parametrize("week", [1, 18, 36])

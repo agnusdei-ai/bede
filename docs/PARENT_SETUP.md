@@ -361,6 +361,21 @@ said there is ever saved: no transcript, no student record. Leave
    at all. You can still remove it, but no preset will ever leave it out
    for you.
 
+### Bede's full-year courses (grade 8, and grades 9-12)
+
+For a student in grade 8, or in grades 9 through 12, the student's card has a
+**Grade 8 curriculum** (or **Grade N curriculum**) box. Tick **Use the
+adult-selected Bede year**, then choose the week, and if you like one specific
+lesson. Bede teaches that week's lesson in each subject you have turned on for
+the student. A grade 8 student also chooses a math pathway (foundations or
+Algebra I).
+
+These are Bede's own courses, written with AI assistance and checked in
+independent AI review passes. The box says so in one line whenever it is shown.
+Bede does not describe a course as accredited, credit-bearing, or reviewed or
+approved by a person, and finishing a week does not by itself mean the student
+has mastered it or moves them on automatically: you choose the week.
+
 ### What Bede calls each child (preferred name)
 
 Each child card has an optional **Preferred name** under the child's name. Leave it empty and Bede uses the name above. Fill it in only if you want Bede to use a different spelling or a nickname. Bede then uses that name in greetings, lessons, feedback and the notes it writes for you, and your screens show it too.

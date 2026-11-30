@@ -53,11 +53,12 @@ export default function UpperCourseControls({ grade, value, subjects, onChange, 
     if (value && lesson && !subjects.includes(lesson.subject)) onChange({ ...value, lesson_id: null })
   }, [release, value, subjects, onChange])
   if (!upper) return null
+  if (release && !release.runtime_enabled && !value) return null
   return <fieldset className="space-y-3 rounded-xl border border-sage-200 p-4 text-sm">
     <legend className="px-1 font-semibold">{es ? `Currículo de ${g}.º grado` : `Grade ${g} curriculum`}</legend>
+    <p data-testid="course-provenance">{es ? 'Curso propio de Bede, escrito con ayuda de IA y verificado en revisiones independientes con IA.' : 'Bede’s own course, written with AI assistance and checked in independent AI review passes.'}</p>
     {error ? <p role="alert">{es ? 'No se pudo cargar el currículo. Tu selección se conserva.' : 'Could not load the curriculum. Your selection is preserved.'}</p>
-      : !release ? <p role="status">{es ? 'Cargando…' : 'Loading…'}</p>
-      : !release.runtime_enabled ? <p>{es ? 'Este año completo aún no está activo.' : 'This complete year is not active yet.'}</p> : null}
+      : !release ? <p role="status">{es ? 'Cargando…' : 'Loading…'}</p> : null}
     <label className="flex items-start gap-2">
       <input type="checkbox" checked={!!value} disabled={!release?.runtime_enabled && !value}
         onChange={e => onChange(e.target.checked ? { release_id: 'bede-upper-2026-reviewed', week, lesson_id: null } : null)} />
@@ -85,7 +86,6 @@ export default function UpperCourseControls({ grade, value, subjects, onChange, 
         </select>
       </label>
       <p>{es ? 'Elige primero la materia de la lección. La semana no indica dominio ni avance automático.' : 'Enable the lesson’s subject first. The week does not imply mastery or automatic advancement.'}</p>
-      <p>{es ? 'Revisado por pasos separados de IA; no es una aceptación humana ni evidencia de eficacia.' : 'Reviewed by separate AI passes; not human acceptance or evidence of effectiveness.'}</p>
       <p>{es ? 'Desactivar este año también quita sus materias de español, informática y movimiento del plan.' : 'Turning off this year also removes its Spanish, computing and movement subjects from the plan.'}</p>
     </div>}
   </fieldset>

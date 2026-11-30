@@ -956,7 +956,7 @@
     "secondAnswer": "Una segunda revisión dijo: {{answer}}",
     "teacherDescription": "Parta de un examen, una prueba anterior o un tema. Bede lo prepara para su clase con el modelo de IA propio de la escuela.",
     "noLocalModel": "Los exámenes de docentes se preparan con el modelo de IA propio de la escuela, y aquí no hay ninguno configurado.",
-    "noPhotos": "Esta instalación todavía no puede leer fotos. Funciona con un tema escrito o un examen pegado.",
+    "noPhotos": "La lectura de fotos está desactivada en esta instalación. Funciona con un tema escrito o un examen pegado.",
     "uploadTooLarge": "Estos archivos suman más de 1 GB. Elija menos páginas.",
     "fileTooLarge": "Un archivo pesa más de 25 MB. Divídalo o escanéelo con menor resolución.",
     "sourceTrimmed": "Este material es muy largo, así que Bede preparó la prueba con sus primeras páginas.",

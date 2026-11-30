@@ -3823,7 +3823,7 @@ async def _build_subject_prompt(
     unit_note = f"\nCurrent unit of study: {unit_raw}" if unit_raw else ""
     if config.grade.strip() in DEMO_UPPER_GRADES:
         # The adult-selected reviewed Grades 9-12 lesson is the only curriculum
-        # source on this path; without it the guidance stays sample practice.
+        # source on this path; without it Bede teaches from the grade focus.
         upper_lesson = ""
         if config.upper_curriculum:
             from services.upper_curriculum_service import context as upper_context

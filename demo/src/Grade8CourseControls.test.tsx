@@ -40,11 +40,20 @@ describe('adult-selected Grade8 course', () => {
     expect(screen.queryByRole('checkbox')).toBeNull()
     expect(load).not.toHaveBeenCalled()
   })
-  it('never lets publication switch on an operator-disabled release', async () => {
+  it('shows nothing for an operator-disabled release when no year is chosen', async () => {
     const load = vi.fn().mockResolvedValue({ runtime_enabled: false, lessons })
     render(<Harness load={load} />)
-    await screen.findByText(/This complete Grade 8 year is not active yet/)
-    expect((screen.getByRole('checkbox') as HTMLInputElement).disabled).toBe(true)
+    await waitFor(() => expect(screen.queryByText('Loading…')).toBeNull())
+    expect(screen.queryByRole('checkbox')).toBeNull()
+    expect(screen.queryByText(/not active/)).toBeNull()
+    expect(choice()).toBeNull()
+  })
+  it('keeps an already chosen year switchable off, with no status sentence', async () => {
+    const load = vi.fn().mockResolvedValue({ runtime_enabled: false, lessons })
+    render(<Harness load={load} initial={{ week: 2, pathway: 'foundations' }} />)
+    await waitFor(() => expect(screen.queryByText('Loading…')).toBeNull())
+    expect(screen.queryByText(/not active/)).toBeNull()
+    fireEvent.click(screen.getByRole('checkbox'))
     expect(choice()).toBeNull()
   })
   it('selects weeks and pathways explicitly, clearing stale lesson IDs', async () => {
@@ -76,5 +85,17 @@ describe('adult-selected Grade8 course', () => {
     view.rerender(<Harness load={load} initial={initial} subjects={['mathematics']} />)
     await waitFor(() => expect(choice().lesson_id).toBeNull())
     expect(choice().week).toBe(1)
+  })
+  it('names where the course comes from whenever the controls render', async () => {
+    const load = vi.fn().mockResolvedValue({ runtime_enabled: true, lessons })
+    render(<Harness load={load} />)
+    await waitFor(() => expect((screen.getByRole('checkbox') as HTMLInputElement).disabled).toBe(false))
+    expect(screen.getByTestId('course-provenance').textContent).toBe(
+      'Bede’s own course, written with AI assistance and checked in independent AI review passes.')
+    cleanup()
+    const off = vi.fn().mockResolvedValue({ runtime_enabled: false, lessons })
+    render(<Harness load={off} initial={{ week: 2, pathway: 'foundations' }} />)
+    await waitFor(() => expect(screen.queryByText('Loading…')).toBeNull())
+    expect(screen.getByTestId('course-provenance')).toBeTruthy()
   })
 })

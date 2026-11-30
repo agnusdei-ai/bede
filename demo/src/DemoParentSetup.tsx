@@ -3,8 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { X, Loader2, Check } from 'lucide-react'
 import Grade8CourseControls, { type Grade8Selection } from './Grade8CourseControls'
 import UpperCourseControls, { UPPER_GRADES, type UpperSelection } from './UpperCourseControls'
-import CurriculumAvailability from './CurriculumAvailability'
-import { getGrade8Release, getUpperRelease, getCurriculumAvailability } from './api'
+import { getGrade8Release, getUpperRelease } from './api'
 import DemoEssayApproval from './DemoEssayApproval'
 import FaithTraditionSelect from './FaithTraditionSelect'
 
@@ -231,7 +230,6 @@ export default function DemoParentSetup({
           </div>
 
           {/* Subjects */}
-          <CurriculumAvailability grade={grade} load={getCurriculumAvailability} />
           <Grade8CourseControls grade={grade} value={grade8Course} subjects={subjects}
             onChange={next => {
               setCourse(next)

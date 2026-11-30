@@ -99,3 +99,71 @@ describe("the demo's voice hook speaks a long line a piece at a time", () => {
     expect(plays.length).toBe(1)
   })
 })
+
+describe('a reply spoken while it streams, in the demo as in the app', () => {
+  const STREAMED = 'Good morning, visitor! Let us look at the painting together today, slowly and carefully. '
+    + '*leans in* What do you notice first? ' + Array.from({ length: 50 }, (_, i) => `w${i}`).join(' ') + ' done.'
+
+  it.each([1, 4, 9, 33])('both copies cut a streamed reply into the same pieces (chunks of %i)', (size) => {
+    const run = (make: () => { push(t: string): string[]; end(): string[] }) => {
+      const c = make()
+      const out: string[][] = []
+      for (let i = 0; i < STREAMED.length; i += size) out.push(c.push(STREAMED.slice(i, i + size)))
+      out.push(c.end())
+      return out
+    }
+    expect(run(demo.createSpeechChunker)).toEqual(run(app.createSpeechChunker))
+    expect(demo.STREAM_FIRST_MIN_WORDS).toBe(app.STREAM_FIRST_MIN_WORDS)
+    expect(demo.STREAM_FIRST_MAX_WORDS).toBe(app.STREAM_FIRST_MAX_WORDS)
+    expect(demo.STREAM_PIECE_MAX_WORDS).toBe(app.STREAM_PIECE_MAX_WORDS)
+  })
+
+  it('asks for the first clause before the reply ends, prefetches the next, and stop() drops the rest', async () => {
+    const { result } = renderHook(() => useTextToSpeech('sample-token'))
+    const stream = result.current.openSpeechStream()
+    act(() => { stream.push('Good morning, visitor! Let us look at the painting together today, ') })
+    await waitFor(() => expect(requests.length).toBe(1))
+    expect(requests[0].text).toBe('Good morning, visitor! Let us look at the painting together today,')
+    act(() => { stream.push('slowly and carefully. What do you notice first? ') })
+    await act(async () => { requests[0].resolve() })
+    await waitFor(() => expect(plays.length).toBe(1))
+    await waitFor(() => expect(requests.length).toBe(2))
+    expect(requests[1].text).toBe('slowly and carefully.')
+    act(() => { result.current.stop() })
+    expect(requests[1].signal.aborted).toBe(true)
+    act(() => { stream.push('Never spoken. ') })
+    act(() => { stream.end() })
+    await new Promise((r) => setTimeout(r, 30))
+    expect(requests.length).toBe(2)
+    expect(plays.length).toBe(1)
+    expect(result.current.isSpeaking).toBe(false)
+  })
+
+  it('plays every streamed piece, then stops "speaking" once the stream has ended', async () => {
+    const { result } = renderHook(() => useTextToSpeech('sample-token'))
+    const stream = result.current.openSpeechStream()
+    act(() => { stream.push('One two three four five six seven, eight nine. ') })
+    act(() => { stream.end() })
+    for (let i = 0; i < 2; i++) {
+      await waitFor(() => expect(requests.length).toBe(i + 1))
+      await act(async () => { requests[i].resolve() })
+      await waitFor(() => expect(plays.length).toBe(i + 1))
+      act(() => { plays[i].onended?.(new Event('ended')) })
+    }
+    expect(requests.map((r) => r.text)).toEqual(['One two three four five six seven,', 'eight nine.'])
+    await waitFor(() => expect(result.current.isSpeaking).toBe(false))
+  })
+
+  it("a new turn's stream ends the last turn's, which can no longer play", async () => {
+    const { result } = renderHook(() => useTextToSpeech('sample-token'))
+    const first = result.current.openSpeechStream()
+    act(() => { first.push('This is the first turn of the lesson today, ') })
+    await waitFor(() => expect(requests.length).toBe(1))
+    const second = result.current.openSpeechStream()
+    expect(requests[0].signal.aborted).toBe(true)
+    act(() => { first.push('a late piece. ') })
+    act(() => { second.push('This is the second turn of the lesson now, ') })
+    await waitFor(() => expect(requests.length).toBe(2))
+    expect(requests[1].text).toBe('This is the second turn of the lesson now,')
+  })
+})

@@ -226,6 +226,7 @@ services:
       - RATE_LIMIT_VOICE_PER_MINUTE=${RATE_LIMIT_VOICE_PER_MINUTE:-20}
       - RATE_LIMIT_VOICE_STREAM_SESSION_PER_MINUTE=${RATE_LIMIT_VOICE_STREAM_SESSION_PER_MINUTE:-120}
       - RATE_LIMIT_ACCOUNT_RECOVERY_PER_MINUTE=${RATE_LIMIT_ACCOUNT_RECOVERY_PER_MINUTE:-10}
+      - RATE_LIMIT_SPEAK_PER_MINUTE=${RATE_LIMIT_SPEAK_PER_MINUTE:-240}
       # Database connection pool (core/database.py). Defaults are the values
       # the engine always used; docs/CAPACITY.md says how to measure before
       # raising them.

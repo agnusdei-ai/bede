@@ -124,10 +124,20 @@ def test_upper_ids_use_their_own_namespaces():
         assert skill_id.split(".")[0] not in {"hsg", "alg2", "pc", "hsp"}, skill_id
 
 
-def test_the_upper_grades_agree_with_the_schema():
-    """Two copies of one fact: skill_map stays stdlib-only, so it cannot
-    import models.schemas."""
-    assert UPPER_SCHOOL_GRADES == tuple(DEMO_UPPER_GRADES)
+def test_the_upper_grades_have_one_source():
+    """skill_map, models.schemas, the reading/science/nature-study engines
+    and the upper curriculum all read core/grades.py rather than keeping
+    their own copy of the 9-12 tuple."""
+    import core.grades as grades
+    from services import upper_curriculum_service
+    from services.diagnostic import literacy, nature_study, science
+
+    assert UPPER_SCHOOL_GRADES is grades.UPPER_SCHOOL_GRADES
+    assert DEMO_UPPER_GRADES is grades.UPPER_SCHOOL_GRADES
+    assert upper_curriculum_service.GRADES is grades.UPPER_SCHOOL_GRADES
+    for engine in (literacy, science, nature_study):
+        assert engine.is_upper_school_grade is grades.is_upper_school_grade, engine.__name__
+    assert grades.is_upper_school_grade(" 10 ") and not grades.is_upper_school_grade("8")
 
 
 @pytest.mark.parametrize("grade,stage,band", [

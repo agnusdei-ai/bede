@@ -35,6 +35,20 @@ def _track_background_task(task: asyncio.Task) -> None:
     task.add_done_callback(_background_tasks.discard)
 
 
+def run_in_background(coro) -> asyncio.Task:
+    """
+    Schedule a fire-and-forget coroutine (a safeguarding alert, say) and
+    keep a strong reference to it until it finishes. Use this instead of a
+    bare ``asyncio.create_task`` from a request handler: a bare task can be
+    garbage-collected mid-flight, and test fixtures drain only the tasks in
+    ``_background_tasks``. ``tests/test_background_tasks_tracked.py`` fails
+    if a router calls ``asyncio.create_task`` directly.
+    """
+    task = asyncio.create_task(coro)
+    _track_background_task(task)
+    return task
+
+
 def _now_iso() -> str:
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
 
@@ -389,7 +403,7 @@ def log_event_nowait(*args, **kwargs) -> None:
     response being sent and this task finishing, for removing a full DB
     round-trip from that response's critical path.
     """
-    _track_background_task(asyncio.create_task(log_event(*args, **kwargs)))
+    run_in_background(log_event(*args, **kwargs))
 
 
 # ── Read ─────────────────────────────────────────────────────────────────────

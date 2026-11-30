@@ -167,3 +167,61 @@ async def test_demo_chat_refuses_over_quota_turn_without_calling_the_model(monke
         assert any("demo_message_quota" in str(kw.get("detail", "")) for kw in rate_limited)
     finally:
         demo_code_session._MAX_MESSAGES_PER_CODE = 400
+
+
+async def test_concurrent_claims_at_the_cap_spend_exactly_one_message(monkeypatch):
+    """The quota check and the increment are one atomic statement, so
+    several turns racing for the last free message cannot all pass a
+    separate check before any of them counts (the old check-then-act)."""
+    import asyncio
+
+    racers = 8
+    demo_code_session._MAX_MESSAGES_PER_CODE = 3
+    try:
+        code = await demo_code_session.generate_code()
+        assert await demo_code_session.claim_message(code) is True
+        assert await demo_code_session.claim_message(code) is True
+
+        # Force the worst interleaving for any implementation that reads
+        # the count first: every racer finishes its read before any of
+        # them writes. An atomic claim never reads, so this hook is inert.
+        real_fetch = demo_code_session._fetch_live
+        arrived = 0
+        all_read = asyncio.Event()
+
+        async def fetch_then_wait(db, c):
+            nonlocal arrived
+            row = await real_fetch(db, c)
+            arrived += 1
+            if arrived >= racers:
+                all_read.set()
+            try:
+                await asyncio.wait_for(all_read.wait(), timeout=2)
+            except asyncio.TimeoutError:
+                pass
+            return row
+
+        monkeypatch.setattr(demo_code_session, "_fetch_live", fetch_then_wait)
+        results = await asyncio.gather(*(demo_code_session.claim_message(code) for _ in range(racers)))
+        monkeypatch.setattr(demo_code_session, "_fetch_live", real_fetch)
+        assert sorted(results) == [False] * 7 + [True]
+        assert await demo_code_session.has_message_quota(code) is False
+        assert await demo_code_session.claim_message(code) is False
+    finally:
+        demo_code_session._MAX_MESSAGES_PER_CODE = 400
+
+
+async def test_claim_message_refuses_an_unknown_code():
+    assert await demo_code_session.claim_message("000000") is False
+
+
+async def test_the_demo_routes_claim_atomically_rather_than_check_then_record():
+    """Invocation guard: both enforcement points must call claim_message,
+    never the separate has_message_quota/record_message pair."""
+    from pathlib import Path
+    root = Path(__file__).resolve().parent.parent / "routers"
+    for name in ("tutor.py", "sandbox.py"):
+        source = (root / name).read_text(encoding="utf-8")
+        assert "demo_code_claim_message(" in source, name
+        assert "has_message_quota" not in source, name
+        assert "demo_code_record_message" not in source, name

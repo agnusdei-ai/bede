@@ -46,7 +46,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core import consent, student_keys
-from core.audit import AuditEvent, audit_from_request, log_event
+from core.audit import AuditEvent, audit_from_request, log_event, run_in_background
 from core.config import settings
 from core.database import EssayDraft, get_db
 from core.deps import require_family_data_write, require_learner_access, require_parent, require_real_user
@@ -737,7 +737,7 @@ async def _coach_locked(db, student_name, auth, draft_id, record, config, band, 
     if ai_service.check_safeguarding(words):
         await log_event(AuditEvent.SAFEGUARDING, role=auth.get("role"), student_name=student_name,
                         success=True, detail="trigger:essay_studio", **audit_from_request(request))
-        asyncio.create_task(safeguarding_alerts.deliver(
+        run_in_background(safeguarding_alerts.deliver(
             role=auth.get("role"), student_name=student_name, display_name=config.display_name,
             trigger_excerpt="(in an essay draft)", dedupe_source=words, audit=audit_from_request(request),
         ))
@@ -958,7 +958,7 @@ async def _make_proposal(db: AsyncSession, student_name: str, auth: dict, record
         audit = audit_from_request(request) if request is not None else {}
         await log_event(AuditEvent.SAFEGUARDING, role=auth.get("role"), student_name=student_name,
                         success=True, detail="trigger:essay_studio_proposal", **audit)
-        asyncio.create_task(safeguarding_alerts.deliver(
+        run_in_background(safeguarding_alerts.deliver(
             role=auth.get("role"), student_name=student_name, display_name=config.display_name,
             trigger_excerpt="(in an essay draft)", dedupe_source=words, audit=audit,
         ))

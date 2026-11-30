@@ -53,7 +53,7 @@ import hmac
 import logging
 import secrets
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -61,6 +61,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core import consent, student_keys
+from core import lesson_id as lesson_signing
 from core.config import settings
 from core.database import StudentConfig, get_db
 from core.demo_code_session import get_personalization
@@ -125,12 +126,11 @@ _AREA_ITEMS = {"phonics": phonics.DOMAINS, "math": practical_math.TOPICS, "handw
 def _mac(student_name: str, body: str, area: str = "phonics") -> str:
     # Each area signs with its own prefix, so an id minted for one area is a
     # forgery to the other.
-    msg = f"k2-practice-{area}|{student_name}|{body}".encode()
-    return hmac.new(settings.secret_key.encode(), msg, hashlib.sha256).hexdigest()[:20]
+    return lesson_signing.lesson_mac(f"k2-practice-{area}", student_name, body)
 
 
 def _today() -> datetime:
-    return datetime.now(timezone.utc)
+    return lesson_signing.utc_now()
 
 
 def mint_lesson_id(student_name: str, level: str, domain: str, seed: int, audio: bool = True,
@@ -150,8 +150,7 @@ def read_lesson_id(student_name: str, lesson_id: str, area: str = "phonics") -> 
         body = f"{level}-{domain_index}-{seed}-{day}-{audio}"
         if not hmac.compare_digest(mac, _mac(student_name, body, area)):
             raise ValueError
-        valid_days = {f"{_today() - timedelta(days=n):%Y%m%d}" for n in (0, 1)}
-        if day not in valid_days or level not in phonics.LEVELS or audio not in ("0", "1"):
+        if day not in lesson_signing.valid_days(_today()) or level not in phonics.LEVELS or audio not in ("0", "1"):
             raise ValueError
         return level, _AREA_ITEMS[area][int(domain_index)], int(seed), audio == "1"
     except (ValueError, IndexError):

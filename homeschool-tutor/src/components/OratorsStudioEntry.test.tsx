@@ -3,7 +3,7 @@
  * it opens it; where it is not, it says why in one sentence. And the parent's
  * Progress list shows which passages were rehearsed, and nothing more.
  */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import i18n from '../i18n'
@@ -57,6 +57,33 @@ describe('OratorsStudioEntry', () => {
     render(<OratorsStudioEntry token="t" studentName="Ada" onOpen={() => {}} />)
     fireEvent.click(screen.getByRole('button', { name: en.oratorsStudio.title }))
     expect((await screen.findByTestId('orator-entry-closed')).textContent).toBe(en.oratorsStudio.entryUnavailable)
+  })
+
+  // The lesson bar keeps two copies and hides one by its width. jsdom has no
+  // layout and no ResizeObserver, so this drives a stand-in observer and the
+  // box the root reports; the real narrow-to-wide change was checked in
+  // Chromium (see the pull request).
+  it.each(['bar', 'menu'] as const)('a %s copy closes its panel when it stops being rendered', async (variant) => {
+    status = { available: true, reason: null }
+    const observers: Array<() => void> = []
+    vi.stubGlobal('ResizeObserver', class {
+      cb: () => void
+      constructor(cb: () => void) { this.cb = cb; observers.push(() => this.cb()) }
+      observe() {}
+      disconnect() {}
+    })
+    render(<OratorsStudioEntry variant={variant} token="t" studentName="Ada" onOpen={() => {}} />)
+    const testId = variant === 'menu' ? 'orator-entry-menu' : 'orator-entry'
+    const root = screen.getByTestId(testId)
+    fireEvent.click(within(root).getAllByRole('button')[0])
+    await screen.findByRole('button', { name: en.oratorsStudio.open })
+    const rects = vi.spyOn(root, 'getClientRects')
+    rects.mockReturnValue([{}] as unknown as DOMRectList)
+    act(() => observers.forEach((f) => f()))
+    expect(screen.queryByTestId(`${testId}-panel`)).not.toBeNull()
+    rects.mockReturnValue([] as unknown as DOMRectList)
+    act(() => observers.forEach((f) => f()))
+    expect(screen.queryByTestId(`${testId}-panel`)).toBeNull()
   })
 })
 

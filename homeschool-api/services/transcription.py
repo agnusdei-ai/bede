@@ -23,8 +23,13 @@ The public demo is the deployment this second backend was added for, and the
 reasoning is specific to its shape rather than general: it already sends the
 whole conversation to OpenAI's chat models and already uses OpenAI for TTS,
 so transcribing locally there was paying 480MB for a privacy property that
-deployment does not claim. A family's own instance does claim it, so nothing
-changes there unless they deliberately set the option.
+deployment does not claim. A family's own instance does claim it, and since
+the owner ruling of 2026-11-30 (docs/DECISIONS.md entry 46) a product install
+cannot choose "openai" at all: only the public demo (BEDE_DEPLOYMENT=
+public_demo, render.yaml) may, core/config.py refuses it anywhere else at
+boot, and `uses_local_model()` below answers True on every other deployment,
+so no audio reaches a cloud transcription service there whatever the
+settings say.
 
 Everything below describes the local backend.
 
@@ -168,6 +173,12 @@ def uses_local_model() -> bool:
     """Whether speech-to-text runs in this process. Callers use this to
     decide whether loading/warming a local model is worth doing at all —
     see main.py's _warm_voice_models."""
+    # On a product install, or wherever the local model is forced, the
+    # answer is always "local" (owner ruling 2026-11-30): the boot validator
+    # refuses TRANSCRIPTION_PROVIDER=openai there, and this keeps a child's
+    # audio on this machine even if the setting were changed at runtime.
+    if not settings.cloud_audio_permitted:
+        return True
     return settings.transcription_provider == "local"
 
 
@@ -298,13 +309,18 @@ async def aclose_http_client() -> None:
 
 
 async def _transcribe_openai(audio_bytes: bytes, language: str) -> dict:
-    from core.coppa_provider_policy import require_external_feature
-    require_external_feature("transcription")
     """Returns the same {text, language} shape the local backend does, with
     an added "error" key on failure — callers (routers/voice.py's
     /transcribe, services/streaming_transcription.py's worker) already treat
     an empty text as "nothing was heard" and must not need to know which
     backend produced it."""
+    from core.coppa_provider_policy import require_external_feature
+    require_external_feature("transcription")
+    if not settings.cloud_audio_permitted:
+        # The last gate before audio leaves this machine; transcribe_audio()
+        # never routes here on a local-only install, so reaching it is a bug.
+        logger.error("Refused to send audio to a cloud transcription service on a local-only install")
+        return {"text": "", "error": "Transcription unavailable", "language": language}
     if not settings.openai_api_key:
         # core/config.py's reject_unusable_transcription_provider makes this
         # unreachable through normal startup; kept so a directly-constructed

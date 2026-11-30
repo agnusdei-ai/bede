@@ -123,6 +123,20 @@ merely because a TTS key is present would silently reroute the tutor to OpenAI o
 any voice-enabled deployment. So `openai`/`mistral` are fully supported but must
 be enabled explicitly, e.g. `BEDE_ADAPTER_ORDER=local,openai,anthropic`.
 
+### Which text model serves tutoring says nothing about voice or transcription
+
+A product install is local-only for Bede's voice and for transcription (owner
+ruling 2026-11-30, `docs/DECISIONS.md` entry 46): whichever adapter is primary,
+whether set by `BEDE_ADAPTER_ORDER`, pinned by `BEDE_FORCE_ADAPTER`, or picked
+in the app (`core/provider_state.py`), no line Bede speaks goes to OpenAI TTS
+and no child's audio goes to OpenAI's transcription API. On an installed Bede
+`OPENAI_API_KEY` serves only the OpenAI chat adapter. Only the public demo
+(`BEDE_DEPLOYMENT=public_demo`, set in `render.yaml` alone), which runs until
+its beta ends on December 31, 2026 (`docs/marketing/PUBLIC_DEMO_CLOSURE.md`),
+also uses the key for OpenAI TTS and transcription; forcing the local model
+(`BEDE_FORCE_ADAPTER=local` or `BEDE_OFFLINE_INSTALLATION`) refuses a cloud
+voice even there. See `docs/VOICE_SETUP.md`.
+
 ## Phase 6: failover / provider continuity
 
 `router.resolve_with_failover()` returns a `FailoverClient` presenting the same
@@ -322,7 +336,8 @@ deployment).
 1. Create an account and API key at [platform.openai.com](https://platform.openai.com/api-keys),
    and add a billing method (pay-as-you-go).
 2. Set `OPENAI_API_KEY=sk-...` in `.env` (or Render's dashboard for the demo).
-   This is the **same key** already used for OpenAI TTS — no second key needed.
+   On the public demo this is the **same key** used for OpenAI TTS; on an
+   installed Bede it serves tutoring only and never voices Bede.
 3. Optionally set `OPENAI_MODEL` (default `gpt-4.1-mini`) to a different chat model.
 4. Add `openai` to `BEDE_ADAPTER_ORDER`, e.g. `BEDE_ADAPTER_ORDER=openai,mistral`.
 5. No package install needed — the `openai` Python SDK (`>=1.40.0`) is already in

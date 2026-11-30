@@ -12,6 +12,12 @@ import DebugOverlay from '../components/DebugOverlay'
 import LessonFocusClock from '../components/LessonFocusClock'
 import EssayStudioEntry from '../components/EssayStudioEntry'
 import OratorsStudioEntry from '../components/OratorsStudioEntry'
+import MoreMenu, { MORE_ITEM_CLASS } from '../components/MoreMenu'
+import {
+  ACTIONS_CLASS, BRAND_CLASS, ESSAY_SLOT_CLASS, HEADER_CLASS, HEADER_ROW_CLASS, LESSON_CLASS,
+  MORE_SLOT_CLASS, NAME_CLASS, ORATOR_MENU_SLOT_CLASS, ORATOR_SLOT_CLASS, STATUS_CLASS,
+  SUBJECT_BUTTON_CLASS, SUBJECT_ICON_CLASS, SUBJECT_LABEL_CLASS, SUBJECT_PILL_CLASS,
+} from '../utils/lessonHeaderLayout'
 import { useChatTheme } from '../hooks/useChatTheme'
 import { useMeetBede } from '../hooks/useMeetBede'
 import { emailSessionSummary, fetchSessionSummary, fetchStudentConfig, isFeedbackEnabled } from '../services/api'
@@ -397,128 +403,164 @@ export default function TutorSession() {
     // actually on screen and the header never leaves it.
     <div className={`h-dvh flex flex-col ${theme.bgClass} overflow-hidden`}>
       {showDebug && <DebugOverlay onClose={() => setShowDebug(false)} />}
-      {/* ── Minimal header ── */}
-      <header className="pt-safe bg-parchment-50 border-b border-sage-200 shrink-0 min-h-14 flex items-center px-4 py-2 gap-2">
-        <img src="/bede-icon.webp" alt="Bede" className="w-6 h-6 rounded-full object-cover shrink-0" />
-
-        <span className="text-navy-700 font-semibold text-sm truncate max-w-[100px]">
-          {sessionConfig.student_name}
-        </span>
-
-        {/* Subject selector — tap to open drawer */}
-        <button
-          onClick={() => setDrawerOpen(true)}
-          className="flex flex-col items-start shrink-0"
-        >
-          <span className="text-[10px] font-semibold text-sage-600 uppercase tracking-wide leading-none mb-1">
-            {t('tutorSession.learningSubject')}
-          </span>
-          <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-sage-100 text-sage-800 text-sm font-medium border border-sage-300 hover:bg-sage-200 transition-colors">
-            {subjectInfo && <subjectInfo.Icon size={16} />}
-            <span className="max-w-[140px] truncate">{currentSubject ? subjectLabel(t, currentSubject) : subjectInfo?.label}</span>
-            <ChevronDown size={14} />
-          </span>
-        </button>
-
-        {/* Essay Studio, on every subject (owner direction 2026-11-29). It
-            opens over the lesson; where the studio is not open to this child
-            yet, its panel says why. */}
-        {token && (
-          <EssayStudioEntry
-            token={token} studentName={sessionConfig.student_name}
-            subject={currentSubject} plan={sessionConfig.subjects}
-            timeRemainingSeconds={isPaused || showConcludedMessage ? null : taskBudgetSecs}
-            disabled={isPaused || showConcludedMessage || isStreaming}
-            onOpen={setEssayDraftId}
-          />
-        )}
-
-        {/* Orator's Studio, on every subject, beside Essay Studio. Its panel
-            says why when the studio is not open to this child. */}
-        {token && (
-          <OratorsStudioEntry
-            token={token} studentName={sessionConfig.student_name}
-            disabled={isPaused || showConcludedMessage || isStreaming}
-            onOpen={() => setOratorsStudioOpen(true)}
-          />
-        )}
-
-        <div className="flex-1" />
-
-        {/* Quiet focus-time indicator; the separate safety clocks below still
-            enforce wall-clock caps and mandatory break duration. */}
-        <LessonFocusClock paused={isPaused} instructor={role === 'parent' || role === 'educator'} capMinutes={sessionCapMin} />
-
-        {/* Timer — only visible in warning zone or on break */}
-        {(isWarning || isOnBreak) && (
-          <div className={`text-xs font-mono font-semibold tabular-nums ${
-            isOnBreak ? 'text-amber-600' : 'text-red-500'
-          }`}>
-            {fmtTime(isOnBreak ? breakRemainingSecs : remainingSecs)}
+      {/* ── Lesson top bar ──
+          Rebuilt after the demo's (#941): the subject, the two studios and a
+          labelled More menu stay in the bar; the background theme, Meet Bede
+          again, feedback, ending the session, logging out and the debug panel
+          are rows in More, each with its name written out. The layout is
+          decided by the bar's own width in rem, so 200% text on a phone gets
+          the narrow layout rather than a row running off the screen (the
+          Essay Studio button used to start at x=372 on a 375 px phone). See
+          utils/lessonHeaderLayout.ts for the layouts and the right padding
+          that keeps clear of the floating text-size button. */}
+      <header className={HEADER_CLASS} data-testid="lesson-header">
+        <div className={HEADER_ROW_CLASS}>
+          <div className={BRAND_CLASS}>
+            <img src="/bede-icon.webp" alt="Bede" className="w-6 h-6 rounded-full object-cover shrink-0" />
+            <span className={NAME_CLASS}>{sessionConfig.student_name}</span>
           </div>
-        )}
 
-        {/* Appearance lock: when the parent has locked this student's chat
-            appearance, the picker simply isn't rendered in a child session —
-            the device keeps whatever look it already has. A parent-role
-            session still gets it, so the parent can set the look on the
-            child's own device and then leave it locked. */}
-        {(role === 'parent' || !sessionConfig.appearance_locked) && (
-          <ThemePicker theme={theme} onSelect={setThemeId} bubble={bubble} onSelectBubble={setBubbleId} />
-        )}
+          {/* The subject and the clocks: their own row on a phone, inline on
+              a wide screen. */}
+          <div className={LESSON_CLASS}>
+            {/* Subject selector — tap to open drawer */}
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(true)}
+              className={SUBJECT_BUTTON_CLASS}
+            >
+              <span className={SUBJECT_LABEL_CLASS}>
+                {t('tutorSession.learningSubject')}
+              </span>
+              <span className={SUBJECT_PILL_CLASS}>
+                {subjectInfo && <subjectInfo.Icon size={16} className={SUBJECT_ICON_CLASS} />}
+                <span className="min-w-0 truncate">{currentSubject ? subjectLabel(t, currentSubject) : subjectInfo?.label}</span>
+                <ChevronDown size={14} className="shrink-0" />
+              </span>
+            </button>
 
-        {/* Voice-flow debug panel — a developer/tester tool, not something an
-            ordinary parent or child ever needs, so it's deliberately set
-            apart from the real session controls to its right (a border-l
-            divider, muted styling) rather than mixed in among them. */}
-        <button
-          onClick={() => setShowDebug((v) => !v)}
-          title="Debug panel (developer tool)"
-          className={`p-1.5 rounded-lg transition-colors border-l border-gray-200 pl-2.5 ml-0.5 ${
-            showDebug ? 'text-navy-600 bg-gray-100' : 'text-gray-300 hover:text-gray-500'
-          }`}
-        >
-          <Bug size={14} />
-        </button>
+            <div className={STATUS_CLASS}>
+              {/* Quiet focus-time indicator; the separate safety clocks below
+                  still enforce wall-clock caps and mandatory break duration. */}
+              <LessonFocusClock paused={isPaused} instructor={role === 'parent' || role === 'educator'} capMinutes={sessionCapMin} />
 
-        {role === 'child' && (
-          <button
-            onClick={() => setIntroReopened(true)}
-            title={t('tutorSession.meetBedeAgainTooltip')}
-            className="p-2 text-gray-400 hover:text-navy-600 rounded-lg hover:bg-navy-50 transition-colors"
-          >
-            <HelpCircle size={15} />
-          </button>
-        )}
+              {/* Timer — only visible in warning zone or on break */}
+              {(isWarning || isOnBreak) && (
+                <div className={`text-xs font-mono font-semibold tabular-nums ${
+                  isOnBreak ? 'text-amber-600' : 'text-red-500'
+                }`}>
+                  {fmtTime(isOnBreak ? breakRemainingSecs : remainingSecs)}
+                </div>
+              )}
+            </div>
+          </div>
 
-        {feedbackEnabled && (
-          <button
-            onClick={() => setShowFeedback(true)}
-            title={t('tutorSession.feedbackTooltip')}
-            className="p-2 text-gray-400 hover:text-navy-600 rounded-lg hover:bg-navy-50 transition-colors"
-          >
-            <MessageSquare size={15} />
-          </button>
-        )}
+          <div className={ACTIONS_CLASS}>
+            {/* Essay Studio, on every subject (owner direction 2026-11-29). It
+                opens over the lesson; where the studio is not open to this
+                child yet, its panel says why. */}
+            {token && (
+              <div className={ESSAY_SLOT_CLASS}>
+                <EssayStudioEntry
+                  token={token} studentName={sessionConfig.student_name}
+                  subject={currentSubject} plan={sessionConfig.subjects}
+                  timeRemainingSeconds={isPaused || showConcludedMessage ? null : taskBudgetSecs}
+                  disabled={isPaused || showConcludedMessage || isStreaming}
+                  onOpen={setEssayDraftId}
+                />
+              </div>
+            )}
 
-        {role === 'parent' && (
-          <button
-            onClick={handleEndSession}
-            disabled={isStreaming}
-            title={t('tutorSession.endSessionTooltip')}
-            className="p-2 text-gray-400 hover:text-navy-600 rounded-lg hover:bg-navy-50 transition-colors disabled:opacity-40"
-          >
-            <FileText size={15} />
-          </button>
-        )}
+            {/* Orator's Studio, on every subject, beside Essay Studio. Its
+                panel says why when the studio is not open to this child. On
+                a phone at large text it is a row in More instead (below). */}
+            {token && (
+              <div className={ORATOR_SLOT_CLASS}>
+                <OratorsStudioEntry
+                  token={token} studentName={sessionConfig.student_name}
+                  disabled={isPaused || showConcludedMessage || isStreaming}
+                  onOpen={() => setOratorsStudioOpen(true)}
+                />
+              </div>
+            )}
 
-        <button
-          onClick={() => { flushLessonSaving([currentSubject]); logout(); navigate('/') }}
-          title={t('tutorSession.logoutTooltip')}
-          className="p-2 text-gray-400 hover:text-gray-600 rounded-lg hover:bg-gray-50 transition-colors"
-        >
-          <LogOut size={15} />
-        </button>
+            <div className={MORE_SLOT_CLASS}>
+              <MoreMenu label={t('tutorSession.more')}>
+                {(close) => (
+                  <>
+                    {/* Whose lesson this is: the bar drops the name on a phone. */}
+                    <p className="px-3 pb-1 text-sm font-semibold text-navy-800 truncate">{sessionConfig.student_name}</p>
+  
+                    {/* Orator's Studio, as a row, only where the bar has no room
+                        for its button (ORATOR_MENU_SLOT_CLASS). Its panel opens
+                        in place under the row. */}
+                    {token && (
+                      <div className={ORATOR_MENU_SLOT_CLASS}>
+                        <OratorsStudioEntry
+                          variant="menu"
+                          token={token} studentName={sessionConfig.student_name}
+                          disabled={isPaused || showConcludedMessage || isStreaming}
+                          onOpen={() => { close(); setOratorsStudioOpen(true) }}
+                        />
+                      </div>
+                    )}
+  
+                    {/* Appearance lock: when the parent has locked this student's
+                        chat appearance, the picker simply isn't rendered in a
+                        child session — the device keeps whatever look it already
+                        has. A parent-role session still gets it, so the parent
+                        can set the look on the child's own device and then leave
+                        it locked. */}
+                    {(role === 'parent' || !sessionConfig.appearance_locked) && (
+                      <ThemePicker
+                        theme={theme} onSelect={setThemeId} bubble={bubble} onSelectBubble={setBubbleId}
+                        label={t('themePicker.backgroundTheme')}
+                      />
+                    )}
+  
+                    {role === 'child' && (
+                      <button type="button" data-more-item="" className={MORE_ITEM_CLASS}
+                        onClick={() => { close(); setIntroReopened(true) }}>
+                        <HelpCircle size={16} aria-hidden="true" /> {t('tutorSession.meetBedeAgainTooltip')}
+                      </button>
+                    )}
+  
+                    {feedbackEnabled && (
+                      <button type="button" data-more-item="" className={MORE_ITEM_CLASS}
+                        onClick={() => { close(); setShowFeedback(true) }}>
+                        <MessageSquare size={16} aria-hidden="true" /> {t('tutorSession.feedback')}
+                      </button>
+                    )}
+  
+                    {role === 'parent' && (
+                      <button type="button" data-more-item="" className={MORE_ITEM_CLASS} disabled={isStreaming}
+                        onClick={() => { close(); handleEndSession() }}>
+                        <FileText size={16} aria-hidden="true" /> {t('tutorSession.endSessionTooltip')}
+                      </button>
+                    )}
+  
+                    <button type="button" data-more-item="" className={MORE_ITEM_CLASS}
+                      onClick={() => { flushLessonSaving([currentSubject]); logout(); navigate('/') }}>
+                      <LogOut size={16} aria-hidden="true" /> {t('tutorSession.logoutTooltip')}
+                    </button>
+  
+                    {/* Voice-flow debug panel — a developer/tester tool, not
+                        something an ordinary parent or child ever needs, so it
+                        sits last, behind a divider, in muted text, apart from
+                        the real session controls above it. */}
+                    <div className="mt-1 border-t border-gray-200 pt-1">
+                      <button type="button" data-more-item=""
+                        onClick={() => { close(); setShowDebug((v) => !v) }}
+                        className={`${MORE_ITEM_CLASS} !text-xs !text-gray-400 hover:!text-gray-600`}>
+                        <Bug size={14} aria-hidden="true" /> {showDebug ? t('chat.debugHide') : t('chat.debugShow')}
+                      </button>
+                    </div>
+                  </>
+                )}
+              </MoreMenu>
+            </div>
+          </div>
+        </div>
       </header>
 
       {showFeedback && token && <FeedbackModal token={token} onClose={() => setShowFeedback(false)} />}

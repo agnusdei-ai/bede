@@ -46,10 +46,11 @@ asserted by `demo/src/diagnostics.test.ts`.
 
 ## How to read it
 
-**On the device (no tools needed).** In the App, the session header has a
-`?`-style debug toggle that opens `DebugOverlay` — a fixed, monospace,
-screenshot-able panel. Same in the demo. This is the path to give a parent
-or a beta tester: *"tap that, screenshot it, send it to us."*
+**On the device (no tools needed).** In the App, the lesson's top bar has a
+**More** menu whose last row, **Show debug panel**, opens `DebugOverlay` — a
+fixed, monospace, screenshot-able panel. In the demo it is in the adult
+controls menu. This is the path to give a parent or a beta tester: *"tap
+More, then Show debug panel, screenshot it, send it to us."*
 
 **From a console**, when you have one:
 

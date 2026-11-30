@@ -234,6 +234,18 @@ services:
       # in step with this value.
       - key: TRANSCRIPTION_PROVIDER
         value: openai
+      # The ONE marker that says "this is the public demo" (owner ruling
+      # 2026-11-30, docs/DECISIONS.md entry 46). A product install is
+      # local-only for Bede's voice and for transcription, and refuses
+      # TRANSCRIPTION_PROVIDER=openai at boot; this line is what lets the
+      # demo keep OpenAI for both until its beta ends on December 31, 2026
+      # (docs/marketing/PUBLIC_DEMO_CLOSURE.md). Set here and nowhere else:
+      # tests/test_product_install_local_only.py fails if docker-compose.yml,
+      # an .env.example, the wizard, setup.sh or an installer ever sets it.
+      # It must reach this service BEFORE (or with) the deploy that carries
+      # this ruling, or the demo refuses to boot on the line above.
+      - key: BEDE_DEPLOYMENT
+        value: public_demo
       # A browser's CORS Origin header is always scheme://host[:port] with
       # NO path — even though the demo itself is served from
       # https://agnusdei-ai.github.io/bede/, the Origin it sends is just

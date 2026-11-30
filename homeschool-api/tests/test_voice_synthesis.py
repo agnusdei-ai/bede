@@ -32,6 +32,12 @@ def _reset_fake_client(monkeypatch):
     # These tests are about the OpenAI path, so no local voice is configured.
     monkeypatch.setattr(settings, "local_tts_url", "")
     monkeypatch.setattr(settings, "tts_provider", "")
+    # The OpenAI voice exists only on the public demo (owner ruling
+    # 2026-11-30); a product install never reaches it, which
+    # test_product_install_local_only.py pins.
+    monkeypatch.setattr(settings, "bede_deployment", "public_demo")
+    monkeypatch.setattr(settings, "bede_force_adapter", "")
+    monkeypatch.setattr(settings, "bede_offline_installation", False)
     # The module's shared httpx client is a lazily-created singleton (see
     # _get_http_client) — reset it to None both before and after so every
     # test's monkeypatched httpx.AsyncClient constructor actually gets

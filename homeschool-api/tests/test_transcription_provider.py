@@ -61,6 +61,16 @@ class _FakeClient:
 
 
 @pytest.fixture(autouse=True)
+def _on_the_public_demo(monkeypatch):
+    """The OpenAI backend exists only on the public demo (owner ruling
+    2026-11-30, docs/DECISIONS.md entry 46): a product install always
+    transcribes locally, which test_product_install_local_only.py pins."""
+    monkeypatch.setattr(tr.settings, "bede_deployment", "public_demo", raising=False)
+    monkeypatch.setattr(tr.settings, "bede_force_adapter", "", raising=False)
+    monkeypatch.setattr(tr.settings, "bede_offline_installation", False, raising=False)
+
+
+@pytest.fixture(autouse=True)
 def _reset_module_state():
     tr._inference_semaphore = None
     tr._openai_http_client = None
@@ -216,7 +226,7 @@ def test_openai_without_a_key_is_rejected_at_startup():
     is nothing to fall back to — and a silent fallback would reintroduce the
     very import the setting exists to avoid."""
     with pytest.raises(ValueError, match="OPENAI_API_KEY"):
-        Settings(transcription_provider="openai", openai_api_key="")
+        Settings(transcription_provider="openai", openai_api_key="", bede_deployment="public_demo")
 
 
 def _run_in_fresh_interpreter(provider: str) -> dict:
@@ -237,6 +247,7 @@ def _run_in_fresh_interpreter(provider: str) -> dict:
         import asyncio, json, os, sys
         os.environ["TRANSCRIPTION_PROVIDER"] = {provider!r}
         os.environ["OPENAI_API_KEY"] = "sk-test"
+        os.environ["BEDE_DEPLOYMENT"] = "public_demo"
         os.environ.setdefault("SECRET_KEY", "test-secret-key-" + "x" * 32)
         os.environ.setdefault("MASTER_SECRET", "test-master-secret-" + "y" * 32)
         os.environ.setdefault("DATABASE_URL", "postgresql+asyncpg://u:p@localhost/t")

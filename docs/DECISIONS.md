@@ -2729,6 +2729,51 @@ What survives the lift, because it was never the freeze's:
 
 **Status:** open · needs: the owner's approval of any candidate voice after hearing it (Piper stays optional development until then); the optional voice's SHA-256 hashes pinned and its license, training lineage and redistribution terms recorded from its own MODEL_CARD (`scripts/voice/pin_bede_voice.py`, which needs access to huggingface.co), and the owner's acceptance on the pilot Mac. The decisions below are made and built; until the hashes are pinned, installed Bede is text-first.
 
+**Amended (2026-11-30, owner ruling): product installs are local-only for
+voice and transcription. This SUPERSEDES the 2026-11-20 amendment and its
+correction below wherever they let installed Bede speak in a cloud voice.**
+No product install sends a line Bede speaks to a cloud voice, or a child's
+audio to a cloud transcription service, whatever key is set and whether or
+not `BEDE_FORCE_ADAPTER` is set. The one exception is the public demo, which
+runs until its beta ends on December 31, 2026
+(`docs/marketing/PUBLIC_DEMO_CLOSURE.md`); it keeps OpenAI for voice,
+transcription and the text model, unchanged, and its closure on that date is
+an operational step, not a switch in code. The ruling began the same day as
+"local means local" (no cloud voice when the local model is forced) and was
+widened before it shipped; forcing the local model still refuses a cloud
+voice on any deployment, the demo included.
+
+- **The demo is marked, not inferred.** `BEDE_DEPLOYMENT=public_demo` is set
+  in `render.yaml` and nowhere else; every other deployment is a product
+  install. `DEMO_PIN` (`is_demo_deployment`) was not reused, because
+  `.env.example` documents it and a family could set it.
+- **Voice.** On a product install `active_provider()` answers the local voice
+  when `TTS_PROVIDER=local` and `LOCAL_TTS_URL` are set, and otherwise nothing:
+  Bede is text-first. It never answers a cloud voice and never falls back to
+  one when the local voice fails. `TTS_PROVIDER=openai` is refused at boot.
+  `GET /tutor/voice` never reports `where: "cloud"` there, and Parent Setup's
+  "not set up" card names the local voice or text-first as the next step,
+  never an OpenAI key. The installers ask for no voice key.
+- **Transcription.** `TRANSCRIPTION_PROVIDER=openai` is refused at boot on a
+  product install, and `uses_local_model()` answers True there, so every
+  audio path (`/voice/transcribe` and `/voice/stream/*`, which the chat mic and
+  Orator's Studio use) stays on the machine.
+- **Existing families.** An install that spoke through OpenAI because it had
+  a key goes text-first after updating, until a local voice ships. Boot does
+  not fail because `OPENAI_API_KEY` is set: the key may still serve the text
+  model. Matching a local voice to today's voice is a separate task.
+- **Which text model is primary does not matter.** A parent's in-app choice of
+  primary provider (`core/provider_state.py`) changes nothing here.
+
+Built: `core/config.py` (`bede_deployment`, `is_public_demo`,
+`local_model_forced`, `cloud_audio_permitted`,
+`reject_cloud_voice_on_a_product_install`, `reject_unknown_deployment`, and the
+transcription check), `services/voice_synthesis.py`,
+`services/transcription.py`, `setup.sh`, the setup wizard, and Parent Setup's
+copy in both locales; `tests/test_product_install_local_only.py` drives the
+real routes over HTTP with an OpenAI key set and fails on any outbound
+request to OpenAI.
+
 **Amended (2026-11-20, owner): the demo's voice is Bede's reference voice;
 Piper is optional development only. This SUPERSEDES every earlier amendment
 below that made Piper installed Bede's voice or forbade cloud speech in it.**

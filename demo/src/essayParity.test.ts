@@ -23,6 +23,9 @@ const COMPONENT_SUBS: [string, string][] = [
   ["from '../services/api'", "from './essayShared'"],
   ["from '../services/essayStudioApi'", "from './essayStudioApi'"],
   ["from '../types'", "from './essayShared'"],
+  // The top-bar layout classes: a demo-local copy, held equal to the app's
+  // by lessonHeaderLayout.test.ts.
+  ["from '../utils/lessonHeaderLayout'", "from './lessonHeaderLayout'"],
 ]
 const API_SUBS: [string, string][] = [
   ["from '../types'", "from './essayShared'"],

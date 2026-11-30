@@ -61,10 +61,18 @@ describe('VoiceStatusNotice', () => {
 
   it('"not set up" and "not answering right now" read differently, each with its own next step', () => {
     expect(en.voiceStatus.none.what).not.toBe(en.voiceStatus.down.what)
-    // Unfinished setup says how to finish it; it is never presented as voice-ready.
-    expect(en.voiceStatus.none.next).toMatch(/OPENAI_API_KEY/)
-    expect(en.voiceStatus.none.next).toMatch(/nothing else to turn on/)
-    expect(en.voiceStatus.none.what).toMatch(/isn't finished setting up/)
+    // No voice set up: the next step is the local voice or text-first, and
+    // never an OpenAI key (owner ruling 2026-11-30, docs/DECISIONS.md entry
+    // 46: a product install is local-only for voice).
+    expect(en.voiceStatus.none.next).toMatch(/TTS_PROVIDER=local/)
+    expect(en.voiceStatus.none.next).toMatch(/work fully on screen/)
+    expect(en.voiceStatus.none.what).toMatch(/no local voice is set up/)
+    expect(en.voiceStatus.none.what).toMatch(/never sends what it says to a cloud voice/)
+    for (const locale of [en, es]) {
+      for (const part of ['what', 'next'] as const) {
+        expect(locale.voiceStatus.none[part]).not.toMatch(/OPENAI|OpenAI/)
+      }
+    }
     // Turning speech off on purpose is its own state, not a setup gap.
     expect(en.voiceStatus.off.what).toMatch(/turned off/)
     expect(en.voiceStatus.off.next).toMatch(/TTS_PROVIDER=none/)

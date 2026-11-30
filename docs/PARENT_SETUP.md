@@ -55,9 +55,9 @@ Two things genuinely depend on how strong that machine is, and one that doesn't:
   never leaves your house. On a low-power machine like a Pi, expect each spoken
   answer to take noticeably longer to come back than it would on a modern
   desktop. It works; it's just slower per turn, and typing an answer instead is
-  always available if a child would rather not wait. (The paid OpenAI voice
-  option affects *Bede's* spoken voice, not this. It won't speed the
-  microphone up. See `docs/VOICE_SETUP.md`.)
+  always available if a child would rather not wait. (An OpenAI key does not
+  change this: an installed Bede never sends your child's voice, or its own
+  spoken lines, to an online service. See `docs/VOICE_SETUP.md`.)
 - **Encryption is not something you need to worry about here.** Protecting your
   child's data costs almost nothing per lesson: the actual encrypting and
   decrypting of saved work is far too fast to notice on any machine on this
@@ -1009,11 +1009,12 @@ break every hour for every child, but it will not tell you that your
    suit. Every session ends on its own when this time is up. The overall
    ceiling is four hours. That's built in and cannot be raised, whichever
    starting point you picked.
-7. Decide whether to **lock chat appearance**. The chat has a small palette where
-   a learner can pick a background theme and the color of their own speech
-   bubbles. If choices like that pull your child away from the lesson (children
-   with attention challenges especially), turn the lock on: the palette
-   disappears from their sessions entirely. You can still open a session
+7. Decide whether to **lock chat appearance**. The lesson's **More** menu (top
+   right of every lesson) has a **Background theme** row where a learner can
+   pick a background theme and the color of their own speech bubbles. If
+   choices like that pull your child away from the lesson (children with
+   attention challenges especially), turn the lock on: that row disappears
+   from their sessions entirely. You can still open a session
    yourself as the parent, set a look you both like, and leave it locked.
 8. Fill in **Pick up where we left off** for any lesson that got interrupted:
    see the section below. Skip it for a subject that's starting fresh.
@@ -1359,7 +1360,7 @@ all. Skip it with no consequence if you'd rather get straight to the
 lesson. It never appears again once you've added your first student. (It
 only appears at all if the deployment has feedback collection turned on; if
 you don't see it, that's why.) You can always share feedback later too, any
-time, from the message-bubble icon in a session's own header.
+time, from **Feedback** in the **More** menu at the top of a session.
 
 ### Record a DIBELS or classical assessment result
 
@@ -1467,7 +1468,8 @@ several speakers, where your child takes one part and Bede reads the others
 aloud in Bede's own voice.
 
 - **How it starts.** An **Orator's Studio** button (the theatre masks) sits at
-  the top of every lesson, beside Essay Studio, and an **Orator's Studio**
+  the top of every lesson, beside Essay Studio (on a phone with the text made
+  very large, it is a row in the **More** menu there instead), and an **Orator's Studio**
   button sits at the top of the conversation in Art & Music and Language Arts.
   Bede may also invite your child during those two lessons. The studio opens in grade 3, and one of
   those two subjects needs to be in the plan (Art & Music always is). Where it is
@@ -1836,25 +1838,38 @@ email) so they land straight on their own login screen.
 
 ## 7. *(Optional)* Giving Bede a real voice
 
-Bede speaks only in Bede's own voice: an English, male voice that suits a
-monk, which comes with Bede and runs on your computer itself, so nothing Bede
-says aloud leaves it. Spanish lessons are read in the same voice. There is
-nothing to set up. See `docs/VOICE_SETUP.md`.
+Bede keeps its voice on your computer. Nothing Bede says aloud, and no
+recording of your child, is ever sent to an online voice or transcription
+service from an installed Bede, even if you use an online service such as
+OpenAI for tutoring and even if an OpenAI key is in your settings (owner
+ruling 2026-11-30; see `docs/VOICE_SETUP.md`). Bede reads lessons aloud only
+through a voice that runs on your computer itself, and one has to be set up
+on purpose. Until then lessons are **text-first**: everything appears on
+screen and nothing is read aloud. That is a complete way to use Bede, not a
+broken one.
+
+**If Bede used to read aloud for you.** Before this change, an installation
+with an OpenAI key spoke in OpenAI's voice. After updating, it is text-first
+until a voice on your computer is set up; there is nothing you need to do
+and nothing is broken. Your OpenAI key stays where it is, because Bede may
+still use it for tutoring.
 
 Bede never uses another voice in its place: not your browser's built-in voice
-and not an online voice service, even if you use one for tutoring. If the
-voice is not set up, stops responding, or fails a line, everything still
-works: every question, answer and piece of feedback stays on screen, and
-practice rounds leave out the questions that only work by listening. Your
-child is never shown a voice error. The **Bede's voice** card in Parent Setup
-tells you which of these your computer has, and what to do:
+and not an online voice service. If the voice is not set up, stops
+responding, or fails a line, everything still works: every question, answer
+and piece of feedback stays on screen, and practice rounds leave out the
+questions that only work by listening. Your child is never shown a voice
+error. The **Bede's voice** card in Parent Setup tells you which of these your
+computer has, and what to do:
 
 - **Speaking in its own voice:** nothing to do.
 - **Set up but not answering right now:** nothing to do straight away; Bede
   checks again within a minute. If it lasts, restart Bede.
-- **Not installed:** lessons are on screen only. Bede's voice comes with
-  Bede, so updating Bede installs it; if the card still shows, the voice setup
-  guide explains why.
+- **No local voice set up:** lessons are on screen only, which works fully.
+  Whoever set up Bede can add a voice that runs on this computer; the voice
+  setup guide (`docs/VOICE_SETUP.md`) shows how. The card never asks for an
+  OpenAI key.
+- **Turned off:** speech was switched off on purpose for this installation.
 
 ## 8. Handing off to your child: what to actually tell them
 
@@ -1868,6 +1883,16 @@ Give them the **[docs/CHILD_GUIDE.md](CHILD_GUIDE.md)** page. It's written direc
 to them. Do **not** share the parent password with your child; there's no legitimate
 reason they'd need it day-to-day, and it's the one credential that can override
 their voice check.
+
+**The top of every lesson.** The bar across the top holds the subject (tap
+it to see the day's plan), the lesson clock, **Essay Studio**, **Orator's
+Studio** and a **More** button. More holds everything else, each written out:
+**Background theme** (unless you locked the look), **Meet Bede again** (for a
+child), **Feedback** (where your deployment collects it), **End session &
+generate summary** (in a session you opened as the parent), **Log out**, and,
+last and set apart, a developer's **Show debug panel** you can ignore. On a
+phone, or with the text made larger, the bar uses two rows rather than running
+off the screen.
 
 **Press-and-hold vs. hands-free voice.** By default the mic works like a
 walkie-talkie. Press and hold to talk, let go to send. If pressing and
@@ -2149,7 +2174,8 @@ Bede tutors. Setup instructions and the full reasoning are in
   A recommendation is *not* a guarantee that Bede used it or that it
   improved learning. These records are removed when you delete the student.
 - **End-of-session summary** (shown after a session ends, and optionally emailed to
-  you): highlights, narrations, areas to revisit, tomorrow's suggestion, and a
+  you; in a session you opened as the parent, press **More** at the top, then
+  **End session & generate summary**): highlights, narrations, areas to revisit, tomorrow's suggestion, and a
   virtue observed. If your child worked on Mathematics that session, and the
   diagnostic engine recorded any skill movement, a **Math Skill Growth** section
   is added automatically: a plain-language before/after ("Multi-digit

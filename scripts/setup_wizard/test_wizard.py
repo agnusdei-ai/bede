@@ -1233,54 +1233,84 @@ def _submit(base, **extra):
                 if "=" in l and not l.startswith("#"))
 
 
-def test_voice_key_is_written_without_changing_the_tutoring_provider(running_wizard):
+# Owner ruling 2026-11-30 (docs/DECISIONS.md entry 46): an installed Bede is
+# local-only for voice, so the wizard asks for no voice key and never
+# suggests adding an OpenAI key for voice. These replaced tests that pinned
+# the old OpenAI voice-key field.
+
+def test_the_form_asks_for_no_voice_key(running_wizard):
+    page = urllib.request.urlopen(f"{running_wizard}/").read().decode()
+    assert 'name="voice_key"' not in page and 'id="voice_key_field"' not in page
+    assert "OpenAI key for the voice" not in page
+    assert "never sends what it says to a cloud voice" in page
+    assert "text-first" in page and "local voice" in page
+
+
+def test_a_submitted_voice_key_is_ignored(running_wizard):
     env = _submit(running_wizard, voice_key="sk-voice-key-123")
-    assert env["OPENAI_API_KEY"] == "sk-voice-key-123"
-    assert env["BEDE_ADAPTER_ORDER"] == "anthropic"
-    assert "TTS_PROVIDER" not in env
-
-
-def test_leaving_the_voice_key_blank_writes_no_openai_key(running_wizard):
-    env = _submit(running_wizard)
     assert "OPENAI_API_KEY" not in env and "TTS_PROVIDER" not in env
+    assert env["BEDE_ADAPTER_ORDER"] == "anthropic"
 
 
-def test_the_openai_tutoring_key_is_not_replaced_by_a_voice_field(running_wizard):
+def test_the_openai_tutoring_key_is_written_and_connects_no_voice(running_wizard):
     env = _submit(running_wizard, provider="openai", openai_key="sk-proj-tutor-key",
                   voice_key="sk-other-voice-key")
     assert env["OPENAI_API_KEY"] == "sk-proj-tutor-key"
     assert env["BEDE_ADAPTER_ORDER"] == "openai"
+    assert "TTS_PROVIDER" not in env
 
 
-def test_a_voice_key_cannot_carry_another_env_line(running_wizard):
-    data = urllib.parse.urlencode({
-        "anthropic_key": "sk-ant-real-key", "db_choice": "local", "parent_password": "parentpass123",
-        "child_pin": TEST_PIN, "license_key": MOCK_ENTITLEMENT,
-        "voice_key": "sk-voice-key-123\nPRODUCTION=false"}).encode()
-    with pytest.raises(urllib.error.HTTPError) as err:
-        urllib.request.urlopen(urllib.request.Request(f"{running_wizard}/submit", data=data, method="POST"))
-    assert err.value.code == 400
-    assert not os.path.exists(wizard.ENV_PATH)
-
-
-def test_a_rerun_keeps_secrets_the_voice_key_and_a_deliberate_speech_off(running_wizard):
-    first = _submit(running_wizard, voice_key="sk-voice-key-123")
+def test_a_rerun_keeps_secrets_an_earlier_openai_key_and_a_deliberate_speech_off(running_wizard):
+    first = _submit(running_wizard)
+    with open(wizard.ENV_PATH, "a") as handle:
+        handle.write("OPENAI_API_KEY=sk-voice-key-123\n")
     second = _submit(running_wizard)
-    for name in ("SECRET_KEY", "MASTER_SECRET", "POSTGRES_PASSWORD", "BEDE_APP_DB_PASSWORD",
-                 "OPENAI_API_KEY"):
+    for name in ("SECRET_KEY", "MASTER_SECRET", "POSTGRES_PASSWORD", "BEDE_APP_DB_PASSWORD"):
         assert second[name] == first[name], name
+    # Kept for the text model (a backup the parent may have picked in the app).
+    assert second["OPENAI_API_KEY"] == "sk-voice-key-123"
     with open(wizard.ENV_PATH, "a") as handle:
         handle.write("TTS_PROVIDER=none\n")
     third = _submit(running_wizard, voice_key="sk-another-key-456")
     assert third["TTS_PROVIDER"] == "none"
-    assert "OPENAI_API_KEY" not in third
+    assert third["OPENAI_API_KEY"] == "sk-voice-key-123"
     assert third["SECRET_KEY"] == first["SECRET_KEY"]
 
 
-def test_the_form_never_prints_a_stored_key(running_wizard):
-    _submit(running_wizard, voice_key="sk-voice-key-123")
+def test_a_rerun_keeps_a_local_voice_and_says_so(running_wizard):
+    """The local voice is the only voice an installed Bede can have, so a
+    re-run keeps TTS_PROVIDER=local beside the LOCAL_TTS_URL it already kept."""
+    _submit(running_wizard)
+    with open(wizard.ENV_PATH, "a") as handle:
+        handle.write("TTS_PROVIDER=local\nLOCAL_TTS_URL=http://voice:5000\n")
     page = urllib.request.urlopen(f"{running_wizard}/").read().decode()
-    assert "sk-voice-key-123" not in page and "voice is connected" in page
+    assert "local voice is kept" in page
+    env = _submit(running_wizard)
+    assert env["TTS_PROVIDER"] == "local"
+    assert env["LOCAL_TTS_URL"] == "http://voice:5000"
+
+
+def test_a_rerun_drops_settings_an_installed_bede_refuses_at_boot(running_wizard):
+    """TTS_PROVIDER=openai and TRANSCRIPTION_PROVIDER=openai stop an installed
+    Bede from starting (owner ruling 2026-11-30), so a re-run never carries
+    them forward; local transcription is kept."""
+    _submit(running_wizard)
+    with open(wizard.ENV_PATH, "a") as handle:
+        handle.write("TTS_PROVIDER=openai\nTRANSCRIPTION_PROVIDER=openai\n")
+    env = _submit(running_wizard)
+    assert "TTS_PROVIDER" not in env and "TRANSCRIPTION_PROVIDER" not in env
+    with open(wizard.ENV_PATH, "a") as handle:
+        handle.write("TRANSCRIPTION_PROVIDER=local\n")
+    env = _submit(running_wizard)
+    assert env["TRANSCRIPTION_PROVIDER"] == "local"
+
+
+def test_the_form_never_prints_a_stored_key(running_wizard):
+    _submit(running_wizard)
+    with open(wizard.ENV_PATH, "a") as handle:
+        handle.write("OPENAI_API_KEY=sk-voice-key-123\n")
+    page = urllib.request.urlopen(f"{running_wizard}/").read().decode()
+    assert "sk-voice-key-123" not in page and "voice is connected" not in page
 
 
 def test_a_rerun_keeps_settings_the_wizard_does_not_manage(running_wizard):
@@ -1292,7 +1322,3 @@ def test_a_rerun_keeps_settings_the_wizard_does_not_manage(running_wizard):
     assert env["ANTHROPIC_API_KEY"] == "sk-ant-new"
 
 
-def test_the_voice_field_is_not_shown_when_openai_already_supplies_the_key(running_wizard):
-    page = urllib.request.urlopen(f"{running_wizard}/").read().decode()
-    assert 'id="voice_key_field"' in page and "showProvider" in page
-    assert "voiceField.style.display = (p === 'openai')" in page

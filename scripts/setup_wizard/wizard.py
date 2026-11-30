@@ -351,7 +351,8 @@ def existing_choices(env_path: str | None = None) -> dict:
 def _prior_env() -> dict:
     """Settings in the .env being replaced, exactly as written (keys are
     case-sensitive). Used so running setup again keeps the encryption secrets,
-    the database password, the voice key and a deliberate speech-off."""
+    the database password, an OpenAI key kept for the text model and a
+    deliberate speech-off."""
     try:
         text = Path(ENV_PATH).read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError):
@@ -451,8 +452,6 @@ def render_form(error: str = "", banner: str = "", values: dict | None = None) -
         var el = document.getElementById('provider_' + name);
         if (el) el.style.display = (name === p) ? 'block' : 'none';
       });
-      var voiceField = document.getElementById('voice_key_field');
-      if (voiceField) voiceField.style.display = (p === 'openai') ? 'none' : 'block';
       document.querySelectorAll('input[name=provider]').forEach(function(el) {
         el.closest('.choice').classList.toggle('selected', el.checked);
       });
@@ -461,17 +460,18 @@ def render_form(error: str = "", banner: str = "", values: dict | None = None) -
     """)
 
     prior = _prior_env()
-    voice_kept = bool(prior.get("OPENAI_API_KEY")) and prior.get("TTS_PROVIDER", "").lower() != "none"
-    voice_off = prior.get("TTS_PROVIDER", "").lower() == "none"
-    body.append('<label>Bede\'s voice (optional)</label>')
+    # An installed Bede is local-only for voice (owner ruling 2026-11-30,
+    # docs/DECISIONS.md entry 46): nothing Bede says goes to a cloud voice, so
+    # the form asks for no voice key and never suggests one.
+    prior_tts = prior.get("TTS_PROVIDER", "").strip().lower()
+    voice_off = prior_tts == "none"
+    body.append('<label>Bede\'s voice</label>')
     if voice_off:
         body.append('<div class="hint">Speaking is off (kept from your last setup). To turn it back on, remove the TTS_PROVIDER=none line from .env.</div>')
-    elif voice_kept:
-        body.append('<div class="hint">Bede\'s voice is connected (it keeps the OpenAI key from your last setup). Each line Bede speaks is sent to OpenAI and billed to your OpenAI account.</div>')
+    elif prior_tts == "local":
+        body.append('<div class="hint">Bede\'s local voice is kept from your last setup. It runs on this computer; nothing Bede says is sent to a cloud voice.</div>')
     else:
-        body.append('<div class="hint">Bede reads lessons aloud in one calm voice (the one in the demo) through OpenAI\'s speech service. Each line Bede speaks is sent to OpenAI and billed to your OpenAI account. This is separate from the tutoring choice above and does not change it. If you chose OpenAI for tutoring, the same key is used and this is not asked. Leave it blank to Continue with text; you can add Bede\'s voice any time by running setup again.</div>')
-        voice_hidden = "" if provider != "openai" else 'style="display:none"'
-        body.append(f'<div id="voice_key_field" {voice_hidden}><input type="password" name="voice_key" autocomplete="off" placeholder="OpenAI key for the voice (optional)" value=""></div>')
+        body.append('<div class="hint">Bede keeps its voice on this computer and never sends what it says to a cloud voice. No local voice is set up, so lessons are text-first: everything appears on screen. To have Bede read aloud, set up a local voice later (see docs/VOICE_SETUP.md). There is nothing to fill in here.</div>')
 
     body.append('<label>Where should Bede save learning records?</label>')
     body.append(f"""
@@ -759,6 +759,10 @@ _DECIDED_BY_THE_WIZARD = frozenset({
     "BEDE_LAN_ENABLED", "BEDE_LAN_BIND_IP", "CONSENT_INSTALL_ACK_HASH", "CONSENT_INSTALL_ACK_AT",
     "BEDE_GRADE8_CURRICULUM_ENABLED",
     "DISABLE_API_DOCS", "PRODUCTION", "LICENSE_KEY", "EDUCATOR_PILOT_ENABLED", "BEDE_LOCATION_ID",
+    # Decided below: transcription is kept only as "local" (an installed Bede
+    # refuses "openai" at boot), and the public demo's deployment marker is
+    # never carried into an install (render.yaml alone sets it, entry 46).
+    "TRANSCRIPTION_PROVIDER", "BEDE_DEPLOYMENT",
 })
 
 
@@ -818,17 +822,22 @@ def build_env_file(fields: dict) -> str:
     else:
         provider_lines = f"BEDE_ADAPTER_ORDER={provider}\n" + _PROVIDER_ENV_LINES[provider](fields)
 
-    # Bede's voice needs an OpenAI key whichever service tutors. The OpenAI
-    # tutoring choice already writes it; otherwise a typed key, else the one
-    # this installation has. Never changes BEDE_ADAPTER_ORDER. A deliberate
-    # TTS_PROVIDER=none from an earlier setup is kept, never undone.
+    # No voice key is asked for (local-only, owner ruling 2026-11-30). An
+    # OpenAI key this installation already has is kept when tutoring runs on
+    # another service, since it may still serve the text model (a backup the
+    # parent picked in the app); it never voices Bede. The OpenAI tutoring
+    # choice writes its own key. A deliberate TTS_PROVIDER=none, or a local
+    # voice (TTS_PROVIDER=local), from an earlier setup is kept, never undone;
+    # TTS_PROVIDER=openai is dropped, since an installed Bede refuses it at
+    # boot. Transcription is kept only as "local" for the same reason.
     voice_lines = ""
-    if str(prior.get("TTS_PROVIDER", "")).lower() == "none":
-        voice_lines = "TTS_PROVIDER=none\n"
-    elif provider != "openai":
-        voice_key = (fields.get("voice_key") or "").strip() or prior.get("OPENAI_API_KEY", "")
-        if voice_key:
-            voice_lines = f"OPENAI_API_KEY={voice_key}\n"
+    prior_tts = str(prior.get("TTS_PROVIDER", "")).strip().lower()
+    if prior_tts in ("none", "local"):
+        voice_lines = f"TTS_PROVIDER={prior_tts}\n"
+    if str(prior.get("TRANSCRIPTION_PROVIDER", "")).strip().lower() == "local":
+        voice_lines += "TRANSCRIPTION_PROVIDER=local\n"
+    if provider != "openai" and prior.get("OPENAI_API_KEY"):
+        voice_lines += f"OPENAI_API_KEY={prior['OPENAI_API_KEY']}\n"
 
     # Settings the wizard neither asks about nor writes (an added mail key, a
     # custom port, a sandbox PIN) survive a re-run. Anything this run decides
@@ -921,9 +930,6 @@ def validate(fields: dict) -> str:
     lan_error = validate_lan_fields(fields)
     if lan_error:
         return lan_error
-    voice_key = (fields.get("voice_key") or "").strip()
-    if voice_key and not re.fullmatch(r"[A-Za-z0-9_\-.]{8,300}", voice_key):
-        return "That does not look like an OpenAI key. Paste it again, or leave the voice key blank."
     provider = fields.get("provider", "anthropic")
     if provider == "local_auto":
         if _read_local_ai_marker() is None:

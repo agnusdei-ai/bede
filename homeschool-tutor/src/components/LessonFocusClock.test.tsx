@@ -1,5 +1,6 @@
 import { render, screen, act, fireEvent, cleanup } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import i18n from '../i18n'
 import LessonFocusClock from './LessonFocusClock'
 
 describe('LessonFocusClock', () => {
@@ -38,6 +39,22 @@ describe('LessonFocusClock', () => {
     expect(toggle.textContent).toContain('119:50')
     fireEvent.click(toggle)
     expect(toggle.textContent).toContain('0:10')
+  })
+
+  it('names and explains itself in the reader\'s language', async () => {
+    await i18n.changeLanguage('es')
+    try {
+      const { rerender } = render(<LessonFocusClock paused instructor capMinutes={45} />)
+      const clock = screen.getByRole('button')
+      const said = `${clock.getAttribute('aria-label')} ${clock.title}`
+      expect(said).toContain('En pausa por un descanso')
+      expect(said).not.toMatch(/Lesson|Paused|Tap|break|elapsed|remaining|enforced/)
+      rerender(<LessonFocusClock paused={false} />)
+      const timer = screen.getByRole('timer')
+      expect(`${timer.getAttribute('aria-label')} ${timer.title}`).not.toMatch(/Lesson|elapsed|enforced/)
+    } finally {
+      await i18n.changeLanguage('en')
+    }
   })
 
   it('respects a configured cap and remains display-only', () => {

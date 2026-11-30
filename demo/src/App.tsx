@@ -1755,7 +1755,10 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
           break overlay, so without a stacking context above it here, a
           panel painted from earlier markup would render underneath the
           conversation it is supposed to cover. */}
-      <header className="relative z-30 bg-parchment-50 border-b border-sage-200 shrink-0 pl-4 pr-14 py-2">
+      {/* [container-type:inline-size]: Essay Studio's button (the app's,
+          mirrored) sizes its label by this bar's width in rem, so the text
+          size counts; see lessonHeaderLayout.ts. */}
+      <header className="relative z-30 [container-type:inline-size] bg-parchment-50 border-b border-sage-200 shrink-0 pl-4 pr-14 py-2">
         {/* flex-wrap: on a phone the practice buttons, settings, finish and
             debug icons do not fit one row beside the name. Without wrapping
             the row overflowed, pushing Finish the demo under the fixed

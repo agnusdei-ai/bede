@@ -360,6 +360,19 @@ said there is ever saved: no transcript, no student record. Leave
    diagnostic engine: a plan without math gives you no real mastery signal
    at all. You can still remove it, but no preset will ever leave it out
    for you.
+4. **For a K-2 student, pick their handwriting style.** Under **Handwriting
+   style for Letter Time (K-2)**, choose the letter shapes your family already
+   teaches, so Bede shows your child the same ones:
+   - **Pre-cursive** (the default): italic-style print, slightly slanted, with a
+     small flick at the end of letters like a, d and t that leads into cursive.
+   - **Ball-and-stick**: round letters and straight sticks, with the pencil
+     lifted between the ball and the stick.
+   - **Continuous stroke**: the same round letters, written without lifting the
+     pencil where a letter allows (down, back up, and around).
+
+   You can change it any time; the next Letter Time round uses the new style.
+   See [Letter Time](#letter-time-handwriting-kindergarten-to-grade-2) for what
+   the round does.
 
 ### Bede's full-year courses (grade 8, and grades 9-12)
 
@@ -2594,6 +2607,40 @@ and "That's it" or "Let's look again") go to the same speech service that
 voices Bede's chat replies. Your child's answers never do. Turning Bede's voice
 off in the chat turns it off here too. Every Number Time question can be
 answered from the picture on screen, so it works without sound too.
+
+## Letter Time: handwriting (kindergarten to grade 2)
+
+During Language Arts, on a day it is in your child's plan, Bede may offer a few
+minutes of handwriting practice, at most once a session. It uses the letter
+shapes you picked in your child's card (**Handwriting style for Letter Time**;
+pre-cursive unless you choose otherwise).
+
+- **Watch:** a pen draws the letter on handwriting lines, one stroke at a
+  time, while Bede says how each stroke goes ("Start at the top line, pull
+  straight down. Lift your pencil. Start at the middle line, slide across.").
+- **Together:** your child traces a faint copy with a finger or a stylus. A
+  numbered dot shows where each stroke starts, and an arrow which way it goes.
+- **Your turn:** the copy hides and your child writes alone, then taps **I
+  wrote it** to see Bede's letter over their own and compare the two.
+
+Kindergarten writes single letters, capitals and numerals; grade 1 writes three
+letters side by side with the same small space between them; grade 2 writes a
+short word or two, keeping the letters the same size and evenly spaced.
+
+**Bede never checks, marks or scores your child's writing.** Your child
+compares their letters with the model themselves, which is how copywork has
+always been corrected. What your child writes stays on the tablet while the
+round is open and is gone when it closes: it is never sent to the server or to
+any AI, and nothing in the round asks an AI anything.
+
+Every step can be finished by taps alone (**I traced it**, **I wrote it**,
+**Show me again**), so a child who cannot yet control a pencil is never stuck.
+The same setting as Sound Time and Number Time (**Practice Bede may offer**)
+governs whether Bede offers it. When your child finishes a round, one row is
+added to the work ledger saying a handwriting round was done; that is the whole
+record, and only the first round in each sign-in is kept. There is no
+handwriting score and no mastery estimate. Like the other rounds, Letter Time
+speaks its fixed lines in Bede's own voice, never anything your child writes.
 
 ## Printing a K-2 round, or saving it as a PDF
 

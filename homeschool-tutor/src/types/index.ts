@@ -106,6 +106,9 @@ export interface SessionConfig {
   // K-2 practice (docs/K2_PRACTICE.md §4): which rounds Bede may offer.
   // Absent = 'todays_subjects', the owner's default (decision 40(a)).
   practice_offers?: PracticeOffers
+  // Letter Time's letter shapes (docs/K2_PRACTICE.md §5.2, decision 40(c)).
+  // Absent = 'pre_cursive', the owner's default; the routes read the saved value.
+  handwriting_script?: HandwritingScript
   // Keep this learner's lesson conversations for the parent's own review.
   // Off unless a parent turns it on; the server reads the SAVED value on
   // every save (routers/transcripts.py) and deletes a saved conversation
@@ -194,6 +197,13 @@ export type CompanionMode = 'book_companion' | 'guided' | 'full_plan'
 export type PracticeOffers = 'off' | 'approved_only' | 'todays_subjects'
 export const PRACTICE_OFFERS: PracticeOffers[] = ['off', 'approved_only', 'todays_subjects']
 export const DEFAULT_PRACTICE_OFFERS: PracticeOffers = 'todays_subjects'
+
+/** The handwriting styles Letter Time can teach (models/schemas.py's
+ * HANDWRITING_SCRIPTS, asserted equal by test). The family picks one per
+ * child; the first is the default (owner ruling 2026-11-29). */
+export type HandwritingScript = 'pre_cursive' | 'ball_and_stick' | 'continuous_stroke'
+export const HANDWRITING_SCRIPTS: HandwritingScript[] = ['pre_cursive', 'ball_and_stick', 'continuous_stroke']
+export const DEFAULT_HANDWRITING_SCRIPT: HandwritingScript = 'pre_cursive'
 
 // The church-tradition dropdown's stored values for SessionConfig.faith_tradition
 // — mirrors homeschool-api/models/schemas.py's FAITH_TRADITIONS. "Prefer not

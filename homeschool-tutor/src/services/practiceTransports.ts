@@ -1,7 +1,12 @@
-// The household app's Sound Time and Map Practice transports: the signed-in
-// learner's own rounds through the household API, which records progress.
-// The public demo supplies its own temporary, unrecorded transports instead.
-import { answerMapTask, answerPhonicsTask, fetchMapLesson, fetchPhonicsLesson } from './api'
+// The household app's Sound Time, Letter Time and Map Practice transports:
+// the signed-in learner's own rounds through the household API, which records
+// progress. The public demo supplies its own temporary, unrecorded transports
+// instead.
+import {
+  answerMapTask, answerPhonicsTask, fetchHandwritingLesson, fetchMapLesson, fetchPhonicsLesson,
+  finishHandwritingRound,
+} from './api'
+import type { HandwritingPracticeTransport } from './k2HandwritingTypes'
 import type { PhonicsPracticeTransport } from './k2PhonicsTypes'
 import type { MapPracticeTransport } from './mapPracticeTypes'
 
@@ -9,6 +14,15 @@ export function phonicsTransport(token: string, studentName: string): PhonicsPra
   return {
     load: (audio) => fetchPhonicsLesson(token, studentName, audio),
     answer: (lessonId, phase, index, choice) => answerPhonicsTask(token, studentName, lessonId, phase, index, { choice }),
+  }
+}
+
+/** Letter Time: a lesson in, and "this round was finished" out. Nothing the
+ * child writes is ever sent. */
+export function handwritingTransport(token: string, studentName: string): HandwritingPracticeTransport {
+  return {
+    load: (audio) => fetchHandwritingLesson(token, studentName, audio),
+    finish: (lessonId, written) => finishHandwritingRound(token, studentName, lessonId, written),
   }
 }
 

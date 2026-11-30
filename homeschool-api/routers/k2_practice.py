@@ -1,12 +1,20 @@
 """K-2 practice routes: phonics (services/k2_practice/phonics.py,
-docs/K2_PRACTICE.md §5.1) and practical math
-(services/k2_practice/practical_math.py, §5.3). Modelled on
-routers/map_practice.py.
+docs/K2_PRACTICE.md §5.1), handwriting (services/k2_practice/handwriting.py,
+§5.2) and practical math (services/k2_practice/practical_math.py, §5.3).
+Modelled on routers/map_practice.py.
 
     GET  /k2-practice/{student}/phonics/lesson                 a new lesson
     POST /k2-practice/{student}/phonics/lessons/{id}/answers   check one answer
+    GET  /k2-practice/{student}/handwriting/lesson             a new lesson
+    POST /k2-practice/{student}/handwriting/lessons/{id}/done  the round was finished
     GET  /k2-practice/{student}/math/lesson                    a new lesson
     POST /k2-practice/{student}/math/lessons/{id}/answers      check one answer
+
+Handwriting has no answers to check: Bede never checks, scores or judges a
+child's writing, and the writing never reaches the server. Its one route
+after the lesson says only that the round was finished, which writes one
+work-ledger row (unaided, source "practice_round"), once per sign-in, and
+nothing else: no mastery estimate, no quality score, no skill id.
 
 The two areas share everything but the builder and the record they write:
 the signed lesson id (each area signs with its own key, so a phonics id can
@@ -68,7 +76,7 @@ from models.schemas import GradeStage, SessionConfig
 from services import diagnostic as math_record
 from services.diagnostic import phonics as phonics_record
 from services.diagnostic.activity import record_activity
-from services.k2_practice import phonics, practical_math
+from services.k2_practice import handwriting, phonics, practical_math
 from services.k2_practice import demo_math, demo_rounds
 from services.practice.evidence import QUIZ_EVIDENCE_WEIGHT
 
@@ -108,8 +116,10 @@ _rounds: dict[tuple[str, str, str], dict] = {}
 _progress: dict[tuple[str, str], dict] = {}
 
 
-#: What a lesson id's middle number indexes, per area: phonics domains, math topics.
-_AREA_ITEMS = {"phonics": phonics.DOMAINS, "math": practical_math.TOPICS}
+#: What a lesson id's middle number indexes, per area: phonics domains, math
+#: topics, handwriting styles (so the style a lesson was built in is signed
+#: into its id).
+_AREA_ITEMS = {"phonics": phonics.DOMAINS, "math": practical_math.TOPICS, "handwriting": handwriting.SCRIPTS}
 
 
 def _mac(student_name: str, body: str, area: str = "phonics") -> str:
@@ -206,10 +216,13 @@ async def saved_practice_offers(db: AsyncSession, student_name: str) -> str:
 async def _level_for(db: AsyncSession, student_name: str) -> str:
     """The learner's level from their SAVED grade, never from the request.
     Only "todays_subjects" serves a round: with "off" there is no practice,
-    and with "only sets I approved" there is no approved phonics or math set
-    yet, so neither may build a lesson or record evidence. Phonics and math
-    share the K, 1, 2 levels (a test keeps the two lists equal)."""
-    config = await _saved_config(db, student_name)
+    and with "only sets I approved" there is no approved phonics, handwriting
+    or math set yet, so none may build a lesson or record anything. The areas
+    share the K, 1, 2 levels (a test keeps the lists equal)."""
+    return _level_from(await _saved_config(db, student_name))
+
+
+def _level_from(config: SessionConfig) -> str:
     level = phonics.level_for_grade(config.grade)
     if (level is None or config.grade_stage != GradeStage.foundations
             or config.practice_offers != "todays_subjects"):
@@ -422,6 +435,83 @@ async def _settle(db, student_name: str, lesson_id: str, body: "PhonicsAnswer", 
     if not recorded:
         log.info("K-2 %s practice answer not recorded for %s", area, learner_ref(student_name))
     return {"understood": True, "correct": True, "recorded": recorded}
+
+
+# ── Handwriting (docs/K2_PRACTICE.md §5.2) ───────────────────────────────────
+
+HANDWRITING_AREA = "handwriting"
+
+
+@router.get("/{student_name}/handwriting/lesson")
+async def new_handwriting_lesson(
+    student_name: str,
+    audio: bool = True,
+    auth: dict = Depends(require_real_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """A letter-formation lesson: the level from the saved grade and the
+    letter shapes from the saved handwriting style, nothing from the request.
+    No question works only by ear, so `audio` changes nothing but the id."""
+    await require_learner_access(auth, student_name, db)
+    await consent.require_collection(db, student_name)
+    config = await _saved_config(db, student_name)
+    level = _level_from(config)
+    script = handwriting.script_for(config.handwriting_script)
+    seed = secrets.randbelow(1_000_000)
+    # Grade 2's words follow the session's own language, chosen at sign-in
+    # (the token's locale claim), so a Spanish round never writes English words.
+    locale = "es" if (auth.get("locale") or settings.locale) == "es" else "en"
+    lesson = handwriting.build_lesson(level, script, seed, locale)
+    lesson["lesson_id"] = mint_lesson_id(student_name, level, script, seed, audio, area=HANDWRITING_AREA)
+    return lesson
+
+
+class HandwritingDone(BaseModel):
+    """That a round was finished, and how many "Your turn" items the child
+    said they wrote. Nothing else is accepted: no drawing, no stroke, no
+    picture, no words, so nothing the child wrote can reach the server."""
+    model_config = ConfigDict(extra="forbid")
+
+    written: int = Field(ge=0, le=9)
+
+
+@router.post("/{student_name}/handwriting/lessons/{lesson_id}/done")
+async def finish_handwriting(
+    student_name: str,
+    lesson_id: str,
+    body: HandwritingDone,
+    auth: dict = Depends(require_family_data_write),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """Record that a handwriting round was finished: one work-ledger row,
+    unaided, once. Only the sign-in's first finished round is recorded (the
+    same one-round rule as the other areas); a retry of it, or any later
+    round, writes nothing. Bede checks nothing about the writing, because it
+    never sees it."""
+    await require_learner_access(auth, student_name, db)
+    await consent.require_collection(db, student_name)
+    await _level_for(db, student_name)
+    read_lesson_id(student_name, lesson_id, area=HANDWRITING_AREA)
+    if body.written != handwriting.YOUR_TURN_TASKS:
+        # Only a round walked to its end is a finished round.
+        raise HTTPException(status_code=422, detail="The round is not finished.")
+    # The check and the claim run with no await between them, so two
+    # overlapping requests cannot both record.
+    entry = _round(student_name, auth, HANDWRITING_AREA)
+    if entry["lesson_id"] is None:
+        entry["lesson_id"] = lesson_id
+    if entry["lesson_id"] != lesson_id:
+        return {"recorded": False, "practice_only": True}
+    if entry["count"] >= 1:
+        return {"recorded": False}
+    entry["count"] = 1
+    recorded = await record_activity(
+        db, student_name, handwriting.LEDGER_SUBJECT_AREA, handwriting.LEDGER_SKILL,
+        handwriting.LEDGER_LABEL, "correct", source="practice_round",
+    )
+    if not recorded:
+        log.info("K-2 handwriting round not recorded for %s", learner_ref(student_name))
+    return {"recorded": recorded}
 
 
 # ── Practical math (docs/K2_PRACTICE.md §5.3) ────────────────────────────────

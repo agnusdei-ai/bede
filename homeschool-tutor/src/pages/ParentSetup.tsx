@@ -3,8 +3,8 @@ import { useNavigate } from 'react-router'
 import { useTranslation, Trans } from 'react-i18next'
 import { Plus, Trash2, Mic, CheckCircle, ChevronDown, ChevronUp, Database, Shield, Users, Loader2, DollarSign, KeyRound, AlertTriangle, BookMarked, X } from 'lucide-react'
 import { useSessionStore } from '../store/sessionStore'
-import type { Subject, GradeStage, SessionConfig, TermSchedule, CoreArea, CompanionMode, LessonResume, PracticeOffers } from '../types'
-import { DEFAULT_PRACTICE_OFFERS, PRACTICE_OFFERS } from '../types'
+import type { Subject, GradeStage, SessionConfig, TermSchedule, CoreArea, CompanionMode, LessonResume, PracticeOffers, HandwritingScript } from '../types'
+import { DEFAULT_HANDWRITING_SCRIPT, DEFAULT_PRACTICE_OFFERS, HANDWRITING_SCRIPTS, PRACTICE_OFFERS } from '../types'
 import { SUBJECTS, SUBJECT_MAP, CORE_AREAS, BIBLE_TRANSLATIONS, CURRICULUM_RESOURCE_SUGGESTIONS, CHARACTER_VIRTUE_SUGGESTIONS, LEARNING_SUPPORT_SUGGESTIONS } from '../types'
 import { capForStudyMinutes, studyMinutesWithinCap, cleanSprintMinutes, SPRINT_MINUTES_OPTIONS, type SprintMinutes } from '../utils/gradeTimer'
 import { licenseTierLabel } from '../utils/licenseTierLabel'
@@ -196,6 +196,8 @@ interface StudentForm {
   essay_ready_to_write: boolean
   // K-2 only: which practice rounds Bede may offer (decision 40(a)).
   practice_offers: PracticeOffers
+  // K-2 only: the letter shapes Letter Time teaches (decision 40(c)).
+  handwriting_script: HandwritingScript
   // Keep this child's lesson conversations for the parent's review. Off
   // unless the parent ticks it; the server reads the saved value.
   save_lesson_conversations: boolean
@@ -249,6 +251,7 @@ const blankStudent = (): StudentForm => ({
   recitation_passage: '',
   essay_ready_to_write: false,
   practice_offers: DEFAULT_PRACTICE_OFFERS,
+  handwriting_script: DEFAULT_HANDWRITING_SCRIPT,
   save_lesson_conversations: false,
   voice_required: true,
   appearance_locked: false,
@@ -304,6 +307,9 @@ const formFromConfig = (c: SessionConfig): StudentForm => {
     essay_rhetoric_from_grade: cleanEssayRhetoricGrade(c.essay_rhetoric_from_grade),
     essay_ready_to_write: c.essay_ready_to_write === true,
     practice_offers: c.practice_offers ?? DEFAULT_PRACTICE_OFFERS,
+    // Clean, never reject: anything the server would not keep reads as the default.
+    handwriting_script: HANDWRITING_SCRIPTS.includes(c.handwriting_script as HandwritingScript)
+      ? c.handwriting_script as HandwritingScript : DEFAULT_HANDWRITING_SCRIPT,
     save_lesson_conversations: c.save_lesson_conversations === true,
     voice_required: c.voice_required ?? true,
     appearance_locked: c.appearance_locked ?? false,
@@ -469,6 +475,7 @@ export default function ParentSetup() {
       ...(isEssayStudioGrade(s.grade) ? { essay_rhetoric_from_grade: s.essay_rhetoric_from_grade } : {}),
       ...(isEssayGrammarGrade(s.grade) && s.essay_ready_to_write ? { essay_ready_to_write: true } : {}),
       practice_offers: s.practice_offers,
+      handwriting_script: s.handwriting_script,
       save_lesson_conversations: s.save_lesson_conversations,
       voice_required: s.voice_required,
       appearance_locked: s.appearance_locked,
@@ -1001,6 +1008,35 @@ function StudentCard({
               ))}
             </div>
             <p className="text-xs text-gray-500 mt-1.5">{t('parentSetup.practiceOffersHelp')}</p>
+          </div>
+        )}
+
+        {/* Letter Time's letter shapes (docs/K2_PRACTICE.md §5.2, decision
+            40(c)): the family's own handwriting program, so Bede never shows
+            a different form from the one used at home. K-2 only. */}
+        {student.grade_stage === 'K-2' && (
+          <div role="radiogroup" aria-label={t('parentSetup.handwritingScriptLabel')} data-testid="handwriting-script">
+            <span className="label">{t('parentSetup.handwritingScriptLabel')}</span>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              {HANDWRITING_SCRIPTS.map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  role="radio"
+                  aria-checked={student.handwriting_script === value}
+                  onClick={() => onUpdate({ handwriting_script: value })}
+                  className={`rounded-xl border-2 p-2.5 text-left transition-all ${
+                    student.handwriting_script === value
+                      ? 'border-navy-500 bg-navy-50'
+                      : 'border-gray-200 bg-white hover:border-navy-200'
+                  }`}
+                >
+                  <div className="font-semibold text-xs text-gray-800">{t(`parentSetup.handwritingScript_${value}`)}</div>
+                  <div className="text-xs text-gray-500 leading-tight">{t(`parentSetup.handwritingScript_${value}Help`)}</div>
+                </button>
+              ))}
+            </div>
+            <p className="text-xs text-gray-500 mt-1.5">{t('parentSetup.handwritingScriptHelp')}</p>
           </div>
         )}
 

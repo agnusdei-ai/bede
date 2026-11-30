@@ -76,14 +76,16 @@ describe("Bede's voice is the only voice", () => {
   it('a round only ever speaks its own fixed lines, never what the child chose', () => {
     // Everything a round hands to onSpeak: the line on screen, translated
     // feedback, or a fixed sound the server wrote into the lesson. Never the
-    // `choice` the child tapped or anything they said.
-    const allowed = new Set(['line', 'sound', "g.sound ?? ''", "display.word ?? ''"])
-    for (const name of ['K2PhonicsPractice.tsx', 'K2MathPractice.tsx']) {
+    // `choice` the child tapped or anything they said. Letter Time's
+    // `howLine` is the stroke-by-stroke description built from the server's
+    // stroke data, and it has nothing of the child's to speak at all.
+    const allowed = new Set(['line', 'sound', "g.sound ?? ''", "display.word ?? ''", 'howLine'])
+    for (const name of ['K2PhonicsPractice.tsx', 'K2MathPractice.tsx', 'K2HandwritingPractice.tsx']) {
       const src = readFileSync(resolve(__dirname, 'components', name), 'utf8')
       const args = [...src.matchAll(/speakRef\.current\?\.\(([^)]*\)?)\)/g)].map((m) => m[1].trim())
       expect(args.length, name).toBeGreaterThan(2)
       for (const arg of args) {
-        expect(allowed.has(arg) || /^t\('k2(Phonics|Math)\.[a-zA-Z]+'\)$/.test(arg), `${name} speaks ${arg}`).toBe(true)
+        expect(allowed.has(arg) || /^t\('k2(Phonics|Math|Handwriting)\.[a-zA-Z]+'\)$/.test(arg), `${name} speaks ${arg}`).toBe(true)
       }
     }
   })

@@ -169,6 +169,17 @@ We can find a clearer path together without rushing.
   just tap a box, or tap the big buttons to put one in or take one out. When
   it looks right, tap **Check**. If it isn't the one, we look again and you
   try once more, and then I'll show you.
+- In Language Arts, I might ask if you'd like to play **Letter Time** ✏️.
+  First you watch my pen write a letter, one stroke at a time, and I tell you
+  where each stroke starts and which way it goes. Then we trace two together:
+  start at the green dot with the number 1 and follow the arrow, with your
+  finger or your pencil. Then it's your turn to write it all by yourself. When
+  you're done, tap **I wrote it**, and my letter shows up on top of yours so
+  you can look at them side by side. You decide what to look at. I never mark
+  your letters, and nobody sees them but you: they stay on your screen and go
+  away when you close it. If you'd like to see it again, tap **Show me again**.
+  If you'd rather not draw, that's all right too: you can tap **I traced it**
+  and **I wrote it** and still finish.
 - If you're in grade 3, 4 or 5, and your parent has said you're ready, I
   might invite you to **Essay Studio** 📝 to write your very own fable, story
   or description. First you read one in your book. Then you plan, with a few

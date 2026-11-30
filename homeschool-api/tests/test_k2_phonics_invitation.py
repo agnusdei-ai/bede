@@ -111,9 +111,11 @@ def test_the_card_and_the_screen_carry_one_name(locale):
 
 @pytest.mark.parametrize("area", [a for a in k2_practice.AREAS if a not in k2_practice.ENABLED_AREAS])
 def test_an_area_not_built_has_no_card(area):
-    # Phonics (step 1) and practical math (step 3) are built; math is offered
-    # in Mathematics and its own invitation tests are test_k2_math_invitation.py.
-    assert k2_practice.ENABLED_AREAS == {"phonics", "math"}
+    # Phonics (step 1), handwriting (step 2) and practical math (step 3) are
+    # built; math is offered in Mathematics and handwriting in Language Arts,
+    # each with its own invitation tests (test_k2_math_invitation.py,
+    # test_k2_handwriting.py).
+    assert k2_practice.ENABLED_AREAS == {"phonics", "handwriting", "math"}
     assert ai_service._process_tool_use("invite_practice", {"area": area}, "en") == ""
 
 
@@ -174,10 +176,19 @@ async def test_each_limit_refuses_at_prompt_build_and_at_dispatch(case, audit_ca
     if area == "phonics":
         assert "<practice>" not in system
     else:
-        # The note offers only what is built.
-        assert "offered a short practice round in: phonics." in " ".join(system.split())
-        assert area not in ai_service._practice_note(config, subject, None, [])
+        # The note offers only what is built and belongs here (phonics, and
+        # in Language Arts handwriting too), never the refused area.
+        offered = _offered_areas(system)
+        assert "phonics" in offered and area not in offered
+        assert area not in _offered_areas(ai_service._practice_note(config, subject, None, []))
     assert not k2_practice.was_offered("Ada", SESSION, area)
+
+
+def _offered_areas(text: str) -> list[str]:
+    """The areas a <practice> note offers, or none when there is no note."""
+    import re
+    found = re.search(r"offered a short practice round in: ([a-z_, ]+)\.", " ".join(text.split()))
+    return found.group(1).split(", ") if found else []
 
 
 @pytest.mark.asyncio
@@ -187,9 +198,12 @@ async def test_a_second_offer_in_one_session_is_refused_at_both_points(audit_cal
     assert len(first) == 1
     # Same subject: the card is in the conversation.
     said = [ChatMessage(role="assistant", content=first[0]["content"])]
-    assert "<practice>" not in await _prompt(config, Subject.language_arts, history=said, session_id=SESSION)
+    # Phonics is no longer offered in Language Arts (handwriting, a separate
+    # area, still may be: offering one never uses up another).
+    assert "phonics" not in _offered_areas(
+        await _prompt(config, Subject.language_arts, history=said, session_id=SESSION))
     again, system = await _dispatch(config, Subject.language_arts, history=said)
-    assert again == [] and "<practice>" not in system
+    assert again == [] and "phonics" not in _offered_areas(system)
     # Another of its subjects, later the same session, with a fresh history.
     assert "<practice>" not in await _prompt(config, Subject.living_books, session_id=SESSION)
     later, system = await _dispatch(config, Subject.living_books)

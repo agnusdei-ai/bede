@@ -948,6 +948,32 @@ class PodConfigsRequest(BaseModel):
     # consent is recorded for the students being saved. Absent: no change.
     consent_notice_hash: Optional[str] = Field(default=None, max_length=128)
     parent_label: str = Field(default="Parent", min_length=1, max_length=50)
+    # The change check (routers/pod.py): for every student this save names
+    # that the server already holds, the `config_version` the client read
+    # with GET /pod/configs. A student whose stored plan has changed since
+    # (another tab or device saved it, the child changed a setting, it was
+    # deleted) refuses the whole save with 409 config_changed_elsewhere. A
+    # brand-new student has no entry. Absent altogether (an older client):
+    # saved as before, with no check, and logged.
+    config_versions: Optional[Dict[str, str]] = Field(default=None)
+
+    @field_validator("config_versions")
+    @classmethod
+    def _bound_config_versions(cls, v):
+        if v is None:
+            return v
+        if len(v) > 10:
+            raise ValueError("at most 10 config versions")
+        for name, token in v.items():
+            if not (0 < len(name) <= 50) or not (0 < len(token) <= 64):
+                raise ValueError("malformed config version")
+        return v
+
+
+class StoredSessionConfig(SessionConfig):
+    """A saved plan as GET /pod/configs returns it: the config plus the
+    token the change check compares (routers/pod.py's `config_version`)."""
+    config_version: str
 
 
 class TutorRequest(BaseModel):

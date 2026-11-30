@@ -1000,23 +1000,73 @@ export async function grantHouseholdConsent(
   return res.json()
 }
 
+/** A saved plan as GET /pod/configs returns it: the config plus the token
+ *  the save's change check compares (homeschool-api/routers/pod.py). */
+export type StoredSessionConfig = SessionConfig & { config_version?: string }
+
+/** Student name -> the `config_version` this page last read or saved. */
+export type ConfigVersions = Record<string, string>
+
+/** POST /pod/configs refused the whole save: these students' stored plans
+ *  changed after this page read them (another device or tab saved, a child
+ *  changed a setting, or one was deleted). Nothing was written. */
+export class PodConfigChangedError extends Error {
+  readonly students: string[]
+  constructor(students: string[]) {
+    super('config_changed_elsewhere')
+    this.name = 'PodConfigChangedError'
+    this.students = students
+  }
+}
+
+export function configVersionsOf(configs: StoredSessionConfig[]): ConfigVersions {
+  const out: ConfigVersions = {}
+  for (const c of configs) if (c.config_version) out[c.student_name] = c.config_version
+  return out
+}
+
+/**
+ * Saves the household. With `configVersions` (Parent Setup always sends it)
+ * the server checks each saved student against what this page read and
+ * refuses the whole save with PodConfigChangedError if any changed since;
+ * the new versions come back. Without it the save is unchecked, as before.
+ */
 export async function savePodConfigs(
   token: string,
   configs: SessionConfig[],
   consentNoticeHash?: string | null,
-): Promise<void> {
+  configVersions?: ConfigVersions,
+): Promise<ConfigVersions> {
+  const body: Record<string, unknown> = { configs }
+  if (consentNoticeHash) body.consent_notice_hash = consentNoticeHash
+  if (configVersions) body.config_versions = configVersions
   const res = await fetch(`${BASE}/pod/configs`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-    body: JSON.stringify(consentNoticeHash ? { configs, consent_notice_hash: consentNoticeHash } : { configs }),
+    body: JSON.stringify(body),
   })
-  if (res.status === 409 && (await errorCode(res)) === 'notice_changed') {
-    throw new ConsentNoticeChangedError()
+  if (res.status === 409) {
+    let detail: { error?: unknown; students?: unknown } | undefined
+    try { detail = (await res.json())?.detail } catch { detail = undefined }
+    if (detail?.error === 'notice_changed') throw new ConsentNoticeChangedError()
+    if (detail?.error === 'config_changed_elsewhere') {
+      const students = Array.isArray(detail.students)
+        ? detail.students.filter((s): s is string => typeof s === 'string')
+        : []
+      throw new PodConfigChangedError(students)
+    }
   }
   if (!res.ok) throw new Error('Failed to save pod configuration')
+  if (res.status === 204) return {}
+  try {
+    const out = (await res.json())?.config_versions
+    return out && typeof out === 'object' ? (out as ConfigVersions) : {}
+  } catch {
+    return {}
+  }
 }
 
-export async function listPodConfigs(token: string): Promise<SessionConfig[]> {
+export async function listPodConfigs(token: string): Promise<StoredSessionConfig[]> {
   const res = await fetch(`${BASE}/pod/configs`, {
     headers: { Authorization: `Bearer ${token}` },
   })

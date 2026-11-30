@@ -36,6 +36,11 @@ def ref(value):
 
 
 def load_module(name, path):
+    # Modules loaded by file path may import the backend package (`core`, for
+    # example skill_map imports core.grades), so the backend root must be importable.
+    backend = str(ROOT / "homeschool-api")
+    if backend not in sys.path:
+        sys.path.insert(0, backend)
     spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
     sys.modules[name] = module

@@ -1866,8 +1866,7 @@ Bede never uses another voice in its place: not your browser's built-in voice
 and not an online voice service. If the voice is not available, stops
 responding, or fails a line, everything still works: every question, answer
 and piece of feedback stays on screen, and practice rounds leave out the
-questions that only work by listening. A very long reply may be left silent
-rather than make your child wait. Your child is never shown a voice error. The
+questions that only work by listening. Your child is never shown a voice error. The
 **Bede's voice** card in Parent Setup tells you which of these your computer
 has, and what to do:
 

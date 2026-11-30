@@ -63,7 +63,7 @@ fi
 if [[ -f "$operator/IMAGE_DIGESTS" ]]; then
   while IFS=' ' read -r image digest; do
     case "$image" in
-      ghcr.io/agnusdei-ai/bede-api:sha-*|ghcr.io/agnusdei-ai/bede-ui:sha-*|ghcr.io/agnusdei-ai/bede-trust:sha-*|ghcr.io/agnusdei-ai/bede-wizard:sha-*)
+      ghcr.io/agnusdei-ai/bede-api:sha-*|ghcr.io/agnusdei-ai/bede-ui:sha-*|ghcr.io/agnusdei-ai/bede-trust:sha-*|ghcr.io/agnusdei-ai/bede-voice:sha-*|ghcr.io/agnusdei-ai/bede-wizard:sha-*)
         docker image rm "$image" >/dev/null 2>&1 || true
         ;;
     esac

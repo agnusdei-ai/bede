@@ -39,13 +39,13 @@ assert not (root / "images.tar.zst").exists()
 assert not (root / ".env").exists()
 assert (root / "WIZARD_IMAGE").read_text().strip() == f"ghcr.io/agnusdei-ai/bede-wizard:sha-{sha}-{arch}"
 lines = (root / "IMAGE_DIGESTS").read_text().splitlines()
-assert len(lines) == 6 and len(set(x.split()[0] for x in lines)) == 6
+assert len(lines) == 7 and len(set(x.split()[0] for x in lines)) == 7
 for entry in lines:
     m = re.fullmatch(r"(\S+) (sha256:[a-f0-9]{64})", entry)
     assert m, "Unpinned digest"
     name = m.group(1)
     assert name in {"postgres:16-alpine", "caddy:2-alpine"} or re.fullmatch(
-        rf"ghcr\.io/agnusdei-ai/bede-(api|ui|trust|wizard):sha-{sha}-{arch}", name
+        rf"ghcr\.io/agnusdei-ai/bede-(api|ui|trust|voice|wizard):sha-{sha}-{arch}", name
     ), "Unexpected image"
 PY
 repo="$(cd "$(dirname "$0")/../.." && pwd)"

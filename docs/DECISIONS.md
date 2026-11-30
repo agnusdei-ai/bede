@@ -2727,7 +2727,7 @@ What survives the lift, because it was never the freeze's:
 
 ## 46. `[PRODUCT]` Every feature speaks in Bede's own voice; the provisional local voice is Kokoro-82M (bm_fable)
 
-**Status:** open · needs: the owner's acceptance on the pilot Mac, and a published voice image so the operator bundle can carry the voice (it ships text-first until then). The voice itself is chosen, pinned and built (amendment of 2026-11-30, later, below).
+**Status:** open · needs: the owner's acceptance on the pilot Mac. The voice itself is chosen, pinned and built, and the operator bundle carries it (amendment of 2026-11-30, later, below).
 
 **Amended (2026-11-30, owner ruling, later): the provisional local voice ships
 in this release, on by default. This SUPERSEDES every earlier amendment below
@@ -2776,12 +2776,21 @@ text-first by default.** No family update goes text-only.
   runs it): about 0.43 GB idle, about 0.6 GB on an ordinary line, a peak of
   about 0.87 GB on a 2000-character line spoken a sentence at a time (given in
   one piece, Kokoro peaked near 1.9 GB). `VOICE_MEM_LIMIT` defaults to 1536m.
-- **What is not done.** No voice image is published, so the operator bundle
-  (`packaging/build_operator_bundle.py`) drops the `voice` service and stays
-  text-first; publishing one is the follow-up. A line of about ten seconds of
-  speech takes about 4 to 6 seconds to make on that machine; a line long
-  enough to take over 20 seconds is silent, because the app gives each line
-  20 seconds (a timed-out local line is no longer retried).
+- **Long replies.** The app speaks a line a piece at a time (sentence-sized,
+  the first at most 120 characters), fetching the next while one plays, so a
+  reply the local voice could not make inside the app's 20-second limit is
+  still spoken: measured in real Chromium against the real API and the real voice on a 4-core x86-64 machine: a 1,531-character reply in 10 pieces, first sound 3.2 s after the reply appeared, 8 to 14 ms between pieces, all 10 played, the whole reply spoken in 133 s. A timed-out local piece is
+  not retried. The demo is not changed by this.
+- **The operator bundle carries the voice.** `build-bede-operator.yml` builds
+  `bede-voice` from `voice-service/` (failing the release if the build kept no
+  voice files), publishes it with the other release images and embeds it in
+  `images.tar`; `packaging/build_operator_bundle.py` points the bundle's
+  `voice` service at it.
+- **onnxruntime telemetry.** The API's pinned onnxruntime 1.29.0 carries the
+  same telemetry client as the voice's 1.32.0 (on first use it writes a device
+  id and an event store under the home directory). The API turns it off too:
+  `ORT_DISABLE_TELEMETRY=1` in its Dockerfile and set by `main.py` before
+  anything imports onnxruntime (`tests/test_onnxruntime_telemetry_off.py`).
 
 Built: `voice-service/` (`server.py`, `bede-voice.json`, `fetch_voice.py`,
 `requirements.in`/`.lock.txt`, `Dockerfile`, `README.md`),

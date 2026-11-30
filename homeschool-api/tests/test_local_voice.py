@@ -431,28 +431,33 @@ def test_the_voice_container_runs_by_default_and_is_isolated():
     assert "TTS_PROVIDER=${TTS_PROVIDER:-}" in api_env
 
 
-def test_the_operator_bundle_ships_without_the_unpublished_voice_image(tmp_path):
-    """The operator bundle starts with --no-build from published images, and
-    no voice image is published yet, so it must drop the `voice` service and
-    tell the API there is no local voice: text-first, as before, rather than
-    a stack that cannot start. Runs the real bundle builder in a copy."""
+def test_the_operator_bundle_carries_the_voice_like_the_api(tmp_path):
+    """The pilot Mac's operator bundle starts with --no-build from release
+    images, so it carries Bede's voice as its own release image beside the
+    API's, and the API there names it, so the pilot Mac speaks. Runs the real
+    bundle builder in a copy."""
     import shutil
     import subprocess
     import sys
 
     import yaml
 
-    for rel in ("docker-compose.yml", "Caddyfile", "packaging/build_operator_bundle.py"):
+    for rel in ("docker-compose.yml", "Caddyfile", "packaging/build_operator_bundle.py",
+                "scripts/db_runtime_role_env.sh"):
         (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(REPO / rel, tmp_path / rel)
     for rel in ("packaging/bundle", "packaging/simulation"):
         shutil.copytree(REPO / rel, tmp_path / rel)
-    env = {"RELEASE_SHA": "0" * 40, "RELEASE_ARCH": "amd64", "PATH": "/usr/bin:/bin"}
+    sha = "0" * 40
+    env = {"RELEASE_SHA": sha, "RELEASE_ARCH": "arm64", "PATH": "/usr/bin:/bin"}
     subprocess.run([sys.executable, str(tmp_path / "packaging/build_operator_bundle.py")], env=env, check=True,
                    capture_output=True)
     bundle = yaml.safe_load((tmp_path / "dist/bede-operator/compose.yaml").read_text())
-    assert "voice" not in bundle["services"]
-    assert "LOCAL_TTS_URL=${LOCAL_TTS_URL:-}" in bundle["services"]["api"]["environment"]
+    voice = bundle["services"]["voice"]
+    assert voice["image"] == f"ghcr.io/agnusdei-ai/bede-voice:sha-{sha}-arm64"
+    assert "build" not in voice and "profiles" not in voice and "ports" not in voice
+    assert voice["read_only"] is True and voice["networks"] == ["voice"]
+    assert "LOCAL_TTS_URL=${LOCAL_TTS_URL:-http://voice:5000}" in bundle["services"]["api"]["environment"]
     assert all("build" not in svc for svc in bundle["services"].values() if "image" in svc)
 
 
@@ -796,12 +801,41 @@ def test_no_installer_sets_or_asks_for_a_voice():
     assert hits == [], hits
 
 
-def test_no_image_workflow_builds_the_voice_service():
-    """No voice image is published yet; the operator bundle ships without it
-    (test_the_operator_bundle_ships_without_the_unpublished_voice_image).
-    Publishing one is a separate change, made with the bundle's."""
+def test_the_release_workflow_builds_publishes_and_embeds_the_voice_image():
+    """build-bede-operator.yml is the workflow that publishes Bede's release
+    images and embeds them in the operator bundle. It builds the voice image
+    from voice-service/, fails the release if the build kept no voice files,
+    publishes it with the others, embeds it in images.tar, and expects it in
+    the digest manifest. Read from the parsed YAML, step by step."""
+    import yaml
+
+    wf = yaml.safe_load((REPO / ".github" / "workflows" / "build-bede-operator.yml").read_text())
+    steps = {s.get("name"): s.get("run", "") for s in wf["jobs"]["package"]["steps"]}
+    build = steps["Build versioned application and setup images"]
+    image = '"${prefix}-voice:sha-${sha}-${arch}"'
+    assert f"docker build -t {image} -f voice-service/Dockerfile voice-service" in build
+    check = next(l for l in build.splitlines() if "/app/voices" in l)
+    assert image in check and "['kokoro-v1.0.onnx', 'voices-v1.0.bin']" in check and "sys.exit(" in check
+    assert "for component in api ui trust voice wizard; do" in steps["Publish application images and capture registry digests"]
+    seal = steps["Generate source-free installer and seal embedded images"]
+    save = seal.split("docker save", 1)[1].split("docker image inspect", 1)[0]
+    assert "ghcr.io/agnusdei-ai/bede-voice:sha-${SOURCE_SHA}-${{ matrix.arch }}" in save
+    assert "for name in ('api','ui','trust','locuto-ipc','voice'):" in seal
+    mac = next(s.get("run", "") for j in wf["jobs"].values() for s in j.get("steps", [])
+               if "Expected five Bede images" in s.get("run", ""))
+    assert "assert len(entries) == 7" in mac
+    on = wf.get("on", wf.get(True))  # PyYAML reads the bare key `on` as True
+    assert "voice-service/**" in on["pull_request"]["paths"] and "voice-service/**" in on["push"]["paths"]
+    # Every installer that checks the image list accepts the voice image.
+    assert "bede-(api|ui|trust|voice|wizard)" in (REPO / "packaging/bundle/Install-Bede.ps1").read_text()
+    linux = (REPO / "packaging/linux/build-native-packages.sh").read_text()
+    assert "bede-(api|ui|trust|voice|wizard)" in linux and "len(lines) == 7" in linux
+    assert "bede-voice:sha-*" in (REPO / "packaging/macos/uninstall.sh").read_text()
+
+
+def test_no_other_workflow_builds_the_voice_service():
     for wf in (REPO / ".github" / "workflows").glob("*.yml"):
-        if wf.name == "test.yml":  # names voice-service/ only in its change filter
+        if wf.name in ("test.yml", "build-bede-operator.yml"):
             continue
         text = "\n".join(_live_lines(wf))
         assert "voice-service" not in text, f"{wf.name} builds or names the voice service"

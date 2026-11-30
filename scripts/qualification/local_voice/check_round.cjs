@@ -25,10 +25,12 @@ const F = JSON.parse(process.env.ROUND_FIXTURE);
     HTMLMediaElement.prototype.play = function () {
       // src, not currentSrc: currentSrc still names the previous clip (the
       // unlock clip) at the moment play() is called on a newly set src.
-      const entry = { src: String(this.src || this.currentSrc).slice(0, 30), ok: null };
+      const entry = { src: String(this.src || this.currentSrc).slice(0, 30), ok: null, called: performance.now() };
       window.__plays.push(entry);
+      // When it really started and ended, for the long-reply timing.
+      this.addEventListener('ended', () => { entry.ended = performance.now(); }, { once: true });
       const p = play.call(this);
-      p.then(() => { entry.ok = true; }, (e) => { entry.ok = false; entry.err = String(e && e.name); });
+      p.then(() => { entry.ok = true; entry.started = performance.now(); }, (e) => { entry.ok = false; entry.err = String(e && e.name); });
       return p;
     };
   });
@@ -104,6 +106,36 @@ const F = JSON.parse(process.env.ROUND_FIXTURE);
     // (Kokoro takes several seconds a line on a laptop CPU, and may still be
     // finishing lines the round abandoned) within the app's 20 s line limit.
     await page.waitForTimeout(Number(process.env.REPLY_WAIT_MS || 25000));
+    if (process.env.LONG_REPLY === '1') {
+      // A reply about as long as a real turn (~1,500 characters): time from
+      // the reply appearing to the first sound, the gaps between pieces, and
+      // the whole reply spoken (useTextToSpeech speaks it a piece at a time).
+      const playsBefore = await page.evaluate(() => window.__plays.length);
+      const speakBefore = out.speakTexts.length;
+      await page.waitForFunction(() => { const t = [...document.querySelectorAll('textarea')].pop(); return t && !t.disabled; }, null, { timeout: 60000 });
+      await box.fill('Tell me the long story.'); await box.press('Enter');
+      await page.waitForFunction(() => document.body.innerText.includes('STUB-LONG'), null, { timeout: 60000 });
+      const shown = await page.evaluate(() => performance.now());
+      step('long_reply_shown');
+      // Done when every piece asked for has finished playing, or 4 minutes.
+      for (let i = 0; i < 240; i++) {
+        const pending = await page.evaluate((n) => window.__plays.slice(n).filter((x) => x.src.startsWith('blob:') && !x.ended).length, playsBefore);
+        const asked = out.speakTexts.length - speakBefore;
+        const played = await page.evaluate((n) => window.__plays.slice(n).filter((x) => x.src.startsWith('blob:')).length, playsBefore);
+        if (!pending && played >= asked && asked > 0) break;
+        await page.waitForTimeout(1000);
+      }
+      const plays = await page.evaluate((n) => window.__plays.slice(n).filter((x) => x.src.startsWith('blob:')), playsBefore);
+      const pieces = out.speakTexts.slice(speakBefore);
+      out.long = {
+        chars: pieces.join(' ').length, pieces: pieces.length, played: plays.length,
+        first_audio_s: plays[0] && plays[0].started ? (plays[0].started - shown) / 1000 : null,
+        gaps_s: plays.slice(1).map((p, i) => (p.started && plays[i].ended ? (p.started - plays[i].ended) / 1000 : null)),
+        audio_s: plays.map((p) => (p.started && p.ended ? (p.ended - p.started) / 1000 : null)),
+        total_s: plays.length && plays[plays.length - 1].ended ? (plays[plays.length - 1].ended - shown) / 1000 : null,
+      };
+      step('long_reply_spoken');
+    }
   } catch (e) {
     out.error = String(e).split('\n')[0];
     out.screen = (await page.locator('body').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 400);

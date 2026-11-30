@@ -220,7 +220,9 @@ def run_case(case: str, a, out: Path) -> dict:
         preview = start(["npx", "vite", "preview", "--config", str(conf)], UI_DIR, dict(os.environ), d / "preview.log")
         wait_http(f"http://127.0.0.1:{UI}/", 90)
         fixture = json.dumps({"ui": f"http://127.0.0.1:{UI}", "name": NAME, "pin": pin})
-        res = subprocess.run(["node", str(HERE / "check_round.cjs")], env={**os.environ, "ROUND_FIXTURE": fixture},
+        long_reply = "1" if (a.long_reply and case == "works") else "0"
+        res = subprocess.run(["node", str(HERE / "check_round.cjs")],
+                             env={**os.environ, "ROUND_FIXTURE": fixture, "LONG_REPLY": long_reply},
                              capture_output=True, text=True, timeout=240)
         browser = json.loads(res.stdout.strip().splitlines()[-1]) if res.stdout.strip() else {"error": res.stderr[-500:]}
     finally:
@@ -235,6 +237,19 @@ def run_case(case: str, a, out: Path) -> dict:
 
 def judge(r: dict) -> list[str]:
     """Every failed expectation for one case, in words. Empty means PASS."""
+    long = r["browser"].get("long")
+    if long is not None:
+        # Every piece asked for played; the first sound within the app's
+        # 20 s line limit; no gap between pieces longer than a few seconds.
+        long_bad = []
+        if long["played"] != long["pieces"] or not long["pieces"]:
+            long_bad.append(f"long reply: {long['played']} of {long['pieces']} pieces played")
+        if long["first_audio_s"] is None or long["first_audio_s"] > 20:
+            long_bad.append(f"long reply: first audio after {long['first_audio_s']} s")
+        if any(g is None or g > 5 for g in long["gaps_s"]):
+            long_bad.append(f"long reply: gaps {long['gaps_s']}")
+        rest = judge({**r, "browser": {k: v for k, v in r["browser"].items() if k != "long"}})
+        return long_bad + rest
     bad, b, s = [], r["browser"], r["speak"]
     # `reason` (not_set_up / off) is checked by the unit tests; compared here without it.
     v = {k: x for k, x in r["voice_status"].items() if k != "reason"}
@@ -296,6 +311,8 @@ def main() -> int:
     ap.add_argument("--voice-dir", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--cases", default=",".join(CASES))
+    ap.add_argument("--long-reply", action="store_true",
+                    help="in the works case, also time a ~1,500-character reply spoken a piece at a time")
     a = ap.parse_args()
     out = Path(a.out).resolve()
     out.mkdir(parents=True, exist_ok=True)
@@ -322,6 +339,8 @@ def main() -> int:
             r["verdict"] = "PASS" if not r["problems"] else "FAIL"
             results.append(r)
             print(f"{case}: {r['verdict']} {r['problems']}", flush=True)
+            if r["browser"].get("long"):
+                print(f"long reply: {json.dumps(r['browser']['long'])}", flush=True)
     finally:
         stop(stub)
         proxy.shutdown()

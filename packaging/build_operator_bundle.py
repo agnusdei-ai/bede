@@ -19,22 +19,16 @@ if arch not in ("amd64", "arm64"):
     raise SystemExit("RELEASE_ARCH must be amd64 or arm64")
 repository = os.environ.get("RELEASE_REPOSITORY", "ghcr.io/agnusdei-ai/bede").lower()
 doc = yaml.safe_load((root / "docker-compose.yml").read_text())
+# Bede's local voice ships in the bundle like the API: its own release image
+# (build-bede-operator.yml builds it with the pinned voice files, publishes it
+# and embeds it in images.tar), so the pilot Mac speaks in Bede's voice.
 for name, image in {"api": "api", "migrate": "api", "locuto-ipc": "api", "ui": "ui",
-                    "trust": "trust"}.items():
+                    "trust": "trust", "voice": "voice"}.items():
     svc = doc["services"][name]
     if "build" not in svc:
         raise SystemExit(f"Missing image build context for {name}")
     del svc["build"]
     svc["image"] = f"{repository}-{image}:sha-{sha}-{arch}"
-# Bede's local voice (voice-service/) is not yet published as a release
-# image, and the bundle starts with --no-build, so it ships without the
-# `voice` service and the API is told no local voice exists: the operator
-# bundle stays text-first, as it was before the local voice (docs/VOICE_SETUP.md,
-# "The operator bundle"). Publishing a voice image is the follow-up.
-doc["services"].pop("voice", None)
-doc["services"]["api"]["environment"] = [
-    "LOCAL_TTS_URL=${LOCAL_TTS_URL:-}" if str(e).split("=", 1)[0] == "LOCAL_TTS_URL" else e
-    for e in doc["services"]["api"]["environment"]]
 # The normal distribution must not publish an open campus-facing listener.
 doc["services"]["caddy"]["ports"] = ["127.0.0.1:80:80", "127.0.0.1:443:443"]
 # DB remains optional in upstream Compose, explicitly enable in operator package.

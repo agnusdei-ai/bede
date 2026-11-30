@@ -115,8 +115,10 @@ on a setting:
   from the `kokoro-onnx` project's GitHub release (`model-files-v1.0`) and
   checked against pinned SHA-256 hashes; nothing about a family or a child is
   sent in that download, and nothing is downloaded at run time. onnxruntime's
-  telemetry is turned off in that service. The operator bundle ships without
-  the voice service for now and is text-first.
+  telemetry is turned off in that service and in the API (onnxruntime's
+  client, which would otherwise record a device id for a Microsoft
+  collector). The operator bundle carries the voice as its own release
+  image.
 - **Speech-to-text (`services/transcription.py`) — always local on an
   installed Bede; a real API call only on the public demo.** This is what turns a child's
   microphone audio into the text Bede answers. On the default

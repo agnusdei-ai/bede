@@ -79,9 +79,11 @@ about 0.43 GB with the voice loaded, about 0.6 GB speaking an ordinary line,
 and under 1 GB for the longest line Bede speaks (2000 characters). Spoken as
 one piece, that line peaked near 1.9 GB, which is why a long line is spoken a
 sentence at a time. `VOICE_MEM_LIMIT` defaults to 1536m. A short line of about
-ten seconds of speech takes about 4 to 6 seconds to make; a 2000-character
-line takes well over a minute and is silent, because the app gives each line
-20 seconds.
+ten seconds of speech takes about 4 to 6 seconds to make. The app therefore
+asks for a long reply a sentence-sized piece at a time and fetches the next
+piece while one plays (docs/VOICE_SETUP.md, "Long replies are spoken a piece
+at a time"). The operator bundle carries this image as `bede-voice`
+(`.github/workflows/build-bede-operator.yml`).
 
 `requirements.lock.txt` is hash-locked. After editing `requirements.in`, run
 `uv pip compile --python-version 3.12 --python-platform linux --generate-hashes --output-file=requirements.lock.txt requirements.in`.

@@ -44,10 +44,14 @@ message saying what to change: `TTS_PROVIDER=openai` (remove the line) and
 `TRANSCRIPTION_PROVIDER=openai` (remove the line, or set it to `local`). No
 installer ever wrote either.
 
-**The operator bundle (the pilot Mac) is text-first for now.** It starts from
-published images, and no voice image is published yet, so
-`packaging/build_operator_bundle.py` leaves the `voice` service out and tells
-the API there is no local voice. Publishing a voice image is the follow-up.
+**The operator bundle (the pilot Mac) carries the voice like the API.** It
+starts from release images, so `.github/workflows/build-bede-operator.yml`
+builds `ghcr.io/agnusdei-ai/bede-voice:sha-<release>-<arch>` from
+`voice-service/` (the build fetches the pinned voice files, and the release
+fails if it kept none), publishes it with the other release images, records its
+digest in `IMAGE_DIGESTS` and embeds it in `images.tar`.
+`packaging/build_operator_bundle.py` points the bundle's `voice` service at that
+image, and the bundle's API names it, so the pilot Mac speaks.
 
 **The public demo is the one exception**: the public demo, which runs until
 its beta ends on December 31, 2026 (`docs/marketing/PUBLIC_DEMO_CLOSURE.md`),
@@ -67,8 +71,9 @@ set up, it is switched off (`TTS_PROVIDER=none`), or the local voice is
 not answering its health check, **no line is sent to `/tutor/speak` at all**; a "not
 answering" result is asked again after a minute, so a voice that comes back
 is picked up within the lesson. A status request that itself fails is not
-remembered and is silent meanwhile. A line that is sent but takes longer
-than 20 seconds is given up and left silent (`SPEAK_REQUEST_TIMEOUT_MS`, in
+remembered and is silent meanwhile. A line is asked for a sentence-sized piece
+at a time (below), and a piece that takes longer than 20 seconds is given up
+and left silent (`SPEAK_REQUEST_TIMEOUT_MS`, in
 both apps), so a hung voice never holds Bede in a "speaking" state that would
 keep the microphone from listening. Nothing about any of this is ever shown
 to the child: no error, no key prompt, no interruption to a round. Screen
@@ -142,9 +147,20 @@ image run as compose runs it): about 0.43 GB idle with the voice loaded, about
 speaks (2000 characters), which the server speaks a sentence at a time; given
 in one piece, Kokoro peaked near 1.9 GB. `VOICE_MEM_LIMIT` defaults to 1536m
 (`docs/PRODUCTION_SETUP.md`). A line of about ten seconds of speech took about
-4 to 6 seconds to make. A line long enough to take more than 20 seconds is
-silent, because the app gives each line 20 seconds; a timed-out local line is
-not retried, since the voice is still busy with it.
+4 to 6 seconds to make. A timed-out local line is not retried, since the voice
+is still busy with it.
+
+**Long replies are spoken a piece at a time** (`homeschool-tutor/src/hooks/useTextToSpeech.ts`,
+`splitForSpeech`). A tutoring reply can run to about 1,500 characters, which
+the local voice could not make inside the app's 20-second limit for one
+request, so it would have been silent. The app splits what it speaks into
+sentence-sized pieces (the first at most 120 characters, so the first sound
+comes soon; the rest at most 220), asks for them in order, fetches the next
+piece while the current one plays, and plays them back to back at the child's
+chosen speed with the pitch kept. A piece that fails is skipped and the rest
+goes on; stopping Bede (the mic, a new turn) drops the pieces still being
+fetched. Measured in real Chromium against the real API and the real voice on a 4-core x86-64 machine: a 1,531-character reply in 10 pieces, first sound 3.2 s after the reply appeared, 8 to 14 ms between pieces, all 10 played, the whole reply spoken in 133 s. The demo still asks for a
+line in one request until its own switch to this voice.
 
 | Variable | Meaning |
 | --- | --- |

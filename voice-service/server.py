@@ -154,7 +154,19 @@ def kokoro_voices(files: Dict[str, str], manifest: dict) -> Dict[str, Synthesize
 
     onnxruntime.disable_telemetry_events()
     quiet_engine()
-    model = Kokoro(files["model"], files["voices"])
+    # BEDE_VOICE_THREADS caps how many CPU threads one line may use, for a
+    # machine where the voice shares the CPU with the API in one container
+    # (the public demo). Unset or 0: onnxruntime's default, every core.
+    threads = int(os.environ.get("BEDE_VOICE_THREADS", "0") or 0)
+    if threads > 0:
+        options = onnxruntime.SessionOptions()
+        options.intra_op_num_threads = threads
+        options.inter_op_num_threads = 1
+        session = onnxruntime.InferenceSession(files["model"], sess_options=options,
+                                               providers=["CPUExecutionProvider"])
+        model = Kokoro.from_session(session, files["voices"])
+    else:
+        model = Kokoro(files["model"], files["voices"])
     quiet_engine()  # kokoro_onnx sets its logger level when imported
     voice, speed = manifest["voice"], float(manifest["speed"])
     if voice not in model.voices:

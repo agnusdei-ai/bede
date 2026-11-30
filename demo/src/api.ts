@@ -621,11 +621,18 @@ export const SPEAK_REQUEST_TIMEOUT_MS = 20_000
 export async function speakViaBackend(
   token: string,
   text: string,
+  // Aborted by the voice hook's stop(), so a barge-in drops the pieces of a
+  // reply still being fetched.
+  cancel?: AbortSignal,
 ): Promise<{ audio: Blob | null; configured: boolean }> {
   // A speech service that never answers must not leave Bede "speaking":
-  // the line is given up and stays silent, and the visitor carries on.
+  // the piece is given up and stays silent, and the visitor carries on.
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), SPEAK_REQUEST_TIMEOUT_MS)
+  if (cancel) {
+    if (cancel.aborted) controller.abort()
+    else cancel.addEventListener('abort', () => controller.abort(), { once: true })
+  }
   try {
     const res = await fetch(`${apiBase()}/tutor/speak`, {
       method: 'POST',

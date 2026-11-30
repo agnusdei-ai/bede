@@ -56,9 +56,11 @@ Notes on the rows:
   at startup, and an `OPENAI_API_KEY` serves only the text model.
 - **`local_voice`** is on by default for `product` and `school_pilot`:
   `docker-compose.yml` runs the `voice` service and names it in
-  `LOCAL_TTS_URL`. The public demo is not run from compose and keeps
-  OpenAI's voice; it would use a local voice only if its operator asked for
-  one with `TTS_PROVIDER=local`.
+  `LOCAL_TTS_URL`. The public demo is not run from compose: it runs the same
+  voice inside its own service (`deploy/demo/`) and selects it with
+  `TTS_PROVIDER=local` in `render.yaml` (owner direction 2026-11-30). Its
+  `cloud_voice` stays `allowed` because that is the demo's one-setting revert,
+  `TTS_PROVIDER=openai` (`docs/VOICE_SETUP.md`).
 - **`license_server`** is off unless `LICENSE_SERVER_URL` is set. The public
   demo also sets `DEMO_PIN`, which keeps it license-exempt with no license
   channel at all (`core/license_heartbeat.py`).

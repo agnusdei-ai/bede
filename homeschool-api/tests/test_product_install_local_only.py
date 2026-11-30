@@ -56,9 +56,13 @@ def test_render_yaml_marks_the_public_demo():
     env = _demo_env()
     assert env[MARKER] == "public_demo"
     # The demo never forces the local model, so the force pin cannot take its
-    # cloud voice away by accident.
-    for absent in ("BEDE_FORCE_ADAPTER", "BEDE_OFFLINE_INSTALLATION", "TTS_PROVIDER"):
+    # cloud transcription or text model away by accident.
+    for absent in ("BEDE_FORCE_ADAPTER", "BEDE_OFFLINE_INSTALLATION"):
         assert absent not in env, absent
+    # Its voice is Bede's local voice on its own loopback (owner direction
+    # 2026-11-30). (This test used to require TTS_PROVIDER to be absent, when
+    # the demo spoke in OpenAI's voice on auto.)
+    assert (env["TTS_PROVIDER"], env["LOCAL_TTS_URL"]) == ("local", "http://127.0.0.1:5000")
 
 
 def _install_surfaces() -> list[Path]:
@@ -216,20 +220,55 @@ def test_a_local_voice_still_boots_on_a_product_install():
 
 # ── 3. The demo is unchanged ──────────────────────────────────────────────
 
-def test_the_demo_keeps_openai_for_voice_and_transcription(monkeypatch):
+def _demo_settings(monkeypatch, **overrides):
+    """Settings built from render.yaml's own demo values, applied."""
     env = _demo_env()
-    s = _settings(
-        bede_deployment=env[MARKER],
-        transcription_provider=env["TRANSCRIPTION_PROVIDER"],
-        bede_adapter_order=env["BEDE_ADAPTER_ORDER"],
-        openai_api_key="sk-test",
-    )
-    assert s.cloud_audio_permitted is True
+    s = _settings(**{
+        "bede_deployment": env[MARKER],
+        "transcription_provider": env["TRANSCRIPTION_PROVIDER"],
+        "bede_adapter_order": env["BEDE_ADAPTER_ORDER"],
+        "tts_provider": env["TTS_PROVIDER"],
+        "local_tts_url": env["LOCAL_TTS_URL"],
+        "openai_api_key": "sk-test",
+        **overrides,
+    })
     for name in ("bede_deployment", "transcription_provider", "tts_provider", "local_tts_url",
                  "openai_api_key", "bede_force_adapter", "bede_offline_installation"):
         monkeypatch.setattr(settings, name, getattr(s, name))
-    assert vs.active_provider() == "openai"
+    return s
+
+
+def test_the_demo_speaks_in_the_local_voice_and_keeps_openai_transcription(monkeypatch):
+    s = _demo_settings(monkeypatch)
+    assert s.cloud_audio_permitted is True
+    assert vs.active_provider() == "local"
     assert tr.uses_local_model() is False
+
+
+def test_reverting_the_demo_voice_is_one_setting(monkeypatch):
+    """Owner direction 2026-11-30: going back to OpenAI's voice on the demo
+    is TTS_PROVIDER=openai and nothing else; the OpenAI path stays in code."""
+    _demo_settings(monkeypatch, tts_provider="openai")
+    assert vs.active_provider() == "openai"
+
+
+@pytest.mark.parametrize("pilot", [{}, {"bede_location_id": "campus-sample"}])
+def test_a_product_install_can_never_resolve_to_the_openai_voice(monkeypatch, pilot):
+    """The same one setting on a product install or a school pilot is
+    refused at boot, and no runtime value of TTS_PROVIDER, LOCAL_TTS_URL or a
+    key makes active_provider() answer OpenAI there."""
+    with pytest.raises(ValueError, match="TTS_PROVIDER=openai"):
+        _settings(tts_provider="openai", openai_api_key="sk-test", **pilot)
+    monkeypatch.setattr(settings, "bede_deployment", "")
+    monkeypatch.setattr(settings, "bede_force_adapter", "")
+    monkeypatch.setattr(settings, "bede_offline_installation", False)
+    monkeypatch.setattr(settings, "bede_location_id", pilot.get("bede_location_id", ""))
+    monkeypatch.setattr(settings, "openai_api_key", "sk-test")
+    for provider in ("", "openai", "local", "none"):
+        for url in ("", "http://127.0.0.1:5000"):
+            monkeypatch.setattr(settings, "tts_provider", provider)
+            monkeypatch.setattr(settings, "local_tts_url", url)
+            assert vs.active_provider() != "openai", (provider, url)
 
 
 def test_without_the_marker_behaviour_on_the_demo_shape_is_local(monkeypatch):
@@ -376,7 +415,7 @@ def test_a_failed_local_voice_never_falls_back_to_openai(http, openai_calls, pro
 def test_positive_control_the_demo_does_reach_openai(http, openai_calls, product_install, monkeypatch):
     """Without this, an empty `openai_calls` could mean the recorder never
     saw anything rather than that nothing was sent."""
-    product_install(bede_deployment="public_demo")
+    product_install(bede_deployment="public_demo", tts_provider="openai")
     monkeypatch.setattr(vs.asyncio, "sleep", _no_sleep)
     resp = http.post("/tutor/speak", json={"text": "Good morning."}, headers=_headers())
     assert resp.status_code == 204  # the recorder refused the call

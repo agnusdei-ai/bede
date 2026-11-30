@@ -1,0 +1,9 @@
+# The demo image is built with the repository root as its context
+# (render.yaml, bede-demo-api). Send only what it needs.
+*
+!homeschool-api
+!voice-service
+!deploy/demo
+homeschool-api/**/__pycache__
+homeschool-api/.env
+voice-service/voices

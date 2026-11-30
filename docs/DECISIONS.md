@@ -2729,6 +2729,29 @@ What survives the lift, because it was never the freeze's:
 
 **Status:** open · needs: the owner's acceptance on the pilot Mac. The voice itself is chosen, pinned and built, and the operator bundle carries it (amendment of 2026-11-30, later, below).
 
+**Amended (2026-11-30, owner direction, latest): the public demo speaks in the
+same voice.** "967 means both the demo and the product obtain the Kokoro spec.
+Reversible as planned, but embedded in architecture." The demo's voice is
+Kokoro (`bm_fable`, speed 0.7) as of this change, run inside the existing
+Render service `bede-demo-api` rather than a new one: `deploy/demo/Dockerfile`
+is the product API image step for step plus the voice in its own virtual
+environment, behind the same hash gate, and `deploy/demo/start.sh` starts the
+voice on `127.0.0.1:5000` in the background, then the API with the product
+image's own uvicorn flags; the API never waits for it, so a missing or failed
+voice leaves the demo text-first. `render.yaml` sets `TTS_PROVIDER=local`,
+`LOCAL_TTS_URL=http://127.0.0.1:5000` and `BEDE_VOICE_THREADS=2`, and keeps
+the `OPENAI_TTS_*` settings. **Reversible by one setting**: `TTS_PROVIDER=openai`
+on the demo restores OpenAI's voice (tested); a product install has no such
+setting and can never resolve to it (tested). The product API image gains none
+of the voice's dependencies. The demo's transcription and text model stay on
+OpenAI until 2026-12-31. The demo's frontend speaks a line a piece at a time,
+like the app's (measured: 1,531 characters in 10 pieces, first sound 3.8 s,
+7 to 16 ms between pieces). The demo's privacy copy (`demo/public/privacy.html`,
+`privacy.es.html`, `site/privacy/index.html`) and `docs/VENDOR_DATA_FLOW.md`
+now say the voice is produced inside Bede's own server, not by OpenAI. This
+supersedes the earlier amendments' "the demo keeps OpenAI for voice" and "the
+demo is not changed by this" for the voice only.
+
 **Amended (2026-11-30, owner ruling, later): the provisional local voice ships
 in this release, on by default. This SUPERSEDES every earlier amendment below
 that made Piper, or `en_GB-alan-medium`, Bede's voice or left installed Bede

@@ -53,17 +53,39 @@ digest in `IMAGE_DIGESTS` and embeds it in `images.tar`.
 `packaging/build_operator_bundle.py` points the bundle's `voice` service at that
 image, and the bundle's API names it, so the pilot Mac speaks.
 
-**The public demo is the one exception**: the public demo, which runs until
-its beta ends on December 31, 2026 (`docs/marketing/PUBLIC_DEMO_CLOSURE.md`),
-keeps OpenAI for its voice, its transcription and its text model, exactly as
-before. It is not run from compose and is marked explicitly with
-`BEDE_DEPLOYMENT=public_demo` in `render.yaml`, a setting nothing a family
-installs from ever sets (`tests/test_product_install_local_only.py`). With
-`TTS_PROVIDER` empty it uses OpenAI TTS (`gpt-4o-mini-tts`) when
-`OPENAI_API_KEY` is set. Its frontend has no browser-voice path (2026-11-19): a
-line that fails or times out is silent, and the visitor reads on. Forcing the
-local model (`BEDE_FORCE_ADAPTER=local`, or `BEDE_OFFLINE_INSTALLATION`) refuses
-a cloud voice on any deployment, the demo included.
+**The public demo speaks in the same local voice** (owner direction
+2026-11-30, entry 46). It is not run from compose: the one Render service
+`bede-demo-api` builds `deploy/demo/Dockerfile`, which carries the product API
+unchanged plus the voice in its own virtual environment, and
+`deploy/demo/start.sh` starts the voice on `127.0.0.1:5000` in the background
+and then the API with the product image's own uvicorn flags (see
+`docs/DEMO_HOSTING.md`). `render.yaml` sets `TTS_PROVIDER=local` and
+`LOCAL_TTS_URL=http://127.0.0.1:5000`, so no line the demo speaks leaves that
+server. If the voice is missing or stops, the API still starts and the demo is
+text-first. Transcription and the text model stay on OpenAI for the public
+demo, which runs until its beta ends on December 31, 2026
+(`docs/marketing/PUBLIC_DEMO_CLOSURE.md`). It is marked with `BEDE_DEPLOYMENT=public_demo`, a setting nothing a family installs
+from ever sets (`tests/test_product_install_local_only.py`). Its frontend has
+no browser-voice path: a line that fails or times out is silent, and the
+visitor reads on.
+
+**Reverting the voice is one setting, on each side.**
+
+- **The public demo:** set `TTS_PROVIDER=openai` on `bede-demo-api` (in
+  `render.yaml`, or in the Render dashboard's environment for that service)
+  and redeploy. The demo then speaks in OpenAI's voice again, with the
+  `OPENAI_TTS_*` settings `render.yaml` still carries (below), and the local
+  voice process simply goes unused. This works only on the demo:
+  `tests/test_product_install_local_only.py` checks that the demo with
+  `TTS_PROVIDER=openai` resolves to OpenAI. Forcing the local model
+  (`BEDE_FORCE_ADAPTER=local`, or `BEDE_OFFLINE_INSTALLATION`) refuses a cloud
+  voice on any deployment, the demo included.
+- **A product install** (compose, every installer, the Mac bundle, a school
+  pilot) has no cloud voice to go back to: the same test checks that no
+  setting makes it resolve to OpenAI, and `TTS_PROVIDER=openai` there stops
+  Bede from starting. Its one setting is `TTS_PROVIDER=none` in `.env`, then
+  `make restart`: Bede is silent and text-first, everything else unchanged
+  (see "Turning the voice off" above).
 
 **What the app does when Bede's voice cannot speak.** The app asks
 `GET /tutor/voice` once per sign-in, before the first line. If no voice is
@@ -82,8 +104,8 @@ readers are untouched; they read the page on their own terms.
 `TTS_PROVIDER` values: empty (auto: on the public demo, OpenAI when a key is
 set; everywhere else, the local voice named by `LOCAL_TTS_URL`, which compose
 sets, or nothing), `none` (silent), `local` (the local voice or nothing, never
-OpenAI), and `openai` (the demo's explicit opt-in, refused at boot on a product
-install). An unknown value or a `LOCAL_TTS_URL` that is not this computer or
+OpenAI; what the demo sets), and `openai` (the demo's revert, refused at boot on
+a product install). An unknown value or a `LOCAL_TTS_URL` that is not this computer or
 its own network stops Bede from starting, with the reason; `local` with no URL
 starts and is silent.
 `homeschool-tutor/src/bedesVoiceOnly.test.ts` fails if any shipped file in
@@ -159,8 +181,11 @@ comes soon; the rest at most 220), asks for them in order, fetches the next
 piece while the current one plays, and plays them back to back at the child's
 chosen speed with the pitch kept. A piece that fails is skipped and the rest
 goes on; stopping Bede (the mic, a new turn) drops the pieces still being
-fetched. Measured in real Chromium against the real API and the real voice on a 4-core x86-64 machine: a 1,531-character reply in 10 pieces, first sound 3.2 s after the reply appeared, 8 to 14 ms between pieces, all 10 played, the whole reply spoken in 133 s. The demo still asks for a
-line in one request until its own switch to this voice.
+fetched. Measured in real Chromium against the real API and the real voice on a 4-core x86-64 machine: a 1,531-character reply in 10 pieces, first sound 3.2 s after the reply appeared, 8 to 14 ms between pieces, all 10 played, the whole reply spoken in 133 s. The public demo's hook
+(`demo/src/useTextToSpeech.ts`, with its mirrored `demo/src/speechPieces.ts`)
+does the same; measured the same way against the demo image's own two
+processes: 10 of 10 pieces played, first sound 3.8 s, 7 to 16 ms between
+pieces, 134 s in all.
 
 | Variable | Meaning |
 | --- | --- |
@@ -198,12 +223,13 @@ If the local voice stops answering, the app's voice status notice
 gaps are kept in the acceptance record (`docs/release/FIRST_RUN_AUDIT.md`), not
 in the product wording.
 
-## Setting up OpenAI TTS (public demo only)
+## OpenAI TTS (the public demo's revert only)
 
-This section applies only to the public demo (`BEDE_DEPLOYMENT=public_demo`);
-an installed Bede refuses `TTS_PROVIDER=openai` and never uses these settings.
-Get an API key from [platform.openai.com](https://platform.openai.com/), then
-set in `.env`:
+This section applies only to the public demo (`BEDE_DEPLOYMENT=public_demo`),
+and only after its voice is reverted with `TTS_PROVIDER=openai` (above); the
+demo speaks in the local voice otherwise. An installed Bede refuses
+`TTS_PROVIDER=openai` and never uses these settings. `render.yaml` keeps them
+for the demo so the revert needs nothing else:
 
 ```bash
 OPENAI_API_KEY=sk-...

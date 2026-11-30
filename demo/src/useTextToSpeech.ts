@@ -1,5 +1,6 @@
 import { useState, useRef, useCallback, useEffect } from 'react'
 import { speakViaBackend } from './api'
+import { splitForSpeech } from './speechPieces'
 import { logDebug } from './debugBus'
 
 // Bede's spoken voice in the demo, and the only voice the demo speaks with:
@@ -118,6 +119,9 @@ export function useTextToSpeech(speakToken: string | null = null) {
   // here tracked that, it would just play on top of it — two Bedes
   // talking at once.
   const generationRef = useRef(0)
+  // Aborted by stop() and by a new speak(): drops the pieces of the line
+  // being replaced that are still being fetched.
+  const fetchesRef = useRef<AbortController | null>(null)
 
   // `spoke` reflects whether audio actually started playing — not just
   // whether the fetch succeeded (see getSharedAudioElement's comment above
@@ -128,13 +132,12 @@ export function useTextToSpeech(speakToken: string | null = null) {
   // below for why all three matter. Named distinctly from api.ts's imported
   // speakViaBackend (fetch-only): this wraps that call with actual playback
   // + generation tracking on top.
-  const playBackendVoice = useCallback(async (text: string, myGeneration: number): Promise<{ spoke: boolean; configured: boolean; fetchedAudio: boolean }> => {
-    if (!speakToken) return { spoke: false, configured: false, fetchedAudio: false }
-    const { audio: blob, configured } = await speakViaBackend(speakToken, text)
-    if (!blob) return { spoke: false, configured, fetchedAudio: false }
+  /** Plays one fetched piece on the shared element and resolves when it
+   *  ends (or fails, or stop() interrupts it). Whether audio started. */
+  const playPiece = useCallback(async (blob: Blob, myGeneration: number): Promise<boolean> => {
     // A newer speak() or stop() has superseded this call while we were
     // waiting on the network — see generationRef's own comment.
-    if (generationRef.current !== myGeneration) return { spoke: true, configured, fetchedAudio: true }
+    if (generationRef.current !== myGeneration) return false
     const url = URL.createObjectURL(blob)
     const audio = getSharedAudioElement()
     audioRef.current = audio
@@ -165,11 +168,43 @@ export function useTextToSpeech(speakToken: string | null = null) {
     })
     URL.revokeObjectURL(url)
     if (generationRef.current === myGeneration) audioRef.current = null
-    return { spoke: played, configured, fetchedAudio: true }
-  }, [speakToken])
+    return played
+  }, [])
+
+  /** Speaks a line a piece at a time, exactly as homeschool-tutor's hook
+   *  does (speechPieces.ts, owner direction 2026-11-30): the demo speaks in
+   *  Bede's local voice, which takes a few seconds per sentence, so a whole
+   *  reply asked for at once would run past SPEAK_REQUEST_TIMEOUT_MS and be
+   *  silent. Each piece is requested in order, the next fetched while the
+   *  current one plays; a failed piece is skipped; a newer speak() or stop()
+   *  ends it and drops the pieces still being fetched. */
+  const playBackendVoice = useCallback(async (text: string, myGeneration: number): Promise<{ spoke: boolean; configured: boolean; fetchedAudio: boolean }> => {
+    if (!speakToken) return { spoke: false, configured: false, fetchedAudio: false }
+    const fetches = new AbortController()
+    fetchesRef.current = fetches
+    const pieces = splitForSpeech(text)
+    let spoke = false
+    let configured = false
+    let fetchedAudio = false
+    let next: ReturnType<typeof speakViaBackend> | null = pieces.length ? speakViaBackend(speakToken, pieces[0], fetches.signal) : null
+    for (let i = 0; i < pieces.length && next && generationRef.current === myGeneration; i++) {
+      const { audio: blob, configured: c } = await next
+      configured = c
+      if (generationRef.current !== myGeneration) break
+      // Prefetch: ask for the next piece before this one starts playing.
+      next = i + 1 < pieces.length ? speakViaBackend(speakToken, pieces[i + 1], fetches.signal) : null
+      if (!blob) continue
+      fetchedAudio = true
+      if (await playPiece(blob, myGeneration)) spoke = true
+    }
+    if (fetchesRef.current === fetches) fetchesRef.current = null
+    return { spoke, configured, fetchedAudio }
+  }, [speakToken, playPiece])
 
   const stop = useCallback(() => {
     generationRef.current += 1
+    fetchesRef.current?.abort()
+    fetchesRef.current = null
     if (audioRef.current) {
       const el = audioRef.current
       el.pause()
@@ -198,6 +233,7 @@ export function useTextToSpeech(speakToken: string | null = null) {
     const clean = stripSpokenMarkers(text).trim()
     if (!clean) return
     generationRef.current += 1
+    fetchesRef.current?.abort()
     const myGeneration = generationRef.current
     // First thing to check for any "Bede said it twice" report: this line
     // appearing twice for one turn means the duplication is upstream in the

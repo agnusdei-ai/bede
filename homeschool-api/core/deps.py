@@ -228,9 +228,12 @@ async def _require_live_session(request: Request, payload: dict) -> dict:
 
     Separate from the policy decision on purpose: this needs a database read,
     and core/policy.py is pure. Policy answers "may this subject do this";
-    this answers "is this session still real". Only demo codes are tracked
-    server-side — parent/child tokens are stateless JWTs with no server-side
-    session to check (see routers/auth.py's logout)."""
+    this answers "is this session still real". Two roles are checked here:
+    an educator (the account must still be live, core.educator_access's
+    live_educator) and a demo code (the code must still exist). Parent and
+    child tokens have no server-side session row; their revocation checks
+    (credentials version, device revocation, a child's own-PIN nonce, hosted
+    pairing) run in _validate_token instead."""
     if payload.get("role") == "educator":
         if not settings.educator_pilot_enabled:
             raise HTTPException(status_code=403, detail="Educator pilot not enabled")

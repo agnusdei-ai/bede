@@ -49,7 +49,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Optional
 
-from services.diagnostic.mastery import calibration_weight_for, classify_level
+from services.diagnostic.mastery import _blend, calibration_weight_for, classify_level
 
 log = logging.getLogger(__name__)
 
@@ -120,8 +120,7 @@ def apply_assessment(
             continue
         observed = max(0.0, min(1.0, (raw - 1) / 4))
         prior = vector.get(domain, 0.5)
-        blended = prior + calibration_weight * (observed - prior)
-        blended = max(0.0, min(1.0, blended))
+        blended = _blend(prior, observed, calibration_weight)
         updated[domain] = blended
         updates.append(CompositionUpdate(domain=domain, prior=prior, posterior=blended, observed_at=observed_at))
 

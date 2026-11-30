@@ -3071,16 +3071,6 @@ def _time_of_day_note(time_of_day: Optional[str], already_greeted: bool = False)
     return ""
 
 
-# The invite_handwriting card's visible title. Shared between the tool
-# renderer (_process_tool_use) and _composition_note's history scan below,
-# so the once-per-session detection can never drift from what the client
-# actually echoes back in history.
-# Kept for readers that reference it by name; defined FROM the phrase
-# table so the English title has exactly one home. The history scan uses
-# handwriting_card_titles() instead — see that function.
-_HANDWRITING_CARD_MARKER = "Time to Write or Draw"
-
-
 def _composition_note(history: Optional[List[ChatMessage]]) -> str:
     """
     Once-per-session composition encouragement: handwritten composition is

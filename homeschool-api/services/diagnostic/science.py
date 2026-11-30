@@ -102,8 +102,8 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Optional
 
-from services.diagnostic.mastery import calibration_weight_for, classify_level
-from services.diagnostic.skill_map import UPPER_SCHOOL_GRADES
+from services.diagnostic.mastery import _blend, calibration_weight_for, classify_level
+from core.grades import is_upper_school_grade
 
 log = logging.getLogger(__name__)
 
@@ -340,12 +340,6 @@ FORBIDDEN_DOMAIN_SUBSTRINGS: frozenset[str] = frozenset({
 })
 
 
-def is_upper_school_grade(grade: Optional[str]) -> bool:
-    """Grades 9-12, read from the grade itself and never from grade_stage,
-    which files these grades under "6-8"."""
-    return (grade or "").strip() in UPPER_SCHOOL_GRADES
-
-
 def taught_domains(grade: Optional[str]) -> Optional[frozenset[str]]:
     """The domains the learner's curriculum year actually teaches, read from
     that year's `science_scope` (catalog_service.get_science_scope), or None
@@ -427,7 +421,7 @@ def apply_evidence(
 
     observed = _OUTCOME_SCORES[outcome]
     prior = vector.get(domain, 0.5)
-    blended = max(0.0, min(1.0, prior + calibration_weight * (observed - prior)))
+    blended = _blend(prior, observed, calibration_weight)
 
     updated = dict(vector)
     updated[domain] = blended

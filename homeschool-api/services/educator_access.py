@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import re
 import uuid
-from datetime import datetime, timedelta, timezone
 
 import pyotp
 from fastapi import HTTPException
@@ -16,17 +15,13 @@ from sqlalchemy import delete, select
 
 from core import student_keys
 from core.config import settings
-from core.credential_hash import hash_secret, verify_secret
+from core.credential_hash import hash_secret
 from core.database import ClassicalEducator, EducatorRosterAssignment, StudentConfig
 from core.encryption import aad_for, decrypt_json, encrypt_json
 
 LOCUTO_POD_MIN = 3
 LOCUTO_POD_MAX = 10
 _USERNAME = re.compile(r"^[a-z0-9][a-z0-9._-]{2,63}$")
-
-
-def _now() -> datetime:
-    return datetime.now(timezone.utc)
 
 
 def normalize_username(value: str) -> str:
@@ -38,10 +33,6 @@ def normalize_username(value: str) -> str:
 
 def _otp_aad(identifier: str) -> bytes:
     return aad_for("classical_educators", "totp_enc", identifier)
-
-
-def _aware(dt: datetime | None) -> datetime | None:
-    return dt.replace(tzinfo=timezone.utc) if dt and dt.tzinfo is None else dt
 
 
 async def provision_educator(db, username: str, password: str, *, commit: bool = True) -> dict:
@@ -77,47 +68,6 @@ async def provision_educator(db, username: str, password: str, *, commit: bool =
         "totp_secret": secret,
         "security_notice": "Share directly with this instructor; do not put a login secret in a class group.",
     }
-
-
-async def authenticate_educator(db, username: str, password: str, totp: str) -> dict | None:
-    try:
-        name = normalize_username(username)
-    except ValueError:
-        return None
-    row = (await db.execute(
-        select(ClassicalEducator)
-        .where(ClassicalEducator.username == name)
-        .with_for_update()
-    )).scalar_one_or_none()
-    if row is None or not row.enabled:
-        return None
-    now = _now()
-    if _aware(row.locked_until) and now < _aware(row.locked_until):
-        return None
-    secret = decrypt_json(row.totp_enc, _otp_aad(row.id))["secret"]
-    # Verify each possible TOTP time-step explicitly to prevent replay
-    # even with valid_window=1; UTC and last step persisted in DB.
-    current_step = int(now.timestamp() // 30)
-    accepted = None
-    if isinstance(totp, str) and len(totp) == 6 and totp.isascii() and totp.isdigit():
-        for step in (current_step - 1, current_step, current_step + 1):
-            if (row.last_totp_step is None or step > row.last_totp_step) and (
-                pyotp.TOTP(secret).verify(totp, for_time=step * 30, valid_window=0)
-            ):
-                accepted = step
-                break
-    if not verify_secret(password, row.password_hash, row.password_salt) or accepted is None:
-        row.failures += 1
-        if row.failures >= 5:
-            row.locked_until = now + timedelta(minutes=15)
-            row.failures = 0
-        await db.commit()
-        return None
-    row.failures = 0
-    row.locked_until = None
-    row.last_totp_step = accepted
-    await db.commit()
-    return {"role": "educator", "sub": row.id, "ev": row.credential_version}
 
 
 async def live_educator(db, token: dict) -> ClassicalEducator:

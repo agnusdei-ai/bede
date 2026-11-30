@@ -109,6 +109,15 @@ TUNED_PARAMS = CdmParams(slip=0.10, guess=0.25)
 _MAX_NEXT_STEPS = 5
 
 
+def _blend(prior: float, observed: float, weight: float) -> float:
+    """The single-domain update every sibling engine uses (phonics, literacy,
+    science, music, nature study, language exposure, composition): move the
+    prior ``weight`` of the way toward the observation, clamped to [0, 1].
+    One copy, so the engines cannot drift apart. bayesian_update below uses
+    a different clamp (POSTERIOR_FLOOR/CEILING) and does not use this."""
+    return max(0.0, min(1.0, prior + weight * (observed - prior)))
+
+
 def calibration_weight_for(evidence_count: int, threshold: int = CALIBRATION_THRESHOLD) -> float:
     """
     Linear decay from a doubled posterior push at evidence_count==0 down to

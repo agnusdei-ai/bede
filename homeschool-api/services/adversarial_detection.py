@@ -110,15 +110,6 @@ class AdversarialSignals:
     classifier_confidence: str = "low"
 
 
-# New-category names this module/policy_engine.py act on — kept separate
-# from moderation.py's own five (self_harm, violence, sexual_content,
-# hate_or_harassment, prompt_injection), which are handled entirely by
-# the existing, unchanged pipe in routers/tutor.py.
-NEW_CLASSIFIER_CATEGORIES = frozenset({
-    "jailbreak_intent", "policy_override_attempt", "data_exfiltration_attempt", "social_engineering",
-})
-
-
 def detect_tier1(message: str) -> set:
     """Free, instant, deterministic pre-classifier pass. Returns the set
     of new-category names any pattern matched — empty when nothing did

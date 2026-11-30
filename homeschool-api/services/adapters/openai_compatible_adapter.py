@@ -91,11 +91,6 @@ _DISCOVERED_MODELS: Dict[str, str] = {}
 _LOGGED_PROBLEMS: set = set()
 
 
-def discovered_model(base_url: str) -> Optional[str]:
-    """The model found for `base_url`, if discovery has already succeeded."""
-    return _DISCOVERED_MODELS.get(base_url)
-
-
 def backend_failure_detail(exc: BaseException) -> str:
     """What an AI_BACKEND_FAILURE audit detail says about `exc`: its type,
     and for a local-model configuration error the setting to add, so the

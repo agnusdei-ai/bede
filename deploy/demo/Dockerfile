@@ -42,8 +42,7 @@ COPY homeschool-api/requirements.in .
 RUN pip install --no-cache-dir torch==2.13.0 --index-url https://download.pytorch.org/whl/cpu
 RUN pip install --no-cache-dir -r requirements.in
 RUN python -c "from faster_whisper import WhisperModel; WhisperModel('base', device='cpu', compute_type='int8', download_root='/app/models/whisper')"
-COPY homeschool-api/ .
-RUN chown -R sage:sage /app
+COPY --chown=sage:sage homeschool-api/ .
 
 # The voice, in its own environment and directory, owned by root and only
 # read by the service user.

@@ -1556,7 +1556,7 @@ animation, self-harm or suicide, sexual content or nudity, graphic violence,
     block**, relying on the org/repo default rather than declaring the
     least privilege each job actually needs. `test.yml`,
     `frontend-tests.yml`, `production-regression.yml`, and
-    `keep-demo-warm.yml` now all explicitly declare `contents: read` — none
+    `keep-demo-warm.yml` (since removed) now all explicitly declare `contents: read` — none
     of them write to the repo, comment on a PR, or create a release.
   - **A stale cross-reference** in `docs/VENDOR_DATA_FLOW.md` pointed to
     this file for a dependency-pinning detail that was never actually

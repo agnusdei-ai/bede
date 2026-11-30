@@ -1,0 +1,7 @@
+# The UI image runs `npm ci` and then `COPY . .`. Without this file a host
+# node_modules (built for macOS or Windows) would overwrite the Linux install
+# npm ci just made, and a stale dist/ or coverage/ would ride along.
+# tests/test_dockerignore.py in homeschool-api pins it.
+node_modules
+dist
+coverage

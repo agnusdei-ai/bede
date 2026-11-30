@@ -35,6 +35,17 @@ jobs:
           node-version: "24"
           cache: npm
           cache-dependency-path: scripts/faq-browser/package-lock.json
+      # The public site's copy checks. Plain node:test files with no
+      # dependencies, which nothing ran until this step: offer-copy,
+      # privacy-readability and socratic-copy check site/ pages, and
+      # faq-reader checks the FAQ reader's script and styles. This job runs on
+      # every pull request with no path filter, so a site-only edit runs them.
+      # scripts/demo-launch.test.mjs is deliberately not here yet: two of its
+      # assertions expect onboarding mailto links the pages replaced with
+      # /inquire/ links, and which side changes is the owner's call.
+      # homeschool-api/tests/test_site_copy_tests_run.py.
+      - name: Check site copy contracts
+        run: node --test scripts/offer-copy.test.mjs scripts/privacy-readability.test.mjs scripts/socratic-copy.test.mjs scripts/faq-reader.test.mjs
       - name: Install locked portable test dependencies
         shell: bash
         run: |

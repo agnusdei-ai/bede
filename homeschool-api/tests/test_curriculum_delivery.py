@@ -133,6 +133,6 @@ def test_saved_course_delivers_identical_accepted_instruction(week, pathway, sub
 
 def test_installer_uses_the_same_api_build_context():
     dockerfile = (ROOT / "homeschool-api/Dockerfile").read_text()
-    assert "COPY . ." in dockerfile
+    assert "COPY --chown=sage:sage . ." in dockerfile
     workflow = (ROOT / ".github/workflows/build-bede-operator.yml").read_text()
     assert "-f homeschool-api/Dockerfile homeschool-api" in workflow

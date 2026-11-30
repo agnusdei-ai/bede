@@ -5,6 +5,8 @@ on:
     paths:
       - 'curriculum/production-spec/**'
       - 'curriculum/factory/**'
+      - 'curriculum/grade-9/**'
+      - 'curriculum/upper-school/**'
       - 'homeschool-api/services/curriculum/**'
       - 'homeschool-api/services/diagnostic/**'
       - 'homeschool-api/services/content_curation.py'
@@ -20,6 +22,8 @@ on:
     paths:
       - 'curriculum/production-spec/**'
       - 'curriculum/factory/**'
+      - 'curriculum/grade-9/**'
+      - 'curriculum/upper-school/**'
       - 'homeschool-api/services/curriculum/**'
       - 'homeschool-api/services/diagnostic/**'
       - 'homeschool-api/services/content_curation.py'
@@ -57,6 +61,13 @@ jobs:
         run: |
           timeout 35s python -B verify.py
           timeout 35s python -B contract.py check
+      # The grade 9 review gate and the upper-school intake and week 10
+      # checks are standard-library unittest files that nothing ran before
+      # this step. -B keeps the checkout free of bytecode.
+      - name: Run the grade 9 and upper-school curriculum checks
+        run: |
+          timeout 60s python -B -m unittest discover -s curriculum/grade-9 -p 'test_*.py' -t curriculum/grade-9
+          timeout 60s python -B -m unittest discover -s curriculum/upper-school -p 'test_*.py' -t curriculum/upper-school
       - name: Verify schema and deterministic export entry points
         working-directory: curriculum/production-spec
         run: |
@@ -93,6 +104,8 @@ jobs:
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7
         with:
           python-version: '3.12'
+          cache: pip
+          cache-dependency-path: homeschool-api/requirements-dev.lock.txt
       - name: Install existing hash-locked test dependencies
         working-directory: homeschool-api
         run: python -m pip install --require-hashes -r requirements-dev.lock.txt

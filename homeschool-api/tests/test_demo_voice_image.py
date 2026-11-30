@@ -81,7 +81,7 @@ def test_the_demo_image_runs_the_product_api_unchanged():
         if ins.startswith("CMD "):
             continue
         expected = {"COPY requirements.in .": "COPY homeschool-api/requirements.in .",
-                    "COPY . .": "COPY homeschool-api/ ."}.get(ins, ins)
+                    "COPY --chown=sage:sage . .": "COPY --chown=sage:sage homeschool-api/ ."}.get(ins, ins)
         assert expected in final, f"the demo image is missing the API's own step: {ins}"
     cmd = json.loads(next(x for x in product if x.startswith("CMD "))[4:])
     start = START.read_text()

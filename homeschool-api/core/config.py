@@ -4,6 +4,7 @@ from pydantic_settings import BaseSettings
 from pydantic import Field, field_validator, model_validator
 from typing import List
 
+from core.offline_boundary import offline_problems
 from core.scanner_url import ScannerUrlRefused, parse_scanner_url
 from core.voice_url import VoiceUrlRefused, parse_voice_url
 from core.pin_policy import (
@@ -127,8 +128,17 @@ TTS_PROVIDERS = frozenset({"", "local", "openai", "none"})
 
 
 class Settings(BaseSettings):
-    # Opt-in only for offline school/family installations, never the hosted demo.
+    # "Keep everything on this computer" (core/offline_boundary.py): the API
+    # reaches only its own parts (local model, database, local voice) and,
+    # when email alerts are configured, Resend. Asked by the setup wizard and
+    # setup.sh; never the hosted demo. Contradicting settings stop boot
+    # (reject_settings_that_leave_this_computer below).
     bede_offline_installation: bool = False
+    # Which event loop uvicorn runs. uvicorn reads UVICORN_LOOP itself; it is
+    # a setting here so compose can pass it and the rule below can check it.
+    # "auto" picks uvloop, whose network calls Python's audit hook cannot see,
+    # so BEDE_OFFLINE_INSTALLATION=true needs "asyncio" (the wizard writes it).
+    uvicorn_loop: str = "auto"
     # The deployment profile, see DEPLOYMENT_PROFILES above: "public_demo" on
     # the operator's public Render demo (render.yaml) and nowhere else; empty
     # (derived: "product", or "school_pilot" on a pilot) everywhere else.
@@ -1021,6 +1031,49 @@ class Settings(BaseSettings):
                 f"expected one of {', '.join(PROCESS_ROLES)}. This value is set by "
                 "docker-compose.yml per service, not by a deployment's .env."
             )
+        return self
+
+    @model_validator(mode="after")
+    def reject_settings_that_leave_this_computer(self) -> "Settings":
+        """BEDE_OFFLINE_INSTALLATION=true promises the family that Bede's
+        server talks only to its own parts on this computer (plus Resend for
+        email alerts, when configured). A setting that would reach elsewhere
+        contradicts that, so boot stops and names every such setting rather
+        than quietly ignoring some of them. The list is
+        core/offline_boundary.py's offline_problems, which the setup wizard
+        also runs before it writes .env, so the two cannot disagree.
+
+        UVICORN_LOOP is checked only for the `api` process, the one uvicorn
+        runs; the locuto-ipc listener runs plain asyncio.
+
+        PRACTICE_CLOUD_READING_ENABLED defaults to true, so it is not a
+        contradiction: under this setting it is simply off, and Practice
+        Coach reports local reading only."""
+        if not self.bede_offline_installation:
+            return self
+        env = {
+            "OPENAI_API_KEY": self.openai_api_key,
+            "ANTHROPIC_API_KEY": self.anthropic_api_key,
+            "MISTRAL_API_KEY": self.mistral_api_key,
+            "TRANSCRIPTION_PROVIDER": self.transcription_provider,
+            "TTS_PROVIDER": self.tts_provider,
+            "MCP_EXTERNAL_ENABLED": self.mcp_external_enabled,
+            "LICENSE_SERVER_URL": self.license_server_url,
+            "LOCAL_LLM_BASE_URL": self.local_llm_base_url,
+            "DATABASE_URL": self.database_url,
+            "LOCAL_TTS_URL": self.local_tts_url,
+            "UVICORN_LOOP": self.uvicorn_loop,
+        }
+        problems = offline_problems(
+            env, serves_http=self.bede_process_role == PROCESS_ROLE_API,
+        )
+        if problems:
+            raise ValueError(
+                "BEDE_OFFLINE_INSTALLATION=true (keep everything on this computer) cannot start "
+                "with these settings: " + "; ".join(problems)
+                + ". Change them in .env, or run setup again and answer No, then restart."
+            )
+        self.practice_cloud_reading_enabled = False
         return self
 
     @model_validator(mode="after")

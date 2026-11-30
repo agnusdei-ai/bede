@@ -119,6 +119,10 @@ services:
       - LOCAL_LLM_API_KEY=${LOCAL_LLM_API_KEY:-not-needed}
       - LOCAL_LLM_MODEL=${LOCAL_LLM_MODEL:-}
       - BEDE_OFFLINE_INSTALLATION=${BEDE_OFFLINE_INSTALLATION:-false}
+      # uvicorn reads this itself. BEDE_OFFLINE_INSTALLATION=true needs
+      # asyncio (uvloop's network calls are invisible to the boundary), and
+      # the API refuses to start otherwise; the wizard writes both.
+      - UVICORN_LOOP=${UVICORN_LOOP:-auto}
       - BEDE_ADAPTER_ORDER=${BEDE_ADAPTER_ORDER:-local,anthropic}
       - BEDE_FORCE_ADAPTER=${BEDE_FORCE_ADAPTER:-}
       # Bede's spoken voice (services/voice_synthesis.py, docs/VOICE_SETUP.md,

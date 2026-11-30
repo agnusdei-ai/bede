@@ -747,6 +747,67 @@ jobs:
           echo "API did not come back healthy after a db-restore"
           exit 1
 
+      # "Keep everything on this computer" (BEDE_OFFLINE_INSTALLATION,
+      # homeschool-api/core/offline_boundary.py), booted for real. In compose
+      # the API reaches Postgres at `db` and the voice at `voice`, neither of
+      # which is loopback; the first version of the boundary refused both, and
+      # refused host.docker.internal as a model URL at boot. This switches the
+      # running stack to a local model with the setting on, as the wizard
+      # writes it, and checks: the API boots healthy (its health check reads
+      # the database through the boundary); a process with the API's own
+      # settings and the real boundary reaches the voice; and the same process
+      # is refused an outside host. No model server runs here, so no lesson is
+      # sent; the model host is only named, which is all the boundary uses.
+      - name: Keep everything on this computer, with the boundary on
+        run: |
+          set -e
+          python3 - <<'PY'
+          from pathlib import Path
+          env = Path(".env")
+          drop = ("ANTHROPIC_API_KEY=", "OPENAI_API_KEY=", "MISTRAL_API_KEY=", "BEDE_ADAPTER_ORDER=",
+                  "LOCAL_LLM_BASE_URL=", "LOCAL_LLM_MODEL=", "BEDE_OFFLINE_INSTALLATION=", "UVICORN_LOOP=")
+          lines = [l for l in env.read_text().splitlines() if not l.startswith(drop)]
+          lines += ["BEDE_ADAPTER_ORDER=local",
+                    "LOCAL_LLM_BASE_URL=http://host.docker.internal:11434/v1",
+                    "LOCAL_LLM_MODEL=ministral-3:3b",
+                    "BEDE_OFFLINE_INSTALLATION=true",
+                    "UVICORN_LOOP=asyncio"]
+          env.write_text("\n".join(lines) + "\n")
+          PY
+          docker compose up -d api
+          for i in $(seq 1 60); do
+            curl -skf https://localhost/api/health >/dev/null 2>&1 && break
+            if [ "$i" = 60 ]; then
+              echo "API never became healthy with BEDE_OFFLINE_INSTALLATION=true"
+              docker compose logs --no-color --tail=120 api
+              exit 1
+            fi
+            sleep 2
+          done
+          docker compose exec -T api env | grep -qx 'BEDE_OFFLINE_INSTALLATION=true'
+          docker compose exec -T api env | grep -qx 'UVICORN_LOOP=asyncio'
+          docker compose exec -T api python - <<'PY'
+          import socket
+          import urllib.request
+          from core.config import settings
+          from core.offline_boundary import install_offline_boundary
+          install_offline_boundary(settings)
+          import urllib.error
+          try:
+              status = urllib.request.urlopen(settings.local_tts_url + "/health", timeout=10).status
+          except urllib.error.HTTPError as answered:
+              status = answered.code  # it answered, which is what is checked
+          print("voice /health answered:", status)
+          for host in ("example.com", "api.openai.com"):
+              try:
+                  socket.create_connection((host, 443), timeout=5)
+              except PermissionError:
+                  print("refused:", host)
+                  continue
+              raise SystemExit(host + " was reachable with the boundary on")
+          PY
+          echo "Keep everything on this computer: API healthy through the boundary, voice reached, outside hosts refused." >> "$GITHUB_STEP_SUMMARY"
+
       - name: Dump logs on failure
         if: failure()
         # Per-service and BOUNDED. An unbounded `docker compose logs`

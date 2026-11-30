@@ -56,20 +56,24 @@ embedding model; this change does not install or download one.
 
 ## Offline school and family installations only
 
-Opt in with `BEDE_OFFLINE_INSTALLATION=true` and a preprovisioned local model at
-a loopback `LOCAL_LLM_BASE_URL`, for example `http://127.0.0.1:8000/v1`.
-Keep the flag false for the hosted demonstration; its provider setup is unchanged.
+Setup asks "Keep everything on this computer?", which sets
+`BEDE_OFFLINE_INSTALLATION=true` and `UVICORN_LOOP=asyncio`, with a
+preprovisioned model on this computer (`LOCAL_LLM_BASE_URL` at `localhost`, a
+loopback address, `host.docker.internal` or a compose service name). Keep the
+flag false for the hosted demonstration; its provider setup is unchanged.
+`docs/PRODUCTION_SETUP.md` has the full rules.
 
-In offline mode:
+In this mode:
 
-- Missing or non-loopback model configuration prevents startup.
+- A missing model, a model, database or voice not on this computer, or any
+  cloud setting prevents startup, naming the setting.
 - Cloud model adapters are denied, including manual provider switches and fallback.
-- The API installs a Python audit hook before importing service clients. It denies
-  non-loopback TCP/UDP destinations and external DNS lookups without logging query
-  text or destination details.
-- Unix sockets and loopback services remain usable. A remote PostgreSQL server,
-  email relay, web search, cloud voice service, telemetry endpoint, or model
-  download will be blocked. Provision all required models and services locally.
+- The API installs a Python audit hook before importing service clients. It allows
+  loopback, unix sockets, Bede's own parts by name (model, database, voice) and
+  Resend when email is configured, and denies every other destination and DNS
+  lookup without logging query text or destination details.
+- A remote PostgreSQL server, web search, cloud voice service, telemetry endpoint,
+  or model download will be blocked. Provision all required models locally.
 - Restart the process to change modes. Do not enable this in a running hosted
   installation as a substitute for an offline deployment.
 

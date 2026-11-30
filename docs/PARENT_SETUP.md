@@ -214,6 +214,33 @@ Two more choices sit together under **Optional features**:
 - **Curriculum Intelligence: Off (recommended).** Bede's newer curriculum
   tools, still in testing. Turning it on approves no content by itself.
 
+One more question comes after those: **"Keep everything on this computer?"**
+
+- **Yes** means Bede's server talks only to its own parts on this computer:
+  the AI model, the database, and Bede's voice. It does not send a lesson,
+  a child's voice or anything else to an online service. This needs the AI
+  model to run on this computer, which is what the Windows and Mac
+  installers set up when you choose "run AI on this computer"; that is why
+  the answer starts as **Yes** for you then.
+- **No** is needed if you chose an online AI provider (Anthropic, OpenAI or
+  Mistral's online service).
+
+Two things still go out with **Yes**, on purpose:
+
+- **Email alerts**, if you set them up (a safeguarding alert, a security
+  alert, session notes you ask Bede to send). These go through the email
+  service Resend, and nothing else does. If you never set up email, nothing
+  goes out for it.
+- **Lesson pictures.** Picture study and some quiz pictures are loaded by
+  your child's tablet, straight from Wikimedia (the free picture library
+  behind Wikipedia). That request comes from the tablet's browser, not from
+  Bede's server, and sends only the name of the picture.
+
+With **Yes**, Bede will not start if something in its settings would reach
+an online service (an online AI key, for example), and the message it gives
+names that setting. Practice Coach then reads photos only with the model on
+this computer.
+
 If you run setup again, the form starts from what you chose last time.
 
 *(Prefer a terminal? `make setup` or `bash setup.sh` asks the same

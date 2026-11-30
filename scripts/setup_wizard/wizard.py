@@ -41,6 +41,9 @@ from core.pin_policy import (  # noqa: E402
     pin_is_strong,
     suggest_pin,
 )
+# The same rules the API applies at boot to "keep everything on this
+# computer", so the wizard never writes a .env the API refuses to start on.
+from core.offline_boundary import offline_problems  # noqa: E402
 
 # The parental-consent notice shown before anything else. The single source of
 # truth is homeschool-api/data/consent_notice.txt: inside the image the
@@ -345,6 +348,8 @@ def existing_choices(env_path: str | None = None) -> dict:
         choices["curriculum"] = "yes" if found["CURRICULUM_ENGINE_ENABLED"] in _CURRICULUM_TRUE else "no"
     if found.get("RETAIN_MASTERY_PROFILES") in _PYDANTIC_FALSE:
         choices["keep_mastery"] = "no"
+    if "BEDE_OFFLINE_INSTALLATION" in found:
+        choices["private"] = "yes" if found["BEDE_OFFLINE_INSTALLATION"] in _PYDANTIC_TRUE else "no"
     return choices
 
 
@@ -532,6 +537,38 @@ def render_form(error: str = "", banner: str = "", values: dict | None = None) -
       <span class="choice-title">No, review each session separately</span>
       <div class="choice-desc">Bede still assesses fully and still reports what it saw at the end of each session, but keeps no lasting estimate of your child anywhere. The trade is real: judgements get steadier with evidence, so with this on you'll see "still getting to know your learner" more often, and the Progress page won't show a term's picture. Your record of the work they actually completed is kept either way.</div>
     </label>
+    """)
+
+    # Keep everything on this computer (core/offline_boundary.py). Defaults to
+    # yes when a native installer already set up a model on this computer
+    # (the local-ai.json marker), no otherwise; a re-run starts from the
+    # answer already in .env. Picking a provider above moves the default
+    # until the parent answers this question themselves.
+    private = v.get("private") or ("yes" if _read_local_ai_marker() else "no")
+    body.append('<label>Keep everything on this computer?</label>')
+    body.append('<div class="hint">Bede\'s server then talks only to its own parts on this computer: the AI model, the database and Bede\'s voice. Email alerts, if you set them up, still go out, and the tablet still loads lesson pictures from Wikimedia.</div>')
+    body.append(f"""
+    <label class="choice {'selected' if private == 'yes' else ''}">
+      <input type="radio" name="private" value="yes" onclick="privateTouched = true" {'checked' if private == 'yes' else ''}>
+      <span class="choice-title">Yes, keep it on this computer</span>
+      <div class="choice-desc">Needs the AI model to run on this computer. Bede will not start if a cloud key or another outside service is set.</div>
+    </label>
+    <label class="choice {'selected' if private == 'no' else ''}">
+      <input type="radio" name="private" value="no" onclick="privateTouched = true" {'checked' if private == 'no' else ''}>
+      <span class="choice-title">No</span>
+      <div class="choice-desc">Needed for a cloud AI provider.</div>
+    </label>
+    <script>
+    var privateTouched = {'true' if v.get('private') else 'false'};
+    document.querySelectorAll('input[name=provider]').forEach(function(el) {{
+      el.addEventListener('change', function() {{
+        if (privateTouched) return;
+        var local = (el.value === 'local' || el.value === 'local_auto');
+        var pick = document.querySelector('input[name=private][value=' + (local ? 'yes' : 'no') + ']');
+        if (pick) pick.checked = true;
+      }});
+    }});
+    </script>
     """)
 
     practice_coach = v.get("practice_coach", "yes")
@@ -763,6 +800,9 @@ _DECIDED_BY_THE_WIZARD = frozenset({
     # refuses "openai" at boot), and the public demo's deployment marker is
     # never carried into an install (render.yaml alone sets it, entry 46).
     "TRANSCRIPTION_PROVIDER", "BEDE_DEPLOYMENT",
+    # Decided by "Keep everything on this computer?": a re-run answering No
+    # drops both lines rather than carrying them over.
+    "BEDE_OFFLINE_INSTALLATION", "UVICORN_LOOP",
 })
 
 
@@ -836,7 +876,10 @@ def build_env_file(fields: dict) -> str:
         voice_lines = f"TTS_PROVIDER={prior_tts}\n"
     if str(prior.get("TRANSCRIPTION_PROVIDER", "")).strip().lower() == "local":
         voice_lines += "TRANSCRIPTION_PROVIDER=local\n"
-    if provider != "openai" and prior.get("OPENAI_API_KEY"):
+    # Not on "keep everything on this computer", which refuses a cloud key at
+    # boot: the key would serve nothing there, so it is dropped the same way
+    # TTS_PROVIDER=openai is.
+    if provider != "openai" and prior.get("OPENAI_API_KEY") and fields.get("private") != "yes":
         voice_lines += f"OPENAI_API_KEY={prior['OPENAI_API_KEY']}\n"
 
     # Settings the wizard neither asks about nor writes (an added mail key, a
@@ -879,6 +922,9 @@ def build_env_file(fields: dict) -> str:
         # Curriculum Intelligence off are what silence means.
         + ("PRACTICE_COACH_ENABLED=false\n" if fields.get("practice_coach") == "no" else "")
         + ("CURRICULUM_ENGINE_ENABLED=true\n" if fields.get("curriculum") == "yes" else "")
+        # Written only on yes. UVICORN_LOOP=asyncio travels with it, since the
+        # API refuses this setting on uvloop (core/offline_boundary.py).
+        + ("BEDE_OFFLINE_INSTALLATION=true\nUVICORN_LOOP=asyncio\n" if fields.get("private") == "yes" else "")
         # Accepted student instruction is available independently of the
         # optional institutional engine. Keep explicit operator overrides.
         + f"BEDE_GRADE8_CURRICULUM_ENABLED={prior.get('BEDE_GRADE8_CURRICULUM_ENABLED', 'true')}\n"
@@ -927,6 +973,13 @@ def validate(fields: dict) -> str:
         return "Please choose whether Practice Coach is on or off."
     if fields.get("curriculum", "no") not in ("yes", "no"):
         return "Please choose whether Curriculum Intelligence is on or off."
+    if fields.get("private", "no") not in ("yes", "no"):
+        return "Please choose whether to keep everything on this computer."
+    if fields.get("private") == "yes" and fields.get("provider", "anthropic") not in ("local", "local_auto"):
+        return (
+            "Keeping everything on this computer needs the AI model to run on this computer. "
+            "Choose the model on this computer, or answer No to that question."
+        )
     lan_error = validate_lan_fields(fields)
     if lan_error:
         return lan_error
@@ -986,6 +1039,21 @@ def validate(fields: dict) -> str:
     error = license_preflight_error(fields["license_key"], DEPLOYMENT_CONTEXT, APPROVED_CAMPUS_ID)
     if error:
         return error
+    if fields.get("private") == "yes":
+        # The .env this run would write, checked with the API's own rules,
+        # so settings kept from an earlier .env count too.
+        written = {}
+        for line in build_env_file(fields).splitlines():
+            if "=" in line and not line.lstrip().startswith("#"):
+                key, _, value = line.partition("=")
+                written[key.strip()] = value.strip()
+        problems = offline_problems(written)
+        if problems:
+            return (
+                "Bede would not start with \"Keep everything on this computer\" and these "
+                "settings: " + "; ".join(problems) + ". Settings kept from your previous .env "
+                "count too: remove those lines from .env and run setup again, or answer No."
+            )
     return ""
 
 

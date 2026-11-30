@@ -183,6 +183,57 @@ See `docs/PROVIDER_ADAPTERS.md` for the full picture, including how to add
 a second provider afterward (by hand-editing `.env`) so Bede automatically
 fails over to it if the first becomes unavailable.
 
+## Keep everything on this computer
+
+Setup asks **"Keep everything on this computer?"** (the browser wizard and
+`setup.sh`; the Windows, Linux and Mac installers hand off to the wizard,
+which defaults it to yes when they installed the model). Yes writes two lines:
+
+```
+BEDE_OFFLINE_INSTALLATION=true
+UVICORN_LOOP=asyncio
+```
+
+The API then installs `homeschool-api/core/offline_boundary.py` before any
+network client is imported. Bede's server reaches only:
+
+- loopback and unix sockets;
+- its own parts, by the names `.env` gives them: the model
+  (`LOCAL_LLM_BASE_URL`, usually `host.docker.internal`), the database
+  (`DATABASE_URL`, usually `db`) and the voice (`LOCAL_TTS_URL`, `voice`).
+  A connection is allowed only to an address one of those names resolved
+  to, never to a whole private network range;
+- `api.resend.com`, **only if email is configured** (`RESEND_API_KEY` plus
+  a recipient or a real sending address), so safeguarding and security
+  alerts still reach you.
+
+Everything else is refused, DNS lookups included. The browser on a child's
+tablet still loads picture-study and quiz images from Wikimedia directly
+(`docs/VENDOR_DATA_FLOW.md`); that request never passes through the server
+and is not affected.
+
+Boot stops, naming each setting, if any of these is set with it: an
+`OPENAI_API_KEY`, `ANTHROPIC_API_KEY` or `MISTRAL_API_KEY` (Mistral's hosted
+service; the local Mistral model needs no key), `TRANSCRIPTION_PROVIDER=openai`,
+a cloud `TTS_PROVIDER`, `MCP_EXTERNAL_ENABLED`, `LICENSE_SERVER_URL`, a
+`LOCAL_LLM_BASE_URL`, `DATABASE_URL` or `LOCAL_TTS_URL` that is not on this
+computer (only `localhost`, a loopback address, `host.docker.internal` or a
+compose service name count), or a `UVICORN_LOOP` other than `asyncio`.
+`PRACTICE_CLOUD_READING_ENABLED` is simply treated as off.
+
+**Why `UVICORN_LOOP=asyncio`.** The boundary is a Python audit hook, so it
+sees Python's own socket calls. uvicorn's default loop, uvloop, resolves
+names and connects in C and raises no audit event at all, so under it the
+boundary would see nothing. The API refuses to start on uvloop with this
+setting, and the wizard writes the loop line for you.
+
+**What it is not.** It covers Bede's API process, not Ollama, vLLM, the
+voice container or Postgres, and it is not an operating-system sandbox. For
+a hard guarantee also block outbound traffic at a firewall. Models are
+never downloaded with it on: the transcription model is baked into the API
+image and loaded with `local_files_only`, and Ollama's model is pulled by
+the installer beforehand.
+
 ## Choosing a database
 
 `make setup` asks which of these you want:

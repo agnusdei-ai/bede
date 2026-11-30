@@ -62,7 +62,12 @@ def _run(tmp_path: Path, code: str, env_extra: dict) -> bool:
 @pytest.mark.skipif(importlib.util.find_spec("onnxruntime") is None, reason="onnxruntime not installed here")
 def test_importing_the_api_keeps_onnxruntime_from_writing_telemetry(tmp_path):
     touch = "import onnxruntime as o; o.SessionOptions()"
-    # Control: with nothing set, onnxruntime does write its device id.
-    assert _run(tmp_path / "control", touch, {}) is True
+    # Control: with nothing set, onnxruntime writes its device id on the
+    # machine this was checked on. Some CI runners never write it at all
+    # (seen on GitHub's ubuntu-24.04), and there the behaviour cannot be
+    # proved either way, so skip rather than pass on a run that showed
+    # nothing. The source checks above still run everywhere.
+    if not _run(tmp_path / "control", touch, {}):
+        pytest.skip("onnxruntime wrote no telemetry here even with it on, so this run cannot show it is off")
     # The API process: main.py is imported first, as uvicorn does.
     assert _run(tmp_path / "api", "import main; " + touch, {}) is False

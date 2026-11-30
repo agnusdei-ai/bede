@@ -125,13 +125,19 @@ def real_nginx(tmp_path_factory):
     proc = subprocess.Popen([binary, "-c", str(work / "nginx.conf"), "-p", str(work)],
                             stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
     base = f"http://127.0.0.1:{port}"
-    for _ in range(50):
+    # Up to 30 s: on a loaded CI runner nginx has taken longer than the 5 s
+    # this used to allow, and the tests then failed with "connection refused".
+    deadline = time.monotonic() + 30
+    while True:
         if proc.poll() is not None:
             pytest.fail(f"nginx would not start: {proc.stderr.read().decode()[-500:]}")
         try:
-            socket.create_connection(("127.0.0.1", port), timeout=0.2).close()
+            socket.create_connection(("127.0.0.1", port), timeout=0.5).close()
             break
         except OSError:
+            if time.monotonic() > deadline:
+                proc.terminate()
+                pytest.fail("nginx did not start listening within 30 s")
             time.sleep(0.1)
     yield base
     proc.terminate()

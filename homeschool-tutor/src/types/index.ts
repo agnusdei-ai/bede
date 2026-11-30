@@ -22,6 +22,14 @@ export type Subject =
   | 'computing'
   | 'movement_health'
 
+/** A passage a parent pastes for Orator's Studio. Shown to the child only;
+ * it never reaches a prompt. */
+export interface OratorPassage {
+  title: string
+  text: string
+  kind: 'recitation' | 'prayer_or_scripture'
+}
+
 export interface SessionConfig {
   student_name: string
   // Optional display name (a corrected spelling or nickname). Never a key:
@@ -99,6 +107,10 @@ export interface SessionConfig {
   // Art & Music's Shakespeare recitation passage (homeschool-api/services/
   // shakespeare_catalog.py); absent or null means the grade's default.
   recitation_passage?: string | null
+  // Orator's Studio: passages the parent pastes for this learner to rehearse
+  // aloud (homeschool-api/services/orators_studio.py). The server cleans
+  // them; a prayer or Scripture is never checked word by word or recorded.
+  orator_passages?: OratorPassage[]
   // Essay Studio's readiness gate for grades 3-5: the parent confirms the
   // learner tells a piece back fluently, writes comfortably, and spells well
   // enough to be understood. Until then, narration in the ordinary lessons.

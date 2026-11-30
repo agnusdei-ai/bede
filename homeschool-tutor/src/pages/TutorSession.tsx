@@ -11,6 +11,7 @@ import MeetBede from '../components/MeetBede'
 import DebugOverlay from '../components/DebugOverlay'
 import LessonFocusClock from '../components/LessonFocusClock'
 import EssayStudioEntry from '../components/EssayStudioEntry'
+import OratorsStudioEntry from '../components/OratorsStudioEntry'
 import { useChatTheme } from '../hooks/useChatTheme'
 import { useMeetBede } from '../hooks/useMeetBede'
 import { emailSessionSummary, fetchSessionSummary, fetchStudentConfig, isFeedbackEnabled } from '../services/api'
@@ -51,7 +52,7 @@ export default function TutorSession() {
   const {
     token, role, sessionConfig, currentSubject, subjectsCompleted,
     sessionStartedAt, subjectStartedAt, displayMessages, isStreaming, sessionId,
-    nextSubject, endSession, setSessionConfig, startSession, logout, setEssayDraftId,
+    nextSubject, endSession, setSessionConfig, startSession, logout, setEssayDraftId, setOratorsStudioOpen,
   } = useSessionStore()
 
   // Opt-in lesson saving (utils/lessonSaving.ts): saves each subject as the
@@ -429,6 +430,16 @@ export default function TutorSession() {
             timeRemainingSeconds={isPaused || showConcludedMessage ? null : taskBudgetSecs}
             disabled={isPaused || showConcludedMessage || isStreaming}
             onOpen={setEssayDraftId}
+          />
+        )}
+
+        {/* Orator's Studio, on every subject, beside Essay Studio. Its panel
+            says why when the studio is not open to this child. */}
+        {token && (
+          <OratorsStudioEntry
+            token={token} studentName={sessionConfig.student_name}
+            disabled={isPaused || showConcludedMessage || isStreaming}
+            onOpen={() => setOratorsStudioOpen(true)}
           />
         )}
 

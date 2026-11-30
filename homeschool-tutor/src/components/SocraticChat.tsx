@@ -24,6 +24,7 @@ import VisualAidCard from './VisualAidCard'
 import PracticeDelivery from './PracticeDelivery'
 import EssayStudio from './EssayStudio'
 import RecitationPractice from './RecitationPractice'
+import OratorsStudio from './OratorsStudio'
 import EssayStudioCardActions from './EssayStudioCardActions'
 import { usePracticeCoachEnabled } from '../hooks/usePracticeCoachEnabled'
 import { dismissKeyboard } from '../hooks/dismissKeyboard'
@@ -122,13 +123,19 @@ export default function SocraticChat({
   // (TutorSession) can open it too.
   const essayDraftId = useSessionStore((st) => st.essayDraftId)
   const setEssayDraftId = useSessionStore((st) => st.setEssayDraftId)
+  // Orator's Studio (grades 3-12), opened by the student from Bede's card or
+  // the header's button, never when the card streams in.
+  const oratorsStudioOpen = useSessionStore((st) => st.oratorsStudioOpen)
+  const setOratorsStudioOpen = useSessionStore((st) => st.setOratorsStudioOpen)
+  // Grades 3-12, for the in-lesson button (the server still decides).
+  const oratorGrade = useSessionStore((st) => !['K', '1', '2'].includes((st.sessionConfig?.grade ?? 'K').trim().toUpperCase()))
   // Bumped when the studio closes, so the card asks the server again (a new
   // draft now reads "Continue writing").
   const [essayCardRefresh, setEssayCardRefresh] = useState(0)
   // A K-2 round or Essay Studio is open: the chat waits (no auto-continue,
   // no mic prewarm or auto-start, no idle [CONTINUE]) and Bede's voice stays
   // quiet.
-  const practiceOpen = showPhonics || showMath || showHandwriting || showRecitation || essayDraftId !== null
+  const practiceOpen = showPhonics || showMath || showHandwriting || showRecitation || essayDraftId !== null || oratorsStudioOpen
   // Read at fire time by the idle [CONTINUE] timer, whose callback was armed
   // when the turn ended and so holds that moment's sendContinue: Essay Studio
   // is opened by a press AFTER the turn ends, so the closure alone would
@@ -253,6 +260,8 @@ export default function SocraticChat({
   // A break covers the lesson; the studio must never sit above the break
   // card. Closing it unmounts the studio, which saves what is unsaved.
   useEffect(() => { if (breakActive && essayDraftId) closeEssay() }, [breakActive, essayDraftId, closeEssay])
+  // Nor Orator's Studio: a break closes it (nothing in it needs saving).
+  useEffect(() => { if (breakActive && oratorsStudioOpen) setOratorsStudioOpen(false) }, [breakActive, oratorsStudioOpen, setOratorsStudioOpen])
   // Every feature speaks in Bede's own voice, the same voice as the chat
   // (owner direction 2026-11-18), with no other voice as a default: a
   // practice round goes through useTextToSpeech exactly as a chat reply does.
@@ -620,7 +629,8 @@ export default function SocraticChat({
           }
           // The Essay Studio card is how the student opens the studio, so it
           // is always shown, even when the turn already said the same words.
-          if (chunk.tool !== 'invite_essay_studio' && isDuplicateUtterance(chunk.content, turnText)) {
+          if (chunk.tool !== 'invite_essay_studio' && chunk.tool !== 'invite_orators_studio'
+            && isDuplicateUtterance(chunk.content, turnText)) {
             // The turn already said this — don't render or speak it twice.
             continue
           }
@@ -1060,16 +1070,31 @@ export default function SocraticChat({
           onAnswer={(prompt, response) => send(`${t('practiceDelivery.questionContext', { prompt })}\n${t('practiceDelivery.answerContext', { response })}`)}
         />
       )}
-      {/* Shakespeare recitation, Art & Music's third strand. */}
-      {currentSubject === 'art_music' && token && sessionConfig?.student_name && (
-        <div className="border-b border-sage-200 bg-parchment-50 px-4 py-2" data-testid="recitation-entry">
-          <button
-            type="button" disabled={breakActive || isStreaming}
-            onClick={() => { stopSpeech(); setShowRecitation(true) }}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-navy-300 bg-white px-3 py-2 text-sm font-medium text-navy-700 hover:bg-navy-50 disabled:opacity-50"
-          >
-            <Drama size={16} aria-hidden="true" /> {t('recitation.open')}
-          </button>
+      {/* Shakespeare recitation, Art & Music's third strand, and Orator's
+          Studio in the two lessons it belongs to (grades 3-12; the server
+          decides). This row wraps, so it stays reachable at 200% text on a
+          phone, where the header's own button can run off the row. */}
+      {(currentSubject === 'art_music' || (currentSubject === 'language_arts' && oratorGrade))
+        && token && sessionConfig?.student_name && (
+        <div className="flex flex-wrap gap-2 border-b border-sage-200 bg-parchment-50 px-4 py-2" data-testid="recitation-entry">
+          {currentSubject === 'art_music' && (
+            <button
+              type="button" disabled={breakActive || isStreaming}
+              onClick={() => { stopSpeech(); setShowRecitation(true) }}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-navy-300 bg-white px-3 py-2 text-sm font-medium text-navy-700 hover:bg-navy-50 disabled:opacity-50"
+            >
+              <Drama size={16} aria-hidden="true" /> {t('recitation.open')}
+            </button>
+          )}
+          {oratorGrade && (
+            <button
+              type="button" disabled={breakActive || isStreaming} data-testid="orator-lesson-entry"
+              onClick={() => { stopSpeech(); setOratorsStudioOpen(true) }}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-navy-300 bg-white px-3 py-2 text-sm font-medium text-navy-700 hover:bg-navy-50 disabled:opacity-50"
+            >
+              <Drama size={16} aria-hidden="true" /> {t('oratorsStudio.title')}
+            </button>
+          )}
         </div>
       )}
       {/* Messages */}
@@ -1079,6 +1104,7 @@ export default function SocraticChat({
             key={msg.id} msg={msg} studentName={displayNameOf(sessionConfig) || t('chat.youFallback')} bubbleClass={bubble.className}
             onOpenMap={() => setShowMapPractice(true)} onOpenPhonics={() => setShowPhonics(true)} onOpenMath={() => setShowMath(true)}
             onOpenHandwriting={() => setShowHandwriting(true)}
+            onOpenOrator={breakActive || isStreaming ? undefined : () => { stopSpeech(); setOratorsStudioOpen(true) }}
             essayCard={token && sessionConfig?.student_name ? {
               token, studentName: sessionConfig.student_name, subject: currentSubject,
               timeRemainingSeconds: remainingSecs, disabled: breakActive || isStreaming,
@@ -1371,6 +1397,18 @@ export default function SocraticChat({
         />
       )}
 
+      {/* Orator's Studio (grades 3-12). Bede reads the other parts of a scene
+          in Bede's own voice, like the chat: only the passage's own lines are
+          spoken, never anything the child says or types. Nothing in it is
+          kept but the record that a rehearsal was finished. */}
+      {oratorsStudioOpen && token && sessionConfig?.student_name && (
+        <OratorsStudio
+          token={token} studentName={sessionConfig.student_name}
+          onClose={() => { stopSpeech(); setOratorsStudioOpen(false) }}
+          onSpeak={roundsSpeak ? speakInBedesVoice : undefined}
+        />
+      )}
+
       {/* Essay Studio (grades 6-12). The draft saves itself; closing (or a
           break starting) saves whatever is left before the sheet goes. */}
       {essayDraftId && token && sessionConfig?.student_name && (
@@ -1425,6 +1463,8 @@ interface MsgProps {
   onOpenMath?: () => void
   /** Reopens handwriting practice (Letter Time) from its card. */
   onOpenHandwriting?: () => void
+  /** Opens Orator's Studio from Bede's card. */
+  onOpenOrator?: () => void
   /** What the Essay Studio card's buttons need. */
   essayCard?: {
     token: string
@@ -1443,7 +1483,7 @@ const MATH_CARD_PREFIX = '\u{1F522} '
 /** Letter Time's card prefix (CARD_PREFIX["handwriting"], a pencil), likewise. */
 const HANDWRITING_CARD_PREFIX = '\u270F\uFE0F '
 
-function MessageBubble({ msg, studentName, bubbleClass, onOpenMap, onOpenPhonics, onOpenMath, onOpenHandwriting, essayCard }: MsgProps) {
+function MessageBubble({ msg, studentName, bubbleClass, onOpenMap, onOpenPhonics, onOpenMath, onOpenHandwriting, onOpenOrator, essayCard }: MsgProps) {
   const { t } = useTranslation()
   if (msg.role === 'system') {
     return (
@@ -1467,6 +1507,7 @@ function MessageBubble({ msg, studentName, bubbleClass, onOpenMap, onOpenPhonics
       invite_map_practice: 'border-l-[3px] border-sage-400 bg-sage-50/70',
       invite_practice:     'border-l-[3px] border-sage-400 bg-sage-50/70',
       invite_essay_studio: 'border-l-[3px] border-navy-400 bg-parchment-100/80',
+      invite_orators_studio: 'border-l-[3px] border-navy-400 bg-parchment-100/80',
       offer_socratic_hint: 'border-l-[3px] border-navy-300 bg-navy-50/70',
       celebrate_discovery: 'border-l-[3px] border-emerald-400 bg-gradient-to-r from-emerald-50 to-emerald-50/40 shadow-sm shadow-emerald-100',
       connect_to_faith:    'border-l-[3px] border-gold-400 bg-gold-50/70',
@@ -1508,6 +1549,14 @@ function MessageBubble({ msg, studentName, bubbleClass, onOpenMap, onOpenPhonics
             prompt={msg.essay?.prompt ?? ''}
             suggestedExercise={msg.essay?.exercise ?? null}
           />
+        )}
+        {msg.tool === 'invite_orators_studio' && onOpenOrator && (
+          <button
+            type="button" onClick={onOpenOrator}
+            className="mt-2 block min-h-[44px] rounded-lg bg-navy-700 px-4 py-2 text-sm font-medium text-white hover:bg-navy-600"
+          >
+            {t('oratorsStudio.open')}
+          </button>
         )}
         {msg.tool === 'invite_map_practice' && onOpenMap && (
           <button

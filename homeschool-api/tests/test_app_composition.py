@@ -159,6 +159,15 @@ GUARDS = {
     ('GET', '/recitation/{student_name}/passage'): 'require_real_user',
     ('POST', '/recitation/{student_name}/attempts'): 'require_family_data_write',
     ('GET', '/recitation/{student_name}/history'): 'require_parent',
+    # Orator's Studio: a learner reads its passages and checks an attempt (a
+    # write guard, since the child's words are processed, though never kept);
+    # the record of finished rehearsals is the parent's.
+    ('GET', '/orators-studio/{student_name}/status'): 'require_real_user',
+    ('GET', '/orators-studio/{student_name}/passages'): 'require_real_user',
+    ('GET', '/orators-studio/{student_name}/passages/{passage_id}'): 'require_real_user',
+    ('POST', '/orators-studio/{student_name}/compare'): 'require_family_data_write',
+    ('POST', '/orators-studio/{student_name}/rehearsals'): 'require_family_data_write',
+    ('GET', '/orators-studio/{student_name}/history'): 'require_parent',
     ('GET', '/essay-studio/demo/status'): 'require_demo_practice_preview',
     ('GET', '/essay-studio/demo/drafts'): 'require_demo_practice_preview',
     ('POST', '/essay-studio/demo/drafts'): 'require_demo_practice_preview',

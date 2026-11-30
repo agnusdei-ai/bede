@@ -1,0 +1,248 @@
+/**
+ * Orator's Studio: choose a passage, take a part in a scene while Bede reads
+ * the others, rehearse with the child's own choice of aids, say it aloud or
+ * type it, and check the words, with no count, score or pace anywhere.
+ */
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import i18n from '../i18n'
+import en from '../i18n/locales/en.json'
+import es from '../i18n/locales/es.json'
+import { applyAid, elapsedLabel, isMine, speechLanguage } from '../utils/oratorAids'
+
+const voice = vi.hoisted(() => ({
+  onFinal: null as null | ((t: string) => void),
+  language: '',
+  isListening: false,
+  isSupported: true,
+  start: vi.fn(),
+  release: vi.fn(),
+  stop: vi.fn(),
+}))
+vi.mock('../hooks/useHybridVoiceInput', () => ({
+  useHybridVoiceInput: (opts: { onFinal: (t: string) => void; language: string }) => {
+    voice.onFinal = opts.onFinal
+    voice.language = opts.language
+    return {
+      isListening: voice.isListening, isTranscribing: false, interim: '', micError: null, clearMicError: () => {},
+      isSupported: voice.isSupported, start: voice.start, startHold: voice.start, release: voice.release,
+      stop: voice.stop, prewarm: () => {}, cancelPrewarm: () => {},
+    }
+  },
+}))
+
+import OratorsStudio from './OratorsStudio'
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+
+const SUMMARY = (id: string, title: string, kind: string, extra = {}) => ({
+  id, title, kind, source: `${title} source`, lang: 'en', parts: [], checks: true, lines: 2, ...extra,
+})
+const LIBRARY = {
+  suggested: 'shakespeare.where_the_bee',
+  passages: [
+    SUMMARY('scene.witches', 'When shall we three meet again', 'scene',
+      { parts: ['First Witch', 'Second Witch', 'Third Witch'] }),
+    SUMMARY('shakespeare.where_the_bee', 'Where the bee sucks', 'shakespeare'),
+    SUMMARY('prayer.glory_be', 'Glory Be (Doxology)', 'prayer', { checks: false }),
+  ],
+}
+const BEE = { ...LIBRARY.passages[1], note: '', turns: [{ speaker: null, lines: ['Where the bee sucks, there suck I:', "In a cowslip's bell I lie;"] }] }
+const WITCHES = {
+  ...LIBRARY.passages[0], note: '',
+  turns: [
+    { speaker: 'First Witch', lines: ['When shall we three meet again', 'In thunder, lightning, or in rain?'] },
+    { speaker: 'Second Witch', lines: ["When the hurlyburly's done,"] },
+    { speaker: 'All', lines: ['Fair is foul, and foul is fair:'] },
+  ],
+}
+const PRAYER = { ...LIBRARY.passages[2], note: '', turns: [{ speaker: null, lines: ['Glory be to the Father.'] }] }
+const COMPARISON = {
+  heard_nothing: false,
+  lines: [
+    [{ word: 'Where', status: 'said' }, { word: 'the', status: 'said' }, { word: 'bee', status: 'swapped', heard: 'see' },
+      { word: 'sucks,', status: 'missed' }],
+    [{ word: 'In', status: 'said' }, { word: 'and', status: 'added' }],
+  ],
+}
+
+const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => {
+  const u = String(url)
+  if (u.endsWith('/passages')) return json(LIBRARY)
+  if (u.endsWith('/passages/shakespeare.where_the_bee')) return json(BEE)
+  if (u.endsWith('/passages/scene.witches')) return json(WITCHES)
+  if (u.endsWith('/passages/prayer.glory_be')) return json(PRAYER)
+  if (u.endsWith('/compare')) return json(COMPARISON)
+  if (u.endsWith('/rehearsals')) return json({ recorded: true })
+  return json({}, 404)
+})
+
+beforeEach(() => {
+  i18n.changeLanguage('en')
+  fetchMock.mockClear()
+  voice.start.mockClear(); voice.release.mockClear(); voice.stop.mockClear()
+  voice.isListening = false
+  voice.isSupported = true
+  vi.stubGlobal('fetch', fetchMock)
+})
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers() })
+
+const posts = (path: string) => fetchMock.mock.calls
+  .filter(([u, i]) => String(u).endsWith(path) && (i as RequestInit | undefined)?.method === 'POST')
+  .map(([, i]) => JSON.parse(String((i as RequestInit).body)))
+
+async function open(title: string, onSpeak?: (t: string) => void) {
+  render(<OratorsStudio token="t" studentName="Ada" onClose={() => {}} onSpeak={onSpeak} />)
+  fireEvent.click(await screen.findByRole('button', { name: new RegExp(title) }))
+}
+
+describe('the aids', () => {
+  it('shows first letters, blanks or nothing, keeping punctuation', () => {
+    const line = 'In thunder, lightning, or in rain?'
+    expect(applyAid(line, 'full')).toBe(line)
+    expect(applyAid(line, 'first_letters')).toBe('I t, l, o i r?')
+    expect(applyAid(line, 'blanks')).toBe('__ _______, _________, __ __ ____?')
+    expect(applyAid(line, 'hidden')).toBe('')
+    expect(applyAid('Dios te salve, María', 'first_letters')).toBe('D t s, M')
+  })
+
+  it('counts time up only, and knows whose turn it is', () => {
+    expect(elapsedLabel(0)).toBe('0:00')
+    expect(elapsedLabel(75)).toBe('1:15')
+    expect(isMine(null, null) && isMine('All', 'Bottom') && isMine('Bottom', 'Bottom')).toBe(true)
+    expect(isMine('Quince', 'Bottom')).toBe(false)
+    expect(speechLanguage('es')).toBe('es-MX')
+    expect(speechLanguage('la')).toBe('la')
+  })
+})
+
+describe('OratorsStudio', () => {
+  it('lists the passages with the parent\'s Art & Music pick first', async () => {
+    render(<OratorsStudio token="t" studentName="Ada" onClose={() => {}} />)
+    const list = await screen.findByTestId('orator-passages')
+    const titles = within(list).getAllByRole('button').map((b) => b.textContent ?? '')
+    expect(titles[0]).toContain('Where the bee sucks')
+    expect(titles[0]).toContain(en.oratorsStudio.suggested)
+    expect(titles[1]).toContain(en.oratorsStudio.kind.scene)
+  })
+
+  it('rehearses a passage with the child\'s choice of aids and a line shown on request', async () => {
+    await open('Where the bee sucks')
+    expect(await screen.findByText('Where the bee sucks, there suck I:')).toBeTruthy()
+    fireEvent.click(screen.getByRole('radio', { name: en.oratorsStudio.aid.first_letters }))
+    expect(screen.getByText('W t b s, t s I:')).toBeTruthy()
+    fireEvent.click(screen.getByRole('radio', { name: en.oratorsStudio.aid.hidden }))
+    expect(within(screen.getByTestId('orator-script')).queryByText(/bee sucks/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: en.oratorsStudio.showLine }))
+    expect(screen.getByText('Where the bee sucks, there suck I:')).toBeTruthy()
+    expect(screen.queryByText("In a cowslip's bell I lie;")).toBeNull()
+  })
+
+  it('checks typed words and marks them plainly, with no count, score or pace', async () => {
+    await open('Where the bee sucks')
+    await screen.findByText('Where the bee sucks, there suck I:')
+    fireEvent.change(screen.getByLabelText(en.oratorsStudio.attemptLabel), { target: { value: 'where the see in and' } })
+    fireEvent.click(screen.getByRole('button', { name: en.oratorsStudio.compare }))
+    const view = await screen.findByTestId('orator-comparison')
+    expect(posts('/compare')).toEqual([{ passage_id: 'shakespeare.where_the_bee', turn: 0, text: 'where the see in and' }])
+    expect(view.querySelector('[data-status="swapped"]')?.textContent).toContain('Bede heard: see')
+    expect(view.querySelector('[data-status="missed"]')?.textContent).toContain('sucks,')
+    expect(view.querySelector('[data-status="added"]')?.textContent).toContain('and')
+    expect(view.textContent).toContain(en.oratorsStudio.heardNote)
+    const all = document.body.textContent ?? ''
+    expect(all).not.toMatch(/%|score|out of|\d+ of \d+|too slow|faster|seconds left|remaining/i)
+  })
+
+  it('fills the words from the voice and stops recording on "I\'m done"', async () => {
+    await open('Where the bee sucks')
+    await screen.findByText('Where the bee sucks, there suck I:')
+    expect(voice.language).toBe('en-US')
+    fireEvent.click(screen.getByTestId('orator-mic'))
+    expect(voice.start).toHaveBeenCalledTimes(1)
+    act(() => voice.onFinal!('where the bee sucks'))
+    expect((screen.getByLabelText(en.oratorsStudio.attemptLabel) as HTMLTextAreaElement).value).toBe('where the bee sucks')
+    act(() => voice.onFinal!('there suck I'))
+    expect((screen.getByLabelText(en.oratorsStudio.attemptLabel) as HTMLTextAreaElement).value).toBe('where the bee sucks there suck I')
+  })
+
+  it('always offers typing, even with no microphone', async () => {
+    voice.isSupported = false
+    await open('Where the bee sucks')
+    await screen.findByText('Where the bee sucks, there suck I:')
+    expect(screen.queryByTestId('orator-mic')).toBeNull()
+    expect(screen.getByLabelText(en.oratorsStudio.attemptLabel)).toBeTruthy()
+  })
+
+  it('takes a part in a scene while Bede reads the other parts in Bede\'s voice', async () => {
+    const onSpeak = vi.fn()
+    await open('When shall we three', onSpeak)
+    fireEvent.click(await screen.findByRole('button', { name: 'Second Witch' }))
+    // The First Witch speaks first: Bede reads it, and the child goes on.
+    await waitFor(() => expect(onSpeak).toHaveBeenCalledWith('When shall we three meet again In thunder, lightning, or in rain?'))
+    expect(screen.getByTestId('orator-their-turn').textContent).toContain(en.oratorsStudio.bedeReads)
+    fireEvent.click(screen.getByRole('button', { name: en.oratorsStudio.hearAgain }))
+    expect(onSpeak).toHaveBeenCalledTimes(2)
+    fireEvent.click(screen.getByRole('button', { name: en.oratorsStudio.next }))
+    // The Second Witch is the child.
+    expect(await screen.findByTestId('orator-my-turn')).toBeTruthy()
+    expect(onSpeak).toHaveBeenCalledTimes(2)
+    fireEvent.change(screen.getByLabelText(en.oratorsStudio.attemptLabel), { target: { value: 'when the hurly burly' } })
+    fireEvent.click(screen.getByRole('button', { name: en.oratorsStudio.compare }))
+    await screen.findByTestId('orator-comparison')
+    expect(posts('/compare')[0].turn).toBe(1)
+    // What the child said is never spoken.
+    for (const [text] of onSpeak.mock.calls) expect(text).not.toMatch(/hurly burly/)
+    fireEvent.click(screen.getByRole('button', { name: en.oratorsStudio.next }))
+    // "All" is said by every part, the child included.
+    expect(await screen.findByTestId('orator-my-turn')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: en.oratorsStudio.finish }))
+    expect(await screen.findByText(en.oratorsStudio.finishedTitle.replace('{{title}}', 'When shall we three meet again'))).toBeTruthy()
+    const [done] = posts('/rehearsals')
+    expect(done.passage_id).toBe('scene.witches')
+    expect(done.rehearsal_id.length).toBeGreaterThanOrEqual(8)
+  })
+
+  it('with no working voice the other parts are on screen and the rehearsal goes on', async () => {
+    await open('When shall we three')
+    fireEvent.click(await screen.findByRole('button', { name: 'Third Witch' }))
+    expect((await screen.findByTestId('orator-their-turn')).textContent).toContain(en.oratorsStudio.readOnScreen)
+    expect(within(screen.getByTestId('orator-script')).getByText('When shall we three meet again')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: en.oratorsStudio.hearAgain })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: en.oratorsStudio.next }))
+    expect(await screen.findByText("When the hurlyburly's done,")).toBeTruthy()
+  })
+
+  it('never checks the words of a prayer', async () => {
+    await open('Glory Be')
+    expect(await screen.findByTestId('orator-not-checked')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: en.oratorsStudio.compare })).toBeNull()
+    expect(posts('/compare')).toEqual([])
+  })
+
+  it('counts the time up from zero and never shows a target', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    await open('Where the bee sucks')
+    await screen.findByText('Where the bee sucks, there suck I:')
+    const timer = screen.getByTestId('orator-timer')
+    expect(timer.textContent).toContain('0:00')
+    await act(async () => { vi.advanceTimersByTime(3000) })
+    expect(timer.textContent).toMatch(/0:0[3-4]/)
+    fireEvent.click(within(timer).getByRole('button', { name: en.oratorsStudio.pause }))
+    const paused = timer.textContent
+    await act(async () => { vi.advanceTimersByTime(5000) })
+    expect(timer.textContent).toBe(paused)
+    expect(timer.textContent).not.toMatch(/\//)
+  })
+
+  it('every screen word has a Spanish twin, and none speaks of pace or a score', () => {
+    const keys = (o: object, p = ''): string[] => Object.entries(o).flatMap(([k, v]) =>
+      typeof v === 'object' ? keys(v as object, `${p}${k}.`) : [`${p}${k}`])
+    expect(keys(es.oratorsStudio).sort()).toEqual(keys(en.oratorsStudio).sort())
+    const words = JSON.stringify([en.oratorsStudio, es.oratorsStudio]).toLowerCase()
+    for (const banned of ['score', 'percent', '%', 'too slow', 'faster', 'grade:', 'stars', 'accuracy', 'puntuación', 'rápido']) {
+      expect(words).not.toContain(banned)
+    }
+  })
+})

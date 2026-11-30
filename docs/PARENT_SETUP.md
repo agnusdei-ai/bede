@@ -1459,6 +1459,54 @@ never approved for you. Your child never sees any of it.
   `ESSAY_STUDIO_SAVE_DRAFTS=false`, essays are kept only until the child signs out,
   and the studio says so before they start writing.
 
+### Orator's Studio (grades 3-12)
+
+Orator's Studio is where a student in grades 3 to 12 rehearses a passage to say
+aloud by heart: a poem, a speech, a prayer, a Scripture passage, or a scene with
+several speakers, where your child takes one part and Bede reads the others
+aloud in Bede's own voice.
+
+- **How it starts.** An **Orator's Studio** button (the theatre masks) sits at
+  the top of every lesson, beside Essay Studio, and an **Orator's Studio**
+  button sits at the top of the conversation in Art & Music and Language Arts.
+  Bede may also invite your child during those two lessons. The studio opens in grade 3, and one of
+  those two subjects needs to be in the plan (Art & Music always is). Where it is
+  not open, the button says why in one sentence.
+- **The passages.** Every passage is quoted word for word from a checked source:
+  the Shakespeare speeches and songs Art & Music uses (the one you picked for
+  Art & Music is marked and listed first), three short Shakespeare scenes (the
+  witches' opening of *Macbeth* from grade 3, the casting scene of *A Midsummer
+  Night's Dream* from grade 4, the Soothsayer's "Beware the ides of March" from
+  grade 6), the poems and prayers Morning Time uses, and the Great Commandment
+  (Matthew 22:37, 39) in the Douay-Rheims, with the Latin of the Vulgate for a
+  student who takes Latin. In a Spanish session the prayers are in Spanish.
+- **Your own passages.** Under the subject list for each student in grade 3 or
+  above, **Passages for Orator's Studio** lets you paste up to six of your own:
+  a poem from your reading, a speech, or a scene. For a scene, start each speech
+  with the speaker's name and a colon (`QUINCE: Is all our company here?`), and
+  Bede lets your child pick a part. Tick "This is a prayer or Scripture" for a
+  prayer, a creed or a Bible passage. What you paste is shown only to that
+  student and never goes into the lesson conversation; when Bede reads another
+  part aloud, those words go to Bede's voice, as Bede's own replies do.
+- **Rehearsing.** Your child chooses how much of the text to see (all the words,
+  first letters, blanks, or hidden) and can ask to **Show a line** at any time.
+  They say the passage aloud (Bede writes down what it hears) or type it; typing
+  always works, even with no microphone. A clock counts up from zero for their
+  own interest. It is never a target, and Bede never mentions pace.
+- **Check my words.** If your child presses it, Bede lines their words up with
+  the passage and marks plainly any word left out, said differently, or added.
+  It is there to help them learn, and nothing more: there is no score, no
+  percentage, no count and no judgment of how the passage was spoken. Bede's
+  hearing is not perfect, so a marked word may be one your child said just
+  right, and the screen says so. Prayers and Scripture are never checked word
+  by word: they are for praying and pondering.
+- **What is kept.** When your child finishes rehearsing a passage, one line is
+  added to the work record: which passage, and that it was rehearsed. You see
+  these on the **Progress** page under "Orator's Studio". Nothing your child
+  said or typed is kept, no recording is made, and the time is not saved.
+  **Prayers, Scripture and the devotional poems are never recorded at all**:
+  Bede never measures a child's faith.
+
 ### Turn a graded quiz into practice
 
 When your child brings home a graded quiz or worksheet, open **Pod

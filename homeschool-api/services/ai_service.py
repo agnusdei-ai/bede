@@ -510,6 +510,19 @@ TUTOR_TOOLS = [
         },
     },
     {
+        "name": "invite_orators_studio",
+        "description": (
+            "Grades 3-12 only. Put an Orator's Studio card in the lesson: a place where the "
+            "student rehearses a passage to say aloud by heart (a poem, a speech, a prayer, or a "
+            "scene where they take one part and you read the others). The student chooses to open "
+            "it and chooses the passage. Use it at most once in a session, only when the "
+            "<orators_studio> note offers it, at a natural pause. Send nothing: the card's words "
+            "are fixed. Never comment on how the child says a passage, how long it takes, or how "
+            "much of it they know."
+        ),
+        "input_schema": {"type": "object", "properties": {}},
+    },
+    {
         "name": "offer_socratic_hint",
         "description": (
             "Give a gentle Socratic hint when a child is stuck — never the answer, "
@@ -3315,6 +3328,56 @@ part of the essay, and never mention that anything is saved or recorded.
 </essay_studio>"""
 
 
+def _orators_studio_allowed(
+    config: SessionConfig, subject: Subject, demo_code: Optional[str],
+    history: Optional[List[ChatMessage]], *,
+    time_remaining_seconds: Optional[int] = None, session_id: Optional[str] = None,
+) -> bool:
+    """Whether Bede may offer Orator's Studio on this turn
+    (services/orators_studio.py).
+
+    Checked when the note is built AND when the tool is dispatched. Refused:
+    the public demo; outside grades 3-12; a lesson other than Art & Music or
+    Language Arts, or one not in today's plan; too little time left in the
+    block to begin; and a second offer in one session.
+    """
+    from services import k2_practice, orators_studio
+    from services.action_governance import MIN_SECONDS_FOR_LONG_FORM_TASK
+
+    if demo_code is not None or orators_studio.closed_reason(config, subject) is not None:
+        return False
+    if subject not in config.subjects:
+        return False
+    if time_remaining_seconds is not None and time_remaining_seconds < MIN_SECONDS_FOR_LONG_FORM_TASK:
+        return False
+    if k2_practice.was_offered(config.student_name, session_id, "orators_studio"):
+        return False
+    prefix = orators_studio.CARD_PREFIX
+    return not any(m.role == "assistant" and prefix in (m.content or "") for m in (history or []))
+
+
+def _orators_studio_note(
+    config: SessionConfig, subject: Subject, demo_code: Optional[str],
+    history: Optional[List[ChatMessage]], *,
+    time_remaining_seconds: Optional[int] = None, session_id: Optional[str] = None,
+) -> str:
+    if not _orators_studio_allowed(config, subject, demo_code, history,
+                                   time_remaining_seconds=time_remaining_seconds, session_id=session_id):
+        return ""
+    return """
+
+<orators_studio>
+This student may rehearse a passage in Orator's Studio today: a poem, a speech, a prayer, or a
+scene where they take one part and you read the others aloud. They choose the passage there.
+The parent's own plan comes first: if today's lesson focus or the note on where this subject
+left off points somewhere else, do not offer it. Otherwise, at a natural pause (after a poem or
+a speech has come up, or when the child would enjoy saying something aloud), you may call
+`invite_orators_studio` once. It is an invitation: the student opens it or not. Never comment on
+how they say a passage, how long it takes, or how much of it they know, and never mention that
+anything is recorded.
+</orators_studio>"""
+
+
 def _phonics_checkin_note(config: SessionConfig, subject: Subject) -> str:
     """
     K-2 Language Arts only: a light nudge to occasionally weave in ONE
@@ -3960,6 +4023,10 @@ async def _build_subject_prompt(
         config, subject, demo_code, history,
         time_remaining_seconds=time_remaining_seconds, session_id=session_id,
     )
+    orators_studio_note = _orators_studio_note(
+        config, subject, demo_code, history,
+        time_remaining_seconds=time_remaining_seconds, session_id=session_id,
+    )
     work_scoring_note = _WORK_SCORING_NOTE
     literacy_note = _literacy_checkin_note(config, subject)
     language_note = _language_checkin_note(config, subject)
@@ -3978,7 +4045,7 @@ async def _build_subject_prompt(
     time_note = _time_remaining_note(time_remaining_seconds)
 
     return f"""CURRENT SUBJECT: {subject_label(subject, locale)}
-{_SUBJECT_CONTEXT[subject]}{faith_note}{lesson_note}{unit_note}{resume_note}{bookmark_note}{catalog_note}{fable_note}{visual_aids_note}{composer_note}{poetry_note}{prayer_recitation_note}{subject_catalog_note}{term_note}{session_position_note}{time_of_day_note}{transition_note}{processing_style_note}{composition_note}{phonics_note}{map_practice_note}{practice_note}{essay_studio_note}{literacy_note}{language_note}{music_so_far_note}{music_note}{science_note}{nature_study_note}{work_scoring_note}{diagnostic_note}{guadalupe_note}{faith_tradition_note}{bible_translation_note}{companion_note}{pacing_note}{time_note}{adaptive_instruction_note}"""
+{_SUBJECT_CONTEXT[subject]}{faith_note}{lesson_note}{unit_note}{resume_note}{bookmark_note}{catalog_note}{fable_note}{visual_aids_note}{composer_note}{poetry_note}{prayer_recitation_note}{subject_catalog_note}{term_note}{session_position_note}{time_of_day_note}{transition_note}{processing_style_note}{composition_note}{phonics_note}{map_practice_note}{practice_note}{essay_studio_note}{orators_studio_note}{literacy_note}{language_note}{music_so_far_note}{music_note}{science_note}{nature_study_note}{work_scoring_note}{diagnostic_note}{guadalupe_note}{faith_tradition_note}{bible_translation_note}{companion_note}{pacing_note}{time_note}{adaptive_instruction_note}"""
 
 
 def _processing_style_note(processing_style: Optional[str]) -> str:
@@ -4063,6 +4130,8 @@ _CARD_PHRASES = {
         "practice_handwriting_body": "Let's write some letters. Watch first, then we'll trace two together, then it's your turn.",
         "essay_title": "Essay Studio",
         "essay_body": "Your ideas. Your words. Bede helps you make them stronger.",
+        "orator_title": "Orator's Studio",
+        "orator_body": "Choose a passage, learn it by heart, and say it aloud. You can take a part in a scene, and Bede reads the others.",
         "hint_with_analogy": "Here's a thought to try: {analogy} ... so with that in mind — {hint}",
         "hint_plain": "Let me ask it this way: {hint}",
     },
@@ -4079,6 +4148,8 @@ _CARD_PHRASES = {
         "practice_handwriting_body": "Vamos a escribir unas letras. Primero mira, luego repasamos dos juntos y después te toca a ti.",
         "essay_title": "Estudio de Ensayo",
         "essay_body": "Tus ideas. Tus palabras. Bede te ayuda a hacerlas más fuertes.",
+        "orator_title": "Estudio del Orador",
+        "orator_body": "Elige un pasaje, apréndelo de memoria y dilo en voz alta. Puedes hacer un papel en una escena y Bede lee los demás.",
         "hint_with_analogy": "Aquí va una idea para probar: {analogy} ... y con eso en mente — {hint}",
         "hint_plain": "Déjame preguntarlo de otra manera: {hint}",
     },
@@ -4143,6 +4214,11 @@ def _process_tool_use(tool_name: str, tool_input: dict, locale: str = "en") -> s
         from services.essay_studio import CARD_PREFIX as essay_prefix
         prompt = essay_studio_card_prompt(tool_input)
         return f"{essay_prefix}*{phrases['essay_title']}* — {prompt or phrases['essay_body']}"
+
+    if tool_name == "invite_orators_studio":
+        # Wholly server-composed: the model sends nothing with this call.
+        from services.orators_studio import CARD_PREFIX as orator_prefix
+        return f"{orator_prefix}*{phrases['orator_title']}* — {phrases['orator_body']}"
 
     if tool_name == "offer_socratic_hint":
         hint = tool_input["hint_question"]
@@ -5808,6 +5884,7 @@ async def stream_tutor_response(
     # sends no session id, so without this a turn could offer one area twice.
     practice_areas_offered_this_turn: set[str] = set()
     essay_studio_offered_this_turn = False
+    orators_studio_offered_this_turn = False
     final_message = None
 
     # Bounded tool_result loop (see _MAX_TOOL_LOOP_ROUNDS's own comment for
@@ -6128,6 +6205,16 @@ async def stream_tutor_response(
                                     # Outside grades 6-12, another subject, too little time,
                                     # the demo, an exercise not offered, or a second offer.
                                     log.info("Essay Studio invitation dropped for %s", learner_ref(config.student_name))
+                                elif tc["name"] == "invite_orators_studio" and (
+                                    orators_studio_offered_this_turn
+                                    or not _orators_studio_allowed(
+                                        config, subject, demo_code, history,
+                                        time_remaining_seconds=time_remaining_seconds, session_id=session_id,
+                                    )
+                                ):
+                                    # Outside grades 3-12, another subject, too little time,
+                                    # the demo, or a second offer: dropped, never shown.
+                                    log.info("Orator's Studio invitation dropped for %s", learner_ref(config.student_name))
                                 else:
                                     if tc["name"] == "invite_handwriting":
                                         # See LearnerBehaviorCheck's docstring — a minimal,
@@ -6163,6 +6250,11 @@ async def stream_tutor_response(
                                             yield json.dumps({'type': 'tool', 'tool': tc['name'], 'content': tool_response,
                                                               'essay_prompt': essay_studio_card_prompt(tool_input),
                                                               'exercise': tool_input.get("exercise")})
+                                        elif tc["name"] == "invite_orators_studio":
+                                            from services.k2_practice import mark_offered
+                                            mark_offered(config.student_name, session_id, "orators_studio")
+                                            orators_studio_offered_this_turn = True
+                                            yield json.dumps({'type': 'tool', 'tool': tc['name'], 'content': tool_response})
                                         else:
                                             yield json.dumps({'type': 'tool', 'tool': tc['name'], 'content': tool_response})
                                         # Which field means "this card asked

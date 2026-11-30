@@ -286,6 +286,52 @@ def test_each_level_practises_what_the_spec_says(seed):
     assert two["watch"]["text"] in hw.WATCH_WORDS and len(two["watch"]["text"]) == 3
 
 
+@pytest.mark.parametrize("seed", range(60))
+def test_a_spanish_grade_2_lesson_writes_only_spanish_words(seed):
+    es = hw.build_lesson("2", "pre_cursive", seed, "es")
+    assert all(t in hw.WORDS_ES for t in _texts(es)), _texts(es)
+    assert es["watch"]["text"] in hw.WATCH_WORDS_ES
+    en = hw.build_lesson("2", "pre_cursive", seed, "en")
+    assert all(t in hw.WORDS for t in _texts(en))
+    # No locale, or one with no list of its own, is English.
+    assert _texts(hw.build_lesson("2", "pre_cursive", seed)) == _texts(en)
+    assert _texts(hw.build_lesson("2", "pre_cursive", seed, "fr")) == _texts(en)
+    # Single letters and letter groups do not depend on the language.
+    for level in ("K", "1"):
+        assert _texts(hw.build_lesson(level, "pre_cursive", seed, "es")) == \
+            _texts(hw.build_lesson(level, "pre_cursive", seed, "en"))
+
+
+def test_the_spanish_words_need_no_letter_without_strokes():
+    # No ñ and no accented vowel: the stroke data has the 26 plain letters.
+    letters = set("".join(hw.WORDS_ES).replace(" ", ""))
+    assert letters <= set(hw.LOWER + hw.UPPER)
+    assert not set("ñÑáéíóúüÁÉÍÓÚÜ") & letters
+    assert not set(hw.WORDS_ES) & set(hw.WORDS)
+    assert len(hw.WORDS_ES) == len(set(hw.WORDS_ES)) and len(hw.WATCH_WORDS_ES) >= 5
+
+
+def test_a_missing_glyph_stops_startup_with_an_error():
+    import copy
+    data = copy.deepcopy(author.build())
+    hw._check_data(data)  # the real data passes
+    del data["scripts"]["ball_and_stick"]["q"]
+    with pytest.raises(RuntimeError, match="ball_and_stick.*'q'"):
+        hw._check_data(data)
+
+
+def test_the_startup_check_still_runs_under_python_O():
+    """`python -O` strips assert statements; the check must not be one."""
+    import subprocess
+    import sys
+    code = ("import copy; from services.k2_practice import handwriting as h; "
+            "d = copy.deepcopy(h._DATA); del d['scripts']['pre_cursive']['a']; h._check_data(d)")
+    r = subprocess.run([sys.executable, "-O", "-c", code], cwd=Path(hw.__file__).parents[2],
+                       capture_output=True, text=True, timeout=120)
+    assert r.returncode != 0, r.stderr[-600:]
+    assert "RuntimeError: handwriting style pre_cursive has no strokes for ['a']" in r.stderr, r.stderr[-600:]
+
+
 def test_kindergarten_covers_lowercase_capitals_and_numerals():
     seen = set()
     for seed in range(400):
@@ -448,6 +494,14 @@ def test_the_level_and_the_letter_shapes_come_from_the_saved_config(ctx):
     # The style is signed into the lesson id.
     assert routes.read_lesson_id(ADA, _lesson(c, parent, ADA).json()["lesson_id"], area="handwriting")[1] \
         == "continuous_stroke"
+
+
+def test_grade_2_words_follow_the_sign_ins_language(ctx):
+    c, _parent, _save, _ledger, _m = ctx
+    for locale, words in (("es", hw.WORDS_ES), ("en", hw.WORDS)):
+        token = create_access_token({"sub": "parent", "role": "parent", "locale": locale})
+        lesson = _lesson(c, {"Authorization": f"Bearer {token}"}, BEN).json()
+        assert all(t in words for t in _texts(lesson)), (locale, _texts(lesson))
 
 
 @pytest.mark.parametrize("name", [CAL, DOT, EVE, "Nobody"])

@@ -267,7 +267,9 @@ about how the writing looks.
   letters side by side with one fixed small gap between them. Grade 2 writes an
   authored short word or two-word phrase, with one fixed letter gap and a wider
   word gap; the Watch word is always three letters, so its description stays
-  short.
+  short. The words follow the session's language (the sign-in's locale): a
+  Spanish session writes Spanish words (`WORDS_ES`), chosen without ñ or
+  accented vowels because the stroke data has the 26 plain letters only.
 - **Watch, Together, Your turn.** Watch: an animated pen draws each stroke on
   the handwriting lines (each SVG path revealed along its own length, frame by
   frame, with a small pen dot at its tip; with `prefers-reduced-motion` the

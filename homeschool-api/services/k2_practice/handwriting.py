@@ -94,7 +94,7 @@ LEVEL_FAMILIES: dict[str, tuple[str, ...]] = {
     "1": tuple(f for f in FAMILIES if f != "numerals"),
 }
 
-#: Grade 2's words, authored here: everyday words with no names in them, short
+#: Grade 2's English words, authored here: everyday words with no names in them, short
 #: enough to write in one go. The Watch word is always one of the three-letter
 #: words, so its stroke-by-stroke description stays short enough to follow.
 WORDS: tuple[str, ...] = (
@@ -104,6 +104,30 @@ WORDS: tuple[str, ...] = (
     "The sun", "A red hat", "I can run", "We hop",
 )
 WATCH_WORDS: tuple[str, ...] = tuple(w for w in WORDS if len(w) == 3 and w.isalpha() and w.islower())
+
+#: The same for a Spanish session, so a child is never asked "Escribe la
+#: palabra dog". Plain everyday words, authored here, and deliberately none
+#: with ñ or an accented vowel: the stroke data has the 26 unaccented letters
+#: only, and a letter with no strokes cannot be shown or traced.
+WORDS_ES: tuple[str, ...] = (
+    "sol", "mar", "pan", "luz", "oso", "pez", "uva", "casa", "gato", "perro", "mesa", "luna",
+    "flor", "pato", "rana", "taza", "dedo", "nube", "rojo", "mano", "lobo", "vaca", "sapo", "lago",
+    "el sol", "mi gato", "la luna", "un pato", "una flor", "mi mano",
+    "Mi casa", "El oso", "La rana", "Un pez",
+)
+WATCH_WORDS_ES: tuple[str, ...] = tuple(w for w in WORDS_ES if len(w) == 3 and w.isalpha() and w.islower())
+
+#: The word lists per locale. Any other locale gets English, as every other
+#: server-written line does.
+LOCALE_WORDS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
+    "en": (WORDS, WATCH_WORDS),
+    "es": (WORDS_ES, WATCH_WORDS_ES),
+}
+
+
+def words_for(locale: Optional[str]) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """(words, Watch words) for a session's locale."""
+    return LOCALE_WORDS.get(locale or "en", LOCALE_WORDS["en"])
 
 
 def script_for(saved: Optional[str]) -> str:
@@ -206,9 +230,10 @@ def build_item(level: str, script: str, text: str, phase: Optional[str] = None,
     return item
 
 
-def _texts(level: str, seed: int) -> list[str]:
+def _texts(level: str, seed: int, locale: Optional[str] = None) -> list[str]:
     """Six distinct things to write: the Watch item, two for Together and
-    three for Your turn."""
+    three for Your turn. Only grade 2's words depend on the locale; single
+    letters and letter groups are the same in English and Spanish."""
     rng = random.Random(f"handwriting|{level}|{seed}")
     if level == "K":
         family = FAMILIES[rng.choice(LEVEL_FAMILIES["K"])]
@@ -221,16 +246,17 @@ def _texts(level: str, seed: int) -> list[str]:
             if group not in groups:
                 groups.append(group)
         return groups
-    watch = rng.choice(WATCH_WORDS)
-    rest = rng.sample([w for w in WORDS if w != watch], 5)
+    words, watch_words = words_for(locale)
+    watch = rng.choice(watch_words)
+    rest = rng.sample([w for w in words if w != watch], 5)
     return [watch, *rest]
 
 
-def build_lesson(level: str, script: str, seed: int) -> dict:
+def build_lesson(level: str, script: str, seed: int, locale: Optional[str] = None) -> dict:
     if level not in LEVELS:
         raise ValueError(level)
     script = script_for(script)
-    texts = _texts(level, seed)
+    texts = _texts(level, seed, locale)
     return {
         "area": "handwriting",
         "level": level,
@@ -242,20 +268,29 @@ def build_lesson(level: str, script: str, seed: int) -> dict:
     }
 
 
-def _check_data() -> None:
+def _check_data(data: Optional[dict] = None) -> None:
     """Every glyph a level can ask for exists in every style. Checked at
-    import, so a missing letter is an error at startup, not in a lesson."""
+    import, so a missing letter is an error at startup, not in a lesson.
+    Raises rather than asserts, so `python -O` cannot skip it."""
+    data = _DATA if data is None else data
     needed = set(LOWER + UPPER + DIGITS)
-    for word in WORDS:
-        needed |= set(word.replace(" ", ""))
+    for words, _watch in LOCALE_WORDS.values():
+        for word in words:
+            needed |= set(word.replace(" ", ""))
     for family in FAMILIES.values():
         needed |= set(family)
-    assert set(_DATA["scripts"]) == set(SCRIPTS), sorted(_DATA["scripts"])
+    if set(data["scripts"]) != set(SCRIPTS):
+        raise RuntimeError(f"handwriting stroke data has styles {sorted(data['scripts'])}, expected {list(SCRIPTS)}")
     for script in SCRIPTS:
-        missing = needed - set(GLYPHS[script])
-        assert not missing, (script, sorted(missing))
+        missing = needed - set(data["scripts"][script])
+        if missing:
+            raise RuntimeError(f"handwriting style {script} has no strokes for {sorted(missing)}")
     for name in LEVEL_FAMILIES["K"]:
-        assert len(FAMILIES[name]) >= 6, name
+        if len(FAMILIES[name]) < 6:
+            raise RuntimeError(f"handwriting family {name} has fewer than six letters")
+    for locale, (words, watch_words) in LOCALE_WORDS.items():
+        if len(words) < 6 or not watch_words:
+            raise RuntimeError(f"handwriting words for {locale} are too few for a lesson")
 
 
 _check_data()

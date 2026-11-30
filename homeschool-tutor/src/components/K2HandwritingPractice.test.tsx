@@ -175,6 +175,24 @@ describe('the round', () => {
     await waitFor(() => expect(finish).toHaveBeenCalledTimes(2))
   })
 
+  it('the voice check settling (null, then false) never swaps the lesson on screen', async () => {
+    // The chat passes canSpeak null while it asks whether Bede's voice is up,
+    // then true or false. Nothing in Letter Time needs sound, so the lesson
+    // loaded first stays; a second load would replace what the child sees.
+    const second: HandwritingLesson = { ...LESSON, lesson_id: 'other', watch: letter('z') }
+    const load = vi.fn().mockResolvedValueOnce(LESSON).mockResolvedValue(second)
+    const tr = transport({ load })
+    const { rerender } = render(<K2HandwritingPractice transport={tr} onClose={vi.fn()} canSpeak={null} />)
+    await screen.findByRole('button', { name: 'Let’s try one' })
+    fireEvent.click(screen.getByRole('button', { name: 'Let’s try one' }))
+    rerender(<K2HandwritingPractice transport={tr} onClose={vi.fn()} canSpeak={false} />)
+    rerender(<K2HandwritingPractice transport={tr} onClose={vi.fn()} canSpeak />)
+    await act(async () => { await Promise.resolve() })
+    expect(load).toHaveBeenCalledTimes(1)
+    // Still the same lesson, still on the Together step the child reached.
+    expect(screen.getByTestId('handwriting-line').textContent).toBe('Write the letter l.')
+  })
+
   it('a load failure offers Try again', async () => {
     const load = vi.fn().mockRejectedValueOnce(new Error('no')).mockResolvedValue(LESSON)
     render(<K2HandwritingPractice transport={transport({ load })} onClose={vi.fn()} />)
@@ -214,6 +232,42 @@ describe('the writing space', () => {
     // Nothing the child drew went anywhere.
     expect(fetchSpy).not.toHaveBeenCalled()
     vi.unstubAllGlobals()
+  })
+
+  it('moves the pen dot over the letter being drawn, not over the first one', () => {
+    // A two-letter item: the second glyph sits 66 units to the right. The pen
+    // reads each point in its glyph's own space, so its x must include the
+    // glyph's offset. jsdom cannot measure a path, so the measuring calls and
+    // the frame clock are supplied here.
+    const proto = SVGElement.prototype as unknown as Record<string, unknown>
+    proto.getTotalLength = () => 100
+    proto.getPointAtLength = (l: number) => ({ x: 10, y: l })
+    const frames: FrameRequestCallback[] = []
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => { frames.push(cb); return frames.length })
+    vi.stubGlobal('cancelAnimationFrame', () => {})
+    vi.spyOn(performance, 'now').mockReturnValue(0)
+    try {
+      const two: HandwritingItem = {
+        ...letter('l'), text: 'li',
+        glyphs: [
+          { char: 'l', x: 0, advance: 0, strokes: [letter('l').glyphs[0].strokes[1]] },
+          { char: 'i', x: 66, advance: 0, strokes: [letter('i').glyphs[0].strokes[1]] },
+        ],
+      }
+      render(<LetterSheet item={two} mode="watch" playKey={0} label="How li is written" />)
+      const pen = document.querySelector('[data-testid=letter-model] circle')!
+      // Each stroke takes 900 ms (100 units), after a 900 ms start and with
+      // a 350 ms pause: the first is half drawn at 1350, the second at 2600.
+      act(() => { frames.shift()!(1350) })
+      expect(pen.getAttribute('cx')).toBe('10')
+      act(() => { frames.shift()!(2600) })
+      expect(pen.getAttribute('cx')).toBe('76')
+      expect(pen.getAttribute('cy')).toBe('50')
+    } finally {
+      delete proto.getTotalLength
+      delete proto.getPointAtLength
+      vi.unstubAllGlobals()
+    }
   })
 
   it('is sized in rem and never by a fixed pixel width', () => {

@@ -140,8 +140,11 @@ export function LetterSheet({
         const share = Math.max(0, Math.min(1, elapsed / durations[i]))
         p.style.strokeDashoffset = String(1 - share)
         if (share > 0 && share < 1 && penRef.current) {
+          // The point is in the stroke's own glyph space; the glyph is drawn
+          // at translate(g.x 0), and the pen dot is not, so add the offset or
+          // the dot travels over the first letter of a grade 1 or 2 item.
           const at = p.getPointAtLength(share * lengths[i])
-          penRef.current.setAttribute('cx', String(at.x))
+          penRef.current.setAttribute('cx', String(at.x + strokes[i].g.x))
           penRef.current.setAttribute('cy', String(at.y))
           penRef.current.style.opacity = '1'
         }
@@ -161,7 +164,7 @@ export function LetterSheet({
       for (const p of paths) if (p) { p.style.strokeDasharray = ''; p.style.strokeDashoffset = '' }
       setAnimating(false)
     }
-  }, [shouldPlay, playKey, item, mode, strokes.length])
+  }, [shouldPlay, playKey, mode, strokes])
 
   // The model on top: always in Watch, while the pen plays, and when the
   // child compares. In Your turn it is hidden until they ask for it.
@@ -303,15 +306,20 @@ export default function K2HandwritingPractice({
   const speakRef = useRef(onSpeak)
   speakRef.current = onSpeak
 
-  const audio = canSpeak === undefined ? !!onSpeak : canSpeak !== false
+  // No Letter Time step works only by ear, so whether the device can speak
+  // changes nothing but the lesson id. It is read when a lesson is fetched
+  // and is deliberately NOT a dependency of `load`: the voice check settling
+  // (null to false) must never fetch a new lesson over the one on screen.
+  const audioRef = useRef(true)
+  audioRef.current = canSpeak === undefined ? !!onSpeak : canSpeak !== false
   const load = useCallback(() => {
     const mine = ++loadId.current
     setLesson(null); setFailed(false); setStep('watch'); setIndex(0); setDone(false); setRevealed(false)
     setPlayKey(0); setSheetKey((k) => k + 1)
-    transportRef.current.load(audio)
+    transportRef.current.load(audioRef.current)
       .then((l) => { if (mine === loadId.current) setLesson(l) })
       .catch(() => { if (mine === loadId.current) setFailed(true) })
-  }, [audio])
+  }, [])
   useEffect(() => { load(); return () => { loadId.current += 1 } }, [load])
 
   const item: HandwritingItem | null = !lesson || done ? null

@@ -458,7 +458,10 @@ async def new_handwriting_lesson(
     level = _level_from(config)
     script = handwriting.script_for(config.handwriting_script)
     seed = secrets.randbelow(1_000_000)
-    lesson = handwriting.build_lesson(level, script, seed)
+    # Grade 2's words follow the session's own language, chosen at sign-in
+    # (the token's locale claim), so a Spanish round never writes English words.
+    locale = "es" if (auth.get("locale") or settings.locale) == "es" else "en"
+    lesson = handwriting.build_lesson(level, script, seed, locale)
     lesson["lesson_id"] = mint_lesson_id(student_name, level, script, seed, audio, area=HANDWRITING_AREA)
     return lesson
 

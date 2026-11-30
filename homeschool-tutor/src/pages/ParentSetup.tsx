@@ -25,7 +25,10 @@ import VoiceStatusNotice from '../components/VoiceStatusNotice'
 import PilotOwnerPanel from '../components/PilotOwnerPanel'
 import AgenticLoopInsights from '../components/AgenticLoopInsights'
 import { listVoiceProfiles } from '../services/voiceApi'
-import { fetchSystemStatus, isFeedbackEnabled, listPodConfigs, savePodConfigs, ConsentNoticeChangedError, type SystemStatus } from '../services/api'
+import {
+  fetchSystemStatus, isFeedbackEnabled, listPodConfigs, savePodConfigs, configVersionsOf,
+  ConsentNoticeChangedError, PodConfigChangedError, type ConfigVersions, type SystemStatus,
+} from '../services/api'
 import ConsentBanner, { ConsentNoticeDisclosure } from '../components/ConsentBanner'
 import { useHouseholdConsent } from '../hooks/useHouseholdConsent'
 import { tickRequiredToSave } from '../utils/consent'
@@ -346,6 +349,13 @@ export default function ParentSetup() {
   const [statusError, setStatusError] = useState(false)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState('')
+  // The change check (homeschool-api/routers/pod.py): the version of each
+  // stored plan as this page last read or saved it, sent back on every save.
+  // A save refused because a plan changed elsewhere names those students
+  // here and keeps everything typed on screen until the parent reloads.
+  const [configVersions, setConfigVersions] = useState<ConfigVersions>({})
+  const [changedElsewhere, setChangedElsewhere] = useState<string[] | null>(null)
+  const [reloading, setReloading] = useState(false)
   const [hitlConsent, setHitlConsent] = useState(false)
   // Household consent comes from the server on every load (never stored in
   // the browser). One tick covers every student on this page.
@@ -376,6 +386,7 @@ export default function ParentSetup() {
     listPodConfigs(token)
       .then((configs) => {
         setSavedNames(configs.map((c) => c.student_name))
+        setConfigVersions(configVersionsOf(configs))
         if (!configs.length) return
         setStudents((prev) =>
           prev.length === 1 && !prev[0].student_name.trim() && !prev[0].grade.trim()
@@ -498,7 +509,11 @@ export default function ParentSetup() {
     // created" from "adding another student to an existing pod."
     const isFirstEverPod = podStudents.length === 0
     try {
-      await savePodConfigs(token, configs, consentOutstanding && consentTick ? consent!.notice_hash : null)
+      const saved = await savePodConfigs(
+        token, configs, consentOutstanding && consentTick ? consent!.notice_hash : null, configVersions,
+      )
+      setConfigVersions((prev) => ({ ...prev, ...(saved ?? {}) }))
+      setChangedElsewhere(null)
       setPodStudents(configs)
       setSavedNames(configs.map((c) => c.student_name))
       if (isFirstEverPod && feedbackEnabled) {
@@ -515,11 +530,34 @@ export default function ParentSetup() {
         setConsentTickScope(null)
         await refetchConsent()
         setSaveError(t('consent.noticeChangedRetry'))
+      } else if (err instanceof PodConfigChangedError) {
+        // Another device or tab saved (or a child changed a setting) after
+        // this page loaded. Nothing was written. The form is left exactly as
+        // the parent has it; only the Reload button replaces it.
+        setChangedElsewhere(err.students)
       } else {
         setSaveError(err instanceof Error ? err.message : t('parentSetup.saveFailed'))
       }
     } finally {
       setSaving(false)
+    }
+  }
+
+  // The parent chose to drop this page's copy for what is saved now.
+  const reloadLatest = async () => {
+    if (!token) return
+    setReloading(true)
+    setSaveError('')
+    try {
+      const configs = await listPodConfigs(token)
+      setStudents(configs.length ? configs.map(formFromConfig) : [blankStudent()])
+      setSavedNames(configs.map((c) => c.student_name))
+      setConfigVersions(configVersionsOf(configs))
+      setChangedElsewhere(null)
+    } catch {
+      setSaveError(t('parentSetup.reloadFailed'))
+    } finally {
+      setReloading(false)
     }
   }
 
@@ -679,6 +717,24 @@ export default function ParentSetup() {
         )}
 
         {/* Save */}
+        {changedElsewhere && (
+          <div
+            role="alert"
+            data-testid="setup-changed-elsewhere"
+            className="mt-4 text-sm text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3 py-3"
+          >
+            <p>{t('parentSetup.changedElsewhere', { names: changedElsewhere.join(', ') })}</p>
+            <button
+              type="button"
+              onClick={reloadLatest}
+              disabled={reloading}
+              className="mt-2 min-h-[44px] px-4 py-2 rounded-lg bg-white border border-amber-300 font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-50 inline-flex items-center gap-2"
+            >
+              {reloading && <Loader2 size={16} className="animate-spin" />}
+              {t('parentSetup.reloadLatest')}
+            </button>
+          </div>
+        )}
         {saveError && (
           <p className="mt-4 text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
             {saveError}

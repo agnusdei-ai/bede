@@ -5,11 +5,30 @@ The parent saves each student's config before the day's sessions begin.
 Students then load their config from the server after PIN login, keyed
 by their name from the session URL. All configs are AES-256-GCM encrypted
 at rest — no plaintext student data is written to the database.
+
+The change check. Parent Setup sends the whole household on every save, from
+that tab's own copy. Without a check, a second tab or device with Setup open
+silently wrote its older copy over every child the first one had just
+changed. Each stored plan therefore has a `config_version`: the first 32 hex
+characters of the SHA-256 of its stored ciphertext. AES-GCM uses a fresh
+nonce on every encryption, so EVERY write of a StudentConfig row changes it,
+whichever route made the write (this file's save and voice-narration toggle,
+services/educator_access.py's roster insert, a deletion that removes the
+row), with no counter for any writer to remember to bump and no schema
+change (the startup migrator creates tables and never alters them). The save
+compares, refuses the whole save on any mismatch, and writes each row with a
+guarded UPDATE whose WHERE names the exact ciphertext it compared against, so
+a write that lands between the check and the update is caught too.
 """
 
+import hashlib
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core import child_pin, consent, license_state, licensing
@@ -20,10 +39,60 @@ from core.database import StudentConfig, get_db
 from core.deps import require_elevated_parent, require_parent, require_real_user, require_learner_access
 from core import student_keys
 from core.encryption import decrypt_json, encrypt_json, student_aad
-from models.schemas import PodConfigsRequest, SessionConfig, Subject, VoiceNarrationPreferenceRequest
+from models.schemas import (
+    PodConfigsRequest,
+    SessionConfig,
+    StoredSessionConfig,
+    Subject,
+    VoiceNarrationPreferenceRequest,
+)
 from services.student_deletion import delete_all_student_data
 
+log = logging.getLogger(__name__)
+
 router = APIRouter(prefix="/pod", tags=["pod"])
+
+CONFIG_CHANGED_ELSEWHERE = "config_changed_elsewhere"
+
+
+def config_version(config_enc: bytes) -> str:
+    """The change-check token for one stored plan (see the module docstring)."""
+    return hashlib.sha256(config_enc).hexdigest()[:32]
+
+
+def changed_students(
+    names: list[str], sent: dict[str, str], stored: dict[str, bytes],
+) -> list[str]:
+    """Which of `names` changed since the client read them.
+
+    A stored student whose token is missing or different has changed (a
+    missing token means this tab never saw it: another tab created it). A
+    student this tab had a token for that is no longer stored was deleted
+    elsewhere, and saving would bring it back. A new student is neither."""
+    out = []
+    for name in names:
+        token = sent.get(name)
+        current = stored.get(name)
+        if current is None:
+            if token is not None:
+                out.append(name)
+        elif token is None or token != config_version(current):
+            out.append(name)
+    return sorted(set(out))
+
+
+def _changed_elsewhere(students: list[str]) -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_409_CONFLICT,
+        detail={
+            "error": CONFIG_CHANGED_ELSEWHERE,
+            "message": (
+                "The plan was changed somewhere else since this page loaded. "
+                "Reload to see the latest before saving."
+            ),
+            "students": students,
+        },
+    )
 def _config_aad(student_name: str) -> bytes:
     """Tier 3 (child session content) — docs/DATA_CLASSIFICATION.md."""
     return student_aad("student_configs", "config_enc", student_name)
@@ -44,13 +113,13 @@ async def get_roster_capacity(
     return await snapshot(db)
 
 
-@router.post("/configs", status_code=204)
+@router.post("/configs", status_code=200)
 async def save_pod_configs(
     req: PodConfigsRequest,
     _: dict = Depends(require_parent),
     db: AsyncSession = Depends(get_db),
     request: Request = None,  # FastAPI injects it; direct callers may omit it
-) -> None:
+) -> Response:
     """
     Parent saves all student configs for today's pod. Upserts per student
     name. Enforces the seat cap of the EFFECTIVE license (core/
@@ -60,6 +129,15 @@ async def save_pod_configs(
     this, same "empty = disabled" pattern as DEMO_PIN; in production an
     unlicensed instance never reaches this handler (LicenseGateMiddleware
     blocks it), so this is a defense-in-depth check, not the primary gate.
+
+    With `config_versions` (the current app always sends it), the change
+    check in the module docstring applies: any mismatch refuses the WHOLE
+    save with 409 config_changed_elsewhere naming the students, nothing is
+    written, and a success returns 200 with each saved student's new
+    `config_version`. Without it (an older client, a script) the save works
+    exactly as it did before the check existed and returns 204: refusing
+    would leave a tab opened before an update unable to save at all, and the
+    tab reloads onto the current app on its next load anyway.
     """
     # A wrong consent acknowledgement is refused before anything is saved.
     if req.consent_notice_hash is not None and req.consent_notice_hash != consent.notice_hash():
@@ -104,6 +182,21 @@ async def save_pod_configs(
                     f"(this pod would have {total_seats_used}) — contact us to upgrade."
                 ),
             )
+    names = [c.student_name for c in req.configs]
+    versions = req.config_versions
+    stored: dict[str, bytes] = {}
+    if versions is None:
+        log.warning("pod configs saved without config_versions (older client): no change check")
+    else:
+        rows = await db.execute(
+            select(StudentConfig.student_name, StudentConfig.config_enc)
+            .where(StudentConfig.student_name.in_(names))
+        )
+        stored = {name: enc for name, enc in rows.all()}
+        changed = changed_students(names, versions, stored)
+        if changed:
+            raise _changed_elsewhere(changed)
+
     # Consent is a server-side precondition, not merely a Parent Setup UI tick.
     # Check every student before creating keys or writing configuration rows.
     # Without a notice hash, only current consent or a valid installer
@@ -135,6 +228,11 @@ async def save_pod_configs(
     for config in req.configs:
         await consent.require_collection(db, config.student_name)
 
+    # Keys first: student_keys.get_or_create commits when it creates one, and
+    # a commit in the middle of the writes below would make a refused save
+    # half-written.
+    keys = {name: await student_keys.get_or_create(db, name) for name in names}
+    new_versions: dict[str, str] = {}
     for config in req.configs:
         # Art & Music (picture study, composer study and Shakespeare
         # recitation) is part of every saved daily plan (owner ruling
@@ -143,38 +241,69 @@ async def save_pod_configs(
         # the plan (a focused one-subject lesson, say) is not changed.
         if Subject.art_music not in config.subjects:
             config.subjects = [*config.subjects, Subject.art_music]
-        _key = await student_keys.get_or_create(db, config.student_name)
-        enc = encrypt_json(config.model_dump(), _config_aad(config.student_name), _key)
-        result = await db.execute(
-            select(StudentConfig).where(StudentConfig.student_name == config.student_name)
-        )
-        row = result.scalar_one_or_none()
-        if row is None:
-            db.add(StudentConfig(student_name=config.student_name, config_enc=enc))
+        name = config.student_name
+        enc = encrypt_json(config.model_dump(), _config_aad(name), keys[name])
+        if versions is not None:
+            if name in stored:
+                # Guarded: only over the exact ciphertext the check compared.
+                # A write that landed since leaves zero rows matched.
+                result = await db.execute(
+                    update(StudentConfig)
+                    .where(StudentConfig.student_name == name, StudentConfig.config_enc == stored[name])
+                    .values(config_enc=enc)
+                    .execution_options(synchronize_session=False)
+                )
+                if result.rowcount != 1:
+                    await db.rollback()
+                    raise _changed_elsewhere([name])
+            else:
+                db.add(StudentConfig(student_name=name, config_enc=enc))
         else:
-            row.config_enc = enc
-    await db.commit()
+            result = await db.execute(
+                select(StudentConfig).where(StudentConfig.student_name == name)
+            )
+            row = result.scalar_one_or_none()
+            if row is None:
+                db.add(StudentConfig(student_name=name, config_enc=enc))
+            else:
+                row.config_enc = enc
+        new_versions[name] = config_version(enc)
+    try:
+        await db.commit()
+    except IntegrityError:
+        # A new student another tab created between the check and this
+        # insert: the primary key refuses the second row.
+        await db.rollback()
+        raise _changed_elsewhere(sorted(n for n in names if n not in stored)) from None
 
     if consent_result is not None:
         from routers.consent import audit_consent_result
 
         await audit_consent_result(request, consent_result)
 
+    if versions is None:
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
+    return JSONResponse({"config_versions": new_versions})
 
-@router.get("/configs", response_model=list[SessionConfig])
+
+@router.get("/configs", response_model=list[StoredSessionConfig])
 async def list_pod_configs(
     _: dict = Depends(require_parent),
     db: AsyncSession = Depends(get_db),
-) -> list[SessionConfig]:
-    """Parent retrieves all stored student configs for the dashboard."""
+) -> list[StoredSessionConfig]:
+    """Parent retrieves all stored student configs for the dashboard, each
+    with the `config_version` a later save sends back for the change check."""
     result = await db.execute(select(StudentConfig))
     rows = result.scalars().all()
     return [
-        SessionConfig(**decrypt_json(
-            row.config_enc,
-            _config_aad(row.student_name),
-            await student_keys.get_existing(db, row.student_name),
-        ))
+        StoredSessionConfig(
+            **decrypt_json(
+                row.config_enc,
+                _config_aad(row.student_name),
+                await student_keys.get_existing(db, row.student_name),
+            ),
+            config_version=config_version(row.config_enc),
+        )
         for row in rows
     ]
 

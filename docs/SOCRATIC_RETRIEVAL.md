@@ -59,14 +59,16 @@ embedding model; this change does not install or download one.
 Setup asks "Keep everything on this computer?", which sets
 `BEDE_OFFLINE_INSTALLATION=true` and `UVICORN_LOOP=asyncio`, with a
 preprovisioned model on this computer (`LOCAL_LLM_BASE_URL` at `localhost`, a
-loopback address, `host.docker.internal` or a compose service name). Keep the
+loopback address, `host.docker.internal` or a compose service name) or on
+another computer in the home (a private address, or a name resolving only to
+private addresses). Keep the
 flag false for the hosted demonstration; its provider setup is unchanged.
 `docs/PRODUCTION_SETUP.md` has the full rules.
 
 In this mode:
 
-- A missing model, a model, database or voice not on this computer, or any
-  cloud setting prevents startup, naming the setting.
+- A missing model, a model outside the home network, a database or voice not
+  on this computer, or any cloud setting prevents startup, naming the setting.
 - Cloud model adapters are denied, including manual provider switches and fallback.
 - The API installs a Python audit hook before importing service clients. It allows
   loopback, unix sockets, Bede's own parts by name (model, database, voice) and

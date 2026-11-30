@@ -7,6 +7,12 @@ What it allows, and nothing else:
   model (LOCAL_LLM_BASE_URL), the database (DATABASE_URL) and the local voice
   (LOCAL_TTS_URL). In the Docker Compose install these are
   `host.docker.internal`, `db` and `voice`, none of which is loopback;
+- the model may also be another computer on the family's own home network
+  (owner ruling): a private address (HOME_NETWORKS) or a name that resolves
+  only to private addresses. Only that one host, and only the private
+  addresses it resolves to, are allowed; a public address it resolves to is
+  never recorded, so a connection there is refused, and boot refuses a model
+  name that resolves to one;
 - Resend's API host, only when email alerts are configured (a RESEND_API_KEY
   plus somewhere to send to), so safeguarding and other alerts still reach a
   parent (owner ruling).
@@ -56,8 +62,20 @@ _SERVICE_NAME_RE = re.compile(r"[a-z0-9](?:[a-z0-9_-]{0,61}[a-z0-9])?")
 
 _TRUE_WORDS = frozenset({"1", "true", "yes", "on", "t", "y"})
 
+# A family's own network: the private IPv4 ranges, IPv4 link-local, IPv6
+# unique-local and IPv6 link-local. Only the model may be reached here, and
+# only at the addresses its configured host is or resolves to.
+HOME_NETWORKS = tuple(ipaddress.ip_network(n) for n in (
+    "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16",
+    "fc00::/7", "fe80::/10",
+))
+_HOSTNAME_LABEL_RE = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
+
 _installed = False
 _allowed_names: set[str] = set()
+# The model host when it is a name: looked up freely, but only the private or
+# loopback addresses it resolves to are recorded.
+_model_names: set[str] = set()
 _allowed_addresses: set[str] = set()
 _real_getaddrinfo = None
 
@@ -116,6 +134,61 @@ def is_local_service_host(host: object) -> bool:
     return bool(_SERVICE_NAME_RE.fullmatch(text))
 
 
+def is_home_network_address(host: object) -> bool:
+    """True for an IP literal inside HOME_NETWORKS (judged from text)."""
+    literal = _normal_address(host)
+    if literal is None:
+        return False
+    address = ipaddress.ip_address(literal)
+    return any(address.version == net.version and address in net for net in HOME_NETWORKS)
+
+
+def _is_host_name(host: str) -> bool:
+    if _normal_address(host) is not None or len(host) > 253:
+        return False
+    return all(_HOSTNAME_LABEL_RE.fullmatch(label) for label in host.split("."))
+
+
+def is_model_host(host: object) -> bool:
+    """Where the model may run, judged from text: this computer
+    (is_local_service_host), a home-network address, or a host name. A name
+    is only half-judged here: it must also resolve to home-network or
+    loopback addresses only, which model_host_resolution_problem checks at
+    boot and the hook enforces on every connection."""
+    if host is None:
+        return False
+    text = _normal_host(host)
+    return (is_local_service_host(text) or is_home_network_address(text)
+            or _is_host_name(text))
+
+
+def _is_home_or_loopback(address: str) -> bool:
+    return is_loopback_host(address) or is_home_network_address(address)
+
+
+def model_host_resolution_problem(url: str, resolve) -> str | None:
+    """A sentence naming LOCAL_LLM_BASE_URL when its host is a name that
+    resolves to an address outside the home network, else None. A name that
+    does not resolve right now (the model computer is off) is not a problem
+    here: the hook still refuses any public address it resolves to later."""
+    host = url_host(url)
+    if not host or _normal_address(host) is not None or is_loopback_host(host):
+        return None
+    try:
+        results = resolve(host, None)
+    except (OSError, UnicodeError):
+        return None
+    outside = sorted({
+        str(_normal_address(item[4][0])) for item in results
+        if item and item[4] and _normal_address(item[4][0]) is not None
+        and not _is_home_or_loopback(_normal_address(item[4][0]))
+    })
+    if outside:
+        return (f"LOCAL_LLM_BASE_URL={url} names {host}, which resolves to {outside[0]}, "
+                "an address outside this computer and home network")
+    return None
+
+
 def url_host(url: str) -> str | None:
     """The host a URL names, or None (no URL, or no host such as sqlite)."""
     url = (url or "").strip()
@@ -136,12 +209,13 @@ def validate_local_model_url(url: str) -> None:
         hostname = None
         parsed = None
     if (parsed is None or parsed.scheme not in ("http", "https") or not hostname
-            or not is_local_service_host(hostname)
+            or not is_model_host(hostname)
             or parsed.username or parsed.password):
         raise ValueError(
             "Keeping everything on this computer needs LOCAL_LLM_BASE_URL to be a model "
-            "server on this computer (localhost, host.docker.internal, or a compose service "
-            "name), with no password in the address"
+            "server on this computer or another computer in the home (localhost, "
+            "host.docker.internal, a compose service name, a private home-network address, "
+            "or a name for one), with no password in the address"
         )
 
 
@@ -153,13 +227,19 @@ def _truthy(value: object) -> bool:
     return str(value or "").strip().lower() in _TRUE_WORDS
 
 
-def offline_problems(env: Mapping[str, object], *, serves_http: bool = True) -> list[str]:
+def offline_problems(env: Mapping[str, object], *, serves_http: bool = True,
+                     resolve=None) -> list[str]:
     """Each setting that contradicts BEDE_OFFLINE_INSTALLATION=true, named.
 
     `env` maps environment-variable names to their values, the way .env
     writes them. Empty list means the combination is consistent. The API
     refuses to start on any non-empty answer (core/config.py), and the setup
-    wizard refuses to write one."""
+    wizard refuses to write one.
+
+    `resolve` (socket.getaddrinfo's shape) also checks that a model host
+    name resolves only to home-network addresses. Settings validation passes
+    none, so it never touches DNS; install_offline_boundary and the wizard
+    pass the real resolver."""
     def get(name: str) -> str:
         value = env.get(name)
         return "" if value is None else str(value).strip()
@@ -189,9 +269,14 @@ def offline_problems(env: Mapping[str, object], *, serves_http: bool = True) -> 
             validate_local_model_url(model_url)
         except ValueError:
             problems.append(
-                f"LOCAL_LLM_BASE_URL={model_url} is not on this computer (use localhost, "
-                "host.docker.internal, or a compose service name, with no password in it)"
+                f"LOCAL_LLM_BASE_URL={model_url} is not on this computer or the home network "
+                "(use localhost, host.docker.internal, a compose service name, a private "
+                "home-network address or a name for one, with no password in it)"
             )
+        else:
+            problem = model_host_resolution_problem(model_url, resolve) if resolve else None
+            if problem:
+                problems.append(problem)
     db_host = url_host(get("DATABASE_URL"))
     if db_host is not None and not is_local_service_host(db_host):
         problems.append(
@@ -229,8 +314,18 @@ def email_alerts_configured(settings) -> bool:
 
 def allowed_hosts(settings) -> set[str]:
     """Every host the boundary lets this process reach besides loopback."""
+    hosts = _part_hosts(settings)
+    model = url_host(getattr(settings, "local_llm_base_url", "") or "")
+    if model and not is_loopback_host(model):
+        hosts.add(model)
+    return hosts
+
+
+def _part_hosts(settings) -> set[str]:
+    """Database, voice and (when configured) Resend: reached at whatever
+    they resolve to. The model is handled apart (home network only)."""
     hosts: set[str] = set()
-    for attr in ("local_llm_base_url", "database_url", "local_tts_url"):
+    for attr in ("database_url", "local_tts_url"):
         host = url_host(getattr(settings, attr, "") or "")
         if host and not is_loopback_host(host):
             hosts.add(host)
@@ -241,6 +336,20 @@ def allowed_hosts(settings) -> set[str]:
 
 
 def _name_allowed(host: object) -> bool:
+    """May this name be looked up?"""
+    if host is None or is_loopback_host(host):
+        return True
+    literal = _normal_address(host)
+    if literal is not None:
+        return literal in _allowed_addresses
+    name = _normal_host(host)
+    return name in _allowed_names or name in _model_names
+
+
+def _destination_allowed(host: object) -> bool:
+    """May a connection go here? An address must have been recorded. A name
+    passed straight to connect() is resolved by C with no record, so only the
+    parts' names are trusted that way, never the model's."""
     if host is None or is_loopback_host(host):
         return True
     literal = _normal_address(host)
@@ -249,7 +358,7 @@ def _name_allowed(host: object) -> bool:
     return _normal_host(host) in _allowed_names
 
 
-def _record(results: Iterable) -> None:
+def _record(results: Iterable, home_only: bool = False) -> None:
     for item in results:
         try:
             family, sockaddr = item[0], item[4]
@@ -257,14 +366,18 @@ def _record(results: Iterable) -> None:
             continue
         if family in (socket.AF_INET, socket.AF_INET6) and sockaddr:
             literal = _normal_address(sockaddr[0])
-            if literal is not None:
+            if literal is not None and (not home_only or _is_home_or_loopback(literal)):
                 _allowed_addresses.add(literal)
 
 
 def _recording_getaddrinfo(host, port, *args, **kwargs):
     results = _real_getaddrinfo(host, port, *args, **kwargs)
-    if host is not None and not is_loopback_host(host) and _name_allowed(host):
-        _record(results)
+    if host is not None and not is_loopback_host(host) and _normal_address(host) is None:
+        name = _normal_host(host)
+        if name in _allowed_names:
+            _record(results)
+        elif name in _model_names:
+            _record(results, home_only=True)
     return results
 
 
@@ -282,7 +395,7 @@ def _audit_network(event: str, args: tuple) -> None:
             return
         if (sock.family not in (socket.AF_INET, socket.AF_INET6)
                 or not isinstance(address, tuple) or not address
-                or not _name_allowed(address[0])):
+                or not _destination_allowed(address[0])):
             raise PermissionError("Offline installation: external network access denied")
 
 
@@ -305,9 +418,22 @@ def install_offline_boundary(settings) -> None:
     global _installed, _real_getaddrinfo
     if not getattr(settings, "bede_offline_installation", False):
         return
-    validate_local_model_url(getattr(settings, "local_llm_base_url", "") or "")
+    model_url = getattr(settings, "local_llm_base_url", "") or ""
+    validate_local_model_url(model_url)
     _refuse_uvloop()
-    for host in allowed_hosts(settings):
+    problem = model_host_resolution_problem(model_url, socket.getaddrinfo)
+    if problem:
+        raise OfflineBoundaryRefused(
+            "BEDE_OFFLINE_INSTALLATION=true (keep everything on this computer): " + problem
+            + ". Point it at a model on this computer or in the home, or answer No in setup."
+        )
+    model = url_host(model_url)
+    if model and not is_loopback_host(model):
+        if _normal_address(model) is not None:
+            _allowed_addresses.add(_normal_address(model))
+        else:
+            _model_names.add(model)
+    for host in _part_hosts(settings):
         literal = _normal_address(host)
         if literal is not None:
             _allowed_addresses.add(literal)

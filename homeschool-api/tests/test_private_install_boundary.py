@@ -52,6 +52,11 @@ def _own_address() -> str | None:
 
 OWN = _own_address()
 needs_own_address = pytest.mark.skipif(OWN is None, reason="no non-loopback address on this machine")
+# A home-network address for the model. This machine's own address when it is
+# one (a real listener answers); otherwise an unused private address, where a
+# connection the boundary allows goes out and times out or is refused by the
+# network, which is a different error from the boundary's PermissionError.
+HOME = OWN if OWN and ob.is_home_network_address(OWN) else "10.255.255.1"
 
 # Set up in a child process before the boundary: a listener on this machine's
 # own address and a resolver that knows the compose names.
@@ -64,12 +69,19 @@ server.bind(("0.0.0.0", 0))
 server.listen(8)
 PORT = server.getsockname()[1]
 NAMES = {names!r}
+if isinstance(NAMES, list):
+    NAMES = dict.fromkeys(NAMES, OWN)
 _real = socket.getaddrinfo
 def _standin(host, port, family=0, type=0, proto=0, flags=0):
     sys.audit("socket.getaddrinfo", host, port, family, type, proto, flags)
     name = host.decode() if isinstance(host, bytes) else host
     if name in NAMES:
-        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (OWN, int(port)))]
+        address = NAMES[name]
+        if isinstance(address, list):  # changes from one lookup to the next
+            address = address.pop(0) if len(address) > 1 else address[0]
+        if address is None:
+            raise socket.gaierror("not answering right now: " + name)
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (address, int(port or 0)))]
     if name in ("localhost", None) or name.replace(".", "").isdigit():
         return _real(host, port, family, type, proto, flags)
     raise socket.gaierror("no such name here: " + str(name))
@@ -81,6 +93,17 @@ def refused(action):
     except PermissionError:
         return True
     return False
+
+# The boundary let it through: success, or a network error that is not the
+# boundary's PermissionError.
+def went_out(action):
+    try:
+        action()
+    except PermissionError:
+        return False
+    except OSError:
+        return True
+    return True
 """
 
 
@@ -105,11 +128,13 @@ def _settings_code(**values) -> str:
 
 @needs_own_address
 def test_bedes_own_parts_are_reached_by_name_and_everything_else_is_refused():
-    code = _PRELUDE.format(own=OWN, names=["db", "voice", "host.docker.internal", "elsewhere"]) + f"""
+    names = {"db": OWN, "voice": OWN, "elsewhere": OWN, "host.docker.internal": HOME}
+    code = _PRELUDE.format(own=OWN, names=names) + f"""
 from core.offline_boundary import install_offline_boundary
 install_offline_boundary({_settings_code()})
-for name in ("db", "voice", "host.docker.internal"):
+for name in ("db", "voice"):
     socket.create_connection((name, PORT), timeout=2).close()
+assert went_out(lambda: socket.create_connection(("host.docker.internal", PORT), timeout=1)), "model"
 socket.create_connection(("127.0.0.1", PORT), timeout=2).close()
 # A name the configuration does not give, even one that resolves here.
 assert refused(lambda: socket.getaddrinfo("elsewhere", PORT)), "elsewhere"
@@ -167,6 +192,90 @@ print("ok")
     assert result.returncode == 0 and "ok" in result.stdout, result.stderr
 
 
+# The model on another computer in the home (owner ruling) ------------------
+
+@needs_own_address
+def test_a_model_at_a_home_network_address_is_allowed_and_nothing_else_private_is():
+    code = _PRELUDE.format(own=OWN, names={}) + f"""
+from core.offline_boundary import install_offline_boundary
+install_offline_boundary({_settings_code(local_llm_base_url="http://" + HOME + ":11434/v1")})
+assert went_out(lambda: socket.create_connection(({HOME!r}, PORT), timeout=1)), "model address"
+def raw_connect(address):
+    sock = socket.socket()
+    sock.settimeout(1)
+    try:
+        sock.connect((address, PORT))
+    finally:
+        sock.close()
+for other in ("10.9.9.9", "192.168.77.77", "172.20.1.1", "169.254.3.3"):
+    # Both layers: the lookup check (create_connection looks the literal up
+    # first) and the connect check on its own (a bare connect does not).
+    assert refused(lambda: socket.create_connection((other, PORT), timeout=1)), other
+    assert refused(lambda: raw_connect(other)), "connect " + other
+    assert refused(lambda: socket.getaddrinfo(other, PORT)), "lookup " + other
+assert went_out(lambda: raw_connect({HOME!r})), "connect model"
+assert refused(lambda: socket.create_connection(("8.8.8.8", 443), timeout=1)), "public"
+print("ok")
+"""
+    result = _run(code)
+    assert result.returncode == 0 and "ok" in result.stdout, result.stderr
+
+
+@needs_own_address
+def test_a_model_name_that_resolves_to_the_home_network_is_allowed():
+    code = _PRELUDE.format(own=OWN, names={"gpu-box.lan": HOME}) + f"""
+from core.offline_boundary import install_offline_boundary
+install_offline_boundary({_settings_code(local_llm_base_url="http://gpu-box.lan:8000/v1")})
+assert went_out(lambda: socket.create_connection(("gpu-box.lan", PORT), timeout=1)), "model name"
+assert refused(lambda: socket.create_connection(("10.9.9.9", PORT), timeout=1)), "unrelated private"
+print("ok")
+"""
+    result = _run(code)
+    assert result.returncode == 0 and "ok" in result.stdout, result.stderr
+
+
+def test_a_model_name_that_resolves_publicly_stops_boot_naming_the_setting():
+    code = _PRELUDE.format(own=OWN or "127.0.0.1", names={"public-box.example": "8.8.8.8"}) + f"""
+from core.offline_boundary import install_offline_boundary, OfflineBoundaryRefused
+try:
+    install_offline_boundary({_settings_code(local_llm_base_url="http://public-box.example:8000/v1")})
+except OfflineBoundaryRefused as exc:
+    print("refused:", exc)
+"""
+    result = _run(code)
+    assert "refused:" in result.stdout and "LOCAL_LLM_BASE_URL" in result.stdout, \
+        result.stdout + result.stderr
+    assert "8.8.8.8" in result.stdout
+
+
+def test_a_model_name_that_resolves_publicly_later_is_refused_at_connect():
+    """Off at boot (nothing to check then), public afterwards: the lookup is
+    allowed, but the public address is never recorded, so the hook refuses
+    the connection."""
+    code = _PRELUDE.format(own=OWN or "127.0.0.1", names={"flip.lan": [None, "8.8.8.8"]}) + f"""
+from core.offline_boundary import install_offline_boundary
+install_offline_boundary({_settings_code(local_llm_base_url="http://flip.lan:8000/v1")})
+assert refused(lambda: socket.create_connection(("flip.lan", 443), timeout=1)), "public later"
+assert refused(lambda: socket.create_connection(("8.8.8.8", 443), timeout=1)), "public address"
+print("ok")
+"""
+    result = _run(code)
+    assert result.returncode == 0 and "ok" in result.stdout, result.stderr
+
+
+def test_a_public_model_address_is_refused_at_install():
+    code = f"""
+from types import SimpleNamespace
+from core.offline_boundary import install_offline_boundary
+try:
+    install_offline_boundary({_settings_code(local_llm_base_url="http://8.8.8.8:8000/v1")})
+except ValueError as exc:
+    print("refused:", exc)
+"""
+    result = _run(code)
+    assert "refused:" in result.stdout and "LOCAL_LLM_BASE_URL" in result.stdout, result.stderr
+
+
 def test_a_resend_key_alone_with_nowhere_to_send_adds_no_exception():
     from types import SimpleNamespace
     assert ob.allowed_hosts(SimpleNamespace(resend_api_key="re_test")) == set()
@@ -205,9 +314,11 @@ def test_a_consistent_private_install_boots_with_cloud_photo_reading_off():
     ({"tts_provider": "openai"}, "TTS_PROVIDER=openai"),
     ({"mcp_external_enabled": True}, "MCP_EXTERNAL_ENABLED"),
     ({"license_server_url": "https://licenses.example.org"}, "LICENSE_SERVER_URL"),
-    ({"local_llm_base_url": "https://api.mistral.ai/v1"}, "LOCAL_LLM_BASE_URL"),
+    ({"local_llm_base_url": "https://8.8.8.8/v1"}, "LOCAL_LLM_BASE_URL"),
+    ({"local_llm_base_url": "http://[2001:db8::1]:8000/v1"}, "LOCAL_LLM_BASE_URL"),
+    ({"local_llm_base_url": "http://172.32.0.1:8000/v1"}, "LOCAL_LLM_BASE_URL"),
     ({"local_llm_base_url": "http://user:pw@localhost:11434/v1"}, "LOCAL_LLM_BASE_URL"),
-    ({"local_llm_base_url": "http://192.168.1.50:8000/v1"}, "LOCAL_LLM_BASE_URL"),
+    ({"local_llm_base_url": "http://user:pw@192.168.1.50:8000/v1"}, "LOCAL_LLM_BASE_URL"),
     ({"local_llm_base_url": ""}, "LOCAL_LLM_BASE_URL"),
     ({"database_url": "postgresql+asyncpg://u:p@ep-x.neon.tech/bede"}, "DATABASE_URL"),
     ({"uvicorn_loop": "auto"}, "UVICORN_LOOP"),
@@ -216,6 +327,27 @@ def test_a_setting_that_leaves_this_computer_stops_boot_and_is_named(override, n
     with pytest.raises(ValueError, match="BEDE_OFFLINE_INSTALLATION") as raised:
         _private(**override)
     assert named in str(raised.value)
+
+
+@pytest.mark.parametrize("url", [
+    "http://192.168.1.50:8000/v1", "http://10.0.0.7:11434/v1", "http://172.20.0.3:8000/v1",
+    "http://169.254.10.10:8000/v1", "http://[fd12:3456::50]:8000/v1", "http://[fe80::1]:8000/v1",
+    "http://gpu-box.lan:8000/v1", "http://studio.local:11434/v1", "http://bede.home.arpa:8000/v1",
+    "http://gpubox:8000/v1",
+])
+def test_a_model_on_another_computer_in_the_home_is_accepted(url):
+    assert _private(local_llm_base_url=url).bede_offline_installation is True
+
+
+@pytest.mark.parametrize("url", [
+    "http://8.8.8.8/v1", "http://192.168.1.50:8000/v1", "http://gpu-box.lan:8000/v1",
+])
+def test_the_database_and_voice_stay_on_this_computer(url):
+    host_url = url.replace("http://", "postgresql+asyncpg://u:p@").replace("/v1", "/bede")
+    with pytest.raises(ValueError, match="DATABASE_URL"):
+        _private(database_url=host_url)
+    with pytest.raises(ValueError, match="LOCAL_TTS_URL"):
+        _private(local_tts_url=url.replace("/v1", ""))
 
 
 def test_every_contradiction_is_named_at_once():
@@ -262,7 +394,8 @@ def _main_env(**extra) -> dict:
 
 @needs_own_address
 def test_importing_main_installs_the_boundary_and_asyncio_clients_go_through_it():
-    code = _PRELUDE.format(own=OWN, names=["db", "voice", "host.docker.internal", "elsewhere"]) + """
+    names = {"db": OWN, "voice": OWN, "elsewhere": OWN, "host.docker.internal": HOME}
+    code = _PRELUDE.format(own=OWN, names=names) + """
 import asyncio
 import main
 from core import offline_boundary as ob
@@ -270,9 +403,15 @@ assert ob._installed
 
 async def check():
     # asyncio's own resolver and connect, the path asyncpg and httpx take.
-    for name in ("db", "voice", "host.docker.internal"):
+    for name in ("db", "voice"):
         reader, writer = await asyncio.open_connection(name, PORT)
         writer.close()
+    try:
+        await asyncio.wait_for(asyncio.open_connection("host.docker.internal", PORT), 1)
+    except PermissionError:
+        raise AssertionError("the model host was refused")
+    except (OSError, asyncio.TimeoutError):
+        pass
     for name in ("elsewhere", "example.com"):
         try:
             await asyncio.open_connection(name, 443)
@@ -382,7 +521,7 @@ def test_the_wizard_writes_nothing_on_no(wizard_env):
 def test_the_wizard_refuses_a_cloud_provider_with_yes_as_the_api_would(wizard_env, provider, key_field):
     from tests.test_wizard_and_api_agree_on_credentials import _wizard_fields
     fields = _wizard_fields(provider=provider, private="yes", **{key_field: "sk-test"})
-    assert "needs the AI model to run on this computer" in wizard.validate(fields)
+    assert "needs the AI model to run on this computer or another computer in your home" in wizard.validate(fields)
     with pytest.raises(ValueError, match="BEDE_OFFLINE_INSTALLATION"):
         _boots(_parse(wizard.build_env_file(fields)))
 
@@ -395,9 +534,26 @@ def test_the_wizard_refuses_a_kept_outside_setting_and_names_it(wizard_env):
         _boots(_parse(wizard.build_env_file(_local_fields())))
 
 
-def test_the_wizard_refuses_a_model_server_on_another_machine(wizard_env):
-    fields = _local_fields(local_base_url="http://your-gpu-box.lan:8000/v1")
-    assert "LOCAL_LLM_BASE_URL" in wizard.validate(fields)
+@pytest.mark.parametrize("url", ["http://192.168.1.50:8000/v1", "http://gpu-box.lan:8000/v1"])
+def test_the_wizard_accepts_a_model_on_another_computer_in_the_home(wizard_env, monkeypatch, url):
+    real = socket.getaddrinfo
+    monkeypatch.setattr(socket, "getaddrinfo", lambda host, port, *a, **k: (
+        [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("192.168.1.50", 0))]
+        if host == "gpu-box.lan" else real(host, port, *a, **k)))
+    fields = _local_fields(local_base_url=url)
+    assert wizard.validate(fields) == ""
+    assert _boots(_parse(wizard.build_env_file(fields))).bede_offline_installation is True
+
+
+def test_the_wizard_refuses_a_model_address_outside_the_home(wizard_env):
+    assert "LOCAL_LLM_BASE_URL" in wizard.validate(_local_fields(local_base_url="http://8.8.8.8:8000/v1"))
+
+
+def test_the_wizard_refuses_a_model_name_that_resolves_publicly(wizard_env, monkeypatch):
+    monkeypatch.setattr(socket, "getaddrinfo", lambda host, port, *a, **k: (
+        [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("8.8.8.8", 0))]))
+    error = wizard.validate(_local_fields(local_base_url="http://public-box.example:8000/v1"))
+    assert "LOCAL_LLM_BASE_URL" in error and "8.8.8.8" in error
 
 
 def test_the_wizard_refuses_a_managed_database_with_yes(wizard_env):
@@ -499,10 +655,31 @@ def test_setup_sh_refuses_yes_with_a_cloud_provider_and_writes_nothing(setup_san
     assert "cloud service" in result.stdout and not (setup_sandbox / ".env").exists()
 
 
-def test_setup_sh_refuses_yes_with_a_model_on_another_machine(setup_sandbox):
-    result = _setup(setup_sandbox, _local_answers(url="http://your-gpu-box.lan:8000/v1", private="y"))
+def test_setup_sh_refuses_yes_with_a_model_address_outside_the_home(setup_sandbox):
+    result = _setup(setup_sandbox, _local_answers(url="http://8.8.8.8:8000/v1", private="y"))
     assert result.returncode != 0
     assert "LOCAL_LLM_BASE_URL" in result.stdout and not (setup_sandbox / ".env").exists()
+
+
+def test_setup_sh_refuses_a_model_name_that_resolves_publicly(setup_sandbox):
+    (setup_sandbox / "stubs" / "getent").write_text(
+        "#!/bin/sh\necho '8.8.8.8 STREAM public-box.example'\n")
+    (setup_sandbox / "stubs" / "getent").chmod(0o755)
+    result = _setup(setup_sandbox, _local_answers(url="http://public-box.example:8000/v1", private="y"))
+    assert result.returncode != 0
+    assert "resolves to 8.8.8.8" in result.stdout and not (setup_sandbox / ".env").exists()
+
+
+@pytest.mark.parametrize("url", ["http://192.168.1.50:8000/v1", "http://gpu-box.lan:8000/v1"])
+def test_setup_sh_accepts_a_model_on_another_computer_in_the_home(setup_sandbox, url):
+    (setup_sandbox / "stubs" / "getent").write_text(
+        "#!/bin/sh\necho '192.168.1.50 STREAM gpu-box.lan'\n")
+    (setup_sandbox / "stubs" / "getent").chmod(0o755)
+    result = _setup(setup_sandbox, _local_answers(url=url))
+    assert result.returncode == 0, result.stdout + result.stderr
+    env = _parse((setup_sandbox / ".env").read_text())
+    assert env["BEDE_OFFLINE_INSTALLATION"] == "true"
+    assert _boots(env).bede_offline_installation is True
 
 
 def test_setup_sh_rerun_keeps_yes_and_a_no_drops_it(setup_sandbox):

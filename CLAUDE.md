@@ -426,7 +426,7 @@ The API requires a live PostgreSQL connection (`DATABASE_URL`) on startup — it
 Setup asks "Keep everything on this computer?" (`scripts/setup_wizard/wizard.py`,
 default yes when a native installer's `local-ai.json` marker is present, else
 no, and a re-run keeps the answer via `existing_choices()`; `setup.sh` mirrors
-it, default yes for a self-hosted model on this computer). Yes writes
+it, default yes for a self-hosted model on this computer or in the home). Yes writes
 `BEDE_OFFLINE_INSTALLATION=true` and `UVICORN_LOOP=asyncio`; compose passes
 both. `core/offline_boundary.py`'s audit hook, installed from `main.py` before
 any network client, then allows only loopback, unix sockets, the hosts
@@ -444,16 +444,24 @@ uvloop, so the boundary refuses to install under a running uvloop loop and
 `reject_settings_that_leave_this_computer` and the wizard, whose container
 copies the dependency-free module) names every contradicting setting: cloud
 keys, cloud transcription or voice, `MCP_EXTERNAL_ENABLED`,
-`LICENSE_SERVER_URL`, a model, database or voice host not on this computer
+`LICENSE_SERVER_URL`, a database or voice host not on this computer
 (`is_local_service_host`: loopback, `localhost`, `host.docker.internal` or a
-single-label compose name), or the loop. `PRACTICE_CLOUD_READING_ENABLED` is
+single-label compose name), a model host that is neither that nor in the
+home (`is_model_host`), or the loop. **The model may be another computer in
+the home** (owner ruling): a `HOME_NETWORKS` address (10/8, 172.16/12,
+192.168/16, 169.254/16, fc00::/7, fe80::/10) or a name. A model name's
+lookup results are recorded only when private (`_model_names`,
+`home_only`), boot refuses one that resolves publicly
+(`model_host_resolution_problem`, also run by the wizard with the real
+resolver; `setup.sh` checks with `getent` when present), and a model name
+passed straight to `connect()` is refused, since C resolves it with no
+record. No other private address is opened. `PRACTICE_CLOUD_READING_ENABLED` is
 forced off instead. Under the flag faster-whisper loads with
 `local_files_only` so it never asks huggingface.co. The tablet's Wikimedia
 image fetch is untouched (owner ruling). `tests/test_private_install_boundary.py`
 runs the real hook in fresh processes with real sockets and the real `main.py`
 import; `production-regression.yml`'s full-stack job boots the stack with the
-flag on. A model server on another machine on the family's network is not
-accepted with the flag.
+flag on.
 
 ## Grades: the server accepts K-12 (standing rule)
 

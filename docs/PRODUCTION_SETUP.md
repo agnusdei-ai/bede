@@ -203,6 +203,15 @@ network client is imported. Bede's server reaches only:
   (`DATABASE_URL`, usually `db`) and the voice (`LOCAL_TTS_URL`, `voice`).
   A connection is allowed only to an address one of those names resolved
   to, never to a whole private network range;
+- the model may instead run **on another computer in the home**. Then
+  `LOCAL_LLM_BASE_URL` names a private home-network address (10/8,
+  172.16/12, 192.168/16, 169.254/16, fc00::/7 or fe80::/10) or a name such
+  as `gpu-box.lan`, `studio.local` or `gpu.home.arpa` that resolves only to
+  such addresses. Only that one host is allowed, and only at the private
+  addresses it resolves to: Bede refuses to start if the name resolves to a
+  public address, and refuses any connection to a public address it
+  resolves to later. Nothing leaves the home network. The database and
+  voice stay on this computer;
 - `api.resend.com`, **only if email is configured** (`RESEND_API_KEY` plus
   a recipient or a real sending address), so safeguarding and security
   alerts still reach you.
@@ -216,9 +225,11 @@ Boot stops, naming each setting, if any of these is set with it: an
 `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` or `MISTRAL_API_KEY` (Mistral's hosted
 service; the local Mistral model needs no key), `TRANSCRIPTION_PROVIDER=openai`,
 a cloud `TTS_PROVIDER`, `MCP_EXTERNAL_ENABLED`, `LICENSE_SERVER_URL`, a
-`LOCAL_LLM_BASE_URL`, `DATABASE_URL` or `LOCAL_TTS_URL` that is not on this
-computer (only `localhost`, a loopback address, `host.docker.internal` or a
-compose service name count), or a `UVICORN_LOOP` other than `asyncio`.
+`DATABASE_URL` or `LOCAL_TTS_URL` that is not on this computer (only
+`localhost`, a loopback address, `host.docker.internal` or a compose service
+name count), a `LOCAL_LLM_BASE_URL` that is neither on this computer nor in
+the home (a public address, a name resolving to one, or a password in the
+address), or a `UVICORN_LOOP` other than `asyncio`.
 `PRACTICE_CLOUD_READING_ENABLED` is simply treated as off.
 
 **Why `UVICORN_LOOP=asyncio`.** The boundary is a Python audit hook, so it

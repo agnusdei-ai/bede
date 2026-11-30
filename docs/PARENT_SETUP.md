@@ -216,12 +216,14 @@ Two more choices sit together under **Optional features**:
 
 One more question comes after those: **"Keep everything on this computer?"**
 
-- **Yes** means Bede's server talks only to its own parts on this computer:
-  the AI model, the database, and Bede's voice. It does not send a lesson,
-  a child's voice or anything else to an online service. This needs the AI
-  model to run on this computer, which is what the Windows and Mac
-  installers set up when you choose "run AI on this computer"; that is why
-  the answer starts as **Yes** for you then.
+- **Yes** means Bede's server talks only to its own parts: the AI model,
+  the database, and Bede's voice. It does not send a lesson, a child's voice
+  or anything else to an online service. The AI model can run on this
+  computer, which is what the Windows and Mac installers set up when you
+  choose "run AI on this computer" (that is why the answer starts as
+  **Yes** for you then), or on another computer in your home, such as a
+  separate computer with a graphics card. Either way, nothing leaves your
+  home network. The database and Bede's voice always stay on this computer.
 - **No** is needed if you chose an online AI provider (Anthropic, OpenAI or
   Mistral's online service).
 

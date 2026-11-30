@@ -21,6 +21,7 @@ import re
 import json
 import os
 import secrets
+import socket
 import sys
 import threading
 import tempfile
@@ -551,7 +552,7 @@ def render_form(error: str = "", banner: str = "", values: dict | None = None) -
     <label class="choice {'selected' if private == 'yes' else ''}">
       <input type="radio" name="private" value="yes" onclick="privateTouched = true" {'checked' if private == 'yes' else ''}>
       <span class="choice-title">Yes, keep it on this computer</span>
-      <div class="choice-desc">Needs the AI model to run on this computer. Bede will not start if a cloud key or another outside service is set.</div>
+      <div class="choice-desc">Needs the AI model on this computer or another computer in your home; nothing leaves your home network. Bede will not start if a cloud key or another outside service is set.</div>
     </label>
     <label class="choice {'selected' if private == 'no' else ''}">
       <input type="radio" name="private" value="no" onclick="privateTouched = true" {'checked' if private == 'no' else ''}>
@@ -977,7 +978,7 @@ def validate(fields: dict) -> str:
         return "Please choose whether to keep everything on this computer."
     if fields.get("private") == "yes" and fields.get("provider", "anthropic") not in ("local", "local_auto"):
         return (
-            "Keeping everything on this computer needs the AI model to run on this computer. "
+            "Keeping everything on this computer needs the AI model to run on this computer or another computer in your home. "
             "Choose the model on this computer, or answer No to that question."
         )
     lan_error = validate_lan_fields(fields)
@@ -1047,7 +1048,9 @@ def validate(fields: dict) -> str:
             if "=" in line and not line.lstrip().startswith("#"):
                 key, _, value = line.partition("=")
                 written[key.strip()] = value.strip()
-        problems = offline_problems(written)
+        # The real resolver, as the API uses at boot: a model name on the
+        # home network must resolve only to private addresses.
+        problems = offline_problems(written, resolve=lambda host, port: socket.getaddrinfo(host, port))
         if problems:
             return (
                 "Bede would not start with \"Keep everything on this computer\" and these "

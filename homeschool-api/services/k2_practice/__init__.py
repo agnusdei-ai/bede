@@ -4,15 +4,17 @@ What every practice area shares: the closed list of areas, which of them is
 built, the subjects each belongs to, the card each one's invitation carries,
 and the record of which areas were already offered in a session.
 
-Phonics (step 1 of the spec's build order) and practical math (step 3,
-built before step 2, handwriting, which waits on decision 40(c)) are built.
-The other areas are named so `invite_practice`'s `area` field is a closed
-list from the start, and are refused until their own step ships: a card
-inviting a round that does not exist is worse than no card.
+Phonics (step 1 of the spec's build order), handwriting (step 2, letter
+formation, in the style the family picked: decision 40(c)) and practical
+math (step 3) are built. The other areas are named so `invite_practice`'s
+`area` field is a closed list from the start, and are refused until their
+own step ships: a card inviting a round that does not exist is worse than no
+card.
 
 Nothing here is model-written. A lesson is built by the area's own module
-(phonics.py, practical_math.py) and checked by its routes
-(routers/k2_practice.py).
+(phonics.py, handwriting.py, practical_math.py) and served by its routes
+(routers/k2_practice.py). Handwriting is never checked at all: the child
+compares their letters with the model.
 """
 from __future__ import annotations
 
@@ -25,12 +27,13 @@ AREAS = ("phonics", "handwriting", "math", "spelling", "copy_sentence")
 
 #: Built and offerable. Every other area is refused at prompt build and at
 #: dispatch until its own build step ships.
-ENABLED_AREAS = frozenset({"phonics", "math"})
+ENABLED_AREAS = frozenset({"phonics", "handwriting", "math"})
 
 #: The subjects each area belongs to (spec §5). An offer is also limited to
 #: the subjects actually in that child's routine today.
 AREA_SUBJECTS: dict[str, tuple[Subject, ...]] = {
     "phonics": (Subject.language_arts, Subject.living_books),
+    "handwriting": (Subject.language_arts,),
     "math": (Subject.mathematics,),
 }
 
@@ -40,6 +43,9 @@ AREA_SUBJECTS: dict[str, tuple[Subject, ...]] = {
 CARD_PREFIX: dict[str, str] = {
     "phonics": "\U0001F524 ",  # the "input latin letters" symbol
     "math": "\U0001F522 ",  # the "input numbers" symbol
+    # A pencil, distinct from invite_handwriting's writing hand (✍️), whose
+    # card title _composition_note scans for.
+    "handwriting": "\u270F\uFE0F ",
 }
 
 # ── Which areas were offered in which session ────────────────────────────────

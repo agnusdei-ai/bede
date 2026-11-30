@@ -444,6 +444,14 @@
     "practiceOffers_approved_onlyHelp": "Bede nunca elige por su cuenta. La práctica hecha de un examen que subiste sigue necesitando tu aprobación.",
     "practiceOffers_todays_subjects": "También las materias de hoy",
     "practiceOffers_todays_subjectsHelp": "Bede también puede ofrecer una ronda de las materias de hoy, usando solo sus propias listas de palabras y problemas de números.",
+    "handwritingScriptLabel": "Estilo de letra para la Hora de las Letras (K-2)",
+    "handwritingScriptHelp": "Elige la forma de letra que ya enseñan en casa, para que Bede le muestre a tu hijo la misma.",
+    "handwritingScript_pre_cursive": "Precursiva",
+    "handwritingScript_pre_cursiveHelp": "Letra de imprenta inclinada, con una colita al final que prepara para la cursiva. Es la opción predeterminada.",
+    "handwritingScript_ball_and_stick": "Bolita y palito",
+    "handwritingScript_ball_and_stickHelp": "Letras redondas y palitos rectos, levantando el lápiz entre uno y otro.",
+    "handwritingScript_continuous_stroke": "Trazo continuo",
+    "handwritingScript_continuous_strokeHelp": "Letras redondas escritas sin levantar el lápiz cuando la letra lo permite.",
     "subjectAlwaysIncluded": "Siempre forma parte del plan: estudio de pintura, de compositores y de Shakespeare.",
     "subjectAlwaysIncludedShort": "Siempre incluido"
   },
@@ -480,6 +488,7 @@
   "progress": {
     "soundTimeRecordNote": "La Hora de los Sonidos guarda una ronda por inicio de sesión: la primera ronda que responde tu hijo. Las rondas extra que jugó tu hijo fueron solo práctica: no aparecen en el registro de trabajo ni en el panorama de lectura.",
     "numberTimeRecordNote": "La Hora de los Números también guarda una ronda por inicio de sesión: la primera ronda que responde tu hijo. Las rondas extra que jugó tu hijo fueron solo práctica: no aparecen en el registro de trabajo ni en el panorama de matemáticas.",
+    "letterTimeRecordNote": "La Hora de las Letras también guarda una ronda por inicio de sesión: la primera ronda que termina tu hijo. Solo registra que la ronda se hizo. Bede nunca ve ni califica lo que escribe tu hijo, que se queda en el dispositivo.",
     "advance": "Avanzar",
     "repeat": "Repetir",
     "review": "Repasar",
@@ -1630,6 +1639,78 @@
       "skip_how_many": "Mira cómo cuento de a {{by}}, plato por plato. Son {{answer}} en total.",
       "groups_how_many": "{{groups}} platos con {{each}} en cada uno. Sumo {{each}} por cada plato: {{answer}} en total.",
       "share_each": "Doy una ficha a cada plato, una vuelta tras otra, hasta que no quede ninguna. Cada plato recibe {{answer}}."
+    }
+  },
+  "k2Handwriting": {
+    "title": "Hora de las Letras",
+    "open": "Empezar la Hora de las Letras",
+    "loading": "Preparando el papel…",
+    "loadTrouble": "No se pudo cargar la práctica.",
+    "tryAgain": "Intentar de nuevo",
+    "finished": "¡Terminaste la Hora de las Letras!",
+    "backToBede": "Volver con Bede",
+    "another": "Escribir otra",
+    "letsTry": "Probemos una",
+    "next": "Siguiente",
+    "hearAgain": "Oírlo otra vez",
+    "watchAgain": "Ver otra vez",
+    "showAgain": "Muéstrame otra vez",
+    "clear": "Borrar",
+    "traced": "Ya lo repasé",
+    "wrote": "Ya lo escribí",
+    "writeAgain": "Escribirlo otra vez",
+    "compare": "Mira el tuyo y el mío juntos. ¿En qué se parecen?",
+    "traceHint": "Empieza en el punto 1 y sigue la flecha.",
+    "writingSpace": "Tu espacio para escribir",
+    "modelLabel": "Cómo se escribe {{text}}",
+    "then": ", luego ",
+    "firstStroke": "{{start}}, {{moves}}.",
+    "nextStroke": "Levanta el lápiz. {{start}}, {{moves}}.",
+    "glyphIntro": "Ahora, {{letter}}:",
+    "lead": {
+      "watch": "Mira y escucha.",
+      "together": "Ahora repásalo con el dedo o con el lápiz.",
+      "your_turn": "Te toca a ti."
+    },
+    "prompt": {
+      "letter": "Escribe la letra {{text}}.",
+      "capital": "Escribe la mayúscula {{text}}.",
+      "numeral": "Escribe el número {{text}}.",
+      "letters": "Escribe {{text}}, con el mismo espacio pequeño entre las letras.",
+      "word": "Escribe la palabra {{text}}. Haz las letras del mismo tamaño y juntitas.",
+      "words": "Escribe {{text}}. Deja el espacio de un dedo entre las palabras."
+    },
+    "watch": {
+      "letter": "Mírame escribir la letra {{text}}.",
+      "capital": "Mírame escribir la mayúscula {{text}}.",
+      "numeral": "Mírame escribir el número {{text}}.",
+      "letters": "Mírame escribir {{text}}, con el mismo espacio pequeño entre ellas.",
+      "word": "Mírame escribir la palabra {{text}}.",
+      "words": "Mírame escribir {{text}}, con el espacio de un dedo entre las palabras."
+    },
+    "start": {
+      "top": "Empieza en la línea de arriba",
+      "below_top": "Empieza un poco debajo de la línea de arriba",
+      "top_gap": "Empieza entre la línea de arriba y la línea del medio",
+      "middle": "Empieza en la línea del medio",
+      "below_middle": "Empieza un poco debajo de la línea del medio",
+      "middle_gap": "Empieza entre la línea del medio y la línea de abajo",
+      "base": "Empieza en la línea de abajo",
+      "below_base": "Empieza debajo de la línea de abajo"
+    },
+    "move": {
+      "down": "baja derecho",
+      "up": "sube",
+      "across": "desliza hacia el lado",
+      "across_back": "desliza de regreso",
+      "slant_down_left": "baja inclinado hacia la izquierda",
+      "slant_down_right": "baja inclinado hacia la derecha",
+      "slant_up_right": "sube inclinado hacia la derecha",
+      "around_left": "da la vuelta hacia atrás",
+      "around_right": "da la vuelta hacia adelante",
+      "hook_left": "curva por debajo hacia la izquierda",
+      "flick": "termina con una colita hacia arriba",
+      "dot": "haz un punto"
     }
   },
   "voiceStatus": {

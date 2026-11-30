@@ -429,6 +429,15 @@ def clean_display_name(value: str) -> str:
 #: The learning sprint lengths an adult can pick (mirrored in gradeTimer.ts).
 SPRINT_MINUTES_OPTIONS = (20, 30, 60)
 
+#: K-2 handwriting practice (docs/K2_PRACTICE.md §5.2): the letter shapes a
+#: family teaches, so Bede never shows a different form from the one used at
+#: home (decision 40(c), owner ruling 2026-11-29). The first is the default:
+#: pre-cursive, an italic-style print that leads into cursive. Each style is
+#: its own stroke data (services/k2_practice/handwriting_strokes.json), and
+#: services/k2_practice/handwriting.py's SCRIPTS is asserted equal to this.
+HANDWRITING_SCRIPTS = ("pre_cursive", "ball_and_stick", "continuous_stroke")
+DEFAULT_HANDWRITING_SCRIPT = HANDWRITING_SCRIPTS[0]
+
 
 class Grade8CurriculumSelection(BaseModel):
     """Adult-selected instructional position, never inferred mastery."""
@@ -730,6 +739,16 @@ class SessionConfig(BaseModel):
     #: (services/ai_service.py's _practice_allowed). Uploaded-quiz practice
     #: still needs the parent's approval whatever this says.
     practice_offers: Literal["off", "approved_only", "todays_subjects"] = "todays_subjects"
+    #: The handwriting style Letter Time teaches this child (K-2 only; see
+    #: HANDWRITING_SCRIPTS). Parent-set; the practice routes read the SAVED
+    #: value, never a tablet's copy. It never reaches a prompt.
+    handwriting_script: Literal["pre_cursive", "ball_and_stick", "continuous_stroke"] = DEFAULT_HANDWRITING_SCRIPT
+
+    @field_validator("handwriting_script", mode="before")
+    @classmethod
+    def _clean_handwriting_script(cls, value):
+        """Clean, never reject: anything but a known style means the default."""
+        return value if value in HANDWRITING_SCRIPTS else DEFAULT_HANDWRITING_SCRIPT
     # Parent's chosen starting point (see CompanionMode) — how much Bede
     # drives the day versus defers to the family's own books. Purely a
     # behavioral framing layered into the prompt (_companion_mode_note);

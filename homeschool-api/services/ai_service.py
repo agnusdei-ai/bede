@@ -462,8 +462,10 @@ TUTOR_TOOLS = [
         "name": "invite_practice",
         "description": (
             "K-2 only. Open a short practice round on the child's screen: Watch, then Together, "
-            "then Your turn. The app builds every word and picture and checks every answer, so "
-            "you send only the area, and only an area the <practice> note names for this lesson. "
+            "then Your turn. The app builds every word, picture and letter, and checks any answers "
+            "itself (handwriting is never checked: the child compares their letters with the "
+            "model), so you send only the area, and only an area the <practice> note names for "
+            "this lesson. "
             "Use it at most once per area in a session, at a natural pause, as an invitation the "
             "child may decline. Never call it during an activity, and never mention that anything "
             "is recorded."
@@ -3156,7 +3158,7 @@ def _practice_allowed(
     Refused: an area not built yet; the public demo (its screen has no
     practice to open); any setting but "todays_subjects" (with "off" Bede
     offers nothing, and with "approved_only" it never chooses on its own:
-    no approved phonics or math sets exist yet); outside K-2; a subject the area does
+    no approved phonics, handwriting or math sets exist yet); outside K-2; a subject the area does
     not belong to, or one not in this child's routine today; too little time
     left in the block to finish a round; and a second offer of the same area
     in one session.
@@ -3185,12 +3187,22 @@ def _practice_allowed(
 #: the <practice> note words them. Only the areas offered on a turn are named.
 _PRACTICE_NOTE_ITEMS = {
     "phonics": "words and pictures",
+    "handwriting": "letters drawn stroke by stroke on handwriting lines",
     "math": "counters, ten-frames and number bonds",
 }
 _PRACTICE_NOTE_MOMENTS = {
     "phonics": "after reading or talking about words",
+    "handwriting": "after reading or talking about letters and words, when the child could write for a few minutes",
     "math": "after working with numbers or counting something",
 }
+
+#: Said in the <practice> note whenever handwriting is offered. Bede never
+#: sees what the child writes, so it must never speak as if it had.
+_HANDWRITING_PRACTICE_RULE = (
+    " In handwriting nothing the child writes is checked, scored or seen by you or by the app: "
+    "the child compares their letters with the model. Never say anything about how their "
+    "writing looks."
+)
 
 
 def _practice_note(
@@ -3208,11 +3220,12 @@ def _practice_note(
         return ""
     items = "; ".join(f"{_PRACTICE_NOTE_ITEMS[a]} for {a}" for a in areas)
     moments = "; ".join(f"{_PRACTICE_NOTE_MOMENTS[a]} for {a}" for a in areas)
+    handwriting_rule = _HANDWRITING_PRACTICE_RULE if "handwriting" in areas else ""
     return f"""
 
 <practice>
 This child may be offered a short practice round in: {", ".join(areas)}. The app shows the
-{items}, says every instruction, and checks every answer; you send only the area. The parent's
+{items}, says every instruction, and checks any answers itself; you send only the area.{handwriting_rule} The parent's
 own plan comes first: if today's lesson focus or the note on where this subject left off points
 somewhere else, do not offer practice; follow the parent's plan. Otherwise offer it once, by
 calling `invite_practice`, at a natural pause ({moments}), never in the middle of an activity.
@@ -4046,6 +4059,8 @@ _CARD_PHRASES = {
         "practice_phonics_body": "Let's play with sounds and words. Watch first, then we'll do two together, then it's your turn.",
         "practice_math_title": "Number Time",
         "practice_math_body": "Let's play with counters and numbers. Watch first, then we'll do two together, then it's your turn.",
+        "practice_handwriting_title": "Letter Time",
+        "practice_handwriting_body": "Let's write some letters. Watch first, then we'll trace two together, then it's your turn.",
         "essay_title": "Essay Studio",
         "essay_body": "Your ideas. Your words. Bede helps you make them stronger.",
         "hint_with_analogy": "Here's a thought to try: {analogy} ... so with that in mind — {hint}",
@@ -4060,6 +4075,8 @@ _CARD_PHRASES = {
         "practice_phonics_body": "Vamos a jugar con sonidos y palabras. Primero mira, luego hacemos dos juntos y después te toca a ti.",
         "practice_math_title": "Hora de los Números",
         "practice_math_body": "Vamos a jugar con fichas y números. Primero mira, luego hacemos dos juntos y después te toca a ti.",
+        "practice_handwriting_title": "Hora de las Letras",
+        "practice_handwriting_body": "Vamos a escribir unas letras. Primero mira, luego repasamos dos juntos y después te toca a ti.",
         "essay_title": "Estudio de Ensayo",
         "essay_body": "Tus ideas. Tus palabras. Bede te ayuda a hacerlas más fuertes.",
         "hint_with_analogy": "Aquí va una idea para probar: {analogy} ... y con eso en mente — {hint}",
@@ -4785,6 +4802,9 @@ def _work_label(subject_area: str, skill_id: str) -> str:
     if subject_area == "map_skills":
         from services.map_practice import SKILL_LABELS
         return SKILL_LABELS.get(skill_id, skill_id)
+    if subject_area == "handwriting":
+        from services.k2_practice import handwriting
+        return handwriting.LEDGER_LABEL if skill_id == handwriting.LEDGER_SKILL else skill_id
     return skill_id
 
 

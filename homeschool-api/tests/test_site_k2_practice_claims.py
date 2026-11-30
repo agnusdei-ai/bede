@@ -41,18 +41,38 @@ PRACTICE_FAQ = _text(_block(FAQ, '<details id="early-years-practice"', "</detail
 BOTH = EARLY_YEARS + " " + PRACTICE_FAQ
 
 
-def test_the_copy_names_exactly_the_three_areas_that_are_built():
-    # Phonics and math are the only enabled areas of the shared invitation;
-    # map practice is the third, with its own tool.
-    assert ENABLED_AREAS == {"phonics", "math"}
-    for name in ("Sound Time", "Number Time", "Map Practice"):
+def test_the_copy_names_exactly_the_four_areas_that_are_built():
+    # Phonics, handwriting and math are the enabled areas of the shared
+    # invitation; map practice is the fourth, with its own tool.
+    assert ENABLED_AREAS == {"phonics", "handwriting", "math"}
+    for name in ("Sound Time", "Letter Time", "Number Time", "Map Practice"):
         assert name in EARLY_YEARS and name in PRACTICE_FAQ, name
+    assert "four short practice rounds" in PRACTICE_FAQ
 
 
 def test_the_copy_names_no_practice_area_that_is_not_built():
-    # handwriting, spelling and copy-a-sentence are specified, not built.
-    for unbuilt in ("handwriting", "spelling", "copy a sentence", "copying a sentence", "recitation"):
+    # Spelling and copy-a-sentence are specified, not built.
+    for unbuilt in ("spelling", "copy a sentence", "copying a sentence", "recitation"):
         assert unbuilt not in BOTH.lower(), f"the K-2 copy names {unbuilt!r}, which is not built"
+
+
+def test_the_letter_time_copy_names_the_styles_and_never_promises_a_check():
+    """The FAQ names the handwriting styles a parent can pick, in the code's
+    order with the default first, and says the writing is never checked or
+    scored, which is what routers/k2_practice.py's handwriting routes do."""
+    from models.schemas import HANDWRITING_SCRIPTS
+
+    letter = PRACTICE_FAQ[PRACTICE_FAQ.index("Letter Time (handwriting)"):]
+    letter = letter[: letter.index("The shape of a round")]
+    names = {"pre_cursive": "pre-cursive (the default)", "ball_and_stick": "ball-and-stick",
+             "continuous_stroke": "continuous stroke"}
+    assert set(names) == set(HANDWRITING_SCRIPTS)
+    positions = [letter.index(names[s]) for s in HANDWRITING_SCRIPTS]
+    assert positions == sorted(positions)
+    assert "never checks or scores your child’s writing" in letter
+    assert "stays on the device" in letter
+    body = inspect.getsource(k2_router.HandwritingDone)
+    assert 'extra="forbid"' in body and "written: int" in body
 
 
 def test_each_area_is_offered_in_the_subjects_the_copy_says():
@@ -70,9 +90,16 @@ def test_each_area_is_offered_in_the_subjects_the_copy_says():
         assert label in number, label
 
     maps = PRACTICE_FAQ[PRACTICE_FAQ.index("Map Practice."):]
-    maps = maps[: maps.index("The shape of a round")]
+    maps = maps[: maps.index("Letter Time (handwriting)")]
     for label in label_list(ai_service._MAP_PRACTICE_SUBJECTS):
         assert label in maps, label
+
+    letter = PRACTICE_FAQ[PRACTICE_FAQ.index("Letter Time (handwriting)"):]
+    letter = letter[: letter.index("The shape of a round")]
+    for label in label_list(AREA_SUBJECTS["handwriting"]):
+        assert label in letter, label
+    for other in set(SUBJECT_LABELS.values()) - label_list(AREA_SUBJECTS["handwriting"]):
+        assert other not in letter, other
 
 
 def test_the_recorded_answer_limit_is_the_one_in_the_code():
@@ -86,7 +113,7 @@ def test_map_practice_has_no_parent_setting_as_the_faq_says():
     and the family page's wording must change with it."""
     assert "Map Practice has no setting of its own" in PRACTICE_FAQ
     assert "practice_offers" not in inspect.getsource(ai_service._map_practice_allowed)
-    assert "Sound Time and Number Time" in EARLY_YEARS
+    assert "Sound Time, Letter Time, and Number Time" in EARLY_YEARS
 
 
 def test_the_adult_setting_choices_are_the_ones_the_copy_lists():

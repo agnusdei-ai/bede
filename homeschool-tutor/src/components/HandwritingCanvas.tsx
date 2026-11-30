@@ -374,15 +374,18 @@ function toolOpacity(tool: Tool): number {
 // a capacitive stylus (the rubber-tipped kind) reports pointerType 'touch'
 // too, so its line was drawn above the tip and read as broken calibration.
 // The browser cannot tell a finger from such a stylus, so no offset is safe.
-// canvasPoint is exported so that rule is tested directly.
+// canvasPoint is exported so that rule is tested directly, and so Letter
+// Time's tracing pad (K2HandwritingPractice.tsx) maps a touch the same way:
+// `size` is the canvas's own drawing size, the page's by default.
 export function canvasPoint(
   clientX: number,
   clientY: number,
   rect: { left: number; top: number; width: number; height: number },
+  size: { width: number; height: number } = { width: CANVAS_WIDTH, height: CANVAS_HEIGHT },
 ): { x: number; y: number } {
   return {
-    x: (clientX - rect.left) * (CANVAS_WIDTH / rect.width),
-    y: (clientY - rect.top) * (CANVAS_HEIGHT / rect.height),
+    x: (clientX - rect.left) * (size.width / rect.width),
+    y: (clientY - rect.top) * (size.height / rect.height),
   }
 }
 

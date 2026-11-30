@@ -444,6 +444,14 @@
     "practiceOffers_approved_onlyHelp": "Bede never chooses on its own. Practice made from a quiz you uploaded still needs your approval.",
     "practiceOffers_todays_subjects": "Today’s subjects too",
     "practiceOffers_todays_subjectsHelp": "Bede may also offer a round from today’s subjects, using only its own word lists and number problems.",
+    "handwritingScriptLabel": "Handwriting style for Letter Time (K-2)",
+    "handwritingScriptHelp": "Pick the letter shapes your family already teaches, so Bede shows your child the same ones.",
+    "handwritingScript_pre_cursive": "Pre-cursive",
+    "handwritingScript_pre_cursiveHelp": "Italic-style print with a small flick at the end that leads into cursive. The default.",
+    "handwritingScript_ball_and_stick": "Ball-and-stick",
+    "handwritingScript_ball_and_stickHelp": "Round letters and straight sticks, with the pencil lifted between them.",
+    "handwritingScript_continuous_stroke": "Continuous stroke",
+    "handwritingScript_continuous_strokeHelp": "Round letters written without lifting the pencil where a letter allows.",
     "subjectAlwaysIncluded": "Always part of the plan: picture study, composer study and Shakespeare.",
     "subjectAlwaysIncludedShort": "Always included"
   },
@@ -480,6 +488,7 @@
   "progress": {
     "soundTimeRecordNote": "Sound Time keeps one round per sign-in: the first round your child answers. Any extra rounds your child played were practice only: they are not in the work record or the reading picture.",
     "numberTimeRecordNote": "Number Time keeps one round per sign-in too: the first round your child answers. Any extra rounds your child played were practice only: they are not in the work record or the math picture.",
+    "letterTimeRecordNote": "Letter Time keeps one round per sign-in too: the first round your child finishes. It records only that the round was done. Bede never sees or scores your child’s writing, which stays on the device.",
     "advance": "Advance",
     "repeat": "Repeat",
     "review": "Review",
@@ -1630,6 +1639,78 @@
       "skip_how_many": "Watch me count by {{by}}s, one plate at a time. That makes {{answer}} in all.",
       "groups_how_many": "{{groups}} plates with {{each}} on each. I add {{each}} for every plate: {{answer}} in all.",
       "share_each": "I give one counter to each plate, round and round, until none are left. Each plate gets {{answer}}."
+    }
+  },
+  "k2Handwriting": {
+    "title": "Letter Time",
+    "open": "Start Letter Time",
+    "loading": "Getting the paper ready…",
+    "loadTrouble": "The practice could not be loaded.",
+    "tryAgain": "Try again",
+    "finished": "You finished Letter Time!",
+    "backToBede": "Back to Bede",
+    "another": "Write another",
+    "letsTry": "Let’s try one",
+    "next": "Next",
+    "hearAgain": "Hear it again",
+    "watchAgain": "Watch again",
+    "showAgain": "Show me again",
+    "clear": "Clear",
+    "traced": "I traced it",
+    "wrote": "I wrote it",
+    "writeAgain": "Write it again",
+    "compare": "Look at yours and mine together. Where are they the same?",
+    "traceHint": "Start at dot 1 and follow the arrow.",
+    "writingSpace": "Your writing space",
+    "modelLabel": "How {{text}} is written",
+    "then": ", then ",
+    "firstStroke": "{{start}}, {{moves}}.",
+    "nextStroke": "Lift your pencil. {{start}}, {{moves}}.",
+    "glyphIntro": "Now {{letter}}:",
+    "lead": {
+      "watch": "Watch and listen.",
+      "together": "Now trace it with your finger or your pencil.",
+      "your_turn": "Your turn."
+    },
+    "prompt": {
+      "letter": "Write the letter {{text}}.",
+      "capital": "Write the capital {{text}}.",
+      "numeral": "Write the number {{text}}.",
+      "letters": "Write {{text}}, with the same small space between the letters.",
+      "word": "Write the word {{text}}. Keep the letters the same size and close together.",
+      "words": "Write {{text}}. Leave a finger space between the words."
+    },
+    "watch": {
+      "letter": "Watch me write the letter {{text}}.",
+      "capital": "Watch me write the capital {{text}}.",
+      "numeral": "Watch me write the number {{text}}.",
+      "letters": "Watch me write {{text}}, with the same small space between them.",
+      "word": "Watch me write the word {{text}}.",
+      "words": "Watch me write {{text}}, with a finger space between the words."
+    },
+    "start": {
+      "top": "Start at the top line",
+      "below_top": "Start just below the top line",
+      "top_gap": "Start between the top line and the middle line",
+      "middle": "Start at the middle line",
+      "below_middle": "Start just below the middle line",
+      "middle_gap": "Start between the middle line and the bottom line",
+      "base": "Start at the bottom line",
+      "below_base": "Start below the bottom line"
+    },
+    "move": {
+      "down": "pull straight down",
+      "up": "go up",
+      "across": "slide across",
+      "across_back": "slide back",
+      "slant_down_left": "slant down to the left",
+      "slant_down_right": "slant down to the right",
+      "slant_up_right": "slant up to the right",
+      "around_left": "curve back around",
+      "around_right": "curve forward and around",
+      "hook_left": "curve under to the left",
+      "flick": "flick up at the end",
+      "dot": "make a dot"
     }
   },
   "voiceStatus": {

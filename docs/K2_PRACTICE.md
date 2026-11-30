@@ -1,13 +1,16 @@
 # K-2 practice: Watch, Together, Your turn
 
-**Status: steps 1 and 3 built; the rest is specification.** Step 1 of §9 (the
-shared `invite_practice` invitation, the per-child setting, and phonics) and the
-first part of step 3 (practical math's counters, ten-frame and number bonds) are
-built. Number Time, Sound Time and Map Practice are also available as direct,
-temporary activities in the public demo; their limits are described in §5.3. Step 3 was built before step 2,
-handwriting, because handwriting waits on decision 40(c), the handwriting
-style, which is still open. The rest of the first wave is not built. Map
-reading, from the second wave, shipped in
+**Status: steps 1, 2 and 3 built; the rest is specification.** Step 1 of §9 (the
+shared `invite_practice` invitation, the per-child setting, and phonics), step 2
+(handwriting, Letter Time, in all three styles a family can pick: pre-cursive,
+ball-and-stick and continuous stroke) and the first part of step 3 (practical
+math's counters, ten-frame and number bonds) are built. Number Time, Sound Time
+and Map Practice are also available as direct, temporary activities in the
+public demo; their limits are described in §5.3. Letter Time is not in the demo
+yet (decision 40(g): each area joins it as its own reviewed change). Step 3 was
+built before step 2, because handwriting waited on decision 40(c), the
+handwriting style, ruled on 2026-11-29. The rest of the first wave is not
+built. Map reading, from the second wave, shipped in
 #830 (`docs/MAP_PRACTICE.md`) and set the pattern this spec follows. The
 decisions this spec cannot make for itself are `docs/DECISIONS.md` entry 40;
 (a) and (b) were ruled by the owner on 2026-11-16 and (c) on 2026-11-29 (the family picks the handwriting style, default pre-cursive); (d) to (f) and (h) are open.
@@ -226,6 +229,80 @@ and Bede should not teach a different form from the one at home.
 
 **Records:** a ledger row that the round was done (unaided), and nothing else. No
 mastery estimate, no quality score.
+
+**Built (step 2), with all three styles.** The round is called **Letter Time**
+("Hora de las Letras" in Spanish); Bede's card and the screen share the name.
+It opens from `invite_practice` with `area` `handwriting`, under the same gate
+as the other areas (`_practice_allowed`: K-2, Language Arts only and only when
+it is in today's plan, the per-child setting on "today's subjects", not in the
+demo, enough time left, once a session). The `<practice>` note tells Bede that
+nothing the child writes is checked, scored or seen, and never to say anything
+about how the writing looks.
+
+- **The style.** `SessionConfig.handwriting_script`, one of `pre_cursive` (the
+  default), `ball_and_stick` and `continuous_stroke`. An unknown value is
+  cleaned to the default, never rejected. The parent picks it per child in
+  Parent Setup (shown for K-2 only). The routes read the SAVED value, never a
+  tablet's copy, and the style is signed into the lesson id. It never reaches
+  a prompt.
+- **The stroke data.** `services/k2_practice/handwriting_strokes.json`: every
+  lowercase letter, capital and numeral in each style, drawn for this
+  repository from plain lines, ellipse arcs and a few hand-placed curves, and
+  written by `homeschool-api/scripts/author_handwriting_strokes.py` (a test
+  fails if the JSON is not exactly what the script writes). A stroke is a start
+  point and an ordered list of moves; each move names what the pen does
+  (down, up, across, slide back, the three slants, curve back around, curve
+  forward and around, curve under, the pre-cursive flick, a dot) and carries
+  its own piece of path. A test reads each move's geometry and fails when it
+  disagrees with its word. Nothing is copied from a commercial program.
+  Pre-cursive has oval bowls, a slight forward lean and an exit flick on
+  a, d, h, i, k, l, m, n, t and u, and writes branching letters (b, h, m, n,
+  p, r, u) and a, d, g, q without lifting the pencil. Ball-and-stick lifts the
+  pencil between the ball and the stick. Continuous stroke has the round shapes
+  written without lifting the pencil where a letter allows (down, back up, and
+  around). Capitals and numerals follow the same rules per style.
+- **The levels.** Kindergarten writes one letter or numeral at a time, from one
+  family of letters made the same way (curves like c, straight pulls down,
+  branches, slants, three families of capitals, numerals). Grade 1 writes three
+  letters side by side with one fixed small gap between them. Grade 2 writes an
+  authored short word or two-word phrase, with one fixed letter gap and a wider
+  word gap; the Watch word is always three letters, so its description stays
+  short.
+- **Watch, Together, Your turn.** Watch: an animated pen draws each stroke on
+  the handwriting lines (each SVG path revealed along its own length, frame by
+  frame, with a small pen dot at its tip; with `prefers-reduced-motion` the
+  letter is shown whole) while Bede says how each stroke goes, built from
+  fixed per-locale phrases for where the stroke starts and each move ("Start
+  at the top line, pull straight down, then flick up at the end. Lift your
+  pencil. Start at the middle line, slide across."). Together: the child traces
+  a faint copy, with a numbered dot where each stroke starts and an arrow for
+  its direction. Your turn: the copy hides; the child writes alone, then taps
+  **I wrote it** to show the model over their own letters and compare.
+- **Taps alone.** Every step can be finished without fine motor control: **I
+  traced it**, **I wrote it**, **Show me again** (plays the pen again and says
+  the strokes again), **Write it again** and **Clear**. Targets are the
+  practice sizes (56 and 64 px at default text), and the writing space is sized
+  in rem with `min(100%, …rem)` and an aspect ratio, never a viewport
+  breakpoint, so it grows with the text-size control and never scrolls
+  sideways.
+- **Ink.** The child writes on a canvas in the screen's memory, through
+  `HandwritingCanvas`'s `canvasPoint`, so ink lands exactly under a finger or a
+  stylus. It is never sent, stored or kept after the round closes.
+- **Checking:** none, as above. No stroke check of any kind is built, and
+  nothing in the area calls a model.
+- **Records.** The only request after the lesson is `POST
+  /k2-practice/{student}/handwriting/lessons/{id}/done` with `{"written": 3}`
+  (any other field is refused). It writes one work-ledger row
+  (`subject_area` `handwriting`, `letter_formation`, "Letter formation",
+  unaided, `source` `practice_round`), once: one recorded round per sign-in, the
+  same rule as the other areas, so a retry or a second round writes nothing.
+  `letter_formation` is a ledger label like map practice's, not a skill id: no
+  skill map gains an entry and no mastery estimate is kept. Progress tells the
+  parent so.
+
+Not built: Letter Time in the public demo (it joins as its own reviewed
+change, decision 40(g)), lowercase letters joined in cursive, and a printed
+tracing sheet.
 
 ### 5.3 Practical math
 
@@ -480,8 +557,9 @@ already keeps for the tab only.
 ## 7. Animation and voice
 
 **Animation:** there is no animation library in the app, and none is added. Every
-animation is SVG moved with CSS transitions or the Web Animations API, driven by
-the same data the builder returns, so the demonstration and the answer can never
+animation is SVG moved with CSS transitions, the Web Animations API, or (Letter
+Time's pen) `requestAnimationFrame` revealing each stroke along its own length,
+driven by the same data the builder returns, so the demonstration and the answer can never
 disagree. With `prefers-reduced-motion`, each step appears in place with no
 movement.
 
@@ -600,8 +678,8 @@ Each step is its own PR, with tests that fail when the behavior is broken, and
 the docs updated in the same PR.
 
 1. **The shared invitation and phonics.** `invite_practice` with its server-side limits and the parent setting (§4), and the phonics area (§5.1) in `RoutineShell`. *Built.* Its 200% layout is pinned in this step by a class contract (rem sizes, no fixed widths); the real 200% browser check is step 6.
-2. **Handwriting** (§5.2): stroke data for the chosen style, the animated pen, and tracing guides on the canvas.
-3. **Practical math** (§5.3): counters, ten-frame and number bonds first, then clock, coins, number line and ruler. *Counters, ten-frame and number bonds built*, before step 2, which waits on decision 40(c); clock, coins, number line and ruler are next.
+2. **Handwriting** (§5.2): stroke data for the chosen style, the animated pen, and tracing guides on the canvas. *Built*, with all three styles (pre-cursive, ball-and-stick, continuous stroke).
+3. **Practical math** (§5.3): counters, ten-frame and number bonds first, then clock, coins, number line and ruler. *Counters, ten-frame and number bonds built*, before step 2, which waited on decision 40(c); clock, coins, number line and ruler are next.
 4. **Spelling** (§5.4): the K-2 patterns, letter tiles, and delivery of approved word lists and Practice Coach misses as rounds.
 5. **Copying a sentence** (§5.5): the sentence from the narration, tracing and copying on the canvas.
 6. **The parent "5-minute practice" button**, and browser-journey checks for touch dragging and 200% text on every area.
@@ -632,7 +710,7 @@ with a recommendation for each:
 
 - **(a)** the default of the per-child setting in §4 (ruled 2026-11-16: Bede may also choose from today's subjects, with the limits in §4);
 - **(b)** the weight of practice evidence in the phonics and math estimates (ruled 2026-11-16: 0.5, 0.25, and nothing for an answer shown; applied to phonics in step 1, §5.1, and to math in step 3, §5.3);
-- **(c)** the handwriting style (decided 2026-11-29: the family picks per child, default pre-cursive; see decision 40);
+- **(c)** the handwriting style (decided 2026-11-29: the family picks per child, default pre-cursive; see decision 40; built in step 2 with all three styles);
 - **(d)** how parents approve word lists;
 - **(e)** whether K-2 spelling gets a measured skill;
 - **(f)** whether poems in memory work record anything;

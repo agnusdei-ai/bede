@@ -4,6 +4,7 @@ import type { TimeOfDay } from '../store/sessionStore'
 import type { MathLesson } from './k2MathTypes'
 import type { MapCell, MapLesson, MapAnswerResult } from './mapPracticeTypes'
 import type { PhonicsLesson, PhonicsAnswerResult } from './k2PhonicsTypes'
+import type { HandwritingDoneResult, HandwritingLesson } from './k2HandwritingTypes'
 import type { JsonCreationOptions, JsonRequestOptions } from './webauthn'
 export type {
   CounterColor, CountersPiece, MathLesson, MathPiece, MathTask, NumberBondPiece, TenFramePiece,
@@ -2612,6 +2613,21 @@ export const answerPhonicsTask = (
   token, `/${encodeURIComponent(studentName)}/phonics/lessons/${encodeURIComponent(lessonId)}/answers`,
   { method: 'POST', body: JSON.stringify({ phase, index, ...answer }) },
 )
+
+/** A Letter Time lesson (docs/K2_PRACTICE.md §5.2). The level and the letter
+ * shapes come from the child's saved grade and handwriting style. */
+export const fetchHandwritingLesson = (token: string, studentName: string, audio = true) =>
+  phonicsFetch<HandwritingLesson>(
+    token, `/${encodeURIComponent(studentName)}/handwriting/lesson${audio ? '' : '?audio=false'}`,
+  )
+
+/** That a Letter Time round was finished. Only the count of "Your turn"
+ * items is sent: the child's writing never leaves the device. */
+export const finishHandwritingRound = (token: string, studentName: string, lessonId: string, written: number) =>
+  phonicsFetch<HandwritingDoneResult>(
+    token, `/${encodeURIComponent(studentName)}/handwriting/lessons/${encodeURIComponent(lessonId)}/done`,
+    { method: 'POST', body: JSON.stringify({ written }) },
+  )
 
 /** `audio: false` tells the server this device cannot speak the round. No
  * math question works only by ear, so the lesson is the same either way. */

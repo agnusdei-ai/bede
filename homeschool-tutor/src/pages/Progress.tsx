@@ -998,6 +998,13 @@ export default function Progress() {
                 {t('progress.numberTimeRecordNote')}
               </p>
             )}
+            {/* Letter Time (K-2 handwriting) keeps the same one-round rule, and
+                records only that a round was done: nothing about the writing. */}
+            {activeStudentHasPractice && (
+              <p className="text-xs text-gray-500 px-1" data-testid="letter-time-record-note">
+                {t('progress.letterTimeRecordNote')}
+              </p>
+            )}
             {podStudents.length > 1 && <PodWorkRoster roster={podRoster} loading={loading} />}
             <AiUsageCard usage={usage} loading={loading} />
             <AssessmentHistory assessments={assessments} />

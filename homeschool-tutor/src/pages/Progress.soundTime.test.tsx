@@ -96,3 +96,19 @@ describe('Progress and Number Time', () => {
     expect(screen.queryByTestId('number-time-record-note')).toBeNull()
   })
 })
+
+describe('Progress and Letter Time', () => {
+  it('says Letter Time keeps one round per sign-in and records only that it was done', async () => {
+    await show([student('Ada', 'K', 'K-2')])
+    expect(screen.getByTestId('letter-time-record-note').textContent).toBe(en.progress.letterTimeRecordNote)
+    expect(en.progress.letterTimeRecordNote).toMatch(/the first round your child finishes/)
+    expect(en.progress.letterTimeRecordNote).toMatch(/never sees or scores your child’s writing/)
+    expect(es.progress.letterTimeRecordNote).toMatch(/nunca ve ni califica/)
+    cleanup()
+    await show([student('Ada', '1', 'K-2', 'off')])
+    expect(screen.queryByTestId('letter-time-record-note')).toBeNull()
+    cleanup()
+    await show([student('Cal', '4', '3-5')])
+    expect(screen.queryByTestId('letter-time-record-note')).toBeNull()
+  })
+})

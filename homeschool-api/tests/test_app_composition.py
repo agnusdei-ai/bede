@@ -148,6 +148,9 @@ GUARDS = {
     # Any real (non-demo) learner session may load a lesson; recording an
     # answer writes family data, so it needs the family-data write guard.
     ('GET', '/k2-practice/{student_name}/math/lesson'): 'require_real_user',
+    # Letter Time (handwriting): the same split. Finishing a round writes one
+    # ledger row, so it needs the family-data write guard.
+    ('GET', '/k2-practice/{student_name}/handwriting/lesson'): 'require_real_user',
     # The public demo's Essay Studio: demo identity only, memory only (owner
     # direction 2026-11-29). Never a family token, never a family's data.
     # English Drama recitation: the passage list is the parent's; a child
@@ -187,6 +190,7 @@ GUARDS = {
     ('POST', '/essay-studio/{student_name}/drafts/{draft_id}/proposal'): 'require_parent',
     ('POST', '/essay-studio/{student_name}/proposals/{proposal_id}/decision'): 'require_parent',
     ('POST', '/k2-practice/{student_name}/math/lessons/{lesson_id}/answers'): 'require_family_data_write',
+    ('POST', '/k2-practice/{student_name}/handwriting/lessons/{lesson_id}/done'): 'require_family_data_write',
     # Public-demo Number Time uses the demo identity and remains temporary.
     ('GET', '/k2-practice/demo/math/lesson'): 'require_demo_practice_preview',
     ('POST', '/k2-practice/demo/math/lessons/{lesson_id}/answers'): 'require_demo_practice_preview',

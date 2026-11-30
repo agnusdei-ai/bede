@@ -12,7 +12,8 @@ import { useTextToSpeech, voiceSpeaks } from '../hooks/useTextToSpeech'
 import MapPractice from './MapPractice'
 import K2PhonicsPractice from './K2PhonicsPractice'
 import K2MathPractice from './K2MathPractice'
-import { mapTransport, phonicsTransport } from '../services/practiceTransports'
+import K2HandwritingPractice from './K2HandwritingPractice'
+import { handwritingTransport, mapTransport, phonicsTransport } from '../services/practiceTransports'
 import { useChatTheme } from '../hooks/useChatTheme'
 import { useVoiceModePreference } from '../hooks/useVoiceModePreference'
 import { isDuplicateUtterance } from '../utils/dedupe'
@@ -112,6 +113,9 @@ export default function SocraticChat({
   const [showRecitation, setShowRecitation] = useState(false)
   // K-2 practical math, opened by the same card with area "math".
   const [showMath, setShowMath] = useState(false)
+  // K-2 handwriting (Letter Time), opened by the same card with area
+  // "handwriting". What the child writes stays in that screen, on the device.
+  const [showHandwriting, setShowHandwriting] = useState(false)
   // Essay Studio (grades 6-12), opened from its card by the student, never
   // when the card streams in. Holds the draft being written.
   // The open essay lives in the store so the header's Essay Studio button
@@ -124,7 +128,7 @@ export default function SocraticChat({
   // A K-2 round or Essay Studio is open: the chat waits (no auto-continue,
   // no mic prewarm or auto-start, no idle [CONTINUE]) and Bede's voice stays
   // quiet.
-  const practiceOpen = showPhonics || showMath || showRecitation || essayDraftId !== null
+  const practiceOpen = showPhonics || showMath || showHandwriting || showRecitation || essayDraftId !== null
   // Read at fire time by the idle [CONTINUE] timer, whose callback was armed
   // when the turn ended and so holds that moment's sendContinue: Essay Studio
   // is opened by a press AFTER the turn ends, so the closure alone would
@@ -610,6 +614,10 @@ export default function SocraticChat({
             openedPracticeRound = true
             setShowMath(true)
           }
+          if (chunk.tool === 'invite_practice' && chunk.area === 'handwriting') {
+            openedPracticeRound = true
+            setShowHandwriting(true)
+          }
           // The Essay Studio card is how the student opens the studio, so it
           // is always shown, even when the turn already said the same words.
           if (chunk.tool !== 'invite_essay_studio' && isDuplicateUtterance(chunk.content, turnText)) {
@@ -1070,6 +1078,7 @@ export default function SocraticChat({
           <MessageBubble
             key={msg.id} msg={msg} studentName={displayNameOf(sessionConfig) || t('chat.youFallback')} bubbleClass={bubble.className}
             onOpenMap={() => setShowMapPractice(true)} onOpenPhonics={() => setShowPhonics(true)} onOpenMath={() => setShowMath(true)}
+            onOpenHandwriting={() => setShowHandwriting(true)}
             essayCard={token && sessionConfig?.student_name ? {
               token, studentName: sessionConfig.student_name, subject: currentSubject,
               timeRemainingSeconds: remainingSecs, disabled: breakActive || isStreaming,
@@ -1349,6 +1358,19 @@ export default function SocraticChat({
         />
       )}
 
+      {/* K-2 handwriting overlay (Letter Time): the pen shows each letter in
+          the family's chosen style, the child traces and writes. Nothing the
+          child writes is checked or sent; only "the round was finished" is.
+          Spoken in Bede's own voice, like the chat. */}
+      {showHandwriting && token && sessionConfig?.student_name && (
+        <K2HandwritingPractice
+          transport={handwritingTransport(token, sessionConfig.student_name)}
+          onClose={() => { stopSpeech(); setShowHandwriting(false) }}
+          onSpeak={roundsSpeak ? speakInBedesVoice : undefined}
+          canSpeak={roundCanSpeak}
+        />
+      )}
+
       {/* Essay Studio (grades 6-12). The draft saves itself; closing (or a
           break starting) saves whatever is left before the sheet goes. */}
       {essayDraftId && token && sessionConfig?.student_name && (
@@ -1401,6 +1423,8 @@ interface MsgProps {
   onOpenPhonics?: () => void
   /** Reopens math practice from its card. */
   onOpenMath?: () => void
+  /** Reopens handwriting practice (Letter Time) from its card. */
+  onOpenHandwriting?: () => void
   /** What the Essay Studio card's buttons need. */
   essayCard?: {
     token: string
@@ -1416,8 +1440,10 @@ interface MsgProps {
 /** The math card's prefix (services/k2_practice's CARD_PREFIX["math"]), the
  * same in every locale, so a stored card reopens the right round. */
 const MATH_CARD_PREFIX = '\u{1F522} '
+/** Letter Time's card prefix (CARD_PREFIX["handwriting"], a pencil), likewise. */
+const HANDWRITING_CARD_PREFIX = '\u270F\uFE0F '
 
-function MessageBubble({ msg, studentName, bubbleClass, onOpenMap, onOpenPhonics, onOpenMath, essayCard }: MsgProps) {
+function MessageBubble({ msg, studentName, bubbleClass, onOpenMap, onOpenPhonics, onOpenMath, onOpenHandwriting, essayCard }: MsgProps) {
   const { t } = useTranslation()
   if (msg.role === 'system') {
     return (
@@ -1459,7 +1485,16 @@ function MessageBubble({ msg, studentName, bubbleClass, onOpenMap, onOpenPhonics
             {t('k2Math.open')}
           </button>
         )}
-        {msg.tool === 'invite_practice' && !msg.content.startsWith(MATH_CARD_PREFIX) && onOpenPhonics && (
+        {msg.tool === 'invite_practice' && msg.content.startsWith(HANDWRITING_CARD_PREFIX) && onOpenHandwriting && (
+          <button
+            type="button" onClick={onOpenHandwriting}
+            className="mt-2 block min-h-14 rounded-lg bg-navy-700 px-4 py-2 text-sm font-medium text-white hover:bg-navy-600"
+          >
+            {t('k2Handwriting.open')}
+          </button>
+        )}
+        {msg.tool === 'invite_practice' && !msg.content.startsWith(MATH_CARD_PREFIX)
+          && !msg.content.startsWith(HANDWRITING_CARD_PREFIX) && onOpenPhonics && (
           <button
             type="button" onClick={onOpenPhonics}
             className="mt-2 block min-h-14 rounded-lg bg-navy-700 px-4 py-2 text-sm font-medium text-white hover:bg-navy-600"

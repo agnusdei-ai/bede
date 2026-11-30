@@ -406,18 +406,16 @@ choice above (the GitHub Pages stub only needs to pick *a* working URL to
 forward old links to, and `.ai` is it) — this is independent of whether
 `.io` also stays live, so it needs no further change either.
 
-## Cold starts (free plan)
+## Cold starts
 
-Render's free web-service plan spins `bede-demo-api` down after 15 minutes
-with no inbound traffic; the next visitor eats a ~1-minute cold boot before
-Bede responds. `.github/workflows/keep-demo-warm.yml` pings `/health` every
-10 minutes during a 12:00-23:50 UTC window to keep the service warm for
-most demo traffic without it — deliberately not 24/7, since Render's free
-plan grants a shared **750 instance-hours/month across the whole
-workspace**, and keeping one service warm around the clock burns nearly all
-744 of a 31-day month's hours by itself, leaving nothing for any other free
-service in the workspace before it gets suspended for the rest of the
-month. `bede-demo-db` is no longer part of that shared pool — it runs on a
+`bede-demo-api` runs on Render's paid `pro` plan (`render.yaml`), which does
+not spin a service down when it is idle, so there is no cold start to keep
+warm. On the free plan it used to sleep after 15 minutes without traffic,
+and `.github/workflows/keep-demo-warm.yml` pinged `/health` every 10 minutes
+in a daytime window to hide that. That workflow was removed on 2026-11-30:
+the plan made it pointless, and `demo-watchdog.yml` already checks the demo
+every 30 minutes with a real browser, which a `curl /health` never could
+(see `docs/DIAGNOSTICS.md`). `bede-demo-db` is no longer part of that shared pool — it runs on a
 paid plan (Pro-4gb as of 2026-08-04; see `render.yaml`'s own comment on
 `databases[0].plan` for why the file and the dashboard must agree), which
 also means it doesn't expire and need periodic recreation the way Render's

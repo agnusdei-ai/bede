@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router'
 import { useTranslation, Trans } from 'react-i18next'
 import { Plus, Trash2, Mic, CheckCircle, ChevronDown, ChevronUp, Database, Shield, Users, Loader2, DollarSign, KeyRound, AlertTriangle, BookMarked, X } from 'lucide-react'
 import { useSessionStore } from '../store/sessionStore'
-import type { Subject, GradeStage, SessionConfig, TermSchedule, CoreArea, CompanionMode, LessonResume, PracticeOffers, HandwritingScript } from '../types'
+import type { Subject, GradeStage, SessionConfig, TermSchedule, CoreArea, CompanionMode, LessonResume, PracticeOffers, HandwritingScript, OratorPassage } from '../types'
 import { DEFAULT_HANDWRITING_SCRIPT, DEFAULT_PRACTICE_OFFERS, HANDWRITING_SCRIPTS, PRACTICE_OFFERS } from '../types'
 import { SUBJECTS, SUBJECT_MAP, CORE_AREAS, BIBLE_TRANSLATIONS, CURRICULUM_RESOURCE_SUGGESTIONS, CHARACTER_VIRTUE_SUGGESTIONS, LEARNING_SUPPORT_SUGGESTIONS } from '../types'
 import { capForStudyMinutes, studyMinutesWithinCap, cleanSprintMinutes, SPRINT_MINUTES_OPTIONS, type SprintMinutes } from '../utils/gradeTimer'
@@ -15,6 +15,7 @@ import UpperCourseControls, { UPPER_GRADES } from '../components/UpperCourseCont
 import { getGrade8Release, getUpperRelease } from '../services/api'
 import ChildPinSettings from '../components/ChildPinSettings'
 import RecitationPassagePicker from '../components/RecitationPassagePicker'
+import OratorPassagesEditor from '../components/OratorPassagesEditor'
 import ParentSecuritySettings from '../components/ParentSecuritySettings'
 import DeviceSettings from '../components/DeviceSettings'
 import LicenseSettings from '../components/LicenseSettings'
@@ -193,6 +194,8 @@ interface StudentForm {
   essay_rhetoric_from_grade: number
   // Art & Music's Shakespeare passage; '' means the grade's default.
   recitation_passage: string
+  // Orator's Studio (grades 3-12): passages pasted for this student.
+  orator_passages: OratorPassage[]
   essay_ready_to_write: boolean
   // K-2 only: which practice rounds Bede may offer (decision 40(a)).
   practice_offers: PracticeOffers
@@ -249,6 +252,7 @@ const blankStudent = (): StudentForm => ({
   sprint_minutes: null,
   essay_rhetoric_from_grade: DEFAULT_ESSAY_RHETORIC_FROM_GRADE,
   recitation_passage: '',
+  orator_passages: [],
   essay_ready_to_write: false,
   practice_offers: DEFAULT_PRACTICE_OFFERS,
   handwriting_script: DEFAULT_HANDWRITING_SCRIPT,
@@ -290,6 +294,7 @@ const formFromConfig = (c: SessionConfig): StudentForm => {
     sex: c.sex ?? '',
     selected_subjects: withMandatory(c.subjects),
     recitation_passage: c.recitation_passage ?? '',
+    orator_passages: c.orator_passages ?? [],
     lesson_focus: c.lesson_focus ?? '',
     faith_emphasis: c.faith_emphasis ?? '',
     current_unit: c.current_unit ?? '',
@@ -454,6 +459,9 @@ export default function ParentSetup() {
       sex: s.sex || undefined,
       subjects: withMandatory(s.selected_subjects),
       recitation_passage: s.recitation_passage || null,
+      // The server cleans these (and drops an empty one); a passage with no
+      // words is left out here too, so a half-added row is not sent.
+      orator_passages: s.orator_passages.filter((p) => p.text.trim()),
       lesson_focus: s.lesson_focus.trim() || undefined,
       faith_emphasis: s.faith_emphasis.trim() || undefined,
       current_unit: s.current_unit.trim() || undefined,
@@ -1144,6 +1152,13 @@ function StudentCard({
             <RecitationPassagePicker
               token={token} grade={student.grade} value={student.recitation_passage}
               onChange={(id) => onUpdate({ recitation_passage: id })}
+            />
+          )}
+          {/* Orator's Studio opens in grade 3. */}
+          {!['', 'K', '1', '2'].includes(student.grade.trim()) && (
+            <OratorPassagesEditor
+              value={student.orator_passages}
+              onChange={(next) => onUpdate({ orator_passages: next })}
             />
           )}
         </div>

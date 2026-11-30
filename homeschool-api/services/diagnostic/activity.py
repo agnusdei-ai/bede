@@ -58,7 +58,10 @@ ASSISTANCE_LEVELS = ("unaided", "with_a_hint", "with_help")
 # counted separately on the parent's mastery summary from Bede's own check-ins.
 # "recitation": an Art & Music Shakespeare recitation from memory (routers/recitation.py),
 # which also carries words_recalled/words_total, the one count it records.
-ACTIVITY_SOURCES = ("marked_quiz", "practice_round", "recitation")
+# "recitation_rehearsal": a passage rehearsed aloud in Orator's Studio
+# (routers/orators_studio.py). It carries no count, no score and no time:
+# only that the rehearsal was finished.
+ACTIVITY_SOURCES = ("marked_quiz", "practice_round", "recitation", "recitation_rehearsal")
 
 # Maps the outcome vocabulary every diagnostic in this package already uses
 # onto that factual scale. `incorrect` is deliberately absent: a task that
@@ -90,6 +93,7 @@ async def record_activity(
     source: Optional[str] = None,
     words_recalled: Optional[int] = None,
     words_total: Optional[int] = None,
+    title: Optional[str] = None,
 ) -> bool:
     """
     Append one completed-activity row. Returns True if a row was written.
@@ -138,6 +142,10 @@ async def record_activity(
                     # A count of words said back, never a percentage or a mark.
                     **({"words_recalled": int(words_recalled), "words_total": int(words_total)}
                        if words_recalled is not None and words_total else {}),
+                    # The title of a passage rehearsed (Orator's Studio), kept as
+                    # its own field so the parent's list never has to parse it
+                    # back out of the label.
+                    **({"title": str(title)} if title else {}),
                 },
                 student_aad("skill_activity_log", "detail_enc", student_name,
                             subject_area, skill_id),

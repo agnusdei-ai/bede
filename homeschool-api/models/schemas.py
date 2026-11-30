@@ -456,6 +456,22 @@ class UpperCurriculumSelection(BaseModel):
     lesson_id: Optional[str] = Field(default=None, min_length=1, max_length=120)
 
 
+class OratorPassage(BaseModel):
+    """A passage a parent pastes for Orator's Studio (services/orators_studio.py).
+    Shown to the child only; it never reaches a prompt. `kind` says whether a
+    rehearsal of it is checked word by word and recorded ("recitation") or
+    neither ("prayer_or_scripture": Bede never measures a child's faith)."""
+    model_config = {"extra": "ignore"}
+    title: str = ""
+    text: str = ""
+    kind: Literal["recitation", "prayer_or_scripture"] = "recitation"
+
+    @field_validator("kind", mode="before")
+    @classmethod
+    def _clean_kind(cls, value):
+        return value if value in ("recitation", "prayer_or_scripture") else "recitation"
+
+
 class SessionConfig(BaseModel):
     student_name: str = Field(..., min_length=1, max_length=50)
     # What an adult wants the learner called: a corrected spelling or a
@@ -704,6 +720,12 @@ class SessionConfig(BaseModel):
     # id, or one not offered for this grade, becomes None, and None means the
     # catalog's default for the grade.
     recitation_passage: Optional[str] = None
+    #: Orator's Studio: passages the parent pastes for this student to rehearse
+    #: aloud (services/orators_studio.py). Cleaned, never rejected: markup and
+    #: control characters are dropped, an entry with no text is dropped, an
+    #: untitled one is named by its first words, and the list is capped at
+    #: six. Shown to the child only; never part of a prompt.
+    orator_passages: List[OratorPassage] = Field(default_factory=list)
 
     #: Essay Studio's readiness gate for grades 3-5 (docs/ESSAY_STUDIO.md,
     #: "Grades 3-5"): the parent confirms the student tells a piece back
@@ -720,6 +742,33 @@ class SessionConfig(BaseModel):
     #: routers/transcripts.RETENTION_DAYS (90) days. Turning it off stops new
     #: saves; it does not delete what was already saved.
     save_lesson_conversations: bool = False
+
+    @field_validator("orator_passages", mode="before")
+    @classmethod
+    def _clean_orator_passages(cls, value):
+        """Clean, never reject (see the field's comment)."""
+        from services import orators_studio as studio
+
+        if not isinstance(value, list):
+            return []
+        out, seen = [], set()
+        for entry in value:
+            if isinstance(entry, OratorPassage):
+                entry = entry.model_dump()
+            if not isinstance(entry, dict):
+                continue
+            text = studio.clean_text(entry.get("text"))
+            if not text:
+                continue
+            title = studio.clean_title(entry.get("title")) or " ".join(text.split()[:6])[:studio.MAX_PARENT_TITLE]
+            ident = studio.parent_passage_id(title, text)
+            if ident in seen:
+                continue
+            seen.add(ident)
+            out.append({"title": title, "text": text, "kind": entry.get("kind")})
+            if len(out) >= studio.MAX_PARENT_PASSAGES:
+                break
+        return out
 
     @field_validator("essay_rhetoric_from_grade", mode="before")
     @classmethod

@@ -192,6 +192,20 @@ We can find a clearer path together without rushing.
   button with the pencil. If it isn't open for you yet, it tells you why.
 - If you're in grade 6 or above, I might invite you to **Essay Studio** 📝 in
   Language Arts or Living Books.
+- If you're in grade 3 or above, you can open **Orator's Studio** 🎭 from the
+  button with the theatre masks at the top of your lesson (in Art & Music and
+  Language Arts there's an **Orator's Studio** button just above our chat too),
+  and I might invite you there in those lessons. It's where you practice saying a
+  poem, a speech, a prayer or a scene out loud, by heart. In a scene, you pick
+  your part and I read all the others. You choose how much of the words to see:
+  all of them, just the first letters, blanks, or none at all, and you can press
+  **Show a line** whenever you need a peek. Press **Say it aloud** and speak, or
+  type it if you'd rather. If you want, press **Check my words** and I'll mark
+  any word you left out, said differently, or added, so you know where to look
+  again. My ears aren't perfect, so sometimes I mark a word you said just right!
+  There's a little clock that counts up while you practice. It's only there if
+  you're curious: take all the time you like. A prayer is just for praying, so
+  you see all its words and I can say it with you. Nobody keeps what you said.
 - In Art & Music, we learn a piece of Shakespeare by heart, a little at a
   time. When you're ready, press **Practice reciting**. First you read it and
   hear it. Then you say it with only the first letter of every other word to

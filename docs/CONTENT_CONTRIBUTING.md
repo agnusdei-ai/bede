@@ -445,6 +445,20 @@ aloud without the play around it, and say why in the module docstring, as it
 does for "To be, or not to be" and "Once more unto the breach" (whose "Hold hard
 the breath" is an instruction to the speaker's own body).
 
+### 7d. Shakespeare scenes — `services/shakespeare_scenes.py`
+
+Short scenes with several speakers for Orator's Studio, where a child takes one
+part and Bede reads the others. Same sourcing as 7c: the Moby edition (MIT) is
+the stored text, with its speakers and line numbers, compared word for word with
+Project Gutenberg #100. A word difference goes in that turn's `variants`; a
+difference in who speaks a line is kept as Moby prints it and written in `note`.
+Every scene must give at least two parts something to say, and stops where the
+next line would ask a child to say something unfit to say aloud on its own (the
+casting scene stops before Pyramus is described as a lover "that kills
+himself"). The other passages Orator's Studio offers come from 7c, the poetry
+and prayer catalogs, and `latin_catalog.py`'s Great Commandment; nothing is
+written for the studio itself.
+
 ### 8. Subject/stage guidance — `services/ai_service.py`
 
 Not a data file — plain Python dicts that are part of the system prompt:

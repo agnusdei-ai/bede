@@ -73,6 +73,21 @@ describe("Bede's voice is the only voice", () => {
     expect(chat).toMatch(/const roundCanSpeak = !ttsEnabled \? false : voiceCanSpeak/)
   })
 
+  it("Orator's Studio speaks only the passage's own lines, never the child's words", () => {
+    // Bede reads the other parts of a scene (and a turn on request) in Bede's
+    // voice. Every call goes through one function, and what it speaks is a
+    // turn of the passage the server sent: never `attempt` (what the child
+    // said or typed), and never the comparison.
+    const src = readFileSync(resolve(__dirname, 'components', 'OratorsStudio.tsx'), 'utf8')
+    const calls = [...src.matchAll(/onSpeak(?:Ref\.current)?\??\.?\(([^)]*\)?)\)/g)].map((m) => m[1].trim())
+    expect(calls).toEqual(['turnText(target)'])
+    expect(src).toMatch(/const target = passage\?\.turns\[index\]/)
+    expect(src).toMatch(/export function turnText\(turn: StudioTurn\): string \{\n\s+return turn\.lines\.join\(' '\)\n\}/)
+    expect(src).not.toMatch(/speechSynthesis|\/tutor\/speak/)
+    const chat = readFileSync(resolve(__dirname, 'components/SocraticChat.tsx'), 'utf8')
+    expect(chat).toMatch(/<OratorsStudio[\s\S]*?onSpeak=\{roundsSpeak \? speakInBedesVoice : undefined\}/)
+  })
+
   it('a round only ever speaks its own fixed lines, never what the child chose', () => {
     // Everything a round hands to onSpeak: the line on screen, translated
     // feedback, or a fixed sound the server wrote into the lesson. Never the

@@ -350,6 +350,17 @@ or logged. The "say it together" step records nothing, at most five attempts a
 passage are recorded per sign-in, and an attempt with no words recalled records
 nothing.
 
+Orator's Studio (`routers/orators_studio.py`) writes one row per finished
+rehearsal of a passage, under subject area `orators_studio` with
+`source="recitation_rehearsal"`, holding which passage and that it was
+rehearsed. No count, no score, no time, and no recording: the words a child
+says or types for "Check my words" are compared in memory and never stored or
+logged. Prayers, Scripture, devotional poems and a parent's passage marked as
+a prayer or Scripture write nothing at all. At most five rehearsals a passage
+are recorded per sign-in. The passages a parent pastes for this studio are part
+of the student's saved plan (`StudentConfig`, encrypted with the student's own
+key) and go with it on deletion.
+
 Deliberately *not* a psychometric record. The mastery tables hold an
 inference about the child; this holds an observation of an event. It is
 parent-facing only, is never shown to a child, and is removed in full by

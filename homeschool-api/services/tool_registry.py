@@ -139,6 +139,9 @@ _SPECS: Tuple[ToolSpec, ...] = (
     # Puts an Essay Studio card in the lesson (docs/ESSAY_STUDIO.md). The
     # student opens it; the card frame is the server's.
     ToolSpec("invite_essay_studio"),
+    # Puts an Orator's Studio card in the lesson (services/orators_studio.py).
+    # Wholly server-composed; the model sends no input with the call.
+    ToolSpec("invite_orators_studio"),
     ToolSpec("offer_socratic_hint"),
     # celebrate_discovery/connect_to_faith render a card and may legitimately
     # carry no question, hence questionless. They are NOT reactable: nothing

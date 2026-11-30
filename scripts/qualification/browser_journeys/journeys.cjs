@@ -109,16 +109,40 @@ async function tick(pg, who, box, label) {
     }
   }
 }
+// Saves Setup the way a parent does. Setup sends the whole household with the
+// version of each plan it read (homeschool-api/routers/pod.py), so when
+// another journey's parent saved after this page loaded the save is refused
+// with 409 config_changed_elsewhere and nothing is written. The parent then
+// presses the page's own Reload button, redoes what they changed (`prepare`)
+// and saves again: the recovery the page offers, driven through the real UI.
+// Returns the last POST /pod/configs response (null if none was sent).
+async function saveSetup(p, who, prepare) {
+  for (let attempt = 1; attempt <= 4; attempt++) {
+    await prepare();
+    const save = p.waitForResponse(r => r.url().includes('/api/pod/configs') && r.request().method() === 'POST', { timeout: 30000 }).catch(() => null);
+    await p.getByRole('button', { name: /Open Pod Dashboard|Begin Session with Bede/ }).click();
+    const r = await save;
+    if (!r || r.status() !== 409) return r;
+    const body = await r.json().catch(() => null);
+    const code = body && body.detail && body.detail.error;
+    if (code !== 'config_changed_elsewhere') return r;
+    console.log(`SETUP_CHANGED_ELSEWHERE ${who} attempt=${attempt} students=${JSON.stringify(body.detail.students || [])}`);
+    await p.getByTestId('setup-changed-elsewhere').waitFor({ timeout: 15000 });
+    await p.getByRole('button', { name: 'Reload the latest plan' }).click();
+    await p.getByTestId('setup-changed-elsewhere').waitFor({ state: 'detached', timeout: 30000 });
+  }
+  return null;
+}
 async function openCoach(p, learner, viaPodSave) {
   await p.goto(F.ui + '/setup'); await p.getByText(learner).first().waitFor({ timeout: 30000 });
   let status = 'not-saved';
   if (viaPodSave) {
-    await tick(p, 'coach', p.getByRole('checkbox', { name: /I understand that Bede is an AI assistant/ }), 'hitl');
-    const household = p.getByRole('checkbox', { name: /I am the parent or legal guardian/ });
-    if (await household.count()) await tick(p, 'coach', household, 'household_consent');
-    const save = p.waitForResponse(r => r.url().includes('/api/pod/configs') && r.request().method() === 'POST', { timeout: 30000 }).catch(() => null);
-    await p.getByRole('button', { name: /Open Pod Dashboard|Begin Session with Bede/ }).click();
-    const r = await save; status = r ? r.status() : null; await p.waitForURL(/pod|session/, { timeout: 30000 });
+    const r = await saveSetup(p, 'coach', async () => {
+      await tick(p, 'coach', p.getByRole('checkbox', { name: /I understand that Bede is an AI assistant/ }), 'hitl');
+      const household = p.getByRole('checkbox', { name: /I am the parent or legal guardian/ });
+      if (await household.count()) await tick(p, 'coach', household, 'household_consent');
+    });
+    status = r ? r.status() : null; await p.waitForURL(/pod|session/, { timeout: 30000 });
   }
   await p.goto(F.ui + '/progress?student=' + encodeURIComponent(learner));
   const card = p.getByRole('region', { name: 'Practice from a graded quiz' }); await card.waitFor({ timeout: 30000 });
@@ -741,10 +765,9 @@ async function essayParent(br, who, name, ctxOpts) {
     await step(who, 'essay_parent_open_setup_and_save', async () => {
       await p.goto(F.ui + '/setup'); await p.getByText(name).first().waitFor({ timeout: 30000 });
       // The parent's acknowledgement that Bede supports their role, by its own words.
-      await tick(p, who, p.getByRole('checkbox', { name: /I understand that Bede is an AI assistant/ }), 'hitl');
-      const save = p.waitForResponse(r => r.url().includes('/api/pod/configs') && r.request().method() === 'POST', { timeout: 30000 }).catch(() => null);
-      await p.getByRole('button', { name: /Open Pod Dashboard|Begin Session with Bede/ }).click();
-      const r = await save; if (!r || ![200, 201, 204].includes(r.status())) {
+      const r = await saveSetup(p, who, () =>
+        tick(p, who, p.getByRole('checkbox', { name: /I understand that Bede is an AI assistant/ }), 'hitl'));
+      if (!r || ![200, 201, 204].includes(r.status())) {
         await p.screenshot({ path: path.join(OUT, `fail-${who}-setup.png`), fullPage: true }).catch(() => {});
         throw new Error(`POST /pod/configs -> ${r ? r.status() : 'never sent'}`);
       }
@@ -808,11 +831,13 @@ async function essaySignIn(c, name, pin) {
 async function parentSaveSetup(p, who, before) {
   await p.goto(F.ui + '/setup');
   await p.getByText(F.enrichment.name).first().waitFor({ timeout: 30000 });
-  if (before) await before();
-  await tick(p, who, p.getByRole('checkbox', { name: /I understand that Bede is an AI assistant/ }), 'hitl');
-  const save = p.waitForResponse(r => r.url().includes('/api/pod/configs') && r.request().method() === 'POST', { timeout: 30000 }).catch(() => null);
-  await p.getByRole('button', { name: /Open Pod Dashboard|Begin Session with Bede/ }).click();
-  const r = await save; if (!r || ![200, 201, 204].includes(r.status())) {
+  // After a reload the form shows the saved plan again, so `before` (the
+  // change this parent came to make) runs on every attempt.
+  const r = await saveSetup(p, who, async () => {
+    if (before) await before();
+    await tick(p, who, p.getByRole('checkbox', { name: /I understand that Bede is an AI assistant/ }), 'hitl');
+  });
+  if (!r || ![200, 201, 204].includes(r.status())) {
     await p.screenshot({ path: path.join(OUT, `fail-${who}-setup.png`), fullPage: true }).catch(() => {});
     throw new Error(`POST /pod/configs -> ${r ? r.status() : 'never sent'}`);
   }

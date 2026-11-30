@@ -387,6 +387,17 @@ Bede only asks for a first name. It never needs a surname or full legal name, an
 
 Bede sends a child's name to its AI provider where the lesson or your notes need it. The summary Bede writes for you is addressed by name. The learner profile it builds from past work is not, because it does not need one. Generic session-summary and safeguarding email subjects reduce exposure, but the email bodies still contain learner information. Device notification previews may show body text, including a learner's name.
 
+### If Setup is open in two places
+
+Setup saves every child on the page at once. If another parent, another tab,
+or another device saved a plan after you opened Setup (or your child changed a
+setting during a lesson, such as turning Bede's voice off), Bede does not let
+your save quietly put the older version back. Instead nothing is saved, a
+yellow note names the children whose plans changed, and everything you typed
+stays on the page. Press **Reload the latest plan** to see what is saved now,
+then make your change again and save. Reloading replaces what you changed on
+the page, so copy anything you want to keep before you press it.
+
 ### Give a child their own PIN
 
 By default every child signs in with the one shared child PIN, and the

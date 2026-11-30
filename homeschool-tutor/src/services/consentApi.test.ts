@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   ConsentNoticeChangedError,
   ParentalConsentRequiredError,
+  PodConfigChangedError,
   grantHouseholdConsent,
   savePodConfigs,
   streamTutorChat,
@@ -31,6 +32,31 @@ describe('savePodConfigs consent hash', () => {
   it('surfaces a stale notice as ConsentNoticeChangedError', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(409, { detail: { error: 'notice_changed' } })))
     await expect(savePodConfigs('t', [CONFIG], 'abc')).rejects.toBeInstanceOf(ConsentNoticeChangedError)
+  })
+})
+
+describe('savePodConfigs change check', () => {
+  it('sends config_versions and returns the new ones', async () => {
+    const f = vi.fn().mockResolvedValue(json(200, { config_versions: { Ada: 'v2' } }))
+    vi.stubGlobal('fetch', f)
+    expect(await savePodConfigs('t', [CONFIG], null, { Ada: 'v1' })).toEqual({ Ada: 'v2' })
+    expect(JSON.parse(f.mock.calls[0][1].body)).toEqual({ configs: [CONFIG], config_versions: { Ada: 'v1' } })
+  })
+
+  it('sends an empty map rather than nothing, so a page that read nothing is still checked', async () => {
+    const f = vi.fn().mockResolvedValue(json(200, { config_versions: {} }))
+    vi.stubGlobal('fetch', f)
+    await savePodConfigs('t', [CONFIG], null, {})
+    expect(JSON.parse(f.mock.calls[0][1].body)).toEqual({ configs: [CONFIG], config_versions: {} })
+  })
+
+  it('maps 409 config_changed_elsewhere to PodConfigChangedError naming the students', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(409, {
+      detail: { error: 'config_changed_elsewhere', message: 'x', students: ['Ada', 'Ben'] },
+    })))
+    const err = await savePodConfigs('t', [CONFIG], null, {}).catch((e) => e)
+    expect(err).toBeInstanceOf(PodConfigChangedError)
+    expect(err.students).toEqual(['Ada', 'Ben'])
   })
 })
 

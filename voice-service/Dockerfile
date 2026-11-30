@@ -4,7 +4,9 @@
 # Bede's API reaches it only over HTTP. See README.md.
 FROM python:3.12-slim
 
-RUN useradd --no-create-home --shell /bin/false voice
+# Debian already has a "voice" group (gid 22), so make the user without a
+# group of its own; it needs no audio-device access.
+RUN useradd --no-create-home --shell /bin/false --no-user-group --gid nogroup voice
 
 WORKDIR /app
 # Hash-locked, like the API's CI install (requirements.in is the intent).

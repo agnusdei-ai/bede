@@ -535,20 +535,22 @@ async function boundaryChild(br, bname, i) {
     await inputReady(c); const before = chatPosts;
     const ta = c.locator('textarea').last(); await ta.fill('   \n  '); await ta.press('Enter'); await c.waitForTimeout(2000);
     check(who, 'blank_message_not_sent', chatPosts === before, `posts=${chatPosts - before}`);
-    // Longer than the API accepts (child_message max 2000): never a silent
-    // hang, never blamed on the connection, and the words are not lost.
+    // Longer than the API accepts (child_message max 6000): the child sees the
+    // plain error, nothing is sent to the model, the connection is not blamed,
+    // and the words stay in the box.
     await ta.fill('');
-    const long = 'The river Nile flooded every year and farmers planted after the flood. '.repeat(40).slice(0, 2600);
+    const long = 'The river Nile flooded every year and farmers planted after the flood. '.repeat(120).slice(0, 6500);
     const n = await replies(c); await ta.fill(long); await ta.press('Enter');
-    await c.waitForFunction(n => (document.body.innerText.match(/STUB-TUTOR/g) || []).length > n || /couldn't|could not|too long|failed|try again|check your connection/i.test(document.body.innerText), n, { timeout: 60000 }).catch(() => {});
+    await c.waitForFunction(n => (document.body.innerText.match(/STUB-TUTOR/g) || []).length > n || /exceeded the available size|couldn't|could not|too long|failed|try again|check your connection/i.test(document.body.innerText), n, { timeout: 60000 }).catch(() => {});
     await c.waitForTimeout(1000);
     const body = await c.locator('body').innerText();
     const replied = (body.match(/STUB-TUTOR/g) || []).length > n;
-    const blamesConnection = /connection/i.test(body.split('STUB-TUTOR').pop());
+    const shown = /exceeded the available size for processing/i.test(body);
+    const blamesConnection = /lost the connection|check your connection|connection (failed|error|problem)/i.test(body);
     const kept = (await ta.inputValue()).length > 0 || body.includes(long.slice(0, 200));
     const usable = await c.evaluate(() => { const t = [...document.querySelectorAll('textarea')].pop(); return !!t && !t.disabled; });
-    check(who, 'overlong_message_handled_plainly', usable && (replied || (!blamesConnection && kept)),
-      `replied=${replied} blamesConnection=${blamesConnection} wordsKept=${kept} usable=${usable}`);
+    check(who, 'overlong_message_handled_plainly', usable && shown && kept && !replied && !blamesConnection,
+      `shownPlainError=${shown} replied=${replied} blamesConnection=${blamesConnection} wordsKept=${kept} usable=${usable}`);
     // A child cannot use the parent's pages or API.
     const list = await appFetch(c, '/pod/configs');
     const other = await appFetch(c, `/practice/${encodeURIComponent(sibling)}/sets?status=approved`);

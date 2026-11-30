@@ -298,3 +298,16 @@ def test_preflight_reasons_agree_with_starlette_for_every_combination():
                         assert reasons == []
                     else:
                         assert resp.body.decode() == "Disallowed CORS " + ", ".join(reasons)
+
+
+def test_a_request_without_an_origin_never_reaches_the_cors_response_path(client, monkeypatch):
+    """Server-side and same-origin requests carry no Origin. Starlette's
+    simple_response/send read request_headers["Origin"] (a KeyError without
+    one in the locked Starlette), so such a request must go straight to the
+    app, as Starlette's own __call__ does. This shipped broken once: every
+    test client request and every health check became a 500."""
+    def boom(*a, **k):
+        raise AssertionError("simple_response was called for a request with no Origin")
+    monkeypatch.setattr(mw.LoggingCORSMiddleware, "simple_response", boom)
+    r = client.get("/auth/locales")
+    assert r.status_code == 200

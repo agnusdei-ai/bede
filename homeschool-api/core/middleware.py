@@ -558,14 +558,23 @@ class LoggingCORSMiddleware(CORSMiddleware):
         headers = Headers(scope=scope)
         origin = headers.get("origin")
 
-        if origin is not None and scope["method"] == "OPTIONS" and "access-control-request-method" in headers:
+        # A request with no Origin is not a cross-origin request at all: pass it
+        # straight through, exactly as Starlette's own __call__ does. Starlette's
+        # simple_response/send read request_headers["Origin"] and raise KeyError
+        # without one, which turned every same-origin and server-side request
+        # into a 500.
+        if origin is None:
+            await self.app(scope, receive, send)
+            return
+
+        if scope["method"] == "OPTIONS" and "access-control-request-method" in headers:
             response = self.preflight_response(request_headers=headers)
             if response.status_code != 200:
                 self._log_refused_preflight(scope, headers)
             await response(scope, receive, send)
             return
 
-        if origin is not None and not self.is_allowed_origin(origin=origin):
+        if not self.is_allowed_origin(origin=origin):
             self._log_origin_not_allowed(scope, origin)
 
         await self.simple_response(scope, receive, send, request_headers=headers)

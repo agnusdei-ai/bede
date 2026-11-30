@@ -121,6 +121,33 @@ async def test_demo_session_config_threads_current_unit_through():
     assert config.current_unit == "Reading Farmer Boy together"
 
 
+async def test_demo_session_config_reads_every_setting_in_one_database_session(monkeypatch):
+    """A demo turn used to open four sessions for these four settings, one
+    per getter. They now share one, and still all arrive."""
+    import core.database as database
+
+    code = await demo_code_session.generate_code(
+        student_name="Ellie", grade="4", current_unit="Our own Egypt unit", faith_tradition="Catholic",
+    )
+    await demo_code_session.set_parent_config(code, {"lesson_focus": "Pyramids"})
+
+    real = database.AsyncSessionLocal
+    opened = []
+
+    def counting():
+        opened.append(1)
+        return real()
+
+    monkeypatch.setattr(database, "AsyncSessionLocal", counting)
+    config = await _demo_session_config(code)
+
+    assert len(opened) == 1
+    assert (config.student_name, config.grade) == ("Ellie", "4")
+    assert config.current_unit == "Our own Egypt unit"
+    assert config.faith_tradition == "Catholic"
+    assert config.lesson_focus == "Pyramids"
+
+
 async def test_demo_session_config_current_unit_none_when_not_provided():
     code = await demo_code_session.generate_code()
     config = await _demo_session_config(code)

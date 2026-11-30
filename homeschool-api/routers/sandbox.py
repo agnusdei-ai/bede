@@ -10,8 +10,7 @@ from services.adapters.openai_compatible_adapter import backend_failure_detail
 from core.audit import AuditEvent, audit_from_request, log_event, log_event_nowait
 from core.config import settings
 from core.demo_code_session import (
-    has_message_quota as demo_code_has_message_quota,
-    record_message as demo_code_record_message,
+    claim_message as demo_code_claim_message,
 )
 from core.deps import require_demo_preview, require_educator, require_parent
 from core.sse_utils import STREAM_STALL_TIMEOUT_SECONDS, with_stall_timeout
@@ -199,12 +198,10 @@ async def demo_chat(
     """
     demo_code = auth.get("code", "")
     # The actual LLM10 enforcement point (see core/demo_code_session.py's
-    # _MAX_MESSAGES_PER_CODE) — checked BEFORE record_message increments, so
-    # an over-quota turn is never double-counted and never reaches
-    # stream_sandbox_response below.
-    demo_quota_exceeded = not await demo_code_has_message_quota(demo_code)
-    if not demo_quota_exceeded:
-        await demo_code_record_message(demo_code)
+    # _MAX_MESSAGES_PER_CODE): one atomic claim, before any model call, so
+    # an over-quota turn never reaches stream_sandbox_response below and
+    # two concurrent turns cannot both spend the last message.
+    demo_quota_exceeded = not await demo_code_claim_message(demo_code)
 
     async def event_generator():
         if demo_quota_exceeded:

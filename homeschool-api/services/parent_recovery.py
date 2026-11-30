@@ -32,7 +32,7 @@ import secrets
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from core.credential_hash import hash_secret, verify_secret
+from core.credential_hash import hash_secret, verify_secret_off_loop
 from core.database import ParentRecoveryCode, ParentRecoveryPin
 from core.pin_policy import pin_is_strong
 
@@ -97,7 +97,7 @@ async def verify_recovery_code(db: AsyncSession, submitted: str) -> bool:
     row = await db.get(ParentRecoveryCode, _KEY)
     if row is None:
         return False
-    return verify_secret(submitted.strip().upper(), row.hash, row.salt)
+    return await verify_secret_off_loop(submitted.strip().upper(), row.hash, row.salt)
 
 
 # ── Recovery PIN (parent-chosen, memorable, favored) ─────────────────────────
@@ -160,7 +160,7 @@ async def verify_recovery_pin(db: AsyncSession, submitted: str) -> bool:
     row = await db.get(ParentRecoveryPin, _KEY)
     if row is None:
         return False
-    return verify_secret(submitted.strip(), row.hash, row.salt)
+    return await verify_secret_off_loop(submitted.strip(), row.hash, row.salt)
 
 
 # ── Unified status (routers/mfa.py, routers/recovery.py) ────────────────────

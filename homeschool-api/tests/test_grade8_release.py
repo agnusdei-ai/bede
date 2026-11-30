@@ -1,5 +1,7 @@
 """Actual accepted-source wiring; no model calls or real learner records."""
 from copy import deepcopy
+
+from core.demo_code_session import DemoSessionSettings
 import importlib.util
 import json
 from pathlib import Path
@@ -225,10 +227,8 @@ async def test_real_demo_save_and_reload_preserve_the_selected_lesson(monkeypatc
         saved.update(value)
     monkeypatch.setattr(auth, "get_demo_personalization", AsyncMock(return_value=("Example learner", "8")))
     monkeypatch.setattr(auth, "set_parent_config", save)
-    monkeypatch.setattr(tutor, "get_demo_personalization", AsyncMock(return_value=("Example learner", "8")))
-    monkeypatch.setattr(tutor, "get_demo_current_unit", AsyncMock(return_value=None))
-    monkeypatch.setattr(tutor, "get_demo_faith_tradition", AsyncMock(return_value=None))
-    monkeypatch.setattr(tutor, "get_demo_parent_config", AsyncMock(side_effect=lambda code: deepcopy(saved)))
+    monkeypatch.setattr(tutor, "load_demo_session_settings", AsyncMock(side_effect=lambda code: DemoSessionSettings(
+        student_name="Example learner", grade="8", parent_config=deepcopy(saved))))
     req = DemoParentConfigRequest(subjects=[Subject.computing],
         grade8_curriculum={"week": 12, "pathway": "foundations", "lesson_id": "g8-year-computing_projects-w12"})
     await auth.set_demo_parent_config(req, auth={"code": "example-code", "role": "demo_code"})
@@ -289,7 +289,7 @@ def _child_chat(monkeypatch, selected, subject, saved_lookup):
         return await saved_lookup(student_name)
     monkeypatch.setattr(consent, "require_collection", consent_check)
     monkeypatch.setattr(pod, "get_student_config", lookup)
-    monkeypatch.setattr(tutor, "log_event", _stop_at_the_lesson)
+    monkeypatch.setattr(tutor, "log_event_nowait", _stop_at_the_lesson)
     req = TutorRequest(session_config=selected, current_subject=subject,
                        child_message="Guide me through the next task.")
     request = Request({"type": "http", "method": "POST", "path": "/tutor/chat", "headers": []})

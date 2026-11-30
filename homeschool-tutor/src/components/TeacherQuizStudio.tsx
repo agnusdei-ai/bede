@@ -32,6 +32,7 @@ import {
   settleQuestion,
 } from '../utils/teacherQuiz'
 import { FILE_MAX_BYTES, PART_MAX_BYTES } from '../utils/uploadParts'
+import { readFileAsBase64 } from '../utils/fileBase64'
 
 /** A teacher upload goes in one request, so it is bounded by bytes, never by
  * a page count: no file over 25 MB, and no more than 24 MB together. */
@@ -44,19 +45,6 @@ export function teacherUploadProblem(files: { size: number }[]): 'file' | 'total
 const ACCEPT = 'image/jpeg,image/png,image/webp,image/avif,.jpg,.jpeg,.png,.webp,.avif,application/pdf,.pdf'
 const TYPES: QuestionType[] = ['multiple_choice', 'true_false', 'short_answer', 'fill_in_blank', 'computation', 'written_response']
 const GRADES = ['K', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12']
-
-function readFile(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => {
-      const url = String(reader.result)
-      const comma = url.indexOf(',')
-      resolve(comma >= 0 ? url.slice(comma + 1) : url)
-    }
-    reader.onerror = () => reject(reader.error)
-    reader.readAsDataURL(file)
-  })
-}
 
 function readText(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -173,7 +161,7 @@ export default function TeacherQuizStudio({ token, incoming }: {
     if (!subject || (!quizFiles.length && !sourceText.trim())) return
     setBusy(true); setMessage('')
     try {
-      const pages = await Promise.all(quizFiles.map(async (f) => ({ data: await readFile(f) })))
+      const pages = await Promise.all(quizFiles.map(async (f) => ({ data: await readFileAsBase64(f) })))
       const out = await extractTeacherQuiz(token, {
         subject, grade, pages, source_text: sourceText.trim() || undefined, upload_consent: quizConsent,
       })
@@ -279,7 +267,7 @@ export default function TeacherQuizStudio({ token, incoming }: {
       const responses = workFiles.length ? [] : quiz.questions
         .filter((q) => (typed[q.number] ?? '').trim())
         .map((q) => ({ number: q.number, response: typed[q.number].trim() }))
-      const pages = await Promise.all(workFiles.map(async (f) => ({ data: await readFile(f) })))
+      const pages = await Promise.all(workFiles.map(async (f) => ({ data: await readFileAsBase64(f) })))
       const out = await scoreTeacherQuiz(token, { quiz, pages, responses, upload_consent: workConsent })
       setResults(out.results)
       setSettled(initialSettlement(out.results))

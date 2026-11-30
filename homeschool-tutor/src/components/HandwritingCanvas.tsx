@@ -464,7 +464,6 @@ export default function HandwritingCanvas({ onSubmit, onCancel, subject, gradeSt
   const staff = STAFF_BY_STAGE[gradeStage ?? ''] ?? DEFAULT_STAFF
   const [paperColor, setPaperColor] = useState<string>(() => safeColor(restored?.paperColor, PARCHMENT_BG))
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const containerRef = useRef<HTMLDivElement>(null)
   // The neutral backdrop the paper sits in on screen — measured to letterbox
   // the paper (see the effect below) so the paper itself always keeps the
   // real page's 8.5:11 aspect ratio, whatever shape the browser window is.
@@ -1216,7 +1215,6 @@ export default function HandwritingCanvas({ onSubmit, onCancel, subject, gradeSt
             exact 8.5in x 11in at print time (below), so what's drawn on
             screen is what prints, true to scale. */}
         <div
-          ref={containerRef}
           id={PRINT_AREA_ID}
           className="relative bg-white shadow-md flex-shrink-0"
           style={{ width: paperBox.width, height: paperBox.height }}

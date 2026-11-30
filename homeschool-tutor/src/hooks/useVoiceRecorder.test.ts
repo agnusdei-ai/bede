@@ -644,3 +644,52 @@ describe('useVoiceRecorder never leaves the microphone running without an owner'
     expect(result.current.isRecording).toBe(true)
   })
 })
+
+describe('useVoiceRecorder level meter (trackLevel)', () => {
+  // The meter is sampled once per animation frame. Drive those frames by
+  // hand with a rising volume and count the hook's renders.
+  async function recordWithFrames(trackLevel: boolean | undefined) {
+    let frame: FrameRequestCallback | null = null
+    ;(window as any).requestAnimationFrame = vi.fn((cb: FrameRequestCallback) => {
+      frame = cb
+      return 1
+    })
+    let volume = 0
+    const originalCreate = FakeAudioContext.prototype.createAnalyser
+    FakeAudioContext.prototype.createAnalyser = function () {
+      const analyser = new FakeAnalyserNode()
+      analyser.getByteFrequencyData = (arr: Uint8Array) => { arr.fill(volume) }
+      return analyser
+    }
+    let renders = 0
+    const { result } = renderHook(() => {
+      renders += 1
+      return useVoiceRecorder(trackLevel === undefined ? {} : { trackLevel })
+    })
+    await act(async () => {
+      await result.current.startRecording()
+    })
+    const before = renders
+    for (const v of [16, 32, 64, 96, 128]) {
+      volume = v
+      act(() => { (frame as FrameRequestCallback | null)?.(0) })
+    }
+    FakeAudioContext.prototype.createAnalyser = originalCreate
+    return { result, framesRendered: renders - before }
+  }
+
+  it('keeps the level in a ref only when trackLevel is false, so frames cause no renders', async () => {
+    const { result, framesRendered } = await recordWithFrames(false)
+    expect(framesRendered).toBe(0)
+    // The live value is still there for endpointing to read.
+    expect(result.current.levelRef.current).toBe(1)
+    expect(result.current.level).toBe(0)
+  })
+
+  it('still renders the meter by default, for the enrollment and verification screens', async () => {
+    const { result, framesRendered } = await recordWithFrames(undefined)
+    expect(framesRendered).toBeGreaterThanOrEqual(5)
+    expect(result.current.level).toBe(1)
+    expect(result.current.levelRef.current).toBe(1)
+  })
+})

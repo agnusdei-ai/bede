@@ -15,6 +15,7 @@ import type {
   AssessmentFrameworkMetadata, DibelsGrade, DibelsWindow, EducatorAssessmentBand,
   PilotEvidence, PilotLearner, PilotLedger, PilotRecommendation,
 } from '../services/api'
+import { localIsoDate } from '../utils/localDate'
 
 /**
  * Valor pilot G2: the complete teacher journey on campus-scoped learner IDs.
@@ -29,7 +30,6 @@ import type {
  * or edited recommendation is ever shown as instruction.
  */
 const field = 'block w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm'
-const TODAY = () => new Date().toISOString().slice(0, 10)
 const label = (v: string | null | undefined) => (v ?? 'not reported').replaceAll('_', ' ')
 
 // What to say when a request fails, per action. Built from the status class
@@ -68,7 +68,7 @@ export default function PilotTeacherJourney({ token }: { token: string }) {
   const [measure, setMeasure] = useState('PSF')
   const [grade, setGrade] = useState<DibelsGrade>('1')
   const [windowName, setWindowName] = useState<DibelsWindow>('middle_of_year')
-  const [assessedOn, setAssessedOn] = useState(TODAY())
+  const [assessedOn, setAssessedOn] = useState(localIsoDate)
   const [score, setScore] = useState('')
   const [band, setBand] = useState<EducatorAssessmentBand>('not_reported')
   const [source, setSource] = useState('')
@@ -228,7 +228,7 @@ export default function PilotTeacherJourney({ token }: { token: string }) {
               </select>
             </label>
             <label className="text-sm">Date assessed
-              <input type="date" className={field + ' mt-1'} max={TODAY()} value={assessedOn} onChange={e => setAssessedOn(e.target.value)}/>
+              <input type="date" className={field + ' mt-1'} max={localIsoDate()} value={assessedOn} onChange={e => setAssessedOn(e.target.value)}/>
             </label>
             <label className="text-sm sm:col-span-2">Report source
               <input className={field + ' mt-1'} value={source} onChange={e => setSource(e.target.value)} placeholder="e.g., Fall benchmark report"/>

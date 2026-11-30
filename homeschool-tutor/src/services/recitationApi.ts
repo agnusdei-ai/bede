@@ -3,7 +3,7 @@
  * homeschool-api/routers/recitation.py. An attempt's text is sent to be
  * counted and is never kept; only the word count is recorded, for the parent.
  */
-import { ApiRequestError } from '../utils/requestFailure'
+import { jsonCaller, who } from './jsonCaller'
 
 const BASE = '/api/recitation'
 
@@ -41,16 +41,7 @@ export interface RecitationAttempt {
   at: string
 }
 
-async function call<T>(token: string, path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${BASE}${path}`, {
-    ...init,
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, ...(init?.headers ?? {}) },
-  })
-  if (!res.ok) throw new ApiRequestError(res.status, `Recitation request failed (${res.status})`)
-  return res.json() as Promise<T>
-}
-
-const who = (name: string) => encodeURIComponent(name)
+const call = jsonCaller(BASE, 'Recitation')
 
 export const fetchPassages = (token: string, grade: string) =>
   call<{ default: string; passages: PassageSummary[] }>(token, `/passages?grade=${encodeURIComponent(grade)}`)

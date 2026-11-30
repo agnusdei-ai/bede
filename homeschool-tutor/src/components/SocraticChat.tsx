@@ -271,9 +271,9 @@ export default function SocraticChat({
   const speakInBedesVoice = useCallback((text: string) => { stopSpeech(); speak(text) }, [stopSpeech, speak])
   // Whether Bede's voice can speak right now (GET /tutor/voice, the same
   // answer the voice hook reads). Installed Bede speaks only in its local
-  // Piper voice; with none set up, or Piper not answering, a round waits for
+  // voice (Kokoro, voice-service/); with none set up, or it not answering, a round waits for
   // this answer, is served without the items that work only by ear, and goes
-  // on with everything on screen. Nothing is used in Piper's place, and
+  // on with everything on screen. Nothing is used in its place, and
   // nothing about it is ever shown to the child (docs/DECISIONS.md entry 46).
   const [voiceCanSpeak, setVoiceCanSpeak] = useState<boolean | null>(null)
   useEffect(() => {

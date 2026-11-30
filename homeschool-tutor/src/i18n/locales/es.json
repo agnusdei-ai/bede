@@ -1732,8 +1732,8 @@
   "voiceStatus": {
     "title": "La voz de Bede",
     "local": {
-      "what": "Bede lee las lecciones en voz alta con la voz opcional de desarrollo Piper, que funciona en esta computadora. Nada de lo que Bede dice en voz alta sale de ella.",
-      "next": "No hace falta hacer nada. Esta voz es para pruebas; no es la voz habitual de Bede."
+      "what": "Bede lee las lecciones en voz alta con su propia voz, que funciona en esta computadora. Nada de lo que Bede dice en voz alta sale de ella.",
+      "next": "No hace falta hacer nada. Para que las lecciones sean solo en pantalla, tu hijo puede desactivar la voz de Bede durante una lección, o quien configuró esta instalación puede desactivar la voz (TTS_PROVIDER=none)."
     },
     "down": {
       "what": "La voz de Bede está configurada, pero ahora no responde. Las lecciones continúan con todo en pantalla; a tu hijo no se le avisa y Bede nunca usa otra voz en su lugar.",
@@ -1741,14 +1741,14 @@
     },
     "none": {
       "what": "Esta instalación mantiene la voz de Bede en esta computadora, y todavía no hay una voz local configurada, así que las lecciones son en texto: todo aparece en pantalla y nada se lee en voz alta. Bede no usa la voz del navegador ni ninguna otra voz en su lugar, y nunca envía lo que dice a una voz en la nube.",
-      "next": "No hace falta hacer nada: las lecciones funcionan por completo en pantalla. Para que Bede lea en voz alta, quien configuró esta instalación puede configurar una voz local en esta computadora (TTS_PROVIDER=local con LOCAL_TTS_URL) y reiniciar Bede. La guía de configuración de voz explica cómo."
+      "next": "No hace falta hacer nada: las lecciones funcionan por completo en pantalla. La voz local de Bede normalmente viene con Bede; para recuperarla, quien configuró esta instalación comprueba que el servicio de voz esté funcionando (o configura TTS_PROVIDER=local con LOCAL_TTS_URL) y reinicia Bede. La guía de configuración de voz explica cómo."
     },
     "off": {
       "what": "La voz se desactivó en esta instalación, así que las lecciones son en texto: todo aparece en pantalla y nada se lee en voz alta. Bede no usa otra voz en su lugar.",
       "next": "Para volver a activar la voz de Bede, quien configuró esta instalación quita el ajuste TTS_PROVIDER=none y reinicia Bede. La guía de configuración de voz explica cómo."
     },
     "cloud": {
-      "what": "Bede lee las lecciones en voz alta con su voz habitual, que viene de un servicio de voz en la nube. Ese servicio recibe cada frase que dice Bede.",
+      "what": "Bede lee las lecciones en voz alta con un servicio de voz en la nube, que recibe cada frase que dice Bede. Solo lo hace la demostración pública de Bede; una instalación de Bede nunca lo hace.",
       "next": "No hace falta hacer nada. Para que las lecciones sean solo en pantalla, desactiva la voz de Bede durante una lección, o pide a quien configuró esta instalación que desactive la voz."
     }
   },

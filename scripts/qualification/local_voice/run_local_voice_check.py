@@ -1,40 +1,38 @@
 #!/usr/bin/env python3
-"""The optional Piper development voice, checked as a child experiences it (sample only).
+"""Bede's local voice, checked as a child experiences it.
 
-Owner direction 2026-11-20 (docs/DECISIONS.md entry 46): Bede's reference voice
-is OpenAI's. Piper is optional development and testing only: it speaks only
-when TTS_PROVIDER=local asks for it, never as a default or a fallback. This
-check exercises that opt-in path. When Piper is not set up, switched off,
-failing or not answering, a round and the chat continue without narration with
-every prompt and piece of feedback on screen, and neither OpenAI's voice nor
-the browser's own voice is used. Where the voice cannot speak at all, the page
-makes no speech request. Sample voices built from code verify this plumbing
-only; they say nothing about how the real alan voice sounds.
+Owner ruling 2026-11-30 (docs/DECISIONS.md entry 46): an installed Bede speaks
+in its local voice, Kokoro-82M with bm_fable at speed 0.7 (voice-service/),
+and in no other. When the voice is not installed, switched off, failing or
+not answering, a round and the chat continue without narration with every
+prompt and piece of feedback on screen, and neither OpenAI's voice nor the
+browser's own voice is used. Where the voice cannot speak at all, the page
+makes no speech request.
 
 For each case this starts the real pieces on loopback and plays one Sound Time
 round, then one chat turn, in real Chromium (check_round.cjs):
 
-  works     voice-service/server.py with real Piper and a sample voice built here
-  fails     the same server and Piper with a voice that loads and fails every line
+  works     voice-service/server.py with real Kokoro and the real bm_fable
+            voice files (--voice-dir, the two files bede-voice.json pins)
+  fails     a voice server whose health check answers and whose every line fails
   none      no voice at all (LOCAL_TTS_URL empty)
-  disabled  TTS_PROVIDER=none, with a Piper URL and an OpenAI key both present
+  disabled  TTS_PROVIDER=none, with a voice URL and an OpenAI key both present
   hang      a voice server whose health check answers and whose lines never do
 
-The API is the real `uvicorn main:app` on a throwaway SQLite database, with
-TTS_PROVIDER=local asked for explicitly, a loopback model stub for the
-tutor, and an OPENAI_API_KEY that is set (to prove it is not used) but sample
-and useless. Its HTTP(S) proxy is a local recorder that refuses and logs every
-outbound connection, and HF_HUB_OFFLINE=1 keeps the speech-to-text warm-up off
-the network, so a pass also proves nothing left the machine. No paid call is
-made and no model is downloaded: the sample voices are built from code
-(make_sample_voice.py).
-
-This proves the plumbing, not how a real voice sounds. Physical acceptance on
-the pilot Mac, with a real voice whose license is recorded, is the owner's.
+The API is the real `uvicorn main:app` on a throwaway SQLite database, as a
+product install (BEDE_DEPLOYMENT unset) with TTS_PROVIDER left at auto, a
+loopback model stub for the tutor, and an OPENAI_API_KEY that is set (to
+prove it is not used) but sample and useless. Its HTTP(S) proxy is a local
+recorder that refuses and logs every outbound connection, and
+HF_HUB_OFFLINE=1 keeps the speech-to-text warm-up off the network, so a pass
+also proves nothing left the machine. No paid call is made and nothing is
+downloaded: --voice-dir must already hold the voice files (their SHA-256 is
+checked against bede-voice.json before anything starts).
 
 Run from the repo root after `npm run build` in homeschool-tutor:
   python scripts/qualification/local_voice/run_local_voice_check.py \
-      --voice-python <python with voice-service/requirements.lock.txt + onnx> --out <dir>
+      --voice-python <python with voice-service/requirements.lock.txt> \
+      --voice-dir <dir with kokoro-v1.0.onnx and voices-v1.0.bin> --out <dir>
 The python running this script needs the API's own requirements.
 """
 from __future__ import annotations
@@ -84,6 +82,19 @@ class HangingVoice(BaseHTTPRequestHandler):
     def do_POST(self):
         self.rfile.read(int(self.headers.get("Content-Length") or 0))
         time.sleep(90)
+
+
+class FailingVoice(HangingVoice):
+    """A voice server that says it is healthy and then fails every line."""
+
+    def do_POST(self):
+        self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        body = b'{"error": "synthesis_failed"}'
+        self.send_response(500)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
 
 
 class Recorder(BaseHTTPRequestHandler):
@@ -138,19 +149,19 @@ def strong_pin() -> str:
             return pin
 
 
-def run_case(case: str, a, out: Path, voices: Path) -> dict:
+def run_case(case: str, a, out: Path) -> dict:
     d = out / case
     d.mkdir(parents=True, exist_ok=True)
-    voice = hanging = None
-    if case == "hang":
-        hanging = ThreadingHTTPServer(("127.0.0.1", VOICE), HangingVoice)
-        threading.Thread(target=hanging.serve_forever, daemon=True).start()
+    voice = stand_in = None
+    if case in ("hang", "fails"):
+        stand_in = ThreadingHTTPServer(("127.0.0.1", VOICE), HangingVoice if case == "hang" else FailingVoice)
+        threading.Thread(target=stand_in.serve_forever, daemon=True).start()
     elif case not in ("none",):
-        model = voices / ("sample-en.onnx" if case == "works" else "failing-en.onnx")
         venv = {k: v for k, v in os.environ.items() if not k.endswith("_PROXY") and not k.endswith("_proxy")}
-        venv.update(BEDE_VOICE_EN=str(model), BEDE_VOICE_HOST="127.0.0.1", BEDE_VOICE_PORT=str(VOICE))
+        venv.update(BEDE_VOICE_DIR=str(Path(a.voice_dir).resolve()), BEDE_VOICE_HOST="127.0.0.1",
+                    BEDE_VOICE_PORT=str(VOICE), LOG_LEVEL="DEBUG")
         voice = start([a.voice_python, "-I", str(REPO / "voice-service" / "server.py")], REPO, venv, d / "voice.log")
-        wait_http(f"http://127.0.0.1:{VOICE}/health", 60)
+        wait_http(f"http://127.0.0.1:{VOICE}/health", 120)
 
     parent_password = "sample-" + secrets.token_hex(12)
     pin = strong_pin()
@@ -164,8 +175,9 @@ def run_case(case: str, a, out: Path, voices: Path) -> dict:
         BEDE_FORCE_ADAPTER="local", TRANSCRIPTION_PROVIDER="local",
         MCP_EXTERNAL_ENABLED="false", LOCUTO_IPC_ENABLED="false",
         CORS_ORIGINS=f"http://127.0.0.1:{UI}", PYTHONUTF8="1",
-        # The optional Piper development voice, asked for explicitly: Piper or nothing.
-        TTS_PROVIDER="none" if case == "disabled" else "local",
+        # A product install on auto: the local voice named by LOCAL_TTS_URL,
+        # or nothing (owner ruling 2026-11-30). "disabled" turns speech off.
+        TTS_PROVIDER="none" if case == "disabled" else "",
         LOCAL_TTS_URL="" if case == "none" else f"http://127.0.0.1:{VOICE}",
         # Present, so that "never OpenAI" is tested with a key in reach. It is
         # a sample value, and the proxy below would refuse it anyway.
@@ -208,14 +220,16 @@ def run_case(case: str, a, out: Path, voices: Path) -> dict:
         preview = start(["npx", "vite", "preview", "--config", str(conf)], UI_DIR, dict(os.environ), d / "preview.log")
         wait_http(f"http://127.0.0.1:{UI}/", 90)
         fixture = json.dumps({"ui": f"http://127.0.0.1:{UI}", "name": NAME, "pin": pin})
-        res = subprocess.run(["node", str(HERE / "check_round.cjs")], env={**os.environ, "ROUND_FIXTURE": fixture},
+        long_reply = "1" if (a.long_reply and case == "works") else "0"
+        res = subprocess.run(["node", str(HERE / "check_round.cjs")],
+                             env={**os.environ, "ROUND_FIXTURE": fixture, "LONG_REPLY": long_reply},
                              capture_output=True, text=True, timeout=240)
         browser = json.loads(res.stdout.strip().splitlines()[-1]) if res.stdout.strip() else {"error": res.stderr[-500:]}
     finally:
         stop(preview, api, voice)
-        if hanging:
-            hanging.shutdown()
-            hanging.server_close()
+        if stand_in:
+            stand_in.shutdown()
+            stand_in.server_close()
     logs = "".join((d / f).read_text(errors="replace") for f in ("api.log", "voice.log") if (d / f).exists())
     return {"case": case, "voice_status": status, "speak": speak, "browser": browser,
             "line_in_logs": LINE in logs or "sample line for the voice check" in logs}
@@ -223,7 +237,22 @@ def run_case(case: str, a, out: Path, voices: Path) -> dict:
 
 def judge(r: dict) -> list[str]:
     """Every failed expectation for one case, in words. Empty means PASS."""
-    bad, b, s, v = [], r["browser"], r["speak"], r["voice_status"]
+    long = r["browser"].get("long")
+    if long is not None:
+        # Every piece asked for played; the first sound within the app's
+        # 20 s line limit; no gap between pieces longer than a few seconds.
+        long_bad = []
+        if long["played"] != long["pieces"] or not long["pieces"]:
+            long_bad.append(f"long reply: {long['played']} of {long['pieces']} pieces played")
+        if long["first_audio_s"] is None or long["first_audio_s"] > 20:
+            long_bad.append(f"long reply: first audio after {long['first_audio_s']} s")
+        if any(g is None or g > 5 for g in long["gaps_s"]):
+            long_bad.append(f"long reply: gaps {long['gaps_s']}")
+        rest = judge({**r, "browser": {k: v for k, v in r["browser"].items() if k != "long"}})
+        return long_bad + rest
+    bad, b, s = [], r["browser"], r["speak"]
+    # `reason` (not_set_up / off) is checked by the unit tests; compared here without it.
+    v = {k: x for k, x in r["voice_status"].items() if k != "reason"}
     if b.get("error"):
         bad.append(f"browser: {b['error']} | {b.get('screen', '')[:200]}")
     if "round_open" not in b.get("steps", []):
@@ -257,11 +286,11 @@ def judge(r: dict) -> list[str]:
         if v != {"configured": True, "where": "local", "available": True}:
             bad.append(f"/tutor/voice said {v}")
         if not (s["status"] == 200 and s["type"] == "audio/wav" and s.get("seconds", 0) > 0):
-            bad.append(f"/tutor/speak did not return Piper's WAV: {s}")
+            bad.append(f"/tutor/speak did not return Bede's local voice as WAV: {s}")
         if not any(x["status"] == 200 and x["type"] == "audio/wav" and x["bytes"] > 44 for x in b.get("speak", [])):
-            bad.append("the round's lines never came back as Piper audio")
+            bad.append("the round's lines never came back as local-voice audio")
         if not any(p.get("ok") and p["src"].startswith("blob:") for p in b.get("plays", [])):
-            bad.append("no Piper audio played in the page")
+            bad.append("no local-voice audio played in the page")
     else:
         want = {"configured": True, "where": "local", "available": True} if r["case"] in ("fails", "hang") \
             else {"configured": False, "where": None, "available": False}
@@ -279,16 +308,21 @@ def judge(r: dict) -> list[str]:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--voice-python", required=True)
+    ap.add_argument("--voice-dir", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--cases", default=",".join(CASES))
+    ap.add_argument("--long-reply", action="store_true",
+                    help="in the works case, also time a ~1,500-character reply spoken a piece at a time")
     a = ap.parse_args()
     out = Path(a.out).resolve()
     out.mkdir(parents=True, exist_ok=True)
     if not (UI_DIR / "dist" / "index.html").exists():
         raise SystemExit("Build the app first: cd homeschool-tutor && npm run build")
-    voices = out / "voices"
-    for extra in ([], ["--failing"]):
-        subprocess.run([a.voice_python, "-I", str(HERE / "make_sample_voice.py"), str(voices), "en", *extra], check=True)
+    manifest = json.loads((REPO / "voice-service" / "bede-voice.json").read_text())
+    for spec in manifest["files"].values():
+        path = Path(a.voice_dir) / spec["path"]
+        if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != spec["sha256"]:
+            raise SystemExit(f"{path} is missing or does not match bede-voice.json's SHA-256")
 
     proxy = ThreadingHTTPServer(("127.0.0.1", PROXY), Recorder)
     threading.Thread(target=proxy.serve_forever, daemon=True).start()
@@ -298,13 +332,15 @@ def main() -> int:
     try:
         for case in a.cases.split(","):
             seen_before = len(Recorder.seen)
-            r = run_case(case, a, out, voices)
+            r = run_case(case, a, out)
             r["outbound"] = Recorder.seen[seen_before:]
             r["problems"] = judge(r) + (
                 [f"tried to reach outside the machine: {sorted(set(r['outbound']))}"] if r["outbound"] else [])
             r["verdict"] = "PASS" if not r["problems"] else "FAIL"
             results.append(r)
             print(f"{case}: {r['verdict']} {r['problems']}", flush=True)
+            if r["browser"].get("long"):
+                print(f"long reply: {json.dumps(r['browser']['long'])}", flush=True)
     finally:
         stop(stub)
         proxy.shutdown()

@@ -1732,8 +1732,8 @@
   "voiceStatus": {
     "title": "Bede's voice",
     "local": {
-      "what": "Bede is reading lessons aloud with the optional Piper development voice, which runs on this computer. Nothing Bede says aloud leaves it.",
-      "next": "Nothing to do. This voice is for testing; it is not Bede's usual voice."
+      "what": "Bede is reading lessons aloud in its own voice, which runs on this computer. Nothing Bede says aloud leaves it.",
+      "next": "Nothing to do. To keep lessons on screen only, your child can turn Bede's voice off during a lesson, or whoever set up this installation can turn speech off (TTS_PROVIDER=none)."
     },
     "down": {
       "what": "Bede's voice is set up but isn't answering right now. Lessons carry on with everything shown on screen; your child is not told about it, and Bede never uses another voice in its place.",
@@ -1741,14 +1741,14 @@
     },
     "none": {
       "what": "This installation keeps Bede's voice on this computer, and no local voice is set up yet, so lessons are text-first: everything appears on screen and nothing is read aloud. Bede does not use the browser's voice or any other voice in its place, and never sends what it says to a cloud voice.",
-      "next": "Nothing to do: lessons work fully on screen. To have Bede read aloud, whoever set up this installation can set up a local voice on this computer (TTS_PROVIDER=local with LOCAL_TTS_URL) and restart Bede. The voice setup guide shows how."
+      "next": "Nothing to do: lessons work fully on screen. Bede's local voice normally comes with Bede; to bring it back, whoever set up this installation checks that the voice service is running (or sets TTS_PROVIDER=local with LOCAL_TTS_URL) and restarts Bede. The voice setup guide shows how."
     },
     "off": {
       "what": "Speech was turned off for this installation, so lessons are text-first: everything appears on screen and nothing is read aloud. Bede does not use another voice in its place.",
       "next": "To turn Bede's voice back on, whoever set up this installation removes the TTS_PROVIDER=none setting and restarts Bede. The voice setup guide shows how."
     },
     "cloud": {
-      "what": "Bede reads lessons aloud in its usual voice, which comes from a cloud speech service. That service receives each line Bede speaks.",
+      "what": "Bede reads lessons aloud with a cloud speech service, which receives each line Bede speaks. Only Bede's public demo does this; an installed Bede never does.",
       "next": "Nothing to do. To keep lessons on screen only, turn Bede's voice off during a lesson, or ask whoever set up this installation to turn speech off."
     }
   },

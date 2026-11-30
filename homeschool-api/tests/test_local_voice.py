@@ -1,12 +1,13 @@
 """
-Bede's local voice (owner decisions 2026-11-18, docs/DECISIONS.md entry 46).
+Bede's local voice (owner decisions 2026-11-18 and 2026-11-30,
+docs/DECISIONS.md entry 46): Kokoro-82M with the bm_fable voice at speed 0.7,
+on by default for an installed Bede.
 
 Four properties, each verified by breaking it:
 
 1. The voice server (`voice-service/server.py`) speaks only in the voice for
-   the requested language, keeps and logs no text, and has no route but
-   /synthesize and /health (Piper's own server shows the last sentence at
-   /info and downloads voices at /download).
+   the requested language, keeps and logs no text, never speaks Greek, and
+   has no route but /synthesize and /health.
 2. LOCAL_TTS_URL is held to this machine or its private network, and bad
    voice settings are refused at boot.
 3. With a local voice configured, a cloud voice is never used: not by
@@ -14,8 +15,8 @@ Four properties, each verified by breaking it:
 4. /tutor/speak speaks in the session's own language and serves the local
    voice's WAV with its own media type.
 
-The server is driven over real HTTP with a stand-in synthesizer, so no Piper
-model is needed here.
+The server is driven over real HTTP with a stand-in synthesizer, so no Kokoro
+model is needed here; the real voice was checked by hand (docs/VOICE_SETUP.md).
 """
 from __future__ import annotations
 
@@ -131,10 +132,100 @@ def test_no_text_is_logged_even_when_synthesis_fails(voice_server, caplog, capfd
     assert "RuntimeError" in caplog.text
 
 
-def test_it_does_not_use_piper_s_own_http_server():
+def test_it_serves_nothing_that_could_fetch_a_voice_and_uses_no_piper():
     src = SERVER_PY.read_text()
-    assert "piper.http_server" not in src.replace("`piper.http_server`", "")
     assert "download" not in src.split("def make_handler", 1)[1].lower()
+    # Piper and its en_GB-alan-medium voice are retired (owner ruling
+    # 2026-11-30): nothing in the voice image imports or names them.
+    for path in (REPO / "voice-service").iterdir():
+        if path.name == "COPYING" or not path.is_file():
+            continue
+        text = path.read_text(errors="ignore").lower()
+        assert "import piper" not in text and "from piper" not in text and "piper-tts" not in text, path.name
+        assert "alan-medium" not in text, path.name
+
+
+# Greek is never spoken (owner ruling 2026-11-30): Greek-script text stays on
+# screen and is left out of what the voice says, so it never reads out letter
+# names or character codes. Latin is spoken like any other text.
+@pytest.mark.parametrize("text,expected", [
+    ("In Greek, love is agape (ἀγάπη), and the Word is λόγος.", "In Greek, love is agape, and the Word is."),
+    ("love (ἀγάπη, agápē) here", "love (agápē) here"),
+    ("Alpha and Omega: Α and Ω.", "Alpha and Omega: and."),
+    ("Ora et labora. Fides, spes, caritas.", "Ora et labora. Fides, spes, caritas."),
+    ("Buenos días, ¿cómo estás?", "Buenos días, ¿cómo estás?"),
+    ("ἐν ἀρχῇ ἦν ὁ λόγος", ""),
+    ("ἀγάπη.", ""),
+])
+def test_greek_script_is_left_out_of_what_is_spoken(text, expected):
+    assert _load_server().speakable(text) == expected
+
+
+def test_a_line_that_is_only_greek_is_not_spoken_at_all(voice_server):
+    fake = _Fake(b"en")
+    base = voice_server({"en": fake})
+    status, _, body = _post(base + "/synthesize", {"text": "ἐν ἀρχῇ ἦν ὁ λόγος", "locale": "en"})
+    assert status == 422 and json.loads(body)["error"] == "nothing_to_speak"
+    assert fake.calls == 0
+
+
+def test_greek_never_reaches_the_synthesizer(voice_server):
+    heard = []
+    base = voice_server({"en": lambda t: heard.append(t) or b"RIFF"})
+    assert _post(base + "/synthesize", {"text": "The Word is λόγος, logos.", "locale": "en"})[0] == 200
+    assert heard == ["The Word is, logos."]
+
+
+def test_a_long_line_is_spoken_a_sentence_at_a_time():
+    """Kokoro's memory grows with what it is given at once: a whole
+    2000-character line peaked near 1.9 GB where sentence-sized pieces stayed
+    under 1 GB (docs/PRODUCTION_SETUP.md), which is what VOICE_MEM_LIMIT is
+    sized for."""
+    mod = _load_server()
+    line = ("Charlotte Mason believed that children are born persons, and that "
+            "education is an atmosphere, a discipline, a life. ") * 17
+    parts = mod.pieces(line[:2000])
+    assert len(parts) > 10 and max(map(len, parts)) <= mod.PIECE_CHARS
+    assert " ".join(parts).split() == line[:2000].split()
+    assert all(len(p) <= mod.PIECE_CHARS for p in mod.pieces("x" * 1000 + " " + "word " * 200))
+    speak = SERVER_PY.read_text().split("def speak(text: str) -> bytes:", 1)[1].split("return to_wav", 1)[0]
+    assert "for piece in pieces(text):" in speak and "model.create(piece," in speak
+
+
+def test_the_engine_s_text_bearing_logs_are_kept_out():
+    """kokoro-onnx logs every line's phonemes at DEBUG (and follows a
+    LOG_LEVEL environment variable); phonemizer can log pieces of the text.
+    The server keeps only their errors, and reports a failure by its type."""
+    mod = _load_server()
+    for name in ("kokoro_onnx", "phonemizer"):
+        logging.getLogger(name).setLevel(logging.DEBUG)
+    mod.quiet_engine()
+    for name in ("kokoro_onnx", "phonemizer", "phonemizer.backend"):
+        assert logging.getLogger(name).getEffectiveLevel() == logging.ERROR, name
+    src = SERVER_PY.read_text()
+    loader = src.split("def kokoro_voices", 1)[1].split("def make(", 1)[0]
+    assert loader.index("quiet_engine()") < loader.index("Kokoro(files")
+    assert "    quiet_engine()\n    voices = load_voices(env)" in src
+
+
+def test_onnxruntime_telemetry_is_turned_off():
+    src = SERVER_PY.read_text()
+    loader = src.split("def kokoro_voices", 1)[1].split("def make(", 1)[0]
+    assert loader.index("disable_telemetry_events()") < loader.index("Kokoro(files")
+    assert 'os.environ.setdefault("ORT_DISABLE_TELEMETRY", "1")' in loader
+    assert "ENV ORT_DISABLE_TELEMETRY=1" in (REPO / "voice-service" / "Dockerfile").read_text()
+
+
+def test_the_audio_is_16_bit_mono_wav_the_app_can_play():
+    import io
+    import struct
+    import wave
+
+    np = pytest.importorskip("numpy")
+    audio = _load_server().to_wav(np.array([0.0, 0.5, -0.5, 2.0, -2.0], dtype=np.float32))
+    with wave.open(io.BytesIO(audio)) as w:
+        assert (w.getnchannels(), w.getsampwidth(), w.getframerate(), w.getnframes()) == (1, 2, 24000, 5)
+        assert struct.unpack("<5h", w.readframes(5)) == (0, 16383, -16383, 32767, -32767)
 
 
 @pytest.mark.parametrize("body,raw,status", [
@@ -152,15 +243,29 @@ def test_bad_requests_are_refused_without_speaking(voice_server, body, raw, stat
     assert fake.calls == 0
 
 
-def test_voices_come_only_from_the_configured_paths():
+def test_the_voice_comes_only_from_the_image_or_the_named_directory(tmp_path):
     mod = _load_server()
+    for name in ("kokoro-v1.0.onnx", "voices-v1.0.bin"):
+        (tmp_path / name).write_bytes(b"x")
     loaded = []
-    voices = mod.load_voices({"BEDE_VOICE_EN": "/voices/en.onnx", "BEDE_VOICE_ES": " "},
-                             factory=lambda p: loaded.append(p) or _Fake(b"x"))
-    # One file loaded; Spanish is read in that same voice (owner ruling
-    # 2026-11-19). Running with no voice at all is covered in section 6.
-    assert loaded == ["/voices/en.onnx"] and sorted(voices) == ["en", "es"]
-    assert voices["es"] is voices["en"]
+    voices = mod.load_voices({"BEDE_VOICE_DIR": str(tmp_path)},
+                             factory=lambda files, manifest: loaded.append(files) or {"en": _Fake(b"x")})
+    assert loaded == [{"model": str(tmp_path / "kokoro-v1.0.onnx"), "voices": str(tmp_path / "voices-v1.0.bin")}]
+    assert sorted(voices) == ["en"]
+    # A directory missing either file is no voice, never a partial one.
+    (tmp_path / "voices-v1.0.bin").unlink()
+    assert mod.load_voices({"BEDE_VOICE_DIR": str(tmp_path)}, factory=lambda f, m: {"en": _Fake(b"x")}) == {}
+
+
+def test_a_voice_that_will_not_load_leaves_the_server_running_with_none(tmp_path):
+    mod = _load_server()
+    for name in ("kokoro-v1.0.onnx", "voices-v1.0.bin"):
+        (tmp_path / name).write_bytes(b"x")
+
+    def broken(files, manifest):
+        raise RuntimeError("corrupt model")
+
+    assert mod.load_voices({"BEDE_VOICE_DIR": str(tmp_path)}, factory=broken) == {}
 
 
 # ── 2. Where the voice may live, refused at boot ────────────────────────────
@@ -191,41 +296,44 @@ def test_bad_voice_settings_are_refused_at_boot(monkeypatch, env, message):
 
 
 def test_installed_bede_with_no_voice_set_up_boots_and_is_silent(monkeypatch):
-    # TTS_PROVIDER=local is the optional Piper development opt-in; with no
-    # LOCAL_TTS_URL it must start and stay silent rather than refuse to boot or
-    # reach for another voice.
+    # TTS_PROVIDER=local with no LOCAL_TTS_URL must start and stay silent
+    # rather than refuse to boot or reach for another voice.
     monkeypatch.setenv("TTS_PROVIDER", "local")
     monkeypatch.delenv("LOCAL_TTS_URL", raising=False)
     assert Settings().tts_provider == "local"
 
 
-# ── 3. Piper is optional: asked for explicitly, never automatic ────────────
+# ── 3. Which voice speaks: the local voice by default, never the cloud ─────
 
-# Owner ruling 2026-11-30 (docs/DECISIONS.md entry 46): a product install
-# is local-only, so the cloud voice answers only on the public demo. Each row
-# gives the answer on a product install, then on the public demo. (This
-# table replaced one with a single answer per row, in which a key alone gave
-# OpenAI "installed and demo alike".)
+# Owner rulings 2026-11-30 (docs/DECISIONS.md entry 46): a product install
+# is local-only, so the cloud voice answers only on the public demo, and the
+# provisional local voice is on by default, so auto picks it wherever a cloud
+# voice may not be used and a LOCAL_TTS_URL is named (docker-compose.yml names
+# its own `voice` service). Each row gives the answer on a product install,
+# on a school pilot, then on the public demo. (The first two rows answered
+# None on a product install while the local voice was optional development.)
 @pytest.mark.parametrize("provider,local,key,product,demo", [
-    ("", "http://voice:5000", "sk-test", None, "openai"),  # auto never picks Piper, even with its URL set
-    ("", "http://voice:5000", "", None, None),             # a URL alone does not turn Piper on
-    ("", "", "sk-test", None, "openai"),                   # a key is never a voice on a product install
-    ("", "", "", None, None),                              # no voice: text-first
+    ("", "http://voice:5000", "sk-test", "local", "openai"),  # auto: the local voice, even with a key
+    ("", "http://voice:5000", "", "local", None),              # the demo is unchanged: auto never picks it there
+    ("", "", "sk-test", None, "openai"),                       # a key is never a voice on a product install
+    ("", "", "", None, None),                                  # no voice: text-first
     ("local", "http://voice:5000", "sk-test", "local", "local"),
-    ("local", "", "sk-test", None, None),                  # Piper asked for but not set up: silence, never OpenAI
-    ("openai", "http://voice:5000", "sk-test", None, "openai"),  # the demo's explicit opt-in
+    ("local", "", "sk-test", None, None),                      # asked for but not set up: silence, never OpenAI
+    ("openai", "http://voice:5000", "sk-test", None, "openai"),  # the demo's explicit opt-in; never local instead
     ("openai", "", "", None, None),
     ("none", "http://voice:5000", "sk-test", None, None),
 ])
-@pytest.mark.parametrize("deployment", ["", "public_demo"])
+@pytest.mark.parametrize("deployment", ["", "school_pilot", "public_demo"])
 def test_which_voice_speaks(monkeypatch, provider, local, key, product, demo, deployment):
-    monkeypatch.setattr(settings, "bede_deployment", deployment)
+    monkeypatch.setattr(settings, "bede_deployment", "public_demo" if deployment == "public_demo" else "")
+    monkeypatch.setattr(settings, "bede_location_id", "campus-sample" if deployment == "school_pilot" else "")
     monkeypatch.setattr(settings, "bede_force_adapter", "")
     monkeypatch.setattr(settings, "bede_offline_installation", False)
     monkeypatch.setattr(settings, "tts_provider", provider)
     monkeypatch.setattr(settings, "local_tts_url", local)
     monkeypatch.setattr(settings, "openai_api_key", key)
-    expected = demo if deployment else product
+    assert settings.deployment_profile == (deployment or "product")
+    expected = demo if deployment == "public_demo" else product
     assert vs.active_provider() == expected
     assert vs.synthesis_configured() is (expected is not None)
 
@@ -297,34 +405,68 @@ def test_the_speak_route_is_silent_with_no_voice(monkeypatch):
     assert resp.status_code == 204 and resp.headers["X-TTS-Configured"] == "False"
 
 
-# ── 5. The container: off by default, no internet, no published port ──────
+# ── 5. The container: on by default, no internet, no published port ───────
 
-def test_the_voice_container_is_optional_and_isolated():
+def test_the_voice_container_runs_by_default_and_is_isolated():
     import yaml
 
     compose = yaml.safe_load((REPO / "docker-compose.yml").read_text())
     voice = compose["services"]["voice"]
-    # Piper is optional development only (owner direction 2026-11-20): it does
-    # not start unless the `piper` profile is asked for.
-    assert voice["profiles"] == ["piper"]
+    # On by default (owner ruling 2026-11-30): a family keeps Bede's voice when
+    # they update, with no profile to start and no .env edit.
+    assert "profiles" not in voice
     assert "ports" not in voice and voice["networks"] == ["voice"]
     assert compose["networks"]["voice"]["internal"] is True
     assert "voice" in compose["services"]["api"]["networks"]
     assert voice["read_only"] is True and voice["cap_drop"] == ["ALL"]
-    assert all(v.endswith(":ro") for v in voice["volumes"])
+    assert voice["security_opt"] == ["no-new-privileges:true"]
+    assert "volumes" not in voice and "environment" not in voice
+    # Only /tmp is writable: phonemizer loads espeak-ng from a copy it makes
+    # there, which is why it allows exec (Docker's tmpfs default is noexec).
+    assert voice["tmpfs"] == ["/tmp:size=64m,mode=1777,exec"]
     api_env = compose["services"]["api"]["environment"]
-    # Neither default turns Piper on: empty provider means auto (OpenAI when a
-    # key is set, otherwise silence) and there is no URL until one is asked for.
-    assert "LOCAL_TTS_URL=${LOCAL_TTS_URL:-}" in api_env
+    # LOCAL_TTS_URL names the voice service, so auto speaks in it; the
+    # provider stays auto, so TTS_PROVIDER=none still turns speech off.
+    assert "LOCAL_TTS_URL=${LOCAL_TTS_URL:-http://voice:5000}" in api_env
     assert "TTS_PROVIDER=${TTS_PROVIDER:-}" in api_env
-    assert not any(e.startswith("TTS_PROVIDER=") and "local" in e.split(":-")[-1] for e in api_env)
+
+
+def test_the_operator_bundle_carries_the_voice_like_the_api(tmp_path):
+    """The pilot Mac's operator bundle starts with --no-build from release
+    images, so it carries Bede's voice as its own release image beside the
+    API's, and the API there names it, so the pilot Mac speaks. Runs the real
+    bundle builder in a copy."""
+    import shutil
+    import subprocess
+    import sys
+
+    import yaml
+
+    for rel in ("docker-compose.yml", "Caddyfile", "packaging/build_operator_bundle.py",
+                "scripts/db_runtime_role_env.sh"):
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(REPO / rel, tmp_path / rel)
+    for rel in ("packaging/bundle", "packaging/simulation"):
+        shutil.copytree(REPO / rel, tmp_path / rel)
+    sha = "0" * 40
+    env = {"RELEASE_SHA": sha, "RELEASE_ARCH": "arm64", "PATH": "/usr/bin:/bin"}
+    subprocess.run([sys.executable, str(tmp_path / "packaging/build_operator_bundle.py")], env=env, check=True,
+                   capture_output=True)
+    bundle = yaml.safe_load((tmp_path / "dist/bede-operator/compose.yaml").read_text())
+    voice = bundle["services"]["voice"]
+    assert voice["image"] == f"ghcr.io/agnusdei-ai/bede-voice:sha-{sha}-arm64"
+    assert "build" not in voice and "profiles" not in voice and "ports" not in voice
+    assert voice["read_only"] is True and voice["networks"] == ["voice"]
+    assert "LOCAL_TTS_URL=${LOCAL_TTS_URL:-http://voice:5000}" in bundle["services"]["api"]["environment"]
+    assert all("build" not in svc for svc in bundle["services"].values() if "image" in svc)
 
 
 def test_the_voice_image_installs_only_hash_locked_packages():
     dockerfile = (REPO / "voice-service" / "Dockerfile").read_text()
     assert "--require-hashes -r requirements.lock.txt" in dockerfile
     lock = (REPO / "voice-service" / "requirements.lock.txt").read_text()
-    assert "piper-tts==1.8.0" in lock and "--hash=sha256:" in lock
+    assert "kokoro-onnx==0.6.1" in lock and "--hash=sha256:" in lock
+    assert "piper" not in lock
 
 
 def test_an_edit_to_the_voice_server_alone_still_runs_these_tests():
@@ -339,7 +481,7 @@ def test_an_edit_to_the_voice_server_alone_still_runs_these_tests():
     ("", "", "sk-test", {"configured": True, "where": "cloud", "reason": None, "available": True}),
     # No credentials: text-first, and the reason says setup is unfinished.
     ("", "", "", {"configured": False, "where": None, "reason": "not_set_up", "available": False}),
-    ("", "http://127.0.0.1:9", "", {"configured": False, "where": None, "reason": "not_set_up", "available": False}),  # a URL alone: Piper is off
+    ("", "http://127.0.0.1:9", "", {"configured": False, "where": None, "reason": "not_set_up", "available": False}),  # the demo never picks a local voice on auto
     ("", "http://127.0.0.1:9", "sk-test", {"configured": True, "where": "cloud", "reason": None, "available": True}),
     # An operator turning speech off on purpose is a different state.
     ("none", "", "sk-test", {"configured": False, "where": None, "reason": "off", "available": False}),
@@ -362,7 +504,10 @@ def test_the_voice_status_route_says_whether_where_and_if_bede_can_speak(monkeyp
 @pytest.mark.parametrize("provider,local,key,expected", [
     # An OpenAI key never makes a product install speak: text-first, not set up.
     ("", "", "sk-test", {"configured": False, "where": None, "reason": "not_set_up", "available": False}),
-    ("", "http://127.0.0.1:9", "sk-test", {"configured": False, "where": None, "reason": "not_set_up", "available": False}),
+    # A named local voice is the voice on auto (owner ruling 2026-11-30); one
+    # that is not answering reports where it is and that it is unavailable.
+    # (This row answered "not_set_up" while the local voice was optional.)
+    ("", "http://127.0.0.1:9", "sk-test", {"configured": True, "where": "local", "reason": None, "available": False}),
     ("", "", "", {"configured": False, "where": None, "reason": "not_set_up", "available": False}),
     ("none", "", "sk-test", {"configured": False, "where": None, "reason": "off", "available": False}),
     ("local", "http://127.0.0.1:9", "sk-test", {"configured": True, "where": "local", "reason": None, "available": False}),
@@ -381,7 +526,7 @@ def test_on_a_product_install_the_voice_status_route_never_says_cloud(monkeypatc
         asyncio.run(vs.aclose_http_client())
 
 
-def test_an_asked_for_piper_voice_that_is_down_reports_where_it_is_and_unavailable(monkeypatch):
+def test_an_asked_for_local_voice_that_is_down_reports_where_it_is_and_unavailable(monkeypatch):
     from routers.tutor import voice_status
 
     monkeypatch.setattr(settings, "tts_provider", "local")
@@ -417,17 +562,22 @@ def test_checking_availability_sends_no_text_and_never_asks_the_cloud(local_voic
     assert len(calls) == 1 and calls[0].endswith("/health")
 
 
-def test_the_voice_server_keeps_piper_s_text_bearing_logs_out():
-    # Piper logs "Missing phoneme from id map: <phoneme>" at WARNING, a piece
-    # of the line being spoken. The server keeps only Piper's errors.
-    mod = _load_server()
-    logging.getLogger("piper").setLevel(logging.NOTSET)
-    mod.quiet_piper()
-    assert logging.getLogger("piper").getEffectiveLevel() == logging.ERROR
-    assert logging.getLogger("piper.phoneme_ids").getEffectiveLevel() == logging.ERROR
-    src = SERVER_PY.read_text()
-    assert "quiet_piper()\n    voice = PiperVoice.load" in src
-    assert "    quiet_piper()\n    voices = load_voices(env)" in src
+def test_a_timed_out_local_line_is_silent_and_not_retried(monkeypatch):
+    """The local voice speaks one line at a time, so a line that timed out is
+    still being spoken there; a second request would only queue behind it."""
+    import httpx
+
+    calls = []
+
+    class _Client:
+        async def post(self, url, **kw):
+            calls.append(url)
+            raise httpx.ReadTimeout("slow")
+
+    monkeypatch.setattr(settings, "local_tts_url", "http://127.0.0.1:9")
+    monkeypatch.setattr(vs, "_get_http_client", lambda: _Client())
+    assert asyncio.run(vs._synthesize_local(SECRET_LINE, "en")) is None
+    assert len(calls) == 1
 
 
 # ── 6. Bede's voice ships in the image, verified, or not at all ─────────────
@@ -447,8 +597,11 @@ class _Resp:
     def __init__(self, data):
         self.data = data
 
-    def read(self):
-        return self.data
+    def read(self, size=-1):
+        if size is None or size < 0:
+            size = len(self.data)
+        out, self.data = self.data[:size], self.data[size:]
+        return out
 
     def __enter__(self):
         return self
@@ -479,21 +632,24 @@ def _opener(blobs, fail=None):
     return open_
 
 
-BLOBS = {"model": b"onnx-bytes", "config": b"{}", "model_card": b"card"}
+# Bigger than one read chunk, so the streamed hash is exercised across chunks.
+BLOBS = {"model": b"onnx-bytes" * 300_000, "voices": b"voice-pack"}
 
 
 def test_the_voice_is_kept_when_every_hash_matches(tmp_path):
     out = tmp_path / "voices"
     assert _load_fetch().fetch(str(_manifest(tmp_path, BLOBS)), str(out), opener=_opener(BLOBS)) is True
-    assert sorted(p.name for p in out.iterdir()) == ["config.bin", "model.bin", "model_card.bin"]
+    assert sorted(p.name for p in out.iterdir()) == ["model.bin", "voices.bin"]
+    assert (out / "model.bin").read_bytes() == BLOBS["model"]
 
 
-@pytest.mark.parametrize("case", ["unpinned", "mismatch", "download_fails"])
+@pytest.mark.parametrize("case", ["unpinned", "mismatch", "mismatch_first", "download_fails"])
 def test_otherwise_no_voice_is_kept_and_the_build_goes_on(tmp_path, case, capsys):
     out = tmp_path / "voices"
-    manifest = _manifest(tmp_path, BLOBS, pin=case != "unpinned", wrong="config" if case == "mismatch" else None)
+    wrong = {"mismatch": "voices", "mismatch_first": "model"}.get(case)
+    manifest = _manifest(tmp_path, BLOBS, pin=case != "unpinned", wrong=wrong)
     ok = _load_fetch().fetch(str(manifest), str(out),
-                             opener=_opener(BLOBS, fail="config" if case == "download_fails" else None))
+                             opener=_opener(BLOBS, fail="voices" if case == "download_fails" else None))
     assert ok is False
     # Nothing unverified is left behind, not even a file that did match.
     assert list(out.iterdir()) == []
@@ -505,41 +661,75 @@ def test_the_fetch_never_fails_the_build():
     assert "sys.exit(0)" in text
     dockerfile = (REPO / "voice-service" / "Dockerfile").read_text()
     assert "RUN python -I fetch_voice.py bede-voice.json /app/voices" in dockerfile
-    assert "bede-voice.json fetch_voice.py" in dockerfile
+    assert "COPY bede-voice.json fetch_voice.py ./" in dockerfile
 
 
-def test_the_manifest_names_the_candidate_voice_for_testing_only():
+def test_the_manifest_names_the_voice_the_owner_chose():
+    """Owner ruling 2026-11-30: Kokoro-82M, voice bm_fable at speed 0.7, lang
+    en-gb for English and es for Spanish, the files from the kokoro-onnx
+    release model-files-v1.0, pinned."""
     manifest = json.loads(MANIFEST.read_text())
-    assert manifest["name"] == "en_GB-alan-medium"
-    for spec in manifest["files"].values():
-        assert spec["url"].startswith("https://huggingface.co/rhasspy/piper-voices/resolve/")
-        assert "/en/en_GB/alan/medium/" in spec["url"]
-        assert spec["sha256"] == "" or len(spec["sha256"]) == 64
+    assert (manifest["voice"], manifest["speed"]) == ("bm_fable", 0.7)
+    assert manifest["languages"] == {"en": "en-gb", "es": "es"}
+    assert manifest["engine"] == "kokoro-onnx==0.6.1"
+    release = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/"
+    assert {name: spec["url"] for name, spec in manifest["files"].items()} == {
+        "model": release + "kokoro-v1.0.onnx", "voices": release + "voices-v1.0.bin"}
+    assert {name: spec["sha256"] for name, spec in manifest["files"].items()} == {
+        "model": "7d5df8ecf7d4b1878015a32686053fd0eebe2bc377234608764cc0ef3636a6c5",
+        "voices": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d"}
 
 
-def test_spanish_is_read_in_bedes_english_voice_unless_a_spanish_one_is_given():
+def test_the_voice_is_read_with_the_manifest_s_voice_speed_and_languages():
+    """kokoro_voices takes voice, speed and each language from the manifest,
+    and Spanish is spoken in the same voice as English. Driven with a stand-in
+    Kokoro so the call the real server makes is what is checked."""
+    import sys
+    import types
+
     mod = _load_server()
-    made = []
+    calls = []
 
-    def factory(path):
-        made.append(path)
-        return _Fake(path.encode())
+    class FakeKokoro:
+        def __init__(self, model, voices):
+            self.voices = {"bm_fable": object()}
 
-    voices = mod.load_voices({"BEDE_VOICE_EN": "/v/en.onnx"}, factory=factory)
-    assert voices["es"] is voices["en"] and made == ["/v/en.onnx"]
-    voices = mod.load_voices({"BEDE_VOICE_EN": "/v/en.onnx", "BEDE_VOICE_ES": "/v/es.onnx"}, factory=factory)
-    assert voices["es"] is not voices["en"]
+        def create(self, text, voice, speed, lang):
+            calls.append((text, voice, speed, lang))
+            return [0.0] * 240, 24000
+
+    fake_kokoro = types.ModuleType("kokoro_onnx")
+    fake_kokoro.Kokoro = FakeKokoro
+    fake_ort = types.ModuleType("onnxruntime")
+    fake_ort.disable_telemetry_events = lambda: calls.append("telemetry_off")
+    pytest.importorskip("numpy")
+    saved = {k: sys.modules.get(k) for k in ("kokoro_onnx", "onnxruntime")}
+    sys.modules.update(kokoro_onnx=fake_kokoro, onnxruntime=fake_ort)
+    try:
+        voices = mod.kokoro_voices({"model": "m", "voices": "v"}, json.loads(MANIFEST.read_text()))
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+    assert sorted(voices) == ["en", "es"]
+    voices["en"]("Good morning.")
+    voices["es"]("Buenos días.")
+    assert calls == ["telemetry_off", ("Good morning.", "bm_fable", 0.7, "en-gb"),
+                     ("Buenos días.", "bm_fable", 0.7, "es")]
 
 
-def test_with_no_path_the_built_in_voice_is_used(tmp_path):
+def test_with_no_directory_named_the_built_in_voice_is_used(tmp_path, monkeypatch):
     mod = _load_server()
-    (tmp_path / "en_GB-alan-medium.onnx").write_bytes(b"x")
-    (tmp_path / "en_GB-alan-medium.onnx.json").write_text("{}")
-    path = mod.builtin_voice(str(MANIFEST), str(tmp_path))
-    assert path.endswith("en_GB-alan-medium.onnx")
-    voices = mod.load_voices({}, factory=lambda p: _Fake(p.encode()), default_en=path)
-    assert set(voices) == {"en", "es"}
-    assert mod.builtin_voice(str(MANIFEST), str(tmp_path / "missing")) == ""
+    for name in ("kokoro-v1.0.onnx", "voices-v1.0.bin"):
+        (tmp_path / name).write_bytes(b"x")
+    monkeypatch.setattr(mod, "BUILTIN_DIR", str(tmp_path))
+    seen = []
+    voices = mod.load_voices({}, factory=lambda files, manifest: seen.append(files) or {"en": _Fake(b"x")})
+    assert set(voices) == {"en"} and seen[0]["model"] == str(tmp_path / "kokoro-v1.0.onnx")
+    monkeypatch.setattr(mod, "BUILTIN_DIR", str(tmp_path / "missing"))
+    assert mod.load_voices({}, factory=lambda files, manifest: {"en": _Fake(b"x")}) == {}
 
 
 def test_with_no_voice_at_all_it_keeps_running_and_reports_none(monkeypatch):
@@ -553,18 +743,27 @@ def test_with_no_voice_at_all_it_keeps_running_and_reports_none(monkeypatch):
     assert served == [{}]
 
 
-def test_a_pinned_voice_has_its_license_on_record():
+def test_a_pinned_voice_has_its_license_and_provenance_on_record():
     """Shipping a voice means its license, training lineage and
-    redistribution terms were read from its own model card and recorded
-    (docs/DECISIONS.md entry 46). Pinning a hash without them fails here."""
+    redistribution terms are recorded (docs/DECISIONS.md entry 46), and the
+    owner's provenance caution is kept verbatim, in the manifest and in the
+    decision register."""
     manifest = json.loads(MANIFEST.read_text())
-    if any(spec["sha256"] for spec in manifest["files"].values()):
-        assert all(spec["sha256"] for spec in manifest["files"].values()), "pin every file, not some"
-        for field in ("license", "training_lineage", "redistribution"):
-            assert manifest[field].strip(), f"bede-voice.json: record {field} from the MODEL_CARD"
+    assert all(spec["sha256"] for spec in manifest["files"].values()), "pin every file, not some"
+    for field in ("license", "training_lineage", "redistribution"):
+        assert manifest[field].strip(), f"bede-voice.json: record {field}"
+    for name in ("model", "voices"):
+        assert "Apache-2.0" in manifest["files"][name]["license"]
+    for words in ("Apache-2.0", "MIT", "GPL-3.0"):
+        assert words in manifest["license"]
+    caution = ("Kokoro's model card says training included speech generated by closed TTS models from "
+               "large providers; bm_fable's name matches an OpenAI preset. Unconfirmed. The owner chose "
+               "this voice on 2026-11-30 with that caution stated.")
+    assert caution in manifest["training_lineage"]
+    assert caution in " ".join((REPO / "docs" / "DECISIONS.md").read_text().split())
 
 
-# ── 6. Merging this cannot switch Piper on anywhere ────────────────────────
+# ── 7. Installers need no voice question; Piper is retired ─────────────────
 
 def _live_lines(path):
     """The non-comment lines of a text file."""
@@ -574,15 +773,15 @@ def _live_lines(path):
             yield line
 
 
-def test_nothing_that_installs_or_deploys_bede_turns_piper_on():
-    """Owner direction 2026-11-20 (docs/DECISIONS.md entry 46): Piper is optional
-    development only. No installer, packaging file, deployment config or image
-    workflow may start the `piper` profile, set TTS_PROVIDER=local, or point
-    LOCAL_TTS_URL anywhere, so a customer installation gets Piper only if its
-    operator does that by hand. A re-run of setup does keep an operator's own
-    TTS_PROVIDER=local (owner ruling 2026-11-30, the local voice being the only
-    voice an install can have), by writing back the value it read, which this
-    scan does not match and test_installer_feature_choices.py covers."""
+def test_no_installer_sets_or_asks_for_a_voice():
+    """Owner ruling 2026-11-30 (docs/DECISIONS.md entry 46): the local voice is
+    on by default through docker-compose.yml alone, so no installer, packaging
+    file or deployment config sets TTS_PROVIDER to a voice, points
+    LOCAL_TTS_URL anywhere, or starts a voice profile. The operator bundle may
+    only EMPTY LOCAL_TTS_URL (it ships without the voice image). A re-run of
+    setup does keep an operator's own TTS_PROVIDER=local by writing back the
+    value it read, which this scan does not match and
+    test_installer_feature_choices.py covers."""
     import re
 
     owned = [REPO / "setup.sh", REPO / "Makefile", REPO / "render.yaml",
@@ -593,28 +792,64 @@ def test_nothing_that_installs_or_deploys_bede_turns_piper_on():
     owned += [p for p in REPO.glob("setup-gui.*")]
     assert len(owned) > 8, "the scan found almost nothing, so it proves nothing"
     pattern = re.compile(
-        r"COMPOSE_PROFILES[^\n]*piper|--profile[ =]piper|TTS_PROVIDER\s*[=:]\s*[\"']?local|LOCAL_TTS_URL\s*[=:]",
+        r"COMPOSE_PROFILES[^\n]*(piper|voice)|--profile[ =](piper|voice)"
+        r"|TTS_PROVIDER\s*[=:]\s*[\"']?(local|openai)|LOCAL_TTS_URL\s*[=:]",
         re.IGNORECASE)
+    emptied = "LOCAL_TTS_URL=${LOCAL_TTS_URL:-}"  # the bundle's one allowed form
     hits = [f"{p.relative_to(REPO)}: {line}" for p in owned if p.is_file()
-            for line in _live_lines(p) if pattern.search(line)]
+            for line in _live_lines(p) if pattern.search(line.replace(emptied, ""))]
     assert hits == [], hits
 
 
-def test_no_image_workflow_builds_the_voice_service():
+def test_the_release_workflow_builds_publishes_and_embeds_the_voice_image():
+    """build-bede-operator.yml is the workflow that publishes Bede's release
+    images and embeds them in the operator bundle. It builds the voice image
+    from voice-service/, fails the release if the build kept no voice files,
+    publishes it with the others, embeds it in images.tar, and expects it in
+    the digest manifest. Read from the parsed YAML, step by step."""
+    import yaml
+
+    wf = yaml.safe_load((REPO / ".github" / "workflows" / "build-bede-operator.yml").read_text())
+    steps = {s.get("name"): s.get("run", "") for s in wf["jobs"]["package"]["steps"]}
+    build = steps["Build versioned application and setup images"]
+    image = '"${prefix}-voice:sha-${sha}-${arch}"'
+    assert f"docker build -t {image} -f voice-service/Dockerfile voice-service" in build
+    check = next(l for l in build.splitlines() if "/app/voices" in l)
+    assert image in check and "['kokoro-v1.0.onnx', 'voices-v1.0.bin']" in check and "sys.exit(" in check
+    assert "for component in api ui trust voice wizard; do" in steps["Publish application images and capture registry digests"]
+    seal = steps["Generate source-free installer and seal embedded images"]
+    save = seal.split("docker save", 1)[1].split("docker image inspect", 1)[0]
+    assert "ghcr.io/agnusdei-ai/bede-voice:sha-${SOURCE_SHA}-${{ matrix.arch }}" in save
+    assert "for name in ('api','ui','trust','locuto-ipc','voice'):" in seal
+    mac = next(s.get("run", "") for j in wf["jobs"].values() for s in j.get("steps", [])
+               if "Expected five Bede images" in s.get("run", ""))
+    assert "assert len(entries) == 7" in mac
+    on = wf.get("on", wf.get(True))  # PyYAML reads the bare key `on` as True
+    assert "voice-service/**" in on["pull_request"]["paths"] and "voice-service/**" in on["push"]["paths"]
+    # Every installer that checks the image list accepts the voice image.
+    assert "bede-(api|ui|trust|voice|wizard)" in (REPO / "packaging/bundle/Install-Bede.ps1").read_text()
+    linux = (REPO / "packaging/linux/build-native-packages.sh").read_text()
+    assert "bede-(api|ui|trust|voice|wizard)" in linux and "len(lines) == 7" in linux
+    assert "bede-voice:sha-*" in (REPO / "packaging/macos/uninstall.sh").read_text()
+
+
+def test_no_other_workflow_builds_the_voice_service():
     for wf in (REPO / ".github" / "workflows").glob("*.yml"):
-        if wf.name == "test.yml":  # names voice-service/ only in its change filter
+        if wf.name in ("test.yml", "build-bede-operator.yml"):
             continue
         text = "\n".join(_live_lines(wf))
         assert "voice-service" not in text, f"{wf.name} builds or names the voice service"
 
 
-def test_no_voice_model_is_tracked_or_pinned():
+def test_no_voice_model_or_piper_tooling_is_tracked():
     import subprocess
 
     names = subprocess.run(["git", "ls-files"], cwd=REPO, capture_output=True, text=True, check=True).stdout.splitlines()
     assert len(names) > 100, "git ls-files returned almost nothing, so this proves nothing"
-    models = [n for n in names if n.endswith((".onnx", ".gguf")) or n.rsplit("/", 1)[-1] == "MODEL_CARD"]
+    models = [n for n in names if n.endswith((".onnx", ".gguf", ".bin")) and "voice" in n.lower()
+              or n.rsplit("/", 1)[-1] == "MODEL_CARD"]
     assert models == []
-    manifest = json.loads(MANIFEST.read_text())
-    assert all(spec["sha256"] == "" for spec in manifest["files"].values()), (
-        "the candidate voice is unpinned: pinning it is the owner's decision after hearing it")
+    # Piper's sample-voice tooling and pinning script are retired with it.
+    for gone in ("scripts/voice/pin_bede_voice.py", "scripts/qualification/local_voice/make_sample_voice.py",
+                 "voices/.gitignore"):
+        assert gone not in names, gone

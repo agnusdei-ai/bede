@@ -1,6 +1,15 @@
 import asyncio
 import logging
+import os
 import sys
+
+# onnxruntime (pulled in by faster-whisper's voice-activity model) carries a
+# telemetry client that, unless told otherwise, writes a device id and an
+# event store under the home directory for sending to a Microsoft collector
+# (checked for the pinned 1.29.0, docs/VOICE_SETUP.md). Off before anything
+# can import it; the Dockerfile sets the same variable for every process in
+# the image. tests/test_onnxruntime_telemetry_off.py.
+os.environ.setdefault("ORT_DISABLE_TELEMETRY", "1")
 from contextlib import asynccontextmanager
 
 from core.config import settings

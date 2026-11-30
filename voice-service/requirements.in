@@ -1,4 +1,6 @@
-# Bede's local voice server. Piper is GPL-3.0-or-later; see README.md.
+# Bede's local voice server: Kokoro-82M through kokoro-onnx (MIT), which
+# phonemizes with espeak-ng/phonemizer (GPL-3.0-or-later), so this program is
+# GPL-3.0-or-later; see README.md.
 # Regenerate requirements.lock.txt with:
-#   pip-compile --generate-hashes --output-file=requirements.lock.txt requirements.in
-piper-tts==1.8.0
+#   uv pip compile --python-version 3.12 --python-platform linux --generate-hashes --output-file=requirements.lock.txt requirements.in
+kokoro-onnx==0.6.1

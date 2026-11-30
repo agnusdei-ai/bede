@@ -118,4 +118,7 @@ HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=3 \
 # a phone on the public demo reported on 2026-11-10. Scale with more
 # instances behind sticky routing or a shared store, never with workers.
 # tests/test_single_worker.py fails if this flag goes.
+# onnxruntime's telemetry client off for every process in this image (the
+# api, the migrator and the locuto-ipc listener). See main.py.
+ENV ORT_DISABLE_TELEMETRY=1
 CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--proxy-headers", "--forwarded-allow-ips=*", "--timeout-graceful-shutdown", "120"]

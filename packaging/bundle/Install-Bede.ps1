@@ -48,12 +48,12 @@ foreach ($line in $entries) {
     }
     if ($seen.ContainsKey($image)) { Stop-Install 'Duplicate image manifest entry' }
     if (-not ($image -cin $allowedThirdParty) -and
-        $image -cnotmatch ('^ghcr\.io/agnusdei-ai/bede-(api|ui|trust|wizard):sha-' + $sourceSha + '-amd64$')) {
+        $image -cnotmatch ('^ghcr\.io/agnusdei-ai/bede-(api|ui|trust|voice|wizard):sha-' + $sourceSha + '-amd64$')) {
         Stop-Install 'Unexpected image or wrong release SHA'
     }
     $seen[$image] = $true
 }
-foreach ($component in @('api','ui','trust','wizard')) {
+foreach ($component in @('api','ui','trust','voice','wizard')) {
     $name = 'ghcr.io/agnusdei-ai/bede-' + $component + ':sha-' + $sourceSha + '-amd64'
     if (-not $seen.ContainsKey($name)) { Stop-Install ("Missing pinned component: " + $component) }
 }

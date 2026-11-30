@@ -14,6 +14,29 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 REPLY = "STUB-TUTOR Let us try some sounds together."
+# A reply about as long as a real tutoring turn gets (max_tokens 400, about
+# 1,500 characters), sent when the child asks for "the long story", so the
+# check can time how a long reply is spoken (check_round.cjs, LONG_REPLY).
+LONG_REPLY = "STUB-LONG " + " ".join([
+    "Long ago, a small boat set out from a quiet harbour before the sun was up.",
+    "The fishermen rowed past the lighthouse, where a keeper was trimming the lamp.",
+    "Gulls followed them, crying and wheeling, hoping for a share of the catch.",
+    "By mid-morning the wind had turned, and grey clouds were gathering in the west.",
+    "The oldest fisherman, a patient man named Tobias, watched the sky with care.",
+    "He told the young ones to pull in the nets and make ready to turn for home.",
+    "They worked together, hand over hand, while the waves grew taller around them.",
+    "One boy, Peter, was frightened, but he remembered what his mother had said.",
+    "She had told him that courage is not the absence of fear, but steady work in spite of it.",
+    "So Peter kept rowing, counting each stroke, and the harbour wall slowly came into view.",
+    "When at last they reached the shore, the whole village was waiting with lanterns.",
+    "Tobias thanked each of the boys, and he thanked God for bringing them safely home.",
+    "That night, by the fire, Peter told the story again, and his sisters listened closely.",
+    "He described the colour of the water, dark green and then almost black, as the storm came near.",
+    "He told them how Tobias never raised his voice, even when the spray soaked them all to the skin.",
+    "And he told them how the lamp in the lighthouse had looked like a small star, steady and warm.",
+    "His youngest sister asked whether he would go out again, and Peter said that he would, in the spring.",
+    "What do you think Peter learned that day, and when have you needed courage yourself?",
+])
 
 
 def chunk(delta, finish=None):
@@ -52,7 +75,10 @@ class H(BaseHTTPRequestHandler):
             self.send_header("Content-Type", "text/event-stream")
             self.send_header("Connection", "close")
             self.end_headers()
-            parts = [chunk({"role": "assistant", "content": REPLY})]
+            last_user = next((str(m.get("content")) for m in reversed(body.get("messages", []))
+                              if m.get("role") == "user"), "")
+            reply = LONG_REPLY if "long story" in last_user else REPLY
+            parts = [chunk({"role": "assistant", "content": reply})]
             if offer:
                 parts.append(chunk({"tool_calls": [{"index": 0, "id": "call_practice", "type": "function",
                                                     "function": {"name": "invite_practice",

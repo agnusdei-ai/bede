@@ -129,6 +129,9 @@ def _get_model():
         if _model is not None or _model_load_attempted:
             return _model
         try:
+            # onnxruntime telemetry off (main.py says why); set here too for
+            # any process that imports this module without main.py.
+            os.environ.setdefault("ORT_DISABLE_TELEMETRY", "1")
             from faster_whisper import WhisperModel  # type: ignore
 
             logger.info("Loading faster-whisper model '%s'…", _WHISPER_MODEL_SIZE)

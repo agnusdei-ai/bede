@@ -304,8 +304,9 @@ esac
 # ── Bede's voice ──────────────────────────────────────────────────────────────
 # An installed Bede is local-only for voice (owner ruling 2026-11-30,
 # docs/DECISIONS.md entry 46): nothing Bede says is ever sent to a cloud
-# voice, so this step asks for no key. Bede is text-first until a local voice
-# is set up (TTS_PROVIDER=local with LOCAL_TTS_URL, docs/VOICE_SETUP.md). An
+# voice, so this step asks for no key. Bede's local voice (the `voice`
+# service, Kokoro-82M) runs by default and docker-compose.yml names it, so
+# Bede reads aloud with nothing to set here (owner ruling 2026-11-30). An
 # OpenAI key from an earlier setup is kept, because it may still serve the
 # text model (for example as a backup the parent picked in the app), but it
 # never voices Bede. A deliberate "speech off" (TTS_PROVIDER=none) and a
@@ -315,7 +316,7 @@ esac
 # TRANSCRIPTION_PROVIDER=openai would stop Bede from starting.
 KEPT_OPENAI_KEY=""
 KEPT_VOICE_SETTING=""
-VOICE_STATE="text"
+VOICE_STATE="local"
 blank
 echo "     Bede's voice"
 case "$(prior_value TTS_PROVIDER "$PRIOR_ENV")" in
@@ -335,10 +336,10 @@ elif [[ "$KEPT_VOICE_SETTING" == "local" ]]; then
   info "     Bede's local voice is kept from your last setup."
   echo "     It runs on this computer; nothing Bede says is sent to a cloud voice."
 else
-  echo "     Bede keeps its voice on this computer and never sends what it says to a"
-  echo "     cloud voice. No local voice is set up, so lessons are text-first:"
-  echo "     everything appears on screen. To have Bede read aloud, set up a local"
-  echo "     voice later (see docs/VOICE_SETUP.md)."
+  echo "     Bede reads aloud in its local voice, which runs on this computer, and"
+  echo "     never sends what it says to a cloud voice. There is nothing to set here."
+  echo "     If the voice is ever unavailable, lessons are text-first: everything"
+  echo "     appears on screen (see docs/VOICE_SETUP.md)."
 fi
 if [[ "$BEDE_ADAPTER_ORDER" != "openai" && -n "$(prior_raw OPENAI_API_KEY "$PRIOR_ENV")" ]]; then
   KEPT_OPENAI_KEY="$(prior_raw OPENAI_API_KEY "$PRIOR_ENV")"
@@ -596,7 +597,7 @@ blank
 case "$VOICE_STATE" in
   off)       echo "  Speaking is off. Remove TTS_PROVIDER=none from .env and run 'make restart' to restore it." ;;
   local)     echo "  Bede reads aloud with its local voice, on this computer." ;;
-  *)         echo "  Lessons are text-first. To have Bede read aloud, set up a local voice (docs/VOICE_SETUP.md)." ;;
+  *)         echo "  Bede reads aloud with its local voice, on this computer." ;;
 esac
 blank
 echo "  Open in your browser:  https://localhost"

@@ -633,9 +633,9 @@ Stated here rather than discovered in the field:
    with one parent credential. A parish server serving several families is
    `docs/DECISIONS.md` entry 21, and is **not** reachable by adding students to
    one pod — that would put each family's records in reach of the others.
-5. **Text-to-speech.** Installed Bede speaks in Bede's reference voice
-   (OpenAI's) when `OPENAI_API_KEY` is set and speech is not turned off; a
-   deployment that must not send speech to a cloud service sets
-   `TTS_PROVIDER=none` and is text-first. An optional local Piper voice exists
-   for development only and is not a launch dependency (`docs/DECISIONS.md`
-   entry 46). Bede never uses the browser's own speech synthesis.
+5. **Text-to-speech.** Installed Bede speaks in its local voice (Kokoro-82M,
+   `bm_fable`, the `voice` compose service), on by default and on the server
+   itself; it never sends speech to a cloud service, whatever key is set
+   (`docs/DECISIONS.md` entry 46). `TTS_PROVIDER=none` makes it text-first.
+   The voice needs about 1.5 GB of memory headroom (`VOICE_MEM_LIMIT`). Bede
+   never uses the browser's own speech synthesis.

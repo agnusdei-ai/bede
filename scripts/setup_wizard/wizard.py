@@ -471,7 +471,7 @@ def render_form(error: str = "", banner: str = "", values: dict | None = None) -
     elif prior_tts == "local":
         body.append('<div class="hint">Bede\'s local voice is kept from your last setup. It runs on this computer; nothing Bede says is sent to a cloud voice.</div>')
     else:
-        body.append('<div class="hint">Bede keeps its voice on this computer and never sends what it says to a cloud voice. No local voice is set up, so lessons are text-first: everything appears on screen. To have Bede read aloud, set up a local voice later (see docs/VOICE_SETUP.md). There is nothing to fill in here.</div>')
+        body.append('<div class="hint">Bede reads aloud in its local voice, which runs on this computer, and never sends what it says to a cloud voice. There is nothing to fill in here. If the voice is ever unavailable, lessons are text-first: everything appears on screen (see docs/VOICE_SETUP.md).</div>')
 
     body.append('<label>Where should Bede save learning records?</label>')
     body.append(f"""

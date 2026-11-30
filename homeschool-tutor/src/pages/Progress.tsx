@@ -668,10 +668,10 @@ export default function Progress() {
   const activeStudentIsBeyondFoundations = !activeStudentIsFoundations
   // Grades 9-12: the math skill map has a 9-12 band (owner ruling
   // 2026-11-29), so the Mathematics row shows as for any other grade, and
-  // Science and Nature Study record against their own 9-12 domains. The
-  // reading engine is still a K-8 instrument and declines for upper grades,
-  // so that row is left out with one plain sentence rather than shown
-  // permanently empty. Work notes, coverage, writing and the rest record.
+  // Science, Nature Study and reading record against their own 9-12
+  // domains (services/diagnostic/literacy.py's UPPER_DOMAINS for reading,
+  // which has no spelling at these grades, so the row has its own name).
+  // Work notes, coverage, writing and the rest record as usual.
   const activeStudentIsUpperSchool = isUpperSchoolGrade(
     podStudents.find((s) => s.student_name === activeStudent)?.grade ?? '')
   // The Sound Time note is for a K-2 child whose practice is not switched
@@ -702,12 +702,12 @@ export default function Progress() {
       noDataText: t('progress.noPhonicsMasteryData', { name: activeStudent }),
       calibrationText: t('progress.phonicsMasteryCalibration', { name: activeStudent, count: phonicsSummary?.evidence_count ?? 0 }),
     }] : []),
-    ...(activeStudentIsBeyondFoundations && !activeStudentIsUpperSchool ? [{
+    ...(activeStudentIsBeyondFoundations ? [{
       key: 'literacy',
-      label: t('mastery.areaLiteracy'),
+      label: t(activeStudentIsUpperSchool ? 'mastery.areaReadingUpper' : 'mastery.areaLiteracy'),
       summary: literacySummary,
-      noDataText: t('progress.noLiteracyMasteryData', { name: activeStudent }),
-      calibrationText: t('progress.literacyMasteryCalibration', { name: activeStudent, count: literacySummary?.evidence_count ?? 0 }),
+      noDataText: t(activeStudentIsUpperSchool ? 'progress.noUpperReadingMasteryData' : 'progress.noLiteracyMasteryData', { name: activeStudent }),
+      calibrationText: t(activeStudentIsUpperSchool ? 'progress.upperReadingMasteryCalibration' : 'progress.literacyMasteryCalibration', { name: activeStudent, count: literacySummary?.evidence_count ?? 0 }),
     }] : []),
     {
       key: 'composition',
@@ -790,7 +790,7 @@ export default function Progress() {
         ? fetchMasteryProfileSummary(token, activeStudent, 'phonics')
         : Promise.resolve(null),
       fetchMasteryProfileSummary(token, activeStudent, 'language_exposure'),
-      activeStudentIsBeyondFoundations && !activeStudentIsUpperSchool
+      activeStudentIsBeyondFoundations
         ? fetchMasteryProfileSummary(token, activeStudent, 'literacy')
         : Promise.resolve(null),
       fetchMasteryProfileSummary(token, activeStudent, 'music_knowledge'),

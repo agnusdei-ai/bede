@@ -329,9 +329,9 @@ said there is ever saved: no transcript, no student record. Leave
    (K–2 / 3–5 / 6–12), which sets Bede's tone; you can still change the stage by
    hand. The grade itself determines which curriculum content (books, composer
    and artist study) Bede draws from. Grades 9–12 are accepted everywhere.
-   Math is measured for grades 9–12 against its own high-school skill map;
-   some other tools that are built for K–8 (the reading engine, year plans)
-   are not yet available for those grades and say so rather than guessing.
+   Math, reading, Science and Nature Study are measured for grades 9–12
+   against their own high-school areas, taken from the year's courses (see
+   [Grades 9-12 on the Progress page](#grades-9-12-on-the-progress-page)).
 3. Choose **how you'd like to start with Bede**. This is a starting point, not
    a lock, and every part of it stays editable afterward:
    - **Book Companion**: the lightest touch. Bede joins whatever books your
@@ -2675,12 +2675,23 @@ Science and Nature Study rows then show the high-school picture. As in every
 grade, Bede never records wonder, delight, how a drawing looks, or anything
 about faith.
 
-The reading and spelling engine behind the reading row is still a
-kindergarten-through-grade-8 instrument, so for a learner in grades 9-12
-Progress says so in one sentence and leaves that row out instead of showing a
-row that can never fill (a marked reading or spelling quiz does not count
-toward it either). Everything else on the page works as it does for any
-grade: narration history, the writing row, subject coverage, the work you can
+**Reading is measured for grades 9-12 too**, in Language Arts and Living
+Books, against what that year's literature, composition and logic courses
+teach a reader to do: close reading and textual evidence, academic vocabulary
+and etymology (a term in its precise sense, or a borrowed word like *nostos*
+or *utopia* worked out from its origin), literary analysis, figurative
+language and rhetorical devices, argument analysis (an argument in the
+reading, taken apart and judged), an author's purpose and context,
+comparative reading, and research and synthesis. On Progress this row is
+called **Reading** for grades 9-12, because spelling is measured for grades
+3-8. Bede notices these in ordinary lessons and never sets a test to produce
+them, and it records how well your learner read, never whether they agree
+with a book's moral or religious claims. Your learner's own essays are
+recorded by Essay Studio on the writing and argument rows, so nothing is
+counted twice. A learner moving up from grade 8 keeps everything already
+recorded, and the row then shows the high-school picture. A marked reading
+or spelling quiz counts toward reading for grades 3-8. Everything else on the
+page works as it does for any grade: narration history, the writing row, subject coverage, the work you can
 see Bede noticed, and the pod view. On the educator's assessment
 screen, DIBELS 8 also covers only kindergarten through grade 8, so for a
 learner in grades 9-12 you choose the grade printed on the report you are

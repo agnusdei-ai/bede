@@ -431,29 +431,34 @@ and picture-study curation, which fall back to the stage band for 9-12),
 (`models/practice.py`) and `GET /practice/status`'s grade list are K-12. The
 **instruments that really are K-8 stay K-8 and decline for grades 9-12 through
 `DEMO_UPPER_GRADES`** instead of reporting K-8 results as high-school mastery:
-the reading and spelling engine (including marked reading and spelling quizzes,
-`services/practice/evidence.py`), phonics, music, language exposure, the year
-plans, the public demo's diagnostic preview, and the DIBELS 8 assessment grades
-(`services/assessment_interop.py`, `services/canonical_assessment.py`).
+the K-8 reading and spelling domains (including marked reading and spelling
+quizzes, `services/practice/evidence.py`), phonics, music, language exposure,
+the year plans, the public demo's diagnostic preview, and the DIBELS 8
+assessment grades (`services/assessment_interop.py`,
+`services/canonical_assessment.py`).
 **Mathematics is the exception (owner ruling 2026-11-29):** the math skill map
 has a 9-12 band (see "Math skill map" below), real 9-12 sessions record math
 evidence against it. **Science and Nature Study are measured for 9-12 too
 (owner ruling 2026-11-29)**, against `hs_` domains derived from the reviewed
 upper-school courses and gated per grade by
 `data/curriculum/upper-observational-scope.json` (see "Science and Nature Study
-mastery" below). The static `<diagnostic_guidance>` for these grades names
-Mathematics, Science and Nature Study as the areas with evidence to record. The
-band is reached through `skill_map.band_for_grade(grade, grade_stage)` (math) or
-`is_upper_school_grade(grade)` (science, nature study), never `grade_stage.value`,
-because grade_to_stage files 9-12 under the 6-8 stage. Adding a grade 9-12 year
-plan or a reading band is content work; accepting the grade is not.
-`test_demo_upper_school.py`, `tests/diagnostic/test_upper_school_math.py` and
-`tests/diagnostic/test_upper_school_science_nature.py` pin all of it. The parent
-side says so rather than showing empty rows: Progress (`isUpperSchoolGrade`,
-`utils/gradeStage.ts`) shows the Mathematics, Science and Nature Study rows for
-grades 9-12, leaves the reading row out with one sentence and does not request
-it, and the educator's DIBELS screen never puts a 9-12 grade in its K-8 grade
-choice (`Progress.upperSchool.test.tsx`, `EducatorDesk.journey.test.tsx`).
+mastery" below). **So is reading, in Language Arts and Living Books (owner
+ruling 2026-11-29)**, against eight `hs_` reading domains gated per grade by the
+same file's `literacy` section (see "Reading for grades 9-12" below). The static
+`<diagnostic_guidance>` for these grades names Mathematics, Science, Nature
+Study and reading as the areas with evidence to record. The band is reached
+through `skill_map.band_for_grade(grade, grade_stage)` (math) or
+`is_upper_school_grade(grade)` (science, nature study, reading), never
+`grade_stage.value`, because grade_to_stage files 9-12 under the 6-8 stage.
+Adding a grade 9-12 year plan is content work; accepting the grade is not.
+`test_demo_upper_school.py`, `tests/diagnostic/test_upper_school_math.py`,
+`tests/diagnostic/test_upper_school_science_nature.py` and
+`tests/diagnostic/test_upper_school_reading.py` pin all of it. The parent side
+says what is recorded: Progress (`isUpperSchoolGrade`, `utils/gradeStage.ts`)
+shows the Mathematics, reading (named "Reading", since spelling is a K-8
+domain), Science and Nature Study rows for grades 9-12, and the educator's
+DIBELS screen never puts a 9-12 grade in its K-8 grade choice
+(`Progress.upperSchool.test.tsx`, `EducatorDesk.journey.test.tsx`).
 
 ## Required Environment Variables
 
@@ -1067,6 +1072,8 @@ Three deliberate refusals, each pinned by `tests/diagnostic/test_activity_ledger
 This is what makes a pod workable as a self-managed team without ranking children: "who has done this work" is ordinary for a team to know and is how one member comes to help another; "who is better at this" is not built. `GET /diagnostic/{student}/activity` and `GET /diagnostic/pod/activity` are both `require_parent` and never surfaced to a child — a child who can see they are behind a sibling has been ranked whatever the UI calls it. Note `/diagnostic/pod/activity` is declared BEFORE `/diagnostic/{student_name}/activity` because FastAPI matches in declaration order and the parameterized path would otherwise swallow it as `student_name="pod"`.
 
 **Reading & spelling for grades 3-8 — `services/diagnostic/literacy.py`:** literacy measurement previously stopped at the end of 2nd grade. `phonics.py` covers K-2 decoding (gated to `GradeStage.foundations`), `composition.py` measures writing from narration rubrics, and between them there was **nothing for reading in grades 3-8 and no spelling anywhere in the codebase at any grade** — a 5th grader could work with Bede for a year and produce zero evidence about how they read. New `subject_area="literacy"` on the same `MasteryProfile` table, following `phonics.py`'s architecture (self-contained module, simple calibrated blend, not the full CDM/IRT/KST pipeline) rather than the math engine. Ten `DOMAINS` structured on the Simple View of Reading / Scarborough's Reading Rope — word recognition (`decoding_multisyllable`, `spelling_patterns`, `morphology`, `spelling_homophones`, `fluency`) then language comprehension (`vocabulary`, `literal_comprehension`, `inference`, `text_structure`, `author_craft`) — and, like phonics, **`next_steps` walks `DOMAINS` in developmental order rather than sorting by probability**, because a child still decoding is not helped by being pointed at author's craft however low that number is. Wiring: `record_literacy_evidence` (a fourth silent tool), `_record_literacy_evidence` and `_literacy_checkin_note` both gated to `language_arts`/`living_books` × `core_mastery`/`independent` — the stage gate matters because a K-2 session must fall through to `phonics.py`, never to this engine, and `tests/diagnostic/test_literacy.py` asserts the two domain sets don't overlap. Registered in `routers/diagnostic.py`'s `_SUMMARY_BUILDERS`. The check-in is deliberately **observational, not probing**: reading evidence is already lying around in an ordinary lesson, and the prompt forbids inventing an exercise to generate it. Spelling gets three of ten domains on purpose — English is opaque (`sign` → `signature`) in a way a transparent orthography like Finnish is not, so an English curriculum needs *more* explicit word study, not less.
+
+**Reading for grades 9-12 (`services/diagnostic/literacy.py`'s `UPPER_DOMAINS`, the `literacy` section of `data/curriculum/upper-observational-scope.json`, owner ruling 2026-11-29):** Language Arts and Living Books are now tracked K-12. Grades 9-12 record against eight additive `hs_` domains, walked in this developmental order by `next_steps`: `hs_close_reading` (a claim grounded in the exact words), `hs_academic_vocabulary` (a term in its precise sense, a borrowed term worked out from its origin: nostos, katabasis, u-topia, exordium), `hs_literary_analysis`, `hs_figurative_and_rhetorical_devices` (including the appeals), `hs_argument_analysis` (an argument in the reading, never the student's own), `hs_purpose_and_context`, `hs_comparative_reading`, `hs_research_and_synthesis`. They are derived from what each grade's hash-pinned literature, composition and logic and rhetoric courses actually teach, and the scope file cites the weeks per grade (each grade's courses teach all eight; the citations are the grade's own). It is #956's design exactly: one source of truth read by `literacy.taught_domains`/`recordable_domains`, failing CLOSED (an unreadable scope, or one missing the `literacy` key, records nothing for 9-12), the band from the grade and never `grade_stage`, the check-in note in the upper-school prompt listing exactly the grade's domains, the recorder refusing anything else before either write, `GRADE_FOCI`'s new per-grade "Reading (...)" line held to the scope, a separate "Writing:" line, and the public demo declining (no note, no record). **Reading, never writing:** no composition week that only teaches drafting, revising or presenting is cited, the argument-analysis hint and the 9-12 rules say the student's own essay is Essay Studio's to record, and the `hs_` ids share nothing with Essay Studio's `argument` row (`ARGUMENT_DOMAINS`), so nothing is counted twice. **Never what the student believes:** the reading spans the Gita, the Analects, Dante, Milton and Huck's conscience, and the note says to record how well a text was read, never agreement with its moral or religious claims or anything about faith or character; a test scans the ids, labels, hints and summary. A K-8 vector never gains an `hs_` id, a promoted learner keeps every K-8 value (`literacy._restored`), and a summary with any `hs_` id shows the high-school rows (`grade_band` "9-12"). One deliberate K-8 change rode along: `_record_literacy_evidence` now refuses a domain outside the grade's band before the ledger write, so a hallucinated domain no longer leaves a ledger row (the estimate already ignored it). Marked reading and spelling quizzes for 9-12 still record nothing (their packs map to K-8 domains). `tests/diagnostic/test_upper_school_reading.py` (62 tests) holds every cited week to the pinned course text, plus the per-grade gate, the band split, the real record path and a real `stream_tutor_response` turn, the prompt, the focus lines and the demo; each of 16 guards was verified by breaking it.
 
 **Classical-language companion mode** — `_classical_language_companion_note` (`services/ai_service.py`, gated to `_CLASSICAL_LANGUAGE_SUBJECTS` and to `curriculum_resources` being non-empty) tells Bede that when a family runs their own Latin or Greek course, THEY own the sequence: the child's own lesson material outranks the weekly catalog term, their course's terminology wins over Bede's, Bede never presents its term as "the lesson", and it defers rather than pre-empting what their course will cover later. `_curriculum_resources_note` already asked Bede to align terminology, but it lives in the STATIC block and is deliberately generic across math/writing/phonics publishers — it says nothing about who owns a *sequence*, which is the thing that actually competes with a real syllabus. Keyed off `curriculum_resources` being set at all rather than pattern-matching publisher names, since a name list would be wrong the moment a family typed something unexpected and the guidance is safe either way. Parent fields are `_sanitize_parent_field`'d, asserted by test.
 

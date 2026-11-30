@@ -1200,8 +1200,8 @@ stewardship alone. A cold-start 9-12 vector holds only that grade's domains,
 a promoted learner keeps every K-8 value and gains the grade's domains, and
 a summary of a vector with any `hs_` domain shows the high-school rows. The
 public demo still declines 9-12 (no note, no record). The static
-`_diagnostic_guidance` names Mathematics, Science and Nature Study as the
-three areas with high-school evidence, and `GRADE_FOCI` (the grade's Science
+`_diagnostic_guidance` names Mathematics, Science and Nature Study (and, since
+§13.6, reading) as the areas with high-school evidence, and `GRADE_FOCI` (the grade's Science
 and Nature Study lines) is held to the scope file.
 `tests/diagnostic/test_upper_school_science_nature.py` reads every cited week
 from the pinned courses and checks its own teaching text names the domain,
@@ -1209,6 +1209,70 @@ that every science week is cited or is a review week, that no domain is
 taught nowhere, the per-grade scopes, the band split, the real record path
 and a real `stream_tutor_response` turn, the prompt, the focus lines and the
 demo; each guard was verified by breaking it.
+
+### 13.6 Reading for grades 9-12 — the literacy engine's high-school band (implemented)
+
+**Owner ruling 2026-11-29: Language Arts and Living Books are tracked K-12.**
+`services/diagnostic/literacy.py` covered grades 3-8, and its recorder and the
+Progress row declined 9-12. It now carries a second, additive band,
+`UPPER_DOMAINS`, built exactly as §13.5's science and nature-study bands are:
+every id prefixed `hs_` (none collides with a K-8 id or with Essay Studio's
+`argument` row), the band read from the grade (`is_upper_school_grade`) and
+never from `grade_stage`, and one source of truth for what each grade may
+record, the `literacy` section of
+`data/curriculum/upper-observational-scope.json`.
+
+The eight domains, in the order `next_steps` walks them:
+`hs_close_reading` → `hs_academic_vocabulary` → `hs_literary_analysis` →
+`hs_figurative_and_rhetorical_devices` → `hs_argument_analysis` →
+`hs_purpose_and_context` → `hs_comparative_reading` →
+`hs_research_and_synthesis`. The order is the same developmental argument
+§13's literacy section makes for K-8 (word level before comprehension):
+reading the words accurately and in their precise sense comes first, then
+how one work is built and what its figures do, then judging its argument and
+placing it in context, then reading works against each other, and finally
+drawing many sources together. Decoding, fluency and spelling stay K-8.
+
+**Derived from the courses, cited by week.** Each domain's entry lists, per
+grade, the literature, composition and logic and rhetoric weeks whose own
+teaching text teaches it (and its `evidence_terms`). Grade 9 reads Homer,
+Sophocles, Confucius, the Bhagavad-Gita and Virgil, with formal logic; grade 10
+medieval and Renaissance literature with Machiavelli, More and Descartes and
+informal logic; grade 11 American literature with the founding documents and
+classical rhetoric; grade 12 British and world literature with Locke, Smith,
+Mill and the Federalist. Every grade's courses teach all eight domains, so the
+recordable sets agree across grades and the citations differ; the gate is
+still per grade (remove a grade's citations for a domain and that grade alone
+stops recording it). Composition weeks that only teach writing (drafting,
+revising, citation format, presenting) are never cited: the student's own
+essay is Essay Studio's to record, and the argument-analysis domain is about
+an argument in the reading. Evidence is about how well a text was read, never
+agreement with its moral or religious claims, and nothing measures faith or
+character.
+
+**Behavior.** `recordable_domains(grade)` answers the K-8 domains outside 9-12
+and the grade's cited `hs_` domains inside it, failing CLOSED (an unreadable
+scope, or one without a `literacy` section, records nothing for 9-12).
+`process_evidence(..., grade=)` accepts only those; a cold-start 9-12 vector
+holds only the grade's domains, a promoted learner keeps every K-8 value
+(`_restored`) and gains the grade's, and a summary of a vector with any `hs_`
+id shows the high-school rows with `grade_band` "9-12". The upper-school
+subject prompt carries a `<literacy_checkin>` note in Language Arts and Living
+Books listing exactly the grade's domains, with a line to judge at the exact
+grade and rules that leave the essay to Essay Studio; `_record_literacy_evidence`
+refuses any other domain before either write (for K-8 too, which stops a
+hallucinated domain from leaving a ledger row). The static
+`_diagnostic_guidance` names reading beside Mathematics, Science and Nature
+Study, and `GRADE_FOCI` gains a per-grade "Reading (...)" line held to the
+scope and a separate "Writing:" line. The public demo declines 9-12 reading
+(no note, no record). Marked reading and spelling quizzes for 9-12 still
+record nothing, since their packs map to K-8 domains.
+`tests/diagnostic/test_upper_school_reading.py` reads every cited week from
+the pinned courses and checks its teaching text names the domain, that no
+writing-only composition week is cited, the per-grade gate and fail-closed
+behavior, the band split, the real record path and a real
+`stream_tutor_response` turn, the prompt, the focus lines and the demo; each
+guard was verified by breaking it.
 
 ## 14. Open-Standards Appendix
 
@@ -1398,7 +1462,8 @@ evidence for reachable skills and a 9-12 student has more of the map beneath
 them at a solid prior; it measures the estimator, not whether real high-school
 tutoring produces this evidence volume.
 
-**Still K-8, and declining for 9-12:** the reading and spelling engine
-(`literacy.py`, including marked reading and spelling quizzes), phonics, music,
+**Still K-8, and declining for 9-12:** the K-8 reading and spelling domains
+(`literacy.py`'s `DOMAINS`, including marked reading and spelling quizzes;
+9-12 reading has its own band, §13.6), phonics, music,
 language exposure, DIBELS, the yearN catalog plans, and the public demo's
 diagnostic preview (opening the demo is the owner's call).

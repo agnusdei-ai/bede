@@ -1,5 +1,5 @@
 {
-  "about": "What the reviewed Grades 9-12 courses teach for Science and Nature Study, domain by domain, cited by course week. services/diagnostic/science.py and nature_study.py read it to decide which high-school domains a grade may record, and tests/diagnostic/test_upper_school_science_nature.py checks every cited week against the hash-pinned course files. Edit this file, never the course files.",
+  "about": "What the reviewed Grades 9-12 courses teach for Science, Nature Study and reading, domain by domain, cited by course week. services/diagnostic/science.py, nature_study.py and literacy.py read it to decide which high-school domains a grade may record, and tests/diagnostic/test_upper_school_science_nature.py and test_upper_school_reading.py check every cited week against the hash-pinned course files. Edit this file, never the course files.",
   "release_id": "bede-upper-2026-reviewed",
   "science": {
     "courses": {
@@ -739,6 +739,574 @@
             "science": [
               21,
               32
+            ]
+          }
+        }
+      }
+    }
+  },
+  "literacy": {
+    "courses": {
+      "9": "Literature and composition: Homer, Sophocles, Confucius, the Bhagavad-Gita and Virgil",
+      "10": "Literature and composition: medieval and Renaissance literature with Machiavelli, More and Descartes",
+      "11": "Literature and composition: American literature and the founding documents",
+      "12": "Literature and composition: British and world literature with Locke, Smith, Mill and the Federalist"
+    },
+    "not_recorded_here": "Writing (drafting, thesis, revision, citation format, the student's own counterarguments) is Essay Studio's to record; composition weeks that teach only writing are not cited.",
+    "domains": {
+      "hs_close_reading": {
+        "evidence_terms": [
+          "annotat",
+          "quotation",
+          "quote",
+          "textual evidence",
+          "close reading",
+          "specific word",
+          "textual limit",
+          "refer directly to the text",
+          "evidence log",
+          "passage",
+          "explication",
+          "the language used",
+          "the language changes",
+          "of his language",
+          "economic language"
+        ],
+        "weeks": {
+          "9": {
+            "literature": [
+              1,
+              3,
+              4,
+              5,
+              8,
+              14,
+              30,
+              35
+            ]
+          },
+          "10": {
+            "literature": [
+              5,
+              15
+            ]
+          },
+          "11": {
+            "literature": [
+              9,
+              23
+            ],
+            "composition": [
+              3
+            ]
+          },
+          "12": {
+            "literature": [
+              4,
+              6,
+              36
+            ],
+            "composition": [
+              2
+            ]
+          }
+        }
+      },
+      "hs_academic_vocabulary": {
+        "evidence_terms": [
+          "genus",
+          "ambigu",
+          "connotation",
+          "u-topia",
+          "katabasis",
+          "nostos",
+          "hamartia",
+          "contrapasso",
+          "bildungsroman",
+          "definition",
+          "key term",
+          "terminology",
+          "exordium",
+          "double consciousness",
+          "sublime"
+        ],
+        "weeks": {
+          "9": {
+            "literature": [
+              26,
+              29
+            ],
+            "logic_rhetoric": [
+              1,
+              15,
+              26
+            ]
+          },
+          "10": {
+            "literature": [
+              10,
+              19,
+              28
+            ],
+            "composition": [
+              2
+            ],
+            "logic_rhetoric": [
+              2,
+              7,
+              29
+            ]
+          },
+          "11": {
+            "literature": [
+              33
+            ],
+            "logic_rhetoric": [
+              8,
+              10
+            ]
+          },
+          "12": {
+            "literature": [
+              10,
+              16
+            ],
+            "composition": [
+              2
+            ]
+          }
+        }
+      },
+      "hs_literary_analysis": {
+        "evidence_terms": [
+          "narrator",
+          "protagonist",
+          "theme",
+          "genre",
+          "tragic",
+          "tragedy",
+          "character",
+          "plot",
+          "foil",
+          "archetype",
+          "narrative",
+          "trope"
+        ],
+        "weeks": {
+          "9": {
+            "literature": [
+              1,
+              3,
+              5,
+              6,
+              7,
+              10,
+              13,
+              17,
+              27,
+              28,
+              29
+            ]
+          },
+          "10": {
+            "literature": [
+              1,
+              3,
+              6,
+              7,
+              8,
+              11,
+              16,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25,
+              26,
+              27,
+              30,
+              31,
+              32,
+              33,
+              34,
+              35
+            ],
+            "composition": [
+              6,
+              8,
+              28
+            ]
+          },
+          "11": {
+            "literature": [
+              2,
+              3,
+              4,
+              6,
+              7,
+              16,
+              17,
+              19,
+              20,
+              21,
+              24,
+              28,
+              29,
+              30
+            ]
+          },
+          "12": {
+            "literature": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              7,
+              11,
+              12,
+              14,
+              16,
+              17,
+              19,
+              21,
+              24,
+              25,
+              28,
+              30,
+              33
+            ]
+          }
+        }
+      },
+      "hs_figurative_and_rhetorical_devices": {
+        "evidence_terms": [
+          "metaphor",
+          "imagery",
+          "symbol",
+          "irony",
+          "ironic",
+          "paradox",
+          "allusion",
+          "satire",
+          "figurative",
+          " diction",
+          "figures of speech",
+          "ethos",
+          "pathos",
+          "chiasmus",
+          "antithesis",
+          "rhyme",
+          "aphorism",
+          "parody",
+          "repetition",
+          "emotional appeal"
+        ],
+        "weeks": {
+          "9": {
+            "literature": [
+              7,
+              29,
+              35
+            ]
+          },
+          "10": {
+            "literature": [
+              3,
+              10,
+              13,
+              14,
+              17,
+              20,
+              30
+            ],
+            "composition": [
+              1,
+              2,
+              7,
+              10,
+              16,
+              24
+            ],
+            "logic_rhetoric": [
+              26
+            ]
+          },
+          "11": {
+            "literature": [
+              11,
+              15,
+              17,
+              22,
+              23,
+              28
+            ],
+            "logic_rhetoric": [
+              3,
+              4,
+              5,
+              15,
+              16
+            ]
+          },
+          "12": {
+            "literature": [
+              2,
+              6,
+              8,
+              15,
+              22,
+              23,
+              29,
+              31,
+              32
+            ],
+            "logic_rhetoric": [
+              2
+            ]
+          }
+        }
+      },
+      "hs_argument_analysis": {
+        "evidence_terms": [
+          "premise",
+          "fallac",
+          "syllogism",
+          "valid",
+          "argument map",
+          "reconstruct",
+          "stasis",
+          "refutatio",
+          "sophist",
+          "rebuttal",
+          "claim",
+          "objection",
+          "counter-argument",
+          "proof"
+        ],
+        "weeks": {
+          "9": {
+            "literature": [
+              14,
+              15,
+              16
+            ],
+            "logic_rhetoric": [
+              4,
+              5,
+              10,
+              13,
+              14,
+              33
+            ]
+          },
+          "10": {
+            "composition": [
+              3,
+              20
+            ],
+            "logic_rhetoric": [
+              1,
+              4,
+              5,
+              6,
+              7,
+              16,
+              22,
+              26,
+              27
+            ]
+          },
+          "11": {
+            "composition": [
+              4
+            ],
+            "logic_rhetoric": [
+              7,
+              8,
+              13,
+              20,
+              21
+            ]
+          },
+          "12": {
+            "composition": [
+              2
+            ],
+            "logic_rhetoric": [
+              1,
+              5,
+              20,
+              22,
+              23
+            ]
+          }
+        }
+      },
+      "hs_purpose_and_context": {
+        "evidence_terms": [
+          "purpose",
+          "audience",
+          "context",
+          "historical",
+          "century",
+          "contemporary society",
+          "tradition"
+        ],
+        "weeks": {
+          "9": {
+            "literature": [
+              11,
+              13,
+              21,
+              26
+            ]
+          },
+          "10": {
+            "literature": [
+              4,
+              14,
+              28,
+              30
+            ],
+            "composition": [
+              1
+            ]
+          },
+          "11": {
+            "literature": [
+              1,
+              19,
+              34
+            ],
+            "composition": [
+              2
+            ],
+            "logic_rhetoric": [
+              22
+            ]
+          },
+          "12": {
+            "literature": [
+              6,
+              13,
+              19,
+              22
+            ],
+            "logic_rhetoric": [
+              2
+            ]
+          }
+        }
+      },
+      "hs_comparative_reading": {
+        "evidence_terms": [
+          "compar",
+          "contrast",
+          "flattening",
+          "in conversation",
+          "juxtapos",
+          "synthes",
+          "counter-perspective",
+          "conversely"
+        ],
+        "weeks": {
+          "9": {
+            "literature": [
+              2,
+              12,
+              20,
+              21,
+              23,
+              26,
+              31
+            ],
+            "composition": [
+              19,
+              21,
+              23
+            ]
+          },
+          "10": {
+            "literature": [
+              9,
+              15,
+              18,
+              22,
+              27,
+              36
+            ],
+            "composition": [
+              9,
+              17,
+              21,
+              27,
+              30
+            ]
+          },
+          "11": {
+            "literature": [
+              3,
+              9,
+              33,
+              35
+            ]
+          },
+          "12": {
+            "literature": [
+              27,
+              33,
+              35
+            ]
+          }
+        }
+      },
+      "hs_research_and_synthesis": {
+        "evidence_terms": [
+          "source",
+          "bibliograph",
+          "research",
+          "synthes",
+          "credib",
+          "literature review"
+        ],
+        "weeks": {
+          "9": {
+            "literature": [
+              25
+            ],
+            "composition": [
+              25
+            ]
+          },
+          "10": {
+            "composition": [
+              12
+            ],
+            "logic_rhetoric": [
+              15
+            ]
+          },
+          "11": {
+            "literature": [
+              35
+            ],
+            "composition": [
+              2,
+              3,
+              6,
+              11,
+              12
+            ]
+          },
+          "12": {
+            "composition": [
+              1,
+              3,
+              13,
+              21
             ]
           }
         }

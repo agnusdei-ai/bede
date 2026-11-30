@@ -26,9 +26,12 @@ from services.diagnostic.phonics import (
     DOMAIN_LABELS as _PHONICS_DOMAIN_LABELS,
 )
 from services.diagnostic.literacy import (
+    ALL_DOMAINS as _LITERACY_ALL_DOMAINS,
     DOMAINS as _LITERACY_DOMAINS,
     DOMAIN_CHECKIN_HINTS as _LITERACY_DOMAIN_HINTS,
     DOMAIN_LABELS as _LITERACY_DOMAIN_LABELS,
+    is_taught as _literacy_is_taught,
+    recordable_domains as _literacy_recordable_domains,
 )
 from services.diagnostic.language_exposure import (
     LANGUAGES as _EXPOSURE_LANGUAGES,
@@ -768,18 +771,19 @@ TUTOR_TOOLS = [
         "name": "record_literacy_evidence",
         "description": (
             "SILENTLY record evidence about READING or SPELLING from something that genuinely came "
-            "up in a grades 3-8 Language Arts or Living Books session — a word misread, a spelling "
+            "up in a grades 3-12 Language Arts or Living Books session — a word misread, a spelling "
             "pattern that held or didn't, a retelling that missed the order, an inference the child "
-            "made or couldn't. Never a test, never announced, and never more than one per session. "
-            "Only call this when the child's own reading, spelling, or narration actually showed you "
-            "something. The child never sees this."
+            "made or couldn't, or in grades 9-12 how closely and well the student read a text. Never a "
+            "test, never announced, and never more than one per session. Only call this when the "
+            "learner's own reading, spelling, or narration actually showed you something, and only "
+            "with a domain id the session's reading check-in block lists. The learner never sees this."
         ),
         "input_schema": {
             "type": "object",
             "properties": {
                 "domain": {
                     "type": "string",
-                    "enum": list(_LITERACY_DOMAINS),
+                    "enum": list(_LITERACY_ALL_DOMAINS),
                     "description": "Which reading/spelling domain this was evidence for",
                 },
                 "outcome": {
@@ -2515,20 +2519,22 @@ def _diagnostic_guidance(config: SessionConfig) -> str:
     if config.grade.strip() in DEMO_UPPER_GRADES:
         # Owner rulings 2026-11-29: mathematics (services/diagnostic/
         # skill_map.py), Science and Nature Study (services/diagnostic/
-        # science.py, nature_study.py) have grades 9-12 domains. Every other
-        # instrument is K-8 and declines for these grades, so the guidance
-        # names exactly these three, and each only with an id copied from
-        # the block its own subject context lists (the public demo lists
-        # none for these grades).
+        # science.py, nature_study.py) and reading in Language Arts and
+        # Living Books (services/diagnostic/literacy.py) have grades 9-12
+        # domains. Every other instrument is K-8 and declines for these
+        # grades, so the guidance names exactly these, and each only with an
+        # id copied from the block its own subject context lists (the public
+        # demo lists none for these grades).
         return (
-            "\n<diagnostic_guidance>Mathematics, Science and Nature Study have high-school "
-            "evidence areas. In a mathematics lesson, when an exchange genuinely reveals how well "
-            f"{config.display_name} grasps a listed high-school skill, call `record_skill_evidence` "
-            "silently with a probe_id copied exactly from the math skill diagnostic block in the "
-            "subject context. In a Science or Nature Study lesson, call that subject's evidence tool "
-            "only with a domain id its check-in block in the subject context lists. In any subject, "
-            "if no such block is present, record nothing. Never turn the lesson into a test to "
-            "generate evidence. Do not "
+            "\n<diagnostic_guidance>Mathematics, Science, Nature Study and reading (in Language "
+            "Arts and Living Books) have high-school evidence areas. In a mathematics lesson, when "
+            f"an exchange genuinely reveals how well {config.display_name} grasps a listed "
+            "high-school skill, call `record_skill_evidence` silently with a probe_id copied exactly "
+            "from the math skill diagnostic block in the subject context. In a Science, Nature Study, "
+            "Language Arts or Living Books lesson, call that subject's evidence tool only with a "
+            "domain id its check-in block in the subject context lists. In any subject, if no such "
+            "block is present, record nothing. Never turn the lesson into a test to generate "
+            "evidence. Do not "
             "call any other diagnostic evidence tool, issue mastery scores to the learner, or "
             "describe K-8 probes as high-school assessment.</diagnostic_guidance>\n"
         )
@@ -3842,6 +3848,7 @@ async def _build_subject_prompt(
             f"{_time_of_day_note(time_of_day, already_greeted=previous_subject is not None)}"
             f"{_pacing_note(history, config.grade_stage)}"
             f"{_time_remaining_note(time_remaining_seconds)}"
+            f"{_literacy_checkin_note(config, subject, demo_code)}"
             f"{_science_checkin_note(config, subject, demo_code)}"
             f"{_nature_study_checkin_note(config, subject, demo_code)}"
         )
@@ -4942,9 +4949,13 @@ async def _record_skill_evidence(
 
 # Reading and spelling live where a child actually reads and writes:
 # Language Arts (copywork, narration, grammar) and Living Books
-# (literature). Deliberately grades 3-8 only — K-2 reading is
+# (literature). Deliberately grades 3-12 only — K-2 reading is
 # services/diagnostic/phonics.py's job, and two engines competing for the
 # same child's decoding evidence would produce two disagreeing pictures.
+# Grades 9-12 (which grade_to_stage files under the independent stage)
+# record against their own high-school domains, chosen by the GRADE and
+# never by grade_stage, and only the domains their courses teach; the
+# public demo declines them.
 _LITERACY_CHECKIN_SUBJECTS = (Subject.language_arts, Subject.living_books)
 _LITERACY_STAGES = (GradeStage.core_mastery, GradeStage.independent)
 
@@ -5143,7 +5154,21 @@ naturalist, call `record_nature_study_evidence` once with that domain id and an 
 </nature_study_checkin>"""
 
 
-def _literacy_checkin_note(config: SessionConfig, subject: Subject) -> str:
+_UPPER_READING_RULES = """Record only what the student actually showed in the ordinary course of the lesson: their own
+reading of the text, their answers, and what they noticed. Do NOT invent an exercise or a quiz to
+produce evidence, do not announce that you are noting anything, and never record more than one
+domain in a session. These are READING domains: the student's own essay, its thesis, structure,
+counterarguments and revision, is recorded in Essay Studio and never here.
+
+Record how well the student read, never whether they agree with a text's moral or religious claims,
+and never anything about their faith or character. If a student stumbles, help them warmly and move
+on; the observation is for the family's picture of their reading over time, never a verdict
+delivered to the student."""
+
+
+def _literacy_checkin_note(
+    config: SessionConfig, subject: Subject, demo_code: Optional[str] = None,
+) -> str:
     """
     Grades 3-8, Language Arts and Living Books: a nudge to notice what the
     child's own reading, spelling, and narration already reveal — never to
@@ -5163,9 +5188,32 @@ def _literacy_checkin_note(config: SessionConfig, subject: Subject) -> str:
     "prompt-instruction-only" pacing limit as the phonics and language
     check-ins, since record_literacy_evidence is fully silent and leaves
     nothing in the transcript to scan for.
+
+    Grades 9-12 (read from the grade, never grade_stage) list the
+    high-school reading domains their courses teach
+    (literacy.recordable_domains, the same set `_record_literacy_evidence`
+    accepts) and get no note at all in the public demo, whose recorder
+    declines them; K-8 renders byte for byte as before.
     """
     if subject not in _LITERACY_CHECKIN_SUBJECTS or config.grade_stage not in _LITERACY_STAGES:
         return ""
+    if config.grade.strip() in DEMO_UPPER_GRADES:
+        domains = _literacy_recordable_domains(config.grade)
+        if demo_code is not None or not domains:
+            return ""
+        upper_lines = "\n".join(
+            f"  - {domain} ({_LITERACY_DOMAIN_LABELS[domain]}): {_LITERACY_DOMAIN_HINTS[domain]}"
+            for domain in domains
+        )
+        return f"""
+
+<literacy_checkin>
+Reading is measured by NOTICING, not by testing. During this session, if the student's own reading
+of the text genuinely shows you something about one of these, call `record_literacy_evidence` with
+that domain id and an honest outcome:{_UPPER_DEPTH_LINE}
+{upper_lines}
+{_UPPER_READING_RULES}
+</literacy_checkin>"""
     domain_lines = "\n".join(
         f"  - {domain} ({_LITERACY_DOMAIN_LABELS[domain]}): {_LITERACY_DOMAIN_HINTS[domain]}"
         for domain in _LITERACY_DOMAINS
@@ -5198,29 +5246,36 @@ async def _record_literacy_evidence(
     _record_phonics_evidence's no-demo-backend wiring.
 
     Gated at the code level to exactly where the prompt guidance is gated
-    (Language Arts and Living Books, grades 3-8) as a second, defensive
+    (Language Arts and Living Books, grades 3-12) as a second, defensive
     backstop — the same belt-and-braces match _record_phonics_evidence uses
     for its own K-2 gate. The stage gate matters especially here: a K-2
     session must fall through to phonics.py, never to this engine.
+
+    The domain must be one the learner's grade records
+    (literacy.recordable_domains: the K-8 domains for grades 3-8, the
+    high-school domains a grade 9-12 learner's courses teach), matching the
+    check-in note, so neither the estimate nor the ledger holds a domain the
+    note never offered. The grade is passed to the engine, which picks the
+    band from it, never from grade_stage; the public demo declines 9-12.
     """
     if db is None and demo_code is None:
         return False
-    if (
-        subject not in _LITERACY_CHECKIN_SUBJECTS
-        or config.grade_stage not in _LITERACY_STAGES
-        or config.grade.strip() in DEMO_UPPER_GRADES
-    ):
+    if subject not in _LITERACY_CHECKIN_SUBJECTS or config.grade_stage not in _LITERACY_STAGES:
+        return False
+    if demo_code is not None and config.grade.strip() in DEMO_UPPER_GRADES:
         return False
     try:
         from models.schemas import RecordLiteracyEvidenceInput
         from services.diagnostic.literacy import process_evidence as _process_literacy
 
         ev = RecordLiteracyEvidenceInput(**tool_input)  # validate/clamp
+        if not _literacy_is_taught(config.grade, ev.domain):
+            return False
         # The mastery engine needs sessions the demo doesn't have, so it
         # stays real-sessions-only. The LEDGER needs none — it records
         # events, not an estimate — so a demo visitor gets the real card.
         if db is not None:
-            await _process_literacy(db, config.student_name, ev.domain, ev.outcome)
+            await _process_literacy(db, config.student_name, ev.domain, ev.outcome, grade=config.grade)
             await _record_work_done(db, config.student_name, "literacy", ev.domain, ev.outcome, ev)
         else:
             await _record_work_done_demo(demo_code, "literacy", ev.domain, ev.outcome, ev)

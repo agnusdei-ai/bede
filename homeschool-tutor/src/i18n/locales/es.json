@@ -105,7 +105,17 @@
     "emailDisclaimer": "Una impresión informal de la sesión de hoy, no una evaluación oficial. Se usa una sola vez para enviar este correo, nunca se guarda, y nunca se muestra a tu estudiante.",
     "emailPlaceholder": "tu@ejemplo.com",
     "send": "Enviar",
-    "doneReturnHome": "Listo — Volver al inicio"
+    "doneReturnHome": "Listo — Volver al inicio",
+    "more": "Más",
+    "feedback": "Comentarios",
+    "clockElapsed": "Tiempo de lección transcurrido: {{time}}",
+    "clockRemaining": "Tiempo de lección restante: {{time}}",
+    "clockPaused": "En pausa por un descanso. {{label}}",
+    "clockTapToShowRemaining": "{{label}}. Toca para ver el tiempo restante.",
+    "clockTapToShowElapsed": "{{label}}. Toca para ver el tiempo transcurrido.",
+    "clockElapsedHelp": "Tiempo activo de lección; los descansos pausan el reloj. Los límites de la sesión y del tiempo de pantalla siguen vigentes.",
+    "clockRemainingHelp": "Cuenta regresiva del tiempo de instrucción; los descansos pausan el reloj. El límite de la sesión por reloj sigue vigente.",
+    "clockTapToSwitch": "{{help}} Toca para alternar entre el tiempo transcurrido y la cuenta regresiva."
   },
   "meetBede": {
     "title": "¡Hola {{name}}, soy Bede!",
@@ -755,13 +765,16 @@
     "backgroundTheme": "Tema de fondo",
     "backgroundThemeAria": "Tema de fondo, actualmente {{name}}",
     "background": "Fondo",
-    "yourBubble": "Tu burbuja"
+    "yourBubble": "Tu burbuja",
+    "bubbleColorAria": "Color de burbuja: {{name}}"
   },
   "themes": {
     "meadow": "Pradera",
     "parchment": "Pergamino",
     "morning-sky": "Cielo Matutino",
-    "sunrise": "Amanecer"
+    "sunrise": "Amanecer",
+    "river-stone": "Piedra de Río",
+    "twilight": "Crepúsculo"
   },
   "bubbles": {
     "sage": "Salvia",

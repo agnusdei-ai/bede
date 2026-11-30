@@ -5,7 +5,7 @@
  * utils/lessonSaving.ts and routers/transcripts.py (which enforces the SAVED
  * setting on its own).
  */
-import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -46,6 +46,13 @@ function seed(save: boolean) {
   })
 }
 
+/** Opens the top bar's More menu and returns its Log out row. */
+function logOutButton(container: HTMLElement): HTMLElement {
+  const header = container.querySelector('header')!
+  fireEvent.click(within(header).getByRole('button', { name: en.tutorSession.more }))
+  return within(header).getByRole('button', { name: en.tutorSession.logoutTooltip })
+}
+
 const saves = () => fetchMock.mock.calls
   .filter(([u, i]) => String(u).includes('/transcripts/') && i?.method === 'POST')
   .map(([, i]) => JSON.parse(String(i!.body)))
@@ -72,8 +79,8 @@ describe('lesson saving in the real session', () => {
         displayMessages: [...s.displayMessages, msg('3', 'user', '[START]'), msg('4', 'assistant', 'Count by fives with me')],
       }))
     })
-    const logoutButton = container.querySelector(`button[title="${en.tutorSession.logoutTooltip}"]`)!
-    fireEvent.click(logoutButton)
+    // Log out is a row in the top bar's More menu (rebuilt after the demo's).
+    fireEvent.click(logOutButton(container))
     await waitFor(() => expect(saves()).toHaveLength(2))
     expect(saves()[1].subjects).toEqual(['mathematics'])
     // The sentinel and the system "Moving to" note are not saved, and the
@@ -85,7 +92,7 @@ describe('lesson saving in the real session', () => {
     seed(false)
     const { container } = render(<MemoryRouter><TutorSession /></MemoryRouter>)
     act(() => { useSessionStore.getState().nextSubject() })
-    fireEvent.click(container.querySelector(`button[title="${en.tutorSession.logoutTooltip}"]`)!)
+    fireEvent.click(logOutButton(container))
     await new Promise((r) => setTimeout(r, 20))
     expect(saves()).toHaveLength(0)
   })

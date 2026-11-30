@@ -1,8 +1,10 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Drama, X } from 'lucide-react'
 
 import { fetchOratorStatus } from '../services/oratorsStudioApi'
+import { BAR_PANEL_CLASS, NARROW_BUTTON_PADDING_CLASS, ORATOR_LABEL_CLASS } from '../utils/lessonHeaderLayout'
+import { MORE_ITEM_CLASS } from './MoreMenu'
 
 type Closed = 'grade' | 'subject' | 'unavailable'
 
@@ -16,11 +18,15 @@ type Closed = 'grade' | 'subject' | 'unavailable'
  * opens in grade 3, or the plan has neither Art & Music nor Language Arts.
  * The server decides every rule.
  */
-export default function OratorsStudioEntry({ token, studentName, disabled = false, onOpen }: {
+export default function OratorsStudioEntry({ token, studentName, disabled = false, onOpen, variant = 'bar' }: {
   token: string
   studentName: string
   disabled?: boolean
   onOpen: () => void
+  /** 'menu': a row in the lesson bar's More menu, its name written out and
+   * its panel opening in place under it. Used where the bar has no room for
+   * the button (a phone at large text). The rules and wording are the same. */
+  variant?: 'bar' | 'menu'
 }) {
   const { t } = useTranslation()
   const panelId = useId()
@@ -43,24 +49,51 @@ export default function OratorsStudioEntry({ token, studentName, disabled = fals
     return () => { live = false }
   }, [open, token, studentName])
 
+  // The lesson bar renders two copies, one in the bar and one as a More row,
+  // and hides one of them by the bar's width (lessonHeaderLayout.ts). A copy
+  // hidden while its panel is open would keep the panel open out of sight and
+  // show it again when the width changed back, so a copy that stops being
+  // rendered closes its panel. A ResizeObserver reports the change to no box.
+  const rootRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = rootRef.current
+    if (!open || !el || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(() => { if (el.getClientRects().length === 0) setOpen(false) })
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [open])
+
+  const menu = variant === 'menu'
+  const testId = menu ? 'orator-entry-menu' : 'orator-entry'
   return (
-    <div className="relative shrink-0" data-testid="orator-entry">
-      <button
-        type="button" aria-expanded={open} aria-controls={panelId} disabled={disabled}
-        onClick={() => setOpen((o) => !o)} aria-label={t('oratorsStudio.title')} title={t('oratorsStudio.title')}
-        className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-navy-300 bg-white px-2.5 py-2 text-sm font-medium text-navy-700 hover:bg-navy-50 disabled:opacity-50"
-      >
-        {/* One header row, kept short: the icon alone below a wide screen,
-            the name from 1024 px (measured: at 820 px and 200% text the name
-            pushed the button off the row). The title and aria-label name it,
-            and TouchTitles shows the title on a tap. */}
-        <Drama size={16} aria-hidden="true" />
-        <span className="hidden lg:inline" aria-hidden="true">{t('oratorsStudio.title')}</span>
-      </button>
+    <div ref={rootRef} className={menu ? '' : 'relative shrink-0'} data-testid={testId}>
+      {menu ? (
+        <button
+          type="button" aria-expanded={open} aria-controls={panelId} disabled={disabled}
+          onClick={() => setOpen((o) => !o)} data-more-item="" className={MORE_ITEM_CLASS}
+        >
+          <Drama size={16} aria-hidden="true" /> {t('oratorsStudio.title')}
+        </button>
+      ) : (
+        <button
+          type="button" aria-expanded={open} aria-controls={panelId} disabled={disabled}
+          onClick={() => setOpen((o) => !o)} aria-label={t('oratorsStudio.title')} title={t('oratorsStudio.title')}
+          className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-navy-300 bg-white px-2.5 py-2 text-sm font-medium text-navy-700 hover:bg-navy-50 disabled:opacity-50 ${NARROW_BUTTON_PADDING_CLASS}`}
+        >
+          {/* Kept short: the icon alone unless the lesson bar is wide in rem
+              (utils/lessonHeaderLayout.ts; measured: at 820 px and 200% text
+              the name pushed the button off the row). The title and aria-label
+              name it, and TouchTitles shows the title on a tap. */}
+          <Drama size={16} aria-hidden="true" />
+          <span className={ORATOR_LABEL_CLASS} aria-hidden="true">{t('oratorsStudio.title')}</span>
+        </button>
+      )}
       {open && (
         <div
-          id={panelId} data-testid="orator-entry-panel" role="region" aria-label={t('oratorsStudio.title')}
-          className="fixed inset-x-2 z-40 mt-2 rounded-xl border border-sage-200 bg-parchment-50 p-4 shadow-lg lg:absolute lg:inset-x-auto lg:right-0 lg:top-full lg:w-96"
+          id={panelId} data-testid={`${testId}-panel`} role="region" aria-label={t('oratorsStudio.title')}
+          className={menu
+            ? 'mx-2 mb-2 rounded-lg border border-sage-200 bg-white p-3'
+            : `${BAR_PANEL_CLASS} mt-2 rounded-xl border border-sage-200 bg-parchment-50 p-4 shadow-lg`}
         >
           <div className="flex items-start justify-between gap-2">
             <p className="text-sm text-gray-700">{t('oratorsStudio.promise')}</p>

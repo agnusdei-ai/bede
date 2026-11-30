@@ -105,7 +105,9 @@
     "emailDisclaimer": "Una impresión informal de la sesión de hoy, no una evaluación oficial. Se usa una sola vez para enviar este correo, nunca se guarda, y nunca se muestra a tu estudiante.",
     "emailPlaceholder": "tu@ejemplo.com",
     "send": "Enviar",
-    "doneReturnHome": "Listo — Volver al inicio"
+    "doneReturnHome": "Listo — Volver al inicio",
+    "more": "Más",
+    "feedback": "Comentarios"
   },
   "meetBede": {
     "title": "¡Hola {{name}}, soy Bede!",
@@ -755,7 +757,8 @@
     "backgroundTheme": "Tema de fondo",
     "backgroundThemeAria": "Tema de fondo, actualmente {{name}}",
     "background": "Fondo",
-    "yourBubble": "Tu burbuja"
+    "yourBubble": "Tu burbuja",
+    "bubbleColorAria": "Color de burbuja: {{name}}"
   },
   "themes": {
     "meadow": "Pradera",

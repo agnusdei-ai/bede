@@ -105,7 +105,9 @@
     "emailDisclaimer": "An informal impression from today's session, not an official evaluation. Used once to send this email, never stored, and never shown to your student.",
     "emailPlaceholder": "you@example.com",
     "send": "Send",
-    "doneReturnHome": "Done — Return Home"
+    "doneReturnHome": "Done — Return Home",
+    "more": "More",
+    "feedback": "Feedback"
   },
   "meetBede": {
     "title": "Hi {{name}}, I'm Bede!",
@@ -755,7 +757,8 @@
     "backgroundTheme": "Background theme",
     "backgroundThemeAria": "Background theme, currently {{name}}",
     "background": "Background",
-    "yourBubble": "Your bubble"
+    "yourBubble": "Your bubble",
+    "bubbleColorAria": "Bubble color: {{name}}"
   },
   "themes": {
     "meadow": "Meadow",

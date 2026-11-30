@@ -228,6 +228,7 @@ CHILD_FACING = [
     "homeschool-tutor/src/components/TextSizeControl.tsx",
     "homeschool-tutor/src/components/ThemePicker.tsx",
     "homeschool-tutor/src/components/SubjectDrawer.tsx",
+    "homeschool-tutor/src/components/MoreMenu.tsx",
     "demo/src/TextSizeControl.tsx",
     "demo/src/ThemePicker.tsx",
 ]
@@ -261,7 +262,7 @@ _OUTSIDE_PATHS = [
 
 @pytest.mark.parametrize("path", _OUTSIDE_PATHS)
 def test_the_files_this_guard_reads_are_in_the_ci_change_filter(path):
-    """This suite reads the locale files and five child-facing components,
+    """This suite reads the locale files and six child-facing components,
     none of them under homeschool-api/. Until each is named in
     .github/workflows/test.yml's filter, a locale-only or component-only
     edit computes relevant=false, skips api-tests, and these guards never

@@ -3,6 +3,7 @@ import { Palette, Check } from 'lucide-react'
 import { BUBBLE_COLORS, CHAT_THEMES, type BubbleColor, type ChatTheme } from '../hooks/useChatTheme'
 import { useTranslation } from 'react-i18next'
 import { MENU_GUTTER, MENU_WIDTH, placeThemeMenu } from '../utils/themeMenuPlacement'
+import { MORE_ITEM_CLASS } from './MoreMenu'
 
 /**
  * Compact background-theme picker for the chat header: a palette icon that
@@ -14,11 +15,14 @@ import { MENU_GUTTER, MENU_WIDTH, placeThemeMenu } from '../utils/themeMenuPlace
  */
 export { MENU_GUTTER, MENU_WIDTH, placeThemeMenu }
 
-export default function ThemePicker({ theme, onSelect, bubble, onSelectBubble }: {
+export default function ThemePicker({ theme, onSelect, bubble, onSelectBubble, label }: {
   theme: ChatTheme
   onSelect: (id: string) => void
   bubble: BubbleColor
   onSelectBubble: (id: string) => void
+  /** Shown beside the icon when the picker is a row in a menu (the lesson
+   * bar's More menu), as the demo's picker does. */
+  label?: string
 }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
@@ -69,12 +73,16 @@ export default function ThemePicker({ theme, onSelect, bubble, onSelectBubble }:
       <button
         ref={buttonRef}
         onClick={() => setOpen((v) => !v)}
-        title={t('themePicker.backgroundTheme')}
-        aria-label={`Background theme: ${theme.name}. Tap to change.`}
+        type="button"
+        title={label ? undefined : t('themePicker.backgroundTheme')}
+        // The aria-label begins with the visible label, so a row in a menu
+        // keeps the name it shows (WCAG 2.5.3) and adds the current theme.
+        aria-label={t('themePicker.backgroundThemeAria', { name: theme.name })}
         aria-expanded={open}
-        className="p-2 text-gray-400 hover:text-navy-600 rounded-lg hover:bg-navy-50 transition-colors"
+        data-more-item={label ? '' : undefined}
+        className={label ? MORE_ITEM_CLASS : 'p-2 text-gray-400 hover:text-navy-600 rounded-lg hover:bg-navy-50 transition-colors'}
       >
-        <Palette size={15} />
+        <Palette size={15} aria-hidden="true" />{label && <span>{label}</span>}
       </button>
 
       {open && place && (
@@ -84,19 +92,20 @@ export default function ThemePicker({ theme, onSelect, bubble, onSelectBubble }:
           className="fixed z-50 bg-white rounded-xl border border-parchment-200 shadow-lg p-2 overflow-y-auto"
           style={{ top: place.top, left: place.left, width: Math.min(MENU_WIDTH, window.innerWidth - 2 * MENU_GUTTER), maxHeight: place.maxHeight }}
         >
-          <div className="text-[10px] font-semibold text-gray-400 uppercase tracking-wide px-1 pb-1">Background</div>
-          {CHAT_THEMES.map((t) => (
+          <div className="text-[10px] font-semibold text-gray-400 uppercase tracking-wide px-1 pb-1">{t('themePicker.background')}</div>
+          {CHAT_THEMES.map((ct) => (
             <button
-              key={t.id}
-              onClick={() => { onSelect(t.id); setOpen(false) }}
-              aria-pressed={t.id === theme.id}
+              key={ct.id}
+              type="button"
+              onClick={() => { onSelect(ct.id); setOpen(false) }}
+              aria-pressed={ct.id === theme.id}
               className={`w-full flex items-center gap-2 px-1.5 py-1.5 rounded-lg text-left transition-colors ${
-                t.id === theme.id ? 'bg-navy-50' : 'hover:bg-parchment-100'
+                ct.id === theme.id ? 'bg-navy-50' : 'hover:bg-parchment-100'
               }`}
             >
-              <span className={`w-7 h-7 rounded-md border border-black/10 shrink-0 ${t.bgClass}`} />
-              <span className="flex-1 text-xs font-medium text-navy-700">{t.name}</span>
-              {t.id === theme.id && <Check size={13} className="text-navy-500 shrink-0" />}
+              <span className={`w-7 h-7 rounded-md border border-black/10 shrink-0 ${ct.bgClass}`} />
+              <span className="flex-1 text-xs font-medium text-navy-700">{ct.name}</span>
+              {ct.id === theme.id && <Check size={13} className="text-navy-500 shrink-0" />}
             </button>
           ))}
 
@@ -104,7 +113,7 @@ export default function ThemePicker({ theme, onSelect, bubble, onSelectBubble }:
               palette on the drawing canvas) so they read as color chips,
               distinct from the rectangular background-gradient tiles above. */}
           <div className="text-[10px] font-semibold text-gray-400 uppercase tracking-wide px-1 pt-2 pb-1 border-t border-parchment-200 mt-1">
-            Your bubble
+            {t('themePicker.yourBubble')}
           </div>
           <div className="flex items-center gap-1.5 px-1.5 pb-1">
             {BUBBLE_COLORS.map((b) => (
@@ -113,7 +122,8 @@ export default function ThemePicker({ theme, onSelect, bubble, onSelectBubble }:
                 onClick={() => onSelectBubble(b.id)}
                 title={b.name}
                 aria-pressed={b.id === bubble.id}
-                aria-label={`Bubble color: ${b.name}`}
+                type="button"
+                aria-label={t('themePicker.bubbleColorAria', { name: b.name })}
                 className={`w-6 h-6 rounded-full border-2 transition-transform shrink-0 ${b.className} ${
                   b.id === bubble.id ? 'border-navy-500 scale-110' : 'border-white shadow-sm'
                 }`}

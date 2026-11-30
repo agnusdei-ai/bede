@@ -1,5 +1,8 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import '../i18n'
 import ThemePicker, { MENU_GUTTER } from './ThemePicker'
 import { BUBBLE_COLORS, CHAT_THEMES } from '../hooks/useChatTheme'
 
@@ -26,6 +29,21 @@ describe('ThemePicker', () => {
     expect(screen.getByTestId('theme-menu')).toBeTruthy()
     fireEvent.scroll(window)
     expect(screen.queryByTestId('theme-menu')).toBeNull()
+  })
+
+  it('as a row in a menu, shows its name and keeps it as the start of its accessible name', () => {
+    render(<ThemePicker theme={CHAT_THEMES[0]} onSelect={() => {}} bubble={BUBBLE_COLORS[0]} onSelectBubble={() => {}} label="Background theme" />)
+    const row = screen.getByRole('button', { expanded: false })
+    expect(row.textContent).toBe('Background theme')
+    expect(row.getAttribute('aria-label')?.startsWith('Background theme')).toBe(true)
+    expect(row.className).toContain('min-h-[44px]')
+    expect(row.hasAttribute('data-more-item')).toBe(true)
+  })
+
+  it('names its button and its swatches in the reader\'s language, not hardcoded English', () => {
+    const src = readFileSync(resolve(__dirname, 'ThemePicker.tsx'), 'utf8')
+    expect(src).not.toMatch(/aria-label=\{`[A-Z]/)
+    expect(src).not.toMatch(/>\s*(Background|Your bubble)\s*</)
   })
 
   it('stays open while its own list is scrolled on a short screen', () => {

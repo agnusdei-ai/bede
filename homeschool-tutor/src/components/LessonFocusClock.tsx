@@ -60,7 +60,9 @@ export default function LessonFocusClock({
       type="button"
       aria-label={`${accessibleLabel}. Tap to show ${remaining ? 'elapsed' : 'remaining'} time.`}
       title={`${description} Tap to switch between elapsed and countdown.`}
-      className={`${compact} focus-visible:outline focus-visible:outline-2 focus-visible:outline-sage-600`}
+      // A tap target, so at least 44px tall (the child's read-only face
+      // below stays compact).
+      className={`${compact} min-h-[44px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-sage-600`}
       onClick={() => {
         const next = remaining ? 'elapsed' : 'remaining'
         setMode(next)

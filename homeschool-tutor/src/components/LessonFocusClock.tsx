@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Clock3, Pause } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { effectiveSessionCap } from '../utils/gradeTimer'
 
 type Mode = 'elapsed' | 'remaining'
@@ -18,6 +19,7 @@ export default function LessonFocusClock({
   instructor?: boolean
   capMinutes?: number | null
 }) {
+  const { t } = useTranslation()
   const accruedMs = useRef(0)
   const lastSampleMs = useRef(Date.now())
   const pausedRef = useRef(paused)
@@ -43,10 +45,10 @@ export default function LessonFocusClock({
     ? Math.max(0, effectiveSessionCap(capMinutes) * 60 - seconds)
     : seconds
   const time = `${Math.floor(shownSeconds / 60)}:${String(shownSeconds % 60).padStart(2, '0')}`
-  const description = remaining
-    ? 'Instruction-time countdown; breaks pause the clock. The separate wall-clock session limit remains enforced.'
-    : 'Active lesson time; breaks pause the clock. Session and screen-time limits remain enforced.'
-  const accessibleLabel = `${paused ? 'Paused for a break. ' : ''}${remaining ? 'Lesson time remaining' : 'Lesson time elapsed'}: ${time}`
+  // Read aloud and shown on hover/tap, so in the reader's language.
+  const description = t(remaining ? 'tutorSession.clockRemainingHelp' : 'tutorSession.clockElapsedHelp')
+  const reading = t(remaining ? 'tutorSession.clockRemaining' : 'tutorSession.clockElapsed', { time })
+  const accessibleLabel = paused ? t('tutorSession.clockPaused', { label: reading }) : reading
 
   const face = (
     <>
@@ -58,8 +60,8 @@ export default function LessonFocusClock({
   return instructor ? (
     <button
       type="button"
-      aria-label={`${accessibleLabel}. Tap to show ${remaining ? 'elapsed' : 'remaining'} time.`}
-      title={`${description} Tap to switch between elapsed and countdown.`}
+      aria-label={t(remaining ? 'tutorSession.clockTapToShowElapsed' : 'tutorSession.clockTapToShowRemaining', { label: accessibleLabel })}
+      title={t('tutorSession.clockTapToSwitch', { help: description })}
       // A tap target, so at least 44px tall (the child's read-only face
       // below stays compact).
       className={`${compact} min-h-[44px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-sage-600`}

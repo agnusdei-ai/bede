@@ -41,7 +41,8 @@ const itemsIn = (panel: HTMLElement | null): HTMLElement[] =>
  *
  * Keyboard: Escape closes it and puts focus back on the button; opening it
  * from the keyboard moves focus to the first row; Up and Down (and Home and
- * End) move between rows. A tap outside closes it.
+ * End) move between rows while a row has focus, and leave alone anything a
+ * row opened. A tap outside closes it.
  */
 export default function MoreMenu({ label, children }: {
   /** The button's name, written out from tablet width. */
@@ -85,9 +86,12 @@ export default function MoreMenu({ label, children }: {
 
   const onPanelKey = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return
+    // Only when a row itself has focus. A row can open something of its own
+    // (the theme picker's swatches, Orator's Studio's panel), and those keys
+    // belong to whatever is focused there, not to the menu.
     const items = itemsIn(panelRef.current)
-    if (!items.length) return
     const at = items.indexOf(document.activeElement as HTMLElement)
+    if (at === -1) return
     const next = e.key === 'Home' ? 0
       : e.key === 'End' ? items.length - 1
       : e.key === 'ArrowDown' ? (at + 1) % items.length

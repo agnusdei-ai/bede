@@ -203,7 +203,8 @@ describe('the lesson top bar', () => {
     fireEvent.click(within(openMore(header)).getByRole('button', { name: en.chat.debugShow }), { detail: 1 })
     expect(screen.getByTestId('debug-overlay')).toBeTruthy()
     const toggle = within(openMore(header)).getByRole('button', { name: en.chat.debugHide })
-    expect(toggle.getAttribute('aria-pressed')).toBe('true')
+    // The changing name says the state; aria-pressed as well would announce it twice.
+    expect(toggle.hasAttribute('aria-pressed')).toBe(false)
     fireEvent.click(toggle, { detail: 1 })
     expect(screen.queryByTestId('debug-overlay')).toBeNull()
   })

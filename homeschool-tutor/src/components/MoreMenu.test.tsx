@@ -7,7 +7,10 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import '../i18n'
 import MoreMenu, { MORE_ITEM_ATTR, MORE_ITEM_CLASS } from './MoreMenu'
+import ThemePicker from './ThemePicker'
+import { BUBBLE_COLORS, CHAT_THEMES } from '../hooks/useChatTheme'
 
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
 
@@ -97,6 +100,28 @@ describe('MoreMenu', () => {
     key('Home'); expect(document.activeElement?.textContent).toBe('Background theme')
     key('End'); expect(document.activeElement?.textContent).toBe('Log out')
     expect(panel.contains(document.activeElement)).toBe(true)
+  })
+
+  it('leaves the arrow keys alone inside something a row opened (the theme picker)', () => {
+    render(
+      <MoreMenu label="More">
+        {() => (
+          <>
+            <ThemePicker theme={CHAT_THEMES[0]} onSelect={() => {}} bubble={BUBBLE_COLORS[0]} onSelectBubble={() => {}} label="Background theme" />
+            {row('Feedback')}
+          </>
+        )}
+      </MoreMenu>,
+    )
+    tap(screen.getByRole('button', { name: 'More' }))
+    tap(screen.getByRole('button', { name: /^Background theme/ }))
+    const swatch = within(screen.getByTestId('theme-menu')).getAllByRole('button')[1]
+    swatch.focus()
+    for (const key of ['ArrowDown', 'ArrowUp', 'Home', 'End']) {
+      // fireEvent returns false when a handler called preventDefault.
+      expect(fireEvent.keyDown(swatch, { key }), key).toBe(true)
+      expect(document.activeElement, key).toBe(swatch)
+    }
   })
 
   it('closes on a tap outside it, and stays open for a tap inside', () => {

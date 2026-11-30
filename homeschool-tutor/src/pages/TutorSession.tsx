@@ -549,7 +549,7 @@ export default function TutorSession() {
                         sits last, behind a divider, in muted text, apart from
                         the real session controls above it. */}
                     <div className="mt-1 border-t border-gray-200 pt-1">
-                      <button type="button" data-more-item="" aria-pressed={showDebug}
+                      <button type="button" data-more-item=""
                         onClick={() => { close(); setShowDebug((v) => !v) }}
                         className={`${MORE_ITEM_CLASS} !text-xs !text-gray-400 hover:!text-gray-600`}>
                         <Bug size={14} aria-hidden="true" /> {showDebug ? t('chat.debugHide') : t('chat.debugShow')}

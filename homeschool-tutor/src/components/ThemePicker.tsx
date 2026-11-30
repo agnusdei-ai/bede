@@ -25,6 +25,11 @@ export default function ThemePicker({ theme, onSelect, bubble, onSelectBubble, l
   label?: string
 }) {
   const { t } = useTranslation()
+  // Theme and bubble names are shown and read aloud, so they come from the
+  // reader's locale (themes.*, bubbles.*), never the English `name` fields,
+  // which stay only as the fallback for an id with no translation yet.
+  const themeName = (ct: ChatTheme) => t(`themes.${ct.id}`, ct.name)
+  const bubbleName = (b: BubbleColor) => t(`bubbles.${b.id}`, b.name)
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
@@ -77,7 +82,7 @@ export default function ThemePicker({ theme, onSelect, bubble, onSelectBubble, l
         title={label ? undefined : t('themePicker.backgroundTheme')}
         // The aria-label begins with the visible label, so a row in a menu
         // keeps the name it shows (WCAG 2.5.3) and adds the current theme.
-        aria-label={t('themePicker.backgroundThemeAria', { name: theme.name })}
+        aria-label={t('themePicker.backgroundThemeAria', { name: themeName(theme) })}
         aria-expanded={open}
         data-more-item={label ? '' : undefined}
         className={label ? MORE_ITEM_CLASS : 'p-2 text-gray-400 hover:text-navy-600 rounded-lg hover:bg-navy-50 transition-colors'}
@@ -104,7 +109,7 @@ export default function ThemePicker({ theme, onSelect, bubble, onSelectBubble, l
               }`}
             >
               <span className={`w-7 h-7 rounded-md border border-black/10 shrink-0 ${ct.bgClass}`} />
-              <span className="flex-1 text-xs font-medium text-navy-700">{ct.name}</span>
+              <span className="flex-1 text-xs font-medium text-navy-700">{themeName(ct)}</span>
               {ct.id === theme.id && <Check size={13} className="text-navy-500 shrink-0" />}
             </button>
           ))}
@@ -120,10 +125,10 @@ export default function ThemePicker({ theme, onSelect, bubble, onSelectBubble, l
               <button
                 key={b.id}
                 onClick={() => onSelectBubble(b.id)}
-                title={b.name}
+                title={bubbleName(b)}
                 aria-pressed={b.id === bubble.id}
                 type="button"
-                aria-label={t('themePicker.bubbleColorAria', { name: b.name })}
+                aria-label={t('themePicker.bubbleColorAria', { name: bubbleName(b) })}
                 className={`w-6 h-6 rounded-full border-2 transition-transform shrink-0 ${b.className} ${
                   b.id === bubble.id ? 'border-navy-500 scale-110' : 'border-white shadow-sm'
                 }`}

@@ -107,7 +107,15 @@
     "send": "Send",
     "doneReturnHome": "Done — Return Home",
     "more": "More",
-    "feedback": "Feedback"
+    "feedback": "Feedback",
+    "clockElapsed": "Lesson time elapsed: {{time}}",
+    "clockRemaining": "Lesson time remaining: {{time}}",
+    "clockPaused": "Paused for a break. {{label}}",
+    "clockTapToShowRemaining": "{{label}}. Tap to show remaining time.",
+    "clockTapToShowElapsed": "{{label}}. Tap to show elapsed time.",
+    "clockElapsedHelp": "Active lesson time; breaks pause the clock. Session and screen-time limits remain enforced.",
+    "clockRemainingHelp": "Instruction-time countdown; breaks pause the clock. The separate wall-clock session limit remains enforced.",
+    "clockTapToSwitch": "{{help}} Tap to switch between elapsed and countdown."
   },
   "meetBede": {
     "title": "Hi {{name}}, I'm Bede!",
@@ -764,7 +772,9 @@
     "meadow": "Meadow",
     "parchment": "Parchment",
     "morning-sky": "Morning Sky",
-    "sunrise": "Sunrise"
+    "sunrise": "Sunrise",
+    "river-stone": "River Stone",
+    "twilight": "Twilight"
   },
   "bubbles": {
     "sage": "Sage",

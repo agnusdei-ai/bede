@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Drama, X } from 'lucide-react'
 
@@ -49,10 +49,24 @@ export default function OratorsStudioEntry({ token, studentName, disabled = fals
     return () => { live = false }
   }, [open, token, studentName])
 
+  // The lesson bar renders two copies, one in the bar and one as a More row,
+  // and hides one of them by the bar's width (lessonHeaderLayout.ts). A copy
+  // hidden while its panel is open would keep the panel open out of sight and
+  // show it again when the width changed back, so a copy that stops being
+  // rendered closes its panel. A ResizeObserver reports the change to no box.
+  const rootRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = rootRef.current
+    if (!open || !el || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(() => { if (el.getClientRects().length === 0) setOpen(false) })
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [open])
+
   const menu = variant === 'menu'
   const testId = menu ? 'orator-entry-menu' : 'orator-entry'
   return (
-    <div className={menu ? '' : 'relative shrink-0'} data-testid={testId}>
+    <div ref={rootRef} className={menu ? '' : 'relative shrink-0'} data-testid={testId}>
       {menu ? (
         <button
           type="button" aria-expanded={open} aria-controls={panelId} disabled={disabled}

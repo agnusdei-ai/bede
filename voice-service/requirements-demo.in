@@ -1,0 +1,8 @@
+# The public demo's extra for Bede's local voice: the AAC encoder (PyAV,
+# BSD-3-Clause; its wheel bundles an LGPL build of FFmpeg). Installed ONLY in
+# the demo image's voice environment (deploy/demo/Dockerfile), never in the
+# product voice image (voice-service/Dockerfile), which answers in WAV.
+# server.py's to_aac() uses it when the demo's API asks for "format": "aac".
+# Regenerate requirements-demo.lock.txt with:
+#   uv pip compile --python-version 3.12 --python-platform linux --generate-hashes --output-file=requirements-demo.lock.txt requirements-demo.in
+av==19.0.2

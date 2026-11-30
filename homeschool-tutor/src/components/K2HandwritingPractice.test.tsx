@@ -117,7 +117,7 @@ describe('the round', () => {
     await waitFor(() => expect(spoken[0]).toBe(watchText(t, LESSON.watch)))
     expect(screen.getByTestId('handwriting-how').textContent).toBe(howToWrite(t, LESSON.watch))
     expect(screen.getByTestId('letter-model').hasAttribute('data-shown')).toBe(true)
-    fireEvent.click(screen.getByRole('button', { name: 'Let’s try one' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Let’s try one' }))
 
     // Together: the faint copy has a numbered start dot per stroke.
     for (const item of LESSON.together) {
@@ -149,7 +149,7 @@ describe('the round', () => {
     const spoken: string[] = []
     render(<K2HandwritingPractice transport={transport()} onClose={vi.fn()} onSpeak={(s) => spoken.push(s)} />)
     await screen.findByRole('dialog', { name: 'Letter Time' })
-    fireEvent.click(screen.getByRole('button', { name: 'Let’s try one' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Let’s try one' }))
     fireEvent.click(screen.getByRole('button', { name: 'I traced it' }))
     fireEvent.click(screen.getByRole('button', { name: 'I traced it' }))
     expect(screen.getByTestId('letter-model').hasAttribute('data-shown')).toBe(false)
@@ -165,7 +165,7 @@ describe('the round', () => {
     const finish = vi.fn().mockRejectedValue(new TypeError('Load failed'))
     render(<K2HandwritingPractice transport={transport({ finish })} onClose={vi.fn()} />)
     await screen.findByRole('dialog', { name: 'Letter Time' })
-    fireEvent.click(screen.getByRole('button', { name: 'Let’s try one' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Let’s try one' }))
     for (let i = 0; i < 2; i += 1) fireEvent.click(screen.getByRole('button', { name: 'I traced it' }))
     for (let i = 0; i < 3; i += 1) {
       fireEvent.click(screen.getByRole('button', { name: 'I wrote it' }))

@@ -64,7 +64,7 @@ from — and you can still move it on this tablet if you want to.
 5. The very first time you log in, I'll show you a quick "Meet Bede" screen: the
    short version of everything on this page. Tap **Let's begin!** when you're ready,
    and you won't see it again automatically. If you ever want to see it again, tap
-   the **?** near the top of the screen.
+   **More** at the top of the screen, then **Meet Bede again**.
 
 ## Talking with me
 
@@ -131,10 +131,11 @@ You can answer me in whichever way feels easiest:
     still on the screen, so you can save it first and then start a fresh page.
     Nothing disappears without me telling you.
 
-There's also a little **palette** 🎨 at the top of the chat. Tap it to choose the
-look of our room: the background behind us, and the color of your own speech
-bubbles. If you don't see the palette, your parent has chosen the look for you,
-and that's okay too.
+At the top of the screen there's a **More** button (three little lines). Tap it
+and you'll find **Background theme**, where you choose the look of our room:
+the background behind us, and the color of your own speech bubbles. If you
+don't see it, your parent has chosen the look for you, and that's okay too.
+**More** is also where you'll find **Log out** when you're done.
 
 I'll never just give you the answer. I'll ask you questions instead, because
 figuring things out yourself is how you really learn something. Take your time.
@@ -193,7 +194,8 @@ We can find a clearer path together without rushing.
 - If you're in grade 6 or above, I might invite you to **Essay Studio** 📝 in
   Language Arts or Living Books.
 - If you're in grade 3 or above, you can open **Orator's Studio** 🎭 from the
-  button with the theatre masks at the top of your lesson (in Art & Music and
+  button with the theatre masks at the top of your lesson (if your letters are
+  very big on a phone, it's inside **More** instead; in Art & Music and
   Language Arts there's an **Orator's Studio** button just above our chat too),
   and I might invite you there in those lessons. It's where you practice saying a
   poem, a speech, a prayer or a scene out loud, by heart. In a scene, you pick

@@ -1009,11 +1009,12 @@ break every hour for every child, but it will not tell you that your
    suit. Every session ends on its own when this time is up. The overall
    ceiling is four hours. That's built in and cannot be raised, whichever
    starting point you picked.
-7. Decide whether to **lock chat appearance**. The chat has a small palette where
-   a learner can pick a background theme and the color of their own speech
-   bubbles. If choices like that pull your child away from the lesson (children
-   with attention challenges especially), turn the lock on: the palette
-   disappears from their sessions entirely. You can still open a session
+7. Decide whether to **lock chat appearance**. The lesson's **More** menu (top
+   right of every lesson) has a **Background theme** row where a learner can
+   pick a background theme and the color of their own speech bubbles. If
+   choices like that pull your child away from the lesson (children with
+   attention challenges especially), turn the lock on: that row disappears
+   from their sessions entirely. You can still open a session
    yourself as the parent, set a look you both like, and leave it locked.
 8. Fill in **Pick up where we left off** for any lesson that got interrupted:
    see the section below. Skip it for a subject that's starting fresh.
@@ -1359,7 +1360,7 @@ all. Skip it with no consequence if you'd rather get straight to the
 lesson. It never appears again once you've added your first student. (It
 only appears at all if the deployment has feedback collection turned on; if
 you don't see it, that's why.) You can always share feedback later too, any
-time, from the message-bubble icon in a session's own header.
+time, from **Feedback** in the **More** menu at the top of a session.
 
 ### Record a DIBELS or classical assessment result
 
@@ -1467,7 +1468,8 @@ several speakers, where your child takes one part and Bede reads the others
 aloud in Bede's own voice.
 
 - **How it starts.** An **Orator's Studio** button (the theatre masks) sits at
-  the top of every lesson, beside Essay Studio, and an **Orator's Studio**
+  the top of every lesson, beside Essay Studio (on a phone with the text made
+  very large, it is a row in the **More** menu there instead), and an **Orator's Studio**
   button sits at the top of the conversation in Art & Music and Language Arts.
   Bede may also invite your child during those two lessons. The studio opens in grade 3, and one of
   those two subjects needs to be in the plan (Art & Music always is). Where it is
@@ -1882,6 +1884,16 @@ to them. Do **not** share the parent password with your child; there's no legiti
 reason they'd need it day-to-day, and it's the one credential that can override
 their voice check.
 
+**The top of every lesson.** The bar across the top holds the subject (tap
+it to see the day's plan), the lesson clock, **Essay Studio**, **Orator's
+Studio** and a **More** button. More holds everything else, each written out:
+**Background theme** (unless you locked the look), **Meet Bede again** (for a
+child), **Feedback** (where your deployment collects it), **End session &
+generate summary** (in a session you opened as the parent), **Log out**, and,
+last and set apart, a developer's **Show debug panel** you can ignore. On a
+phone, or with the text made larger, the bar uses two rows rather than running
+off the screen.
+
 **Press-and-hold vs. hands-free voice.** By default the mic works like a
 walkie-talkie. Press and hold to talk, let go to send. If pressing and
 holding is getting in the way (a common request from parents of younger
@@ -2162,7 +2174,8 @@ Bede tutors. Setup instructions and the full reasoning are in
   A recommendation is *not* a guarantee that Bede used it or that it
   improved learning. These records are removed when you delete the student.
 - **End-of-session summary** (shown after a session ends, and optionally emailed to
-  you): highlights, narrations, areas to revisit, tomorrow's suggestion, and a
+  you; in a session you opened as the parent, press **More** at the top, then
+  **End session & generate summary**): highlights, narrations, areas to revisit, tomorrow's suggestion, and a
   virtue observed. If your child worked on Mathematics that session, and the
   diagnostic engine recorded any skill movement, a **Math Skill Growth** section
   is added automatically: a plain-language before/after ("Multi-digit

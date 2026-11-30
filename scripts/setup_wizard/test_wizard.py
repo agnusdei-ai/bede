@@ -1250,6 +1250,34 @@ def test_a_rerun_keeps_secrets_an_earlier_openai_key_and_a_deliberate_speech_off
     assert third["SECRET_KEY"] == first["SECRET_KEY"]
 
 
+def test_a_rerun_keeps_a_local_voice_and_says_so(running_wizard):
+    """The local voice is the only voice an installed Bede can have, so a
+    re-run keeps TTS_PROVIDER=local beside the LOCAL_TTS_URL it already kept."""
+    _submit(running_wizard)
+    with open(wizard.ENV_PATH, "a") as handle:
+        handle.write("TTS_PROVIDER=local\nLOCAL_TTS_URL=http://voice:5000\n")
+    page = urllib.request.urlopen(f"{running_wizard}/").read().decode()
+    assert "local voice is kept" in page
+    env = _submit(running_wizard)
+    assert env["TTS_PROVIDER"] == "local"
+    assert env["LOCAL_TTS_URL"] == "http://voice:5000"
+
+
+def test_a_rerun_drops_settings_an_installed_bede_refuses_at_boot(running_wizard):
+    """TTS_PROVIDER=openai and TRANSCRIPTION_PROVIDER=openai stop an installed
+    Bede from starting (owner ruling 2026-11-30), so a re-run never carries
+    them forward; local transcription is kept."""
+    _submit(running_wizard)
+    with open(wizard.ENV_PATH, "a") as handle:
+        handle.write("TTS_PROVIDER=openai\nTRANSCRIPTION_PROVIDER=openai\n")
+    env = _submit(running_wizard)
+    assert "TTS_PROVIDER" not in env and "TRANSCRIPTION_PROVIDER" not in env
+    with open(wizard.ENV_PATH, "a") as handle:
+        handle.write("TRANSCRIPTION_PROVIDER=local\n")
+    env = _submit(running_wizard)
+    assert env["TRANSCRIPTION_PROVIDER"] == "local"
+
+
 def test_the_form_never_prints_a_stored_key(running_wizard):
     _submit(running_wizard)
     with open(wizard.ENV_PATH, "a") as handle:

@@ -267,6 +267,10 @@ async def _synthesize_local(text: str, locale: str) -> Optional[bytes]:
 
 
 async def _synthesize_openai(text: str) -> Optional[bytes]:
+    """OpenAI TTS — returns AAC bytes (see AUDIO_FORMAT), or None if every attempt fails
+    (network error, auth failure, or a non-retryable/exhausted-retry
+    status). See module docstring for why retrying transient failures
+    matters here specifically."""
     from core.coppa_provider_policy import require_external_feature
     require_external_feature("speech synthesis")
     # The last gate before a line leaves this machine: a product install, or
@@ -275,10 +279,6 @@ async def _synthesize_openai(text: str) -> Optional[bytes]:
     if not settings.cloud_audio_permitted:
         log.error("Refused to send a line to a cloud voice on a local-only install")
         return None
-    """OpenAI TTS — returns AAC bytes (see AUDIO_FORMAT), or None if every attempt fails
-    (network error, auth failure, or a non-retryable/exhausted-retry
-    status). See module docstring for why retrying transient failures
-    matters here specifically."""
     payload = {
         "model": settings.openai_tts_model,
         "voice": settings.openai_tts_voice,

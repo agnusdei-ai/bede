@@ -309,6 +309,11 @@ async def aclose_http_client() -> None:
 
 
 async def _transcribe_openai(audio_bytes: bytes, language: str) -> dict:
+    """Returns the same {text, language} shape the local backend does, with
+    an added "error" key on failure — callers (routers/voice.py's
+    /transcribe, services/streaming_transcription.py's worker) already treat
+    an empty text as "nothing was heard" and must not need to know which
+    backend produced it."""
     from core.coppa_provider_policy import require_external_feature
     require_external_feature("transcription")
     if not settings.cloud_audio_permitted:
@@ -316,11 +321,6 @@ async def _transcribe_openai(audio_bytes: bytes, language: str) -> dict:
         # never routes here on a local-only install, so reaching it is a bug.
         logger.error("Refused to send audio to a cloud transcription service on a local-only install")
         return {"text": "", "error": "Transcription unavailable", "language": language}
-    """Returns the same {text, language} shape the local backend does, with
-    an added "error" key on failure — callers (routers/voice.py's
-    /transcribe, services/streaming_transcription.py's worker) already treat
-    an empty text as "nothing was heard" and must not need to know which
-    backend produced it."""
     if not settings.openai_api_key:
         # core/config.py's reject_unusable_transcription_provider makes this
         # unreachable through normal startup; kept so a directly-constructed

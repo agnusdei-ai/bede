@@ -579,7 +579,10 @@ def test_nothing_that_installs_or_deploys_bede_turns_piper_on():
     development only. No installer, packaging file, deployment config or image
     workflow may start the `piper` profile, set TTS_PROVIDER=local, or point
     LOCAL_TTS_URL anywhere, so a customer installation gets Piper only if its
-    operator does that by hand."""
+    operator does that by hand. A re-run of setup does keep an operator's own
+    TTS_PROVIDER=local (owner ruling 2026-11-30, the local voice being the only
+    voice an install can have), by writing back the value it read, which this
+    scan does not match and test_installer_feature_choices.py covers."""
     import re
 
     owned = [REPO / "setup.sh", REPO / "Makefile", REPO / "render.yaml",

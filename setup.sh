@@ -308,18 +308,32 @@ esac
 # is set up (TTS_PROVIDER=local with LOCAL_TTS_URL, docs/VOICE_SETUP.md). An
 # OpenAI key from an earlier setup is kept, because it may still serve the
 # text model (for example as a backup the parent picked in the app), but it
-# never voices Bede. A deliberate "speech off" (TTS_PROVIDER=none) from an
-# earlier setup is kept, never undone.
+# never voices Bede. A deliberate "speech off" (TTS_PROVIDER=none) and a
+# local voice (TTS_PROVIDER=local) from an earlier setup are both kept, never
+# undone; TTS_PROVIDER=openai is not carried forward, since an installed Bede
+# refuses it at boot. Transcription is likewise kept only as "local":
+# TRANSCRIPTION_PROVIDER=openai would stop Bede from starting.
 KEPT_OPENAI_KEY=""
-VOICE_OFF="n"
+KEPT_VOICE_SETTING=""
 VOICE_STATE="text"
 blank
 echo "     Bede's voice"
-if [[ "$(prior_value TTS_PROVIDER "$PRIOR_ENV")" == "none" ]]; then
-  VOICE_OFF="y"
+case "$(prior_value TTS_PROVIDER "$PRIOR_ENV")" in
+  none)  KEPT_VOICE_SETTING="none" ;;
+  local) KEPT_VOICE_SETTING="local" ;;
+esac
+KEPT_TRANSCRIPTION_PROVIDER=""
+if [[ "$(prior_value TRANSCRIPTION_PROVIDER "$PRIOR_ENV")" == "local" ]]; then
+  KEPT_TRANSCRIPTION_PROVIDER="local"
+fi
+if [[ "$KEPT_VOICE_SETTING" == "none" ]]; then
   VOICE_STATE="off"
   info "     Speaking is off (kept from your last setup)."
   echo "     To turn it back on, remove the TTS_PROVIDER=none line from .env and run 'make restart'."
+elif [[ "$KEPT_VOICE_SETTING" == "local" ]]; then
+  VOICE_STATE="local"
+  info "     Bede's local voice is kept from your last setup."
+  echo "     It runs on this computer; nothing Bede says is sent to a cloud voice."
 else
   echo "     Bede keeps its voice on this computer and never sends what it says to a"
   echo "     cloud voice. No local voice is set up, so lessons are text-first:"
@@ -488,7 +502,8 @@ esac
 if [[ -n "$KEPT_OPENAI_KEY" && "$BEDE_ADAPTER_ORDER" != "openai" ]]; then
   echo "OPENAI_API_KEY=${KEPT_OPENAI_KEY}" >> .env
 fi
-if [[ "$VOICE_OFF" == "y" ]]; then echo "TTS_PROVIDER=none" >> .env; fi
+if [[ -n "$KEPT_VOICE_SETTING" ]]; then echo "TTS_PROVIDER=${KEPT_VOICE_SETTING}" >> .env; fi
+if [[ -n "$KEPT_TRANSCRIPTION_PROVIDER" ]]; then echo "TRANSCRIPTION_PROVIDER=${KEPT_TRANSCRIPTION_PROVIDER}" >> .env; fi
 if [[ -n "$COMPOSE_PROFILES" ]]; then
   cat >> .env <<EOF
 COMPOSE_PROFILES=${COMPOSE_PROFILES}
@@ -514,10 +529,14 @@ if [[ -n "$PRIOR_ENV" && -f "$PRIOR_ENV" ]]; then
   while IFS= read -r line; do
     [[ "$line" =~ ^[A-Za-z_][A-Za-z0-9_]*= ]] || continue
     key="${line%%=*}"
+    # TRANSCRIPTION_PROVIDER is decided above (only "local" is kept), and the
+    # public demo's deployment marker is never carried into an install: it is
+    # set in render.yaml alone (docs/DECISIONS.md entry 46).
     case "$key" in
       ANTHROPIC_API_KEY|OPENAI_API_KEY|MISTRAL_API_KEY|BEDE_ADAPTER_ORDER|LOCAL_LLM_BASE_URL|LOCAL_LLM_MODEL|\
       COMPOSE_PROFILES|POSTGRES_PASSWORD|BEDE_APP_DB_PASSWORD|MIGRATOR_DATABASE_URL|DATABASE_URL|TTS_PROVIDER|PRACTICE_COACH_ENABLED|\
-      CURRICULUM_ENGINE_ENABLED|BEDE_GRADE8_CURRICULUM_ENABLED|RETAIN_MASTERY_PROFILES|CORS_ORIGINS) continue ;;
+      CURRICULUM_ENGINE_ENABLED|BEDE_GRADE8_CURRICULUM_ENABLED|RETAIN_MASTERY_PROFILES|CORS_ORIGINS|\
+      TRANSCRIPTION_PROVIDER|BEDE_DEPLOYMENT) continue ;;
     esac
     grep -q "^${key}=" .env && continue
     if [[ "$KEPT" -eq 0 ]]; then printf '\n# Kept from your previous .env\n' >> .env; fi
@@ -570,6 +589,7 @@ fi
 blank
 case "$VOICE_STATE" in
   off)       echo "  Speaking is off. Remove TTS_PROVIDER=none from .env and run 'make restart' to restore it." ;;
+  local)     echo "  Bede reads aloud with its local voice, on this computer." ;;
   *)         echo "  Lessons are text-first. To have Bede read aloud, set up a local voice (docs/VOICE_SETUP.md)." ;;
 esac
 blank

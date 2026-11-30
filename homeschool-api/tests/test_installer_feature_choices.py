@@ -382,6 +382,54 @@ def test_a_deliberate_speech_off_survives_a_rerun(sandbox):
     assert "Speaking is off" in out and "TTS_PROVIDER=none" in out
 
 
+def _rerun_with_prior(sandbox, extra_lines):
+    """Run setup once, append settings to the .env it wrote (as an older
+    setup, or a hand edit, would have left them), and run setup again."""
+    _run_setup(sandbox, _answers())
+    with open(sandbox / ".env", "a") as handle:
+        handle.write(extra_lines)
+    return _run_setup(sandbox, "y\n" + _answers())
+
+
+def test_a_rerun_drops_cloud_transcription_and_the_result_boots(sandbox):
+    """Owner ruling 2026-11-30: an installed Bede refuses
+    TRANSCRIPTION_PROVIDER=openai at boot, so carrying it forward would turn
+    a re-run of setup into a Bede that will not start."""
+    env, _ = _rerun_with_prior(sandbox, "TRANSCRIPTION_PROVIDER=openai\nOPENAI_API_KEY=sk-test\n")
+    assert "TRANSCRIPTION_PROVIDER" not in env
+    built = _settings_from(env)  # raises if the re-run produced an unbootable .env
+    assert built.transcription_provider == "local"
+
+
+def test_a_rerun_keeps_local_transcription(sandbox):
+    env, _ = _rerun_with_prior(sandbox, "TRANSCRIPTION_PROVIDER=local\n")
+    assert env["TRANSCRIPTION_PROVIDER"] == "local"
+    _settings_from(env)
+
+
+def test_a_rerun_drops_a_cloud_voice_and_the_result_boots(sandbox):
+    env, _ = _rerun_with_prior(sandbox, "TTS_PROVIDER=openai\nOPENAI_API_KEY=sk-test\n")
+    assert "TTS_PROVIDER" not in env
+    _settings_from(env)
+
+
+def test_a_rerun_keeps_a_local_voice(sandbox):
+    """The local voice is the only voice an installed Bede can have, so a
+    re-run must not lose it while keeping its LOCAL_TTS_URL."""
+    env, out = _rerun_with_prior(sandbox, "TTS_PROVIDER=local\nLOCAL_TTS_URL=http://voice:5000\n")
+    assert env["TTS_PROVIDER"] == "local"
+    assert env["LOCAL_TTS_URL"] == "http://voice:5000"
+    assert "local voice is kept" in out
+    assert _settings_from(env).tts_provider == "local"
+
+
+def test_a_rerun_never_carries_a_deployment_marker_into_an_install(sandbox):
+    marker = "BEDE_" + "DEPLOYMENT"
+    env, _ = _rerun_with_prior(sandbox, f"{marker}=public_demo\nTRANSCRIPTION_PROVIDER=openai\n")
+    assert marker not in env and "TRANSCRIPTION_PROVIDER" not in env
+    assert _settings_from(env).cloud_audio_permitted is False
+
+
 def test_a_rerun_keeps_the_encryption_and_database_secrets(sandbox):
     first, _ = _run_setup(sandbox, _answers())
     second, out = _run_setup(sandbox, "y\n" + _answers())

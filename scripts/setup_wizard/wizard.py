@@ -463,10 +463,13 @@ def render_form(error: str = "", banner: str = "", values: dict | None = None) -
     # An installed Bede is local-only for voice (owner ruling 2026-11-30,
     # docs/DECISIONS.md entry 46): nothing Bede says goes to a cloud voice, so
     # the form asks for no voice key and never suggests one.
-    voice_off = prior.get("TTS_PROVIDER", "").lower() == "none"
+    prior_tts = prior.get("TTS_PROVIDER", "").strip().lower()
+    voice_off = prior_tts == "none"
     body.append('<label>Bede\'s voice</label>')
     if voice_off:
         body.append('<div class="hint">Speaking is off (kept from your last setup). To turn it back on, remove the TTS_PROVIDER=none line from .env.</div>')
+    elif prior_tts == "local":
+        body.append('<div class="hint">Bede\'s local voice is kept from your last setup. It runs on this computer; nothing Bede says is sent to a cloud voice.</div>')
     else:
         body.append('<div class="hint">Bede keeps its voice on this computer and never sends what it says to a cloud voice. No local voice is set up, so lessons are text-first: everything appears on screen. To have Bede read aloud, set up a local voice later (see docs/VOICE_SETUP.md). There is nothing to fill in here.</div>')
 
@@ -756,6 +759,10 @@ _DECIDED_BY_THE_WIZARD = frozenset({
     "BEDE_LAN_ENABLED", "BEDE_LAN_BIND_IP", "CONSENT_INSTALL_ACK_HASH", "CONSENT_INSTALL_ACK_AT",
     "BEDE_GRADE8_CURRICULUM_ENABLED",
     "DISABLE_API_DOCS", "PRODUCTION", "LICENSE_KEY", "EDUCATOR_PILOT_ENABLED", "BEDE_LOCATION_ID",
+    # Decided below: transcription is kept only as "local" (an installed Bede
+    # refuses "openai" at boot), and the public demo's deployment marker is
+    # never carried into an install (render.yaml alone sets it, entry 46).
+    "TRANSCRIPTION_PROVIDER", "BEDE_DEPLOYMENT",
 })
 
 
@@ -816,11 +823,16 @@ def build_env_file(fields: dict) -> str:
     # OpenAI key this installation already has is kept when tutoring runs on
     # another service, since it may still serve the text model (a backup the
     # parent picked in the app); it never voices Bede. The OpenAI tutoring
-    # choice writes its own key. A deliberate TTS_PROVIDER=none from an
-    # earlier setup is kept, never undone.
+    # choice writes its own key. A deliberate TTS_PROVIDER=none, or a local
+    # voice (TTS_PROVIDER=local), from an earlier setup is kept, never undone;
+    # TTS_PROVIDER=openai is dropped, since an installed Bede refuses it at
+    # boot. Transcription is kept only as "local" for the same reason.
     voice_lines = ""
-    if str(prior.get("TTS_PROVIDER", "")).lower() == "none":
-        voice_lines = "TTS_PROVIDER=none\n"
+    prior_tts = str(prior.get("TTS_PROVIDER", "")).strip().lower()
+    if prior_tts in ("none", "local"):
+        voice_lines = f"TTS_PROVIDER={prior_tts}\n"
+    if str(prior.get("TRANSCRIPTION_PROVIDER", "")).strip().lower() == "local":
+        voice_lines += "TRANSCRIPTION_PROVIDER=local\n"
     if provider != "openai" and prior.get("OPENAI_API_KEY"):
         voice_lines += f"OPENAI_API_KEY={prior['OPENAI_API_KEY']}\n"
 

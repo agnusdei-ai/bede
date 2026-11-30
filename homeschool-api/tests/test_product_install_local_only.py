@@ -88,9 +88,88 @@ def test_the_install_surfaces_are_found():
 
 @pytest.mark.parametrize("path", _install_surfaces(), ids=lambda p: str(p.relative_to(REPO)))
 def test_no_install_surface_sets_the_demo_marker(path):
+    """No install surface assigns the marker or names the demo's value. The
+    bare name may appear only where an installer lists it to DROP it on a
+    re-run (setup.sh's carry-over list, the wizard's decided set)."""
     text = path.read_text(errors="replace")
-    assert MARKER not in text
+    assert MARKER + "=" not in text
     assert "public_demo" not in text
+    if MARKER in text:
+        assert path.name in ("setup.sh", "wizard.py"), path
+
+
+# ── 1b. Re-running an installer leaves an .env that boots ─────────────────
+
+_WIZARD_PATH = REPO / "scripts/setup_wizard/wizard.py"
+
+
+def _load_wizard():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("bede_setup_wizard_local_only", _WIZARD_PATH)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _wizard_rerun(tmp_path, monkeypatch, prior_lines: str) -> dict:
+    """Build the .env the wizard writes when re-run over a prior .env holding
+    `prior_lines`, through its real build_env_file, and parse it."""
+    import base64
+    import json
+    from core.pin_policy import suggest_pin
+
+    wiz = _load_wizard()
+    env_path = tmp_path / ".env"
+    env_path.write_text(prior_lines)
+    monkeypatch.setattr(wiz, "ENV_PATH", str(env_path))
+    fields = {
+        "provider": "anthropic", "anthropic_key": "sk-ant-test", "db_choice": "local",
+        "parent_password": "a-real-parent-password", "child_pin": suggest_pin(),
+        "license_key": base64.urlsafe_b64encode(json.dumps({"stub": True}).encode()).decode(),
+    }
+    env = {}
+    for line in wiz.build_env_file(fields).splitlines():
+        if line.startswith("#") or "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        env[key.strip()] = value
+    return env
+
+
+def _boots(env: dict) -> Settings:
+    kwargs = {k.lower(): v for k, v in env.items() if k.lower() in Settings.model_fields}
+    return Settings(**kwargs)  # raises if the installer produced an unbootable .env
+
+
+def test_a_wizard_rerun_drops_cloud_transcription_and_boots(tmp_path, monkeypatch):
+    env = _wizard_rerun(tmp_path, monkeypatch, "TRANSCRIPTION_PROVIDER=openai\nOPENAI_API_KEY=sk-test\n")
+    assert "TRANSCRIPTION_PROVIDER" not in env
+    assert _boots(env).transcription_provider == "local"
+
+
+def test_a_wizard_rerun_keeps_local_transcription(tmp_path, monkeypatch):
+    env = _wizard_rerun(tmp_path, monkeypatch, "TRANSCRIPTION_PROVIDER=local\n")
+    assert env["TRANSCRIPTION_PROVIDER"] == "local"
+    _boots(env)
+
+
+def test_a_wizard_rerun_drops_a_cloud_voice_and_boots(tmp_path, monkeypatch):
+    env = _wizard_rerun(tmp_path, monkeypatch, "TTS_PROVIDER=openai\nOPENAI_API_KEY=sk-test\n")
+    assert "TTS_PROVIDER" not in env
+    _boots(env)
+
+
+def test_a_wizard_rerun_keeps_a_local_voice(tmp_path, monkeypatch):
+    env = _wizard_rerun(tmp_path, monkeypatch, "TTS_PROVIDER=local\nLOCAL_TTS_URL=http://voice:5000\n")
+    assert env["TTS_PROVIDER"] == "local"
+    assert env["LOCAL_TTS_URL"] == "http://voice:5000"
+    assert _boots(env).tts_provider == "local"
+
+
+def test_a_wizard_rerun_never_carries_a_deployment_marker(tmp_path, monkeypatch):
+    env = _wizard_rerun(tmp_path, monkeypatch, f"{MARKER}=public_demo\nTRANSCRIPTION_PROVIDER=openai\n")
+    assert MARKER not in env and "TRANSCRIPTION_PROVIDER" not in env
+    assert _boots(env).cloud_audio_permitted is False
 
 
 # ── 2. Boot ───────────────────────────────────────────────────────────────

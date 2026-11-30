@@ -145,7 +145,14 @@ document). Running setup again keeps:
 - an `OPENAI_API_KEY` already in `.env`, because it may still serve the text
   model (it never voices Bede);
 - a deliberate `TTS_PROVIDER=none`, reported as "Speaking is off", with how to
-  restore it.
+  restore it;
+- a local voice (`TTS_PROVIDER=local`, with its `LOCAL_TTS_URL`), reported as
+  kept;
+- `TRANSCRIPTION_PROVIDER=local`.
+
+Running setup again drops `TTS_PROVIDER=openai` and
+`TRANSCRIPTION_PROVIDER=openai`, because an installed Bede refuses both at
+boot, so a re-run always leaves an `.env` Bede starts on.
 
 If a local voice is set up and later stops answering, the app's voice status
 notice (`GET /tutor/voice`) says so and gives the next step. Installer

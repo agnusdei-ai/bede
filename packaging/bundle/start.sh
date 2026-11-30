@@ -144,6 +144,12 @@ if [[ ! -s .env ]]; then
 fi
 [[ -s .env ]] || fail "The setup wizard did not save a valid configuration"
 chmod 600 .env
+# An .env from an older release gets the database users it is missing
+# (the API's no-schema-rights user and the read-only backup user). An .env
+# the wizard just wrote is already current and is left untouched.
+if [[ -f db_runtime_role_env.sh ]]; then
+  bash ./db_runtime_role_env.sh .env >/dev/null || fail "Could not update the database settings"
+fi
 compose_files=(-f compose.yaml)
 if grep -qx 'BEDE_LAN_ENABLED=true' .env; then
   [[ -f compose.lan.yaml ]] || fail "Private LAN configuration is missing"

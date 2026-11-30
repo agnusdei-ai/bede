@@ -24,7 +24,7 @@ _PRODUCTION_SETUP = _REPO / "docs" / "PRODUCTION_SETUP.md"
 # Real, runnable services only — `networks:`/`volumes:` are top-level
 # compose sections, not services, and must never be mistaken for one by the
 # same indentation-based parsing this file uses.
-_EXPECTED_SERVICES = {"api", "locuto-ipc", "db", "ui", "trust", "caddy"}
+_EXPECTED_SERVICES = {"api", "locuto-ipc", "db", "migrate", "backup", "ui", "trust", "caddy"}
 
 
 def _services() -> dict[str, str]:

@@ -752,7 +752,7 @@ def consent_env_lines() -> str:
 _DECIDED_BY_THE_WIZARD = frozenset({
     "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "MISTRAL_API_KEY", "BEDE_ADAPTER_ORDER",
     "LOCAL_LLM_BASE_URL", "LOCAL_LLM_MODEL", "COMPOSE_PROFILES", "POSTGRES_PASSWORD",
-    "BEDE_APP_DB_PASSWORD", "MIGRATOR_DATABASE_URL",
+    "BEDE_APP_DB_PASSWORD", "BEDE_BACKUP_DB_PASSWORD", "MIGRATOR_DATABASE_URL",
     "DATABASE_URL", "TTS_PROVIDER", "PRACTICE_COACH_ENABLED", "CURRICULUM_ENGINE_ENABLED",
     "RETAIN_MASTERY_PROFILES", "SECRET_KEY", "MASTER_SECRET", "PARENT_PASSWORD", "CHILD_PIN",
     "CORS_ORIGINS", "WEBAUTHN_RP_ID", "WEBAUTHN_ORIGIN", "WEBAUTHN_RP_NAME",
@@ -778,15 +778,18 @@ def build_env_file(fields: dict) -> str:
 
     if fields["db_choice"] == "local":
         postgres_password = prior.get("POSTGRES_PASSWORD") or secrets.token_hex(24)
-        # Two database users: `sage` owns the schema and is used only by the
+        # Three database users: `sage` owns the schema and is used only by the
         # migrate service; the API connects as bede_app, which cannot change
-        # the schema (homeschool-api/core/db_migrate.py). A re-run keeps both
-        # passwords, since the database already has them.
+        # the schema; backups connect as bede_backup, which can only read
+        # (homeschool-api/core/db_migrate.py creates both). A re-run keeps
+        # every password, since the database already has them.
         app_password = prior.get("BEDE_APP_DB_PASSWORD") or secrets.token_hex(24)
+        backup_password = prior.get("BEDE_BACKUP_DB_PASSWORD") or secrets.token_hex(24)
         database_url = f"postgresql+asyncpg://bede_app:{app_password}@db:5432/bede"
         db_lines = (
             f"COMPOSE_PROFILES=local-db\nPOSTGRES_PASSWORD={postgres_password}\n"
             f"BEDE_APP_DB_PASSWORD={app_password}\n"
+            f"BEDE_BACKUP_DB_PASSWORD={backup_password}\n"
             f"MIGRATOR_DATABASE_URL=postgresql+asyncpg://sage:{postgres_password}@db:5432/bede\n"
         )
     else:

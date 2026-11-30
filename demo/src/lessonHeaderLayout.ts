@@ -8,8 +8,8 @@
  * They are container queries on the top bar's own width in rem, so the text
  * size counts: the demo's header (App.tsx) is the size container they are
  * measured against, as the app's lesson header is. Below 12rem (a phone at
- * 200% text) the button shows its icon alone, below 42rem the short word,
- * and from 42rem the full name.
+ * 200% text) the button shows its icon alone, below 36rem the short word,
+ * and from 36rem the full name.
  */
 
 /** An icon-only bar button's padding in NARROW: the 44px floor, not rem. */
@@ -18,8 +18,8 @@ export const NARROW_BUTTON_PADDING_CLASS = '[@container(max-width:11.99rem)]:px-
 /** Essay Studio's labels: none in NARROW, a short word when STACKED, the
  * full name from WIDE. */
 export const ESSAY_SHORT_LABEL_CLASS =
-  'hidden [@container(min-width:12rem)]:inline [@container(min-width:42rem)]:hidden'
-export const ESSAY_FULL_LABEL_CLASS = 'hidden [@container(min-width:42rem)]:inline'
+  'hidden [@container(min-width:12rem)]:inline [@container(min-width:36rem)]:hidden'
+export const ESSAY_FULL_LABEL_CLASS = 'hidden [@container(min-width:36rem)]:inline'
 
 /** A popover opened from the bar: fixed just below its button, right-aligned
  * and clamped to the screen at any text size. */

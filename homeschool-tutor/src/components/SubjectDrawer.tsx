@@ -1,4 +1,3 @@
-// SubjectNav is superseded by SubjectDrawer — kept as a stub to avoid import errors
 import { X, CheckCircle } from 'lucide-react'
 import { SUBJECT_MAP } from '../types'
 import type { Subject, SessionConfig } from '../types'

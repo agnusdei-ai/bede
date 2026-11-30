@@ -131,15 +131,6 @@ export function saveDraft(owner: string, text: string, now: number = Date.now(),
   }
 }
 
-export function clearDraft(owner: string, s: Storage | null = store()): void {
-  if (!s || !owner) return
-  try {
-    s.removeItem(keyFor(owner))
-  } catch {
-    // Nothing to clear.
-  }
-}
-
 /** Drops every kept draft. Called at sign-out, so the next person to use a
  *  shared tablet never finds someone else's unsent words in the box. */
 export function clearAllDrafts(s: Storage | null = store()): void {

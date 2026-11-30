@@ -59,6 +59,13 @@ interface RecordingOptions {
    *  the one reliable "this recording is now fully finished" signal, unlike
    *  onComplete which only fires when there's audio worth transcribing. */
   onStopped?: () => void
+  /** false keeps the live volume level in `levelRef` ONLY, never in React
+   *  state. The meter is sampled every animation frame, so as state it
+   *  re-renders the caller (and everything beneath it) about 60 times a
+   *  second while recording. The chat mic (useHybridVoiceInput) draws no
+   *  meter and only needs the number for endpointing, so it passes false;
+   *  VoiceEnrollment/VoiceVerification draw the meter and keep the default. */
+  trackLevel?: boolean
 }
 
 // Below this, a recording is almost certainly an accidental micro-tap (a
@@ -75,9 +82,18 @@ const MIN_RECORDING_MS = 400
 // removed in any current browser, including iOS Safari).
 const PROCESSOR_BUFFER_SIZE = 4096
 
-export function useVoiceRecorder({ maxDurationMs = 6000, onComplete, onError, onStarted, onStopped }: RecordingOptions = {}) {
+export function useVoiceRecorder({ maxDurationMs = 6000, onComplete, onError, onStarted, onStopped, trackLevel = true }: RecordingOptions = {}) {
   const [isRecording, setIsRecording] = useState(false)
-  const [level, setLevel] = useState(0) // 0–1 volume level for visualisation
+  const [level, setLevelState] = useState(0) // 0–1 volume level for visualisation
+  // The live level, always current, whether or not it is also mirrored into
+  // state (see trackLevel). Read by endpointing without causing renders.
+  const levelRef = useRef(0)
+  const trackLevelRef = useRef(trackLevel)
+  trackLevelRef.current = trackLevel
+  const setLevel = useCallback((value: number) => {
+    levelRef.current = value
+    if (trackLevelRef.current) setLevelState(value)
+  }, [])
   const audioCtxRef = useRef<AudioContext | null>(null)
   const processorRef = useRef<ScriptProcessorNode | null>(null)
   const silenceRef = useRef<GainNode | null>(null)
@@ -298,7 +314,7 @@ export function useVoiceRecorder({ maxDurationMs = 6000, onComplete, onError, on
     onComplete?.(wavBlob)
     onStopped?.()
     return wavBlob
-  }, [onComplete, onStopped])
+  }, [onComplete, onStopped, setLevel])
 
   const startRecording = useCallback(async () => {
     if (activeRef.current) return
@@ -411,7 +427,7 @@ export function useVoiceRecorder({ maxDurationMs = 6000, onComplete, onError, on
     // the top reads activeRef instead, so this callback no longer needs to be
     // rebuilt on every recording state change (and can no longer capture a
     // stale copy of it).
-  }, [maxDurationMs, stopRecording, getStream, onStarted])
+  }, [maxDurationMs, stopRecording, getStream, onStarted, setLevel])
 
   // Non-destructive: does NOT clear pcmChunksRef the way stopRecording()
   // does, since the caller (the streaming-transcription chunk-upload loop)
@@ -450,5 +466,5 @@ export function useVoiceRecorder({ maxDurationMs = 6000, onComplete, onError, on
     return _encodeChunksToWav(pcmChunksRef.current, audioCtxRef.current.sampleRate)
   }, [])
 
-  return { isRecording, level, startRecording, stopRecording, snapshotWav, snapshotPcmDelta, prewarm, cancelPrewarm }
+  return { isRecording, level, levelRef, startRecording, stopRecording, snapshotWav, snapshotPcmDelta, prewarm, cancelPrewarm }
 }

@@ -251,3 +251,25 @@ describe('PilotTeacherJourney', () => {
     expect((screen.getByRole('button', { name: 'Approve' }) as HTMLButtonElement).disabled).toBe(true)
   })
 })
+
+describe('PilotTeacherJourney date field in a US evening', () => {
+  const realTz = process.env.TZ
+  beforeEach(() => {
+    process.env.TZ = 'America/Chicago'
+    // 8:30 pm in Chicago on 30 November is already 1 December in UTC.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-01T02:30:00Z'))
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    process.env.TZ = realTz
+  })
+
+  it('defaults to, and allows no later than, the local date', async () => {
+    render(<PilotTeacherJourney token="t" />)
+    await screen.findByRole('heading', { name: 'Review Bede’s suggestions' })
+    const input = screen.getByLabelText('Date assessed') as HTMLInputElement
+    expect(input.value).toBe('2026-11-30')
+    expect(input.max).toBe('2026-11-30')
+  })
+})

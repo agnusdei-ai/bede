@@ -3,7 +3,7 @@
 **On by default for an installed Bede** (owner ruling 2026-11-30,
 `docs/DECISIONS.md` entry 46). This is Bede's provisional local voice: a small
 HTTP server that speaks Bede's lines on the family's own computer with
-**Kokoro-82M**, voice **`bm_fable`** at speed **0.7**, for English (lang
+**Kokoro-82M**, voice **`bm_fable`** at speed **0.8**, for English (lang
 `en-gb`) and Spanish (lang `es`, the same voice). Nothing it is asked to say
 leaves that computer. The owner chose this voice after listening to samples.
 

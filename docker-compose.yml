@@ -330,7 +330,7 @@ services:
       - ALL
 
   # ── Bede's local voice (voice-service/) ─────────────────────────────────
-  # Kokoro-82M (bm_fable, speed 0.7) behind Bede's own small server, in its
+  # Kokoro-82M (bm_fable, speed 0.8) behind Bede's own small server, in its
   # own container and its own process: the API reaches it only over HTTP at
   # LOCAL_TTS_URL=http://voice:5000. Runs by default (owner ruling 2026-11-30,
   # docs/DECISIONS.md entry 46), so a family keeps Bede's voice when they

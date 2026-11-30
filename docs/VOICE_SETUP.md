@@ -7,7 +7,7 @@ separate proposal and the owner's approval after hearing the actual candidate
 
 **An installed Bede reads aloud in its local voice, on by default** (owner
 ruling 2026-11-30, entry 46). The voice is **Kokoro-82M** with the voice
-**`bm_fable`** at speed **0.7**, for English and for Spanish, running on the
+**`bm_fable`** at speed **0.8**, for English and for Spanish, running on the
 family's own computer in the `voice` service (`voice-service/`, see "Bede's
 local voice" below). `docker-compose.yml` runs that service by default and
 points the API at it (`LOCAL_TTS_URL=http://voice:5000`), so a family keeps
@@ -135,7 +135,7 @@ is on a network with no internet access, publishes no port, runs read-only
 (only `/tmp` is writable, and allows exec because phonemizer loads espeak-ng
 from a copy it makes there), and downloads nothing at run time.
 
-- **The voice.** `bm_fable` at speed 0.7, English read with lang `en-gb` and
+- **The voice.** `bm_fable` at speed 0.8, English read with lang `en-gb` and
   Spanish with lang `es`, in the same voice. The owner listened to samples and
   chose it on 2026-11-30. **Greek is never spoken**: Greek-script text is left
   out of what is spoken and stays on screen, so the voice never reads out

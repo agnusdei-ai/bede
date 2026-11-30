@@ -2,7 +2,7 @@
 """Bede's local voice, checked as a child experiences it.
 
 Owner ruling 2026-11-30 (docs/DECISIONS.md entry 46): an installed Bede speaks
-in its local voice, Kokoro-82M with bm_fable at speed 0.7 (voice-service/),
+in its local voice, Kokoro-82M with bm_fable at speed 0.8 (voice-service/),
 and in no other. When the voice is not installed, switched off, failing or
 not answering, a round and the chat continue without narration with every
 prompt and piece of feedback on screen, and neither OpenAI's voice nor the

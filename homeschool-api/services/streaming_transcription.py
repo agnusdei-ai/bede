@@ -41,10 +41,6 @@ from services.transcription import partial_passes_are_affordable, transcribe_aud
 
 log = logging.getLogger(__name__)
 
-# Generous relative to HOLD_SAFETY_TIMEOUT_MS's 120s client-side hold ceiling
-# (useHybridVoiceInput.ts) — this is a backstop for a session that never
-# calls /finish at all (a crashed tab, a dropped connection), not a normal
-# turn's own timing.
 # The delta protocol carries bare int16 samples with no container, so this
 # module owns the one place that gives them one. Fixed at 16kHz mono because
 # useVoiceRecorder.ts resamples to exactly that before uploading, and
@@ -67,7 +63,39 @@ def _wav_from_pcm16(pcm: bytes) -> bytes:
     ))
 
 
+# How long a session may go with NO upload at all before it is treated as
+# abandoned — a crashed tab, a dropped connection. It is measured from the
+# last chunk or finish (`last_touched`), never from the last transcript the
+# reader received: a long answer can record for minutes with no partial
+# result at all (partials stop past VOICE_PARTIAL_MAX_SECONDS, and a metered
+# backend sends none), while its chunks keep arriving every few seconds.
 _SESSION_TTL_SECONDS = 180.0
+
+# The longest spoken answer the clients record: useHybridVoiceInput.ts's
+# MAX_RECORDING_MS (300 seconds) in both apps.
+MAX_ANSWER_SECONDS = 300.0
+# Answers up to this long keep the plain final-processing timeout
+# (STREAM_STALL_TIMEOUT_SECONDS) they always had; see final_pass_budget_seconds.
+_PLAIN_BUDGET_UP_TO_SECONDS = 120.0
+
+
+def final_pass_budget_seconds(audio_seconds: float) -> float:
+    """How long the reader waits for the final transcript after the child
+    lets go. The final pass re-transcribes the WHOLE answer, so a five-minute
+    answer takes longer than a two-minute one; a fixed 45 seconds would turn
+    a slow host's honest transcription of a long answer into "transcription
+    timed out". Up to two minutes of audio (the old recording ceiling) keeps
+    exactly the old budget; each second beyond adds half a second, so a
+    300-second answer gets 135 seconds. The clients' own post-release
+    deadline (useHybridVoiceInput.ts's finishDeadlineMs) uses the same shape
+    with a 60-second base, so it always outlasts this one."""
+    extra = max(0.0, audio_seconds - _PLAIN_BUDGET_UP_TO_SECONDS)
+    return STREAM_STALL_TIMEOUT_SECONDS + extra / 2
+
+
+def _audio_seconds(session: "_Session") -> float:
+    pcm_len = len(session.pcm) if session.pcm else max(0, len(session.audio) - 44)
+    return pcm_len / (_PCM_SAMPLE_RATE * _PCM_BYTES_PER_SAMPLE)
 _SWEEP_INTERVAL_SECONDS = 60.0
 
 
@@ -258,8 +286,7 @@ async def _worker_loop(session_id: str, session: _Session) -> None:
             # encoding either way — see _wav_from_pcm16's own comment), so a
             # plain 44-byte WAV header subtraction is valid for the legacy
             # path too.
-            pcm_len = len(session.pcm) if session.pcm else max(0, len(session.audio) - 44)
-            seconds = pcm_len / (_PCM_SAMPLE_RATE * _PCM_BYTES_PER_SAMPLE)
+            seconds = _audio_seconds(session)
             if seconds > settings.voice_partial_max_seconds:
                 log.debug(
                     "streaming_transcription: session=%s skipping partial at %.1fs of audio",
@@ -323,12 +350,21 @@ async def events(session_id: str, owner: str = "") -> AsyncIterator[dict]:
     completed_normally = False
     try:
         while True:
+            if session.finished:
+                timeout = final_pass_budget_seconds(_audio_seconds(session))
+            else:
+                # Idle means no upload, not no transcript: see
+                # _SESSION_TTL_SECONDS. A child still talking keeps the
+                # session alive however long it has been since a partial.
+                timeout = _SESSION_TTL_SECONDS - (time.monotonic() - session.last_touched)
             try:
-                item = await asyncio.wait_for(
-                    session.queue.get(),
-                    timeout=STREAM_STALL_TIMEOUT_SECONDS if session.finished else _SESSION_TTL_SECONDS,
-                )
+                if timeout <= 0:
+                    raise asyncio.TimeoutError
+                item = await asyncio.wait_for(session.queue.get(), timeout=timeout)
             except asyncio.TimeoutError:
+                if not session.finished and time.monotonic() - session.last_touched < _SESSION_TTL_SECONDS:
+                    # A chunk arrived while we waited; the recording is live.
+                    continue
                 completed_normally = True
                 yield {"type": "error", "message": "transcription timed out"}
                 yield {"type": "done"}

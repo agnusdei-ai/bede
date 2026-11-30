@@ -614,14 +614,14 @@ endpointing to decide a turn was over and fire `onFinal` on its own — there
 was never an explicit `release()` call on that path. With native gone,
 `start()` now behaves exactly like `startHold()` and needs an explicit end
 signal the same way. For a while it didn't have one, and a continuous-mode
-turn ran to the full `HOLD_SAFETY_TIMEOUT_MS` ceiling (120 seconds) before
+turn ran to the full `HOLD_SAFETY_TIMEOUT_MS` ceiling (then 120 seconds) before
 auto-finishing instead of ending the moment the child stopped talking —
 a real, disclosed regression for that one opt-in feature.
 
 **That is now closed in both apps.** `endpointing.ts` supplies the missing
 end signal (see "Endpointing: how a continuous-mode turn ends" below), and
-the 120-second ceiling remains underneath purely as the backstop it always
-was. Hold-to-talk (the default for every family, and for every demo
+the ceiling (300 seconds since 2026-11-30) remains underneath purely as the
+backstop it always was. Hold-to-talk (the default for every family, and for every demo
 visitor) was unaffected throughout, and deliberately still does not
 endpoint itself.
 
@@ -712,10 +712,13 @@ The same unknown-session response remains indistinguishable from an
 ownership mismatch; no recovery bypasses authorization or recreates a
 session under another identity.
 
-The events reader allows intentional recording silence within the existing
-180-second idle TTL. This matters for metered transcription, which emits no
+The events reader allows intentional recording silence for as long as the
+child is still recording: its 180-second idle TTL is measured from the last
+chunk upload, not from the last transcript it received (see "How long a
+spoken answer can be" below for why that changed). This matters for metered transcription, which emits no
 partials while a child is recording. At `/finish`, a private wake-up switches
-the reader to the existing 45-second final-processing timeout. Previously
+the reader to the final-processing timeout: 45 seconds for up to two minutes
+of audio, plus half a second for each second beyond. Previously
 the generic 45-second data-item timeout also applied during a valid
 120-second hold; SSE pings did not reset that server-side timer. A final
 timeout now emits an error and ends the session rather than producing
@@ -775,7 +778,7 @@ Now `useHybridVoiceInput.ts` (both apps) keeps the answer:
 - **The stream fails while the child is still talking.** The streaming
   session is retired but the microphone stays open (even when that press was
   still waiting for the previous turn's recorder to close). When they let go (or the
-  silence endpoint or the 120-second ceiling ends the turn), the whole
+  silence endpoint or the 300-second ceiling ends the turn), the whole
   recording goes in one piece to `POST /voice/transcribe`.
 - **It fails after they let go** (the last chunk, the finish call, or the
   events stream reporting a lost session, going silent for 10 seconds, or
@@ -790,7 +793,8 @@ Now `useHybridVoiceInput.ts` (both apps) keeps the answer:
   the microphone message. Never the connection message, since nothing was
   sent.
 - A dropped connection on that upload gets **one** more try a second later.
-  A refusal, or the 60-second request deadline, is final. Only then does the
+  A refusal, or the request deadline (60 seconds for up to two minutes of
+  audio, plus half a second for each second beyond), is final. Only then does the
   child see the connection message.
 
 In the debug panel:
@@ -807,13 +811,14 @@ What deliberately does **not** fall back:
 | --- | --- |
 | The child (or the app) cancelled the turn | Their decision. A cancelled recording is never sent anywhere. |
 | The server refused to open a session, or the start request hit its deadline | A refusal is a decision, and a deadline is ambiguous. Only a start that failed on the connection keeps listening. |
-| The 60-second post-release backstop | The server is evidently alive and busy; the same audio again would only queue behind it. |
+| The post-release backstop (60 seconds, longer for an answer over two minutes) | The server is evidently alive and busy; the same audio again would only queue behind it. |
 | The server reports that its own transcription failed (`transcription failed`, a worker error) or timed out (`transcription timed out`) | Same reason: the server answered, so it is alive. Only a lost session (`unknown or expired session`), a dropped or silent connection, or a stream that ends without `done` falls back. The server sends message text only, so the hook (`isServerTranscriptionFailure`) matches text, and both test files read the server's own source to fail on a new or renamed message. |
 | An educator session (app only) | Educator voice is bound to one learner's grant (G1). The one-shot endpoint carries no learner scope, so an educator turn keeps the old behaviour. |
 
 **Size.** The server accepts up to 10 MB (`_MAX_AUDIO_BYTES` in
 `routers/voice.py`). The recorder stores 16 kHz 16-bit mono, 32,000 bytes a
-second, so even the 120-second ceiling is about 3.84 MB. `transcribeAudio`
+second, so the 300-second ceiling is 9,600,044 bytes with its header, under
+the cap's 10,485,760. `transcribeAudio`
 still refuses, without sending, anything over the cap, and
 `demo/src/tutorRetry.test.ts` checks the cap against the server's own
 constant and both hooks' ceiling.
@@ -827,6 +832,41 @@ opening a session (one request per failed turn).
 Guards: the "a lost voice stream falls back to sending the whole answer"
 describe in both `useHybridVoiceInput.test.ts` files, and the
 `transcribeAudio` and truncation cases in both `tutorRetry.test.ts` files.
+
+### How long a spoken answer can be: five minutes
+
+Owner direction 2026-11-30: a child may give a longer spoken answer. The
+press-and-hold mic (and continuous "Voice on" mode's backstop) now records for
+up to **five minutes** (`MAX_RECORDING_MS` 300,000 and
+`HOLD_SAFETY_TIMEOUT_MS` 299,500 in both apps' `useHybridVoiceInput.ts`; it
+was 120 seconds). Continuous mode still ends a turn on 3 seconds of trailing
+silence, unchanged. Every layer on the path was checked and agrees:
+
+| Layer | Limit | Holds five minutes? |
+| --- | --- | --- |
+| Chunk uploads (`/voice/stream/{id}/chunk`) | each upload sends only the audio since the last one (raw PCM, the server appends), about 128 KB per 4-second tick | Yes. Uploads were already deltas, so a long answer does not re-send the recording. An older client's whole-buffer (WAV) uploads still work. |
+| Partial transcripts | stop past `VOICE_PARTIAL_MAX_SECONDS` (25 s); the metered backend sends none | Yes. They can never delay the final pass, which always uses all the audio. |
+| Session idle limit | 180 s with **no upload** | Fixed in this change. It used to be measured from the last transcript the reader got, so a recording past about three and a half minutes with no partials would have ended as "transcription timed out" while the child was still talking. It is now measured from the last chunk. |
+| Final-pass wait (server) | 45 s, plus half a second per second of audio beyond 120 s (135 s at five minutes) | Yes. The final pass re-transcribes the whole answer, so it is given longer. |
+| Post-release backstop (client) | 60 s, plus half a second per second held beyond 120 s (150 s at five minutes, `finishDeadlineMs`) | Yes. Always longer than the server's own wait. |
+| Fallback `POST /voice/transcribe` | 10 MB (`_MAX_AUDIO_BYTES`); request deadline scales the same way | Yes. Five minutes is 9,600,044 bytes. nginx allows 12 MB. |
+| OpenAI transcription (demo, `TRANSCRIPTION_PROVIDER=openai`) | 25 MB per file; 1,500 s for the gpt-4o transcribe models; 2,000 output tokens | Yes. A five-minute transcript is roughly 1,000 words, about 1,400 tokens. |
+| `TutorRequest.child_message` | 6,000 characters (was 2,000), mirrored by `SocraticChat.tsx`'s `MAX_CHILD_MESSAGE_CHARS` | Yes. Fast speech is about 200 words a minute: 1,000 words at about 5.5 characters each (with space and punctuation) is about 5,500 characters. |
+| Unsent chat draft (`chatDraft.ts`) | 10,000 characters | Yes. |
+| Rate limits | `voice_stream_session` 120 a minute; a hold makes about 15 chunk uploads a minute | Yes. |
+
+**What gets slower, and what does not.** Bede's reply starts as quickly as
+before: nothing between the transcript and the reply changed. What grows with
+length is the wait between letting go and seeing the transcript, because the
+final pass reads the whole answer. On local faster-whisper that is roughly
+proportional to the audio length (it was not measured for this change:
+faster-whisper is not installed in the build environment, so the numbers are
+NOT RUN). On the demo's metered backend the whole answer is one upload and one
+request, so the wait is mostly the provider's.
+
+`homeschool-api/tests/test_long_voice_answer.py` pins the server half;
+`useHybridVoiceInput.test.ts` and `tutorRetry.test.ts` in both apps pin the
+clients'.
 
 ## Troubleshooting: the mic works at first, then every attempt fails with "something's wrong with the microphone"
 

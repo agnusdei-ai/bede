@@ -566,8 +566,8 @@ export { StreamTruncatedError }
 export const VOICE_EVENTS_SILENCE_MS = 10_000
 
 // homeschool-api's routers/voice.py `_MAX_AUDIO_BYTES`. The recorder stores
-// 16kHz 16-bit mono (32,000 bytes a second), so even the 120-second ceiling
-// is about 3.84MB, well under this. transcribeAudio checks anyway rather
+// 16kHz 16-bit mono (32,000 bytes a second), so the 300-second ceiling
+// is 9,600,044 bytes with its header, under this 10,485,760. transcribeAudio checks anyway rather
 // than uploading a file the server is certain to refuse.
 export const MAX_TRANSCRIBE_UPLOAD_BYTES = 10 * 1024 * 1024
 

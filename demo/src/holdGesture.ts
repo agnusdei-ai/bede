@@ -102,7 +102,7 @@ export function createHoldHandlers(
         // No capture available. The onPointerLeave fallback below stays
         // live for this gesture so the hold can still be ended by leaving
         // the button — the old, lossy behavior, but far better than a hold
-        // that can only end at the 120-second safety ceiling.
+        // that can only end at the 300-second safety ceiling.
         gestureState.captured = false
       }
       callbacks.onStart(e)

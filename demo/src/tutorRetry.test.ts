@@ -79,7 +79,7 @@ afterEach(() => {
 })
 
 describe('real HTTP path deadlines and voice cancellation', () => {
-  it('allows 120 seconds of recording with SSE keepalives but no transcript data', async () => {
+  it('allows 300 seconds of recording with SSE keepalives but no transcript data', async () => {
     vi.useFakeTimers()
     let stream!: ReadableStreamDefaultController<Uint8Array>
     fetchMock.mockResolvedValue(new Response(new ReadableStream({ start: (controller) => { stream = controller } })))
@@ -88,7 +88,7 @@ describe('real HTTP path deadlines and voice cancellation', () => {
     const encoder = new TextEncoder()
     // The server pings every 3 seconds (routers/voice.py); the client now
     // gives up after 10 seconds of total silence.
-    for (let seconds = 0; seconds < 120; seconds += 3) {
+    for (let seconds = 0; seconds < 300; seconds += 3) {
       await vi.advanceTimersByTimeAsync(3_000)
       stream.enqueue(encoder.encode(': ping\n\n'))
       await vi.advanceTimersByTimeAsync(0)
@@ -478,8 +478,12 @@ describe('transcribeAudio, the one-shot fallback for a lost voice stream (demo)'
 
   it('the longest recording fits under the upload cap', () => {
     // 16kHz 16-bit mono is 32,000 bytes a second, plus a 44-byte WAV header;
-    // the hook's ceiling is 120 seconds.
-    expect((120_000 / 1000) * 32_000 + 44).toBeLessThan(MAX_TRANSCRIBE_UPLOAD_BYTES)
+    // the hook's ceiling is 300 seconds (MAX_RECORDING_MS, read from the
+    // hook's own source so the two cannot drift apart).
+    const hook = readFileSync(join(__dirname, 'useHybridVoiceInput.ts'), 'utf8')
+    const ceiling = Number(hook.match(/const MAX_RECORDING_MS = (\d+)/)![1])
+    expect(ceiling).toBe(300_000)
+    expect((ceiling / 1000) * 32_000 + 44).toBeLessThan(MAX_TRANSCRIBE_UPLOAD_BYTES)
   })
 })
 

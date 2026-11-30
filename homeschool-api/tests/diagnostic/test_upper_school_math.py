@@ -4,9 +4,11 @@ Grades 9-12 mathematics mastery (owner ruling 2026-11-29).
 The math skill map gained a 9-12 band (Geometry, Algebra II, the
 precalculus foundations, high-school statistics and probability), and real
 9-12 sessions now record math evidence against it. Everything else that is a
-K-8 instrument (literacy, phonics, music, language exposure, DIBELS, the
-year plans, and the public demo's diagnostic preview) still declines for
-these grades; tests/test_demo_upper_school.py pins those refusals.
+K-8 instrument (literacy's K-8 domains, phonics, music, language exposure,
+DIBELS, the year plans, and the public demo's diagnostic preview) still
+declines for these grades; tests/test_demo_upper_school.py pins those
+refusals. Science, Nature Study and reading have their own 9-12 bands
+(test_upper_school_science_nature.py, test_upper_school_reading.py).
 
 This file pins three things, each verified by breaking it:
 
@@ -287,7 +289,10 @@ def test_the_static_guidance_names_math_science_and_nature_study():
     # Changed 2026-11-29: Science and Nature Study gained 9-12 domains, so
     # the guidance now names those two beside mathematics; every other
     # instrument still declines (the test below).
-    assert "Mathematics, Science and Nature Study have high-school evidence areas" in static
+    # Changed again 2026-11-29: reading in Language Arts and Living Books has
+    # 9-12 domains as well (tests/diagnostic/test_upper_school_reading.py).
+    # The K-8 reading domain below is still refused for these grades.
+    assert "Mathematics, Science, Nature Study and reading (in Language Arts and Living Books) have high-school evidence areas" in static
     assert "Do not call any other diagnostic evidence tool" in static
 
 

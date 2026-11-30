@@ -15,12 +15,6 @@ import { ApiRequestError } from '../utils/requestFailure'
 
 const BASE = '/api'
 
-export async function getCurriculumAvailability() {
-  const res = await fetch(`${BASE}/catalog/curriculum-availability`, { cache: 'no-store' })
-  if (!res.ok) throw new Error(`Could not load curriculum availability (${res.status})`)
-  return res.json()
-}
-
 export async function getUpperRelease(grade: string, week: number) {
   const res = await fetch(`${BASE}/catalog/upper/release?grade=${encodeURIComponent(grade)}&week=${week}`)
   if (!res.ok) throw new Error(`Could not load curriculum (${res.status})`)

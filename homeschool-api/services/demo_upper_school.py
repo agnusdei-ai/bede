@@ -7,15 +7,26 @@ defined by curriculum_delivery, independently of account or delivery type.
 from models.schemas import DEMO_UPPER_GRADES, SessionConfig
 
 
-# The Science and Nature Study lines name what each grade's reviewed course
-# teaches (data/curriculum/upper-student/g9..g12-*.json), and
-# tests/diagnostic/test_upper_school_science_nature.py holds them to
+# The Reading, Science and Nature Study lines name what each grade's
+# reviewed courses teach (data/curriculum/upper-student/g9..g12-*.json), and
+# tests/diagnostic/test_upper_school_science_nature.py and
+# test_upper_school_reading.py hold them to
 # data/curriculum/upper-observational-scope.json, the same scope the
-# Science and Nature Study engines record against.
+# reading, Science and Nature Study engines record against. Writing is
+# Essay Studio's to record and has its own line.
+# Every grade's courses teach all eight high-school reading areas
+# (services/diagnostic/literacy.py's UPPER_DOMAINS, in that order); the test
+# fails if the scope and this line ever disagree for any grade.
+_READING_AREAS = (
+    "close reading and textual evidence, academic vocabulary and etymology, literary analysis, figurative language and rhetorical devices, argument analysis, author's purpose and context, comparative reading, and research and synthesis"
+)
+
 GRADE_FOCI = {
     "9": (
         "Mathematics: algebraic structure, linear and quadratic relationships, and explaining equivalent steps. "
-        "Reading and writing: close reading, textual evidence, paragraph arguments, and revision. "
+        "Reading (the Odyssey, Antigone, the Analects, the Bhagavad-Gita and the Aeneid, with formal and "
+        "informal logic): " + _READING_AREAS + ". "
+        "Writing: paragraph arguments, the analytical essay, and revision. "
         "Science (Biology): cells and the chemistry of life, genetics, evolution, plant and animal systems, and "
         "ecology, with measurement, data and uncertainty, designing an investigation, and models, claims and "
         "their limits. "
@@ -27,7 +38,9 @@ GRADE_FOCI = {
     ),
     "10": (
         "Mathematics: geometric reasoning, similarity, proof, and connecting diagrams with algebra. "
-        "Reading and writing: compare interpretations, analyze rhetoric, and develop a supported essay. "
+        "Reading (Beowulf, the Song of Roland, Sir Gawain and the Green Knight, Dante, Chaucer, Shakespeare's "
+        "tragedies, More's Utopia and Don Quixote, with Machiavelli and Descartes): " + _READING_AREAS + ". "
+        "Writing: the comparative and analytical essay, revised for concision and cohesion. "
         "Science (Chemistry): atoms, the periodic table and bonding, the mole and stoichiometry, gases, solutions, "
         "acids and bases, reaction energy and equilibrium, and nuclear processes, with measurement, data and "
         "uncertainty, and models, claims and their limits. "
@@ -38,7 +51,10 @@ GRADE_FOCI = {
     ),
     "11": (
         "Mathematics: polynomial, rational, exponential, and logarithmic relationships and checking domains. "
-        "Reading and writing: sustained arguments, source synthesis, counterarguments, and citation practice. "
+        "Reading (American literature from Franklin, Douglass and Jacobs through Emerson, Thoreau, Hawthorne, "
+        "Melville, Whitman, Dickinson, Twain and Crane to Washington and Du Bois, with the founding documents "
+        "and classical rhetoric): " + _READING_AREAS + ". "
+        "Writing: sustained arguments, the research paper with its counterarguments, and citation practice. "
         "Science (Physics): motion and forces, energy and momentum, waves, sound and light, electricity and "
         "magnetism, and modern and nuclear physics, with measurement, data and uncertainty, and models, claims "
         "and their limits. "
@@ -48,7 +64,9 @@ GRADE_FOCI = {
     ),
     "12": (
         "Mathematics: functions, trigonometric and introductory rate-of-change reasoning, and modeling assumptions. "
-        "Reading and writing: independent synthesis, research questions, argument revision, and oral defense. "
+        "Reading (King Lear, Paradise Lost, Swift, Austen, Frankenstein, Dickens, Jane Eyre, Conrad, Wilde, "
+        "Dostoyevsky, Joyce and Eliot, with Locke, Smith, Mill and the Federalist): " + _READING_AREAS + ". "
+        "Writing: the senior thesis, argument revision, and oral defense. "
         "Science (Earth and environmental science): earth materials, water, atmosphere and climate, Earth in "
         "space, ecosystems and the evidence for evolution, and resources and human impact, with measurement, "
         "data and uncertainty, and models, claims and their limits. "
@@ -66,16 +84,16 @@ def upper_school_guidance(config: SessionConfig) -> str:
     if grade not in DEMO_UPPER_GRADES:
         return ""
     scope = (
-        "When an adult-selected, reviewed Bede full-year lesson is supplied below, teach from it; it is not accredited, "
-        "credit-bearing, human-accepted or evidence of mastery. "
+        "When an adult-selected Bede full-year lesson is supplied below, teach from it. "
         if getattr(config, "upper_curriculum", None) else
-        "These are sample practice directions, not a complete, accredited, or approved full-year curriculum. "
+        "Teach from the grade focus below and from the learner's own unit, if supplied. "
     )
     return (
         f"INTERACTIVE GRADE {grade} — upper-school Socratic practice.\n"
         "The 6-8 transport band is only a compatibility envelope for existing session tools; "
         "teach at the exact upper-school grade stated here, not at a middle-school level. "
         f"{scope}"
+        "If asked, never claim this course is accredited, credit-bearing, or reviewed or approved by a person. "
         "Do not report K-8 diagnostic or skill-registry results as high-school mastery or readiness.\n"
         f"{GRADE_FOCI[grade]}\n"
         "Start with one short readiness question tied to the chosen subject and the learner's own unit, "

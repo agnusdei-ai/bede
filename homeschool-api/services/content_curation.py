@@ -70,7 +70,7 @@ def known_skill_ids() -> Set[str]:
     the maps it validates against."""
     from services.diagnostic.composition import DOMAINS as COMPOSITION_DOMAINS
     from services.diagnostic.language_exposure import LANGUAGES
-    from services.diagnostic.literacy import DOMAINS as LITERACY_DOMAINS
+    from services.diagnostic.literacy import ALL_DOMAINS as LITERACY_DOMAINS
     from services.diagnostic.music import DOMAINS as MUSIC_DOMAINS
     from services.diagnostic.nature_study import ALL_DOMAINS as NATURE_STUDY_DOMAINS
     from services.diagnostic.phonics import DOMAINS as PHONICS_DOMAINS

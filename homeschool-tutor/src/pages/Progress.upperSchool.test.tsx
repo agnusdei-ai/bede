@@ -1,12 +1,10 @@
 /**
  * Grades 9-12 are tutored. Mathematics has a 9-12 skill band (owner ruling
- * 2026-11-29), so its row is asked for and shown as for any grade. The
- * reading engine is still a K-8 instrument (it declines for upper grades on
- * the server), so the parent's Progress page says so once and leaves that
- * row out, and does not even ask the server for it. Science and Nature
- * Study are measured against their own high-school domains (owner ruling
- * 2026-11-29), so both rows are asked for and shown. Writing and the other
- * areas are untouched.
+ * 2026-11-29), so its row is asked for and shown as for any grade. Reading,
+ * Science and Nature Study are measured against their own high-school
+ * domains (owner rulings 2026-11-29), so all three rows are asked for and
+ * shown; the reading row carries its high-school name, since spelling is a
+ * K-8 domain. Writing and the other areas are untouched.
  */
 import { act, cleanup, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -59,13 +57,18 @@ async function show(students: SessionConfig[]) {
 const areasAsked = () => fetchSummary.mock.calls.map((c) => c[2])
 
 describe('Progress for grades 9-12', () => {
-  it('asks for math and does not ask for reading', async () => {
+  it('asks for math and reading', async () => {
     await show([student('Wren', '10', '6-8')])
     expect(screen.getByTestId('upper-school-note').textContent).toContain('Wren')
     // Changed 2026-11-29: mathematics is measured for grades 9-12 now.
     expect(areasAsked()).toContain('mathematics')
     expect(screen.getByText(en.mastery.areaMathematics)).toBeTruthy()
-    expect(areasAsked()).not.toContain('literacy')
+    // Changed again 2026-11-29: reading is measured for grades 9-12 too
+    // (services/diagnostic/literacy.py's UPPER_DOMAINS), under its
+    // high-school name, never "Reading & spelling".
+    expect(areasAsked()).toContain('literacy')
+    expect(screen.getByText(en.mastery.areaReadingUpper)).toBeTruthy()
+    expect(screen.queryByText(en.mastery.areaLiteracy)).toBeNull()
     expect(areasAsked()).toContain('composition')
     // Grades 9-12 Science and Nature Study are measured against their own
     // high-school domains (services/diagnostic/science.py, nature_study.py).
@@ -76,8 +79,10 @@ describe('Progress for grades 9-12', () => {
   })
 
   for (const grade of ['9', '11', '12']) {
-    it(`shows the Science and Nature Study rows for grade ${grade}`, async () => {
+    it(`shows the reading, Science and Nature Study rows for grade ${grade}`, async () => {
       await show([student('Wren', grade, '6-8')])
+      expect(areasAsked()).toContain('literacy')
+      expect(screen.getByText(en.mastery.areaReadingUpper)).toBeTruthy()
       expect(areasAsked()).toContain('science')
       expect(areasAsked()).toContain('nature_study')
       expect(screen.getByText(en.mastery.areaScience)).toBeTruthy()
@@ -90,6 +95,20 @@ describe('Progress for grades 9-12', () => {
     expect(screen.queryByTestId('upper-school-note')).toBeNull()
     expect(areasAsked()).toContain('mathematics')
     expect(areasAsked()).toContain('literacy')
+    // Grades 3-8 keep the reading-and-spelling row and its name.
+    expect(screen.getByText(en.mastery.areaLiteracy)).toBeTruthy()
+    expect(screen.queryByText(en.mastery.areaReadingUpper)).toBeNull()
+  })
+
+  it('has the high-school reading row wording in both languages', () => {
+    expect(en.mastery.areaReadingUpper).toBe('Reading')
+    expect(es.mastery.areaReadingUpper).toBe('Lectura')
+    for (const text of [en.progress.noUpperReadingMasteryData, en.progress.upperReadingMasteryCalibration,
+      es.progress.noUpperReadingMasteryData, es.progress.upperReadingMasteryCalibration]) {
+      expect(text).toContain('{{name}}')
+      // Spelling is a K-8 domain; the high-school row never names it.
+      expect(text).not.toMatch(/spelling|ortograf/i)
+    }
   })
 
   it('has the note in both languages', () => {
@@ -104,6 +123,9 @@ describe('Progress for grades 9-12', () => {
     expect(en.progress.upperSchoolNote).toMatch(/Nature Study against the field work/)
     expect(es.progress.upperSchoolNote).toMatch(/las ciencias con el curso del año/)
     expect(es.progress.upperSchoolNote).toMatch(/estudio de la naturaleza/)
+    // It names what reading records for these grades.
+    expect(en.progress.upperSchoolNote).toMatch(/reading against the year's literature, composition and logic courses/)
+    expect(es.progress.upperSchoolNote).toMatch(/la lectura con los cursos de literatura, redacción y lógica del año/)
     // Owner direction 2026-11-29: the note says what is recorded, never what
     // is missing.
     for (const note of [en.progress.upperSchoolNote, es.progress.upperSchoolNote]) {

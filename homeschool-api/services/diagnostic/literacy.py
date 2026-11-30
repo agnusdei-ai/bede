@@ -49,6 +49,47 @@ CALIBRATION_THRESHOLD matches phonics' 3 rather than mathematics' 5. Each
 observation here is a genuine, deliberate check on one domain during
 Language Arts or Living Books, not an incidental moment — so evidence is
 scarcer per session than math's but individually more informative.
+
+GRADES 9-12. High-school reading is measured against its own domains
+(`UPPER_DOMAINS`, every id prefixed ``hs_`` so it can never collide with, or
+be read as, a K-8 id; MasteryProfile stores the ids with no migration path,
+so the K-8 ids are untouched). They come from what the reviewed 36-week
+courses Bede teaches actually ask a student to do as a reader
+(data/curriculum/upper-student/g9..g12-literature.json, -composition.json,
+and -logic_rhetoric.json where it teaches argument): read closely and ground
+a claim in the text, use a discipline's terms precisely, analyze how a work
+is built, recognize its figures and rhetorical devices, judge an argument
+someone else made, place a work in its purpose and context, read texts
+against each other, and work across sources. Decoding, fluency and spelling
+are K-8 domains and are not repeated.
+
+**Only what the grade's courses teach is recorded.**
+data/curriculum/upper-observational-scope.json's "literacy" section cites,
+for every domain, the course weeks that teach it in each grade, and
+`taught_domains()` reads it, the same source Science and Nature Study
+record against. If that file cannot be read, a grade 9-12 learner records
+nothing rather than everything.
+
+**Reading, never writing.** A student's own essay (thesis, structure,
+counterargument, revision) is Essay Studio's to record, on the composition
+and argument rows; this engine records how the student reads. Composition
+weeks that teach only writing are not cited, and the argument-analysis
+domain is about an argument in the reading, never the student's own.
+
+**Never what the student believes.** The courses read Homer, the Analects,
+the Bhagavad-Gita, Dante, Milton and the founding documents. Evidence is
+about how well a text was read, never whether the student agrees with its
+moral or religious claims, and nothing here measures faith or character.
+
+The band is read from the GRADE (`is_upper_school_grade`), never from
+grade_stage, which files grades 9-12 under "6-8". A K-8 vector never
+carries an ``hs_`` domain; a 9-12 vector holds the high-school domains its
+grades have taught, and any K-8 values already stored from an earlier
+grade are kept and never dropped. next_steps walks UPPER_DOMAINS in the
+same developmental spirit as DOMAINS: reading the words accurately and in
+their precise sense comes first, then how a single work is built and what
+its figures do, then judging its argument and placing it in context, and
+only then reading several works, and finally many sources, together.
 """
 from __future__ import annotations
 
@@ -59,6 +100,7 @@ from datetime import datetime, timezone
 from typing import Optional
 
 from services.diagnostic.mastery import calibration_weight_for, classify_level
+from services.diagnostic.skill_map import UPPER_SCHOOL_GRADES
 
 log = logging.getLogger(__name__)
 
@@ -96,6 +138,22 @@ DOMAINS: tuple[str, ...] = (
     "author_craft",
 )
 
+#: Grades 9-12, in developmental order (see the module docstring). Every id
+#: is prefixed ``hs_`` and none is a K-8 id.
+UPPER_DOMAINS: tuple[str, ...] = (
+    "hs_close_reading",
+    "hs_academic_vocabulary",
+    "hs_literary_analysis",
+    "hs_figurative_and_rhetorical_devices",
+    "hs_argument_analysis",
+    "hs_purpose_and_context",
+    "hs_comparative_reading",
+    "hs_research_and_synthesis",
+)
+
+#: Every domain the tool may name. Each grade accepts only its own.
+ALL_DOMAINS: tuple[str, ...] = DOMAINS + UPPER_DOMAINS
+
 DOMAIN_LABELS: dict[str, str] = {
     "decoding_multisyllable": "Reading Longer Words",
     "spelling_patterns": "Spelling Patterns & Rules",
@@ -107,6 +165,14 @@ DOMAIN_LABELS: dict[str, str] = {
     "inference": "Reading Between the Lines",
     "text_structure": "How a Text Is Built",
     "author_craft": "The Author's Craft & Purpose",
+    "hs_close_reading": "Close reading and textual evidence",
+    "hs_academic_vocabulary": "Academic vocabulary and etymology",
+    "hs_literary_analysis": "Literary analysis",
+    "hs_figurative_and_rhetorical_devices": "Figurative language and rhetorical devices",
+    "hs_argument_analysis": "Argument analysis",
+    "hs_purpose_and_context": "Author's purpose and context",
+    "hs_comparative_reading": "Comparative reading",
+    "hs_research_and_synthesis": "Research and synthesis",
 }
 
 # Bede-facing description of what a genuine observation in each domain
@@ -134,14 +200,97 @@ DOMAIN_CHECKIN_HINTS: dict[str, str] = {
         "how the piece is organized — story shape, sequence, compare/contrast, cause and effect",
     "author_craft":
         "why the author chose a word, an image, or an ending — tone, purpose, figurative language",
+    "hs_close_reading":
+        "a claim about the reading grounded in the exact words of a passage or quotation, kept to "
+        "what the text actually says rather than what it was assumed to say",
+    "hs_academic_vocabulary":
+        "a term the reading or the course depends on used in its precise sense (a literary or "
+        "rhetorical term, a key word an author defines, a meaning that shifts or is ambiguous), or "
+        "a borrowed term worked out from its origin (nostos, katabasis, u-topia, exordium)",
+    "hs_literary_analysis":
+        "how a work is built: narrator and perspective, characters and their motives, structure, "
+        "genre, and theme, argued from the work rather than summarized",
+    "hs_figurative_and_rhetorical_devices":
+        "what a figure or device does in the reading: imagery, symbol, irony, paradox, allusion, "
+        "satire, diction, and the appeals to the speaker's credibility, emotion and reason",
+    "hs_argument_analysis":
+        "an argument in the reading taken apart and judged: its claim, premises, evidence and "
+        "assumptions, its validity, and any fallacy (never the student's own essay, which Essay "
+        "Studio records)",
+    "hs_purpose_and_context":
+        "why a work was written, for whom, and in what historical or cultural setting, without "
+        "reading the present back into the past",
+    "hs_comparative_reading":
+        "two or more works read against each other, naming real likenesses and differences "
+        "without flattening either",
+    "hs_research_and_synthesis":
+        "sources found, judged for credibility and purpose, and drawn together into one picture "
+        "of what several voices say",
 }
 
 
-def new_vector() -> MasteryVector:
-    """Cold start: flat 0.5 across all ten domains. No prior data exists to
-    justify weighting toward any one of them — that would presume something
-    about a child before observing anything."""
+def is_upper_school_grade(grade: Optional[str]) -> bool:
+    """Grades 9-12, read from the grade itself and never from grade_stage,
+    which files these grades under "6-8"."""
+    return (grade or "").strip() in UPPER_SCHOOL_GRADES
+
+
+def taught_domains(grade: Optional[str]) -> Optional[frozenset[str]]:
+    """The high-school domains a grade 9-12 learner's courses teach, read
+    from data/curriculum/upper-observational-scope.json
+    (catalog_service.get_upper_school_scope), failing closed: an unreadable
+    scope answers the empty set, never None. None for any other grade,
+    whose K-8 domains are all open, exactly as before grades 9-12 were
+    measured."""
+    if not is_upper_school_grade(grade):
+        return None
+    from services.catalog_service import get_upper_school_scope
+
+    return frozenset(get_upper_school_scope(SUBJECT_AREA, grade) or ())
+
+
+def recordable_domains(grade: Optional[str]) -> tuple[str, ...]:
+    """The domains evidence may be recorded for at this grade, in order:
+    every K-8 domain for any grade outside 9-12, a 9-12 grade's taught
+    high-school domains. The check-in note lists exactly these and the
+    recorder accepts exactly these."""
+    taught = taught_domains(grade)
+    if taught is None:
+        return DOMAINS
+    return tuple(d for d in UPPER_DOMAINS if d in taught)
+
+
+def is_taught(grade: Optional[str], domain: str) -> bool:
+    """Whether evidence for `domain` may be recorded for a learner in
+    `grade`. A domain from the other band is never open."""
+    return domain in recordable_domains(grade)
+
+
+def new_vector(grade: Optional[str] = None) -> MasteryVector:
+    """Cold start: flat 0.5. No prior data exists to justify weighting
+    toward any one domain — that would presume something about a child
+    before observing anything. K-8 (or no grade): all ten K-8 domains,
+    exactly as before grades 9-12 were measured. Grades 9-12: the
+    high-school domains that grade's courses teach, never a K-8 domain."""
+    if is_upper_school_grade(grade):
+        return {domain: 0.5 for domain in recordable_domains(grade)}
     return {domain: 0.5 for domain in DOMAINS}
+
+
+def _restored(stored: dict) -> MasteryVector:
+    """A stored vector made current. A K-8 vector is backfilled against the
+    current K-8 domain list, same reasoning as mastery.ensure_complete: a
+    vector stored before a domain was added would otherwise never report or
+    offer it. A vector holding any high-school domain keeps exactly what it
+    holds (its K-8 values from an earlier grade included). Ids from neither
+    list are dropped either way."""
+    if any(d in stored for d in UPPER_DOMAINS):
+        return {d: p for d, p in stored.items() if d in ALL_DOMAINS}
+    vector = new_vector()
+    for domain_id, probability in stored.items():
+        if domain_id in vector:
+            vector[domain_id] = probability
+    return vector
 
 
 @dataclass
@@ -157,16 +306,19 @@ def apply_evidence(
     domain: str,
     outcome: str,
     calibration_weight: float = 1.0,
+    allowed: tuple[str, ...] = DOMAINS,
 ) -> tuple[MasteryVector, list[LiteracyUpdate]]:
     """
     One check-in's evidence for exactly one domain — mirrors
     phonics.apply_evidence's single-domain-per-call shape. Same blend
     formula as every other diagnostic here: prior + weight*(observed -
-    prior), clamped to [0,1]. An unrecognized domain or outcome is a true
-    no-op, never a raise — hallucinated model output must not break a
-    child's turn.
+    prior), clamped to [0,1]. An unrecognized domain or outcome, or one
+    outside `allowed` (the K-8 domains unless the caller passes a 9-12
+    grade's), is a true no-op, never a raise — hallucinated model output
+    must not break a child's turn, nor give a K-8 vector a high-school
+    domain.
     """
-    if domain not in DOMAINS or outcome not in _OUTCOME_SCORES:
+    if domain not in allowed or outcome not in _OUTCOME_SCORES:
         return dict(vector), []
 
     observed = _OUTCOME_SCORES[outcome]
@@ -195,9 +347,16 @@ def build_summary_view(
     depend on it. A child weak in decoding is not helped by being pointed
     at author's craft, however low that number happens to be.
     """
+    if any(d in vector for d in UPPER_DOMAINS):
+        # A learner measured in grades 9-12 sees the high-school domains
+        # their vector holds, in the same developmental order; any other
+        # vector renders exactly as it did before 9-12 were measured.
+        shown = tuple(d for d in UPPER_DOMAINS if d in vector)
+    else:
+        shown = DOMAINS
     domains = []
     gaps = []
-    for domain in DOMAINS:
+    for domain in shown:
         probability = vector.get(domain, 0.5)
         level = classify_level(probability)
         label = DOMAIN_LABELS[domain]
@@ -205,7 +364,7 @@ def build_summary_view(
             "skill_id": f"literacy.{domain}",
             "label": label,
             "domain": label,
-            "grade_band": "",
+            "grade_band": "9-12" if domain in UPPER_DOMAINS else "",
             "probability": probability,
             "level": level,
         }
@@ -236,8 +395,15 @@ def build_summary_view(
 
 async def process_evidence(
     db, student_name: str, domain: str, outcome: str, weight: float = 1.0,
+    grade: Optional[str] = None,
 ) -> Optional[MasteryVector]:
     """
+    `grade` picks the band. Omitted or K-8, only the K-8 domains are
+    accepted, exactly as before grades 9-12 were measured. Grades 9-12
+    accept only the high-school domains that grade's courses teach, and a
+    9-12 write adds those domains to a vector stored at an earlier grade,
+    keeping every value already there.
+
     `weight` (0 < weight <= 1) scales how far this one observation moves the
     estimate. A live check-in is 1.0; evidence Bede did not watch being
     produced, such as a teacher's mark on a paper quiz, passes less
@@ -258,6 +424,8 @@ async def process_evidence(
     from core import student_keys
     from core.encryption import decrypt_json, encrypt_json, student_aad
 
+    upper = is_upper_school_grade(grade)
+    allowed = recordable_domains(grade) if upper else DOMAINS
     row = None
     vector_is_cold_start = False
 
@@ -270,24 +438,21 @@ async def process_evidence(
         )
         row = result.scalar_one_or_none()
         if row is None:
-            vector = new_vector()
+            vector = new_vector(grade)
             vector_is_cold_start = True
         else:
-            # Backfilled against the CURRENT domain list, same reasoning as
-            # mastery.ensure_complete: a vector stored before a domain was
-            # added would otherwise never report or offer it.
             stored = decrypt_json(
                 row.profile_enc,
                 student_aad("mastery_profiles", "profile_enc", student_name, SUBJECT_AREA),
                 await student_keys.get_existing(db, student_name),
             )
-            vector = new_vector()
-            for domain_id, probability in stored.items():
-                if domain_id in vector:
-                    vector[domain_id] = probability
+            vector = _restored(stored)
+            if upper:
+                for d in allowed:
+                    vector.setdefault(d, 0.5)
     except Exception as exc:
         log.warning("Literacy mastery load failed for %s, treating as cold-start: %s", learner_ref(student_name), exc_text(exc, student_name))
-        vector = new_vector()
+        vector = new_vector(grade)
         vector_is_cold_start = True
 
     if isinstance(weight, bool) or not isinstance(weight, (int, float)) or not 0.0 < weight <= 1.0:
@@ -297,6 +462,7 @@ async def process_evidence(
     updated_vector, updates = apply_evidence(
         vector, domain, outcome,
         calibration_weight=weight * calibration_weight_for(evidence_count_before, CALIBRATION_THRESHOLD),
+        allowed=allowed,
     )
 
     if not updates:
@@ -352,10 +518,7 @@ async def get_literacy_summary(db, student_name: str) -> Optional[dict]:
             student_aad("mastery_profiles", "profile_enc", student_name, SUBJECT_AREA),
             await student_keys.get_existing(db, student_name),
         )
-        vector = new_vector()
-        for domain_id, probability in stored.items():
-            if domain_id in vector:
-                vector[domain_id] = probability
+        vector = _restored(stored)
     except Exception as exc:
         log.warning("Literacy mastery summary load failed for %s: %s", learner_ref(student_name), exc_text(exc, student_name))
         return None

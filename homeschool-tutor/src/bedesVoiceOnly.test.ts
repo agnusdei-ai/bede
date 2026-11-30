@@ -63,16 +63,19 @@ describe("Bede's voice is the only voice", () => {
     // through applyVoiceRate, which keeps pitch, and it applies it after the
     // line's source is set (loading a source resets the rate).
     const RATE = /\.(?:default)?[pP]laybackRate\s*=(?!=)/
-    const appRoot = resolve(__dirname)
-    const offenders = sourceFiles(appRoot)
-      .filter((path) => !ALLOWED.has(relative(appRoot, path)))
+    // Both apps: the demo's voice hook carries the same rate (its own copy of
+    // useVoiceSpeed), and nothing else in either may set one.
+    const offenders = ROOTS.flatMap((root) => sourceFiles(root)
+      .filter((path) => !ALLOWED.has(relative(root, path)))
       .filter((path) => RATE.test(readFileSync(path, 'utf8')))
-      .map((path) => relative(appRoot, path))
+      .map((path) => relative(resolve(__dirname, '../..'), path)))
     expect(offenders).toEqual([])
-    const hook = readFileSync(resolve(__dirname, 'hooks/useTextToSpeech.ts'), 'utf8')
-    expect(hook).toMatch(/el\.preservesPitch = true/)
-    expect(hook).toMatch(/el\.webkitPreservesPitch = true/)
-    expect(hook).toMatch(/audio\.src = url\n\s+applyVoiceRate\(audio\)\n\s+audio\.play\(\)/)
+    for (const hookPath of [resolve(__dirname, 'hooks/useTextToSpeech.ts'), resolve(__dirname, '../../demo/src/useTextToSpeech.ts')]) {
+      const hook = readFileSync(hookPath, 'utf8')
+      expect(hook, hookPath).toMatch(/el\.preservesPitch = true/)
+      expect(hook, hookPath).toMatch(/el\.webkitPreservesPitch = true/)
+      expect(hook, hookPath).toMatch(/audio\.src = url\n\s+applyVoiceRate\(audio\)\n\s+audio\.play\(\)/)
+    }
     expect(RATE.test('el.playbackRate = rate')).toBe(true)
   })
 

@@ -1159,5 +1159,14 @@
     "Protestant": "Protestante",
     "Non-denominational Christian": "Cristiana no denominacional",
     "none": "Prefiero no decirlo"
+  },
+  "voiceSpeed": {
+    "label": "Qué tan rápido habla Bede",
+    "slow": "Lento",
+    "normal": "Normal",
+    "faster": "Rápido",
+    "slowHint": "Bede habla más despacio",
+    "normalHint": "Bede habla a su ritmo de siempre",
+    "fasterHint": "Bede habla un poco más rápido"
   }
 }

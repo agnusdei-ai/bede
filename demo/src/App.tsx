@@ -58,7 +58,8 @@ import { useCanvasAfterSpeech } from './useCanvasAfterSpeech'
 import K2MathPractice from './K2MathPractice'
 import K2PhonicsPractice from './K2PhonicsPractice'
 import MapPractice from './MapPractice'
-import { demoMapTransport, demoMathTransport, demoPhonicsTransport } from './api'
+import { demoMapTransport, demoMathTransport, demoPhonicsTransport, fetchVoiceAvailable } from './api'
+import VoiceSpeedControl from './VoiceSpeedControl'
 import FaithTraditionSelect from './FaithTraditionSelect'
 
 interface DisplayMessage {
@@ -1130,6 +1131,16 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
   // Off by default — see DebugOverlay.tsx. Session-only, not persisted.
   const [showDebug, setShowDebug] = useState(false)
   const [ttsEnabled, setTtsEnabled] = useState(true)
+  // Whether Bede's voice can speak in this session (GET /tutor/voice), as the
+  // app's lesson screen asks. The voice speed row in More shows only when it
+  // can and Bede is not muted, so it never offers a speed for silence.
+  const [voiceCanSpeak, setVoiceCanSpeak] = useState(false)
+  useEffect(() => {
+    if (!token) { setVoiceCanSpeak(false); return }
+    let live = true
+    fetchVoiceAvailable(token).then((ok) => { if (live) setVoiceCanSpeak(ok) })
+    return () => { live = false }
+  }, [token])
   const [uploadingNarration, setUploadingNarration] = useState(false)
   const narrationFileInputRef = useRef<HTMLInputElement>(null)
   const bottomRef = useRef<HTMLDivElement>(null)
@@ -1839,6 +1850,10 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
                     <ThemePicker theme={theme} onSelect={setThemeId} bubble={bubble} onSelectBubble={setBubbleId}
                       label={t('themePicker.backgroundTheme')} />
                   )}
+                  {/* How fast Bede talks: the visitor's own per-device choice
+                      (useVoiceSpeed), placed as the app places it, beside the
+                      theme. Only while Bede's voice can speak and is not muted. */}
+                  {voiceCanSpeak && ttsEnabled && <VoiceSpeedControl />}
                   {/* Parent controls stay reachable when the appearance lock
                       hides the picker: it's how you unlock. */}
                   <ParentControlsMenu

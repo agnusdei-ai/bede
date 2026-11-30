@@ -119,18 +119,18 @@ services:
       - BEDE_ADAPTER_ORDER=${BEDE_ADAPTER_ORDER:-local,anthropic}
       - BEDE_FORCE_ADAPTER=${BEDE_FORCE_ADAPTER:-}
       # Bede's spoken voice (services/voice_synthesis.py, docs/VOICE_SETUP.md,
-      # docs/DECISIONS.md entry 46). Bede's reference voice is OpenAI's, the
-      # same one the public demo uses, spoken whenever OPENAI_API_KEY is set
-      # and TTS_PROVIDER is not none; there is no second activation step
-      # (docs/DECISIONS.md entry 46). With no key or TTS_PROVIDER=none, Bede is
-      # text-first and fully usable: never the browser's voice, never a
-      # different voice. TTS_PROVIDER=local opts in to the optional Piper
-      # development voice (the `voice` service, profile `piper`, off by
+      # docs/DECISIONS.md entry 46). An installed Bede is local-only for voice
+      # and transcription (owner ruling 2026-11-30): nothing Bede says goes to
+      # a cloud voice, whatever key is set, and TTS_PROVIDER=openai stops boot.
+      # Without a local voice Bede is text-first and fully usable: never the
+      # browser's voice, never a different voice. TTS_PROVIDER=local turns on
+      # the local Piper voice (the `voice` service, profile `piper`, off by
       # default, with LOCAL_TTS_URL=http://voice:5000). It is never chosen
-      # automatically and never a fallback.
+      # automatically, and a failed local line is never sent to the cloud.
       - TTS_PROVIDER=${TTS_PROVIDER:-}
       - LOCAL_TTS_URL=${LOCAL_TTS_URL:-}
-      # OpenAI TTS: a separate, unrelated use of OPENAI_API_KEY above.
+      # OpenAI TTS settings: used only by the public demo (render.yaml), never
+      # by this stack; passed so the settings stay in step with core/config.py.
       - OPENAI_TTS_MODEL=${OPENAI_TTS_MODEL:-gpt-4o-mini-tts}
       - OPENAI_TTS_VOICE=${OPENAI_TTS_VOICE:-fable}
       - OPENAI_TTS_SPEED=${OPENAI_TTS_SPEED:-0.9}
@@ -198,11 +198,11 @@ services:
       # "Transcribing…" takes too long, so they have to actually work.
       # VOICE_THRESHOLD_* govern speaker verification: above HIGH passes,
       # between MEDIUM and HIGH asks a parent, below MEDIUM fails.
-      # TRANSCRIPTION_PROVIDER picks WHERE speech-to-text runs: "local"
-      # (faster-whisper in-process, the default, and the only correct
-      # answer for a family whose whole point is that a child's voice
-      # never leaves the LAN) or "openai". The WHISPER_* knobs below
-      # only do anything on "local".
+      # TRANSCRIPTION_PROVIDER picks WHERE speech-to-text runs. On an
+      # installed Bede it is always "local" (faster-whisper in-process): a
+      # child's voice never leaves the LAN, and "openai" stops boot (owner
+      # ruling 2026-11-30, docs/DECISIONS.md entry 46); only the public demo
+      # uses "openai". The WHISPER_* knobs below tune "local".
       - TRANSCRIPTION_PROVIDER=${TRANSCRIPTION_PROVIDER:-local}
       - OPENAI_TRANSCRIPTION_MODEL=${OPENAI_TRANSCRIPTION_MODEL:-gpt-4o-mini-transcribe}
       - WHISPER_MODEL_SIZE=${WHISPER_MODEL_SIZE:-base}

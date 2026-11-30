@@ -64,6 +64,19 @@ PROCESS_ROLE_LOCUTO_IPC = "locuto_ipc"
 PROCESS_ROLES = (PROCESS_ROLE_API, PROCESS_ROLE_LOCUTO_IPC)
 
 
+# What kind of deployment this is (owner ruling 2026-11-30, docs/DECISIONS.md
+# entry 46): "" is a product install (a family's or school's own Bede, the
+# default) and "public_demo" is the operator's public Render demo. Only
+# render.yaml sets "public_demo"; docker-compose.yml, both .env.example
+# files, the setup wizard, setup.sh and the native installers never do
+# (tests/test_product_install_local_only.py). A product install is
+# local-only for Bede's voice and for transcription: no line Bede speaks
+# goes to a cloud voice and no audio goes to a cloud transcription service.
+DEPLOYMENT_PRODUCT = ""
+DEPLOYMENT_PUBLIC_DEMO = "public_demo"
+DEPLOYMENTS = (DEPLOYMENT_PRODUCT, DEPLOYMENT_PUBLIC_DEMO)
+
+
 def role_is_exempt_from_provider_requirement(role: str) -> bool:
     """Whether this process is one the "configure an AI provider" rule does
     not apply to.
@@ -104,6 +117,9 @@ TTS_PROVIDERS = frozenset({"", "local", "openai", "none"})
 class Settings(BaseSettings):
     # Opt-in only for offline school/family installations, never the hosted demo.
     bede_offline_installation: bool = False
+    # "public_demo" on the operator's public Render demo (render.yaml) and
+    # nowhere else; empty on every product install. See DEPLOYMENTS above.
+    bede_deployment: str = ""
     # ── AI models ──────────────────────────────────────────────────────────────
     anthropic_api_key: str = ""
     # Only for a key created at the ORGANIZATION level in the Anthropic
@@ -140,8 +156,9 @@ class Settings(BaseSettings):
     # GONE, so a self-hosted vLLM server (local) is the practical primary and
     # Anthropic is kept only as an optional last resort — the router never
     # requires ANTHROPIC_API_KEY to start or serve. openai/mistral are supported
-    # secondaries but kept OUT of the default order on purpose: OPENAI_API_KEY
-    # already drives OpenAI TTS (services/voice_synthesis.py), and auto-routing
+    # secondaries but kept OUT of the default order on purpose: on the public
+    # demo OPENAI_API_KEY also drives OpenAI TTS (services/voice_synthesis.py;
+    # never on a product install, owner ruling 2026-11-30), and auto-routing
     # the tutor through OpenAI just because a TTS key exists would be a silent
     # surprise. Enable them explicitly, e.g. BEDE_ADAPTER_ORDER=local,openai,anthropic.
     bede_adapter_order: str = "local,anthropic"
@@ -223,15 +240,20 @@ class Settings(BaseSettings):
     # ── Voice output: Bede's own voice ────────────────────────────────────────
     # Owner decisions 2026-11-18 (docs/DECISIONS.md entry 46): every feature
     # speaks in Bede's voice and never in another one. Bede's voice comes from
-    # exactly one of two places, chosen by TTS_PROVIDER:
-    #   ""       (auto, the default) OpenAI's voice when OPENAI_API_KEY is set,
-    #            otherwise none. Auto never picks the local voice, even with a
-    #            LOCAL_TTS_URL set, and installed Bede and the demo behave the
-    #            same.
-    #   "local"  the optional Piper development voice only, and nothing else
-    #            ever: with no LOCAL_TTS_URL, or the voice down, Bede is
-    #            silent. Never the default or a fallback.
-    #   "openai" OpenAI's voice only: the explicit opt-in to a cloud voice.
+    # exactly one of two places, chosen by TTS_PROVIDER. A product install is
+    # local-only (owner ruling 2026-11-30): it never uses a cloud voice, so
+    # there only "local" can speak; the cloud voice is the public demo's
+    # alone (BEDE_DEPLOYMENT=public_demo), and never where the local model is
+    # forced (reject_cloud_voice_on_a_product_install, cloud_audio_permitted).
+    #   ""       (auto, the default) on the public demo, OpenAI's voice when
+    #            OPENAI_API_KEY is set; on a product install, no voice (text
+    #            first) whatever key is set. Auto never picks the local voice,
+    #            even with a LOCAL_TTS_URL set.
+    #   "local"  the local Piper voice only, and nothing else ever: with no
+    #            LOCAL_TTS_URL, or the voice down, Bede is silent. Never a
+    #            fallback to the cloud.
+    #   "openai" OpenAI's voice only: the public demo's explicit opt-in to a
+    #            cloud voice, refused at boot on a product install.
     #   "none"   no voice; Bede is silent.
     # With no voice configured Bede is silent: the browser's own voice is never
     # used, since it is not Bede's (both frontends' useTextToSpeech).
@@ -241,8 +263,10 @@ class Settings(BaseSettings):
     # voice server on this machine or its private network. Refused at boot if
     # it names anything else (core/voice_url.py).
     local_tts_url: str = ""
-    # Setting OPENAI_API_KEY makes OpenAI's TTS API available as Bede's voice
-    # (auto, above, uses it whenever the key is set).
+    # On the public demo, OPENAI_API_KEY also makes OpenAI's TTS API Bede's
+    # voice (auto, above, uses it whenever the key is set). On a product
+    # install the key serves only the text model, never speech or
+    # transcription.
     openai_api_key: str = ""
     # gpt-4o-mini-tts (not the older tts-1/tts-1-hd) is the only OpenAI TTS
     # model that accepts `instructions` below — that's what actually lets us
@@ -591,8 +615,10 @@ class Settings(BaseSettings):
     # uses OpenAI for TTS, so on THAT deployment local transcription was
     # buying a privacy property the deployment does not claim. A self-hosted
     # family's instance does claim it, which is why the default stays "local"
-    # and a deployment has to opt in by name. Switching this is a disclosure
-    # change wherever the deployment publishes one — see
+    # and, since the owner ruling of 2026-11-30, only the public demo
+    # (BEDE_DEPLOYMENT=public_demo) may choose "openai": a product install is
+    # refused at boot (reject_unusable_transcription_provider). Switching this
+    # is a disclosure change wherever the deployment publishes one — see
     # docs/VENDOR_DATA_FLOW.md.
     transcription_provider: str = "local"
     # Which OpenAI transcription model to use when transcription_provider is
@@ -923,6 +949,21 @@ class Settings(BaseSettings):
     # brickable over an expiry.
 
     @model_validator(mode="after")
+    def reject_unknown_deployment(self) -> "Settings":
+        """BEDE_DEPLOYMENT relaxes the local-only rule for voice and
+        transcription, so an unrecognised value must not quietly mean either
+        kind. Defined before the voice and transcription validators that read
+        it, since pydantic runs `after` validators in definition order."""
+        value = (self.bede_deployment or "").strip().lower()
+        if value not in DEPLOYMENTS:
+            raise ValueError(
+                f"BEDE_DEPLOYMENT={self.bede_deployment!r} is not known: leave it unset on an "
+                f"installed Bede; only the public demo sets it, to {DEPLOYMENT_PUBLIC_DEMO!r}"
+            )
+        self.bede_deployment = value
+        return self
+
+    @model_validator(mode="after")
     def reject_unknown_process_role(self) -> "Settings":
         """BEDE_PROCESS_ROLE is set by docker-compose.yml, not by a family,
         and it can relax a production check — so an unrecognised value is a
@@ -1011,6 +1052,35 @@ class Settings(BaseSettings):
         return self
 
     @model_validator(mode="after")
+    def reject_cloud_voice_on_a_product_install(self) -> "Settings":
+        """A product install speaks only through a local voice (owner ruling
+        2026-11-30, docs/DECISIONS.md entry 46), so TTS_PROVIDER=openai there
+        is a contradiction and is refused at boot rather than quietly
+        ignored. The same holds anywhere the local model is forced
+        (BEDE_FORCE_ADAPTER=local, or BEDE_OFFLINE_INSTALLATION), the public
+        demo included: local means local. An OPENAI_API_KEY on its own is
+        never refused, since it may still serve the text model; Bede then
+        simply does not use it to speak."""
+        if (self.tts_provider or "").strip().lower() != "openai":
+            return self
+        if not self.is_public_demo:
+            raise ValueError(
+                "TTS_PROVIDER=openai is not allowed on an installed Bede: a product install "
+                "speaks only through a local voice (docs/DECISIONS.md entry 46, owner ruling "
+                "2026-11-30). Remove the TTS_PROVIDER line from .env so Bede continues with "
+                "text, or set TTS_PROVIDER=local with LOCAL_TTS_URL, and restart "
+                "(see docs/VOICE_SETUP.md)"
+            )
+        if self.local_model_forced:
+            raise ValueError(
+                "TTS_PROVIDER=openai contradicts BEDE_FORCE_ADAPTER=local / "
+                "BEDE_OFFLINE_INSTALLATION: when the local model is forced, Bede's speech never "
+                "goes to a cloud voice. Remove TTS_PROVIDER, or set TTS_PROVIDER=local with "
+                "LOCAL_TTS_URL (see docs/VOICE_SETUP.md)"
+            )
+        return self
+
+    @model_validator(mode="after")
     def reject_non_local_practice_scanner(self) -> "Settings":
         """The Practice Coach scanner is sent the original worksheet bytes, so
         it must be a unix socket or a loopback address. Refused at boot, like
@@ -1091,6 +1161,14 @@ class Settings(BaseSettings):
                 f"TRANSCRIPTION_PROVIDER must be one of {sorted(TRANSCRIPTION_PROVIDERS)} "
                 f"(got {self.transcription_provider!r})"
             )
+        if self.transcription_provider == "openai" and not self.cloud_audio_permitted:
+            raise ValueError(
+                "TRANSCRIPTION_PROVIDER=openai is not allowed on an installed Bede (or wherever "
+                "the local model is forced): a child's voice is transcribed on this computer "
+                "only (docs/DECISIONS.md entry 46, owner ruling 2026-11-30). Remove the "
+                "TRANSCRIPTION_PROVIDER line from .env, or set TRANSCRIPTION_PROVIDER=local, and "
+                "restart (see docs/VOICE_SETUP.md)"
+            )
         if self.transcription_provider == "openai" and not self.openai_api_key:
             raise ValueError(
                 "TRANSCRIPTION_PROVIDER=openai requires OPENAI_API_KEY — there is no local "
@@ -1105,6 +1183,30 @@ class Settings(BaseSettings):
     @property
     def is_production(self) -> bool:
         return self.production.lower() == "true"
+
+    @property
+    def is_public_demo(self) -> bool:
+        """Whether this is the operator's public Render demo, by its explicit
+        marker (BEDE_DEPLOYMENT=public_demo, set only in render.yaml). Every
+        other deployment is a product install, local-only for voice and
+        transcription. Deliberately not inferred from DEMO_PIN
+        (is_demo_deployment below), which .env.example documents and a family
+        could set."""
+        return (self.bede_deployment or "").strip().lower() == DEPLOYMENT_PUBLIC_DEMO
+
+    @property
+    def local_model_forced(self) -> bool:
+        """Whether this installation forces the local text model:
+        BEDE_FORCE_ADAPTER=local, or BEDE_OFFLINE_INSTALLATION (which the
+        adapter router also treats as local only)."""
+        return bool(self.bede_offline_installation) or \
+            (self.bede_force_adapter or "").strip().lower() == "local"
+
+    @property
+    def cloud_audio_permitted(self) -> bool:
+        """Whether Bede's speech or a child's audio may go to a cloud service:
+        only on the public demo, and never when the local model is forced."""
+        return self.is_public_demo and not self.local_model_forced
 
     @property
     def is_demo_deployment(self) -> bool:

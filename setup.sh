@@ -302,50 +302,32 @@ case "$PROVIDER_CHOICE" in
 esac
 
 # ── Bede's voice ──────────────────────────────────────────────────────────────
-# Bede speaks lessons aloud in one reference voice (OpenAI's speech service,
-# the same voice the demo uses), whichever service handles tutoring. It needs
-# an OpenAI key. The key is asked for once: the OpenAI tutoring choice already
-# supplied it, a re-run keeps the one this installation has, and only
-# otherwise is it asked here. Adding it does not change which service tutors
-# (BEDE_ADAPTER_ORDER above decides that). A deliberate "speech off"
-# (TTS_PROVIDER=none) from an earlier setup is kept, never undone.
-VOICE_KEY=""
+# An installed Bede is local-only for voice (owner ruling 2026-11-30,
+# docs/DECISIONS.md entry 46): nothing Bede says is ever sent to a cloud
+# voice, so this step asks for no key. Bede is text-first until a local voice
+# is set up (TTS_PROVIDER=local with LOCAL_TTS_URL, docs/VOICE_SETUP.md). An
+# OpenAI key from an earlier setup is kept, because it may still serve the
+# text model (for example as a backup the parent picked in the app), but it
+# never voices Bede. A deliberate "speech off" (TTS_PROVIDER=none) from an
+# earlier setup is kept, never undone.
+KEPT_OPENAI_KEY=""
 VOICE_OFF="n"
-VOICE_STATE="skipped"
+VOICE_STATE="text"
 blank
-echo "     Bede's voice (optional)"
+echo "     Bede's voice"
 if [[ "$(prior_value TTS_PROVIDER "$PRIOR_ENV")" == "none" ]]; then
   VOICE_OFF="y"
   VOICE_STATE="off"
   info "     Speaking is off (kept from your last setup)."
   echo "     To turn it back on, remove the TTS_PROVIDER=none line from .env and run 'make restart'."
-elif [[ "$BEDE_ADAPTER_ORDER" == "openai" ]]; then
-  VOICE_STATE="connected"
-  success "Bede's voice is connected (it uses the same OpenAI key)."
-  echo "     Each line Bede speaks is sent to OpenAI to be voiced and billed to your"
-  echo "     OpenAI account. To turn speaking off later, add TTS_PROVIDER=none to .env"
-  echo "     and run 'make restart'."
-elif [[ -n "$(prior_raw OPENAI_API_KEY "$PRIOR_ENV")" ]]; then
-  VOICE_KEY="$(prior_raw OPENAI_API_KEY "$PRIOR_ENV")"
-  VOICE_STATE="connected"
-  success "Bede's voice is connected (it keeps the OpenAI key from your last setup)."
 else
-  echo "     Bede reads lessons aloud in one calm, recognizable voice (the one in the"
-  echo "     demo), through OpenAI's speech service: each line Bede speaks is sent to"
-  echo "     OpenAI and billed to your OpenAI account. This is separate from the service"
-  echo "     you chose for tutoring, and it does not change it."
-  echo "     Paste an OpenAI key (platform.openai.com/api-keys) to connect the voice,"
-  echo "     or press Enter to Continue with text."
-  read -rsp "     OpenAI key for Bede's voice (optional): " VOICE_KEY || VOICE_KEY=""
-  echo
-  if [[ -n "$VOICE_KEY" ]]; then
-    VOICE_STATE="connected"
-    success "Bede's voice is connected."
-  else
-    VOICE_STATE="skipped"
-    info "     Continuing with text. Lessons show on screen; you can add Bede's voice any time:"
-    echo "     put OPENAI_API_KEY=<key> in .env and run 'make restart', or run setup again."
-  fi
+  echo "     Bede keeps its voice on this computer and never sends what it says to a"
+  echo "     cloud voice. No local voice is set up, so lessons are text-first:"
+  echo "     everything appears on screen. To have Bede read aloud, set up a local"
+  echo "     voice later (see docs/VOICE_SETUP.md)."
+fi
+if [[ "$BEDE_ADAPTER_ORDER" != "openai" && -n "$(prior_raw OPENAI_API_KEY "$PRIOR_ENV")" ]]; then
+  KEPT_OPENAI_KEY="$(prior_raw OPENAI_API_KEY "$PRIOR_ENV")"
 fi
 
 # ── Database ──────────────────────────────────────────────────────────────────
@@ -501,10 +483,10 @@ case "$BEDE_ADAPTER_ORDER" in
     [[ -n "$LOCAL_LLM_MODEL" ]] && echo "LOCAL_LLM_MODEL=${LOCAL_LLM_MODEL}" >> .env
     ;;
 esac
-# Bede's voice: the OpenAI key reaches .env here only when tutoring runs on
-# another service (the OpenAI choice above already wrote it).
-if [[ -n "$VOICE_KEY" && "$BEDE_ADAPTER_ORDER" != "openai" ]]; then
-  echo "OPENAI_API_KEY=${VOICE_KEY}" >> .env
+# An OpenAI key kept from an earlier setup (for the text model only; it never
+# voices Bede). The OpenAI tutoring choice above already wrote its own key.
+if [[ -n "$KEPT_OPENAI_KEY" && "$BEDE_ADAPTER_ORDER" != "openai" ]]; then
+  echo "OPENAI_API_KEY=${KEPT_OPENAI_KEY}" >> .env
 fi
 if [[ "$VOICE_OFF" == "y" ]]; then echo "TTS_PROVIDER=none" >> .env; fi
 if [[ -n "$COMPOSE_PROFILES" ]]; then
@@ -587,9 +569,8 @@ else
 fi
 blank
 case "$VOICE_STATE" in
-  connected) echo "  Bede's voice is connected." ;;
   off)       echo "  Speaking is off. Remove TTS_PROVIDER=none from .env and run 'make restart' to restore it." ;;
-  *)         echo "  Continuing with text. To add Bede's voice later, run setup again or put OPENAI_API_KEY in .env." ;;
+  *)         echo "  Lessons are text-first. To have Bede read aloud, set up a local voice (docs/VOICE_SETUP.md)." ;;
 esac
 blank
 echo "  Open in your browser:  https://localhost"

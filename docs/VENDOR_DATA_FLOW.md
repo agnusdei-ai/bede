@@ -50,7 +50,8 @@ proceeds. Both calls go through the same adapter as ordinary tutoring.
   Policy and Commercial Terms of Service](https://www.anthropic.com/legal)
   for their retention and training-use commitments.
 - **OpenAI** — `https://api.openai.com` (the chat adapter; distinct from
-  OpenAI TTS below, a separate feature/use of the same vendor). See
+  OpenAI TTS below, a separate feature/use of the same vendor that only the
+  public demo uses). See
   [OpenAI's Privacy Policy and API data usage
   policies](https://openai.com/policies/).
 - **Mistral** — `https://api.mistral.ai`. See [Mistral's Privacy
@@ -98,15 +99,20 @@ on a setting:
   are sent to `https://api.openai.com/v1/audio/speech` (model
   `gpt-4o-mini-tts` by default, configurable voice/instructions) to
   synthesize the audio the child hears. Nothing the child said is ever
-  part of this payload. **This applies to the public demo and to installed
-  Bede**: with `OPENAI_API_KEY` set and `TTS_PROVIDER` empty, every line Bede
-  speaks is sent to OpenAI to be voiced (owner direction 2026-11-20, entry 46).
-  `TTS_PROVIDER=none`, or no key, sends nothing and Bede is text-first. An
-  optional Piper development voice (`TTS_PROVIDER=local`, off by default) keeps
-  lines on the family's own computer or network (`voice-service/`); it is never
-  chosen automatically or used as a fallback.
-- **Speech-to-text (`services/transcription.py`) — local by default, a
-  real API call only if you ask for it.** This is what turns a child's
+  part of this payload. **This applies to the public demo only**
+  (`BEDE_DEPLOYMENT=public_demo`, `render.yaml`), which runs until its beta
+  ends on December 31, 2026 (`docs/marketing/PUBLIC_DEMO_CLOSURE.md`): there,
+  with `OPENAI_API_KEY` set and `TTS_PROVIDER` empty, every line Bede speaks is
+  sent to OpenAI to be voiced. **An installed Bede sends nothing** (owner
+  ruling 2026-11-30, entry 46, which superseded the 2026-11-20 direction that
+  had installed Bede speak in OpenAI's voice): it is local-only for voice
+  whatever key is set, refuses `TTS_PROVIDER=openai` at boot, and is
+  text-first unless a local voice is set up. The Piper voice
+  (`TTS_PROVIDER=local`, off by default) keeps lines on the family's own
+  computer or network (`voice-service/`); it is never chosen automatically,
+  and a failed local line never falls back to a cloud voice.
+- **Speech-to-text (`services/transcription.py`) — always local on an
+  installed Bede; a real API call only on the public demo.** This is what turns a child's
   microphone audio into the text Bede answers. On the default
   (`TRANSCRIPTION_PROVIDER=local`) it uses the open-source
   `faster-whisper` package (Whisper model weights, CTranslate2 runtime)
@@ -125,8 +131,10 @@ on a setting:
   agnusdei.ai runs on this setting** (`render.yaml`), which is why its
   Privacy Notice names OpenAI for voice; a deployment that already sends
   the whole conversation to a cloud model is not buying privacy from
-  transcribing locally. A family's own instance is not on this setting
-  unless they set it by name.
+  transcribing locally. A family's own instance cannot be on this setting:
+  since the owner ruling of 2026-11-30 (entry 46) a product install refuses
+  `TRANSCRIPTION_PROVIDER=openai` at boot and transcribes locally whatever the
+  setting says.
 - **Chat completions (`services/adapters/openai_compatible_adapter.py`),
   a real API call when OpenAI is in the adapter order.** Covered under
   "the AI provider" above rather than repeated here.

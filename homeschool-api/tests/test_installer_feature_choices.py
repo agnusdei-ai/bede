@@ -312,11 +312,15 @@ def test_the_switch_is_not_readable_without_signing_in(http, monkeypatch):
     assert "practice_coach_disabled" not in missing.text
 
 
-# ── Bede's voice in setup.sh (separate from the tutoring choice) ─────────
+# ── Bede's voice in setup.sh: local-only, so no key is asked for ─────────
+# Owner ruling 2026-11-30 (docs/DECISIONS.md entry 46): a product install
+# never sends what Bede says to a cloud voice, so setup asks for no voice key
+# and never suggests adding an OpenAI key for voice. These replaced tests
+# that pinned the old OpenAI voice-key step.
 
-def _answers(provider="1", key="sk-ant-test", voice="", db="", tail="parentpass123\n805274199\nlicense-value\n"):
-    """Scripted stdin. The voice question is asked only when it is not
-    already settled; pass voice=None for the OpenAI choice, which reuses its key."""
+def _answers(provider="1", key="sk-ant-test", voice=None, db="", tail="parentpass123\n805274199\nlicense-value\n"):
+    """Scripted stdin. setup.sh asks no voice question any more; `voice`
+    stays a parameter only so a stray answer line can be fed on purpose."""
     voice_line = "" if voice is None else f"{voice}\n"
     return f"{provider}\n{key}\n{voice_line}{db}\n{tail}"
 
@@ -333,48 +337,46 @@ def _provider_number(sandbox, name):
     raise AssertionError(f"no provider menu entry for {name}:\n{out}")
 
 
-def test_a_voice_key_is_kept_without_changing_the_tutoring_provider(sandbox):
-    env, out = _run_setup(sandbox, _answers(voice="sk-voice-test"))
-    assert env["OPENAI_API_KEY"] == "sk-voice-test"
+def test_setup_asks_for_no_voice_key_and_says_lessons_are_text_first(sandbox):
+    env, out = _run_setup(sandbox, _answers())
+    assert "OPENAI_API_KEY" not in env
     assert env["BEDE_ADAPTER_ORDER"] == "anthropic"
     assert "TTS_PROVIDER" not in env
-    assert "Bede's voice is connected." in out
-    assert "sk-voice-test" not in out
-    for weaker in ("not been tested", "not tested", "not verified"):
-        assert weaker not in out
-
-
-def test_skipping_the_voice_says_what_that_means_and_how_to_add_it(sandbox):
-    env, out = _run_setup(sandbox, _answers(voice=""))
-    assert "OPENAI_API_KEY" not in env
-    assert "Continue with text" in out and "Continuing with text" in out
-    assert "OPENAI_API_KEY=<key>" in out
+    assert "OpenAI key for Bede's voice" not in out
+    assert "never sends what it says to a" in out and "cloud voice" in out
+    assert "text-first" in out and "local voice" in out
+    assert "OPENAI_API_KEY=<key>" not in out
     assert "Bede's voice is connected" not in out
 
 
-def test_the_openai_tutoring_choice_reuses_its_key_for_the_voice(sandbox):
+def test_the_openai_tutoring_choice_does_not_connect_a_voice(sandbox):
     number = _provider_number(sandbox, "OpenAI")
     (sandbox / ".env").unlink(missing_ok=True)
-    env, out = _run_setup(sandbox, _answers(provider=number, key="sk-openai-once", voice=None))
+    env, out = _run_setup(sandbox, _answers(provider=number, key="sk-openai-once"))
     assert env["OPENAI_API_KEY"] == "sk-openai-once"
     assert env["BEDE_ADAPTER_ORDER"] == "openai"
-    assert "OpenAI key for Bede's voice" not in out
-    assert out.count("OPENAI_API_KEY") == 0 or "sk-openai-once" not in out
-    assert "Bede's voice is connected" in out
+    assert "TTS_PROVIDER" not in env
+    assert "Bede's voice is connected" not in out
+    assert "sk-openai-once" not in out
 
 
-def test_a_rerun_keeps_the_voice_key_and_does_not_ask_again(sandbox):
-    _run_setup(sandbox, _answers(voice="sk-voice-test"))
-    env, out = _run_setup(sandbox, "y\n" + _answers(voice=None))
+def test_a_rerun_keeps_an_earlier_openai_key_for_the_text_model_only(sandbox):
+    _run_setup(sandbox, _answers())
+    with open(sandbox / ".env", "a") as handle:
+        handle.write("OPENAI_API_KEY=sk-voice-test\n")
+    env, out = _run_setup(sandbox, "y\n" + _answers())
+    # Kept: it may still serve the text model (a backup chosen in the app).
     assert env["OPENAI_API_KEY"] == "sk-voice-test"
+    assert "TTS_PROVIDER" not in env
     assert "OpenAI key for Bede's voice" not in out
+    assert "Bede's voice is connected" not in out
 
 
 def test_a_deliberate_speech_off_survives_a_rerun(sandbox):
-    _run_setup(sandbox, _answers(voice=""))
+    _run_setup(sandbox, _answers())
     with open(sandbox / ".env", "a") as handle:
         handle.write("TTS_PROVIDER=none\n")
-    env, out = _run_setup(sandbox, "y\n" + _answers(voice=None))
+    env, out = _run_setup(sandbox, "y\n" + _answers())
     assert env.get("TTS_PROVIDER") == "none"
     assert "OPENAI_API_KEY" not in env
     assert "Speaking is off" in out and "TTS_PROVIDER=none" in out
@@ -382,7 +384,7 @@ def test_a_deliberate_speech_off_survives_a_rerun(sandbox):
 
 def test_a_rerun_keeps_the_encryption_and_database_secrets(sandbox):
     first, _ = _run_setup(sandbox, _answers())
-    second, out = _run_setup(sandbox, "y\n" + _answers(voice=""))
+    second, out = _run_setup(sandbox, "y\n" + _answers())
     for name in ("SECRET_KEY", "MASTER_SECRET", "POSTGRES_PASSWORD"):
         assert first[name] and second[name] == first[name], name
     assert "Kept your existing encryption secrets" in out
@@ -401,7 +403,7 @@ def test_a_rerun_keeps_settings_the_installer_does_not_manage(sandbox):
     _run_setup(sandbox, _answers())
     with open(sandbox / ".env", "a") as handle:
         handle.write("RESEND_API_KEY=re_sample_mail_key\nSANDBOX_PIN=482913\nANTHROPIC_API_KEY=old-removed\n")
-    env, out = _run_setup(sandbox, "y\n" + _answers(key="sk-ant-new", voice=""))
+    env, out = _run_setup(sandbox, "y\n" + _answers(key="sk-ant-new"))
     assert env["RESEND_API_KEY"] == "re_sample_mail_key"
     assert env["SANDBOX_PIN"] == "482913"
     assert env["ANTHROPIC_API_KEY"] == "sk-ant-new"  # the answer given this time wins

@@ -1727,8 +1727,8 @@
       "next": "Nothing to do right away: Bede checks again within a minute. If it lasts, check the voice setup guide."
     },
     "none": {
-      "what": "Bede's voice isn't finished setting up on this installation, so lessons are text-first: everything appears on screen and nothing is read aloud. Bede does not use the browser's voice or any other voice in its place.",
-      "next": "To finish voice setup, add an OpenAI key (OPENAI_API_KEY) to this installation's settings and restart Bede. Bede's voice then works with nothing else to turn on. The voice setup guide shows how."
+      "what": "This installation keeps Bede's voice on this computer, and no local voice is set up yet, so lessons are text-first: everything appears on screen and nothing is read aloud. Bede does not use the browser's voice or any other voice in its place, and never sends what it says to a cloud voice.",
+      "next": "Nothing to do: lessons work fully on screen. To have Bede read aloud, whoever set up this installation can set up a local voice on this computer (TTS_PROVIDER=local with LOCAL_TTS_URL) and restart Bede. The voice setup guide shows how."
     },
     "off": {
       "what": "Speech was turned off for this installation, so lessons are text-first: everything appears on screen and nothing is read aloud. Bede does not use another voice in its place.",

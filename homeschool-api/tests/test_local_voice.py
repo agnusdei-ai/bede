@@ -201,21 +201,31 @@ def test_installed_bede_with_no_voice_set_up_boots_and_is_silent(monkeypatch):
 
 # ── 3. Piper is optional: asked for explicitly, never automatic ────────────
 
-@pytest.mark.parametrize("provider,local,key,expected", [
-    ("", "http://voice:5000", "sk-test", "openai"),  # auto never picks Piper, even with its URL set
-    ("", "http://voice:5000", "", None),             # a URL alone does not turn Piper on
-    ("", "", "sk-test", "openai"),                   # Bede's reference voice, installed and demo alike
-    ("", "", "", None),                              # no voice: text-first
-    ("local", "http://voice:5000", "sk-test", "local"),
-    ("local", "", "sk-test", None),                  # Piper asked for but not set up: silence, never OpenAI
-    ("openai", "http://voice:5000", "sk-test", "openai"),  # the explicit opt-in
-    ("openai", "", "", None),
-    ("none", "http://voice:5000", "sk-test", None),
+# Owner ruling 2026-11-30 (docs/DECISIONS.md entry 46): a product install
+# is local-only, so the cloud voice answers only on the public demo. Each row
+# gives the answer on a product install, then on the public demo. (This
+# table replaced one with a single answer per row, in which a key alone gave
+# OpenAI "installed and demo alike".)
+@pytest.mark.parametrize("provider,local,key,product,demo", [
+    ("", "http://voice:5000", "sk-test", None, "openai"),  # auto never picks Piper, even with its URL set
+    ("", "http://voice:5000", "", None, None),             # a URL alone does not turn Piper on
+    ("", "", "sk-test", None, "openai"),                   # a key is never a voice on a product install
+    ("", "", "", None, None),                              # no voice: text-first
+    ("local", "http://voice:5000", "sk-test", "local", "local"),
+    ("local", "", "sk-test", None, None),                  # Piper asked for but not set up: silence, never OpenAI
+    ("openai", "http://voice:5000", "sk-test", None, "openai"),  # the demo's explicit opt-in
+    ("openai", "", "", None, None),
+    ("none", "http://voice:5000", "sk-test", None, None),
 ])
-def test_which_voice_speaks(monkeypatch, provider, local, key, expected):
+@pytest.mark.parametrize("deployment", ["", "public_demo"])
+def test_which_voice_speaks(monkeypatch, provider, local, key, product, demo, deployment):
+    monkeypatch.setattr(settings, "bede_deployment", deployment)
+    monkeypatch.setattr(settings, "bede_force_adapter", "")
+    monkeypatch.setattr(settings, "bede_offline_installation", False)
     monkeypatch.setattr(settings, "tts_provider", provider)
     monkeypatch.setattr(settings, "local_tts_url", local)
     monkeypatch.setattr(settings, "openai_api_key", key)
+    expected = demo if deployment else product
     assert vs.active_provider() == expected
     assert vs.synthesis_configured() is (expected is not None)
 
@@ -324,7 +334,8 @@ def test_an_edit_to_the_voice_server_alone_still_runs_these_tests():
 
 
 @pytest.mark.parametrize("provider,local,key,expected", [
-    # A configured installation speaks at once: a key is the whole setup.
+    # On the public demo a key is the whole setup. (A product install never
+    # answers "cloud": see the product-install table just below.)
     ("", "", "sk-test", {"configured": True, "where": "cloud", "reason": None, "available": True}),
     # No credentials: text-first, and the reason says setup is unfinished.
     ("", "", "", {"configured": False, "where": None, "reason": "not_set_up", "available": False}),
@@ -336,6 +347,30 @@ def test_an_edit_to_the_voice_server_alone_still_runs_these_tests():
 def test_the_voice_status_route_says_whether_where_and_if_bede_can_speak(monkeypatch, provider, local, key, expected):
     from routers.tutor import voice_status
 
+    monkeypatch.setattr(settings, "bede_deployment", "public_demo")
+    monkeypatch.setattr(settings, "bede_force_adapter", "")
+    monkeypatch.setattr(settings, "tts_provider", provider)
+    monkeypatch.setattr(settings, "local_tts_url", local)
+    monkeypatch.setattr(settings, "openai_api_key", key)
+    vs._http_client = None
+    try:
+        assert asyncio.run(voice_status(auth={"role": "parent", "locale": "en"})) == expected
+    finally:
+        asyncio.run(vs.aclose_http_client())
+
+
+@pytest.mark.parametrize("provider,local,key,expected", [
+    # An OpenAI key never makes a product install speak: text-first, not set up.
+    ("", "", "sk-test", {"configured": False, "where": None, "reason": "not_set_up", "available": False}),
+    ("", "http://127.0.0.1:9", "sk-test", {"configured": False, "where": None, "reason": "not_set_up", "available": False}),
+    ("", "", "", {"configured": False, "where": None, "reason": "not_set_up", "available": False}),
+    ("none", "", "sk-test", {"configured": False, "where": None, "reason": "off", "available": False}),
+    ("local", "http://127.0.0.1:9", "sk-test", {"configured": True, "where": "local", "reason": None, "available": False}),
+])
+def test_on_a_product_install_the_voice_status_route_never_says_cloud(monkeypatch, provider, local, key, expected):
+    from routers.tutor import voice_status
+
+    monkeypatch.setattr(settings, "bede_deployment", "")
     monkeypatch.setattr(settings, "tts_provider", provider)
     monkeypatch.setattr(settings, "local_tts_url", local)
     monkeypatch.setattr(settings, "openai_api_key", key)

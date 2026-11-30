@@ -29,7 +29,7 @@ React mounts:
 |---|---|
 | `→ POST https://host/path` | A request was issued |
 | `← 200 POST https://host/path (123ms)` | …and this was the response |
-| `✗ POST https://host/path (12ms) TypeError: Failed to fetch` | …or it failed, with the **raw** error |
+| `✗ POST https://host/path (12ms) page=https://site TypeError: Failed to fetch` | …or it failed, with the **raw** error and the page's own origin |
 | `CSP BLOCKED directive=… blocked=… source=…` | A Content-Security-Policy refused something |
 | `UNHANDLED REJECTION …` / `UNCAUGHT …` | An error nothing caught |
 | `RESOURCE FAILED <script> https://…` | A script/image/stylesheet failed to load |
@@ -105,7 +105,7 @@ connection error.
 
 ```
 → POST https://bede-demo-api.onrender.com/auth/demo-code
-✗ POST https://bede-demo-api.onrender.com/auth/demo-code (2ms) TypeError: Failed to fetch
+✗ POST https://bede-demo-api.onrender.com/auth/demo-code (2ms) page=https://agnusdei.ai TypeError: Failed to fetch
 CSP BLOCKED directive=connect-src blocked=https://bede-demo-api.onrender.com/auth/demo-code source=…/index.js:262
 ```
 
@@ -121,6 +121,63 @@ never widen the first, only narrow it. `site/_headers` is therefore
 deliberately a single rule covering all paths; see its own comment, and
 `homeschool-api/tests/test_site_headers.py`, which fails if a path ever
 becomes matched by two blocks setting the same header again.
+
+## Reading a refused cross-origin request (CORS)
+
+The other failure that looks like an outage from the device. A
+real iPhone (Chrome on iOS) loaded the public demo, got a 200 from
+`GET /auth/locales`, and then a 400 on both `OPTIONS /auth/demo-code`
+preflights, while the watchdog's own preflight got 200. The visitor saw only
+"Could not reach the server". Starlette's CORS check refuses a preflight with
+400 when the Origin, the requested method, or a requested header is not
+allowed, and used to log nothing, so the cause could not be told.
+
+The API now writes one line for each refused preflight
+(`core/middleware.py`'s `LoggingCORSMiddleware`, logger `bede.cors`). In
+Render, open `bede-demo-api`, Logs, and search for `cors.`:
+
+```
+WARNING bede.cors: cors.preflight_refused reason=origin origin="https://evil.example" method="POST" requested_headers="content-type" refused_headers="" path="/auth/demo-code" ua="CriOS/iOS" instance="srv-abc.p7"
+INFO bede.cors: cors.origin_not_allowed origin="https://evil.example" method="GET" path="/auth/locales" instance="srv-abc.p7"
+```
+
+| Field | Meaning |
+|---|---|
+| `reason` | Which check refused it: `origin`, `method`, `headers` or `private-network`, comma-separated when several did. It matches the text of the 400 body exactly. |
+| `origin` | The `Origin` the browser sent. Compare it with `CORS_ORIGINS` character for character, including scheme, `www.` and any trailing slash. |
+| `method` | The `Access-Control-Request-Method` the browser asked for. |
+| `requested_headers` | The header **names** it asked to send, lowercased. |
+| `refused_headers` | The subset not on the allow list (only `authorization` and `content-type` are added beyond the CORS-safelisted ones). |
+| `ua` | Browser and platform only, such as `CriOS/iOS`. Never the full user-agent string. |
+| `instance` | The same value as the `X-Bede-Instance` header (see `core/instance_id.py`). |
+
+What to do with each reason:
+
+- **`origin`** — the page was served from an origin `CORS_ORIGINS` does not
+  list. Match it with the `page=` value on the device's `✗` line in the
+  DebugOverlay: both should name the same origin. Add it to `CORS_ORIGINS`
+  only if it is really ours.
+- **`method`** — a client asked for a method `main.py` does not allow
+  (GET, POST, DELETE). Either the client is wrong or the allow list needs a
+  deliberate change.
+- **`headers`** — the browser asked to send a header not on the allow list.
+  `refused_headers` names it. A browser or an extension adding its own header
+  is a likely cause on one device and not another.
+- **`private-network`** — the browser sent a Private Network Access preflight,
+  which the API does not allow.
+
+`cors.origin_not_allowed` (info level) is the same finding for an ordinary
+request, which the browser then refuses to hand to the page. It is written at
+most once per origin every 10 minutes per process, so a crawler sending a
+foreign Origin cannot fill the log.
+
+What the lines never hold: header values (no `Authorization`, no cookie),
+bodies, query strings, or client addresses beyond what Render's own request
+log already records. Every value has control characters stripped and is
+length-bounded, and each value is quoted, so a hostile `Origin` cannot forge a
+second log line or a second field. Logging changes no CORS decision: the
+response is Starlette's own. `homeschool-api/tests/test_cors_refusal_logging.py`
+drives all of this through the real `main.app`.
 
 ## The watchdog loop (unattended)
 

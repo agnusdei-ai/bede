@@ -11,9 +11,15 @@ None of these can be disabled by env var or request header.
 InstanceIdHeaderMiddleware (below) is not part of that security stack — it's
 a diagnostic, scoped narrowly to the voice-stream endpoints. See
 core/instance_id.py for why it exists.
+
+LoggingCORSMiddleware (below) is Starlette's CORSMiddleware with the same
+behaviour, plus a log line saying why a cross-origin request was refused.
+See docs/DIAGNOSTICS.md.
 """
 
 import hashlib
+import json
+import logging
 import re
 import time
 from bisect import bisect_right
@@ -21,7 +27,10 @@ from collections import defaultdict
 from typing import Callable
 
 from fastapi import Request, Response
+from starlette.datastructures import Headers
 from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.middleware.cors import CORSMiddleware
+from starlette.types import Receive, Scope, Send
 from starlette.responses import JSONResponse
 
 from core import instance_id, license_state
@@ -414,3 +423,204 @@ def compute_fingerprint(ip: str, user_agent: str) -> str:
     """SHA-256(IP + '|' + UA) → 16-char hex. Binds JWT to device."""
     raw = f"{ip}|{user_agent}".encode("utf-8")
     return hashlib.sha256(raw).hexdigest()[:16]
+
+
+# ── Refused cross-origin requests, made visible ──────────────────────────────
+#
+# Starlette's CORSMiddleware answers a refused preflight with a bare 400
+# ("Disallowed CORS origin, method") and logs nothing. A real
+# iPhone (Chrome on iOS) loaded the public demo, got a 200 from
+# GET /auth/locales, then a 400 on both OPTIONS /auth/demo-code preflights,
+# while the watchdog's own preflight from https://agnusdei.ai got 200. Render's
+# request log showed the two 400s and nothing else, so which rule refused them
+# could not be told. The visitor saw only "Could not reach the server".
+#
+# LoggingCORSMiddleware changes no CORS decision. It hands every preflight to
+# Starlette's own preflight_response() and returns that response unchanged;
+# when the response is not 200 it works out the reason with the same checks
+# Starlette uses and writes one warning line. Values are sanitized: control
+# characters stripped (so a hostile Origin cannot forge a log line), each value
+# and the whole line length-bounded, and only header NAMES are recorded, never
+# a header value, cookie, Authorization, body, query string or client address.
+
+cors_log = logging.getLogger("bede.cors")
+
+_CONTROL_CHARS = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029]")
+_MAX_VALUE_CHARS = 200
+_MAX_HEADER_NAMES = 20
+_MAX_LINE_CHARS = 1000
+
+# Simple-request refusals: one info line per origin per window, in memory, so a
+# crawler sending a foreign Origin cannot fill the log.
+ORIGIN_NOT_ALLOWED_WINDOW_SECONDS = 600.0
+_MAX_TRACKED_ORIGINS = 1000
+_origin_last_logged: dict[str, float] = {}
+
+
+def _clean(value: str | None, limit: int = _MAX_VALUE_CHARS) -> str:
+    """Strip control characters and bound the length of one logged value."""
+    if value is None:
+        return ""
+    cleaned = _CONTROL_CHARS.sub("", value)
+    if len(cleaned) > limit:
+        cleaned = cleaned[:limit] + "…"
+    return cleaned
+
+
+# Ordered: the iOS wrappers (CriOS, FxiOS, EdgiOS) also carry "Safari", and
+# desktop Edge and Opera also carry "Chrome", so the specific token must win.
+_BROWSER_TOKENS = (
+    ("CriOS/", "CriOS"),
+    ("FxiOS/", "FxiOS"),
+    ("EdgiOS/", "EdgiOS"),
+    ("Edg/", "Edge"),
+    ("OPR/", "Opera"),
+    ("SamsungBrowser/", "SamsungBrowser"),
+    ("Firefox/", "Firefox"),
+    ("Chrome/", "Chrome"),
+    ("Safari/", "Safari"),
+)
+_PLATFORM_TOKENS = (
+    ("iPhone", "iOS"),
+    ("iPad", "iOS"),
+    ("iPod", "iOS"),
+    ("Android", "Android"),
+    ("CrOS", "ChromeOS"),
+    ("Macintosh", "macOS"),
+    ("Windows", "Windows"),
+    ("Linux", "Linux"),
+)
+
+
+def ua_family(user_agent: str | None) -> str:
+    """Browser and platform only ("CriOS/iOS"), never the full string."""
+    ua = user_agent or ""
+    browser = next((name for token, name in _BROWSER_TOKENS if token in ua), "other")
+    platform = next((name for token, name in _PLATFORM_TOKENS if token in ua), "other")
+    return f"{browser}/{platform}"
+
+
+def _requested_header_names(raw: str | None) -> list[str]:
+    if not raw:
+        return []
+    names = [_clean(h.strip().lower(), 64) for h in raw.split(",") if h.strip()]
+    return names[:_MAX_HEADER_NAMES]
+
+
+def _bounded(line: str) -> str:
+    return line if len(line) <= _MAX_LINE_CHARS else line[:_MAX_LINE_CHARS] + "…"
+
+
+def _q(value: str) -> str:
+    """JSON-quote an already-cleaned value so spaces or quotes in it cannot
+    be read as a new key=value field."""
+    return json.dumps(value, ensure_ascii=True)
+
+
+def reset_origin_log_state() -> None:
+    """Test hook: forget which origins were logged recently."""
+    _origin_last_logged.clear()
+
+
+class LoggingCORSMiddleware(CORSMiddleware):
+    """Starlette's CORSMiddleware, unchanged in behaviour, that logs why it
+    refused a cross-origin request. See the block comment above."""
+
+    def preflight_reasons(self, request_headers: Headers) -> list[str]:
+        """The same rules, in the same order, as CORSMiddleware.preflight_response."""
+        reasons: list[str] = []
+        if not self.is_allowed_origin(origin=request_headers["origin"]):
+            reasons.append("origin")
+        if request_headers["access-control-request-method"] not in self.allow_methods:
+            reasons.append("method")
+        requested = request_headers.get("access-control-request-headers")
+        if not self.allow_all_headers and requested is not None:
+            if any(h.strip() not in self.allow_headers for h in requested.lower().split(",")):
+                reasons.append("headers")
+        if (
+            request_headers.get("access-control-request-private-network") is not None
+            and not self.allow_private_network
+        ):
+            reasons.append("private-network")
+        return reasons
+
+    def _refused_header_names(self, request_headers: Headers) -> list[str]:
+        if self.allow_all_headers:
+            return []
+        names = _requested_header_names(request_headers.get("access-control-request-headers"))
+        return [n for n in names if n not in self.allow_headers]
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":  # pragma: no cover
+            await self.app(scope, receive, send)
+            return
+
+        headers = Headers(scope=scope)
+        origin = headers.get("origin")
+
+        # A request with no Origin is not a cross-origin request at all: pass it
+        # straight through, exactly as Starlette's own __call__ does. Starlette's
+        # simple_response/send read request_headers["Origin"] and raise KeyError
+        # without one, which turned every same-origin and server-side request
+        # into a 500.
+        if origin is None:
+            await self.app(scope, receive, send)
+            return
+
+        if scope["method"] == "OPTIONS" and "access-control-request-method" in headers:
+            response = self.preflight_response(request_headers=headers)
+            if response.status_code != 200:
+                self._log_refused_preflight(scope, headers)
+            await response(scope, receive, send)
+            return
+
+        if not self.is_allowed_origin(origin=origin):
+            self._log_origin_not_allowed(scope, origin)
+
+        await self.simple_response(scope, receive, send, request_headers=headers)
+
+    def _log_refused_preflight(self, scope: Scope, headers: Headers) -> None:
+        try:
+            reasons = self.preflight_reasons(headers) or ["unknown"]
+            line = (
+                "cors.preflight_refused"
+                f" reason={','.join(reasons)}"
+                f" origin={_q(_clean(headers.get('origin')))}"
+                f" method={_q(_clean(headers.get('access-control-request-method'), 32))}"
+                f" requested_headers={_q(','.join(_requested_header_names(headers.get('access-control-request-headers'))))}"
+                f" refused_headers={_q(','.join(self._refused_header_names(headers)))}"
+                f" path={_q(_clean(scope.get('path', '')))}"
+                f" ua={_q(ua_family(headers.get('user-agent')))}"
+                f" instance={_q(_clean(instance_id.INSTANCE_ID, 64))}"
+            )
+            cors_log.warning(_bounded(line))
+        except Exception:  # noqa: BLE001 - logging must never change a response
+            cors_log.warning("cors.preflight_refused reason=unlogged")
+
+    def _log_origin_not_allowed(self, scope: Scope, origin: str) -> None:
+        try:
+            key = _clean(origin)
+            now = time.monotonic()
+            last = _origin_last_logged.get(key)
+            if last is not None and now - last < ORIGIN_NOT_ALLOWED_WINDOW_SECONDS:
+                return
+            if key not in _origin_last_logged and len(_origin_last_logged) >= _MAX_TRACKED_ORIGINS:
+                # Drop entries older than the window; if every slot is still
+                # fresh, stay quiet rather than grow without bound.
+                for k, t in list(_origin_last_logged.items()):
+                    if now - t >= ORIGIN_NOT_ALLOWED_WINDOW_SECONDS:
+                        del _origin_last_logged[k]
+                if len(_origin_last_logged) >= _MAX_TRACKED_ORIGINS:
+                    return
+            _origin_last_logged[key] = now
+            cors_log.info(
+                _bounded(
+                    "cors.origin_not_allowed"
+                    f" origin={_q(key)}"
+                    f" method={_q(_clean(scope.get('method', ''), 16))}"
+                    f" path={_q(_clean(scope.get('path', '')))}"
+                    f" instance={_q(_clean(instance_id.INSTANCE_ID, 64))}"
+                )
+            )
+        except Exception:  # noqa: BLE001 - logging must never change a response
+            cors_log.info("cors.origin_not_allowed unlogged")

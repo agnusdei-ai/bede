@@ -67,6 +67,19 @@ describe('fetch logging', () => {
     expect(found('TypeError: Failed to fetch')).toBe(true)
   })
 
+  it("names the page's own origin when a request fails", async () => {
+    // A preflight the server's CORS check refuses rejects here exactly like
+    // an outage. The API logs cors.preflight_refused with the Origin it saw;
+    // page= puts the matching value in the same screenshot as the URL.
+    underlying.mockRejectedValueOnce(new TypeError('Load failed'))
+    await expect(fetch('https://api.example.test/auth/demo-code', { method: 'POST' })).rejects.toThrow()
+
+    const line = messages().find((m) => m.startsWith('✗ POST https://api.example.test/auth/demo-code'))
+    expect(line).toBeDefined()
+    expect(line).toContain(`page=${window.location.origin} `)
+    expect(line).toContain('TypeError: Load failed')
+  })
+
   it('re-throws rather than swallowing — diagnostics must not change behaviour', async () => {
     const boom = new TypeError('Load failed')
     underlying.mockRejectedValueOnce(boom)

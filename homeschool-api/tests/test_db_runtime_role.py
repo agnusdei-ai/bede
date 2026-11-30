@@ -478,6 +478,24 @@ def test_anything_but_the_standard_local_shape_is_left_alone(tmp_path, content):
     assert env.read_text() == content
 
 
+@pytest.mark.parametrize("database_url", [
+    # Before #952, with the backup password from an earlier partial run.
+    "postgresql+asyncpg://sage:pw@db:5432/bede",
+    # #952's shape with no MIGRATOR_DATABASE_URL, so the script still writes.
+    "postgresql+asyncpg://bede_app:apppw@db:5432/bede",
+])
+def test_an_existing_backup_password_is_kept_when_the_env_is_rewritten(tmp_path, database_url):
+    """The database already has this password; a conversion that has other
+    work to do must not replace it."""
+    env = tmp_path / ".env"
+    env.write_text("COMPOSE_PROFILES=local-db\nPOSTGRES_PASSWORD=pw\nBEDE_APP_DB_PASSWORD=apppw\n"
+                   f"BEDE_BACKUP_DB_PASSWORD=keepme\nDATABASE_URL={database_url}\n")
+    _run_switch(env)
+    values = _parse(env)
+    assert values["BEDE_BACKUP_DB_PASSWORD"] == "keepme"
+    assert values["MIGRATOR_DATABASE_URL"] == "postgresql+asyncpg://sage:pw@db:5432/bede"
+
+
 def test_an_existing_app_password_is_kept(tmp_path):
     env = tmp_path / ".env"
     env.write_text("COMPOSE_PROFILES=local-db\nPOSTGRES_PASSWORD=pw\nBEDE_APP_DB_PASSWORD=keepme\n"

@@ -88,14 +88,14 @@ export const LESSON_CLASS =
   'order-last flex min-w-0 basis-full flex-wrap items-center gap-2 '
   + '[@container(min-width:36rem)]:order-none [@container(min-width:36rem)]:basis-auto '
   + '[@container(min-width:36rem)]:flex-1 [@container(min-width:36rem)]:flex-nowrap '
-  + '[@container(max-width:11.99rem)]:contents short:order-none short:basis-auto short:flex-1 short:flex-nowrap'
+  + '[@container(max-width:11.99rem)]:contents short:order-none short:basis-auto short:flex-1 short:flex-nowrap short:gap-1'
 
 /** The subject button grows to fill its row and never squeezes below 9rem
  * there; the clocks wrap under it instead. From WIDE it may shrink. NARROW:
  * first, beside More, and wide enough that the clocks always wrap. */
 export const SUBJECT_BUTTON_CLASS =
   'flex min-w-0 flex-[1_1_9rem] flex-col items-start [@container(min-width:36rem)]:flex-[0_1_auto] '
-  + '[@container(max-width:11.99rem)]:order-1 [@container(max-width:11.99rem)]:flex-[1_1_0%] short:flex-[1_1_4rem]'
+  + '[@container(max-width:11.99rem)]:order-1 [@container(max-width:11.99rem)]:flex-[1_1_0%] [@container(max-width:11.99rem)]:min-w-[3rem] min-h-[44px] short:flex-[1_1_4rem]'
 
 /** The small "Learning Subject" label: kept for screen readers in NARROW. */
 export const SUBJECT_LABEL_CLASS =
@@ -109,18 +109,22 @@ export const SUBJECT_PILL_CLASS =
 export const SUBJECT_ICON_CLASS = 'shrink-0 [@container(max-width:11.99rem)]:hidden'
 
 export const STATUS_CLASS =
-  'ml-auto flex shrink-0 items-center gap-2 [@container(max-width:11.99rem)]:order-2 [@container(max-width:11.99rem)]:ml-0'
+  'ml-auto flex shrink-0 items-center gap-2 short:gap-1 [@container(max-width:11.99rem)]:order-2 [@container(max-width:11.99rem)]:ml-0'
 
 /** Essay Studio, Orator's Studio and More, on the right. */
 export const ACTIONS_CLASS =
-  'ml-auto flex shrink-0 items-center gap-2 [@container(max-width:11.99rem)]:contents'
+  'ml-auto flex shrink-0 items-center gap-2 short:gap-1 [@container(max-width:11.99rem)]:contents'
 
 export const ESSAY_SLOT_CLASS =
   '[@container(max-width:11.99rem)]:order-4 [@container(max-width:11.99rem)]:ml-auto'
 
-/** In NARROW, Orator's Studio is a row in More instead (ORATOR_MENU_SLOT). */
-export const ORATOR_SLOT_CLASS = '[@container(max-width:11.99rem)]:hidden'
-export const ORATOR_MENU_SLOT_CLASS = '[@container(min-width:12rem)]:hidden'
+/** In NARROW, and on a SHORT screen (a landscape phone), Orator's Studio is a
+ * row in More instead (ORATOR_MENU_SLOT). On a short screen the bar has no room
+ * for its button beside the subject: measured in the real chat page at 568x320
+ * and 200%, the subject button was 0 px wide with Orator's Studio in the bar.
+ * The row in More keeps it reachable. */
+export const ORATOR_SLOT_CLASS = '[@container(max-width:11.99rem)]:hidden short:!hidden'
+export const ORATOR_MENU_SLOT_CLASS = '[@container(min-width:12rem)]:hidden short:!block'
 
 export const MORE_SLOT_CLASS = '[@container(max-width:11.99rem)]:order-3'
 

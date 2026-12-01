@@ -1250,20 +1250,20 @@ export default function SocraticChat({
           screen, which left the conversation 64 px (short:, see
           lessonHeaderLayout.ts). */}
       <div className="px-4 py-3 short:py-2 bg-parchment-50 border-t border-sage-200">
-        <div className="flex gap-2 items-end">
+        <div className="flex gap-2 short:gap-1 items-end">
           {/* Pen/drawing button */}
           <button
             onClick={() => { invitedCanvas.cancel(); setShowCanvas(true) }}
             disabled={isStreaming || breakActive}
             title={t('chat.drawOrWrite')}
-            className="p-2.5 rounded-lg bg-sage-100 text-sage-700 hover:bg-sage-200 disabled:opacity-40 transition-all hover:scale-110 active:scale-95 flex-shrink-0"
+            className="p-2.5 short:p-1.5 short:min-h-[44px] short:min-w-[44px] rounded-lg bg-sage-100 text-sage-700 hover:bg-sage-200 disabled:opacity-40 transition-all hover:scale-110 active:scale-95 flex-shrink-0"
           >
             <PenLine size={18} />
           </button>
 
           {/* Session-only lesson photo, sent via existing drawing image transport. */}
           <input ref={photoInputRef} type="file" accept="image/jpeg,image/png,image/webp,application/pdf,.pdf" onChange={handleLessonPhoto} aria-label={t('chat.choosePhotoOrPdf')} className="hidden" />
-          <button type="button" onClick={() => photoInputRef.current?.click()} disabled={isStreaming || breakActive} aria-label={t('chat.attachPhotoOrPdf')} title={t('chat.attachPhotoOrPdf')} className="p-2.5 rounded-lg bg-sage-100 text-sage-700 hover:bg-sage-200 disabled:opacity-40 flex-shrink-0"><ImagePlus size={18} /></button>
+          <button type="button" onClick={() => photoInputRef.current?.click()} disabled={isStreaming || breakActive} aria-label={t('chat.attachPhotoOrPdf')} title={t('chat.attachPhotoOrPdf')} className="p-2.5 short:p-1.5 short:min-h-[44px] short:min-w-[44px] rounded-lg bg-sage-100 text-sage-700 hover:bg-sage-200 disabled:opacity-40 flex-shrink-0"><ImagePlus size={18} /></button>
 
           {/* Upload narration from a smart pen/notebook (e.g. inq) */}
           <input
@@ -1277,7 +1277,7 @@ export default function SocraticChat({
             onClick={() => narrationFileInputRef.current?.click()}
             disabled={isStreaming || breakActive || uploadingNarration}
             title={t('chat.uploadNarration')}
-            className="p-2.5 rounded-lg bg-sage-100 text-sage-700 hover:bg-sage-200 disabled:opacity-40 transition-all hover:scale-110 active:scale-95 flex-shrink-0"
+            className="p-2.5 short:p-1.5 short:min-h-[44px] short:min-w-[44px] rounded-lg bg-sage-100 text-sage-700 hover:bg-sage-200 disabled:opacity-40 transition-all hover:scale-110 active:scale-95 flex-shrink-0"
           >
             {uploadingNarration ? <Loader2 size={18} className="animate-spin" /> : <FileUp size={18} />}
           </button>
@@ -1290,7 +1290,7 @@ export default function SocraticChat({
           <img
             src="/bede-icon.webp"
             alt="Bede"
-            className={`w-9 h-9 rounded-full object-cover shrink-0 transition-transform duration-150 ${
+            className={`w-9 h-9 short:hidden rounded-full object-cover shrink-0 transition-transform duration-150 ${
               isSpeaking ? 'animate-bede-talk ring-2 ring-amber-300 shadow-[0_0_10px_rgba(217,180,90,0.6)]' : ''
             }`}
           />
@@ -1300,7 +1300,7 @@ export default function SocraticChat({
             <button
               onClick={toggleTTS}
               title={ttsEnabled ? t('chat.muteBede') : t('chat.unmuteBede')}
-              className={`p-2.5 rounded-lg transition-all hover:scale-110 active:scale-95 flex-shrink-0 ${
+              className={`p-2.5 short:p-1.5 short:min-h-[44px] short:min-w-[44px] rounded-lg transition-all hover:scale-110 active:scale-95 flex-shrink-0 ${
                 ttsEnabled
                   ? 'bg-sage-100 text-sage-700 hover:bg-sage-200'
                   : 'bg-gray-100 text-gray-400 hover:text-gray-600'
@@ -1323,7 +1323,7 @@ export default function SocraticChat({
               onClick={() => setVoiceMode(isContinuous ? 'hold' : 'continuous')}
               title={t('chat.voiceModeToggleTooltip')}
               aria-label={isContinuous ? t('chat.voiceModeContinuous') : t('chat.voiceModeHold')}
-              className={`p-2.5 rounded-lg transition-all hover:scale-110 active:scale-95 flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-400 ${
+              className={`p-2.5 short:p-1.5 short:min-h-[44px] short:min-w-[44px] rounded-lg transition-all hover:scale-110 active:scale-95 flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-400 ${
                 isContinuous ? 'bg-navy-500 text-white' : 'bg-sage-100 text-sage-700 hover:bg-sage-200'
               }`}
             >
@@ -1357,7 +1357,7 @@ export default function SocraticChat({
                   ? t('chat.micHoldListening')
                   : t('chat.micHoldToTalk')
               }
-              className={`p-3 min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg transition-all hover:scale-110 active:scale-95 flex-shrink-0 touch-none select-none ${
+              className={`p-3 short:p-1.5 min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg transition-all hover:scale-110 active:scale-95 flex-shrink-0 touch-none select-none ${
                 isListening
                   ? 'bg-gradient-to-br from-navy-400 to-sage-500 text-white ring-4 ring-sage-200/60 animate-pulse-soft'
                   : isContinuous
@@ -1395,12 +1395,12 @@ export default function SocraticChat({
             onClick={() => send()}
             disabled={isStreaming || breakActive || (!input.trim() && !pendingDrawing)}
             title={t('chat.sendMessage')}
-            className="p-2.5 rounded-lg bg-sage-500 text-white hover:bg-sage-600 disabled:opacity-40 disabled:cursor-not-allowed transition-all hover:scale-110 active:scale-95 disabled:hover:scale-100 flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sage-400 focus-visible:ring-offset-1"
+            className="p-2.5 short:p-1.5 short:min-h-[44px] short:min-w-[44px] rounded-lg bg-sage-500 text-white hover:bg-sage-600 disabled:opacity-40 disabled:cursor-not-allowed transition-all hover:scale-110 active:scale-95 disabled:hover:scale-100 flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sage-400 focus-visible:ring-offset-1"
           >
             {isStreaming ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
           </button>
         </div>
-        <p className="text-xs text-gray-400 mt-1.5">
+        <p className="text-xs text-gray-400 mt-1.5 short:hidden">
           {sttSupported ? t('chat.hintHoldToTalk') : t('chat.hintEnterOnly')}
         </p>
       </div>

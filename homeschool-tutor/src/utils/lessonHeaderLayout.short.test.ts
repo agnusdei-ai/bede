@@ -62,8 +62,8 @@ describe("on a short screen the chat's message box is a short strip", () => {
   })
 
   it('keeps the send and mic controls at their own 44px floor', () => {
-    expect(chat).toContain('p-3 min-w-[44px] min-h-[44px]')
-    expect(chat).toContain('p-2.5 rounded-lg bg-sage-500 text-white')
+    expect(chat).toContain('p-3 short:p-1.5 min-w-[44px] min-h-[44px]')
+    expect(chat).toContain('p-2.5 short:p-1.5 short:min-h-[44px] short:min-w-[44px] rounded-lg bg-sage-500 text-white')
   })
 })
 

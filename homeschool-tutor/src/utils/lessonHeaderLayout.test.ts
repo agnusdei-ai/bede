@@ -40,7 +40,7 @@ describe('the lesson bar is laid out by its own width in rem', () => {
     expect(layout.BRAND_CLASS).toContain(`[@container(min-width:${layout.WIDE_REM}rem)]:flex-[0_8_auto]`)
     expect(layout.SUBJECT_BUTTON_CLASS).toContain(`[@container(min-width:${layout.WIDE_REM}rem)]:flex-[0_1_auto]`)
     expect(layout.BRAND_CLASS).toContain(`[@container(min-width:${layout.NARROW_REM}rem)]:flex`)
-    expect(layout.ORATOR_MENU_SLOT_CLASS).toBe(`[@container(min-width:${layout.NARROW_REM}rem)]:hidden`)
+    expect(layout.ORATOR_MENU_SLOT_CLASS).toBe(`[@container(min-width:${layout.NARROW_REM}rem)]:hidden short:!block`)
   })
 
   it('uses no viewport breakpoint, which cannot see the text size', () => {
@@ -56,8 +56,9 @@ describe('the lesson bar is laid out by its own width in rem', () => {
   it('in NARROW, Orator\'s Studio leaves the bar exactly where its More row appears', () => {
     const below = `[@container(max-width:${layout.NARROW_REM - 0.01}rem)]:hidden`
     const from = `[@container(min-width:${layout.NARROW_REM}rem)]:hidden`
-    expect(layout.ORATOR_SLOT_CLASS).toBe(below)
-    expect(layout.ORATOR_MENU_SLOT_CLASS).toBe(from)
+    // A short screen (a landscape phone) moves Orator's Studio into More too.
+    expect(layout.ORATOR_SLOT_CLASS).toBe(`${below} short:!hidden`)
+    expect(layout.ORATOR_MENU_SLOT_CLASS).toBe(`${from} short:!block`)
   })
 })
 

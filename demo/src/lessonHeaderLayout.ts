@@ -103,13 +103,13 @@ export const SUBJECT_LABEL_CLASS =
 
 export const SUBJECT_PILL_CLASS =
   'flex max-w-full min-w-0 items-center gap-1.5 px-3 py-1.5 rounded-full bg-sage-100 text-sage-800 text-sm font-medium border border-sage-300 hover:bg-sage-200 transition-colors '
-  + '[@container(max-width:11.99rem)]:px-2 [@container(max-width:11.99rem)]:py-0.5 short:py-0.5 short:leading-none'
+  + '[@container(max-width:11.99rem)]:px-2 [@container(max-width:11.99rem)]:py-0.5 [@container(max-width:11.99rem)]:leading-none short:py-0.5 short:leading-none'
 
 /** The subject's icon gives its room to the subject's name in NARROW. */
 export const SUBJECT_ICON_CLASS = 'shrink-0 [@container(max-width:11.99rem)]:hidden'
 
 export const STATUS_CLASS =
-  'ml-auto flex shrink-0 items-center gap-2 [@container(max-width:11.99rem)]:order-3 [@container(max-width:11.99rem)]:ml-0'
+  'ml-auto flex shrink-0 items-center gap-2 [@container(max-width:11.99rem)]:order-2 [@container(max-width:11.99rem)]:ml-0'
 
 /** Essay Studio, Orator's Studio and More, on the right. */
 export const ACTIONS_CLASS =
@@ -122,10 +122,10 @@ export const ESSAY_SLOT_CLASS =
 export const ORATOR_SLOT_CLASS = '[@container(max-width:11.99rem)]:hidden'
 export const ORATOR_MENU_SLOT_CLASS = '[@container(min-width:12rem)]:hidden'
 
-export const MORE_SLOT_CLASS = '[@container(max-width:11.99rem)]:order-2'
+export const MORE_SLOT_CLASS = '[@container(max-width:11.99rem)]:order-3'
 
 /** An icon-only bar button's padding in NARROW: the 44px floor, not rem. */
-export const NARROW_BUTTON_PADDING_CLASS = '[@container(max-width:11.99rem)]:px-1.5'
+export const NARROW_BUTTON_PADDING_CLASS = '[@container(max-width:11.99rem)]:px-1.5 [@container(max-width:11.99rem)]:py-1 [@container(max-width:11.99rem)]:leading-none'
 
 /** Essay Studio's labels: none in NARROW, a short word when STACKED, the
  * full name from WIDE. */

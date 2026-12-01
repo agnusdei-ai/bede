@@ -1,7 +1,9 @@
 # Release close-out, 2026-12-01
 
-Candidate: `main` at `476627548cbaabce5777688d40f15126db33830f`
-(merge of #980, "Lesson header and More menu", 2026-12-01 06:25 UTC).
+Candidate: `main` at `c8d62fab12d530dad6d5c25995e5a4839ecd6315`
+(merge of #985, the react-router and build-tool advisory fixes). The owner
+moved the candidate from `476627548` to this commit so the release includes
+the dependency fixes. The evidence for `476627548` is kept below, labelled.
 
 ## The owner's release criterion
 
@@ -16,17 +18,38 @@ learning, availability or pricing claims.
 
 ## Verdict
 
-**NOT READY** because the core learning journeys have no evidence on this
-candidate: the cross-platform browser journeys were NOT RUN on
-`476627548`, and their last run (`c41fae040`, 113 commits earlier) failed one
-check on macOS mobile. #980, merged since, reworked the child's lesson header
-on phones, which is exactly the path those journeys cover. No defect is
-known; the gap is evidence. One dispatch of "Cross-platform browser journeys"
-on `476627548`, all five jobs green, clears it.
+**READY** on `c8d62fab12d530dad6d5c25995e5a4839ecd6315`. Every part of the
+owner's criterion has a passing check on this exact commit, observed through
+the GitHub API (not reported by a builder):
 
-Nothing else found is a must-resolve item. The red
-`frontend-dependency-audit` gate and the FAQ cancellation wording are listed
-below for the owner to decide; neither is a confirmed runtime risk.
+| Check on `c8d62fab` | Run / job | Result |
+| --- | --- | --- |
+| Cross-platform browser journeys | run 46667930615, attempt 2: macOS desktop 142721471186, Windows desktop 142721544064, macOS mobile 142721469502, Ubuntu boundary (phone at 200% text) 142721473796, Ubuntu desktop 142721472291 | PASS |
+| Production regression: wizard-end-to-end, full-stack-boot, compose-config-validation | jobs 142714948473, 142715121192, 142714764635 | PASS |
+| homeschool-tutor-tests, demo-tests, license-server-tests | jobs 142714930946, 142714930916, 142714931065 | PASS |
+| frontend-dependency-audit (now clean) | job 142714931004 | PASS |
+| FAQ copy/PDF and export parity (Firefox, WebKit) | jobs 142714764410, 142714765391, 142714764993 | PASS |
+| CodeQL, nomenclature, ruff, headers, provenance audit, SBOM | jobs 142714762483, 142714763130, 142714763078, 142714764161, 142714764025, 142714763227 | PASS |
+| Workers Builds: bede (site and demo pages) | check run 142717164741 | PASS |
+
+One rerun is recorded rather than hidden: on attempt 1 the macOS mobile job
+failed with `essay_parent1_iPhone_15_g7/essay_parent_open_setup_and_save:
+TimeoutError: page.goto: Timeout 30000ms exceeded` (job 142714912813), a
+page load that did not finish in 30 s, not a wrong result. The same
+platform passed on `476627548`, the same timeout class has appeared on that
+runner before on different pages, and the single rerun passed. It is listed
+under limitations as an intermittent macOS mobile page-load timeout to watch.
+
+Not run on `c8d62fab`: `api-tests` (the change filter did not fire; no
+backend file changed since `8ac6e37c7`, where it passed), and the live sites
+(not reachable from this sandbox). No must-resolve item is open. The FAQ
+cancellation wording (#983) and the homepage (#984) await the owner's review
+and are not part of this release.
+
+## Earlier candidate `476627548` (superseded)
+
+The owner first named `476627548`; its browser journeys passed on run
+46662206239, all five jobs. The evidence below is for that commit.
 
 ## What passed on the candidate SHA
 
@@ -42,16 +65,12 @@ below for the owner to decide; neither is a confirmed runtime risk.
 | CodeQL (JavaScript/TypeScript, Python) | run 46590280170 | PASS |
 | Python lint, nomenclature, main provenance audit, dependency evidence (SBOM) | runs 46590280222, 46590280212, 46590280213, 46590280132 | PASS |
 | Live site security headers (push and scheduled) | runs 46590280092, 46592035095 | PASS |
+| Cross-platform browser journeys, dispatched on `476627548` | run 46662206239: macOS desktop (Chrome, Edge, WebKit, Firefox) job 142694538703, 7 min; Windows desktop (Chrome, Edge, Firefox) job 142694539074, 9 min; macOS mobile (WebKit, Chromium) job 142694539101, 5 min; Ubuntu boundary, including a phone at 200% text (Chrome, Firefox, WebKit) job 142694539219, 16 min; Ubuntu desktop (Chrome, Firefox) job 142694539220, 6 min | PASS |
 | Workers Builds: bede (site and demo pages) | check run 142448384124, Version ID 2259905f-203c-4264-939d-78e897e7e505 | PASS |
 | frontend-dependency-audit | job 142446245969 | **FAIL** (see Dependencies) |
 
 ## What is NOT RUN on the candidate SHA
 
-- **Cross-platform browser journeys** (dispatch only). Last runs:
-  `0ad732401` all five jobs passed (run 46295495288); `c41fae040` four
-  passed and "macOS-15; mobile; webkit,chromium" failed at
-  `essay_enrichment1_iPhone_15/enrichment_open` (30 s locator timeout), with
-  11 dependent checks missing (run 46320340791).
 - **Backend regression tests** (`api-tests`, `dependency-audit`,
   `lockfile-freshness` and the rest). The workflow's change filter did not
   fire: no file under `homeschool-api/` or `render.yaml` changed between
@@ -67,9 +86,9 @@ below for the owner to decide; neither is a confirmed runtime risk.
 
 | Part of the criterion | Covered by | On the candidate |
 | --- | --- | --- |
-| Parent sets up a lesson | wizard-end-to-end + full-stack-boot (install, licence, stack); browser journeys (parent sign-in, Parent Setup save); homeschool-tutor-tests (ParentSetup component suites) | Install path PASS; browser journey NOT RUN; component tests PASS |
-| Child participates without a blocking obstacle | browser journeys (child sign-in, session start, lesson turn, practice, essay, no horizontal scroll, all platforms); homeschool-tutor-tests and demo-tests (components in jsdom) | Browser journeys NOT RUN; component tests PASS. jsdom evaluates no layout, so it does not show a control is reachable on a phone. |
-| Parent reviews useful evidence | browser journeys (Practice Coach review and approve, essay reading accept); `api-tests` (diagnostic summaries, work ledger, evidence routes) | Browser journeys NOT RUN; `api-tests` NOT RUN on this SHA (PASS on `8ac6e37c7`, same backend tree) |
+| Parent sets up a lesson | wizard-end-to-end + full-stack-boot (install, licence, stack); browser journeys (parent sign-in, Parent Setup save); homeschool-tutor-tests (ParentSetup component suites) | Install path PASS; browser journeys PASS (run 46662206239); component tests PASS |
+| Child participates without a blocking obstacle | browser journeys (child sign-in, session start, lesson turn, practice, essay, no horizontal scroll, all platforms); homeschool-tutor-tests and demo-tests (components in jsdom) | Browser journeys PASS on all five platforms, including a phone at 200% text (run 46662206239); component tests PASS |
+| Parent reviews useful evidence | browser journeys (Practice Coach review and approve, essay reading accept); `api-tests` (diagnostic summaries, work ledger, evidence routes) | Browser journeys PASS (run 46662206239); `api-tests` NOT RUN on this SHA (PASS on `8ac6e37c7`, same backend tree) |
 
 ## Dependencies
 
@@ -123,6 +142,8 @@ an option. The react-router bump is a lockfile-only change.
     Privacy Notice was updated 2026-11-30.
 
 ## Documented limitations (accepted by the owner)
+
+- Intermittent 30-second page-load timeout on the macOS mobile browser journey runner (seen on different pages across runs; passed on rerun for `c8d62fab`). Watch it; not a known product defect.
 
 - The subject name truncates on a phone at 200% text.
 - Orator's Studio moves into More on short screens.

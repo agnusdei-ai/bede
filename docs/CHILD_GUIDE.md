@@ -100,7 +100,7 @@ You can answer me in whichever way feels easiest:
   just because you went quiet for a moment. Tap the microphone anytime to
   go back to press-and-hold instead.
 - Do I talk too fast, or too slowly? You choose! Tap **More**, then pick
-  🐢 **Slow**, 🚶 **Normal** or 🐇 **Faster** under **How fast Bede talks**.
+  🐢 **Slow**, 🚶 **Normal** or 🐇 **Faster** under **Bede's speed**.
   I'll sound just like me, only slower or quicker, and I'll remember your
   choice on this tablet.
 - **Tap the pencil** ✏️ to draw or write your answer by hand. I can look at your

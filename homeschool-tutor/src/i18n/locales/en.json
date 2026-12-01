@@ -2099,8 +2099,14 @@
     "setupLimit": "Up to six passages.",
     "checkedOpening": "This passage is long, so Bede checked its opening part."
   },
+  "moreMenu": {
+    "thisLesson": "This lesson",
+    "lookAndSound": "Look and sound",
+    "grownUps": "Grown-ups",
+    "close": "Close"
+  },
   "voiceSpeed": {
-    "label": "How fast Bede talks",
+    "label": "Bede's speed",
     "slow": "Slow",
     "normal": "Normal",
     "faster": "Faster",

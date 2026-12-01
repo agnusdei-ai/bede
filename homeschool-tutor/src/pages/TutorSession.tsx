@@ -13,7 +13,7 @@ import DebugOverlay from '../components/DebugOverlay'
 import LessonFocusClock from '../components/LessonFocusClock'
 import EssayStudioEntry from '../components/EssayStudioEntry'
 import OratorsStudioEntry from '../components/OratorsStudioEntry'
-import MoreMenu, { MORE_ITEM_CLASS } from '../components/MoreMenu'
+import MoreMenu, { MORE_ITEM_CLASS, MoreGroup } from '../components/MoreMenu'
 import VoiceSpeedControl from '../components/VoiceSpeedControl'
 import { voiceSpeaks } from '../hooks/useTextToSpeech'
 import {
@@ -529,69 +529,97 @@ export default function TutorSession() {
               <MoreMenu label={t('tutorSession.more')}>
                 {(close) => (
                   <>
-                    {/* Whose lesson this is: the bar drops the name on a phone. */}
-                    <p className="px-3 pb-1 text-sm font-semibold text-navy-800 truncate">{sessionConfig.student_name}</p>
-  
-                    {/* Orator's Studio, as a row, only where the bar has no room
-                        for its button (ORATOR_MENU_SLOT_CLASS). Its panel opens
-                        in place under the row. */}
-                    {token && (
-                      <div className={ORATOR_MENU_SLOT_CLASS}>
-                        <OratorsStudioEntry
-                          variant="menu"
-                          token={token} studentName={sessionConfig.student_name}
-                          disabled={isPaused || showConcludedMessage || isStreaming}
-                          onOpen={() => { close(); setOratorsStudioOpen(true) }}
-                        />
-                      </div>
-                    )}
-  
-                    {/* Appearance lock: when the parent has locked this student's
-                        chat appearance, the picker simply isn't rendered in a
-                        child session — the device keeps whatever look it already
-                        has. A parent-role session still gets it, so the parent
-                        can set the look on the child's own device and then leave
-                        it locked. */}
-                    {(role === 'parent' || !sessionConfig.appearance_locked) && (
-                      <ThemePicker
-                        theme={theme} onSelect={setThemeId} bubble={bubble} onSelectBubble={setBubbleId}
-                        label={t('themePicker.backgroundTheme')}
-                      />
+                    {/* Whose lesson this is: a plain heading line, not a row. */}
+                    <p className="px-3 pb-1 pt-1 text-sm font-semibold text-navy-800 truncate">{sessionConfig.student_name}</p>
+
+                    {/* This lesson: the things that act on the lesson itself. */}
+                    {(token || role === 'child' || role === 'parent' || feedbackEnabled) && (
+                      <MoreGroup title={t('moreMenu.thisLesson')}>
+                        {/* Orator's Studio, as a row, only where the bar has no room
+                            for its button (ORATOR_MENU_SLOT_CLASS). Its panel opens
+                            in place under the row. */}
+                        {token && (
+                          <div className={ORATOR_MENU_SLOT_CLASS}>
+                            <OratorsStudioEntry
+                              variant="menu"
+                              token={token} studentName={sessionConfig.student_name}
+                              disabled={isPaused || showConcludedMessage || isStreaming}
+                              onOpen={() => { close(); setOratorsStudioOpen(true) }}
+                            />
+                          </div>
+                        )}
+
+                        {role === 'child' && (
+                          <button type="button" data-more-item="" className={MORE_ITEM_CLASS}
+                            onClick={() => { close(); setIntroReopened(true) }}>
+                            <HelpCircle size={16} aria-hidden="true" /> {t('tutorSession.meetBedeAgainTooltip')}
+                          </button>
+                        )}
+
+                        {role === 'parent' && (
+                          <button type="button" data-more-item="" className={MORE_ITEM_CLASS} disabled={isStreaming}
+                            onClick={() => { close(); handleEndSession() }}>
+                            <FileText size={16} aria-hidden="true" /> {t('tutorSession.endSessionTooltip')}
+                          </button>
+                        )}
+
+                        {/* A child's feedback is offered beside the lesson; a grown-up's
+                            is in Grown-ups below. */}
+                        {role === 'child' && feedbackEnabled && (
+                          <button type="button" data-more-item="" className={MORE_ITEM_CLASS}
+                            onClick={() => { close(); setShowFeedback(true) }}>
+                            <MessageSquare size={16} aria-hidden="true" /> {t('tutorSession.feedback')}
+                          </button>
+                        )}
+                      </MoreGroup>
                     )}
 
-                    {/* How fast Bede talks: the child's own per-device choice
-                        (useVoiceSpeed). Only while Bede's voice can speak and
-                        is not muted, so it never offers a speed for silence. */}
-                    {voiceCanSpeak && sessionConfig.voice_narration_enabled !== false && (
-                      <VoiceSpeedControl />
+                    {/* Look and sound: how the lesson looks and sounds to this
+                        child. The theme is hidden when the parent has locked the
+                        look; the speed only while Bede's voice can speak. */}
+                    {((role === 'parent' || !sessionConfig.appearance_locked) || (voiceCanSpeak && sessionConfig.voice_narration_enabled !== false)) && (
+                      <MoreGroup title={t('moreMenu.lookAndSound')}>
+                        {/* Appearance lock: when the parent has locked this student's
+                            chat appearance, the picker simply isn't rendered in a
+                            child session — the device keeps whatever look it already
+                            has. A parent-role session still gets it, so the parent
+                            can set the look on the child's own device and then leave
+                            it locked. */}
+                        {(role === 'parent' || !sessionConfig.appearance_locked) && (
+                          <ThemePicker
+                            theme={theme} onSelect={setThemeId} bubble={bubble} onSelectBubble={setBubbleId}
+                            label={t('themePicker.backgroundTheme')}
+                          />
+                        )}
+
+                        {/* How fast Bede talks: the child's own per-device choice
+                            (useVoiceSpeed). Only while Bede's voice can speak and
+                            is not muted, so it never offers a speed for silence. */}
+                        {voiceCanSpeak && sessionConfig.voice_narration_enabled !== false && (
+                          <VoiceSpeedControl />
+                        )}
+                      </MoreGroup>
                     )}
-  
-                    {role === 'child' && (
+
+                    {/* Grown-ups: for the parent or educator, not the child. */}
+                    {role !== 'child' && feedbackEnabled && (
+                      <MoreGroup title={t('moreMenu.grownUps')}>
+                        <button type="button" data-more-item="" className={MORE_ITEM_CLASS}
+                          onClick={() => { close(); setShowFeedback(true) }}>
+                          <MessageSquare size={16} aria-hidden="true" /> {t('tutorSession.feedback')}
+                        </button>
+                      </MoreGroup>
+                    )}
+
+                    {/* Log out is the last ordinary row, after a divider, for
+                        everyone; the debug panel sits beneath it, muted. */}
+                    <div className="mt-1 border-t border-sage-100 pt-1">
                       <button type="button" data-more-item="" className={MORE_ITEM_CLASS}
-                        onClick={() => { close(); setIntroReopened(true) }}>
-                        <HelpCircle size={16} aria-hidden="true" /> {t('tutorSession.meetBedeAgainTooltip')}
+                        onClick={() => { flushLessonSaving([currentSubject]); logout(); navigate('/') }}>
+                        <LogOut size={16} aria-hidden="true" /> {t('tutorSession.logoutTooltip')}
                       </button>
-                    )}
-  
-                    {feedbackEnabled && (
-                      <button type="button" data-more-item="" className={MORE_ITEM_CLASS}
-                        onClick={() => { close(); setShowFeedback(true) }}>
-                        <MessageSquare size={16} aria-hidden="true" /> {t('tutorSession.feedback')}
-                      </button>
-                    )}
-  
-                    {role === 'parent' && (
-                      <button type="button" data-more-item="" className={MORE_ITEM_CLASS} disabled={isStreaming}
-                        onClick={() => { close(); handleEndSession() }}>
-                        <FileText size={16} aria-hidden="true" /> {t('tutorSession.endSessionTooltip')}
-                      </button>
-                    )}
-  
-                    <button type="button" data-more-item="" className={MORE_ITEM_CLASS}
-                      onClick={() => { flushLessonSaving([currentSubject]); logout(); navigate('/') }}>
-                      <LogOut size={16} aria-hidden="true" /> {t('tutorSession.logoutTooltip')}
-                    </button>
-  
+                    </div>
+
                     {/* Voice-flow debug panel — a developer/tester tool, not
                         something an ordinary parent or child ever needs, so it
                         sits last, behind a divider, in muted text, apart from

@@ -89,7 +89,7 @@ describe("the demo's voice speed mirrors the household app", () => {
     expect(chat).toContain('{voiceCanSpeak && ttsEnabled && <VoiceSpeedControl />}')
     expect(chat).toMatch(/fetchVoiceAvailable\(token\)\.then\(\(ok\) => \{ if \(live\) setVoiceCanSpeak\(ok\) \}\)/)
     // Inside the More menu, beside the theme, as in the app.
-    const menu = chat.slice(chat.indexOf('<MoreMenu>'), chat.indexOf('</MoreMenu>'))
+    const menu = chat.slice(chat.indexOf('<MoreMenu label='), chat.indexOf('</MoreMenu>'))
     expect(menu).toContain('<VoiceSpeedControl />')
   })
 })

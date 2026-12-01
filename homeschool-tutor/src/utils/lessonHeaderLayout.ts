@@ -49,8 +49,6 @@
 export const NARROW_REM = 12
 /** From this content width (rem), the learner's name shows in the bar. */
 export const NAME_REM = 16
-/** From this content width (rem), the More button shows its word. */
-export const MORE_WORD_REM = 20
 /** From this content width (rem), the bar is one row. 36, not higher: an
  * iPhone 15 on its side (734 x 343) has a 41-rem bar at 100% text, and the
  * two-row layout there left the conversation 32 px tall (the mobile browser
@@ -71,7 +69,7 @@ export const HEADER_CLASS =
 
 export const HEADER_ROW_CLASS =
   'flex flex-wrap items-center gap-2 py-2 [@container(min-width:36rem)]:flex-nowrap [@container(min-width:36rem)]:py-1 '
-  + '[@container(max-width:11.99rem)]:gap-1 [@container(max-width:11.99rem)]:py-0.5'
+  + '[@container(max-width:11.99rem)]:gap-1 [@container(max-width:11.99rem)]:py-0.5 short:py-1'
 
 /** Bede's picture and the learner's name. A zero flex-basis, so a long name
  * never wraps the buttons beside it onto a row of their own; it truncates.
@@ -105,7 +103,7 @@ export const SUBJECT_LABEL_CLASS =
 
 export const SUBJECT_PILL_CLASS =
   'flex max-w-full min-w-0 items-center gap-1.5 px-3 py-1.5 rounded-full bg-sage-100 text-sage-800 text-sm font-medium border border-sage-300 hover:bg-sage-200 transition-colors '
-  + '[@container(max-width:11.99rem)]:px-2 [@container(max-width:11.99rem)]:py-0.5'
+  + '[@container(max-width:11.99rem)]:px-2 [@container(max-width:11.99rem)]:py-0.5 short:py-0.5 short:leading-none'
 
 /** The subject's icon gives its room to the subject's name in NARROW. */
 export const SUBJECT_ICON_CLASS = 'shrink-0 [@container(max-width:11.99rem)]:hidden'
@@ -137,9 +135,10 @@ export const ESSAY_FULL_LABEL_CLASS = 'hidden [@container(min-width:36rem)]:inli
 
 export const ORATOR_LABEL_CLASS = 'hidden [@container(min-width:58rem)]:inline'
 
-/** More's word: screen-reader text below MORE_WORD (the button keeps its
- * name, and its title for the tap-to-name tooltip), visible from it. */
-export const MORE_WORD_CLASS = 'sr-only [@container(min-width:20rem)]:not-sr-only'
+/** More's word, shown at every width (owner direction 2026-12-01: the
+ * button must always say what it is, phone included). It is a span inside the
+ * button, so it is the button's accessible name too. */
+export const MORE_WORD_CLASS = 'whitespace-nowrap'
 
 /** A popover opened from the bar (Essay Studio, Orator's Studio, More):
  * fixed just below its button, right-aligned and clamped to the screen at

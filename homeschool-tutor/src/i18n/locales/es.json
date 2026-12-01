@@ -2099,8 +2099,14 @@
     "setupLimit": "Hasta seis pasajes.",
     "checkedOpening": "Este pasaje es largo, así que Bede revisó la primera parte."
   },
+  "moreMenu": {
+    "thisLesson": "Esta lección",
+    "lookAndSound": "Apariencia y sonido",
+    "grownUps": "Para adultos",
+    "close": "Cerrar"
+  },
   "voiceSpeed": {
-    "label": "Qué tan rápido habla Bede",
+    "label": "Velocidad de Bede",
     "slow": "Lento",
     "normal": "Normal",
     "faster": "Rápido",

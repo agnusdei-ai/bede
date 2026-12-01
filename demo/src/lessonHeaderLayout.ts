@@ -69,7 +69,7 @@ export const HEADER_CLASS =
 
 export const HEADER_ROW_CLASS =
   'flex flex-wrap items-center gap-2 py-2 [@container(min-width:36rem)]:flex-nowrap [@container(min-width:36rem)]:py-1 '
-  + '[@container(max-width:11.99rem)]:gap-1 [@container(max-width:11.99rem)]:py-0.5 short:py-1'
+  + '[@container(max-width:11.99rem)]:gap-1 [@container(max-width:11.99rem)]:py-0.5 short:flex-nowrap short:gap-1.5 short:py-1'
 
 /** Bede's picture and the learner's name. A zero flex-basis, so a long name
  * never wraps the buttons beside it onto a row of their own; it truncates.
@@ -77,7 +77,7 @@ export const HEADER_ROW_CLASS =
  * single row the name gives way before the subject name does. */
 export const BRAND_CLASS =
   'hidden min-w-0 flex-[1_1_0%] items-center gap-2 [@container(min-width:12rem)]:flex '
-  + '[@container(min-width:36rem)]:flex-[0_8_auto]'
+  + '[@container(min-width:36rem)]:flex-[0_8_auto] short:!hidden'
 
 export const NAME_CLASS =
   'hidden min-w-0 max-w-[8rem] truncate text-sm font-semibold text-navy-700 [@container(min-width:16rem)]:block'
@@ -88,18 +88,18 @@ export const LESSON_CLASS =
   'order-last flex min-w-0 basis-full flex-wrap items-center gap-2 '
   + '[@container(min-width:36rem)]:order-none [@container(min-width:36rem)]:basis-auto '
   + '[@container(min-width:36rem)]:flex-1 [@container(min-width:36rem)]:flex-nowrap '
-  + '[@container(max-width:11.99rem)]:contents'
+  + '[@container(max-width:11.99rem)]:contents short:order-none short:basis-auto short:flex-1 short:flex-nowrap'
 
 /** The subject button grows to fill its row and never squeezes below 9rem
  * there; the clocks wrap under it instead. From WIDE it may shrink. NARROW:
  * first, beside More, and wide enough that the clocks always wrap. */
 export const SUBJECT_BUTTON_CLASS =
   'flex min-w-0 flex-[1_1_9rem] flex-col items-start [@container(min-width:36rem)]:flex-[0_1_auto] '
-  + '[@container(max-width:11.99rem)]:order-1 [@container(max-width:11.99rem)]:flex-[1_1_60%]'
+  + '[@container(max-width:11.99rem)]:order-1 [@container(max-width:11.99rem)]:flex-[1_1_60%] short:flex-[1_1_4rem]'
 
 /** The small "Learning Subject" label: kept for screen readers in NARROW. */
 export const SUBJECT_LABEL_CLASS =
-  'text-[10px] font-semibold text-sage-600 uppercase tracking-wide leading-none mb-1 [@container(max-width:11.99rem)]:sr-only'
+  'text-[10px] font-semibold text-sage-600 uppercase tracking-wide leading-none mb-1 [@container(max-width:11.99rem)]:sr-only short:sr-only'
 
 export const SUBJECT_PILL_CLASS =
   'flex max-w-full min-w-0 items-center gap-1.5 px-3 py-1.5 rounded-full bg-sage-100 text-sage-800 text-sm font-medium border border-sage-300 hover:bg-sage-200 transition-colors '
@@ -130,7 +130,7 @@ export const NARROW_BUTTON_PADDING_CLASS = '[@container(max-width:11.99rem)]:px-
 /** Essay Studio's labels: none in NARROW, a short word when STACKED, the
  * full name from WIDE. */
 export const ESSAY_SHORT_LABEL_CLASS =
-  'hidden [@container(min-width:12rem)]:inline [@container(min-width:36rem)]:hidden'
+  'hidden [@container(min-width:12rem)]:inline [@container(min-width:36rem)]:hidden short:!sr-only'
 export const ESSAY_FULL_LABEL_CLASS = 'hidden [@container(min-width:36rem)]:inline'
 
 export const ORATOR_LABEL_CLASS = 'hidden [@container(min-width:58rem)]:inline'

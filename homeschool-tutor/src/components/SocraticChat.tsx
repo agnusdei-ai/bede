@@ -1245,7 +1245,11 @@ export default function SocraticChat({
       )}
 
       {/* Input bar */}
-      <div className="px-4 py-3 bg-parchment-50 border-t border-sage-200">
+      {/* On a short screen (landscape phone) the box is kept to a short
+          strip: at 200% text its two-line field was 175 px of a 320 px
+          screen, which left the conversation 64 px (short:, see
+          lessonHeaderLayout.ts). */}
+      <div className="px-4 py-3 short:py-2 bg-parchment-50 border-t border-sage-200">
         <div className="flex gap-2 items-end">
           {/* Pen/drawing button */}
           <button
@@ -1384,7 +1388,7 @@ export default function SocraticChat({
                 : t('chat.placeholderShareThoughts')
             }
             rows={2}
-            className="flex-1 resize-none rounded-lg border border-sage-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sage-400 bg-white placeholder-gray-400 disabled:bg-gray-50"
+            className="flex-1 resize-none rounded-lg border border-sage-300 px-3 py-2 short:h-[2.5rem] short:py-1 short:leading-tight text-sm focus:outline-none focus:ring-2 focus:ring-sage-400 bg-white placeholder-gray-400 disabled:bg-gray-50"
           />
 
           <button

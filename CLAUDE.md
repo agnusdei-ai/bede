@@ -432,6 +432,48 @@ both. `tests/test_dockerignore.py`.
 
 **The API runs without schema rights; only the migrator changes the schema (`homeschool-api/core/db_migrate.py`, `tests/test_db_runtime_role.py`).** On local Postgres the API used to connect as `sage`, the Postgres image's bootstrap superuser, and run `create_all` itself (a HIGH release finding). Now docker-compose.yml's one-shot `migrate` service (`python -m core.db_migrate`, the api image) runs to completion before `api` (`service_completed_successfully`), holds the only owner credential (`MIGRATOR_DATABASE_URL`, falling back to `DATABASE_URL`), creates missing tables (and the canonical-assessment triggers), and, when `BEDE_APP_DB_PASSWORD` is set, creates or updates `BEDE_APP_DB_USER` (default `bede_app`): `LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS`, owns nothing, table `SELECT/INSERT/UPDATE/DELETE` and sequence `USAGE/SELECT` only, default privileges for later tables, schema `CREATE` and database `TEMPORARY` revoked from `PUBLIC`. It refuses (exit 2) a role that is the owner, inherits the owner, or owns a relation, and resets extra role attributes. The api service gets `DATABASE_URL` as `bede_app`, never the owner's password, and `DB_SCHEMA_MANAGED_BY_MIGRATOR=true` (pinned in compose, default `false` in `core/config.py`, so development and tests keep the single-user `create_tables()`). **Backups run as `bede_backup`, which can only read** (2026-11-30): when `BEDE_BACKUP_DB_PASSWORD` is set the migrator also creates or updates `BEDE_BACKUP_DB_USER` (default `bede_backup`) with the same attributes, owning nothing, a member of no role, `SELECT` on every table and sequence (no sequence `USAGE`) and default privileges reset to `SELECT`, revokes `EXECUTE` on the large-object creating functions (`LARGE_OBJECT_WRITERS`) from `PUBLIC` (Bede stores no large objects), and after granting checks the role's effective rights against exactly the list in `_BACKUP_WRITE_RIGHTS` and refuses (exit 2) if any allows a write (a table, view or column write grant including `PUBLIC`'s, sequence `USAGE`/`UPDATE`, schema `CREATE`, database `CREATE`/`TEMPORARY`, a large-object creating function, a large object it owns or may update, or `lo_compat_privileges` on; `NOTIFY` and advisory locks store nothing and are not checked), as well as a backup role that is the owner, shares the runtime role's name, belongs to any role, or owns a relation. `pg_dump` runs in compose's one-shot `backup` service (`postgres:16-alpine`, profile `backup` so `up` never starts it, entrypoint `pg_dump`, `PG*` env for that role only); `make db-backup` and `scripts/campus_backup.py backup` both dump through `scripts/db_dump.sh`, which runs the conversion and the migrator first and then `docker compose run --rm -T backup`, and **falls back to the old owner dump in the `db` container, with one note, when there is no `BEDE_BACKUP_DB_PASSWORD` (an `.env` the conversion leaves alone) or the migrator cannot finish**, so a backup that worked before keeps working (a failed read-only dump is not retried; `make db-backup` deletes the file). Restores stay `sage` followed by the migrator, and both `make db-restore` and `campus_backup.py restore` (which also runs the conversion and the migrator first) replay through `scripts/db_restore.sh`, which leaves out only grant, revoke and default-privilege lines naming a role this database lacks (table data passes untouched), so a dump carrying `GRANT ... TO bede_backup` no longer aborts `campus_backup.py`'s `ON_ERROR_STOP` single-transaction restore on an install without that user. **There is deliberately no separate `bede_db_owner`/`bede_migrator`**: the migrator holds `sage`'s credentials on every start regardless (it creates and resets both roles and converts an older install), so another owner would add a role and a password without removing the superuser credential from any process; `sage` stays confined to the one-shot migrator. `setup.sh` and the wizard generate `BEDE_APP_DB_PASSWORD`, `BEDE_BACKUP_DB_PASSWORD` and `MIGRATOR_DATABASE_URL` and keep all of them on a re-run; a family types none of them. **An older install converts itself before its next start**: `make start`, `make restart`, `make update`, `make db-backup`, `make db-restore` and the operator bundle's `start.sh` (which ships the script) run `scripts/db_runtime_role_env.sh` before `docker compose up` reads `.env`, converting both older shapes (the API as `sage`; #952's shape without a backup password), keeping every existing password and leaving any other `.env` byte for byte; there is no `make db-runtime-role` and no second run. The one exception is a copy whose Makefile predates #952: that old `make update` runs no new host code before Compose reads `.env`, and Compose passes `DATABASE_URL` to the api by design (a managed database needs it), so that single start comes up as before and the next one switches it. The operator bundle ships `migrate` as the api image. The Postgres half runs in `.github/workflows/db-runtime-role-postgres.yml` (`BEDE_ROLE_PG_ADMIN_URL`, `BEDE_REQUIRE_PG=1`) and `production-regression.yml` checks the running stack. Not built: the opt-in curriculum tables (`services/curriculum/persistence.py`, which no startup path has ever created) are created by the migrator only when `CURRICULUM_ENGINE_ENABLED` reaches it, which compose does not pass.
 
+## Keep everything on this computer (`BEDE_OFFLINE_INSTALLATION`)
+
+Setup asks "Keep everything on this computer?" (`scripts/setup_wizard/wizard.py`,
+default yes when a native installer's `local-ai.json` marker is present, else
+no, and a re-run keeps the answer via `existing_choices()`; `setup.sh` mirrors
+it, default yes for a self-hosted model on this computer or in the home). Yes writes
+`BEDE_OFFLINE_INSTALLATION=true` and `UVICORN_LOOP=asyncio`; compose passes
+both. `core/offline_boundary.py`'s audit hook, installed from `main.py` before
+any network client, then allows only loopback, unix sockets, the hosts
+`LOCAL_LLM_BASE_URL`, `DATABASE_URL` and `LOCAL_TTS_URL` name, and
+`api.resend.com` when email is configured (`email_alerts_configured`). A
+connection is allowed only to an address one of those names resolved to,
+recorded by wrapping `socket.getaddrinfo`, so no private range is opened and a
+resolver that bypasses the wrapper fails closed. The first version allowed
+loopback only, which in compose refused `host.docker.internal` at boot and
+would have blocked `db` and `voice`. **It cannot see uvloop**: uvloop resolves
+and connects in libuv with no audit event, and uvicorn's default loop is
+uvloop, so the boundary refuses to install under a running uvloop loop and
+`config.py` requires `UVICORN_LOOP=asyncio` for the `api` role.
+`offline_problems()` (shared by `core/config.py`'s
+`reject_settings_that_leave_this_computer` and the wizard, whose container
+copies the dependency-free module) names every contradicting setting: cloud
+keys, cloud transcription or voice, `MCP_EXTERNAL_ENABLED`,
+`LICENSE_SERVER_URL`, a database or voice host not on this computer
+(`is_local_service_host`: loopback, `localhost`, `host.docker.internal` or a
+single-label compose name), a model host that is neither that nor in the
+home (`is_model_host`), or the loop. **The model may be another computer in
+the home** (owner ruling): a `HOME_NETWORKS` address (10/8, 172.16/12,
+192.168/16, 169.254/16, fc00::/7, fe80::/10) or a name. A model name's
+lookup results are recorded only when private (`_model_names`,
+`home_only`), boot refuses one that resolves publicly
+(`model_host_resolution_problem`, also run by the wizard with the real
+resolver; `setup.sh` checks with `getent` when present), and a model name
+passed straight to `connect()` is refused, since C resolves it with no
+record. No other private address is opened. `PRACTICE_CLOUD_READING_ENABLED` is
+forced off instead. Under the flag faster-whisper loads with
+`local_files_only` so it never asks huggingface.co. The tablet's Wikimedia
+image fetch is untouched (owner ruling). `tests/test_private_install_boundary.py`
+runs the real hook in fresh processes with real sockets and the real `main.py`
+import; `production-regression.yml`'s full-stack job boots the stack with the
+flag on.
+
 ## Grades: the server accepts K-12 (standing rule)
 
 Owner ruling 2026-11-19: Bede is K-12, so every server path that takes a grade
@@ -612,7 +654,8 @@ checks them and that every round speaks only in Bede's voice
 ```
 main.py              FastAPI app + lifespan (every background job is started through `_start_background`, which logs an error naming the job if it ever stops, with `exc_summary` (type and location) and never the message, see docs/RELIABILITY.md; constitution verify, DB init, encryption init, voice-model warm-up, periodic data-retention purge — see docs/DATA_RETENTION.md — and a periodic local-AI-adapter health check, see "AI backend failure alerting" below, and a DAILY license re-evaluation so an expiry actually takes effect on an instance nobody restarts — see "Licence expiry has to happen" below)
 core/
-  config.py          Pydantic Settings — all env vars + production validation
+  config.py          Pydantic Settings — all env vars + production validation (incl. reject_settings_that_leave_this_computer for BEDE_OFFLINE_INSTALLATION, and UVICORN_LOOP)
+  offline_boundary.py  "Keep everything on this computer": audit hook allowing loopback, Bede's own named parts and Resend when email is configured; refuses uvloop; offline_problems() shared with the setup wizard (see "Keep everything on this computer" above)
   constitution.py    Verifies constitution/bede.constitution.json's SHA-256 digest + structure at import time; exposes recursively read-only data (see "Bede's Constitution" above)
   database.py        Async SQLAlchemy engine, ORM models (EncryptionConfig, VoiceProfile, StudentConfig, AuditLog, LearnerProfile, LearnerBehaviorCheck, LessonBookmark, MasteryProfile, ParentSecurityKey, ParentTotpConfig, ParentCredentialOverride, ParentRecoveryCode, ParentRecoveryPin, ParentLoginLockout, and more — non-exhaustive list)
   encryption.py      AES-256-GCM; MASTER_SECRET → KEK → DATA_KEY hierarchy; all BYTEA columns encrypted

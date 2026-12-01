@@ -432,6 +432,92 @@ echo "     It approves no content on its own. Off is recommended."
 if [[ "$CURRICULUM_DEFAULT" == "y" ]]; then CURRICULUM_HINT="[Y/n]"; else CURRICULUM_HINT="[y/N]"; fi
 ask_yes_no CURRICULUM "$CURRICULUM_DEFAULT" "     Turn on Curriculum Intelligence? ${CURRICULUM_HINT} "
 
+# ── Keep everything on this computer ──────────────────────────────────────────
+# BEDE_OFFLINE_INSTALLATION (homeschool-api/core/offline_boundary.py). The
+# same rules as the browser wizard and the API: yes needs the database on this
+# computer, the AI model on this computer or another computer in the home, and
+# nothing kept from the old .env that reaches outside. A host is "on this
+# computer" when it is localhost, a loopback address, host.docker.internal, or
+# a compose service name with no dots. The model may also be a private
+# home-network address, or a name that resolves only to such addresses.
+is_local_host() {
+  case "$1" in
+    localhost|host.docker.internal|::1|127.*) return 0 ;;
+  esac
+  [[ "$1" =~ ^[a-z0-9]([a-z0-9_-]{0,61}[a-z0-9])?$ ]] && ! [[ "$1" =~ ^[0-9]+$ ]]
+}
+# 10/8, 172.16/12, 192.168/16, 169.254/16, fc00::/7, fe80::/10.
+is_home_address() {
+  [[ "$1" =~ ^(10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2[0-9]|3[01])\.)[0-9.]+$ ]] && return 0
+  [[ "$1" == *:* ]] && [[ "${1,,}" =~ ^(f[cd][0-9a-f]{0,2}|fe[89ab][0-9a-f]?): ]]
+}
+is_ip_literal() { [[ "$1" =~ ^[0-9.]+$ || "$1" == *:* ]]; }
+is_home_model_host() {
+  is_local_host "$1" && return 0
+  if is_ip_literal "$1"; then is_home_address "$1"; return; fi
+  [[ "$1" =~ ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$ ]]
+}
+# Prints the first address a model host name resolves to outside the home
+# network, if this system can resolve it here (getent). Nothing printed, or no
+# getent, leaves it to the API's own check at boot.
+model_host_outside_address() {
+  local addr
+  is_ip_literal "$1" && return 0
+  is_local_host "$1" && return 0
+  command -v getent >/dev/null 2>&1 || return 0
+  for addr in $(getent ahosts "$1" 2>/dev/null | awk '{print $1}' | sort -u); do
+    if ! is_home_address "$addr" && ! [[ "$addr" == 127.* || "$addr" == ::1 ]]; then
+      printf '%s' "$addr"; return 0
+    fi
+  done
+}
+url_host() {
+  printf '%s' "$1" | sed -E 's#^[A-Za-z][A-Za-z0-9+.-]*://##; s#[/?].*$##; s#^.*@##; s#^([^]:]*):[0-9]*$#\1#; s#^\[([^]]*)\].*$#\1#' | tr '[:upper:]' '[:lower:]'
+}
+PRIVATE_DEFAULT="n"
+if [[ -n "$PRIOR_ENV" ]] && grep -q '^BEDE_OFFLINE_INSTALLATION=' "$PRIOR_ENV"; then
+  case "$(prior_value BEDE_OFFLINE_INSTALLATION "$PRIOR_ENV")" in
+    1|true|yes|on|t|y) PRIVATE_DEFAULT="y" ;;
+  esac
+elif [[ "$BEDE_ADAPTER_ORDER" == "local" ]] && is_home_model_host "$(url_host "$LOCAL_LLM_BASE_URL")"; then
+  PRIVATE_DEFAULT="y"
+fi
+echo "     Keep everything on this computer: Bede's server then talks only to its"
+echo "     own parts here (the AI model, the database, Bede's voice). Email alerts,"
+echo "     if set up, still go out, and the tablet still loads lesson pictures"
+echo "     from Wikimedia. Needs the AI model on this computer or another computer"
+echo "     in your home; nothing leaves your home network."
+if [[ "$PRIVATE_DEFAULT" == "y" ]]; then PRIVATE_HINT="[Y/n]"; else PRIVATE_HINT="[y/N]"; fi
+ask_yes_no PRIVATE "$PRIVATE_DEFAULT" "     Keep everything on this computer? ${PRIVATE_HINT} "
+if [[ "$PRIVATE" == "y" ]]; then
+  PRIVATE_PROBLEMS=()
+  if [[ "$BEDE_ADAPTER_ORDER" != "local" ]]; then
+    PRIVATE_PROBLEMS+=("the AI provider is a cloud service; choose the self-hosted model (4)")
+  elif [[ "$LOCAL_LLM_BASE_URL" == *@* ]] || ! is_home_model_host "$(url_host "$LOCAL_LLM_BASE_URL")"; then
+    PRIVATE_PROBLEMS+=("LOCAL_LLM_BASE_URL=${LOCAL_LLM_BASE_URL} is not on this computer or your home network")
+  else
+    OUTSIDE="$(model_host_outside_address "$(url_host "$LOCAL_LLM_BASE_URL")")"
+    if [[ -n "$OUTSIDE" ]]; then
+      PRIVATE_PROBLEMS+=("LOCAL_LLM_BASE_URL=${LOCAL_LLM_BASE_URL} resolves to ${OUTSIDE}, outside your home network")
+    fi
+  fi
+  if ! is_local_host "$(url_host "$DATABASE_URL")"; then
+    PRIVATE_PROBLEMS+=("the database is not on this computer; choose local Postgres")
+  fi
+  if [[ -n "$(prior_raw LICENSE_SERVER_URL "$PRIOR_ENV")" ]]; then
+    PRIVATE_PROBLEMS+=("LICENSE_SERVER_URL is set in your .env; remove it")
+  fi
+  case "$(prior_value MCP_EXTERNAL_ENABLED "$PRIOR_ENV")" in
+    1|true|yes|on|t|y) PRIVATE_PROBLEMS+=("MCP_EXTERNAL_ENABLED is on in your .env; turn it off") ;;
+  esac
+  if [[ ${#PRIVATE_PROBLEMS[@]} -gt 0 ]]; then
+    for problem in "${PRIVATE_PROBLEMS[@]}"; do warn "$problem"; done
+    error "Bede would not start with \"Keep everything on this computer\" and these settings. Nothing was changed. Run setup again and answer n, or fix them first."
+  fi
+  # A cloud key would serve nothing here, and the API refuses one at boot.
+  KEPT_OPENAI_KEY=""
+fi
+
 # ── Auto-generate secrets ─────────────────────────────────────────────────────
 blank
 info "6/6  Encryption secrets"
@@ -523,6 +609,9 @@ fi
 # wizard does: silence means Practice Coach on, Curriculum Intelligence off.
 if [[ "$PRACTICE_COACH" == "n" ]]; then echo "PRACTICE_COACH_ENABLED=false" >> .env; fi
 if [[ "$CURRICULUM" == "y" ]]; then echo "CURRICULUM_ENGINE_ENABLED=true" >> .env; fi
+# Written only on yes. The API refuses this setting on uvloop, so the loop
+# line travels with it (homeschool-api/core/offline_boundary.py).
+if [[ "$PRIVATE" == "y" ]]; then printf 'BEDE_OFFLINE_INSTALLATION=true\nUVICORN_LOOP=asyncio\n' >> .env; fi
 # Accepted student instruction is independent of the optional institutional
 # engine. Preserve an explicit operator override when running setup again.
 GRADE8_CURRICULUM="$(prior_value BEDE_GRADE8_CURRICULUM_ENABLED "$PRIOR_ENV")"
@@ -543,7 +632,7 @@ if [[ -n "$PRIOR_ENV" && -f "$PRIOR_ENV" ]]; then
       ANTHROPIC_API_KEY|OPENAI_API_KEY|MISTRAL_API_KEY|BEDE_ADAPTER_ORDER|LOCAL_LLM_BASE_URL|LOCAL_LLM_MODEL|\
       COMPOSE_PROFILES|POSTGRES_PASSWORD|BEDE_APP_DB_PASSWORD|BEDE_BACKUP_DB_PASSWORD|MIGRATOR_DATABASE_URL|DATABASE_URL|TTS_PROVIDER|PRACTICE_COACH_ENABLED|\
       CURRICULUM_ENGINE_ENABLED|BEDE_GRADE8_CURRICULUM_ENABLED|RETAIN_MASTERY_PROFILES|CORS_ORIGINS|\
-      TRANSCRIPTION_PROVIDER|BEDE_DEPLOYMENT) continue ;;
+      TRANSCRIPTION_PROVIDER|BEDE_DEPLOYMENT|BEDE_OFFLINE_INSTALLATION|UVICORN_LOOP) continue ;;
     esac
     grep -q "^${key}=" .env && continue
     if [[ "$KEPT" -eq 0 ]]; then printf '\n# Kept from your previous .env\n' >> .env; fi

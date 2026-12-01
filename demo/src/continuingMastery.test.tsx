@@ -15,7 +15,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 import './i18n'
 import i18n from './i18n'
 import en from './i18n/locales/en.json'
-import { MoreMenu, inProgressSubjects, recordExchange, subjectOptionLabel, type SubjectExchanges } from './App'
+import MoreMenu from './MoreMenu'
+import { inProgressSubjects, recordExchange, subjectOptionLabel, type SubjectExchanges } from './App'
 import { MASTERY_SUBJECTS, type Subject } from './api'
 
 afterEach(cleanup)
@@ -72,7 +73,7 @@ describe('the subject picker', () => {
 
 describe('the More menu', () => {
   it('is a labelled button that opens on click and closes with Escape', () => {
-    render(<MoreMenu>{() => <button type="button">Feedback</button>}</MoreMenu>)
+    render(<MoreMenu label={en.header.more}>{() => <button type="button">Feedback</button>}</MoreMenu>)
     const more = screen.getByRole('button', { name: en.header.more })
     expect(screen.queryByText('Feedback')).toBeNull()
     fireEvent.mouseEnter(more)
@@ -84,7 +85,7 @@ describe('the More menu', () => {
   })
 
   it('closes when one of its items asks it to', () => {
-    render(<MoreMenu>{(close) => <button type="button" onClick={close}>Ask Bede</button>}</MoreMenu>)
+    render(<MoreMenu label={en.header.more}>{(close) => <button type="button" onClick={close}>Ask Bede</button>}</MoreMenu>)
     fireEvent.click(screen.getByRole('button', { name: en.header.more }))
     fireEvent.click(screen.getByText('Ask Bede'))
     expect(screen.queryByText('Ask Bede')).toBeNull()

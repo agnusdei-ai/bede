@@ -135,6 +135,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <>
+      {/* First in the DOM, so it is first in keyboard order: it floats at the
+          top right, where a reader's eye and a keyboard user's first Tab
+          both expect it. A fixed box, so this changes no layout. */}
+      <TextSizeControl />
       {ready ? children : <SplashScreen />}
       {idleWarning && (
         // A notice, not a modal. The session has not ended and nothing is
@@ -151,7 +155,6 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           {i18n.t('common.idleWarning')}
         </div>
       )}
-      <TextSizeControl />
       <TouchTitles />
     </>
   )

@@ -31,11 +31,14 @@ warmDemoBackend()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
+    {/* First in the DOM, so it is first in keyboard order: it floats at the
+        top right, where a reader's eye and a keyboard user's first Tab both
+        expect it (the same placement as AppShell.tsx in the app). */}
+    <TextSizeControl />
     <OfflineBanner />
     <ErrorBoundary>
       <App />
     </ErrorBoundary>
-    <TextSizeControl />
     <TouchTitles />
   </StrictMode>
 )

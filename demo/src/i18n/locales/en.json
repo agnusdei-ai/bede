@@ -1160,8 +1160,14 @@
     "Non-denominational Christian": "Non-denominational Christian",
     "none": "Prefer not to say"
   },
+  "moreMenu": {
+    "thisLesson": "This lesson",
+    "lookAndSound": "Look and sound",
+    "grownUps": "Grown-ups",
+    "close": "Close"
+  },
   "voiceSpeed": {
-    "label": "How fast Bede talks",
+    "label": "Bede's speed",
     "slow": "Slow",
     "normal": "Normal",
     "faster": "Faster",

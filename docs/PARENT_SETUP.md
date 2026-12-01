@@ -1908,8 +1908,15 @@ has, and what to do:
   an OpenAI key.
 - **Turned off:** speech was switched off on purpose for this installation.
 
-**How fast Bede talks is your child's own choice.** While Bede's voice is
-speaking, the lesson's **More** menu shows **How fast Bede talks** with three
+**The More menu.** The lesson's **More** button always shows its word and
+opens a list in three groups: **This lesson** (the things that act on the
+lesson), **Look and sound** (the background and Bede's speed) and
+**Grown-ups** (feedback, and the rest of the adult controls). On a phone the
+list fills the screen, with a **Close** button at the top that stays in view
+as you scroll. On a tablet it drops down beside the button.
+
+**Bede's speed is your child's own choice.** While Bede's voice is
+speaking, the lesson's **More** menu shows **Bede's speed** with three
 buttons: **Slow** (a turtle), **Normal** (a person) and **Faster** (a rabbit).
 Slow plays Bede's voice at half speed and Faster at one and a half times,
 with the pitch kept, so it is still Bede's voice, just slower or quicker.

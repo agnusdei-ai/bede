@@ -82,12 +82,15 @@ export default function PracticeDelivery({
   if (sets === null && loading) return null
 
   return (
+    // On a short screen (a landscape phone) the cap is 15% of the height, not
+    // 25%: at 200% text the card took 80 of 320 px and left the conversation
+    // 64 px. Its controls keep their 44px floor and it scrolls inside itself.
     // Capped and scrollable on its own: at large text on a phone, an uncapped
     // card pushed the conversation down to a 56 px strip, so Bede's replies
     // arrived but could not be read.
     <section
       aria-label={t('practiceDelivery.title')}
-      className="mx-4 mt-3 max-h-[25dvh] shrink-0 overflow-y-auto rounded-xl border border-sage-200 bg-sage-50 p-3 text-sm"
+      className="mx-4 mt-3 short:mt-1 max-h-[25dvh] short:max-h-[15dvh] shrink-0 overflow-y-auto rounded-xl border border-sage-200 bg-sage-50 p-3 text-sm"
     >
       {current ? (
         <>

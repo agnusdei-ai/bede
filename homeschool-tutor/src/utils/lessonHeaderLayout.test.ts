@@ -16,7 +16,7 @@ const src = (p: string) => readFileSync(resolve(__dirname, p), 'utf8')
 
 describe('the lesson bar is laid out by its own width in rem', () => {
   it('uses only the named thresholds, each written as the number it names', () => {
-    const allowed = new Set([layout.NARROW_REM, layout.NAME_REM, layout.MORE_WORD_REM, layout.WIDE_REM, layout.ORATOR_WORD_REM])
+    const allowed = new Set([layout.NARROW_REM, layout.NAME_REM, layout.WIDE_REM, layout.ORATOR_WORD_REM])
     for (const [name, value] of classes) {
       for (const m of value.matchAll(/@container\(min-width:([\d.]+)rem\)/g)) {
         expect(allowed.has(Number(m[1])), `${name}: ${m[0]}`).toBe(true)
@@ -30,7 +30,9 @@ describe('the lesson bar is laid out by its own width in rem', () => {
 
   it('puts each switch at the threshold its name says', () => {
     expect(layout.NAME_CLASS).toContain(`[@container(min-width:${layout.NAME_REM}rem)]:block`)
-    expect(layout.MORE_WORD_CLASS).toContain(`[@container(min-width:${layout.MORE_WORD_REM}rem)]:not-sr-only`)
+    // More's word is shown at every width: no switch, and never screen-reader-only.
+    expect(layout.MORE_WORD_CLASS).not.toContain('sr-only')
+    expect(layout.MORE_WORD_CLASS).not.toContain('@container')
     expect(layout.ORATOR_LABEL_CLASS).toContain(`[@container(min-width:${layout.ORATOR_WORD_REM}rem)]:inline`)
     expect(layout.ESSAY_FULL_LABEL_CLASS).toContain(`[@container(min-width:${layout.WIDE_REM}rem)]:inline`)
     // One row from WIDE, and the name gives way before the subject does.
@@ -38,7 +40,7 @@ describe('the lesson bar is laid out by its own width in rem', () => {
     expect(layout.BRAND_CLASS).toContain(`[@container(min-width:${layout.WIDE_REM}rem)]:flex-[0_8_auto]`)
     expect(layout.SUBJECT_BUTTON_CLASS).toContain(`[@container(min-width:${layout.WIDE_REM}rem)]:flex-[0_1_auto]`)
     expect(layout.BRAND_CLASS).toContain(`[@container(min-width:${layout.NARROW_REM}rem)]:flex`)
-    expect(layout.ORATOR_MENU_SLOT_CLASS).toBe(`[@container(min-width:${layout.NARROW_REM}rem)]:hidden`)
+    expect(layout.ORATOR_MENU_SLOT_CLASS).toBe(`[@container(min-width:${layout.NARROW_REM}rem)]:hidden short:!block`)
   })
 
   it('uses no viewport breakpoint, which cannot see the text size', () => {
@@ -54,8 +56,9 @@ describe('the lesson bar is laid out by its own width in rem', () => {
   it('in NARROW, Orator\'s Studio leaves the bar exactly where its More row appears', () => {
     const below = `[@container(max-width:${layout.NARROW_REM - 0.01}rem)]:hidden`
     const from = `[@container(min-width:${layout.NARROW_REM}rem)]:hidden`
-    expect(layout.ORATOR_SLOT_CLASS).toBe(below)
-    expect(layout.ORATOR_MENU_SLOT_CLASS).toBe(from)
+    // A short screen (a landscape phone) moves Orator's Studio into More too.
+    expect(layout.ORATOR_SLOT_CLASS).toBe(`${below} short:!hidden`)
+    expect(layout.ORATOR_MENU_SLOT_CLASS).toBe(`${from} short:!block`)
   })
 })
 

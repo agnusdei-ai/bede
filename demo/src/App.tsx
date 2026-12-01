@@ -1,7 +1,7 @@
 import { useState, useRef, useCallback, useEffect, useMemo, lazy, Suspense } from 'react'
 import { useTranslation, Trans } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import { BookOpenCheck, Calculator, AudioLines, Map as MapIcon, Send, Loader2, Mic, Volume2, VolumeX, PenLine, FileUp, X, ShieldAlert, Lock, Sparkles, KeyRound, Mail, Check, FlaskConical, ArrowLeft, ChevronDown, ChevronUp, AlertCircle, MessageSquare, Star, GraduationCap, Coffee, Globe, LogOut, CheckCircle2, Radio, Footprints, Menu } from 'lucide-react'
+import { BookOpenCheck, Calculator, AudioLines, Map as MapIcon, Send, Loader2, Mic, Volume2, VolumeX, PenLine, FileUp, X, ShieldAlert, Lock, Sparkles, KeyRound, Mail, Check, FlaskConical, ArrowLeft, ChevronDown, ChevronUp, AlertCircle, MessageSquare, Star, GraduationCap, Coffee, Globe, LogOut, CheckCircle2, Radio, Footprints } from 'lucide-react'
 import {
   streamTutorChat, deriveTimeOfDay, logout, getDemoConfig,
   generateDemoCode, loginWithCode, emailTrialSummary, streamSandboxDemoChat,
@@ -35,6 +35,8 @@ const HandwritingCanvas = lazy(() => import('./HandwritingCanvas'))
 import ThemePicker from './ThemePicker'
 import { useChatTheme } from './useChatTheme'
 import ParentControlsMenu, { readDemoParentControls, type DemoParentControls } from './ParentControls'
+import MoreMenu, { MORE_ITEM_CLASS, MoreGroup } from './MoreMenu'
+import { ACTIONS_CLASS, BRAND_CLASS, ESSAY_SLOT_CLASS, HEADER_CLASS, HEADER_ROW_CLASS, LESSON_CLASS, MORE_SLOT_CLASS, SUBJECT_BUTTON_CLASS } from './lessonHeaderLayout'
 import DemoParentSetup from './DemoParentSetup'
 import EssayStudio from './EssayStudio'
 import EssayStudioEntry from './EssayStudioEntry'
@@ -897,51 +899,6 @@ export function subjectOptionLabel(t: TFunction, s: Subject, inProgress: boolean
   return inProgress ? `${name} · ${t('continuingMastery.inProgressTag')}` : name
 }
 
-/** The top bar's More menu: everything that isn't the subject or Essay
- * Studio, each with its name written out (owner direction 2026-11-29:
- * buttons should say what they are). Taps outside or Escape close it. */
-export function MoreMenu({ children }: { children: (close: () => void) => React.ReactNode }) {
-  const { t } = useTranslation()
-  const [open, setOpen] = useState(false)
-  const rootRef = useRef<HTMLDivElement>(null)
-  const buttonRef = useRef<HTMLButtonElement>(null)
-  const close = useCallback(() => setOpen(false), [])
-  useEffect(() => {
-    if (!open) return
-    const onDown = (e: PointerEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false)
-    }
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { setOpen(false); buttonRef.current?.focus() }
-    }
-    document.addEventListener('pointerdown', onDown)
-    window.addEventListener('keydown', onKey)
-    return () => { document.removeEventListener('pointerdown', onDown); window.removeEventListener('keydown', onKey) }
-  }, [open])
-  return (
-    <div ref={rootRef} className="relative shrink-0" data-testid="more-menu">
-      <button
-        ref={buttonRef} type="button" onClick={() => setOpen((v) => !v)}
-        aria-expanded={open} aria-controls="more-menu-panel" title={t('header.more')} aria-label={t('header.more')}
-        className="inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-lg border border-sage-300 bg-white px-2.5 py-2 text-sm font-medium text-navy-700 hover:bg-sage-50"
-      >
-        {/* The word shows from tablet width; on a phone the icon alone fits
-            beside Essay, and the button keeps its name for screen readers
-            and the tap-to-name tooltip. */}
-        <Menu size={16} aria-hidden="true" /><span className="hidden sm:inline">{t('header.more')}</span>
-      </button>
-      {open && (
-        <div
-          id="more-menu-panel" role="region" aria-label={t('header.more')}
-          className="fixed inset-x-2 z-40 mt-2 max-h-[75vh] overflow-y-auto rounded-xl border border-sage-200 bg-parchment-50 py-2 shadow-lg sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:w-80"
-        >
-          {children(close)}
-        </div>
-      )}
-    </div>
-  )
-}
-
 // Continuous "Voice on" mode's circuit breaker — falls back to hold-to-talk
 // after this many consecutive mic failures rather than looping silently.
 const MAX_CONSECUTIVE_VOICE_FAILURES = 3
@@ -1775,20 +1732,14 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
       {/* [container-type:inline-size]: Essay Studio's button (the app's,
           mirrored) sizes its label by this bar's width in rem, so the text
           size counts; see lessonHeaderLayout.ts. */}
-      <header className="relative z-30 [container-type:inline-size] bg-parchment-50 border-b border-sage-200 shrink-0 pl-4 pr-14 py-2">
-        {/* flex-wrap: on a phone the practice buttons, settings, finish and
-            debug icons do not fit one row beside the name. Without wrapping
-            the row overflowed, pushing Finish the demo under the fixed
-            text-size button and Debug off the screen. The name keeps a
-            small minimum width so it is what forces the wrap. */}
-        {/* One row (owner direction 2026-11-29, "Labels + More menu"): Bede,
-            the subject, Essay Studio, and a labelled More menu holding
-            everything else. The header used to wrap to four rows on a
-            phone and took half the screen at large text. */}
-        <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
-          {/* Bede and the subject: first on a wide screen; on a phone, the
-              second row, full width, so the subject never gets squeezed. */}
-          <div className="order-last flex basis-full items-center gap-2 min-w-0 sm:order-none sm:basis-auto sm:flex-1">
+      {/* The app's rem-based top bar (lessonHeaderLayout.ts, a byte-for-byte
+          copy): every row's size is decided by the bar's own width in rem, so
+          200% text on a phone wraps instead of running off the screen. Bede,
+          the subject, Essay Studio and a labelled More menu. The identity and
+          the two links moved into More (owner direction 2026-12-01). */}
+      <header className={`relative z-30 ${HEADER_CLASS}`} data-testid="lesson-header">
+        <div className={HEADER_ROW_CLASS}>
+          <div className={BRAND_CLASS}>
             <img
               src={`${import.meta.env.BASE_URL}bede-icon.webp`}
               alt="Bede"
@@ -1796,6 +1747,8 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
                 isSpeaking ? 'animate-bede-talk ring-2 ring-amber-300 shadow-[0_0_10px_rgba(217,180,90,0.6)]' : ''
               }`}
             />
+          </div>
+          <div className={LESSON_CLASS}>
             {/* Subjects the child has started read "in progress" here; picking
                 one carries on where it stopped (owner choice 2026-11-29: the
                 Continuing Mastery card floated over the conversation). */}
@@ -1805,7 +1758,7 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
               onChange={(e) => setSubject(e.target.value as Subject)}
               aria-label={t('chatScreen.learningSubject')}
               title={t('chatScreen.learningSubject')}
-              className="min-w-0 flex-1 text-sm font-medium border border-sage-300 rounded-lg pl-3 pr-2 py-2 min-h-[44px] bg-white text-sage-800 hover:border-sage-400 cursor-pointer transition-colors"
+              className={`${SUBJECT_BUTTON_CLASS} min-h-[44px] rounded-lg border border-sage-300 bg-white pl-3 pr-2 py-2 short:py-1 short:leading-none text-sm font-medium text-sage-800 hover:border-sage-400 cursor-pointer transition-colors`}
             >
               {activeSubjects.map((s) => (
                 <option key={s} value={s}>
@@ -1814,69 +1767,85 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
               ))}
             </select>
           </div>
-          {/* On a phone the subject takes the second row, full width, and the
-              buttons sit to the right of Bede on the first. */}
-          <span className="flex-1 sm:hidden" aria-hidden="true" />
-          {/* Essay Studio, on every subject (owner direction 2026-11-29). */}
-          <EssayStudioEntry
-            token={token} studentName={displayName} subject={subject} plan={activeSubjects}
-            disabled={isStreaming || sessionPaused} refreshKey={essayRefresh} onOpen={setEssayDraftId}
-            onOpenSetup={() => setShowParentSetup(true)}
-          />
-          <MoreMenu>
-            {(close) => (
-              <>
-                <p className="px-3 pb-1 text-sm text-gray-600">
-                  <span className="font-semibold text-navy-800">Bede</span> {t('chatScreen.withName', { name: displayName })}
-                </p>
-                {currentUnit && (
-                  <p className="px-3 pb-2 text-xs text-gray-600">{t('continuingMastery.followingOwnLesson', { unit: currentUnit })}</p>
+          <div className={ACTIONS_CLASS}>
+            {/* Essay Studio, on every subject (owner direction 2026-11-29). */}
+            <div className={ESSAY_SLOT_CLASS}>
+              <EssayStudioEntry
+                token={token} studentName={displayName} subject={subject} plan={activeSubjects}
+                disabled={isStreaming || sessionPaused} refreshKey={essayRefresh} onOpen={setEssayDraftId}
+                onOpenSetup={() => setShowParentSetup(true)}
+              />
+            </div>
+            <div className={MORE_SLOT_CLASS}>
+              <MoreMenu label={t('header.more')}>
+                {(close) => (
+                  <>
+                    {/* Session identity: the name and the code on one plain line. */}
+                    <p className="px-3 pb-1 pt-1 text-sm text-navy-800">
+                      <span className="font-semibold">{displayName}</span>{' '}
+                      <span className="font-mono text-xs tabular-nums text-gray-500">{code}</span>
+                    </p>
+                    {currentUnit && (
+                      <p className="px-3 pb-2 text-xs text-gray-600">{t('continuingMastery.followingOwnLesson', { unit: currentUnit })}</p>
+                    )}
+
+                    <MoreGroup title={t('moreMenu.thisLesson')}>
+                      <button type="button" data-more-item="" className={MORE_ITEM_CLASS}
+                        onClick={() => { close(); setShowPracticeCoach(true) }}>
+                        <BookOpenCheck size={16} aria-hidden="true" /> {t('demoPractice.title')}
+                      </button>
+                      {['K', '1', '2'].includes(grade) && ([
+                        ['number', Calculator, t('k2Math.open'), () => setShowNumberTime(true)],
+                        ['sound', AudioLines, t('demoK2Practice.soundTime'), () => setShowSoundTime(true)],
+                        ['map', MapIcon, t('demoK2Practice.mapPractice'), () => setShowMapPractice(true)],
+                      ] as const).map(([key, Icon, label, open]) => (
+                        <button key={key} type="button" data-more-item="" disabled={isStreaming} className={MORE_ITEM_CLASS}
+                          onClick={() => { close(); stopSpeech(); stopListening(); stopNumberTimeSpeech(); open() }}>
+                          <Icon size={16} aria-hidden="true" /> {label}
+                        </button>
+                      ))}
+                    </MoreGroup>
+
+                    {(!parentControls.appearanceLocked || (voiceCanSpeak && ttsEnabled)) && (
+                      <MoreGroup title={t('moreMenu.lookAndSound')}>
+                        {!parentControls.appearanceLocked && (
+                          <ThemePicker theme={theme} onSelect={setThemeId} bubble={bubble} onSelectBubble={setBubbleId}
+                            label={t('themePicker.backgroundTheme')} />
+                        )}
+                        {/* How fast Bede talks: the visitor's own per-device choice
+                            (useVoiceSpeed). Only while Bede's voice can speak and is
+                            not muted. */}
+                        {voiceCanSpeak && ttsEnabled && <VoiceSpeedControl />}
+                      </MoreGroup>
+                    )}
+
+                    <MoreGroup title={t('moreMenu.grownUps')}>
+                      {/* Parent controls first. They stay reachable when the
+                          appearance lock hides the picker: it's how you unlock. */}
+                      <ParentControlsMenu
+                        controls={parentControls}
+                        onChange={setParentControls}
+                        onOpenSetup={() => { close(); setShowParentSetup(true) }}
+                        debugOn={showDebug}
+                        onToggleDebug={() => setShowDebug((v) => !v)}
+                        label={t('parentControls.tooltip')}
+                      />
+                      {/* Ask Bede, Mastery preview and Feedback: rows, each closing the menu. */}
+                      <div onClick={close} className="flex flex-col">
+                        {header}
+                      </div>
+                    </MoreGroup>
+
+                    <div className="mt-1 border-t border-sage-100 pt-1">
+                      <button type="button" data-more-item="" className={MORE_ITEM_CLASS} onClick={() => { close(); onFinishDemo() }}>
+                        <LogOut size={16} aria-hidden="true" /> {t('header.finishDemo')}
+                      </button>
+                    </div>
+                  </>
                 )}
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 pb-2 text-xs" onClick={close}>
-                  {header}
-                </div>
-                <div className="border-t border-sage-100 pt-1">
-                  <button type="button" className="flex w-full min-h-[44px] items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-navy-800 hover:bg-sage-50 disabled:opacity-40"
-                    onClick={() => { close(); setShowPracticeCoach(true) }}>
-                    <BookOpenCheck size={16} aria-hidden="true" /> {t('demoPractice.title')}
-                  </button>
-                  {['K', '1', '2'].includes(grade) && ([
-                    ['number', Calculator, t('k2Math.open'), () => setShowNumberTime(true)],
-                    ['sound', AudioLines, t('demoK2Practice.soundTime'), () => setShowSoundTime(true)],
-                    ['map', MapIcon, t('demoK2Practice.mapPractice'), () => setShowMapPractice(true)],
-                  ] as const).map(([key, Icon, label, open]) => (
-                    <button key={key} type="button" disabled={isStreaming} className="flex w-full min-h-[44px] items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-navy-800 hover:bg-sage-50 disabled:opacity-40"
-                      onClick={() => { close(); stopSpeech(); stopListening(); stopNumberTimeSpeech(); open() }}>
-                      <Icon size={16} aria-hidden="true" /> {label}
-                    </button>
-                  ))}
-                </div>
-                <div className="border-t border-sage-100 pt-1">
-                  {!parentControls.appearanceLocked && (
-                    <ThemePicker theme={theme} onSelect={setThemeId} bubble={bubble} onSelectBubble={setBubbleId}
-                      label={t('themePicker.backgroundTheme')} />
-                  )}
-                  {/* How fast Bede talks: the visitor's own per-device choice
-                      (useVoiceSpeed), placed as the app places it, beside the
-                      theme. Only while Bede's voice can speak and is not muted. */}
-                  {voiceCanSpeak && ttsEnabled && <VoiceSpeedControl />}
-                  {/* Parent controls stay reachable when the appearance lock
-                      hides the picker: it's how you unlock. */}
-                  <ParentControlsMenu
-                    controls={parentControls}
-                    onChange={setParentControls}
-                    onOpenSetup={() => { close(); setShowParentSetup(true) }}
-                    debugOn={showDebug}
-                    onToggleDebug={() => setShowDebug((v) => !v)}
-                    label={t('parentControls.tooltip')}
-                  />
-                  <button type="button" className="flex w-full min-h-[44px] items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-navy-800 hover:bg-sage-50 disabled:opacity-40" onClick={() => { close(); onFinishDemo() }}>
-                    <LogOut size={16} aria-hidden="true" /> {t('header.finishDemo')}
-                  </button>
-                </div>
-              </>
-            )}
-          </MoreMenu>
+              </MoreMenu>
+            </div>
+          </div>
         </div>
         <DemoWorkLedgerCard ledger={workLedger} />
       </header>
@@ -2148,12 +2117,15 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
         </div>
       )}
 
-      <div className="px-4 py-3 bg-parchment-50 border-t border-sage-200">
+      {/* On a short screen (a landscape phone) the strip is kept tight: the
+          tool buttons and the field take the least height the 44px floor allows,
+          and the field is 2.5rem tall, not two lines (see lessonHeaderLayout.ts). */}
+      <div className="px-4 py-3 short:py-2 bg-parchment-50 border-t border-sage-200">
         {/* On a phone the writing box and Send take a full row of their own
             under the tool buttons: squeezed beside five buttons the box was
             a sliver, and at large text it ran off the screen. */}
-        <div className="flex flex-wrap gap-2 items-end sm:flex-nowrap">
-          <button onClick={() => { invitedCanvas.cancel(); setShowCanvas(true) }} disabled={isStreaming || sessionPaused} title={t('chatScreen.drawOrWrite')} aria-label={t('chatScreen.drawOrWrite')} className="p-2.5 rounded-lg bg-sage-100 text-sage-700 hover:bg-sage-200 disabled:opacity-40 transition-all hover:scale-110 active:scale-95 flex-shrink-0">
+        <div className="flex flex-wrap gap-2 short:flex-nowrap short:gap-1 items-end sm:flex-nowrap">
+          <button onClick={() => { invitedCanvas.cancel(); setShowCanvas(true) }} disabled={isStreaming || sessionPaused} title={t('chatScreen.drawOrWrite')} aria-label={t('chatScreen.drawOrWrite')} className="p-2.5 short:p-1.5 min-h-[44px] min-w-[44px] rounded-lg bg-sage-100 text-sage-700 hover:bg-sage-200 disabled:opacity-40 transition-all hover:scale-110 active:scale-95 flex-shrink-0">
             <PenLine size={18} />
           </button>
           <input
@@ -2167,11 +2139,11 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
             onClick={() => narrationFileInputRef.current?.click()}
             disabled={isStreaming || uploadingNarration}
             title={t('chatScreen.uploadNarration')}
-            className="p-2.5 rounded-lg bg-sage-100 text-sage-700 hover:bg-sage-200 disabled:opacity-40 transition-all hover:scale-110 active:scale-95 flex-shrink-0"
+            className="p-2.5 short:p-1.5 min-h-[44px] min-w-[44px] rounded-lg bg-sage-100 text-sage-700 hover:bg-sage-200 disabled:opacity-40 transition-all hover:scale-110 active:scale-95 flex-shrink-0"
           >
             {uploadingNarration ? <Loader2 size={18} className="animate-spin" /> : <FileUp size={18} />}
           </button>
-          <button onClick={() => (ttsEnabled ? (setTtsEnabled(false), stopSpeech()) : setTtsEnabled(true))} title={ttsEnabled ? t('chatScreen.muteBede') : t('chatScreen.unmuteBede')} aria-label={ttsEnabled ? t('chatScreen.muteBede') : t('chatScreen.unmuteBede')} className={`p-2.5 rounded-lg transition-all hover:scale-110 active:scale-95 flex-shrink-0 ${ttsEnabled ? 'bg-sage-100 text-sage-700' : 'bg-gray-100 text-gray-400'}`}>
+          <button onClick={() => (ttsEnabled ? (setTtsEnabled(false), stopSpeech()) : setTtsEnabled(true))} title={ttsEnabled ? t('chatScreen.muteBede') : t('chatScreen.unmuteBede')} aria-label={ttsEnabled ? t('chatScreen.muteBede') : t('chatScreen.unmuteBede')} className={`p-2.5 short:p-1.5 min-h-[44px] min-w-[44px] rounded-lg transition-all hover:scale-110 active:scale-95 flex-shrink-0 ${ttsEnabled ? 'bg-sage-100 text-sage-700' : 'bg-gray-100 text-gray-400'}`}>
             {ttsEnabled ? (isSpeaking ? <Volume2 size={18} className="animate-pulse" /> : <Volume2 size={18} />) : <VolumeX size={18} />}
           </button>
           {/* Hold-to-talk vs. hands-free "Voice on" — the preference lives in
@@ -2183,7 +2155,7 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
               onClick={() => setVoiceMode(isContinuous ? 'hold' : 'continuous')}
               title={t('chatScreen.voiceModeToggleTooltip')}
               aria-label={isContinuous ? t('chatScreen.voiceModeContinuous') : t('chatScreen.voiceModeHold')}
-              className={`p-2.5 rounded-lg transition-all hover:scale-110 active:scale-95 flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-400 ${
+              className={`p-2.5 short:p-1.5 min-h-[44px] min-w-[44px] rounded-lg transition-all hover:scale-110 active:scale-95 flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-400 ${
                 isContinuous ? 'bg-navy-500 text-white' : 'bg-sage-100 text-sage-700 hover:bg-sage-200'
               }`}
             >
@@ -2195,12 +2167,12 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
               {...holdHandlers}
               disabled={isStreaming || sessionPaused || isTranscribing}
               title={isTranscribing ? t('chatScreen.transcribing') : (isListening ? t('chatScreen.micHoldListening') : t('chatScreen.micHoldToTalk'))}
-              className={`p-3 min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg transition-all hover:scale-110 active:scale-95 flex-shrink-0 touch-none select-none ${isListening ? 'bg-gradient-to-br from-navy-400 to-sage-500 text-white ring-4 ring-sage-200/60 animate-pulse-soft' : awaitingChildTurn ? 'bg-sage-500 text-white animate-pulse-soft ring-2 ring-sage-300' : 'bg-sage-100 text-sage-700 hover:bg-sage-200 disabled:opacity-40'}`}
+              className={`p-3 short:p-1.5 min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg transition-all hover:scale-110 active:scale-95 flex-shrink-0 touch-none select-none ${isListening ? 'bg-gradient-to-br from-navy-400 to-sage-500 text-white ring-4 ring-sage-200/60 animate-pulse-soft' : awaitingChildTurn ? 'bg-sage-500 text-white animate-pulse-soft ring-2 ring-sage-300' : 'bg-sage-100 text-sage-700 hover:bg-sage-200 disabled:opacity-40'}`}
             >
               {isTranscribing ? <Loader2 size={18} className="animate-spin" /> : <Mic size={18} />}
             </button>
           )}
-          <div className="flex min-w-0 basis-full items-end gap-2 sm:basis-auto sm:flex-1">
+          <div className="flex min-w-0 basis-full items-end gap-2 short:basis-auto short:flex-1 sm:basis-auto sm:flex-1">
             <textarea
               value={input}
               onChange={(e) => setInput(e.target.value)}
@@ -2208,9 +2180,9 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
               disabled={isStreaming || sessionPaused}
               placeholder={isListening ? t('chatScreen.placeholderHoldListening') : awaitingChildTurn ? t('chatScreen.placeholderYourTurn') : t('chatScreen.placeholderTypeOrMic')}
               rows={2}
-              className="min-w-0 flex-1 resize-none rounded-lg border border-sage-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sage-400 bg-white"
+              className="min-w-0 flex-1 resize-none rounded-lg border border-sage-300 px-3 py-2 short:h-[2.5rem] short:py-1 short:leading-tight text-sm focus:outline-none focus:ring-2 focus:ring-sage-400 bg-white"
             />
-            <button onClick={() => send()} disabled={isStreaming || sessionPaused || (!input.trim() && !pendingDrawing)} title={t('chatScreen.sendMessage')} className="p-2.5 rounded-lg bg-sage-500 text-white hover:bg-sage-600 disabled:opacity-40 transition-all hover:scale-110 active:scale-95 disabled:hover:scale-100 flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sage-400 focus-visible:ring-offset-1">
+            <button onClick={() => send()} disabled={isStreaming || sessionPaused || (!input.trim() && !pendingDrawing)} title={t('chatScreen.sendMessage')} className="p-2.5 short:p-1.5 min-h-[44px] min-w-[44px] rounded-lg bg-sage-500 text-white hover:bg-sage-600 disabled:opacity-40 transition-all hover:scale-110 active:scale-95 disabled:hover:scale-100 flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sage-400 focus-visible:ring-offset-1">
               {isStreaming ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
             </button>
           </div>
@@ -3296,30 +3268,17 @@ function DemoFlow({ token, code, onSessionEnded, onLogout, onOpenSandbox, onOpen
         sessionStartedAt={sessionStartRef.current}
         header={
           <>
-            <div className="flex items-center gap-1 text-xs font-mono tabular-nums text-gray-400">
-              <KeyRound size={12} /> {code}
-            </div>
-            <button
-              onClick={onOpenSandbox}
-              title={t('header.askBedeTooltip')}
-              className="flex items-center gap-1 text-xs text-sage-600 hover:text-sage-800 underline"
-            >
-              <FlaskConical size={12} /> {t('header.askBede')}
+            <button type="button" data-more-item="" onClick={onOpenSandbox} title={t('header.askBedeTooltip')} className={MORE_ITEM_CLASS}>
+              <FlaskConical size={16} aria-hidden="true" /> {t('header.askBede')}
             </button>
-            {!['9', '10', '11', '12'].includes(config.grade) && <button
-              onClick={onOpenDiagnostic}
-              title={t('header.masteryPreviewTooltip')}
-              className="flex items-center gap-1 text-xs text-sage-600 hover:text-sage-800 underline"
-            >
-              <GraduationCap size={12} /> {t('header.masteryPreview')}
-            </button>}
+            {!['9', '10', '11', '12'].includes(config.grade) && (
+              <button type="button" data-more-item="" onClick={onOpenDiagnostic} title={t('header.masteryPreviewTooltip')} className={MORE_ITEM_CLASS}>
+                <GraduationCap size={16} aria-hidden="true" /> {t('header.masteryPreview')}
+              </button>
+            )}
             {feedbackEnabled && (
-              <button
-                onClick={() => setShowFeedback(true)}
-                title={t('header.feedbackTooltip')}
-                className="flex items-center gap-1 text-xs text-navy-500 hover:text-navy-700 underline"
-              >
-                <MessageSquare size={12} /> {t('header.feedback')}
+              <button type="button" data-more-item="" onClick={() => setShowFeedback(true)} title={t('header.feedbackTooltip')} className={MORE_ITEM_CLASS}>
+                <MessageSquare size={16} aria-hidden="true" /> {t('header.feedback')}
               </button>
             )}
           </>

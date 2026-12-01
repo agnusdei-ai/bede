@@ -1758,7 +1758,7 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
               onChange={(e) => setSubject(e.target.value as Subject)}
               aria-label={t('chatScreen.learningSubject')}
               title={t('chatScreen.learningSubject')}
-              className={`${SUBJECT_BUTTON_CLASS} min-h-[44px] rounded-lg border border-sage-300 bg-white pl-3 pr-2 py-2 text-sm font-medium text-sage-800 hover:border-sage-400 cursor-pointer transition-colors`}
+              className={`${SUBJECT_BUTTON_CLASS} min-h-[44px] rounded-lg border border-sage-300 bg-white pl-3 pr-2 py-2 short:py-1 short:leading-none text-sm font-medium text-sage-800 hover:border-sage-400 cursor-pointer transition-colors`}
             >
               {activeSubjects.map((s) => (
                 <option key={s} value={s}>
@@ -2117,12 +2117,15 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
         </div>
       )}
 
-      <div className="px-4 py-3 bg-parchment-50 border-t border-sage-200">
+      {/* On a short screen (a landscape phone) the strip is kept tight: the
+          tool buttons and the field take the least height the 44px floor allows,
+          and the field is 2.5rem tall, not two lines (see lessonHeaderLayout.ts). */}
+      <div className="px-4 py-3 short:py-2 bg-parchment-50 border-t border-sage-200">
         {/* On a phone the writing box and Send take a full row of their own
             under the tool buttons: squeezed beside five buttons the box was
             a sliver, and at large text it ran off the screen. */}
-        <div className="flex flex-wrap gap-2 items-end sm:flex-nowrap">
-          <button onClick={() => { invitedCanvas.cancel(); setShowCanvas(true) }} disabled={isStreaming || sessionPaused} title={t('chatScreen.drawOrWrite')} aria-label={t('chatScreen.drawOrWrite')} className="p-2.5 rounded-lg bg-sage-100 text-sage-700 hover:bg-sage-200 disabled:opacity-40 transition-all hover:scale-110 active:scale-95 flex-shrink-0">
+        <div className="flex flex-wrap gap-2 short:flex-nowrap short:gap-1 items-end sm:flex-nowrap">
+          <button onClick={() => { invitedCanvas.cancel(); setShowCanvas(true) }} disabled={isStreaming || sessionPaused} title={t('chatScreen.drawOrWrite')} aria-label={t('chatScreen.drawOrWrite')} className="p-2.5 short:p-1.5 min-h-[44px] min-w-[44px] rounded-lg bg-sage-100 text-sage-700 hover:bg-sage-200 disabled:opacity-40 transition-all hover:scale-110 active:scale-95 flex-shrink-0">
             <PenLine size={18} />
           </button>
           <input
@@ -2136,11 +2139,11 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
             onClick={() => narrationFileInputRef.current?.click()}
             disabled={isStreaming || uploadingNarration}
             title={t('chatScreen.uploadNarration')}
-            className="p-2.5 rounded-lg bg-sage-100 text-sage-700 hover:bg-sage-200 disabled:opacity-40 transition-all hover:scale-110 active:scale-95 flex-shrink-0"
+            className="p-2.5 short:p-1.5 min-h-[44px] min-w-[44px] rounded-lg bg-sage-100 text-sage-700 hover:bg-sage-200 disabled:opacity-40 transition-all hover:scale-110 active:scale-95 flex-shrink-0"
           >
             {uploadingNarration ? <Loader2 size={18} className="animate-spin" /> : <FileUp size={18} />}
           </button>
-          <button onClick={() => (ttsEnabled ? (setTtsEnabled(false), stopSpeech()) : setTtsEnabled(true))} title={ttsEnabled ? t('chatScreen.muteBede') : t('chatScreen.unmuteBede')} aria-label={ttsEnabled ? t('chatScreen.muteBede') : t('chatScreen.unmuteBede')} className={`p-2.5 rounded-lg transition-all hover:scale-110 active:scale-95 flex-shrink-0 ${ttsEnabled ? 'bg-sage-100 text-sage-700' : 'bg-gray-100 text-gray-400'}`}>
+          <button onClick={() => (ttsEnabled ? (setTtsEnabled(false), stopSpeech()) : setTtsEnabled(true))} title={ttsEnabled ? t('chatScreen.muteBede') : t('chatScreen.unmuteBede')} aria-label={ttsEnabled ? t('chatScreen.muteBede') : t('chatScreen.unmuteBede')} className={`p-2.5 short:p-1.5 min-h-[44px] min-w-[44px] rounded-lg transition-all hover:scale-110 active:scale-95 flex-shrink-0 ${ttsEnabled ? 'bg-sage-100 text-sage-700' : 'bg-gray-100 text-gray-400'}`}>
             {ttsEnabled ? (isSpeaking ? <Volume2 size={18} className="animate-pulse" /> : <Volume2 size={18} />) : <VolumeX size={18} />}
           </button>
           {/* Hold-to-talk vs. hands-free "Voice on" — the preference lives in
@@ -2152,7 +2155,7 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
               onClick={() => setVoiceMode(isContinuous ? 'hold' : 'continuous')}
               title={t('chatScreen.voiceModeToggleTooltip')}
               aria-label={isContinuous ? t('chatScreen.voiceModeContinuous') : t('chatScreen.voiceModeHold')}
-              className={`p-2.5 rounded-lg transition-all hover:scale-110 active:scale-95 flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-400 ${
+              className={`p-2.5 short:p-1.5 min-h-[44px] min-w-[44px] rounded-lg transition-all hover:scale-110 active:scale-95 flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-400 ${
                 isContinuous ? 'bg-navy-500 text-white' : 'bg-sage-100 text-sage-700 hover:bg-sage-200'
               }`}
             >
@@ -2164,12 +2167,12 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
               {...holdHandlers}
               disabled={isStreaming || sessionPaused || isTranscribing}
               title={isTranscribing ? t('chatScreen.transcribing') : (isListening ? t('chatScreen.micHoldListening') : t('chatScreen.micHoldToTalk'))}
-              className={`p-3 min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg transition-all hover:scale-110 active:scale-95 flex-shrink-0 touch-none select-none ${isListening ? 'bg-gradient-to-br from-navy-400 to-sage-500 text-white ring-4 ring-sage-200/60 animate-pulse-soft' : awaitingChildTurn ? 'bg-sage-500 text-white animate-pulse-soft ring-2 ring-sage-300' : 'bg-sage-100 text-sage-700 hover:bg-sage-200 disabled:opacity-40'}`}
+              className={`p-3 short:p-1.5 min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg transition-all hover:scale-110 active:scale-95 flex-shrink-0 touch-none select-none ${isListening ? 'bg-gradient-to-br from-navy-400 to-sage-500 text-white ring-4 ring-sage-200/60 animate-pulse-soft' : awaitingChildTurn ? 'bg-sage-500 text-white animate-pulse-soft ring-2 ring-sage-300' : 'bg-sage-100 text-sage-700 hover:bg-sage-200 disabled:opacity-40'}`}
             >
               {isTranscribing ? <Loader2 size={18} className="animate-spin" /> : <Mic size={18} />}
             </button>
           )}
-          <div className="flex min-w-0 basis-full items-end gap-2 sm:basis-auto sm:flex-1">
+          <div className="flex min-w-0 basis-full items-end gap-2 short:basis-auto short:flex-1 sm:basis-auto sm:flex-1">
             <textarea
               value={input}
               onChange={(e) => setInput(e.target.value)}
@@ -2177,9 +2180,9 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
               disabled={isStreaming || sessionPaused}
               placeholder={isListening ? t('chatScreen.placeholderHoldListening') : awaitingChildTurn ? t('chatScreen.placeholderYourTurn') : t('chatScreen.placeholderTypeOrMic')}
               rows={2}
-              className="min-w-0 flex-1 resize-none rounded-lg border border-sage-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sage-400 bg-white"
+              className="min-w-0 flex-1 resize-none rounded-lg border border-sage-300 px-3 py-2 short:h-[2.5rem] short:py-1 short:leading-tight text-sm focus:outline-none focus:ring-2 focus:ring-sage-400 bg-white"
             />
-            <button onClick={() => send()} disabled={isStreaming || sessionPaused || (!input.trim() && !pendingDrawing)} title={t('chatScreen.sendMessage')} className="p-2.5 rounded-lg bg-sage-500 text-white hover:bg-sage-600 disabled:opacity-40 transition-all hover:scale-110 active:scale-95 disabled:hover:scale-100 flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sage-400 focus-visible:ring-offset-1">
+            <button onClick={() => send()} disabled={isStreaming || sessionPaused || (!input.trim() && !pendingDrawing)} title={t('chatScreen.sendMessage')} className="p-2.5 short:p-1.5 min-h-[44px] min-w-[44px] rounded-lg bg-sage-500 text-white hover:bg-sage-600 disabled:opacity-40 transition-all hover:scale-110 active:scale-95 disabled:hover:scale-100 flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sage-400 focus-visible:ring-offset-1">
               {isStreaming ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
             </button>
           </div>

@@ -38,7 +38,7 @@ describe('chat header on a phone', () => {
   })
 
   it('gives the message box its own row on a phone', () => {
-    expect(app).toContain('flex min-w-0 basis-full items-end gap-2 sm:basis-auto sm:flex-1')
+    expect(app).toContain('flex min-w-0 basis-full items-end gap-2 short:basis-auto short:flex-1 sm:basis-auto sm:flex-1')
   })
 
   it('puts the debug toggle in the adult controls menu, not the header', () => {

@@ -4,11 +4,13 @@
 # container to exit as its signal to proceed with `docker compose up`.
 #
 # Build context is the REPO ROOT (not this directory) so this can copy
-# core/pin_policy.py — see setup-gui.* for the exact build command.
+# core/pin_policy.py and core/offline_boundary.py (the API's own rules, so
+# the wizard never writes a .env the API refuses) — see setup-gui.* for the
+# exact build command.
 FROM python:3.12-alpine
 
 WORKDIR /app
-COPY homeschool-api/core/pin_policy.py homeschool-api/core/__init__.py /app/homeschool-api/core/
+COPY homeschool-api/core/pin_policy.py homeschool-api/core/offline_boundary.py homeschool-api/core/__init__.py /app/homeschool-api/core/
 COPY scripts/setup_wizard/wizard.py /app/wizard.py
 # Parental-consent notice shown first; its hash is written to .env. wizard.py
 # refuses to start without it.

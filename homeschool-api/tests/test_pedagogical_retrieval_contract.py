@@ -145,11 +145,17 @@ class PedagogicalRetrievalTests(unittest.TestCase):
 
 
 class OfflineBoundaryTests(unittest.TestCase):
-    def test_only_loopback_model_urls(self):
-        for url in ("http://127.0.0.1:8000/v1", "http://localhost:8000/v1", "http://[::1]:8000/v1"):
+    def test_only_local_or_home_network_model_urls(self):
+        # Owner ruling: the model may also be another computer in the home.
+        # A host NAME passes this text check and is judged by what it
+        # resolves to, at boot and on every connection
+        # (tests/test_private_install_boundary.py).
+        for url in ("http://127.0.0.1:8000/v1", "http://localhost:8000/v1", "http://[::1]:8000/v1",
+                    "http://192.168.1.1/v1", "http://gpu-box.lan:8000/v1"):
             validate_local_model_url(url)
-        for url in ("", "https://api.example.org/v1", "http://192.168.1.1/v1",
-                    "file:///model", "http://localhost.evil.org", "http://user:pass@localhost/v1"):
+        for url in ("", "https://203.0.113.9/v1", "http://[2001:db8::1]/v1",
+                    "file:///model", "http://user:pass@localhost/v1",
+                    "http://user:pass@192.168.1.1/v1"):
             with self.assertRaises(ValueError):
                 validate_local_model_url(url)
 

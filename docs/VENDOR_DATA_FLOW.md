@@ -154,6 +154,19 @@ on a setting:
   a real API call when OpenAI is in the adapter order.** Covered under
   "the AI provider" above rather than repeated here.
 
+## "Keep everything on this computer" — what still leaves
+
+With `BEDE_OFFLINE_INSTALLATION=true` (asked by setup, see
+`docs/PRODUCTION_SETUP.md`), Bede's server sends nothing to any AI, voice,
+transcription, license or tool vendor below: the API refuses to start if one
+is configured, and `core/offline_boundary.py` refuses any other connection.
+Two outside connections remain, both by owner decision:
+
+| Connection | From | When |
+|---|---|---|
+| Resend (`api.resend.com`) | Bede's server | Only when email is configured (`RESEND_API_KEY` plus a recipient or sending address). The same emails as the Resend section below. |
+| Wikimedia | The child's tablet browser | Whenever picture study or a quiz picture is shown, exactly as described in the Wikimedia section below. The server is not involved. |
+
 ## Resend — optional, transactional email only
 
 Gated behind `RESEND_API_KEY`. Four independent triggers, each sending an

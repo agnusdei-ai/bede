@@ -140,6 +140,12 @@ def _get_model():
                 device="cpu",
                 compute_type="int8",
                 download_root=MODEL_DIR,
+                # The Dockerfile bakes the weights into the image. Without
+                # this, every load first asks huggingface.co for a newer
+                # revision; on a "keep everything on this computer" install
+                # that lookup is refused by core/offline_boundary.py, so it is
+                # never attempted there at all.
+                local_files_only=bool(getattr(settings, "bede_offline_installation", False)),
             )
             logger.info("faster-whisper model ready")
         except ImportError:

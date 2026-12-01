@@ -13,7 +13,7 @@ place per deployment, chosen by `active_provider()`:
   holds wherever the local model is forced (BEDE_FORCE_ADAPTER=local or
   BEDE_OFFLINE_INSTALLATION). `Settings.cloud_audio_permitted` decides it.
 - **local** (`_synthesize_local`): Bede's local voice, `voice-service/`
-  (Kokoro-82M with the bm_fable voice at speed 0.7, owner ruling 2026-11-30),
+  (Kokoro-82M with the bm_fable voice at speed 0.8, owner ruling 2026-11-30),
   run as a separate process and reached over HTTP at LOCAL_TTS_URL. It is the
   default everywhere but the public demo: docker-compose.yml runs it and names
   it, so an installed Bede speaks with no .env edit. When it is used, a cloud

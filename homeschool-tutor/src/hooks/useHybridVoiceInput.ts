@@ -63,8 +63,22 @@ const MIN_HOLD_MS_FOR_NO_SPEECH_FEEDBACK = 1200
 // just before useVoiceRecorder's own MAX_RECORDING_MS, so the recorder's
 // auto-stop cannot clear the last PCM delta before release() snapshots it,
 // and it bounds how long a single turn's audio graph stays open.
-const HOLD_SAFETY_TIMEOUT_MS = 119500
-const MAX_RECORDING_MS = 120000
+// Five minutes (owner direction 2026-11-30: let a child give a longer spoken
+// answer). Every layer agrees: TutorRequest.child_message holds 6,000
+// characters, /voice/transcribe's 10MB cap holds 300s of 16kHz audio, and
+// streaming_transcription.py's MAX_ANSWER_SECONDS (a test reads this line).
+const HOLD_SAFETY_TIMEOUT_MS = 299500
+const MAX_RECORDING_MS = 300000
+// After release, how long the turn may wait for its final transcript before
+// it is treated as lost. The final pass re-transcribes the whole answer, so a
+// long answer is given longer: the plain 60 seconds for up to two minutes of
+// audio (the old ceiling), plus half a second for each second beyond it, so
+// a five-minute answer waits 150 seconds. Matches the server's own
+// final_pass_budget_seconds shape with a larger base, so the server always
+// answers (or gives up) first.
+export function finishDeadlineMs(heldMs: number): number {
+  return 60_000 + Math.max(0, heldMs - 120_000) / 2
+}
 // A "Load failed"/"Failed to fetch" error from startVoiceStream is a raw
 // network-layer failure (the request never got a response at all — a
 // dropped connection, a momentary Wi-Fi blip), not a server-side rejection.
@@ -792,7 +806,7 @@ export function useHybridVoiceInput({ token, onFinal, language = 'en-US', endpoi
     releasedAudioRef.current = { attempt, audio: stopRecorder() }
     setMode('transcribing')
     clearHoldSafety()
-    finishTimerRef.current = setTimeout(() => failTurn(attempt, false), 60_000)
+    finishTimerRef.current = setTimeout(() => failTurn(attempt, false), finishDeadlineMs(releasedAtRef.current - holdStartedAtRef.current))
 
     if (!token) {
       clearHoldSafety()

@@ -1,9 +1,9 @@
 {
-  "_note": "Bede's provisional local voice, chosen by the owner on 2026-11-30 after listening to samples (docs/DECISIONS.md entry 46): Kokoro-82M through kokoro-onnx, voice bm_fable at speed 0.7, for English (lang en-gb) and Spanish (lang es, the same voice). Greek is never spoken (server.py leaves Greek-script text out of what is spoken). The voice image downloads the two files below at build time and keeps them only if every SHA-256 matches; with any mismatch or download failure it keeps none and Bede is text-first. Nothing is downloaded at run time.",
+  "_note": "Bede's provisional local voice, chosen by the owner on 2026-11-30 after listening to samples (docs/DECISIONS.md entry 46): Kokoro-82M through kokoro-onnx, voice bm_fable at speed 0.8 (raised from 0.7 by the owner, 2026-11-30), for English (lang en-gb) and Spanish (lang es, the same voice). Greek is never spoken (server.py leaves Greek-script text out of what is spoken). The voice image downloads the two files below at build time and keeps them only if every SHA-256 matches; with any mismatch or download failure it keeps none and Bede is text-first. Nothing is downloaded at run time.",
   "name": "kokoro-82m-v1.0-bm_fable",
   "engine": "kokoro-onnx==0.6.1",
   "voice": "bm_fable",
-  "speed": 0.7,
+  "speed": 0.8,
   "languages": {
     "en": "en-gb",
     "es": "es"

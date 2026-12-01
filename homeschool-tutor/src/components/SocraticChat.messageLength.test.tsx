@@ -59,9 +59,9 @@ async function typeAndSend(text: string) {
 
 describe('a message longer than the server accepts', () => {
   it('is not sent, keeps the words, and says so plainly', async () => {
-    const long = 'The river flooded. '.repeat(200).slice(0, MAX_CHILD_MESSAGE_CHARS + 50)
+    const long = 'The river flooded. '.repeat(400).slice(0, MAX_CHILD_MESSAGE_CHARS + 50)
     const { box, before, connectionNotices } = await typeAndSend(long)
-    expect(await screen.findByText(/longer than one message can be \(2000 characters\)/)).toBeTruthy()
+    expect(await screen.findByText(/exceeded the available size for processing \(6000 characters\)/)).toBeTruthy()
     expect(tutorCalls()).toBe(before)
     expect(box.value).toBe(long.trim())
     // The opener's own (mocked) failure may already show one; this send adds none.
@@ -72,13 +72,13 @@ describe('a message longer than the server accepts', () => {
     const { before } = await typeAndSend('a'.repeat(MAX_CHILD_MESSAGE_CHARS))
     await act(async () => { await new Promise((r) => setTimeout(r, 50)) })
     expect(tutorCalls()).toBe(before + 1)
-    expect(screen.queryByText(/longer than one message can be/)).toBeNull()
+    expect(screen.queryByText(/exceeded the available size for processing/)).toBeNull()
   })
 
   it('says it in Spanish too', async () => {
     i18n.changeLanguage('es')
     await typeAndSend('x'.repeat(MAX_CHILD_MESSAGE_CHARS + 1))
-    expect(await screen.findByText(/más largo de lo que cabe en un mensaje \(2000 caracteres\)/)).toBeTruthy()
+    expect(await screen.findByText(/superó el tamaño disponible para procesarlo \(6000 caracteres\)/)).toBeTruthy()
   })
 })
 

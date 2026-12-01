@@ -89,7 +89,7 @@ You can answer me in whichever way feels easiest:
   did. If I'm taking too long to answer, I'll stop waiting rather than leave
   you stuck. You can try again when you're ready.
 - One message can hold a lot of words, but not endless ones. If you write or
-  say something really long, I'll tell you it's too long for one message.
+  say something really long, I'll tell you it's more than I can process at once.
   Your words stay right there in the box, so nothing is lost. Just send them
   in two parts.
 - If your parent turns on **Voice on** 📻 (the little radio icon next to the

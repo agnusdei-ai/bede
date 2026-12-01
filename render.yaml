@@ -259,7 +259,7 @@ services:
       - key: BEDE_DEPLOYMENT
         value: public_demo
       # Bede's voice on the demo is Bede's own local voice, Kokoro-82M with
-      # bm_fable at 0.7, served by the second process deploy/demo/start.sh
+      # bm_fable at 0.8, served by the second process deploy/demo/start.sh
       # starts on this instance's loopback (owner direction 2026-11-30: the
       # demo and the product both speak in it). REVERSIBLE BY ONE SETTING:
       # set TTS_PROVIDER=openai here (or in the dashboard) and the demo

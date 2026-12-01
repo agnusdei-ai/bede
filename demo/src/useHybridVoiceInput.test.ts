@@ -74,7 +74,7 @@ vi.mock('./useVoiceRecorder', () => ({
 vi.mock('./api', () => ({ startVoiceStream, pushVoiceStreamChunk, finishVoiceStream, streamVoiceEvents, transcribeAudio }))
 vi.mock('./audioSession', () => ({ enterRecordingAudioSession, restorePlaybackAudioSession }))
 
-import { isServerTranscriptionFailure, useHybridVoiceInput } from './useHybridVoiceInput'
+import { finishDeadlineMs, isServerTranscriptionFailure, useHybridVoiceInput } from './useHybridVoiceInput'
 
 // A real macrotask tick — reliably flushes however many microtask hops a
 // given action needs (startVoiceStream's .then(), consumeEvents' own
@@ -180,13 +180,15 @@ describe('voice turn cancellation and ordered deltas', () => {
     expect(result.current.micError).toBe('network')
     expect(onFinal).toHaveBeenCalledTimes(1)
   })
-  it('allows a near-120-second hold and starts the processing deadline only at release', async () => {
+  it('allows a near-300-second hold and starts the processing deadline only at release', async () => {
     vi.useFakeTimers()
     const { result } = renderHook(() => useHybridVoiceInput({ token: 'tok' }))
-    await act(async () => { result.current.startHold(); await vi.advanceTimersByTimeAsync(119_000) })
+    await act(async () => { result.current.startHold(); await vi.advanceTimersByTimeAsync(299_000) })
     expect(result.current.isListening).toBe(true)
     expect(result.current.micError).toBeNull()
-    await act(async () => { result.current.release(); await vi.advanceTimersByTimeAsync(59_999) })
+    // A 299-second answer waits 60s + (299s - 120s) / 2 = 149.5s for its final.
+    expect(finishDeadlineMs(299_000)).toBe(149_500)
+    await act(async () => { result.current.release(); await vi.advanceTimersByTimeAsync(149_499) })
     expect(result.current.isTranscribing).toBe(true)
     await act(async () => { await vi.advanceTimersByTimeAsync(1) })
     expect(result.current.isTranscribing).toBe(false)
@@ -206,10 +208,10 @@ describe('voice turn cancellation and ordered deltas', () => {
     expect(result.current.micError).toBeNull()
   })
 
-  it('releases before the recorder 120-second auto-stop can clear the last delta', async () => {
+  it('releases before the recorder 300-second auto-stop can clear the last delta', async () => {
     vi.useFakeTimers()
     const { result } = renderHook(() => useHybridVoiceInput({ token: 'tok' }))
-    await act(async () => { result.current.startHold(); await vi.advanceTimersByTimeAsync(119_500) })
+    await act(async () => { result.current.startHold(); await vi.advanceTimersByTimeAsync(299_500) })
     expect(result.current.isListening).toBe(false)
     expect(result.current.isTranscribing).toBe(true)
     expect(finishVoiceStream).toHaveBeenCalledTimes(1)
@@ -735,7 +737,7 @@ describe('useHybridVoiceInput hold safety timeout (demo)', () => {
     expect(result.current.isListening).toBe(true)
 
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(120000)
+      await vi.advanceTimersByTimeAsync(300000)
     })
 
     // The safety timeout fired release() on our behalf — the turn is now
@@ -771,7 +773,7 @@ describe('useHybridVoiceInput hold safety timeout (demo)', () => {
     // Advancing well past the safety window must not trigger a second
     // release/finish — the turn already ended cleanly.
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(120000)
+      await vi.advanceTimersByTimeAsync(300000)
     })
     expect(finishVoiceStream).toHaveBeenCalledTimes(1)
   })
@@ -802,7 +804,7 @@ describe('useHybridVoiceInput chunk upload cadence (demo)', () => {
   it('uploads only the DELTA on each tick, never the whole buffer again', async () => {
     // The old protocol re-sent everything captured so far on every tick,
     // which is O(N^2) upload over a hold: 8.3MB for a 40-second answer, 63MB
-    // at the 120s safety cap. Each tick must now read the delta snapshot,
+    // at the old 120s safety cap. Each tick must now read the delta snapshot,
     // never the whole-buffer one.
     vi.useFakeTimers()
     const { result } = renderHook(() => useHybridVoiceInput({ token: 'tok' }))

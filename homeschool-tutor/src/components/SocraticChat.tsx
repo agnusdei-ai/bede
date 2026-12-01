@@ -83,7 +83,7 @@ const MAX_CONSECUTIVE_SILENT_TURNS = 3
 /** The most a child's chat message may hold: TutorRequest.child_message's
  *  max_length in homeschool-api/models/schemas.py. A test reads that file and
  *  fails if the two disagree. */
-export const MAX_CHILD_MESSAGE_CHARS = 2000
+export const MAX_CHILD_MESSAGE_CHARS = 6000
 
 /** Identifies the session a lesson turn belongs to: who is signed in, which
  *  learner, and which sitting. Read from the store at the moment it is asked. */
@@ -1035,9 +1035,9 @@ export default function SocraticChat({
   //
   // This call site still never calls release() — it doesn't need to. The
   // turn ends on trailing silence instead (endpointOnSilence, passed to the
-  // hook above), so it no longer runs to the 120s HOLD_SAFETY_TIMEOUT_MS
+  // hook above), so it no longer runs to the 300s HOLD_SAFETY_TIMEOUT_MS
   // ceiling waiting for an end signal that never comes. That was this file's
-  // long-standing KNOWN GAP; utils/endpointing.ts closed it, and the 120s
+  // long-standing KNOWN GAP; utils/endpointing.ts closed it, and the 300s
   // ceiling remains underneath purely as the backstop. See
   // docs/VOICE_SETUP.md.
   useEffect(() => {

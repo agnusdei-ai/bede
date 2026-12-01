@@ -4,7 +4,7 @@ Bede's local voice: a small HTTP server that speaks a line with Kokoro-82M.
 
 Owner ruling 2026-11-30 (docs/DECISIONS.md entry 46): Bede's provisional
 local voice is Kokoro-82M (Apache-2.0) through kokoro-onnx (MIT), voice
-`bm_fable` at speed 0.7, for English (lang `en-gb`) and for Spanish (lang
+`bm_fable` at speed 0.8, for English (lang `en-gb`) and for Spanish (lang
 `es`, the same voice). kokoro-onnx turns text into phonemes with espeak-ng
 through phonemizer (both GPL-3.0-or-later), so this program is distributed
 under the GPL as its own program in its own container (`voice-service/`).

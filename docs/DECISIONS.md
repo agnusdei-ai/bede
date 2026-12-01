@@ -2729,6 +2729,8 @@ What survives the lift, because it was never the freeze's:
 
 **Status:** open · needs: the owner's acceptance on the pilot Mac. The voice itself is chosen, pinned and built, and the operator bundle carries it (amendment of 2026-11-30, later, below).
 
+**Amended (2026-11-30, owner direction, after the demo went live): speed 0.8.** "Change Kokoro setting model for voice to the next speed higher." The owner had listened to 0.7 and 0.8 before choosing 0.7; this moves both English and Spanish to 0.8, in `voice-service/bede-voice.json`, which the product voice and the demo read alike. Voice, language codes and pinned model files are unchanged. The measurements recorded below were taken at 0.7 and are left as they were. The child's Slow / Normal / Faster control still scales playback on top of this.
+
 **Amended (2026-11-30, owner direction, latest): the public demo speaks in the
 same voice.** "967 means both the demo and the product obtain the Kokoro spec.
 Reversible as planned, but embedded in architecture." The demo's voice is

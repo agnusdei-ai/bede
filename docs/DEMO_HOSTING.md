@@ -635,7 +635,7 @@ serialize.
 ## Bede's voice on the demo
 
 Since 2026-11-30 (owner direction, `docs/DECISIONS.md` entry 46) the demo
-speaks in Bede's own local voice, Kokoro-82M with `bm_fable` at speed 0.7, the
+speaks in Bede's own local voice, Kokoro-82M with `bm_fable` at speed 0.8, the
 same voice an installed Bede uses, and no line it speaks leaves the service.
 It runs **inside the existing `bede-demo-api` service**, not as a second Render
 service:

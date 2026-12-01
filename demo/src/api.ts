@@ -785,9 +785,12 @@ export async function transcribeAudio(token: string, wavBlob: Blob, language = '
     if (!res.ok) throw new Error('Voice transcription failed')
     const data = await res.json()
     return typeof data?.text === 'string' ? data.text : ''
-  // A whole answer is up to ~3.8MB on a phone connection, and the server
-  // transcribes it in one pass, so this gets longer than the 30s default.
-  }, signal, 60_000)
+  // A whole answer is up to ~9.6MB (five minutes) on a phone connection, and
+  // the server transcribes it in one pass, so this gets longer than the 30s
+  // default: 60 seconds for up to two minutes of audio (16kHz 16-bit mono is
+  // 32 bytes a millisecond), plus half a second for each second beyond, the
+  // same shape as useHybridVoiceInput.ts's finishDeadlineMs.
+  }, signal, 60_000 + Math.max(0, wavBlob.size / 32 - 120_000) / 2)
 }
 
 /** Whether FEEDBACK_EMAIL is configured on this deployment — checked before
@@ -1055,8 +1058,8 @@ export { StreamTruncatedError }
 export const VOICE_EVENTS_SILENCE_MS = 10_000
 
 // homeschool-api's routers/voice.py `_MAX_AUDIO_BYTES`. The recorder stores
-// 16kHz 16-bit mono (32,000 bytes a second), so even the 120-second ceiling
-// is about 3.84MB, well under this. transcribeAudio checks anyway rather
+// 16kHz 16-bit mono (32,000 bytes a second), so the 300-second ceiling
+// is 9,600,044 bytes with its header, under this 10,485,760. transcribeAudio checks anyway rather
 // than uploading a file the server is certain to refuse.
 export const MAX_TRANSCRIBE_UPLOAD_BYTES = 10 * 1024 * 1024
 

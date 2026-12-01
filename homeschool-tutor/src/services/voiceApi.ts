@@ -211,7 +211,10 @@ export async function transcribeAudio(token: string, wavBlob: Blob, language = '
     if (!res.ok) throw new Error('Voice transcription failed')
     const data = await res.json()
     return typeof data?.text === 'string' ? data.text : ''
-  // A whole answer is up to ~3.8MB on a phone connection, and the server
-  // transcribes it in one pass, so this gets longer than the 30s default.
-  }, signal, 60_000)
+  // A whole answer is up to ~9.6MB (five minutes) on a phone connection, and
+  // the server transcribes it in one pass, so this gets longer than the 30s
+  // default: 60 seconds for up to two minutes of audio (16kHz 16-bit mono is
+  // 32 bytes a millisecond), plus half a second for each second beyond, the
+  // same shape as useHybridVoiceInput.ts's finishDeadlineMs.
+  }, signal, 60_000 + Math.max(0, wavBlob.size / 32 - 120_000) / 2)
 }

@@ -1426,7 +1426,7 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
   //
   // The turn ends on trailing silence (endpointOnSilence, passed above), so
   // unlike the app before utils/endpointing.ts landed, nothing here holds the
-  // mic open to the 120s ceiling waiting for a release that never comes.
+  // mic open to the 300s ceiling waiting for a release that never comes.
   const startRef = useRef(start)
   useEffect(() => { startRef.current = start })
   useEffect(() => {

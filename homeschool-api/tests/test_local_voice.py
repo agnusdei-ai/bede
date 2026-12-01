@@ -1,6 +1,6 @@
 """
 Bede's local voice (owner decisions 2026-11-18 and 2026-11-30,
-docs/DECISIONS.md entry 46): Kokoro-82M with the bm_fable voice at speed 0.7,
+docs/DECISIONS.md entry 46): Kokoro-82M with the bm_fable voice at speed 0.8,
 on by default for an installed Bede.
 
 Four properties, each verified by breaking it:
@@ -665,11 +665,11 @@ def test_the_fetch_never_fails_the_build():
 
 
 def test_the_manifest_names_the_voice_the_owner_chose():
-    """Owner ruling 2026-11-30: Kokoro-82M, voice bm_fable at speed 0.7, lang
+    """Owner ruling 2026-11-30: Kokoro-82M, voice bm_fable at speed 0.8 (raised from 0.7 the same day), lang
     en-gb for English and es for Spanish, the files from the kokoro-onnx
     release model-files-v1.0, pinned."""
     manifest = json.loads(MANIFEST.read_text())
-    assert (manifest["voice"], manifest["speed"]) == ("bm_fable", 0.7)
+    assert (manifest["voice"], manifest["speed"]) == ("bm_fable", 0.8)
     assert manifest["languages"] == {"en": "en-gb", "es": "es"}
     assert manifest["engine"] == "kokoro-onnx==0.6.1"
     release = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/"
@@ -716,8 +716,8 @@ def test_the_voice_is_read_with_the_manifest_s_voice_speed_and_languages():
     assert sorted(voices) == ["en", "es"]
     voices["en"]("Good morning.")
     voices["es"]("Buenos días.")
-    assert calls == ["telemetry_off", ("Good morning.", "bm_fable", 0.7, "en-gb"),
-                     ("Buenos días.", "bm_fable", 0.7, "es")]
+    assert calls == ["telemetry_off", ("Good morning.", "bm_fable", 0.8, "en-gb"),
+                     ("Buenos días.", "bm_fable", 0.8, "es")]
 
 
 def test_with_no_directory_named_the_built_in_voice_is_used(tmp_path, monkeypatch):

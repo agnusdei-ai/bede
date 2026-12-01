@@ -5,7 +5,7 @@
  * continuous "Voice on" mode has no such signal, and `useHybridVoiceInput`'s
  * own KNOWN GAP note records the consequence: `start()` behaves exactly like
  * `startHold()`, nothing ever calls `release()`, and the turn therefore runs
- * for the full `HOLD_SAFETY_TIMEOUT_MS` — two minutes — before finishing.
+ * for the full `HOLD_SAFETY_TIMEOUT_MS` — five minutes — before finishing.
  * A child answers in four seconds and then watches the mic sit open for
  * another hundred and sixteen.
  *
@@ -32,7 +32,7 @@
  * microphone. It is the first thing to adjust if a report says turns end too
  * early (raise TRAILING_SILENCE_MS first, then lower SILENCE_LEVEL) or never
  * end at all (raise SILENCE_LEVEL). Everything here is bounded by the
- * existing 120s safety timeout regardless, so a badly tuned threshold
+ * existing 300s safety timeout regardless, so a badly tuned threshold
  * degrades to today's behaviour rather than to something worse.
  */
 
@@ -54,7 +54,7 @@ export const TRAILING_SILENCE_MS = 3000
 
 /**
  * If no speech is ever heard, end the turn after this instead of holding the
- * microphone open to the 120s safety ceiling. Covers an auto-start that fired
+ * microphone open to the 300s safety ceiling. Covers an auto-start that fired
  * when the child had already walked away, or a mic that is live but picking
  * up nothing.
  */

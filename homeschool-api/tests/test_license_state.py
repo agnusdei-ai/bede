@@ -36,9 +36,7 @@ def _sign(key, *, licensee="Fam", tier="core", seats=10, expires=None):
 def keypair(monkeypatch):
     key = ECC.generate(curve="ed25519")
     monkeypatch.setattr(licensing, "PUBLIC_KEY_PEM", key.public_key().export_key(format="PEM"))
-    licensing._cached_verify.cache_clear()
     yield key
-    licensing._cached_verify.cache_clear()
 
 
 @pytest.fixture(autouse=True)

@@ -95,11 +95,14 @@ jobs:
           #   scripts/setup_wizard/, packaging/, docs/VOICE_SETUP.md
           #                              tests/test_product_install_local_only.py
           #                              (only render.yaml marks the public demo)
+          #   homeschool-tutor/Dockerfile, homeschool-tutor/.dockerignore
+          #   scripts/**/*.test.mjs      tests/test_site_copy_tests_run.py
+          #                              tests/test_dockerignore.py
           # agent-governance/ is additionally named because it carries its own
           # guards (agent-governance/reference/test_governance.py), run by the
           # agent-governance-tests job below.
           if git diff --name-only "$(git merge-base "$BASE_SHA" "$HEAD_SHA")" "$HEAD_SHA" \
-               | grep -qE '^(homeschool-api/|voice-service/|deploy/demo/|scripts/setup_wizard/|docs/SAMPLE_QUALIFICATION\.md|docs/release/DEVICE_QUALIFICATION\.md|docs/release/WEBKIT_RELOAD_CRASH\.md|scripts/mac/collect-g3-evidence\.sh|scripts/qualification/|scripts/release_repair/|config/|schemas/|\.github/agent-prompts/|docs/release/REPAIR_LOOP\.md|scripts/trust_service/|scripts/mcp_server/|scripts/build_pages_site\.sh|ipad-profile\.sh|homeschool-tutor/public/|homeschool-tutor/nginx\.conf|homeschool-tutor/index\.html|site/_headers|site/index\.html|site/homeschool/|site/assets/offer\.js|site/privacy/index\.html|demo/public/launch\.html|license-server/src/index\.ts|license-server/src/routes/storefront\.ts|license-server/src/license/issue\.ts|license-server/src/license/entitlements\.ts|site/schools/|site/robots\.txt|site/sitemap\.xml|site/llms\.txt|wrangler\.jsonc|docs/DECISIONS\.md|docs/DEPLOYMENT_PROFILES\.md|docs/SELLING_BEDE\.md|docs/BEDE_LOCUTO_ENTITLEMENT_CONTRACT\.md|docs/PRICING_RESEARCH\.md|docs/LOCALE_RESEARCH\.md|docs/ACCESSIBILITY_RESEARCH\.md|docs/K2_PRACTICE_RESEARCH\.md|docs/RELEASE_QUALITY_GATES\.md|docs/CANONICAL_ASSESSMENT_MODEL\.md|docker-compose\.yml|Makefile|setup\.sh|scripts/db_runtime_role_env\.sh|packaging/build_operator_bundle\.py|packaging/bundle/start\.sh|scripts/campus_backup\.py|scripts/db_dump\.sh|scripts/db_restore\.sh|docs/PRODUCTION_SETUP\.md|docs/RETENTION_POLICY\.md|docs/INFORMATION_SECURITY_POLICY\.md|docs/DATA_RETENTION\.md|demo/public/privacy\.html|demo/public/privacy\.es\.html|demo/src/api\.ts|demo/src/DemoParentSetup\.tsx|homeschool-tutor/src/services/api\.ts|homeschool-tutor/src/store/sessionStore\.ts|homeschool-tutor/src/components/SocraticChat\.tsx|homeschool-tutor/src/components/Pilot|homeschool-tutor/src/components/BedeMark\.tsx|demo/src/BedeMark\.tsx|homeschool-tutor/src/|demo/src/|homeschool-tutor/src/i18n/|demo/src/i18n/|homeschool-tutor/src/components/TextSizeControl\.tsx|homeschool-tutor/src/components/ThemePicker\.tsx|homeschool-tutor/src/components/SubjectDrawer\.tsx|homeschool-tutor/src/components/MoreMenu\.tsx|homeschool-tutor/src/components/LessonFocusClock\.tsx|demo/src/TextSizeControl\.tsx|demo/src/ThemePicker\.tsx|render\.yaml|\.env\.example|packaging/|setup-gui\.|docs/VOICE_SETUP\.md|agent-governance/|LICENSE|README\.md|CLAUDE\.md|docs/WORKING_AGREEMENTS\.md|\.github/workflows/|\.github/audit-allowlist\.json|scripts/npm_audit_gate\.py|scripts/check_live_site_headers\.sh|\.github/workflows/test\.yml|\.github/workflows/production-regression\.yml|\.github/workflows/lockfile-refresh\.yml|\.github/workflows/security-patch\.yml)'; then
+               | grep -qE '^(homeschool-api/|voice-service/|deploy/demo/|scripts/setup_wizard/|docs/SAMPLE_QUALIFICATION\.md|docs/release/DEVICE_QUALIFICATION\.md|docs/release/WEBKIT_RELOAD_CRASH\.md|scripts/mac/collect-g3-evidence\.sh|scripts/qualification/|scripts/release_repair/|config/|schemas/|\.github/agent-prompts/|docs/release/REPAIR_LOOP\.md|scripts/trust_service/|scripts/mcp_server/|scripts/build_pages_site\.sh|ipad-profile\.sh|homeschool-tutor/public/|homeschool-tutor/nginx\.conf|homeschool-tutor/Dockerfile|homeschool-tutor/\.dockerignore|homeschool-tutor/index\.html|site/_headers|site/index\.html|site/homeschool/|site/assets/offer\.js|site/privacy/index\.html|demo/public/launch\.html|license-server/src/index\.ts|license-server/src/routes/storefront\.ts|license-server/src/license/issue\.ts|license-server/src/license/entitlements\.ts|site/schools/|site/robots\.txt|site/sitemap\.xml|site/llms\.txt|wrangler\.jsonc|docs/DECISIONS\.md|docs/DEPLOYMENT_PROFILES\.md|docs/SELLING_BEDE\.md|docs/BEDE_LOCUTO_ENTITLEMENT_CONTRACT\.md|docs/PRICING_RESEARCH\.md|docs/LOCALE_RESEARCH\.md|docs/ACCESSIBILITY_RESEARCH\.md|docs/K2_PRACTICE_RESEARCH\.md|docs/RELEASE_QUALITY_GATES\.md|docs/CANONICAL_ASSESSMENT_MODEL\.md|docker-compose\.yml|Makefile|setup\.sh|scripts/db_runtime_role_env\.sh|packaging/build_operator_bundle\.py|packaging/bundle/start\.sh|scripts/campus_backup\.py|scripts/db_dump\.sh|scripts/db_restore\.sh|docs/PRODUCTION_SETUP\.md|docs/RETENTION_POLICY\.md|docs/INFORMATION_SECURITY_POLICY\.md|docs/DATA_RETENTION\.md|demo/public/privacy\.html|demo/public/privacy\.es\.html|demo/src/api\.ts|demo/src/DemoParentSetup\.tsx|homeschool-tutor/src/services/api\.ts|homeschool-tutor/src/store/sessionStore\.ts|homeschool-tutor/src/components/SocraticChat\.tsx|homeschool-tutor/src/components/Pilot|homeschool-tutor/src/components/BedeMark\.tsx|demo/src/BedeMark\.tsx|homeschool-tutor/src/|demo/src/|homeschool-tutor/src/i18n/|demo/src/i18n/|homeschool-tutor/src/components/TextSizeControl\.tsx|homeschool-tutor/src/components/ThemePicker\.tsx|homeschool-tutor/src/components/SubjectDrawer\.tsx|homeschool-tutor/src/components/MoreMenu\.tsx|homeschool-tutor/src/components/LessonFocusClock\.tsx|demo/src/TextSizeControl\.tsx|demo/src/ThemePicker\.tsx|render\.yaml|\.env\.example|packaging/|setup-gui\.|docs/VOICE_SETUP\.md|agent-governance/|LICENSE|README\.md|CLAUDE\.md|docs/WORKING_AGREEMENTS\.md|\.github/workflows/|\.github/audit-allowlist\.json|scripts/npm_audit_gate\.py|scripts/.*\.test\.mjs|scripts/check_live_site_headers\.sh|\.github/workflows/test\.yml|\.github/workflows/production-regression\.yml|\.github/workflows/lockfile-refresh\.yml|\.github/workflows/security-patch\.yml)'; then
             echo "relevant=true" >> "$GITHUB_OUTPUT"
           else
             echo "relevant=false" >> "$GITHUB_OUTPUT"
@@ -138,6 +141,8 @@ jobs:
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7
         with:
           python-version: '3.12'
+          cache: pip
+          cache-dependency-path: homeschool-api/requirements-dev.lock.txt
       - name: Install dependencies
         working-directory: homeschool-api
         # From the hash-locked lockfile, not requirements-dev.in directly —
@@ -202,19 +207,18 @@ jobs:
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7
         with:
           python-version: '3.12'
-      - name: Install dependencies
-        working-directory: homeschool-api
-        # The same hash-locked install api-tests does: pip-audit reads the
-        # lockfile directly, but installing first keeps this job's
-        # environment identical to the one being audited.
-        run: pip install --require-hashes -r requirements-dev.lock.txt
+          cache: pip
+          cache-dependency-path: homeschool-api/requirements-dev.lock.txt
+      # No install of the lockfiles here: `pip-audit -r` resolves each file
+      # in its own temporary environment and never reads the runner's
+      # site-packages, and scripts/pip_audit_gate.py is standard library only.
       - name: Audit dependencies for known vulnerabilities
         working-directory: homeschool-api
         # Hard gate — see this file's header. Both lockfiles are audited: a
         # dev-only CVE still runs on this runner against this repo's code.
         # Audited against the LOCKFILE (exact pinned versions), not the
-        # floor-pinned .in files, since the lockfile is what's actually
-        # installed above. IGNORE_ARGS is built from
+        # floor-pinned .in files, since the lockfile is what api-tests
+        # installs. IGNORE_ARGS is built from
         # .github/audit-allowlist.json's recorded, justified exceptions —
         # see that file for what's listed and why. Anything not listed
         # there still fails this gate; upgrade the pin, or add a new
@@ -343,6 +347,8 @@ jobs:
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7
         with:
           python-version: '3.12'
+          cache: pip
+          cache-dependency-path: homeschool-api/requirements-dev.lock.txt
       - name: Install dependencies
         working-directory: homeschool-api
         run: pip install --require-hashes -r requirements-dev.lock.txt

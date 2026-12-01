@@ -24,27 +24,19 @@ import {
  * transcripts arrive over an SSE stream. See docs/VOICE_SETUP.md's
  * "server-side streaming transcription" section for the full history of why.
  *
- * KNOWN GAP: native SpeechRecognition's own endpointing (detecting "the
- * child stopped talking" without an explicit release) had no equivalent
- * built here — that's real, unbuilt work (client-side silence/voice-
- * activity detection), not something this rewrite quietly solved. hold-to-
- * talk (startHold/release) is unaffected, since the child's own release()
- * already marks the end of a turn explicitly. start() (tap mode, used only
- * by this app's own opt-in, off-by-default continuous "Voice on" mode — see
- * SocraticChat.tsx's auto-start effect and useVoiceModePreference.ts) now
- * behaves like startHold() and needs an explicit release() the same way —
- * continuous mode's own call site never calls one, so a turn there used to
- * run for the full HOLD_SAFETY_TIMEOUT_MS ceiling (300s) before auto-
- * finishing rather than ending when the child stopped talking.
+ * How a turn ends. Hold-to-talk (startHold/release): the child's own
+ * release marks the end. Continuous "Voice on" mode (start(), opt-in and off
+ * by default; see SocraticChat.tsx's auto-start effect and
+ * useVoiceModePreference.ts) passes `endpointOnSilence`, and the turn ends on
+ * trailing silence. utils/endpointing.ts holds that decision and the reason
+ * its silence window is deliberately longer than a dictation app's:
+ * narration pauses are the work, not hesitation to be trimmed. Hold-to-talk
+ * never passes it, because second-guessing a held button would cut a child
+ * off mid-hold.
  *
- * That follow-up is now BUILT. Pass `endpointOnSilence` — continuous mode
- * does — and the turn ends on trailing silence instead. utils/endpointing.ts
- * holds the decision logic and the reasoning behind a silence window
- * deliberately longer than a dictation app's: narration pauses are the work,
- * not hesitation to be trimmed. hold-to-talk still does NOT pass it, because
- * there the child's own release IS the endpoint and second-guessing a held
- * button would cut them off mid-hold. The 300s ceiling remains underneath as
- * the backstop it always was. See docs/VOICE_SETUP.md.
+ * Under both, HOLD_SAFETY_TIMEOUT_MS (just under 120s) is only a backstop:
+ * it finishes a turn whose end signal never arrived (a missed pointerup, a
+ * silence the detector never heard). See docs/VOICE_SETUP.md.
  */
 
 // How often, while a turn is open, to upload the growing audio buffer for a
@@ -64,14 +56,13 @@ const CHUNK_UPLOAD_INTERVAL_MS = 4000
 // tap, not a real speech attempt gone unheard — no need to alarm the
 // child/parent over a stray touch.
 const MIN_HOLD_MS_FOR_NO_SPEECH_FEEDBACK = 1200
-// Bounds the worst case where a release event never reaches the button at
-// all (a missed pointerup, a dropped touch event on some Android WebView) —
-// applies to EVERY turn, not just an explicit hold (see the KNOWN GAP note
-// above: without native's own endpointing, start()'s continuous-mode
-// callers have no other way to end a turn at all). Matches
-// end before useVoiceRecorder's own MAX_RECORDING_MS so its auto-stop cannot
-// clear the last PCM delta before release() snapshots it. This still bounds a
-// single turn's audio graph stays open.
+// The backstop for a turn whose end signal never arrives: a release event
+// that never reaches the button (a missed pointerup, a dropped touch event
+// on some Android WebView), or a continuous-mode silence the endpointing
+// never heard. Applies to EVERY turn, not just an explicit hold. It ends
+// just before useVoiceRecorder's own MAX_RECORDING_MS, so the recorder's
+// auto-stop cannot clear the last PCM delta before release() snapshots it,
+// and it bounds how long a single turn's audio graph stays open.
 // Five minutes (owner direction 2026-11-30: let a child give a longer spoken
 // answer). Every layer agrees: TutorRequest.child_message holds 6,000
 // characters, /voice/transcribe's 10MB cap holds 300s of 16kHz audio, and
@@ -151,9 +142,9 @@ interface Options {
    * finger already says when they are done and second-guessing that would
    * cut them off mid-hold.
    *
-   * This is the KNOWN GAP in this file's header comment, now closed for the
-   * one caller that had no other way to end a turn. See utils/endpointing.ts
-   * for why the silence window is deliberately longer than a dictation app's.
+   * Continuous mode's only end signal; the 120s ceiling stays underneath as
+   * the backstop. See utils/endpointing.ts for why the silence window is
+   * deliberately longer than a dictation app's.
    */
   endpointOnSilence?: boolean
   /**
@@ -284,6 +275,10 @@ export function useHybridVoiceInput({ token, onFinal, language = 'en-US', endpoi
 
   const recorder = useVoiceRecorder({
     maxDurationMs: MAX_RECORDING_MS,
+    // No meter is drawn from this hook, and the level as React state would
+    // re-render the whole chat every animation frame while recording.
+    // Endpointing below reads recorder.levelRef instead.
+    trackLevel: false,
     onError: (reason) => {
       if (recorderStartOwnerRef.current !== attemptRef.current) return
       logDebug(`recorder onError reason=${reason}`)
@@ -545,9 +540,8 @@ export function useHybridVoiceInput({ token, onFinal, language = 'en-US', endpoi
     }
   }, [token, onFinal, clearHoldSafety, clearChunkTimer, recorder, stopRecorder, setMode, failTurn])
 
-  // Shared entry point for both start() and startHold() — functionally
-  // identical now (see the KNOWN GAP note above for why start()'s own
-  // continuous-mode caller doesn't behave quite like it used to).
+  // Shared entry point for both start() and startHold(), which are
+  // identical: what differs is how the turn ends (see the header comment).
   const _start = useCallback(() => {
     if (modeRef.current !== 'idle') return
     const attempt = ++attemptRef.current
@@ -696,8 +690,7 @@ export function useHybridVoiceInput({ token, onFinal, language = 'en-US', endpoi
   // visualisation, so this costs one sample read every SAMPLE_INTERVAL_MS
   // and no extra DSP. All the actual decisions live in utils/endpointing.ts,
   // which is pure and directly tested — this effect only samples and acts.
-  const levelRef = useRef(0)
-  levelRef.current = recorder.level
+  const levelRef = recorder.levelRef
   useEffect(() => {
     if (!endpointOnSilence || mode !== 'recording') return
     let state = initialEndpointState()
@@ -734,7 +727,7 @@ export function useHybridVoiceInput({ token, onFinal, language = 'en-US', endpoi
       }
     }, SAMPLE_INTERVAL_MS)
     return () => clearInterval(id)
-  }, [endpointOnSilence, mode, onSilentTimeout])
+  }, [endpointOnSilence, mode, onSilentTimeout, levelRef])
 
   const start = useCallback(() => _start(), [_start])
   const startHold = useCallback(() => _start(), [_start])

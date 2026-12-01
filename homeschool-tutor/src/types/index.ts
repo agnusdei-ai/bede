@@ -662,7 +662,6 @@ export interface AIProviderStatus {
 // do. Keeping the two shapes visibly different is part of keeping the two
 // ideas apart.
 
-export type WorkAssistance = 'unaided' | 'with_a_hint' | 'with_help'
 export type WorkQuality = 'adequate' | 'proficient' | 'exemplary'
 export type WorkDistinction = 'expected' | 'noteworthy' | 'original'
 export type WorkSpeed = 'deliberate' | 'steady' | 'brisk'

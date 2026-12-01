@@ -3,6 +3,8 @@ from typing import Dict, List, Optional, Literal
 from enum import Enum
 from datetime import date
 
+from core.grades import UPPER_SCHOOL_GRADES
+
 
 class GradeStage(str, Enum):
     foundations = "K-2"        # Grammar stage: exploration & discovery
@@ -21,7 +23,7 @@ CURATED_GRADES = ["K", "1", "2", "3", "4", "5", "6", "7", "8"]
 # ARE K-8 instruments or content, so every one of those paths keys on this
 # tuple and declines for these grades rather than reporting K-8 results as
 # high-school mastery (see services/demo_upper_school.py).
-DEMO_UPPER_GRADES = ("9", "10", "11", "12")
+DEMO_UPPER_GRADES = UPPER_SCHOOL_GRADES  # one source: core/grades.py
 
 # Valid grade values a visitor or family can pick, in display order — mirrors
 # services/ai_service.py's _GRADE_DESCRIPTORS keys.
@@ -1420,54 +1422,6 @@ class FeedbackRequest(BaseModel):
     rating: Optional[int] = Field(None, ge=1, le=5)
     contact_email: Optional[EmailStr] = None
 
-
-class NarrationRecord(BaseModel):
-    subject: Subject
-    narration_text: str
-    timestamp: str
-
-
-# ── Narration assessment (Phase 1 — mastery engine) ───────────────────────────
-
-class TriviumStage(str, Enum):
-    grammar  = "grammar"    # K-5: absorption, story, wonder
-    logic    = "logic"      # 6-8: questioning, patterns, cause-effect
-    rhetoric = "rhetoric"   # 9-12: synthesis, argument, application
-
-class ProcessingStyle(str, Enum):
-    visual         = "visual"          # rich imagery, spatial language
-    auditory       = "auditory"        # rhythm, sound, music references
-    reading_writing = "reading_writing" # precise quotes, careful language
-    kinesthetic    = "kinesthetic"     # action, movement, hands-on focus
-
-class NarrationMode(str, Enum):
-    sequential  = "sequential"   # retells in careful chronological order
-    associative = "associative"  # jumps to significance, makes cross-leaps
-
-class NarrationAssessmentData(BaseModel):
-    """Full rubric data stored encrypted per narration event."""
-    subject:                str
-    completeness:           int = Field(..., ge=1, le=5)
-    sequence:               int = Field(..., ge=1, le=5)
-    detail:                 int = Field(..., ge=1, le=5)
-    language_quality:       int = Field(..., ge=1, le=5)
-    synthesis:              int = Field(..., ge=1, le=5)
-    total_score:            int = Field(..., ge=5, le=25)
-    concepts_demonstrated:  List[str]
-    misconceptions:         List[str]
-    adaptive_signal:        Literal["advance", "repeat", "review_prerequisite"]
-    bede_observation:       str
-    assessed_at:            str
-
-class LearnerProfileData(BaseModel):
-    """Stable learner-type profile synthesized from accumulated assessments."""
-    trivium_stage:         TriviumStage
-    processing_style:      ProcessingStyle
-    narration_mode:        NarrationMode
-    attention_profile:     Literal["short_blocks", "sustained", "variable"]
-    session_count_assessed: int
-    bede_profile_notes:    str
-    assessed_at:           str
 
 # ── Diagnostic engine (mastery profile) ──────────────────────────────────────
 

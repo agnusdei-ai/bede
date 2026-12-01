@@ -21,6 +21,12 @@ on:
       - 'packaging/unix/install.sh'
       - 'packaging/unix/install.sh.sha256'
       - '.github/workflows/verify-unix-installer-checksum.yml'
+  # Weekly as well, because it otherwise runs only on its path filter, and
+  # went stale for nine days that way. Nothing in this workflow signs,
+  # publishes or deploys.
+  schedule:
+    - cron: '51 3 * * 4'
+  workflow_dispatch:
 
 permissions:
   contents: read

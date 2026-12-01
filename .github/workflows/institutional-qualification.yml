@@ -6,9 +6,7 @@ on:
   pull_request:
     paths:
       - 'homeschool-api/core/campus_policy.py'
-      - 'homeschool-api/core/educator_enrollment_policy.py'
       - 'homeschool-api/tests/test_campus_policy.py'
-      - 'homeschool-api/tests/test_educator_enrollment_policy.py'
       - 'homeschool-tutor/src/institutional/**'
       - '.github/workflows/institutional-qualification.yml'
   workflow_dispatch:
@@ -25,6 +23,8 @@ jobs:
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7
         with:
           python-version: '3.12'
+          cache: pip
+          cache-dependency-path: homeschool-api/requirements-dev.lock.txt
       - name: Install reproducible Python test dependencies
         working-directory: homeschool-api
         run: pip install --require-hashes -r requirements-dev.lock.txt
@@ -33,7 +33,7 @@ jobs:
         run: |
           set -euo pipefail
           tests=()
-          for file in tests/test_campus_policy.py tests/test_educator_enrollment_policy.py; do
+          for file in tests/test_campus_policy.py; do
             if test -f "$file"; then tests+=("$file"); fi
           done
           if (( ${#tests[@]} == 0 )); then

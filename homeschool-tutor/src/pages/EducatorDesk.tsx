@@ -21,6 +21,7 @@ import type {
   AssessmentFrameworkMetadata, DibelsProgress, DibelsGrade, EducatorPasskeySummary,
   DibelsWindow, EducatorAssessmentBand,
 } from '../services/api'
+import { localIsoDate } from '../utils/localDate'
 
 function gradeRange(grades: string[]): string {
   if (grades.length === 0) return 'kindergarten through grade 8'
@@ -30,11 +31,6 @@ function gradeRange(grades: string[]): string {
 
 const DIBELS_GRADES: DibelsGrade[] = ['K', '1', '2', '3', '4', '5', '6', '7', '8']
 
-const TODAY = () => {
-  const now = new Date()
-  return new Date(now.getTime() - now.getTimezoneOffset() * 60000)
-    .toISOString().slice(0, 10)
-}
 const field = 'block w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm'
 
 export default function EducatorDesk() {
@@ -53,7 +49,7 @@ export default function EducatorDesk() {
   // another learner, so it can only be one the teacher picked for this one.
   const [grade, setGrade] = useState<DibelsGrade | ''>('')
   const [windowName, setWindowName] = useState<DibelsWindow>('middle_of_year')
-  const [assessedOn, setAssessedOn] = useState(TODAY())
+  const [assessedOn, setAssessedOn] = useState(localIsoDate())
   const [score, setScore] = useState('')
   const [band, setBand] = useState<EducatorAssessmentBand>('not_reported')
   const [source, setSource] = useState('')
@@ -353,7 +349,7 @@ export default function EducatorDesk() {
                   </select>
                 </label>
                 <label className="text-sm">Assessment date
-                  <input className={field + ' mt-1'} type="date" max={TODAY()} value={assessedOn}
+                  <input className={field + ' mt-1'} type="date" max={localIsoDate()} value={assessedOn}
                     onChange={e => setAssessedOn(e.target.value)}/>
                 </label>
                 <label className="text-sm">Reported numeric score

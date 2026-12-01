@@ -50,7 +50,6 @@ def license_with_seats(monkeypatch):
     def _make(seats: int) -> str:
         key = ECC.generate(curve="ed25519")
         monkeypatch.setattr(licensing, "PUBLIC_KEY_PEM", key.public_key().export_key(format="PEM"))
-        licensing._cached_verify.cache_clear()
         payload = {
             "id": str(uuid.uuid4()), "licensee": "Test", "tier": "core",
             "seats": seats, "issued": date.today().isoformat(), "expires": None,

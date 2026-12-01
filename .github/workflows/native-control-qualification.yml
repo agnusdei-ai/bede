@@ -11,6 +11,13 @@ on:
       - 'packaging/macos/native/**'
       - 'packaging/macos/BedeInstallerApp.swift'
       - '.github/workflows/native-control-qualification.yml'
+  # Weekly as well, because the macOS runner image and Swift toolchain
+  # change with no pull request touching its paths. Nothing in this
+  # workflow signs, publishes or deploys.
+  schedule:
+    - cron: '13 5 * * 2'
+  workflow_dispatch:
+
 permissions:
   contents: read
 jobs:

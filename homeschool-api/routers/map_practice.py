@@ -12,12 +12,11 @@ lesson to check an answer and a made-up id is refused. A task finished in
 """
 from __future__ import annotations
 
-import hashlib
 import hmac
 import logging
 import secrets
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -25,7 +24,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core import consent, student_keys
-from core.config import settings
+from core import lesson_id as lesson_signing
 from core.database import StudentConfig, get_db
 from core.deps import require_family_data_write, require_learner_access, require_real_user
 from core.encryption import decrypt_json
@@ -50,12 +49,11 @@ _progress: dict[tuple[str, str], dict] = {}
 
 
 def _mac(student_name: str, body: str) -> str:
-    msg = f"map-practice|{student_name}|{body}".encode()
-    return hmac.new(settings.secret_key.encode(), msg, hashlib.sha256).hexdigest()[:20]
+    return lesson_signing.lesson_mac("map-practice", student_name, body)
 
 
 def _today() -> datetime:
-    return datetime.now(timezone.utc)
+    return lesson_signing.utc_now()
 
 
 def mint_lesson_id(student_name: str, level: str, skill: str, seed: int) -> str:
@@ -71,8 +69,7 @@ def read_lesson_id(student_name: str, lesson_id: str) -> tuple[str, str, int]:
         body = f"{level}-{skill_index}-{seed}-{day}"
         if not hmac.compare_digest(mac, _mac(student_name, body)):
             raise ValueError
-        valid_days = {f"{_today() - timedelta(days=n):%Y%m%d}" for n in (0, 1)}
-        if day not in valid_days or level not in maps.LEVELS:
+        if day not in lesson_signing.valid_days(_today()) or level not in maps.LEVELS:
             raise ValueError
         return level, maps.SKILLS[level][int(skill_index)], int(seed)
     except (ValueError, IndexError):

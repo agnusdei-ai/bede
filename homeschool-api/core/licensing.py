@@ -28,7 +28,6 @@ import json
 import re
 from dataclasses import dataclass
 from datetime import date
-from functools import lru_cache
 from typing import Optional
 
 from Crypto.PublicKey import ECC
@@ -175,22 +174,3 @@ def verify_license(license_str: str) -> LicenseInfo:
         expires=expires,
         location_id=location_id,
     )
-
-
-@lru_cache(maxsize=4)
-def _cached_verify(license_str: str) -> LicenseInfo:
-    return verify_license(license_str)
-
-
-def get_license(license_key: str) -> Optional[LicenseInfo]:
-    """Convenience wrapper for call sites outside config.py's startup
-    validation (routers/pod.py's seat cap, routers/admin.py's status).
-    Returns None for an unset key — dev/self-managed mode, no enforcement,
-    same "empty = disabled" pattern as DEMO_PIN/SANDBOX_PIN. A non-empty
-    key that fails to verify raises InvalidLicenseError; in production
-    that can't happen post-startup (core/config.py already rejected a bad
-    key before the app came up), so callers don't need to re-guard it.
-    """
-    if not license_key:
-        return None
-    return _cached_verify(license_key)

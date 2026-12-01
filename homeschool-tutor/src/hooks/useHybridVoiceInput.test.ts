@@ -26,6 +26,7 @@ const {
   prewarm,
   cancelPrewarm,
   recorderOptions,
+  recorderLevelRef,
   startVoiceStream,
   pushVoiceStreamChunk,
   finishVoiceStream,
@@ -44,6 +45,9 @@ const {
   // tests call recorderOptions.current.onError(...) directly to simulate a
   // real getUserMedia failure the way the recorder would report it.
   recorderOptions: { current: null as any },
+  // The recorder's live level (useVoiceRecorder's levelRef), which the
+  // hook's endpointing reads without ever re-rendering on it.
+  recorderLevelRef: { current: 0 },
   startVoiceStream: vi.fn(),
   pushVoiceStreamChunk: vi.fn(),
   finishVoiceStream: vi.fn(),
@@ -59,6 +63,7 @@ vi.mock('./useVoiceRecorder', () => ({
     return {
       isRecording: false,
       level: 0,
+      levelRef: recorderLevelRef,
       startRecording,
       stopRecording,
       snapshotWav,
@@ -139,6 +144,7 @@ beforeEach(() => {
   prewarm.mockClear()
   cancelPrewarm.mockClear()
   recorderOptions.current = null
+  recorderLevelRef.current = 0
 
   startVoiceStream.mockReset()
   startVoiceStream.mockResolvedValue('sess-default')
@@ -159,6 +165,27 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers()
+})
+
+describe('endpointing reads the live level from the recorder ref', () => {
+  it('ends the turn on trailing silence after real speech, with no level in React state', async () => {
+    vi.useFakeTimers()
+    const onSilentTimeout = vi.fn()
+    const { result } = renderHook(() =>
+      useHybridVoiceInput({ token: 'tok', endpointOnSilence: true, onSilentTimeout }),
+    )
+    // The chat mic asks the recorder to keep its level out of React state.
+    expect(recorderOptions.current.trackLevel).toBe(false)
+    await act(async () => { result.current.start(); await vi.advanceTimersByTimeAsync(0) })
+    expect(result.current.isListening).toBe(true)
+    recorderLevelRef.current = 0.5 // speaking
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000) })
+    recorderLevelRef.current = 0 // stopped speaking
+    await act(async () => { await vi.advanceTimersByTimeAsync(3400) })
+    // finished-speaking delivers the turn; it is not the no-speech path.
+    expect(finishVoiceStream).toHaveBeenCalledTimes(1)
+    expect(onSilentTimeout).not.toHaveBeenCalled()
+  })
 })
 
 describe('voice turn cancellation and ordered deltas', () => {

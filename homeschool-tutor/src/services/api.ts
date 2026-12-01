@@ -1632,13 +1632,6 @@ export interface InstructorAccount {
   enabled: boolean
   learner_count: number
 }
-export interface InstructorProvisioned {
-  id: string
-  username: string
-  totp_secret: string
-  totp_provisioning_uri: string
-  security_notice: string
-}
 export interface LocutoCapacity {
   provider: string
   integration_status: 'planning_only_not_connected'
@@ -1823,11 +1816,6 @@ export const revokeMyEducatorPasskey = (token: string, id: string) =>
 export const fetchInstructors = (token: string) =>
   educatorApi<InstructorAccount[]>('/educators/accounts', token)
 
-export const provisionInstructor = (token: string, username: string, password: string) =>
-  educatorApi<InstructorProvisioned>(
-    '/educators/accounts', token, 'POST', { username, password },
-  )
-
 export const assignInstructorRoster = (token: string, educatorId: string, configs: SessionConfig[]) =>
   educatorApi<{ learner_count: number; new_learner_count: number; messaging: LocutoCapacity }>(
     `/educators/accounts/${encodeURIComponent(educatorId)}/roster`,
@@ -1842,20 +1830,12 @@ export const disableInstructor = (token: string, educatorId: string) =>
 export const fetchInstructorRoster = (token: string) =>
   educatorApi<SessionConfig[]>('/educators/me/roster', token)
 
-export const fetchInstructorLocutoCapacity = (token: string) =>
-  educatorApi<LocutoCapacity>('/educators/me/locuto-capacity', token)
-
 export const fetchInstructorFrameworks = (token: string) =>
   educatorApi<AssessmentFrameworkMetadata[]>('/educators/me/assessment-frameworks', token)
 
 export const fetchInstructorDibelsProgress = (token: string, student: string) =>
   educatorApi<DibelsProgress>(
     `/educators/me/students/${encodeURIComponent(student)}/dibels-progress`, token,
-  )
-
-export const fetchInstructorAssessments = (token: string, student: string) =>
-  educatorApi<EducatorAssessmentRecord[]>(
-    `/educators/me/students/${encodeURIComponent(student)}/assessments`, token,
   )
 
 export const saveInstructorAssessment = (

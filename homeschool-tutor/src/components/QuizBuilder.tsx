@@ -21,23 +21,11 @@ import {
   type QuizLevel,
   type QuizOptions,
 } from '../services/api'
+import { readFileAsBase64 } from '../utils/fileBase64'
 
 // HEIC is left out on purpose: iPhones then send a JPEG copy, and the server's
 // HEIC decoder is held back until its security fix ships.
 const ACCEPT = 'image/jpeg,image/png,image/webp,image/avif,.jpg,.jpeg,.png,.webp,.avif,application/pdf,.pdf'
-
-function readFile(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => {
-      const url = String(reader.result)
-      const comma = url.indexOf(',')
-      resolve(comma >= 0 ? url.slice(comma + 1) : url)
-    }
-    reader.onerror = () => reject(reader.error)
-    reader.readAsDataURL(file)
-  })
-}
 
 export function optionLines(options: string[]): string[] {
   return options.map((o, i) => `${String.fromCharCode(65 + i)}) ${o}`)
@@ -118,11 +106,11 @@ export default function QuizBuilder({ token, studentName = '', audience = 'paren
       let pagesText: string | undefined
       let trimmed = false
       if (parts.length <= 1) {
-        pages = await Promise.all(files.map(async (file) => ({ data: await readFile(file) })))
+        pages = await Promise.all(files.map(async (file) => ({ data: await readFileAsBase64(file) })))
       } else {
         let firstPage = 1
         const texts = await withProgress(parts, async (part, _index, progressId) => {
-          const data = await Promise.all(part.map(async (file) => ({ data: await readFile(file) })))
+          const data = await Promise.all(part.map(async (file) => ({ data: await readFileAsBase64(file) })))
           const piece = { subject, pages: data, cloud_consent: usesCloud && consent, first_page: firstPage, progress_id: progressId }
           const copied = teacher ? await copyEducatorQuizSource(token, piece) : await copyQuizSource(token, studentName, piece)
           firstPage += copied.pages_read

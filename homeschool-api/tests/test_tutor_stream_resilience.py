@@ -124,4 +124,5 @@ async def test_a_healthy_stream_is_unaffected_by_the_stall_guard(monkeypatch, au
     chunks = await _collect(response)
 
     assert chunks == ['{"type": "text", "content": "Cells."}', '{"type": "done"}']
-    assert audit_events == [], "a healthy turn must never log a backend-failure event"
+    failures = [event for event, _ in audit_events if event == AuditEvent.AI_BACKEND_FAILURE]
+    assert failures == [], "a healthy turn must never log a backend-failure event"

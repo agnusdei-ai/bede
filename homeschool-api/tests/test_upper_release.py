@@ -1,5 +1,7 @@
 """Reviewed Grades 9-12 source wiring; no model calls or real learner records."""
 from copy import deepcopy
+
+from core.demo_code_session import DemoSessionSettings
 import importlib.util
 import json
 from pathlib import Path
@@ -196,12 +198,10 @@ async def test_demo_save_and_reload_preserve_the_selected_lesson(monkeypatch):
     saved = {}
     async def save(code, value):
         saved.update(value)
-    for module in (auth, tutor):
-        monkeypatch.setattr(module, "get_demo_personalization", AsyncMock(return_value=("Example learner", "10")))
+    monkeypatch.setattr(auth, "get_demo_personalization", AsyncMock(return_value=("Example learner", "10")))
     monkeypatch.setattr(auth, "set_parent_config", save)
-    monkeypatch.setattr(tutor, "get_demo_current_unit", AsyncMock(return_value=None))
-    monkeypatch.setattr(tutor, "get_demo_faith_tradition", AsyncMock(return_value=None))
-    monkeypatch.setattr(tutor, "get_demo_parent_config", AsyncMock(side_effect=lambda code: deepcopy(saved)))
+    monkeypatch.setattr(tutor, "load_demo_session_settings", AsyncMock(side_effect=lambda code: DemoSessionSettings(
+        student_name="Example learner", grade="10", parent_config=deepcopy(saved))))
     req = DemoParentConfigRequest(subjects=[Subject.computing],
                                   upper_curriculum={"week": 20, "lesson_id": "g10-year-computing-w20"})
     await auth.set_demo_parent_config(req, auth={"code": "example-code", "role": "demo_code"})

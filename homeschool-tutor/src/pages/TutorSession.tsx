@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { LogOut, FileText, ChevronDown, Loader2, AlertCircle, PenLine, Mail, Check, MessageSquare, HelpCircle, Bug } from 'lucide-react'
+import { useShallow } from 'zustand/react/shallow'
 import { getApiMessages, useSessionStore } from '../store/sessionStore'
 import SocraticChat from '../components/SocraticChat'
 import SubjectDrawer from '../components/SubjectDrawer'
@@ -57,11 +58,21 @@ export default function TutorSession() {
   const [searchParams] = useSearchParams()
   const studentParam = searchParams.get('student')
 
+  // Selected field by field rather than the whole store: the chat's
+  // displayMessages change on every streamed chunk, and this page only needs
+  // them inside the summary handlers, which read them at call time.
   const {
     token, role, sessionConfig, currentSubject, subjectsCompleted,
-    sessionStartedAt, subjectStartedAt, displayMessages, isStreaming, sessionId,
+    sessionStartedAt, subjectStartedAt, isStreaming, sessionId,
     nextSubject, endSession, setSessionConfig, startSession, logout, setEssayDraftId, setOratorsStudioOpen,
-  } = useSessionStore()
+  } = useSessionStore(useShallow((s) => ({
+    token: s.token, role: s.role, sessionConfig: s.sessionConfig, currentSubject: s.currentSubject,
+    subjectsCompleted: s.subjectsCompleted, sessionStartedAt: s.sessionStartedAt,
+    subjectStartedAt: s.subjectStartedAt, isStreaming: s.isStreaming, sessionId: s.sessionId,
+    nextSubject: s.nextSubject, endSession: s.endSession, setSessionConfig: s.setSessionConfig,
+    startSession: s.startSession, logout: s.logout, setEssayDraftId: s.setEssayDraftId,
+    setOratorsStudioOpen: s.setOratorsStudioOpen,
+  })))
 
   // Opt-in lesson saving (utils/lessonSaving.ts): saves each subject as the
   // child moves on, and the rest at the end. Does nothing unless the parent
@@ -163,6 +174,14 @@ export default function TutorSession() {
   // lives in exactly one place.
   const endSessionRef = useRef<() => void>(() => {})
   const hasAutoConcludedRef = useRef(false)
+  // The 4-second "wrapping up" pause before the cap ends the session. Kept so
+  // it can be cancelled: a parent pressing End session inside those seconds,
+  // or the page going away, must not run the end of the session a second
+  // time (a second summary request, a stray logout after leaving).
+  const concludeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(() => () => {
+    if (concludeTimerRef.current) clearTimeout(concludeTimerRef.current)
+  }, [])
   const [, setCapTick] = useState(0)
   const [showConcludedMessage, setShowConcludedMessage] = useState(false)
   useEffect(() => {
@@ -221,7 +240,10 @@ export default function TutorSession() {
       // this, and a silent instant logout (especially for a child, who has
       // no "End Session" button of their own to begin with) would be jarring.
       setShowConcludedMessage(true)
-      setTimeout(() => endSessionRef.current(), 4000)
+      concludeTimerRef.current = setTimeout(() => {
+        concludeTimerRef.current = null
+        endSessionRef.current()
+      }, 4000)
     }
     // No dependency array on purpose — this should re-check on every render,
     // including the capTick-driven interval tick above and any organic
@@ -353,6 +375,12 @@ export default function TutorSession() {
   const isWarning = !isOnBreak && remainingSecs > 0 && remainingSecs <= timerCfg.warningMinutes * 60
 
   const handleEndSession = async () => {
+    // Ending by hand inside the cap's wrapping-up pause: the pending timer
+    // would otherwise end it a second time.
+    if (concludeTimerRef.current) {
+      clearTimeout(concludeTimerRef.current)
+      concludeTimerRef.current = null
+    }
     // Captured BEFORE endSession() clears it. The summary is the one moment
     // a session-scoped mastery estimate is reported (and then released) on
     // deployments that keep no profile between sessions, so reading it off
@@ -368,7 +396,7 @@ export default function TutorSession() {
       try {
         const elapsed = sessionStartedAt ? Math.floor((Date.now() - sessionStartedAt.getTime()) / 60000) : 0
         setSummaryDurationMin(elapsed)
-        const text = await fetchSessionSummary(token, sessionConfig, getApiMessages(displayMessages), subjectsCompleted, elapsed, endingSessionId)
+        const text = await fetchSessionSummary(token, sessionConfig, getApiMessages(useSessionStore.getState().displayMessages), subjectsCompleted, elapsed, endingSessionId)
         setSummary(text)
       } catch {
         setSummary(t('tutorSession.unableToGenerateSummary'))
@@ -387,7 +415,7 @@ export default function TutorSession() {
       loading={summaryLoading}
       onDone={() => { logout(); navigate('/') }}
       onEmail={(email) => emailSessionSummary(
-        token!, email, sessionConfig, getApiMessages(displayMessages), subjectsCompleted, summaryDurationMin
+        token!, email, sessionConfig, getApiMessages(useSessionStore.getState().displayMessages), subjectsCompleted, summaryDurationMin
       )}
     />
   )

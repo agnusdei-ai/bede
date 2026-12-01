@@ -1,0 +1,31 @@
+# The API image is built with homeschool-api/ as its context and copies all
+# of it (Dockerfile: COPY . .). Anything listed here never reaches the image.
+#
+# .env first: core/config.py reads env_file=".env" from the working
+# directory, so a developer's own .env (real keys, a real PARENT_PASSWORD)
+# copied into the image would be baked into a layer AND read at runtime,
+# silently overriding what docker-compose.yml passes. .env.example stays: it
+# holds no secrets. tests/test_dockerignore.py pins both.
+.env
+.env.*
+!.env.example
+
+# Python and tool caches from a local checkout.
+__pycache__
+**/__pycache__
+*.pyc
+.pytest_cache
+.mypy_cache
+.ruff_cache
+.venv
+venv
+
+# The image downloads the Whisper weights itself at build time into
+# /app/models/whisper; a local checkout's copy must not overlay them.
+models/whisper
+models/kokoro/*.onnx
+models/kokoro/*.bin
+
+# The test suite never runs inside the image (CI runs it from the checkout),
+# and no runtime module imports from it.
+tests

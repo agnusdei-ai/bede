@@ -95,7 +95,7 @@ export const LESSON_CLASS =
  * first, beside More, and wide enough that the clocks always wrap. */
 export const SUBJECT_BUTTON_CLASS =
   'flex min-w-0 flex-[1_1_9rem] flex-col items-start [@container(min-width:36rem)]:flex-[0_1_auto] '
-  + '[@container(max-width:11.99rem)]:order-1 [@container(max-width:11.99rem)]:flex-[1_1_60%] short:flex-[1_1_4rem]'
+  + '[@container(max-width:11.99rem)]:order-1 [@container(max-width:11.99rem)]:flex-[1_1_0%] short:flex-[1_1_4rem]'
 
 /** The small "Learning Subject" label: kept for screen readers in NARROW. */
 export const SUBJECT_LABEL_CLASS =

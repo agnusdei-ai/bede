@@ -22,8 +22,12 @@ describe('on a narrow phone the header is two rows, not three', () => {
     expect(layout.MORE_SLOT_CLASS).toContain(`${NARROW}:order-3`)
   })
 
-  it('gives the subject 60% of the first line, as the two-row layout needs', () => {
-    expect(layout.SUBJECT_BUTTON_CLASS).toContain(`${NARROW}:flex-[1_1_60%]`)
+  it('lets the subject shrink beside the clock, so More wraps to its own line', () => {
+    // A 60% basis made the subject plus the clock too wide for one line, so the
+    // clock wrapped and More went to a third row (header 173 px on a 390 px
+    // phone at 200%, against main's 128 px). A zero basis lets the subject take
+    // what the clock leaves.
+    expect(layout.SUBJECT_BUTTON_CLASS).toContain(`${NARROW}:flex-[1_1_0%]`)
   })
 
   it('keeps More showing its word, with the short padding and leading that fit the row', () => {

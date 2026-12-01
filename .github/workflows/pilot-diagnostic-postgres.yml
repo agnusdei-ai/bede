@@ -6,6 +6,12 @@ on:
       - 'homeschool-api/tests/test_pilot_diagnostic_view.py'
       - '.github/workflows/pilot-diagnostic-postgres.yml'
   workflow_dispatch:
+  # Weekly as well, because its hash-locked install and the Postgres image
+  # can break with no pull request touching its paths. Nothing in this
+  # workflow signs, publishes or deploys.
+  schedule:
+    - cron: '43 4 * * 1'
+
 permissions:
   contents: read
 jobs:
@@ -42,6 +48,8 @@ jobs:
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7
         with:
           python-version: '3.12'
+          cache: pip
+          cache-dependency-path: homeschool-api/requirements-dev.lock.txt
       - name: Install hash-locked backend
         working-directory: homeschool-api
         run: pip install --require-hashes -r requirements-dev.lock.txt

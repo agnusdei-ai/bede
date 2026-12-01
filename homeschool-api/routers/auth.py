@@ -402,7 +402,7 @@ async def login(req: LoginRequest, request: Request, db: AsyncSession = Depends(
             # their own PIN: the shared PIN is not enough for them either.
             bound = await db.get(ChildLearnerBinding, req.device_id)
             if bound is not None and await child_pin.get(db, bound.student_name) is not None:
-                child_pin.burn_dummy_verify(req.credential)
+                await child_pin.burn_dummy_verify(req.credential)
                 log_event_nowait(AuditEvent.AUTH_FAILURE, role="child", success=False,
                                  detail="shared pin refused: learner has own pin", **ctx)
                 raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
@@ -431,7 +431,7 @@ async def login(req: LoginRequest, request: Request, db: AsyncSession = Depends(
         if named is not None:
             # Equalise timing with the PIN path above; the shared-PIN check
             # that follows is unchanged.
-            child_pin.burn_dummy_verify(req.credential)
+            await child_pin.burn_dummy_verify(req.credential)
         if not hmac.compare_digest(req.credential, settings.child_pin):
             # Escalating delay, not a lockout — see core/child_throttle.py
             # for why copying parent_lockout's fixed-threshold refusal here

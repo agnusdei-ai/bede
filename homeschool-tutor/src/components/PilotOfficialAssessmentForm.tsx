@@ -14,6 +14,7 @@ import type {
 import { describeFailure } from '../utils/requestFailure'
 import { SchoolAuthorizationRequiredError } from '../services/api'
 import { printTeacherPlan } from '../utils/printTeacherPlan'
+import { localIsoDate } from '../utils/localDate'
 
 /** Separate official record and teacher interpretation; never renders DIBELS test items. */
 const input = 'block w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm'
@@ -34,10 +35,6 @@ const blankObservation: TeacherObservation = {
   narration_comprehension: '', curriculum_already_taught: '',
   teacher_interpretation: '', suggested_next_step: '',
 }
-const dateOnly = () => {
-  const d = new Date()
-  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 10)
-}
 const optionalNumber = (value: string) => value.trim() === '' ? null : Number(value)
 const readable = (text: string) => text.replaceAll('_', ' ').toLowerCase()
 const hasObservation = (note: TeacherObservation) =>
@@ -57,7 +54,7 @@ export default function PilotOfficialAssessmentForm({
   const [measure, setMeasure] = useState('PSF')
   const [formId, setFormId] = useState('')
   const [edition, setEdition] = useState('8')
-  const [date, setDate] = useState(dateOnly)
+  const [date, setDate] = useState(localIsoDate)
   const [purpose, setPurpose] = useState<'benchmark' | 'progress_monitoring'>('progress_monitoring')
   const [window, setWindow] = useState<'BOY' | 'MOY' | 'EOY' | 'none'>('none')
   const [cycle, setCycle] = useState('valor_q1')
@@ -90,7 +87,7 @@ export default function PilotOfficialAssessmentForm({
   const [followUpText, setFollowUpText] = useState('')
   const [followUpNext, setFollowUpNext] = useState('')
   const [followUpMode, setFollowUpMode] = useState<'in_person' | 'offline'>('in_person')
-  const [followUpDate, setFollowUpDate] = useState(dateOnly)
+  const [followUpDate, setFollowUpDate] = useState(localIsoDate)
 
   const refresh = useCallback(async (id?: string) => {
     const items = await fetchOfficialAssessments(token, campusId, learnerId)
@@ -544,7 +541,7 @@ export default function PilotOfficialAssessmentForm({
               <h5 className="font-semibold text-sm">After teaching: record your observation</h5>
               <p className="text-xs text-slate-600">This is your observation of an in-person or offline lesson, not a new DIBELS score or automatic placement decision.</p>
               <label className="block text-xs">Date taught
-                <input className={input} type="date" max={dateOnly()} value={followUpDate}
+                <input className={input} type="date" max={localIsoDate()} value={followUpDate}
                   onChange={e => setFollowUpDate(e.target.value)}/></label>
               <label className="block text-xs">Teaching method
                 <select className={input} value={followUpMode}
@@ -558,7 +555,7 @@ export default function PilotOfficialAssessmentForm({
                 <textarea className={input} maxLength={600} value={followUpNext}
                   onChange={e => setFollowUpNext(e.target.value)}/></label>
               <div className="flex flex-wrap gap-2">
-                <button type="button" disabled={busy || followUpText.trim().length < 3 || !followUpDate || followUpDate > dateOnly()}
+                <button type="button" disabled={busy || followUpText.trim().length < 3 || !followUpDate || followUpDate > localIsoDate()}
                   onClick={() => void saveFollowUp()} className="border rounded-lg px-3 py-2 text-sm disabled:opacity-40">Save teacher follow-up</button>
                 <button type="button" disabled={busy} onClick={() => void loadFollowUps()}
                   className="border rounded-lg px-3 py-2 text-sm disabled:opacity-40">Review follow-ups</button>

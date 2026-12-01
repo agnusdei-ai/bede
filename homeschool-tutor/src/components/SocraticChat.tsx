@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback } from 'react'
+import { useState, useRef, useEffect, useCallback, useMemo, memo, lazy, Suspense } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Send, Loader2, Mic, Radio, Volume2, VolumeX, PenLine, FileUp, ImagePlus, X, Sparkles, Drama } from 'lucide-react'
 import {
@@ -8,23 +8,15 @@ import {
 import { getApiMessages, previousSubjectOf, useSessionStore } from '../store/sessionStore'
 import { useHybridVoiceInput } from '../hooks/useHybridVoiceInput'
 import { useTranscriptWords } from '../hooks/useTranscriptWords'
-import { useTextToSpeech, voiceSpeaks } from '../hooks/useTextToSpeech'
-import MapPractice from './MapPractice'
-import K2PhonicsPractice from './K2PhonicsPractice'
-import K2MathPractice from './K2MathPractice'
-import K2HandwritingPractice from './K2HandwritingPractice'
+import { useTextToSpeech, voiceSpeaks, type SpeechStream } from '../hooks/useTextToSpeech'
 import { handwritingTransport, mapTransport, phonicsTransport } from '../services/practiceTransports'
 import { useChatTheme } from '../hooks/useChatTheme'
 import { useVoiceModePreference } from '../hooks/useVoiceModePreference'
 import { isDuplicateUtterance } from '../utils/dedupe'
 import { readerFacingError } from '../utils/networkFailure'
 import { renderEmphasis } from '../utils/renderEmphasis'
-import HandwritingCanvas from './HandwritingCanvas'
 import VisualAidCard from './VisualAidCard'
 import PracticeDelivery from './PracticeDelivery'
-import EssayStudio from './EssayStudio'
-import RecitationPractice from './RecitationPractice'
-import OratorsStudio from './OratorsStudio'
 import EssayStudioCardActions from './EssayStudioCardActions'
 import { usePracticeCoachEnabled } from '../hooks/usePracticeCoachEnabled'
 import { dismissKeyboard } from '../hooks/dismissKeyboard'
@@ -33,6 +25,28 @@ import { createHoldHandlers } from '../utils/holdGesture'
 import { displayNameOf } from '../utils/displayName'
 import { draftOwnerFor, loadDraft, saveDraft } from '../utils/chatDraft'
 import { useCanvasAfterSpeech } from '../hooks/useCanvasAfterSpeech'
+
+// The on-demand screens load only when first opened, so the chat's own
+// bundle stays small. A chunk that fails to load (a tab left open across an
+// update) reaches App's ErrorBoundary, which reloads once for a new release
+// (utils/staleBuild.ts), exactly as the lazy routes do.
+const MapPractice = lazy(() => import('./MapPractice'))
+const K2PhonicsPractice = lazy(() => import('./K2PhonicsPractice'))
+const K2MathPractice = lazy(() => import('./K2MathPractice'))
+const K2HandwritingPractice = lazy(() => import('./K2HandwritingPractice'))
+const HandwritingCanvas = lazy(() => import('./HandwritingCanvas'))
+const EssayStudio = lazy(() => import('./EssayStudio'))
+const RecitationPractice = lazy(() => import('./RecitationPractice'))
+const OratorsStudio = lazy(() => import('./OratorsStudio'))
+
+/** Shown for the moment an on-demand screen's code is loading. */
+function StudioLoading() {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-white/70" aria-busy="true">
+      <Loader2 size={24} className="animate-spin text-navy-500" aria-hidden="true" />
+    </div>
+  )
+}
 
 // How long Bede waits, in silence, after a turn ends before gently picking
 // the thread back up (the [CONTINUE] sentinel — see ai_service.py's rule
@@ -244,7 +258,7 @@ export default function SocraticChat({
 
   // ── Text-to-speech: Bede speaks its responses ────────────────────────────
   const {
-    speak, stop: stopSpeech, toggle: toggleTTSLocal, isSpeaking,
+    speak, openSpeechStream, stop: stopSpeech, toggle: toggleTTSLocal, isSpeaking,
     enabled: ttsEnabled, isSupported: ttsSupported,
   } = useTextToSpeech(token, sessionConfig?.voice_narration_enabled ?? true)
   // The writing pad Bede invites the child to opens once Bede has finished
@@ -567,14 +581,16 @@ export default function SocraticChat({
 
   // Shared by sendOpener/send/sendContinue below — each just sets up the
   // request differently (history, message text, whether a user bubble gets
-  // added), then hands the resulting stream here. Speaks the whole turn as
-  // ONE synthesis call, not one call per chunk: separate independently-
-  // synthesized clips (main text, then each tool card) stitched together
-  // with a network round-trip gap between them read as choppy and
-  // mechanical even when each clip's own voice quality is fine — a single
-  // continuous take sounds like one person talking.
+  // added), then hands the resulting stream here. Bede speaks the turn
+  // WHILE it streams (useTextToSpeech's openSpeechStream, owner direction
+  // 2026-11-30): the text, then each card's words, in order, a clause or a
+  // sentence at a time, so the first sound comes after the reply's first
+  // clause instead of its last word. The pieces still play back to back, the
+  // next one fetched while the current one plays.
   const consumeTurnStream = useCallback(async (stream: ReturnType<typeof streamTutorChat>) => {
     invitedCanvas.cancel()
+    // Every segment the turn speaks, kept only to tell the canvas whether
+    // this turn is being read aloud.
     const speechSegments: string[] = []
     let pendingText = ''
     // Everything this turn has already said (text + rendered cards) — the
@@ -598,6 +614,11 @@ export default function SocraticChat({
     // its error and its "finished" mark belong to a session that has gone.
     const owner = turnOwnerKey()
     const mine = () => turnOwnerKey() === owner
+    // This turn's speech. Opened after the turn's own stopSpeech() (in
+    // send/sendOpener/sendContinue), so it belongs to this turn alone: a
+    // barge-in, muting, or the next turn's stopSpeech() ends it, and nothing
+    // this turn pushes afterwards is spoken.
+    let voice: SpeechStream | null = ttsEnabled ? openSpeechStream() : null
     const flush = () => {
       if (pendingText.trim()) speechSegments.push(pendingText)
       pendingText = ''
@@ -609,6 +630,7 @@ export default function SocraticChat({
           appendAssistantChunk(chunk.content)
           pendingText += chunk.content
           turnText += chunk.content
+          voice?.push(chunk.content)
         } else if (chunk.type === 'tool' && chunk.content) {
           flush()
           // Side effects (opening the canvas) still fire even for a card we
@@ -627,6 +649,12 @@ export default function SocraticChat({
             openedPracticeRound = true
             setShowHandwriting(true)
           }
+          if (openedPracticeRound && voice) {
+            // The round speaks on its own, and Bede's voice must not talk
+            // over it: this turn stops speaking now and says nothing more.
+            voice = null
+            stopSpeech()
+          }
           // The Essay Studio card is how the student opens the studio, so it
           // is always shown, even when the turn already said the same words.
           if (chunk.tool !== 'invite_essay_studio' && chunk.tool !== 'invite_orators_studio'
@@ -641,6 +669,7 @@ export default function SocraticChat({
               : undefined,
           )
           speechSegments.push(chunk.content)
+          voice?.push(` ${chunk.content} `)
           turnText += ' ' + chunk.content
         } else if (chunk.type === 'assessment') {
           // Silent server-side narration score — no UI change for child
@@ -652,6 +681,7 @@ export default function SocraticChat({
           flush()
           addToolMessage('subject_complete', chunk.content ?? t('chat.nextSubjectFallback'))
           speechSegments.push(chunk.content ?? '')
+          voice?.push(` ${chunk.content ?? ''} `)
           advanceSubjectRef.current = true
         } else if (chunk.type === 'done') {
           break
@@ -659,7 +689,9 @@ export default function SocraticChat({
       }
       flush()
       const willSpeak = ttsEnabled && speechSegments.length > 0 && mine() && !openedPracticeRound
-      if (willSpeak) speak(speechSegments.join(' '))
+      // The rest of the last sentence: everything else is already queued.
+      if (mine()) voice?.end()
+      voice = null
       if (mine()) invitedCanvas.turnEnded(willSpeak)
     } catch (err: unknown) {
       if (mine() && err instanceof Error && err.name !== 'AbortError') {
@@ -681,6 +713,12 @@ export default function SocraticChat({
         )
       }
     } finally {
+      // A turn that failed or was cut short speaks what it already showed;
+      // a turn whose session has gone (a logout, another learner) stops.
+      if (voice) {
+        if (mine()) voice.end()
+        else stopSpeech()
+      }
       if (mine()) {
         // A turn that failed or was cut short still opens the pad it invited.
         invitedCanvas.turnEnded(false)
@@ -690,7 +728,7 @@ export default function SocraticChat({
       // advanceSubjectRef, if set, is picked up by the turn-completion effect
       // below once streaming AND any queued speech have both finished.
     }
-  }, [appendAssistantChunk, addToolMessage, addVisualAidMessage, finalizeAssistantMessage, setStreaming, speak, t, ttsEnabled, invitedCanvas])
+  }, [appendAssistantChunk, addToolMessage, addVisualAidMessage, finalizeAssistantMessage, setStreaming, openSpeechStream, stopSpeech, t, ttsEnabled, invitedCanvas])
 
   // sendOpener reads live store state to avoid stale-closure issues during streaming
   const sendOpener = useCallback(async () => {
@@ -788,9 +826,13 @@ export default function SocraticChat({
   // state directly means the view follows what the child is actually
   // seeing happen (their own words appearing) the same way it already
   // follows Bede's replies.
+  //
+  // While Bede is streaming the effect fires on every chunk, and starting a
+  // fresh smooth animation each time keeps the view chasing the text (and
+  // the browser busy). Jump instead while streaming; animate otherwise.
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }, [displayMessages, isListening, interim, isTranscribing, pendingVoiceTranscript])
+    bottomRef.current?.scrollIntoView({ behavior: isStreaming ? 'auto' : 'smooth' })
+  }, [displayMessages, isListening, interim, isTranscribing, pendingVoiceTranscript, isStreaming])
 
   const handleDrawingSubmit = (imageDataUrl: string) => {
     setPendingDrawing(imageDataUrl)
@@ -798,42 +840,55 @@ export default function SocraticChat({
   }
   const handleDrawingCancel = () => setShowCanvas(false)
 
-  const handleLessonPhoto = (event: React.ChangeEvent<HTMLInputElement>) => {
+  // Reads a file on this device, has the server pull out its text (nothing
+  // is stored), and adds that text to the input box for the child to check
+  // before sending. Shared by the narration-file button and the photo
+  // button's PDF path. Throws with a translated message on failure.
+  const readFileIntoInput = async (file: File): Promise<void> => {
+    if (!token) throw new Error(t('chat.couldNotReadFile'))
+    setUploadingNarration(true)
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader()
+        reader.onload = () => resolve(reader.result as string)
+        reader.onerror = () => reject(new Error(t('chat.couldNotReadFile')))
+        reader.readAsDataURL(file)
+      })
+      const text = await extractNarrationText(token, file.name, dataUrl.slice(dataUrl.indexOf(',') + 1))
+      setInput((prev) => (prev.trim() ? prev + '\n' + text : text))
+    } finally {
+      setUploadingNarration(false)
+    }
+  }
+
+  // The photo button also takes a PDF: its text goes into the box, the same
+  // as a narration file.
+  const handleLessonPhoto = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
     event.target.value = ''
     if (!file) return
     setPhotoError('')
     if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
-      if (file.size > 5 * 1024 * 1024) { setPhotoError('Choose a PDF under 5 MB.'); return }
-      if (!token) { setPhotoError('Start a lesson before attaching a PDF.'); return }
-      setUploadingNarration(true)
-      const reader = new FileReader()
-      reader.onerror = () => { setUploadingNarration(false); setPhotoError('Could not open this PDF.') }
-      reader.onload = async () => {
-        try {
-          const dataUrl = String(reader.result)
-          const text = await extractNarrationText(token, file.name, dataUrl.slice(dataUrl.indexOf(',') + 1))
-          setInput(prev => prev.trim() ? prev + '\n' + text : text)
-          setPendingPdfName(file.name)
-        } catch { setPhotoError('Could not read this PDF. Please try another.') }
-        finally { setUploadingNarration(false) }
-      }
-      reader.readAsDataURL(file)
+      if (file.size > 5 * 1024 * 1024) { setPhotoError(t('chat.pdfTooLarge')); return }
+      if (!token) { setPhotoError(t('chat.pdfNeedsLesson')); return }
+      try {
+        await readFileIntoInput(file)
+        setPendingPdfName(file.name)
+      } catch { setPhotoError(t('chat.pdfCouldNotRead')) }
       return
     }
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
-      setPhotoError('Choose a JPEG, PNG, or WebP photo under 5 MB.')
+      setPhotoError(t('chat.photoTooLarge'))
       return
     }
     const reader = new FileReader()
-    reader.onerror = () => setPhotoError('Could not open this photo.')
+    reader.onerror = () => setPhotoError(t('chat.photoCouldNotOpen'))
     reader.onload = () => {
       if (typeof reader.result === 'string' && reader.result.startsWith('data:image/')) setPendingDrawing(reader.result)
-      else setPhotoError('Could not open this photo.')
+      else setPhotoError(t('chat.photoCouldNotOpen'))
     }
     reader.readAsDataURL(file)
   }
-
 
   const send = useCallback(async (overrideMsg?: string) => {
     // overrideMsg lets voice mode's onFinal send a transcript directly,
@@ -1041,24 +1096,35 @@ export default function SocraticChat({
     const file = e.target.files?.[0]
     e.target.value = ''  // allow re-selecting the same file next time
     if (!file || !token) return
-    setUploadingNarration(true)
     try {
-      const dataUrl = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader()
-        reader.onload = () => resolve(reader.result as string)
-        reader.onerror = () => reject(new Error(t('chat.couldNotReadFile')))
-        reader.readAsDataURL(file)
-      })
-      const text = await extractNarrationText(token, file.name, dataUrl.slice(dataUrl.indexOf(',') + 1))
-      setInput((prev) => (prev.trim() ? prev + '\n' + text : text))
+      await readFileIntoInput(file)
     } catch (err) {
       addToolMessage('error', `⚠️ ${err instanceof Error ? err.message : t('chat.couldNotReadFile')}`)
-    } finally {
-      setUploadingNarration(false)
     }
   }
 
   const fontClass = gradeStage === 'K-2' ? 'text-lg' : 'text-base'
+
+  // Stable props for MessageBubble (memoized below), so a streamed chunk
+  // re-renders only the bubble whose message changed, not every bubble.
+  const openMapPractice = useCallback(() => setShowMapPractice(true), [])
+  const openPhonics = useCallback(() => setShowPhonics(true), [])
+  const openMath = useCallback(() => setShowMath(true), [])
+  const openHandwriting = useCallback(() => setShowHandwriting(true), [])
+  const openOrator = useMemo(
+    () => (breakActive || isStreaming ? undefined : () => { stopSpeech(); setOratorsStudioOpen(true) }),
+    [breakActive, isStreaming, stopSpeech, setOratorsStudioOpen],
+  )
+  const openEssayDraft = useCallback((id: string) => setEssayDraftId(id), [setEssayDraftId])
+  const essayCard = useMemo(
+    () => (token && sessionConfig?.student_name ? {
+      token, studentName: sessionConfig.student_name, subject: currentSubject,
+      timeRemainingSeconds: remainingSecs, disabled: breakActive || isStreaming,
+      refreshKey: essayCardRefresh, onOpen: openEssayDraft,
+    } : undefined),
+    [token, sessionConfig?.student_name, currentSubject, remainingSecs, breakActive, isStreaming, essayCardRefresh, openEssayDraft],
+  )
+  const bubbleStudentName = displayNameOf(sessionConfig) || t('chat.youFallback')
 
   return (
     <div className="flex flex-col h-full">
@@ -1101,15 +1167,11 @@ export default function SocraticChat({
       <div data-chat-messages className={`flex-1 overflow-y-auto px-4 py-4 space-y-3 ${fontClass}`}>
         {displayMessages.map((msg) => (
           <MessageBubble
-            key={msg.id} msg={msg} studentName={displayNameOf(sessionConfig) || t('chat.youFallback')} bubbleClass={bubble.className}
-            onOpenMap={() => setShowMapPractice(true)} onOpenPhonics={() => setShowPhonics(true)} onOpenMath={() => setShowMath(true)}
-            onOpenHandwriting={() => setShowHandwriting(true)}
-            onOpenOrator={breakActive || isStreaming ? undefined : () => { stopSpeech(); setOratorsStudioOpen(true) }}
-            essayCard={token && sessionConfig?.student_name ? {
-              token, studentName: sessionConfig.student_name, subject: currentSubject,
-              timeRemainingSeconds: remainingSecs, disabled: breakActive || isStreaming,
-              refreshKey: essayCardRefresh, onOpen: (id: string) => setEssayDraftId(id),
-            } : undefined}
+            key={msg.id} msg={msg} studentName={bubbleStudentName} bubbleClass={bubble.className}
+            onOpenMap={openMapPractice} onOpenPhonics={openPhonics} onOpenMath={openMath}
+            onOpenHandwriting={openHandwriting}
+            onOpenOrator={openOrator}
+            essayCard={essayCard}
           />
         ))}
         {isStreaming &&
@@ -1169,7 +1231,7 @@ export default function SocraticChat({
         <div ref={bottomRef} />
       </div>
 
-      {pendingPdfName && <div className="px-4 py-2 flex gap-2 items-center text-sm"><span className="flex-1">PDF ready: {pendingPdfName} (text extracted)</span><button type="button" onClick={() => { setPendingPdfName(null); setInput('') }} aria-label="Remove PDF"><X size={14} /></button></div>}
+      {pendingPdfName && <div className="px-4 py-2 flex gap-2 items-center text-sm"><span className="flex-1">{t('chat.pdfReady', { name: pendingPdfName })}</span><button type="button" onClick={() => { setPendingPdfName(null); setInput('') }} aria-label={t('chat.removePdf')}><X size={14} /></button></div>}
       {photoError && <p role="alert" className="px-4 py-2 text-sm text-red-700">{photoError}</p>}
       {/* Drawing or lesson photo preview */}
       {pendingDrawing && (
@@ -1196,8 +1258,8 @@ export default function SocraticChat({
           </button>
 
           {/* Session-only lesson photo, sent via existing drawing image transport. */}
-          <input ref={photoInputRef} type="file" accept="image/jpeg,image/png,image/webp,application/pdf,.pdf" onChange={handleLessonPhoto} aria-label="Choose lesson photo or PDF" className="hidden" />
-          <button type="button" onClick={() => photoInputRef.current?.click()} disabled={isStreaming || breakActive} aria-label="Attach lesson photo or PDF" title="Attach lesson photo or PDF" className="p-2.5 rounded-lg bg-sage-100 text-sage-700 hover:bg-sage-200 disabled:opacity-40 flex-shrink-0"><ImagePlus size={18} /></button>
+          <input ref={photoInputRef} type="file" accept="image/jpeg,image/png,image/webp,application/pdf,.pdf" onChange={handleLessonPhoto} aria-label={t('chat.choosePhotoOrPdf')} className="hidden" />
+          <button type="button" onClick={() => photoInputRef.current?.click()} disabled={isStreaming || breakActive} aria-label={t('chat.attachPhotoOrPdf')} title={t('chat.attachPhotoOrPdf')} className="p-2.5 rounded-lg bg-sage-100 text-sage-700 hover:bg-sage-200 disabled:opacity-40 flex-shrink-0"><ImagePlus size={18} /></button>
 
           {/* Upload narration from a smart pen/notebook (e.g. inq) */}
           <input
@@ -1341,30 +1403,36 @@ export default function SocraticChat({
 
       {/* Map practice overlay (K-2). Nothing in it is kept after it closes. */}
       {showMapPractice && token && sessionConfig?.student_name && (
-        <MapPractice
-          transport={mapTransport(token, sessionConfig.student_name)}
-          onClose={() => { stopSpeech(); setShowMapPractice(false) }}
-          onSpeak={roundsSpeak ? speakInBedesVoice : undefined}
-        />
+        <Suspense fallback={<StudioLoading />}>
+          <MapPractice
+            transport={mapTransport(token, sessionConfig.student_name)}
+            onClose={() => { stopSpeech(); setShowMapPractice(false) }}
+            onSpeak={roundsSpeak ? speakInBedesVoice : undefined}
+          />
+        </Suspense>
       )}
 
       {/* K-2 phonics practice overlay. Built and checked by the server, nothing
           kept after it closes. Spoken in Bede's own voice, like the chat. */}
       {showRecitation && token && sessionConfig?.student_name && (
-        <RecitationPractice
-          token={token} studentName={sessionConfig.student_name}
-          onClose={() => { stopSpeech(); setShowRecitation(false) }}
-          onSpeak={roundsSpeak ? speakInBedesVoice : undefined}
-        />
+        <Suspense fallback={<StudioLoading />}>
+          <RecitationPractice
+            token={token} studentName={sessionConfig.student_name}
+            onClose={() => { stopSpeech(); setShowRecitation(false) }}
+            onSpeak={roundsSpeak ? speakInBedesVoice : undefined}
+          />
+        </Suspense>
       )}
 
       {showPhonics && token && sessionConfig?.student_name && (
-        <K2PhonicsPractice
-          transport={phonicsTransport(token, sessionConfig.student_name)}
-          onClose={() => { stopSpeech(); setShowPhonics(false) }}
-          onSpeak={roundsSpeak ? speakInBedesVoice : undefined}
-          canSpeak={roundCanSpeak}
-        />
+        <Suspense fallback={<StudioLoading />}>
+          <K2PhonicsPractice
+            transport={phonicsTransport(token, sessionConfig.student_name)}
+            onClose={() => { stopSpeech(); setShowPhonics(false) }}
+            onSpeak={roundsSpeak ? speakInBedesVoice : undefined}
+            canSpeak={roundCanSpeak}
+          />
+        </Suspense>
       )}
 
       {/* K-2 practical math overlay: counters, a ten-frame, a number bond.
@@ -1372,16 +1440,18 @@ export default function SocraticChat({
           chat: only the round's fixed, server-written lines are spoken, never
           anything the child gives (docs/K2_PRACTICE.md §7). */}
       {showMath && token && sessionConfig?.student_name && (
-        <K2MathPractice
-          transport={{
-            load: (audio) => fetchMathLesson(token, sessionConfig.student_name, audio),
-            answer: (lessonId, phase, index, choice, _submissionId) =>
-              answerMathTask(token, sessionConfig.student_name, lessonId, phase, index, { choice }),
-          }}
-          onClose={() => { stopSpeech(); setShowMath(false) }}
-          onSpeak={roundsSpeak ? speakInBedesVoice : undefined}
-          canSpeak={roundCanSpeak}
-        />
+        <Suspense fallback={<StudioLoading />}>
+          <K2MathPractice
+            transport={{
+              load: (audio) => fetchMathLesson(token, sessionConfig.student_name, audio),
+              answer: (lessonId, phase, index, choice, _submissionId) =>
+                answerMathTask(token, sessionConfig.student_name, lessonId, phase, index, { choice }),
+            }}
+            onClose={() => { stopSpeech(); setShowMath(false) }}
+            onSpeak={roundsSpeak ? speakInBedesVoice : undefined}
+            canSpeak={roundCanSpeak}
+          />
+        </Suspense>
       )}
 
       {/* K-2 handwriting overlay (Letter Time): the pen shows each letter in
@@ -1389,12 +1459,14 @@ export default function SocraticChat({
           child writes is checked or sent; only "the round was finished" is.
           Spoken in Bede's own voice, like the chat. */}
       {showHandwriting && token && sessionConfig?.student_name && (
-        <K2HandwritingPractice
-          transport={handwritingTransport(token, sessionConfig.student_name)}
-          onClose={() => { stopSpeech(); setShowHandwriting(false) }}
-          onSpeak={roundsSpeak ? speakInBedesVoice : undefined}
-          canSpeak={roundCanSpeak}
-        />
+        <Suspense fallback={<StudioLoading />}>
+          <K2HandwritingPractice
+            transport={handwritingTransport(token, sessionConfig.student_name)}
+            onClose={() => { stopSpeech(); setShowHandwriting(false) }}
+            onSpeak={roundsSpeak ? speakInBedesVoice : undefined}
+            canSpeak={roundCanSpeak}
+          />
+        </Suspense>
       )}
 
       {/* Orator's Studio (grades 3-12). Bede reads the other parts of a scene
@@ -1402,39 +1474,45 @@ export default function SocraticChat({
           spoken, never anything the child says or types. Nothing in it is
           kept but the record that a rehearsal was finished. */}
       {oratorsStudioOpen && token && sessionConfig?.student_name && (
-        <OratorsStudio
-          token={token} studentName={sessionConfig.student_name}
-          onClose={() => { stopSpeech(); setOratorsStudioOpen(false) }}
-          onSpeak={roundsSpeak ? speakInBedesVoice : undefined}
-        />
+        <Suspense fallback={<StudioLoading />}>
+          <OratorsStudio
+            token={token} studentName={sessionConfig.student_name}
+            onClose={() => { stopSpeech(); setOratorsStudioOpen(false) }}
+            onSpeak={roundsSpeak ? speakInBedesVoice : undefined}
+          />
+        </Suspense>
       )}
 
       {/* Essay Studio (grades 6-12). The draft saves itself; closing (or a
           break starting) saves whatever is left before the sheet goes. */}
       {essayDraftId && token && sessionConfig?.student_name && (
-        <EssayStudio
-          token={token}
-          studentName={sessionConfig.student_name}
-          draftId={essayDraftId}
-          onClose={closeEssay}
-        />
+        <Suspense fallback={<StudioLoading />}>
+          <EssayStudio
+            token={token}
+            studentName={sessionConfig.student_name}
+            draftId={essayDraftId}
+            onClose={closeEssay}
+          />
+        </Suspense>
       )}
 
       {/* Handwriting overlay */}
       {showCanvas && (
-        <HandwritingCanvas
-          onSubmit={handleDrawingSubmit}
-          onCancel={handleDrawingCancel}
-          subject={currentSubject}
-          gradeStage={gradeStage}
-          // Whose page this is, for as long as this session lasts. The
-          // canvas unmounts every time the child goes back to the chat, so
-          // without this the work would go with it (see
-          // utils/canvasPersistence.ts). Student name where there is one,
-          // role otherwise: both are stable for the session, and neither
-          // reaches the server.
-          persistKey={sessionConfig?.student_name || role || 'session'}
-        />
+        <Suspense fallback={<StudioLoading />}>
+          <HandwritingCanvas
+            onSubmit={handleDrawingSubmit}
+            onCancel={handleDrawingCancel}
+            subject={currentSubject}
+            gradeStage={gradeStage}
+            // Whose page this is, for as long as this session lasts. The
+            // canvas unmounts every time the child goes back to the chat, so
+            // without this the work would go with it (see
+            // utils/canvasPersistence.ts). Student name where there is one,
+            // role otherwise: both are stable for the session, and neither
+            // reaches the server.
+            persistKey={sessionConfig?.student_name || role || 'session'}
+          />
+        </Suspense>
       )}
     </div>
   )
@@ -1483,7 +1561,10 @@ const MATH_CARD_PREFIX = '\u{1F522} '
 /** Letter Time's card prefix (CARD_PREFIX["handwriting"], a pencil), likewise. */
 const HANDWRITING_CARD_PREFIX = '\u270F\uFE0F '
 
-function MessageBubble({ msg, studentName, bubbleClass, onOpenMap, onOpenPhonics, onOpenMath, onOpenHandwriting, onOpenOrator, essayCard }: MsgProps) {
+// Memoized: while Bede streams, only the placeholder message object changes
+// (sessionStore.appendAssistantChunk keeps every other message identical),
+// so every other bubble can skip its render.
+const MessageBubble = memo(function MessageBubble({ msg, studentName, bubbleClass, onOpenMap, onOpenPhonics, onOpenMath, onOpenHandwriting, onOpenOrator, essayCard }: MsgProps) {
   const { t } = useTranslation()
   if (msg.role === 'system') {
     return (
@@ -1601,4 +1682,4 @@ function MessageBubble({ msg, studentName, bubbleClass, onOpenMap, onOpenPhonics
       </div>
     </div>
   )
-}
+})

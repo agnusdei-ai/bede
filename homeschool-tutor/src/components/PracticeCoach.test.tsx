@@ -31,7 +31,8 @@ vi.mock('../utils/printDocument', async (importOriginal) => {
 })
 
 import i18n from '../i18n'
-import PracticeCoach, { PRACTICE_ACCEPT, flaggedCount, teacherCount, toBase64Payload } from './PracticeCoach'
+import PracticeCoach, { PRACTICE_ACCEPT, flaggedCount, teacherCount } from './PracticeCoach'
+import { toBase64Payload } from '../utils/fileBase64'
 import type { GradedAssessment } from '../services/api'
 
 const assessment: GradedAssessment = {

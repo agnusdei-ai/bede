@@ -406,18 +406,16 @@ choice above (the GitHub Pages stub only needs to pick *a* working URL to
 forward old links to, and `.ai` is it) — this is independent of whether
 `.io` also stays live, so it needs no further change either.
 
-## Cold starts (free plan)
+## Cold starts
 
-Render's free web-service plan spins `bede-demo-api` down after 15 minutes
-with no inbound traffic; the next visitor eats a ~1-minute cold boot before
-Bede responds. `.github/workflows/keep-demo-warm.yml` pings `/health` every
-10 minutes during a 12:00-23:50 UTC window to keep the service warm for
-most demo traffic without it — deliberately not 24/7, since Render's free
-plan grants a shared **750 instance-hours/month across the whole
-workspace**, and keeping one service warm around the clock burns nearly all
-744 of a 31-day month's hours by itself, leaving nothing for any other free
-service in the workspace before it gets suspended for the rest of the
-month. `bede-demo-db` is no longer part of that shared pool — it runs on a
+`bede-demo-api` runs on Render's paid `pro` plan (`render.yaml`), which does
+not spin a service down when it is idle, so there is no cold start to keep
+warm. On the free plan it used to sleep after 15 minutes without traffic,
+and `.github/workflows/keep-demo-warm.yml` pinged `/health` every 10 minutes
+in a daytime window to hide that. That workflow was removed on 2026-11-30:
+the plan made it pointless, and `demo-watchdog.yml` already checks the demo
+every 30 minutes with a real browser, which a `curl /health` never could
+(see `docs/DIAGNOSTICS.md`). `bede-demo-db` is no longer part of that shared pool — it runs on a
 paid plan (Pro-4gb as of 2026-08-04; see `render.yaml`'s own comment on
 `databases[0].plan` for why the file and the dashboard must agree), which
 also means it doesn't expire and need periodic recreation the way Render's
@@ -670,6 +668,23 @@ service:
   for the API; a short line takes a few seconds to make, and the app fetches
   the next piece while the current one plays, so the gaps measured between
   pieces were 7 to 16 ms.
+- **Loudness and size on the wire** (2026-11-30, after a mobile test found
+  Bede "barely audible or decipherable"). The voice levels every line to
+  -18 dBFS with no peak above -1 dBFS, as it does for every install, and on
+  the demo the API asks it for AAC instead of WAV: about 7.7 KB a second of
+  speech instead of 48 KB (a 15-second line, 720 KB as WAV, is 115 KB). The
+  encoder is PyAV, installed by `deploy/demo/Dockerfile` into the voice's own
+  environment from `voice-service/requirements-demo.lock.txt` (about 127 MB
+  installed, measured in a venv; the image build itself was not run from the
+  sandbox), so the product voice image and the API's own environment gain
+  nothing. Without the encoder the voice answers WAV, never silence.
+- **Speaking while the reply streams.** Both apps now send Bede's reply to the
+  voice a clause or a sentence at a time while it is still streaming, rather
+  than once at the end, so the first sound comes after the first clause (see
+  `docs/VOICE_SETUP.md`). One reply can be a dozen `POST /tutor/speak`
+  requests, so speech has its own rate-limit bucket,
+  `RATE_LIMIT_SPEAK_PER_MINUTE` (default 240 a minute per IP), separate from
+  the general `api` bucket the lesson's own turns use.
 - **Transcription and the text model are unchanged**: both stay on OpenAI
   until the demo's beta ends on December 31, 2026.
 

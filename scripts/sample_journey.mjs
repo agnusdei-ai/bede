@@ -5,8 +5,8 @@
  *
  * WHY A REAL BROWSER, AND WHY THE REAL JOURNEY
  *
- * `keep-demo-warm.yml` already curls /health every 10 minutes, and on
- * 2026-08-04 it reported healthy throughout an outage that made the demo
+ * `keep-demo-warm.yml` (removed 2026-11-30) curled /health every 10 minutes,
+ * and on 2026-08-04 it reported healthy throughout an outage that made the demo
  * completely unusable. It could not have caught it: curl is not a browser,
  * so it does not evaluate Content-Security-Policy, does not send an Origin
  * header, and does not enforce CORS. The failure lived entirely in those

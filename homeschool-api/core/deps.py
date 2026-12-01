@@ -33,7 +33,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core import device_registry, elevation
 from core.audit import AuditEvent, audit_from_request, log_event
 from core.config import settings
-from core.database import get_db
+from core.database import get_db, release_idle_connection
 from core.demo_code_session import code_exists as demo_code_exists
 from core.middleware import compute_fingerprint
 from core.parent_credential import current_credentials_version
@@ -83,12 +83,22 @@ async def require_live_hosted_child_pairing(
         )
 
 
-async def _validate_token(request: Request, credentials: HTTPAuthorizationCredentials) -> dict:
+async def _validate_token(
+    request: Request, credentials: HTTPAuthorizationCredentials, db: AsyncSession | None = None,
+) -> dict:
     """Shared JWT signature/expiry + device fingerprint validation.
 
     Authentication only — this establishes that the token is genuine and
     was issued to this device. It says nothing about what the bearer may do;
-    that's _authorize()'s job."""
+    that's _authorize()'s job.
+
+    ``db`` is the request's own session when the guard has one (see
+    require_auth). The child-only liveness checks below then read through it
+    instead of opening a session of their own on every child request, and
+    the connection is handed back before the route runs, so a streamed
+    response never holds it. Anything that is not a real AsyncSession (a
+    test calling a guard directly, a stub override) falls back to a session
+    of the check's own."""
     ctx = audit_from_request(request)
 
     payload = decode_token(credentials.credentials)
@@ -154,8 +164,11 @@ async def _validate_token(request: Request, credentials: HTTPAuthorizationCreden
             detail="This device's access was revoked — please contact the parent",
         )
 
-    await require_live_hosted_child_pairing(request, payload)
-    await require_live_child_pin(request, payload)
+    if not isinstance(db, AsyncSession):
+        db = None
+    await require_live_hosted_child_pairing(request, payload, db)
+    await require_live_child_pin(request, payload, db)
+    await release_idle_connection(db)
     return payload
 
 
@@ -215,9 +228,12 @@ async def _require_live_session(request: Request, payload: dict) -> dict:
 
     Separate from the policy decision on purpose: this needs a database read,
     and core/policy.py is pure. Policy answers "may this subject do this";
-    this answers "is this session still real". Only demo codes are tracked
-    server-side — parent/child tokens are stateless JWTs with no server-side
-    session to check (see routers/auth.py's logout)."""
+    this answers "is this session still real". Two roles are checked here:
+    an educator (the account must still be live, core.educator_access's
+    live_educator) and a demo code (the code must still exist). Parent and
+    child tokens have no server-side session row; their revocation checks
+    (credentials version, device revocation, a child's own-PIN nonce, hosted
+    pairing) run in _validate_token instead."""
     if payload.get("role") == "educator":
         if not settings.educator_pilot_enabled:
             raise HTTPException(status_code=403, detail="Educator pilot not enabled")
@@ -249,6 +265,7 @@ async def _require_live_session(request: Request, payload: dict) -> dict:
 async def require_auth(
     request: Request,
     credentials: HTTPAuthorizationCredentials = Depends(_bearer),
+    db: AsyncSession = Depends(get_db),
 ) -> dict:
     """Validate JWT + fingerprint for a *fully* authenticated session.
 
@@ -261,8 +278,12 @@ async def require_auth(
     rejected parent_pending by name and said nothing about parent_recovery,
     so a recovery token could reach any of the 17 endpoints behind this
     guard. Enumerating transient roles in core/policy.py rather than
-    rejecting known-bad ones case by case is what closes that."""
-    payload = await _validate_token(request, credentials)
+    rejecting known-bad ones case by case is what closes that.
+
+    ``db`` is the same per-request session the route gets from get_db
+    (FastAPI resolves a dependency once per request), passed through so a
+    child request's liveness checks open no extra session."""
+    payload = await _validate_token(request, credentials, db)
     await _authorize(request, payload, "session.self")
     return await _require_live_session(request, payload)
 

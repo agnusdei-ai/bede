@@ -250,7 +250,8 @@ other two devices passed seconds later, as did every following run, and
 the owner was emailed that the demo was broken.
 
 **Why a browser and not another `curl /health`.** `keep-demo-warm.yml`
-already curls `/health` every 10 minutes and reported healthy right
+(removed 2026-11-30, once the demo's paid plan stopped it sleeping)
+curled `/health` every 10 minutes and reported healthy right
 through the 2026-08-04 outage. It could not have caught it: curl does not
 evaluate CSP, does not send an `Origin` header, and does not enforce
 CORS, and the failure lived entirely in those layers.

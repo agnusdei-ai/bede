@@ -168,15 +168,10 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
         with:
           node-version: '24'
-      - name: Install homeschool-tutor dependencies
-        working-directory: homeschool-tutor
-        run: npm ci
-      - name: Install demo dependencies
-        working-directory: demo
-        run: npm ci
-      - name: Install license-server dependencies
-        working-directory: license-server
-        run: npm ci
+      # No `npm ci` here: `npm audit` builds the dependency tree from each
+      # package-lock.json and never reads node_modules (checked 2026-11-30:
+      # with no node_modules, license-server's audit still counts all 237
+      # locked packages). The test jobs below do their own installs.
       # Hard gate at MODERATE, not high. `--audit-level=high` was the original
       # threshold and is not sufficient: the open redirect fixed in #319 — the
       # highest-impact finding in that whole review, a post-authentication

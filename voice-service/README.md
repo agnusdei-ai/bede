@@ -37,6 +37,17 @@ a non-commercial voice, so it was not commercially clean.
   `audio/wav` (16-bit PCM, mono, 24 kHz). Text is limited to 2000 characters,
   as in the API. A long line is spoken a sentence at a time, which keeps
   memory bounded (below).
+- Every line is levelled to one loudness, -18 dBFS (a gated RMS in the manner
+  of ITU-R BS.1770, without the K-weighting filter), after its sentence parts
+  are joined, then held under a -1 dBFS peak ceiling by a smooth limiter, so
+  it is easy to hear and never clips (`level`). Kokoro's raw output was about
+  -24 dBFS RMS with peaks at full scale.
+- With `"format": "aac"` it answers `audio/aac` (ADTS, mono, 56 kbps) instead
+  of WAV, when the encoder is installed. Only the public demo's API asks, and
+  only the demo image installs the encoder (PyAV, BSD-3-Clause with an LGPL
+  FFmpeg build, from `requirements-demo.lock.txt`); this image does not, so
+  it always answers WAV. A missing or failing encoder means WAV, never
+  silence. An unknown format is `400 bad_format`.
 - `GET /health` returns `{"voices": ["en", "es"]}` for the languages it has.
 - **Greek is never spoken.** Greek-script text is left out of what is spoken
   (it stays on screen), so the voice never reads out letter names or character

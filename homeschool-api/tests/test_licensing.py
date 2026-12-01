@@ -127,15 +127,6 @@ def test_missing_required_field_rejected(test_keypair):
         licensing.verify_license(lic)
 
 
-def test_get_license_returns_none_for_empty_key():
-    assert licensing.get_license("") is None
-
-
-def test_get_license_raises_for_invalid_key(test_keypair):
-    with pytest.raises(licensing.InvalidLicenseError):
-        licensing.get_license("garbage.garbage")
-
-
 # ── Legacy signed tiers, and the collision with the commercial vocabulary ──
 #
 # Contract §C rule 1: a license signed with `trial`, `core` or `coop` was

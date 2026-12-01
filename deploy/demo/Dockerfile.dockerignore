@@ -6,4 +6,9 @@
 !deploy/demo
 homeschool-api/**/__pycache__
 homeschool-api/.env
+homeschool-api/.env.*
+!homeschool-api/.env.example
+homeschool-api/models/whisper
+homeschool-api/.pytest_cache
+homeschool-api/tests
 voice-service/voices

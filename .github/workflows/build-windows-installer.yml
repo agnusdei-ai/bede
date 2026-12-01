@@ -18,10 +18,14 @@ on:
     branches: [main]
     paths:
       - 'packaging/windows/**'
+      # BedeSetup.iss shows the repository LICENSE as its license page.
+      - 'LICENSE'
       - '.github/workflows/build-windows-installer.yml'
   pull_request:
     paths:
       - 'packaging/windows/**'
+      # BedeSetup.iss shows the repository LICENSE as its license page.
+      - 'LICENSE'
       - '.github/workflows/build-windows-installer.yml'
   workflow_dispatch:
 

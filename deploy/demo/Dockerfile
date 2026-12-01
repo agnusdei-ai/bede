@@ -18,6 +18,12 @@ FROM python:3.12-slim AS voice
 RUN python -m venv /opt/voice-venv
 COPY voice-service/requirements.lock.txt /opt/voice/requirements.lock.txt
 RUN /opt/voice-venv/bin/pip install --no-cache-dir --require-hashes -r /opt/voice/requirements.lock.txt
+# The demo's one addition to the voice: the AAC encoder (PyAV, hash-locked),
+# so a line crosses the internet at about 7.7 KB a second of speech instead of
+# WAV's 48 (voice-service/server.py's to_aac; about 127 MB installed). The
+# product voice image does not install it and answers in WAV.
+COPY voice-service/requirements-demo.lock.txt /opt/voice/requirements-demo.lock.txt
+RUN /opt/voice-venv/bin/pip install --no-cache-dir --require-hashes -r /opt/voice/requirements-demo.lock.txt
 COPY voice-service/bede-voice.json voice-service/fetch_voice.py /opt/voice/
 # The same hash gate: the voice files are kept only if every pinned SHA-256
 # matches, otherwise none and the demo is text-first. Never fails the build.
@@ -36,8 +42,7 @@ COPY homeschool-api/requirements.in .
 RUN pip install --no-cache-dir torch==2.13.0 --index-url https://download.pytorch.org/whl/cpu
 RUN pip install --no-cache-dir -r requirements.in
 RUN python -c "from faster_whisper import WhisperModel; WhisperModel('base', device='cpu', compute_type='int8', download_root='/app/models/whisper')"
-COPY homeschool-api/ .
-RUN chown -R sage:sage /app
+COPY --chown=sage:sage homeschool-api/ .
 
 # The voice, in its own environment and directory, owned by root and only
 # read by the service user.

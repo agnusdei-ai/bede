@@ -73,8 +73,14 @@ RUN pip install --no-cache-dir -r requirements.in
 # transcription.py's MODEL_DIR/model-size constants.
 RUN python -c "from faster_whisper import WhisperModel; WhisperModel('base', device='cpu', compute_type='int8', download_root='/app/models/whisper')"
 
-COPY . .
-RUN chown -R sage:sage /app
+# The application files are copied already owned by sage, rather than copied
+# as root and then recursively chowned. That writes a second copy of
+# every file it touches into a new layer, which here meant the baked Whisper
+# weights and data/ twice (about 170 MB). The Whisper weights downloaded just
+# above stay owned by root: the service only ever reads them, and in
+# production the container is read_only anyway. .dockerignore keeps a local
+# models/whisper/ (and a developer's .env) out of this copy.
+COPY --chown=sage:sage . .
 
 USER sage
 

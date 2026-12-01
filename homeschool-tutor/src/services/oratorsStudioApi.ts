@@ -5,7 +5,7 @@
  * that it was rehearsed), except prayer, Scripture and devotional verse,
  * which the server never records.
  */
-import { ApiRequestError } from '../utils/requestFailure'
+import { jsonCaller, who } from './jsonCaller'
 
 const BASE = '/api/orators-studio'
 
@@ -80,16 +80,7 @@ export interface Rehearsal {
   at: string
 }
 
-async function call<T>(token: string, path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${BASE}${path}`, {
-    ...init,
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, ...(init?.headers ?? {}) },
-  })
-  if (!res.ok) throw new ApiRequestError(res.status, `Orator's Studio request failed (${res.status})`)
-  return res.json() as Promise<T>
-}
-
-const who = (name: string) => encodeURIComponent(name)
+const call = jsonCaller(BASE, "Orator's Studio")
 
 export const fetchOratorStatus = (token: string, student: string) =>
   call<StudioStatus>(token, `/${who(student)}/status`)

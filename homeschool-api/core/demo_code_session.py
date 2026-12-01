@@ -37,6 +37,7 @@ parameter threaded in from the caller, so no signature anywhere upstream
 
 import logging
 import secrets
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import delete, func, select, update
@@ -154,54 +155,126 @@ async def generate_code(
     raise RuntimeError("could not mint a unique demo code")
 
 
+async def _personalization_in(db, code: str) -> tuple[str | None, str | None]:
+    row = await _fetch_live(db, code)
+    if row is None:
+        return None, None
+    return row.student_name, row.grade
+
+
+async def _current_unit_in(db, code: str) -> str | None:
+    from core.database import DemoCodeUnitNote
+
+    result = await db.execute(
+        select(DemoCodeUnitNote.note).where(
+            DemoCodeUnitNote.code == code,
+            DemoCodeUnitNote.created_at >= _cutoff(),
+        )
+    )
+    return result.scalar_one_or_none()
+
+
+async def _faith_tradition_in(db, code: str) -> str | None:
+    from core.database import DemoCodeFaithNote
+
+    result = await db.execute(
+        select(DemoCodeFaithNote.tradition).where(
+            DemoCodeFaithNote.code == code,
+            DemoCodeFaithNote.created_at >= _cutoff(),
+        )
+    )
+    return result.scalar_one_or_none()
+
+
+async def _parent_config_blob_in(db, code: str) -> bytes | None:
+    from core.database import DemoCodeParentConfig
+
+    result = await db.execute(
+        select(DemoCodeParentConfig.config_enc).where(
+            DemoCodeParentConfig.code == code,
+            DemoCodeParentConfig.created_at >= _cutoff(),
+        )
+    )
+    return result.scalar_one_or_none()
+
+
+def _decode_parent_config(code: str, blob: bytes | None) -> dict | None:
+    from core.encryption import aad_for, decrypt_json
+
+    if blob is None:
+        return None
+    try:
+        value = decrypt_json(blob, aad_for("demo_code_parent_configs", "config_enc", code))
+    except Exception:
+        # A row this process cannot read is a row that does not exist, as
+        # far as a demo session is concerned — never a 500 on the visitor's
+        # first turn.
+        log.warning("demo parent config could not be decrypted; ignoring")
+        return None
+    return value if isinstance(value, dict) else None
+
+
+@dataclass(frozen=True)
+class DemoSessionSettings:
+    """Everything a demo turn reads about its own code, in one place."""
+    student_name: str | None = None
+    grade: str | None = None
+    current_unit: str | None = None
+    faith_tradition: str | None = None
+    parent_config: dict | None = None
+
+
+async def load_session_settings(code: str) -> DemoSessionSettings:
+    """The four per-code settings routers/tutor.py's _demo_session_config
+    needs (personalization, unit note, church tradition, Parent Setup),
+    read in ONE database session. Each demo turn used to open four
+    sessions for these through the single-field getters below; those
+    getters stay for their other callers and share the same queries."""
+    from core.database import AsyncSessionLocal
+
+    async with AsyncSessionLocal() as db:
+        student_name, grade = await _personalization_in(db, code)
+        current_unit = await _current_unit_in(db, code)
+        faith_tradition = await _faith_tradition_in(db, code)
+        blob = await _parent_config_blob_in(db, code)
+    return DemoSessionSettings(
+        student_name=student_name,
+        grade=grade,
+        current_unit=current_unit,
+        faith_tradition=faith_tradition,
+        parent_config=_decode_parent_config(code, blob),
+    )
+
+
 async def get_personalization(code: str) -> tuple[str | None, str | None]:
     """(student_name, grade) as submitted at /auth/demo-code, or (None, None)
     for an unknown code or a code minted with neither field set."""
     from core.database import AsyncSessionLocal
 
     async with AsyncSessionLocal() as db:
-        row = await _fetch_live(db, code)
-        if row is None:
-            return None, None
-        return row.student_name, row.grade
+        return await _personalization_in(db, code)
 
 
 async def get_current_unit(code: str) -> str | None:
     """The parent-provided "what are we already covering at home" note set
     at /auth/demo-code (see DemoCodeRequest.current_unit), or None for an
-    unknown/evicted code or one minted with no note. A separate lookup
-    from get_personalization (its own table — see DemoCodeUnitNote's
-    docstring) rather than folding into that function's tuple, so its two
-    existing single-purpose callers (routers/diagnostic.py) don't have to
-    change shape for a field they don't use."""
-    from core.database import AsyncSessionLocal, DemoCodeUnitNote
+    unknown/evicted code or one minted with no note. Its own table (see
+    DemoCodeUnitNote's docstring)."""
+    from core.database import AsyncSessionLocal
 
     async with AsyncSessionLocal() as db:
-        result = await db.execute(
-            select(DemoCodeUnitNote.note).where(
-                DemoCodeUnitNote.code == code,
-                DemoCodeUnitNote.created_at >= _cutoff(),
-            )
-        )
-        return result.scalar_one_or_none()
+        return await _current_unit_in(db, code)
 
 
 async def get_faith_tradition(code: str) -> str | None:
     """The visitor-provided church-tradition label set at /auth/demo-code
     (see DemoCodeRequest.faith_tradition), or None for an unknown/evicted
-    code or one minted with no label. Separate lookup from
-    get_current_unit, same one-table-per-optional-field convention (see
-    DemoCodeFaithNote's docstring)."""
-    from core.database import AsyncSessionLocal, DemoCodeFaithNote
+    code or one minted with no label. Same one-table-per-optional-field
+    convention (see DemoCodeFaithNote's docstring)."""
+    from core.database import AsyncSessionLocal
 
     async with AsyncSessionLocal() as db:
-        result = await db.execute(
-            select(DemoCodeFaithNote.tradition).where(
-                DemoCodeFaithNote.code == code,
-                DemoCodeFaithNote.created_at >= _cutoff(),
-            )
-        )
-        return result.scalar_one_or_none()
+        return await _faith_tradition_in(db, code)
 
 
 async def set_parent_config(code: str, config: dict) -> None:
@@ -240,28 +313,11 @@ async def get_parent_config(code: str) -> dict | None:
     """This code's own Parent Setup, or None for a code that never set one
     (the ordinary case — the demo works with nothing configured) or one
     past the same TTL every other demo table uses."""
-    from core.database import AsyncSessionLocal, DemoCodeParentConfig
-    from core.encryption import aad_for, decrypt_json
+    from core.database import AsyncSessionLocal
 
     async with AsyncSessionLocal() as db:
-        result = await db.execute(
-            select(DemoCodeParentConfig.config_enc).where(
-                DemoCodeParentConfig.code == code,
-                DemoCodeParentConfig.created_at >= _cutoff(),
-            )
-        )
-        blob = result.scalar_one_or_none()
-    if blob is None:
-        return None
-    try:
-        value = decrypt_json(blob, aad_for("demo_code_parent_configs", "config_enc", code))
-    except Exception:
-        # A row this process cannot read is a row that does not exist, as
-        # far as a demo session is concerned — never a 500 on the visitor's
-        # first turn.
-        log.warning("demo parent config could not be decrypted; ignoring")
-        return None
-    return value if isinstance(value, dict) else None
+        blob = await _parent_config_blob_in(db, code)
+    return _decode_parent_config(code, blob)
 
 
 # A demo session produces a few dozen completed activities at most. The cap
@@ -440,8 +496,9 @@ async def has_message_quota(code: str) -> bool:
     call a chat turn triggers (so an over-quota turn is refused for free,
     never billed), while record_message's own job — incrementing the
     counter — has to run only once a turn is actually going to happen. A
-    caller checks this first, then calls record_message only if it passes;
-    see routers/tutor.py's chat() and routers/sandbox.py's demo_chat()."""
+    caller checks this first, then calls record_message only if it passes.
+    Prefer claim_message below, which does both in one atomic statement;
+    the tutor and sandbox demo routes use it."""
     from core.database import AsyncSessionLocal
 
     async with AsyncSessionLocal() as db:
@@ -449,6 +506,34 @@ async def has_message_quota(code: str) -> bool:
         if row is None:
             return False
         return row.message_count < _MAX_MESSAGES_PER_CODE
+
+
+async def claim_message(code: str) -> bool:
+    """Atomically spend one of `code`'s chat messages. True if the claim
+    succeeded (the code is live and was under _MAX_MESSAGES_PER_CODE), False
+    otherwise: over quota, unknown, or evicted.
+
+    One conditional UPDATE, so the cap check and the increment cannot be
+    separated: two concurrent turns at the last free message cannot both
+    pass a separate has_message_quota() check and both run (the
+    check-then-act race the tutor and sandbox demo routes had). Still a
+    single DB statement before any model call, so an over-quota turn costs
+    no model spend. routers/tutor.py's chat() and routers/sandbox.py's
+    demo_chat() use this."""
+    from core.database import AsyncSessionLocal, DemoCodeSession
+
+    async with AsyncSessionLocal() as db:
+        result = await db.execute(
+            update(DemoCodeSession)
+            .where(
+                DemoCodeSession.code == code,
+                DemoCodeSession.created_at >= _cutoff(),
+                DemoCodeSession.message_count < _MAX_MESSAGES_PER_CODE,
+            )
+            .values(message_count=DemoCodeSession.message_count + 1)
+        )
+        await db.commit()
+        return result.rowcount == 1
 
 
 async def record_message(code: str) -> bool:

@@ -309,7 +309,7 @@ export interface VisualAidData {
 }
 
 export interface StreamChunk {
-  type: 'text' | 'tool' | 'done' | 'assessment' | 'visual_aid' | 'subject_complete'
+  type: 'text' | 'tool' | 'done' | 'assessment' | 'visual_aid' | 'subject_complete' | 'pause'
   content?: string
   tool?: string
   /** invite_practice only: which K-2 practice area the card opens. */

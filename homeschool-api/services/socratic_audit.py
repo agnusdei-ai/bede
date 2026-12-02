@@ -48,9 +48,9 @@ _BEDE_ROLES = frozenset({"assistant", "bede", "tutor"})
 _CHILD_ROLES = frozenset({"user", "learner", "child", "student"})
 
 # Sentinels the app sends in the child's place: [START] opens a subject,
-# [CONTINUE] fires when the child has been silent. Neither is the child
-# answering anything.
-_SENTINELS = frozenset({"[START]", "[CONTINUE]"})
+# [CONTINUE] fires when the child has been silent, [RESUME] when they tap
+# "Keep going" after a pause. None is the child answering anything.
+_SENTINELS = frozenset({"[START]", "[CONTINUE]", "[RESUME]"})
 
 # A message made only of these is noise or a hesitation the microphone
 # picked up, not an attempt (Sacred Rule 15 names exactly this case).

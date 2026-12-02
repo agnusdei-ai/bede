@@ -2717,6 +2717,38 @@ they never end, raise `SILENCE_LEVEL`. Everything stays bounded by the 120s
 safety timeout regardless, so a badly tuned threshold degrades to the old
 behaviour rather than to something worse.
 
+## Pausing the lesson: Bede stays quiet, and so does the mic
+
+Reported by the owner: a child asked Bede to pause, by voice or by typing,
+Bede answered, and about a minute later Bede started talking again on its
+own. There was no paused state. The 60-second silence timer sent the hidden
+`[CONTINUE]` message whatever Bede had just said, and in **Voice on** mode the
+mic started listening again the moment Bede finished speaking.
+
+There is now a real pause, the same in the app and the demo:
+
+- **How a child pauses.** The **Pause** button in the chat bar, which works
+  with no words at all. Or by saying or typing a clear request: "pause,"
+  "wait," "hold on," "give me a minute," "pausa," "espera," "espérame
+  tantito," "un momento," "detente un rato" and similar. The server
+  recognizes these from a fixed list (`homeschool-api/services/pause_request.py`),
+  only when the whole message is the request, and only after the usual
+  safety checks have passed it. "Why did they pause the game?" is lesson
+  talk and is not a pause. Bede answers with one short line in the
+  session's language and the app enters the paused state.
+- **While paused:** no `[CONTINUE]`, no mic prewarm, and in **Voice on** mode
+  the mic does not start on its own. Pressing Pause also stops Bede's voice,
+  a reply still arriving, and a Voice-on mic that was listening.
+- **How it ends.** Only by the child: tapping **Keep going** (Bede picks the
+  thread up where it stopped, via the hidden `[RESUME]` message and its own
+  prompt rule), sending a message, or pressing the mic and speaking. In
+  **Voice on** mode a tap on the mic ends the pause and listening starts as
+  usual. Choosing another subject ends it too.
+- **What a pause does not change.** The mandatory hourly break, the session
+  cap, the 5-minute break-inactivity logout and the 30-minute idle logout all
+  work exactly as before. A paused lesson is idle, so a pause longer than 30
+  minutes with nobody touching the tablet ends in the usual idle sign-out.
+
 ## Feature: continuous "Voice on" mode (opt-in, hold-to-talk stays the default)
 
 Reported by a parent: "I don't really want to hold it down." Press-and-hold

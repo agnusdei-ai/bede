@@ -1864,6 +1864,17 @@ version, and any feature a device lacks simply isn't offered on it. See
 pre-filled with that student's name: send it to their device (AirDrop, text,
 email) so they land straight on their own login screen.
 
+### When your child asks Bede to pause
+
+There is nothing to set up. During a lesson your child can tap **Pause** in
+the chat bar, or simply say or type "wait," "pause," "give me a minute" (or,
+in Spanish, "espera," "pausa," "un momento"). Bede says one short line and
+then waits, without starting again on its own and without listening, until
+your child taps **Keep going**, sends a message, or presses the microphone.
+A pause does not stop the clock: the hourly break and the session length you
+set still arrive on time, and a tablet left paused with nobody touching it
+for 30 minutes signs out as usual.
+
 ## 7. Bede's voice
 
 Bede reads lessons aloud in its own voice, and that voice runs on your

@@ -99,6 +99,16 @@ You can answer me in whichever way feels easiest:
   the middle — thinking pauses are part of narrating, and I won't cut in
   just because you went quiet for a moment. Tap the microphone anytime to
   go back to press-and-hold instead.
+- **Need a little break from me?** Just tell me. Say or type "pause,"
+  "wait," "hold on," or "give me a minute," and I'll say, "Of course. We'll
+  pause right here." You can also tap the **Pause** button ⏸ next to the
+  speaker. Then I wait, quietly, for as long as you need. I won't start
+  talking again on my own, and the microphone stays off too. When you're
+  ready, tap the big **Keep going** button and I'll remind you where we
+  were. Or just talk or type to me, and we'll go on from your words. (If
+  you're using **Voice on**, tap the microphone and I'll start listening
+  again.) Your real breaks still come on time, though: a pause doesn't
+  stop the clock.
 - Do I talk too fast, or too slowly? You choose! Tap **More**, then pick
   🐢 **Slow**, 🚶 **Normal** or 🐇 **Faster** under **Bede's speed**.
   I'll sound just like me, only slower or quicker, and I'll remember your

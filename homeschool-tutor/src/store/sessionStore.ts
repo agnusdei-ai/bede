@@ -106,6 +106,11 @@ interface SessionState {
   // from "abandoned tab" when deciding whether to log the session out.
   // See utils/idleTimeout.ts.
   voiceActive: boolean
+  // The child asked Bede to pause (SocraticChat's Pause button or a spoken
+  // "wait"). Lives in the store only so AppShell can let a paused CHILD
+  // lesson go to sleep instead of signing out at the idle limit
+  // (utils/idleTimeout.ts). Never persisted: a reload starts unpaused.
+  lessonPaused: boolean
   // Identifies this sitting for the duration of the session. Only used
   // when the deployment keeps no mastery profile between sessions, where
   // it keys the in-memory estimate — see the backend's
@@ -139,6 +144,7 @@ interface SessionState {
   endSession: () => void
   setStreaming: (v: boolean) => void
   setVoiceActive: (v: boolean) => void
+  setLessonPausedFlag: (v: boolean) => void
   // The Essay Studio draft open over the lesson, if any. Set from the
   // header's Essay Studio button or Bede's card; never persisted.
   essayDraftId: string | null
@@ -234,6 +240,7 @@ export const useSessionStore = create<SessionState>()(
       localDate: null,
       essayDraftId: null,
       oratorsStudioOpen: false,
+      lessonPaused: false,
     })
   },
 
@@ -249,6 +256,7 @@ export const useSessionStore = create<SessionState>()(
   displayMessages: [],
   isStreaming: false,
   voiceActive: false,
+  lessonPaused: false,
   essayDraftId: null,
   oratorsStudioOpen: false,
   sessionId: null,
@@ -285,6 +293,7 @@ export const useSessionStore = create<SessionState>()(
       subjectsCompleted: [],
       essayDraftId: null,
       oratorsStudioOpen: false,
+      lessonPaused: false,
     })
   },
 
@@ -414,6 +423,7 @@ export const useSessionStore = create<SessionState>()(
 
       setStreaming: (v) => set({ isStreaming: v }),
       setVoiceActive: (v) => set({ voiceActive: v }),
+      setLessonPausedFlag: (v) => set({ lessonPaused: v }),
       setEssayDraftId: (id) => set({ essayDraftId: id }),
       setOratorsStudioOpen: (open) => set({ oratorsStudioOpen: open }),
     }),

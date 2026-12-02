@@ -109,6 +109,11 @@ You can answer me in whichever way feels easiest:
   you're using **Voice on**, tap the microphone and I'll start listening
   again.) Your real breaks still come on time, though: a pause doesn't
   stop the clock.
+- **If you pause and walk away for a long time,** I'll rest too. After a
+  while the screen goes dark and says "Bede is resting. Tap when you're
+  ready." Nothing is lost. Just tap the screen and we're right back where we
+  paused, still paused, with **Keep going** waiting for you. (If a lot of
+  time has passed, you might need to sign in again first. That's okay too.)
 - Do I talk too fast, or too slowly? You choose! Tap **More**, then pick
   🐢 **Slow**, 🚶 **Normal** or 🐇 **Faster** under **Bede's speed**.
   I'll sound just like me, only slower or quicker, and I'll remember your

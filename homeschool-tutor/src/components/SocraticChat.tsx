@@ -195,7 +195,11 @@ export default function SocraticChat({
   const setLessonPaused = useCallback((paused: boolean) => {
     lessonPausedRef.current = paused
     setLessonPausedState(paused)
+    // AppShell reads this to let a paused child lesson sleep, not sign out.
+    useSessionStore.getState().setLessonPausedFlag(paused)
   }, [])
+  // Leaving the chat leaves nothing paused behind for AppShell to see.
+  useEffect(() => () => useSessionStore.getState().setLessonPausedFlag(false), [])
   // Mirrors `input` for the inactivity timer's callback, which reads it at
   // fire time rather than closing over it — avoids re-arming the timer on
   // every keystroke while still correctly skipping a child mid-typing.

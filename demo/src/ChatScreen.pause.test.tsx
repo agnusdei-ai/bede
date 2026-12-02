@@ -8,6 +8,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import en from './i18n/locales/en.json'
+import es from './i18n/locales/es.json'
+import { IDLE_TIMEOUT_MS, IDLE_WARNING_MS } from './idleTimeout'
 import type { StreamChunk } from './api'
 import i18n from './i18n'
 
@@ -20,7 +22,7 @@ vi.mock('./useHybridVoiceInput', () => ({
   }),
 }))
 
-import { ChatScreen } from './App'
+import App, { ChatScreen } from './App'
 
 type RunChat = Parameters<typeof ChatScreen>[0]['runChat']
 const ACK = "Of course. We'll pause right here. When you're ready, tap “Keep going,” or just talk or type to me."
@@ -150,5 +152,85 @@ describe('a paused demo lesson stays paused', () => {
     await wait(1000)
     expect(voice.start).toHaveBeenCalled()
     expect(screen.queryByRole('button', { name: en.chatScreen.pauseKeepGoing })).toBeNull()
+  })
+})
+
+describe('a paused demo lesson left alone signs out (owner direction, PR #990)', () => {
+  async function pausedScreen(onPausedIdle: () => void) {
+    render(
+      <ChatScreen
+        displayName="Sam" grade="4" subjects={['science']} runChat={runChat}
+        token="demo-token" code="ABC123" header={null}
+        onFinishDemo={vi.fn()} onSessionInvalid={vi.fn()} onPausedIdle={onPausedIdle}
+        sessionStateRef={createRef() as never} sessionStartedAt={Date.now()}
+      />,
+    )
+    await screen.findByText(/Reply to \[START\]/)
+    await wait(10)
+  }
+
+  it('paused and untouched: the warning, then the sign-out at the idle time', async () => {
+    const onPausedIdle = vi.fn()
+    await pausedScreen(onPausedIdle)
+    fireEvent.click(screen.getByRole('button', { name: en.chatScreen.pauseLesson }))
+    await wait(IDLE_TIMEOUT_MS - IDLE_WARNING_MS + 20_000)
+    expect(screen.getByText(en.chatScreen.pausedIdleWarning)).toBeTruthy()
+    expect(onPausedIdle).not.toHaveBeenCalled()
+    await wait(IDLE_WARNING_MS)
+    expect(onPausedIdle).toHaveBeenCalledTimes(1)
+    expect(sent).toEqual(['[START]'])  // signing out sent no lesson turn
+  })
+
+  it('a touch during the warning clears it and starts the clock again', async () => {
+    const onPausedIdle = vi.fn()
+    await pausedScreen(onPausedIdle)
+    fireEvent.click(screen.getByRole('button', { name: en.chatScreen.pauseLesson }))
+    await wait(IDLE_TIMEOUT_MS - IDLE_WARNING_MS + 20_000)
+    fireEvent.pointerDown(window)
+    await wait(15_000)
+    expect(screen.queryByText(en.chatScreen.pausedIdleWarning)).toBeNull()
+    await wait(IDLE_WARNING_MS)
+    expect(onPausedIdle).not.toHaveBeenCalled()
+  })
+
+  it('not paused: no warning and no sign-out, as before', async () => {
+    const onPausedIdle = vi.fn()
+    await pausedScreen(onPausedIdle)
+    await wait(IDLE_TIMEOUT_MS + 5 * 60_000)
+    expect(onPausedIdle).not.toHaveBeenCalled()
+    expect(screen.queryByText(en.chatScreen.pausedIdleWarning)).toBeNull()
+  })
+
+  it('the messages name the same number of minutes as the idle time', () => {
+    const minutes = String(IDLE_TIMEOUT_MS / 60_000)
+    for (const lang of [en, es]) {
+      expect(lang.codeScreen.signedOutPausedIdle).toContain(minutes)
+    }
+  })
+})
+
+describe('the whole demo: signed out the normal way, with a reason on the code screen', () => {
+  it('ends the session on the server, clears the lesson, and says why', async () => {
+    const calls: string[] = []
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      const u = String(url)
+      calls.push(u)
+      if (u.includes('/tutor/demo-config')) {
+        return new Response(JSON.stringify({ student_name: 'Sam', grade: '4', grade_stage: '3-5', subjects: ['science'] }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      }
+      if (u.includes('/tutor/chat')) {
+        return new Response('data: {"type":"text","content":"Hello from Bede."}\n\ndata: {"type":"done"}\n\n', { status: 200, headers: { 'Content-Type': 'text/event-stream' } })
+      }
+      return new Response('{}', { status: 404 })
+    }))
+    sessionStorage.setItem('bede-demo-auth', JSON.stringify({ token: 'demo-token', code: 'ABC123' }))
+    render(<App />)
+    await screen.findByText('Hello from Bede.')
+    fireEvent.click(screen.getByRole('button', { name: en.chatScreen.pauseLesson }))
+    await wait(IDLE_TIMEOUT_MS + 30_000)
+    expect(calls.some((u) => u.includes('/auth/logout'))).toBe(true)
+    expect(sessionStorage.getItem('bede-demo-auth')).toBeNull()
+    expect(sessionStorage.getItem('bede-demo-chat-ABC123')).toBeNull()
+    expect(await screen.findByText(en.codeScreen.signedOutPausedIdle)).toBeTruthy()
   })
 })

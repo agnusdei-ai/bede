@@ -79,3 +79,33 @@ export function idleStatus({ lastActiveAt, now, busy = false, timeoutMs = IDLE_T
   if (idleFor >= timeoutMs - IDLE_WARNING_MS) return 'warning'
   return 'active'
 }
+
+export type IdleAction = 'none' | 'warn' | 'sleep' | 'logout'
+
+/**
+ * What the idle limit does, and to whom (owner direction, PR #990).
+ *
+ * A CHILD whose lesson is PAUSED has asked Bede to wait. Signing them out at
+ * the idle limit would cost a PIN to come back to the lesson they asked to
+ * keep, so the tablet goes to sleep instead: a dark screen, nothing sent to
+ * the server, one tap to wake (AppShell re-validates the token on wake).
+ * Nobody is warned first, because nothing is lost.
+ *
+ * Everyone else is unchanged: a parent or educator, and a child whose lesson
+ * is NOT paused, are warned and then signed out exactly as before. There is
+ * no install-time or setup setting for the idle limit; IDLE_TIMEOUT_MS is it.
+ *
+ * The trade-off is stated, not hidden: a paused child session can stay signed
+ * in on an unattended tablet until the token expires or the session cap or
+ * the break-inactivity logout ends it, instead of after 30 minutes.
+ */
+export function idleAction({ status, role, lessonPaused }: {
+  status: IdleStatus
+  role: string | null
+  lessonPaused: boolean
+}): IdleAction {
+  const sleeps = role === 'child' && lessonPaused
+  if (status === 'expired') return sleeps ? 'sleep' : 'logout'
+  if (status === 'warning') return sleeps ? 'none' : 'warn'
+  return 'none'
+}

@@ -682,6 +682,8 @@
   },
   "common": {
     "idleWarning": "Still there? Your session will close soon if nothing happens — touch the screen to keep going.",
+    "sleepMessage": "Bede is resting. Tap when you're ready.",
+    "sleepWake": "Tap to wake up",
     "loggedOutInactivity": "Logged out due to inactivity. Nothing was lost — sign back in to pick up where you left off.",
     "loggedOutBreakInactivity": "Logged out during your break to keep things safe. Sign back in when you're ready.",
     "loggedOutSessionExpired": "Your session ended, so you'll need to sign in again."

@@ -2747,7 +2747,11 @@ There is now a real pause, the same in the app and the demo:
 - **What a pause does not change.** The mandatory hourly break, the session
   cap, the 5-minute break-inactivity logout and the 30-minute idle logout all
   work exactly as before. A paused lesson is idle, so a pause longer than 30
-  minutes with nobody touching the tablet ends in the usual idle sign-out.
+  minutes with nobody touching the tablet does not sign a CHILD out: the
+  tablet goes to sleep (dark, silent, mic off, nothing sent), and a tap wakes
+  it, still paused, after the sign-in is checked. Parents, educators and an
+  unpaused child still sign out at 30 minutes. In the demo, a paused lesson
+  left that long signs the visitor out with a warning first.
 
 ## Feature: continuous "Voice on" mode (opt-in, hold-to-talk stays the default)
 

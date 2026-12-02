@@ -19,6 +19,8 @@ vi.mock('../components/DebugOverlay', () => ({ default: () => null }))
 vi.mock('../hooks/useMeetBede', () => ({ useMeetBede: () => ({ seen: true, markSeen: () => {} }) }))
 
 import TutorSession from './TutorSession'
+import AppShell from '../guards/AppShell'
+import { IDLE_TIMEOUT_MS } from '../utils/idleTimeout'
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -30,6 +32,7 @@ const fetchMock = vi.fn(async (url: string) => {
   }
   if (u.endsWith('/tutor/summary')) return json({ summary: 'A good morning.' })
   if (u.includes('/tutor/voice')) return json({ configured: false, where: null, available: false })
+  if (u.includes('/auth/validate')) return json({ valid: true })
   return json({}, 404)
 })
 
@@ -86,5 +89,30 @@ describe('a pause never holds back the clock', () => {
     expect(screen.queryByText(en.tutorSession.wrappingUp)).toBeNull()
     await act(async () => { await vi.advanceTimersByTimeAsync(120_000) })
     expect(screen.getByText(en.tutorSession.wrappingUp)).toBeTruthy()
+  })
+
+  it('the session cap still ends a paused child session that has gone to sleep', async () => {
+    // 85 minutes in, cap 120: sleep comes at about 115, the cap at 120.
+    seed(85, 120)
+    render(
+      <MemoryRouter initialEntries={['/session']}>
+        <AppShell>
+          <Routes>
+            <Route path="/session" element={<TutorSession />} />
+            <Route path="/" element={<div>sign-in page</div>} />
+          </Routes>
+        </AppShell>
+      </MemoryRouter>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: en.chat.pauseLesson }))
+    await act(async () => { await vi.advanceTimersByTimeAsync(IDLE_TIMEOUT_MS + 30_000) })
+    expect(screen.getByText(en.common.sleepMessage)).toBeTruthy()
+    expect(useSessionStore.getState().token).toBe('tok')
+    await act(async () => { await vi.advanceTimersByTimeAsync(8 * 60_000) })
+    // The cap's own 4-second "wrapping up" pause is set by an effect that
+    // runs once React renders, so give it its few seconds.
+    await act(async () => { await vi.advanceTimersByTimeAsync(10_000) })
+    expect(useSessionStore.getState().token).toBe(null)
+    expect(screen.queryByText(en.common.sleepMessage)).toBeNull()
   })
 })

@@ -3,6 +3,7 @@
     "curriculumSubjects": "Curriculum subjects"
   },
   "codeScreen": {
+    "signedOutPausedIdle": "You were signed out because the lesson was paused and nobody touched the screen for 30 minutes. Start a new demo whenever you like.",
     "titleSuffix": ", a Socratic tutor",
     "tagline": "He asks the questions. Your child does the thinking.",
     "subtitle": "One click. No account or key needed.",
@@ -59,6 +60,7 @@
     "pauseLessonTitle": "Pause the lesson. Bede waits until you are ready.",
     "pausedNotice": "Paused. Bede will wait for you.",
     "pauseKeepGoing": "Keep going",
+    "pausedIdleWarning": "Still there? The lesson is paused, and this demo will sign out soon to keep things private. Touch the screen to stay.",
     "voiceModeStoodDown": "I'll stop listening for now — press and hold the microphone whenever you're ready to talk again.",
     "voiceModeFallbackMessage": "I'm having trouble hearing you automatically, so I've switched back to press-and-hold for the mic. You can turn Voice on again anytime.",
     "drawOrWrite": "Draw or write by hand",

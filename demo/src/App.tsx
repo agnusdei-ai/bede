@@ -48,6 +48,7 @@ import { clearPage as clearCanvasPage } from './canvasPersistence'
 import { pickBreakActivity, BREAK_ACTIVITIES } from './breakActivities'
 import { isDuplicateUtterance } from './dedupe'
 import { PAUSE_CHUNK_TYPE, RESUME_SENTINEL } from './lessonPause'
+import { IDLE_CHECK_INTERVAL_MS, idleStatus } from './idleTimeout'
 import VisualAidCard from './VisualAidCard'
 import { AgnusDeiLogo, AgnusDeiMark, TrademarkNotice, TrademarkSup } from './BedeMark'
 import { Fleuron, IlluminatedInitial, IlluminatedPage } from './IlluminatedPage'
@@ -293,8 +294,10 @@ function demoIsYounger(grade: string): boolean {
   return getTimerConfig(grade).isYounger
 }
 
-export function CodeScreen({ onLoggedIn }: {
+export function CodeScreen({ onLoggedIn, notice }: {
   onLoggedIn: (token: string, code: string) => void
+  /** Why the last session ended, when the demo ended it on its own. */
+  notice?: 'paused-idle'
 }) {
   const { t } = useTranslation()
   const [loading, setLoading] = useState(false)
@@ -397,6 +400,11 @@ export function CodeScreen({ onLoggedIn }: {
       ref={formContainerRef}
       className="min-h-screen bg-gradient-to-br from-parchment-100 via-parchment-50 to-gold-100 flex flex-col items-center justify-center gap-6 p-4"
     >
+      {notice === 'paused-idle' && (
+        <p role="status" className="w-full max-w-sm rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 text-center">
+          {t('codeScreen.signedOutPausedIdle')}
+        </p>
+      )}
       {/* Public beta banner. Deliberately ABOVE the demo card and outside
           it: this screen's job is "try Bede now", and the launch offer is
           a separate errand. No pricing here — the full table lives on
@@ -711,6 +719,8 @@ interface ChatScreenProps {
   // entirely instead of just restyling it in place.
   onFinishDemo: () => void
   onSessionInvalid?: () => void // route to the "session ended" screen instead of an inline error
+  // A paused lesson left untouched for the idle time: sign out the normal way.
+  onPausedIdle?: () => void
   // Kept up to date with the conversation so far so the end-of-demo email
   // screen can send it, without lifting message state itself out of this
   // component.
@@ -921,7 +931,7 @@ const MIN_MS_BETWEEN_AUTO_STARTS = 800
 const MAX_CONSECUTIVE_SILENT_TURNS = 3
 
 // Exported for ChatScreen.unmount.test.tsx only.
-export function ChatScreen({ displayName, grade, subjects, currentUnit, initialParentConfig, runChat, token, code, speakToken, header, onFinishDemo, onSessionInvalid, sessionStateRef, sessionStartedAt }: ChatScreenProps) {
+export function ChatScreen({ displayName, grade, subjects, currentUnit, initialParentConfig, runChat, token, code, speakToken, header, onFinishDemo, onSessionInvalid, onPausedIdle, sessionStateRef, sessionStartedAt }: ChatScreenProps) {
   const { t, i18n } = useTranslation()
   const [showPracticeCoach, setShowPracticeCoach] = useState(false)
   const [showNumberTime, setShowNumberTime] = useState(false)
@@ -1673,6 +1683,37 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
     if (isStreaming) abortRef.current?.abort()
   }
 
+  // A paused lesson nobody touches for the idle time (the app's own 30
+  // minutes, idleTimeout.ts) signs the visitor out the normal way, with the
+  // app's 90-second "still there?" warning first. Only while paused and not
+  // on a break (the break has its own 5-minute rule above); a lesson that is
+  // not paused keeps the demo's old behaviour, which has no idle logout.
+  const [pausedIdleWarning, setPausedIdleWarning] = useState(false)
+  const busyRef = useRef(false)
+  busyRef.current = isStreaming || isSpeaking
+  const onPausedIdleRef = useRef(onPausedIdle)
+  onPausedIdleRef.current = onPausedIdle
+  useEffect(() => {
+    if (!chatPaused || sessionPaused) { setPausedIdleWarning(false); return }
+    let lastActive = Date.now()
+    const reset = () => { lastActive = Date.now(); setPausedIdleWarning(false) }
+    const events = ['pointerdown', 'keydown', 'touchstart', 'scroll']
+    events.forEach((e) => window.addEventListener(e, reset, { passive: true }))
+    const id = setInterval(() => {
+      if (busyRef.current) { reset(); return }
+      const status = idleStatus({ lastActiveAt: lastActive, now: Date.now() })
+      if (status === 'expired') {
+        clearInterval(id)
+        logDebug('paused lesson idle: signing out')
+        onPausedIdleRef.current?.()
+      } else setPausedIdleWarning(status === 'warning')
+    }, IDLE_CHECK_INTERVAL_MS)
+    return () => {
+      events.forEach((e) => window.removeEventListener(e, reset))
+      clearInterval(id)
+    }
+  }, [chatPaused, sessionPaused])
+
   // "Keep going": the pause ends and Bede picks the thread up where it
   // stopped ([RESUME], its own rule in Bede's prompt). Typing or speaking
   // instead ends the pause too, with the visitor's own words (see send()).
@@ -2178,6 +2219,14 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
 
       {/* Paused: Bede waits for the visitor. One large control to come back,
           sized in rem so it grows with the text-size setting. */}
+      {pausedIdleWarning && (
+        // Mirrors the app's idle warning: a notice, not a modal. Any touch
+        // clears it and restarts the clock.
+        <div role="status" aria-live="polite"
+          className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 max-w-md px-4 py-3 rounded-2xl bg-amber-50 text-amber-900 border border-amber-200 shadow-lg text-sm text-center">
+          {t('chatScreen.pausedIdleWarning')}
+        </div>
+      )}
       {chatPaused && !sessionPaused && (
         <div className="px-4 py-3 bg-amber-50 border-t border-amber-200 flex flex-wrap items-center gap-3">
           <p role="status" className="flex-1 min-w-0 text-base text-navy-800">{t('chatScreen.pausedNotice')}</p>
@@ -3255,7 +3304,7 @@ function DemoFlow({ token, code, onSessionEnded, onLogout, onOpenSandbox, onOpen
   token: string
   code: string
   onSessionEnded: () => void
-  onLogout: () => void
+  onLogout: (reason?: 'paused-idle') => void
   onOpenSandbox: () => void
   onOpenDiagnostic: () => void
 }) {
@@ -3287,7 +3336,7 @@ function DemoFlow({ token, code, onSessionEnded, onLogout, onOpenSandbox, onOpen
     [token, config, timeOfDay],
   )
 
-  const handleLogout = () => {
+  const handleLogout = (reason?: 'paused-idle') => {
     logout(token) // fire-and-forget — invalidates server-side immediately
     clearChatState(code)
     // The drawing goes at the same moment the conversation does. Logging
@@ -3295,7 +3344,7 @@ function DemoFlow({ token, code, onSessionEnded, onLogout, onOpenSandbox, onOpen
     // behind for the next person on a shared device would contradict both
     // that and the chat state cleared on the line above.
     clearCanvasPage(code)
-    onLogout()
+    onLogout(reason)
   }
 
   if (error) {
@@ -3325,7 +3374,7 @@ function DemoFlow({ token, code, onSessionEnded, onLogout, onOpenSandbox, onOpen
         sessionState={sessionStateRef.current}
         durationMinutes={elapsedMinutes}
         feedbackEnabled={feedbackEnabled}
-        onDone={handleLogout}
+        onDone={() => handleLogout()}
       />
     )
   }
@@ -3352,6 +3401,7 @@ function DemoFlow({ token, code, onSessionEnded, onLogout, onOpenSandbox, onOpen
         code={code}
         speakToken={token}
         onSessionInvalid={onSessionEnded}
+        onPausedIdle={() => handleLogout('paused-idle')}
         sessionStateRef={sessionStateRef}
         sessionStartedAt={sessionStartRef.current}
         header={
@@ -3398,7 +3448,7 @@ function SessionEndedScreen({ onRetry }: { onRetry: () => void }) {
 // ── Top-level app ──────────────────────────────────────────────────────────────
 
 type Mode =
-  | { kind: 'code-setup' }
+  | { kind: 'code-setup'; notice?: 'paused-idle' }
   | { kind: 'code-chat'; token: string; code: string }
   | { kind: 'code-sandbox'; token: string; code: string }
   | { kind: 'diagnostic-view'; token: string; code: string }
@@ -3438,7 +3488,7 @@ export default function App() {
 
   switch (mode.kind) {
     case 'code-setup':
-      return <CodeScreen onLoggedIn={(token, code) => { saveStoredAuth(token, code); setMode({ kind: 'code-chat', token, code }) }} />
+      return <CodeScreen notice={mode.notice} onLoggedIn={(token, code) => { saveStoredAuth(token, code); setMode({ kind: 'code-chat', token, code }) }} />
 
     case 'code-chat':
       return (
@@ -3446,7 +3496,7 @@ export default function App() {
           token={mode.token}
           code={mode.code}
           onSessionEnded={() => { clearStoredAuth(); setMode({ kind: 'session-ended' }) }}
-          onLogout={() => { clearStoredAuth(); setMode({ kind: 'code-setup' }) }}
+          onLogout={(reason) => { clearStoredAuth(); setMode({ kind: 'code-setup', notice: reason }) }}
           onOpenSandbox={() => setMode({ kind: 'code-sandbox', token: mode.token, code: mode.code })}
           onOpenDiagnostic={() => setMode({ kind: 'diagnostic-view', token: mode.token, code: mode.code })}
         />

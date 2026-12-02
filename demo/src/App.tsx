@@ -1,4 +1,5 @@
 import { useState, useRef, useCallback, useEffect, useMemo, lazy, Suspense } from 'react'
+import { MIC_GETTING_READY, micStatusClass, micStatusFor } from './micStatus'
 import { useTranslation, Trans } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { BookOpenCheck, Calculator, AudioLines, Map as MapIcon, Send, Loader2, Mic, Volume2, VolumeX, PenLine, FileUp, X, ShieldAlert, Lock, Sparkles, KeyRound, Mail, Check, FlaskConical, ArrowLeft, ChevronDown, ChevronUp, AlertCircle, MessageSquare, Star, GraduationCap, Coffee, Globe, LogOut, CheckCircle2, Radio, Footprints } from 'lucide-react'
@@ -1166,7 +1167,7 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
   // useHybridVoiceInput.ts itself uses for releaseRef.
   const sendRef = useRef<(overrideMsg?: string) => void>(() => {})
 
-  const { isListening, isTranscribing, interim, isSupported: sttSupported, start, startHold, release, stop: stopListening, micError, clearMicError, prewarm, cancelPrewarm } =
+  const { isListening, isMicLive, isTranscribing, interim, isSupported: sttSupported, start, startHold, release, stop: stopListening, micError, clearMicError, prewarm, cancelPrewarm } =
     useHybridVoiceInput({
       token,
       language: i18n.language === 'es' ? 'es-MX' : 'en-US',
@@ -1219,6 +1220,7 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
       micError === 'permission-denied' ? 'chatScreen.micPermissionDenied'
       : micError === 'no-speech-heard' ? 'chatScreen.micNoSpeechHeard'
       : micError === 'network' ? 'chatScreen.micNetworkUnavailable'
+      : micError === 'mic-not-ready' ? 'chatScreen.micNotReady'
       : 'chatScreen.micUnavailable'
     const content = `⚠️ ${t(micErrorKey)}`
     setMessages((prev) => {
@@ -1332,6 +1334,7 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
   }
   const holdHandlers = holdHandlersRef.current
 
+  const micStatus = micStatusFor(isListening, isMicLive)
   const awaitingChildTurn =
     !isStreaming && !isSpeaking && !sessionPaused && !isListening && !isTranscribing && !practiceOpen
 
@@ -2121,6 +2124,14 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
           tool buttons and the field take the least height the 44px floor allows,
           and the field is 2.5rem tall, not two lines (see lessonHeaderLayout.ts). */}
       <div className="px-4 py-3 short:py-2 bg-parchment-50 border-t border-sage-200">
+        {/* What the mic is doing, in words a child can see at every width
+            (micStatus.ts). Always mounted so a screen reader hears the change. */}
+        {sttSupported && (
+          <p aria-live="polite" data-testid="mic-status" className={micStatusClass(micStatus)}>
+            {micStatus === 'getting-ready' && <><Loader2 size={14} className="inline animate-spin mr-1.5 align-[-2px]" aria-hidden="true" />{t('chatScreen.micGettingReady')}</>}
+            {micStatus === 'live' && t(isContinuous ? 'chatScreen.micTalkNow' : 'chatScreen.micHoldListening')}
+          </p>
+        )}
         {/* On a phone the writing box and Send take a full row of their own
             under the tool buttons: squeezed beside five buttons the box was
             a sliver, and at large text it ran off the screen. */}
@@ -2166,10 +2177,10 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
             <button
               {...holdHandlers}
               disabled={isStreaming || sessionPaused || isTranscribing}
-              title={isTranscribing ? t('chatScreen.transcribing') : (isListening ? t('chatScreen.micHoldListening') : t('chatScreen.micHoldToTalk'))}
-              className={`p-3 short:p-1.5 min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg transition-all hover:scale-110 active:scale-95 flex-shrink-0 touch-none select-none ${isListening ? 'bg-gradient-to-br from-navy-400 to-sage-500 text-white ring-4 ring-sage-200/60 animate-pulse-soft' : awaitingChildTurn ? 'bg-sage-500 text-white animate-pulse-soft ring-2 ring-sage-300' : 'bg-sage-100 text-sage-700 hover:bg-sage-200 disabled:opacity-40'}`}
+              title={isTranscribing ? t('chatScreen.transcribing') : (isListening ? t(isMicLive ? 'chatScreen.micHoldListening' : 'chatScreen.micGettingReady') : t('chatScreen.micHoldToTalk'))}
+              className={`p-3 short:p-1.5 min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg transition-all hover:scale-110 active:scale-95 flex-shrink-0 touch-none select-none ${isListening ? (isMicLive ? 'bg-gradient-to-br from-navy-400 to-sage-500 text-white ring-4 ring-sage-200/60 animate-pulse-soft' : MIC_GETTING_READY) : awaitingChildTurn ? 'bg-sage-500 text-white animate-pulse-soft ring-2 ring-sage-300' : 'bg-sage-100 text-sage-700 hover:bg-sage-200 disabled:opacity-40'}`}
             >
-              {isTranscribing ? <Loader2 size={18} className="animate-spin" /> : <Mic size={18} />}
+              {isTranscribing || (isListening && !isMicLive) ? <Loader2 size={18} className="animate-spin" /> : <Mic size={18} />}
             </button>
           )}
           <div className="flex min-w-0 basis-full items-end gap-2 short:basis-auto short:flex-1 sm:basis-auto sm:flex-1">
@@ -2178,7 +2189,7 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }}
               disabled={isStreaming || sessionPaused}
-              placeholder={isListening ? t('chatScreen.placeholderHoldListening') : awaitingChildTurn ? t('chatScreen.placeholderYourTurn') : t('chatScreen.placeholderTypeOrMic')}
+              placeholder={isListening ? t(isMicLive ? 'chatScreen.placeholderHoldListening' : 'chatScreen.micGettingReady') : awaitingChildTurn ? t('chatScreen.placeholderYourTurn') : t('chatScreen.placeholderTypeOrMic')}
               rows={2}
               className="min-w-0 flex-1 resize-none rounded-lg border border-sage-300 px-3 py-2 short:h-[2.5rem] short:py-1 short:leading-tight text-sm focus:outline-none focus:ring-2 focus:ring-sage-400 bg-white"
             />

@@ -71,7 +71,9 @@ from — and you can still move it on this tablet if you want to.
 You can answer me in whichever way feels easiest:
 
 - **Type** your answer in the box at the bottom.
-- **Press and hold the microphone** 🎤 while you talk, like a walkie-talkie.
+- **Press and hold the microphone** 🎤 like a walkie-talkie. Wait a moment
+  until it says **Talk now**, then talk. If you let go before that, I'll tell
+  you the mic wasn't ready yet, so just hold it a little longer next time.
   Take all the little pauses you need, then **let go when you're done**. The
   moment you let go, I hear the whole thing. When it's your turn again, the
   microphone gives a gentle glow to remind you to press and hold. If I ever

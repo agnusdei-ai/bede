@@ -1,3 +1,4 @@
+import { MIC_GETTING_READY, micStatusClass, micStatusFor } from '../utils/micStatus'
 import { CHAT_AVATAR_HIDE, CHAT_BAR, CHAT_HINT_HIDE, CHAT_ROW, CHAT_TARGET, TEXT_BOX_WIDTH, TEXT_GROUP } from '../utils/chatBarLayout'
 import { useState, useRef, useEffect, useCallback, useMemo, memo, lazy, Suspense } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -332,7 +333,7 @@ export default function SocraticChat({
   // 'en-US' default — a Spanish session transcribed as English produces
   // garbled transcripts regardless of how well the rest of the UI is
   // translated. Propagates through to the server's Whisper language hint.
-  const { isListening, isTranscribing, interim, isSupported: sttSupported, start, startHold, release, stop: stopListening, micError, clearMicError, prewarm, cancelPrewarm } = useHybridVoiceInput({
+  const { isListening, isMicLive, isTranscribing, interim, isSupported: sttSupported, start, startHold, release, stop: stopListening, micError, clearMicError, prewarm, cancelPrewarm } = useHybridVoiceInput({
     token,
     language: i18n.language === 'es' ? 'es-MX' : 'en-US',
     // Continuous mode has no explicit release — this is what ends its turns.
@@ -388,6 +389,7 @@ export default function SocraticChat({
       micError === 'permission-denied' ? 'chat.micPermissionDenied'
       : micError === 'no-speech-heard' ? 'chat.micNoSpeechHeard'
       : micError === 'network' ? 'chat.micNetworkUnavailable'
+      : micError === 'mic-not-ready' ? 'chat.micNotReady'
       : 'chat.micUnavailable'
     const content = `⚠️ ${t(micErrorKey)}`
     // Whatever is wrong with the mic is usually still wrong on the next
@@ -521,6 +523,7 @@ export default function SocraticChat({
   // It's genuinely the child's turn (nothing streaming, speaking,
   // transcribing, listening, or on break) — show a clear "press and hold to
   // talk" cue instead of auto-listening.
+  const micStatus = micStatusFor(isListening, isMicLive)
   const awaitingChildTurn = !isStreaming && !isSpeaking && !isListening && !isTranscribing && !breakActive
 
   // Open the microphone BEFORE the child presses hold-to-talk, not at the
@@ -1257,6 +1260,16 @@ export default function SocraticChat({
           screen, which left the conversation 64 px (short:, see
           lessonHeaderLayout.ts). */}
       <div className={CHAT_BAR}>
+        {/* What the mic is doing, in words a child can see at every width:
+            "Wait… the mic is getting ready" until it really listens, then
+            "Talk now". Always mounted so a screen reader announces the change
+            (micStatus.ts). */}
+        {sttSupported && (
+          <p aria-live="polite" data-testid="mic-status" className={micStatusClass(micStatus)}>
+            {micStatus === 'getting-ready' && <><Loader2 size={14} className="inline animate-spin mr-1.5 align-[-2px]" aria-hidden="true" />{t('chat.micGettingReady')}</>}
+            {micStatus === 'live' && t(isContinuous ? 'chat.micTalkNow' : 'chat.micHoldListening')}
+          </p>
+        )}
         <div className={CHAT_ROW} data-testid="chat-input-row">
           {/* Pen/drawing button */}
           <button
@@ -1361,12 +1374,14 @@ export default function SocraticChat({
                     ? t('chat.micContinuousListening')
                     : t('chat.micContinuousWaiting')
                   : isListening
-                  ? t('chat.micHoldListening')
+                  ? t(isMicLive ? 'chat.micHoldListening' : 'chat.micGettingReady')
                   : t('chat.micHoldToTalk')
               }
               className={`rounded-lg ${CHAT_TARGET} transition-all hover:scale-110 active:scale-95 flex-shrink-0 touch-none select-none ${
                 isListening
-                  ? 'bg-gradient-to-br from-navy-400 to-sage-500 text-white ring-4 ring-sage-200/60 animate-pulse-soft'
+                  ? isMicLive
+                    ? 'bg-gradient-to-br from-navy-400 to-sage-500 text-white ring-4 ring-sage-200/60 animate-pulse-soft'
+                    : MIC_GETTING_READY
                   : isContinuous
                   ? 'bg-navy-100 text-navy-600 ring-2 ring-navy-200 animate-pulse-soft'
                   : awaitingChildTurn
@@ -1374,7 +1389,7 @@ export default function SocraticChat({
                   : 'bg-sage-100 text-sage-700 hover:bg-sage-200 disabled:opacity-40'
               }`}
             >
-              {isTranscribing ? <Loader2 size={18} className="animate-spin" /> : <Mic size={18} />}
+              {isTranscribing || (isListening && !isMicLive) ? <Loader2 size={18} className="animate-spin" /> : <Mic size={18} />}
             </button>
           )}
 
@@ -1388,7 +1403,7 @@ export default function SocraticChat({
               breakActive
                 ? t('chat.placeholderOnBreak')
                 : isListening
-                ? t('chat.placeholderHoldListening')
+                ? t(isMicLive ? 'chat.placeholderHoldListening' : 'chat.micGettingReady')
                 : awaitingChildTurn
                 ? t('chat.placeholderYourTurn')
                 : sttSupported

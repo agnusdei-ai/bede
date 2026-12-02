@@ -53,6 +53,7 @@ from services.email_service import build_summary_email_html, send_email
 from services.adapters import router as adapter_router
 from services.moderation import classify_child_message
 from services.policy_engine import decide as decide_policy
+from services.pause_request import PAUSE_EVENT, is_pause_request, pause_acknowledgment
 from services.voice_synthesis import (
     active_provider, synthesis_configured, synthesize_speech, unconfigured_reason, voice_available,
 )
@@ -467,6 +468,21 @@ async def chat(
             )
         if policy.should_redirect:
             yield json.dumps({'type': 'text', 'content': moderation_redirect_response(auth.get("locale", "en"))})
+            yield json.dumps({'type': 'done'})
+            return
+
+        # A clear request to pause ("wait", "give me a minute", "espérame
+        # tantito"), checked only now, after safeguarding, moderation and the
+        # policy engine have all passed the message, so a pause request can
+        # never skip the safety pipeline. Bede says one fixed line in the
+        # session's language and the app enters its paused state on the
+        # `pause` event, so the idle [CONTINUE] timer and Voice-on's mic stop
+        # until the child comes back. No model call: an acknowledgment is the
+        # whole reply. A message with a picture is never a bare request.
+        # See services/pause_request.py.
+        if not req.drawing_image and is_pause_request(req.child_message):
+            yield json.dumps({'type': 'text', 'content': pause_acknowledgment(auth.get("locale", "en"))})
+            yield json.dumps({'type': PAUSE_EVENT})
             yield json.dumps({'type': 'done'})
             return
 

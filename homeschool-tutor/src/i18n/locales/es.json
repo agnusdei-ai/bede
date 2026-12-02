@@ -172,6 +172,11 @@
     "sendMessage": "Enviar",
     "removeDrawing": "Quitar dibujo",
     "voiceModeHold": "Mantener presionado",
+    "pauseLesson": "Pausar",
+    "pauseLessonTitle": "Pausar la lección. Bede espera hasta que quieras seguir.",
+    "pausedNotice": "En pausa. Bede te espera.",
+    "resumeLesson": "Continuar",
+    "resumeLessonTitle": "Regresa a la lección. Bede espera a que hables o escribas.",
     "voiceModeContinuous": "Voz activada",
     "voiceModeToggleTooltip": "Cambia entre mantener presionado y voz manos libres",
     "micContinuousListening": "Escuchando — toca para volver a mantener presionado",
@@ -681,6 +686,8 @@
   },
   "common": {
     "idleWarning": "¿Sigues ahí? Tu sesión se cerrará pronto si no ocurre nada — toca la pantalla para continuar.",
+    "sleepMessage": "Bede está descansando. Toca cuando quieras seguir.",
+    "sleepWake": "Toca para despertar",
     "loggedOutInactivity": "Cerramos la sesión por inactividad. No se perdió nada — vuelve a entrar para continuar donde lo dejaste.",
     "loggedOutBreakInactivity": "Cerramos la sesión durante tu descanso por seguridad. Vuelve a entrar cuando quieras.",
     "loggedOutSessionExpired": "Tu sesión terminó, así que tendrás que volver a entrar."

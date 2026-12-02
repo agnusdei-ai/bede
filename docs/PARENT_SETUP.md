@@ -1864,6 +1864,45 @@ version, and any feature a device lacks simply isn't offered on it. See
 pre-filled with that student's name: send it to their device (AirDrop, text,
 email) so they land straight on their own login screen.
 
+### When your child asks Bede to pause
+
+There is nothing to set up. During a lesson your child can tap **Pause**, a
+button with that word on it at the start of the chat bar (**Pausar** in
+Spanish), or simply say or type "wait," "pause," "give me a minute" (or, in
+Spanish, "espera," "pausa," "un momento"). Pause stops Bede's voice at once,
+along with any reply still arriving and the microphone. Bede then waits,
+without starting again on its own and without listening. The same button
+then says **Resume** (**Continuar**): tapping it brings the lesson back as it
+was, and Bede still says nothing and does not listen until your child talks,
+types or presses the microphone. Pressing the microphone while Bede is
+talking still interrupts him too; Pause is the way that always works,
+including when the microphone is off. Sound and voice choices (mute, Voice
+on or hold-to-talk) stay where they always were.
+A pause does not stop the clock: the hourly break and the session length you
+set still arrive on time.
+
+**A paused lesson rests instead of signing out.** Normally a session with
+nobody touching it signs out after 30 minutes (this is built in; there is no
+setting for it at install or in Parent Setup). When your **child's** lesson is
+paused, it goes to sleep at that point instead: the screen turns dark and
+quiet, nothing plays, the microphone stays off, and the tablet sends nothing
+to the server. One tap wakes it, Bede checks that the sign-in is still good,
+and the lesson comes back still paused. If the sign-in ran out or was
+revoked while it slept, your child is taken to the sign-in screen instead.
+Your own parent sessions, and a child's lesson that is not paused, still sign
+out after 30 minutes exactly as before.
+
+**What this trades away.** A paused child lesson on a tablet nobody is
+watching now stays signed in longer than 30 minutes: until the next hourly
+break goes 5 minutes untouched (that still signs out), the session length you
+set is reached (that still ends the session, asleep or not), or the sign-in
+itself expires. If your child's tablet is somewhere other people can pick it
+up, sign out at the end of a lesson rather than leaving it paused.
+
+In the public demo, which has no sleep, a paused lesson nobody touches for
+30 minutes signs the visitor out, after a warning, and the start screen says
+why.
+
 ## 7. Bede's voice
 
 Bede reads lessons aloud in its own voice, and that voice runs on your

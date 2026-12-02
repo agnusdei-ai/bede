@@ -2964,6 +2964,60 @@ they never end, raise `SILENCE_LEVEL`. Everything stays bounded by the 120s
 safety timeout regardless, so a badly tuned threshold degrades to the old
 behaviour rather than to something worse.
 
+## Pausing the lesson: Bede stays quiet, and so does the mic
+
+Reported by the owner: a child asked Bede to pause, by voice or by typing,
+Bede answered, and about a minute later Bede started talking again on its
+own. There was no paused state. The 60-second silence timer sent the hidden
+`[CONTINUE]` message whatever Bede had just said, and in **Voice on** mode the
+mic started listening again the moment Bede finished speaking.
+
+There is now a real pause, the same in the app and the demo:
+
+- **How a child pauses.** The **Pause** button at the start of the chat bar,
+  labelled with the word (not an icon alone), which works with no words at
+  all. It is one toggle: paused, the same button reads **Resume** and keeps
+  keyboard focus. Or by saying or typing a clear request: "pause,"
+  "wait," "hold on," "give me a minute," "pausa," "espera," "espérame
+  tantito," "un momento," "detente un rato" and similar. The server
+  recognizes these from a fixed list (`homeschool-api/services/pause_request.py`),
+  only when the whole message is the request, and only after the usual
+  safety checks have passed it. "Why did they pause the game?" is lesson
+  talk and is not a pause. Bede answers with one short line in the
+  session's language and the app enters the paused state.
+- **What Pause stops, at once:** Bede's voice (the shared audio element is
+  paused unconditionally, every queued piece is dropped and every piece
+  still being fetched is aborted, its debug line reading `dropped`; a fetch
+  or a `play()` that resolves late belongs to an old generation and never
+  plays, the same guarantees as the mic's barge-in), a reply still
+  arriving, and a mic that is listening, getting ready or prewarmed.
+- **While paused:** no `[CONTINUE]`, no mic prewarm, the mic stops calling
+  for the child (no pulse), and in **Voice on** mode it does not start on
+  its own. A calm notice above the chat box says "Paused. Bede will wait for
+  you." in an always-present polite live region, and the chat scrolls so
+  Bede's last words stay in view.
+- **How it ends.** Only by the child: tapping **Resume**, sending a message,
+  or pressing the mic. **Resume sends nothing and starts nothing** (owner
+  ruling 2026-12-02): no request, no voice, no mic, no prewarm, and no
+  `[CONTINUE]` later, until the child talks, types or presses the mic. The
+  interrupted line is not replayed and audio never resumes mid-sentence.
+  The idle `[CONTINUE]` timer arms again only after Bede's next reply ends,
+  as it always does. In **Voice on** mode, after a pause or Resume, a tap on
+  the mic is what starts listening again. Choosing another subject ends the
+  pause too. (An earlier draft had a separate "Keep going" button that sent
+  a hidden `[RESUME]` message so Bede spoke first; it was removed with its
+  prompt rule.) The mic's own interrupt still works: pressing it while Bede
+  speaks silences him, but Pause is the control that does not depend on the
+  mic.
+- **What a pause does not change.** The mandatory hourly break, the session
+  cap, the 5-minute break-inactivity logout and the 30-minute idle logout all
+  work exactly as before. A paused lesson is idle, so a pause longer than 30
+  minutes with nobody touching the tablet does not sign a CHILD out: the
+  tablet goes to sleep (dark, silent, mic off, nothing sent), and a tap wakes
+  it, still paused, after the sign-in is checked. Parents, educators and an
+  unpaused child still sign out at 30 minutes. In the demo, a paused lesson
+  left that long signs the visitor out with a warning first.
+
 ## Feature: continuous "Voice on" mode (opt-in, hold-to-talk stays the default)
 
 Reported by a parent: "I don't really want to hold it down." Press-and-hold

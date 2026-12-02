@@ -101,6 +101,22 @@ You can answer me in whichever way feels easiest:
   the middle — thinking pauses are part of narrating, and I won't cut in
   just because you went quiet for a moment. Tap the microphone anytime to
   go back to press-and-hold instead.
+- **Need a little break from me?** Just tell me. Say or type "pause,"
+  "wait," "hold on," or "give me a minute," and I'll say, "Of course. We'll
+  pause right here." Or tap the **Pause** button, the one with the word
+  **Pause** on it, next to the box where you type. I stop talking straight
+  away, and the microphone stops too. Then I wait, quietly, for as long as
+  you need. I won't start talking again on my own.
+- **Ready to go on?** Tap the same button. It says **Resume** now. Our
+  lesson is right there, just as we left it, and I'll wait for you to talk
+  or type first. (If you're using **Voice on**, tap the microphone when
+  you want me to listen.) Your real breaks still come on time, though: a
+  pause doesn't stop the clock.
+- **If you pause and walk away for a long time,** I'll rest too. After a
+  while the screen goes dark and says "Bede is resting. Tap when you're
+  ready." Nothing is lost. Just tap the screen and we're right back where we
+  paused, still paused, with **Resume** waiting for you. (If a lot of
+  time has passed, you might need to sign in again first. That's okay too.)
 - Do I talk too fast, or too slowly? You choose! Tap **More**, then pick
   🐢 **Slow**, 🚶 **Normal** or 🐇 **Faster** under **Bede's speed**.
   I'll sound just like me, only slower or quicker, and I'll remember your

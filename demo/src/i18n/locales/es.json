@@ -3,6 +3,7 @@
     "curriculumSubjects": "Materias del currículo"
   },
   "codeScreen": {
+    "signedOutPausedIdle": "Se cerró tu sesión porque la lección estaba en pausa y nadie tocó la pantalla durante 30 minutos. Inicia una nueva demostración cuando quieras.",
     "titleSuffix": ", un tutor socrático",
     "tagline": "Él hace las preguntas. El estudiante encuentra las respuestas.",
     "subtitle": "Un clic. Sin cuenta ni clave necesaria.",
@@ -58,6 +59,12 @@
     "voiceModeToggleTooltip": "Cambia entre mantener presionado y voz manos libres",
     "voiceModeContinuous": "Voz activada",
     "voiceModeHold": "Mantener presionado",
+    "pauseLesson": "Pausar",
+    "pauseLessonTitle": "Pausar la lección. Bede espera hasta que quieras seguir.",
+    "pausedNotice": "En pausa. Bede te espera.",
+    "resumeLesson": "Continuar",
+    "resumeLessonTitle": "Regresa a la lección. Bede espera a que hables o escribas.",
+    "pausedIdleWarning": "¿Sigues ahí? La lección está en pausa y esta demostración cerrará la sesión pronto para cuidar tu privacidad. Toca la pantalla para quedarte.",
     "voiceModeStoodDown": "Te espero. Mantén presionado el micrófono cuando quieras hablar.",
     "voiceModeFallbackMessage": "Por ahora usemos el botón del micrófono. Mantenlo presionado mientras hablas.",
     "drawOrWrite": "Dibujar o escribir a mano",

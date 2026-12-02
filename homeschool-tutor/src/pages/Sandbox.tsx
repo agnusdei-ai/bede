@@ -142,7 +142,7 @@ export default function Sandbox({ educatorPlanning = false }: { educatorPlanning
       <div className="shrink-0 bg-white border-b border-navy-100">
         <button
           onClick={() => setSettingsOpen((o) => !o)}
-          className="w-full flex items-center justify-between px-4 py-2 text-xs font-semibold text-gray-500 hover:bg-gray-50 transition-colors"
+          className="w-full flex items-center justify-between px-4 py-2 min-h-[44px] text-xs font-semibold text-gray-500 hover:bg-gray-50 transition-colors"
         >
           <span>Sandbox settings</span>
           {settingsOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}

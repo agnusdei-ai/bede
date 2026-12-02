@@ -31,6 +31,8 @@ vi.mock('./services/api', async (importOriginal) => {
 vi.mock('./services/voiceApi', () => ({ listVoiceProfiles: vi.fn().mockResolvedValue([]) }))
 
 import ParentSetup from './pages/ParentSetup'
+import SubjectDrawer from './components/SubjectDrawer'
+import type { SessionConfig } from './types'
 import Sandbox from './pages/Sandbox'
 
 const ROOT = resolve(__dirname, '..')
@@ -70,11 +72,22 @@ describe('Parent settings cards', () => {
   )
 })
 
+describe("Today's Plan drawer", () => {
+  it('has a named, finger-sized close button', () => {
+    const config = { student_name: 'Sample', grade: '3', grade_stage: '3-5', subjects: ['mathematics'], session_cap_minutes: 120 } as SessionConfig
+    render(<SubjectDrawer open onClose={() => {}} subjects={['mathematics']} completed={[]} currentSubject="mathematics" config={config} onNext={() => {}} />)
+    const close = screen.getByRole('button', { name: i18n.t('moreMenu.close') })
+    expect(close.className).toContain('min-w-[44px]')
+    expect(close.className).toContain('min-h-[44px]')
+  })
+})
+
 describe('Ask Bede header', () => {
   it('keeps its buttons clear of the floating text-size button, at 44px', () => {
     render(<MemoryRouter><Sandbox /></MemoryRouter>)
     const header = document.querySelector('header')!
     expect(header.className).toContain('pr-16')
+    expect(screen.getByRole('button', { name: /Sandbox settings/ }).className).toContain('min-h-[44px]')
     for (const name of ['Mute Bede', 'Back to Pod Dashboard']) {
       const button = screen.getByRole('button', { name })
       expect(button.className).toContain('min-w-[44px]')

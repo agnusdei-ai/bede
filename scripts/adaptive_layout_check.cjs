@@ -36,12 +36,12 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url')
 const token = (role) => `${b64({ alg: 'none' })}.${b64({ exp: Math.floor(Date.now() / 1000) + 3600, role })}.x`
 
 const STUDENT = {
-  student_name: 'Sample Learner One', grade: '3', grade_stage: 'core_mastery',
+  student_name: 'Sample Learner One', grade: '3', grade_stage: '3-5',
   subjects: ['morning_time', 'mathematics', 'language_arts', 'living_books', 'history', 'nature_study', 'art_music', 'scripture'],
   session_cap_minutes: 120, companion_mode: 'full_plan', current_unit: 'Ancient Egypt and the Nile',
   lesson_focus: 'Narrating the story of Joseph in his own words', term_mastery_topics: ['Multiplication facts', 'Long vowels'],
 }
-const STUDENT2 = { ...STUDENT, student_name: 'Sample Learner Two', grade: 'K', grade_stage: 'foundations', subjects: ['morning_time', 'mathematics', 'language_arts'] }
+const STUDENT2 = { ...STUDENT, student_name: 'Sample Learner Two', grade: 'K', grade_stage: 'K-2', subjects: ['morning_time', 'mathematics', 'language_arts'] }
 
 // Render the wizard's real pages with its own functions.
 function wizardPages() {
@@ -69,7 +69,7 @@ const APP_SCREENS = [
   { name: 'sandbox', path: '/sandbox', role: 'parent' },
   { name: 'session', path: '/session', role: 'parent', config: STUDENT },
   // What opens from the lesson header: Essay Studio, the More menu, the subjects.
-  { name: 'session-essay', path: '/session', role: 'parent', config: { ...STUDENT, grade: '7', grade_stage: 'independent' }, button: /^Essay/ },
+  { name: 'session-essay', path: '/session', role: 'parent', config: { ...STUDENT, grade: '7', grade_stage: '6-8' }, button: /^Essay/ },
   { name: 'session-more', path: '/session', role: 'parent', config: STUDENT, button: /^More/ },
   { name: 'session-subjects', path: '/session', role: 'parent', config: STUDENT, button: /Morning Time/ },
   // A child's first lesson on a device opens with the Meet Bede introduction.
@@ -134,6 +134,20 @@ function measureInPage(touch) {
     const inline = e.tagName === 'A' && getComputedStyle(e).display === 'inline'
     if (touch && !inline && (t.width < 44 || t.height < 44) && (t.width < 24 || t.height < 24 || e.tagName === 'BUTTON')) out.smallTargets.push({ el: label(e), w: Math.round(t.width), h: Math.round(t.height) })
   }
+  // An open dialog, menu or drawer: a positioned layer that says it is one,
+  // or that covers a quarter of the screen. A small floating button is not.
+  const openLayer = (el) => {
+    for (let a = el; a && a !== document.body; a = a.parentElement) {
+      const st = getComputedStyle(a)
+      if (st.position !== 'fixed' && st.position !== 'absolute') continue
+      const r = a.getBoundingClientRect()
+      const named = a.matches('[role=dialog], [role=menu], [role=listbox], [aria-modal=true]') ||
+        // a panel its button opened (aria-expanded, aria-controls)
+        (a.id && document.querySelector(`[aria-expanded="true"][aria-controls="${a.id}"]`))
+      if (named || r.width * r.height >= 0.25 * W * H) return a
+    }
+    return null
+  }
   // Covered controls: bring each into view and ask what is on top of it.
   for (const e of ctrls) {
     if (e.closest('[aria-hidden=true]')) continue
@@ -145,6 +159,8 @@ function measureInPage(touch) {
     if (hit && hit !== e && !e.contains(hit) && !hit.contains(e) && !(e.labels && [...e.labels].some((l) => l.contains(hit)))) {
       // Pointer-transparent overlays are not a problem.
       if (getComputedStyle(hit).pointerEvents === 'none') continue
+      // Controls behind an open dialog, menu or drawer are covered on purpose.
+      if (openLayer(hit) && !openLayer(hit).contains(e)) continue
       out.overlapped.push({ el: label(e), by: label(hit) })
     }
   }

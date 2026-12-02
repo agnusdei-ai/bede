@@ -2162,6 +2162,50 @@ hard to reason about from first principles alone, and "native also probably
 needs this" is a hypothesis, not a finding, until an actual trace confirms
 which specific call it was racing against.
 
+## Troubleshooting: the mic takes seconds to open, and short presses are lost
+
+**Symptom (owner's iPhone test of the demo, 2026-12-02).** Every press logged
+`getStream() resolved in 3180ms` up to `9252ms`, while each hold lasted 1.5 to
+2.5 seconds. The release arrived before the microphone was listening, so it
+went to `stop() (cancel)` and the child's words were never captured. The
+child was then told "I didn't quite catch that. Try holding the mic and
+talking a bit closer", which blamed them for something the microphone did.
+
+**What the timestamps show.** Each `getStream()` line names when its request
+was made: subtract the duration from the line's time. The first two (3180 ms,
+3873 ms) were prewarms made the moment the mic went idle, while Bede's
+previous reply was still playing on the shared audio element (it played on
+until 524004 ms; see "Bede keeps talking after the child presses the mic").
+The later ones overlapped: requests made at about 508530, 510430 and 512313 ms
+were all still waiting at once and each took 7 to 9 seconds. Two causes are
+consistent with this, and neither is proven without a device: iOS switching
+the audio session to recording while a reply is still playing, and several
+`getUserMedia()` requests queued at once.
+
+**What changed.**
+
+- The screen tells the truth about the mic. While it opens, the button turns
+  amber and the box says **Wait… the mic is getting ready.**; only once audio
+  is flowing does it say **Talk now. Let go when you're done.**
+  (`useHybridVoiceInput`'s `isMicLive`, both apps). A `mic listening Nms
+  after the press` debug line records how long that took.
+- A press that ends before the mic listened, or an empty turn where the mic
+  listened for less than 1.2 seconds, is the new `mic-not-ready` result: "The
+  mic wasn't ready yet. Keep holding until it says Talk now." Not "talk
+  closer", and not "something's wrong with the microphone".
+- Every microphone message is now one or two short sentences a young child
+  can follow, in English and Mexican Spanish (`micMessages.test.ts` in the
+  demo checks both apps and both locales).
+- The barge-in fix on PR #987 makes sure Bede's audio is really paused before
+  the mic is asked for, which removes the first suspected cause.
+
+**Not built: one `getUserMedia()` request at a time.** Letting a new press
+join a request still in flight would stop requests piling up, but on iOS a
+`getUserMedia()` call can also never settle, and a press that joined one
+would then wait forever: voice would be dead for the session. A safe version
+needs a bounded race and a change to the existing tests that require a fresh
+request per press, so it is left for a decision with device evidence.
+
 ## Troubleshooting: "I didn't quite catch that" on short holds, especially on cellular
 
 Caught from a real debug-panel capture on a phone, and the most damaging

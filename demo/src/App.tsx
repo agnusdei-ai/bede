@@ -1166,7 +1166,7 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
   // useHybridVoiceInput.ts itself uses for releaseRef.
   const sendRef = useRef<(overrideMsg?: string) => void>(() => {})
 
-  const { isListening, isTranscribing, interim, isSupported: sttSupported, start, startHold, release, stop: stopListening, micError, clearMicError, prewarm, cancelPrewarm } =
+  const { isListening, isMicLive, isTranscribing, interim, isSupported: sttSupported, start, startHold, release, stop: stopListening, micError, clearMicError, prewarm, cancelPrewarm } =
     useHybridVoiceInput({
       token,
       language: i18n.language === 'es' ? 'es-MX' : 'en-US',
@@ -1219,6 +1219,7 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
       micError === 'permission-denied' ? 'chatScreen.micPermissionDenied'
       : micError === 'no-speech-heard' ? 'chatScreen.micNoSpeechHeard'
       : micError === 'network' ? 'chatScreen.micNetworkUnavailable'
+      : micError === 'mic-not-ready' ? 'chatScreen.micNotReady'
       : 'chatScreen.micUnavailable'
     const content = `⚠️ ${t(micErrorKey)}`
     setMessages((prev) => {
@@ -2166,8 +2167,8 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
             <button
               {...holdHandlers}
               disabled={isStreaming || sessionPaused || isTranscribing}
-              title={isTranscribing ? t('chatScreen.transcribing') : (isListening ? t('chatScreen.micHoldListening') : t('chatScreen.micHoldToTalk'))}
-              className={`p-3 short:p-1.5 min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg transition-all hover:scale-110 active:scale-95 flex-shrink-0 touch-none select-none ${isListening ? 'bg-gradient-to-br from-navy-400 to-sage-500 text-white ring-4 ring-sage-200/60 animate-pulse-soft' : awaitingChildTurn ? 'bg-sage-500 text-white animate-pulse-soft ring-2 ring-sage-300' : 'bg-sage-100 text-sage-700 hover:bg-sage-200 disabled:opacity-40'}`}
+              title={isTranscribing ? t('chatScreen.transcribing') : (isListening ? t(isMicLive ? 'chatScreen.micHoldListening' : 'chatScreen.micGettingReady') : t('chatScreen.micHoldToTalk'))}
+              className={`p-3 short:p-1.5 min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg transition-all hover:scale-110 active:scale-95 flex-shrink-0 touch-none select-none ${isListening ? (isMicLive ? 'bg-gradient-to-br from-navy-400 to-sage-500 text-white ring-4 ring-sage-200/60 animate-pulse-soft' : 'bg-amber-100 text-amber-800 ring-4 ring-amber-200') : awaitingChildTurn ? 'bg-sage-500 text-white animate-pulse-soft ring-2 ring-sage-300' : 'bg-sage-100 text-sage-700 hover:bg-sage-200 disabled:opacity-40'}`}
             >
               {isTranscribing ? <Loader2 size={18} className="animate-spin" /> : <Mic size={18} />}
             </button>
@@ -2178,7 +2179,7 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }}
               disabled={isStreaming || sessionPaused}
-              placeholder={isListening ? t('chatScreen.placeholderHoldListening') : awaitingChildTurn ? t('chatScreen.placeholderYourTurn') : t('chatScreen.placeholderTypeOrMic')}
+              placeholder={isListening ? t(isMicLive ? 'chatScreen.placeholderHoldListening' : 'chatScreen.micGettingReady') : awaitingChildTurn ? t('chatScreen.placeholderYourTurn') : t('chatScreen.placeholderTypeOrMic')}
               rows={2}
               className="min-w-0 flex-1 resize-none rounded-lg border border-sage-300 px-3 py-2 short:h-[2.5rem] short:py-1 short:leading-tight text-sm focus:outline-none focus:ring-2 focus:ring-sage-400 bg-white"
             />

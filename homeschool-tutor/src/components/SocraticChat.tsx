@@ -325,7 +325,7 @@ export default function SocraticChat({
   // 'en-US' default — a Spanish session transcribed as English produces
   // garbled transcripts regardless of how well the rest of the UI is
   // translated. Propagates through to the server's Whisper language hint.
-  const { isListening, isTranscribing, interim, isSupported: sttSupported, start, startHold, release, stop: stopListening, micError, clearMicError, prewarm, cancelPrewarm } = useHybridVoiceInput({
+  const { isListening, isMicLive, isTranscribing, interim, isSupported: sttSupported, start, startHold, release, stop: stopListening, micError, clearMicError, prewarm, cancelPrewarm } = useHybridVoiceInput({
     token,
     language: i18n.language === 'es' ? 'es-MX' : 'en-US',
     // Continuous mode has no explicit release — this is what ends its turns.
@@ -381,6 +381,7 @@ export default function SocraticChat({
       micError === 'permission-denied' ? 'chat.micPermissionDenied'
       : micError === 'no-speech-heard' ? 'chat.micNoSpeechHeard'
       : micError === 'network' ? 'chat.micNetworkUnavailable'
+      : micError === 'mic-not-ready' ? 'chat.micNotReady'
       : 'chat.micUnavailable'
     const content = `⚠️ ${t(micErrorKey)}`
     // Whatever is wrong with the mic is usually still wrong on the next
@@ -1354,12 +1355,14 @@ export default function SocraticChat({
                     ? t('chat.micContinuousListening')
                     : t('chat.micContinuousWaiting')
                   : isListening
-                  ? t('chat.micHoldListening')
+                  ? t(isMicLive ? 'chat.micHoldListening' : 'chat.micGettingReady')
                   : t('chat.micHoldToTalk')
               }
               className={`p-3 short:p-1.5 min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg transition-all hover:scale-110 active:scale-95 flex-shrink-0 touch-none select-none ${
                 isListening
-                  ? 'bg-gradient-to-br from-navy-400 to-sage-500 text-white ring-4 ring-sage-200/60 animate-pulse-soft'
+                  ? isMicLive
+                    ? 'bg-gradient-to-br from-navy-400 to-sage-500 text-white ring-4 ring-sage-200/60 animate-pulse-soft'
+                    : 'bg-amber-100 text-amber-800 ring-4 ring-amber-200'
                   : isContinuous
                   ? 'bg-navy-100 text-navy-600 ring-2 ring-navy-200 animate-pulse-soft'
                   : awaitingChildTurn
@@ -1380,7 +1383,7 @@ export default function SocraticChat({
               breakActive
                 ? t('chat.placeholderOnBreak')
                 : isListening
-                ? t('chat.placeholderHoldListening')
+                ? t(isMicLive ? 'chat.placeholderHoldListening' : 'chat.micGettingReady')
                 : awaitingChildTurn
                 ? t('chat.placeholderYourTurn')
                 : sttSupported

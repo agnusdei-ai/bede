@@ -174,7 +174,7 @@
     "voiceModeHold": "Hold to talk",
     "pauseLesson": "Pause",
     "pauseLessonTitle": "Pause the lesson. Bede waits until you are ready.",
-    "pausedNotice": "Paused. Bede will wait for you. Tap Resume when you are ready.",
+    "pausedNotice": "Paused. Bede will wait for you.",
     "resumeLesson": "Resume",
     "resumeLessonTitle": "Come back to the lesson. Bede will wait for you to talk or type.",
     "voiceModeContinuous": "Voice on",

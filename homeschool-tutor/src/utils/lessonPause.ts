@@ -37,7 +37,9 @@ export function pauseToggleClass(paused: boolean): string {
  * The paused notice above the chat row. Its live region is always on the
  * page (empty when not paused) so a screen reader hears the change; it
  * wraps like any sentence, and it is amber, a colour the mic never uses.
+ * Kept to one short sentence in small text: at 200% text on a phone a
+ * longer one pushed Send off the screen (measured in Chromium).
  */
 export function pausedNoticeClass(shown: boolean): string {
-  return shown ? 'mb-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-base text-amber-950' : ''
+  return shown ? 'mb-2 short:mb-1 rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 short:py-0.5 text-sm text-amber-950' : ''
 }

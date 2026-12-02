@@ -2448,6 +2448,50 @@ awaiting the audio-session switch (or at least a short buffer/delay) before
 `startRecording()` runs when `isSpeaking` was true at `holdStart` — but that
 is a plan for once the diagnostic confirms it, not a fix shipped blind.
 
+## Troubleshooting: Bede keeps talking after the child presses the mic
+
+**Symptom (owner's iPhone test of the demo, 2026-12-02).** The child pressed
+the mic six times while Bede was still speaking. Every press logged
+`TTS stop() gen=…` and `holdStart … isSpeaking=false`, yet Bede's reply went
+on for about 35 seconds and finished on its own with
+`TTS backend playback ENDED gen=40`, a generation several stops old.
+
+**What the trace proves.** `stop()` pauses the element only through the
+hook's own record of what is playing, and it detaches the playing piece's
+`ended` handler when it does. That handler was still attached when the
+reply ended naturally, so no `stop()` ever reached the element: the hook had
+already counted the piece as finished (hence `isSpeaking=false`) while the
+element kept playing. The trace does not show which event ended the piece's
+wait early. Three are possible on a real browser, and the fix covers each: an
+`error` event left over from the source the piece replaced (in real
+Chromium, firing one mid-piece then pressing stop reproduces exactly this
+trace: still audible, `isSpeaking=false`), a `play()` that is refused while
+the element plays anyway, and a platform resuming the element after the
+audio session is interrupted (iOS switching to recording is such an
+interruption).
+
+**Not a regression.** The same six tests fail against `main`'s hook, and the
+pause path is unchanged by the prefetch work; it predates it.
+
+**The fix (both apps' `useTextToSpeech`).** Stopping works on the element,
+never only on the hook's record:
+
+- `silenceSharedAudio()` pauses the one shared element whenever it is
+  playing or asked to play, and releases the piece still waiting on it.
+  `stop()`, every new line in the demo, and leaving a screen (only that
+  screen's own audio) go through it.
+- `audibleUrl` is the one source allowed to be heard. A `play` or `playing`
+  event for anything else is paused at once and logged as
+  `TTS superseded audio tried to play: paused`.
+- A `play()` that resolves after `stop()` pauses itself and is never logged
+  as STARTED.
+- An `error` event with no error on the element, and a refused `play()` while
+  the element is playing, no longer end the piece's wait.
+
+`useTextToSpeech.bargeIn.test.ts` (each app) holds all six; each was
+verified by breaking it. WebKit could not be installed in the build
+environment, so the iPhone behaviour itself is for a device test.
+
 ## Diagnosing a reported speech "echo"
 
 Open, as of this writing: a doubled/echoing voice has been reported on a

@@ -42,8 +42,62 @@ function ttsPreview(text: string): string {
 
 let sharedAudioEl: HTMLAudioElement | null = null
 function getSharedAudioElement(): HTMLAudioElement {
-  if (!sharedAudioEl) sharedAudioEl = new Audio()
+  if (!sharedAudioEl) {
+    sharedAudioEl = new Audio()
+    guardSharedElement(sharedAudioEl)
+  }
   return sharedAudioEl
+}
+
+// Barge-in is a hard guarantee, not a best effort (owner's iPhone test,
+// 2026-12-02): a reply kept playing for 35 seconds through six mic presses,
+// each of which called stop(). Its 'ended' handler was still attached when
+// it finally finished, so stop() had never found it: the hook had already
+// counted that piece as finished (isSpeaking was false) while the element
+// went on playing. Whatever ends a piece's wait early, the element itself is
+// the source of truth, so stopping now works on the ELEMENT, never only on
+// what the hook believes is playing:
+//   - silenceSharedAudio() pauses the one shared element unconditionally,
+//     ends the wait of whichever piece was playing, and detaches its
+//     handlers;
+//   - audibleUrl is the one source allowed to be heard. A 'play' or
+//     'playing' event for anything else (a play() that resolves after the
+//     pause, a platform resuming the element after an audio-session
+//     interruption) is paused at once. The silent unlock clip is allowed.
+let audibleUrl: string | null = null
+let finishPlaying: (() => void) | null = null
+// Which hook instance started what is playing: leaving a screen silences
+// only its own audio.
+let audibleOwner: object | null = null
+
+function guardSharedElement(el: HTMLAudioElement) {
+  const enforce = () => {
+    const src = el.getAttribute('src') ?? ''
+    if (src === SILENT_WAV_DATA_URI || (audibleUrl !== null && src === audibleUrl)) return
+    logDebug('TTS superseded audio tried to play: paused')
+    el.pause()
+  }
+  el.addEventListener('play', enforce)
+  el.addEventListener('playing', enforce)
+}
+
+/** Silences the shared element whatever the hook believes is playing. */
+function silenceSharedAudio() {
+  audibleUrl = null
+  audibleOwner = null
+  const finish = finishPlaying
+  finishPlaying = null
+  const el = sharedAudioEl
+  if (el) {
+    // Paused when it is playing or asked to play (paused is false from the
+    // moment play() is called), or when a piece is still waiting on it.
+    if (!el.paused || finish) el.pause()
+    el.onended = null
+    el.onerror = null
+  }
+  // pause() never fires 'ended': the piece still waiting on it is released
+  // here, the same way a natural end would release it.
+  finish?.()
 }
 
 /**
@@ -210,6 +264,8 @@ export function useTextToSpeech(token: string | null = null, initialEnabled: boo
   const [enabled, setEnabled] = useState(initialEnabled)
   const speakingRef = useRef(false)
   const audioRef = useRef<HTMLAudioElement | null>(null)
+  // This instance's identity for audibleOwner.
+  const ownerRef = useRef<object>({})
   const stoppedRef = useRef(false)
   // Bumped by stop() only (never by speak() — a second queued item within
   // the same still-active turn must NOT invalidate an earlier one still
@@ -285,16 +341,29 @@ export function useTextToSpeech(token: string | null = null, initialEnabled: boo
     audioRef.current = audio
     let played = false
     await new Promise<void>((resolve) => {
+      let done = false
+      const finish = () => {
+        if (done) return
+        done = true
+        if (finishPlaying === finish) finishPlaying = null
+        resolve()
+      }
+      finishPlaying = finish
+      audibleOwner = ownerRef.current
       audio.onended = () => {
         logDebug(`TTS backend playback ENDED gen=${myGeneration}`)
         if (generationRef.current === myGeneration) lastEndedRef.current = { gen: myGeneration, at: performance.now() }
-        resolve()
+        finish()
       }
       audio.onerror = () => {
+        // An 'error' event with no error on the element belongs to the source
+        // this one replaced: the piece playing now is fine, so its wait goes on.
+        if (!audio.error) return
         logDebug(`TTS backend playback ERROR gen=${myGeneration}`)
-        resolve()
+        finish()
       }
       // Every piece, not only the first: loading a new source resets the rate.
+      audibleUrl = url
       audio.src = url
       applyVoiceRate(audio)
       audio.play()
@@ -302,6 +371,8 @@ export function useTextToSpeech(token: string | null = null, initialEnabled: boo
         // overlapping on the shared element — that is what a doubled or
         // "reverby" Bede sounds like.
         .then(() => {
+          // stop() came while play() was starting: it must not be heard.
+          if (stoppedRef.current || generationRef.current !== myGeneration) { audio.pause(); return }
           played = true
           // The gap is the silence between the end of the last piece and
           // the start of this one, which is what a child hears as a stutter.
@@ -316,7 +387,9 @@ export function useTextToSpeech(token: string | null = null, initialEnabled: boo
           // armAutoReUnlock's own comment.
           logDebug(`backend TTS audio.play() rejected: ${err instanceof Error ? err.message : String(err)}`)
           armAutoReUnlock()
-          resolve()
+          // A refused play() whose element is playing anyway is still this
+          // piece: its wait ends with the audio, not before it.
+          if (audio.paused) finish()
         })
     })
     URL.revokeObjectURL(url)
@@ -493,23 +566,10 @@ export function useTextToSpeech(token: string | null = null, initialEnabled: boo
     // Drop the pieces of this line still being fetched.
     for (const controller of inFlightRef.current) controller.abort()
     inFlightRef.current.clear()
-    if (audioRef.current) {
-      const el = audioRef.current
-      el.pause()
-      // pause() alone never fires 'ended'/'error' — a pump() pass
-      // still awaiting one of those to resolve its playback promise (see
-      // that function) would otherwise hang forever the moment stop()
-      // interrupts mid-playback, which is exactly what a mic barge-in does
-      // every time it cuts off Bede's backend-voice audio. Firing onended
-      // manually resolves it the same way a natural end-of-playback would,
-      // then detaches both handlers so the next reuse of this shared
-      // element starts clean rather than possibly firing into a stale
-      // closure from the call being abandoned here.
-      el.onended?.(new Event('ended'))
-      el.onended = null
-      el.onerror = null
-      audioRef.current = null
-    }
+    // The element itself, not only what this hook believes is playing:
+    // see silenceSharedAudio.
+    silenceSharedAudio()
+    audioRef.current = null
   }, [])
 
   const toggle = useCallback(() => {
@@ -533,20 +593,16 @@ export function useTextToSpeech(token: string | null = null, initialEnabled: boo
   // backend-audio path (audioRef).
   useEffect(() => {
     const inFlight = inFlightRef.current
+    const owner = ownerRef.current
     return () => {
       generationRef.current += 1
       piecesRef.current = []
       // Nothing keeps downloading for a screen that is gone.
       for (const controller of inFlight) controller.abort()
       inFlight.clear()
-      if (audioRef.current) {
-        const el = audioRef.current
-        el.pause()
-        el.onended?.(new Event('ended'))
-        el.onended = null
-        el.onerror = null
-        audioRef.current = null
-      }
+      // Only this screen's own audio: another screen may be speaking.
+      if (audibleOwner === owner) silenceSharedAudio()
+      audioRef.current = null
     }
   }, [])
 

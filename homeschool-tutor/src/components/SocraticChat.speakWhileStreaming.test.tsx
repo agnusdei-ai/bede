@@ -66,23 +66,23 @@ beforeEach(() => {
 afterEach(() => { act(() => close?.()); cleanup(); vi.unstubAllGlobals(); sessionStorage.clear() })
 
 describe("the chat speaks Bede's reply while it streams", () => {
-  it('sends the first clause to Bede\'s voice before the reply has finished', async () => {
+  it('sends the first sentences to Bede\'s voice before the reply has finished', async () => {
     render(<SocraticChat />)
     await waitFor(() => expect(send).not.toBeNull())
-    act(() => send!({ type: 'text', content: 'Good morning, Ada! Shall we read our story together today, ' }))
+    act(() => send!({ type: 'text', content: 'Good morning, Ada! Shall we read our story together today? ' }))
     await waitFor(() => expect(spoken.length).toBe(1))
-    expect(spoken[0].text).toBe('Good morning, Ada! Shall we read our story together today,')
+    expect(spoken[0].text).toBe('Good morning, Ada! Shall we read our story together today?')
     // The reply is still streaming: no 'done' has arrived.
-    act(() => send!({ type: 'text', content: 'slowly and with care?' }))
+    act(() => send!({ type: 'text', content: 'Slowly and with care.' }))
     act(() => send!({ type: 'done' }))
     act(() => close!())
-    expect(await screen.findByText(/slowly and with care/)).toBeTruthy()
+    expect(await screen.findByText(/Slowly and with care/)).toBeTruthy()
   })
 
   it('a turn that opens a practice round stops speaking and says nothing more', async () => {
     render(<SocraticChat />)
     await waitFor(() => expect(send).not.toBeNull())
-    act(() => send!({ type: 'text', content: 'Good morning, Ada! Shall we read our story together today, ' }))
+    act(() => send!({ type: 'text', content: 'Good morning, Ada! Shall we read our story together today? ' }))
     await waitFor(() => expect(spoken.length).toBe(1))
     act(() => send!({ type: 'tool', tool: 'invite_practice', area: 'phonics', content: '🔤 Sound Time! Let us play a sound game together now.' }))
     act(() => send!({ type: 'text', content: 'Listen for the first sound in each word. Ready?' }))
@@ -90,6 +90,6 @@ describe("the chat speaks Bede's reply while it streams", () => {
     act(() => close!())
     await waitFor(() => expect(spoken[0].signal.aborted).toBe(true))
     await new Promise((r) => setTimeout(r, 30))
-    expect(spoken.map((s) => s.text)).toEqual(['Good morning, Ada! Shall we read our story together today,'])
+    expect(spoken.map((s) => s.text)).toEqual(['Good morning, Ada! Shall we read our story together today?'])
   })
 })

@@ -1,0 +1,329 @@
+"""
+Words spelled alike and said differently, settled one occurrence at a time
+(owner direction 2026-12-02; docs/VOICE_SETUP.md, "Words spelled alike and
+said differently"), and the AAC padding at each join (same section's
+neighbor, "Keeping Bede's voice smooth on a slow connection").
+
+Diagnosis, recorded in voice-service/pronunciation_cases.json: Kokoro is fed
+espeak-ng's phonemes. espeak reads "live" right in a whole sentence and wrong
+only once Bede's old chunker cut the sentence before it (fixed in
+speechPieces.ts, not here); it reads past "read", metal "lead" and "wind" a
+clock wrong even in a whole sentence. voice-service/server.py settles those
+three by a local rule, per occurrence, in the string handed to the
+synthesizer only.
+
+1. The rules on the shared fixture: a word espeak already reads right is left
+   alone; one it reads wrong gets the fixture's reading; nothing else moves.
+2. No global replacement: a rule reads the neighboring words, and the same
+   word elsewhere in the sentence is left to espeak.
+3. Invocation: the synthesizer the server builds feeds Kokoro the corrected
+   phonemes, for the product's WAV and the demo's AAC alike, through the real
+   /tutor/speak route, while the text sent (what the child sees) is unchanged.
+4. AAC padding: only inaudible samples at a clip's ends are dropped before
+   encoding, never more than one AAC frame, and to_aac really does it.
+
+These run with a stand-in phonemizer and Kokoro (CI has neither); the real
+espeak and real Kokoro check is scripts/voice/check_pronunciation.py, run by
+hand, whose results are in the pull request.
+"""
+from __future__ import annotations
+
+import asyncio
+import importlib.util
+import json
+import sys
+import threading
+import types
+from pathlib import Path
+
+import pytest
+
+import services.voice_synthesis as vs
+from core.config import settings
+
+np = pytest.importorskip("numpy")
+
+REPO = Path(__file__).resolve().parents[2]
+SERVER_PY = REPO / "voice-service" / "server.py"
+MANIFEST = REPO / "voice-service" / "bede-voice.json"
+CASES = json.loads((REPO / "voice-service" / "pronunciation_cases.json").read_text())["cases"]
+RATE = 24000
+
+
+def _load_server():
+    spec = importlib.util.spec_from_file_location("bede_voice_server_pron", SERVER_PY)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+mod = _load_server()
+
+# What espeak-ng says for each word, as measured (the wrong readings
+# included): a stand-in that behaves like the real phonemizer for these words.
+_ESPEAK = {c["word"]: None for c in CASES}
+_ESPEAK.update({"read": "ɹˈiːd", "lead": "lˈiːd", "wind": "wˈɪnd", "live": "lˈɪv", "record": "ɹˈɛkɔːd",
+                "zigzag": "zˈɪɡzaɡ"})
+
+
+def fake_phonemize(text: str) -> str:
+    out = []
+    for token in text.split():
+        core = token.strip(".,!?;:")
+        tail = token[len(token.rstrip(".,!?;:")):]
+        out.append((_ESPEAK.get(core.lower()) or f"<{core.lower()}>") + tail)
+    return " ".join(out)
+
+
+# ── 1. The rules on the shared fixture ─────────────────────────────────────
+
+def test_the_fixture_covers_the_owner_s_cases_and_each_word_both_ways():
+    texts = {c["text"] for c in CASES}
+    assert {"We went to a live show.", "This is how I like to live.", "This is where I live."} <= texts
+    for word in ("read", "lead", "wind", "record"):
+        readings = {c["reading"] for c in CASES if c["word"] == word}
+        assert len(readings) == 2, f"{word} needs a sentence for each reading"
+    assert 10 <= len(CASES) <= 15
+
+
+@pytest.mark.parametrize("case", CASES, ids=[c["id"] for c in CASES])
+def test_a_word_is_changed_only_where_espeak_reads_it_wrong(case):
+    found = mod.overrides(case["text"])
+    if case["reading"] == case["espeak_whole_sentence"]:
+        assert found == [], f"{case['id']}: espeak already reads it right, so leave it alone"
+    else:
+        assert [(case["text"][s:e], r) for s, e, r in found] == [(case["word"], case["reading"])]
+
+
+@pytest.mark.parametrize("case", CASES, ids=[c["id"] for c in CASES])
+def test_the_phonemes_fed_to_kokoro_carry_the_fixture_s_reading_and_nothing_else_moves(case):
+    plain = fake_phonemize(case["text"])
+    fed = mod.phonemes_with_overrides(case["text"], fake_phonemize)
+    if case["reading"] == case["espeak_whole_sentence"]:
+        assert fed is None  # Kokoro is given the text, exactly as before
+        return
+    assert fed is not None
+    a, b = plain.split(), fed.split()
+    assert len(a) == len(b)
+    changed = [(x, y) for x, y in zip(a, b) if x != y]
+    assert len(changed) == 1
+    assert changed[0][1].rstrip(".,!?") == case["reading"]
+
+
+# ── 2. Local rules, no global replacement ──────────────────────────────────
+
+@pytest.mark.parametrize("text", [
+    "Yesterday I wanted to read the next chapter.",   # "to read": present, whatever the day
+    "Please read it to me.",
+    "Will you take the lead in the game?",
+    "The wind is cold today.",
+    "We can live in the city.",
+    "Read the next page aloud.",
+])
+def test_a_reading_espeak_already_gets_right_is_left_alone(text):
+    assert mod.overrides(text) == []
+
+
+@pytest.mark.parametrize("text,word,reading", [
+    ("Last week we read about the sea.", "read", mod.READ_PAST),
+    ("I have read every page of it.", "read", mod.READ_PAST),
+    ("A piece of lead is heavy.", "lead", mod.LEAD_METAL),
+    ("Old lead pipes are not safe.", "lead", mod.LEAD_METAL),
+    ("Wind it up and let it go.", "wind", mod.WIND_TURN),
+    ("Can you wind the watch?", "wind", mod.WIND_TURN),
+])
+def test_each_rule_reads_its_neighboring_words(text, word, reading):
+    assert [(text[s:e].lower(), r) for s, e, r in mod.overrides(text)] == [(word, reading)]
+
+
+def test_only_the_occurrence_the_rule_matches_is_changed():
+    text = "I had read it before, and now I read it again."
+    found = mod.overrides(text)
+    assert len(found) == 1 and found[0][0] == text.index("read")
+    fed = mod.phonemes_with_overrides(text, fake_phonemize)
+    assert fed.split().count(mod.READ_PAST) == 1
+    assert fed.split().count("ɹˈiːd") == 1
+
+
+def test_nothing_changes_when_the_placeholder_cannot_be_matched_one_for_one():
+    text = "Yesterday I read the whole chapter."
+    # A phonemizer that runs the placeholder into its neighbor.
+    merged = lambda s: fake_phonemize(s).replace("zˈɪɡzaɡ ", "zˈɪɡzaɡ")
+    assert mod.phonemes_with_overrides(text, lambda s: merged(s) + " zˈɪɡzaɡ") is None
+    # Text that already holds the placeholder word is left to espeak.
+    assert mod.phonemes_with_overrides("Yesterday I read about a zigzag.", fake_phonemize) is None
+
+
+# ── 3. Invocation: the synthesizer the server builds, through /tutor/speak ──
+
+class FakeKokoro:
+    """Stands in for kokoro_onnx.Kokoro: records what it is given."""
+    seen: list = []
+
+    def __init__(self, model=None, voices=None):
+        self.voices = {"bm_fable": object()}
+        self.tokenizer = types.SimpleNamespace(phonemize=lambda text, lang: fake_phonemize(text))
+
+    def create(self, text, voice, speed, lang, is_phonemes=False):
+        FakeKokoro.seen.append({"input": text, "is_phonemes": is_phonemes, "voice": voice, "speed": speed, "lang": lang})
+        t = np.arange(int(0.6 * RATE)) / RATE
+        return (0.2 * np.sin(2 * np.pi * 200 * t)).astype(np.float32), RATE
+
+
+@pytest.fixture
+def voices():
+    fake_kokoro = types.ModuleType("kokoro_onnx")
+    fake_kokoro.Kokoro = FakeKokoro
+    fake_ort = types.ModuleType("onnxruntime")
+    fake_ort.disable_telemetry_events = lambda: None
+    saved = {k: sys.modules.get(k) for k in ("kokoro_onnx", "onnxruntime")}
+    sys.modules.update(kokoro_onnx=fake_kokoro, onnxruntime=fake_ort)
+    try:
+        built = mod.kokoro_voices({"model": "m", "voices": "v"}, json.loads(MANIFEST.read_text()))
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+    FakeKokoro.seen = []
+    return built
+
+
+@pytest.fixture
+def served():
+    started = []
+
+    def start(voices):
+        httpd = mod.serve("127.0.0.1", 0, voices)
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        started.append(httpd)
+        return f"http://127.0.0.1:{httpd.server_address[1]}"
+
+    yield start
+    for httpd in started:
+        httpd.shutdown()
+        httpd.server_close()
+
+
+def test_the_built_synthesizer_feeds_kokoro_the_corrected_phonemes(voices):
+    voices["en"]("Please wind the clock before bed. The wind blew the leaves away.")
+    first, second = FakeKokoro.seen
+    assert first["is_phonemes"] is True and mod.WIND_TURN in first["input"]
+    # The sentence with no rule to apply goes in as text, exactly as before.
+    assert second == {"input": "The wind blew the leaves away.", "is_phonemes": False,
+                      "voice": "bm_fable", "speed": 0.8, "lang": "en-gb"}
+    # Voice and speed are the manifest's, whichever way it went in.
+    assert (first["voice"], first["speed"], first["lang"]) == ("bm_fable", 0.8, "en-gb")
+
+
+def test_spanish_is_never_changed(voices):
+    voices["es"]("Yesterday I read the whole chapter.")
+    assert FakeKokoro.seen[0]["is_phonemes"] is False
+
+
+@pytest.mark.parametrize("deployment,media", [("", "audio/wav"), ("public_demo", None)])
+def test_the_real_speak_route_reaches_the_rule_and_leaves_the_text_alone(monkeypatch, voices, served, deployment, media):
+    from models.schemas import SpeakRequest
+    from routers.tutor import speak
+
+    monkeypatch.setattr(settings, "tts_provider", "local")
+    monkeypatch.setattr(settings, "local_tts_url", served(voices))
+    monkeypatch.setattr(settings, "bede_deployment", deployment)
+    vs._http_client = None
+    if deployment:
+        # The demo asks for AAC; stand in for the encoder where PyAV is absent.
+        monkeypatch.setattr(mod, "to_aac", lambda wav: b"\xff\xf1AAC")
+    text = "Yesterday I read the whole chapter. The old pipes were made of lead."
+    request = SpeakRequest(text=text)
+    try:
+        resp = asyncio.run(speak(request, auth={"role": "child", "locale": "en"}))
+    finally:
+        asyncio.run(vs.aclose_http_client())
+    assert resp.status_code == 200
+    assert resp.media_type == (media or "audio/aac")
+    fed = [s["input"] for s in FakeKokoro.seen]
+    assert all(s["is_phonemes"] for s in FakeKokoro.seen)
+    assert mod.READ_PAST in fed[0] and mod.LEAD_METAL in fed[1]
+    # The text itself (what the chat shows and the transcript keeps) is untouched.
+    assert request.text == text
+
+
+# ── 4. AAC padding ─────────────────────────────────────────────────────────
+
+def _pcm(lead, speech, trail, quiet=10):
+    rng = np.random.default_rng(3)
+    edge = lambda n: rng.integers(-quiet, quiet + 1, n).astype("<i2")
+    loud = np.where(np.arange(speech) % 2 == 0, 8000, -8000).astype("<i2")
+    return np.concatenate([edge(lead), loud, edge(trail)])
+
+
+def test_only_inaudible_samples_are_dropped_and_never_more_than_one_frame():
+    pcm = _pcm(600, 5000, 900)
+    out = mod.trim_for_aac(pcm)
+    assert out.size == 5000 and np.array_equal(out, pcm[600:5600])
+    long_quiet = _pcm(3000, 5000, 3000)
+    out = mod.trim_for_aac(long_quiet)
+    assert out.size == 5000 + 2 * (3000 - mod.AAC_FRAME_SAMPLES)
+    floor = 32768 * 10 ** (mod.PAD_TRIM_DBFS / 20)
+    dropped = np.concatenate([long_quiet[:mod.AAC_FRAME_SAMPLES], long_quiet[-mod.AAC_FRAME_SAMPLES:]])
+    assert np.max(np.abs(dropped.astype(int))) <= floor
+    silent = np.zeros(4000, dtype="<i2")
+    assert np.array_equal(mod.trim_for_aac(silent), silent)
+
+
+def test_a_soft_start_to_the_speech_is_kept():
+    """A breath or a soft consonant at -50 dBFS is quiet but audible: it stays."""
+    rng = np.random.default_rng(5)
+    quiet = rng.integers(-10, 11, 400).astype("<i2")
+    soft = np.where(np.arange(300) % 2 == 0, 100, -100).astype("<i2")  # about -50 dBFS
+    loud = np.where(np.arange(3000) % 2 == 0, 8000, -8000).astype("<i2")
+    pcm = np.concatenate([quiet, soft, loud])
+    out = mod.trim_for_aac(pcm)
+    assert np.array_equal(out, pcm[400:])
+
+
+def test_a_clip_that_starts_loud_loses_nothing():
+    pcm = _pcm(0, 5000, 0)
+    assert np.array_equal(mod.trim_for_aac(pcm), pcm)
+
+
+def test_to_aac_encodes_the_trimmed_samples(monkeypatch):
+    """A stand-in encoder records what it is handed: the clip less its
+    inaudible ends, so the real encoder's padding replaces them."""
+    handed = []
+
+    class Stream:
+        bit_rate = None
+
+        def encode(self, frame=None):
+            return []
+
+    class Container:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def add_stream(self, *a, **k):
+            return Stream()
+
+        def mux(self, p):
+            pass
+
+    fake_av = types.ModuleType("av")
+    fake_av.open = lambda out, **k: (out.write(b"\xff\xf1x"), Container())[1]
+
+    class AudioFrame:
+        @staticmethod
+        def from_ndarray(arr, **k):
+            handed.append(arr.size)
+            return types.SimpleNamespace(sample_rate=None)
+
+    fake_av.AudioFrame = AudioFrame
+    monkeypatch.setitem(sys.modules, "av", fake_av)
+    pcm = _pcm(700, 4000, 800)
+    wav = mod.to_wav(pcm.astype(np.float32) / 32768.0)
+    assert mod.to_aac(wav)
+    assert handed == [4000]

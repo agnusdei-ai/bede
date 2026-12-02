@@ -189,7 +189,7 @@ def test_a_long_line_is_spoken_a_sentence_at_a_time():
     assert " ".join(parts).split() == line[:2000].split()
     assert all(len(p) <= mod.PIECE_CHARS for p in mod.pieces("x" * 1000 + " " + "word " * 200))
     speak = SERVER_PY.read_text().split("def speak(text: str) -> bytes:", 1)[1].split("return to_wav", 1)[0]
-    assert "for piece in pieces(text):" in speak and "model.create(piece," in speak
+    assert "for piece in pieces(text):" in speak and "synthesize_piece(model, piece," in speak
 
 
 def test_the_engine_s_text_bearing_logs_are_kept_out():

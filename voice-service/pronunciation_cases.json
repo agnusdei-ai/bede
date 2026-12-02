@@ -1,0 +1,16 @@
+{
+  "_note": "Words spelled alike and said differently: Bede's voice regression set (owner direction 2026-12-02). Each case is one sentence, the word whose reading depends on its context, the reading Bede must speak (`reading`, the espeak-ng en-gb phonemes of that word, which is what Kokoro is fed), and what espeak-ng itself produced for that word in the whole sentence when this was measured (`espeak_whole_sentence`, kokoro-onnx 0.6.1, espeakng-loader 0.2.4, 2026-12-02). Where the two differ, voice-service/server.py's pronunciation rules must put `reading` in; where they agree, the rules must leave the word alone. Read by homeschool-api/tests/test_voice_pronunciation.py and by the real-audio check scripts/voice/check_pronunciation.py.",
+  "cases": [
+    {"id": "live-show",    "text": "We went to a live show.",              "word": "live",   "reading": "lˈaɪv",   "espeak_whole_sentence": "lˈaɪv"},
+    {"id": "live-how",     "text": "This is how I like to live.",          "word": "live",   "reading": "lˈɪv",    "espeak_whole_sentence": "lˈɪv"},
+    {"id": "live-where",   "text": "This is where I live.",                "word": "live",   "reading": "lˈɪv",    "espeak_whole_sentence": "lˈɪv"},
+    {"id": "read-present", "text": "I like to read books after lunch.",    "word": "read",   "reading": "ɹˈiːd",   "espeak_whole_sentence": "ɹˈiːd"},
+    {"id": "read-past",    "text": "Yesterday I read the whole chapter.",  "word": "read",   "reading": "ɹˈɛd",    "espeak_whole_sentence": "ɹˈiːd"},
+    {"id": "lead-verb",    "text": "You can lead the way to the garden.",  "word": "lead",   "reading": "lˈiːd",   "espeak_whole_sentence": "lˈiːd"},
+    {"id": "lead-metal",   "text": "The old pipes were made of lead.",     "word": "lead",   "reading": "lˈɛd",    "espeak_whole_sentence": "lˈiːd"},
+    {"id": "wind-air",     "text": "The wind blew the leaves away.",       "word": "wind",   "reading": "wˈɪnd",   "espeak_whole_sentence": "wˈɪnd"},
+    {"id": "wind-clock",   "text": "Please wind the clock before bed.",    "word": "wind",   "reading": "wˈaɪnd",  "espeak_whole_sentence": "wˈɪnd"},
+    {"id": "record-noun",  "text": "She set a new record in the race.",    "word": "record", "reading": "ɹˈɛkɔːd", "espeak_whole_sentence": "ɹˈɛkɔːd"},
+    {"id": "record-verb",  "text": "We will record the bird songs today.", "word": "record", "reading": "ɹɪkˈɔːd", "espeak_whole_sentence": "ɹɪkˈɔːd"}
+  ]
+}

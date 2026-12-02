@@ -200,8 +200,9 @@ is still busy with it.
 the local voice could not make inside the app's 20-second limit for one
 request, so it would have been silent. The app splits what it speaks into
 sentence-sized pieces (the first at most 120 characters, so the first sound
-comes soon; the rest at most 220), asks for them in order, fetches the next
-piece while the current one plays, and plays them back to back at the child's
+comes soon; the rest at most 220; since 2026-12-02 a sentence is cut only
+when it alone is longer than that), asks for them in order, fetches the next
+two pieces while the current one plays, and plays them back to back at the child's
 chosen speed with the pitch kept. A piece that fails is skipped and the rest
 goes on; stopping Bede (the mic, a new turn) drops the pieces still being
 fetched. Measured in real Chromium against the real API and the real voice on a 4-core x86-64 machine: a 1,531-character reply in 10 pieces, first sound 3.2 s after the reply appeared, 8 to 14 ms between pieces, all 10 played, the whole reply spoken in 133 s. The public demo's hook
@@ -215,9 +216,10 @@ chat used to call the voice only once the whole reply had streamed, so the
 first sound waited for the last word. Now both apps feed each streamed chunk
 to the voice hook (`openSpeechStream()` in `useTextToSpeech`, chunked by
 `createSpeechChunker` in `speechPieces.ts`): the first piece is the reply's
-first clause (at least 6 words ending at a comma, semicolon, colon or
-sentence end, or 12 words, whichever comes first), and each later piece ends
-at a sentence end or at about 40 words. The next piece is still fetched while
+first whole sentence (joined to the next when it is under 6 words), and
+each later piece is whole sentences, joined until it has at least 12 words (see "Keeping Bede's voice smooth on a slow
+connection" below; until 2026-12-02 the first piece was the first clause,
+which could cut a sentence in two). The next pieces are still fetched while
 one plays; the child's speed and pitch apply to every piece; markers, cards'
 emoji and *stage directions* are never spoken (a piece is never cut inside a
 stage direction); Greek is still left out by the voice. A barge-in, a new
@@ -229,7 +231,7 @@ been heard; before this change, nothing of that turn was spoken). Because one
 reply is now several `/tutor/speak` requests, speech has its own rate-limit
 bucket, `RATE_LIMIT_SPEAK_PER_MINUTE` (default 240 a minute per IP).
 
-Measured 2026-11-30 in real Chromium against the real API (its real
+Measured 2026-11-30 (before the 2026-12-02 change below) in real Chromium against the real API (its real
 middleware and `/tutor/speak`, demo profile, so AAC) and the real voice
 (Kokoro `bm_fable` 0.7, two threads), with a 1,448-character reply streamed at
 about 60 tokens a second (5.9 s to stream): before, the first sound came
@@ -244,6 +246,156 @@ about 60 tokens a second (5.9 s to stream): before, the first sound came
 The tests are `homeschool-api/tests/test_local_voice.py`, which drive the
 real server over HTTP with a stand-in voice, and
 `homeschool-api/tests/test_deployment_profiles.py`.
+
+### Keeping Bede's voice smooth on a slow connection
+
+Reported on the public demo, 2026-12-02: on a phone with a weak connection,
+right at the start of a session, the text rolled on but Bede's voice
+stuttered and split, mid-sentence, until it could not be followed. Three
+causes were measured, and this change addresses each (owner direction
+2026-12-02). Nothing about the microphone, the voice itself, where it runs,
+its sound quality or the speed control changed.
+
+1. **A sentence was cut in two.** The first piece of a reply used to end at
+   the first comma after six words, or at twelve words. Each piece is made
+   as its own clip, so a sentence cut in two was heard as two clips with a
+   pause in the middle of a thought, and the voice read each half without
+   the other half's context (see "Words spelled alike and said differently"
+   below). Now every piece is whole sentences (`speechPieces.ts`, the same in
+   both apps): the first piece is the first sentence, and later pieces join
+   sentences until they have at least 12 words, so a reply has fewer joins.
+   A first sentence under 6 words ("Good morning, Ada!") is joined to the
+   next: on its own it plays for about a second, less than the next piece
+   takes to arrive on a slow connection, and the first measured run left a
+   two-second pause right after it.
+   A full stop after an abbreviation (St., Mr., e.g.) or an initial (J. S.
+   Bach) is not a sentence end. Only a sentence longer than 30 words is cut,
+   at its last comma or other clause break, and never inside a word.
+2. **The next piece was asked for too late.** Bede fetched only one piece
+   ahead of the one playing, so on a slow connection a piece that took
+   longer to download than the one before it took to play left a silence.
+   Now up to two pieces are fetched ahead (`PREFETCH_AHEAD`), never more;
+   the first piece of a reply is still asked for on its own so the first
+   sound is not slowed. Every piece ahead belongs to the turn it was asked
+   for: stopping Bede (the mic, a new turn, muting, leaving the screen)
+   cancels every one of them, and a piece that answers after that never
+   plays. A piece that fails is skipped and the next plays, as before.
+3. **Silence added by the demo's audio format.** The demo sends speech as
+   AAC to keep it small. Measured on real Kokoro clips, decoded both by
+   FFmpeg and by real Chromium, AAC put about 43 ms of encoder silence
+   before each clip (one 1,024-sample frame) and up to another frame after
+   it, on top of the quiet Kokoro already leaves at each end: about 140 to
+   150 ms of silence at each join, against about 80 to 95 ms for the same
+   clips as WAV. The voice service now drops the inaudible samples (quieter
+   than -60 dBFS) at each end of a clip before encoding it, never more than
+   one frame at each end, so the encoder's own padding takes their place:
+   the same joins measure about 80 to 95 ms as AAC, matching WAV. No sample
+   at or above that level is touched (the speech measured the same length
+   to within a millisecond), and the codec, bitrate, voice and speed are
+   unchanged. A product install sends WAV and is not changed.
+
+Measured 2026-12-02. Join silence, real Kokoro clips (3 sentences), lead +
+trail silence at -50 dBFS, decoded by real Chromium:
+
+| Clip join | WAV | AAC before | AAC after |
+| --- | --- | --- | --- |
+| 1 → 2 | 81 ms | 151 ms | 82 ms |
+| 2 → 3 | 96 ms | 138 ms | 94 ms |
+
+Playback, measured in real Chromium (CDP network throttling) with the same
+1,448-character reply streamed at about 60 tokens a second, every piece
+answered with real Kokoro audio made for it (AAC, as the demo sends it) after
+a fixed 2.1 s (the demo's measured median `/tutor/speak` time; a longer piece
+takes longer to make on a real server, which this does not model). Two runs
+each; the silence between pieces is from the end of one piece to the start of
+the next, on top of the audio's own edge silence above:
+
+| Network | Before: first sound | Before: longest silence | After: first sound | After: longest silence |
+| --- | --- | --- | --- | --- |
+| Not throttled | 2.29 s, 2.29 s | 294 ms, 352 ms | 2.63 s, 2.66 s | 14 ms, 31 ms |
+| Slow 3G (DevTools preset) | 5.05 s, 5.02 s | 1,419 ms, 1,410 ms | 5.81 s, 5.80 s | 14 ms, 14 ms |
+| EDGE-like (240 kb/s, 840 ms) | 4.51 s, 4.51 s | 2,107 ms, 2,091 ms | 5.76 s, 5.77 s | 14 ms, 21 ms |
+
+Before, the long silence came after a short piece ("What do you think?"),
+which ended before the next piece had arrived; every other gap was 8 to 51
+ms. After, every gap in every run was 8 to 31 ms. The first sound now comes
+0.3 to 1.3 s later, because the first piece is two whole sentences
+("Good morning, Ada!" joined to the next) rather than half of one: the price
+of not pausing mid-sentence. A phone has not been measured (see below).
+
+**Reading the voice timing lines.** In the debug panel (on the demo: More,
+Grown-ups, Parent controls, "Show debug panel"), each piece Bede speaks adds
+lines with numbers only, never the words:
+
+- `TTS piece fetched gen=3 idx=1 chars=121 ms=2480 bytes=48210 ok`: piece 1
+  of the turn, 121 characters long, took 2,480 ms to arrive and was 48 KB.
+  `dropped` means it was cancelled (the turn ended); `failed=...` and
+  `status=...` mean it did not arrive and was skipped.
+- `TTS backend playback STARTED gen=3 idx=1 gap_ms=40 ahead=2`: piece 1
+  started 40 ms after the piece before it finished (`first` for a turn's
+  first piece), with 2 pieces already on their way. A gap of a few tens of
+  milliseconds is normal; a gap of a second or more means the piece was
+  still downloading, and `ms=` on its `fetched` line shows how long it took.
+
+**Testing it on a phone.** These steps are for a person with the phone in
+hand; nothing here can be checked from a server.
+
+1. On the phone (iPhone Safari first, then an Android phone with Chrome),
+   open the demo and sign in. Leave the speed at Normal.
+2. Open More, Grown-ups, Parent controls, and turn on "Show debug panel".
+3. Use a slow connection: one bar of signal, or turn on Low Data Mode, or
+   stand where the connection is known to be weak.
+4. Start a lesson and let Bede give a long reply without touching anything.
+   Listen: every sentence should be spoken whole, with no break in the middle
+   of a sentence. A short pause between sentences is normal.
+5. In the debug panel, look at the `STARTED` lines: `gap_ms` should stay
+   small. Write down any gap over 500 ms and the `ms=` on the `fetched` line
+   for the same `idx`.
+6. Press the mic while Bede is speaking: Bede should stop at once and no
+   further sentence of that reply should be spoken.
+7. Ask Bede to say "We went to a live show. This is how I like to live."
+   and listen for "live" said two different ways.
+
+### Words spelled alike and said differently
+
+Some words are spelled the same and said differently depending on the
+sentence: "a live show" and "where I live", "I read" now and "I read"
+yesterday, "lead" the way and a "lead" pipe, the "wind" blows and "wind" the
+clock, a "record" and to "record". Bede's voice turns text into sounds with
+espeak-ng before Kokoro speaks it, so where a word goes wrong was checked at
+that step, for the whole sentence and for the exact piece Bede hands the
+voice (2026-12-02, `voice-service/pronunciation_cases.json`):
+
+- **Cut-off sentences were the cause for "live" and "record".** In a whole
+  sentence espeak-ng reads them right. When the old chunker cut a sentence
+  just before the word, the piece "live." on its own was read as in "a live
+  show", and "record the bird songs today." as the noun. Keeping sentences
+  whole (above) fixes these.
+- **Three readings espeak-ng gets wrong even in a whole sentence:** "read"
+  in the past with no "had" or "have" ("Yesterday I read the whole chapter"),
+  "lead" the metal ("made of lead"), and "wind" a clock ("Please wind the
+  clock"). The voice service settles these one word at a time, by a small
+  rule about the words next to it (`voice-service/server.py`,
+  "Words spelled alike and said differently"): "read" after "yesterday",
+  "ago", "last week" and the like, or after "had", "has", "have", "was";
+  "lead" after "of" or before "pipe", "paint", "pencil"; "wind" before "up",
+  before "the clock", "the watch" and the like, or after "please". Only the
+  sounds handed to the voice change; the words on screen and in the
+  transcript never do, and no word is replaced everywhere it appears. A
+  reading that needs more than the next or previous word or two is left to
+  espeak-ng: for example "I read it" with nothing else in the sentence to
+  say when.
+- Spanish is not changed.
+
+Checked with the real voice (`scripts/voice/check_pronunciation.py`, run by
+hand): every case in the fixture is handed to the voice with the right
+sounds, and for "live", "lead" and "wind" the audio itself was compared with
+each reading spoken alone and matched the right one. For "read" and "record"
+that audio comparison could not tell the two readings apart even on the
+sentences that were never changed, so those are confirmed by the sounds
+handed to the voice only. A speech recognizer was not run (its model could
+not be downloaded from the sandbox), and would spell both readings the same
+anyway.
 
 ## Bede's voice during installation
 
@@ -2162,6 +2314,57 @@ hard to reason about from first principles alone, and "native also probably
 needs this" is a hypothesis, not a finding, until an actual trace confirms
 which specific call it was racing against.
 
+## Troubleshooting: the mic takes seconds to open, and short presses are lost
+
+**Symptom (owner's iPhone test of the demo, 2026-12-02).** Every press logged
+`getStream() resolved in 3180ms` up to `9252ms`, while each hold lasted 1.5 to
+2.5 seconds. The release arrived before the microphone was listening, so it
+went to `stop() (cancel)` and the child's words were never captured. The
+child was then told "I didn't quite catch that. Try holding the mic and
+talking a bit closer", which blamed them for something the microphone did.
+
+**What the timestamps show.** Each `getStream()` line names when its request
+was made: subtract the duration from the line's time. The first two (3180 ms,
+3873 ms) were prewarms made the moment the mic went idle, while Bede's
+previous reply was still playing on the shared audio element (it played on
+until 524004 ms; see "Bede keeps talking after the child presses the mic").
+The later ones overlapped: requests made at about 508530, 510430 and 512313 ms
+were all still waiting at once and each took 7 to 9 seconds. Two causes are
+consistent with this, and neither is proven without a device: iOS switching
+the audio session to recording while a reply is still playing, and several
+`getUserMedia()` requests queued at once.
+
+**What changed.**
+
+- The screen tells the truth about the mic. While it opens, a line of text
+  just above the chat box says **Wait… the mic is getting ready.** and the
+  button turns solid navy with a spinner; only once audio is flowing does the
+  line say **Talk now. Let go when you're done.** (just **Talk now.** in
+  Voice on mode) and the button switch to its brightest, pulsing look
+  (`useHybridVoiceInput`'s `isMicLive`, `micStatus.ts`, both apps). The line
+  is visible at every screen width and text size, meets 4.5:1 contrast, and
+  is a polite live region that is always on the page, so a screen reader
+  hears each change. The first version showed these words only in a tooltip
+  (which a phone never shows) and the box's pale placeholder, and its pale
+  amber button looked switched off. A `mic listening Nms
+  after the press` debug line records how long that took.
+- A press that ends before the mic listened, or an empty turn where the mic
+  listened for less than 1.2 seconds, is the new `mic-not-ready` result: "The
+  mic wasn't ready yet. Keep holding until it says Talk now." Not "talk
+  closer", and not "something's wrong with the microphone".
+- Every microphone message is now one or two short sentences a young child
+  can follow, in English and Mexican Spanish (`micMessages.test.ts` in the
+  demo checks both apps and both locales).
+- The barge-in fix on PR #987 makes sure Bede's audio is really paused before
+  the mic is asked for, which removes the first suspected cause.
+
+**Not built: one `getUserMedia()` request at a time.** Letting a new press
+join a request still in flight would stop requests piling up, but on iOS a
+`getUserMedia()` call can also never settle, and a press that joined one
+would then wait forever: voice would be dead for the session. A safe version
+needs a bounded race and a change to the existing tests that require a fresh
+request per press, so it is left for a decision with device evidence.
+
 ## Troubleshooting: "I didn't quite catch that" on short holds, especially on cellular
 
 Caught from a real debug-panel capture on a phone, and the most damaging
@@ -2295,6 +2498,50 @@ be hypothesis 2 and specific to barge-in, the fix is almost certainly
 awaiting the audio-session switch (or at least a short buffer/delay) before
 `startRecording()` runs when `isSpeaking` was true at `holdStart` — but that
 is a plan for once the diagnostic confirms it, not a fix shipped blind.
+
+## Troubleshooting: Bede keeps talking after the child presses the mic
+
+**Symptom (owner's iPhone test of the demo, 2026-12-02).** The child pressed
+the mic six times while Bede was still speaking. Every press logged
+`TTS stop() gen=…` and `holdStart … isSpeaking=false`, yet Bede's reply went
+on for about 35 seconds and finished on its own with
+`TTS backend playback ENDED gen=40`, a generation several stops old.
+
+**What the trace proves.** `stop()` pauses the element only through the
+hook's own record of what is playing, and it detaches the playing piece's
+`ended` handler when it does. That handler was still attached when the
+reply ended naturally, so no `stop()` ever reached the element: the hook had
+already counted the piece as finished (hence `isSpeaking=false`) while the
+element kept playing. The trace does not show which event ended the piece's
+wait early. Three are possible on a real browser, and the fix covers each: an
+`error` event left over from the source the piece replaced (in real
+Chromium, firing one mid-piece then pressing stop reproduces exactly this
+trace: still audible, `isSpeaking=false`), a `play()` that is refused while
+the element plays anyway, and a platform resuming the element after the
+audio session is interrupted (iOS switching to recording is such an
+interruption).
+
+**Not a regression.** The same six tests fail against `main`'s hook, and the
+pause path is unchanged by the prefetch work; it predates it.
+
+**The fix (both apps' `useTextToSpeech`).** Stopping works on the element,
+never only on the hook's record:
+
+- `silenceSharedAudio()` pauses the one shared element whenever it is
+  playing or asked to play, and releases the piece still waiting on it.
+  `stop()`, every new line in the demo, and leaving a screen (only that
+  screen's own audio) go through it.
+- `audibleUrl` is the one source allowed to be heard. A `play` or `playing`
+  event for anything else is paused at once and logged as
+  `TTS superseded audio tried to play: paused`.
+- A `play()` that resolves after `stop()` pauses itself and is never logged
+  as STARTED.
+- An `error` event with no error on the element, and a refused `play()` while
+  the element is playing, no longer end the piece's wait.
+
+`useTextToSpeech.bargeIn.test.ts` (each app) holds all six; each was
+verified by breaking it. WebKit could not be installed in the build
+environment, so the iPhone behaviour itself is for a device test.
 
 ## Diagnosing a reported speech "echo"
 

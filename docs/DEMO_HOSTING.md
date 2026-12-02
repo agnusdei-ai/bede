@@ -679,9 +679,10 @@ service:
   sandbox), so the product voice image and the API's own environment gain
   nothing. Without the encoder the voice answers WAV, never silence.
 - **Speaking while the reply streams.** Both apps now send Bede's reply to the
-  voice a clause or a sentence at a time while it is still streaming, rather
-  than once at the end, so the first sound comes after the first clause (see
-  `docs/VOICE_SETUP.md`). One reply can be a dozen `POST /tutor/speak`
+  voice a sentence at a time while it is still streaming, rather than once at
+  the end, so the first sound comes after the first sentence, and no sentence
+  is split across two clips (see `docs/VOICE_SETUP.md`, "Keeping Bede's voice
+  smooth on a slow connection"). One reply can be a dozen `POST /tutor/speak`
   requests, so speech has its own rate-limit bucket,
   `RATE_LIMIT_SPEAK_PER_MINUTE` (default 240 a minute per IP), separate from
   the general `api` bucket the lesson's own turns use.

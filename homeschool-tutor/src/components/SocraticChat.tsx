@@ -297,6 +297,12 @@ export default function SocraticChat({
     return () => { live = false }
   }, [token])
   const roundsSpeak = ttsEnabled && voiceCanSpeak === true
+  // Read when a turn ends: with no voice, the pad Bede invited opens at once.
+  // Without this, whether it did depended on whether the turn's last piece
+  // was still queued when the turn ended (it waited CANVAS_SPEECH_GRACE_MS
+  // otherwise), which the sentence-whole chunking (2026-12-02) changes.
+  const voiceCanSpeakRef = useRef(voiceCanSpeak)
+  useEffect(() => { voiceCanSpeakRef.current = voiceCanSpeak }, [voiceCanSpeak])
   const roundCanSpeak = !ttsEnabled ? false : voiceCanSpeak
 
   // Wraps the local toggle to also persist the child's choice server-side,
@@ -688,7 +694,7 @@ export default function SocraticChat({
         }
       }
       flush()
-      const willSpeak = ttsEnabled && speechSegments.length > 0 && mine() && !openedPracticeRound
+      const willSpeak = ttsEnabled && voiceCanSpeakRef.current !== false && speechSegments.length > 0 && mine() && !openedPracticeRound
       // The rest of the last sentence: everything else is already queued.
       if (mine()) voice?.end()
       voice = null

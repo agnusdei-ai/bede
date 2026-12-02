@@ -1,6 +1,6 @@
 import { useState, useRef, useCallback, useEffect } from 'react'
 import { speakViaBackend } from './api'
-import { createSpeechChunker, splitForSpeech } from './speechPieces'
+import { PREFETCH_AHEAD, createSpeechChunker, splitForSpeech } from './speechPieces'
 import { logDebug } from './debugBus'
 import { currentVoiceRate, VOICE_SPEED_CHANGE_EVENT } from './useVoiceSpeed'
 
@@ -150,7 +150,7 @@ export function useTextToSpeech(speakToken: string | null = null) {
 
   /** Plays one fetched piece on the shared element and resolves when it
    *  ends (or fails, or stop() interrupts it). Whether audio started. */
-  const playPiece = useCallback(async (blob: Blob, myGeneration: number): Promise<boolean> => {
+  const playPiece = useCallback(async (blob: Blob, myGeneration: number, index: number, ahead: number): Promise<boolean> => {
     // A newer speak() or stop() has superseded this call while we were
     // waiting on the network — see generationRef's own comment.
     if (generationRef.current !== myGeneration) return false
@@ -161,6 +161,7 @@ export function useTextToSpeech(speakToken: string | null = null) {
     await new Promise<void>((resolve) => {
       audio.onended = () => {
         logDebug(`TTS backend playback ENDED gen=${myGeneration}`)
+        if (generationRef.current === myGeneration) lastEndedRef.current = { gen: myGeneration, at: performance.now() }
         resolve()
       }
       audio.onerror = () => {
@@ -172,7 +173,14 @@ export function useTextToSpeech(speakToken: string | null = null) {
       audio.play()
         // Two STARTs with no ENDED between them means two clips overlapping
         // on the shared element — a doubled/"reverby" Bede.
-        .then(() => { played = true; logDebug(`TTS backend playback STARTED gen=${myGeneration}`) })
+        .then(() => {
+          played = true
+          // The gap is the silence between the end of the last piece and
+          // the start of this one, which is what a visitor hears as a stutter.
+          const last = lastEndedRef.current
+          const gap = last && last.gen === myGeneration ? `${Math.round(performance.now() - last.at)}` : 'first'
+          logDebug(`TTS backend playback STARTED gen=${myGeneration} idx=${index} gap_ms=${gap} ahead=${ahead}`)
+        })
         .catch((err) => {
           // autoplay-blocked or decode error — playback never started.
           // Arm a self-healing retry for the next real tap rather than
@@ -192,10 +200,15 @@ export function useTextToSpeech(speakToken: string | null = null) {
   // generation it was queued in. A whole line (speak) and a reply still
   // streaming (openSpeechStream) both feed this one queue, exactly as in the
   // app's hook. `result` is the piece's /tutor/speak request once started.
-  type Piece = { text: string; gen: number; result?: Promise<{ audio: Blob | null; configured: boolean }> }
+  type Piece = { text: string; gen: number; index: number; result?: Promise<{ audio: Blob | null; configured: boolean }> }
   const piecesRef = useRef<Piece[]>([])
-  // True while a piece plays: only then is the NEXT piece fetched ahead, so
-  // the first piece of a line is asked for alone.
+  // Numbers the pieces of one generation, for the timing lines only.
+  const pieceIndexRef = useRef(0)
+  // When the last piece of this generation finished playing, for the gap.
+  const lastEndedRef = useRef<{ gen: number; at: number } | null>(null)
+  // True while a piece plays: only then are the NEXT pieces fetched ahead, at
+  // most PREFETCH_AHEAD of them, so the first piece of a line is asked for
+  // alone and a slow connection still has a piece ready when one ends.
   const playingRef = useRef(false)
   const pumpingRef = useRef(false)
   // Streams still open in this generation: Bede is "speaking" until each has
@@ -208,8 +221,25 @@ export function useTextToSpeech(speakToken: string | null = null) {
       piece.result = Promise.resolve({ audio: null, configured: false })
       return
     }
-    piece.result = speakViaBackend(speakToken, piece.text, fetchesRef.current.signal)
+    const asked = performance.now()
+    const signal = fetchesRef.current.signal
+    piece.result = speakViaBackend(speakToken, piece.text, signal).then((r) => {
+      // Timing only, never the words (docs/VOICE_SETUP.md, "Reading the voice
+      // timing lines"): which piece, how long it is, how long it took, how big.
+      const outcome = r.audio ? 'ok' : signal.aborted ? 'dropped' : 'no-audio'
+      logDebug(`TTS piece fetched gen=${piece.gen} idx=${piece.index} chars=${piece.text.length} `
+        + `ms=${Math.round(performance.now() - asked)} bytes=${r.audio?.size ?? 0} ${outcome}`)
+      return r
+    })
   }, [speakToken])
+
+  /** Starts the requests for the pieces after the one playing, never more
+   *  than PREFETCH_AHEAD of them. Returns how many are fetched or waiting. */
+  const prefetchAhead = useCallback(() => {
+    const ahead = piecesRef.current.slice(0, PREFETCH_AHEAD)
+    for (const piece of ahead) startFetch(piece)
+    return ahead.length
+  }, [startFetch])
 
   const settleIfIdle = useCallback(() => {
     if (!pumpingRef.current && piecesRef.current.length === 0 && openStreamsRef.current.size === 0) setIsSpeaking(false)
@@ -232,12 +262,12 @@ export function useTextToSpeech(speakToken: string | null = null) {
       configured = c
       if (generationRef.current !== myGeneration) break
       piecesRef.current.shift()
-      // Prefetch: ask for the next piece before this one starts playing.
-      if (piecesRef.current[0]) startFetch(piecesRef.current[0])
+      // Prefetch: ask for the next pieces before this one starts playing.
+      const ahead = prefetchAhead()
       if (!blob) continue
       fetchedAudio = true
       playingRef.current = true
-      if (await playPiece(blob, myGeneration)) spoke = true
+      if (await playPiece(blob, myGeneration, piece.index, ahead)) spoke = true
       if (generationRef.current === myGeneration) playingRef.current = false
     }
     if (generationRef.current === myGeneration) {
@@ -249,17 +279,17 @@ export function useTextToSpeech(speakToken: string | null = null) {
       if (!spoke) logDebug(`TTS line not spoken, staying silent: configured=${configured} fetchedAudio=${fetchedAudio}`)
       settleIfIdle()
     }
-  }, [playPiece, settleIfIdle, startFetch])
+  }, [playPiece, prefetchAhead, settleIfIdle, startFetch])
 
   const enqueue = useCallback((texts: string[], gen: number) => {
     if (gen !== generationRef.current) return
     const clean = texts.map((t) => stripSpokenMarkers(t).replace(/\s+/g, ' ').trim()).filter(Boolean)
     if (clean.length === 0) return
-    for (const text of clean) piecesRef.current.push({ text, gen })
+    for (const text of clean) piecesRef.current.push({ text, gen, index: pieceIndexRef.current++ })
     setIsSpeaking(true)
-    if (playingRef.current && piecesRef.current[0]) startFetch(piecesRef.current[0])
+    if (playingRef.current) prefetchAhead()
     pump()
-  }, [pump, startFetch])
+  }, [prefetchAhead, pump])
 
   /** Starts a new generation: everything earlier is superseded and its
    *  pieces still being fetched are dropped. */
@@ -268,6 +298,8 @@ export function useTextToSpeech(speakToken: string | null = null) {
     fetchesRef.current?.abort()
     fetchesRef.current = new AbortController()
     piecesRef.current = []
+    pieceIndexRef.current = 0
+    lastEndedRef.current = null
     openStreamsRef.current.clear()
     pumpingRef.current = false
     playingRef.current = false
@@ -357,6 +389,10 @@ export function useTextToSpeech(speakToken: string | null = null) {
   useEffect(() => {
     return () => {
       generationRef.current += 1
+      piecesRef.current = []
+      // Nothing keeps downloading for a screen that is gone.
+      fetchesRef.current?.abort()
+      fetchesRef.current = null
       if (audioRef.current) {
         const el = audioRef.current
         el.pause()

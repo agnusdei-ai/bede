@@ -1,3 +1,4 @@
+import { CHAT_AVATAR_HIDE, CHAT_BAR, CHAT_HINT_HIDE, CHAT_ROW, CHAT_TARGET, TEXT_BOX_WIDTH, TEXT_GROUP } from '../utils/chatBarLayout'
 import { useState, useRef, useEffect, useCallback, useMemo, memo, lazy, Suspense } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Send, Loader2, Mic, Radio, Volume2, VolumeX, PenLine, FileUp, ImagePlus, X, Sparkles, Drama } from 'lucide-react'
@@ -1255,21 +1256,21 @@ export default function SocraticChat({
           strip: at 200% text its two-line field was 175 px of a 320 px
           screen, which left the conversation 64 px (short:, see
           lessonHeaderLayout.ts). */}
-      <div className="px-4 py-3 short:py-2 bg-parchment-50 border-t border-sage-200">
-        <div className="flex gap-2 short:gap-1 items-end">
+      <div className={CHAT_BAR}>
+        <div className={CHAT_ROW} data-testid="chat-input-row">
           {/* Pen/drawing button */}
           <button
             onClick={() => { invitedCanvas.cancel(); setShowCanvas(true) }}
             disabled={isStreaming || breakActive}
             title={t('chat.drawOrWrite')}
-            className="p-2.5 short:p-1.5 short:min-h-[44px] short:min-w-[44px] rounded-lg bg-sage-100 text-sage-700 hover:bg-sage-200 disabled:opacity-40 transition-all hover:scale-110 active:scale-95 flex-shrink-0"
+            className={`rounded-lg ${CHAT_TARGET} bg-sage-100 text-sage-700 hover:bg-sage-200 disabled:opacity-40 transition-all hover:scale-110 active:scale-95 flex-shrink-0`}
           >
             <PenLine size={18} />
           </button>
 
           {/* Session-only lesson photo, sent via existing drawing image transport. */}
           <input ref={photoInputRef} type="file" accept="image/jpeg,image/png,image/webp,application/pdf,.pdf" onChange={handleLessonPhoto} aria-label={t('chat.choosePhotoOrPdf')} className="hidden" />
-          <button type="button" onClick={() => photoInputRef.current?.click()} disabled={isStreaming || breakActive} aria-label={t('chat.attachPhotoOrPdf')} title={t('chat.attachPhotoOrPdf')} className="p-2.5 short:p-1.5 short:min-h-[44px] short:min-w-[44px] rounded-lg bg-sage-100 text-sage-700 hover:bg-sage-200 disabled:opacity-40 flex-shrink-0"><ImagePlus size={18} /></button>
+          <button type="button" onClick={() => photoInputRef.current?.click()} disabled={isStreaming || breakActive} aria-label={t('chat.attachPhotoOrPdf')} title={t('chat.attachPhotoOrPdf')} className={`rounded-lg ${CHAT_TARGET} bg-sage-100 text-sage-700 hover:bg-sage-200 disabled:opacity-40 flex-shrink-0`}><ImagePlus size={18} /></button>
 
           {/* Upload narration from a smart pen/notebook (e.g. inq) */}
           <input
@@ -1283,7 +1284,7 @@ export default function SocraticChat({
             onClick={() => narrationFileInputRef.current?.click()}
             disabled={isStreaming || breakActive || uploadingNarration}
             title={t('chat.uploadNarration')}
-            className="p-2.5 short:p-1.5 short:min-h-[44px] short:min-w-[44px] rounded-lg bg-sage-100 text-sage-700 hover:bg-sage-200 disabled:opacity-40 transition-all hover:scale-110 active:scale-95 flex-shrink-0"
+            className={`rounded-lg ${CHAT_TARGET} bg-sage-100 text-sage-700 hover:bg-sage-200 disabled:opacity-40 transition-all hover:scale-110 active:scale-95 flex-shrink-0`}
           >
             {uploadingNarration ? <Loader2 size={18} className="animate-spin" /> : <FileUp size={18} />}
           </button>
@@ -1296,7 +1297,7 @@ export default function SocraticChat({
           <img
             src="/bede-icon.webp"
             alt="Bede"
-            className={`w-9 h-9 short:hidden rounded-full object-cover shrink-0 transition-transform duration-150 ${
+            className={`w-9 h-9 short:hidden ${CHAT_AVATAR_HIDE} rounded-full object-cover shrink-0 transition-transform duration-150 ${
               isSpeaking ? 'animate-bede-talk ring-2 ring-amber-300 shadow-[0_0_10px_rgba(217,180,90,0.6)]' : ''
             }`}
           />
@@ -1306,7 +1307,7 @@ export default function SocraticChat({
             <button
               onClick={toggleTTS}
               title={ttsEnabled ? t('chat.muteBede') : t('chat.unmuteBede')}
-              className={`p-2.5 short:p-1.5 short:min-h-[44px] short:min-w-[44px] rounded-lg transition-all hover:scale-110 active:scale-95 flex-shrink-0 ${
+              className={`rounded-lg ${CHAT_TARGET} transition-all hover:scale-110 active:scale-95 flex-shrink-0 ${
                 ttsEnabled
                   ? 'bg-sage-100 text-sage-700 hover:bg-sage-200'
                   : 'bg-gray-100 text-gray-400 hover:text-gray-600'
@@ -1329,7 +1330,7 @@ export default function SocraticChat({
               onClick={() => setVoiceMode(isContinuous ? 'hold' : 'continuous')}
               title={t('chat.voiceModeToggleTooltip')}
               aria-label={isContinuous ? t('chat.voiceModeContinuous') : t('chat.voiceModeHold')}
-              className={`p-2.5 short:p-1.5 short:min-h-[44px] short:min-w-[44px] rounded-lg transition-all hover:scale-110 active:scale-95 flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-400 ${
+              className={`rounded-lg ${CHAT_TARGET} transition-all hover:scale-110 active:scale-95 flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-400 ${
                 isContinuous ? 'bg-navy-500 text-white' : 'bg-sage-100 text-sage-700 hover:bg-sage-200'
               }`}
             >
@@ -1363,7 +1364,7 @@ export default function SocraticChat({
                   ? t('chat.micHoldListening')
                   : t('chat.micHoldToTalk')
               }
-              className={`p-3 short:p-1.5 min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg transition-all hover:scale-110 active:scale-95 flex-shrink-0 touch-none select-none ${
+              className={`rounded-lg ${CHAT_TARGET} transition-all hover:scale-110 active:scale-95 flex-shrink-0 touch-none select-none ${
                 isListening
                   ? 'bg-gradient-to-br from-navy-400 to-sage-500 text-white ring-4 ring-sage-200/60 animate-pulse-soft'
                   : isContinuous
@@ -1377,6 +1378,7 @@ export default function SocraticChat({
             </button>
           )}
 
+          <div className={TEXT_GROUP}>
           <textarea
             value={input}
             onChange={(e) => setInput(e.target.value)}
@@ -1394,19 +1396,20 @@ export default function SocraticChat({
                 : t('chat.placeholderShareThoughts')
             }
             rows={2}
-            className="flex-1 resize-none rounded-lg border border-sage-300 px-3 py-2 short:h-[2.5rem] short:py-1 short:leading-tight text-sm focus:outline-none focus:ring-2 focus:ring-sage-400 bg-white placeholder-gray-400 disabled:bg-gray-50"
+            className={`${TEXT_BOX_WIDTH} resize-none rounded-lg border border-sage-300 px-3 py-2 short:h-[2.5rem] short:py-1 short:leading-tight text-sm focus:outline-none focus:ring-2 focus:ring-sage-400 bg-white placeholder-gray-400 disabled:bg-gray-50`}
           />
 
           <button
             onClick={() => send()}
             disabled={isStreaming || breakActive || (!input.trim() && !pendingDrawing)}
             title={t('chat.sendMessage')}
-            className="p-2.5 short:p-1.5 short:min-h-[44px] short:min-w-[44px] rounded-lg bg-sage-500 text-white hover:bg-sage-600 disabled:opacity-40 disabled:cursor-not-allowed transition-all hover:scale-110 active:scale-95 disabled:hover:scale-100 flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sage-400 focus-visible:ring-offset-1"
+            className={`rounded-lg ${CHAT_TARGET} bg-sage-500 text-white hover:bg-sage-600 disabled:opacity-40 disabled:cursor-not-allowed transition-all hover:scale-110 active:scale-95 disabled:hover:scale-100 flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sage-400 focus-visible:ring-offset-1`}
           >
             {isStreaming ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
           </button>
+          </div>
         </div>
-        <p className="text-xs text-gray-400 mt-1.5 short:hidden">
+        <p className={`text-xs text-gray-400 mt-1.5 short:hidden ${CHAT_HINT_HIDE}`}>
           {sttSupported ? t('chat.hintHoldToTalk') : t('chat.hintEnterOnly')}
         </p>
       </div>

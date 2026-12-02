@@ -27,13 +27,15 @@ function sse(chunks: object[]): Response {
 }
 
 let voiceAvailable = true
+// Two whole sentences, so the turn is spoken as more than one piece.
+let replyText = 'Look closely at your leaf and notice its edges. '
 let releaseSpeech: (() => void) | null = null
 let pending: (() => void)[] = []
 const fetchMock = vi.fn(async (url: string) => {
   const u = String(url)
   if (u.includes('/tutor/chat')) {
     return sse([
-      { type: 'text', content: 'Look closely at your leaf.' },
+      { type: 'text', content: replyText },
       { type: 'tool', tool: 'invite_handwriting', content: CARD },
       { type: 'done' },
     ])
@@ -62,6 +64,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock)
   resetVoiceGateForTests()
   voiceAvailable = true
+  replyText = 'Look closely at your leaf and notice its edges. '
   releaseSpeech = null
   pending = []
   Element.prototype.scrollIntoView = vi.fn()

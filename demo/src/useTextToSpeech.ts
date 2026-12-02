@@ -1,6 +1,6 @@
 import { useState, useRef, useCallback, useEffect } from 'react'
 import { speakViaBackend } from './api'
-import { createSpeechChunker, splitForSpeech } from './speechPieces'
+import { PREFETCH_AHEAD, createSpeechChunker, splitForSpeech } from './speechPieces'
 import { logDebug } from './debugBus'
 import { currentVoiceRate, VOICE_SPEED_CHANGE_EVENT } from './useVoiceSpeed'
 
@@ -30,8 +30,62 @@ function ttsPreview(text: string): string {
 
 let sharedAudioEl: HTMLAudioElement | null = null
 function getSharedAudioElement(): HTMLAudioElement {
-  if (!sharedAudioEl) sharedAudioEl = new Audio()
+  if (!sharedAudioEl) {
+    sharedAudioEl = new Audio()
+    guardSharedElement(sharedAudioEl)
+  }
   return sharedAudioEl
+}
+
+// Barge-in is a hard guarantee, not a best effort (owner's iPhone test,
+// 2026-12-02): a reply kept playing for 35 seconds through six mic presses,
+// each of which called stop(). Its 'ended' handler was still attached when
+// it finally finished, so stop() had never found it: the hook had already
+// counted that piece as finished (isSpeaking was false) while the element
+// went on playing. Whatever ends a piece's wait early, the element itself is
+// the source of truth, so stopping now works on the ELEMENT, never only on
+// what the hook believes is playing:
+//   - silenceSharedAudio() pauses the one shared element unconditionally,
+//     ends the wait of whichever piece was playing, and detaches its
+//     handlers;
+//   - audibleUrl is the one source allowed to be heard. A 'play' or
+//     'playing' event for anything else (a play() that resolves after the
+//     pause, a platform resuming the element after an audio-session
+//     interruption) is paused at once. The silent unlock clip is allowed.
+let audibleUrl: string | null = null
+let finishPlaying: (() => void) | null = null
+// Which hook instance started what is playing: leaving a screen silences
+// only its own audio.
+let audibleOwner: object | null = null
+
+function guardSharedElement(el: HTMLAudioElement) {
+  const enforce = () => {
+    const src = el.getAttribute('src') ?? ''
+    if (src === SILENT_WAV_DATA_URI || (audibleUrl !== null && src === audibleUrl)) return
+    logDebug('TTS superseded audio tried to play: paused')
+    el.pause()
+  }
+  el.addEventListener('play', enforce)
+  el.addEventListener('playing', enforce)
+}
+
+/** Silences the shared element whatever the hook believes is playing. */
+function silenceSharedAudio() {
+  audibleUrl = null
+  audibleOwner = null
+  const finish = finishPlaying
+  finishPlaying = null
+  const el = sharedAudioEl
+  if (el) {
+    // Paused when it is playing or asked to play (paused is false from the
+    // moment play() is called), or when a piece is still waiting on it.
+    if (!el.paused || finish) el.pause()
+    el.onended = null
+    el.onerror = null
+  }
+  // pause() never fires 'ended': the piece still waiting on it is released
+  // here, the same way a natural end would release it.
+  finish?.()
 }
 
 /**
@@ -133,6 +187,8 @@ export interface SpeechStream {
 export function useTextToSpeech(speakToken: string | null = null) {
   const [isSpeaking, setIsSpeaking] = useState(false)
   const audioRef = useRef<HTMLAudioElement | null>(null)
+  // This instance's identity for audibleOwner.
+  const ownerRef = useRef<object>({})
   // Unlike homeschool-tutor's version of this hook, every speak() (and
   // every openSpeechStream()) here is a fresh, standalone utterance that
   // fully supersedes whatever came before it. So this is bumped on EVERY
@@ -150,7 +206,7 @@ export function useTextToSpeech(speakToken: string | null = null) {
 
   /** Plays one fetched piece on the shared element and resolves when it
    *  ends (or fails, or stop() interrupts it). Whether audio started. */
-  const playPiece = useCallback(async (blob: Blob, myGeneration: number): Promise<boolean> => {
+  const playPiece = useCallback(async (blob: Blob, myGeneration: number, index: number, ahead: number): Promise<boolean> => {
     // A newer speak() or stop() has superseded this call while we were
     // waiting on the network — see generationRef's own comment.
     if (generationRef.current !== myGeneration) return false
@@ -159,20 +215,45 @@ export function useTextToSpeech(speakToken: string | null = null) {
     audioRef.current = audio
     let played = false
     await new Promise<void>((resolve) => {
+      let done = false
+      const finish = () => {
+        if (done) return
+        done = true
+        if (finishPlaying === finish) finishPlaying = null
+        resolve()
+      }
+      finishPlaying = finish
+      audibleOwner = ownerRef.current
       audio.onended = () => {
         logDebug(`TTS backend playback ENDED gen=${myGeneration}`)
-        resolve()
+        if (generationRef.current === myGeneration) lastEndedRef.current = { gen: myGeneration, at: performance.now() }
+        finish()
       }
       audio.onerror = () => {
+        // An 'error' event with no error on the element belongs to the source
+        // this one replaced: the piece playing now is fine, so its wait goes on.
+        if (!audio.error) return
         logDebug(`TTS backend playback ERROR gen=${myGeneration}`)
-        resolve()
+        finish()
       }
+      // Every piece, not only the first: loading a new source resets the rate.
+      audibleUrl = url
       audio.src = url
       applyVoiceRate(audio)
       audio.play()
-        // Two STARTs with no ENDED between them means two clips overlapping
-        // on the shared element — a doubled/"reverby" Bede.
-        .then(() => { played = true; logDebug(`TTS backend playback STARTED gen=${myGeneration}`) })
+        // Two STARTs without an ENDED between them means two clips are
+        // overlapping on the shared element — that is what a doubled or
+        // "reverby" Bede sounds like.
+        .then(() => {
+          // stop() came while play() was starting: it must not be heard.
+          if (generationRef.current !== myGeneration) { audio.pause(); return }
+          played = true
+          // The gap is the silence between the end of the last piece and
+          // the start of this one, which is what a visitor hears as a stutter.
+          const last = lastEndedRef.current
+          const gap = last && last.gen === myGeneration ? `${Math.round(performance.now() - last.at)}` : 'first'
+          logDebug(`TTS backend playback STARTED gen=${myGeneration} idx=${index} gap_ms=${gap} ahead=${ahead}`)
+        })
         .catch((err) => {
           // autoplay-blocked or decode error — playback never started.
           // Arm a self-healing retry for the next real tap rather than
@@ -180,7 +261,9 @@ export function useTextToSpeech(speakToken: string | null = null) {
           // armAutoReUnlock's own comment.
           logDebug(`backend TTS audio.play() rejected: ${err instanceof Error ? err.message : String(err)}`)
           armAutoReUnlock()
-          resolve()
+          // A refused play() whose element is playing anyway is still this
+          // piece: its wait ends with the audio, not before it.
+          if (audio.paused) finish()
         })
     })
     URL.revokeObjectURL(url)
@@ -192,10 +275,15 @@ export function useTextToSpeech(speakToken: string | null = null) {
   // generation it was queued in. A whole line (speak) and a reply still
   // streaming (openSpeechStream) both feed this one queue, exactly as in the
   // app's hook. `result` is the piece's /tutor/speak request once started.
-  type Piece = { text: string; gen: number; result?: Promise<{ audio: Blob | null; configured: boolean }> }
+  type Piece = { text: string; gen: number; index: number; result?: Promise<{ audio: Blob | null; configured: boolean }> }
   const piecesRef = useRef<Piece[]>([])
-  // True while a piece plays: only then is the NEXT piece fetched ahead, so
-  // the first piece of a line is asked for alone.
+  // Numbers the pieces of one generation, for the timing lines only.
+  const pieceIndexRef = useRef(0)
+  // When the last piece of this generation finished playing, for the gap.
+  const lastEndedRef = useRef<{ gen: number; at: number } | null>(null)
+  // True while a piece plays: only then are the NEXT pieces fetched ahead, at
+  // most PREFETCH_AHEAD of them, so the first piece of a line is asked for
+  // alone and a slow connection still has a piece ready when one ends.
   const playingRef = useRef(false)
   const pumpingRef = useRef(false)
   // Streams still open in this generation: Bede is "speaking" until each has
@@ -208,8 +296,25 @@ export function useTextToSpeech(speakToken: string | null = null) {
       piece.result = Promise.resolve({ audio: null, configured: false })
       return
     }
-    piece.result = speakViaBackend(speakToken, piece.text, fetchesRef.current.signal)
+    const asked = performance.now()
+    const signal = fetchesRef.current.signal
+    piece.result = speakViaBackend(speakToken, piece.text, signal).then((r) => {
+      // Timing only, never the words (docs/VOICE_SETUP.md, "Reading the voice
+      // timing lines"): which piece, how long it is, how long it took, how big.
+      const outcome = r.audio ? 'ok' : signal.aborted ? 'dropped' : 'no-audio'
+      logDebug(`TTS piece fetched gen=${piece.gen} idx=${piece.index} chars=${piece.text.length} `
+        + `ms=${Math.round(performance.now() - asked)} bytes=${r.audio?.size ?? 0} ${outcome}`)
+      return r
+    })
   }, [speakToken])
+
+  /** Starts the requests for the pieces after the one playing, never more
+   *  than PREFETCH_AHEAD of them. Returns how many are fetched or waiting. */
+  const prefetchAhead = useCallback(() => {
+    const ahead = piecesRef.current.slice(0, PREFETCH_AHEAD)
+    for (const piece of ahead) startFetch(piece)
+    return ahead.length
+  }, [startFetch])
 
   const settleIfIdle = useCallback(() => {
     if (!pumpingRef.current && piecesRef.current.length === 0 && openStreamsRef.current.size === 0) setIsSpeaking(false)
@@ -232,12 +337,12 @@ export function useTextToSpeech(speakToken: string | null = null) {
       configured = c
       if (generationRef.current !== myGeneration) break
       piecesRef.current.shift()
-      // Prefetch: ask for the next piece before this one starts playing.
-      if (piecesRef.current[0]) startFetch(piecesRef.current[0])
+      // Prefetch: ask for the next pieces before this one starts playing.
+      const ahead = prefetchAhead()
       if (!blob) continue
       fetchedAudio = true
       playingRef.current = true
-      if (await playPiece(blob, myGeneration)) spoke = true
+      if (await playPiece(blob, myGeneration, piece.index, ahead)) spoke = true
       if (generationRef.current === myGeneration) playingRef.current = false
     }
     if (generationRef.current === myGeneration) {
@@ -249,17 +354,17 @@ export function useTextToSpeech(speakToken: string | null = null) {
       if (!spoke) logDebug(`TTS line not spoken, staying silent: configured=${configured} fetchedAudio=${fetchedAudio}`)
       settleIfIdle()
     }
-  }, [playPiece, settleIfIdle, startFetch])
+  }, [playPiece, prefetchAhead, settleIfIdle, startFetch])
 
   const enqueue = useCallback((texts: string[], gen: number) => {
     if (gen !== generationRef.current) return
     const clean = texts.map((t) => stripSpokenMarkers(t).replace(/\s+/g, ' ').trim()).filter(Boolean)
     if (clean.length === 0) return
-    for (const text of clean) piecesRef.current.push({ text, gen })
+    for (const text of clean) piecesRef.current.push({ text, gen, index: pieceIndexRef.current++ })
     setIsSpeaking(true)
-    if (playingRef.current && piecesRef.current[0]) startFetch(piecesRef.current[0])
+    if (playingRef.current) prefetchAhead()
     pump()
-  }, [pump, startFetch])
+  }, [prefetchAhead, pump])
 
   /** Starts a new generation: everything earlier is superseded and its
    *  pieces still being fetched are dropped. */
@@ -268,23 +373,15 @@ export function useTextToSpeech(speakToken: string | null = null) {
     fetchesRef.current?.abort()
     fetchesRef.current = new AbortController()
     piecesRef.current = []
+    pieceIndexRef.current = 0
+    lastEndedRef.current = null
     openStreamsRef.current.clear()
     pumpingRef.current = false
     playingRef.current = false
-    if (audioRef.current) {
-      const el = audioRef.current
-      el.pause()
-      // pause() alone never fires 'ended'/'error' — a pump() pass still
-      // awaiting one of those to resolve its playback promise would
-      // otherwise hang forever the moment a barge-in cuts Bede off. Firing
-      // onended manually resolves it the same way a natural end of playback
-      // would, then both handlers are detached so the next reuse of this
-      // shared element starts clean.
-      el.onended?.(new Event('ended'))
-      el.onended = null
-      el.onerror = null
-      audioRef.current = null
-    }
+    // The element itself, not only what this hook believes is playing:
+    // see silenceSharedAudio.
+    silenceSharedAudio()
+    audioRef.current = null
     return generationRef.current
   }, [])
 
@@ -355,16 +452,16 @@ export function useTextToSpeech(speakToken: string | null = null) {
   // nothing left able to stop it, since stop() is a function on an
   // instance that no longer exists once unmounted.
   useEffect(() => {
+    const owner = ownerRef.current
     return () => {
       generationRef.current += 1
-      if (audioRef.current) {
-        const el = audioRef.current
-        el.pause()
-        el.onended?.(new Event('ended'))
-        el.onended = null
-        el.onerror = null
-        audioRef.current = null
-      }
+      piecesRef.current = []
+      // Nothing keeps downloading for a screen that is gone.
+      fetchesRef.current?.abort()
+      fetchesRef.current = null
+      // Only this screen's own audio: another screen may be speaking.
+      if (audibleOwner === owner) silenceSharedAudio()
+      audioRef.current = null
     }
   }, [])
 

@@ -91,10 +91,21 @@ and under 1 GB for the longest line Bede speaks (2000 characters). Spoken as
 one piece, that line peaked near 1.9 GB, which is why a long line is spoken a
 sentence at a time. `VOICE_MEM_LIMIT` defaults to 1536m. A short line of about
 ten seconds of speech takes about 4 to 6 seconds to make. The app therefore
-asks for a long reply a sentence-sized piece at a time and fetches the next
-piece while one plays (docs/VOICE_SETUP.md, "Long replies are spoken a piece
+asks for a long reply a sentence-sized piece at a time and fetches the next two
+pieces while one plays (docs/VOICE_SETUP.md, "Long replies are spoken a piece
 at a time"). The operator bundle carries this image as `bede-voice`
 (`.github/workflows/build-bede-operator.yml`).
+
+Two things happen to a line just before and after Kokoro makes it
+(docs/VOICE_SETUP.md, "Keeping Bede's voice smooth on a slow connection" and
+"Words spelled alike and said differently"). Before: a few words espeak-ng
+reads wrong even in a whole sentence (past "read", the metal "lead", "wind" a
+clock) are settled one at a time by a rule about the words next to them, in
+the sounds handed to Kokoro only (`synthesize_piece`); the regression set is
+`pronunciation_cases.json`. After, for AAC only: the inaudible samples at each
+end of the clip, at most one AAC frame each, are dropped before encoding, so
+the encoder's padding does not add to the silence at each join
+(`trim_for_aac`).
 
 `requirements.lock.txt` is hash-locked. After editing `requirements.in`, run
 `uv pip compile --python-version 3.12 --python-platform linux --generate-hashes --output-file=requirements.lock.txt requirements.in`.

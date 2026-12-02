@@ -11,6 +11,7 @@ import i18n from '../i18n'
 import { useSessionStore } from '../store/sessionStore'
 import type { SessionConfig } from '../types'
 import SocraticChat from './SocraticChat'
+import { MIC_GETTING_READY } from '../utils/micStatus'
 
 const voice = vi.hoisted(() => ({ state: { isListening: false, isMicLive: false, micError: null as string | null } }))
 vi.mock('../hooks/useHybridVoiceInput', () => ({
@@ -56,5 +57,42 @@ describe('the mic tells the child when to talk', () => {
     render(<SocraticChat />)
     expect(screen.getByText(i18n.t('chat.micNotReady'), { exact: false })).toBeTruthy()
     expect(screen.queryByText(/talking a bit closer|something's wrong/)).toBeNull()
+  })
+  it('shows the mic state in visible words, not only in a tooltip or placeholder', () => {
+    voice.state = { isListening: false, isMicLive: false, micError: null }
+    const { rerender } = render(<SocraticChat />)
+    const status = screen.getByTestId('mic-status')
+    // Mounted before anything happens, so the change is announced.
+    expect(status.getAttribute('aria-live')).toBe('polite')
+    expect(status.textContent).toBe('')
+
+    voice.state = { isListening: true, isMicLive: false, micError: null }
+    rerender(<SocraticChat />)
+    expect(screen.getByTestId('mic-status')).toBe(status)
+    expect(status.textContent).toBe(i18n.t('chat.micGettingReady'))
+
+    voice.state = { isListening: true, isMicLive: true, micError: null }
+    rerender(<SocraticChat />)
+    expect(status.textContent).toMatch(/^Talk now/)
+  })
+
+  it('gives the getting-ready mic a solid, active look, never the pale amber that read as off', () => {
+    voice.state = { isListening: true, isMicLive: false, micError: null }
+    const { container, rerender } = render(<SocraticChat />)
+    const mic = () => container.querySelector('button.touch-none') as HTMLButtonElement
+    expect(mic().className).toContain(MIC_GETTING_READY)
+    expect(mic().className).not.toMatch(/amber/)
+    expect(mic().querySelector('.animate-spin')).not.toBeNull()
+    voice.state = { isListening: true, isMicLive: true, micError: null }
+    rerender(<SocraticChat />)
+    expect(mic().className).toContain('bg-gradient-to-br')
+    expect(mic().className).toContain('ring-4')
+  })
+
+  it('says it in Spanish too', async () => {
+    await i18n.changeLanguage('es')
+    voice.state = { isListening: true, isMicLive: true, micError: null }
+    render(<SocraticChat />)
+    expect(screen.getByTestId('mic-status').textContent).toMatch(/^Habla ahora/)
   })
 })

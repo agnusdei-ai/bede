@@ -2336,10 +2336,17 @@ the audio session to recording while a reply is still playing, and several
 
 **What changed.**
 
-- The screen tells the truth about the mic. While it opens, the button turns
-  amber and the box says **Wait… the mic is getting ready.**; only once audio
-  is flowing does it say **Talk now. Let go when you're done.**
-  (`useHybridVoiceInput`'s `isMicLive`, both apps). A `mic listening Nms
+- The screen tells the truth about the mic. While it opens, a line of text
+  just above the chat box says **Wait… the mic is getting ready.** and the
+  button turns solid navy with a spinner; only once audio is flowing does the
+  line say **Talk now. Let go when you're done.** (just **Talk now.** in
+  Voice on mode) and the button switch to its brightest, pulsing look
+  (`useHybridVoiceInput`'s `isMicLive`, `micStatus.ts`, both apps). The line
+  is visible at every screen width and text size, meets 4.5:1 contrast, and
+  is a polite live region that is always on the page, so a screen reader
+  hears each change. The first version showed these words only in a tooltip
+  (which a phone never shows) and the box's pale placeholder, and its pale
+  amber button looked switched off. A `mic listening Nms
   after the press` debug line records how long that took.
 - A press that ends before the mic listened, or an empty turn where the mic
   listened for less than 1.2 seconds, is the new `mic-not-ready` result: "The

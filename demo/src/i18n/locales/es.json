@@ -51,6 +51,7 @@
     "micNetworkUnavailable": "Se cortó la conexión un momento. Inténtalo otra vez.",
     "micNoSpeechHeard": "No escuché ninguna palabra. Mantén presionado el micrófono e inténtalo otra vez.",
     "micGettingReady": "Espera… el micrófono se está preparando.",
+    "micTalkNow": "Habla ahora.",
     "micNotReady": "El micrófono todavía no estaba listo. Sigue presionando hasta que diga Habla ahora.",
     "sendMessage": "Enviar",
     "removeDrawing": "Quitar dibujo",

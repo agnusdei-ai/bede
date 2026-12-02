@@ -51,6 +51,7 @@
     "micNetworkUnavailable": "The connection dropped for a moment. Please try again.",
     "micNoSpeechHeard": "I didn't hear any words. Hold the mic and try again.",
     "micGettingReady": "Wait… the mic is getting ready.",
+    "micTalkNow": "Talk now.",
     "micNotReady": "The mic wasn't ready yet. Keep holding until it says Talk now.",
     "sendMessage": "Send",
     "removeDrawing": "Remove drawing",

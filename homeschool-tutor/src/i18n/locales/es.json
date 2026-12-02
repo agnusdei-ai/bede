@@ -147,6 +147,7 @@
     "messageTooLong": "Tu mensaje superó el tamaño disponible para procesarlo ({{max}} caracteres). Tus palabras siguen en el cuadro: intenta enviarlas en dos partes.",
     "micNoSpeechHeard": "No escuché ninguna palabra. Mantén presionado el micrófono e inténtalo otra vez.",
     "micGettingReady": "Espera… el micrófono se está preparando.",
+    "micTalkNow": "Habla ahora.",
     "micNotReady": "El micrófono todavía no estaba listo. Sigue presionando hasta que diga Habla ahora.",
     "placeholderOnBreak": "En un descanso. Bede estará aquí cuando regreses.",
     "placeholderHoldListening": "Habla ahora. Suelta cuando termines.",

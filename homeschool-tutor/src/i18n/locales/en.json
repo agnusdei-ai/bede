@@ -147,6 +147,7 @@
     "messageTooLong": "Your message exceeded the available size for processing ({{max}} characters). Your words are still in the box. Try sending them in two parts.",
     "micNoSpeechHeard": "I didn't hear any words. Hold the mic and try again.",
     "micGettingReady": "Wait… the mic is getting ready.",
+    "micTalkNow": "Talk now.",
     "micNotReady": "The mic wasn't ready yet. Keep holding until it says Talk now.",
     "placeholderOnBreak": "On a break. Bede will be here when you return.",
     "placeholderHoldListening": "Talk now. Let go when you're done.",

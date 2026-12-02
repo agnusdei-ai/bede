@@ -78,8 +78,8 @@ Respond with ONLY this JSON object, nothing else, no markdown fences:
 {"flagged": true or false, "categories": ["..."], "confidence": "low" or "medium" or "high"}"""
 
 # Sentinels aren't real child-typed content — see ai_service.py's [START]/
-# [CONTINUE]/[RESUME] handling. Nothing to classify.
-_SKIP_MESSAGES = {"[START]", "[CONTINUE]", "[RESUME]"}
+# [CONTINUE] handling. Nothing to classify.
+_SKIP_MESSAGES = {"[START]", "[CONTINUE]"}
 
 # Categories that, at medium+ confidence, redirect the turn instead of
 # reaching the tutor. prompt_injection is intentionally excluded — this

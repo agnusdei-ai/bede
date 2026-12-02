@@ -1,7 +1,9 @@
 /**
  * Bede stays paused until the visitor is ready. Mirrors homeschool-tutor's
  * SocraticChat.pause.test.tsx: the demo sells the app, so a demo that kept
- * talking after "wait" would be demoing a bug the family no longer has.
+ * talking after "wait" would be demoing a bug the family no longer has. One
+ * labelled button pauses and resumes; Resume sends nothing and starts
+ * nothing until the visitor acts (owner ruling 2026-12-02).
  */
 import { createRef } from 'react'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
@@ -25,7 +27,7 @@ vi.mock('./useHybridVoiceInput', () => ({
 import App, { ChatScreen } from './App'
 
 type RunChat = Parameters<typeof ChatScreen>[0]['runChat']
-const ACK = "Of course. We'll pause right here. When you're ready, tap “Keep going,” or just talk or type to me."
+const ACK = "Of course. We'll pause right here. When you're ready, tap “Resume,” or just talk or type to me."
 
 const sent: string[] = []
 const runChat: RunChat = async function* (_s, _h, message) {
@@ -33,8 +35,6 @@ const runChat: RunChat = async function* (_s, _h, message) {
   if (message === 'pause') {
     yield { type: 'text', content: ACK } as StreamChunk
     yield { type: 'pause' } as StreamChunk
-  } else if (message === '[RESUME]') {
-    yield { type: 'text', content: 'We were looking at the roots.' } as StreamChunk
   } else {
     yield { type: 'text', content: `Reply to ${message}` } as StreamChunk
   }
@@ -88,12 +88,13 @@ describe('a paused demo lesson stays paused', () => {
     await opened()
     await type('pause')
     expect(await screen.findByText(ACK)).toBeTruthy()
-    expect(screen.getByRole('button', { name: en.chatScreen.pauseKeepGoing })).toBeTruthy()
+    expect(screen.getByTestId('pause-toggle').textContent).toBe(en.chatScreen.resumeLesson)
+    expect(screen.getByTestId('paused-notice').textContent).toBe(en.chatScreen.pausedNotice)
     await wait(5 * 60_000)
     expect(sent).toEqual(['[START]', 'pause'])
     await type('Roots drink water')
     expect(await screen.findByText(/Reply to Roots drink water/)).toBeTruthy()
-    expect(screen.queryByRole('button', { name: en.chatScreen.pauseKeepGoing })).toBeNull()
+    expect(screen.getByTestId('pause-toggle').textContent).toBe(en.chatScreen.pauseLesson)
     await wait(65_000)
     await waitFor(() => expect(sent).toContain('[CONTINUE]'))
   })
@@ -118,12 +119,55 @@ describe('a paused demo lesson stays paused', () => {
     expect(sent).toEqual(['[START]'])
   })
 
-  it('"Keep going" sends [RESUME] once and Bede\'s next turn arrives', async () => {
+  it('one labelled button: Pause, then Resume, the same element keeping focus', async () => {
     await opened()
-    fireEvent.click(screen.getByRole('button', { name: en.chatScreen.pauseLesson }))
-    fireEvent.click(screen.getByRole('button', { name: en.chatScreen.pauseKeepGoing }))
-    expect(await screen.findByText('We were looking at the roots.')).toBeTruthy()
-    expect(sent).toEqual(['[START]', '[RESUME]'])
+    const button = screen.getByTestId('pause-toggle') as HTMLButtonElement
+    expect(button.textContent).toBe(en.chatScreen.pauseLesson)
+    expect(button.getAttribute('aria-label')).toBeNull()
+    const notice = screen.getByTestId('paused-notice')
+    expect(notice.getAttribute('aria-live')).toBe('polite')
+    expect(notice.textContent).toBe('')
+    button.focus()
+    fireEvent.click(button)
+    expect(screen.getByTestId('pause-toggle')).toBe(button)
+    expect(document.activeElement).toBe(button)
+    expect(button.textContent).toBe(en.chatScreen.resumeLesson)
+    expect(notice.textContent).toBe(en.chatScreen.pausedNotice)
+    fireEvent.click(button)
+    expect(document.activeElement).toBe(button)
+    expect(button.textContent).toBe(en.chatScreen.pauseLesson)
+    expect(notice.textContent).toBe('')
+  })
+
+  it('Pause, then Resume, sends nothing and starts nothing for minutes', async () => {
+    await opened()
+    await waitFor(() => expect(voice.prewarm).toHaveBeenCalled())
+    fireEvent.click(screen.getByTestId('pause-toggle'))
+    voice.prewarm.mockClear(); voice.start.mockClear()
+    fireEvent.click(screen.getByTestId('pause-toggle'))  // Resume
+    await wait(4 * 60_000)
+    expect(sent).toEqual(['[START]'])
+    expect(voice.prewarm).not.toHaveBeenCalled()
+    expect(voice.start).not.toHaveBeenCalled()
+    await type('Roots drink water')
+    expect(await screen.findByText(/Reply to Roots drink water/)).toBeTruthy()
+    await wait(65_000)
+    await waitFor(() => expect(sent).toContain('[CONTINUE]'))
+  })
+
+  it('Voice-on: Resume does not start the mic; the next start is the visitor\'s press', async () => {
+    localStorage.setItem('bede-voice-mode', 'continuous')
+    await opened()
+    await waitFor(() => expect(voice.start).toHaveBeenCalled())
+    await wait(2000)
+    fireEvent.click(screen.getByTestId('pause-toggle'))
+    fireEvent.click(screen.getByTestId('pause-toggle'))
+    voice.start.mockClear()
+    await wait(3 * 60_000)
+    expect(voice.start).not.toHaveBeenCalled()
+    fireEvent.pointerDown(screen.getByTitle(en.chatScreen.micHoldToTalk), { pointerId: 1 })
+    await wait(1000)
+    expect(voice.start).toHaveBeenCalled()
   })
 
   it('no mic prewarm while paused', async () => {
@@ -151,7 +195,7 @@ describe('a paused demo lesson stays paused', () => {
     fireEvent.pointerDown(screen.getByTitle(en.chatScreen.micHoldToTalk), { pointerId: 1 })
     await wait(1000)
     expect(voice.start).toHaveBeenCalled()
-    expect(screen.queryByRole('button', { name: en.chatScreen.pauseKeepGoing })).toBeNull()
+    expect(screen.getByTestId('pause-toggle').textContent).toBe(en.chatScreen.pauseLesson)
   })
 })
 

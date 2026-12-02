@@ -4,9 +4,10 @@
  * A child can ask Bede to pause (the Pause button, or by saying or typing
  * "wait", "give me a minute", "espérame tantito"…). While paused, nothing is
  * Bede-initiated: no idle [CONTINUE] turn, no Voice-on mic auto-start, no mic
- * prewarm. The pause ends only on the child's own action: tapping
- * "Keep going" (which sends RESUME_SENTINEL), sending a message, or pressing
- * the mic. The mandatory hourly break, the session cap and the idle logouts
+ * prewarm. The pause ends only on the child's own action: tapping the same
+ * button again (now labelled Resume), sending a message, or pressing the
+ * mic. Resume sends nothing and starts nothing: Bede neither speaks nor
+ * listens until the child does (owner ruling 2026-12-02). The mandatory hourly break, the session cap and the idle logouts
  * are untouched: a pause is time on the clock like any other.
  *
  * The server recognizes a spoken or typed request (homeschool-api's
@@ -16,8 +17,27 @@
  * homeschool-api/tests/test_pause_request.py that both match the server.
  */
 
-/** Sent when the child taps "Keep going". Its own rule in Bede's prompt. */
-export const RESUME_SENTINEL = '[RESUME]'
-
 /** The stream chunk type the server sends after its acknowledgment. */
 export const PAUSE_CHUNK_TYPE = 'pause'
+
+/**
+ * The one Pause / Resume button: always labelled in words (an icon alone
+ * was easy to miss on a phone), at least 44 px, and the same element in both
+ * states so focus stays on it. Sage, never the mic's navy or the paused
+ * notice's amber.
+ */
+export function pauseToggleClass(paused: boolean): string {
+  return 'min-h-[44px] min-w-[44px] shrink-0 inline-flex items-center justify-center gap-1.5 px-3 rounded-lg '
+    + 'text-sm font-semibold transition-colors disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 '
+    + 'focus-visible:ring-sage-400 focus-visible:ring-offset-1 '
+    + (paused ? 'bg-sage-700 text-white hover:bg-sage-800' : 'bg-sage-100 text-sage-900 hover:bg-sage-200')
+}
+
+/**
+ * The paused notice above the chat row. Its live region is always on the
+ * page (empty when not paused) so a screen reader hears the change; it
+ * wraps like any sentence, and it is amber, a colour the mic never uses.
+ */
+export function pausedNoticeClass(shown: boolean): string {
+  return shown ? 'mb-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-base text-amber-950' : ''
+}

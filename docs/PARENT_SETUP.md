@@ -1866,11 +1866,18 @@ email) so they land straight on their own login screen.
 
 ### When your child asks Bede to pause
 
-There is nothing to set up. During a lesson your child can tap **Pause** in
-the chat bar, or simply say or type "wait," "pause," "give me a minute" (or,
-in Spanish, "espera," "pausa," "un momento"). Bede says one short line and
-then waits, without starting again on its own and without listening, until
-your child taps **Keep going**, sends a message, or presses the microphone.
+There is nothing to set up. During a lesson your child can tap **Pause**, a
+button with that word on it at the start of the chat bar (**Pausar** in
+Spanish), or simply say or type "wait," "pause," "give me a minute" (or, in
+Spanish, "espera," "pausa," "un momento"). Pause stops Bede's voice at once,
+along with any reply still arriving and the microphone. Bede then waits,
+without starting again on its own and without listening. The same button
+then says **Resume** (**Continuar**): tapping it brings the lesson back as it
+was, and Bede still says nothing and does not listen until your child talks,
+types or presses the microphone. Pressing the microphone while Bede is
+talking still interrupts him too; Pause is the way that always works,
+including when the microphone is off. Sound and voice choices (mute, Voice
+on or hold-to-talk) stay where they always were.
 A pause does not stop the clock: the hourly break and the session length you
 set still arrive on time.
 

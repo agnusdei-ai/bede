@@ -31,19 +31,19 @@ session may say "wait", and one in an English session may say "espera".
 The line Bede says back follows the session's language, like every other
 server-composed line (``tests/test_mixed_language_output.py``).
 
-**Resuming.** Tapping "Keep going" sends the hidden ``[RESUME]`` sentinel,
-which has its own rule in Bede's prompt (sacred rule 16 in
-``services/ai_service.py``). ``[CONTINUE]`` was not reused: its rule tells
-Bede the child went quiet and to move on or wrap up, which is the wrong
-reading of a child who asked to stop and has chosen to come back.
+**Resuming.** The pause ends only by the child's own action: tapping
+Resume (the same button that paused), sending a message, or pressing the
+mic. Resume sends nothing to the server and Bede says nothing on its own:
+the lesson is simply there again, and the child's next words or press start
+the next turn. (An earlier draft sent a hidden ``[RESUME]`` message so Bede
+would speak first; the owner ruled on 2026-12-02 that Resume must not make
+Bede speak or listen by itself, so that message and its prompt rule were
+removed.)
 """
 from __future__ import annotations
 
 import re
 import unicodedata
-
-#: The hidden message the app sends when the child taps "Keep going".
-RESUME_SENTINEL = "[RESUME]"
 
 #: The SSE event type the router sends after the acknowledgment.
 PAUSE_EVENT = "pause"
@@ -190,11 +190,11 @@ def is_pause_request(message: str) -> bool:
 _PAUSE_ACKS = {
     "en": (
         "Of course. We'll pause right here. When you're ready, tap "
-        "“Keep going,” or just talk or type to me."
+        "“Resume,” or just talk or type to me."
     ),
     "es": (
         "Claro. Hacemos una pausa aquí. Cuando quieras seguir, toca "
-        "«Seguir», o simplemente háblame o escríbeme."
+        "«Continuar», o simplemente háblame o escríbeme."
     ),
 }
 

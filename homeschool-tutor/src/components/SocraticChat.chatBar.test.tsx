@@ -61,6 +61,12 @@ describe('the chat box row', () => {
     const buttons = [...row.querySelectorAll('button')]
     expect(buttons.length).toBeGreaterThanOrEqual(4)
     for (const b of buttons) {
+      // The labelled Pause / Resume button is wider than a square, never
+      // smaller than 44 px (utils/lessonPause.ts).
+      if (b.dataset.testid === 'pause-toggle') {
+        expect(classes(b.className)).toEqual(expect.arrayContaining(['min-h-[44px]', 'min-w-[44px]']))
+        continue
+      }
       expect(classes(b.className)).toEqual(expect.arrayContaining(classes(CHAT_TARGET)))
       // No rem padding on a target: it would grow it at 200% text.
       expect(b.className).not.toMatch(/(^|\s)p-(2\.5|3)(\s|$)/)

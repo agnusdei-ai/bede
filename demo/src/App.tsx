@@ -48,7 +48,7 @@ import {
 import { clearPage as clearCanvasPage } from './canvasPersistence'
 import { pickBreakActivity, BREAK_ACTIVITIES } from './breakActivities'
 import { isDuplicateUtterance } from './dedupe'
-import { PAUSE_CHUNK_TYPE, RESUME_SENTINEL } from './lessonPause'
+import { PAUSE_CHUNK_TYPE, pausedNoticeClass, pauseToggleClass } from './lessonPause'
 import { IDLE_CHECK_INTERVAL_MS, idleStatus } from './idleTimeout'
 import VisualAidCard from './VisualAidCard'
 import { AgnusDeiLogo, AgnusDeiMark, TrademarkNotice, TrademarkSup } from './BedeMark'
@@ -881,7 +881,7 @@ export type SubjectExchanges = Partial<Record<Subject, {
  * never erases that the child already spoke there. */
 export function recordExchange(prev: SubjectExchanges, subject: Subject, childMessage: string,
   bedeText: string, now: number): SubjectExchanges {
-  const silent = childMessage === '[START]' || childMessage === IDLE_CONTINUE_SENTINEL || childMessage === RESUME_SENTINEL
+  const silent = childMessage === '[START]' || childMessage === IDLE_CONTINUE_SENTINEL
   return {
     ...prev,
     [subject]: {
@@ -1138,14 +1138,32 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
   // The visitor asked Bede to pause (the Pause button, or the server's
   // `pause` chunk after "wait", "give me a minute"…; see lessonPause.ts).
   // While paused nothing is Bede-initiated: no idle [CONTINUE], no Voice-on
-  // auto-start, no mic prewarm. Only the visitor ends it: "Keep going",
-  // sending a message, or a press on the mic. Mirrors the app's SocraticChat.
+  // auto-start, no mic prewarm. The pause ends on the visitor's own action:
+  // the same button (now labelled Resume), sending a message, or a press on
+  // the mic. Mirrors the app's SocraticChat.
   const [chatPaused, setChatPausedState] = useState(false)
   const chatPausedRef = useRef(false)
+  // Set by a pause and NOT cleared by Resume: after Resume, Bede still does
+  // nothing on its own (no prewarmed or Voice-on mic, no [CONTINUE]) until
+  // the visitor sends something or presses the mic (owner ruling
+  // 2026-12-02: Resume never makes Bede speak or listen by itself).
+  const [waitingForChild, setWaitingForChildState] = useState(false)
+  const waitingForChildRef = useRef(false)
   const setChatPaused = useCallback((paused: boolean) => {
     chatPausedRef.current = paused
     setChatPausedState(paused)
+    if (paused) { waitingForChildRef.current = true; setWaitingForChildState(true) }
   }, [])
+  // The paused notice takes room above the chat box; keep Bede's last
+  // words in view.
+  useEffect(() => {
+    if (chatPaused) bottomRef.current?.scrollIntoView({ block: 'end' })
+  }, [chatPaused])
+  const childIsBack = useCallback(() => {
+    setChatPaused(false)
+    waitingForChildRef.current = false
+    setWaitingForChildState(false)
+  }, [setChatPaused])
 
   const { speak, openSpeechStream, stop: stopSpeech, isSpeaking } = useTextToSpeech(speakToken ?? null)
   // The writing pad Bede invites the visitor to opens once Bede has finished
@@ -1299,14 +1317,16 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
       logDebug(`holdStart type=${e.type} BLOCKED isStreaming=${isStreaming} sessionPaused=${sessionPaused} isTranscribing=${isTranscribing}`)
       return
     }
-    if (chatPaused && isContinuous) {
-      // Paused in Voice-on mode, a press on the mic is the visitor coming
-      // back: the pause ends and listening starts on its own (the auto-start
+    if ((chatPaused || waitingForChild) && isContinuous) {
+      // Paused (or just resumed) in Voice-on mode, a press on the mic is the
+      // visitor coming back: listening starts on its own (the auto-start
       // effect below), the same as a tap on the app's mic.
       e.preventDefault()
-      setChatPaused(false)
+      childIsBack()
       return
     }
+    // A press is the visitor coming back.
+    childIsBack()
     logDebug(`holdStart type=${e.type} isSpeaking=${isSpeaking}`)
     e.preventDefault()
     // Interrupt Bede the instant the child presses the mic — deliberately
@@ -1393,8 +1413,9 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
   })
   useEffect(() => {
     if (!sttSupported || !awaitingChildTurn) return
-    // No open microphone through a pause, however long.
-    if (chatPaused) return
+    // No open microphone through a pause, however long, nor after Resume
+    // until the visitor acts.
+    if (chatPaused || waitingForChild) return
     prewarmRef.current()
     // Cleanup fires the instant awaitingChildTurn goes false again — either
     // the child pressed (recorder.startRecording() has already, synchronously,
@@ -1403,7 +1424,7 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
     // the child ever pressing (a real prewarmed stream that genuinely needs
     // releasing).
     return () => cancelPrewarmRef.current()
-  }, [sttSupported, awaitingChildTurn, chatPaused])
+  }, [sttSupported, awaitingChildTurn, chatPaused, waitingForChild])
 
   // Continuous "Voice on": once it is genuinely the visitor's turn (the same
   // awaitingChildTurn signal the hold-to-talk mic's own idle styling uses),
@@ -1425,14 +1446,15 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
     if (!isContinuous || !sttSupported) return
     if (!awaitingChildTurn) return
     if (showCanvas || invitedCanvas.waiting || practiceOpen || uploadingNarration || pendingVoiceTranscript) return
-    // Paused: the mic stays off until the visitor presses it (or "Keep going").
-    if (chatPaused) return
+    // Paused, or resumed but the visitor has not acted yet: the mic stays
+    // off until they press it.
+    if (chatPaused || waitingForChild) return
     const now = Date.now()
     if (now - lastAutoStartRef.current < MIN_MS_BETWEEN_AUTO_STARTS) return
     lastAutoStartRef.current = now
     logDebug('continuous voice mode — auto-starting listening for the visitor\'s turn')
     startRef.current()
-  }, [isContinuous, sttSupported, awaitingChildTurn, showCanvas, invitedCanvas.waiting, practiceOpen, uploadingNarration, pendingVoiceTranscript, chatPaused])
+  }, [isContinuous, sttSupported, awaitingChildTurn, showCanvas, invitedCanvas.waiting, practiceOpen, uploadingNarration, pendingVoiceTranscript, chatPaused, waitingForChild])
 
   // The live interim transcript, the "transcribing…" indicator, and the
   // voice-review confirm/cancel card (below) are all rendered inside the
@@ -1661,28 +1683,30 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
   // (not as effect dependencies) so a child mid-typing or mid-drawing is
   // never interrupted — those are exactly the moments this must stay quiet.
   useEffect(() => {
-    if (isStreaming || isSpeaking || sessionPaused || practiceOpen || chatPaused) return
+    if (isStreaming || isSpeaking || sessionPaused || practiceOpen || chatPaused || waitingForChild) return
     if (consecutiveAutoContinues.current >= MAX_CONSECUTIVE_AUTO_CONTINUES) return
     const id = setTimeout(() => {
       if (inputRef.current.trim() || showCanvas || invitedCanvas.waiting || practiceOpen) return  // actively composing, drawing or practicing — leave them be
-      if (chatPausedRef.current) return  // the visitor asked to pause: Bede waits, however long
+      if (chatPausedRef.current || waitingForChildRef.current) return  // the visitor asked to pause: Bede waits, however long
       consecutiveAutoContinues.current += 1
       runStream(IDLE_CONTINUE_SENTINEL, null)
     }, IDLE_CONTINUE_MS)
     return () => clearTimeout(id)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isStreaming, isSpeaking, showCanvas, invitedCanvas.waiting, messages, sessionPaused, practiceOpen, chatPaused])
+  }, [isStreaming, isSpeaking, showCanvas, invitedCanvas.waiting, messages, sessionPaused, practiceOpen, chatPaused, waitingForChild])
 
-  // The Pause button: Bede stops now (voice, any reply still arriving, and a
-  // Voice-on mic that is listening) and waits until the visitor comes back.
-  // Works with no words at all, so it never depends on the server
-  // understanding a request.
+  // The Pause button: Bede stops at once, with no words needed: his voice
+  // (the shared audio element is paused and every queued or still-loading
+  // piece is dropped, so nothing stale plays later; useTextToSpeech's
+  // stop()), any reply still arriving, and a mic that is listening or
+  // getting ready. Everything Bede-initiated stays off until the visitor acts.
   const pauseLesson = () => {
     logDebug('lesson paused by the Pause button')
     setChatPaused(true)
     advanceSubjectRef.current = false
     stopSpeech()
     stopListening()
+    cancelPrewarmRef.current()
     if (isStreaming) abortRef.current?.abort()
   }
 
@@ -1717,14 +1741,14 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
     }
   }, [chatPaused, sessionPaused])
 
-  // "Keep going": the pause ends and Bede picks the thread up where it
-  // stopped ([RESUME], its own rule in Bede's prompt). Typing or speaking
-  // instead ends the pause too, with the visitor's own words (see send()).
+  // Resume, the same button: the lesson is there again exactly as it was,
+  // and nothing is sent, spoken or listened for. The next turn starts when
+  // the visitor talks, types or presses the mic. Interrupted audio is not
+  // replayed, and the idle [CONTINUE] waits for that next turn too.
   const resumeLesson = () => {
-    logDebug('lesson resumed by Keep going')
+    logDebug('lesson resumed by the Resume button')
     setChatPaused(false)
     consecutiveAutoContinues.current = 0
-    runStream(RESUME_SENTINEL, null)
   }
 
   const send = (overrideMsg?: string) => {
@@ -1738,7 +1762,7 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
     consecutiveAutoContinues.current = 0  // a real response — the idle-continue cap starts fresh
     // Sending anything ends a pause. If the message is itself a request to
     // pause, the server's `pause` chunk sets it again.
-    setChatPaused(false)
+    childIsBack()
     const fullMsg = pendingDrawing ? msg + (msg ? ' ' : '') + '[✏️ Drawing]' : msg
     const drawing = pendingDrawing
     setPendingDrawing(null)
@@ -2230,25 +2254,15 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
           {t('chatScreen.pausedIdleWarning')}
         </div>
       )}
-      {chatPaused && !sessionPaused && (
-        <div className="px-4 py-3 bg-amber-50 border-t border-amber-200 flex flex-wrap items-center gap-3">
-          <p role="status" className="flex-1 min-w-0 text-base text-navy-800">{t('chatScreen.pausedNotice')}</p>
-          <button
-            type="button"
-            onClick={resumeLesson}
-            disabled={isStreaming}
-            className="inline-flex items-center gap-2 min-h-[3rem] px-5 rounded-xl bg-sage-600 text-white text-base font-semibold hover:bg-sage-700 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sage-400 focus-visible:ring-offset-2"
-          >
-            <Play size={20} aria-hidden="true" />
-            {t('chatScreen.pauseKeepGoing')}
-          </button>
-        </div>
-      )}
-
       {/* On a short screen (a landscape phone) the strip is kept tight: the
           tool buttons and the field take the least height the 44px floor allows,
           and the field is 2.5rem tall, not two lines (see lessonHeaderLayout.ts). */}
       <div className="px-4 py-3 short:py-2 bg-parchment-50 border-t border-sage-200">
+        {/* Paused: Bede waits for the visitor. Always mounted so a screen
+            reader hears the change; empty and without height otherwise. */}
+        <p aria-live="polite" data-testid="paused-notice" className={pausedNoticeClass(chatPaused && !sessionPaused)}>
+          {chatPaused && !sessionPaused ? t('chatScreen.pausedNotice') : ''}
+        </p>
         {/* What the mic is doing, in words a child can see at every width
             (micStatus.ts). Always mounted so a screen reader hears the change. */}
         {sttSupported && (
@@ -2261,6 +2275,20 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
             under the tool buttons: squeezed beside five buttons the box was
             a sliver, and at large text it ran off the screen. */}
         <div className="flex flex-wrap gap-2 short:flex-nowrap short:gap-1 items-end sm:flex-nowrap">
+          {/* Pause / Resume: one labelled button that stops Bede at once
+              (voice, reply, mic) and, pressed again, brings the lesson back
+              without Bede saying or hearing anything until the visitor does. */}
+          <button
+            type="button"
+            data-testid="pause-toggle"
+            onClick={chatPaused ? resumeLesson : pauseLesson}
+            disabled={sessionPaused}
+            title={chatPaused ? t('chatScreen.resumeLessonTitle') : t('chatScreen.pauseLessonTitle')}
+            className={pauseToggleClass(chatPaused)}
+          >
+            {chatPaused ? <Play size={18} aria-hidden="true" /> : <Pause size={18} aria-hidden="true" />}
+            <span>{chatPaused ? t('chatScreen.resumeLesson') : t('chatScreen.pauseLesson')}</span>
+          </button>
           <button onClick={() => { invitedCanvas.cancel(); setShowCanvas(true) }} disabled={isStreaming || sessionPaused} title={t('chatScreen.drawOrWrite')} aria-label={t('chatScreen.drawOrWrite')} className="p-2.5 short:p-1.5 min-h-[44px] min-w-[44px] rounded-lg bg-sage-100 text-sage-700 hover:bg-sage-200 disabled:opacity-40 transition-all hover:scale-110 active:scale-95 flex-shrink-0">
             <PenLine size={18} />
           </button>
@@ -2279,18 +2307,6 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
           >
             {uploadingNarration ? <Loader2 size={18} className="animate-spin" /> : <FileUp size={18} />}
           </button>
-          {!chatPaused && (
-            <button
-              type="button"
-              onClick={pauseLesson}
-              disabled={sessionPaused}
-              aria-label={t('chatScreen.pauseLesson')}
-              title={t('chatScreen.pauseLessonTitle')}
-              className="p-2.5 short:p-1.5 min-h-[44px] min-w-[44px] rounded-lg bg-sage-100 text-sage-700 hover:bg-sage-200 disabled:opacity-40 transition-all hover:scale-110 active:scale-95 flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sage-400"
-            >
-              <Pause size={18} aria-hidden="true" />
-            </button>
-          )}
           <button onClick={() => (ttsEnabled ? (setTtsEnabled(false), stopSpeech()) : setTtsEnabled(true))} title={ttsEnabled ? t('chatScreen.muteBede') : t('chatScreen.unmuteBede')} aria-label={ttsEnabled ? t('chatScreen.muteBede') : t('chatScreen.unmuteBede')} className={`p-2.5 short:p-1.5 min-h-[44px] min-w-[44px] rounded-lg transition-all hover:scale-110 active:scale-95 flex-shrink-0 ${ttsEnabled ? 'bg-sage-100 text-sage-700' : 'bg-gray-100 text-gray-400'}`}>
             {ttsEnabled ? (isSpeaking ? <Volume2 size={18} className="animate-pulse" /> : <Volume2 size={18} />) : <VolumeX size={18} />}
           </button>
@@ -2315,7 +2331,7 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
               {...holdHandlers}
               disabled={isStreaming || sessionPaused || isTranscribing}
               title={isTranscribing ? t('chatScreen.transcribing') : (isListening ? t(isMicLive ? 'chatScreen.micHoldListening' : 'chatScreen.micGettingReady') : t('chatScreen.micHoldToTalk'))}
-              className={`p-3 short:p-1.5 min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg transition-all hover:scale-110 active:scale-95 flex-shrink-0 touch-none select-none ${isListening ? (isMicLive ? 'bg-gradient-to-br from-navy-400 to-sage-500 text-white ring-4 ring-sage-200/60 animate-pulse-soft' : MIC_GETTING_READY) : awaitingChildTurn ? 'bg-sage-500 text-white animate-pulse-soft ring-2 ring-sage-300' : 'bg-sage-100 text-sage-700 hover:bg-sage-200 disabled:opacity-40'}`}
+              className={`p-3 short:p-1.5 min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg transition-all hover:scale-110 active:scale-95 flex-shrink-0 touch-none select-none ${isListening ? (isMicLive ? 'bg-gradient-to-br from-navy-400 to-sage-500 text-white ring-4 ring-sage-200/60 animate-pulse-soft' : MIC_GETTING_READY) : awaitingChildTurn && !chatPaused ? 'bg-sage-500 text-white animate-pulse-soft ring-2 ring-sage-300' : 'bg-sage-100 text-sage-700 hover:bg-sage-200 disabled:opacity-40'}`}
             >
               {isTranscribing || (isListening && !isMicLive) ? <Loader2 size={18} className="animate-spin" /> : <Mic size={18} />}
             </button>

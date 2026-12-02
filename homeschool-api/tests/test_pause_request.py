@@ -13,9 +13,9 @@ file covers the server half:
     line in the session's language and a `pause` event, with no model call;
   * the safety pipeline still runs FIRST: safeguarding, moderation and the
     policy engine each see the message before the pause check does;
-  * the [RESUME] sentinel ("Keep going") reaches the tutor, is skipped by the
-    moderation classifier like the other sentinels, and has its own rule in
-    the static prompt.
+  * Resume sends nothing: no hidden resume message, prompt rule or
+    moderation skip exists (owner ruling 2026-12-02: Resume must not make
+    Bede speak or listen by itself).
 """
 import json
 
@@ -29,7 +29,6 @@ from services import moderation
 from services.ai_service import _build_static_prompt
 from services.pause_request import (
     PAUSE_EVENT,
-    RESUME_SENTINEL,
     is_pause_request,
     pause_acknowledgment,
 )
@@ -66,7 +65,7 @@ NOT_PAUSE = [
     "stop", "Stop.", "alto", "para", "a minute", "one second", "un minuto",
     "un segundo", "segundo", "minute",
     # Sentinels are never the child.
-    "[CONTINUE]", "[START]", "[RESUME]",
+    "[CONTINUE]", "[START]",
     "",
 ]
 
@@ -87,10 +86,10 @@ def test_a_long_message_never_matches():
 
 def test_the_acknowledgment_is_in_the_session_language():
     en, es = pause_acknowledgment("en"), pause_acknowledgment("es")
-    assert "Keep going" in en and "pause" in en
-    assert "Seguir" in es and "pausa" in es
+    assert "Resume" in en and "pause" in en
+    assert "Continuar" in es and "pausa" in es
     # No English frame in the Spanish line (tests/test_mixed_language_output.py's rule).
-    for word in ("pause", "Keep going", "ready", "tap"):
+    for word in ("pause", "Resume", "ready", "tap"):
         assert word not in es
     assert pause_acknowledgment("fr") == en  # same fallback contract as safeguarding_response
 
@@ -103,7 +102,7 @@ def test_the_acknowledgment_names_the_apps_own_resume_button():
     for app, section in (("homeschool-tutor/src/i18n/locales", "chat"), ("demo/src/i18n/locales", "chatScreen")):
         for locale in ("en", "es"):
             data = json.loads((root / app / f"{locale}.json").read_text(encoding="utf-8"))
-            label = data[section]["pauseKeepGoing"]
+            label = data[section]["resumeLesson"]
             assert label in pause_acknowledgment(locale), (app, locale, label)
 
 
@@ -223,48 +222,34 @@ async def test_a_message_with_a_picture_is_not_a_pause(pipeline, monkeypatch):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("message", ["Why did they pause the game?", RESUME_SENTINEL])
-async def test_other_messages_and_the_resume_sentinel_reach_the_tutor(pipeline, message):
+@pytest.mark.parametrize("message", ["Why did they pause the game?"])
+async def test_other_messages_reach_the_tutor(pipeline, message):
     response = await chat(_turn(message), _request(), auth={"role": "parent"}, db=None)
     chunks = await _chunks(response)
     assert "tutor" in pipeline
     assert {"type": PAUSE_EVENT} not in chunks
 
 
-# ── [RESUME] ────────────────────────────────────────────────────────────
+# ── Resume sends nothing ────────────────────────────────────────────────
 
 
-@pytest.mark.asyncio
-async def test_the_moderation_classifier_skips_the_resume_sentinel(monkeypatch):
-    calls = []
-
-    class Spy:
-        class messages:
-            @staticmethod
-            async def create(**kwargs):
-                calls.append(kwargs)
-                raise RuntimeError("not reached")
-
-    monkeypatch.setattr("services.ai_service._client", Spy)
-    result = await moderation.classify_child_message(RESUME_SENTINEL, "Sam")
-    assert result["flagged"] is False
-    assert calls == []  # a sentinel is not the child: nothing to classify
-    await moderation.classify_child_message("Roots drink water", "Sam")
-    assert len(calls) == 1  # control: real words are classified
-
-
-def test_the_static_prompt_has_a_rule_for_resume():
+def test_no_resume_message_or_rule_remains():
+    """Resume (owner ruling 2026-12-02) sends nothing and must not make Bede
+    speak, so no hidden resume message, prompt rule or moderation skip may
+    come back."""
     prompt = _build_static_prompt(SessionConfig(student_name="Norah", grade="4", grade_stage=GradeStage.core_mastery))
-    assert 'exactly "[RESUME]"' in prompt
-    assert "do not move on or" in prompt
-    assert 'no "welcome back,"' in prompt
-    assert "no praise" in prompt
+    assert "[RESUME]" not in prompt
+    assert "[RESUME]" not in moderation._SKIP_MESSAGES
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[2]
+    for path in ("homeschool-tutor/src/utils/lessonPause.ts", "demo/src/lessonPause.ts",
+                 "homeschool-tutor/src/components/SocraticChat.tsx", "demo/src/App.tsx"):
+        assert "RESUME" not in (root / path).read_text(encoding="utf-8"), path
 
 
-def test_the_apps_send_the_same_resume_sentinel():
+def test_the_apps_read_the_same_pause_event():
     from pathlib import Path
     root = Path(__file__).resolve().parents[2]
     for path in ("homeschool-tutor/src/utils/lessonPause.ts", "demo/src/lessonPause.ts"):
         text = (root / path).read_text(encoding="utf-8")
-        assert f"RESUME_SENTINEL = '{RESUME_SENTINEL}'" in text, path
         assert f"PAUSE_CHUNK_TYPE = '{PAUSE_EVENT}'" in text, path

@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next'
  * Dark, still and silent: nothing moves, nothing plays, and nothing is sent
  * to the server while it shows. The whole screen is one button, so any tap
  * wakes it; a key press does too. AppShell checks the sign-in is still good
- * before the lesson comes back, still paused, with Keep going where it was.
+ * before the lesson comes back, still paused, with Resume where it was.
  */
 export default function SleepScreen({ onWake }: { onWake: () => void | Promise<void> }) {
   const { t } = useTranslation()

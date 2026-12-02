@@ -261,7 +261,7 @@ export default function PracticeCoach({ token, studentName }: { token: string; s
                   className="mt-1 block w-full text-xs" />
               </label>
               <p className="text-xs text-gray-500">{t('practiceCoach.photosHint')}</p>
-              <p className="text-xs text-gray-500">{t('practiceCoach.privacy')}</p>
+              <p className="text-xs text-gray-500 max-w-prose">{t('practiceCoach.privacy')}</p>
 
               <button type="button" onClick={read}
                 disabled={stage === 'reading' || !files.length || !subject || noReader || (usesCloud && !consent)}

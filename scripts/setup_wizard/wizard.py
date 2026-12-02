@@ -149,48 +149,72 @@ _PAGE_HEAD = """\
 <title>Welcome to Bede</title>
 <link rel="icon" type="image/png" href="/bede-icon.png">
 <style>
-  .bede-brand { display:flex; gap:18px; align-items:center; margin:0 0 24px; }
-  .bede-brand img { width:78px; height:78px; border-radius:13px; object-fit:cover; }
+  /* One page that adapts to the space it has: phone, tablet, laptop or
+     desktop. Sizes are in rem so a person's own browser or system text size
+     applies, the column stays a readable width on a wide screen, and on a
+     narrow or short screen the spacing tightens instead of the page
+     scrolling sideways (scripts/adaptive_layout_check.cjs measures it). */
+  *, *::before, *::after { box-sizing: border-box; }
+  .bede-brand { display:flex; gap:1.125rem; align-items:center; margin:0 0 1.5rem; }
+  .bede-brand img { width:4.875rem; height:4.875rem; flex-shrink:0; border-radius:0.8rem; object-fit:cover; }
   .bede-brand h1 { font-family:Georgia,serif; margin:0; }
-  .bede-brand p { margin:4px 0 0; color:#65716a; }
+  .bede-brand p { margin:0.25rem 0 0; color:#65716a; }
   body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-         background: #f7f3ec; color: #24382e; max-width: 640px; margin: 0 auto;
-         padding: 32px 20px; line-height: 1.5; }
-  h1 { font-size: 24px; margin-bottom: 4px; }
-  .sub { color: #6b7280; margin-top: 0; margin-bottom: 28px; }
-  label { display: block; font-weight: 600; margin-top: 20px; margin-bottom: 6px; }
-  .hint { font-weight: 400; color: #6b7280; font-size: 13px; margin-top: 2px; }
+         background: #f7f3ec; color: #24382e; max-width: 42rem; margin: 0 auto;
+         padding: 2rem 1.25rem; line-height: 1.5; overflow-wrap: anywhere; }
+  h1 { font-size: 1.5rem; margin-bottom: 0.25rem; }
+  .sub { color: #6b7280; margin-top: 0; margin-bottom: 1.75rem; }
+  label { display: block; font-weight: 600; margin-top: 1.25rem; margin-bottom: 0.375rem; }
+  .hint { font-weight: 400; color: #6b7280; font-size: 0.8125rem; margin-top: 0.125rem; }
+  /* 1rem (16px) keeps a phone from zooming the page when a field is tapped. */
   input[type=text], input[type=password] {
-    width: 100%; box-sizing: border-box; padding: 10px 12px; font-size: 15px;
-    border: 1px solid #d1d5db; border-radius: 8px;
+    width: 100%; min-height: 2.75rem; padding: 0.625rem 0.75rem; font-size: 1rem;
+    border: 1px solid #d1d5db; border-radius: 0.5rem;
   }
-  .choice { border: 2px solid #e5e7eb; border-radius: 10px; padding: 14px 16px;
-            margin-top: 10px; cursor: pointer; }
+  input[type=radio], input[type=checkbox] { width: 1.125rem; height: 1.125rem; vertical-align: -0.125rem; }
+  .choice { border: 2px solid #e5e7eb; border-radius: 0.625rem; padding: 0.875rem 1rem;
+            margin-top: 0.625rem; cursor: pointer; }
   .choice.selected { border-color: #4b6555; background: #eef2f8; }
-  .choice input { margin-right: 8px; }
+  .choice input { margin-right: 0.5rem; }
   .choice-title { font-weight: 600; }
-  .choice-desc { color: #6b7280; font-size: 13px; margin-top: 2px; }
-  button { margin-top: 28px; width: 100%; padding: 14px; font-size: 16px;
+  .choice-desc { color: #6b7280; font-size: 0.8125rem; margin-top: 0.125rem; }
+  button { margin-top: 1.75rem; width: 100%; min-height: 2.75rem; padding: 0.875rem; font-size: 1rem;
            font-weight: 600; color: white; background: #4b6555; border: none;
-           border-radius: 10px; cursor: pointer; }
+           border-radius: 0.625rem; cursor: pointer; }
   button:hover { background: #1f3a63; }
-  .cancel-setup { margin-top: 12px; background: transparent; color: #4b6555;
+  .cancel-setup { margin-top: 0.75rem; background: transparent; color: #4b6555;
                   border: 1px solid #a6b1c1; }
   .cancel-setup:hover { background: #eef2f8; }
   .error { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b;
-           padding: 12px 16px; border-radius: 8px; margin-bottom: 16px; }
-  .success { text-align: center; padding: 40px 20px; }
+           padding: 0.75rem 1rem; border-radius: 0.5rem; margin-bottom: 1rem; }
+  .success { text-align: center; padding: 2.5rem 1.25rem; }
   a { color: #4b6555; }
-  .narration-bar { display: none; align-items: center; gap: 10px; flex-wrap: wrap;
-                    background: #eef2f8; border-radius: 10px; padding: 10px 14px;
-                    margin-bottom: 20px; }
-  .narration-btn, .mic-btn { padding: 8px 14px; font-size: 14px; font-weight: 600;
-    border: 1px solid #4b6555; border-radius: 20px; background: white;
+  pre { white-space: pre-wrap; max-width: 100%; }
+  #consent-notice { max-height: min(21rem, 55vh); }
+  .narration-bar { display: none; align-items: center; gap: 0.625rem; flex-wrap: wrap;
+                    background: #eef2f8; border-radius: 0.625rem; padding: 0.625rem 0.875rem;
+                    margin-bottom: 1.25rem; }
+  .narration-btn, .mic-btn { width: auto; min-height: 2.75rem; margin-top: 0;
+    padding: 0.5rem 0.875rem; font-size: 0.875rem; font-weight: 600;
+    border: 1px solid #4b6555; border-radius: 1.25rem; background: white;
     color: #4b6555; cursor: pointer; }
   .narration-btn:hover, .mic-btn:hover { background: #e0e7f2; }
   .mic-btn.on { background: #4b6555; color: white; }
-  .mic-status { font-size: 13px; color: #6b7280; flex-basis: 100%; }
-  .voice-hint { font-size: 12px; color: #6b7280; flex-basis: 100%; }
+  .mic-status { font-size: 0.8125rem; color: #6b7280; flex-basis: 100%; }
+  .voice-hint { font-size: 0.75rem; color: #6b7280; flex-basis: 100%; }
+  /* A phone: less padding around the page, a smaller emblem. */
+  @media (max-width: 30rem) {
+    body { padding: 1.25rem 1rem; }
+    .bede-brand { gap: 0.75rem; }
+    .bede-brand img { width: 3.5rem; height: 3.5rem; }
+    .success { padding: 1.5rem 0.25rem; }
+  }
+  /* A phone turned sideways: little height, so less space above and below. */
+  @media (max-height: 30rem) {
+    body { padding-top: 1rem; padding-bottom: 1rem; }
+    .bede-brand { margin-bottom: 1rem; }
+    .bede-brand img { width: 3rem; height: 3rem; }
+  }
 </style>
 </head>
 <body>
@@ -756,8 +780,8 @@ def render_consent(error: str = "") -> str:
           f"<h1>{CONSENT_HEADING}</h1></div></div>"
         + err
         + f"<p><strong>{html.escape(CONSENT_ASSURANCE)}</strong></p>"
-        + '<pre id="consent-notice" style="white-space:pre-wrap;background:#f6f4ee;'
-          f'padding:14px;border-radius:8px;max-height:340px;overflow:auto">{notice}</pre>'
+        + '<pre id="consent-notice" style="background:#f6f4ee;'
+          f'padding:0.875rem;border-radius:0.5rem;overflow:auto">{notice}</pre>'
         + '<form method="POST" action="/consent">'
           '<label><input type="checkbox" name="agree" value="yes"> '
           f"{html.escape(CONSENT_CHECKBOX)}</label>"

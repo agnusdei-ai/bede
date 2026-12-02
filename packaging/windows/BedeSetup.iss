@@ -44,6 +44,11 @@ OutputDir=Output
 OutputBaseFilename=BedeSetup
 SetupIconFile=assets\bede.ico
 WizardStyle=modern
+; Resizable and at Inno Setup's own size: the modern wizard is DPI aware, and
+; at every display-scaling level Windows offers for a 1280 x 720 or larger
+; screen it fits (1366 x 768 at 125% leaves about 1093 x 574 usable; the
+; wizard needs about 596 x 463). See packaging/tests/test_installer_window_fits_the_screen.py.
+WizardResizable=yes
 WizardSmallImageFile=assets\bede-wizard-small.bmp
 UninstallDisplayIcon={app}\bede.ico
 Compression=lzma2

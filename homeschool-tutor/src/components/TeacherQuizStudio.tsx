@@ -349,7 +349,7 @@ export default function TeacherQuizStudio({ token, incoming }: {
 
       {open && (
         <div className="mt-4 space-y-3 text-sm text-gray-700">
-          <p className="text-xs text-gray-600">{t('teacherQuiz.privacy')}</p>
+          <p className="text-xs text-gray-600 max-w-prose">{t('teacherQuiz.privacy')}</p>
           {noLocal && <p className="text-xs text-madder-800">{t('teacherQuiz.noLocalModel')}</p>}
           {message && <p role="alert" className="rounded-lg bg-madder-50 px-3 py-2 text-madder-800">{message}</p>}
           {problems.length > 0 && (

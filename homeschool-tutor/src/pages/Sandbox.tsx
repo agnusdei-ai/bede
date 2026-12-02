@@ -101,10 +101,12 @@ export default function Sandbox({ educatorPlanning = false }: { educatorPlanning
     // pushing this fixed header into the page's own scroll.
     <div className="h-dvh flex flex-col bg-parchment-50">
       {/* Header */}
-      <header className="shrink-0 bg-white border-b border-navy-100 px-4 py-3 flex items-center gap-3">
+      {/* pr-16 keeps the mute button clear of the floating text-size button
+          (TextSizeControl, fixed top-right), which used to cover it. */}
+      <header className="shrink-0 bg-white border-b border-navy-100 pl-4 pr-16 py-3 flex items-center gap-3">
         <button
           onClick={() => navigate(educatorPlanning ? '/classroom' : '/pod')}
-          className="p-2 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-50 transition-colors"
+          className="p-2 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-50 transition-colors"
           aria-label={educatorPlanning ? 'Back to classroom' : 'Back to Pod Dashboard'}
         >
           <ArrowLeft size={18} />
@@ -121,7 +123,8 @@ export default function Sandbox({ educatorPlanning = false }: { educatorPlanning
         <button
           onClick={toggleTTS}
           title={ttsEnabled ? 'Mute Bede' : 'Unmute Bede'}
-          className={`p-2.5 rounded-lg transition-all hover:scale-110 active:scale-95 flex-shrink-0 ${
+          aria-label={ttsEnabled ? 'Mute Bede' : 'Unmute Bede'}
+          className={`p-2.5 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg transition-all hover:scale-110 active:scale-95 flex-shrink-0 ${
             ttsEnabled
               ? 'bg-sage-100 text-sage-700 hover:bg-sage-200'
               : 'bg-gray-100 text-gray-400 hover:text-gray-600'

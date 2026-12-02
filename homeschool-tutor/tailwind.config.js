@@ -15,6 +15,11 @@ export default {
       // plenty of room) — see HandwritingCanvas.tsx's own `short:` classes.
       screens: {
         short: { raw: '(max-height: 500px)' },
+        // A touch screen (a phone, a tablet, a touch laptop): controls that
+        // are compact for a mouse grow to a 44px target here, so a dense
+        // desktop page and a finger-sized tablet page are the same build.
+        // See scripts/adaptive_layout_check.cjs.
+        touch: { raw: '(any-pointer: coarse)' },
       },
       // Tailwind's default type scale, each size up 15% — applies globally to
       // every text-* utility class without touching the spacing scale.

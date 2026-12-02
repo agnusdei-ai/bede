@@ -11,6 +11,13 @@
   body {
     @apply text-gray-800 bg-parchment-50;
   }
+
+  /* A fieldset is as wide as its widest row by default (min-width:
+     min-content), so at large text on a phone it pushed the whole page
+     sideways (ClassroomSetup's roster). Let it shrink like any other box. */
+  fieldset {
+    min-width: 0;
+  }
 }
 
 @layer components {

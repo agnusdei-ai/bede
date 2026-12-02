@@ -1194,6 +1194,8 @@ A follow-up research pass looked up each publisher's own actual stated permissio
 
 ### Frontend (`homeschool-tutor/src/`)
 
+**One build for every screen (`scripts/adaptive_layout_check.cjs`, `src/adaptiveLayout.test.tsx`).** The app and the setup wizard adapt to the space they have, phone either way up to a 2560px desktop, with no user-agent check and no separate mobile build: width breakpoints, the `short:` screen (under 500px tall), the `touch:` screen (`any-pointer: coarse`; compact controls get a 44px target on a touch screen and stay dense for a mouse) and rem units, so the in-app text size and the browser's own both apply. Label-plus-control setting rows use `flex-wrap`, and `fieldset { min-width: 0 }` (`index.css`) stops a fieldset's default min-content width pushing a phone page sideways at 200% text (ClassroomSetup's roster did). The wizard (`scripts/setup_wizard/wizard.py`) is in rem with a 42rem column, 1rem fields (a phone zooms on focusing anything smaller), 44px controls and narrow/short media rules. The real-Chromium check is run by hand (docs/DEVELOPMENT.md); it fails on sideways page scroll, an unreachable or covered control, or a dialog taller than the screen that does not scroll. The native installer windows (the Mac SwiftUI window, now resizable with scrolling steps; Inno Setup, modern and resizable) are pinned by `packaging/tests/test_installer_window_fits_the_screen.py` and still need opening on real machines.
+
 **The app's palette IS agnusdei.ai's palette** — see
 **[docs/VISUAL_IDENTITY.md](docs/VISUAL_IDENTITY.md)**. Both
 `tailwind.config.js` files re-anchor their existing ramps on the tokens in

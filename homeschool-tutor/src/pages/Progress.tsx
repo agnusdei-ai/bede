@@ -875,7 +875,7 @@ export default function Progress() {
         <div className="flex items-center gap-3 mb-6">
           <button
             onClick={() => navigate('/pod')}
-            className="p-2 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-white transition-colors"
+            className="p-2 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-gray-400 hover:text-gray-600 hover:bg-white transition-colors"
             aria-label={t('progress.backToPod')}
           >
             <ArrowLeft size={18} />
@@ -901,7 +901,7 @@ export default function Progress() {
             <p className="text-gray-500 text-sm">{t('progress.noStudentsYet')}</p>
             <button
               onClick={() => navigate('/setup')}
-              className="mt-4 px-4 py-2 bg-sage-500 text-white text-sm rounded-xl hover:bg-sage-600 transition-colors"
+              className="mt-4 px-4 py-2 min-h-[44px] bg-sage-500 text-white text-sm rounded-xl hover:bg-sage-600 transition-colors"
             >
               {t('progress.goToSetup')}
             </button>

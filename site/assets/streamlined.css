@@ -13,7 +13,7 @@
   --bede-font-editorial: Georgia, Cambria, "Times New Roman", serif;
   --bede-font-reading: Georgia, Cambria, "Times New Roman", serif;
   --bede-font-interface: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  font-size: 16px;
+  font-size: 1rem; /* rem so browser text size and the accessibility menu reach it */
   line-height: 1.68;
   letter-spacing: 0;
   word-spacing: normal;
@@ -261,7 +261,7 @@
 }
 
 @media (max-width: 760px) {
-  .bede-theme { font-size: 16px; }
+  .bede-theme { font-size: 1rem; }
   .bede-theme .classical-hero h1 {
     max-width: none;
     font-size: clamp(1.8rem, 8vw, 2.5rem);

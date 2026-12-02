@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script src="/assets/a11y-early.js"></script>
   <title>Bede for Classical Schools &amp; Charters | K–12 Educator Platform</title>
   <meta name="description" content="Bede supports classical school and charter educators at K–12 learning levels, ages 5–18, by helping them review student work and plan lessons." />
   <meta property="og:title" content="Bede for Classical Schools &amp; Charters | K–12 Educator Platform" />
@@ -99,10 +100,13 @@
   <script src="/assets/bede-motion.js" defer></script>
   <link rel="stylesheet" href="/assets/streamlined.css" />
   <link id="demo-launch-css" rel="stylesheet" href="/assets/demo-launch.css" />
+  <link rel="stylesheet" href="/assets/a11y-menu.css" />
+  <script src="/assets/a11y-menu.js" defer></script>
 </head>
 <body class="classical-offers bede-theme">
 
     <a class="skip-link" href="#main-content">Skip to content</a>
+    <div class="a11y-bar"><a class="a11y-trigger" href="/accessibility/">Accessibility</a></div>
     <header class="classical-header">
       <a class="classical-brand" href="/" aria-label="Agnus Dei Technologies home">
         <img src="/assets/agnus-dei-logo.png" alt="" width="54" height="54" />
@@ -135,7 +139,7 @@
       <figcaption>The teacher leads. The tools support.</figcaption>
     </figure>
   </section>
-  <div class="classical-principles"><span>Classical charter &amp; campus schools</span><span>Teacher-approved plans</span><span>Academic evidence</span><span>Human-led application</span></div>
+  <div class="classical-principles" role="region" aria-label="What the school program covers"><span>Classical charter &amp; campus schools</span><span>Teacher-approved plans</span><span>Academic evidence</span><span>Human-led application</span></div>
 
   <main class="inner school-offer" id="main-content">
     <section class="school-scope-notice" aria-labelledby="scope-title">
@@ -241,6 +245,7 @@
         <a href="/faq/">FAQ</a>
         <a href="/research/">Research &amp; Findings</a>
         <a href="/privacy/">Privacy</a>
+        <a href="/accessibility/">Accessibility</a>
         <a href="/bede/tour/">Bede overview</a>
         <a href="/bede/">Launch Bede demo</a>
         <a href="/survey/">Share your experience</a>

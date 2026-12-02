@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script src="/assets/a11y-early.js"></script>
   <title>Bede | Human-Led Classical K–12 Learning</title>
   <meta name="description" content="Meet Bede, an AI-assisted classical learning companion for K–12 homeschool families, and a separate pilot for schools, led by teachers. Adults choose the plan and review the work." />
   <link rel="canonical" href="https://agnusdei.ai/" />
@@ -49,10 +50,13 @@
   <link rel="stylesheet" href="/assets/streamlined.css" />
   <link rel="stylesheet" href="/assets/learning-outcomes.css" />
   <link id="demo-launch-css" rel="stylesheet" href="/assets/demo-launch.css" />
+  <link rel="stylesheet" href="/assets/a11y-menu.css" />
+  <script src="/assets/a11y-menu.js" defer></script>
 </head>
 <body class="classical-offers bede-theme">
 
     <a class="skip-link" href="#main-content">Skip to content</a>
+    <div class="a11y-bar"><a class="a11y-trigger" href="/accessibility/">Accessibility</a></div>
     <header class="classical-header">
       <a class="classical-brand" href="/" aria-label="Agnus Dei Technologies home">
         <img src="/assets/agnus-dei-logo.png" alt="" width="54" height="54" />
@@ -135,10 +139,10 @@
         <li><span class="bede-outcomes__number" aria-hidden="true">03</span><span><strong>Think through new scenarios.</strong> Bring ideas together, ask what follows, and explain a choice.</span></li>
         <li><span class="bede-outcomes__number" aria-hidden="true">04</span><span><strong>Apply knowledge in everyday work.</strong> Carry a lesson into a practical task, conversation, or decision.</span></li>
       </ul>
-      <aside class="bede-outcomes__guidance" aria-label="Adult guidance">
+      <div class="bede-outcomes__guidance" role="region" aria-label="Adult guidance">
         <p class="eyebrow">GUIDED BY AN ADULT</p>
         <p>Adults choose the reading, review the work, and talk it through.</p>
-      </aside>
+      </div>
     </div>
   </section>
 
@@ -372,6 +376,7 @@
         <a href="/faq/">FAQ</a>
         <a href="/research/">Research &amp; Findings</a>
         <a href="/privacy/">Privacy</a>
+        <a href="/accessibility/">Accessibility</a>
         <a href="/bede/tour/">Bede overview</a>
         <a href="/bede/">Launch Bede demo</a>
         <a href="/survey/">Share your experience</a>

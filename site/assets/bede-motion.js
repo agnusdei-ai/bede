@@ -1,7 +1,12 @@
 /* Production enhancement: no network calls, storage, forms, or iframe messaging. */
 (() => {
   "use strict";
-  const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+  // "Reduce motion" in the site's accessibility menu (a11y-menu.js) sets
+  // this class on <html>; it counts exactly like the device setting.
+  const preference = {
+    get matches() { return media.matches || Boolean(document.documentElement?.classList.contains("a11y-calm")); },
+  };
   const stage = document.querySelector("[data-reading-stage]");
   const targets = document.querySelectorAll(
     ".classical-section-heading, .classical-stages article, .bede-curriculum-entry",
@@ -53,14 +58,16 @@
     targets.forEach(element => observer.observe(element));
     if (stage && !stagePlayed) observer.observe(stage);
   }
-  preference.addEventListener("change", event => {
+  const onChange = () => {
     observer?.disconnect();
-    if (event.matches) {
+    if (preference.matches) {
       document.body.classList.remove("bede-intro");
       animations.forEach(animation => animation.cancel());
       animations.clear();
       settle();
     } else enhance();
-  });
+  };
+  media.addEventListener("change", onChange);
+  document.addEventListener?.("bede-a11y-change", onChange);
   enhance();
 })();

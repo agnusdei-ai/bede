@@ -22,6 +22,7 @@ The public demo is cloud-hosted. Self-hosted and offline installations are separ
 
 - [Frequently asked questions](https://agnusdei.ai/faq/): Teaching approach, curriculum, setup, offers, and limitations. Bede does not administer or score DIBELS assessments.
 - [Privacy and data disclosure](https://agnusdei.ai/privacy/): Website forms, hosted-demo storage, external services, and data choices.
+- [Accessibility statement](https://agnusdei.ai/accessibility/): The standard the site aims for, what was tested, the site's own accessibility menu, reading settings inside Bede, and known problems.
 - [Research](https://agnusdei.ai/research/): Research context and evidence boundaries.
 - [Request onboarding or information](https://agnusdei.ai/inquire/): Discuss family, co-op, or school needs. Do not submit student records or sensitive information.
 

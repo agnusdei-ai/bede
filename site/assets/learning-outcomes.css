@@ -47,7 +47,8 @@
 
 .bede-outcomes__number {
   padding-top: 0.12rem;
-  color: var(--bede-gold, #8d7045);
+  /* Small text: #705429 keeps 6.6:1 on the paper (the gold token was 4.4:1). */
+  color: #705429;
   font-family: var(--bede-font-interface, system-ui, sans-serif);
   font-size: 0.72rem;
   font-weight: 700;
@@ -62,7 +63,7 @@
 
 .bede-outcomes__guidance .eyebrow {
   margin: 0 0 0.45rem;
-  color: var(--bede-gold, #8d7045);
+  color: #705429; /* 6.0:1 on the warm paper; the gold token was 3.9:1 */
   font-size: 0.7rem;
   font-weight: 700;
   letter-spacing: 0.08em;

@@ -25,18 +25,18 @@ describe('shared mobile marketing styles', () => {
   })
 
   it('loads the shared fix on every marketing page', () => {
-    for (const page of ['', 'schools/', 'homeschool/', 'faq/', 'educators/', 'privacy/', 'feedback/', 'survey/', 'trackers/', 'inquire/', 'research/']) {
+    for (const page of ['', 'schools/', 'homeschool/', 'faq/', 'educators/', 'privacy/', 'accessibility/', 'feedback/', 'survey/', 'trackers/', 'inquire/', 'research/']) {
       const html = readFileSync(join(root, `site/${page}index.html`), 'utf8')
       expect(html, page || 'home').toContain('/assets/streamlined.css')
     }
   })
   it('uses the same footer layout classes on every marketing page', () => {
-    for (const page of ['', 'schools/', 'homeschool/', 'faq/', 'educators/', 'privacy/', 'feedback/', 'survey/', 'trackers/', 'inquire/', 'research/']) {
+    for (const page of ['', 'schools/', 'homeschool/', 'faq/', 'educators/', 'privacy/', 'accessibility/', 'feedback/', 'survey/', 'trackers/', 'inquire/', 'research/']) {
       document.documentElement.innerHTML = readFileSync(join(root, `site/${page}index.html`), 'utf8')
       const nav = document.querySelector('footer nav[aria-label="Footer navigation"]')
       expect(nav, page || 'home').not.toBeNull()
       expect(nav!.classList.contains('footer-links'), page || 'home').toBe(true)
-      const expectedLinks = ['/', '/schools/', '/homeschool/', '/educators/', '/faq/', '/research/', '/privacy/', '/bede/tour/', '/bede/', '/survey/', '/inquire/']
+      const expectedLinks = ['/', '/schools/', '/homeschool/', '/educators/', '/faq/', '/research/', '/privacy/', '/accessibility/', '/bede/tour/', '/bede/', '/survey/', '/inquire/']
       expect(Array.from(nav!.querySelectorAll('a'), link => link.getAttribute('href')), page || 'home').toEqual(expectedLinks)
       expect(document.querySelector('footer .footer-copyright'), page || 'home').not.toBeNull()
     }

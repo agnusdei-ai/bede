@@ -45,7 +45,9 @@
   color: var(--bede-ink);
   background: var(--bede-paper);
   font-family: var(--bede-font-reading);
-  font-size: 16px;
+  /* rem, not px: a px size here stopped a browser's own text-size setting
+     (and the site's accessibility menu) from reaching body text. */
+  font-size: 1rem;
   line-height: 1.7;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
@@ -395,7 +397,7 @@ body.bede-theme :is(button, input, select, textarea, .classical-nav a,
 }
 
 .bede-theme .classical-origin cite {
-  color: var(--bede-muted);
+  color: #536067; /* 5.6:1 on its panel; the muted token was 4.4:1 there */
   font-family: var(--bede-font-interface);
   font-size: 0.82rem;
 }

@@ -25,7 +25,7 @@
 
 .bede-demo-launch__eyebrow {
   margin: 0 0 0.2rem;
-  color: var(--demo-gold);
+  color: #705429; /* small text: 6.6:1 on the paper; the gold token was 4.4:1 */
   font-family: var(--bede-font-interface, system-ui, sans-serif);
   font-size: 0.66rem;
   font-weight: 700;

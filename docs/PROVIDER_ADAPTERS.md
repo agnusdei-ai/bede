@@ -170,7 +170,15 @@ balance as a 400.
 
 - **The switch** logs each provider's reason as it moves on, and when every
   provider refused it attaches `(provider, code)` pairs to the exception it
-  raises (`router.provider_failures(exc)`).
+  raises (`router.provider_failures(exc)`). Any status a provider answers
+  with counts, not only 400/401/403/429: a 402 Payment Required (Mistral's
+  empty account, classified `no_credit`), a 404, a 422 and a 5xx outage
+  (`unreachable`) all move the turn to the next provider. A 402 or 5xx also
+  rests that provider for the cooldown, since it refuses every request; any
+  other 4xx may be about one request, so it does not. Before 2026-12-03 these
+  statuses left the switch untouched, so the backups after them were never
+  tried and the lesson said only "Something went wrong on my end" while
+  OpenAI had no credit and Mistral answered 402 on every demo turn.
 - **A lesson** whose providers all refused tells the child, in their language,
   that Bede can't reach its thinking and to let a grown-up know
   (`ai_unavailable_response`), instead of "Something went wrong on my end",

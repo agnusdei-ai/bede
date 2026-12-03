@@ -355,6 +355,38 @@ def _request_error_types() -> tuple:
 
 
 
+_STATUS_ERRORS: tuple = ()
+
+
+def _status_error_types() -> tuple:
+    """Every other answer a provider can give with an HTTP status: 402
+    Payment Required (Mistral's empty account), 404 (a model the plan lacks),
+    422, and 5xx outages. These used to escape the failover loop entirely, so
+    the backups were never tried and the lesson said only "Something went
+    wrong on my end" with no reason recorded (2026-12-03: OpenAI 429 no
+    credit, then Mistral 402, on every demo turn). Caught after the two
+    narrower groups above, so those keep their own handling."""
+    global _STATUS_ERRORS
+    if _STATUS_ERRORS:
+        return _STATUS_ERRORS
+    types: List[type] = []
+    for module in ("anthropic", "openai"):
+        try:
+            types.append(__import__(module).APIStatusError)
+        except (ImportError, AttributeError):  # SDK not installed, or too old to name it
+            pass
+    _STATUS_ERRORS = tuple(types)
+    return _STATUS_ERRORS
+
+
+def _status_trips_breaker(exc: BaseException) -> bool:
+    """An unpaid account (402) or a provider outage (5xx) refuses every
+    request, so skip that provider for the cooldown. Any other 4xx may be
+    about this one request and must not refuse other children's turns."""
+    status = getattr(exc, "status_code", None)
+    return isinstance(status, int) and (status == 402 or status >= 500)
+
+
 #: Attribute set on the exception raised when every provider failed, so the
 #: lesson's error handling can tell the child "no provider could answer"
 #: apart from a bug, and name each provider's reason in the audit record.
@@ -486,6 +518,13 @@ class _FailoverStreamContext:
                 failures.append((name, classify(exc).code))
                 log.warning("Adapter %r refused the request (400), trying the next: %s (reason: %s)", name, exc, failures[-1][1])
                 continue
+            except _status_error_types() as exc:  # type: ignore[misc]
+                last_exc = exc
+                if _status_trips_breaker(exc):
+                    self._client._breaker.trip(name)
+                failures.append((name, classify(exc).code))
+                log.warning("Adapter %r answered with an error status, trying the next: %s (reason: %s)", name, exc, failures[-1][1])
+                continue
             self._active_ctx = ctx
             self._client._breaker.reset(name)
             if primary is not None and name != primary:
@@ -529,6 +568,13 @@ class _FailoverMessages:
                 last_exc = exc
                 failures.append((name, classify(exc).code))
                 log.warning("Adapter %r refused the request (400), trying the next: %s (reason: %s)", name, exc, failures[-1][1])
+                continue
+            except _status_error_types() as exc:  # type: ignore[misc]
+                last_exc = exc
+                if _status_trips_breaker(exc):
+                    self._client._breaker.trip(name)
+                failures.append((name, classify(exc).code))
+                log.warning("Adapter %r answered with an error status, trying the next: %s (reason: %s)", name, exc, failures[-1][1])
                 continue
             self._client._breaker.reset(name)
             if primary is not None and name != primary:

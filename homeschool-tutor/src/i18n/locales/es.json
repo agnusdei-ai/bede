@@ -1777,6 +1777,7 @@
   },
   "essayStudio": {
     "title": "Estudio de Ensayo",
+    "entryTooltip": "Estudio de Ensayo: escribe tu propio ensayo, con Bede ayudándote al lado",
     "shortTitle": "Ensayo",
     "promise": "Tus ideas. Tus palabras. Bede te ayuda a hacerlas más fuertes.",
     "entryNotReady": "Un padre o una madre marca en la Configuración que un escritor de 3.º a 5.º grado está listo para escribir. Hasta entonces, Bede se queda en contar lo que leíste.",
@@ -2019,6 +2020,11 @@
     "pickerDefault": "La elección de Bede para este grado",
     "pickerOption": "{{title}} ({{play}})",
     "pickerChosen": "{{speaker}}, {{play}}, acto {{act}}, escena {{scene}}: {{lines}} versos.",
+    "pickerGroupPlays": "Discursos y canciones de las obras",
+    "pickerGroupSonnets": "Sonetos",
+    "pickerChosenSonnet": "Soneto {{number}} de Shakespeare: {{lines}} versos.",
+    "pickerReadScene": "Leer la escena completa (abre el Shakespeare del MIT, en inglés)",
+    "pickerReadSonnet": "Leer el soneto (abre el Shakespeare del MIT, en inglés)",
     "pickerFailed": "No se pudo cargar la lista de pasajes. Se usará el pasaje habitual del grado.",
     "historyTitle": "Recitación de Shakespeare",
     "historyEmpty": "Todavía no hay ninguna recitación de memoria.",
@@ -2034,6 +2040,7 @@
   },
   "oratorsStudio": {
     "title": "Estudio del Orador",
+    "entryTooltip": "Estudio del Orador: practica decir un pasaje en voz alta de memoria",
     "promise": "Elige un pasaje, apréndelo de memoria y dilo en voz alta. En una escena haces un papel y Bede lee los demás.",
     "open": "Abrir el Estudio del Orador",
     "entryClose": "Cerrar",

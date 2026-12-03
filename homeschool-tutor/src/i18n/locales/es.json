@@ -1777,6 +1777,7 @@
   },
   "essayStudio": {
     "title": "Estudio de Ensayo",
+    "entryTooltip": "Estudio de Ensayo: escribe tu propio ensayo, con Bede ayudándote al lado",
     "shortTitle": "Ensayo",
     "promise": "Tus ideas. Tus palabras. Bede te ayuda a hacerlas más fuertes.",
     "entryNotReady": "Un padre o una madre marca en la Configuración que un escritor de 3.º a 5.º grado está listo para escribir. Hasta entonces, Bede se queda en contar lo que leíste.",
@@ -2039,6 +2040,7 @@
   },
   "oratorsStudio": {
     "title": "Estudio del Orador",
+    "entryTooltip": "Estudio del Orador: practica decir un pasaje en voz alta de memoria",
     "promise": "Elige un pasaje, apréndelo de memoria y dilo en voz alta. En una escena haces un papel y Bede lee los demás.",
     "open": "Abrir el Estudio del Orador",
     "entryClose": "Cerrar",

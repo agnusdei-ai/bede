@@ -77,7 +77,7 @@ export default function OratorsStudioEntry({ token, studentName, disabled = fals
       ) : (
         <button
           type="button" aria-expanded={open} aria-controls={panelId} disabled={disabled}
-          onClick={() => setOpen((o) => !o)} aria-label={t('oratorsStudio.title')} title={t('oratorsStudio.title')}
+          onClick={() => setOpen((o) => !o)} aria-label={t('oratorsStudio.title')} title={t('oratorsStudio.entryTooltip')}
           className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-navy-300 bg-white px-2.5 py-2 text-sm font-medium text-navy-700 hover:bg-navy-50 disabled:opacity-50 ${NARROW_BUTTON_PADDING_CLASS}`}
         >
           {/* Kept short: the icon alone unless the lesson bar is wide in rem

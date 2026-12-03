@@ -212,6 +212,7 @@ export default function IconButton({
         disabled={disabled}
         aria-label={textual ? undefined : label}
         aria-pressed={pressed}
+        data-own-tooltip=""
         className={className}
         style={style}
       >

@@ -46,4 +46,12 @@ describe('RecitationPassagePicker', () => {
     const link = await screen.findByRole('link', { name: /Read the whole scene/ })
     expect(link.getAttribute('href')).toBe('https://shakespeare.mit.edu/midsummer/midsummer.2.1.html#2')
   })
+  it('never renders a link that is not https', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+      default: 'x', passages: [{ ...PASSAGES[0], id: 'x', sources: [{ name: 'bad', url: 'javascript:alert(1)' }] }],
+    }))))
+    render(<RecitationPassagePicker token="t" grade="10" value="" onChange={() => {}} />)
+    await waitFor(() => expect(screen.getByText(/A Fairy/)).toBeTruthy())
+    expect(screen.queryByRole('link')).toBeNull()
+  })
 })

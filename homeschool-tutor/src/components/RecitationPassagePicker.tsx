@@ -33,7 +33,8 @@ export default function RecitationPassagePicker({ token, grade, value, onChange 
   const chosen = passages?.find((p) => p.id === (value || fallback))
   const speeches = passages?.filter((p) => p.kind !== 'sonnet') ?? []
   const sonnets = passages?.filter((p) => p.kind === 'sonnet') ?? []
-  const fullText = chosen?.sources?.[0]
+  // Only an https link is ever rendered, whatever the server sent.
+  const fullText = chosen?.sources?.find((src) => /^https:\/\//.test(src.url))
   return (
     <div className="mt-3 rounded-xl border border-sage-200 bg-parchment-50 p-3" data-testid="recitation-picker">
       <label htmlFor={id} className="text-sm font-medium text-gray-700">{t('recitation.pickerLabel')}</label>

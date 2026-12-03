@@ -248,6 +248,20 @@ Once all six secrets/vars exist, the very next push to `main` that touches
 repo. Until then, `build-windows-installer.yml` keeps producing (and this
 doc keeps describing) an unsigned `.exe`, exactly as it does today.
 
+## Screen size and display scaling
+
+The installer is Inno Setup's own wizard with `WizardStyle=modern` and
+`WizardResizable=yes`. Inno Setup is DPI aware and scales its controls with
+Windows display scaling. At its default size (about 596 x 463 at 100%) it fits
+at every scaling level Windows offers for a 1280 x 720 or larger screen: on a
+1366 x 768 laptop at 125% there is about 1093 x 574 to work with. A 200% custom
+scale on a 1366 x 768 screen leaves 683 x 384, which no installer window fits;
+Windows does not offer that level for that screen. The browser setup wizard it
+opens adapts to any window size (see docs/DEVELOPMENT.md, "One build for every
+screen"). These settings are pinned by
+`packaging/tests/test_installer_window_fits_the_screen.py`; the real windows
+have not been opened on Windows from this repository's CI.
+
 ## Branding assets
 
 `packaging/windows/assets/bede.ico` (the installer's own icon, shown in

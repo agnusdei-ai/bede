@@ -209,7 +209,7 @@ export default function PilotOwnerPanel({ token }: { token: string }) {
   return (
     <section aria-label="Classroom pilot administration" className="bg-white border rounded-2xl p-4 space-y-3">
       <button type="button" aria-expanded={open} onClick={() => (open ? setOpen(false) : openPanel())}
-        className="w-full text-left font-semibold text-navy-800">
+        className="w-full min-h-[44px] text-left font-semibold text-navy-800">
         Classroom pilot: delete a learner's records {open ? '▴' : '▾'}
       </button>
       {open && <>

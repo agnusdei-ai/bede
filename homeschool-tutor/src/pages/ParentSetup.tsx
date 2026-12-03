@@ -590,8 +590,10 @@ export default function ParentSetup() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-parchment-50 via-parchment-50 to-navy-50/40 p-4 md:p-8">
       <div className="max-w-2xl mx-auto">
-        {/* Header */}
-        <div className="flex justify-between items-center mb-8">
+        {/* Header. pr-14 keeps Log out clear of the floating text-size button
+            (TextSizeControl, fixed top-right) whenever the column reaches the
+            edge of the screen: a phone, or a laptop at 200% zoom. */}
+        <div className="flex flex-wrap justify-between items-center gap-x-4 gap-y-3 mb-8 pr-14">
           <div>
             <div className="flex items-center gap-3">
               <img src="/bede-icon.webp" alt="Bede" className="w-9 h-9 rounded-full object-cover" />
@@ -600,7 +602,7 @@ export default function ParentSetup() {
             {parentName && <p className="text-sm font-medium text-gray-700 mt-1">{t('parentGreeting.welcomeBack', { name: parentName })}</p>}
             <p className="text-sm text-gray-500 mt-1">{t('parentSetup.subtitle')}</p>
           </div>
-          <button onClick={logout} className="text-xs text-gray-500 hover:text-gray-700 underline transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-400 rounded">
+          <button onClick={logout} className="text-xs text-gray-500 hover:text-gray-700 underline touch:min-h-[44px] touch:px-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-400 rounded">
             {t('parentSetup.logOut')}
           </button>
         </div>
@@ -872,7 +874,7 @@ function StudentCard({
         {total > 1 && (
           <button
             onClick={onRemove}
-            className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
+            className="p-1.5 touch:min-w-[44px] touch:min-h-[44px] flex items-center justify-center text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
             title={t('parentSetup.removeStudent')}
           >
             <Trash2 size={14} />
@@ -1095,7 +1097,7 @@ function StudentCard({
           })}
           load={getUpperRelease} />
         <div>
-          <div className="flex items-center justify-between mb-2">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 mb-2">
             <label className="label mb-0">{student.grade8_curriculum || student.upper_curriculum ? t('parentSetup.curriculumSubjects', 'Curriculum subjects') : t('parentSetup.subjects')}</label>
             <span className={`text-xs ${overSubscribedBy > 0 ? 'text-amber-700 font-medium' : 'text-gray-400'}`}>
               {t('parentSetup.minutesShort', { count: totalMin })} / {t('parentSetup.minutesShort', { count: availableStudyMin })}
@@ -1134,7 +1136,7 @@ function StudentCard({
                   aria-disabled={required || undefined}
                   title={required ? t('parentSetup.subjectAlwaysIncluded') : undefined}
                   style={{ borderLeftColor: s.color, borderLeftWidth: '4px' }}
-                  className={`flex items-center gap-2 rounded-xl border-2 pl-2 pr-3 py-2 text-left transition-all hover:scale-[1.02] active:scale-[0.98] min-w-0 ${
+                  className={`flex items-center gap-2 rounded-xl border-2 pl-2 pr-3 py-2 touch:min-h-[44px] text-left transition-all hover:scale-[1.02] active:scale-[0.98] min-w-0 ${
                     active ? 'border-navy-400 bg-navy-50 shadow-sm' : 'border-gray-200 bg-white opacity-50'
                   }`}
                 >
@@ -1164,7 +1166,7 @@ function StudentCard({
         </div>
 
         {/* Voice / accessibility */}
-        <div className="flex items-center justify-between p-3 bg-gray-50 rounded-xl">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 p-3 bg-gray-50 rounded-xl">
           <div>
             <p className="text-sm font-medium text-gray-700">{t('parentSetup.voiceVerification')}</p>
             <p className="text-xs text-gray-500 mt-0.5">
@@ -1191,7 +1193,7 @@ function StudentCard({
             student's sessions. For children who find open-ended
             customization a distraction magnet, choice happens here with
             the parent, not mid-lesson. */}
-        <div className="flex items-center justify-between p-3 bg-gray-50 rounded-xl">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 p-3 bg-gray-50 rounded-xl">
           <div>
             <p className="text-sm font-medium text-gray-700">{t('parentSetup.lockChatAppearance')}</p>
             <p className="text-xs text-gray-500 mt-0.5">
@@ -1219,7 +1221,7 @@ function StudentCard({
             may extend it, but never beyond 4 hours, and every hour of
             session time still gets its mandatory 10-minute break. */}
         <div className="p-3 bg-gray-50 rounded-xl">
-          <div className="flex items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
             <div>
               <p className="text-sm font-medium text-gray-700">{t('parentSetup.sessionLength')}</p>
               <p className="text-xs text-gray-500 mt-0.5">
@@ -1245,7 +1247,7 @@ function StudentCard({
 
         {/* Screen time limit + eye-rest break */}
         <div className="p-3 bg-gray-50 rounded-xl space-y-3">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
             <div>
               <p className="text-sm font-medium text-gray-700">{t('parentSetup.limitScreenTime')}</p>
               <p className="text-xs text-gray-500 mt-0.5">
@@ -1305,7 +1307,7 @@ function StudentCard({
 
         {/* Voice enrollment */}
         {student.student_name.trim() && student.voice_required && (
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
             <p className="text-sm text-gray-600">
               {isEnrolled
                 ? <><CheckCircle size={13} className="inline text-navy-500 mr-1" />{t('parentSetup.voiceEnrolled')}</>
@@ -1313,7 +1315,7 @@ function StudentCard({
             </p>
             <button
               onClick={() => onUpdate({ showEnrollment: true })}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border-2 border-navy-300 text-navy-700 hover:bg-navy-50 text-xs font-medium transition-colors"
+              className="flex items-center gap-1.5 px-3 py-1.5 touch:min-h-[44px] rounded-lg border-2 border-navy-300 text-navy-700 hover:bg-navy-50 text-xs font-medium transition-colors"
             >
               <Mic size={12} />
               {isEnrolled ? t('parentSetup.reEnrol') : t('parentSetup.enrolVoice')}
@@ -1323,7 +1325,7 @@ function StudentCard({
 
         {/* Term & mastery outcomes */}
         <div className="p-3 bg-gray-50 rounded-xl space-y-3">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <p className="text-sm font-medium text-gray-700">{t('parentSetup.termMasteryOutcomes')}</p>
               <p className="text-xs text-gray-500 mt-0.5">
@@ -1340,7 +1342,7 @@ function StudentCard({
                   months without knowing why. */}
               <p className="text-xs text-gray-400 mt-0.5">{t('parentSetup.termAdvanceHint')}</p>
             </div>
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
               <select
                 value={student.term_schedule}
                 onChange={(e) => {
@@ -1537,7 +1539,7 @@ function StudentCard({
           {student.lesson_resume.length < student.selected_subjects.length && (
             <button
               onClick={addResume}
-              className="flex items-center gap-1.5 text-xs font-medium text-navy-600 hover:text-navy-800"
+              className="flex items-center gap-1.5 touch:min-h-[44px] text-xs font-medium text-navy-600 hover:text-navy-800"
             >
               <Plus size={13} /> {t('parentSetup.resumeAdd')}
             </button>
@@ -1549,7 +1551,7 @@ function StudentCard({
         <div>
           <button
             onClick={() => onUpdate({ expandedContext: !student.expandedContext })}
-            className="flex items-center gap-1.5 text-xs text-gray-500 hover:text-gray-700"
+            className="flex items-center gap-1.5 touch:min-h-[44px] text-xs text-gray-500 hover:text-gray-700"
           >
             {student.expandedContext ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
             {t('parentSetup.sessionContextOptional')}
@@ -1639,7 +1641,7 @@ function StudentCard({
                         onClick={() => onUpdate({
                           learning_support: [student.learning_support, name].filter(Boolean).join(', '),
                         })}
-                        className={`text-xs px-2 py-1 rounded-full border ${
+                        className={`text-xs px-2 py-1 touch:min-h-[44px] touch:px-3 rounded-full border ${
                           already
                             ? 'bg-sage-50 border-sage-200 text-sage-500 cursor-default'
                             : 'bg-white border-sage-200 text-sage-700 hover:bg-sage-50 cursor-pointer'
@@ -1816,7 +1818,7 @@ function StudentCard({
                         onClick={() => onUpdate({
                           curriculum_resources: [student.curriculum_resources, name].filter(Boolean).join(', '),
                         })}
-                        className={`text-xs px-2 py-1 rounded-full border ${
+                        className={`text-xs px-2 py-1 touch:min-h-[44px] touch:px-3 rounded-full border ${
                           already
                             ? 'bg-navy-50 border-navy-200 text-navy-400 cursor-default'
                             : 'bg-white border-navy-200 text-navy-600 hover:bg-navy-50 cursor-pointer'
@@ -1850,7 +1852,7 @@ function StudentCard({
                         onClick={() => onUpdate({
                           character_virtues: [student.character_virtues, name].filter(Boolean).join(', '),
                         })}
-                        className={`text-xs px-2 py-1 rounded-full border ${
+                        className={`text-xs px-2 py-1 touch:min-h-[44px] touch:px-3 rounded-full border ${
                           already
                             ? 'bg-gold-50 border-gold-200 text-gold-500 cursor-default'
                             : 'bg-white border-gold-200 text-gold-700 hover:bg-gold-50 cursor-pointer'

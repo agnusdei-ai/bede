@@ -79,6 +79,16 @@ Before a pilot can be operated on a Mac mini:
 6. Record the supported concurrent *active inference requests*.
    Sample idle/enrolled student count is not a legitimate proxy.
 
+## The installer window on smaller screens
+
+The Mac installer window (`packaging/macos/BedeInstallerApp.swift`) opens at
+620 x 700 and can be resized down to 520 x 440. Below its full height the
+setup steps scroll and the buttons stay at the bottom, so it works on a
+1280 x 720 display or a Mac set to larger text; when the buttons do not fit
+on one row they take two rows instead of shortening their labels.
+`.github/workflows/macos-installer-ui.yml` compiles it; opening it on a real
+Mac at those sizes is still a manual check.
+
 ## Engineering qualification CLI
 
 The non-invasive acceptance evaluator:

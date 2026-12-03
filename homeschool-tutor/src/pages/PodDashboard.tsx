@@ -84,12 +84,12 @@ export default function PodDashboard() {
         <p className="text-sm text-gray-500">{t('podDashboard.noStudentsBody')}</p>
         <button
           onClick={() => navigate('/setup')}
-          className="px-5 py-2.5 bg-navy-500 text-white rounded-xl text-sm font-medium hover:bg-navy-600 transition-colors"
+          className="px-5 py-2.5 min-h-[44px] bg-navy-500 text-white rounded-xl text-sm font-medium hover:bg-navy-600 transition-colors"
         >
           {t('podDashboard.goToSetup')}
         </button>
         <button onClick={() => navigate('/classroom-setup')} type="button"
-          className="text-sm text-navy-700 underline">Import a classical class roster</button>
+          className="text-sm text-navy-700 underline touch:min-h-[44px]">Import a classical class roster</button>
       </div>
     )
   }

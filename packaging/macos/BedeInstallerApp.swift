@@ -627,67 +627,96 @@ struct InstallerView: View {
         }
     }
 
-    private var actionsSection: some View {
-        HStack {
-            Button(installer.details ? "Hide Mac details" : "Mac details") {
-                installer.details.toggle()
+    // Tools on one side, the next step on the other. When the window is too
+    // narrow for one row (a small display, larger text), the same buttons
+    // take two rows instead of shrinking their labels.
+    @ViewBuilder private var toolButtons: some View {
+        Button(installer.details ? "Hide Mac details" : "Mac details") {
+            installer.details.toggle()
+        }
+        .disabled(installer.running || installer.removing)
+        if !installer.prepared && !installer.running && !installer.removing {
+            Button("Check again") { installer.refresh() }
+        }
+        if !installer.running && !installer.removing {
+            Button("Clean Up Installer Files") {
+                installer.scanOldInstallers()
+                if !installer.oldInstallers.isEmpty { confirmHousekeeping = true }
+                else { installer.message = "No older Bede installer files found." }
             }
-            .disabled(installer.running || installer.removing)
-            if !installer.prepared && !installer.running && !installer.removing {
-                Button("Check again") { installer.refresh() }
-            }
-            Spacer()
-            if !installer.running && !installer.removing {
-                Button("Clean Up Installer Files") {
-                    installer.scanOldInstallers()
-                    if !installer.oldInstallers.isEmpty { confirmHousekeeping = true }
-                    else { installer.message = "No older Bede installer files found." }
+        }
+        if !installer.running && !installer.removing && !installer.completed {
+            Button("Support report") { installer.openSupport() }
+        }
+    }
+
+    @ViewBuilder private var mainButtons: some View {
+        if installer.installed && !installer.running && !installer.removing {
+            Button("Remove Bede", role: .destructive) { confirmRemoval = true }
+        }
+        if installer.removing {
+            Text("Removing…").foregroundStyle(.secondary)
+        } else if installer.running {
+            Button("Stop setup") { installer.stop() }
+        } else if installer.completed {
+            if installer.browserTrustReady {
+                Button("Open Bede") {
+                    NSWorkspace.shared.open(URL(string: "https://localhost")!)
                 }
-            }
-            if installer.installed && !installer.running && !installer.removing {
-                Button("Remove Bede", role: .destructive) { confirmRemoval = true }
-            }
-            if installer.removing {
-                Text("Removing…").foregroundStyle(.secondary)
-            } else if installer.running {
-                Button("Stop setup") { installer.stop() }
-            } else if installer.completed {
-                if installer.browserTrustReady {
-                    Button("Open Bede") {
-                        NSWorkspace.shared.open(URL(string: "https://localhost")!)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .tint(green)
-                } else {
-                    Button("Review certificate") { installer.revealCertificate() }
-                    Button("Check secure access") { installer.verifyBrowserTrust() }
-                        .buttonStyle(.borderedProminent)
-                        .tint(green)
-                }
+                .buttonStyle(.borderedProminent)
+                .tint(green)
             } else {
-                Button("Install Bede") { installer.begin() }
+                Button("Review certificate") { installer.revealCertificate() }
+                Button("Check secure access") { installer.verifyBrowserTrust() }
                     .buttonStyle(.borderedProminent)
                     .tint(green)
-                    .disabled(!installer.prepared || installer.removing || installer.checkingMac)
             }
-            if !installer.running && !installer.removing && !installer.completed {
-                Button("Support report") { installer.openSupport() }
+        } else {
+            Button("Install Bede") { installer.begin() }
+                .buttonStyle(.borderedProminent)
+                .tint(green)
+                .disabled(!installer.prepared || installer.removing || installer.checkingMac)
+        }
+    }
+
+    private var actionsSection: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack {
+                toolButtons
+                Spacer()
+                mainButtons
+            }
+            VStack(alignment: .leading, spacing: 10) {
+                HStack { toolButtons }
+                HStack {
+                    Spacer()
+                    mainButtons
+                }
             }
         }
     }
 
     var body: some View {
+        // The window is resizable and starts at 620 x 700. Below that (a
+        // 1280 x 720 display, or a Mac set to larger text) the steps scroll
+        // and the buttons stay in view, rather than the bottom of a fixed
+        // window falling off the screen.
         VStack(alignment: .leading, spacing: 19) {
-            headerSection
-            contextSection
-            stagesSection
-            statusSection
-            Spacer(minLength: 4)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 19) {
+                    headerSection
+                    contextSection
+                    stagesSection
+                    statusSection
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
             actionsSection
         }
         .padding(28)
         .background(cream)
-        .frame(width: 620, height: 700)
+        .frame(minWidth: 520, idealWidth: 620, maxWidth: .infinity,
+               minHeight: 440, idealHeight: 700, maxHeight: .infinity)
         .onAppear { installer.reconcileInstallationState() }
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase == .active { installer.reconcileInstallationState() }
@@ -711,5 +740,7 @@ struct InstallerView: View {
 struct BedeInstallerApp: App {
     var body: some Scene {
         WindowGroup("Bede Installer") { InstallerView() }
+            .defaultSize(width: 620, height: 700)
+            .windowResizability(.contentMinSize)
     }
 }

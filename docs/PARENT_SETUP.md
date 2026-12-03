@@ -1893,10 +1893,12 @@ Your own parent sessions, and a child's lesson that is not paused, still sign
 out after 30 minutes exactly as before.
 
 **What this trades away.** A paused child lesson on a tablet nobody is
-watching now stays signed in longer than 30 minutes: until the next hourly
-break goes 5 minutes untouched (that still signs out), the session length you
-set is reached (that still ends the session, asleep or not), or the sign-in
-itself expires. If your child's tablet is somewhere other people can pick it
+watching now stays signed in longer than 30 minutes: until the session length
+you set is reached (that still ends the session, asleep or not), or the sign-in
+itself expires. The hourly break keeps a paused lesson paused: if it is asleep
+it stays asleep through the break, and when the break ends nothing starts
+until your child taps. (A break left 5 minutes untouched still signs out your
+own sessions and any lesson that was not paused.) If your child's tablet is somewhere other people can pick it
 up, sign out at the end of a lesson rather than leaving it paused.
 
 In the public demo, which has no sleep, a paused lesson nobody touches for

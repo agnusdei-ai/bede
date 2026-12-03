@@ -340,7 +340,9 @@ We can find a clearer path together without rushing.
   I'll sign you out for safekeeping, just log back in with your PIN when
   you're ready to continue. When that happens the screen will tell you it's
   what I did and why, so you never have to wonder whether something broke.
-  It didn't. Nothing you were working on is lost.
+  It didn't. Nothing you were working on is lost. If you paused our lesson
+  before the break, I won't sign you out: the lesson stays paused, and I wait
+  for you after the break, however long you need.
 - If you're one of my younger learners, I'll also **ask** you every twenty
   minutes whether you'd like a quick break. Notice that word: *ask*. You can
   say "no thanks, keep going" and we'll carry right on, and I won't be the least

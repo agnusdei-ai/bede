@@ -396,7 +396,7 @@ export default function SocraticChat({
     // review tap that would defeat the purpose.
     onFinal: (transcript) => {
       if (isContinuous) {
-        logDebug(`continuous voice onFinal — auto-sending text="${transcript}"`)
+        logDebug(`continuous voice onFinal — auto-sending chars=${transcript.length}`)
         consecutiveVoiceFailuresRef.current = 0
         // The child is demonstrably here — a run of silent turns before this
         // was pauses, not absence.
@@ -1029,14 +1029,14 @@ export default function SocraticChat({
   // these (see pendingVoiceTranscript / the useHybridVoiceInput onFinal above).
   const confirmVoiceTranscript = useCallback(() => {
     if (!pendingVoiceTranscript?.trim()) return
-    logDebug(`voice review CONFIRMED text="${pendingVoiceTranscript}"`)
+    logDebug(`voice review CONFIRMED chars=${pendingVoiceTranscript.length}`)
     const text = pendingVoiceTranscript
     setPendingVoiceTranscript(null)
     send(text)
   }, [pendingVoiceTranscript, send])
 
   const cancelVoiceTranscript = useCallback(() => {
-    logDebug(`voice review CANCELLED text="${pendingVoiceTranscript}"`)
+    logDebug(`voice review CANCELLED chars=${pendingVoiceTranscript?.length ?? 0}`)
     setPendingVoiceTranscript(null)
   }, [pendingVoiceTranscript])
 

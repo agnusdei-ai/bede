@@ -436,8 +436,10 @@ describe('useHybridVoiceInput core hold-to-talk flow (demo)', () => {
 
     const messages = getDebugEntries().map((e) => e.message)
     expect(messages.some((m) =>
-      /voice stream delivered "the quick brown fox" — \d+ms after release \(\d+ms total hold\)/.test(m)
+      /voice stream delivered chars=19 — \d+ms after release \(\d+ms total hold\)/.test(m)
     )).toBe(true)
+    // The child's words never go into the debug log, only their length.
+    expect(messages.some((m) => m.includes('quick brown'))).toBe(false)
   })
 
   it('surfaces unavailable and returns to idle when there is no token to open a session with', async () => {

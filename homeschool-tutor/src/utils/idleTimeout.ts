@@ -95,16 +95,29 @@ export type IdleAction = 'none' | 'warn' | 'sleep' | 'logout'
  * is NOT paused, are warned and then signed out exactly as before. There is
  * no install-time or setup setting for the idle limit; IDLE_TIMEOUT_MS is it.
  *
+ * The hourly break follows the same rule (owner direction, 2026-12-03): its
+ * five-minute inactivity sign-out (TutorSession's BREAK_INACTIVITY_LOGOUT_MS)
+ * does not end a paused child lesson, so a lesson that is paused or already
+ * asleep stays that way through the break. Everyone else is still signed out
+ * by it exactly as before.
+ *
  * The trade-off is stated, not hidden: a paused child session can stay signed
- * in on an unattended tablet until the token expires or the session cap or
- * the break-inactivity logout ends it, instead of after 30 minutes.
+ * in on an unattended tablet, dark and sending nothing, until the session cap
+ * (SessionConfig.session_cap_minutes, at most four hours) or its sign-in token
+ * ends it, instead of after 30 minutes or at the next hourly break.
+ * Waking always re-validates the token with the server, so an expired or
+ * revoked sign-in still goes straight to the login screen.
  */
+export function pausedLessonSleeps(role: string | null, lessonPaused: boolean): boolean {
+  return role === 'child' && lessonPaused
+}
+
 export function idleAction({ status, role, lessonPaused }: {
   status: IdleStatus
   role: string | null
   lessonPaused: boolean
 }): IdleAction {
-  const sleeps = role === 'child' && lessonPaused
+  const sleeps = pausedLessonSleeps(role, lessonPaused)
   if (status === 'expired') return sleeps ? 'sleep' : 'logout'
   if (status === 'warning') return sleeps ? 'none' : 'warn'
   return 'none'

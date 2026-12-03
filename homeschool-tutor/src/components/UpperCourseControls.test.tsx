@@ -2,10 +2,18 @@ import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import UpperCourseControls, { type UpperSelection } from './UpperCourseControls'
-import grade9Science from '../../../homeschool-api/data/curriculum/upper-student/g9-science.json'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { validUpperLesson } from './UpperLessonPreview'
 
 const grade9Parts = import.meta.glob('../../../homeschool-api/data/curriculum/upper-student/g9-*.json', { eager: true, import: 'default' })
+
+// Read at run time, never imported: the UI image builds from homeschool-tutor/
+// alone and type-checks src/, where an import of a file outside that folder
+// fails `npm run build` (full-stack-boot, from #1000 until this fix).
+type Grade9Row = { id: string; title: string; entry_evidence: string; safety: { stop_escalation: string } }
+const grade9Science = JSON.parse(readFileSync(resolve(import.meta.dirname,
+  '../../../homeschool-api/data/curriculum/upper-student/g9-science.json'), 'utf8')) as Grade9Row[]
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ i18n: { language: 'en' } }) }))
 afterEach(() => { cleanup(); vi.restoreAllMocks() })

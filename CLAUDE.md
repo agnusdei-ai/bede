@@ -2783,16 +2783,18 @@ after.
 This is a standing rule for this repo across sessions, not a one-off for
 whichever task prompted it.
 
-## Standing Workflow: Stability Code Freeze (lifted 2026-11-20)
+## Standing Workflow: Release Freeze for the Pilots (from 2026-12-03)
 
-**The pilot v1.0 freeze (`docs/DECISIONS.md` entry 45) was lifted by the owner
-in writing on 2026-11-20.** `main` takes ordinary pull requests, and none needs a
-`Freeze exception:` line. What still applies: `site/` and `demo/` changes need
-the owner's explicit sign-off before merge; #862 and the pilot work on #837 land
-only when the owner says so; and a K-8 instrument declines for grades 9-12 until
-its upper-grade content exists (see "Grades: the server accepts K-12"). If a
-freeze is ever imposed again, record it as a new register entry rather than
-reviving this one.
+**`main` is frozen for the family and school pilots (`docs/DECISIONS.md` entry
+50).** From the baseline in that entry, a pull request merges only if it is a
+security fix, a fix for a red `main` or a world-caused gate failure, a fix for a
+defect found by a pilot or by the journeys, qualification or repair loop on the
+frozen release, documentation of the system as it is, or a revert, and it says
+which on a line of its own: `Freeze exception: <n>`. New features and content
+wait for the owner to lift the freeze in writing (review date 2027-01-15).
+`site/` and `demo/` changes still need the owner's explicit sign-off, exception
+or not, and no guardrail is relaxed by any exception. (The earlier pilot v1.0
+freeze, entry 45, was lifted on 2026-11-20; this is a new one.)
 
 ## Standing Workflow: Banned Nomenclature
 

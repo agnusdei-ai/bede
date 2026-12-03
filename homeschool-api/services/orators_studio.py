@@ -61,7 +61,7 @@ from typing import Iterable, Literal, Optional, Sequence
 
 from core.config import settings
 from models.schemas import VALID_GRADES, SessionConfig, Subject
-from services import recitation, shakespeare_catalog, shakespeare_scenes
+from services import recitation, shakespeare_catalog, shakespeare_scenes, shakespeare_sources
 
 #: The lessons Bede may invite the studio from, and the plan must include one.
 STUDIO_SUBJECTS = (Subject.art_music, Subject.language_arts)
@@ -137,6 +137,8 @@ class StudioPassage:
     records: bool                   # a finished rehearsal is written to the ledger
     note: str = ""
     aids: bool = True               # memorization aids and the timer are offered
+    # Open texts the passage can be read in full (Shakespeare only).
+    links: tuple[tuple[str, str], ...] = ()
 
     @property
     def parts(self) -> tuple[str, ...]:
@@ -179,6 +181,7 @@ _SOURCE_LABELS = {
     "en": {
         "shakespeare": "{play}, Act {act}, Scene {scene}, spoken by {speaker}",
         "scene": "{play}, Act {act}, Scene {scene}",
+        "sonnet": "Shakespeare's Sonnets, Sonnet {number}",
         "prayer": "A traditional prayer",
         "commandment": "Matthew 22:37, 39 (Douay-Rheims)",
         "commandment_la": "Matthew 22:37, 39 (Vulgate)",
@@ -188,6 +191,7 @@ _SOURCE_LABELS = {
     "es": {
         "shakespeare": "{play}, acto {act}, escena {scene}, lo dice {speaker}",
         "scene": "{play}, acto {act}, escena {scene}",
+        "sonnet": "Sonetos de Shakespeare, soneto {number}",
         "prayer": "Una oración tradicional",
         "commandment": "Mateo 22, 37 y 39 (Douay-Rheims, en inglés)",
         "commandment_la": "Mateo 22, 37 y 39 (Vulgata)",
@@ -204,10 +208,12 @@ def _labels(locale: str) -> dict:
 def _shakespeare(grade: str, locale: str) -> list[StudioPassage]:
     out = []
     for p in shakespeare_catalog.passages_for_grade(grade):
+        label = (_labels(locale)["sonnet"].format(number=p.scene) if p.kind == "sonnet" else
+                 _labels(locale)["shakespeare"].format(play=p.play, act=p.act, scene=p.scene, speaker=p.speaker))
         out.append(StudioPassage(
-            id=f"shakespeare.{p.id}", title=p.title, kind="shakespeare", lang="en",
-            source=_labels(locale)["shakespeare"].format(play=p.play, act=p.act, scene=p.scene, speaker=p.speaker),
+            id=f"shakespeare.{p.id}", title=p.title, kind="shakespeare", lang="en", source=label,
             turns=(Turn(None, p.lines, dict(p.variants)),), checks=True, records=True, note=p.note,
+            links=tuple((r["name"], r["url"]) for r in p.sources),
         ))
     for s in shakespeare_scenes.scenes_for_grade(grade):
         out.append(StudioPassage(
@@ -215,6 +221,8 @@ def _shakespeare(grade: str, locale: str) -> list[StudioPassage]:
             source=_labels(locale)["scene"].format(play=s.play, act=s.act, scene=s.scene),
             turns=tuple(Turn(t.speaker, t.lines, dict(t.variants)) for t in s.turns),
             checks=True, records=True, note=s.note,
+            links=tuple((r["name"], r["url"]) for r in shakespeare_sources.references(
+                s.play, s.act, s.scene, s.first_line)),
         ))
     return out
 
@@ -376,6 +384,7 @@ def summary(p: StudioPassage) -> dict:
 
 def full(p: StudioPassage) -> dict:
     return {**summary(p), "note": p.note,
+            "sources": [{"name": n, "url": u} for n, u in p.links],
             "turns": [{"speaker": t.speaker, "lines": list(t.lines)} for t in p.turns]}
 
 

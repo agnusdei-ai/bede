@@ -1271,7 +1271,16 @@ grade: a fairy song from *A Midsummer Night's Dream* or Ariel's song from *The
 Tempest* for the youngest, Puck's goodbye or "Under the greenwood tree" from
 grade 3, Portia's "The quality of mercy" or "All the world's a stage" from grade
 6, and Mark Antony's funeral speech, St Crispin's Day from *Henry V* or John of
-Gaunt's "This royal throne of kings" from grade 9. You can pick an easier
+Gaunt's "This royal throne of kings" from grade 9. The list reaches every one of
+Shakespeare's 37 plays: songs such as "Jog on, jog on" and "You spotted snakes"
+for the youngest, "Who is Silvia?" and "When icicles hang by the wall" from grade
+3, "To thine own self be true" and "What's in a name?" from grade 6, and "Our
+revels now are ended" or "Now is the winter of our discontent" from grade 9. It
+also offers a selection of the Sonnets, "Shall I compare thee to a summer's day?"
+from grade 6 and others such as Sonnet 116 from grade 9, listed under their own
+heading. Under the passage you picked, **Read the whole scene** (or **Read the
+sonnet**) opens it in the free MIT Shakespeare, so you can read it in context
+first. You can pick an easier
 passage; a harder one is not offered. Leave it on "Bede's choice" and Bede uses
 the usual passage for the grade. Bede teaches what the passage means first, who
 is speaking and why, then a line or two at a time, and never drills or marks a

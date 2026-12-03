@@ -31,6 +31,9 @@ export default function RecitationPassagePicker({ token, grade, value, onChange 
 
   const id = `recitation-${grade}`
   const chosen = passages?.find((p) => p.id === (value || fallback))
+  const speeches = passages?.filter((p) => p.kind !== 'sonnet') ?? []
+  const sonnets = passages?.filter((p) => p.kind === 'sonnet') ?? []
+  const fullText = chosen?.sources?.[0]
   return (
     <div className="mt-3 rounded-xl border border-sage-200 bg-parchment-50 p-3" data-testid="recitation-picker">
       <label htmlFor={id} className="text-sm font-medium text-gray-700">{t('recitation.pickerLabel')}</label>
@@ -44,15 +47,34 @@ export default function RecitationPassagePicker({ token, grade, value, onChange 
           className="mt-2 w-full min-w-0 max-w-full overflow-hidden text-ellipsis rounded-lg border border-gray-300 bg-white px-2 py-2 text-sm"
         >
           <option value="">{t('recitation.pickerDefault')}</option>
-          {passages?.map((p) => (
-            <option key={p.id} value={p.id}>{t('recitation.pickerOption', { title: p.title, play: p.play })}</option>
-          ))}
+          {speeches.length > 0 && (
+            <optgroup label={t('recitation.pickerGroupPlays')}>
+              {speeches.map((p) => (
+                <option key={p.id} value={p.id}>{t('recitation.pickerOption', { title: p.title, play: p.play })}</option>
+              ))}
+            </optgroup>
+          )}
+          {sonnets.length > 0 && (
+            <optgroup label={t('recitation.pickerGroupSonnets')}>
+              {sonnets.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
+            </optgroup>
+          )}
         </select>
       )}
       {chosen && (
         <p className="mt-2 text-xs text-gray-600 [overflow-wrap:anywhere]">
-          {t('recitation.pickerChosen', { speaker: chosen.speaker, play: chosen.play, act: chosen.act, scene: chosen.scene, lines: chosen.lines })}
+          {chosen.kind === 'sonnet'
+            ? t('recitation.pickerChosenSonnet', { number: chosen.scene, lines: chosen.lines })
+            : t('recitation.pickerChosen', { speaker: chosen.speaker, play: chosen.play, act: chosen.act, scene: chosen.scene, lines: chosen.lines })}
           {chosen.note ? ` ${chosen.note}` : ''}
+          {fullText && (
+            <>
+              {' '}
+              <a href={fullText.url} target="_blank" rel="noopener noreferrer" className="text-sage-700 underline">
+                {t(chosen.kind === 'sonnet' ? 'recitation.pickerReadSonnet' : 'recitation.pickerReadScene')}
+              </a>
+            </>
+          )}
         </p>
       )}
     </div>

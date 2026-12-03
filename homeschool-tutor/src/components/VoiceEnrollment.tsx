@@ -56,7 +56,7 @@ export default function VoiceEnrollment({ studentName, onEnrolled, onClose }: Pr
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
       <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6 relative">
-        <button onClick={onClose} className="absolute top-4 right-4 text-gray-400 hover:text-gray-600">
+        <button onClick={onClose} aria-label="Close" title="Close" className="absolute top-4 right-4 text-gray-400 hover:text-gray-600">
           <X size={20} />
         </button>
 
@@ -134,6 +134,7 @@ export default function VoiceEnrollment({ studentName, onEnrolled, onClose }: Pr
               {!isRecording ? (
                 <button
                   onClick={startRecording}
+                  aria-label="Start recording" title="Start recording"
                   className="w-20 h-20 rounded-full bg-red-500 hover:bg-red-600 text-white flex items-center justify-center mx-auto shadow-lg transition-all active:scale-95"
                 >
                   <Mic size={32} />
@@ -141,6 +142,7 @@ export default function VoiceEnrollment({ studentName, onEnrolled, onClose }: Pr
               ) : (
                 <button
                   onClick={stopRecording}
+                  aria-label="Stop recording" title="Stop recording"
                   className="w-20 h-20 rounded-full bg-red-500 text-white flex items-center justify-center mx-auto shadow-lg animate-pulse"
                 >
                   <div className="w-8 h-8 bg-white rounded-sm" />

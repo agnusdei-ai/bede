@@ -13,7 +13,7 @@ from core.grades import UPPER_SCHOOL_GRADES
 from services.curriculum_delivery import model_facing_lesson
 
 RELEASE_ID = "bede-upper-2026-reviewed"
-MANIFEST_SHA256 = "c4eb7ad06361cce9c2b9fd45a8196b919bc5d3dcee4e753244f25d45e9d4662d"
+MANIFEST_SHA256 = "4ff9af776ed429d84177918c58921d735ac58b6869d46bcd83b8472d9e7b3b90"
 DATA_FILE = Path(__file__).resolve().parents[1] / "data" / "curriculum" / "upper-student.json"
 GRADES = UPPER_SCHOOL_GRADES  # one source: core/grades.py
 STRAND_SUBJECT = {

@@ -24,14 +24,23 @@ available tutoring lessons from full-program readiness.
   as a substring. The exporter applies this wording to the authored question
   and its practice prompt only. Meaning, source attribution, private keys and
   content-bound factory/review hashes remain unchanged.
+- The full backend run found a diagnostic-domain gap in week 22's explicit
+  teaching. The revised lesson now teaches variables, hypothesis, protocol,
+  control/reference groups, replication and interpretation limits explicitly.
+  It distinguishes germination from emergence, removes the independent-task
+  numeric answer from the teaching, and correctly distinguishes descriptive
+  summaries from statistical tests. Separate academic/key-check and safety
+  passes approved the exact revised record; the existing factory rebuilt it.
+  The first-party reading is the actual student explanation in this package,
+  not an absent external reading or a public-domain claim.
 - Published science part:
-  `1027c1982aaf520f4d55707393295f9f62c80a5289424ed576e948b5840a0d49`.
+  `e63d580ffde6162521a51c0f82eda5341c18a0b13252f46e8b9a64b85be9772e`.
 - Pinned release manifest:
-  `c4eb7ad06361cce9c2b9fd45a8196b919bc5d3dcee4e753244f25d45e9d4662d`.
+  `4ff9af776ed429d84177918c58921d735ac58b6869d46bcd83b8472d9e7b3b90`.
 - The grade-only exporter verifies the exact current baseline and every part
   checksum before writing. It preserves Grades 10–12 bytes and evidence.
   The override's baseline hash refers to the locally verified, recovered
-  projection before the copy-only edit; it is not a production-deployment claim.
+  projection before the week 22 revision; it is not a production-deployment claim.
 
 ## Both interfaces
 
@@ -71,6 +80,9 @@ pilot-evaluation or institutional-promotion flags are changed.
 
 The release tests exercise the actual catalog, tutoring context, model-start
 guard, saved-selection reload, source integrity and public-field exclusions.
+After the week 22 correction, 46 targeted backend/export/domain checks passed,
+including both full diagnostic-domain coverage checks. Each interface suite
+passed 18 checks against the installed source.
 Both UI suites cover actual installed science lessons from the beginning,
 middle and end of the year, print content and blocked printing, retained
 selections, stale requests, malformed data and the full-program scope notice.

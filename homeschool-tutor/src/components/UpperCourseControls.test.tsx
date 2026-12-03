@@ -42,7 +42,7 @@ describe('student lesson previews', () => {
     expect(rows).toHaveLength(432)
     rows.forEach(row => expect(validUpperLesson(row)).toBe(true))
   })
-  it.each([1, 19, 36])('renders the installed Grade 9 science lesson for week %s', async week => {
+  it.each([1, 19, 22, 36])('renders the installed Grade 9 science lesson for week %s', async week => {
     const row = grade9Science[week - 1]
     const load = vi.fn().mockResolvedValue({ runtime_enabled: true, grade: '9', week, lessons: [row] })
     render(<Harness grade="9" subjects={['science']} load={load} initial={{ week, lesson_id: row.id }} />)

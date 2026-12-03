@@ -62,6 +62,18 @@ def test_grade9_programme_scope_preserves_the_original_completion_target():
     assert release.programme_scope("10") is None
 
 
+def test_grade9_study_design_teaches_the_diagnostic_domain_without_giving_the_exit_answer():
+    row = release.lesson("g9-year-science-w22")
+    teaching = row["steps"][0]["instruction"]
+    for term in ("independent variable", "dependent variable", "controlled variables",
+                 "hypothesis", "protocol", "control group"):
+        assert term in teaching.lower()
+    assert "60-percentage-point" not in teaching
+    assert "means and standard deviations" in row["steps"][-1]["instruction"]
+    assert "assigned reading:" in row["sources"][0]["locator"]
+    assert row["sources"][0]["license"] == "Bede proprietary"
+
+
 def test_published_source_is_complete_and_has_no_adult_fields():
     data = release.load()
     assert len(data["lessons"]) == 1728

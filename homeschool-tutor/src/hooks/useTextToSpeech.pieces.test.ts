@@ -3,13 +3,13 @@
  * owner ruling 2026-11-30): Bede's local voice takes a few seconds per
  * sentence, so a whole reply asked for at once ran past
  * SPEAK_REQUEST_TIMEOUT_MS and was silent. Each piece is requested in order,
- * the next fetched while the current one plays, every piece plays at the
+ * the next pieces (at most PREFETCH_AHEAD) fetched while the current one plays, every piece plays at the
  * child's speed with pitch kept, and stop() drops the rest.
  */
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
-  FIRST_PIECE_MAX_CHARS, PIECE_MAX_CHARS, resetVoiceGateForTests, splitForSpeech, useTextToSpeech,
+  FIRST_PIECE_MAX_CHARS, PIECE_MAX_CHARS, PREFETCH_AHEAD, resetVoiceGateForTests, splitForSpeech, useTextToSpeech,
 } from './useTextToSpeech'
 import { resetVoiceSpeedForTests } from './useVoiceSpeed'
 
@@ -69,10 +69,12 @@ describe('splitForSpeech', () => {
     expect(pieces.join(' ').split(/\s+/)).toEqual(REPLY.split(/\s+/))
     expect(pieces[0].length).toBeLessThanOrEqual(FIRST_PIECE_MAX_CHARS)
     for (const p of pieces) expect(p.length).toBeLessThanOrEqual(PIECE_MAX_CHARS)
+    // Every piece ends at a sentence end: no sentence is split.
+    for (const p of pieces) expect(p.endsWith('.')).toBe(true)
     expect(pieces.length).toBeGreaterThan(5)
   })
 
-  it('splits a sentence with no stop at a comma or space, never mid-word', () => {
+  it('splits a sentence too long for one piece at a comma or space, never mid-word', () => {
     const long = Array.from({ length: 60 }, (_, i) => `word${i}`).join(' ')
     const pieces = splitForSpeech(long)
     expect(pieces.join(' ')).toBe(long)
@@ -81,6 +83,20 @@ describe('splitForSpeech', () => {
 
   it('leaves a short line whole: one request, as before', () => {
     expect(splitForSpeech('Good morning. Let us begin.')).toEqual(['Good morning. Let us begin.'])
+  })
+
+  it('keeps a sentence whole across a semicolon, a colon or an abbreviation', () => {
+    const line = 'We will visit St. Peter; look closely: this is how I like to live. ' + 'Next comes a much longer sentence. '.repeat(4)
+    const pieces = splitForSpeech(line)
+    expect(pieces[0].startsWith('We will visit St. Peter; look closely: this is how I like to live.')).toBe(true)
+    for (const p of pieces) expect(p.endsWith('.')).toBe(true)
+  })
+
+  it('keeps a first sentence longer than the first-piece limit whole, up to the piece limit', () => {
+    const sentence = 'This sentence runs on for a while, with a comma or two, so that it is longer than the first limit of the line, yet still fine.'
+    expect(sentence.length).toBeGreaterThan(FIRST_PIECE_MAX_CHARS)
+    expect(sentence.length).toBeLessThanOrEqual(PIECE_MAX_CHARS)
+    expect(splitForSpeech(`${sentence} And then more.`)[0]).toBe(sentence)
   })
 })
 
@@ -95,8 +111,8 @@ describe('a long reply is spoken a piece at a time', () => {
     for (let i = 0; i < pieces.length; i++) {
       await act(async () => { requests[i].resolve() })
       await waitFor(() => expect(plays.length).toBe(i + 1))
-      // The next piece is already being fetched while this one plays.
-      if (i + 1 < pieces.length) await waitFor(() => expect(requests.length).toBe(i + 2))
+      // The next pieces (two at most) are already being fetched while this one plays.
+      await waitFor(() => expect(requests.length).toBe(Math.min(i + 1 + PREFETCH_AHEAD, pieces.length)))
       expect(plays[i].rate).toBe(0.5)
       expect(plays[i].pitch).toBe(true)
       expect(result.current.isSpeaking).toBe(true)
@@ -112,14 +128,15 @@ describe('a long reply is spoken a piece at a time', () => {
     await waitFor(() => expect(requests.length).toBe(1))
     await act(async () => { requests[0].resolve() })
     await waitFor(() => expect(plays.length).toBe(1))
-    await waitFor(() => expect(requests.length).toBe(2))
+    await waitFor(() => expect(requests.length).toBe(3))
     endCurrent()
     // The second piece's request fails (as a timeout or dropped connection
-    // does): it is silent, and the third piece is still asked for and played.
+    // does): it is silent, and the third piece still plays next, in order.
     await act(async () => { requests[1].fail() })
-    await waitFor(() => expect(requests.length).toBe(3))
     await act(async () => { requests[2].resolve() })
     await waitFor(() => expect(plays.length).toBe(2))
+    expect(plays[1].src).toBe('blob:piece-2')
+    await waitFor(() => expect(requests.length).toBe(5))
     expect(result.current.isSpeaking).toBe(true)
   })
 
@@ -129,13 +146,14 @@ describe('a long reply is spoken a piece at a time', () => {
     await waitFor(() => expect(requests.length).toBe(1))
     await act(async () => { requests[0].resolve() })
     await waitFor(() => expect(plays.length).toBe(1))
-    await waitFor(() => expect(requests.length).toBe(2))
+    await waitFor(() => expect(requests.length).toBe(3))
     act(() => { result.current.stop() })
     expect(requests[1].signal.aborted).toBe(true)
+    expect(requests[2].signal.aborted).toBe(true)
     expect(result.current.isSpeaking).toBe(false)
     // Nothing further is requested or played for that reply.
     await new Promise((r) => setTimeout(r, 30))
-    expect(requests.length).toBe(2)
+    expect(requests.length).toBe(3)
     expect(plays.length).toBe(1)
   })
 })

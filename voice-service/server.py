@@ -42,7 +42,7 @@ import re
 import threading
 import wave
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from typing import Callable, Dict, Optional
+from typing import Callable, Dict, List, Optional, Tuple
 
 log = logging.getLogger("bede.voice")
 
@@ -102,6 +102,144 @@ def pieces(text: str, limit: int = PIECE_CHARS) -> list:
             out.append(sentence.strip())
     return out
 
+
+# ── Words spelled alike and said differently ───────────────────────────────
+# "read" now and "read" yesterday: settled one occurrence at a time, just
+# before synthesis.
+#
+# Diagnosis (owner direction 2026-12-02; docs/VOICE_SETUP.md, "Words spelled
+# alike and said differently"): Kokoro is fed the phonemes espeak-ng makes for
+# the text (kokoro-onnx's Tokenizer). For "live" espeak already reads a whole
+# sentence right ("a live show" /laɪv/, "how I like to live" /lɪv/), and goes
+# wrong only when the sentence is cut before the word, which is what Bede's
+# first-piece chunking used to do: "live." on its own is read /laɪv/. That was
+# fixed in the chunker (speechPieces.ts keeps sentences whole), not here.
+# espeak reads three cases wrong even in a whole sentence: "read" in the past
+# with no auxiliary ("Yesterday I read"), "lead" the metal ("made of lead"),
+# and "wind" a clock ("Please wind the clock"). Those are settled here by a
+# small, local rule about the neighboring words, and only those.
+#
+# How an occurrence is changed: the word is swapped, in the string handed to
+# espeak only, for a placeholder espeak reads predictably, the sentence is
+# phonemized whole (so every other word keeps its own context), and the
+# placeholder's phonemes are replaced by the reading the rule chose. Kokoro is
+# then given those phonemes (`is_phonemes=True`), which is the same path its
+# own text input takes after phonemizing. The displayed text, the transcript
+# and the voice, speed and audio settings never change. There is no global
+# replacement: a word no rule matches is left exactly to espeak, and when the
+# placeholder cannot be found once per change, nothing is changed at all.
+#
+# English only. Not a language-understanding system: a reading that needs
+# more than the next or previous couple of words is a known limit, recorded
+# in docs/VOICE_SETUP.md.
+
+# espeak-ng en-gb phonemes, as kokoro-onnx's Tokenizer returns them.
+READ_PAST = "ɹˈɛd"
+LEAD_METAL = "lˈɛd"
+WIND_TURN = "wˈaɪnd"
+
+# Ends in a consonant: a placeholder ending in a vowel took a British linking
+# "r" before the next word ("zebra about" -> zˈɛbɹəɹ), which would be left
+# hanging on the reading put in its place.
+PLACEHOLDER = "zigzag"
+
+_WORD = re.compile(r"[A-Za-z]+(?:'[A-Za-z]+)?")
+
+# A word right before "read" that makes it present-tense (to read, will read).
+_PRESENT_BEFORE = {"to", "will", "would", "can", "could", "should", "must", "might", "shall",
+                   "do", "does", "don't", "didn't", "doesn't", "let's", "please", "i'll", "we'll",
+                   "you'll", "they'll", "she'll", "he'll"}
+# A word right before "read" that makes it the past participle (had read).
+_PAST_BEFORE = {"had", "has", "have", "i've", "we've", "you've", "they've", "already", "was",
+                "were", "been", "being"}
+# Words anywhere earlier in the sentence that put a bare "read" in the past.
+_PAST_TIME = {"yesterday", "ago"}
+_LAST_WHAT = {"night", "week", "month", "year", "time", "summer", "winter", "spring", "autumn", "fall"}
+
+_LEAD_METAL_AFTER = {"pipe", "pipes", "paint", "pencil", "pencils", "poisoning", "weight",
+                     "weights", "shot", "soldier", "soldiers"}
+
+_DETERMINERS = {"the", "a", "an", "my", "your", "his", "her", "our", "their", "this", "that", "its"}
+_WOUND_THINGS = {"clock", "clocks", "watch", "watches", "yarn", "string", "thread", "rope",
+                 "bandage", "spring", "toy", "key", "music"}
+
+
+def _reading(words: List[str], i: int) -> Optional[str]:
+    """The reading word i must take, or None to leave it to espeak."""
+    w = words[i].lower()
+    prev = words[i - 1].lower() if i > 0 else ""
+    after = [x.lower() for x in words[i + 1:i + 3]]
+    nxt = after[0] if after else ""
+    if w == "read":
+        if prev in _PRESENT_BEFORE:
+            return None
+        if prev in _PAST_BEFORE:
+            return READ_PAST
+        before = [x.lower() for x in words[:i]]
+        if any(x in _PAST_TIME for x in before):
+            return READ_PAST
+        if any(a == "last" and b in _LAST_WHAT for a, b in zip(before, before[1:])):
+            return READ_PAST
+        return None
+    if w == "lead":
+        if prev == "of" or nxt in _LEAD_METAL_AFTER:
+            return LEAD_METAL
+        return None
+    if w == "wind":
+        if nxt == "up" or after[:2] in (["it", "up"], ["them", "up"]):
+            return WIND_TURN
+        if len(after) == 2 and after[0] in _DETERMINERS and after[1] in _WOUND_THINGS:
+            return WIND_TURN
+        if prev == "please":
+            return WIND_TURN
+        return None
+    return None
+
+
+def overrides(sentence: str) -> List[Tuple[int, int, str]]:
+    """(start, end, phonemes) for every occurrence a rule settles, in order."""
+    matches = list(_WORD.finditer(sentence))
+    words = [m.group(0) for m in matches]
+    out = []
+    for i, m in enumerate(matches):
+        reading = _reading(words, i)
+        if reading:
+            out.append((m.start(), m.end(), reading))
+    return out
+
+
+def phonemes_with_overrides(sentence: str, phonemize: Callable[[str], str]) -> Optional[str]:
+    """The phonemes to give Kokoro for `sentence` when a rule changes one of
+    its words, or None to give Kokoro the text unchanged (no rule matched, or
+    the placeholder could not be matched one for one)."""
+    found = overrides(sentence)
+    if not found or PLACEHOLDER in sentence.lower():
+        return None
+    swapped, at = [], 0
+    for start, end, _ in found:
+        swapped.append(sentence[at:start])
+        swapped.append(PLACEHOLDER)
+        at = end
+    swapped.append(sentence[at:])
+    marker = phonemize(PLACEHOLDER).strip(" .")
+    phonemes = phonemize("".join(swapped))
+    if not marker or phonemes.count(marker) != len(found):
+        return None
+    for _, _, reading in found:
+        phonemes = phonemes.replace(marker, reading, 1)
+    return phonemes
+
+
+
+def synthesize_piece(model, piece: str, voice: str, speed: float, lang: str):
+    """One piece through Kokoro: as text, or, when a pronunciation rule
+    settles one of its words, as the phonemes of the whole piece with that
+    word's reading put in. Same model, voice, speed and output either way."""
+    if lang.startswith("en"):
+        phonemes = phonemes_with_overrides(piece, lambda s: model.tokenizer.phonemize(s, lang))
+        if phonemes:
+            return model.create(phonemes, voice=voice, speed=speed, lang=lang, is_phonemes=True)
+    return model.create(piece, voice=voice, speed=speed, lang=lang)
 
 def quiet_engine() -> None:
     """kokoro-onnx logs the phonemes of every line at DEBUG (and its logger
@@ -245,6 +383,36 @@ def to_wav(samples, rate: int = SAMPLE_RATE) -> bytes:
 # the line is answered as WAV: a bigger line, never a silent one.
 AAC_BITRATE = 56_000
 
+# Encoder padding (measured 2026-12-02 on real Kokoro clips, decoded both by
+# FFmpeg and by real Chromium's decodeAudioData; docs/VOICE_SETUP.md, "Keeping
+# Bede's voice smooth on a slow connection"): AAC adds one frame of encoder
+# priming, 1024 samples (42.7 ms at 24 kHz), of silence before the speech, and
+# fills the last frame with up to 1024 more after it. A line spoken in
+# several pieces hears that at every join, on top of the silence Kokoro itself
+# leaves at each end of a clip. So before encoding, the samples at each end of
+# a clip quieter than PAD_TRIM_DBFS (inaudible) are dropped, at most
+# AAC_FRAME_SAMPLES at each end: the encoder's own padding then takes their
+# place instead of adding to them. No sample at or above that level is
+# touched, so the speech, the voice, its speed, the codec and the bitrate are
+# what they were. A decoder that skips the priming (no ADTS signal tells one
+# to) loses only silence. WAV (the product) is not changed.
+AAC_FRAME_SAMPLES = 1024
+PAD_TRIM_DBFS = -60.0
+
+
+def trim_for_aac(pcm):
+    """16-bit samples with the inaudible ends dropped, at most one AAC frame
+    from each end. Returns the array unchanged when it is all quiet."""
+    import numpy as np
+
+    floor = 32768.0 * 10 ** (PAD_TRIM_DBFS / 20)
+    loud = np.flatnonzero(np.abs(pcm.astype(np.int32)) > floor)
+    if loud.size == 0:
+        return pcm
+    start = min(int(loud[0]), AAC_FRAME_SAMPLES)
+    end = max(int(loud[-1]) + 1, pcm.size - AAC_FRAME_SAMPLES)
+    return pcm[start:end]
+
 
 def to_aac(wav: bytes) -> Optional[bytes]:
     """16-bit mono WAV bytes -> AAC in ADTS, or None when the encoder is not
@@ -258,6 +426,7 @@ def to_aac(wav: bytes) -> Optional[bytes]:
             pcm = np.frombuffer(src.readframes(src.getnframes()), dtype="<i2")
         if channels != 1 or width != 2 or pcm.size == 0:
             return None
+        pcm = trim_for_aac(pcm)
         out = io.BytesIO()
         with av.open(out, mode="w", format="adts") as container:
             stream = container.add_stream("aac", rate=rate, layout="mono")
@@ -331,7 +500,7 @@ def kokoro_voices(files: Dict[str, str], manifest: dict) -> Dict[str, Synthesize
             parts, rate = [], SAMPLE_RATE
             with lock:
                 for piece in pieces(text):
-                    samples, rate = model.create(piece, voice=voice, speed=speed, lang=lang)
+                    samples, rate = synthesize_piece(model, piece, voice, speed, lang)
                     if parts:
                         parts.append(np.zeros(int(PAUSE_SECONDS * rate), dtype=np.float32))
                     parts.append(np.asarray(samples, dtype=np.float32))

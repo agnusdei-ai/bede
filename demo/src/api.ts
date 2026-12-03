@@ -53,6 +53,7 @@ export type StreamChunk =
   | { type: 'tool'; tool: string; content: string }
   | { type: 'visual_aid'; visualAid: VisualAidData }
   | { type: 'subject_complete'; reason: 'mastery' | 'frustration'; content: string }
+  | { type: 'pause' }
   | { type: 'done' }
 
 /** Events from GET /voice/stream/{id}/events — see homeschool-api's

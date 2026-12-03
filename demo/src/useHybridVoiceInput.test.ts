@@ -302,7 +302,9 @@ describe('voice turn cancellation and ordered deltas', () => {
     const { result } = renderHook(() => useHybridVoiceInput({ token: 'tok' }))
     await act(async () => { result.current.startHold(); await flush(); result.current.release(); await flush() })
     expect(result.current.isTranscribing).toBe(false)
-    expect(result.current.micError).toBe('unavailable')
+    // Let go before the mic was listening: the child is told to wait for
+    // "Talk now", not that the microphone is broken (2026-12-02).
+    expect(result.current.micError).toBe('mic-not-ready')
     expect(stopRecording).toHaveBeenCalled()
     expect(finishVoiceStream).not.toHaveBeenCalled()
     await act(async () => { result.current.startHold(); await flush() })
@@ -1570,5 +1572,52 @@ describe('which voice-stream failures fall back, and what is said when nothing w
     expect(transcribeAudio).not.toHaveBeenCalled()
     expect(result.current.micError).toBe('unavailable')
     expect(result.current.isTranscribing).toBe(false)
+  })
+})
+
+describe('the screen says Talk now only once the mic is listening (2026-12-02)', () => {
+  // The owner's iPhone trace: the microphone took 3 to 9 seconds to open,
+  // every short press ended first, and the child was told to talk closer.
+  afterEach(() => { vi.useRealTimers() })
+
+  it('isMicLive stays false while the mic opens and turns true once it listens', async () => {
+    let live!: () => void
+    startRecording.mockImplementationOnce(() => new Promise<void>((resolve) => { live = resolve }))
+    streamVoiceEvents.mockImplementation(() => pendingForever())
+    const { result } = renderHook(() => useHybridVoiceInput({ token: 'tok' }))
+    await act(async () => { result.current.startHold(); await flush() })
+    expect(result.current.isListening).toBe(true)
+    expect(result.current.isMicLive).toBe(false)
+    await act(async () => { live(); await flush() })
+    expect(result.current.isMicLive).toBe(true)
+    await act(async () => { result.current.stop(); await flush() })
+    expect(result.current.isMicLive).toBe(false)
+  })
+
+  it('an empty turn whose mic opened late says the mic was not ready, not talk closer', async () => {
+    vi.useFakeTimers()
+    let live!: () => void
+    startRecording.mockImplementationOnce(() => new Promise<void>((resolve) => { live = resolve }))
+    snapshotPcmDelta.mockReturnValue(new Blob([new Uint8Array(3200)]))
+    const eq = makeEventStream()
+    streamVoiceEvents.mockImplementation(() => eq.stream())
+    const { result } = renderHook(() => useHybridVoiceInput({ token: 'tok' }))
+    await act(async () => { result.current.startHold(); await vi.advanceTimersByTimeAsync(2500) })
+    await act(async () => { live(); await vi.advanceTimersByTimeAsync(300) })
+    await act(async () => { result.current.release(); await vi.advanceTimersByTimeAsync(0) })
+    await act(async () => { eq.push({ type: 'final', text: '' }); eq.push({ type: 'done' }); await vi.advanceTimersByTimeAsync(0) })
+    expect(result.current.micError).toBe('mic-not-ready')
+  })
+
+  it('an empty turn the mic heard in full still says no words were heard', async () => {
+    vi.useFakeTimers()
+    snapshotPcmDelta.mockReturnValue(new Blob([new Uint8Array(3200)]))
+    const eq = makeEventStream()
+    streamVoiceEvents.mockImplementation(() => eq.stream())
+    const { result } = renderHook(() => useHybridVoiceInput({ token: 'tok' }))
+    await act(async () => { result.current.startHold(); await vi.advanceTimersByTimeAsync(3000) })
+    await act(async () => { result.current.release(); await vi.advanceTimersByTimeAsync(0) })
+    await act(async () => { eq.push({ type: 'final', text: '' }); eq.push({ type: 'done' }); await vi.advanceTimersByTimeAsync(0) })
+    expect(result.current.micError).toBe('no-speech-heard')
   })
 })

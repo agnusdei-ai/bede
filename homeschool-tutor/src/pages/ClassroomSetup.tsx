@@ -276,7 +276,7 @@ export default function ClassroomSetup() {
               onClick={() => setRosterRows(rows => [...rows, { id: Math.max(...rows.map(r => r.id)) + 1, name: '', grade: '', sex: '' }])}
               className="border rounded-lg px-3 py-2 min-h-[44px] disabled:opacity-40">Add a learner</button>
           </fieldset>
-          <p className="text-xs text-gray-600">This replaces the instructor’s assignment list. Existing parent-approved learner plans are not overwritten. New learners start with classical books, math, and language arts; the parent can refine their plans in Setup. Import only learners whose authorized adult has approved participation.</p>
+          <p className="text-xs text-gray-600 max-w-prose">This replaces the instructor’s assignment list. Existing parent-approved learner plans are not overwritten. New learners start with classical books, math, and language arts; the parent can refine their plans in Setup. Import only learners whose authorized adult has approved participation.</p>
           <div className="flex gap-3 items-center flex-wrap">
             <button type="button" disabled={!pilotMode || busy || !selectedId} onClick={() => void importRoster()}
               className="bg-navy-600 text-white px-4 py-2 rounded-lg disabled:opacity-50">Save authorized roster</button>
@@ -285,7 +285,7 @@ export default function ClassroomSetup() {
           </div>
           <div className="border-t pt-3 space-y-2">
             <h3 className="text-sm font-semibold">Replace a lost passkey</h3>
-            <p className="text-xs text-gray-600">Confirm the teacher's identity and school affiliation yourself first. Using the new link turns off the teacher's old passkeys and signs out their sessions.</p>
+            <p className="text-xs text-gray-600 max-w-prose">Confirm the teacher's identity and school affiliation yourself first. Using the new link turns off the teacher's old passkeys and signs out their sessions.</p>
             <label className="block text-sm">The teacher's school email (the one they were invited with)
               <input type="email" autoComplete="off" value={recoveryEmail}
                 onChange={e => setRecoveryEmail(e.target.value)}

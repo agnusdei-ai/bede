@@ -835,7 +835,7 @@
   "steps": [
    {
     "mode": "explicit_teaching",
-    "instruction": "Plants are autotrophs that manufacture their own structural mass, yet they do not derive this mass from the soil itself. Photosynthesis is the vital process wherein light energy is captured to convert water and atmospheric carbon dioxide into glucose, a sugar used for energy and physical building blocks, alongside the release of oxygen. If you track the dry mass of a plant and the soil in which it grows over time, you will observe that the soil mass remains nearly constant while the plant mass increases significantly. This proves the mass is assimilated from the atmosphere and water. The chemical equation 6CO₂ + 6H₂O + light energy → C₆H₁₂O₆ + 6O₂ illustrates how the carbon from CO₂ becomes the carbon skeleton of the plant. A useful analogy is a chef: the chef provides the labor (energy), but the ingredients (CO₂ and H₂O) provide the bulk of the final meal, not the countertop (soil) upon which they work. When analyzing data, focus on the disparity between mineral uptake—which is necessary for specific enzyme functions—and the massive carbon accumulation required for growth. Socratic Questions: 1. If the law of conservation of mass holds true, how can a plant gain significant mass without losing a corresponding amount of soil? 2. Why might early observers have incorrectly assumed that soil was the primary 'food' for plants rather than the air and water?\nEntry check: ask for a fresh example of the stated prerequisite. If missing, teach it first; age or week number is not evidence of readiness.",
+    "instruction": "Photosynthesis stores light energy in organic molecules. In an introductory model, plants use carbon dioxide and water and release oxygen; carbon in much plant dry matter comes from carbon dioxide. Water and mineral nutrients also matter, and plants respire as well as photosynthesize. Fresh mass includes water, while dry mass is measured after water has been removed by a defined method. A mass comparison is only as complete as the system boundary and materials actually measured. If a plant's reported dry mass increases by 50 g while the pot soil loses 1 g, the arithmetic shows a 49 g difference between those two measurements. It does not show how much came separately from carbon dioxide, water, minerals, or other transfers, because those were not measured. The balanced photosynthesis equation is a model of reactants and products, not a substitute for a complete experiment. Ask which inputs, outputs, sampling losses, and measurement errors would need tracking before claiming a full mass balance. For example, a dry-mass comparison must explain how samples were dried and weighed; otherwise changes may reflect inconsistent water removal. A sound conclusion reports the measured values first and labels unmeasured mechanisms as explanations to test.\nEntry check: ask for a fresh example of the stated prerequisite. If missing, teach it first; age or week number is not evidence of readiness.",
     "minutes": 15,
     "materials": [
      "Paper, pencil or accessible response tool",
@@ -846,7 +846,7 @@
    },
    {
     "mode": "practice",
-    "instruction": "Guided task: A plant gains 50g of dry mass. If the soil in the pot only loses 1g of mass during that same interval, calculate the minimum mass contribution from carbon dioxide and water. Explain your reasoning.\nHint 1 (only if needed): Review the chemical equation for photosynthesis to identify which molecules contain carbon.\nHint 2 (only if needed): Consider the role of carbon dioxide in the air compared to the minerals in the soil.\nHint 3 (only if needed): Think about what happened to the 'missing' 9g in the worked model if the soil did not provide it.\nAsk what is known and how the learner could check the result. Fade prompts; record hints separately.",
+    "instruction": "Guided task: A supplied record reports a 50 g increase in plant dry mass and a 1 g decrease in soil mass. Calculate the difference between these two reported changes. Name two additional transfers that would need measuring for a complete mass balance.\nHint 1 (only if needed): Write the plant change and soil change with their signs.\nHint 2 (only if needed): Subtract the reported soil change from the plant change; keep track of units.\nHint 3 (only if needed): Separate arithmetic from a claim about unmeasured inputs or outputs.\nAsk what is known and how the learner could check the result. Fade prompts; record hints separately.",
     "minutes": 15,
     "materials": [
      "Paper, pencil or accessible response tool",
@@ -879,7 +879,7 @@
    },
    {
     "mode": "exit",
-    "instruction": "Transfer task: If you were to grow a plant in a sealed, CO₂-free chamber with ample water and soil, what would happen to its mass over time and why?\nSchedule the delayed check 7 days later: Explain why plants do not primarily consume soil to gain mass, referring to the photosynthesis process.\nSupport route: Use a visual diagram of the plant equation to identify which inputs become the 'structure' (glucose) and which are 'byproducts' (oxygen).\nExtension: Research the 'light-independent reactions' of photosynthesis to determine where the ATP created in the light reactions is utilized.",
+    "instruction": "Transfer task: A model removes carbon dioxide from a plant's environment. What input to photosynthesis is missing, and what cannot be predicted about total plant mass from that fact alone?\nSchedule the delayed check 7 days later: Why can a plant's dry-mass gain not be assigned to one input from soil mass alone?\nSupport route: Use a visual diagram of the plant equation to identify which inputs become the 'structure' (glucose) and which are 'byproducts' (oxygen).\nExtension: Research the 'light-independent reactions' of photosynthesis to determine where the ATP created in the light reactions is utilized.",
     "minutes": 15,
     "materials": [
      "Paper, pencil or accessible response tool",
@@ -892,7 +892,7 @@
   "assessments": [
    {
     "kind": "guided",
-    "prompt": "A plant gains 50g of dry mass. If the soil in the pot only loses 1g of mass during that same interval, calculate the minimum mass contribution from carbon dioxide and water. Explain your reasoning.",
+    "prompt": "A supplied record reports a 50 g increase in plant dry mass and a 1 g decrease in soil mass. Calculate the difference between these two reported changes. Name two additional transfers that would need measuring for a complete mass balance.",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],
@@ -908,7 +908,7 @@
    },
    {
     "kind": "delayed",
-    "prompt": "Explain why plants do not primarily consume soil to gain mass, referring to the photosynthesis process.",
+    "prompt": "Why can a plant's dry-mass gain not be assigned to one input from soil mass alone?",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],
@@ -916,7 +916,7 @@
    },
    {
     "kind": "transfer",
-    "prompt": "If you were to grow a plant in a sealed, CO₂-free chamber with ample water and soil, what would happen to its mass over time and why?",
+    "prompt": "A model removes carbon dioxide from a plant's environment. What input to photosynthesis is missing, and what cannot be predicted about total plant mass from that fact alone?",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],
@@ -948,19 +948,6 @@
      "Copyright 2026 Agnus Dei Technologies, LLC. All Rights Reserved."
     ],
     "locator": "Original record: grade 9, science, week 7"
-   },
-   {
-    "title": "The Origin of Species by Means of Natural Selection",
-    "creator_editor_translator": "Charles Darwin",
-    "edition": "Project Gutenberg eBook #2009",
-    "url": "https://www.gutenberg.org/ebooks/2009",
-    "license": "Public domain in the USA",
-    "attribution": "The Origin of Species by Means of Natural Selection, Charles Darwin",
-    "notices": [
-     "Project Gutenberg file header: created from print editions not protected by U.S. copyright. USA public-domain determination only; check local law elsewhere.",
-     "Reference and short quotation only; Bede does not bundle or redistribute the file."
-    ],
-    "locator": "Chapter 4"
    }
   ],
   "grade": 9,
@@ -1493,19 +1480,6 @@
      "Copyright 2026 Agnus Dei Technologies, LLC. All Rights Reserved."
     ],
     "locator": "Original record: grade 9, science, week 11"
-   },
-   {
-    "title": "The Origin of Species by Means of Natural Selection",
-    "creator_editor_translator": "Charles Darwin",
-    "edition": "Project Gutenberg eBook #2009",
-    "url": "https://www.gutenberg.org/ebooks/2009",
-    "license": "Public domain in the USA",
-    "attribution": "The Origin of Species by Means of Natural Selection, Charles Darwin",
-    "notices": [
-     "Project Gutenberg file header: created from print editions not protected by U.S. copyright. USA public-domain determination only; check local law elsewhere.",
-     "Reference and short quotation only; Bede does not bundle or redistribute the file."
-    ],
-    "locator": "Chapter 1, Paragraphs 3-5"
    }
   ],
   "grade": 9,
@@ -1659,7 +1633,7 @@
   "steps": [
    {
     "mode": "explicit_teaching",
-    "instruction": "DNA, or deoxyribonucleic acid, serves as the stable archive of an organism's biological instructions. Its double-helix structure consists of a sugar-phosphate backbone and nitrogenous bases (A, T, C, G) that pair specifically: A with T, and C with G. The information is encoded in the linear sequence of these bases. The flow of information follows the 'Central Dogma': DNA is transcribed into mRNA, which is then translated into a protein. It is crucial to distinguish the gene—the specific stretch of DNA—from the trait, which is the functional protein or chemical result of that sequence. A mutation in the DNA sequence changes the mRNA code, which may alter the amino acid sequence, potentially changing the protein's shape and function, thereby changing the trait. Think of DNA as the master blueprint for a building, not the building itself. The blueprint provides the specifications; the protein is the physical structure built from those specifications. Because the protein's function is determined by its shape, which is determined by the amino acid order, the original DNA sequence holds the ultimate key to the observed biological characteristics. Question 1: If a DNA sequence changes but the resulting protein functions identically to the original, has the biological trait changed in a functional sense? Question 2: Why is the precise pairing rule of A-T and C-G strictly necessary for the accurate transmission of information from a master blueprint to a finished product?\nEntry check: ask for a fresh example of the stated prerequisite. If missing, teach it first; age or week number is not evidence of readiness.",
+    "instruction": "DNA stores sequence information in a double-stranded molecule with complementary base pairing: A pairs with T, and C with G. A gene is a DNA region whose information can contribute to an RNA or protein product; a trait is not a physical object at one position, and not every gene directly produces a protein. Transcription uses one DNA strand as a template to make RNA. The strand names and 5-prime/3-prime directions must be specified before writing a sequence. In this paper model, the coding strand has the same base order as the RNA sequence except that DNA uses T where RNA uses U. A sequence change may have different effects depending on its location and biological context. It does not by itself prove that a protein or visible trait changes. The worked example stops at transcription so learners practice orientation and complementary pairing without inferring a complete protein or organism outcome. Paper letters are a representation, not molecules or a full model of gene expression. Keep the example's claim at the level of sequence conversion. To evaluate an effect on a cell or organism would require additional evidence about expression, context, and observed outcomes.\nEntry check: ask for a fresh example of the stated prerequisite. If missing, teach it first; age or week number is not evidence of readiness.",
     "minutes": 15,
     "materials": [
      "Paper, pencil or accessible response tool",
@@ -1670,7 +1644,7 @@
    },
    {
     "mode": "practice",
-    "instruction": "Guided task: Transcribe the following DNA segment 'CCG-TAT' into its corresponding mRNA sequence, showing each step of the base-pairing process.\nHint 1 (only if needed): Review the base-pairing rules for DNA versus RNA transcription.\nHint 2 (only if needed): Consider the distinction between the code written on the page and the physical structure the code describes.\nHint 3 (only if needed): Think of the transcription process as a copy-making step that must be faithful to the original to ensure the correct final product.\nAsk what is known and how the learner could check the result. Fade prompts; record hints separately.",
+    "instruction": "Guided task: For coding DNA 5′-TAC-GGC-AAT-3′, write the antiparallel template strand and the mRNA made from that template. Label every 5′ and 3′ end.\nHint 1 (only if needed): Review the base-pairing rules for DNA versus RNA transcription.\nHint 2 (only if needed): Consider the distinction between the code written on the page and the physical structure the code describes.\nHint 3 (only if needed): Think of the transcription process as a copy-making step that must be faithful to the original to ensure the correct final product.\nAsk what is known and how the learner could check the result. Fade prompts; record hints separately.",
     "minutes": 15,
     "materials": [
      "Paper, pencil or accessible response tool",
@@ -1692,7 +1666,7 @@
    },
    {
     "mode": "studio",
-    "instruction": "Independent task: If a DNA sequence contains a single nucleotide mutation (a 'point mutation'), explain using the concept of protein function why the final trait might remain entirely unchanged.\nWork on a fresh page using permitted access supports, not the model or adult key.",
+    "instruction": "Independent task: Given coding DNA 5′-TAC-GGC-AAT-3′, transcribe the mRNA and explain how it compares with the coding strand.\nWork on a fresh page using permitted access supports, not the model or adult key.",
     "minutes": 25,
     "materials": [
      "Paper, pencil or accessible response tool",
@@ -1703,7 +1677,7 @@
    },
    {
     "mode": "exit",
-    "instruction": "Transfer task: How does the information flow model explain why a virus, which carries its own viral RNA, must hijack the host cell's translation machinery to create its own proteins?\nSchedule the delayed check 7 days later: Diagram the flow of information from DNA to trait, ensuring you label where the information is static and where the physical function occurs.\nSupport route: Provide a base-pairing chart that shows exactly which base in DNA corresponds to which base in mRNA to assist with the transcription task.\nExtension: Research what happens when a mutation occurs in a promoter region of a gene versus a coding region; how does this impact the quantity versus the quality of the protein produced?",
+    "instruction": "Transfer task: Why must a worked DNA-to-RNA example label both the strand and its direction before pairing bases?\nSchedule the delayed check 7 days later: In a three-part diagram, represent and distinguish a DNA sequence, a possible gene product, and an observable trait. Explain what the arrows mean and name one limit.\nSupport route: Provide a base-pairing chart that shows exactly which base in DNA corresponds to which base in mRNA to assist with the transcription task.\nExtension: Research what happens when a mutation occurs in a promoter region of a gene versus a coding region; how does this impact the quantity versus the quality of the protein produced?",
     "minutes": 15,
     "materials": [
      "Paper, pencil or accessible response tool",
@@ -1716,7 +1690,7 @@
   "assessments": [
    {
     "kind": "guided",
-    "prompt": "Transcribe the following DNA segment 'CCG-TAT' into its corresponding mRNA sequence, showing each step of the base-pairing process.",
+    "prompt": "For coding DNA 5′-TAC-GGC-AAT-3′, write the antiparallel template strand and the mRNA made from that template. Label every 5′ and 3′ end.",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],
@@ -1724,7 +1698,7 @@
    },
    {
     "kind": "independent",
-    "prompt": "If a DNA sequence contains a single nucleotide mutation (a 'point mutation'), explain using the concept of protein function why the final trait might remain entirely unchanged.",
+    "prompt": "Given coding DNA 5′-TAC-GGC-AAT-3′, transcribe the mRNA and explain how it compares with the coding strand.",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],
@@ -1732,7 +1706,7 @@
    },
    {
     "kind": "delayed",
-    "prompt": "Diagram the flow of information from DNA to trait, ensuring you label where the information is static and where the physical function occurs.",
+    "prompt": "In a three-part diagram, represent and distinguish a DNA sequence, a possible gene product, and an observable trait. Explain what the arrows mean and name one limit.",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],
@@ -1740,7 +1714,7 @@
    },
    {
     "kind": "transfer",
-    "prompt": "How does the information flow model explain why a virus, which carries its own viral RNA, must hijack the host cell's translation machinery to create its own proteins?",
+    "prompt": "Why must a worked DNA-to-RNA example label both the strand and its direction before pairing bases?",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],
@@ -1792,7 +1766,7 @@
   "steps": [
    {
     "mode": "explicit_teaching",
-    "instruction": "Gene expression is the mechanism by which instructions in DNA are converted into a functional product. Transcription occurs in the nucleus, where RNA polymerase 'reads' the DNA and synthesizes a complementary mRNA strand. This mRNA travels to the ribosome for translation. In the ribosome, the mRNA is read in triplets called 'codons.' Each codon pairs with a specific tRNA molecule carrying an amino acid. By connecting these amino acids, the ribosome builds a polypeptide chain that eventually folds into a functional protein. Models, like the paper tokens we are using, are essential tools for understanding these abstract, invisible processes, but they have inherent limitations. They do not capture the speed of the reactions, the sub-microscopic scale, or the dynamic, vibrating chemical interactions of real cellular components. A paper token representing an amino acid is a static symbol, whereas a real amino acid in a cell is constantly colliding with other molecules in a liquid environment. Furthermore, our model does not show the spontaneous folding of the polypeptide chain as it emerges from the ribosome, which is driven by complex electrostatic forces. Question 1: How does the role of the mRNA message differ fundamentally from the role of the DNA archive in this biological process? Question 2: In what specific ways does a static, paper-based model fail to represent the reality of protein synthesis inside a living cell?\nEntry check: ask for a fresh example of the stated prerequisite. If missing, teach it first; age or week number is not evidence of readiness.",
+    "instruction": "In a eukaryotic-cell example, transcription in the nucleus uses DNA information to make an RNA message; many RNA transcripts are processed before the message reaches a ribosome. Bacteria do not have a nucleus, so the locations and timing differ. During translation, a ribosome reads mRNA codons in the 5′ to 3′ direction. A tRNA anticodon pairs antiparallel with a codon and carries an amino acid in this simplified model. For mRNA 5′-AUG-3′, the complementary anticodon is 3′-UAC-5′; the same anticodon written 5′ to 3′ is 5′-CAU-3′. A codon table can map codons to amino acids, while some codons signal stopping. Translation produces a polypeptide chain; folding, chemical changes and interactions affect what it does, and not every polypeptide becomes a functional protein by itself. Paper tokens represent selected parts of the process, not molecules or reactions. The model leaves out scale, motion, molecular interactions, RNA processing and many cellular details. Check the direction labels before comparing sequences. Ask: what does the message do that DNA does not do in this model, and which parts of the real process are missing?\nEntry check: ask for a fresh example of the stated prerequisite. If missing, teach it first; age or week number is not evidence of readiness.",
     "minutes": 15,
     "materials": [
      "Paper, pencil or accessible response tool",
@@ -1803,7 +1777,7 @@
    },
    {
     "mode": "practice",
-    "instruction": "Guided task: If the mRNA sequence is AUG, what is the tRNA anticodon that must correspond to it for translation to proceed?\nHint 1 (only if needed): Identify the codon triplets first, as they are the 'words' read by the ribosome.\nHint 2 (only if needed): Consult your provided translation chart to match each specific codon to its corresponding amino acid.\nHint 3 (only if needed): Remember that the ribosome acts as the meeting place where the message (mRNA) and the cargo (tRNA) unite.\nAsk what is known and how the learner could check the result. Fade prompts; record hints separately.",
+    "instruction": "Guided task: For mRNA 5′-AUG-3′, write the complementary tRNA anticodon antiparallel (3′ to 5′). Then write that same anticodon in the 5′ to 3′ direction.\nHint 1 (only if needed): Identify the codon triplets first, as they are the 'words' read by the ribosome.\nHint 2 (only if needed): Consult your provided translation chart to match each specific codon to its corresponding amino acid.\nHint 3 (only if needed): Remember that the ribosome acts as the meeting place where the message (mRNA) and the cargo (tRNA) unite.\nAsk what is known and how the learner could check the result. Fade prompts; record hints separately.",
     "minutes": 15,
     "materials": [
      "Paper, pencil or accessible response tool",
@@ -1825,7 +1799,7 @@
    },
    {
     "mode": "studio",
-    "instruction": "Independent task: List the three main biological components required for translation at the ribosome and briefly describe the function of each in the assembly of a protein.\nWork on a fresh page using permitted access supports, not the model or adult key.",
+    "instruction": "Independent task: Use mRNA 5′-UUU-GGC-AAA-3′ and this supplied codon card: UUU=Phe, GGC=Gly, AAA=Lys. Write the antiparallel tRNA anticodons in 3′ to 5′ order and give the simplified amino-acid sequence. State one limitation.\nWork on a fresh page using permitted access supports, not the model or adult key.",
     "minutes": 25,
     "materials": [
      "Paper, pencil or accessible response tool",
@@ -1836,7 +1810,7 @@
    },
    {
     "mode": "exit",
-    "instruction": "Transfer task: Compare the 'message' in mRNA to a message written in a computer program. Where does the analogy hold, and where does the biological analogy fail?\nSchedule the delayed check 7 days later: Why are physical models like our paper tokens useful in learning biology, and what is their primary danger in the context of scientific inquiry?\nSupport route: Use a color-coded chart for the codons to help differentiate between the mRNA triplet and the corresponding amino acid to make the translation step easier to track.\nExtension: Research the phenomenon of 'wobble' in the third position of a codon; how does this increase the efficiency of the translation process in living organisms?",
+    "instruction": "Transfer task: A computer program and an mRNA sequence can both be described as carrying instructions. Give one useful similarity and one limit of the analogy.\nSchedule the delayed check 7 days later: Why are paper-token models useful for studying translation, and name one important part of the real process they leave out.\nSupport route: Use a color-coded chart for the codons to help differentiate between the mRNA triplet and the corresponding amino acid to make the translation step easier to track.\nExtension: Research the phenomenon of 'wobble' in the third position of a codon; how does this increase the efficiency of the translation process in living organisms?",
     "minutes": 15,
     "materials": [
      "Paper, pencil or accessible response tool",
@@ -1849,7 +1823,7 @@
   "assessments": [
    {
     "kind": "guided",
-    "prompt": "If the mRNA sequence is AUG, what is the tRNA anticodon that must correspond to it for translation to proceed?",
+    "prompt": "For mRNA 5′-AUG-3′, write the complementary tRNA anticodon antiparallel (3′ to 5′). Then write that same anticodon in the 5′ to 3′ direction.",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],
@@ -1857,7 +1831,7 @@
    },
    {
     "kind": "independent",
-    "prompt": "List the three main biological components required for translation at the ribosome and briefly describe the function of each in the assembly of a protein.",
+    "prompt": "Use mRNA 5′-UUU-GGC-AAA-3′ and this supplied codon card: UUU=Phe, GGC=Gly, AAA=Lys. Write the antiparallel tRNA anticodons in 3′ to 5′ order and give the simplified amino-acid sequence. State one limitation.",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],
@@ -1865,7 +1839,7 @@
    },
    {
     "kind": "delayed",
-    "prompt": "Why are physical models like our paper tokens useful in learning biology, and what is their primary danger in the context of scientific inquiry?",
+    "prompt": "Why are paper-token models useful for studying translation, and name one important part of the real process they leave out.",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],
@@ -1873,7 +1847,7 @@
    },
    {
     "kind": "transfer",
-    "prompt": "Compare the 'message' in mRNA to a message written in a computer program. Where does the analogy hold, and where does the biological analogy fail?",
+    "prompt": "A computer program and an mRNA sequence can both be described as carrying instructions. Give one useful similarity and one limit of the analogy.",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],
@@ -1925,7 +1899,7 @@
   "steps": [
    {
     "mode": "explicit_teaching",
-    "instruction": "Every cell in a multicellular organism contains the same complete set of DNA, yet a neuron looks and acts nothing like a muscle cell. This is due to differential gene expression—the cell 'reads' only the genes it needs for its specific function. Regulation is the process by which a cell turns genes 'on' or 'off.' This happens primarily through transcription factors, which are proteins that bind to specific DNA sequences to either promote or block RNA polymerase from accessing a gene. If all genes were always 'on,' a cell would be unable to specialize, and the organism could not function as an integrated whole. Consider a smartphone: even though it has the capability to run hundreds of apps, you only use the ones you open. The 'closed' apps are still installed on the device, just not currently active. Gene regulation ensures that cells use their resources efficiently and maintain their specialized identities. Without this control, a stomach cell might accidentally produce proteins meant for the brain, causing a total system failure. Question 1: What scientific evidence supports the assertion that all cells in a complex organism have the exact same DNA? Question 2: Why would it be energetically and functionally detrimental for a neuron to express genes that code for muscle-specific contraction proteins?\nEntry check: ask for a fresh example of the stated prerequisite. If missing, teach it first; age or week number is not evidence of readiness.",
+    "instruction": "Different cell types can use different portions of genetic information. In one individual, most nucleated somatic cells share most of the genome, but it is too absolute to say every cell has exactly the same complete DNA: mature mammalian red blood cells lack a nucleus, some immune cells rearrange DNA, and mutations or mosaicism can create differences. Cell types also differ because regulation affects when, where and how much genes are expressed. Transcription factors are one part of regulation; they can increase or reduce transcription depending on the gene and cellular context. Regulation is not simply one universal on/off switch. A fictional comparison can show different measured expression in two cell types, but that observation alone does not prove identical DNA or identify the cause. Many processes contribute to specialization, and cancer is not explained by one missing switch. Use the supplied example as a model, not a medical claim. Ask what the evidence measures, what it does not establish, and what comparison would help distinguish a regulatory explanation from other possibilities. Do not collect personal genetic or health information.\nEntry check: ask for a fresh example of the stated prerequisite. If missing, teach it first; age or week number is not evidence of readiness.",
     "minutes": 15,
     "materials": [
      "Paper, pencil or accessible response tool",
@@ -1936,7 +1910,7 @@
    },
    {
     "mode": "practice",
-    "instruction": "Guided task: Why is it biologically inefficient and dangerous for a cell to attempt to produce every protein for which it carries the genetic code?\nHint 1 (only if needed): Think about what 'cellular specialization' requires: a cell must do specific jobs and ignore others.\nHint 2 (only if needed): Consider the role of 'switches' (transcription factors) that decide which genes get translated.\nHint 3 (only if needed): View the cell as an integrated system of parts that requires strict energy management.\nAsk what is known and how the learner could check the result. Fade prompts; record hints separately.",
+    "instruction": "Guided task: A fictional report shows gene X at 12 relative expression units in Cell A and 2 units in Cell B under one condition. Give one reason cells regulate gene expression and one conclusion these measurements do not establish.\nHint 1 (only if needed): Think about what 'cellular specialization' requires: a cell must do specific jobs and ignore others.\nHint 2 (only if needed): Consider the role of 'switches' (transcription factors) that decide which genes get translated.\nHint 3 (only if needed): View the cell as an integrated system of parts that requires strict energy management.\nAsk what is known and how the learner could check the result. Fade prompts; record hints separately.",
     "minutes": 15,
     "materials": [
      "Paper, pencil or accessible response tool",
@@ -1958,7 +1932,7 @@
    },
    {
     "mode": "studio",
-    "instruction": "Independent task: True or False: A stomach cell contains different DNA than a heart cell. Explain your answer.\nWork on a fresh page using permitted access supports, not the model or adult key.",
+    "instruction": "Independent task: Evaluate this statement: “Every cell in one multicellular organism always has exactly the same complete DNA.” Give a more accurate generalization and one exception or limit.\nWork on a fresh page using permitted access supports, not the model or adult key.",
     "minutes": 25,
     "materials": [
      "Paper, pencil or accessible response tool",
@@ -1969,7 +1943,7 @@
    },
    {
     "mode": "exit",
-    "instruction": "Transfer task: How might a cancer cell be defined in terms of its gene regulation?\nSchedule the delayed check 7 days later: Describe the function of a transcription factor in the context of gene regulation.\nSupport route: Provide a simple diagram showing an 'on/off' light switch model for a gene to help visualize how a transcription factor controls gene access.\nExtension: Research the role of epigenetics in gene regulation; how can factors outside the DNA sequence itself turn genes on or off?",
+    "instruction": "Transfer task: In a fictional comparison, a signal is followed by higher gene X expression in Cell A but no measured change in Cell B. State one observation, one possible explanation and one additional control or evidence needed before claiming the mechanism.\nSchedule the delayed check 7 days later: What can a transcription factor do, and why is it not a universal single on/off switch?\nSupport route: Provide a simple diagram showing an 'on/off' light switch model for a gene to help visualize how a transcription factor controls gene access.\nExtension: Research the role of epigenetics in gene regulation; how can factors outside the DNA sequence itself turn genes on or off?",
     "minutes": 15,
     "materials": [
      "Paper, pencil or accessible response tool",
@@ -1982,7 +1956,7 @@
   "assessments": [
    {
     "kind": "guided",
-    "prompt": "Why is it biologically inefficient and dangerous for a cell to attempt to produce every protein for which it carries the genetic code?",
+    "prompt": "A fictional report shows gene X at 12 relative expression units in Cell A and 2 units in Cell B under one condition. Give one reason cells regulate gene expression and one conclusion these measurements do not establish.",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],
@@ -1990,7 +1964,7 @@
    },
    {
     "kind": "independent",
-    "prompt": "True or False: A stomach cell contains different DNA than a heart cell. Explain your answer.",
+    "prompt": "Evaluate this statement: “Every cell in one multicellular organism always has exactly the same complete DNA.” Give a more accurate generalization and one exception or limit.",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],
@@ -1998,7 +1972,7 @@
    },
    {
     "kind": "delayed",
-    "prompt": "Describe the function of a transcription factor in the context of gene regulation.",
+    "prompt": "What can a transcription factor do, and why is it not a universal single on/off switch?",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],
@@ -2006,7 +1980,7 @@
    },
    {
     "kind": "transfer",
-    "prompt": "How might a cancer cell be defined in terms of its gene regulation?",
+    "prompt": "In a fictional comparison, a signal is followed by higher gene X expression in Cell A but no measured change in Cell B. State one observation, one possible explanation and one additional control or evidence needed before claiming the mechanism.",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],
@@ -2381,7 +2355,7 @@
    },
    {
     "mode": "exit",
-    "instruction": "Transfer task: If you saw a headline saying 'Study Proves X causes Y,' how would you apply the principles of 'cautious interpretation' to evaluate the claim?\nSchedule the delayed check 7 days later: Define the 'cautious interpretation' of data and explain why it is essential when reviewing biological models.\nSupport route: Keep a list of 'Variables I assumed to be constant' to consult while reviewing your conclusions to ensure you don't overstate your results.\nExtension: Reflect on how to design a better model that incorporates more environmental variables, and draft a plan for how to test if those new variables change your previous results.",
+    "instruction": "Transfer task: If a headline states 'Study Proves X causes Y,' how would you apply the principles of 'cautious interpretation' to evaluate the claim?\nSchedule the delayed check 7 days later: Define the 'cautious interpretation' of data and explain why it is essential when reviewing biological models.\nSupport route: Keep a list of 'Variables I assumed to be constant' to consult while reviewing your conclusions to ensure you don't overstate your results.\nExtension: Reflect on how to design a better model that incorporates more environmental variables, and draft a plan for how to test if those new variables change your previous results.",
     "minutes": 15,
     "materials": [
      "Paper, pencil or accessible response tool",
@@ -2418,7 +2392,7 @@
    },
    {
     "kind": "transfer",
-    "prompt": "If you saw a headline saying 'Study Proves X causes Y,' how would you apply the principles of 'cautious interpretation' to evaluate the claim?",
+    "prompt": "If a headline states 'Study Proves X causes Y,' how would you apply the principles of 'cautious interpretation' to evaluate the claim?",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],
@@ -2470,7 +2444,7 @@
   "steps": [
    {
     "mode": "explicit_teaching",
-    "instruction": "Phylogeny is the study of the evolutionary history and relationships among organisms. Unlike simple classification based on physical similarity (phenetics), which can be misleading due to convergent evolution, phylogenetics uses shared derived traits to map shared ancestry. Imagine two species of butterflies that both possess iridescent blue wings. If species A lives in a rainforest and species B in a desert, but their DNA shows they share a recent common ancestor not shared with other nearby butterflies, their similarity is due to a common genetic heritage. Conversely, if species C and D look identical but belong to different deep-branching lineages, their similarity is analogous, not homologous. A branching diagram (cladogram) represents these hypotheses, where nodes indicate common ancestors and tips represent current taxa. Critically, no modern organism is the ancestor of another; they are all descendants. Biologists construct these trees to test the evolutionary distance between organisms by minimizing the number of character changes required to explain the observed distribution of traits. The root of the tree serves as the most recent common ancestor for all organisms included in the set. By mapping shared derived traits, we hypothesize how lineages diverged over vast time scales, separating homologies—traits inherited from a shared ancestor—from homoplasies, which are traits that evolved independently. Two Socratic questions: 1. How might convergent evolution lead us to classify two unrelated species together if we only use physical traits? 2. Why is the root of a tree considered a hypothesis rather than a fact?\nEntry check: ask for a fresh example of the stated prerequisite. If missing, teach it first; age or week number is not evidence of readiness.",
+    "instruction": "Phylogeny studies proposed evolutionary relationships among sampled organisms. In a rooted tree, tips label sampled groups and internal branch points represent inferred common ancestors; the root is the deepest ancestor represented under the selected rooting evidence, not a directly observed modern organism. A modern tip is not the ancestor of another modern tip. Similar appearance alone may mislead because similar traits can evolve independently. Genetic, anatomical and other evidence can support or revise a grouping. Parsimony selects a tree with fewer changes for a stated character set; it is one method, not the universal way to infer trees. A topology is a hypothesis about branching relationships. Branch lengths do not measure elapsed time unless the diagram explicitly defines that scale. Use the supplied hypothetical character matrix to practice reading one rooted tree, then state what the matrix cannot establish about real organisms. The outgroup assumption and chosen characters matter; different evidence or methods can support a different result. Parsimony may be affected by convergent changes, so state its assumptions and compare independent evidence. A rooted tree does not place living groups on a scale from less to more advanced; all living tips have continued to the present.\nEntry check: ask for a fresh example of the stated prerequisite. If missing, teach it first; age or week number is not evidence of readiness.",
     "minutes": 15,
     "materials": [
      "Paper, pencil or accessible response tool",
@@ -2481,7 +2455,7 @@
    },
    {
     "mode": "practice",
-    "instruction": "Guided task: Using a list of three fictional insects, identify which two share a closer relationship if A and B have wings and six legs, while C has wings, six legs, and a specialized abdominal stinger. Draw a branching tree. Provide your answer as a tree diagram of the form ((A, B), C) where A and B branch from a shared node and C connects to the root of that branch.\nHint 1 (only if needed): Focus on defining the most recent common ancestor before looking at the tips.\nHint 2 (only if needed): Consider which characteristics are shared by all members of a group versus unique to a subgroup.\nHint 3 (only if needed): Ensure the branching does not place one living species as the direct parent of another.\nAsk what is known and how the learner could check the result. Fade prompts; record hints separately.",
+    "instruction": "Guided task: Hypothetical data: character X is absent in sampled group C and present in sampled groups A and B. Separate evidence stipulates C as the outgroup. Draw a rooted tree in the format ((A,B),C), label the inferred A/B common-ancestor node, and state one thing the diagram does not prove.\nHint 1 (only if needed): Focus on defining the most recent common ancestor before looking at the tips.\nHint 2 (only if needed): Consider which characteristics are shared by all members of a group versus unique to a subgroup.\nHint 3 (only if needed): Ensure the branching does not place one living species as the direct parent of another.\nAsk what is known and how the learner could check the result. Fade prompts; record hints separately.",
     "minutes": 15,
     "materials": [
      "Paper, pencil or accessible response tool",
@@ -2503,7 +2477,7 @@
    },
    {
     "mode": "studio",
-    "instruction": "Independent task: Create a branching diagram for organisms X, Y, and Z where X and Y both have fur, but Z has scales. Explain why Z is the outgroup. Provide the tree structure in the format ((X, Y), Z).\nWork on a fresh page using permitted access supports, not the model or adult key.",
+    "instruction": "Independent task: In a second hypothetical matrix, trait T is absent in outgroup Z and present in sampled groups X and Y. Using the stated outgroup, write the rooted topology and name the shared group. State why parsimony is not a universal method.\nWork on a fresh page using permitted access supports, not the model or adult key.",
     "minutes": 25,
     "materials": [
      "Paper, pencil or accessible response tool",
@@ -2514,7 +2488,7 @@
    },
    {
     "mode": "exit",
-    "instruction": "Transfer task: Apply the concept of a tree diagram to historical linguistics: If Language A and B share a unique grammar rule not found in Language C, how do you map their relationship? Draw a tree representing this.\nSchedule the delayed check 7 days later: Explain the difference between a phenetic grouping (based on look) and a phylogenetic grouping (based on ancestry) using the insect example from Week 19.\nSupport route: Provide a pre-drawn Y-shaped template for students to label with the three organisms.\nExtension: Research and explain why horizontal gene transfer complicates traditional tree models.",
+    "instruction": "Transfer task: In a hypothetical language-family analogy, A and B share a feature stipulated to be inherited from a common source, C lacks it, and the prompt rules out borrowing. Draw a simple rooted relationship and state one limit of the analogy.\nSchedule the delayed check 7 days later: How does grouping by visible similarity differ from grouping by inferred ancestry? Give one reason visible similarity alone can mislead.\nSupport route: Provide a pre-drawn Y-shaped template for students to label with the three organisms.\nExtension: Research and explain why horizontal gene transfer complicates traditional tree models.",
     "minutes": 15,
     "materials": [
      "Paper, pencil or accessible response tool",
@@ -2527,7 +2501,7 @@
   "assessments": [
    {
     "kind": "guided",
-    "prompt": "Using a list of three fictional insects, identify which two share a closer relationship if A and B have wings and six legs, while C has wings, six legs, and a specialized abdominal stinger. Draw a branching tree. Provide your answer as a tree diagram of the form ((A, B), C) where A and B branch from a shared node and C connects to the root of that branch.",
+    "prompt": "Hypothetical data: character X is absent in sampled group C and present in sampled groups A and B. Separate evidence stipulates C as the outgroup. Draw a rooted tree in the format ((A,B),C), label the inferred A/B common-ancestor node, and state one thing the diagram does not prove.",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],
@@ -2535,7 +2509,7 @@
    },
    {
     "kind": "independent",
-    "prompt": "Create a branching diagram for organisms X, Y, and Z where X and Y both have fur, but Z has scales. Explain why Z is the outgroup. Provide the tree structure in the format ((X, Y), Z).",
+    "prompt": "In a second hypothetical matrix, trait T is absent in outgroup Z and present in sampled groups X and Y. Using the stated outgroup, write the rooted topology and name the shared group. State why parsimony is not a universal method.",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],
@@ -2543,7 +2517,7 @@
    },
    {
     "kind": "delayed",
-    "prompt": "Explain the difference between a phenetic grouping (based on look) and a phylogenetic grouping (based on ancestry) using the insect example from Week 19.",
+    "prompt": "How does grouping by visible similarity differ from grouping by inferred ancestry? Give one reason visible similarity alone can mislead.",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],
@@ -2551,7 +2525,7 @@
    },
    {
     "kind": "transfer",
-    "prompt": "Apply the concept of a tree diagram to historical linguistics: If Language A and B share a unique grammar rule not found in Language C, how do you map their relationship? Draw a tree representing this.",
+    "prompt": "In a hypothetical language-family analogy, A and B share a feature stipulated to be inherited from a common source, C lacks it, and the prompt rules out borrowing. Draw a simple rooted relationship and state one limit of the analogy.",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],
@@ -2616,24 +2590,26 @@
   "steps": [
    {
     "mode": "explicit_teaching",
-    "instruction": "Plant diversity encompasses a vast array of forms, from nonvascular mosses to complex flowering angiosperms. In your field survey, you will observe the diversity of leaf shapes, arrangements, and margins. It is important to distinguish between vegetative structures like leaves and reproductive structures like seeds or cones. When we create a key for plant identification, we must rely on observable, consistent traits—such as leaf venation or margin texture—rather than assumptions about evolutionary 'advancement.' For example, a serrated leaf margin might appear in unrelated species due to environmental adaptation. Avoid asserting that a plant is a specific species based solely on one feature; instead, use your observations to construct a logical path for identification. Dichotomous keys function as a series of binary choices that systematically narrow down the identity of an organism based on its physical characteristics. By recording these observations, you are practicing the scientific habit of documenting data objectively, ensuring your conclusions are tethered to evidence rather than broad generalizations. Remember that classification is a tool created by scientists to organize our understanding of the natural world, and as such, keys must be precise to be useful. Two Socratic questions: 1. Why is it dangerous to classify plants based on flower color alone? 2. How do environmental conditions change the expression of vegetative traits?\nEntry check: ask for a fresh example of the stated prerequisite. If missing, teach it first; age or week number is not evidence of readiness.",
+    "instruction": "Plant diversity is studied by comparing defined, observable traits rather than ranking organisms as more or less advanced. Leaves can differ in shape, margin, arrangement and venation, but a single leaf feature is not enough to establish a species identity or reveal unseen flowers, seeds, or reproductive structures. A dichotomous key uses paired choices that separate a stated set of examples. Each choice should use a trait that can be observed consistently, and the key should preserve uncertainty when a feature is missing or ambiguous. This paper activity supplies five fictional leaf-form cards so every learner has the same evidence. It does not require collecting specimens, visiting an observation area, or naming real plants. The example key sorts only these cards; it is not a general botanical guide. Compare the evidence each branch uses and ask what additional observations would be needed to identify an actual plant responsibly. A useful key is mutually exclusive at every pair: a learner should not have to guess between two overlapping descriptions. When a card lacks a trait, record that limitation instead of filling it with an assumption. Plant diversity also includes reproductive differences: ferns are vascular plants with roots, stems and leaves but no flowers or seeds and commonly reproduce by spores. Flowering seed plants reproduce through flowers and seeds. A leaf-form key cannot establish these structures when they were not observed.\nEntry check: ask for a fresh example of the stated prerequisite. If missing, teach it first; age or week number is not evidence of readiness.",
     "minutes": 15,
     "materials": [
      "Paper, pencil or accessible response tool",
      "Adult packet kept separate from independent work",
-     "Notebook",
-     "Hand lens (optional)"
+     "Paper",
+     "Pencil or accessible response tool",
+     "Five text cards supplied in the independent prompt"
     ]
    },
    {
     "mode": "practice",
-    "instruction": "Guided task: Design a 3-step dichotomous key for three leaves: one heart-shaped, one needle-like, one oval-serrated.\nHint 1 (only if needed): Focus on consistent features like margin or vein pattern rather than color.\nHint 2 (only if needed): Try to split your collection of observations into two major groups first.\nHint 3 (only if needed): Use binary 'either/or' questions to build your key.\nAsk what is known and how the learner could check the result. Fade prompts; record hints separately.",
+    "instruction": "Guided task: Using the five supplied cards in the lesson, choose one visible trait that separates card A from the other four. Explain why that trait is observable from the card.\nHint 1 (only if needed): Focus on consistent features like margin or vein pattern rather than color.\nHint 2 (only if needed): Try to split your collection of observations into two major groups first.\nHint 3 (only if needed): Use binary 'either/or' questions to build your key.\nAsk what is known and how the learner could check the result. Fade prompts; record hints separately.",
     "minutes": 15,
     "materials": [
      "Paper, pencil or accessible response tool",
      "Adult packet kept separate from independent work",
-     "Notebook",
-     "Hand lens (optional)"
+     "Paper",
+     "Pencil or accessible response tool",
+     "Five text cards supplied in the independent prompt"
     ]
    },
    {
@@ -2643,37 +2619,40 @@
     "materials": [
      "Paper, pencil or accessible response tool",
      "Adult packet kept separate from independent work",
-     "Notebook",
-     "Hand lens (optional)"
+     "Paper",
+     "Pencil or accessible response tool",
+     "Five text cards supplied in the independent prompt"
     ]
    },
    {
     "mode": "studio",
-    "instruction": "Independent task: Classify five sketches of leaves provided in the materials using your own dichotomous key.\nWork on a fresh page using permitted access supports, not the model or adult key.",
+    "instruction": "Independent task: Use these fictional leaf cards to build a four-choice dichotomous key and sort every card: A needle-shaped; B broad and lobed; C broad, heart-shaped, smooth margin; D broad, oval, serrated margin; E broad, oval, smooth margin. State one limit of your key.\nWork on a fresh page using permitted access supports, not the model or adult key.",
     "minutes": 25,
     "materials": [
      "Paper, pencil or accessible response tool",
      "Adult packet kept separate from independent work",
-     "Notebook",
-     "Hand lens (optional)"
+     "Paper",
+     "Pencil or accessible response tool",
+     "Five text cards supplied in the independent prompt"
     ]
    },
    {
     "mode": "exit",
-    "instruction": "Transfer task: If an invasive species appears similar to a native plant, which specific, unchanging traits would you look for to differentiate them?\nSchedule the delayed check 7 days later: Explain the limitation of using leaf morphology for defining species compared to genetic analysis.\nSupport route: Provide a visual glossary of leaf margin and venation terms.\nExtension: Research how plants adapt leaf structure in high-shade vs full-sun environments.",
+    "instruction": "Transfer task: State one reproductive difference between a fern and a flowering seed plant, then name one reason the supplied leaf key cannot establish that difference.\nSchedule the delayed check 7 days later: What additional evidence beyond one leaf shape might be needed to identify an actual plant?\nSupport route: Read each card aloud or provide one card per line with generous spacing. Do not add species names or visual features not supplied.\nExtension: Research how plants adapt leaf structure in high-shade vs full-sun environments.",
     "minutes": 15,
     "materials": [
      "Paper, pencil or accessible response tool",
      "Adult packet kept separate from independent work",
-     "Notebook",
-     "Hand lens (optional)"
+     "Paper",
+     "Pencil or accessible response tool",
+     "Five text cards supplied in the independent prompt"
     ]
    }
   ],
   "assessments": [
    {
     "kind": "guided",
-    "prompt": "Design a 3-step dichotomous key for three leaves: one heart-shaped, one needle-like, one oval-serrated.",
+    "prompt": "Using the five supplied cards in the lesson, choose one visible trait that separates card A from the other four. Explain why that trait is observable from the card.",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],
@@ -2681,7 +2660,7 @@
    },
    {
     "kind": "independent",
-    "prompt": "Classify five sketches of leaves provided in the materials using your own dichotomous key.",
+    "prompt": "Use these fictional leaf cards to build a four-choice dichotomous key and sort every card: A needle-shaped; B broad and lobed; C broad, heart-shaped, smooth margin; D broad, oval, serrated margin; E broad, oval, smooth margin. State one limit of your key.",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],
@@ -2689,7 +2668,7 @@
    },
    {
     "kind": "delayed",
-    "prompt": "Explain the limitation of using leaf morphology for defining species compared to genetic analysis.",
+    "prompt": "What additional evidence beyond one leaf shape might be needed to identify an actual plant?",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],
@@ -2697,7 +2676,7 @@
    },
    {
     "kind": "transfer",
-    "prompt": "If an invasive species appears similar to a native plant, which specific, unchanging traits would you look for to differentiate them?",
+    "prompt": "State one reproductive difference between a fern and a flowering seed plant, then name one reason the supplied leaf key cannot establish that difference.",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],
@@ -2713,7 +2692,7 @@
   },
   "safety": {
    "hazards": [],
-   "supervision": "Adult supervises; Paper-based; no physical hazard. Do not ingest or damage unknown plants.",
+   "supervision": "Adult supervises; Paper-only classification using fictional descriptions; no field collection or specimen handling.",
    "stop_escalation": "Stop distress, unsafe improvisation or personal disclosure; ask a responsible adult.",
    "safer_alternative": "Use the provided invented data, diagrams and paper route."
   },
@@ -2749,7 +2728,7 @@
   "steps": [
    {
     "mode": "explicit_teaching",
-    "instruction": "Plants require a sophisticated transport system to move water, minerals, and sugars against gravity. Xylem serves as the 'upward' highway, composed of dead, lignified cells that carry water and nutrients from roots to leaves via transpiration pull. Phloem acts as the 'multidirectional' system, carrying photosynthates (sugars) from source (leaves) to sink (roots, fruits, or new growth). Unlike the heart-driven human circulatory system, plants rely on physical forces: cohesion-tension in xylem and pressure-flow in phloem. Imagine a soda straw; the tension at the top pulls the water column upward. If the column breaks (an air bubble, or cavitation), the transport stops. In the phloem, sugars are actively loaded into tubes, drawing in water by osmosis and creating the pressure that pushes the sap. Understanding these systems requires recognizing that plants are dynamic organisms that process materials constantly. The xylem is essentially a passive conduit that functions because water molecules stick together (cohesion) and to the walls (adhesion), creating a continuous chain. The phloem requires cellular energy to load the sugars, making it an active transport process. The synergy of these two systems allows a tree to maintain homeostasis in varying temperatures and humidity levels. Two Socratic questions: 1. Why does a tree die if you strip a ring of bark around its trunk (girdling)? 2. How does the dead nature of xylem cells actually assist in their function?\nEntry check: ask for a fresh example of the stated prerequisite. If missing, teach it first; age or week number is not evidence of readiness.",
+    "instruction": "Vascular plants move water, dissolved minerals and sugars, but their transport diagrams are models and layouts vary among plant groups and organs. Xylem mainly carries water and dissolved minerals from roots toward shoots. Evaporation from leaves can create tension that pulls water through a continuous xylem column; cohesion among water molecules helps maintain that column. Phloem transports sugars and other solutes from sources, such as a photosynthesizing leaf, toward sinks that use or store them, such as a growing shoot, fruit or storage root. In the pressure-flow model, sugar loading changes water potential; water movement contributes to a pressure gradient that drives bulk flow. The source and sink can change, and separate phloem pathways can carry material in different directions at the same time. That does not mean one sieve tube is movement in two directions at once. A common eudicot stem cross-section often places xylem toward the inside of a vascular bundle and phloem toward the outside; do not treat this arrangement as universal for all plants or all organs. If transport is interrupted, effects depend on the location, other pathways and plant. A diagram should state the plant/organ model and label what each arrow represents.\nEntry check: ask for a fresh example of the stated prerequisite. If missing, teach it first; age or week number is not evidence of readiness.",
     "minutes": 15,
     "materials": [
      "Paper, pencil or accessible response tool",
@@ -2760,7 +2739,7 @@
    },
    {
     "mode": "practice",
-    "instruction": "Guided task: Draw a stem cross-section. Label xylem and phloem, then draw arrows indicating the direction of flow for water and sugars.\nHint 1 (only if needed): Think about where the energy is made (leaves) versus where it is stored (roots).\nHint 2 (only if needed): Identify which vessel transports dissolved nutrients from the soil.\nHint 3 (only if needed): Consider the role of evaporation in the leaf.\nAsk what is known and how the learner could check the result. Fade prompts; record hints separately.",
+    "instruction": "Guided task: Draw a common eudicot stem-bundle model, labeling xylem toward the bundle's inside and phloem toward its outside. Mark this as one stem model, not a universal layout. Add an arrow for water/minerals in xylem from roots toward shoots, then a separate phloem arrow for sugar from a source leaf to a named sink.\nHint 1 (only if needed): Think about where the energy is made (leaves) versus where it is stored (roots).\nHint 2 (only if needed): Identify which vessel transports dissolved nutrients from the soil.\nHint 3 (only if needed): Consider the role of evaporation in the leaf.\nAsk what is known and how the learner could check the result. Fade prompts; record hints separately.",
     "minutes": 15,
     "materials": [
      "Paper, pencil or accessible response tool",
@@ -2782,7 +2761,7 @@
    },
    {
     "mode": "studio",
-    "instruction": "Independent task: Predict what happens to a plant if the phloem is blocked but the xylem is healthy.\nWork on a fresh page using permitted access supports, not the model or adult key.",
+    "instruction": "Independent task: If phloem is blocked across one region of a vascular plant stem while xylem remains functional, predict one possible effect on sugar transport. Name one reason the result may vary.\nWork on a fresh page using permitted access supports, not the model or adult key.",
     "minutes": 25,
     "materials": [
      "Paper, pencil or accessible response tool",
@@ -2793,7 +2772,7 @@
    },
    {
     "mode": "exit",
-    "instruction": "Transfer task: If a plant is moved to an environment with very high humidity, how might this affect the transport of water in the xylem?\nSchedule the delayed check 7 days later: How does the cohesion-tension mechanism allow a 100-foot tree to move water to the top without a mechanical pump?\nSupport route: Provide a fill-in-the-blank diagram of a vascular bundle.\nExtension: Research how capillary action contributes to water movement in small plants vs large trees.",
+    "instruction": "Transfer task: In a humid environment, what may happen to transpiration-driven xylem flow, and why should the prediction be qualified?\nSchedule the delayed check 7 days later: In the cohesion-tension model, how can evaporation at leaves contribute to water movement through xylem in a tall plant? Name one part of the model.\nSupport route: Provide a fill-in-the-blank diagram of a vascular bundle.\nExtension: Research how capillary action contributes to water movement in small plants vs large trees.",
     "minutes": 15,
     "materials": [
      "Paper, pencil or accessible response tool",
@@ -2806,7 +2785,7 @@
   "assessments": [
    {
     "kind": "guided",
-    "prompt": "Draw a stem cross-section. Label xylem and phloem, then draw arrows indicating the direction of flow for water and sugars.",
+    "prompt": "Draw a common eudicot stem-bundle model, labeling xylem toward the bundle's inside and phloem toward its outside. Mark this as one stem model, not a universal layout. Add an arrow for water/minerals in xylem from roots toward shoots, then a separate phloem arrow for sugar from a source leaf to a named sink.",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],
@@ -2814,7 +2793,7 @@
    },
    {
     "kind": "independent",
-    "prompt": "Predict what happens to a plant if the phloem is blocked but the xylem is healthy.",
+    "prompt": "If phloem is blocked across one region of a vascular plant stem while xylem remains functional, predict one possible effect on sugar transport. Name one reason the result may vary.",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],
@@ -2822,7 +2801,7 @@
    },
    {
     "kind": "delayed",
-    "prompt": "How does the cohesion-tension mechanism allow a 100-foot tree to move water to the top without a mechanical pump?",
+    "prompt": "In the cohesion-tension model, how can evaporation at leaves contribute to water movement through xylem in a tall plant? Name one part of the model.",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],
@@ -2830,7 +2809,7 @@
    },
    {
     "kind": "transfer",
-    "prompt": "If a plant is moved to an environment with very high humidity, how might this affect the transport of water in the xylem?",
+    "prompt": "In a humid environment, what may happen to transpiration-driven xylem flow, and why should the prediction be qualified?",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],
@@ -2862,19 +2841,6 @@
      "Copyright 2026 Agnus Dei Technologies, LLC. All Rights Reserved."
     ],
     "locator": "Original record: grade 9, science, week 21"
-   },
-   {
-    "title": "The Origin of Species by Means of Natural Selection",
-    "creator_editor_translator": "Charles Darwin",
-    "edition": "Project Gutenberg eBook #2009",
-    "url": "https://www.gutenberg.org/ebooks/2009",
-    "license": "Public domain in the USA",
-    "attribution": "The Origin of Species by Means of Natural Selection, Charles Darwin",
-    "notices": [
-     "Project Gutenberg file header: created from print editions not protected by U.S. copyright. USA public-domain determination only; check local law elsewhere.",
-     "Reference and short quotation only; Bede does not bundle or redistribute the file."
-    ],
-    "locator": "Chapter 4"
    }
   ],
   "grade": 9,
@@ -2895,24 +2861,26 @@
   "steps": [
    {
     "mode": "explicit_teaching",
-    "instruction": "Scientific inquiry requires a rigorous design that isolates specific variables to determine causality. When studying plant nutrition—the uptake of water, minerals, and carbon dioxide—we must meticulously control for confounding factors like light intensity, ambient temperature, seed age, and water volume. For instance, if you were investigating the effect of nitrogen levels on germination, you would need multiple replicates per treatment group to ensure your data represents a genuine biological trend rather than random variation, such as an outlier caused by a single 'bad' seed. A 'control' group provides a standardized baseline for comparison, representing normal conditions against which experimental changes are measured. In your design report, you must clearly identify your independent variable (the specific nutrient concentration) and your dependent variable (germination rate). A common failure in research is confounding variables; if you change both light and nitrogen levels simultaneously, it becomes impossible to determine which factor caused the observed change in growth. To master this, you must construct a test where only one factor varies at a time, allowing for a clean analysis of the result. Consider these two Socratic questions to deepen your reasoning: 1. Why is a large sample size statistically more reliable than a small sample in biological studies when accounting for individual variation? 2. What would happen to the validity of your conclusions if your control group was inadvertently exposed to the experimental variable, even in a small amount? Addressing these questions helps you understand the architecture of a robust scientific experiment.\nEntry check: ask for a fresh example of the stated prerequisite. If missing, teach it first; age or week number is not evidence of readiness.",
+    "instruction": "A germination study needs a defined treatment, measured outcome, comparable groups and replication. In a proposed comparison of planting depths, depth is the independent variable: the factor deliberately varied. The dependent variable is the outcome measured under a stated rule, such as the proportion of seeds showing a visible radicle by a specified observation day. If the supplied records show only emergence above soil, call the outcome emergence; do not silently relabel it germination.\n\nControlled variables are conditions the plan keeps comparable, such as seed batch, watering procedure, temperature and observation schedule. State a testable hypothesis about the relationship being investigated before examining the outcomes. A protocol specifies the comparison depths, how seeds are allocated, the sampling unit, the observation rule and the number of repeated groups. If a reference depth is chosen, identify it as the control condition rather than assuming an unlabeled group is a control group. Do not claim random allocation or effective control unless the supplied record establishes it.\n\nPlanting depth may affect light, oxygen, moisture or the energy needed for emergence, and those factors can interact. Plants take up mineral nutrients through roots, while germinating seedlings can initially draw on stored seed reserves. Germination percentage is not a direct measurement of mineral nutrition, later growth or survival. A depth comparison alone cannot separate all these mechanisms.\n\nUse the supplied counts to identify each group's denominator and observation date, calculate its observed proportion, and describe the percentage-point difference. A descriptive difference alone is not proof of statistical significance, a reliable population effect, or a result caused only by depth. A stronger design would use adequate samples, repeated groups, comparable conditions and documented allocation. Seeds sharing one pot or tray may share conditions, so distinguish seed counts from independent experimental replicates. Repetition does not repair systematic bias or a confounded comparison.\n\nIf a seed has not met the observation criterion by the stated date, that record does not establish that it is dead. State the observation window, any missing observations and the limits of the conclusion. This lesson analyzes supplied fictional records and a proposed protocol only; it requires no growing, soil handling, chemicals or culturing organisms.\nEntry check: ask for a fresh example of the stated prerequisite. If missing, teach it first; age or week number is not evidence of readiness.",
     "minutes": 15,
     "materials": [
      "Paper, pencil or accessible response tool",
      "Adult packet kept separate from independent work",
-     "Notebook",
-     "Calculator"
+     "Notebook or accessible response tool",
+     "Calculator",
+     "Fictional data printed in the prompt; no seed growing required"
     ]
    },
    {
     "mode": "practice",
-    "instruction": "Guided task: Draft a plan to test if seed depth affects germination. State the independent variable and two controlled variables.\nHint 1 (only if needed): List all possible variables (light, water, seed type, temperature) before choosing your constant.\nHint 2 (only if needed): Ensure your control group is identical in every way except the variable you are testing.\nHint 3 (only if needed): Check that your data measurement method is consistent across groups.\nAsk what is known and how the learner could check the result. Fade prompts; record hints separately.",
+    "instruction": "Guided task: Plan a supplied-data germination comparison. Name the treatment, the outcome and two conditions to hold constant. State why replication matters.\nHint 1 (only if needed): List all possible variables (light, water, seed type, temperature) before choosing your constant.\nHint 2 (only if needed): Ensure your control group is identical in every way except the variable you are testing.\nHint 3 (only if needed): Check that your data measurement method is consistent across groups.\nAsk what is known and how the learner could check the result. Fade prompts; record hints separately.",
     "minutes": 15,
     "materials": [
      "Paper, pencil or accessible response tool",
      "Adult packet kept separate from independent work",
-     "Notebook",
-     "Calculator"
+     "Notebook or accessible response tool",
+     "Calculator",
+     "Fictional data printed in the prompt; no seed growing required"
     ]
    },
    {
@@ -2922,37 +2890,40 @@
     "materials": [
      "Paper, pencil or accessible response tool",
      "Adult packet kept separate from independent work",
-     "Notebook",
-     "Calculator"
+     "Notebook or accessible response tool",
+     "Calculator",
+     "Fictional data printed in the prompt; no seed growing required"
     ]
    },
    {
     "mode": "studio",
-    "instruction": "Independent task: Review this sample data: Group A (0cm depth) sprouted 8/10. Group B (5cm depth) sprouted 2/10. Calculate the difference and state a potential conclusion.\nWork on a fresh page using permitted access supports, not the model or adult key.",
+    "instruction": "Independent task: Fictional sample: group A germinates 8 of 10 seeds; group B germinates 2 of 10. Calculate both percentages and the percentage-point difference. Give one cautious conclusion and one limitation.\nWork on a fresh page using permitted access supports, not the model or adult key.",
     "minutes": 25,
     "materials": [
      "Paper, pencil or accessible response tool",
      "Adult packet kept separate from independent work",
-     "Notebook",
-     "Calculator"
+     "Notebook or accessible response tool",
+     "Calculator",
+     "Fictional data printed in the prompt; no seed growing required"
     ]
    },
    {
     "mode": "exit",
-    "instruction": "Transfer task: Apply the concept of controlled variables to a home experiment: If you want to see if a specific laundry soap cleans better, how do you handle the water temperature?\nSchedule the delayed check 7 days later: Why must scientists use replicates rather than testing just one plant per group?\nSupport route: Use a template table for independent, dependent, and controlled variables.\nExtension: Research how to perform a statistical test (e.g., mean/standard deviation) on germination data.",
+    "instruction": "Transfer task: When comparing two laundry soaps, name one outcome to measure and two conditions to keep the same.\nSchedule the delayed check 7 days later: Why do repeated groups improve an estimate of germination compared with one small group?\nSupport route: Use a template table for independent, dependent, and controlled variables.\nExtension: Compare descriptive summaries of repeated germination proportions. Explain why means and standard deviations summarize observations rather than constitute a hypothesis test, and what replication and study design an inferential comparison would need.",
     "minutes": 15,
     "materials": [
      "Paper, pencil or accessible response tool",
      "Adult packet kept separate from independent work",
-     "Notebook",
-     "Calculator"
+     "Notebook or accessible response tool",
+     "Calculator",
+     "Fictional data printed in the prompt; no seed growing required"
     ]
    }
   ],
   "assessments": [
    {
     "kind": "guided",
-    "prompt": "Draft a plan to test if seed depth affects germination. State the independent variable and two controlled variables.",
+    "prompt": "Plan a supplied-data germination comparison. Name the treatment, the outcome and two conditions to hold constant. State why replication matters.",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],
@@ -2960,7 +2931,7 @@
    },
    {
     "kind": "independent",
-    "prompt": "Review this sample data: Group A (0cm depth) sprouted 8/10. Group B (5cm depth) sprouted 2/10. Calculate the difference and state a potential conclusion.",
+    "prompt": "Fictional sample: group A germinates 8 of 10 seeds; group B germinates 2 of 10. Calculate both percentages and the percentage-point difference. Give one cautious conclusion and one limitation.",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],
@@ -2968,7 +2939,7 @@
    },
    {
     "kind": "delayed",
-    "prompt": "Why must scientists use replicates rather than testing just one plant per group?",
+    "prompt": "Why do repeated groups improve an estimate of germination compared with one small group?",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],
@@ -2976,7 +2947,7 @@
    },
    {
     "kind": "transfer",
-    "prompt": "Apply the concept of controlled variables to a home experiment: If you want to see if a specific laundry soap cleans better, how do you handle the water temperature?",
+    "prompt": "When comparing two laundry soaps, name one outcome to measure and two conditions to keep the same.",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],
@@ -3007,7 +2978,7 @@
     "notices": [
      "Copyright 2026 Agnus Dei Technologies, LLC. All Rights Reserved."
     ],
-    "locator": "Original record: grade 9, science, week 22"
+    "locator": "Original record: grade 9, science, week 22; assigned reading: Bede-original student explanation, Plant Nutrition and Study Design: read the variables, protocol and interpretation paragraphs in this lesson before using the supplied records."
    }
   ],
   "grade": 9,
@@ -3141,19 +3112,6 @@
      "Copyright 2026 Agnus Dei Technologies, LLC. All Rights Reserved."
     ],
     "locator": "Original record: grade 9, science, week 23"
-   },
-   {
-    "title": "The Origin of Species by Means of Natural Selection",
-    "creator_editor_translator": "Charles Darwin",
-    "edition": "Project Gutenberg eBook #2009",
-    "url": "https://www.gutenberg.org/ebooks/2009",
-    "license": "Public domain in the USA",
-    "attribution": "The Origin of Species by Means of Natural Selection, Charles Darwin",
-    "notices": [
-     "Project Gutenberg file header: created from print editions not protected by U.S. copyright. USA public-domain determination only; check local law elsewhere.",
-     "Reference and short quotation only; Bede does not bundle or redistribute the file."
-    ],
-    "locator": "Chapter 6"
    }
   ],
   "grade": 9,
@@ -3566,19 +3524,6 @@
      "Copyright 2026 Agnus Dei Technologies, LLC. All Rights Reserved."
     ],
     "locator": "Original record: grade 9, science, week 26"
-   },
-   {
-    "title": "The Origin of Species by Means of Natural Selection",
-    "creator_editor_translator": "Charles Darwin",
-    "edition": "Project Gutenberg eBook #2009",
-    "url": "https://www.gutenberg.org/ebooks/2009",
-    "license": "Public domain in the USA",
-    "attribution": "The Origin of Species by Means of Natural Selection, Charles Darwin",
-    "notices": [
-     "Project Gutenberg file header: created from print editions not protected by U.S. copyright. USA public-domain determination only; check local law elsewhere.",
-     "Reference and short quotation only; Bede does not bundle or redistribute the file."
-    ],
-    "locator": "Chapter 14"
    }
   ],
   "grade": 9,
@@ -3732,26 +3677,26 @@
   "steps": [
    {
     "mode": "explicit_teaching",
-    "instruction": "Ecologists rarely count every individual in a large, wild population because many organisms are elusive or move constantly. Instead, scientists employ the mark-recapture method. To do this, you capture a sample of the population (M), mark them safely without harming them, and release them back into their habitat. After allowing sufficient time for the marked individuals to mix randomly back into the population, you capture a second sample (n) and record how many of those individuals are already marked (R). The Lincoln-Peterson index provides a formula for the total population estimate (N): N = (M * n) / R. This mathematical model relies on several critical assumptions: that the population is closed (no birth, death, immigration, or emigration), that the marks do not affect an individual's behavior or survival, and that every individual has an equal chance of being caught in both samples. For example, if you catch and mark 40 snails, release them, then capture 30 snails later of which 6 are marked, your calculation is (40 * 30) / 6, resulting in an estimate of 200 snails. It is vital to recognize that this is a statistical estimate rather than a precise census. Socratic questions: 1. If your marking technique makes the individuals significantly more visible to predators, how would that affect your final estimate of the total population, and why? 2. Why would a mark-recapture estimate be more accurate in a small, closed area than in an open, sprawling forest environment where organisms can freely migrate in and out of the study area?\nEntry check: ask for a fresh example of the stated prerequisite. If missing, teach it first; age or week number is not evidence of readiness.",
+    "instruction": "Ecologists may estimate a population when a complete count is impractical, but the method depends on assumptions. The Lincoln–Petersen model compares a first sample M that is marked and returned with a later sample n, of which R are marked. For a closed population with mixing and equal capture chances, the estimated population is N = (M × n) / R. These assumptions are often imperfect: births, deaths, migration, unequal detection or marks that affect behavior can change the estimate. This lesson uses fictional counts on paper only. Learners do not capture, tag, handle or release real animals, and no fieldwork is implied. A model calculation is not a census and does not establish the actual abundance of any local species. For example, M=40, n=50 and R=8 gives an estimate of 250 under the model. The result should be reported with its assumptions and limits. Discuss how the estimate could shift if marked individuals were more or less likely to appear in the second sample. A researcher needs a separate site, permissions and safety review before any real survey, which is outside this lesson.\nEntry check: ask for a fresh example of the stated prerequisite. If missing, teach it first; age or week number is not evidence of readiness.",
     "minutes": 15,
     "materials": [
      "Paper, pencil or accessible response tool",
      "Adult packet kept separate from independent work",
-     "Dry beans",
-     "Permanent marker",
-     "Container"
+     "Paper or accessible response tool",
+     "Pencil",
+     "Calculator if useful; all fictional counts are supplied"
     ]
    },
    {
     "mode": "practice",
-    "instruction": "Guided task: You mark 40 beetles, release them, and later capture 50, of which 8 are marked. Calculate the total population estimate using N = (M*n)/R.\nHint 1 (only if needed): Focus on the ratio of marked to unmarked in your second sample.\nHint 2 (only if needed): Consider why the proportion of marked individuals in the sample should match the proportion in the total population.\nHint 3 (only if needed): Ensure you are counting the total number of individuals in the second sample correctly.\nAsk what is known and how the learner could check the result. Fade prompts; record hints separately.",
+    "instruction": "Guided task: In a fictional paper model, the first sample has M=40 marked tokens. The later sample has n=50 tokens, of which R=8 are marked. Use N=(M×n)/R to calculate the estimate and name one assumption.\nHint 1 (only if needed): Focus on the ratio of marked to unmarked in your second sample.\nHint 2 (only if needed): Consider why the proportion of marked individuals in the sample should match the proportion in the total population.\nHint 3 (only if needed): Ensure you are counting the total number of individuals in the second sample correctly.\nAsk what is known and how the learner could check the result. Fade prompts; record hints separately.",
     "minutes": 15,
     "materials": [
      "Paper, pencil or accessible response tool",
      "Adult packet kept separate from independent work",
-     "Dry beans",
-     "Permanent marker",
-     "Container"
+     "Paper or accessible response tool",
+     "Pencil",
+     "Calculator if useful; all fictional counts are supplied"
     ]
    },
    {
@@ -3761,40 +3706,40 @@
     "materials": [
      "Paper, pencil or accessible response tool",
      "Adult packet kept separate from independent work",
-     "Dry beans",
-     "Permanent marker",
-     "Container"
+     "Paper or accessible response tool",
+     "Pencil",
+     "Calculator if useful; all fictional counts are supplied"
     ]
    },
    {
     "mode": "studio",
-    "instruction": "Independent task: You tag 15 fish in a controlled area. Two days later, you catch 20 fish and find 3 are tagged. Estimate the total fish population using N = (M*n)/R.\nWork on a fresh page using permitted access supports, not the model or adult key.",
+    "instruction": "Independent task: A fictional paper model gives M=15 marked tokens in the first sample and n=20 tokens in the second, with R=3 marked. Calculate N=(M×n)/R and identify one limit.\nWork on a fresh page using permitted access supports, not the model or adult key.",
     "minutes": 25,
     "materials": [
      "Paper, pencil or accessible response tool",
      "Adult packet kept separate from independent work",
-     "Dry beans",
-     "Permanent marker",
-     "Container"
+     "Paper or accessible response tool",
+     "Pencil",
+     "Calculator if useful; all fictional counts are supplied"
     ]
    },
    {
     "mode": "exit",
-    "instruction": "Transfer task: A researcher wants to estimate the number of people in a large, crowded stadium using a simplified capture-recapture approach. Identify one assumption of the Lincoln-Peterson index that would likely be violated and explain why.\nSchedule the delayed check 7 days later: Explain the role of the R variable in the Lincoln-Peterson index. Why is it used as a divisor in the formula N = (M*n)/R?\nSupport route: Use a smaller number of items (e.g., 50) and practice the calculation with a calculator to ensure the algebra is secure before moving to larger sets.\nExtension: Research how 'weighted' mark-recapture or the Schnabel method handles multiple recaptures over time.",
+    "instruction": "Transfer task: A researcher proposes capture-recapture to count people in a stadium while people enter and leave. Name one model assumption that is violated and explain why.\nSchedule the delayed check 7 days later: In N=(M×n)/R, explain what R represents and why it appears in the denominator.\nSupport route: Show the formula with spaces for M, n and R. Learners may use a calculator or explain the calculation orally; keep the same reasoning goal.\nExtension: Research how 'weighted' mark-recapture or the Schnabel method handles multiple recaptures over time.",
     "minutes": 15,
     "materials": [
      "Paper, pencil or accessible response tool",
      "Adult packet kept separate from independent work",
-     "Dry beans",
-     "Permanent marker",
-     "Container"
+     "Paper or accessible response tool",
+     "Pencil",
+     "Calculator if useful; all fictional counts are supplied"
     ]
    }
   ],
   "assessments": [
    {
     "kind": "guided",
-    "prompt": "You mark 40 beetles, release them, and later capture 50, of which 8 are marked. Calculate the total population estimate using N = (M*n)/R.",
+    "prompt": "In a fictional paper model, the first sample has M=40 marked tokens. The later sample has n=50 tokens, of which R=8 are marked. Use N=(M×n)/R to calculate the estimate and name one assumption.",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],
@@ -3802,7 +3747,7 @@
    },
    {
     "kind": "independent",
-    "prompt": "You tag 15 fish in a controlled area. Two days later, you catch 20 fish and find 3 are tagged. Estimate the total fish population using N = (M*n)/R.",
+    "prompt": "A fictional paper model gives M=15 marked tokens in the first sample and n=20 tokens in the second, with R=3 marked. Calculate N=(M×n)/R and identify one limit.",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],
@@ -3810,7 +3755,7 @@
    },
    {
     "kind": "delayed",
-    "prompt": "Explain the role of the R variable in the Lincoln-Peterson index. Why is it used as a divisor in the formula N = (M*n)/R?",
+    "prompt": "In N=(M×n)/R, explain what R represents and why it appears in the denominator.",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],
@@ -3818,7 +3763,7 @@
    },
    {
     "kind": "transfer",
-    "prompt": "A researcher wants to estimate the number of people in a large, crowded stadium using a simplified capture-recapture approach. Identify one assumption of the Lincoln-Peterson index that would likely be violated and explain why.",
+    "prompt": "A researcher proposes capture-recapture to count people in a stadium while people enter and leave. Name one model assumption that is violated and explain why.",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],
@@ -3834,7 +3779,7 @@
   },
   "safety": {
    "hazards": [],
-   "supervision": "Adult supervises; Paper-based; no physical hazard.",
+   "supervision": "Adult supervises; Paper-only fictional population model. Do not capture, tag, handle, release or collect real animals or organisms; no fieldwork is part of this lesson.",
    "stop_escalation": "Stop distress, unsafe improvisation or personal disclosure; ask a responsible adult.",
    "safer_alternative": "Use the provided invented data, diagrams and paper route."
   },
@@ -3850,19 +3795,6 @@
      "Copyright 2026 Agnus Dei Technologies, LLC. All Rights Reserved."
     ],
     "locator": "Original record: grade 9, science, week 28"
-   },
-   {
-    "title": "The Origin of Species by Means of Natural Selection",
-    "creator_editor_translator": "Charles Darwin",
-    "edition": "Project Gutenberg eBook #2009",
-    "url": "https://www.gutenberg.org/ebooks/2009",
-    "license": "Public domain in the USA",
-    "attribution": "The Origin of Species by Means of Natural Selection, Charles Darwin",
-    "notices": [
-     "Project Gutenberg file header: created from print editions not protected by U.S. copyright. USA public-domain determination only; check local law elsewhere.",
-     "Reference and short quotation only; Bede does not bundle or redistribute the file."
-    ],
-    "locator": "Chapter 4, paragraphs 1-5"
    }
   ],
   "grade": 9,
@@ -3883,7 +3815,7 @@
   "steps": [
    {
     "mode": "explicit_teaching",
-    "instruction": "Ecosystems are complex webs defined by the flow of energy from producers to various levels of consumers and eventually to decomposers. Every interaction represents a transfer of biomass and energy. A food web is a significantly more accurate representation than a simple food chain, as most organisms in nature rely on multiple energy sources rather than a single prey item. For example, a raptor might hunt various small birds, rodents, or reptiles depending on availability. Each position in the web is termed a trophic level. According to the 10% energy transfer rule, only about 10% of the energy available at one trophic level is efficiently converted into biomass at the next level; the majority of the energy is lost to the environment as metabolic heat. This energetic constraint explains why there are almost always fewer top predators than primary producers in a healthy ecosystem. Furthermore, the stability of an entire ecosystem can depend on a 'keystone' species. If you remove a key consumer, the entire structure of the web may shift, causing cascading effects on other populations. Socratic questions: 1. If primary productivity in an area drops significantly due to drought, how does this specifically impact the secondary and tertiary consumers? 2. Why are food webs better at predicting the true stability of an ecosystem compared to analyzing isolated, individual food chains?\nEntry check: ask for a fresh example of the stated prerequisite. If missing, teach it first; age or week number is not evidence of readiness.",
+    "instruction": "A food web represents multiple feeding links rather than one inevitable chain. A diagram needs a clear arrow convention; here arrows point from the food or energy source to the consumer. Producers, consumers and decomposers describe roles, not rankings of importance. An organism that eats different foods can occupy more than one trophic level depending on the path being traced. Energy transfers through organisms and is dissipated as heat; matter is transferred and may be recycled. The often-quoted 10% figure is a rough teaching model, not a fixed law or prediction for every ecosystem. Actual transfer efficiencies vary with organisms, food quality, conditions and the quantity being measured. In the supplied fictional chain, 1000 units at a producer, 100 at a grazer and 10 at a consumer illustrate one possible calculation only. A decomposer acts on dead material and waste from multiple levels rather than sitting at one final rung. A decline and increase observed together may suggest a question, but do not prove one population caused the other. The fictional network below avoids unsupported claims about real feeding relationships. For each arrow, identify the supplied evidence that supports it, and note when the example is a model rather than field data.\nEntry check: ask for a fresh example of the stated prerequisite. If missing, teach it first; age or week number is not evidence of readiness.",
     "minutes": 15,
     "materials": [
      "Paper, pencil or accessible response tool",
@@ -3894,7 +3826,7 @@
    },
    {
     "mode": "practice",
-    "instruction": "Guided task: Construct a food web from: Algae, Small Fish, Heron, Dragonfly, Frog. Algae is eaten by Small Fish and Dragonfly. Dragonfly is eaten by Frog and Small Fish. Frog is eaten by Heron. Small Fish is eaten by Heron.\nHint 1 (only if needed): Draw arrows from the organism being eaten to the organism eating it.\nHint 2 (only if needed): Check that each organism has an energy source identified.\nHint 3 (only if needed): Ensure your diagram includes both herbivores and carnivores.\nAsk what is known and how the learner could check the result. Fade prompts; record hints separately.",
+    "instruction": "Guided task: Use this fictional web: producer P is eaten by A and B; A is eaten by B and C; B is eaten by C. Decomposer D acts on dead material from all four roles. Draw arrows from food to consumer. Give two different paths to C and label its consumer level in each.\nHint 1 (only if needed): Draw arrows from the organism being eaten to the organism eating it.\nHint 2 (only if needed): Check that each organism has an energy source identified.\nHint 3 (only if needed): Ensure your diagram includes both herbivores and carnivores.\nAsk what is known and how the learner could check the result. Fade prompts; record hints separately.",
     "minutes": 15,
     "materials": [
      "Paper, pencil or accessible response tool",
@@ -3916,7 +3848,7 @@
    },
    {
     "mode": "studio",
-    "instruction": "Independent task: Using the food web in the guided section, identify the primary and secondary consumers.\nWork on a fresh page using permitted access supports, not the model or adult key.",
+    "instruction": "Independent task: In the fictional chain P→A→B→C, P is the producer and each later letter eats the previous one. If the model uses 1000 units at P and a rough 10% transfer at each step, calculate the units at A, B and C. State one limit of this calculation.\nWork on a fresh page using permitted access supports, not the model or adult key.",
     "minutes": 25,
     "materials": [
      "Paper, pencil or accessible response tool",
@@ -3927,7 +3859,7 @@
    },
    {
     "mode": "exit",
-    "instruction": "Transfer task: In a hypothetical ecosystem, if a pollutant concentrates at higher trophic levels (biomagnification), which organism in your food web would likely show the highest concentration?\nSchedule the delayed check 7 days later: Explain the 10% energy transfer rule in the context of food webs.\nSupport route: Start by drawing simple chains, then connect the chains to form the web.\nExtension: Predict what happens to the web if the primary producer is removed entirely.",
+    "instruction": "Transfer task: For this fictional chain P→A→B→C, a hypothetical pollutant is explicitly said to increase in concentration at each consumer step. Which organism has the highest modeled concentration, and why should that not be generalized to every pollutant?\nSchedule the delayed check 7 days later: Why is 10% a rough energy-transfer model rather than a universal rule?\nSupport route: Start by drawing simple chains, then connect the chains to form the web.\nExtension: Predict what happens to the web if the primary producer is removed entirely.",
     "minutes": 15,
     "materials": [
      "Paper, pencil or accessible response tool",
@@ -3940,7 +3872,7 @@
   "assessments": [
    {
     "kind": "guided",
-    "prompt": "Construct a food web from: Algae, Small Fish, Heron, Dragonfly, Frog. Algae is eaten by Small Fish and Dragonfly. Dragonfly is eaten by Frog and Small Fish. Frog is eaten by Heron. Small Fish is eaten by Heron.",
+    "prompt": "Use this fictional web: producer P is eaten by A and B; A is eaten by B and C; B is eaten by C. Decomposer D acts on dead material from all four roles. Draw arrows from food to consumer. Give two different paths to C and label its consumer level in each.",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],
@@ -3948,7 +3880,7 @@
    },
    {
     "kind": "independent",
-    "prompt": "Using the food web in the guided section, identify the primary and secondary consumers.",
+    "prompt": "In the fictional chain P→A→B→C, P is the producer and each later letter eats the previous one. If the model uses 1000 units at P and a rough 10% transfer at each step, calculate the units at A, B and C. State one limit of this calculation.",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],
@@ -3956,7 +3888,7 @@
    },
    {
     "kind": "delayed",
-    "prompt": "Explain the 10% energy transfer rule in the context of food webs.",
+    "prompt": "Why is 10% a rough energy-transfer model rather than a universal rule?",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],
@@ -3964,7 +3896,7 @@
    },
    {
     "kind": "transfer",
-    "prompt": "In a hypothetical ecosystem, if a pollutant concentrates at higher trophic levels (biomagnification), which organism in your food web would likely show the highest concentration?",
+    "prompt": "For this fictional chain P→A→B→C, a hypothetical pollutant is explicitly said to increase in concentration at each consumer step. Which organism has the highest modeled concentration, and why should that not be generalized to every pollutant?",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],
@@ -3996,19 +3928,6 @@
      "Copyright 2026 Agnus Dei Technologies, LLC. All Rights Reserved."
     ],
     "locator": "Original record: grade 9, science, week 29"
-   },
-   {
-    "title": "The Origin of Species by Means of Natural Selection",
-    "creator_editor_translator": "Charles Darwin",
-    "edition": "Project Gutenberg eBook #2009",
-    "url": "https://www.gutenberg.org/ebooks/2009",
-    "license": "Public domain in the USA",
-    "attribution": "The Origin of Species by Means of Natural Selection, Charles Darwin",
-    "notices": [
-     "Project Gutenberg file header: created from print editions not protected by U.S. copyright. USA public-domain determination only; check local law elsewhere.",
-     "Reference and short quotation only; Bede does not bundle or redistribute the file."
-    ],
-    "locator": "Chapter 4, paragraph 12"
    }
   ],
   "grade": 9,
@@ -4029,26 +3948,24 @@
   "steps": [
    {
     "mode": "explicit_teaching",
-    "instruction": "Nutrients cycle through ecosystems, constantly moving from abiotic environments into living organisms and eventually back again. Carbon, for instance, enters the ecosystem via photosynthesis in producers, moves through the complex food web as biomass, and is returned to the atmosphere primarily via cellular respiration or decomposition. Decomposers, such as fungi, bacteria, and detritivores, play the vital role of breaking down complex organic matter into simpler molecules, effectively releasing trapped nutrients back into the soil. Without these critical organisms, primary producers would quickly run out of the raw materials necessary for life. When you observe leaves on the forest floor, you are witnessing the early, visible stages of this recycling process. The rate of decay is not uniform; it depends heavily on environmental moisture, temperature, and the specific chemical composition of the leaf. Microorganisms work faster in warm, damp conditions and slow down significantly in cold or dry climates. Socratic questions: 1. How does the rate of decomposition impact the speed of nutrient availability for plant growth in a forest ecosystem? 2. Why is the carbon cycle considered a closed system on Earth, and what would happen if decomposers were removed from this cycle?\nEntry check: ask for a fresh example of the stated prerequisite. If missing, teach it first; age or week number is not evidence of readiness.",
+    "instruction": "Decomposition changes organic matter through interacting organisms and environmental conditions. Carbon can return to air through respiration, while nutrients may enter soil or water. Energy flows and is dissipated; matter moves among reservoirs. Visible leaf material at one moment is a standing sample, not a measured rate. A rate requires repeated, comparable observations and a defined measure of change over time. This lesson provides four fictional text cards and a small fictional count table so the activity is complete without an absent diagram or physical collection. Card descriptions illustrate a model sequence only; color or fragmentation alone cannot identify humus or reveal how fast decay occurred. Moisture, temperature, leaf type, new litter and sampling method may all affect observations. Treat the figures as supplied data, not fieldwork performed by the learner. The cards are a classroom model, not a claim that all organic matter passes through these visible stages in a fixed order. Fungi, bacteria and small animals may act at different scales, and the model does not depict every pathway. Use the limits to decide what a follow-up investigation would need to measure.\nEntry check: ask for a fresh example of the stated prerequisite. If missing, teach it first; age or week number is not evidence of readiness.",
     "minutes": 15,
     "materials": [
      "Paper, pencil or accessible response tool",
      "Adult packet kept separate from independent work",
-     "Journal",
-     "Provided fictional data sheets",
-     "Reference charts"
+     "Paper or accessible response tool",
+     "Fictional cards and count table included in the prompts"
     ]
    },
    {
     "mode": "practice",
-    "instruction": "Guided task: Using the provided diagram of four leaves (A-D), label each as 'fresh', 'decaying', or 'humus' based on visual features like color and fragmentation.\nHint 1 (only if needed): Focus on the structural integrity of the leaf surface.\nHint 2 (only if needed): Consider the role of color change as a marker for biological breakdown.\nHint 3 (only if needed): Think about whether the leaf maintains its original shape or if it has fragmented into smaller, unrecognizable particles.\nAsk what is known and how the learner could check the result. Fade prompts; record hints separately.",
+    "instruction": "Guided task: Use these fictional cards: A intact leaf; B partly discolored but mostly intact; C fragmented leaf pieces; D dark modeled organic matter. Sort each as an illustrative model stage and name one thing appearance alone cannot show.\nHint 1 (only if needed): Focus on the structural integrity of the leaf surface.\nHint 2 (only if needed): Consider the role of color change as a marker for biological breakdown.\nHint 3 (only if needed): Think about whether the leaf maintains its original shape or if it has fragmented into smaller, unrecognizable particles.\nAsk what is known and how the learner could check the result. Fade prompts; record hints separately.",
     "minutes": 15,
     "materials": [
      "Paper, pencil or accessible response tool",
      "Adult packet kept separate from independent work",
-     "Journal",
-     "Provided fictional data sheets",
-     "Reference charts"
+     "Paper or accessible response tool",
+     "Fictional cards and count table included in the prompts"
     ]
    },
    {
@@ -4058,40 +3975,37 @@
     "materials": [
      "Paper, pencil or accessible response tool",
      "Adult packet kept separate from independent work",
-     "Journal",
-     "Provided fictional data sheets",
-     "Reference charts"
+     "Paper or accessible response tool",
+     "Fictional cards and count table included in the prompts"
     ]
    },
    {
     "mode": "studio",
-    "instruction": "Independent task: Analyze this data: Plot X shows 20% fresh leaves and 80% crumbly, brown fragments mixed with dark soil particles. Classify the overall state of decomposition in Plot X and provide two pieces of evidence for your conclusion.\nWork on a fresh page using permitted access supports, not the model or adult key.",
+    "instruction": "Independent task: A fictional snapshot has 20 items: 4 intact leaves, 8 partly discolored leaves, 6 fragments and 2 dark modeled organic-matter cards. Calculate each percentage and state one conclusion the snapshot cannot support.\nWork on a fresh page using permitted access supports, not the model or adult key.",
     "minutes": 25,
     "materials": [
      "Paper, pencil or accessible response tool",
      "Adult packet kept separate from independent work",
-     "Journal",
-     "Provided fictional data sheets",
-     "Reference charts"
+     "Paper or accessible response tool",
+     "Fictional cards and count table included in the prompts"
     ]
    },
    {
     "mode": "exit",
-    "instruction": "Transfer task: Why do food items stored in a refrigerator decompose slower than food left on a kitchen counter?\nSchedule the delayed check 7 days later: Define the role of decomposers in the carbon cycle.\nSupport route: Use a provided reference chart showing sketches of leaves at each stage (fresh to humus) to compare against the exercise data.\nExtension: Design a hypothetical study to compare leaf decay rates on the north vs. south side of a hill, identifying variables like sunlight duration and soil moisture that must be held constant.",
+    "instruction": "Transfer task: Why is one kitchen food sample not enough to calculate a decomposition rate?\nSchedule the delayed check 7 days later: What additional evidence is needed to estimate change in leaf litter over time?\nSupport route: Use a provided reference chart showing sketches of leaves at each stage (fresh to humus) to compare against the exercise data.\nExtension: Design a hypothetical study to compare leaf decay rates on the north vs. south side of a hill, identifying variables like sunlight duration and soil moisture that must be held constant.",
     "minutes": 15,
     "materials": [
      "Paper, pencil or accessible response tool",
      "Adult packet kept separate from independent work",
-     "Journal",
-     "Provided fictional data sheets",
-     "Reference charts"
+     "Paper or accessible response tool",
+     "Fictional cards and count table included in the prompts"
     ]
    }
   ],
   "assessments": [
    {
     "kind": "guided",
-    "prompt": "Using the provided diagram of four leaves (A-D), label each as 'fresh', 'decaying', or 'humus' based on visual features like color and fragmentation.",
+    "prompt": "Use these fictional cards: A intact leaf; B partly discolored but mostly intact; C fragmented leaf pieces; D dark modeled organic matter. Sort each as an illustrative model stage and name one thing appearance alone cannot show.",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],
@@ -4099,7 +4013,7 @@
    },
    {
     "kind": "independent",
-    "prompt": "Analyze this data: Plot X shows 20% fresh leaves and 80% crumbly, brown fragments mixed with dark soil particles. Classify the overall state of decomposition in Plot X and provide two pieces of evidence for your conclusion.",
+    "prompt": "A fictional snapshot has 20 items: 4 intact leaves, 8 partly discolored leaves, 6 fragments and 2 dark modeled organic-matter cards. Calculate each percentage and state one conclusion the snapshot cannot support.",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],
@@ -4107,7 +4021,7 @@
    },
    {
     "kind": "delayed",
-    "prompt": "Define the role of decomposers in the carbon cycle.",
+    "prompt": "What additional evidence is needed to estimate change in leaf litter over time?",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],
@@ -4115,7 +4029,7 @@
    },
    {
     "kind": "transfer",
-    "prompt": "Why do food items stored in a refrigerator decompose slower than food left on a kitchen counter?",
+    "prompt": "Why is one kitchen food sample not enough to calculate a decomposition rate?",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],
@@ -4147,19 +4061,6 @@
      "Copyright 2026 Agnus Dei Technologies, LLC. All Rights Reserved."
     ],
     "locator": "Original record: grade 9, science, week 30"
-   },
-   {
-    "title": "The Origin of Species by Means of Natural Selection",
-    "creator_editor_translator": "Charles Darwin",
-    "edition": "Project Gutenberg eBook #2009",
-    "url": "https://www.gutenberg.org/ebooks/2009",
-    "license": "Public domain in the USA",
-    "attribution": "The Origin of Species by Means of Natural Selection, Charles Darwin",
-    "notices": [
-     "Project Gutenberg file header: created from print editions not protected by U.S. copyright. USA public-domain determination only; check local law elsewhere.",
-     "Reference and short quotation only; Bede does not bundle or redistribute the file."
-    ],
-    "locator": "Chapter 4, paragraph 15"
    }
   ],
   "grade": 9,
@@ -4180,24 +4081,24 @@
   "steps": [
    {
     "mode": "explicit_teaching",
-    "instruction": "Biodiversity represents the variety of life within an ecosystem, fundamentally understood through two metrics: species richness and species evenness. Richness is the simple tally of distinct species present, while evenness measures how proportionally distributed those species are across the population. When you assess an ecosystem, your ability to draw valid conclusions depends entirely on your observation method. A rigorous investigation requires a clear, measurable scope, such as focusing on a specific taxonomic group or a defined geographic plot, often utilizing sampling tools like quadrats or transects to avoid human bias. It is essential to distinguish between scientific observation and management advice. Scientific observation provides the empirical data regarding the state of the environment, whereas management advice involves value judgments on how that environment should be controlled or altered. For example, documenting that a local park contains five species of native grasses is an observation; suggesting that the park service should plant more wildflowers to support pollinators is a management recommendation. By grounding your arguments in direct evidence rather than policy preferences, you maintain the integrity of the scientific process. When considering your own observations, ask yourself: 1. If you discover a site with high richness but extremely low evenness, how does that indicate potential dominance by a single invasive species? 2. How does maintaining a distinct boundary between your recorded field data and any subsequent suggestions for conservation behavior prevent the contamination of your scientific findings?\nEntry check: ask for a fresh example of the stated prerequisite. If missing, teach it first; age or week number is not evidence of readiness.",
+    "instruction": "Biodiversity includes variation within populations, among species and across ecosystems. A count depends on the question, sampling method, effort, season and ability to detect organisms. Categories based on visible leaf forms are not automatically verified species. A small sample can describe only its stated observations; it cannot establish all local biodiversity or determine a management policy. This paper lesson supplies fictional plot counts so learners can separate observation from interpretation without a field visit. Use the word category unless identities have been verified with enough evidence. If a real survey is later selected, an adult must approve the site, route, access and safety plan, and the sample method must be documented. Do not collect protected organisms or infer results from unrecorded observations. A fair comparison also states the boundary of the sampled area and the time of observation. Counts from a shaded small plot cannot be compared as if they represented an entire habitat. Report a method and a limitation before offering an explanation for a difference. Keeping raw values also supports rechecking calculations and makes uncertainty visible instead of hiding it behind one summary.\nEntry check: ask for a fresh example of the stated prerequisite. If missing, teach it first; age or week number is not evidence of readiness.",
     "minutes": 15,
     "materials": [
      "Paper, pencil or accessible response tool",
      "Adult packet kept separate from independent work",
-     "Notebook",
-     "Observation area"
+     "Paper or accessible response tool",
+     "Fictional plot counts included in the prompt"
     ]
    },
    {
     "mode": "practice",
-    "instruction": "Guided task: Rewrite the following statement to separate the observation from the management recommendation: 'The lack of biodiversity here is a disaster and the city must stop spraying pesticides immediately to save the local bees.'\nHint 1 (only if needed): Narrow your focus to a specific group, such as flowering plants or insect types, rather than trying to measure the entire ecosystem.\nHint 2 (only if needed): Consider using a standardized sampling grid to ensure that your collection method is consistent throughout the target area.\nHint 3 (only if needed): Ensure your evidence identifies the difference between what is actually occurring in the ecosystem and what you believe should occur there.\nAsk what is known and how the learner could check the result. Fade prompts; record hints separately.",
+    "instruction": "Guided task: The supplied fictional plot counts are 3, 3 and 4 leaf-form categories, using equal paper-sample effort. What is observed, and what identity claim remains unverified?\nHint 1 (only if needed): Narrow your focus to a specific group, such as flowering plants or insect types, rather than trying to measure the entire ecosystem.\nHint 2 (only if needed): Consider using a standardized sampling grid to ensure that your collection method is consistent throughout the target area.\nHint 3 (only if needed): Ensure your evidence identifies the difference between what is actually occurring in the ecosystem and what you believe should occur there.\nAsk what is known and how the learner could check the result. Fade prompts; record hints separately.",
     "minutes": 15,
     "materials": [
      "Paper, pencil or accessible response tool",
      "Adult packet kept separate from independent work",
-     "Notebook",
-     "Observation area"
+     "Paper or accessible response tool",
+     "Fictional plot counts included in the prompt"
     ]
    },
    {
@@ -4207,37 +4108,37 @@
     "materials": [
      "Paper, pencil or accessible response tool",
      "Adult packet kept separate from independent work",
-     "Notebook",
-     "Observation area"
+     "Paper or accessible response tool",
+     "Fictional plot counts included in the prompt"
     ]
    },
    {
     "mode": "studio",
-    "instruction": "Independent task: Evaluate this statement: 'The forest contains twelve distinct species of moss and we should prevent hikers from entering to protect it.' Identify the observation and the management advice.\nWork on a fresh page using permitted access supports, not the model or adult key.",
+    "instruction": "Independent task: Using the supplied fictional plot counts 3, 3 and 4, calculate the mean and state one broader biodiversity claim these data cannot establish.\nWork on a fresh page using permitted access supports, not the model or adult key.",
     "minutes": 25,
     "materials": [
      "Paper, pencil or accessible response tool",
      "Adult packet kept separate from independent work",
-     "Notebook",
-     "Observation area"
+     "Paper or accessible response tool",
+     "Fictional plot counts included in the prompt"
     ]
    },
    {
     "mode": "exit",
-    "instruction": "Transfer task: A city council aims to evaluate their new green-roof policy. Suggest one scientific metric that could assess the effectiveness of this policy in increasing local biodiversity.\nSchedule the delayed check 7 days later: Explain the difference between species richness and species evenness as components of biodiversity.\nSupport route: Provide a template with two separate sections: 'What I Observed' (data/counts) and 'What I Suggest' (interpretation/management), requiring them to fill in the data first.\nExtension: Refine the evidence plan to include a control variable, such as area size or time of observation, to ensure the data is comparable across different sample sites.",
+    "instruction": "Transfer task: What should an adult review before any real outdoor biodiversity survey?\nSchedule the delayed check 7 days later: How can sampling effort affect a biodiversity count?\nSupport route: Provide a template with two separate sections: 'What I Observed' (data/counts) and 'What I Suggest' (interpretation/management), requiring them to fill in the data first.\nExtension: Refine the evidence plan to include a control variable, such as area size or time of observation, to ensure the data is comparable across different sample sites.",
     "minutes": 15,
     "materials": [
      "Paper, pencil or accessible response tool",
      "Adult packet kept separate from independent work",
-     "Notebook",
-     "Observation area"
+     "Paper or accessible response tool",
+     "Fictional plot counts included in the prompt"
     ]
    }
   ],
   "assessments": [
    {
     "kind": "guided",
-    "prompt": "Rewrite the following statement to separate the observation from the management recommendation: 'The lack of biodiversity here is a disaster and the city must stop spraying pesticides immediately to save the local bees.'",
+    "prompt": "The supplied fictional plot counts are 3, 3 and 4 leaf-form categories, using equal paper-sample effort. What is observed, and what identity claim remains unverified?",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],
@@ -4245,7 +4146,7 @@
    },
    {
     "kind": "independent",
-    "prompt": "Evaluate this statement: 'The forest contains twelve distinct species of moss and we should prevent hikers from entering to protect it.' Identify the observation and the management advice.",
+    "prompt": "Using the supplied fictional plot counts 3, 3 and 4, calculate the mean and state one broader biodiversity claim these data cannot establish.",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],
@@ -4253,7 +4154,7 @@
    },
    {
     "kind": "delayed",
-    "prompt": "Explain the difference between species richness and species evenness as components of biodiversity.",
+    "prompt": "How can sampling effort affect a biodiversity count?",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],
@@ -4261,7 +4162,7 @@
    },
    {
     "kind": "transfer",
-    "prompt": "A city council aims to evaluate their new green-roof policy. Suggest one scientific metric that could assess the effectiveness of this policy in increasing local biodiversity.",
+    "prompt": "What should an adult review before any real outdoor biodiversity survey?",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],
@@ -4277,7 +4178,7 @@
   },
   "safety": {
    "hazards": [],
-   "supervision": "Adult supervises; Paper-based; no physical hazard.",
+   "supervision": "Adult supervises; Paper-only supplied-data activity. Any future field survey requires separate adult, site, accessibility and safety review.",
    "stop_escalation": "Stop distress, unsafe improvisation or personal disclosure; ask a responsible adult.",
    "safer_alternative": "Use the provided invented data, diagrams and paper route."
   },
@@ -4293,19 +4194,6 @@
      "Copyright 2026 Agnus Dei Technologies, LLC. All Rights Reserved."
     ],
     "locator": "Original record: grade 9, science, week 31"
-   },
-   {
-    "title": "The Origin of Species by Means of Natural Selection",
-    "creator_editor_translator": "Charles Darwin",
-    "edition": "Project Gutenberg eBook #2009",
-    "url": "https://www.gutenberg.org/ebooks/2009",
-    "license": "Public domain in the USA",
-    "attribution": "The Origin of Species by Means of Natural Selection, Charles Darwin",
-    "notices": [
-     "Project Gutenberg file header: created from print editions not protected by U.S. copyright. USA public-domain determination only; check local law elsewhere.",
-     "Reference and short quotation only; Bede does not bundle or redistribute the file."
-    ],
-    "locator": "Chapter 4, paragraphs 20-22"
    }
   ],
   "grade": 9,
@@ -4464,24 +4352,24 @@
   "steps": [
    {
     "mode": "explicit_teaching",
-    "instruction": "Navigating modern environmental debates requires you to be a critical consumer of information. When institutions or organizations present management claims—such as declarations about population collapses or biodiversity trends—they often utilize generalizations to reach a broad audience. These claims are frequently built on large-scale models that may not accurately represent the specific, local conditions of your immediate environment. Your responsibility is to compare these 'top-down' claims with the 'bottom-up' evidence you have gathered through your own fieldwork. If an organization claims that a certain species is absent from an entire temperate region, but your own standardized, rigorous sampling shows a healthy population in your local water site, you are looking at a conflict between regional models and local reality. This does not necessarily mean the organization is lying, but it does mean that their model is too coarse to capture local refugia or micro-climates. When analyzing these claims, always look for the scope of the evidence provided; check if the study's conclusions are being extrapolated beyond their actual data points. Remember that ecology is a science of interactions; be skeptical of anyone using scientific data to provide advice on the 'edibility' or 'safety' of a specimen, as ecological data does not equate to a health certificate. Socratic questions: 1. How might the use of 'ecosystem-based management' improve a policy compared to a single-species focus? 2. What are the dangers of accepting a regional scientific claim as an absolute rule for every local plot within that region?\nEntry check: ask for a fresh example of the stated prerequisite. If missing, teach it first; age or week number is not evidence of readiness.",
+    "instruction": "Environmental claims must be judged at the same scale as their evidence. A local observation can suggest a question but cannot by itself confirm or refute a regional trend. Comparisons need an identified location, consistent dates and methods, suitable samples, repeated observations and uncertainty. This paper lesson uses an explicitly fictional dataset with the same three plot types sampled in the same season by the same timed protocol in two years. Learners calculate and describe the local sample difference, then explain why it does not establish a regional cause or trend. The numbers are invented for practice; they are not NOAA findings, a real site survey, or evidence for management action. A good critique separates what was observed, what the source claims, and what more evidence would be needed. In real monitoring, methods and taxonomic definitions can change between years, creating apparent differences unrelated to ecology. Analysts should check metadata, sampling effort, missing values and uncertainty before combining records. The fictional exercise isolates these reasoning steps without introducing a real environmental claim.\nEntry check: ask for a fresh example of the stated prerequisite. If missing, teach it first; age or week number is not evidence of readiness.",
     "minutes": 15,
     "materials": [
      "Paper, pencil or accessible response tool",
      "Adult packet kept separate from independent work",
-     "NOAA Fisheries paragraph",
-     "Notebook"
+     "Paper or accessible response tool",
+     "Fictional matched dataset included in the prompt"
     ]
    },
    {
     "mode": "practice",
-    "instruction": "Guided task: An article claims 'all frogs are disappearing from temperate zones' but your own local water site observations reveal a healthy, reproducing frog population. How do you synthesize these two conflicting pieces of information?\nHint 1 (only if needed): Look for absolute language in the article, such as 'all,' 'none,' or 'every,' and contrast this with the complexity of real-world ecosystems.\nHint 2 (only if needed): Compare the geographic scale of the article's source data to the geographic scale of your own local observations.\nHint 3 (only if needed): Consider if the article is proposing a policy goal, which may lead it to emphasize certain data while downplaying local exceptions.\nAsk what is known and how the learner could check the result. Fade prompts; record hints separately.",
+    "instruction": "Guided task: In the fictional matched sample, year A counts are 16, 15 and 17; year B counts are 15, 14 and 16. Calculate each mean and describe the local difference without assigning a cause.\nHint 1 (only if needed): Look for absolute language in the article, such as 'all,' 'none,' or 'every,' and contrast this with the complexity of real-world ecosystems.\nHint 2 (only if needed): Compare the geographic scale of the article's source data to the geographic scale of your own local observations.\nHint 3 (only if needed): Consider if the article is proposing a policy goal, which may lead it to emphasize certain data while downplaying local exceptions.\nAsk what is known and how the learner could check the result. Fade prompts; record hints separately.",
     "minutes": 15,
     "materials": [
      "Paper, pencil or accessible response tool",
      "Adult packet kept separate from independent work",
-     "NOAA Fisheries paragraph",
-     "Notebook"
+     "Paper or accessible response tool",
+     "Fictional matched dataset included in the prompt"
     ]
    },
    {
@@ -4491,37 +4379,37 @@
     "materials": [
      "Paper, pencil or accessible response tool",
      "Adult packet kept separate from independent work",
-     "NOAA Fisheries paragraph",
-     "Notebook"
+     "Paper or accessible response tool",
+     "Fictional matched dataset included in the prompt"
     ]
    },
    {
     "mode": "studio",
-    "instruction": "Independent task: Why is it inappropriate to use ecological survey data to provide advice on the edibility or health safety of a biological specimen?\nWork on a fresh page using permitted access supports, not the model or adult key.",
+    "instruction": "Independent task: The same three fictional plots were sampled in the same season and by the same timed method: 16, 15, 17 in year A and 15, 14, 16 in year B. What does this support locally, and what regional claim remains unsupported?\nWork on a fresh page using permitted access supports, not the model or adult key.",
     "minutes": 25,
     "materials": [
      "Paper, pencil or accessible response tool",
      "Adult packet kept separate from independent work",
-     "NOAA Fisheries paragraph",
-     "Notebook"
+     "Paper or accessible response tool",
+     "Fictional matched dataset included in the prompt"
     ]
    },
    {
     "mode": "exit",
-    "instruction": "Transfer task: If a claim mentions a sudden decline in local biodiversity, what specific data would you need to verify if that decline is statistically significant?\nSchedule the delayed check 7 days later: What is the primary difference between an ecosystem-based approach and a single-species approach to environmental management?\nSupport route: Use a T-chart to analyze the article: 'Claim Made' on the left and 'My Observed Evidence' on the right, forcing a direct comparison between the two.\nExtension: Write a formal paragraph responding to the article's author, citing both the article's logical framework and your specific local data to argue for a more nuanced regional perspective.",
+    "instruction": "Transfer task: Why can one local observation not disprove a regional environmental trend?\nSchedule the delayed check 7 days later: Name two features that make a two-year comparison more interpretable.\nSupport route: Use a T-chart to analyze the article: 'Claim Made' on the left and 'My Observed Evidence' on the right, forcing a direct comparison between the two.\nExtension: Write a formal paragraph responding to the article's author, citing both the article's logical framework and your specific local data to argue for a more nuanced regional perspective.",
     "minutes": 15,
     "materials": [
      "Paper, pencil or accessible response tool",
      "Adult packet kept separate from independent work",
-     "NOAA Fisheries paragraph",
-     "Notebook"
+     "Paper or accessible response tool",
+     "Fictional matched dataset included in the prompt"
     ]
    }
   ],
   "assessments": [
    {
     "kind": "guided",
-    "prompt": "An article claims 'all frogs are disappearing from temperate zones' but your own local water site observations reveal a healthy, reproducing frog population. How do you synthesize these two conflicting pieces of information?",
+    "prompt": "In the fictional matched sample, year A counts are 16, 15 and 17; year B counts are 15, 14 and 16. Calculate each mean and describe the local difference without assigning a cause.",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],
@@ -4529,7 +4417,7 @@
    },
    {
     "kind": "independent",
-    "prompt": "Why is it inappropriate to use ecological survey data to provide advice on the edibility or health safety of a biological specimen?",
+    "prompt": "The same three fictional plots were sampled in the same season and by the same timed method: 16, 15, 17 in year A and 15, 14, 16 in year B. What does this support locally, and what regional claim remains unsupported?",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],
@@ -4537,7 +4425,7 @@
    },
    {
     "kind": "delayed",
-    "prompt": "What is the primary difference between an ecosystem-based approach and a single-species approach to environmental management?",
+    "prompt": "Name two features that make a two-year comparison more interpretable.",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],
@@ -4545,7 +4433,7 @@
    },
    {
     "kind": "transfer",
-    "prompt": "If a claim mentions a sudden decline in local biodiversity, what specific data would you need to verify if that decline is statistically significant?",
+    "prompt": "Why can one local observation not disprove a regional environmental trend?",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],
@@ -4561,7 +4449,7 @@
   },
   "safety": {
    "hazards": [],
-   "supervision": "Adult supervises; Paper-based; no physical hazard.",
+   "supervision": "Adult supervises; Paper-only analysis of supplied fictional text or data; no field observation, equipment handling or specimen collection is required.",
    "stop_escalation": "Stop distress, unsafe improvisation or personal disclosure; ask a responsible adult.",
    "safer_alternative": "Use the provided invented data, diagrams and paper route."
   },
@@ -4577,19 +4465,6 @@
      "Copyright 2026 Agnus Dei Technologies, LLC. All Rights Reserved."
     ],
     "locator": "Original record: grade 9, science, week 33"
-   },
-   {
-    "title": "The Origin of Species by Means of Natural Selection",
-    "creator_editor_translator": "Charles Darwin",
-    "edition": "Project Gutenberg eBook #2009",
-    "url": "https://www.gutenberg.org/ebooks/2009",
-    "license": "Public domain in the USA",
-    "attribution": "The Origin of Species by Means of Natural Selection, Charles Darwin",
-    "notices": [
-     "Project Gutenberg file header: created from print editions not protected by U.S. copyright. USA public-domain determination only; check local law elsewhere.",
-     "Reference and short quotation only; Bede does not bundle or redistribute the file."
-    ],
-    "locator": "Chapter 4, paragraph 25"
    }
   ],
   "grade": 9,
@@ -4610,7 +4485,7 @@
   "steps": [
    {
     "mode": "explicit_teaching",
-    "instruction": "A concept map is a visual framework used to organize your understanding by showing connections between disparate ideas. Throughout this year, we have traveled from the microscopic scale of cell structure to the macroscopic complexity of entire ecosystems. To achieve mastery, you must learn to bridge these levels. For instance, consider how the energy released through cellular respiration powers the movement of organisms, which in turn influences the predator-prey relationships within a forest ecosystem. Or, observe how the presence of specific DNA sequences determines an organism's phenotype, directly influencing its capacity to adapt and survive within its environment. A 'good' concept map is not merely a collection of terms; it uses descriptive linking phrases on arrows—such as 'influences,' 'is a part of,' 'requires,' or 'is inhibited by'—to define the nature of the relationship. Use your notebook entries to build this map, ensuring that every link you draw is grounded in specific evidence you have collected this year. Do not rely on generalizations; be as specific as possible regarding the biological mechanism connecting each node. This process will highlight gaps in your understanding where connections may feel tenuous. The key to a rigorous map is the explicit justification of the relationships drawn. If you cannot explain the mechanism on the line connecting two ideas, you must return to your raw data and observations to clarify. Socratic questions: 1. If you remove the 'cellular respiration' node from your map, which other nodes lose their logical connections, and why? 2. How does the concept of 'adaptation' act as a bridge between genetic information and the stability of a population in an ecosystem?\nEntry check: ask for a fresh example of the stated prerequisite. If missing, teach it first; age or week number is not evidence of readiness.",
+    "instruction": "A concept map connects terms with labeled relationships, mechanisms and evidence. Use the supplied cards or the learner's actual dated records; never treat a model card as the learner's observation. A carbon-cycle card can show photosynthesis moving carbon from carbon dioxide into biomass, while respiration and decomposition can return carbon to the surroundings. Photosynthesis is one carbon flux, not a process that directly regulates the entire cycle. Energy flows through organisms and dissipates; matter can move through cycles. Cell-level processes and ecosystem-level patterns describe different scales, not a contest over which is more fundamental. A mutation can add variation, but one mutation alone does not guarantee a trait, adaptation or evolutionary change. In a population model, inherited variation and differences in reproductive success across generations can change frequencies under stated assumptions. Human activities can be added as proposed mechanisms or questions; a map alone does not establish a local or regional causal effect. Label supplied, fictional, observed and inferred claims accurately. Ask which card supports each arrow and what evidence would be needed to strengthen it.\nEntry check: ask for a fresh example of the stated prerequisite. If missing, teach it first; age or week number is not evidence of readiness.",
     "minutes": 15,
     "materials": [
      "Paper, pencil or accessible response tool",
@@ -4621,7 +4496,7 @@
    },
    {
     "mode": "practice",
-    "instruction": "Guided task: Connect 'Photosynthesis' and 'Carbon Cycle' with a valid relationship.\nHint 1 (only if needed): Start by identifying the central theme, such as 'Energy Flow' or 'Adaptation,' and place it in the center.\nHint 2 (only if needed): Use active verbs for your connecting lines to describe how one concept specifically influences another.\nHint 3 (only if needed): Check your map against your earlier notebook entries to ensure all connections are supported by prior investigations.\nAsk what is known and how the learner could check the result. Fade prompts; record hints separately.",
+    "instruction": "Guided task: Use these supplied carbon-cycle cards: photosynthesis moves some carbon from carbon dioxide into biomass; consumption transfers carbon among organisms; respiration can return carbon from organic molecules to the surroundings. Draw and label one possible sequence, then explain why photosynthesis is one flux rather than direct control of the whole cycle.\nHint 1 (only if needed): Start by identifying the central theme, such as 'Energy Flow' or 'Adaptation,' and place it in the center.\nHint 2 (only if needed): Use active verbs for your connecting lines to describe how one concept specifically influences another.\nHint 3 (only if needed): Check your map against your earlier notebook entries to ensure all connections are supported by prior investigations.\nAsk what is known and how the learner could check the result. Fade prompts; record hints separately.",
     "minutes": 15,
     "materials": [
      "Paper, pencil or accessible response tool",
@@ -4643,7 +4518,7 @@
    },
    {
     "mode": "studio",
-    "instruction": "Independent task: Link 'DNA mutations' to 'Evolutionary changes' using a descriptive verb.\nWork on a fresh page using permitted access supports, not the model or adult key.",
+    "instruction": "Independent task: A fictional population model stipulates a heritable DNA variant first appears by mutation. Carriers leave more offspring under the model's stated condition, and the variant becomes more frequent across several generations. Link mutation to population change and name one limit of this model.\nWork on a fresh page using permitted access supports, not the model or adult key.",
     "minutes": 25,
     "materials": [
      "Paper, pencil or accessible response tool",
@@ -4654,7 +4529,7 @@
    },
    {
     "mode": "exit",
-    "instruction": "Transfer task: How would you add 'human impact' to your concept map?\nSchedule the delayed check 7 days later: Which concept is more fundamental: cell structure or ecosystem function? Explain.\nSupport route: Start by listing 10 key concepts from your notes and attempt to pair them before connecting them on the map.\nExtension: Use color coding to distinguish between three levels: cellular, organismal, and ecosystem levels.",
+    "instruction": "Transfer task: Add a proposed human activity to a concept map about carbon or biodiversity. State a specific mechanism that could connect it to a measured outcome and name evidence needed before claiming causation.\nSchedule the delayed check 7 days later: Compare one cell-level claim with one ecosystem-level claim. Why should the map connect these scales without ranking one as more fundamental?\nSupport route: Offer the four supplied cards in large print or read them aloud. Learners may draw, list labeled arrows, or explain the same evidence orally; do not require unrecorded notebook data.\nExtension: Use color coding to distinguish between three levels: cellular, organismal, and ecosystem levels.",
     "minutes": 15,
     "materials": [
      "Paper, pencil or accessible response tool",
@@ -4667,7 +4542,7 @@
   "assessments": [
    {
     "kind": "guided",
-    "prompt": "Connect 'Photosynthesis' and 'Carbon Cycle' with a valid relationship.",
+    "prompt": "Use these supplied carbon-cycle cards: photosynthesis moves some carbon from carbon dioxide into biomass; consumption transfers carbon among organisms; respiration can return carbon from organic molecules to the surroundings. Draw and label one possible sequence, then explain why photosynthesis is one flux rather than direct control of the whole cycle.",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],
@@ -4675,7 +4550,7 @@
    },
    {
     "kind": "independent",
-    "prompt": "Link 'DNA mutations' to 'Evolutionary changes' using a descriptive verb.",
+    "prompt": "A fictional population model stipulates a heritable DNA variant first appears by mutation. Carriers leave more offspring under the model's stated condition, and the variant becomes more frequent across several generations. Link mutation to population change and name one limit of this model.",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],
@@ -4683,7 +4558,7 @@
    },
    {
     "kind": "delayed",
-    "prompt": "Which concept is more fundamental: cell structure or ecosystem function? Explain.",
+    "prompt": "Compare one cell-level claim with one ecosystem-level claim. Why should the map connect these scales without ranking one as more fundamental?",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],
@@ -4691,7 +4566,7 @@
    },
    {
     "kind": "transfer",
-    "prompt": "How would you add 'human impact' to your concept map?",
+    "prompt": "Add a proposed human activity to a concept map about carbon or biodiversity. State a specific mechanism that could connect it to a measured outcome and name evidence needed before claiming causation.",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],
@@ -4743,26 +4618,24 @@
   "steps": [
    {
     "mode": "explicit_teaching",
-    "instruction": "The culmination of a year of observation is the ability to defend your data. A 'data defense' is not merely showing your graph or reporting a final value; it is the process of explaining the choices you made, the specific limitations of your protocol, and why your evidence supports your claim. You must be prepared to anticipate critiques regarding your methodology. If a peer asks, 'How do you know the temperature of the room didn't influence your results?', you should be prepared to address how you controlled for external factors, or honestly admit that it remains an uncontrolled variable. This is the hallmark of a maturing scientific mind—moving from simple description to an analytical understanding of one's own work. In your defense, you must demonstrate a clear connection between your evidence and your conclusion, while remaining open to identifying where your model might have failed to account for environmental complexity. Scientific honesty is your greatest asset. Socratic questions: 1. If your data defense were challenged, what specific piece of evidence from your notebook would you use to reinforce your claim? 2. How do you distinguish between a flaw in the actual data collection and a flaw in the interpretation of the results?\nEntry check: ask for a fresh example of the stated prerequisite. If missing, teach it first; age or week number is not evidence of readiness.",
+    "instruction": "A demonstration is evidence only for the work actually performed or the supplied data explicitly identified as fictional. A prompt does not prove that a learner collected a specimen, used equipment, followed a protocol or achieved a measured accuracy. This paper assessment offers two routes: analyze dated records from an investigation that was actually completed, or analyze a clearly fictional dataset provided in the prompt. In either case, state the sample, method and limits. The supplied model compares repeated counts under two labeled routes; it can demonstrate arithmetic and reasoning but cannot establish field accuracy or a biological result. Keep the distinctions among physical investigation, demonstration, image interpretation, model and supplied-data analysis. If an activity was not done, record it as not performed or not applicable and plan an accessible safe alternative rather than backdating an observation. A student may use an access adaptation such as enlarged print, a verbal response, or additional time while keeping the same science question. Adaptation changes how evidence is recorded, not whether evidence must be honest. The adult should note the method used and distinguish support from the learner's own reasoning.\nEntry check: ask for a fresh example of the stated prerequisite. If missing, teach it first; age or week number is not evidence of readiness.",
     "minutes": 15,
     "materials": [
      "Paper, pencil or accessible response tool",
      "Adult packet kept separate from independent work",
-     "Notebook",
-     "Prepared slide or specimen",
-     "Investigation records"
+     "Paper or accessible response tool",
+     "Fictional counts included in the prompt; actual records are optional"
     ]
    },
    {
     "mode": "practice",
-    "instruction": "Guided task: Defend the reliability of your leaf survey. What makes it reliable?\nHint 1 (only if needed): State your claim regarding your investigation results clearly and concisely first.\nHint 2 (only if needed): Use one specific piece of raw data from your records to support the validity of your claim.\nHint 3 (only if needed): Explicitly acknowledge one limitation or variable that was not fully controlled in your experiment.\nAsk what is known and how the learner could check the result. Fade prompts; record hints separately.",
+    "instruction": "Guided task: Using the fictional route A counts 12, 14, 13 and route B counts 10, 11, 12, calculate each mean and state what the difference does not prove.\nHint 1 (only if needed): State your claim regarding your investigation results clearly and concisely first.\nHint 2 (only if needed): Use one specific piece of raw data from your records to support the validity of your claim.\nHint 3 (only if needed): Explicitly acknowledge one limitation or variable that was not fully controlled in your experiment.\nAsk what is known and how the learner could check the result. Fade prompts; record hints separately.",
     "minutes": 15,
     "materials": [
      "Paper, pencil or accessible response tool",
      "Adult packet kept separate from independent work",
-     "Notebook",
-     "Prepared slide or specimen",
-     "Investigation records"
+     "Paper or accessible response tool",
+     "Fictional counts included in the prompt; actual records are optional"
     ]
    },
    {
@@ -4772,40 +4645,37 @@
     "materials": [
      "Paper, pencil or accessible response tool",
      "Adult packet kept separate from independent work",
-     "Notebook",
-     "Prepared slide or specimen",
-     "Investigation records"
+     "Paper or accessible response tool",
+     "Fictional counts included in the prompt; actual records are optional"
     ]
    },
    {
     "mode": "studio",
-    "instruction": "Independent task: Prepare a 3-sentence summary of your most successful investigation this year.\nWork on a fresh page using permitted access supports, not the model or adult key.",
+    "instruction": "Independent task: Choose actual dated investigation records or use the fictional counts supplied in the lesson. Identify the evidence type, calculate the relevant summary, and state one limit. Do not claim an activity that was not performed.\nWork on a fresh page using permitted access supports, not the model or adult key.",
     "minutes": 25,
     "materials": [
      "Paper, pencil or accessible response tool",
      "Adult packet kept separate from independent work",
-     "Notebook",
-     "Prepared slide or specimen",
-     "Investigation records"
+     "Paper or accessible response tool",
+     "Fictional counts included in the prompt; actual records are optional"
     ]
    },
    {
     "mode": "exit",
-    "instruction": "Transfer task: How would you explain the value of your school-level biology course to someone who thinks only 'professional' labs matter?\nSchedule the delayed check 7 days later: Why is honesty about limitations necessary in a data defense?\nSupport route: Provide a scaffold: 'My claim is..., I know this because..., A limitation of this study is...'\nExtension: Answer a 'what if' scenario regarding your investigation (e.g., 'What if the sample size was doubled or the environment changed?').",
+    "instruction": "Transfer task: What should you record if a planned investigation could not be performed?\nSchedule the delayed check 7 days later: Why must a paper model be labeled differently from a physical investigation?\nSupport route: Provide a scaffold: 'My claim is..., I know this because..., A limitation of this study is...'\nExtension: Answer a 'what if' scenario regarding your investigation (e.g., 'What if the sample size was doubled or the environment changed?').",
     "minutes": 15,
     "materials": [
      "Paper, pencil or accessible response tool",
      "Adult packet kept separate from independent work",
-     "Notebook",
-     "Prepared slide or specimen",
-     "Investigation records"
+     "Paper or accessible response tool",
+     "Fictional counts included in the prompt; actual records are optional"
     ]
    }
   ],
   "assessments": [
    {
     "kind": "guided",
-    "prompt": "Defend the reliability of your leaf survey. What makes it reliable?",
+    "prompt": "Using the fictional route A counts 12, 14, 13 and route B counts 10, 11, 12, calculate each mean and state what the difference does not prove.",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],
@@ -4813,7 +4683,7 @@
    },
    {
     "kind": "independent",
-    "prompt": "Prepare a 3-sentence summary of your most successful investigation this year.",
+    "prompt": "Choose actual dated investigation records or use the fictional counts supplied in the lesson. Identify the evidence type, calculate the relevant summary, and state one limit. Do not claim an activity that was not performed.",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],
@@ -4821,7 +4691,7 @@
    },
    {
     "kind": "delayed",
-    "prompt": "Why is honesty about limitations necessary in a data defense?",
+    "prompt": "Why must a paper model be labeled differently from a physical investigation?",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],
@@ -4829,7 +4699,7 @@
    },
    {
     "kind": "transfer",
-    "prompt": "How would you explain the value of your school-level biology course to someone who thinks only 'professional' labs matter?",
+    "prompt": "What should you record if a planned investigation could not be performed?",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],
@@ -4845,7 +4715,7 @@
   },
   "safety": {
    "hazards": [],
-   "supervision": "Adult supervises; Paper-based; no physical hazard.",
+   "supervision": "Adult supervises; Paper-only analysis of supplied fictional text or data; no field observation, equipment handling or specimen collection is required.",
    "stop_escalation": "Stop distress, unsafe improvisation or personal disclosure; ask a responsible adult.",
    "safer_alternative": "Use the provided invented data, diagrams and paper route."
   },
@@ -4881,24 +4751,24 @@
   "steps": [
    {
     "mode": "explicit_teaching",
-    "instruction": "Scientific work concludes with integrity, which involves ensuring your records are complete, your safety ledger is up to date, and your data is archived correctly. The safety ledger is not just a form; it is a historical record of your safety-conscious approach to learning throughout the year. By reviewing your year of work—from your early microscopic observations to your final concept map—you see the tangible progress in your technical skills and conceptual maturity. Take time to verify that all data is traceable, that all graphs are properly titled and labeled, and that you have organized your files logically. A well-organized record allows you to revisit your progress and identify your own growth. Cleaning up your workspace and finalizing your documents is an essential habit that distinguishes an amateur from a disciplined student of science. Proper archival of scientific work involves auditing the sequence of investigations to ensure the internal logic of your learning progression remains intact. If data appears disjointed or lacks proper reference to the initial objective, it indicates a flaw in your investigative process that requires remediation before finalization. Verification of your records proves that you are accountable for the validity of the data you have collected. Socratic questions: 1. Looking back at the state of your final notebook, what does the evolution of your record-keeping style tell you about your growth this year? 2. How does the habit of consistent, organized record-keeping serve a scientist in the long term?\nEntry check: ask for a fresh example of the stated prerequisite. If missing, teach it first; age or week number is not evidence of readiness.",
+    "instruction": "Year-end science records should describe what evidence exists, not imply that every scheduled lesson became a laboratory. A course may include physical investigation, demonstration, image interpretation, paper model and supplied-data analysis; these modes answer different questions. A dated notebook entry can support that an observation was recorded, but a blank log or completed worksheet cannot establish equipment use or safe physical performance. Use the course map to list each planned activity and label it performed, model-based, supplied-data, held, incomplete or not applicable. Keep missing records visible and decide what instruction or evidence is needed next. This review is not a retrospective lab approval, a credit decision, or permission to invent dates or results. Adults retain responsibility for physical supervision and any later safety decisions. Adult review should also distinguish an access accommodation from a substitute for instruction. If an activity was held or a required concept remains unclear, plan teaching and an appropriate recheck; do not treat a completed checklist as evidence of learning. These records support planning, not automatic credit or accreditation.\nEntry check: ask for a fresh example of the stated prerequisite. If missing, teach it first; age or week number is not evidence of readiness.",
     "minutes": 15,
     "materials": [
      "Paper, pencil or accessible response tool",
      "Adult packet kept separate from independent work",
-     "Full year notebook",
-     "Safety ledger"
+     "Paper or accessible response tool",
+     "Fictional inventory included in the prompt"
     ]
    },
    {
     "mode": "practice",
-    "instruction": "Guided task: What is the importance of a 'data ledger'?\nHint 1 (only if needed): Ensure every single data entry in your notebook has an accompanying date.\nHint 2 (only if needed): Verify that every graph has a clear, descriptive title and properly labeled axes.\nHint 3 (only if needed): Check that your final reports are clearly titled and reflect the original objectives of the labs.\nAsk what is known and how the learner could check the result. Fade prompts; record hints separately.",
+    "instruction": "Guided task: A fictional course inventory lists 4 physical activities with dated logs, 3 paper models, 4 supplied-data analyses and 1 activity held for safety review. Which records can support physical completion?\nHint 1 (only if needed): Ensure every single data entry in your notebook has an accompanying date.\nHint 2 (only if needed): Verify that every graph has a clear, descriptive title and properly labeled axes.\nHint 3 (only if needed): Check that your final reports are clearly titled and reflect the original objectives of the labs.\nAsk what is known and how the learner could check the result. Fade prompts; record hints separately.",
     "minutes": 15,
     "materials": [
      "Paper, pencil or accessible response tool",
      "Adult packet kept separate from independent work",
-     "Full year notebook",
-     "Safety ledger"
+     "Paper or accessible response tool",
+     "Fictional inventory included in the prompt"
     ]
    },
    {
@@ -4908,37 +4778,37 @@
     "materials": [
      "Paper, pencil or accessible response tool",
      "Adult packet kept separate from independent work",
-     "Full year notebook",
-     "Safety ledger"
+     "Paper or accessible response tool",
+     "Fictional inventory included in the prompt"
     ]
    },
    {
     "mode": "studio",
-    "instruction": "Independent task: Verify the completeness of your year-end portfolio using the course map.\nWork on a fresh page using permitted access supports, not the model or adult key.",
+    "instruction": "Independent task: Using the fictional inventory in the prompt, label each evidence mode and identify one item that cannot be marked as a completed physical investigation.\nWork on a fresh page using permitted access supports, not the model or adult key.",
     "minutes": 25,
     "materials": [
      "Paper, pencil or accessible response tool",
      "Adult packet kept separate from independent work",
-     "Full year notebook",
-     "Safety ledger"
+     "Paper or accessible response tool",
+     "Fictional inventory included in the prompt"
     ]
    },
    {
     "mode": "exit",
-    "instruction": "Transfer task: How can you apply the practice of 'review and cleanup' to other academic subjects?\nSchedule the delayed check 7 days later: Reflecting on the year, what was your most significant improvement as an observer?\nSupport route: Provide a 'Completion Checklist' to track the organization of the notebook and ensure no sections were missed.\nExtension: Write a 200-word reflection on how biology relates to your future academic or career goals.",
+    "instruction": "Transfer task: How should a learner report an investigation that was planned but not performed?\nSchedule the delayed check 7 days later: What makes a record useful evidence that a physical investigation occurred?\nSupport route: Provide a 'Completion Checklist' to track the organization of the notebook and ensure no sections were missed.\nExtension: Write a 200-word reflection on how biology relates to your future academic or career goals.",
     "minutes": 15,
     "materials": [
      "Paper, pencil or accessible response tool",
      "Adult packet kept separate from independent work",
-     "Full year notebook",
-     "Safety ledger"
+     "Paper or accessible response tool",
+     "Fictional inventory included in the prompt"
     ]
    }
   ],
   "assessments": [
    {
     "kind": "guided",
-    "prompt": "What is the importance of a 'data ledger'?",
+    "prompt": "A fictional course inventory lists 4 physical activities with dated logs, 3 paper models, 4 supplied-data analyses and 1 activity held for safety review. Which records can support physical completion?",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],
@@ -4946,7 +4816,7 @@
    },
    {
     "kind": "independent",
-    "prompt": "Verify the completeness of your year-end portfolio using the course map.",
+    "prompt": "Using the fictional inventory in the prompt, label each evidence mode and identify one item that cannot be marked as a completed physical investigation.",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],
@@ -4954,7 +4824,7 @@
    },
    {
     "kind": "delayed",
-    "prompt": "Reflecting on the year, what was your most significant improvement as an observer?",
+    "prompt": "What makes a record useful evidence that a physical investigation occurred?",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],
@@ -4962,7 +4832,7 @@
    },
    {
     "kind": "transfer",
-    "prompt": "How can you apply the practice of 'review and cleanup' to other academic subjects?",
+    "prompt": "How should a learner report an investigation that was planned but not performed?",
     "supports": [
      "Enlarged print, generous spacing, quiet setting and breaks. Read instructions aloud; permit a verbatim scribe for reasoning unless transcription is the specific construct. Do not give content hints on independent checks."
     ],

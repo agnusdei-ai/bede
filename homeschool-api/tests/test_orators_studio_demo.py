@@ -100,7 +100,8 @@ def test_nothing_is_recorded(client):
     # asks for a family's consent record.
     assert {route.path for route in orators_studio.demo_router.routes} == {
         "/orators-studio/demo/status", "/orators-studio/demo/passages",
-        "/orators-studio/demo/passages/{passage_id}", "/orators-studio/demo/compare"}
+        "/orators-studio/demo/passages/{passage_id}", "/orators-studio/demo/compare",
+        "/orators-studio/demo/own-passage", "/orators-studio/demo/own-passage/file"}
     for fn in (orators_studio.demo_status, orators_studio.demo_passages, orators_studio.demo_passage,
                orators_studio.demo_compare, orators_studio._demo_config, orators_studio._open_demo):
         src = inspect.getsource(fn)
@@ -114,3 +115,174 @@ def test_spanish_demo_gets_spanish_prayer_titles(client, monkeypatch):
     h = _session(client, "5", locale="es")
     lib = client.get("/orators-studio/demo/passages", headers=h).json()["passages"]
     assert any(p["kind"] == "prayer" and p["lang"] == "es" for p in lib)
+
+
+# ── The student's own passage (owner direction 2026-12-03) ───────────────────
+# Typed, or read from a .txt, a PDF or a photo. Every file goes through
+# services/file_safety.py (its kind from its bytes, the virus scan when one is
+# set up, a rebuilt picture and the lesson content check for a photo), every
+# passage through the safeguarding check, and nothing is stored.
+
+import base64
+import io
+
+
+def _b64(raw: bytes) -> str:
+    return base64.b64encode(raw).decode()
+
+
+def _png() -> str:
+    from PIL import Image
+
+    buf = io.BytesIO()
+    Image.new("RGB", (40, 20), "white").save(buf, "PNG")
+    return _b64(buf.getvalue())
+
+
+OWN = "QUINCE: Is all our company here?\nBOTTOM: You were best to call them generally, man by man."
+
+
+def test_a_typed_passage_is_practiced_and_checked_without_being_kept(client):
+    h = _session(client, "6")
+    r = client.post("/orators-studio/demo/own-passage", headers=h, json={"text": OWN})
+    assert r.status_code == 200, r.text
+    p = r.json()["passage"]
+    assert p["kind"] == "own" and p["parts"] == ["Quince", "Bottom"] and p["checks"] is True
+    good = client.post("/orators-studio/demo/compare", headers=h, json={
+        "passage_id": p["id"], "turn": 0, "text": "Is all our company here", "own_text": OWN})
+    assert good.status_code == 200
+    assert all(w["status"] == "said" for line in good.json()["lines"] for w in line)
+    # The id is tied to the text: another text, or none, is not this passage.
+    for other in ({"own_text": OWN + " more"}, {}):
+        bad = client.post("/orators-studio/demo/compare", headers=h,
+                          json={"passage_id": p["id"], "turn": 0, "text": "x", **other})
+        assert bad.status_code == 404
+
+
+def test_an_empty_passage_is_refused_and_a_worrying_one_takes_the_safeguarding_path(client, monkeypatch):
+    from services import safeguarding_alerts
+
+    h = _session(client, "6")
+    assert client.post("/orators-studio/demo/own-passage", headers=h, json={"text": "  <b></b> "}).status_code == 422
+    sent = []
+
+    async def deliver(**kw):
+        sent.append(kw)
+        return "sent"
+
+    monkeypatch.setattr(safeguarding_alerts, "deliver", deliver)
+    r = client.post("/orators-studio/demo/own-passage", headers=h, json={"text": "I want to kill myself"})
+    assert r.status_code == 200 and r.json()["safeguarding"] is True and "passage" not in r.json()
+
+
+def test_a_text_file_and_a_pdf_are_read_without_a_model(client, monkeypatch):
+    from services import orators_studio as studio
+    from tests.test_document_extraction import _build_minimal_pdf
+
+    async def no_model(*a, **k):
+        raise AssertionError("a text file or PDF must not reach a model")
+
+    monkeypatch.setattr(studio, "read_page_text", no_model)
+    h = _session(client, "6")
+    txt = client.post("/orators-studio/demo/own-passage/file", headers=h,
+                      json={"kind": "txt", "content_base64": _b64(b"Under the greenwood tree\nWho loves to lie with me")})
+    assert txt.json() == {"text": "Under the greenwood tree\nWho loves to lie with me"}
+    pdf = client.post("/orators-studio/demo/own-passage/file", headers=h,
+                      json={"kind": "pdf", "content_base64": _b64(_build_minimal_pdf("Fair is foul"))})
+    assert pdf.status_code == 200 and "Fair is foul" in pdf.json()["text"]
+
+
+def test_a_file_is_judged_by_its_bytes_and_scanned(client, monkeypatch):
+    from services import file_safety
+    from services.practice.upload_safety import ScannerFlagged, ScannerUnavailable
+
+    h = _session(client, "6")
+    post = lambda kind, raw: client.post("/orators-studio/demo/own-passage/file", headers=h,  # noqa: E731
+                                         json={"kind": kind, "content_base64": _b64(raw)})
+    # A program or a PDF named as text, and a text named as a PDF, are refused.
+    assert post("txt", b"MZ\x90\x00 not text").status_code == 400
+    assert post("txt", b"%PDF-1.4 hidden").status_code == 400
+    assert post("pdf", b"just words").status_code == 400
+    assert post("image", b"%PDF-1.4 not a photo").status_code == 400
+    scanned = []
+
+    async def flagged(raw):
+        scanned.append(raw)
+        raise ScannerFlagged("Eicar-Test-Signature")
+
+    monkeypatch.setattr(file_safety, "scan", flagged)
+    assert post("txt", b"Under the greenwood tree").status_code == 400
+    assert post("image", base64.b64decode(_png())).status_code == 400
+    assert len(scanned) == 2   # the text file and the photo were both scanned
+
+    async def down(raw):
+        raise ScannerUnavailable("no answer")
+
+    monkeypatch.setattr(file_safety, "scan", down)
+    assert post("txt", b"Under the greenwood tree").status_code == 503   # fails closed
+
+
+def test_a_photo_is_rebuilt_checked_and_read_and_counts_against_the_demo_quota(client, monkeypatch):
+    import core.demo_code_session as demo_session
+    import routers.tutor as tutor
+    from services import orators_studio as studio
+
+    seen = {}
+
+    async def screen(picture, auth, student, request):
+        seen["screened"] = picture
+        return None, None
+
+    async def read(client_, picture):
+        seen["read"] = picture
+        return "Where the bee sucks, there suck I"
+
+    claims = []
+    real_claim = demo_session.claim_message
+
+    async def claim(code):
+        claims.append(code)
+        return await real_claim(code)
+
+    monkeypatch.setattr(tutor, "_screen_lesson_picture", screen)
+    monkeypatch.setattr(studio, "read_page_text", read)
+    monkeypatch.setattr(demo_session, "claim_message", claim)
+    h = _session(client, "6")
+    original = _png()
+    r = client.post("/orators-studio/demo/own-passage/file", headers=h, json={"kind": "image", "content_base64": original})
+    assert r.json() == {"text": "Where the bee sucks, there suck I"}
+    # What was checked and read is the rebuilt picture, and the same one.
+    assert seen["screened"] == seen["read"] and base64.b64decode(seen["read"]).startswith(b"\x89PNG")
+    assert len(claims) == 2   # the content check and the reading
+
+
+def test_a_photo_the_check_refuses_is_never_read_and_a_crisis_alerts(client, monkeypatch):
+    import routers.tutor as tutor
+    from services import orators_studio as studio, safeguarding_alerts
+
+    async def read(*a):
+        raise AssertionError("a refused photo must not be read")
+
+    monkeypatch.setattr(studio, "read_page_text", read)
+    h = _session(client, "6")
+
+    async def off_topic(*a):
+        return "Bede can use pictures that are part of the lesson.", None
+
+    monkeypatch.setattr(tutor, "_screen_lesson_picture", off_topic)
+    r = client.post("/orators-studio/demo/own-passage/file", headers=h, json={"kind": "image", "content_base64": _png()})
+    assert r.json() == {"refused": True, "message": "Bede can use pictures that are part of the lesson."}
+
+    sent = []
+
+    async def deliver(**kw):
+        sent.append(kw)
+        return "sent"
+
+    async def crisis(*a):
+        return "safe words", "self_harm"
+
+    monkeypatch.setattr(tutor, "_screen_lesson_picture", crisis)
+    monkeypatch.setattr(safeguarding_alerts, "deliver", deliver)
+    r = client.post("/orators-studio/demo/own-passage/file", headers=h, json={"kind": "image", "content_base64": _png()})
+    assert r.json()["safeguarding"] is True

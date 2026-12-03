@@ -1,20 +1,35 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Eye, Mic, Pause, Play, RotateCcw, Square, Volume2, X } from 'lucide-react'
+import { Eye, Keyboard, Mic, Paperclip, Pause, PenLine, Play, RotateCcw, Square, Volume2, X } from 'lucide-react'
 
 import { useHybridVoiceInput } from '../hooks/useHybridVoiceInput'
 import {
   appendHeard, MAX_ATTEMPT_CHARS,
   type Comparison, type OratorTransport, type StudioPassage, type StudioPassageSummary, type StudioTurn,
 } from '../services/oratorsStudioTypes'
-import { AIDS, applyAid, elapsedLabel, isMine, speechLanguage, type Aid } from '../utils/oratorAids'
+import {
+  AIDS, applyAid, elapsedLabel, isMine, OWN_FILE_MAX_BYTES, ownFileKind, speechLanguage, type Aid,
+} from '../utils/oratorAids'
 
 type Stage = 'choose' | 'part' | 'rehearse' | 'finished'
+
+/** The order the passage list is grouped in, after the suggested passage. */
+const GROUPS: readonly StudioPassageSummary['kind'][] = ['shakespeare', 'scene', 'poem', 'parent', 'prayer', 'scripture']
 
 /** What Bede reads aloud for a turn: the passage's own fixed lines, and
  * nothing the child said or typed. */
 export function turnText(turn: StudioTurn): string {
   return turn.lines.join(' ')
+}
+
+/** A file's bytes as base64, for the request. */
+function fileBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result).split(',', 2)[1] ?? '')
+    reader.onerror = () => reject(reader.error)
+    reader.readAsDataURL(file)
+  })
 }
 
 function newRehearsalId(): string {
@@ -67,6 +82,19 @@ export default function OratorsStudio({ token, transport, onClose, onSpeak }: {
   const [checkFailed, setCheckFailed] = useState(false)
   const [seconds, setSeconds] = useState(0)
   const [paused, setPaused] = useState(false)
+  // The student's own passage: typed, pasted or read from a file they add.
+  // It lives only here and goes with each check; nothing keeps it.
+  const [ownOpen, setOwnOpen] = useState(false)
+  const [ownText, setOwnText] = useState('')
+  const [ownFaith, setOwnFaith] = useState(false)
+  const [ownNote, setOwnNote] = useState<string | null>(null)
+  const [ownBusy, setOwnBusy] = useState(false)
+  const ownUsedRef = useRef('')
+  // The words box: shown when the student chooses to type, when there is no
+  // microphone, or once their spoken words are in it.
+  const [typing, setTyping] = useState(false)
+  // Words just heard are checked straight away: one step fewer.
+  const [autoCheck, setAutoCheck] = useState(false)
   // Bumped by every (re)start, so "Start again from the top" reads the other
   // part's opening line again even though the turn is already 0.
   const [run, setRun] = useState(0)
@@ -81,7 +109,7 @@ export default function OratorsStudio({ token, transport, onClose, onSpeak }: {
   const voice = useHybridVoiceInput({
     token,
     language: passage ? speechLanguage(passage.lang) : i18n.language === 'es' ? 'es-MX' : 'en-US',
-    onFinal: (heard) => setAttempt((prev) => appendHeard(prev, heard)),
+    onFinal: (heard) => { setAttempt((prev) => appendHeard(prev, heard)); setAutoCheck(true) },
   })
   const stopVoiceRef = useRef(voice.stop)
   stopVoiceRef.current = voice.stop
@@ -119,7 +147,7 @@ export default function OratorsStudio({ token, transport, onClose, onSpeak }: {
 
   const resetTurn = () => {
     voice.stop()
-    setAttempt(''); setResult(null); setCheckFailed(false)
+    setAttempt(''); setResult(null); setCheckFailed(false); setTyping(false); setAutoCheck(false)
   }
 
   const begin = (p: StudioPassage, chosenPart: string | null) => {
@@ -148,11 +176,49 @@ export default function OratorsStudio({ token, transport, onClose, onSpeak }: {
     if (!passage || !attempt.trim()) return
     setChecking(true); setCheckFailed(false)
     try {
-      setResult(await transportRef.current.compare(passage.id, turn, attempt))
+      const own = passage.kind === 'own' ? ownUsedRef.current : undefined
+      setResult(await transportRef.current.compare(passage.id, turn, attempt, own))
     } catch {
       setCheckFailed(true)
     } finally {
       setChecking(false)
+    }
+  }
+
+  const checkRef = useRef(check)
+  checkRef.current = check
+  useEffect(() => {
+    if (autoCheck && attempt.trim()) { setAutoCheck(false); void checkRef.current() }
+  }, [autoCheck, attempt])
+
+  const addFile = async (file: File | undefined) => {
+    if (!file) return
+    const kind = ownFileKind(file)
+    if (!kind) { setOwnNote(t('oratorsStudio.ownFileKind')); return }
+    if (file.size > OWN_FILE_MAX_BYTES[kind]) { setOwnNote(t('oratorsStudio.ownFileTooBig')); return }
+    setOwnBusy(true); setOwnNote(t('oratorsStudio.ownReading'))
+    try {
+      const read = await transportRef.current.readFile(kind, await fileBase64(file))
+      if (read.text) { setOwnText(read.text); setOwnNote(t('oratorsStudio.ownReadDone')) } else setOwnNote(read.message ?? t('oratorsStudio.ownFileFailed'))
+    } catch {
+      setOwnNote(t('oratorsStudio.ownFileFailed'))
+    } finally {
+      setOwnBusy(false)
+    }
+  }
+
+  const useOwn = async () => {
+    if (!ownText.trim()) return
+    setOwnBusy(true); setOwnNote(null)
+    try {
+      const made = await transportRef.current.ownPassage(ownText, ownFaith)
+      if (!made.passage) { setOwnNote(made.message ?? t('oratorsStudio.ownFailed')); return }
+      ownUsedRef.current = ownText
+      if (made.passage.parts.length > 0) { setPassage(made.passage); setPart(null); setStage('part') } else begin(made.passage, null)
+    } catch {
+      setOwnNote(t('oratorsStudio.ownFailed'))
+    } finally {
+      setOwnBusy(false)
     }
   }
 
@@ -163,11 +229,31 @@ export default function OratorsStudio({ token, transport, onClose, onSpeak }: {
     setStage('finished')
   }
 
-  const ordered = useMemo(() => {
+  // The passages under plain headings, the suggested one first, so a long
+  // list reads as a few short ones.
+  const groups = useMemo(() => {
     if (!library) return []
     const s = library.suggested
-    return [...library.passages].sort((a, b) => Number(b.id === s) - Number(a.id === s))
+    const out: { key: string; passages: StudioPassageSummary[] }[] = []
+    const suggested = library.passages.filter((p) => p.id === s)
+    if (suggested.length) out.push({ key: 'suggested', passages: suggested })
+    for (const kind of GROUPS) {
+      const these = library.passages.filter((p) => p.kind === kind && p.id !== s)
+      if (these.length) out.push({ key: kind, passages: these })
+    }
+    return out
   }, [library])
+
+  // Each step opens at its top: a passage chosen far down the list must not
+  // open its rehearsal scrolled past the title.
+  const scrollRef = useRef<HTMLDivElement>(null)
+  useEffect(() => { scrollRef.current?.scrollTo?.({ top: 0 }) }, [stage, passage])
+
+  // The result of a check appears below the box; bring it into view.
+  const resultRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (result) resultRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' })
+  }, [result])
 
   const speakerLabel = (speaker: string | null) => (speaker === 'All' ? t('oratorsStudio.everyone') : speaker ?? '')
 
@@ -185,27 +271,82 @@ export default function OratorsStudio({ token, transport, onClose, onSpeak }: {
   } else if (stage === 'choose') {
     body = (
       <>
-        <p className="mb-3 text-sm text-gray-700">{t('oratorsStudio.promise')}</p>
+        {/* How it works, in three short steps, before the choice. */}
+        <section className="mb-4 rounded-xl border border-sage-200 bg-white p-3" data-testid="orator-how">
+          <h3 className="mb-1 text-sm font-semibold text-navy-800">{t('oratorsStudio.howTitle')}</h3>
+          <ol className="list-decimal space-y-0.5 pl-5 text-sm text-gray-700">
+            <li>{t('oratorsStudio.how1')}</li>
+            <li>{t('oratorsStudio.how2')}</li>
+            <li>{t('oratorsStudio.how3')}</li>
+          </ol>
+        </section>
+        {/* The student's own passage: typed, pasted, or read from a file. */}
+        <section className="mb-4" data-testid="orator-own">
+          {!ownOpen ? (
+            <button type="button" onClick={() => setOwnOpen(true)} className={SECONDARY}>
+              <PenLine size={16} aria-hidden="true" /> {t('oratorsStudio.ownOpen')}
+            </button>
+          ) : (
+            <div className="rounded-xl border border-sage-200 bg-white p-3">
+              <label htmlFor="orator-own-text" className="block text-sm font-medium text-gray-800">{t('oratorsStudio.ownLabel')}</label>
+              <textarea
+                id="orator-own-text" value={ownText} rows={6} maxLength={4000}
+                onChange={(e) => { setOwnText(e.target.value.slice(0, 4000)); setOwnNote(null) }}
+                className="mt-1 w-full rounded-xl border border-gray-300 p-3 text-base"
+              />
+              <p className="mt-1 text-xs text-gray-600">{t('oratorsStudio.ownHint')}</p>
+              {/* A prayer or Scripture is for praying and pondering: shown in
+                  full, never checked word by word. */}
+              <label className="mt-2 flex min-h-[44px] items-center gap-2 text-sm text-gray-800">
+                <input type="checkbox" checked={ownFaith} onChange={(e) => setOwnFaith(e.target.checked)} className="h-5 w-5" />
+                {t('oratorsStudio.ownFaith')}
+              </label>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <button type="button" onClick={useOwn} disabled={ownBusy || !ownText.trim()} className={PRIMARY}>
+                  {t('oratorsStudio.ownUse')}
+                </button>
+                <label className={`${SECONDARY} cursor-pointer ${ownBusy ? 'pointer-events-none opacity-50' : ''}`}>
+                  <Paperclip size={16} aria-hidden="true" /> {t('oratorsStudio.ownFile')}
+                  <input
+                    type="file" className="sr-only" accept=".txt,.pdf,image/jpeg,image/png,text/plain,application/pdf"
+                    disabled={ownBusy} data-testid="orator-own-file"
+                    onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; void addFile(f) }}
+                  />
+                </label>
+              </div>
+              {ownNote && <p className="mt-2 text-sm text-gray-700" role="status">{ownNote}</p>}
+            </div>
+          )}
+        </section>
         <h3 className="mb-2 text-base font-semibold text-navy-800">{t('oratorsStudio.choose')}</h3>
-        <ul className="space-y-2" data-testid="orator-passages">
-          {ordered.map((p) => (
-            <li key={p.id}>
-              <button
-                type="button" onClick={() => choose(p.id)} disabled={opening !== null}
-                className="w-full min-h-[44px] rounded-xl border border-sage-200 bg-white px-4 py-3 text-left hover:bg-sage-50 disabled:opacity-60"
-              >
-                <span className="block font-semibold text-navy-800 [overflow-wrap:anywhere]">{p.title}</span>
-                <span className="block text-sm text-gray-600 [overflow-wrap:anywhere]">{p.source}</span>
-                <span className="mt-1 flex flex-wrap gap-1.5 text-xs">
-                  <span className="rounded-full bg-parchment-100 px-2 py-0.5 text-gray-700">{t(`oratorsStudio.kind.${p.kind}`)}</span>
-                  {p.id === library.suggested && (
-                    <span className="rounded-full bg-sage-100 px-2 py-0.5 text-sage-800">{t('oratorsStudio.suggested')}</span>
-                  )}
-                </span>
-              </button>
-            </li>
+        <div className="space-y-4" data-testid="orator-passages">
+          {groups.map((g) => (
+            <section key={g.key} aria-labelledby={`orator-group-${g.key}`}>
+              <h4 id={`orator-group-${g.key}`} className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-sage-700">
+                {t(`oratorsStudio.group.${g.key}`)}
+              </h4>
+              <ul className="space-y-2">
+                {g.passages.map((p) => (
+                  <li key={p.id}>
+                    <button
+                      type="button" onClick={() => choose(p.id)} disabled={opening !== null}
+                      className="w-full min-h-[44px] rounded-xl border border-sage-200 bg-white px-4 py-3 text-left hover:bg-sage-50 disabled:opacity-60"
+                    >
+                      <span className="block font-semibold text-navy-800 [overflow-wrap:anywhere]">{p.title}</span>
+                      <span className="block text-sm text-gray-600 [overflow-wrap:anywhere]">{p.source}</span>
+                      <span className="mt-1 flex flex-wrap gap-1.5 text-xs">
+                        <span className="rounded-full bg-parchment-100 px-2 py-0.5 text-gray-700">{t(`oratorsStudio.kind.${p.kind}`)}</span>
+                        {p.id === library.suggested && (
+                          <span className="rounded-full bg-sage-100 px-2 py-0.5 text-sage-800">{t('oratorsStudio.suggested')}</span>
+                        )}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
           ))}
-        </ul>
+        </div>
       </>
     )
   } else if (stage === 'part' && passage) {
@@ -270,6 +411,7 @@ export default function OratorsStudio({ token, transport, onClose, onSpeak }: {
         {passage.aids && (
         <fieldset className="mb-3">
           <legend className="mb-1 text-sm font-medium text-gray-700">{t('oratorsStudio.aidLabel')}</legend>
+          <p className="mb-1.5 text-xs text-gray-600">{t('oratorsStudio.aidTip')}</p>
           <div className="flex flex-wrap gap-1.5" role="radiogroup">
             {AIDS.map((a) => (
               <button
@@ -365,7 +507,12 @@ export default function OratorsStudio({ token, transport, onClose, onSpeak }: {
                   : voice.micError === 'no-speech-heard' ? 'oratorsStudio.noSpeech' : 'oratorsStudio.micNetwork')}
               </p>
             )}
-            {passage.checks ? (
+            {passage.checks && voice.isSupported && !typing && !attempt && (
+              <button type="button" onClick={() => setTyping(true)} className={`mt-2 ${SECONDARY}`}>
+                <Keyboard size={16} aria-hidden="true" /> {t('oratorsStudio.typeInstead')}
+              </button>
+            )}
+            {passage.checks ? (typing || attempt || !voice.isSupported) && (
               <>
                 <label htmlFor="orator-attempt" className="mt-3 block text-sm font-medium text-gray-700">{t('oratorsStudio.attemptLabel')}</label>
                 <textarea
@@ -382,7 +529,7 @@ export default function OratorsStudio({ token, transport, onClose, onSpeak }: {
               <p className="mt-2 text-sm text-gray-700" data-testid="orator-not-checked">{t('oratorsStudio.notChecked')}</p>
             )}
             {checkFailed && <p className="mt-2 text-sm text-gray-700" role="status">{t('oratorsStudio.checkFailed')}</p>}
-            {result && <ComparisonView result={result} />}
+            {result && <div ref={resultRef}><ComparisonView result={result} /></div>}
             <div className="mt-4 flex flex-wrap gap-2">
               <button type="button" onClick={next} className={PRIMARY}>
                 {turn + 1 < turns.length ? t('oratorsStudio.next') : t('oratorsStudio.finish')}
@@ -410,7 +557,7 @@ export default function OratorsStudio({ token, transport, onClose, onSpeak }: {
           <X size={20} aria-hidden="true" />
         </button>
       </header>
-      <div className="flex-1 overflow-y-auto">
+      <div ref={scrollRef} className="flex-1 overflow-y-auto">
         <div className="mx-auto w-full max-w-2xl px-4 py-4">{body}</div>
       </div>
     </div>

@@ -7,8 +7,12 @@
     POST /orators-studio/{student}/rehearsals            a rehearsal was finished
     GET  /orators-studio/{student}/history               finished rehearsals (parent)
 
+    POST /orators-studio/{student}/own-passage           the student's own passage, typed
+    POST /orators-studio/{student}/own-passage/file      read the text of a file the student added
+
     GET  /orators-studio/demo/status, /demo/passages, /demo/passages/{id}
-    POST /orators-studio/demo/compare                     the public demo's own
+    POST /orators-studio/demo/compare, /demo/own-passage, /demo/own-passage/file
+                                                          the public demo's own
         (a demo session's settings, the same library and comparison; nothing
         is read from or written to any learner's records, and no rehearsal is
         recorded)
@@ -16,7 +20,8 @@
 Every learner route resolves the learner through `require_learner_access`, so
 a child token reaches its own learner and nothing else. Eligibility (grades
 3-12, a plan with Art & Music or Language Arts) and the passages come from the
-SAVED config, never the request. Nothing here calls a model.
+SAVED config, never the request. The only model calls are the content check
+and the reading of a photo the student adds for their own passage.
 
 WHAT IS KEPT. One work-ledger row per finished rehearsal of a passage that
 records: which passage, and that it was rehearsed, unaided, with
@@ -28,14 +33,19 @@ recorded (services/orators_studio.py's docstring).
 from __future__ import annotations
 
 import asyncio
+import base64
+import binascii
 import logging
 import time
-from fastapi import APIRouter, Depends, HTTPException
+from typing import Literal, Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core import consent, student_keys
+from core.audit import AuditEvent, audit_from_request, log_event, run_in_background
 from core.database import SkillActivityLog, get_db
 from core.deps import (
     require_demo_practice_preview, require_family_data_write, require_learner_access, require_parent,
@@ -69,6 +79,12 @@ _seen_rehearsals: dict[str, float] = {}
 #: An attempt longer than this is refused outright; anything up to it is cut
 #: to MAX_ATTEMPT_CHARS and checked (a long transcript is not the child's fault).
 _MAX_ATTEMPT_BODY = 4 * studio.MAX_ATTEMPT_CHARS
+#: A student's own passage as sent; it is cleaned and cut to
+#: studio.MAX_PARENT_TEXT, as a parent's is.
+_OWN_TEXT_BODY = 2 * studio.MAX_PARENT_TEXT
+#: A file the student adds: a photo (file_safety.MAX_PICTURE_BYTES) or a PDF
+#: (document_extraction.MAX_PDF_BYTES), as base64.
+_OWN_FILE_BODY = 8_500_000
 
 
 def _locale(auth: dict) -> str:
@@ -140,6 +156,9 @@ class CompareRequest(BaseModel):
     passage_id: str = Field(max_length=60)
     turn: int = Field(ge=0, le=500)
     text: str = Field(max_length=_MAX_ATTEMPT_BODY)
+    #: The student's own passage, sent again with each check because it is
+    #: never stored; its id must match (studio.own_passage).
+    own_text: Optional[str] = Field(None, max_length=_OWN_TEXT_BODY)
 
     @field_validator("text")
     @classmethod
@@ -156,7 +175,7 @@ async def compare(
 ) -> dict:
     config = await _open_learner(auth, student_name, db)
     await consent.require_collection(db, student_name)
-    p = _passage(config, body.passage_id, auth)
+    p = _compared_passage(config, body, auth)
     if not p.checks:
         # Prayer and Scripture are never checked word by word.
         raise HTTPException(status_code=409, detail={"code": "not_checked"})
@@ -215,12 +234,163 @@ async def demo_passage(passage_id: str, auth: dict = Depends(require_demo_practi
 @demo_router.post("/compare")
 async def demo_compare(body: CompareRequest, auth: dict = Depends(require_demo_practice_preview)) -> dict:
     config = await _open_demo(auth)
-    p = _passage(config, body.passage_id, auth)
+    p = _compared_passage(config, body, auth)
     if not p.checks:
         raise HTTPException(status_code=409, detail={"code": "not_checked"})
     if body.turn >= len(p.turns):
         raise HTTPException(status_code=404, detail=NOT_FOUND)
     return await asyncio.to_thread(studio.compare, p.turns[body.turn], body.text)
+
+
+# ── The student's own passage ───────────────────────────────────────────────
+# Typed, pasted, or read from a file the student adds. Every file goes through
+# services/file_safety.py first, exactly as a lesson photo or a narration file
+# does: its kind from its bytes, a virus scan when the household runs one
+# (failing closed when it is set and cannot answer), and, for a photo, a
+# rebuild to a fresh picture and the lesson content check (with its crisis
+# path) before any model reads it. A text file or PDF is read without a model.
+# Every passage is put through the safeguarding check before it can be
+# practiced. Nothing here stores, logs or records the passage or the file.
+
+
+def _compared_passage(config: SessionConfig, body: "CompareRequest", auth: dict) -> studio.StudioPassage:
+    if body.passage_id.startswith(studio.OWN_PREFIX):
+        faith = body.passage_id.startswith(studio.OWN_FAITH_PREFIX)
+        p = studio.own_passage(body.own_text or "", _locale(auth), faith=faith)
+        if p is None or p.id != body.passage_id:
+            raise HTTPException(status_code=404, detail=NOT_FOUND)
+        return p
+    return _passage(config, body.passage_id, auth)
+
+
+class OwnPassage(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    text: str = Field(max_length=_OWN_TEXT_BODY)
+    #: "This is a prayer or Scripture": shown in full and never checked.
+    prayer_or_scripture: bool = False
+
+
+class OwnFile(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["txt", "pdf", "image"]
+    content_base64: str = Field(min_length=1, max_length=_OWN_FILE_BODY)
+
+
+async def _safeguarding_hit(text: str, auth: dict, config: SessionConfig, request: Request,
+                            picture: Optional[str] = None, dedupe: Optional[str] = None) -> dict:
+    from services import ai_service, safeguarding_alerts
+
+    excerpt = f"[picture: {picture}]" if picture else "(in an Orator's Studio passage)"
+    await log_event(AuditEvent.SAFEGUARDING, role=auth.get("role"), student_name=config.student_name,
+                    success=True, detail="trigger:orators_studio" + ("(picture)" if picture else ""),
+                    **audit_from_request(request))
+    run_in_background(safeguarding_alerts.deliver(
+        role=auth.get("role"), student_name=config.student_name, display_name=config.display_name,
+        trigger_excerpt=excerpt, dedupe_source=dedupe if dedupe is not None else text, picture=picture,
+        audit=audit_from_request(request),
+    ))
+    return {"safeguarding": True, "message": ai_service.safeguarding_response(_locale(auth))}
+
+
+async def _own_passage(body: OwnPassage, auth: dict, config: SessionConfig, request: Request) -> dict:
+    from services import ai_service
+
+    if ai_service.check_safeguarding(body.text):
+        return await _safeguarding_hit(body.text, auth, config, request)
+    p = studio.own_passage(body.text, _locale(auth), faith=body.prayer_or_scripture)
+    if p is None:
+        raise HTTPException(status_code=422, detail={"code": "empty"})
+    return {"passage": studio.full(p)}
+
+
+async def _own_file(body: OwnFile, auth: dict, config: SessionConfig, request: Request, charge=None) -> dict:
+    from routers.tutor import _screen_lesson_picture
+    from services import ai_service, file_safety
+    from services.document_extraction import UnsupportedNarrationFileError, extract_narration_text
+
+    try:
+        raw = base64.b64decode(body.content_base64, validate=True)
+    except (binascii.Error, ValueError):
+        raise HTTPException(status_code=400, detail={"code": "unreadable"}) from None
+    try:
+        if body.kind == "image":
+            picture = await file_safety.lesson_picture(body.content_base64)
+        else:
+            await file_safety.narration_file(raw, body.kind)
+            picture = None
+    except file_safety.FileRejected:
+        # ScannerFlagged is a FileRejected: recorded and alerted where it is raised.
+        raise HTTPException(status_code=400, detail={"code": "rejected"}) from None
+    except (file_safety.ScannerUnavailable, file_safety.UploadBusy):
+        raise HTTPException(status_code=503, detail={"code": "busy"}) from None
+    if picture is None:
+        try:
+            text = await asyncio.to_thread(extract_narration_text, f"passage.{body.kind}", body.content_base64)
+        except UnsupportedNarrationFileError:
+            raise HTTPException(status_code=400, detail={"code": "no_text"}) from None
+        text = studio.clean_text(text)
+    else:
+        if charge is not None:
+            await charge()   # the content check
+        refusal, crisis = await _screen_lesson_picture(picture, auth, config.student_name, request)
+        if crisis:
+            return await _safeguarding_hit("", auth, config, request, picture=crisis, dedupe=body.content_base64)
+        if refusal is not None:
+            return {"refused": True, "message": refusal}
+        if charge is not None:
+            await charge()   # the reading
+        try:
+            text = await studio.read_page_text(ai_service._client, picture)
+        except Exception as exc:  # never log the picture or its words
+            log.warning("orator's studio page reading failed: %s", type(exc).__name__)
+            raise HTTPException(status_code=503, detail={"code": "not_read"}) from None
+    if not text:
+        raise HTTPException(status_code=400, detail={"code": "no_text"})
+    return {"text": text}
+
+
+@router.post("/{student_name}/own-passage")
+async def own_passage(
+    student_name: str, body: OwnPassage, request: Request,
+    auth: dict = Depends(require_family_data_write), db: AsyncSession = Depends(get_db),
+) -> dict:
+    config = await _open_learner(auth, student_name, db)
+    await consent.require_collection(db, student_name)
+    return await _own_passage(body, auth, config, request)
+
+
+@router.post("/{student_name}/own-passage/file")
+async def own_passage_file(
+    student_name: str, body: OwnFile, request: Request,
+    auth: dict = Depends(require_family_data_write), db: AsyncSession = Depends(get_db),
+) -> dict:
+    config = await _open_learner(auth, student_name, db)
+    await consent.require_collection(db, student_name)
+    return await _own_file(body, auth, config, request)
+
+
+@demo_router.post("/own-passage")
+async def demo_own_passage(
+    body: OwnPassage, request: Request, auth: dict = Depends(require_demo_practice_preview),
+) -> dict:
+    return await _own_passage(body, auth, await _open_demo(auth), request)
+
+
+@demo_router.post("/own-passage/file")
+async def demo_own_passage_file(
+    body: OwnFile, request: Request, auth: dict = Depends(require_demo_practice_preview),
+) -> dict:
+    async def charge() -> None:
+        # Each model call a photo takes (the content check, then the reading)
+        # counts against the demo's message quota, claimed before the call.
+        from core.demo_code_session import claim_message
+
+        if not await claim_message(auth.get("code") or ""):
+            raise HTTPException(status_code=429, detail={"code": "demo_quota"})
+
+    return await _own_file(body, auth, await _open_demo(auth), request, charge=charge)
 
 
 class RehearsalDone(BaseModel):

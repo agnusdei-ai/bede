@@ -1203,7 +1203,8 @@
       "poem": "Un poema",
       "prayer": "Una oración",
       "scripture": "Escritura",
-      "parent": "De casa"
+      "parent": "De casa",
+      "own": "Tu propio pasaje"
     },
     "choosePart": "¿Qué papel vas a hacer?",
     "choosePartHint": "Bede lee los demás papeles.",
@@ -1263,6 +1264,33 @@
     "setupAdd": "Añadir un pasaje",
     "setupRemove": "Quitar este pasaje",
     "setupLimit": "Hasta seis pasajes.",
-    "checkedOpening": "Este pasaje es largo, así que Bede revisó la primera parte."
+    "checkedOpening": "Este pasaje es largo, así que Bede revisó la primera parte.",
+    "howTitle": "Cómo funciona",
+    "how1": "Elige un pasaje. En una escena, escoge el papel que vas a decir.",
+    "how2": "Practica con las palabras en pantalla y luego oculta más a medida que las recuerdes.",
+    "how3": "Dilo en voz alta, o escríbelo, y revisa tus palabras.",
+    "aidTip": "Empieza con todas las palabras. Cuando una línea se te quede, prueba Primeras letras, luego Espacios y luego Oculto.",
+    "group": {
+      "suggested": "Sugerido para ti",
+      "shakespeare": "Discursos de Shakespeare",
+      "scene": "Escenas: haces un papel",
+      "poem": "Poemas",
+      "parent": "De casa",
+      "prayer": "Oraciones",
+      "scripture": "Escritura"
+    },
+    "ownOpen": "Usar tu propio pasaje",
+    "ownLabel": "Escribe o pega tu pasaje",
+    "ownHint": "O agrega una foto (JPEG o PNG), un PDF o un archivo de texto, y Bede copia aquí sus palabras para que las revises. Tu pasaje solo se usa mientras practicas. No se guarda.",
+    "ownUse": "Practicar este pasaje",
+    "ownFile": "Agregar un archivo",
+    "ownFileKind": "Bede puede leer una foto (JPEG o PNG), un PDF o un archivo de texto.",
+    "ownFileTooBig": "Ese archivo es demasiado grande. Prueba con una foto o un archivo más pequeño.",
+    "ownReading": "Leyendo tu archivo…",
+    "ownReadDone": "Estas son las palabras que encontró Bede. Revísalas, corrige lo que haga falta y luego practica.",
+    "ownFileFailed": "Bede no pudo leer ese archivo. Prueba con una foto más clara, un PDF o un archivo de texto, o escribe el pasaje.",
+    "ownFailed": "Bede no pudo abrir ese pasaje ahora. Inténtalo de nuevo.",
+    "typeInstead": "Escribirlo",
+    "ownFaith": "Es una oración o un pasaje de la Escritura (se muestra completo y no se revisa)"
   }
 }

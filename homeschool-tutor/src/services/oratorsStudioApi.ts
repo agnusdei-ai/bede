@@ -7,7 +7,8 @@
  */
 import { jsonCaller, who } from './jsonCaller'
 import type {
-  Comparison, OratorTransport, Rehearsal, StudioPassage, StudioPassageSummary, StudioStatus,
+  Comparison, OratorTransport, OwnFileKind, OwnFileResult, OwnPassageResult, Rehearsal, StudioPassage,
+  StudioPassageSummary, StudioStatus,
 } from './oratorsStudioTypes'
 
 export * from './oratorsStudioTypes'
@@ -25,9 +26,22 @@ export const fetchOratorPassages = (token: string, student: string) =>
 export const fetchOratorPassage = (token: string, student: string, passageId: string) =>
   call<StudioPassage>(token, `/${who(student)}/passages/${encodeURIComponent(passageId)}`)
 
-export const compareAttempt = (token: string, student: string, passageId: string, turn: number, text: string) =>
+export const compareAttempt = (
+  token: string, student: string, passageId: string, turn: number, text: string, ownText?: string,
+) =>
   call<Comparison>(token, `/${who(student)}/compare`, {
-    method: 'POST', body: JSON.stringify({ passage_id: passageId, turn, text }),
+    method: 'POST',
+    body: JSON.stringify({ passage_id: passageId, turn, text, ...(ownText === undefined ? {} : { own_text: ownText }) }),
+  })
+
+export const makeOwnPassage = (token: string, student: string, text: string, prayerOrScripture = false) =>
+  call<OwnPassageResult>(token, `/${who(student)}/own-passage`, {
+    method: 'POST', body: JSON.stringify({ text, prayer_or_scripture: prayerOrScripture }),
+  })
+
+export const readOwnFile = (token: string, student: string, kind: OwnFileKind, contentBase64: string) =>
+  call<OwnFileResult>(token, `/${who(student)}/own-passage/file`, {
+    method: 'POST', body: JSON.stringify({ kind, content_base64: contentBase64 }),
   })
 
 export const finishRehearsal = (token: string, student: string, passageId: string, rehearsalId: string) =>
@@ -42,6 +56,8 @@ export const fetchOratorHistory = (token: string, student: string) =>
 export const householdOratorTransport = (token: string, student: string): OratorTransport => ({
   passages: () => fetchOratorPassages(token, student),
   passage: (id) => fetchOratorPassage(token, student, id),
-  compare: (id, turn, text) => compareAttempt(token, student, id, turn, text),
+  compare: (id, turn, text, ownText) => compareAttempt(token, student, id, turn, text, ownText),
   finish: (id, rehearsalId) => finishRehearsal(token, student, id, rehearsalId),
+  ownPassage: (text, faith) => makeOwnPassage(token, student, text, faith),
+  readFile: (kind, b64) => readOwnFile(token, student, kind, b64),
 })

@@ -13,7 +13,9 @@ import { isNetworkFailure, StreamTruncatedError } from './networkFailure'
 import type { MathLesson, MathPracticeAnswer, MathPracticeTransport } from './k2MathTypes'
 import type { PhonicsAnswerResult, PhonicsLesson, PhonicsPracticeTransport } from './k2PhonicsTypes'
 import type { MapAnswerResult, MapLesson, MapPracticeTransport } from './mapPracticeTypes'
-import type { Comparison, OratorTransport, StudioPassage, StudioStatus } from './oratorsStudioTypes'
+import type {
+  Comparison, OratorTransport, OwnFileResult, OwnPassageResult, StudioPassage, StudioStatus,
+} from './oratorsStudioTypes'
 
 export type GradeStage = 'K-2' | '3-5' | '6-8'
 
@@ -1420,7 +1422,11 @@ export function demoOratorTransport(token: string): OratorTransport {
   return {
     passages: () => demoOratorFetch(token, '/passages'),
     passage: (id) => demoOratorFetch<StudioPassage>(token, `/passages/${encodeURIComponent(id)}`),
-    compare: (id, turn, text) => demoOratorFetch<Comparison>(token, '/compare', { passage_id: id, turn, text }),
+    compare: (id, turn, text, ownText) => demoOratorFetch<Comparison>(token, '/compare', {
+      passage_id: id, turn, text, ...(ownText === undefined ? {} : { own_text: ownText }),
+    }),
     finish: async () => ({ recorded: false }),
+    ownPassage: (text, faith) => demoOratorFetch<OwnPassageResult>(token, '/own-passage', { text, prayer_or_scripture: faith }),
+    readFile: (kind, b64) => demoOratorFetch<OwnFileResult>(token, '/own-passage/file', { kind, content_base64: b64 }),
   }
 }

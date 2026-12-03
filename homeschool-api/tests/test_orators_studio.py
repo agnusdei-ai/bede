@@ -281,6 +281,34 @@ def test_the_comparison_carries_no_count_score_or_percentage():
     assert studio.compare(t, "")["heard_nothing"] is True
 
 
+def _marks(result):
+    return [[(w["word"], w["status"], w.get("heard")) for w in line] for line in result["lines"]]
+
+
+def test_a_first_line_said_alone_is_matched_to_the_first_line():
+    # Found walking the demo journey (2026-12-03): "When the hurly burly done"
+    # for the Second Witch's two lines was marked as "lost" heard as "hurly",
+    # "and" as "burly", "won" as "done", and line 1 all missed.
+    turn = studio.Turn("Second Witch", ("When the hurlyburly's done,", "When the battle's lost and won."))
+    marks = _marks(studio.compare(turn, "When the hurly burly done"))
+    assert marks[0] == [("When", "said", None), ("the", "said", None),
+                        ("hurlyburly's", "said", None), ("done,", "said", None)]
+    assert [m[1] for m in marks[1]] == ["missed"] * 6
+
+
+def test_two_words_join_when_close_to_the_passages_word_and_a_real_slip_stays_a_swap():
+    turn = studio.Turn(None, ("Where the bee sucks, there suck I:",))
+    assert _marks(studio.compare(turn, "Where the see sucks there suck I"))[0][2] == ("bee", "swapped", "see")
+    joined = studio._join_split(studio._tokens("hurly burly done"), {"hurlyburlys", "done"})
+    assert [k for _, k in joined] == ["hurlyburly", "done"]
+    # An exact join still happens when the second word is also a passage word.
+    exact = studio._join_split(studio._tokens("every where"), {"everywhere", "where"})
+    assert [k for _, k in exact] == ["everywhere"]
+    # Two words that are each in the passage stay two words.
+    kept = studio._join_split(studio._tokens("the bee"), {"the", "bee", "thebee"})
+    assert [k for _, k in kept] == ["the", "bee"]
+
+
 def test_a_worst_case_check_finishes_quickly_and_bounded():
     """Words of five letters or more that differ by one letter make every cell
     of the alignment run the spelling comparison; twelve lines with variants
@@ -311,11 +339,20 @@ def test_a_few_variants_are_all_tried_but_many_fall_back_to_the_first_reading():
     assert studio.reading_count(many) == 243 and list(studio._readings(many)) == [many.lines]
 
 
-def test_nothing_in_the_studio_calls_a_model():
+def test_nothing_in_the_studio_calls_a_model_but_the_own_passage_photo_reader():
+    # The library, the comparison and the records call no model. The one
+    # exception (owner direction 2026-12-03) is a photo a student adds for
+    # their own passage: the lesson content check, the safeguarding path, and
+    # read_page_text, which only copies the page's words.
+    allowed = {studio: (studio.read_page_text,),
+               routes: (routes._own_file, routes._own_passage, routes._safeguarding_hit)}
     for module in (studio, routes, shakespeare_scenes):
         src = inspect.getsource(module)
+        for fn in allowed.get(module, ()):
+            src = src.replace(inspect.getsource(fn), "")
         for forbidden in ("ai_service", "adapters", "_client", "messages.create", "anthropic", "openai"):
             assert forbidden not in src, (module.__name__, forbidden)
+    assert "messages.create" in inspect.getsource(studio.read_page_text)
 
 
 def test_a_parents_passage_never_reaches_the_prompt():
@@ -713,3 +750,26 @@ def test_the_ledger_source_is_registered():
 
     assert studio.LEDGER_SOURCE == "recitation_rehearsal" and studio.LEDGER_SOURCE in ACTIVITY_SOURCES
     assert "recitation_rehearsal" in inspect.getsource(routes.finish) or "LEDGER_SOURCE" in inspect.getsource(routes.finish)
+
+
+def test_a_student_practices_their_own_typed_passage_and_nothing_is_recorded(ctx):
+    c, parent, ledger = ctx
+    text = "The rain it raineth every day"
+    r = c.post(f"/orators-studio/{ADA}/own-passage", headers=parent, json={"text": text})
+    assert r.status_code == 200, r.text
+    p = r.json()["passage"]
+    assert p["kind"] == "own" and p["id"].startswith(studio.OWN_PREFIX)
+    checked = c.post(f"/orators-studio/{ADA}/compare", headers=parent,
+                     json={"passage_id": p["id"], "turn": 0, "text": text, "own_text": text})
+    assert checked.status_code == 200
+    assert _finish(c, parent, ADA, p["id"]).status_code == 404   # an own passage is never recorded
+    assert ledger(ADA) == []
+    # Marked as a prayer or Scripture: shown in full and never checked.
+    prayer = c.post(f"/orators-studio/{ADA}/own-passage", headers=parent,
+                    json={"text": "Glory be to the Father", "prayer_or_scripture": True}).json()["passage"]
+    assert prayer["checks"] is False and prayer["aids"] is False
+    refused = c.post(f"/orators-studio/{ADA}/compare", headers=parent, json={
+        "passage_id": prayer["id"], "turn": 0, "text": "Glory be", "own_text": "Glory be to the Father"})
+    assert refused.status_code == 409
+    # Closed below grade 3, like the rest of the studio.
+    assert c.post(f"/orators-studio/{BEN}/own-passage", headers=parent, json={"text": text}).status_code == 404

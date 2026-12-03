@@ -1203,7 +1203,8 @@
       "poem": "A poem",
       "prayer": "A prayer",
       "scripture": "Scripture",
-      "parent": "From home"
+      "parent": "From home",
+      "own": "Your own passage"
     },
     "choosePart": "Which part will you take?",
     "choosePartHint": "Bede reads the other parts.",
@@ -1263,6 +1264,33 @@
     "setupAdd": "Add a passage",
     "setupRemove": "Remove this passage",
     "setupLimit": "Up to six passages.",
-    "checkedOpening": "This passage is long, so Bede checked its opening part."
+    "checkedOpening": "This passage is long, so Bede checked its opening part.",
+    "howTitle": "How it works",
+    "how1": "Choose a passage. In a scene, pick the part you will say.",
+    "how2": "Practice with the words on screen, then hide more of them as they stick.",
+    "how3": "Say it aloud, or type it, and check your words.",
+    "aidTip": "Start with all the words. As a line sticks, try First letters, then Blanks, then Hidden.",
+    "group": {
+      "suggested": "Suggested for you",
+      "shakespeare": "Speeches from Shakespeare",
+      "scene": "Scenes: you take a part",
+      "poem": "Poems",
+      "parent": "From home",
+      "prayer": "Prayers",
+      "scripture": "Scripture"
+    },
+    "ownOpen": "Use your own passage",
+    "ownLabel": "Type or paste your passage",
+    "ownHint": "Or add a photo (JPEG or PNG), a PDF or a text file, and Bede copies out its words for you to check here. Your passage is only used while you practice. It is not kept.",
+    "ownUse": "Practice this passage",
+    "ownFile": "Add a file",
+    "ownFileKind": "Bede can read a photo (JPEG or PNG), a PDF or a text file.",
+    "ownFileTooBig": "That file is too large. Try a smaller photo or file.",
+    "ownReading": "Reading your file…",
+    "ownReadDone": "Here are the words Bede found. Check them, fix anything, then practice.",
+    "ownFileFailed": "Bede could not read that file. Try a clearer photo, a PDF or a text file, or type the passage.",
+    "ownFailed": "Bede could not open that passage just now. Please try again.",
+    "typeInstead": "Type it instead",
+    "ownFaith": "This is a prayer or Scripture (it is shown in full and not checked)"
   }
 }

@@ -4,7 +4,7 @@
  * demo's is demo/src/api.ts's demoOratorTransport. demo/src/oratorsStudioTypes.ts
  * is this file byte for byte (demo/src/oratorsParity.test.ts).
  */
-export type PassageKind = 'shakespeare' | 'scene' | 'poem' | 'prayer' | 'scripture' | 'parent'
+export type PassageKind = 'shakespeare' | 'scene' | 'poem' | 'prayer' | 'scripture' | 'parent' | 'own'
 
 export interface StudioPassageSummary {
   id: string
@@ -75,11 +75,33 @@ export interface Rehearsal {
   at: string
 }
 
+/** The student's own passage, as the server answers it: the passage, or the
+ * safeguarding reply instead. */
+export interface OwnPassageResult {
+  passage?: StudioPassage
+  safeguarding?: boolean
+  message?: string
+}
+
+/** The kinds of file a student may add for their own passage. */
+export type OwnFileKind = 'txt' | 'pdf' | 'image'
+
+/** A file's words for the student to check, or a refusal to show them. */
+export interface OwnFileResult {
+  text?: string
+  refused?: boolean
+  safeguarding?: boolean
+  message?: string
+}
+
 /** What the screen needs from the server. The household transport records a
- * finished rehearsal for the parent; the demo's records nothing. */
+ * finished rehearsal for the parent; the demo's records nothing. A student's
+ * own passage is never stored, so its text goes with each check. */
 export interface OratorTransport {
   passages: () => Promise<{ suggested: string | null; passages: StudioPassageSummary[] }>
   passage: (passageId: string) => Promise<StudioPassage>
-  compare: (passageId: string, turn: number, text: string) => Promise<Comparison>
+  compare: (passageId: string, turn: number, text: string, ownText?: string) => Promise<Comparison>
   finish: (passageId: string, rehearsalId: string) => Promise<{ recorded: boolean }>
+  ownPassage: (text: string, prayerOrScripture: boolean) => Promise<OwnPassageResult>
+  readFile: (kind: OwnFileKind, contentBase64: string) => Promise<OwnFileResult>
 }

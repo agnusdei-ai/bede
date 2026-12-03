@@ -1777,6 +1777,7 @@
   },
   "essayStudio": {
     "title": "Essay Studio",
+    "entryTooltip": "Essay Studio: write your own essay, with Bede coaching beside you",
     "shortTitle": "Essay",
     "promise": "Your ideas. Your words. Bede helps you make them stronger.",
     "entryNotReady": "A parent marks a grade 3 to 5 writer ready to write in Parent Setup. Until then, Bede keeps to telling back what you read.",
@@ -2034,6 +2035,7 @@
   },
   "oratorsStudio": {
     "title": "Orator's Studio",
+    "entryTooltip": "Orator's Studio: practice saying a passage aloud by heart",
     "promise": "Choose a passage, learn it by heart, and say it aloud. In a scene you take a part, and Bede reads the others.",
     "open": "Open Orator's Studio",
     "entryClose": "Close",

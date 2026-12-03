@@ -1987,7 +1987,10 @@
         "rhetoric": "Grados 9 a 12"
       }
     },
-    "tellBackFirst": "Primero cuenta con tus palabras la fábula que leíste. Luego puedes escribir la tuya."
+    "tellBackFirst": "Primero cuenta con tus palabras la fábula que leíste. Luego puedes escribir la tuya.",
+    "artAlt": "Un dibujo a lápiz de un niño en un escritorio, dibujando con un lápiz",
+    "artMotto": "Nulla dies sine linea",
+    "artMottoMeaning": "Ningún día sin una línea. (Un viejo dicho del pintor Apeles, según lo cuenta Plinio.)"
   },
   "recitation": {
     "open": "Practicar la recitación",
@@ -2135,7 +2138,12 @@
     "ownFileFailed": "Bede no pudo leer ese archivo. Prueba con una foto más clara, un PDF o un archivo de texto, o escribe el pasaje.",
     "ownFailed": "Bede no pudo abrir ese pasaje ahora. Inténtalo de nuevo.",
     "typeInstead": "Escribirlo",
-    "ownFaith": "Es una oración o un pasaje de la Escritura (se muestra completo y no se revisa)"
+    "ownFaith": "Es una oración o un pasaje de la Escritura (se muestra completo y no se revisa)",
+    "artAlt": "Un dibujo a lápiz de la cabeza de William Shakespeare",
+    "artName": "William Shakespeare",
+    "artQuote": "“Speak the speech, I pray you … trippingly on the tongue.”",
+    "artQuoteSource": "Hamlet, acto 3, escena 2 (“Di el parlamento con soltura”)",
+    "artDates": "1564–1616"
   },
   "moreMenu": {
     "thisLesson": "Esta lección",

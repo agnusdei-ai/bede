@@ -10,6 +10,7 @@ import {
 import {
   AIDS, applyAid, elapsedLabel, isMine, OWN_FILE_MAX_BYTES, ownFileKind, speechLanguage, type Aid,
 } from '../utils/oratorAids'
+import { ShakespeareArt } from './StudioArt'
 
 type Stage = 'choose' | 'part' | 'rehearse' | 'finished'
 
@@ -271,15 +272,18 @@ export default function OratorsStudio({ token, transport, onClose, onSpeak }: {
   } else if (stage === 'choose') {
     body = (
       <>
-        {/* How it works, in three short steps, before the choice. */}
-        <section className="mb-4 rounded-xl border border-sage-200 bg-white p-3" data-testid="orator-how">
-          <h3 className="mb-1 text-sm font-semibold text-navy-800">{t('oratorsStudio.howTitle')}</h3>
-          <ol className="list-decimal space-y-0.5 pl-5 text-sm text-gray-700">
-            <li>{t('oratorsStudio.how1')}</li>
-            <li>{t('oratorsStudio.how2')}</li>
-            <li>{t('oratorsStudio.how3')}</li>
-          </ol>
-        </section>
+        {/* Shakespeare in pencil beside how it works, in three short steps. */}
+        <div className="mb-4 flex flex-col items-center gap-4 sm:flex-row sm:items-start">
+          <ShakespeareArt />
+          <section className="w-full flex-1 rounded-xl border border-sage-200 bg-white p-3" data-testid="orator-how">
+            <h3 className="mb-1 text-sm font-semibold text-navy-800">{t('oratorsStudio.howTitle')}</h3>
+            <ol className="list-decimal space-y-0.5 pl-5 text-sm text-gray-700">
+              <li>{t('oratorsStudio.how1')}</li>
+              <li>{t('oratorsStudio.how2')}</li>
+              <li>{t('oratorsStudio.how3')}</li>
+            </ol>
+          </section>
+        </div>
         {/* The student's own passage: typed, pasted, or read from a file. */}
         <section className="mb-4" data-testid="orator-own">
           {!ownOpen ? (

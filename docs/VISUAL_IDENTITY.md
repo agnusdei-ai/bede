@@ -119,3 +119,33 @@ Edit `site/assets/site.css`, then move the matching anchor in **both**
 `site/assets/site.css` specifically so that a site-only edit still runs it —
 without that path, the one change most likely to break the agreement would
 skip the test written to catch it.
+
+## Studio art (Orator's Studio and Essay Studio)
+
+Both studios open with a pencil drawing in a classical frame
+(`components/StudioArt.tsx`, byte-identical in `demo/src/StudioArt.tsx`). The
+files sit in each app's `public/` folder and are served by Bede itself; no
+page fetches them from anywhere else.
+
+- **`shakespeare-pencil.webp`** (Orator's Studio): a pencil rendering of William
+  Shakespeare's head, made for Bede from a photograph of the **Chandos
+  portrait** (oil on canvas, c. 1600–10, attributed to John Taylor, National
+  Portrait Gallery, London). The painting is long in the public domain; the
+  photograph used is Wikimedia Commons' `File:Shakespeare.jpg`, which Commons
+  marks public domain as a faithful reproduction of a two-dimensional
+  public-domain work. The rendering was made by grayscale conversion,
+  smoothing, a colour-dodge pencil blend and an oval vignette, in warm graphite
+  on a transparent ground. The Droeshout engraving from the First Folio (1623)
+  is the better-attested likeness and the natural replacement if a cleaner
+  source becomes reachable; Wikimedia refused the download from the build
+  sandbox on 2026-12-03. Beneath it: Hamlet's "Speak the speech, I pray you …
+  trippingly on the tongue" (Act 3, Scene 2), quoted word for word.
+- **`essay-studio-art.svg`** (Essay Studio): a child in a simple tunic at a
+  slanted writing desk, drawing with a pencil, with a faint Ionic column and a
+  laurel sprig, drawn by hand for Bede as SVG line work with a graphite-grain
+  filter. Beneath it the motto *Nulla dies sine linea*, "No day without a
+  line", the proverb drawn from Pliny's account of the painter Apelles
+  (*Natural History* 35.84).
+
+`demo/src/oratorsParity.test.ts` holds the component and both files equal
+across the two apps and checks the component fetches nothing from outside.

@@ -27,6 +27,17 @@ describe("demo Orator's Studio mirrors the household app", () => {
     expect(read(demo, 'oratorsStudioTypes.ts')).toBe(read(app, 'services/oratorsStudioTypes.ts'))
   })
 
+  it("carries the same studio art in both apps, from each app's own files", () => {
+    expect(read(demo, 'StudioArt.tsx')).toBe(read(app, 'components/StudioArt.tsx'))
+    for (const file of ['shakespeare-pencil.webp', 'essay-studio-art.svg']) {
+      expect(readFileSync(resolve(demo, '../public', file)).equals(readFileSync(resolve(app, '../public', file))), file).toBe(true)
+    }
+    // Shown on the studios' first screens, and nothing is fetched from elsewhere.
+    expect(read(app, 'components/OratorsStudio.tsx')).toContain('<ShakespeareArt />')
+    expect(read(app, 'components/EssayStudio.tsx')).toContain('<EssayArt />')
+    expect(read(app, 'components/StudioArt.tsx')).not.toMatch(/https?:\/\//)
+  })
+
   it('carries the same words in both languages', () => {
     for (const lang of ['en', 'es']) {
       const appCopy = JSON.parse(read(app, `i18n/locales/${lang}.json`))

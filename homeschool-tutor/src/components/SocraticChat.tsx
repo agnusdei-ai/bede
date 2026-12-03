@@ -28,6 +28,7 @@ import { displayNameOf } from '../utils/displayName'
 import { draftOwnerFor, loadDraft, saveDraft } from '../utils/chatDraft'
 import { useCanvasAfterSpeech } from '../hooks/useCanvasAfterSpeech'
 import { PAUSE_CHUNK_TYPE, pausedNoticeClass, pauseToggleClass } from '../utils/lessonPause'
+import { householdOratorTransport } from '../services/oratorsStudioApi'
 
 // The on-demand screens load only when first opened, so the chat's own
 // bundle stays small. A chunk that fails to load (a tab left open across an
@@ -1623,7 +1624,7 @@ export default function SocraticChat({
       {oratorsStudioOpen && token && sessionConfig?.student_name && (
         <Suspense fallback={<StudioLoading />}>
           <OratorsStudio
-            token={token} studentName={sessionConfig.student_name}
+            token={token} transport={householdOratorTransport(token, sessionConfig.student_name)}
             onClose={() => { stopSpeech(); setOratorsStudioOpen(false) }}
             onSpeak={roundsSpeak ? speakInBedesVoice : undefined}
           />

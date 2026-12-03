@@ -37,10 +37,15 @@ import ThemePicker from './ThemePicker'
 import { useChatTheme } from './useChatTheme'
 import ParentControlsMenu, { readDemoParentControls, type DemoParentControls } from './ParentControls'
 import MoreMenu, { MORE_ITEM_CLASS, MoreGroup } from './MoreMenu'
-import { ACTIONS_CLASS, BRAND_CLASS, ESSAY_SLOT_CLASS, HEADER_CLASS, HEADER_ROW_CLASS, LESSON_CLASS, MORE_SLOT_CLASS, SUBJECT_BUTTON_CLASS } from './lessonHeaderLayout'
+import {
+  ACTIONS_CLASS, BRAND_CLASS, ESSAY_SLOT_CLASS, HEADER_CLASS, HEADER_ROW_CLASS, LESSON_CLASS, MORE_SLOT_CLASS,
+  ORATOR_MENU_SLOT_CLASS, ORATOR_SLOT_CLASS, SUBJECT_BUTTON_CLASS,
+} from './lessonHeaderLayout'
 import DemoParentSetup from './DemoParentSetup'
 import EssayStudio from './EssayStudio'
 import EssayStudioEntry from './EssayStudioEntry'
+import OratorsStudio from './OratorsStudio'
+import OratorsStudioEntry from './OratorsStudioEntry'
 import {
   getPhase, effectiveSessionCap, fmtTime, SESSION_STUDY_MINUTES, SESSION_BREAK_MINUTES,
   getTimerConfig, getSuggestedBreak, SUGGESTED_BREAK_INTERVAL_MINUTES,
@@ -63,7 +68,7 @@ import { useCanvasAfterSpeech } from './useCanvasAfterSpeech'
 import K2MathPractice from './K2MathPractice'
 import K2PhonicsPractice from './K2PhonicsPractice'
 import MapPractice from './MapPractice'
-import { demoMapTransport, demoMathTransport, demoPhonicsTransport, fetchVoiceAvailable } from './api'
+import { demoMapTransport, demoMathTransport, demoOratorTransport, demoPhonicsTransport, fetchVoiceAvailable } from './api'
 import VoiceSpeedControl from './VoiceSpeedControl'
 import FaithTraditionSelect from './FaithTraditionSelect'
 
@@ -946,7 +951,12 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
   // demo session and is never kept.
   const [essayDraftId, setEssayDraftId] = useState<string | null>(null)
   const [essayRefresh, setEssayRefresh] = useState(0)
+  // Orator's Studio (owner direction 2026-12-03): the household app's
+  // rehearsal screen on its own sheet. The demo's routes compare an attempt
+  // in memory and record nothing.
+  const [showOratorsStudio, setShowOratorsStudio] = useState(false)
   const practiceOpen = showNumberTime || showSoundTime || showMapPractice || runningQuiz !== null || essayDraftId !== null
+    || showOratorsStudio
   const [approvedPractice, setApprovedPractice] = useState<DemoPracticeDeliveryItem[]>([])
   const [practiceRun, setPracticeRun] = useState(0)
   // A drafted quiz the adult started (runningQuiz, declared above): taken on
@@ -1021,6 +1031,7 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
   const sessionPaused = isSessionBreak || isConcluded || voluntaryBreakActive
   // A break closes Essay Studio, as in the product; the draft saves itself on close.
   useEffect(() => { if (sessionPaused && essayDraftId) { setEssayDraftId(null); setEssayRefresh((n) => n + 1) } }, [sessionPaused, essayDraftId])
+  useEffect(() => { if (sessionPaused && showOratorsStudio) setShowOratorsStudio(false) }, [sessionPaused, showOratorsStudio])
   // Offset by the mark so the 20- and 40-minute breaks in one hour don't
   // suggest the identical activity twice. Unlike the app's BreakActivity,
   // the demo's carries no index field, so the rotation position is derived
@@ -1549,7 +1560,9 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
           // Side effects still fire even for a suppressed duplicate card —
           // only the repeated words are dropped, not the action.
           if (chunk.tool === 'invite_handwriting') invitedCanvas.invite()
-          if (isDuplicateUtterance(chunk.content, turnText)) {
+          // Orator's Studio's card is how the visitor opens the studio, so it
+          // is always shown, even when the turn already said the same words.
+          if (chunk.tool !== 'invite_orators_studio' && isDuplicateUtterance(chunk.content, turnText)) {
             // The turn already said this — don't render or speak it twice
             // (see dedupe.ts; the deterministic CX backstop for the model
             // restating a tool card's content as plain text).
@@ -1903,6 +1916,15 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
                 onOpenSetup={() => setShowParentSetup(true)}
               />
             </div>
+            {/* Orator's Studio, beside Essay Studio, on every subject. Its
+                panel says why when the studio is not open (it opens in grade
+                3). On a phone at large text it is a row in More instead. */}
+            <div className={ORATOR_SLOT_CLASS}>
+              <OratorsStudioEntry
+                token={token} studentName={displayName} disabled={isStreaming || sessionPaused}
+                onOpen={() => { stopSpeech(); stopListening(); setShowOratorsStudio(true) }}
+              />
+            </div>
             <div className={MORE_SLOT_CLASS}>
               <MoreMenu label={t('header.more')}>
                 {(close) => (
@@ -1917,6 +1939,14 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
                     )}
 
                     <MoreGroup title={t('moreMenu.thisLesson')}>
+                      {/* Orator's Studio as a row, only where the bar has no room
+                          for its button (ORATOR_MENU_SLOT_CLASS). */}
+                      <div className={ORATOR_MENU_SLOT_CLASS}>
+                        <OratorsStudioEntry
+                          variant="menu" token={token} studentName={displayName} disabled={isStreaming || sessionPaused}
+                          onOpen={() => { close(); stopSpeech(); stopListening(); setShowOratorsStudio(true) }}
+                        />
+                      </div>
                       <button type="button" data-more-item="" className={MORE_ITEM_CLASS}
                         onClick={() => { close(); setShowPracticeCoach(true) }}>
                         <BookOpenCheck size={16} aria-hidden="true" /> {t('demoPractice.title')}
@@ -2029,6 +2059,17 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
             </div>
           </div>
         </div>
+      )}
+      {/* Orator's Studio: Bede reads the other parts of a scene in Bede's own
+          voice, and only when that voice can speak; otherwise the other parts
+          are on screen. Only the passage's own lines are spoken, never what
+          the visitor says or types. Nothing in it is recorded. */}
+      {showOratorsStudio && (
+        <OratorsStudio
+          token={token} transport={demoOratorTransport(token)}
+          onClose={() => { stopNumberTimeSpeech(); setShowOratorsStudio(false) }}
+          onSpeak={voiceCanSpeak && ttsEnabled ? speakNumberTime : undefined}
+        />
       )}
       {showNumberTime && (
         <K2MathPractice
@@ -2180,7 +2221,10 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
           />
         )}
         {messages.map((msg) => (
-          <MessageBubble key={msg.id} msg={msg} studentName={displayName} bubbleClass={bubble.className} />
+          <MessageBubble
+            key={msg.id} msg={msg} studentName={displayName} bubbleClass={bubble.className}
+            onOpenOrator={isStreaming || sessionPaused ? undefined : () => { stopSpeech(); stopListening(); setShowOratorsStudio(true) }}
+          />
         ))}
         {isStreaming && messages.at(-1)?.content === '' && !messages.at(-1)?.visualAid && (
           <div className="flex items-center gap-2 text-sage-700 text-sm">
@@ -2403,7 +2447,14 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
 
 // bubbleClass: the reader's chosen bubble color (useChatTheme) — passed down
 // from the one hook instance in ChatScreen rather than re-subscribing per bubble.
-function MessageBubble({ msg, studentName, bubbleClass }: { msg: DisplayMessage; studentName: string; bubbleClass: string }) {
+function MessageBubble({ msg, studentName, bubbleClass, onOpenOrator }: {
+  msg: DisplayMessage
+  studentName: string
+  bubbleClass: string
+  /** Opens Orator's Studio from Bede's invitation card. */
+  onOpenOrator?: () => void
+}) {
+  const { t } = useTranslation()
   if (msg.role === 'system') {
     return <div className="flex justify-center"><div className="text-xs text-gray-400 bg-white border border-gray-100 rounded-full px-3 py-1 italic">{msg.content}</div></div>
   }
@@ -2419,11 +2470,20 @@ function MessageBubble({ msg, studentName, bubbleClass }: { msg: DisplayMessage;
       celebrate_discovery: 'border-l-[3px] border-emerald-400 bg-gradient-to-r from-emerald-50 to-emerald-50/40 shadow-sm shadow-emerald-100',
       connect_to_faith: 'border-l-[3px] border-gold-400 bg-gold-50/70',
       subject_complete: 'border-l-[3px] border-navy-400 bg-navy-50/70 font-medium',
+      invite_orators_studio: 'border-l-[3px] border-navy-400 bg-parchment-100/80',
     }
     return (
       <div className={`pl-3 pr-4 py-2.5 rounded-r-xl text-base leading-[var(--bede-line-height,1.625)] text-gray-700 ${isCelebration ? 'animate-celebrate' : 'animate-slide-up'} ${accent[msg.tool] ?? 'border-l-[3px] border-gray-300 bg-gray-50/70'}`}>
         {isCelebration && <Sparkles size={14} className="inline-block mr-1.5 mb-0.5 text-emerald-500" />}
         {renderEmphasis(msg.content)}
+        {msg.tool === 'invite_orators_studio' && onOpenOrator && (
+          <button
+            type="button" onClick={onOpenOrator}
+            className="mt-2 block min-h-[44px] rounded-lg bg-navy-700 px-4 py-2 text-sm font-medium text-white hover:bg-navy-600"
+          >
+            {t('oratorsStudio.open')}
+          </button>
+        )}
       </div>
     )
   }

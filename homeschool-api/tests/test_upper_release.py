@@ -53,6 +53,15 @@ def test_operator_flag_defaults_on_without_institutional_ingestion(monkeypatch):
     assert Settings(_env_file=None).bede_upper_curriculum_enabled is False
 
 
+def test_grade9_programme_scope_preserves_the_original_completion_target():
+    scope = release.programme_scope("9")
+    assert scope["target_weekly_minutes"] == 1950
+    assert scope["full_programme_ready"] is False
+    assert scope["tutoring_weeks_available"] == 36
+    assert len(scope["completion_work"]) == 3
+    assert release.programme_scope("10") is None
+
+
 def test_published_source_is_complete_and_has_no_adult_fields():
     data = release.load()
     assert len(data["lessons"]) == 1728

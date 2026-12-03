@@ -27,7 +27,15 @@
   "review_summary_sha256": "447aed725fdc2606e9755d7adcc6c9fdd25df40fe9b873a9e63766c6e7bfced4",
   "approved_lessons": 1728,
   "adjudicated_lessons": 5,
-  "human_accepted": false
+  "human_accepted": false,
+  "grade_overrides": {
+   "9": {
+    "review_summary_sha256": "144fe6706863c96fc080029a6313e0b5bf11555aebc5cc8d9e013882dcb2ec8b",
+    "approved_lessons": 432,
+    "baseline_manifest_sha256": "5cdc5c1314154dddfa943afe01a6b3b47c3868b2d0a2386f8d97945e232e8516",
+    "human_accepted": false
+   }
+  }
  },
  "pilot_evaluated": false,
  "institutionally_promoted": false,
@@ -2062,7 +2070,7 @@
   "g9-composition": "f271c33b0bdd86590ab114fc88a132dcc2f61d6c9cd3ef2830c0f3af2b1c6516",
   "g9-history": "238c402490fb0fecc5b6106fe153e4514e1e3fe73e01c804d6f05f6a36037dc5",
   "g9-mathematics": "b1d1bad923277f1d040a7a7549894fd22fa22aad60f7325472b273d169392f61",
-  "g9-science": "f00dedb0d0cd5a3d18c41bd25e75cb6d59dc05d1fc6afeedcc0f4d56fb78eb98",
+  "g9-science": "1027c1982aaf520f4d55707393295f9f62c80a5289424ed576e948b5840a0d49",
   "g9-latin": "7d2f5c9adb27429608b541f9ecd86f4cddb98b8ed567ccf1ca7146b7550ba8eb",
   "g9-spanish": "58301c2dfee672e69de87eeb6e6cbf33a17c0bc2950387d870bb9cf9c24a3b14",
   "g9-logic_rhetoric": "383e789285b56f5ed121f997bd1e25698a647a61409e0852ccbfce297b083ff4",

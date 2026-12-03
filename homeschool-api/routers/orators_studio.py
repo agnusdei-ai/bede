@@ -7,6 +7,12 @@
     POST /orators-studio/{student}/rehearsals            a rehearsal was finished
     GET  /orators-studio/{student}/history               finished rehearsals (parent)
 
+    GET  /orators-studio/demo/status, /demo/passages, /demo/passages/{id}
+    POST /orators-studio/demo/compare                     the public demo's own
+        (a demo session's settings, the same library and comparison; nothing
+        is read from or written to any learner's records, and no rehearsal is
+        recorded)
+
 Every learner route resolves the learner through `require_learner_access`, so
 a child token reaches its own learner and nothing else. Eligibility (grades
 3-12, a plan with Art & Music or Language Arts) and the passages come from the
@@ -31,7 +37,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from core import consent, student_keys
 from core.database import SkillActivityLog, get_db
-from core.deps import require_family_data_write, require_learner_access, require_parent, require_real_user
+from core.deps import (
+    require_demo_practice_preview, require_family_data_write, require_learner_access, require_parent,
+    require_real_user,
+)
 from core.encryption import decrypt_json, student_aad
 from models.schemas import SessionConfig
 from services import orators_studio as studio
@@ -40,6 +49,9 @@ from services.diagnostic.activity import record_activity
 log = logging.getLogger("sage.orators_studio")
 
 router = APIRouter(prefix="/orators-studio", tags=["orators-studio"])
+#: The public demo's routes. Mounted before `router` (main.py), whose leading
+#: {student_name} would otherwise take /demo/... as a learner named "demo".
+demo_router = APIRouter(prefix="/orators-studio/demo", tags=["orators-studio"])
 
 NOT_FOUND = "Passage not found."
 #: Recorded rehearsals per passage per sign-in; later ones write nothing, so
@@ -152,6 +164,62 @@ async def compare(
         raise HTTPException(status_code=404, detail=NOT_FOUND)
     # The attempt is compared in memory and dropped; it is never logged. The
     # alignment runs off the event loop (the API is one worker process).
+    return await asyncio.to_thread(studio.compare, p.turns[body.turn], body.text)
+
+
+# ── The public demo ─────────────────────────────────────────────────────────
+# On `demo_router`, mounted before the household routes. The demo visitor's
+# settings are the ones its lessons use (routers/tutor.py's
+# _demo_session_config): the grade they gave and every subject. The attempt
+# is compared in memory and dropped, exactly as for a family, and nothing is
+# recorded: a demo rehearsal writes no row anywhere.
+
+
+async def _demo_config(auth: dict) -> SessionConfig:
+    from routers.tutor import _demo_session_config
+
+    code = auth.get("code")
+    if not isinstance(code, str) or not code:
+        raise HTTPException(status_code=404, detail=NOT_FOUND)
+    return await _demo_session_config(code)
+
+
+async def _open_demo(auth: dict) -> SessionConfig:
+    config = await _demo_config(auth)
+    if studio.closed_reason(config) is not None:
+        raise HTTPException(status_code=404, detail=NOT_FOUND)
+    return config
+
+
+@demo_router.get("/status")
+async def demo_status(auth: dict = Depends(require_demo_practice_preview)) -> dict:
+    reason = studio.closed_reason(await _demo_config(auth))
+    return {"available": reason is None, "reason": reason}
+
+
+@demo_router.get("/passages")
+async def demo_passages(auth: dict = Depends(require_demo_practice_preview)) -> dict:
+    config = await _open_demo(auth)
+    return {
+        "suggested": studio.suggested_id(config),
+        "passages": [studio.summary(p) for p in studio.library(config, _locale(auth))],
+    }
+
+
+@demo_router.get("/passages/{passage_id}")
+async def demo_passage(passage_id: str, auth: dict = Depends(require_demo_practice_preview)) -> dict:
+    config = await _open_demo(auth)
+    return studio.full(_passage(config, passage_id, auth))
+
+
+@demo_router.post("/compare")
+async def demo_compare(body: CompareRequest, auth: dict = Depends(require_demo_practice_preview)) -> dict:
+    config = await _open_demo(auth)
+    p = _passage(config, body.passage_id, auth)
+    if not p.checks:
+        raise HTTPException(status_code=409, detail={"code": "not_checked"})
+    if body.turn >= len(p.turns):
+        raise HTTPException(status_code=404, detail=NOT_FOUND)
     return await asyncio.to_thread(studio.compare, p.turns[body.turn], body.text)
 
 

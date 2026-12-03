@@ -1,0 +1,85 @@
+/**
+ * Orator's Studio wire types and the transport the screen talks through.
+ * The household app's transport is services/oratorsStudioApi.ts; the public
+ * demo's is demo/src/api.ts's demoOratorTransport. demo/src/oratorsStudioTypes.ts
+ * is this file byte for byte (demo/src/oratorsParity.test.ts).
+ */
+export type PassageKind = 'shakespeare' | 'scene' | 'poem' | 'prayer' | 'scripture' | 'parent'
+
+export interface StudioPassageSummary {
+  id: string
+  title: string
+  source: string
+  kind: PassageKind
+  lang: 'en' | 'es' | 'la'
+  /** The parts of a scene; empty for a passage with one speaker. */
+  parts: string[]
+  /** Whether the word comparison is offered (never for prayer or Scripture). */
+  checks: boolean
+  /** Whether the memorization aids are offered (not for a prayer, which is
+   * shown in full for the child to pray with Bede reading along). */
+  aids: boolean
+  lines: number
+}
+
+export interface StudioTurn {
+  /** null for a passage with one speaker; "All" is said by every part. */
+  speaker: string | null
+  lines: string[]
+}
+
+export interface StudioPassage extends StudioPassageSummary {
+  note: string
+  turns: StudioTurn[]
+}
+
+export type WordStatus = 'said' | 'missed' | 'swapped' | 'added'
+
+export interface ComparedWord {
+  word: string
+  status: WordStatus
+  /** What was heard in this word's place, for a swapped word. */
+  heard?: string
+}
+
+/** Each line of the turn, word by word. Deliberately nothing else: no count,
+ * no score, no percentage. */
+export interface Comparison {
+  lines: ComparedWord[][]
+  heard_nothing: boolean
+  /** False when the turn was too long to line up in full: only its opening
+   * was checked. */
+  checked_all?: boolean
+}
+
+/** As long as an attempt may be (the server cuts anything longer). */
+export const MAX_ATTEMPT_CHARS = 4000
+
+/** Add a newly heard stretch to what is already in the box, never past the
+ * length the server checks. */
+export function appendHeard(prev: string, heard: string): string {
+  const next = heard.trim()
+  if (!next) return prev
+  const joined = prev.trim() ? `${prev.trim()} ${next}` : next
+  return joined.slice(0, MAX_ATTEMPT_CHARS)
+}
+
+export interface StudioStatus {
+  available: boolean
+  reason: 'grade' | 'subject' | null
+}
+
+export interface Rehearsal {
+  passage_id: string
+  title: string
+  at: string
+}
+
+/** What the screen needs from the server. The household transport records a
+ * finished rehearsal for the parent; the demo's records nothing. */
+export interface OratorTransport {
+  passages: () => Promise<{ suggested: string | null; passages: StudioPassageSummary[] }>
+  passage: (passageId: string) => Promise<StudioPassage>
+  compare: (passageId: string, turn: number, text: string) => Promise<Comparison>
+  finish: (passageId: string, rehearsalId: string) => Promise<{ recorded: boolean }>
+}

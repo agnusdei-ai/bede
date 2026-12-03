@@ -359,7 +359,8 @@ def test_the_gate(_fresh):
     assert not allowed(_cfg(grade="2"), AM, None, [], session_id="s")
     assert not allowed(ok, Subject.history, None, [], session_id="s")
     assert not allowed(_cfg(subjects=[AM]), LA, None, [], session_id="s")        # not in today's plan
-    assert not allowed(ok, AM, "DEMO1", [], session_id="s")
+    # The public demo is offered it too (owner direction 2026-12-03).
+    assert allowed(ok, AM, "DEMO1", [], session_id="s")
     assert not allowed(ok, AM, None, [], time_remaining_seconds=MIN_SECONDS_FOR_LONG_FORM_TASK - 1, session_id="s")
     assert allowed(ok, AM, None, [], time_remaining_seconds=MIN_SECONDS_FOR_LONG_FORM_TASK, session_id="s")
     card = ChatMessage(role="assistant", content=studio.CARD_PREFIX + "*Orator's Studio* — x")
@@ -373,8 +374,9 @@ async def test_the_real_prompt_carries_the_note_only_when_the_gate_opens(_fresh)
     prompt = await ai_service._build_subject_prompt(_cfg(), AM, session_id="s")
     assert "<orators_studio>" in prompt and "invite_orators_studio" in prompt
     assert "Never comment on" in prompt
+    # The public demo gets the note too (owner direction 2026-12-03).
+    assert "<orators_studio>" in await ai_service._build_subject_prompt(_cfg(), AM, session_id="s", demo_code="D1")
     for cfg, subject, kw in ((_cfg(grade="2"), AM, {}), (_cfg(), Subject.history, {}),
-                             (_cfg(), AM, {"demo_code": "D1"}),
                              (_cfg(), AM, {"time_remaining_seconds": 60})):
         assert "<orators_studio>" not in await ai_service._build_subject_prompt(cfg, subject, session_id="s", **kw)
 
@@ -420,6 +422,16 @@ async def test_the_invitation_reaches_the_child_once_a_session(_fresh):
 async def test_an_invitation_the_gate_refuses_is_dropped(_fresh, config, subject, kw):
     tools, system = await _dispatch(config, subject, **kw)
     assert tools == [] and "<orators_studio>" not in system
+
+
+@pytest.mark.asyncio
+async def test_a_demo_lesson_turn_carries_the_invitation(_fresh):
+    # The public demo is offered it too (owner direction 2026-12-03): the real
+    # dispatch loop, with a demo code, emits the server-composed card.
+    tools, system = await _dispatch(_cfg(), AM, demo_code="D1", session_id="demo-s")
+    assert "<orators_studio>" in system
+    assert len(tools) == 1 and tools[0]["tool"] == "invite_orators_studio"
+    assert tools[0]["content"].startswith(studio.CARD_PREFIX)
 
 
 # ── The routes, over real HTTP ───────────────────────────────────────────────

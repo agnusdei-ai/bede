@@ -36,6 +36,7 @@ vi.mock('../hooks/useHybridVoiceInput', () => ({
 }))
 
 import OratorsStudio from './OratorsStudio'
+import { householdOratorTransport } from '../services/oratorsStudioApi'
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -102,7 +103,7 @@ const posts = (path: string) => fetchMock.mock.calls
   .map(([, i]) => JSON.parse(String((i as RequestInit).body)))
 
 async function open(title: string, onSpeak?: (t: string) => void) {
-  render(<OratorsStudio token="t" studentName="Ada" onClose={() => {}} onSpeak={onSpeak} />)
+  render(<OratorsStudio token="t" transport={householdOratorTransport('t', 'Ada')} onClose={() => {}} onSpeak={onSpeak} />)
   fireEvent.click(await screen.findByRole('button', { name: new RegExp(title) }))
 }
 
@@ -128,7 +129,7 @@ describe('the aids', () => {
 
 describe('OratorsStudio', () => {
   it('lists the passages with the parent\'s Art & Music pick first', async () => {
-    render(<OratorsStudio token="t" studentName="Ada" onClose={() => {}} />)
+    render(<OratorsStudio token="t" transport={householdOratorTransport('t', 'Ada')} onClose={() => {}} />)
     const list = await screen.findByTestId('orator-passages')
     const titles = within(list).getAllByRole('button').map((b) => b.textContent ?? '')
     expect(titles[0]).toContain('Where the bee sucks')

@@ -4,9 +4,9 @@ import { Eye, Mic, Pause, Play, RotateCcw, Square, Volume2, X } from 'lucide-rea
 
 import { useHybridVoiceInput } from '../hooks/useHybridVoiceInput'
 import {
-  appendHeard, compareAttempt, fetchOratorPassage, fetchOratorPassages, finishRehearsal, MAX_ATTEMPT_CHARS,
-  type Comparison, type StudioPassage, type StudioPassageSummary, type StudioTurn,
-} from '../services/oratorsStudioApi'
+  appendHeard, MAX_ATTEMPT_CHARS,
+  type Comparison, type OratorTransport, type StudioPassage, type StudioPassageSummary, type StudioTurn,
+} from '../services/oratorsStudioTypes'
 import { AIDS, applyAid, elapsedLabel, isMine, speechLanguage, type Aid } from '../utils/oratorAids'
 
 type Stage = 'choose' | 'part' | 'rehearse' | 'finished'
@@ -43,9 +43,10 @@ const SECONDARY = `${BUTTON} border border-navy-300 bg-white text-navy-700 hover
  * and says that transcription is imperfect. Prayer and Scripture are not
  * checked at all (the server refuses), and nothing the child says is kept.
  */
-export default function OratorsStudio({ token, studentName, onClose, onSpeak }: {
+export default function OratorsStudio({ token, transport, onClose, onSpeak }: {
+  /** For the voice input only; every passage request goes through `transport`. */
   token: string
-  studentName: string
+  transport: OratorTransport
   onClose: () => void
   /** Bede's own voice (SocraticChat's speakInBedesVoice); absent when it cannot speak. */
   onSpeak?: (text: string) => void
@@ -72,6 +73,10 @@ export default function OratorsStudio({ token, studentName, onClose, onSpeak }: 
   const rehearsalIdRef = useRef(newRehearsalId())
   const onSpeakRef = useRef(onSpeak)
   onSpeakRef.current = onSpeak
+  // A caller may build its transport on every render; the screen asks for
+  // the library once, on opening, whatever object it is handed.
+  const transportRef = useRef(transport)
+  transportRef.current = transport
 
   const voice = useHybridVoiceInput({
     token,
@@ -84,11 +89,11 @@ export default function OratorsStudio({ token, studentName, onClose, onSpeak }: 
 
   useEffect(() => {
     let live = true
-    fetchOratorPassages(token, studentName)
+    transportRef.current.passages()
       .then((lib) => { if (live) setLibrary(lib) })
       .catch(() => { if (live) setFailed(true) })
     return () => { live = false }
-  }, [token, studentName])
+  }, [])
 
   // The time only ever counts up, and only while rehearsing.
   useEffect(() => {
@@ -130,7 +135,7 @@ export default function OratorsStudio({ token, studentName, onClose, onSpeak }: 
   const choose = async (id: string) => {
     setOpening(id)
     try {
-      const p = await fetchOratorPassage(token, studentName, id)
+      const p = await transportRef.current.passage(id)
       if (p.parts.length > 0) { setPassage(p); setPart(null); setStage('part') } else begin(p, null)
     } catch {
       setFailed(true)
@@ -143,7 +148,7 @@ export default function OratorsStudio({ token, studentName, onClose, onSpeak }: 
     if (!passage || !attempt.trim()) return
     setChecking(true); setCheckFailed(false)
     try {
-      setResult(await compareAttempt(token, studentName, passage.id, turn, attempt))
+      setResult(await transportRef.current.compare(passage.id, turn, attempt))
     } catch {
       setCheckFailed(true)
     } finally {
@@ -154,7 +159,7 @@ export default function OratorsStudio({ token, studentName, onClose, onSpeak }: 
   const next = () => {
     resetTurn()
     if (turn + 1 < turns.length) { setTurn(turn + 1); return }
-    if (passage) finishRehearsal(token, studentName, passage.id, rehearsalIdRef.current).catch(() => {})
+    if (passage) transportRef.current.finish(passage.id, rehearsalIdRef.current).catch(() => {})
     setStage('finished')
   }
 

@@ -13,6 +13,7 @@ import { isNetworkFailure, StreamTruncatedError } from './networkFailure'
 import type { MathLesson, MathPracticeAnswer, MathPracticeTransport } from './k2MathTypes'
 import type { PhonicsAnswerResult, PhonicsLesson, PhonicsPracticeTransport } from './k2PhonicsTypes'
 import type { MapAnswerResult, MapLesson, MapPracticeTransport } from './mapPracticeTypes'
+import type { Comparison, OratorTransport, StudioPassage, StudioStatus } from './oratorsStudioTypes'
 
 export type GradeStage = 'K-2' | '3-5' | '6-8'
 
@@ -1396,4 +1397,30 @@ export async function* streamDiagnosticChat(
   if (!res.ok) throw new Error('Diagnostic chat request failed. Check your connection.')
 
   yield* parseSSEStream<StreamChunk>(res)
+}
+
+// Orator's Studio in the public demo: the household app's library and word
+// comparison, read from this demo session's own settings. The attempt is
+// compared in memory and dropped, and no rehearsal is ever recorded, so
+// `finish` makes no request at all.
+async function demoOratorFetch<T>(token: string, path: string, body?: unknown): Promise<T> {
+  const res = await fetch(`${apiBase()}/orators-studio/demo${path}`, {
+    method: body === undefined ? 'GET' : 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  })
+  if (!res.ok) throw new Error("Orator's Studio could not complete that step.")
+  return res.json()
+}
+
+export const fetchDemoOratorStatus = (token: string) =>
+  demoOratorFetch<StudioStatus>(token, '/status')
+
+export function demoOratorTransport(token: string): OratorTransport {
+  return {
+    passages: () => demoOratorFetch(token, '/passages'),
+    passage: (id) => demoOratorFetch<StudioPassage>(token, `/passages/${encodeURIComponent(id)}`),
+    compare: (id, turn, text) => demoOratorFetch<Comparison>(token, '/compare', { passage_id: id, turn, text }),
+    finish: async () => ({ recorded: false }),
+  }
 }

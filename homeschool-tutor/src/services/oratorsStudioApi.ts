@@ -6,79 +6,13 @@
  * which the server never records.
  */
 import { jsonCaller, who } from './jsonCaller'
+import type {
+  Comparison, OratorTransport, Rehearsal, StudioPassage, StudioPassageSummary, StudioStatus,
+} from './oratorsStudioTypes'
+
+export * from './oratorsStudioTypes'
 
 const BASE = '/api/orators-studio'
-
-export type PassageKind = 'shakespeare' | 'scene' | 'poem' | 'prayer' | 'scripture' | 'parent'
-
-export interface StudioPassageSummary {
-  id: string
-  title: string
-  source: string
-  kind: PassageKind
-  lang: 'en' | 'es' | 'la'
-  /** The parts of a scene; empty for a passage with one speaker. */
-  parts: string[]
-  /** Whether the word comparison is offered (never for prayer or Scripture). */
-  checks: boolean
-  /** Whether the memorization aids are offered (not for a prayer, which is
-   * shown in full for the child to pray with Bede reading along). */
-  aids: boolean
-  lines: number
-}
-
-export interface StudioTurn {
-  /** null for a passage with one speaker; "All" is said by every part. */
-  speaker: string | null
-  lines: string[]
-}
-
-export interface StudioPassage extends StudioPassageSummary {
-  note: string
-  turns: StudioTurn[]
-}
-
-export type WordStatus = 'said' | 'missed' | 'swapped' | 'added'
-
-export interface ComparedWord {
-  word: string
-  status: WordStatus
-  /** What was heard in this word's place, for a swapped word. */
-  heard?: string
-}
-
-/** Each line of the turn, word by word. Deliberately nothing else: no count,
- * no score, no percentage. */
-export interface Comparison {
-  lines: ComparedWord[][]
-  heard_nothing: boolean
-  /** False when the turn was too long to line up in full: only its opening
-   * was checked. */
-  checked_all?: boolean
-}
-
-/** As long as an attempt may be (the server cuts anything longer). */
-export const MAX_ATTEMPT_CHARS = 4000
-
-/** Add a newly heard stretch to what is already in the box, never past the
- * length the server checks. */
-export function appendHeard(prev: string, heard: string): string {
-  const next = heard.trim()
-  if (!next) return prev
-  const joined = prev.trim() ? `${prev.trim()} ${next}` : next
-  return joined.slice(0, MAX_ATTEMPT_CHARS)
-}
-
-export interface StudioStatus {
-  available: boolean
-  reason: 'grade' | 'subject' | null
-}
-
-export interface Rehearsal {
-  passage_id: string
-  title: string
-  at: string
-}
 
 const call = jsonCaller(BASE, "Orator's Studio")
 
@@ -103,3 +37,11 @@ export const finishRehearsal = (token: string, student: string, passageId: strin
 
 export const fetchOratorHistory = (token: string, student: string) =>
   call<{ rehearsals: Rehearsal[] }>(token, `/${who(student)}/history`)
+
+/** The household transport: the learner's own routes. */
+export const householdOratorTransport = (token: string, student: string): OratorTransport => ({
+  passages: () => fetchOratorPassages(token, student),
+  passage: (id) => fetchOratorPassage(token, student, id),
+  compare: (id, turn, text) => compareAttempt(token, student, id, turn, text),
+  finish: (id, rehearsalId) => finishRehearsal(token, student, id, rehearsalId),
+})

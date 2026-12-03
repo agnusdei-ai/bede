@@ -718,6 +718,7 @@ app.include_router(k2_practice.router)
 app.include_router(essay_studio.demo_router)  # before `router`: /essay-studio/demo is not a student
 app.include_router(essay_studio.router)
 app.include_router(recitation.router)
+app.include_router(orators_studio.demo_router)  # before `router`: /orators-studio/demo is not a student
 app.include_router(orators_studio.router)
 app.include_router(practice.status_router)
 app.include_router(practice.router)

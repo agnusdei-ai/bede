@@ -36,6 +36,7 @@ vi.mock('../hooks/useHybridVoiceInput', () => ({
 }))
 
 import OratorsStudio from './OratorsStudio'
+import { householdOratorTransport } from '../services/oratorsStudioApi'
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -82,6 +83,12 @@ const route = async (url: string, _init?: RequestInit) => {
   if (u.endsWith('/passages/scripture.great_commandment')) return json(SCRIPTURE)
   if (u.endsWith('/compare')) return json(COMPARISON)
   if (u.endsWith('/rehearsals')) return json({ recorded: true })
+  if (u.endsWith('/own-passage/file')) return json({ text: 'Fair is foul, and foul is fair' })
+  if (u.endsWith('/own-passage')) {
+    const text = JSON.parse(String(_init?.body)).text as string
+    return json({ passage: { id: 'own.abc', title: 'Fair is foul', kind: 'own', source: 'Your own passage', lang: 'en',
+      parts: [], checks: true, aids: true, lines: 1, note: '', turns: [{ speaker: null, lines: [text] }] } })
+  }
   return json({}, 404)
 }
 const fetchMock = vi.fn(route)
@@ -101,8 +108,16 @@ const posts = (path: string) => fetchMock.mock.calls
   .filter(([u, i]) => String(u).endsWith(path) && (i as RequestInit | undefined)?.method === 'POST')
   .map(([, i]) => JSON.parse(String((i as RequestInit).body)))
 
+/** Types an attempt the way a child does: "Type it instead" first, when the
+ * microphone is offered. */
+function typeAttempt(value: string) {
+  const toggle = screen.queryByRole('button', { name: en.oratorsStudio.typeInstead })
+  if (toggle) fireEvent.click(toggle)
+  fireEvent.change(screen.getByLabelText(en.oratorsStudio.attemptLabel), { target: { value } })
+}
+
 async function open(title: string, onSpeak?: (t: string) => void) {
-  render(<OratorsStudio token="t" studentName="Ada" onClose={() => {}} onSpeak={onSpeak} />)
+  render(<OratorsStudio token="t" transport={householdOratorTransport('t', 'Ada')} onClose={() => {}} onSpeak={onSpeak} />)
   fireEvent.click(await screen.findByRole('button', { name: new RegExp(title) }))
 }
 
@@ -128,12 +143,49 @@ describe('the aids', () => {
 
 describe('OratorsStudio', () => {
   it('lists the passages with the parent\'s Art & Music pick first', async () => {
-    render(<OratorsStudio token="t" studentName="Ada" onClose={() => {}} />)
+    render(<OratorsStudio token="t" transport={householdOratorTransport('t', 'Ada')} onClose={() => {}} />)
     const list = await screen.findByTestId('orator-passages')
     const titles = within(list).getAllByRole('button').map((b) => b.textContent ?? '')
     expect(titles[0]).toContain('Where the bee sucks')
     expect(titles[0]).toContain(en.oratorsStudio.suggested)
     expect(titles[1]).toContain(en.oratorsStudio.kind.scene)
+  })
+
+  it('guides the choice: how it works in three steps, and the passages under plain headings', async () => {
+    render(<OratorsStudio token="t" transport={householdOratorTransport('t', 'Ada')} onClose={() => {}} />)
+    const how = await screen.findByTestId('orator-how')
+    expect(within(how).getAllByRole('listitem').map((li) => li.textContent))
+      .toEqual([en.oratorsStudio.how1, en.oratorsStudio.how2, en.oratorsStudio.how3])
+    const headings = within(screen.getByTestId('orator-passages')).getAllByRole('heading').map((h) => h.textContent)
+    // The suggested passage first, then one heading per kind present, in order.
+    expect(headings).toEqual([
+      en.oratorsStudio.group.suggested, en.oratorsStudio.group.scene,
+      en.oratorsStudio.group.prayer, en.oratorsStudio.group.scripture,
+    ])
+    for (const lang of [en, es]) {
+      for (const key of ['suggested', 'shakespeare', 'scene', 'poem', 'parent', 'prayer', 'scripture']) {
+        expect(lang.oratorsStudio.group[key as keyof typeof lang.oratorsStudio.group]).toBeTruthy()
+      }
+    }
+  })
+
+  it('opens each step at its top', async () => {
+    const scrolledTo = vi.fn()
+    Element.prototype.scrollTo = scrolledTo as unknown as typeof Element.prototype.scrollTo
+    await open('Where the bee sucks')
+    await screen.findByText(en.oratorsStudio.aidTip)
+    expect(scrolledTo).toHaveBeenCalledWith({ top: 0 })
+  })
+
+  it('says how to use the aids, and brings the check into view', async () => {
+    const scrolled = vi.fn()
+    Element.prototype.scrollIntoView = scrolled
+    await open('Where the bee sucks')
+    expect(await screen.findByText(en.oratorsStudio.aidTip)).toBeTruthy()
+    typeAttempt('Where the see')
+    fireEvent.click(screen.getByRole('button', { name: en.oratorsStudio.compare }))
+    expect(await screen.findByTestId('orator-comparison')).toBeTruthy()
+    await waitFor(() => expect(scrolled).toHaveBeenCalled())
   })
 
   it('rehearses a passage with the child\'s choice of aids and a line shown on request', async () => {
@@ -151,7 +203,7 @@ describe('OratorsStudio', () => {
   it('checks typed words and marks them plainly, with no count, score or pace', async () => {
     await open('Where the bee sucks')
     await screen.findByText('Where the bee sucks, there suck I:')
-    fireEvent.change(screen.getByLabelText(en.oratorsStudio.attemptLabel), { target: { value: 'where the see in and' } })
+    typeAttempt('where the see in and')
     fireEvent.click(screen.getByRole('button', { name: en.oratorsStudio.compare }))
     const view = await screen.findByTestId('orator-comparison')
     expect(posts('/compare')).toEqual([{ passage_id: 'shakespeare.where_the_bee', turn: 0, text: 'where the see in and' }])
@@ -171,8 +223,71 @@ describe('OratorsStudio', () => {
     expect(voice.start).toHaveBeenCalledTimes(1)
     act(() => voice.onFinal!('where the bee sucks'))
     expect((screen.getByLabelText(en.oratorsStudio.attemptLabel) as HTMLTextAreaElement).value).toBe('where the bee sucks')
+    // Spoken words are checked straight away: no extra press.
+    await screen.findByTestId('orator-comparison')
+    expect(posts('/compare')).toEqual([{ passage_id: 'shakespeare.where_the_bee', turn: 0, text: 'where the bee sucks' }])
     act(() => voice.onFinal!('there suck I'))
     expect((screen.getByLabelText(en.oratorsStudio.attemptLabel) as HTMLTextAreaElement).value).toBe('where the bee sucks there suck I')
+  })
+
+  it('keeps the screen simple: the words box waits behind "Type it instead" while the microphone works', async () => {
+    await open('Where the bee sucks')
+    await screen.findByText('Where the bee sucks, there suck I:')
+    expect(screen.queryByLabelText(en.oratorsStudio.attemptLabel)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: en.oratorsStudio.typeInstead }))
+    expect(screen.getByLabelText(en.oratorsStudio.attemptLabel)).toBeTruthy()
+  })
+
+  it('practices the student\'s own typed passage and sends it with each check', async () => {
+    render(<OratorsStudio token="t" transport={householdOratorTransport('t', 'Ada')} onClose={() => {}} />)
+    fireEvent.click(await screen.findByRole('button', { name: en.oratorsStudio.ownOpen }))
+    const use = screen.getByRole('button', { name: en.oratorsStudio.ownUse })
+    expect((use as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.change(screen.getByLabelText(en.oratorsStudio.ownLabel), { target: { value: 'The rain it raineth every day' } })
+    fireEvent.click(use)
+    expect(await screen.findByText('The rain it raineth every day')).toBeTruthy()
+    expect(posts('/own-passage')).toEqual([{ text: 'The rain it raineth every day', prayer_or_scripture: false }])
+    typeAttempt('the rain it raineth')
+    fireEvent.click(screen.getByRole('button', { name: en.oratorsStudio.compare }))
+    await screen.findByTestId('orator-comparison')
+    expect(posts('/compare')[0]).toEqual({
+      passage_id: 'own.abc', turn: 0, text: 'the rain it raineth', own_text: 'The rain it raineth every day' })
+  })
+
+  it('reads a file the student adds into the box to check, and refuses other kinds before sending', async () => {
+    render(<OratorsStudio token="t" transport={householdOratorTransport('t', 'Ada')} onClose={() => {}} />)
+    fireEvent.click(await screen.findByRole('button', { name: en.oratorsStudio.ownOpen }))
+    const input = screen.getByTestId('orator-own-file')
+    fireEvent.change(input, { target: { files: [new File(['MZ'], 'game.exe', { type: 'application/x-msdownload' })] } })
+    expect(await screen.findByText(en.oratorsStudio.ownFileKind)).toBeTruthy()
+    expect(posts('/own-passage/file')).toEqual([])
+    fireEvent.change(input, { target: { files: [new File(['fake png'], 'page.png', { type: 'image/png' })] } })
+    await waitFor(() => expect((screen.getByLabelText(en.oratorsStudio.ownLabel) as HTMLTextAreaElement).value)
+      .toBe('Fair is foul, and foul is fair'))
+    expect(posts('/own-passage/file')).toEqual([{ kind: 'image', content_base64: btoa('fake png') }])
+    expect(screen.getByText(en.oratorsStudio.ownReadDone)).toBeTruthy()
+  })
+
+  it('sends "prayer or Scripture" with the student\'s own passage when ticked', async () => {
+    render(<OratorsStudio token="t" transport={householdOratorTransport('t', 'Ada')} onClose={() => {}} />)
+    fireEvent.click(await screen.findByRole('button', { name: en.oratorsStudio.ownOpen }))
+    fireEvent.change(screen.getByLabelText(en.oratorsStudio.ownLabel), { target: { value: 'Glory be to the Father' } })
+    fireEvent.click(screen.getByRole('checkbox', { name: en.oratorsStudio.ownFaith }))
+    fireEvent.click(screen.getByRole('button', { name: en.oratorsStudio.ownUse }))
+    await waitFor(() => expect(posts('/own-passage')).toEqual([{ text: 'Glory be to the Father', prayer_or_scripture: true }]))
+  })
+
+  it('shows the safeguarding reply instead of a passage', async () => {
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (String(url).endsWith('/own-passage')) return json({ safeguarding: true, message: 'Please talk to a grown-up.' })
+      return route(url, init)
+    })
+    render(<OratorsStudio token="t" transport={householdOratorTransport('t', 'Ada')} onClose={() => {}} />)
+    fireEvent.click(await screen.findByRole('button', { name: en.oratorsStudio.ownOpen }))
+    fireEvent.change(screen.getByLabelText(en.oratorsStudio.ownLabel), { target: { value: 'something' } })
+    fireEvent.click(screen.getByRole('button', { name: en.oratorsStudio.ownUse }))
+    expect(await screen.findByText('Please talk to a grown-up.')).toBeTruthy()
+    expect(screen.queryByTestId('orator-script')).toBeNull()
   })
 
   it('always offers typing, even with no microphone', async () => {
@@ -196,7 +311,7 @@ describe('OratorsStudio', () => {
     // The Second Witch is the child.
     expect(await screen.findByTestId('orator-my-turn')).toBeTruthy()
     expect(onSpeak).toHaveBeenCalledTimes(2)
-    fireEvent.change(screen.getByLabelText(en.oratorsStudio.attemptLabel), { target: { value: 'when the hurly burly' } })
+    typeAttempt('when the hurly burly')
     fireEvent.click(screen.getByRole('button', { name: en.oratorsStudio.compare }))
     await screen.findByTestId('orator-comparison')
     expect(posts('/compare')[0].turn).toBe(1)
@@ -273,7 +388,7 @@ describe('OratorsStudio', () => {
     })
     await open('Where the bee sucks')
     await screen.findByText('Where the bee sucks, there suck I:')
-    fireEvent.change(screen.getByLabelText(en.oratorsStudio.attemptLabel), { target: { value: 'where' } })
+    typeAttempt('where')
     fireEvent.click(screen.getByRole('button', { name: en.oratorsStudio.compare }))
     expect((await screen.findByTestId('orator-partial')).textContent).toBe(en.oratorsStudio.checkedOpening)
   })

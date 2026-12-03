@@ -36,7 +36,7 @@ pinned to that one provider with no failover. Cloud reading is on by default
 local-only). The pages are re-encoded first, so no EXIF or file metadata goes,
 and nothing else rides with them: no learner id, roster detail or typed name.
 The pages are never stored by Bede; the provider keeps API data under its own
-terms (OpenAI: up to 30 days for abuse monitoring, not used for training). End-of-session
+terms (see "What each vendor's own terms say" below). End-of-session
 summaries (`generate_session_summary`) send the session's message history
 to produce the parent-facing report. A separate, second call
 (`services/moderation.py`'s `classify_child_message`, AIUC-1 B005) sends
@@ -82,6 +82,35 @@ call (`_redact_credentials`, AIUC-1 A008 — see `docs/SECURITY.md`).
 that vendor's own privacy policy and terms yourself — this document
 describes what Bede sends, not what any given vendor does with it
 afterward.
+
+### What each vendor's own terms say (checked 2026-12-03)
+
+Read from each vendor's own published pages on 2026-12-03. Terms change; check
+again before relying on any line here. This is what the vendors publish, not
+what a given account has been granted: zero data retention and training
+opt-outs are per-account settings or approvals, and whether this deployment's
+accounts have them is recorded nowhere in this repository
+(`docs/COPPA_PROVIDER_NO_TRAINING_GATE.md` keeps those rows UNVERIFIED until
+someone checks the accounts themselves).
+
+| Vendor | Trains on API data? | Keeps API data | Zero data retention | Children |
+|---|---|---|---|---|
+| OpenAI | No, unless the account opts in ([data controls](https://developers.openai.com/api/docs/guides/your-data)) | Up to 30 days for abuse monitoring on chat completions and speech; the transcription endpoint is listed with no retention | Only with OpenAI's prior approval; images flagged as possible child sexual abuse material are kept for review even then | "You should not use OpenAI services to process any personal data of children under 13 … without first implementing zero data retention" ([under-18 guidance](https://developers.openai.com/api/docs/guides/safety-checks/under-18-api-guidance)) |
+| Mistral | Pay-as-you-go customers can opt out with an admin switch (Privacy, "Data usage for improving our services"); the pages do not say plainly what the default is ([help](https://help.mistral.ai/en/articles/347617)) | Kept for abuse monitoring; no period is stated ([DPA](https://legal.mistral.ai/terms/data-processing-addendum)) | Pay-as-you-go, stateless calls only, on request and at Mistral's discretion | The customer may not include personal information of children under 13 "or allow minors to use the Mistral AI Products without legally adequate consent" ([commercial terms](https://legal.mistral.ai/terms/commercial-terms-of-service/) §2(c)) |
+| Anthropic | No, by default ([privacy center](https://privacy.claude.com/en/articles/7996868)) | Deleted within 30 days; content flagged under the usage policy kept up to 2 years | By separate agreement | Organizations serving minors should use age checks, state COPPA compliance on their website, and disclose that users are talking to an AI ([guidance](https://support.claude.com/en/articles/9307344)) |
+| Resend | No, by Resend or its subprocessors ([GDPR page](https://resend.com/security/gdpr)) | Email content and logs 30 days; deleted within 90 days of closing the account; no way to delete a single sent email | Not offered | Its under-18 rule covers Resend's own account holders, not email recipients |
+
+Each vendor offers a data processing addendum: OpenAI's is part of its services
+agreement, Mistral's is accepted online, Anthropic's is in its commercial terms,
+and Resend's is pre-signed for every account.
+
+**What this means for Bede.** An installed Bede on a local model sends none of
+this anywhere. The public demo sends lessons, including any drawing or worksheet
+photo a visitor attaches, to OpenAI (primary) and Mistral (backup). OpenAI's and
+Mistral's terms above put conditions on processing children's personal data, so
+before the demo closes on December 31, 2026, confirm zero data retention and the
+Mistral training switch in those accounts, or keep children's data out of the
+demo.
 
 **The parent's "Check AI providers" button** sends each configured provider
 one fixed sentence, "Reply with the single word OK.", with no system prompt,
@@ -182,7 +211,10 @@ address plus generated HTML to `https://api.resend.com/emails`
 
 None of these addresses are ever written to the database or the audit log
 (`services/email_service.py`'s module docstring) — each is used for
-exactly the one outbound send that triggered it.
+exactly the one outbound send that triggered it. That is about Bede's own
+database: Resend itself keeps each email's content and logs for 30 days, so a
+safeguarding alert's short excerpt about a child stays with Resend for that
+long (see "What each vendor's own terms say" above).
 
 ## Wikimedia — the only call made by the CHILD's browser, not the server
 

@@ -1518,10 +1518,22 @@ aloud in Bede's own voice.
   prayer, a creed or a Bible passage. What you paste is shown only to that
   student and never goes into the lesson conversation; when Bede reads another
   part aloud, those words go to Bede's voice, as Bede's own replies do.
+- **Your child's own passage.** Your child can also press **Use your own
+  passage** and type or paste one, or add a photo (JPEG or PNG), a PDF or a
+  text file. Every file is checked the same way as any other file your child
+  gives Bede: its kind is judged from its contents, it is virus-scanned when your
+  household runs a scanner, and a photo is rebuilt and goes through the same
+  content check as a lesson photo (a worrying picture follows the safeguarding
+  path and you are told). Bede then copies out the words for your child to check
+  and correct. A text file or PDF is read on your own server; a photo's words are
+  read by your AI model, as a lesson photo is. Every passage goes through the
+  safeguarding check, and your child can mark it as a prayer or Scripture, which
+  shows it in full with no word check. Nothing is kept and nothing is recorded.
 - **Rehearsing.** Your child chooses how much of the text to see (all the words,
   first letters, blanks, or hidden) and can ask to **Show a line** at any time.
-  They say the passage aloud (Bede writes down what it hears) or type it; typing
-  always works, even with no microphone. A small clock counts up from zero for
+  They say the passage aloud (Bede writes down what it hears and checks it when
+  they finish) or press **Type it instead**; typing always works, even with no
+  microphone. A small clock counts up from zero for
   their own interest. It is never a target, nothing reacts to it, and Bede never
   mentions pace.
 - **Prayers and Scripture are kept for praying and pondering.** A prayer (and a
@@ -1530,7 +1542,7 @@ aloud in Bede's own voice.
   lines or "Show a line", no word check, no clock, and nothing recorded.
   Scripture keeps the memory aids, since learning a verse by heart is part of
   the Scripture subject, but it too has no word check, no clock and no record.
-- **Check my words.** If your child presses it, Bede lines their words up with
+- **Check my words.** After your child speaks, or when they press it, Bede lines their words up with
   the passage and marks plainly any word left out, said differently, or added.
   It is there to help them learn, and nothing more: there is no score, no
   percentage, no count and no judgment of how the passage was spoken. Bede's

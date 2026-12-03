@@ -162,6 +162,16 @@ GUARDS = {
     # Orator's Studio: a learner reads its passages and checks an attempt (a
     # write guard, since the child's words are processed, though never kept);
     # the record of finished rehearsals is the parent's.
+    # The public demo's Orator's Studio: the demo session's own settings, the
+    # comparison in memory, nothing recorded (owner direction 2026-12-03).
+    ('GET', '/orators-studio/demo/status'): 'require_demo_practice_preview',
+    ('GET', '/orators-studio/demo/passages'): 'require_demo_practice_preview',
+    ('GET', '/orators-studio/demo/passages/{passage_id}'): 'require_demo_practice_preview',
+    ('POST', '/orators-studio/demo/compare'): 'require_demo_practice_preview',
+    ('POST', '/orators-studio/demo/own-passage'): 'require_demo_practice_preview',
+    ('POST', '/orators-studio/demo/own-passage/file'): 'require_demo_practice_preview',
+    ('POST', '/orators-studio/{student_name}/own-passage'): 'require_family_data_write',
+    ('POST', '/orators-studio/{student_name}/own-passage/file'): 'require_family_data_write',
     ('GET', '/orators-studio/{student_name}/status'): 'require_real_user',
     ('GET', '/orators-studio/{student_name}/passages'): 'require_real_user',
     ('GET', '/orators-studio/{student_name}/passages/{passage_id}'): 'require_real_user',

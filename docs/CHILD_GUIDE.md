@@ -223,10 +223,13 @@ We can find a clearer path together without rushing.
   poem, a speech, a prayer or a scene out loud, by heart. In a scene, you pick
   your part and I read all the others. You choose how much of the words to see:
   all of them, just the first letters, blanks, or none at all, and you can press
-  **Show a line** whenever you need a peek. Press **Say it aloud** and speak, or
-  type it if you'd rather. If you want, press **Check my words** and I'll mark
-  any word you left out, said differently, or added, so you know where to look
-  again. My ears aren't perfect, so sometimes I mark a word you said just right!
+  **Show a line** whenever you need a peek. Press **Say it aloud** and speak,
+  and when you finish I'll mark any word you left out, said differently, or
+  added, so you know where to look again. Rather type? Press **Type it
+  instead**, then **Check my words**. You can bring your own passage too: press
+  **Use your own passage** and type it, paste it, or add a photo, a PDF or a
+  text file, and I'll copy out the words for you to check before you practice.
+  If it's a prayer or a Bible passage, tick the box that says so. My ears aren't perfect, so sometimes I mark a word you said just right!
   There's a little clock that counts up while you practice. It's only there if
   you're curious: take all the time you like. A prayer is just for praying, so
   you see all its words and I can say it with you. Nobody keeps what you said.

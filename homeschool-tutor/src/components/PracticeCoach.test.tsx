@@ -213,7 +213,7 @@ describe('reviewing the reading', () => {
     // The flagged question's wording itself was misread: leave it out.
     fireEvent.click(screen.getByRole('button', { name: 'Leave out Part 2 #4' }))
     expect(screen.queryByText('The macron on the i is unclear')).toBeNull()
-    expect(screen.getByText(/Bede will not check or practise this question/)).toBeTruthy()
+    expect(screen.getByText(/Bede will not check or practice this question/)).toBeTruthy()
     // Leaving it out settles it, and it no longer counts in the teacher's tally.
     expect(confirm.disabled).toBe(false)
     expect(screen.getByText('2 of 3, by the teacher\'s marks')).toBeTruthy()

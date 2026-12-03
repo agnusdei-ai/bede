@@ -3,10 +3,10 @@ import { useTranslation } from 'react-i18next'
 /**
  * The studios' art, drawn in pencil, with a classical frame.
  *
- * Orator's Studio: a pencil drawing of William Shakespeare's head, made for
- * Bede from a photograph of the Chandos portrait (oil, c. 1600-10, National
- * Portrait Gallery, London; public domain), with Hamlet's own advice to the
- * players beneath it, quoted word for word. Essay Studio: a child at a writing
+ * Orator's Studio: William Shakespeare's head in warm graphite, made for Bede
+ * from Martin Droeshout's engraving on the First Folio's title page (1623;
+ * public domain), with Hamlet's own advice to the players beneath it, quoted
+ * word for word. Essay Studio: a child at a writing
  * desk, drawing with a pencil, under a laurel sprig, drawn by hand for Bede as
  * an SVG, with the classical motto "Nulla dies sine linea". Both files are in
  * each app's public folder; nothing is fetched from anywhere else. Where the
@@ -26,7 +26,7 @@ export function ShakespeareArt() {
     <figure className="flex w-full shrink-0 flex-row items-center gap-3 sm:w-auto sm:flex-col sm:gap-0 sm:text-center" data-testid="orator-art">
       <img
         src={`${import.meta.env.BASE_URL}shakespeare-pencil.webp`} alt={t('oratorsStudio.artAlt')}
-        width={360} height={451} className={`h-auto w-16 sm:w-28 ${FRAME}`}
+        width={480} height={541} className={`h-auto w-20 sm:w-36 ${FRAME}`}
       />
       <figcaption className="max-w-[16rem] font-serif text-xs leading-snug text-gray-700 sm:mt-2 sm:max-w-[11rem]">
         <span className="block font-semibold tracking-wide text-navy-800 [font-variant:small-caps]">{t('oratorsStudio.artName')}</span>

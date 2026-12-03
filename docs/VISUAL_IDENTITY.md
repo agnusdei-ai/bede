@@ -127,18 +127,17 @@ Both studios open with a pencil drawing in a classical frame
 files sit in each app's `public/` folder and are served by Bede itself; no
 page fetches them from anywhere else.
 
-- **`shakespeare-pencil.webp`** (Orator's Studio): a pencil rendering of William
-  Shakespeare's head, made for Bede from a photograph of the **Chandos
-  portrait** (oil on canvas, c. 1600–10, attributed to John Taylor, National
-  Portrait Gallery, London). The painting is long in the public domain; the
-  photograph used is Wikimedia Commons' `File:Shakespeare.jpg`, which Commons
-  marks public domain as a faithful reproduction of a two-dimensional
-  public-domain work. The rendering was made by grayscale conversion,
-  smoothing, a colour-dodge pencil blend and an oval vignette, in warm graphite
-  on a transparent ground. The Droeshout engraving from the First Folio (1623)
-  is the better-attested likeness and the natural replacement if a cleaner
-  source becomes reachable; Wikimedia refused the download from the build
-  sandbox on 2026-12-03. Beneath it: Hamlet's "Speak the speech, I pray you …
+- **`shakespeare-pencil.webp`** (Orator's Studio): William Shakespeare's head
+  in warm graphite, made for Bede from **Martin Droeshout's engraving** on the
+  title page of the First Folio (1623), the best-attested likeness, made for
+  the book his fellow actors published seven years after his death. The
+  engraving is long in the public domain; the photograph of it was supplied by
+  the owner on 2026-12-03. It replaced an earlier rendering of the Chandos
+  portrait the same day, whose cracked varnish made a noisy pencil copy. The
+  rendering was made by grayscale conversion, light smoothing, a darkness ramp
+  that keeps the engraver's own line work, and an oval vignette, in warm
+  graphite on a transparent ground, 480 by 541 pixels. Beneath it: Hamlet's
+  "Speak the speech, I pray you …
   trippingly on the tongue" (Act 3, Scene 2), quoted word for word.
 - **`essay-studio-art.svg`** (Essay Studio): a child in a simple tunic at a
   slanted writing desk, drawing with a pencil, with a faint Ionic column and a

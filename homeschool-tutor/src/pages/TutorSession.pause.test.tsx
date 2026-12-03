@@ -116,3 +116,78 @@ describe('a pause never holds back the clock', () => {
     expect(screen.queryByText(en.common.sleepMessage)).toBeNull()
   })
 })
+
+describe('the hourly break keeps a paused lesson paused (owner direction 2026-12-03)', () => {
+  function renderWithShell() {
+    render(
+      <MemoryRouter initialEntries={['/session']}>
+        <AppShell>
+          <Routes>
+            <Route path="/session" element={<TutorSession />} />
+            <Route path="/" element={<div>sign-in page</div>} />
+          </Routes>
+        </AppShell>
+      </MemoryRouter>,
+    )
+  }
+  // Minute by minute, so React renders between steps the way a real clock
+  // lets it (one long jump never re-renders, and the break never begins).
+  async function minutes(n: number) {
+    for (let i = 0; i < n; i += 1) {
+      await act(async () => { await vi.advanceTimersByTimeAsync(60_000) })
+    }
+  }
+  const chatCalls = () => fetchMock.mock.calls.filter(([u]) => String(u).includes('/tutor/chat')).length
+
+  it('a paused child lesson that is asleep stays asleep through the break and is still paused after it', async () => {
+    // 25 minutes in: asleep at about 55, the hourly break at 60-70, cap 240.
+    seed(25, 240)
+    renderWithShell()
+    fireEvent.click(await screen.findByRole('button', { name: en.chat.pauseLesson }))
+    await act(async () => { await vi.advanceTimersByTimeAsync(IDLE_TIMEOUT_MS + 30_000) })
+    expect(screen.getByText(en.common.sleepMessage)).toBeTruthy()
+    const callsBefore = chatCalls()
+    // Through the whole break (well past its five-minute inactivity limit)
+    // and on past its end.
+    await minutes(20)
+    expect(useSessionStore.getState().token).toBe('tok')
+    expect(screen.getByText(en.common.sleepMessage)).toBeTruthy()
+    expect(useSessionStore.getState().lessonPaused).toBe(true)
+    // Nothing was sent to Bede: no nudge after the break, no new turn.
+    expect(chatCalls()).toBe(callsBefore)
+  })
+
+  it('a paused child lesson that has not gone to sleep yet stays paused through the break', async () => {
+    seed(58, 240)
+    renderWithShell()
+    fireEvent.click(await screen.findByRole('button', { name: en.chat.pauseLesson }))
+    const callsBefore = chatCalls()
+    // Into the break and past its five-minute inactivity limit.
+    await minutes(9)
+    expect(screen.getByText(en.tutorSession.breakTimeTitle)).toBeTruthy()
+    expect(useSessionStore.getState().token).toBe('tok')
+    // Past the end of the break: still paused, still quiet.
+    await minutes(5)
+    expect(useSessionStore.getState().token).toBe('tok')
+    expect(screen.queryByText(en.tutorSession.breakTimeTitle)).toBeNull()
+    expect(screen.getByRole('button', { name: en.chat.resumeLesson })).toBeTruthy()
+    expect(chatCalls()).toBe(callsBefore)
+  })
+
+  it('an unpaused child lesson is still signed out by the break inactivity limit, as before', async () => {
+    seed(58, 240)
+    renderWithShell()
+    await screen.findByRole('button', { name: en.chat.pauseLesson })
+    await minutes(9)
+    expect(useSessionStore.getState().token).toBe(null)
+  })
+
+  it("a parent's paused session is still signed out by the break inactivity limit, as before", async () => {
+    seed(58, 240)
+    useSessionStore.setState({ role: 'parent' })
+    renderWithShell()
+    fireEvent.click(await screen.findByRole('button', { name: en.chat.pauseLesson }))
+    await minutes(9)
+    expect(useSessionStore.getState().token).toBe(null)
+  })
+})

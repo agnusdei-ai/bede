@@ -31,15 +31,6 @@ import { PREFETCH_AHEAD, createSpeechChunker, splitForSpeech } from '../utils/sp
 // real play() at login is the standard mitigation for that class of
 // platform quirk (desktop Chrome and iOS Safari don't need it, but reusing
 // one element costs nothing there either).
-// Short preview of a line for the debug overlay's ring buffer (100 entries,
-// see debugBus.ts) — enough to tell two utterances apart, or to spot the
-// SAME utterance queued twice, without flooding the buffer with full
-// paragraphs. This is Bede's own generated speech, never the child's input.
-function ttsPreview(text: string): string {
-  const flat = text.replace(/\s+/g, ' ').trim()
-  return flat.length > 42 ? `${flat.slice(0, 42)}…` : flat
-}
-
 let sharedAudioEl: HTMLAudioElement | null = null
 function getSharedAudioElement(): HTMLAudioElement {
   if (!sharedAudioEl) {
@@ -471,7 +462,7 @@ export function useTextToSpeech(token: string | null = null, initialEnabled: boo
       piecesRef.current.shift()
       // Prefetch: ask for the next pieces before this one starts playing.
       const ahead = prefetchAhead()
-      logDebug(`TTS piece gen=${myGeneration} queued=${piecesRef.current.length} ${fetched.blob ? 'playing' : 'silent'} text="${ttsPreview(piece.text)}"`)
+      logDebug(`TTS piece gen=${myGeneration} queued=${piecesRef.current.length} ${fetched.blob ? 'playing' : 'silent'} chars=${piece.text.length}`)
       playingRef.current = true
       if (fetched.blob && await playPiece(fetched.blob, myGeneration, piece.index, ahead)) spokeAny = true
       if (generationRef.current === myGeneration) playingRef.current = false
@@ -513,7 +504,7 @@ export function useTextToSpeech(token: string | null = null, initialEnabled: boo
     // The first thing to check for any "Bede said it twice" report: if this
     // line appears twice for one turn, the duplication is upstream in
     // consumeTurnStream, not in playback below.
-    logDebug(`TTS speak() queued depth=${piecesRef.current.length} gen=${generationRef.current} speaking=${speakingRef.current} text="${ttsPreview(cleanText)}"`)
+    logDebug(`TTS speak() queued depth=${piecesRef.current.length} gen=${generationRef.current} speaking=${speakingRef.current} chars=${cleanText.length}`)
     enqueue(splitForSpeech(cleanText), generationRef.current)
   }, [enabled, enqueue])
 

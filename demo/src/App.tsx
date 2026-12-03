@@ -1238,7 +1238,7 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
       // tap that would defeat the purpose.
       onFinal: (transcript) => {
         if (isContinuous) {
-          logDebug(`continuous voice onFinal — auto-sending text="${transcript}"`)
+          logDebug(`continuous voice onFinal — auto-sending chars=${transcript.length}`)
           consecutiveVoiceFailuresRef.current = 0
           // They are demonstrably here — a run of silent turns before this
           // was pauses, not absence.
@@ -1787,14 +1787,14 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
   // these (see pendingVoiceTranscript / the useHybridVoiceInput onFinal above).
   const confirmVoiceTranscript = () => {
     if (!pendingVoiceTranscript?.trim()) return
-    logDebug(`voice review CONFIRMED text="${pendingVoiceTranscript}"`)
+    logDebug(`voice review CONFIRMED chars=${pendingVoiceTranscript.length}`)
     const text = pendingVoiceTranscript
     setPendingVoiceTranscript(null)
     send(text)
   }
 
   const cancelVoiceTranscript = () => {
-    logDebug(`voice review CANCELLED text="${pendingVoiceTranscript}"`)
+    logDebug(`voice review CANCELLED chars=${pendingVoiceTranscript?.length ?? 0}`)
     setPendingVoiceTranscript(null)
   }
 

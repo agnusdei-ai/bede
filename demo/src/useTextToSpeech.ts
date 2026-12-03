@@ -20,14 +20,6 @@ import { currentVoiceRate, VOICE_SPEED_CHANGE_EVENT } from './useVoiceSpeed'
 // element that was blessed by a real play() at login is the standard
 // mitigation for that class of platform quirk (desktop Chrome and iOS
 // Safari don't need it, but reusing one element costs nothing there either).
-// Short preview of a line for the debug overlay's ring buffer — enough to
-// tell two utterances apart, or to spot the SAME one spoken twice, without
-// flooding the buffer. Bede's own generated speech, never the child's input.
-function ttsPreview(text: string): string {
-  const flat = text.replace(/\s+/g, ' ').trim()
-  return flat.length > 42 ? `${flat.slice(0, 42)}…` : flat
-}
-
 let sharedAudioEl: HTMLAudioElement | null = null
 function getSharedAudioElement(): HTMLAudioElement {
   if (!sharedAudioEl) {
@@ -403,7 +395,7 @@ export function useTextToSpeech(speakToken: string | null = null) {
     // First thing to check for any "Bede said it twice" report: this line
     // appearing twice for one turn means the duplication is upstream in the
     // turn-stream consumer, not in playback below.
-    logDebug(`TTS speak() gen=${myGeneration} text="${ttsPreview(clean)}"`)
+    logDebug(`TTS speak() gen=${myGeneration} chars=${clean.length}`)
     enqueue(splitForSpeech(clean), myGeneration)
   }, [enqueue, newGeneration])
 

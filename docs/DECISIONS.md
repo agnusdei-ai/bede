@@ -3283,7 +3283,7 @@ is that freeze. It is a new entry, as `CLAUDE.md` asks, not a revival of
 entry 45.
 
 - **Scope.** Every merge to `main`, in every directory.
-- **Baseline.** `BASELINE_SHA`, `main` after #1003 and #1004 landed. Anything
+- **Baseline.** `d230fe7b7c17969c53a20fcf81e1bf76a4204bc6`, `main` after #1003 and #1004 landed. Anything
   already on `main` at that commit is the pilot release; anything later must
   qualify as an exception.
 - **What may still merge.** Only a change that fits one of these, and its pull

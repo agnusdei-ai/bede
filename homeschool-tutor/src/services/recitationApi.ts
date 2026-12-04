@@ -16,6 +16,10 @@ export interface PassageSummary {
   scene: number
   lines: number
   note: string
+  /** "speech" (a speech or song in a play) or "sonnet". Older servers omit it. */
+  kind?: 'speech' | 'sonnet'
+  /** The open texts the passage can be read in full, base edition first. */
+  sources?: { name: string; url: string }[]
 }
 
 export interface Passage extends PassageSummary {

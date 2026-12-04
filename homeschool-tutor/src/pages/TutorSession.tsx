@@ -36,6 +36,7 @@ import { readingStyle } from '../utils/readingPresentation'
 import { useReadingPresentation } from '../hooks/useReadingPresentation'
 import { pickBreakActivity } from '../utils/breakActivities'
 import { setLogoutNotice } from '../utils/logoutNotice'
+import { pausedLessonSleeps } from '../utils/idleTimeout'
 import { useLessonSaving } from '../hooks/useLessonSaving'
 import { Coffee, Eye, Footprints } from 'lucide-react'
 import { subjectLabel } from '../utils/subjectLabel'
@@ -210,7 +211,11 @@ export default function TutorSession() {
     const events = ['pointerdown', 'keydown', 'touchstart']
     events.forEach((e) => window.addEventListener(e, resetBreakActivity, { passive: true }))
     const id = setInterval(() => {
-      if (isOnBreakRef.current && Date.now() - lastBreakActivityRef.current > BREAK_INACTIVITY_LOGOUT_MS) {
+      // A child who paused the lesson asked Bede to wait: the break keeps
+      // that pause (or the sleep screen it became) instead of signing them
+      // out. utils/idleTimeout.ts's pausedLessonSleeps says who, and why.
+      const { role: currentRole, lessonPaused } = useSessionStore.getState()
+      if (isOnBreakRef.current && !pausedLessonSleeps(currentRole, lessonPaused) && Date.now() - lastBreakActivityRef.current > BREAK_INACTIVITY_LOGOUT_MS) {
         // Say so on the login screen. This one is the most confusing of the
         // automated logouts to be on the receiving end of: the child walked
         // away from a break they were TOLD to take, and came back to a login

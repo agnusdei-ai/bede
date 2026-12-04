@@ -3269,3 +3269,46 @@ transcription, the local voice, email, the license server, Wikimedia images) is
 listed in one place, [`DEPLOYMENT_PROFILES.md`](DEPLOYMENT_PROFILES.md), and
 `homeschool-api/tests/test_deployment_profiles.py` reads that table and checks
 each answer against the code, one test per profile.
+
+
+## 50. `[PRODUCT]` Release freeze for the family and school pilots
+
+**Status:** closed
+
+**Decided (2026-12-03, owner).** After #1003 (tooltips on every icon, a distinct
+Essay Studio icon) and #1004 (Shakespeare: all 37 plays, 13 sonnets, links to
+the open texts) were checked against the browser journeys and merged, the owner
+asked for "an overall freeze in the release so pilots can happen". This entry
+is that freeze. It is a new entry, as `CLAUDE.md` asks, not a revival of
+entry 45.
+
+- **Scope.** Every merge to `main`, in every directory.
+- **Baseline.** `d230fe7b7c17969c53a20fcf81e1bf76a4204bc6`, `main` after #1003 and #1004 landed. Anything
+  already on `main` at that commit is the pilot release; anything later must
+  qualify as an exception.
+- **What may still merge.** Only a change that fits one of these, and its pull
+  request says which on a line of its own (`Freeze exception: <n>`):
+  1. A security fix: a dependency patch, an audit allowlist entry with its
+     reasoning, or a pull request opened by `security-patch.yml`.
+  2. A fix for a red `main`, or for a gate that failed because of something the
+     world did rather than something a contributor did.
+  3. A fix for a defect a pilot family or school found, or that the browser
+     journeys, sample qualification or the repair loop found, on the frozen
+     release.
+  4. Documentation or register text describing the system as it already is.
+  5. A revert.
+- **What waits.** New features and new content, including the open pull
+  requests at the baseline that are none of the above (among them #925, #984,
+  #983, #991 and #994), and the curriculum integrity work proposed on
+  2026-12-03 (signed content checked at startup, a lesson run with no network).
+- **What it does not change.** `site/` and `demo/` changes still need the
+  owner's explicit sign-off, exception or not. No guardrail moves: the
+  constitution, safeguarding, consent, privacy, security, the K-12 rules and
+  the refusal to measure a child's faith stand as they are.
+- **Exit.** The owner lifting the freeze in writing, which records the pilots'
+  outcome or the reason. Review it on 2027-01-15 if that has not happened.
+
+**Why it is recorded and not enforced.** As entry 45 found, nothing makes a
+merge to `main` impossible (entry 41), so a test could only check that this
+text exists, not that the freeze held. The exception line in each pull request
+is what a reviewer checks.

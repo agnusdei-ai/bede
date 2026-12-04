@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import UpperLessonPreview, { validUpperLesson, type UpperLesson } from './UpperLessonPreview'
 
 export const UPPER_GRADES = ['9', '10', '11', '12']
 export type UpperSelection = {
@@ -9,7 +10,10 @@ export type UpperSelection = {
 }
 export type UpperRelease = {
   runtime_enabled: boolean
-  lessons: Array<{ id: string; title: string; subject: string }>
+  grade?: string
+  week?: number
+  programme_scope?: { full_programme_ready: boolean; target_weekly_minutes: number } | null
+  lessons: UpperLesson[]
 }
 
 export default function UpperCourseControls({ grade, value, subjects, onChange, load }: {
@@ -23,9 +27,12 @@ export default function UpperCourseControls({ grade, value, subjects, onChange, 
   const es = i18n.language.startsWith('es')
   const g = grade.trim()
   const upper = UPPER_GRADES.includes(g)
-  const [release, setRelease] = useState<UpperRelease | null>(null)
+  const [loaded, setLoaded] = useState<{ grade: string; week: number; data: UpperRelease } | null>(null)
   const [error, setError] = useState(false)
   const week = value?.week ?? 1
+  const release = loaded?.grade === g && loaded.week === week ? loaded.data : null
+  const preview = value && release?.lessons.find(row =>
+    subjects.includes(row.subject) && (!value.lesson_id || row.id === value.lesson_id))
   const subjectLabels: Record<string, string> = es ? {
     living_books: 'Literatura', language_arts: 'Composición', history: 'Historia',
     mathematics: 'Matemáticas', science: 'Ciencias', latin: 'Latín', spanish: 'Español',
@@ -40,11 +47,17 @@ export default function UpperCourseControls({ grade, value, subjects, onChange, 
   const lessonSubjects = [...new Set((release?.lessons ?? []).map(lesson => lesson.subject))]
   useEffect(() => {
     let active = true
-    setRelease(null)
+    setLoaded(null)
     setError(false)
     if (upper) load(g, week).then(data => {
-      if (!Array.isArray(data.lessons) || typeof data.runtime_enabled !== 'boolean') throw new Error('Invalid release')
-      if (active) setRelease(data)
+      if (!data || !Array.isArray(data.lessons) || !data.lessons.every(validUpperLesson)
+        || typeof data.runtime_enabled !== 'boolean'
+        || (data.grade !== undefined && data.grade !== g)
+        || (data.week !== undefined && data.week !== week)
+        || (data.programme_scope != null && (typeof data.programme_scope.full_programme_ready !== 'boolean'
+          || !Number.isFinite(data.programme_scope.target_weekly_minutes)
+          || data.programme_scope.target_weekly_minutes <= 0))) throw new Error('Invalid release')
+      if (active) setLoaded({ grade: g, week, data })
     }).catch(() => { if (active) setError(true) })
     return () => { active = false }
   }, [g, upper, week, load])
@@ -57,12 +70,18 @@ export default function UpperCourseControls({ grade, value, subjects, onChange, 
   return <fieldset className="space-y-3 rounded-xl border border-sage-200 p-4 text-sm">
     <legend className="px-1 font-semibold">{es ? `Currículo de ${g}.º grado` : `Grade ${g} curriculum`}</legend>
     <p data-testid="course-provenance">{es ? 'Curso propio de Bede, escrito con ayuda de IA y verificado en revisiones independientes con IA.' : 'Bede’s own course, written with AI assistance and checked in independent AI review passes.'}</p>
+    {release?.programme_scope?.full_programme_ready === false && <p role="status">
+      {es ? `El programa completo original de ${new Intl.NumberFormat('es').format(release.programme_scope.target_weekly_minutes / 60)} horas semanales aún no está completo. Las lecciones de tutoría están disponibles.`
+        : `The original ${release.programme_scope.target_weekly_minutes / 60}-hour weekly program is not yet complete. Tutoring lessons are available.`}
+    </p>}
     {error ? <p role="alert">{es ? 'No se pudo cargar el currículo. Tu selección se conserva.' : 'Could not load the curriculum. Your selection is preserved.'}</p>
       : !release ? <p role="status">{es ? 'Cargando…' : 'Loading…'}</p> : null}
     <label className="flex items-start gap-2">
       <input type="checkbox" checked={!!value} disabled={!release?.runtime_enabled && !value}
         onChange={e => onChange(e.target.checked ? { release_id: 'bede-upper-2026-reviewed', week, lesson_id: null } : null)} />
-      <span>{es ? 'Usar el año de Bede seleccionado por el adulto' : 'Use the adult-selected Bede year'}</span>
+      <span>{release?.programme_scope?.full_programme_ready === false
+        ? (es ? 'Usar las lecciones de tutoría disponibles' : 'Use the available tutoring lessons')
+        : (es ? 'Usar el año de Bede seleccionado por el adulto' : 'Use the adult-selected Bede year')}</span>
     </label>
     {value && <div className="space-y-3">
       <label className="block">{es ? 'Semana' : 'Week'}
@@ -87,6 +106,9 @@ export default function UpperCourseControls({ grade, value, subjects, onChange, 
       </label>
       <p>{es ? 'Elige primero la materia de la lección. La semana no indica dominio ni avance automático.' : 'Enable the lesson’s subject first. The week does not imply mastery or automatic advancement.'}</p>
       <p>{es ? 'Desactivar este año también quita sus materias de español, informática y movimiento del plan.' : 'Turning off this year also removes its Spanish, computing and movement subjects from the plan.'}</p>
+      {release && value.lesson_id && !release.lessons.some(row => row.id === value.lesson_id) &&
+        <p role="alert">{es ? 'La lección guardada no está disponible en esta semana. Elige otra lección o desactiva este año antes de guardar.' : 'The saved lesson is unavailable in this week. Choose another lesson or turn off this year before saving.'}</p>}
+      {preview && <UpperLessonPreview lesson={preview} es={es} />}
     </div>}
   </fieldset>
 }

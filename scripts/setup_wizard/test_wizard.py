@@ -1324,3 +1324,65 @@ def test_a_rerun_keeps_settings_the_wizard_does_not_manage(running_wizard):
     assert env["ANTHROPIC_API_KEY"] == "sk-ant-new"
 
 
+
+
+# ── Adaptive layout ──────────────────────────────────────────────────────────
+# Every installer opens these pages, on whatever screen the family has: a phone
+# held either way, a tablet, a laptop or a desktop. jsdom-style checks cannot
+# see layout, so the rendering itself is measured by hand in real Chromium
+# (scripts/adaptive_layout_check.cjs); these pin the CSS that makes it work.
+import re as _re
+
+_ALL_PAGES = {
+    "consent": lambda: wizard.render_consent(),
+    "form": lambda: wizard.render_form(),
+    "success": lambda: wizard.render_success({}),
+    "declined": lambda: wizard.render_declined(),
+}
+
+
+def _style(page: str) -> str:
+    return page.split("<style>", 1)[1].split("</style>", 1)[0]
+
+
+@pytest.mark.parametrize("name", sorted(_ALL_PAGES))
+def test_every_page_sizes_to_the_device(name):
+    page = _ALL_PAGES[name]()
+    assert '<meta name="viewport" content="width=device-width, initial-scale=1">' in page
+
+
+def test_the_page_uses_rem_so_a_persons_own_text_size_applies():
+    css = _style(wizard.render_form())
+    # No pixel font sizes or pixel column width: those ignore the browser's
+    # and the system's text size setting.
+    assert not _re.search(r"font-size:\s*\d+px", css)
+    assert _re.search(r"body \{[^}]*max-width:\s*[\d.]+rem", css)
+
+
+def test_a_tapped_field_does_not_zoom_a_phone():
+    # A phone zooms the page when a field under 16px is focused, and leaves it
+    # zoomed sideways.
+    css = _style(wizard.render_form())
+    rule = _re.search(r"input\[type=text\], input\[type=password\] \{([^}]*)\}", css).group(1)
+    assert "font-size: 1rem" in rule
+
+
+def test_controls_are_large_enough_to_tap():
+    css = _style(wizard.render_form())
+    for selector in (r"\n  button \{", r"\.narration-btn, \.mic-btn \{", r"input\[type=text\], input\[type=password\] \{"):
+        rule = _re.search(selector + r"([^}]*)\}", css).group(1)
+        assert "min-height: 2.75rem" in rule, selector
+
+
+def test_narrow_and_short_screens_tighten_the_page():
+    css = _style(wizard.render_form())
+    assert "@media (max-width: 30rem)" in css
+    assert "@media (max-height: 30rem)" in css
+    # Long addresses and keys wrap instead of pushing the page sideways.
+    assert "overflow-wrap: anywhere" in css
+
+
+def test_the_consent_notice_box_fits_a_short_screen():
+    page = wizard.render_consent()
+    assert "max-height:340px" not in page
+    assert _re.search(r"#consent-notice \{ max-height: min\([\d.]+rem, \d+vh\); \}", _style(page))

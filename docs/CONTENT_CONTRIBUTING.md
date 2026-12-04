@@ -445,6 +445,22 @@ aloud without the play around it, and say why in the module docstring, as it
 does for "To be, or not to be" and "Once more unto the breach" (whose "Hold hard
 the breath" is an instruction to the speaker's own body).
 
+Most passages now live in `homeschool-api/data/shakespeare/passages.json`, which
+`homeschool-api/scripts/build_shakespeare_passages.py` generates. **To add one,
+add a row to that script's `SPEECHES` (or `SONNETS`) and run it**
+(`python scripts/build_shakespeare_passages.py --cache /some/dir`); never edit the
+JSON by hand, since `tests/test_shakespeare_complete.py` fails on any passage the
+script did not select. A row names the first and last line by their opening
+words, so the line numbers in the output are the edition's own. The script reads
+the MIT page, checks every line belongs to the named speaker (a song's singer
+goes in `SONGS`, because the MIT pages file a song under the previous speaker's
+heading), compares with Gutenberg (#1537 for Pericles), writes each word
+difference as a variant, and stops when the editions disagree by more. A slip in
+the base text goes in `SLIPS` with its reason; a comparison reading that is
+itself a slip goes in `DROPPED_VARIANTS`. Review the printed comparison before
+committing. The same test requires a passage from each of the 37 plays, so
+removing a play's only passage fails it.
+
 ### 7d. Shakespeare scenes — `services/shakespeare_scenes.py`
 
 Short scenes with several speakers for Orator's Studio, where a child takes one

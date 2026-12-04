@@ -46,7 +46,7 @@ export default function SubjectDrawer({
             <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider">
               Today's Plan
             </span>
-            <button onClick={onClose} className="p-1 text-gray-400 hover:text-gray-600 rounded-lg">
+            <button onClick={onClose} aria-label={t('moreMenu.close')} className="p-1 min-w-[44px] min-h-[44px] -m-2 flex items-center justify-center text-gray-400 hover:text-gray-600 rounded-lg">
               <X size={16} />
             </button>
           </div>

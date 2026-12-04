@@ -203,11 +203,11 @@ export default function ClassroomSetup() {
   return (
     <main className="min-h-screen bg-parchment-50 px-4 py-8">
       <div className="max-w-3xl mx-auto space-y-6">
-        <button type="button" className="text-sm text-navy-700 flex items-center gap-2"
+        <button type="button" className="text-sm text-navy-700 flex items-center gap-2 touch:min-h-[44px]"
           onClick={() => navigate('/pod')}><ArrowLeft size={16}/> Return to Pod</button>
         <header>
           <h1 className="text-2xl font-display font-bold text-gray-900">Classical Educator enrollment</h1>
-          <p className="mt-2 text-sm text-gray-600">A parent/operator authorizes the class. Instructors can teach and review only assigned learners, never manage Bede's credentials, AI provider, or server.</p>
+          <p className="mt-2 text-sm text-gray-600 max-w-prose">A parent/operator authorizes the class. Instructors can teach and review only assigned learners, never manage Bede's credentials, AI provider, or server.</p>
         </header>
         {!pilotMode && (
           <p role="alert" className="bg-amber-50 border border-amber-300 rounded-xl p-3 text-sm">
@@ -219,7 +219,7 @@ export default function ClassroomSetup() {
 
         <section className="bg-white border rounded-2xl p-5 space-y-3">
           <h2 className="font-semibold flex items-center gap-2"><ShieldCheck size={18}/> Add an instructor</h2>
-          <p className="text-xs text-gray-600">Requires a strongly authenticated Bede administrator using a registered passkey. A one-use enrollment invitation is delivered only to the approved school mailbox, or, if email isn't set up on this computer, shown once here for you to give the teacher in person. No password or TOTP secret is shared.</p>
+          <p className="text-xs text-gray-600 max-w-prose">Requires a strongly authenticated Bede administrator using a registered passkey. A one-use enrollment invitation is delivered only to the approved school mailbox, or, if email isn't set up on this computer, shown once here for you to give the teacher in person. No password or TOTP secret is shared.</p>
           <label className="block text-sm">Instructor username
             <input autoComplete="off" value={username} onChange={e => setUsername(e.target.value)}
               className="mt-1 block border rounded-lg p-2 w-full" placeholder="instructor.name" />
@@ -247,16 +247,16 @@ export default function ClassroomSetup() {
               </option>)}
             </select>
           </label>
-          <fieldset className="text-sm space-y-2">
+          <fieldset className="text-sm space-y-2 min-w-0">
             <legend className="font-medium">Learners</legend>
             {rosterRows.map((row, i) => (
               <div key={row.id} className="flex gap-2 items-center flex-wrap">
                 <input aria-label={`Learner ${i + 1} name`} value={row.name} maxLength={50} placeholder="First name"
                   onChange={e => setRosterRows(rows => rows.map(r => r.id === row.id ? { ...r, name: e.target.value } : r))}
-                  className="border rounded-lg p-2 flex-1 min-w-[10rem]" />
+                  className="border rounded-lg p-2 flex-1 min-w-[min(10rem,100%)]" />
                 <select aria-label={`Learner ${i + 1} grade`} value={row.grade}
                   onChange={e => setRosterRows(rows => rows.map(r => r.id === row.id ? { ...r, grade: e.target.value as RosterGrade | '' } : r))}
-                  className="border rounded-lg p-2 min-h-[44px]">
+                  className="border rounded-lg p-2 min-h-[44px] max-w-full">
                   <option value="">Grade</option>
                   {ROSTER_GRADES.map(g => <option key={g} value={g}>{g === 'K' ? 'Kindergarten' : `Grade ${g}`}</option>)}
                 </select>
@@ -276,7 +276,7 @@ export default function ClassroomSetup() {
               onClick={() => setRosterRows(rows => [...rows, { id: Math.max(...rows.map(r => r.id)) + 1, name: '', grade: '', sex: '' }])}
               className="border rounded-lg px-3 py-2 min-h-[44px] disabled:opacity-40">Add a learner</button>
           </fieldset>
-          <p className="text-xs text-gray-600">This replaces the instructor’s assignment list. Existing parent-approved learner plans are not overwritten. New learners start with classical books, math, and language arts; the parent can refine their plans in Setup. Import only learners whose authorized adult has approved participation.</p>
+          <p className="text-xs text-gray-600 max-w-prose">This replaces the instructor’s assignment list. Existing parent-approved learner plans are not overwritten. New learners start with classical books, math, and language arts; the parent can refine their plans in Setup. Import only learners whose authorized adult has approved participation.</p>
           <div className="flex gap-3 items-center flex-wrap">
             <button type="button" disabled={!pilotMode || busy || !selectedId} onClick={() => void importRoster()}
               className="bg-navy-600 text-white px-4 py-2 rounded-lg disabled:opacity-50">Save authorized roster</button>
@@ -285,7 +285,7 @@ export default function ClassroomSetup() {
           </div>
           <div className="border-t pt-3 space-y-2">
             <h3 className="text-sm font-semibold">Replace a lost passkey</h3>
-            <p className="text-xs text-gray-600">Confirm the teacher's identity and school affiliation yourself first. Using the new link turns off the teacher's old passkeys and signs out their sessions.</p>
+            <p className="text-xs text-gray-600 max-w-prose">Confirm the teacher's identity and school affiliation yourself first. Using the new link turns off the teacher's old passkeys and signs out their sessions.</p>
             <label className="block text-sm">The teacher's school email (the one they were invited with)
               <input type="email" autoComplete="off" value={recoveryEmail}
                 onChange={e => setRecoveryEmail(e.target.value)}

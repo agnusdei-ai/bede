@@ -85,7 +85,7 @@ async def upper_release(
     week: int = Query(default=1, ge=1, le=36),
 ) -> dict:
     """Public original Grades 9-12 student curriculum only; adult keys are not in the release."""
-    from services.upper_curriculum_service import RELEASE_ID, enabled, week_lessons
+    from services.upper_curriculum_service import RELEASE_ID, enabled, programme_scope, week_lessons
     try:
         lessons = week_lessons(grade, week)
     except ValueError as exc:
@@ -93,6 +93,7 @@ async def upper_release(
     return {
         "release_id": RELEASE_ID, "runtime_enabled": enabled(),
         "grade": grade, "week": week, "lessons": lessons,
+        "programme_scope": programme_scope(grade),
         "pilot_evaluated": False, "human_accepted": False,
     }
 

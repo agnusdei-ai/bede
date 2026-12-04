@@ -51,6 +51,7 @@ Never the child's words, never a recording, never a time.
 """
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import re
 import unicodedata
@@ -58,8 +59,9 @@ from dataclasses import dataclass, field
 from itertools import product
 from typing import Iterable, Literal, Optional, Sequence
 
+from core.config import settings
 from models.schemas import VALID_GRADES, SessionConfig, Subject
-from services import recitation, shakespeare_catalog, shakespeare_scenes
+from services import recitation, shakespeare_catalog, shakespeare_scenes, shakespeare_sources
 
 #: The lessons Bede may invite the studio from, and the plan must include one.
 STUDIO_SUBJECTS = (Subject.art_music, Subject.language_arts)
@@ -85,7 +87,7 @@ MAX_PARENT_TITLE = 80
 MAX_PARENT_TEXT = 4000
 MAX_PARENT_LINES = 80
 
-Kind = Literal["shakespeare", "scene", "poem", "prayer", "scripture", "parent"]
+Kind = Literal["shakespeare", "scene", "poem", "prayer", "scripture", "parent", "own"]
 Status = Literal["said", "missed", "swapped", "added"]
 
 #: A speaker every part speaks with (Shakespeare's "ALL").
@@ -135,6 +137,8 @@ class StudioPassage:
     records: bool                   # a finished rehearsal is written to the ledger
     note: str = ""
     aids: bool = True               # memorization aids and the timer are offered
+    # Open texts the passage can be read in full (Shakespeare only).
+    links: tuple[tuple[str, str], ...] = ()
 
     @property
     def parts(self) -> tuple[str, ...]:
@@ -177,18 +181,22 @@ _SOURCE_LABELS = {
     "en": {
         "shakespeare": "{play}, Act {act}, Scene {scene}, spoken by {speaker}",
         "scene": "{play}, Act {act}, Scene {scene}",
+        "sonnet": "Shakespeare's Sonnets, Sonnet {number}",
         "prayer": "A traditional prayer",
         "commandment": "Matthew 22:37, 39 (Douay-Rheims)",
         "commandment_la": "Matthew 22:37, 39 (Vulgate)",
         "parent": "Chosen for you at home",
+        "own": "Your own passage",
     },
     "es": {
         "shakespeare": "{play}, acto {act}, escena {scene}, lo dice {speaker}",
         "scene": "{play}, acto {act}, escena {scene}",
+        "sonnet": "Sonetos de Shakespeare, soneto {number}",
         "prayer": "Una oración tradicional",
         "commandment": "Mateo 22, 37 y 39 (Douay-Rheims, en inglés)",
         "commandment_la": "Mateo 22, 37 y 39 (Vulgata)",
         "parent": "Elegido para ti en casa",
+        "own": "Tu propio pasaje",
     },
 }
 
@@ -200,10 +208,12 @@ def _labels(locale: str) -> dict:
 def _shakespeare(grade: str, locale: str) -> list[StudioPassage]:
     out = []
     for p in shakespeare_catalog.passages_for_grade(grade):
+        label = (_labels(locale)["sonnet"].format(number=p.scene) if p.kind == "sonnet" else
+                 _labels(locale)["shakespeare"].format(play=p.play, act=p.act, scene=p.scene, speaker=p.speaker))
         out.append(StudioPassage(
-            id=f"shakespeare.{p.id}", title=p.title, kind="shakespeare", lang="en",
-            source=_labels(locale)["shakespeare"].format(play=p.play, act=p.act, scene=p.scene, speaker=p.speaker),
+            id=f"shakespeare.{p.id}", title=p.title, kind="shakespeare", lang="en", source=label,
             turns=(Turn(None, p.lines, dict(p.variants)),), checks=True, records=True, note=p.note,
+            links=tuple((r["name"], r["url"]) for r in p.sources),
         ))
     for s in shakespeare_scenes.scenes_for_grade(grade):
         out.append(StudioPassage(
@@ -211,6 +221,8 @@ def _shakespeare(grade: str, locale: str) -> list[StudioPassage]:
             source=_labels(locale)["scene"].format(play=s.play, act=s.act, scene=s.scene),
             turns=tuple(Turn(t.speaker, t.lines, dict(t.variants)) for t in s.turns),
             checks=True, records=True, note=s.note,
+            links=tuple((r["name"], r["url"]) for r in shakespeare_sources.references(
+                s.play, s.act, s.scene, s.first_line)),
         ))
     return out
 
@@ -282,6 +294,69 @@ def _parent(config: SessionConfig, locale: str) -> list[StudioPassage]:
     return out
 
 
+# ── The student's own passage ───────────────────────────────────────────────
+# Typed, pasted, or read from a file the student added (routers/orators_studio
+# .py's /own-passage routes, which check and scan every file first). Cleaned
+# exactly as a parent's passage is, held only by the student's own screen and
+# sent back with each check, and never stored, never recorded and never put in
+# a prompt.
+
+OWN_PREFIX = "own."
+#: Words of the first line that name an untitled passage.
+_OWN_TITLE_WORDS = 6
+
+
+#: A student's own prayer or Scripture: shown in full, never checked, as a
+#: parent's passage marked so is.
+OWN_FAITH_PREFIX = OWN_PREFIX + "p."
+
+
+def own_passage(text: object, locale: str = "en", faith: bool = False) -> Optional[StudioPassage]:
+    """The student's own passage, or None when nothing is left once cleaned.
+    Marked as a prayer or Scripture, it is shown in full, with no aids and no
+    word check, like a parent's passage marked so."""
+    cleaned = clean_text(text)
+    if not cleaned:
+        return None
+    first = cleaned.split("\n", 1)[0]
+    hit = _speaker_of(first)
+    words = (hit[1] if hit else first).split()
+    title = clean_title(" ".join(words[:_OWN_TITLE_WORDS]) + ("…" if len(words) > _OWN_TITLE_WORDS else ""))
+    return StudioPassage(
+        id=(OWN_FAITH_PREFIX if faith else OWN_PREFIX) + hashlib.sha256(cleaned.encode()).hexdigest()[:12],
+        title=title or _labels(locale)["own"], kind="own", lang="es" if locale == "es" else "en",
+        source=_labels(locale)["own"], turns=parse_turns(cleaned),
+        checks=not faith, records=False, aids=not faith,
+    )
+
+
+#: How long reading a photo's text may take.
+READ_TIMEOUT_SECONDS = 45
+
+
+async def read_page_text(client, png_b64: str) -> str:
+    """The words on a photographed page, copied out as plain text for the
+    student to check before practicing. Only ever called with a picture that
+    has already been checked, scanned, rebuilt and through the content check
+    (routers/orators_studio.py). Nothing is logged: the picture and its words
+    are the student's."""
+    from services.practice.extract import _text_of
+
+    response = await asyncio.wait_for(client.messages.create(
+        model=settings.tutor_model,
+        max_tokens=1500,
+        temperature=0,
+        system=("Copy out the words of the passage on this page exactly as written, line by line, as plain "
+                "text. Keep a speaker's name at the start of a line when the page shows one. Leave out any "
+                "person's own name, school, teacher, class or date. Reply with the text only."),
+        messages=[{"role": "user", "content": [
+            {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": png_b64}},
+            {"type": "text", "text": "The page."},
+        ]}],
+    ), timeout=READ_TIMEOUT_SECONDS)
+    return clean_text(_text_of(response))
+
+
 def library(config: SessionConfig, locale: str = "en") -> list[StudioPassage]:
     """Every passage this student may rehearse, the parent's own first."""
     if not grade_allows(config.grade):
@@ -309,6 +384,7 @@ def summary(p: StudioPassage) -> dict:
 
 def full(p: StudioPassage) -> dict:
     return {**summary(p), "note": p.note,
+            "sources": [{"name": n, "url": u} for n, u in p.links],
             "turns": [{"speaker": t.speaker, "lines": list(t.lines)} for t in p.turns]}
 
 
@@ -403,12 +479,18 @@ def _tokens(text: str) -> list[tuple[str, str]]:
 
 
 def _join_split(said: list[tuple[str, str]], target_keys: set[str]) -> list[tuple[str, str]]:
-    """'every where' said for 'everywhere' is one word."""
+    """'every where' said for 'everywhere' is one word, and so is 'hurly
+    burly' typed for "hurlyburly's": two words join when together they are
+    the passage's word or close to it (recitation._close)."""
     out: list[tuple[str, str]] = []
     i = 0
     while i < len(said):
-        if (i + 1 < len(said) and said[i][1] + said[i + 1][1] in target_keys
-                and said[i][1] not in target_keys):
+        joined = said[i][1] + said[i + 1][1] if i + 1 < len(said) else ""
+        # An exact join as before; a close one only when neither word is a
+        # passage word on its own.
+        if joined and said[i][1] not in target_keys and (joined in target_keys or (
+                said[i + 1][1] not in target_keys and any(
+                    abs(len(k) - len(joined)) <= 2 and recitation._close(k, joined) for k in target_keys))):
             out.append((f"{said[i][0]} {said[i + 1][0]}", said[i][1] + said[i + 1][1]))
             i += 2
         else:

@@ -71,7 +71,9 @@ from — and you can still move it on this tablet if you want to.
 You can answer me in whichever way feels easiest:
 
 - **Type** your answer in the box at the bottom.
-- **Press and hold the microphone** 🎤 while you talk, like a walkie-talkie.
+- **Press and hold the microphone** 🎤 like a walkie-talkie. Wait a moment
+  until it says **Talk now**, then talk. If you let go before that, I'll tell
+  you the mic wasn't ready yet, so just hold it a little longer next time.
   Take all the little pauses you need, then **let go when you're done**. The
   moment you let go, I hear the whole thing. When it's your turn again, the
   microphone gives a gentle glow to remind you to press and hold. If I ever
@@ -99,6 +101,22 @@ You can answer me in whichever way feels easiest:
   the middle — thinking pauses are part of narrating, and I won't cut in
   just because you went quiet for a moment. Tap the microphone anytime to
   go back to press-and-hold instead.
+- **Need a little break from me?** Just tell me. Say or type "pause,"
+  "wait," "hold on," or "give me a minute," and I'll say, "Of course. We'll
+  pause right here." Or tap the **Pause** button, the one with the word
+  **Pause** on it, next to the box where you type. I stop talking straight
+  away, and the microphone stops too. Then I wait, quietly, for as long as
+  you need. I won't start talking again on my own.
+- **Ready to go on?** Tap the same button. It says **Resume** now. Our
+  lesson is right there, just as we left it, and I'll wait for you to talk
+  or type first. (If you're using **Voice on**, tap the microphone when
+  you want me to listen.) Your real breaks still come on time, though: a
+  pause doesn't stop the clock.
+- **If you pause and walk away for a long time,** I'll rest too. After a
+  while the screen goes dark and says "Bede is resting. Tap when you're
+  ready." Nothing is lost. Just tap the screen and we're right back where we
+  paused, still paused, with **Resume** waiting for you. (If a lot of
+  time has passed, you might need to sign in again first. That's okay too.)
 - Do I talk too fast, or too slowly? You choose! Tap **More**, then pick
   🐢 **Slow**, 🚶 **Normal** or 🐇 **Faster** under **Bede's speed**.
   I'll sound just like me, only slower or quicker, and I'll remember your
@@ -205,10 +223,13 @@ We can find a clearer path together without rushing.
   poem, a speech, a prayer or a scene out loud, by heart. In a scene, you pick
   your part and I read all the others. You choose how much of the words to see:
   all of them, just the first letters, blanks, or none at all, and you can press
-  **Show a line** whenever you need a peek. Press **Say it aloud** and speak, or
-  type it if you'd rather. If you want, press **Check my words** and I'll mark
-  any word you left out, said differently, or added, so you know where to look
-  again. My ears aren't perfect, so sometimes I mark a word you said just right!
+  **Show a line** whenever you need a peek. Press **Say it aloud** and speak,
+  and when you finish I'll mark any word you left out, said differently, or
+  added, so you know where to look again. Rather type? Press **Type it
+  instead**, then **Check my words**. You can bring your own passage too: press
+  **Use your own passage** and type it, paste it, or add a photo, a PDF or a
+  text file, and I'll copy out the words for you to check before you practice.
+  If it's a prayer or a Bible passage, tick the box that says so. My ears aren't perfect, so sometimes I mark a word you said just right!
   There's a little clock that counts up while you practice. It's only there if
   you're curious: take all the time you like. A prayer is just for praying, so
   you see all its words and I can say it with you. Nobody keeps what you said.
@@ -322,7 +343,9 @@ We can find a clearer path together without rushing.
   I'll sign you out for safekeeping, just log back in with your PIN when
   you're ready to continue. When that happens the screen will tell you it's
   what I did and why, so you never have to wonder whether something broke.
-  It didn't. Nothing you were working on is lost.
+  It didn't. Nothing you were working on is lost. If you paused our lesson
+  before the break, I won't sign you out: the lesson stays paused, and I wait
+  for you after the break, however long you need.
 - If you're one of my younger learners, I'll also **ask** you every twenty
   minutes whether you'd like a quick break. Notice that word: *ask*. You can
   say "no thanks, keep going" and we'll carry right on, and I won't be the least

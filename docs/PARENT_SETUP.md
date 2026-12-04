@@ -1271,7 +1271,16 @@ grade: a fairy song from *A Midsummer Night's Dream* or Ariel's song from *The
 Tempest* for the youngest, Puck's goodbye or "Under the greenwood tree" from
 grade 3, Portia's "The quality of mercy" or "All the world's a stage" from grade
 6, and Mark Antony's funeral speech, St Crispin's Day from *Henry V* or John of
-Gaunt's "This royal throne of kings" from grade 9. You can pick an easier
+Gaunt's "This royal throne of kings" from grade 9. The list reaches every one of
+Shakespeare's 37 plays: songs such as "Jog on, jog on" and "You spotted snakes"
+for the youngest, "Who is Silvia?" and "When icicles hang by the wall" from grade
+3, "To thine own self be true" and "What's in a name?" from grade 6, and "Our
+revels now are ended" or "Now is the winter of our discontent" from grade 9. It
+also offers a selection of the Sonnets, "Shall I compare thee to a summer's day?"
+from grade 6 and others such as Sonnet 116 from grade 9, listed under their own
+heading. Under the passage you picked, **Read the whole scene** (or **Read the
+sonnet**) opens it in the free MIT Shakespeare, so you can read it in context
+first. You can pick an easier
 passage; a harder one is not offered. Leave it on "Bede's choice" and Bede uses
 the usual passage for the grade. Bede teaches what the passage means first, who
 is speaking and why, then a line or two at a time, and never drills or marks a
@@ -1518,10 +1527,22 @@ aloud in Bede's own voice.
   prayer, a creed or a Bible passage. What you paste is shown only to that
   student and never goes into the lesson conversation; when Bede reads another
   part aloud, those words go to Bede's voice, as Bede's own replies do.
+- **Your child's own passage.** Your child can also press **Use your own
+  passage** and type or paste one, or add a photo (JPEG or PNG), a PDF or a
+  text file. Every file is checked the same way as any other file your child
+  gives Bede: its kind is judged from its contents, it is virus-scanned when your
+  household runs a scanner, and a photo is rebuilt and goes through the same
+  content check as a lesson photo (a worrying picture follows the safeguarding
+  path and you are told). Bede then copies out the words for your child to check
+  and correct. A text file or PDF is read on your own server; a photo's words are
+  read by your AI model, as a lesson photo is. Every passage goes through the
+  safeguarding check, and your child can mark it as a prayer or Scripture, which
+  shows it in full with no word check. Nothing is kept and nothing is recorded.
 - **Rehearsing.** Your child chooses how much of the text to see (all the words,
   first letters, blanks, or hidden) and can ask to **Show a line** at any time.
-  They say the passage aloud (Bede writes down what it hears) or type it; typing
-  always works, even with no microphone. A small clock counts up from zero for
+  They say the passage aloud (Bede writes down what it hears and checks it when
+  they finish) or press **Type it instead**; typing always works, even with no
+  microphone. A small clock counts up from zero for
   their own interest. It is never a target, nothing reacts to it, and Bede never
   mentions pace.
 - **Prayers and Scripture are kept for praying and pondering.** A prayer (and a
@@ -1530,7 +1551,7 @@ aloud in Bede's own voice.
   lines or "Show a line", no word check, no clock, and nothing recorded.
   Scripture keeps the memory aids, since learning a verse by heart is part of
   the Scripture subject, but it too has no word check, no clock and no record.
-- **Check my words.** If your child presses it, Bede lines their words up with
+- **Check my words.** After your child speaks, or when they press it, Bede lines their words up with
   the passage and marks plainly any word left out, said differently, or added.
   It is there to help them learn, and nothing more: there is no score, no
   percentage, no count and no judgment of how the passage was spoken. Bede's
@@ -1863,6 +1884,47 @@ version, and any feature a device lacks simply isn't offered on it. See
 **Then**, from the Pod Dashboard, **"Copy Link for Tablet"** gives you a link
 pre-filled with that student's name: send it to their device (AirDrop, text,
 email) so they land straight on their own login screen.
+
+### When your child asks Bede to pause
+
+There is nothing to set up. During a lesson your child can tap **Pause**, a
+button with that word on it at the start of the chat bar (**Pausar** in
+Spanish), or simply say or type "wait," "pause," "give me a minute" (or, in
+Spanish, "espera," "pausa," "un momento"). Pause stops Bede's voice at once,
+along with any reply still arriving and the microphone. Bede then waits,
+without starting again on its own and without listening. The same button
+then says **Resume** (**Continuar**): tapping it brings the lesson back as it
+was, and Bede still says nothing and does not listen until your child talks,
+types or presses the microphone. Pressing the microphone while Bede is
+talking still interrupts him too; Pause is the way that always works,
+including when the microphone is off. Sound and voice choices (mute, Voice
+on or hold-to-talk) stay where they always were.
+A pause does not stop the clock: the hourly break and the session length you
+set still arrive on time.
+
+**A paused lesson rests instead of signing out.** Normally a session with
+nobody touching it signs out after 30 minutes (this is built in; there is no
+setting for it at install or in Parent Setup). When your **child's** lesson is
+paused, it goes to sleep at that point instead: the screen turns dark and
+quiet, nothing plays, the microphone stays off, and the tablet sends nothing
+to the server. One tap wakes it, Bede checks that the sign-in is still good,
+and the lesson comes back still paused. If the sign-in ran out or was
+revoked while it slept, your child is taken to the sign-in screen instead.
+Your own parent sessions, and a child's lesson that is not paused, still sign
+out after 30 minutes exactly as before.
+
+**What this trades away.** A paused child lesson on a tablet nobody is
+watching now stays signed in longer than 30 minutes: until the session length
+you set is reached (that still ends the session, asleep or not), or the sign-in
+itself expires. The hourly break keeps a paused lesson paused: if it is asleep
+it stays asleep through the break, and when the break ends nothing starts
+until your child taps. (A break left 5 minutes untouched still signs out your
+own sessions and any lesson that was not paused.) If your child's tablet is somewhere other people can pick it
+up, sign out at the end of a lesson rather than leaving it paused.
+
+In the public demo, which has no sleep, a paused lesson nobody touches for
+30 minutes signs the visitor out, after a warning, and the start screen says
+why.
 
 ## 7. Bede's voice
 

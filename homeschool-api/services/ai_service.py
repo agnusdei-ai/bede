@@ -3334,14 +3334,16 @@ def _orators_studio_allowed(
     (services/orators_studio.py).
 
     Checked when the note is built AND when the tool is dispatched. Refused:
-    the public demo; outside grades 3-12; a lesson other than Art & Music or
+    outside grades 3-12; a lesson other than Art & Music or
     Language Arts, or one not in today's plan; too little time left in the
     block to begin; and a second offer in one session.
     """
     from services import k2_practice, orators_studio
     from services.action_governance import MIN_SECONDS_FOR_LONG_FORM_TASK
 
-    if demo_code is not None or orators_studio.closed_reason(config, subject) is not None:
+    # The public demo is offered it too (its routes are
+    # routers/orators_studio.py's /demo/...; nothing there is recorded).
+    if orators_studio.closed_reason(config, subject) is not None:
         return False
     if subject not in config.subjects:
         return False
@@ -3367,7 +3369,7 @@ def _orators_studio_note(
 This student may rehearse a passage in Orator's Studio today: a poem, a speech, a prayer, or a
 scene where they take one part and you read the others aloud. They choose the passage there.
 The parent's own plan comes first: if today's lesson focus or the note on where this subject
-left off points somewhere else, do not offer it. Otherwise, at a natural pause (after a poem or
+last stopped points somewhere else, do not offer it. Otherwise, at a natural pause (after a poem or
 a speech has come up, or when the child would enjoy saying something aloud), you may call
 `invite_orators_studio` once. It is an invitation: the student opens it or not. Never comment on
 how they say a passage, how long it takes, or how much of it they know, and never mention that

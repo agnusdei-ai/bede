@@ -109,15 +109,15 @@ export default function AIProviderSettings({ token }: { token: string }) {
     <div className="bg-white rounded-2xl border border-gray-200 shadow-sm mb-6">
       <button
         onClick={() => setExpanded((v) => !v)}
-        className="w-full flex items-center justify-between px-5 py-4"
+        className="w-full flex items-center justify-between gap-2 px-5 py-4 text-left"
       >
-        <span className="flex items-center gap-2 text-sm font-semibold text-gray-800">
+        <span className="flex flex-wrap items-center gap-2 min-w-0 text-sm font-semibold text-gray-800">
           <Cpu size={16} className="text-navy-500" /> AI Provider
           <span className="flex items-center gap-1 text-xs font-medium text-green-700 bg-green-50 border border-green-200 rounded-full px-2 py-0.5">
             <BadgeCheck size={11} /> {status.primary ? LABELS[status.primary] : 'none'}
           </span>
         </span>
-        {expanded ? <ChevronUp size={16} className="text-gray-400" /> : <ChevronDown size={16} className="text-gray-400" />}
+        {expanded ? <ChevronUp size={16} className="text-gray-400 shrink-0" /> : <ChevronDown size={16} className="text-gray-400 shrink-0" />}
       </button>
 
       {expanded && (

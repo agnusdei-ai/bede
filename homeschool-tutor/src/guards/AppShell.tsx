@@ -3,8 +3,9 @@ import { useNavigate } from 'react-router'
 import i18n from '../i18n'
 import { useSessionStore } from '../store/sessionStore'
 import {
-  IDLE_CHECK_INTERVAL_MS, idleStatus, isSessionBusy,
+  IDLE_CHECK_INTERVAL_MS, idleAction, idleStatus, isSessionBusy,
 } from '../utils/idleTimeout'
+import SleepScreen from '../components/SleepScreen'
 import { setLogoutNotice, type LogoutReason } from '../utils/logoutNotice'
 import TextSizeControl from '../components/TextSizeControl'
 import TouchTitles from '../components/TouchTitles'
@@ -31,9 +32,19 @@ const VALIDATE_INTERVAL_MS = 5 * 60 * 1000   // re-validate token every 5 min
  */
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate()
-  const { token, locale, logout, isStreaming, voiceActive } = useSessionStore()
+  const { token, locale, logout, isStreaming, voiceActive, role, lessonPaused } = useSessionStore()
   const [ready, setReady] = useState(false)
   const [idleWarning, setIdleWarning] = useState(false)
+  // A paused child lesson past the idle limit sleeps instead of signing out
+  // (utils/idleTimeout.ts's idleAction). While asleep nothing is sent to the
+  // server, the periodic token check included; waking re-validates first.
+  const [asleep, setAsleep] = useState(false)
+  const asleepRef = useRef(false)
+  asleepRef.current = asleep
+  const roleRef = useRef(role)
+  roleRef.current = role
+  const pausedRef = useRef(lessonPaused)
+  pausedRef.current = lessonPaused
   // Read through a ref so the monitor below sees the CURRENT value without
   // taking these as effect dependencies — they change constantly during a
   // turn, and re-running the effect would reset the idle clock every time,
@@ -87,6 +98,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       return
     }
 
+    // A new sign-in (or a sign-out) never inherits a sleeping screen.
+    setAsleep(false)
+
     // Validate immediately
     validateToken(token).then((ok) => {
       if (ok) setReady(true)
@@ -94,7 +108,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
     // Re-validate periodically
     validateTimerRef.current = setInterval(() => {
-      if (token) validateToken(token)
+      // Asleep: nothing goes to the server. Waking validates instead.
+      if (token && !asleepRef.current) validateToken(token)
     }, VALIDATE_INTERVAL_MS)
 
     // Inactivity monitor
@@ -106,6 +121,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     activityEvents.forEach((e) => window.addEventListener(e, resetActivity, { passive: true }))
 
     inactivityTimerRef.current = setInterval(() => {
+      if (asleepRef.current) return
       // Being busy IS activity: a child sitting still while Bede reads a
       // passage aloud is the most engaged they get, and produces no input
       // events at all. Bumping here (rather than only short-circuiting the
@@ -117,13 +133,17 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         return
       }
       const status = idleStatus({ lastActiveAt: lastActivityRef.current, now: Date.now() })
-      if (status === 'expired') {
+      const action = idleAction({ status, role: roleRef.current, lessonPaused: pausedRef.current })
+      if (action === 'logout') {
         // Save the open lesson first when the parent opted in; logout()
         // clears the messages this would read.
         flushActiveLesson()
         forceLogout('inactivity', 'Inactivity timeout')
+      } else if (action === 'sleep') {
+        setIdleWarning(false)
+        setAsleep(true)
       }
-      else setIdleWarning(status === 'warning')
+      else setIdleWarning(action === 'warn')
     }, IDLE_CHECK_INTERVAL_MS)
 
     return () => {
@@ -132,6 +152,18 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       activityEvents.forEach((e) => window.removeEventListener(e, resetActivity))
     }
   }, [token]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Waking: check the token is still good BEFORE showing the lesson again.
+  // An expired or revoked token goes to sign-in with the usual notice; the
+  // sleeping screen never stands in for a session that has ended.
+  const wake = async () => {
+    const current = useSessionStore.getState().token
+    if (!current) { setAsleep(false); return }
+    const ok = await validateToken(current)
+    if (!ok) return  // validateToken already signed out
+    lastActivityRef.current = Date.now()
+    setAsleep(false)
+  }
 
   return (
     <>
@@ -155,6 +187,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           {i18n.t('common.idleWarning')}
         </div>
       )}
+      {asleep && token && <SleepScreen onWake={wake} />}
       <TouchTitles />
     </>
   )

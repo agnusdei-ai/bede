@@ -28,6 +28,7 @@ from services.streaming_transcription import (
     start_session,
 )
 from services import file_safety, pilot_authz
+from services import demo_usage
 
 router = APIRouter(prefix="/voice", tags=["voice"])
 
@@ -303,7 +304,7 @@ async def _revoke_if_stale(session_id: str, ctx, request: Request) -> bool:
     return True
 
 
-@router.post("/stream/start")
+@router.post("/stream/start", dependencies=[Depends(demo_usage.count_demo_feature("voice"))])
 async def stream_start(
     req: StreamStartRequest,
     request: Request = None,

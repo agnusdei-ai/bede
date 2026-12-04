@@ -812,6 +812,12 @@ class Settings(BaseSettings):
     # completions), never conversation content. Disclosed in the demo's own
     # consent copy (demo/src/App.tsx). See services/interaction_signals.py.
     interaction_signal_logging_enabled: bool = True
+    # Public-demo usage counts per UTC day (services/demo_usage.py): codes
+    # minted, sessions started, chat turns, and unique addresses and visitors
+    # counted through a daily random salt that is deleted after the day, so no
+    # address is stored or recoverable. Off by default; only render.yaml's demo
+    # service turns it on, and the demo's Privacy Notice discloses it.
+    demo_usage_metrics_enabled: bool = False
 
     # ── CORS ──────────────────────────────────────────────────────────────────
     # Explicit whitelist — no wildcards

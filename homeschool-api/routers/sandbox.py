@@ -15,7 +15,7 @@ from core.demo_code_session import (
 from core.deps import require_demo_preview, require_educator, require_parent
 from core.sse_utils import STREAM_STALL_TIMEOUT_SECONDS, with_stall_timeout
 from models.schemas import SandboxChatRequest, SandboxDemoChatRequest
-from services import mcp_client
+from services import demo_usage, mcp_client
 from services.ai_service import (
     check_safeguarding,
     ai_unavailable_response,
@@ -202,6 +202,8 @@ async def demo_chat(
     # an over-quota turn never reaches stream_sandbox_response below and
     # two concurrent turns cannot both spend the last message.
     demo_quota_exceeded = not await demo_code_claim_message(demo_code)
+    if not demo_quota_exceeded:
+        demo_usage.record_nowait("turn", request)
 
     async def event_generator():
         if demo_quota_exceeded:

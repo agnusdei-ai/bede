@@ -46,7 +46,7 @@ from models.schemas import (
     VALID_DEMO_GRADES,
     demo_grade_to_stage,
 )
-from services import mfa_service
+from services import demo_usage, mfa_service
 from services.ai_service import _sanitize_parent_field
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -72,7 +72,7 @@ async def public_demo_status():
 
 
 @router.post("/demo-code", response_model=DemoCodeResponse)
-async def create_demo_code(req: Optional[DemoCodeRequest] = None):
+async def create_demo_code(req: Optional[DemoCodeRequest] = None, request: Request = None):
     """
     Mints a fresh, one-time 6-digit code with no credentials required — the
     sole way into the public demo. Gated on DEMO_PIN being set (the "is the
@@ -124,10 +124,12 @@ async def create_demo_code(req: Optional[DemoCodeRequest] = None):
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail="Too many demo sessions are active right now — please try again shortly",
         )
+    if request is not None:              # None only when a test calls the handler directly
+        demo_usage.record_nowait("code_minted", request, also=[("feature", f"grade:{grade}")] if grade else None)
     return DemoCodeResponse(code=code)
 
 
-@router.post("/demo-code/config", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/demo-code/config", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(demo_usage.count_demo_feature("parent_setup"))])
 async def set_demo_parent_config(
     req: DemoParentConfigRequest,
     auth: dict = Depends(require_demo_parent_config),
@@ -463,6 +465,7 @@ async def login(req: LoginRequest, request: Request, db: AsyncSession = Depends(
         if not settings.demo_pin or not await redeem_code(req.credential):
             log_event_nowait(AuditEvent.AUTH_FAILURE, role="demo_code", success=False, **ctx)
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or already-used code")
+        demo_usage.record_nowait("session_started", request)
         expires = timedelta(minutes=settings.demo_code_token_expire_minutes)
     else:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Unknown role")

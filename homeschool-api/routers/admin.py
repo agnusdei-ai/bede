@@ -26,6 +26,15 @@ from services.voice_auth import list_profiles
 router = APIRouter(prefix="/admin", tags=["admin"])
 
 
+@router.get("/demo-usage")
+async def view_demo_usage(days: int = 30, _: dict = Depends(require_elevated_parent)):
+    """Public-demo usage per UTC day: codes minted, sessions started, chat
+    turns, and per-day unique addresses and visitors (services/demo_usage.py).
+    Counts only; no address, code or message is stored or returned."""
+    from services import demo_usage
+    return await demo_usage.report(days)
+
+
 @router.get("/audit")
 async def view_audit_log(
     request: Request,

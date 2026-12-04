@@ -80,6 +80,7 @@ from services.diagnostic.activity import record_activity
 from services.k2_practice import handwriting, phonics, practical_math
 from services.k2_practice import demo_math, demo_rounds
 from services.practice.evidence import QUIZ_EVIDENCE_WEIGHT
+from services import demo_usage
 
 log = logging.getLogger("sage.k2_practice")
 
@@ -256,7 +257,7 @@ class DemoRoundAnswer(BaseModel):
         return self
 
 
-@router.get("/demo/phonics/lesson")
+@router.get("/demo/phonics/lesson", dependencies=[Depends(demo_usage.count_demo_feature("sound_time"))])
 async def new_demo_phonics_lesson(
     audio: bool = True,
     auth: dict = Depends(require_demo_practice_preview),
@@ -266,7 +267,7 @@ async def new_demo_phonics_lesson(
     return demo_rounds.create_lesson(auth, "phonics", level, audio=audio)
 
 
-@router.get("/demo/maps/lesson")
+@router.get("/demo/maps/lesson", dependencies=[Depends(demo_usage.count_demo_feature("map_practice"))])
 async def new_demo_map_lesson(auth: dict = Depends(require_demo_practice_preview)) -> dict:
     """A temporary Map Practice round for a live demo. Nothing is recorded."""
     level = await _demo_math_level(auth)
@@ -541,7 +542,7 @@ class DemoMathAnswer(BaseModel):
 
 # Register fixed demo paths before household paths with a leading
 # {student_name}; otherwise FastAPI routes /demo/... through the family guard.
-@router.get("/demo/math/lesson")
+@router.get("/demo/math/lesson", dependencies=[Depends(demo_usage.count_demo_feature("number_time"))])
 async def new_demo_math_lesson(
     topic: Optional[str] = Query(default=None, min_length=1, max_length=16),
     auth: dict = Depends(require_demo_practice_preview),

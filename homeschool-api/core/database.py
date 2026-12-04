@@ -1598,6 +1598,73 @@ class DemoInteractionSignal(Base):
     )
 
 
+class DemoUsageSalt(Base):
+    """
+    One random salt per UTC day for counting unique public-demo visitors
+    (services/demo_usage.py). Deleted as soon as its day is over, so the
+    day's visitor tokens can no longer be recomputed from any IP address,
+    not even by someone holding SECRET_KEY: the salt is random, not derived
+    from a key, and it no longer exists.
+    """
+    __tablename__ = "demo_usage_salts"
+
+    day: Mapped[str] = mapped_column(String(10), primary_key=True)          # YYYY-MM-DD, UTC
+    salt: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+
+
+class DemoUsageEvent(Base):
+    """
+    One row per counted public-demo event (a code minted, a session started,
+    a chat turn), holding only the UTC day, the kind, and two daily-salted
+    HMAC tokens: one of the client address, one of the address plus browser
+    user agent. Never a raw IP, user agent, code, name or message. Tokens
+    from different days cannot be linked (each day has its own salt), so
+    "unique" is per day only. Rows are deleted once their day is rolled up
+    into DemoUsageDaily; see services/demo_usage.py.
+    """
+    __tablename__ = "demo_usage_events"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    day: Mapped[str] = mapped_column(String(10), index=True, nullable=False)
+    kind: Mapped[str] = mapped_column(String(20), nullable=False)
+    ip_token: Mapped[str] = mapped_column(String(64), nullable=False)
+    visitor_token: Mapped[str] = mapped_column(String(64), nullable=False)
+    detail: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)   # a feature name, from a closed list
+
+
+class DemoUsageDaily(Base):
+    """
+    Counts only, one row per finished UTC day: codes minted, sessions
+    started, chat turns, unique addresses, unique visitors (address plus
+    browser), and visitors who sent at least one turn. No identifier of any
+    kind, so it is kept for trend reporting after the day's events and salt
+    are gone.
+    """
+    __tablename__ = "demo_usage_daily"
+
+    day: Mapped[str] = mapped_column(String(10), primary_key=True)
+    codes_minted: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    sessions_started: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    turns: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    unique_ips: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    unique_visitors: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    active_visitors: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+
+class DemoUsageFeatureDaily(Base):
+    """
+    Per finished UTC day and feature (a subject opened, a grade chosen, a tool
+    such as Sound Time or Practice Coach): how many times it was used and by
+    how many distinct visitors that day. Counts only, no identifier.
+    """
+    __tablename__ = "demo_usage_feature_daily"
+
+    day: Mapped[str] = mapped_column(String(10), primary_key=True)
+    name: Mapped[str] = mapped_column(String(40), primary_key=True)
+    events: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    visitors: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+
 class AIProviderOverride(Base):
     """
     Up to two rows (key="primary", key="secondary") that, when present,

@@ -3308,6 +3308,14 @@ entry 45.
 - **Exit.** The owner lifting the freeze in writing, which records the pilots'
   outcome or the reason. Review it on 2027-01-15 if that has not happened.
 
+**Amendment (2026-12-04): a functional exception for demo usage counts.** The
+owner granted one functional exception in writing: tracking public-demo usage
+by unique visitors and addresses, because nothing counted demo use. Built as
+`services/demo_usage.py` (daily counts through a random daily salt that is
+deleted, so no address is stored), on only for the public demo, disclosed in
+its Privacy Notices. It does not widen the freeze for anything else, and its
+`site/` and `demo/` disclosure changes still need the owner's sign-off.
+
 **Why it is recorded and not enforced.** As entry 45 found, nothing makes a
 merge to `main` impossible (entry 41), so a test could only check that this
 text exists, not that the freeze held. The exception line in each pull request

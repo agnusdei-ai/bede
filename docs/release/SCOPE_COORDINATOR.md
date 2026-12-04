@@ -35,7 +35,9 @@ Opened with one `open_scope` event:
 | `decisions` | human decisions it needs: `owner_review`, `academic`, `device`, `security`, `release` |
 | `needs_integration`, `needs_deployment` | whether it merges and whether it publishes |
 
-Some decisions are added automatically, from the paths:
+A path is always read as an `fnmatch` pattern (`*` also crosses `/`); one ending in `/` owns everything under it. Two scopes overlap exactly when some path is owned by both: the coordinator walks the two patterns together, so `site/*.css` and `site/*.html` run in parallel while `site/*/` and `site/inquire/index.html` conflict. This is checked against a brute-force enumeration in the tests. It relies on no tracked file name containing `*`, `?`, `[` or `]`, which a test also checks.
+
+Some decisions are added automatically, from the paths (any overlap counts, so `homeschool-api/routers/*` needs the owner because it reaches `auth.py`):
 
 - **`owner_review`**: any path the repair policy marks protected or sensitive. That includes `site/`, `demo/`, auth, consent, and this directory.
 - **`academic`**: teaching content, meaning `services/ai_service.py`, the `*_catalog.py` modules, `data/` and the constitution.
@@ -52,7 +54,7 @@ any state → BLOCKED (a rejected decision, an exhausted repair, or by hand)
 ## What it enforces
 
 All of these are refusals recorded in the append-only event log. Each was
-checked by breaking it and watching its test fail (15 rules).
+checked by breaking it and watching its test fail (25 rules).
 
 | Rule | Refusal |
 |---|---|
@@ -64,8 +66,11 @@ checked by breaking it and watching its test fail (15 rules).
 | A result must be built on the current `main` | `stale_base` |
 | A result may change only paths the scope owns | `write_outside_ownership` |
 | Evidence comes from CI or a person, never a worker's own claim | `evidence_must_come_from_ci_or_a_person` |
-| CI evidence is for the recorded result's commit; deployment evidence for the published `main` | `ci_evidence_not_for_the_current_result`, `deployment_evidence_not_for_the_published_main` |
+| CI evidence is for the recorded result's commit; deployment evidence is for the recorded deployed commit, only after the deployment finished, even if `main` has moved since | `ci_evidence_not_for_the_current_result`, `deployment_evidence_before_the_deployment_finished`, `deployment_evidence_not_for_the_deployed_revision` |
 | A human decision is recorded by a person | `decisions_are_made_by_people` |
+| A decision names the exact commit it reviewed, which must be the scope's current result | `decision_must_name_the_reviewed_revision`, `decision_not_for_the_current_result` |
+| An approval counts only for that commit; a new result (a rebase, a repair) needs a new decision | `not_ready:decision_<kind>_missing` |
+| A deployment reports the exact commit it published, which must be `main` as it was when the deployment lane was granted | `deployed_sha_must_be_40_hex`, `deployed_sha_is_not_the_requested_revision` |
 | One scope at a time integrates, one at a time deploys | `integration_busy:<scope>`, `deployment_busy:<scope>` |
 | Integration needs every integration criterion `PASS`, every decision approved, no open repair | `not_ready:<what is missing>` |
 | Closing needs every criterion `PASS`, including deployment ones | `not_closable:<what is missing>` |
@@ -77,6 +82,7 @@ If a worker abandons a lease and it expires, the scope can be dispatched again. 
 ## What it does not enforce
 
 - It refuses a **result** that changed files outside its scope. It cannot stop the edit itself. Ownership is enforced when work comes back, not while it is being done.
+- A decision is bound to a commit, but the coordinator cannot check that the person actually looked at that commit.
 - It cannot tell **who** sent an event. A decision recorded as `human:owner` is only as trustworthy as whoever may submit events. Today that is the owner's own session.
 - Within one store file, SQLite serializes writes, so two processes cannot both take a lease. A store copied between CI runs as an artifact has no compare-and-swap, exactly like the repair store (`state_store.py`), so a race between copies is detected, not prevented. The coordinator is not wired into CI.
 - `NOT_RUN` is never treated as a pass. A criterion nobody could check stays `NOT_RUN`, and the scope stays open.

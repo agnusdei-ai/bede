@@ -65,7 +65,7 @@ class Coord:
                            ref="run/1", sha=head)["accepted"]
         for d in self.s["scopes"][name]["decisions_required"]:
             assert self.ev("decision", scope=name, decision=d, actor="human:owner", outcome="approved",
-                           ref="pr comment")["accepted"]
+                           ref="pr comment", revision=head)["accepted"]
 
 
 # ── duplicate dispatch ───────────────────────────────────────────────────────
@@ -331,7 +331,8 @@ def test_deployment_is_its_own_serialized_lane(tmp_path):
     c.ev("lane_done", scope="s", lane="integration", lease=c.lane_lease("integration"), merge_sha=MERGE1)
     assert c.ev("close", scope="s")["reason"] == "not_closable_from_integrated"
     assert c.ev("request_lane", scope="s", lane="deployment")["accepted"]
-    assert c.ev("lane_done", scope="s", lane="deployment", lease=c.lane_lease("deployment"), ref="deploy/1")["accepted"]
+    assert c.ev("lane_done", scope="s", lane="deployment", lease=c.lane_lease("deployment"), ref="deploy/1",
+                deployed_sha=MERGE1)["accepted"]
     assert c.ev("close", scope="s")["accepted"]
 
 
@@ -342,11 +343,12 @@ def test_a_deployment_criterion_waits_for_the_published_main_and_gates_closing(t
     c.to_result("s")
     c.ready("s")                                   # only the integration-phase criterion
     assert c.ev("evidence", scope="s", criterion="live", source="ci", status="PASS", ref="r",
-                sha=HEAD1)["reason"] == "deployment_evidence_not_for_the_published_main"
+                sha=HEAD1)["reason"] == "deployment_evidence_before_the_deployment_finished"
     assert c.ev("request_lane", scope="s", lane="integration")["accepted"]
     c.ev("lane_done", scope="s", lane="integration", lease=c.lane_lease("integration"), merge_sha=MERGE1)
     c.ev("request_lane", scope="s", lane="deployment")
-    c.ev("lane_done", scope="s", lane="deployment", lease=c.lane_lease("deployment"), ref="deploy/1")
+    c.ev("lane_done", scope="s", lane="deployment", lease=c.lane_lease("deployment"), ref="deploy/1",
+         deployed_sha=MERGE1)
     assert c.ev("close", scope="s")["reason"] == "not_closable:criterion_live_not_run"
     assert c.ev("evidence", scope="s", criterion="live", source="ci", status="PASS", ref="r", sha=MERGE1)["accepted"]
     assert c.ev("close", scope="s")["accepted"]
@@ -382,10 +384,19 @@ def test_protected_sensitive_and_teaching_paths_need_a_person(tmp_path, path, de
     assert decision in c.s["scopes"]["s"]["decisions_required"]
 
 
+@pytest.mark.parametrize("path", ["homeschool-api/routers/*", "homeschool-api/routers/a*.py", "*.html",
+                                  "homeschool-api/core/*.py"])
+def test_a_wildcard_that_reaches_a_protected_or_sensitive_file_needs_the_owner(tmp_path, path):
+    c = Coord(tmp_path)
+    c.open("s", [path])
+    assert "owner_review" in c.s["scopes"]["s"]["decisions_required"]
+
+
 def test_an_agent_cannot_record_a_human_decision(tmp_path):
     c = Coord(tmp_path)
     c.open("s", ["site/"])
-    r = c.ev("decision", scope="s", decision="owner_review", actor="agent:claude", outcome="approved")
+    c.to_result("s", changed=["site/index.html"])
+    r = c.ev("decision", scope="s", decision="owner_review", actor="agent:claude", outcome="approved", revision=HEAD1)
     assert r["reason"] == "decisions_are_made_by_people"
 
 
@@ -395,7 +406,7 @@ def test_integration_waits_for_the_owner_on_a_site_change(tmp_path):
     c.to_result("s", changed=["site/index.html"])
     c.ev("evidence", scope="s", criterion="c1", source="ci", status="PASS", ref="r", sha=HEAD1)
     assert c.ev("request_lane", scope="s", lane="integration")["reason"] == "not_ready:decision_owner_review_missing"
-    c.ev("decision", scope="s", decision="owner_review", actor="human:owner", outcome="rejected")
+    c.ev("decision", scope="s", decision="owner_review", actor="human:owner", outcome="rejected", revision=HEAD1)
     assert c.s["scopes"]["s"]["status"] == "BLOCKED"
 
 
@@ -468,3 +479,137 @@ def test_the_cli_applies_an_event_file(tmp_path, capsys):
     out = json.loads(capsys.readouterr().out)
     assert [a["accepted"] for a in out["ack"]] == [True, True, True, False]
     assert out["summary"]["scopes"]["s"]["status"] == "DISPATCHED"
+
+
+# ── regressions requested in review of #1009 ─────────────────────────────────
+def _integrate_other(c, name="other", head=HEAD2, merge=MERGE2):
+    """Integrate an unrelated scope so `main` moves."""
+    c.open(name, [f"{name}.py"])
+    c.to_result(name, head=head)
+    c.ready(name, head)
+    assert c.ev("request_lane", scope=name, lane="integration")["accepted"]
+    assert c.ev("lane_done", scope=name, lane="integration", lease=c.lane_lease("integration"),
+                merge_sha=merge)["accepted"]
+
+
+def test_a_decision_names_the_revision_it_reviewed(tmp_path):
+    c = Coord(tmp_path)
+    c.open("s", ["site/"])
+    c.to_result("s", changed=["site/index.html"])
+    r = c.ev("decision", scope="s", decision="owner_review", actor="human:owner", outcome="approved")
+    assert r["reason"] == "decision_must_name_the_reviewed_revision"
+    r = c.ev("decision", scope="s", decision="owner_review", actor="human:owner", outcome="approved", revision=HEAD2)
+    assert r["reason"] == "decision_not_for_the_current_result"
+
+
+def test_an_approval_does_not_carry_over_to_a_new_revision(tmp_path):
+    c = Coord(tmp_path)
+    c.open("s", ["site/"])
+    c.to_result("s", head=HEAD1, changed=["site/index.html"])
+    c.ev("evidence", scope="s", criterion="c1", source="ci", status="PASS", ref="r", sha=HEAD1)
+    assert c.ev("decision", scope="s", decision="owner_review", actor="human:owner", outcome="approved",
+                revision=HEAD1)["accepted"]
+    _integrate_other(c, head="9" * 40, merge=MERGE2)            # main moves; "s" must rebase
+    assert c.s["scopes"]["s"]["status"] == "DISPATCHED"
+    new_head = "8" * 40
+    assert c.ev("result", scope="s", lease=c.lease("s"), base_sha=MERGE2, head_sha=new_head,
+                changed_paths=["site/index.html"])["accepted"]
+    c.ev("evidence", scope="s", criterion="c1", source="ci", status="PASS", ref="r2", sha=new_head)
+    r = c.ev("request_lane", scope="s", lane="integration")
+    assert not r["accepted"] and r["reason"] == "not_ready:decision_owner_review_missing"
+    assert c.ev("decision", scope="s", decision="owner_review", actor="human:owner", outcome="approved",
+                revision=new_head)["accepted"]
+    assert c.ev("request_lane", scope="s", lane="integration")["accepted"]
+
+
+def _deployable(c, name="s"):
+    c.open(name, ["a.py"], needs_deployment=True,
+           criteria=[{"id": "built", "text": "x"}, {"id": "live", "text": "live check", "phase": "deployment"}])
+    c.to_result(name)
+    c.ready(name)
+    c.ev("request_lane", scope=name, lane="integration")
+    c.ev("lane_done", scope=name, lane="integration", lease=c.lane_lease("integration"), merge_sha=MERGE1)
+
+
+def test_a_deployment_records_the_exact_revision_it_published(tmp_path):
+    c = Coord(tmp_path)
+    _deployable(c)
+    assert c.ev("request_lane", scope="s", lane="deployment")["accepted"]
+    lease = c.lane_lease("deployment")
+    assert c.ev("lane_done", scope="s", lane="deployment", lease=lease, ref="d")["reason"] \
+        == "deployed_sha_must_be_40_hex"
+    assert c.ev("lane_done", scope="s", lane="deployment", lease=lease, ref="d",
+                deployed_sha=HEAD2)["reason"] == "deployed_sha_is_not_the_requested_revision"
+    assert c.ev("lane_done", scope="s", lane="deployment", lease=lease, ref="d", deployed_sha=MERGE1)["accepted"]
+    assert c.s["scopes"]["s"]["deployed_sha"] == MERGE1
+
+
+def test_deployment_evidence_is_for_the_deployed_revision_even_after_main_moves(tmp_path):
+    c = Coord(tmp_path)
+    _deployable(c)
+    c.ev("request_lane", scope="s", lane="deployment")
+    assert c.ev("evidence", scope="s", criterion="live", source="ci", status="PASS", ref="early",
+                sha=MERGE1)["reason"] == "deployment_evidence_before_the_deployment_finished"
+    c.ev("lane_done", scope="s", lane="deployment", lease=c.lane_lease("deployment"), ref="d", deployed_sha=MERGE1)
+    _integrate_other(c, head="9" * 40, merge=MERGE2)            # main moves on after the deploy
+    assert c.ev("evidence", scope="s", criterion="live", source="ci", status="PASS", ref="wrong",
+                sha=MERGE2)["reason"] == "deployment_evidence_not_for_the_deployed_revision"
+    assert c.ev("evidence", scope="s", criterion="live", source="ci", status="PASS", ref="right",
+                sha=MERGE1)["accepted"]
+    assert c.ev("close", scope="s")["accepted"]
+
+
+# Ownership matching and overlap, against a brute-force ground truth.
+def _owns(pattern, path):
+    return co.owns({"paths": [pattern]}, path)
+
+
+@pytest.mark.parametrize("pattern,path", [
+    ("site/*/", "site/inquire/index.html"),        # a directory pattern with a wildcard
+    ("homeschool-api/*/", "homeschool-api/services/ai_service.py"),
+])
+def test_a_wildcard_directory_pattern_owns_what_is_under_it(pattern, path):
+    assert _owns(pattern, path)
+
+
+@pytest.mark.parametrize("a,b,expected", [
+    ("site/*.css", "site/*.html", False),          # same stem, disjoint endings
+    ("site/a*", "site/b*", False),
+    ("*.md", "docs/*.py", False),
+    ("site/*/", "site/inquire/index.html", True),
+    ("site/*.css", "site/*/x.css", True),
+    ("homeschool-api/*/ai_*.py", "homeschool-api/services/*", True),
+    ("[ab]*", "b/x", True),
+    ("[!a]*", "a/x", False),
+])
+def test_overlap_is_exact_for_intersecting_wildcards(a, b, expected):
+    assert co.overlaps(a, b) is expected
+    assert co.overlaps(b, a) is expected
+
+
+def test_overlap_agrees_with_brute_force_over_a_small_alphabet():
+    import itertools
+    toks = ["a", "b", "/", "*", "?", "[ab]", "[!a]"]
+    pats = sorted({"".join(p) for n in range(1, 4) for p in itertools.product(toks, repeat=n)})
+    strs = ["".join(p) for n in range(1, 7) for p in itertools.product("ab/", repeat=n)]
+    owned = {p: frozenset(s for s in strs if _owns(p, s)) for p in pats}
+    wrong = []
+    for a, b in itertools.combinations(pats, 2):
+        truth = bool(owned[a] & owned[b])
+        if truth and not co.overlaps(a, b):
+            wrong.append(("missed", a, b))
+        # a claimed overlap must be real; strings up to length 6 are enough for patterns this short
+        if co.overlaps(a, b) and not truth:
+            wrong.append(("invented", a, b))
+    assert not wrong, wrong[:10]
+
+
+def test_no_tracked_path_contains_a_pattern_character():
+    """`owns` reads every pattern only as a pattern. That is exact only while no
+    tracked file name contains *, ?, [ or ]."""
+    import subprocess
+    try:
+        files = subprocess.run(["git", "ls-files"], cwd=REPO, capture_output=True, text=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        pytest.skip("not a git checkout")
+    assert not [f for f in files.splitlines() if any(ch in f for ch in "*?[]")]

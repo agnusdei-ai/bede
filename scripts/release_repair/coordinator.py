@@ -65,42 +65,114 @@ class Refused(Exception):
 
 
 # ── paths ────────────────────────────────────────────────────────────────────
-def _stem(pattern: str) -> str:
-    """The fixed prefix of a path pattern: everything before its first wildcard."""
-    for i, ch in enumerate(pattern):
-        if ch in "*?[":
-            return pattern[:i]
-    return pattern
+# A path pattern is always read as an fnmatch.fnmatchcase pattern ("*" also
+# crosses "/"); a pattern ending in "/" also owns everything under it. No tracked
+# path contains *, ?, [ or ], so a pattern is never also read as a literal name.
+# Two patterns overlap exactly when some path is owned by both, decided by
+# walking their token lists together.
+_STAR = ("star",)
+
+
+def _glob_tokens(pat: str) -> list:
+    """fnmatch's grammar: *, ?, [set], [!set] (a "]" first in a set is literal;
+    an unclosed "[" is a literal "[")."""
+    out, i, n = [], 0, len(pat)
+    while i < n:
+        ch = pat[i]
+        i += 1
+        if ch == "*":
+            if not out or out[-1] != _STAR:
+                out.append(_STAR)
+        elif ch == "?":
+            out.append(("set", True, frozenset()))          # any one character
+        elif ch == "[":
+            j = i
+            if j < n and pat[j] == "!":
+                j += 1
+            if j < n and pat[j] == "]":
+                j += 1
+            while j < n and pat[j] != "]":
+                j += 1
+            if j >= n:
+                out.append(("set", False, frozenset("[")))
+                continue
+            body, i = pat[i:j], j + 1
+            negate = body.startswith("!")
+            body = body[1:] if negate else body
+            chars, k = set(), 0
+            while k < len(body):
+                if k + 2 < len(body) and body[k + 1] == "-":
+                    lo, hi = ord(body[k]), ord(body[k + 2])
+                    chars.update(chr(c) for c in range(lo, hi + 1))
+                    k += 3
+                else:
+                    chars.add(body[k])
+                    k += 1
+            out.append(("set", negate, frozenset(chars)))
+        else:
+            out.append(("set", False, frozenset(ch)))
+    return out
+
+
+def _alternatives(pat: str) -> list[list]:
+    """Every token list whose matches together make up what `pat` owns (see `owns`)."""
+    tokens = _glob_tokens(pat)
+    return [tokens + [_STAR]] if pat.endswith("/") else [tokens]
+
+
+def _chars_meet(x, y) -> bool:
+    """Is there one character both single-character tokens accept?"""
+    (_, nx, cx), (_, ny, cy) = x, y
+    if not nx and not ny:
+        return bool(cx & cy)
+    if nx and ny:
+        return True                      # two complements of finite sets always share a character
+    pos, neg = (cx, cy) if not nx else (cy, cx)
+    return bool(pos - neg)
+
+
+def _intersect(a: list, b: list) -> bool:
+    seen, todo = set(), [(0, 0)]
+    while todo:
+        i, j = todo.pop()
+        if (i, j) in seen:
+            continue
+        seen.add((i, j))
+        if i == len(a) and j == len(b):
+            return True
+        ta = a[i] if i < len(a) else None
+        tb = b[j] if j < len(b) else None
+        if ta == _STAR:
+            todo.append((i + 1, j))              # the star matches nothing more
+        if tb == _STAR:
+            todo.append((i, j + 1))
+        if ta is None or tb is None:
+            continue
+        # consume one character on both sides; a star stays put while it consumes
+        ca = ("set", True, frozenset()) if ta == _STAR else ta
+        cb = ("set", True, frozenset()) if tb == _STAR else tb
+        if _chars_meet(ca, cb):
+            todo.append((i if ta == _STAR else i + 1, j if tb == _STAR else j + 1))
+    return False
 
 
 def overlaps(a: str, b: str) -> bool:
-    """Conservative: may call two patterns overlapping when they are not, never the reverse."""
-    if a == b or fnmatch.fnmatchcase(a, b) or fnmatch.fnmatchcase(b, a):
-        return True
-    sa, sb = _stem(a), _stem(b)
-    wild_a, wild_b = sa != a, sb != b
-    if a.endswith("/") or wild_a:
-        if b.startswith(sa):
-            return True
-    if b.endswith("/") or wild_b:
-        if a.startswith(sb):
-            return True
-    return False
+    """Exact: True when some path is owned by both patterns."""
+    return any(_intersect(x, y) for x in _alternatives(a) for y in _alternatives(b))
 
 
 def owns(scope: dict, path: str) -> bool:
     for pat in scope["paths"]:
-        if path == pat or (pat.endswith("/") and path.startswith(pat)) or fnmatch.fnmatchcase(path, pat):
+        if fnmatch.fnmatchcase(path, pat + "*" if pat.endswith("/") else pat):
             return True
     return False
 
 
 def required_decisions(paths: list[str], declared: list[str], pol) -> list[str]:
     need = set(declared)
+    guarded = [] if pol is None else list(pol.data["protected_paths"]) + list(pol.data["sensitive_paths"])
     for p in paths:
-        probe = _stem(p) + ("x" if p.endswith("/") or _stem(p) != p else "")
-        if pol is not None and (pol.is_protected(p) or pol.is_sensitive(p)
-                                or pol.is_protected(probe) or pol.is_sensitive(probe)):
+        if any(overlaps(p, g) for g in guarded):
             need.add("owner_review")
         if any(overlaps(p, t) for t in TEACHING_PATHS):
             need.add("academic")
@@ -156,6 +228,7 @@ def h_open(state, ev, pol, now):
         "needs_deployment": bool(ev.get("needs_deployment", False)),
         "worker": None, "lease_id": None, "lease_generation": 0, "lease_expires_at": 0,
         "result": None, "claims": [], "evidence": {}, "repair_task_ids": [], "reason": None,
+        "integrated_sha": None, "deploy_target": None, "deployed_sha": None,
     }
     return state
 
@@ -228,9 +301,11 @@ def h_evidence(state, ev, pol, now):
         raise Refused("evidence_ref_required")
     if ev["source"] == "ci":
         if crit.get("phase") == "deployment":
-            # checked against what was published: the merge on main, after integration
-            if s["status"] not in ("DEPLOYING", "DEPLOYED") or ev.get("sha") != state["main_sha"]:
-                raise Refused("deployment_evidence_not_for_the_published_main")
+            # checked against the exact revision that was published, not whatever main is now
+            if s["status"] != "DEPLOYED":
+                raise Refused("deployment_evidence_before_the_deployment_finished")
+            if ev.get("sha") != s.get("deployed_sha"):
+                raise Refused("deployment_evidence_not_for_the_deployed_revision")
         elif not s["result"] or ev.get("sha") != s["result"]["head_sha"]:
             raise Refused("ci_evidence_not_for_the_current_result")
     s["evidence"][cid] = {"status": ev["status"], "source": ev["source"], "ref": ev["ref"],
@@ -247,7 +322,13 @@ def h_decision(state, ev, pol, now):
         raise Refused("decisions_are_made_by_people")
     if ev.get("outcome") not in ("approved", "rejected", "deferred"):
         raise Refused("unknown_decision_outcome")
-    s["decisions"][kind] = {"outcome": ev["outcome"], "actor": actor, "ref": ev.get("ref"), "at": now}
+    revision = ev.get("revision") or ""
+    if len(revision) != 40:
+        raise Refused("decision_must_name_the_reviewed_revision")
+    if not s["result"] or revision != s["result"]["head_sha"]:
+        raise Refused("decision_not_for_the_current_result")
+    s["decisions"][kind] = {"outcome": ev["outcome"], "actor": actor, "ref": ev.get("ref"),
+                            "revision": revision, "at": now}
     if ev["outcome"] == "rejected":
         s["status"], s["reason"] = "BLOCKED", f"{kind}_rejected"
     return state
@@ -302,8 +383,11 @@ def _ready_problems(s, phases=PHASES) -> list[str]:
         e = s["evidence"].get(c["id"])
         if not e or e["status"] != "PASS":
             probs.append(f"criterion_{c['id']}_{(e or {}).get('status', 'NOT_RUN').lower()}")
+    head = (s.get("result") or {}).get("head_sha")
     for d in s["decisions_required"]:
-        if (s["decisions"].get(d) or {}).get("outcome") != "approved":
+        dec = s["decisions"].get(d) or {}
+        # an approval counts only for the exact revision the person reviewed
+        if dec.get("outcome") != "approved" or not head or dec.get("revision") != head:
             probs.append(f"decision_{d}_missing")
     if s["repair_task_ids"]:
         probs.append("repair_open")
@@ -346,6 +430,8 @@ def h_request_lane(state, ev, pol, now):
     state["lanes"][lane] = {"holder": s["name"], "lease_id": lease["lease_id"],
                             "lease_generation": lease["generation"], "lease_expires_at": lease["expires_at"],
                             "expires_at": lease["expires_at"]}
+    if lane == "deployment":
+        s["deploy_target"] = state["main_sha"]          # the revision this deployment must publish
     s["status"] = "INTEGRATING" if lane == "integration" else "DEPLOYING"
     return state
 
@@ -363,14 +449,20 @@ def h_lane_done(state, ev, pol, now):
         if len(merged) != 40:
             raise Refused("merge_sha_must_be_40_hex")
         state["main_sha"] = merged
-        s["status"] = "INTEGRATED"
+        s["status"], s["integrated_sha"] = "INTEGRATED", merged
         for other in state["scopes"].values():       # main moved: other results are now stale
             if other["name"] != s["name"] and other["status"] == "RESULT_RECORDED":
                 other.update(status="DISPATCHED", result=None, evidence={}, reason="main_moved_rebase_needed")
         state["history"].append({"kind": "integrated", "scope": s["name"], "main_sha": merged, "at": now})
     else:
-        s["status"] = "DEPLOYED"
-        state["history"].append({"kind": "deployed", "scope": s["name"], "ref": ev.get("ref"), "at": now})
+        deployed = ev.get("deployed_sha") or ""
+        if len(deployed) != 40:
+            raise Refused("deployed_sha_must_be_40_hex")
+        if deployed != s.get("deploy_target"):
+            raise Refused("deployed_sha_is_not_the_requested_revision")
+        s["status"], s["deployed_sha"] = "DEPLOYED", deployed
+        state["history"].append({"kind": "deployed", "scope": s["name"], "deployed_sha": deployed,
+                                 "ref": ev.get("ref"), "at": now})
     state["lanes"][lane] = None
     return state
 

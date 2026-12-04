@@ -64,8 +64,10 @@ class Coord:
             assert self.ev("evidence", scope=name, criterion=c["id"], source="ci", status="PASS",
                            ref="run/1", sha=head)["accepted"]
         for d in self.s["scopes"][name]["decisions_required"]:
+            result = self.s["scopes"][name]["result"]
             assert self.ev("decision", scope=name, decision=d, actor="human:owner", outcome="approved",
-                           ref="pr comment", revision=head)["accepted"]
+                           reviewed_result={"head_sha": result["head_sha"], "base_sha": result["base_sha"]},
+                           ref="pr comment")["accepted"]
 
 
 # ── duplicate dispatch ───────────────────────────────────────────────────────
@@ -396,7 +398,8 @@ def test_an_agent_cannot_record_a_human_decision(tmp_path):
     c = Coord(tmp_path)
     c.open("s", ["site/"])
     c.to_result("s", changed=["site/index.html"])
-    r = c.ev("decision", scope="s", decision="owner_review", actor="agent:claude", outcome="approved", revision=HEAD1)
+    r = c.ev("decision", scope="s", decision="owner_review", actor="agent:claude", outcome="approved",
+             reviewed_result={"head_sha": HEAD1, "base_sha": MAIN}, ref="r")
     assert r["reason"] == "decisions_are_made_by_people"
 
 
@@ -406,7 +409,8 @@ def test_integration_waits_for_the_owner_on_a_site_change(tmp_path):
     c.to_result("s", changed=["site/index.html"])
     c.ev("evidence", scope="s", criterion="c1", source="ci", status="PASS", ref="r", sha=HEAD1)
     assert c.ev("request_lane", scope="s", lane="integration")["reason"] == "not_ready:decision_owner_review_missing"
-    c.ev("decision", scope="s", decision="owner_review", actor="human:owner", outcome="rejected", revision=HEAD1)
+    c.ev("decision", scope="s", decision="owner_review", actor="human:owner", outcome="rejected",
+         reviewed_result={"head_sha": HEAD1, "base_sha": MAIN}, ref="r")
     assert c.s["scopes"]["s"]["status"] == "BLOCKED"
 
 
@@ -492,34 +496,72 @@ def _integrate_other(c, name="other", head=HEAD2, merge=MERGE2):
                 merge_sha=merge)["accepted"]
 
 
-def test_a_decision_names_the_revision_it_reviewed(tmp_path):
-    c = Coord(tmp_path)
-    c.open("s", ["site/"])
-    c.to_result("s", changed=["site/index.html"])
-    r = c.ev("decision", scope="s", decision="owner_review", actor="human:owner", outcome="approved")
-    assert r["reason"] == "decision_must_name_the_reviewed_revision"
-    r = c.ev("decision", scope="s", decision="owner_review", actor="human:owner", outcome="approved", revision=HEAD2)
-    assert r["reason"] == "decision_not_for_the_current_result"
+def _target(head, base=MAIN):
+    return {"head_sha": head, "base_sha": base}
 
 
-def test_an_approval_does_not_carry_over_to_a_new_revision(tmp_path):
+def test_a_decision_needs_a_result_a_matching_review_target_and_a_reference(tmp_path):
     c = Coord(tmp_path)
     c.open("s", ["site/"])
+    d = dict(scope="s", decision="owner_review", actor="human:owner", outcome="approved", ref="r")
+    assert c.ev("decision", reviewed_result=_target(HEAD1), **d)["reason"] == "decision_requires_a_recorded_result"
     c.to_result("s", head=HEAD1, changed=["site/index.html"])
-    c.ev("evidence", scope="s", criterion="c1", source="ci", status="PASS", ref="r", sha=HEAD1)
-    assert c.ev("decision", scope="s", decision="owner_review", actor="human:owner", outcome="approved",
-                revision=HEAD1)["accepted"]
-    _integrate_other(c, head="9" * 40, merge=MERGE2)            # main moves; "s" must rebase
-    assert c.s["scopes"]["s"]["status"] == "DISPATCHED"
-    new_head = "8" * 40
-    assert c.ev("result", scope="s", lease=c.lease("s"), base_sha=MERGE2, head_sha=new_head,
-                changed_paths=["site/index.html"])["accepted"]
-    c.ev("evidence", scope="s", criterion="c1", source="ci", status="PASS", ref="r2", sha=new_head)
-    r = c.ev("request_lane", scope="s", lane="integration")
-    assert not r["accepted"] and r["reason"] == "not_ready:decision_owner_review_missing"
-    assert c.ev("decision", scope="s", decision="owner_review", actor="human:owner", outcome="approved",
-                revision=new_head)["accepted"]
+    assert c.ev("decision", **d)["reason"] == "decision_not_for_the_current_result"
+    assert c.ev("decision", reviewed_result=_target(HEAD2), **d)["reason"] == "decision_not_for_the_current_result"
+    assert c.ev("decision", reviewed_result=_target(HEAD1, base=MERGE1), **d)["reason"] \
+        == "decision_not_for_the_current_result"
+    assert c.ev("decision", reviewed_result=_target(HEAD1), **{**d, "ref": ""})["reason"] == "decision_ref_required"
+    assert c.ev("decision", reviewed_result=_target(HEAD1), **d)["accepted"]
+    assert c.s["scopes"]["s"]["decisions"]["owner_review"]["reviewed_result"] == _target(HEAD1)
+
+
+@pytest.mark.parametrize("cause", ["main_moved", "repair"])
+@pytest.mark.parametrize("decision", ["owner_review", "academic"])
+def test_a_replacement_result_requires_fresh_review(tmp_path, cause, decision):
+    c = Coord(tmp_path)
+    c.open("s", ["a.py"], decisions=[decision])
+    c.to_result("s", HEAD1)
+    c.ready("s", HEAD1)
+    old_target = {"head_sha": HEAD1, "base_sha": MAIN}
+    if cause == "main_moved":
+        c.open("other", ["b.py"])
+        c.to_result("other", HEAD2)
+        c.ready("other", HEAD2)
+        assert c.ev("request_lane", scope="other", lane="integration")["accepted"]
+        assert c.ev("lane_done", scope="other", lane="integration", lease=c.lane_lease("integration"),
+                    merge_sha=MERGE1)["accepted"]
+    else:
+        assert c.ev("ci_failure", scope="s", repair_task_id="t-review")["accepted"]
+        assert c.ev("repair_outcome", scope="s", repair_task_id="t-review",
+                    repair_summary=_repair_summary("t-review", "FIXED"))["accepted"]
+    assert c.s["scopes"]["s"]["decisions"] == {}
+    assert c.ev("result", scope="s", lease=c.lease("s"), base_sha=c.s["main_sha"], head_sha=HEAD2,
+                changed_paths=["a.py"])["accepted"]
+    assert c.ev("evidence", scope="s", criterion="c1", source="ci", status="PASS", ref="run/new",
+                sha=HEAD2)["accepted"]
+    stale = c.ev("decision", scope="s", decision=decision, actor="human:owner", outcome="approved",
+                 reviewed_result=old_target, ref="old-review")
+    assert not stale["accepted"] and stale["reason"] == "decision_not_for_the_current_result"
+    blocked = c.ev("request_lane", scope="s", lane="integration")
+    assert not blocked["accepted"] and blocked["reason"] == f"not_ready:decision_{decision}_missing"
+    result = c.s["scopes"]["s"]["result"]
+    assert c.ev("decision", scope="s", decision=decision, actor="human:owner", outcome="approved",
+                reviewed_result={"head_sha": result["head_sha"], "base_sha": result["base_sha"]},
+                ref="new-review")["accepted"]
     assert c.ev("request_lane", scope="s", lane="integration")["accepted"]
+
+
+@pytest.mark.parametrize("approved_target", [
+    None,
+    {"head_sha": HEAD1, "base_sha": MAIN},
+    {"head_sha": HEAD2, "base_sha": MAIN},
+])
+def test_readiness_rejects_unbound_or_stale_approval(approved_target):
+    s = {"result": {"head_sha": HEAD2, "base_sha": MERGE1}, "criteria": [], "evidence": {},
+         "decisions_required": ["owner_review"],
+         "decisions": {"owner_review": {"outcome": "approved", "reviewed_result": approved_target}},
+         "repair_task_ids": []}
+    assert co._ready_problems(s) == ["decision_owner_review_stale"]
 
 
 def _deployable(c, name="s"):

@@ -54,7 +54,8 @@ any state → BLOCKED (a rejected decision, an exhausted repair, or by hand)
 ## What it enforces
 
 All of these are refusals recorded in the append-only event log. Each was
-checked by breaking it and watching its test fail (25 rules).
+checked by breaking it and watching its test fail (30 of 31 breaks), except one
+noted below.
 
 | Rule | Refusal |
 |---|---|
@@ -68,8 +69,9 @@ checked by breaking it and watching its test fail (25 rules).
 | Evidence comes from CI or a person, never a worker's own claim | `evidence_must_come_from_ci_or_a_person` |
 | CI evidence is for the recorded result's commit; deployment evidence is for the recorded deployed commit, only after the deployment finished, even if `main` has moved since | `ci_evidence_not_for_the_current_result`, `deployment_evidence_before_the_deployment_finished`, `deployment_evidence_not_for_the_deployed_revision` |
 | A human decision is recorded by a person | `decisions_are_made_by_people` |
-| A decision names the exact commit it reviewed, which must be the scope's current result | `decision_must_name_the_reviewed_revision`, `decision_not_for_the_current_result` |
-| An approval counts only for that commit; a new result (a rebase, a repair) needs a new decision | `not_ready:decision_<kind>_missing` |
+| A decision needs a recorded result, names its review target (the result's `head_sha` **and** `base_sha`), and carries a `ref` | `decision_requires_a_recorded_result`, `decision_not_for_the_current_result`, `decision_ref_required` |
+| Decisions are cleared whenever the result is invalidated (main moved, a repair finished) or a new result is accepted; the old decision events stay in the log | a new decision is needed |
+| The integration gate checks the binding again, so an approval for any other target, or one with no target, never counts | `not_ready:decision_<kind>_missing`, `not_ready:decision_<kind>_stale` |
 | A deployment reports the exact commit it published, which must be `main` as it was when the deployment lane was granted | `deployed_sha_must_be_40_hex`, `deployed_sha_is_not_the_requested_revision` |
 | One scope at a time integrates, one at a time deploys | `integration_busy:<scope>`, `deployment_busy:<scope>` |
 | Integration needs every integration criterion `PASS`, every decision approved, no open repair | `not_ready:<what is missing>` |
@@ -82,7 +84,8 @@ If a worker abandons a lease and it expires, the scope can be dispatched again. 
 ## What it does not enforce
 
 - It refuses a **result** that changed files outside its scope. It cannot stop the edit itself. Ownership is enforced when work comes back, not while it is being done.
-- A decision is bound to a commit, but the coordinator cannot check that the person actually looked at that commit.
+- A decision is bound to a head and base, but the coordinator cannot check that the person actually looked at them.
+- Clearing decisions when a new result is accepted cannot be shown by a test: a result is accepted only after a reset, and every reset already clears them. It is kept as defence in depth; the gate check above is what holds.
 - It cannot tell **who** sent an event. A decision recorded as `human:owner` is only as trustworthy as whoever may submit events. Today that is the owner's own session.
 - Within one store file, SQLite serializes writes, so two processes cannot both take a lease. A store copied between CI runs as an artifact has no compare-and-swap, exactly like the repair store (`state_store.py`), so a race between copies is detected, not prevented. The coordinator is not wired into CI.
 - `NOT_RUN` is never treated as a pass. A criterion nobody could check stays `NOT_RUN`, and the scope stays open.

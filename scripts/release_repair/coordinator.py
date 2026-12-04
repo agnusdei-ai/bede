@@ -280,6 +280,7 @@ def h_result(state, ev, pol, now):
     head = ev.get("head_sha") or ""
     if len(head) != 40:
         raise Refused("head_sha_must_be_40_hex")
+    s["decisions"] = {}                  # every accepted result needs fresh decisions; the log keeps the old ones
     s["result"] = {"head_sha": head, "base_sha": ev["base_sha"], "branch": ev.get("branch"),
                    "changed_paths": changed, "at": now}
     s["claims"].append({"summary": str(ev.get("summary", ""))[:500], "at": now})   # a claim, never evidence
@@ -313,6 +314,15 @@ def h_evidence(state, ev, pol, now):
     return state
 
 
+def review_target(s):
+    """What a person reviews: the result's head AND the base it was built on.
+    The same head reported against a new base is a new review target."""
+    result = s.get("result")
+    if result is None:
+        return None
+    return {"head_sha": result["head_sha"], "base_sha": result["base_sha"]}
+
+
 def h_decision(state, ev, pol, now):
     s = _scope(state, ev["scope"])
     kind, actor = ev.get("decision"), str(ev.get("actor", ""))
@@ -322,13 +332,15 @@ def h_decision(state, ev, pol, now):
         raise Refused("decisions_are_made_by_people")
     if ev.get("outcome") not in ("approved", "rejected", "deferred"):
         raise Refused("unknown_decision_outcome")
-    revision = ev.get("revision") or ""
-    if len(revision) != 40:
-        raise Refused("decision_must_name_the_reviewed_revision")
-    if not s["result"] or revision != s["result"]["head_sha"]:
+    target = review_target(s)
+    if target is None:
+        raise Refused("decision_requires_a_recorded_result")
+    if ev.get("reviewed_result") != target:
         raise Refused("decision_not_for_the_current_result")
-    s["decisions"][kind] = {"outcome": ev["outcome"], "actor": actor, "ref": ev.get("ref"),
-                            "revision": revision, "at": now}
+    if not ev.get("ref"):
+        raise Refused("decision_ref_required")
+    s["decisions"][kind] = {"outcome": ev["outcome"], "actor": actor, "ref": ev["ref"],
+                            "reviewed_result": target, "at": now}
     if ev["outcome"] == "rejected":
         s["status"], s["reason"] = "BLOCKED", f"{kind}_rejected"
     return state
@@ -367,7 +379,7 @@ def h_repair_outcome(state, ev, pol, now):
     if task["status"] in REPAIR_SUCCESS:
         s["repair_task_ids"] = open_ids
         if not open_ids:
-            s.update(status="DISPATCHED", result=None, evidence={}, reason=f"repaired:{tid}")
+            s.update(status="DISPATCHED", result=None, evidence={}, decisions={}, reason=f"repaired:{tid}")
     else:
         s.update(status="BLOCKED", reason=f"repair_{task['status'].lower()}:{tid}")
     return state
@@ -383,12 +395,15 @@ def _ready_problems(s, phases=PHASES) -> list[str]:
         e = s["evidence"].get(c["id"])
         if not e or e["status"] != "PASS":
             probs.append(f"criterion_{c['id']}_{(e or {}).get('status', 'NOT_RUN').lower()}")
-    head = (s.get("result") or {}).get("head_sha")
+    # Checked here as well as cleared on invalidation, so a path that forgets to
+    # clear, or a stored approval with no target, still cannot pass the gate.
+    target = review_target(s)
     for d in s["decisions_required"]:
-        dec = s["decisions"].get(d) or {}
-        # an approval counts only for the exact revision the person reviewed
-        if dec.get("outcome") != "approved" or not head or dec.get("revision") != head:
+        decision = s["decisions"].get(d) or {}
+        if decision.get("outcome") != "approved":
             probs.append(f"decision_{d}_missing")
+        elif target is None or decision.get("reviewed_result") != target:
+            probs.append(f"decision_{d}_stale")
     if s["repair_task_ids"]:
         probs.append("repair_open")
     return probs
@@ -452,7 +467,8 @@ def h_lane_done(state, ev, pol, now):
         s["status"], s["integrated_sha"] = "INTEGRATED", merged
         for other in state["scopes"].values():       # main moved: other results are now stale
             if other["name"] != s["name"] and other["status"] == "RESULT_RECORDED":
-                other.update(status="DISPATCHED", result=None, evidence={}, reason="main_moved_rebase_needed")
+                other.update(status="DISPATCHED", result=None, evidence={}, decisions={},
+                             reason="main_moved_rebase_needed")
         state["history"].append({"kind": "integrated", "scope": s["name"], "main_sha": merged, "at": now})
     else:
         deployed = ev.get("deployed_sha") or ""

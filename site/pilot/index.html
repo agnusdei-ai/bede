@@ -2,6 +2,7 @@
 <html lang="en-US">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <script src="/assets/a11y-early.js"></script>
 <title>Bede Pilot | Agnus Dei Technologies</title>
 <meta name="description" content="Apply for the four-week, educator-led Bede pilot. School leaders and homeschool families can request a reviewed invitation.">
 <link rel="canonical" href="https://agnusdei.ai/pilot/">
@@ -16,7 +17,7 @@
 .pilot-hero p{color:#f0ece3;max-width:65ch;line-height:1.7}
 .pilot-content{padding:2.5rem 1.5rem 5rem}
 .pilot-content p{max-width:65ch;line-height:1.7}
-.pilot-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1rem;margin:2rem 0}
+.pilot-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:1rem;margin:2rem 0}
 .pilot-panel{background:#fffdfa;border:1px solid #d9d0c0;border-top:3px solid #c4a45f;border-radius:6px;padding:1.4rem}
 .pilot-panel h2{color:#1b2b3b;font-size:1.25rem}
 .pilot-cta{display:inline-block;padding:.85rem 1.4rem;background:#e3c982;color:#1b2b3b!important;border:1px solid #e3c982;border-radius:3px;text-decoration:none;font:700 .86rem/1.4 system-ui,sans-serif;margin:.7rem .6rem .7rem 0}
@@ -24,9 +25,12 @@
 .pilot-cta:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .pilot-muted{font-size:.9rem;color:#d9dfdf!important}
 </style>
+  <link rel="stylesheet" href="/assets/a11y-menu.css" />
+  <script src="/assets/a11y-menu.js" defer></script>
 </head>
 <body class="classical-offers bede-theme">
 <a class="skip-link" href="#main">Skip to content</a>
+<div class="a11y-bar"><a class="a11y-trigger" href="/accessibility/">Accessibility</a></div>
 <header class="classical-header"><a class="classical-brand" href="/" aria-label="Agnus Dei Technologies home"><img src="/assets/agnus-dei-logo.png" alt="" width="54" height="54"><span>AGNUS DEI<small>TECHNOLOGIES</small></span></a><nav class="classical-nav" aria-label="Main navigation"><a href="/schools/">For Schools</a><a href="/homeschool/">For Homeschool</a><a href="/bede/">Bede Demo</a></nav></header>
 <main id="main"><section class="pilot-hero"><div class="pilot-hero-inner">
 <p class="pilot-kicker">Bede / Guided Pilot</p>
@@ -46,5 +50,5 @@
 <p>Feedback may inform Agnus Dei's product and instructional evaluation processes using privacy-preserving analysis. Pilot responses are not used to train or fine-tune AI models.</p>
 <p><a href="/privacy/">Privacy information</a> · <a href="/schools/">School program</a> · <a href="/bede/">Try the public demo with fictional examples</a></p>
 </div></main>
-<footer><p style="text-align:center;padding:2rem">© Agnus Dei Technologies, LLC</p></footer>
+<footer><p style="text-align:center;padding:2rem">© Agnus Dei Technologies, LLC · <a href="/accessibility/">Accessibility</a></p></footer>
 </body></html>

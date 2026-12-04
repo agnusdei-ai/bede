@@ -42,8 +42,10 @@ describe('Research & Findings', () => {
     for (const link of citations) expect(link.textContent!.trim().length).toBeGreaterThan(12)
     expect(main.textContent).not.toMatch(/\[\d+\]|references|bibliography/i)
     expect(document.querySelectorAll('form, script:not([src])')).toHaveLength(0)
-    expect(document.querySelectorAll('script')).toHaveLength(1)
-    expect(document.querySelector('script')!.getAttribute('src')).toBe('/assets/bede-motion.js')
+    // The motion script plus the site's own accessibility menu (early-apply and menu).
+    expect(Array.from(document.querySelectorAll('script'), (s) => s.getAttribute('src'))).toEqual([
+      '/assets/a11y-early.js', '/assets/bede-motion.js', '/assets/a11y-menu.js',
+    ])
   })
 
   it('preserves the statistical units, dates, and institutional populations', () => {

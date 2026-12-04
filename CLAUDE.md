@@ -1358,6 +1358,31 @@ term) — an overclaim on the marketing page about the very gap entry 33 is open
 on. The card describes the practice instead, which is true of both halves
 today and stays true when the repertoire grows.
 
+**The site's accessibility statement and its own accessibility menu
+(`site/accessibility/index.html`, `site/assets/a11y-early.js`,
+`site/assets/a11y-menu.js`, `site/assets/a11y-menu.css`).** Every page
+carries a plain "Accessibility" link right after the skip link (in an
+`.a11y-bar`, in the page flow so it never covers content) and a footer
+link to the statement. `a11y-menu.js` turns the link into a button that
+opens a modal dialog (background made `inert`, Escape and Close return
+focus): text size 100-200% on the root, highlight links, letter and word
+spacing and line spacing (the app's own "wider" and "relaxed" values,
+asserted equal), higher contrast (#101820 on white, 17.9:1), reduce motion
+(also read by `bede-motion.js`; the device setting already counts), and
+Reset. Choices live in one localStorage key, `bede-site-a11y`, disclosed on
+the privacy page; `a11y-early.js` applies them in `<head>` before first
+paint, as a same-origin file because the CSP allows no inline script. No
+outside toolbar, no dyslexia font, no condition-named profile, by design.
+Body text is `1rem`, not `16px`, so a browser's own text size reaches it.
+`tests/test_site_accessibility_claims.py` holds the statement's claims
+against the code (Bede's 87.5-200% text scale, the SessionConfig spacing
+options, the key, the stated contrast ratio, no conformance claim, no
+overlay vendor, no outside script on any page); `demo/src/siteA11yMenu.test.ts`
+runs the real scripts on every real page; `scripts/site-accessibility-check.mjs`
+(by hand, real Chromium) checks 320px and 200% zoom, Tab order, the dialog
+fitting and scrolling, and axe with the menu open. A real screen-reader
+pass is still owed and the statement says so.
+
 ```
 App.tsx              React Router routes + RequireAuth guard + `GlobalAuthInterceptor` (401 → logout; its own file under components/ since it grew a rule worth testing) + ElevationPrompt (403 elevation_required → password/TOTP prompt, retries once — see below)
 guards/

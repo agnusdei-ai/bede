@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script src="/assets/a11y-early.js"></script>
   <title>Privacy &amp; Data Disclosure &mdash; Agnus Dei Technologies</title>
   <meta name="description" content="How agnusdei.ai uses Cloudflare analytics, inquiry and survey information, browser storage, and outside services." />
   <link rel="canonical" href="https://agnusdei.ai/privacy/" />
@@ -20,10 +21,13 @@
   <link rel="stylesheet" href="/assets/streamlined.css" />
   <link rel="stylesheet" href="/assets/privacy.css" />
   <link id="demo-launch-css" rel="stylesheet" href="/assets/demo-launch.css" />
+  <link rel="stylesheet" href="/assets/a11y-menu.css" />
+  <script src="/assets/a11y-menu.js" defer></script>
 </head>
 <body class="classical-offers bede-theme">
 
     <a class="skip-link" href="#main-content">Skip to content</a>
+    <div class="a11y-bar"><a class="a11y-trigger" href="/accessibility/">Accessibility</a></div>
     <header class="classical-header">
       <a class="classical-brand" href="/" aria-label="Agnus Dei Technologies home">
         <img src="/assets/agnus-dei-logo.png" alt="" width="54" height="54" />
@@ -93,7 +97,9 @@
         Styles, fonts, motion, and illustrations use files served by this
         website. A Cloudflare measurement script is included in the page
         HTML, as described below. Inquiry and survey answers are not saved
-        in browser storage.
+        in browser storage. The only thing these pages save in your browser
+        is the accessibility menu's display choices, and only after you
+        change one.
       </p>
       <p>
         Forms send information only when you choose to submit them.
@@ -112,6 +118,11 @@
           <td>Video embeds, when present</td>
           <td>Marketing / embedded video</td>
           <td>Loaded only after you choose &ldquo;Watch: Meet Bede.&rdquo; The embed uses YouTube's privacy-enhanced <code>youtube-nocookie.com</code> domain. Playing connects your browser to YouTube and its media services, which receive connection and playback information.</td>
+        </tr>
+        <tr id="accessibility-menu-storage">
+          <td>Accessibility menu choices: <code>bede-site-a11y</code></td>
+          <td>Functional (localStorage)</td>
+          <td>Saved only after you change a choice in the site's own Accessibility menu (text size, link highlighting, spacing, contrast, or motion), so the next page looks the same. Kept in this browser until you choose Reset to defaults or clear this site's data. Never sent to us or anyone else. See the <a href="/accessibility/">accessibility statement</a>.</td>
         </tr>
         <tr>
           <td>Email inquiries</td>
@@ -361,6 +372,7 @@
         <a href="/faq/">FAQ</a>
         <a href="/research/">Research &amp; Findings</a>
         <a href="/privacy/" aria-current="page">Privacy</a>
+        <a href="/accessibility/">Accessibility</a>
         <a href="/bede/tour/">Bede overview</a>
         <a href="/bede/">Launch Bede demo</a>
         <a href="/survey/">Share your experience</a>

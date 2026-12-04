@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en-US">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script src="/assets/a11y-early.js"></script>
+  <title>Accessibility &mdash; Agnus Dei Technologies</title>
+  <meta name="description" content="How agnusdei.ai and Bede work for people with disabilities: the standard we aim for, what we tested, the site's own accessibility menu, settings inside Bede, known problems, and how to tell us about one." />
+  <link rel="canonical" href="https://agnusdei.ai/accessibility/" />
+  <link rel="icon" type="image/png" href="/assets/favicon.png" />
+
+
+  <link rel="stylesheet" href="/assets/site.css" />
+  <link rel="stylesheet" href="/assets/classical-offers.css" />
+  <link rel="stylesheet" href="/assets/cohesive-theme.css" />
+  <link rel="stylesheet" href="/assets/spacing-motion.css" />
+  <script src="/assets/bede-motion.js" defer></script>
+  <link rel="stylesheet" href="/assets/streamlined.css" />
+  <link rel="stylesheet" href="/assets/privacy.css" />
+  <link id="demo-launch-css" rel="stylesheet" href="/assets/demo-launch.css" />
+  <link rel="stylesheet" href="/assets/a11y-menu.css" />
+  <script src="/assets/a11y-menu.js" defer></script>
+</head>
+<body class="classical-offers bede-theme">
+
+    <a class="skip-link" href="#main-content">Skip to content</a>
+    <div class="a11y-bar"><a class="a11y-trigger" href="/accessibility/">Accessibility</a></div>
+    <header class="classical-header">
+      <a class="classical-brand" href="/" aria-label="Agnus Dei Technologies home">
+        <img src="/assets/agnus-dei-logo.png" alt="" width="54" height="54" />
+        <span>AGNUS DEI<small>TECHNOLOGIES</small></span>
+      </a>
+      <nav class="classical-nav" aria-label="Main navigation" data-bede-demo-nav="true">
+        <a href="/schools/">For Schools</a>
+        <a href="/homeschool/">For Homeschool</a>
+        <a href="/#human-led">Our Approach</a>
+        <a href="/bede/tour/">Bede overview</a>
+        <a class="nav-demo bede-demo-nav-link" href="/bede/" target="_blank" rel="noopener noreferrer" aria-label="Launch the Bede public demo (opens in new tab)">Launch demo</a>
+      </nav>
+    </header>
+    <main id="main-content" class="privacy-page a11y-page">
+
+  <div class="band">
+    <section class="page-head">
+      <div class="inner" style="max-width: 44rem;">
+        <a class="backlink" href="/">&larr; Agnus Dei Technologies</a>
+        <h1>Accessibility statement</h1>
+        <p class="lede">
+          Everyone should be able to use this website and Bede, whatever
+          disability they live with, however confident they are with
+          technology, and whatever device they use. This page says what we
+          aim for, what we checked, what is still wrong, and how to tell us.
+          Prepared and last reviewed 2026-12-02.
+        </p>
+      </div>
+    </section>
+  </div>
+
+  <section class="band-curriculum">
+    <div class="inner" style="max-width: 44rem;">
+
+      <nav class="privacy-contents" aria-label="Accessibility page sections">
+        <strong>On this page</strong>
+        <ul>
+          <li><a href="#standard">The standard we aim for</a></li>
+          <li><a href="#menu">The accessibility menu on this site</a></li>
+          <li><a href="#your-settings">Your own device settings</a></li>
+          <li><a href="#inside-bede">Accessibility inside Bede</a></li>
+          <li><a href="#no-toolbar">Why there is no outside toolbar</a></li>
+          <li><a href="#known-problems">Known problems</a></li>
+          <li><a href="#tell-us">Tell us about a problem</a></li>
+        </ul>
+      </nav>
+
+      <h2 id="standard">The standard we aim for</h2>
+      <p>
+        We aim to meet the Web Content Accessibility Guidelines (WCAG) 2.2
+        at Level AA. We have not had an independent audit, and we do not
+        claim that every page meets every requirement.
+      </p>
+      <p>What we checked on 2026-12-02, on the public pages of agnusdei.ai:</p>
+      <ul>
+        <li>
+          An automated check of every public page with the free axe-core
+          tool, version 4.10.3, in Chrome. It flagged 18 places on five
+          pages: most were small labels with too little contrast, and the
+          rest were page-structure problems. We fixed all of them, and the
+          same check now finds none.
+        </li>
+        <li>
+          A narrow screen (320 pixels wide), 200% browser zoom, wider text
+          spacing, and this site's largest text size, on every public page.
+          No page needed sideways scrolling to read.
+        </li>
+        <li>
+          Using the keyboard alone: the skip link, the menus, the
+          accessibility menu, the FAQ, and the inquiry form can be reached
+          and used with the Tab, Enter, Space, and Escape keys, and the
+          keyboard focus is always visible.
+        </li>
+      </ul>
+      <p>
+        A person using a screen reader (VoiceOver or NVDA) has not yet
+        tested these pages. Automated tools find only some problems, so
+        that test is still owed.
+      </p>
+
+      <h2 id="menu">The accessibility menu on this site</h2>
+      <p>
+        Every page has an <strong>Accessibility</strong> button at the top,
+        just after the &ldquo;Skip to content&rdquo; link. It opens a small
+        menu with these choices:
+      </p>
+      <ul>
+        <li><strong>Text size</strong>, from 100% up to 200%.</li>
+        <li><strong>Highlight links</strong>: underlines and outlines every link.</li>
+        <li>
+          <strong>Space between letters and words</strong>: the same wider
+          spacing a parent can choose inside Bede, which has the best
+          research behind it of any reading setting we offer.
+        </li>
+        <li><strong>Space between lines</strong>: more room between lines of text.</li>
+        <li>
+          <strong>Higher contrast</strong>: dark text on a white background
+          everywhere, with dark blue links. Body text then measures about
+          18 to 1 against the background, above the 7 to 1 that WCAG asks
+          for at its highest level.
+        </li>
+        <li>
+          <strong>Reduce motion</strong>: stops the page's animations. If
+          your device is already set to reduce motion, the site follows it
+          without being asked. The home page video never plays until you
+          press play.
+        </li>
+        <li><strong>Reset to defaults</strong> turns everything back off.</li>
+      </ul>
+      <p>
+        The menu is our own code, served from this website. Your choices are
+        saved in this browser only, under one storage name
+        (<code>bede-site-a11y</code>, listed on our
+        <a href="/privacy/">privacy page</a>), so the next page you open
+        looks the same. Nothing is sent to us or to anyone else. If your
+        browser blocks storage, the menu still works for the page you are on.
+      </p>
+      <p>
+        There is no special &ldquo;dyslexia font&rdquo; and no setting named
+        after a condition. Studies of dyslexia fonts have found they do not
+        help people read faster or more accurately, and a setting that names
+        a condition asks you to label yourself before you can use it. Plain
+        settings anyone can turn on work better.
+      </p>
+
+      <h2 id="your-settings">Your own device settings</h2>
+      <p>
+        This site is built to follow the settings you already use. Text is
+        sized relative to your browser's own text size, and the layout
+        rearranges itself instead of cutting off when you zoom in. Your
+        device's own settings also follow you to every other website, which
+        no menu on one site can do. Each browser explains how to make pages
+        larger:
+      </p>
+      <ul>
+        <li><a href="https://support.google.com/chrome/answer/96810">Google Chrome: change text, image, and video sizes</a></li>
+        <li><a href="https://support.apple.com/guide/safari/zoom-in-on-webpages-ibrw1068/mac">Safari on a Mac: zoom in on web pages</a></li>
+        <li><a href="https://support.apple.com/guide/iphone/customize-your-safari-settings-iphb3100d149/ios">Safari on iPhone: change the text size for a website</a></li>
+        <li><a href="https://support.mozilla.org/kb/font-size-and-zoom-increase-size-of-web-pages">Firefox: font size and zoom</a></li>
+        <li><a href="https://support.microsoft.com/en-us/accessibility/edge/accessibility-features-in-microsoft-edge">Microsoft Edge: accessibility features, including zoom</a></li>
+      </ul>
+      <p>
+        If your device is set to reduce motion, this site's animations stay
+        off. The site has one light color scheme; it does not switch to a
+        dark theme. Every page starts with a &ldquo;Skip to content&rdquo;
+        link for keyboard and screen reader users.
+      </p>
+
+      <h2 id="inside-bede">Accessibility inside Bede</h2>
+      <p>
+        Bede, the tutor itself, has its own settings for children who read
+        or learn differently. You do not need a diagnosis to use any of them.
+      </p>
+      <ul>
+        <li>
+          <strong>Text size on every screen.</strong> A button in the corner
+          of every screen makes all of Bede's text larger or smaller, from
+          87.5% to 200%. A child can reach it themselves.
+        </li>
+        <li>
+          <strong>Space between letters</strong> (Normal, Wide, Wider) and
+          <strong>space between lines</strong> (Normal, Relaxed, Loose). A
+          parent sets them for each child, and the child can adjust them on
+          the tablet in front of them without changing the parent's setting.
+        </li>
+        <li>
+          <strong>What helps this child.</strong> A parent can tell Bede
+          what makes a lesson go better, such as more time to answer,
+          shorter passages, one step at a time, or answering aloud instead
+          of in writing. Bede changes how it teaches, never what the child
+          learns or the standard the work is held to, and never tells the
+          child why.
+        </li>
+        <li>
+          <strong>More than one way to tell a lesson back.</strong> A child
+          can tell it back with the book open, tell one part, answer a few
+          concrete questions, draw it first and then talk about the drawing,
+          or finish a retelling Bede starts.
+        </li>
+        <li>
+          <strong>Type or speak.</strong> A child can type an answer or hold
+          the microphone button and say it.
+        </li>
+        <li>
+          <strong>Breaks.</strong> Every hour includes a required ten-minute
+          break. A parent can also have Bede offer a short pause every
+          twenty minutes, at any grade; the child can take it or keep going.
+        </li>
+      </ul>
+      <p>
+        What Bede will not do: it never names, guesses at, or hints at a
+        diagnosis, to a child or a parent. It is a tutor, not special
+        education or therapy, and none of these settings replaces that help
+        when a child needs it.
+      </p>
+
+      <h2 id="no-toolbar">Why there is no outside toolbar</h2>
+      <p>
+        Many websites add an accessibility toolbar sold by another company.
+        We chose not to. Those toolbars load another company's code on every
+        page, and a toolbar does not fix problems in the page underneath it.
+        In 2025 the U.S. Federal Trade Commission
+        <a href="https://www.ftc.gov/news-events/news/press-releases/2025/04/ftc-approves-final-order-requiring-accessibe-pay-1-million">finalized an order</a>
+        against one toolbar maker for claiming its product could make any
+        website meet WCAG without the evidence to back that up. The real
+        work is in the pages themselves, which is where we put it. The small
+        menu described above is our own code, adds nothing from outside, and
+        does not replace your own device settings.
+      </p>
+
+      <h2 id="known-problems">Known problems</h2>
+      <ul>
+        <li>
+          <strong>The home page video.</strong> We have not yet checked that
+          the &ldquo;Meet Bede&rdquo; video on YouTube has accurate captions.
+        </li>
+        <li>
+          <strong>Short animations.</strong> Some sections fade in over about
+          half a second as you scroll. While they fade, their text is lighter
+          than it should be. Choose Reduce motion in the accessibility menu,
+          or set your device to reduce motion, to turn this off.
+        </li>
+        <li>
+          <strong>Screen readers.</strong> No one has yet tested these pages
+          with VoiceOver or NVDA; see above.
+        </li>
+        <li>
+          <strong>The demo and the app.</strong> This statement's checks
+          covered the public pages of agnusdei.ai. The hosted demo under
+          <code>/bede/</code> and the Bede app were not part of this check.
+        </li>
+      </ul>
+
+      <h2 id="tell-us">Tell us about a problem</h2>
+      <p>
+        If something on this site or in Bede is hard to use, or you have an
+        idea that would make it easier, please write to
+        <a href="mailto:info@agnusdei.ai?subject=Accessibility">info@agnusdei.ai</a>
+        with &ldquo;Accessibility&rdquo; in the subject. It helps to include:
+      </p>
+      <ul>
+        <li>the address of the page, or which part of Bede;</li>
+        <li>what you were trying to do and what happened;</li>
+        <li>your device and browser, and any assistive technology you use.</li>
+      </ul>
+      <p>
+        We will reply, and tell you what we plan to change. Please do not
+        include a child's school records or other sensitive information.
+      </p>
+
+    </div>
+  </section>
+
+
+</main>
+    <footer>
+      <nav class="footer-links" aria-label="Footer navigation">
+        <a href="/">Home</a>
+        <a href="/schools/">For Schools</a>
+        <a href="/homeschool/">For Homeschool</a>
+        <a href="/educators/">For Educators</a>
+        <a href="/faq/">FAQ</a>
+        <a href="/research/">Research &amp; Findings</a>
+        <a href="/privacy/">Privacy</a>
+        <a href="/accessibility/" aria-current="page">Accessibility</a>
+        <a href="/bede/tour/">Bede overview</a>
+        <a href="/bede/">Launch Bede demo</a>
+        <a href="/survey/">Share your experience</a>
+        <a href="/inquire/">Plan your engagement</a>
+      </nav>
+      <p class="footer-copyright">&copy; 2026 Agnus Dei Technologies, LLC. All rights reserved.</p>
+    </footer>
+</body>
+</html>

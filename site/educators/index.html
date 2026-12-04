@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script src="/assets/a11y-early.js"></script>
   <title>Bede for Co-op Educators | Classical K–12 Learning</title>
   <meta name="description" content="Classical K–12 learning support for co-op educators and families with learners ages 5–18. Explore Bede’s guided questions, narration, planning, and onboarding." />
   <meta property="og:title" content="Bede for Co-op Educators | Classical K–12 Learning" />
@@ -23,10 +24,13 @@
   <script src="/assets/bede-motion.js" defer></script>
   <link rel="stylesheet" href="/assets/streamlined.css" />
   <link id="demo-launch-css" rel="stylesheet" href="/assets/demo-launch.css" />
+  <link rel="stylesheet" href="/assets/a11y-menu.css" />
+  <script src="/assets/a11y-menu.js" defer></script>
 </head>
 <body class="classical-offers bede-theme">
 
     <a class="skip-link" href="#main-content">Skip to content</a>
+    <div class="a11y-bar"><a class="a11y-trigger" href="/accessibility/">Accessibility</a></div>
     <header class="classical-header">
       <a class="classical-brand" href="/" aria-label="Agnus Dei Technologies home">
         <img src="/assets/agnus-dei-logo.png" alt="" width="54" height="54" />
@@ -77,7 +81,7 @@
            them. Keeping type="submit" on the button preserves
            Enter-to-submit and the browser's own required-field
            validation. -->
-      <aside class="classical-callout"><p class="eyebrow">PLAN YOUR CO-OP ENGAGEMENT</p><h2>Tell us about your learning community.</h2><p>Share estimated families, learners, educators, and locations. We’ll help plan pricing, setup, and onboarding.</p><a class="classical-button ink" href="/inquire/?audience=coop">Send a co-op inquiry &rarr;</a></aside>
+      <div class="classical-callout"><p class="eyebrow">PLAN YOUR CO-OP ENGAGEMENT</p><h2>Tell us about your learning community.</h2><p>Share estimated families, learners, educators, and locations. We’ll help plan pricing, setup, and onboarding.</p><a class="classical-button ink" href="/inquire/?audience=coop">Send a co-op inquiry &rarr;</a></div>
     </div>
   </section>
 
@@ -124,6 +128,7 @@
         <a href="/faq/">FAQ</a>
         <a href="/research/">Research &amp; Findings</a>
         <a href="/privacy/">Privacy</a>
+        <a href="/accessibility/">Accessibility</a>
         <a href="/bede/tour/">Bede overview</a>
         <a href="/bede/">Launch Bede demo</a>
         <a href="/survey/">Share your experience</a>

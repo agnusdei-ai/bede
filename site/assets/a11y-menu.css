@@ -1,0 +1,172 @@
+/* The site's own accessibility menu (a11y-menu.js) and the display choices
+   it sets as classes on <html>. First-party only. Values for the two spacing
+   choices match the Bede app's reading settings
+   (homeschool-tutor/src/utils/readingPresentation.ts: "wider" letter and
+   word spacing, "relaxed" line spacing); a test keeps them equal. */
+
+/* ── The bar and its button ──────────────────────────────────────────── */
+.a11y-bar {
+  display: flex;
+  justify-content: flex-end;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 0.4rem clamp(1rem, 4vw, 4rem) 0;
+}
+.a11y-trigger {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0.35rem 0.9rem;
+  border: 1px solid #1b2b3b;
+  border-radius: 999px;
+  background: #fbf8f1;
+  color: #1b2b3b;
+  font: 650 0.9rem/1.3 system-ui, -apple-system, "Segoe UI", sans-serif;
+  text-decoration: none;
+  cursor: pointer;
+}
+.a11y-trigger:hover { background: #f2ecdf; }
+.a11y-trigger:focus-visible { outline: 3px solid #8c6326; outline-offset: 3px; }
+
+/* ── The dialog ─────────────────────────────────────────────────────── */
+.a11y-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 1rem;
+  overflow-y: auto;
+  background: rgba(16, 24, 32, 0.55);
+}
+.a11y-overlay[hidden] { display: none; }
+.a11y-panel {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 26rem;
+  margin: auto 0;
+  padding: 1.25rem;
+  border-radius: 0.6rem;
+  background: #ffffff;
+  color: #1b2b3b;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 1rem;
+  line-height: 1.5;
+  box-shadow: 0 12px 30px rgba(16, 24, 32, 0.25);
+}
+.a11y-panel:focus { outline: none; }
+.a11y-panel:focus-visible { outline: 3px solid #8c6326; outline-offset: 3px; }
+.a11y-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.a11y-head h2 { margin: 0; font-size: 1.35rem; color: #1b2b3b; }
+.a11y-note, .a11y-hint { margin: 0.6rem 0 1rem; font-size: 0.95rem; color: #394957; }
+.a11y-panel button {
+  min-height: 44px;
+  min-width: 44px;
+  border: 1px solid #1b2b3b;
+  border-radius: 0.4rem;
+  background: #ffffff;
+  color: #1b2b3b;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.a11y-panel button:focus-visible, .a11y-statement:focus-visible { outline: 3px solid #8c6326; outline-offset: 2px; }
+.a11y-panel button[aria-disabled="true"] { opacity: 0.55; cursor: default; }
+.a11y-close { padding: 0.3rem 0.8rem; }
+.a11y-size { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; }
+.a11y-size-label { flex: 1 1 100%; font-weight: 600; }
+.a11y-step { font-size: 1.3rem !important; line-height: 1; }
+.a11y-size-value { min-width: 4.5rem; text-align: center; font-weight: 700; }
+.a11y-toggles { display: grid; gap: 0.5rem; }
+.a11y-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  width: 100%;
+  padding: 0.5rem 0.8rem;
+  text-align: left;
+}
+.a11y-state { flex: none; font-size: 0.85rem; font-weight: 700; }
+.a11y-toggle[aria-pressed="true"] { background: #1b2b3b; color: #ffffff; }
+/* Locked on by the device setting: keep full contrast; the note below says why. */
+.a11y-toggle[aria-pressed="true"][aria-disabled="true"] { opacity: 1; cursor: default; }
+.a11y-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; margin-top: 1.1rem; }
+.a11y-reset { padding: 0.4rem 0.9rem; }
+.a11y-statement { color: #1b2b3b; text-decoration: underline; text-underline-offset: 0.2em; }
+
+/* ── The choices ─────────────────────────────────────────────────────── */
+/* Text at 150% or more: long words may break and the short label rows stack,
+   so a phone-width screen still needs no sideways scrolling. */
+html.a11y-big body * { overflow-wrap: anywhere !important; min-width: 0; }
+html.a11y-big .classical-principles { grid-template-columns: minmax(0, 1fr) !important; }
+
+html.a11y-links body a {
+  text-decoration: underline !important;
+  text-decoration-thickness: 2px !important;
+  text-underline-offset: 0.2em;
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+html.a11y-spacing body,
+html.a11y-spacing body * {
+  letter-spacing: 0.12em !important;
+  word-spacing: 0.32em !important;
+}
+
+html.a11y-lines body,
+html.a11y-lines body * {
+  line-height: 1.9 !important;
+}
+
+/* Dark ink on white everywhere, photographs left as they are. Measured:
+   #101820 on #ffffff is 17.9:1 and the link color #0b3768 is 11.9:1, both
+   above WCAG's 7:1 AAA threshold for body text. */
+html.a11y-contrast,
+html.a11y-contrast body {
+  background: #ffffff !important;
+}
+html.a11y-contrast body *:not(.a11y-overlay),
+html.a11y-contrast body *::before,
+html.a11y-contrast body *::after {
+  background-color: transparent !important;
+  background-image: none !important;
+  color: #101820 !important;
+  border-color: #101820 !important;
+  text-shadow: none !important;
+  box-shadow: none !important;
+}
+html.a11y-contrast body a,
+html.a11y-contrast body a * { color: #0b3768 !important; }
+html.a11y-contrast body .a11y-overlay .a11y-panel { background-color: #ffffff !important; }
+html.a11y-contrast body .a11y-overlay .a11y-toggle[aria-pressed="true"],
+html.a11y-contrast body .a11y-overlay .a11y-toggle[aria-pressed="true"] * {
+  background-color: #101820 !important;
+  color: #ffffff !important;
+}
+html.a11y-contrast body :focus-visible { outline: 3px solid #101820 !important; }
+
+/* Everything that moves stops at its finished state. The device setting
+   (prefers-reduced-motion) is honored separately by every stylesheet. */
+html.a11y-calm { scroll-behavior: auto !important; }
+html.a11y-calm *,
+html.a11y-calm *::before,
+html.a11y-calm *::after {
+  animation-duration: 0s !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+html.a11y-calm .reading-stage .reading-tablet { display: none !important; }
+html.a11y-calm .reading-stage .reading-book { opacity: 1 !important; transform: none !important; animation: none !important; }
+html.a11y-calm .reading-stage .book-page-left,
+html.a11y-calm .reading-stage .book-page-right { transform: none !important; animation: none !important; }
+html.a11y-calm .reading-stage .stage-shadow { animation: none !important; }
+
+@media print {
+  .a11y-bar, .a11y-overlay { display: none !important; }
+}

@@ -43,6 +43,8 @@ _BUILD_SITE = _ROOT / "scripts" / "build_pages_site.sh"
 _DATABASE_PY = _API / "core" / "database.py"
 _DEMO_SESSION_PY = _API / "core" / "demo_code_session.py"
 _SIGNALS_PY = _API / "services" / "interaction_signals.py"
+_DEMO_USAGE_PY = _API / "services" / "demo_usage.py"
+_MAIN_PY = _API / "main.py"
 _QUOTA_PY = _API / "core" / "diagnostic_preview_quota.py"
 _DELETION_PY = _API / "services" / "student_deletion.py"
 _FEEDBACK_ROUTER = _API / "routers" / "feedback.py"
@@ -96,7 +98,13 @@ def _models() -> dict[str, dict]:
 #                          it is unreversible by construction. It exists
 #                          specifically to outlive one session so patterns can
 #                          be aggregated across many, on its own 30-day purge.
-_NOT_CODE_SCOPED = {"DiagnosticPreviewUse", "DemoInteractionSignal"}
+#   DemoUsageSalt, DemoUsageEvent, DemoUsageDaily, DemoUsageFeatureDaily
+#                          daily usage counts (services/demo_usage.py). Keyed
+#                          by the UTC day and daily-salted tokens, never a code;
+#                          the salt is deleted once its day ends, events at the
+#                          day's rollup, and the totals carry no identifier.
+_NOT_CODE_SCOPED = {"DiagnosticPreviewUse", "DemoInteractionSignal",
+                    "DemoUsageSalt", "DemoUsageEvent", "DemoUsageDaily", "DemoUsageFeatureDaily"}
 
 
 def _demo_models() -> dict[str, dict]:
@@ -201,6 +209,10 @@ def test_the_policys_own_table_count_matches_the_code():
          "the demo session retention window"),
         (_SIGNALS_PY, r"_RETENTION_DAYS = 30", "30 days",
          "the interaction-signal retention window"),
+        (_DEMO_USAGE_PY, r"ROLLUP_GRACE = timedelta\(minutes=10\)", "the day ends plus 10 minutes",
+         "the demo usage rollup grace"),
+        (_MAIN_PY, r"_DATA_PURGE_INTERVAL_SECONDS = 6 \* 60 \* 60", "periodic purge (every 6 hours)",
+         "the purge interval the demo usage deletion relies on"),
         (_QUOTA_PY, r"_WINDOW_SECONDS = 30 \* 24 \* 60 \* 60", "30-day",
          "the diagnostic-preview rate-limit window"),
     ],

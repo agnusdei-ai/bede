@@ -26,6 +26,20 @@ from services.voice_auth import list_profiles
 router = APIRouter(prefix="/admin", tags=["admin"])
 
 
+@router.get("/demo-usage")
+async def view_demo_usage(days: int = 30, format: str = "json", _: dict = Depends(require_elevated_parent)):
+    """Public-demo usage per UTC day: codes minted, sessions started, chat
+    turns, and per-day unique addresses and visitors (services/demo_usage.py).
+    Counts only; no address, code or message is stored or returned.
+    ?format=csv exports every stored day, to keep a copy outside this host."""
+    from fastapi.responses import PlainTextResponse
+    from services import demo_usage
+    if format == "csv":
+        return PlainTextResponse(await demo_usage.export_csv(), media_type="text/csv",
+                                 headers={"Content-Disposition": "attachment; filename=bede-demo-usage.csv"})
+    return await demo_usage.report(days)
+
+
 @router.get("/audit")
 async def view_audit_log(
     request: Request,

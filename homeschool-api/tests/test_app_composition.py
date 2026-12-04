@@ -44,7 +44,7 @@ EXPECTED_MIDDLEWARE = [
 ]
 
 # Dependencies that are plumbing rather than protection.
-_NOT_A_GUARD = {"get_db", "bind_request"}
+_NOT_A_GUARD = {"get_db", "bind_request", "count_demo_feature"}  # the last counts demo use, guards nothing
 
 # (method, path) -> the guard chain protecting it, or "PUBLIC".
 #
@@ -247,6 +247,9 @@ GUARDS = {
     # request per provider) is bounded by a 30-second server-side limit.
     ('POST', '/admin/ai-provider/check'): 'require_parent',
     ('GET', '/admin/audit'): 'require_elevated_parent',
+    # Demo usage counts (services/demo_usage.py): counts only, but a view of the
+    # deployment's traffic, so it sits with the audit log behind elevation.
+    ('GET', '/admin/demo-usage'): 'require_elevated_parent',
     ('GET', '/admin/devices'): 'require_parent',
     ('POST', '/admin/devices/{device_id}/revoke'): 'require_elevated_parent',
     ('GET', '/admin/license'): 'require_parent',

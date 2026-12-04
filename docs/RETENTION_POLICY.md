@@ -45,6 +45,9 @@ creates: a demo visitor has no child PIN.
 | The conversation itself | Generate that turn's response | **Never stored.** Exists only in transit and in-process memory for the duration of one turn | Nothing to delete — no row is ever created |
 | Voice audio, if the microphone is used | Transcribe speech to text for that turn (sent to OpenAI, see below); Bede's spoken reply is made inside our own server by Bede's own voice and is not sent to OpenAI or anyone else (since 2026-11-30) | **Never stored**, by us or by OpenAI. Passes through our server for the live turn only | Nothing to delete — no row is ever created |
 | Anonymized interaction-pattern signals (which tools fired, turn counts, subjects visited) | Understand, in aggregate, which teaching patterns work well | 30 days from creation | **Automatic background purge**, run every few hours for the life of the backend process (`demo_interaction_signals`, `main.py`'s periodic purge task calling `services/interaction_signals.purge_old_signals()`). This is the one demo category that deliberately outlives the session rather than being deleted at logout — aggregating patterns across many sessions is its whole purpose. It is keyed by an unreversible HMAC of the code rather than the code itself, so it cannot be joined back to a visitor |
+| Daily usage counts: per-event tokens and, for a feature event, its name from a closed list (a keyed hash of the client address, and of the address plus browser user agent, under that day's salt) | Count how many people use the demo each day | The day's random salt is deleted once the day has ended, at the first count or periodic purge after midnight UTC; the event rows are rolled up into the day's totals and deleted at the periodic purge (every 6 hours) after the day ends plus 10 minutes, so within about six and a half hours of the day ending | **Automatic** (`demo_usage_salts`, `demo_usage_events`; `services/demo_usage.py`'s `rollup_and_purge`, run by `main.py`'s periodic purge). Off unless `DEMO_USAGE_METRICS_ENABLED`; only the public demo sets it. No address, user agent, code, name or message is stored, and a token cannot be recomputed from an address once its day's salt is gone |
+| Daily usage totals (counts only: codes minted, sessions started, chat turns, unique addresses, unique visitors, visitors who sent a turn) | Track demo use over time | Kept; contains no identifier of any kind | `demo_usage_daily`. Nothing in a row identifies or can be linked to a visitor |
+| Daily feature totals (per day and feature: the grade chosen, the subject of each turn, a tool opened such as Sound Time or Practice Coach; uses and distinct visitors that day) | See which parts of the demo people use | Kept; contains no identifier | `demo_usage_feature_daily`. Feature names come from a closed list in `services/demo_usage.py`, so nothing a visitor typed can appear |
 | Diagnostic-preview rate-limit record (hashed visitor IP) | Prevent abuse of a public preview feature | Rolling 30-day window | Read-time filtering plus opportunistic cleanup (`diagnostic_preview_uses`, `core/diagnostic_preview_quota.py`) |
 | Feedback message + optional reply email | Read and, if requested, reply to the feedback | **Never persisted to any database.** Exists only as one outbound email via Resend to the operator's own inbox | Nothing to delete — no row is ever created |
 
@@ -54,9 +57,10 @@ Several categories above are marked "never stored." That is a stronger
 commitment than a short retention window, not a weaker one — it means
 there is no row for this policy to schedule the deletion of, because
 none is ever written. This distinction matters for anyone reviewing this
-policy against the code: `core/database.py` defines exactly six demo-
+policy against the code: `core/database.py` defines exactly ten demo-
 related tables (`DemoCodeSession`, `DemoCodeUnitNote`, `DemoCodeFaithNote`,
-`DemoCodeParentConfig`, `DemoCodeActivityLog`, `DemoInteractionSignal`) plus
+`DemoCodeParentConfig`, `DemoCodeActivityLog`, `DemoInteractionSignal`,
+`DemoUsageSalt`, `DemoUsageEvent`, `DemoUsageDaily`, `DemoUsageFeatureDaily`) plus
 the rate-limit table
 above — nothing else exists to hold a demo visitor's data, and in
 particular no table holds conversation transcript text or audio for any

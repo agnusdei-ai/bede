@@ -45,6 +45,7 @@ from models.practice import (
 from services import content_screen
 from services.practice import extract, generate, pipeline, progress, store, teacher_quiz
 from services.practice.packs import available_packs
+from services import demo_usage
 
 log = logging.getLogger(__name__)
 
@@ -528,7 +529,7 @@ async def demo_quiz_options(auth: dict = Depends(require_demo_practice_preview))
     return _quiz_options()
 
 
-@router.post("/demo/quiz/generate")
+@router.post("/demo/quiz/generate", dependencies=[Depends(demo_usage.count_demo_feature("quiz_builder"))])
 async def demo_generate_quiz(
     req: GenerateQuizRequest,
     auth: dict = Depends(require_demo_practice_preview),
@@ -576,7 +577,7 @@ async def demo_progress(progress_id: str, auth: dict = Depends(require_demo_prac
     return _progress_view(auth, progress_id)
 
 
-@router.post("/demo/read")
+@router.post("/demo/read", dependencies=[Depends(demo_usage.count_demo_feature("practice_coach"))])
 async def demo_read_assessment(
     req: ReadPhotosRequest,
     auth: dict = Depends(require_demo_practice_preview),

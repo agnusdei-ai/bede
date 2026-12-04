@@ -2635,6 +2635,29 @@ network while it runs, and only the download step may reach the model
 library. `docs/SECURITY.md`'s "Local model files and network" section says
 which of these Bede enforces and which it only recommends.
 
+**Amendment (2026-12-04): enough context, and Macs sized by their memory.**
+A freeze exception under entry 50 (a defect in the frozen release, found by
+checking the hardware-to-model match). Two defects, one cause each:
+- **Context.** Bede's first lesson turn is about 17,000-19,000 tokens and
+  Ollama runs a model with 4,096 below 24 GB of GPU memory, which nothing in
+  Bede raised. The API now gives a local Ollama model 32K of context by
+  creating a copy of it with `num_ctx` set, the way Ollama documents, and
+  sending lessons to the copy (`services/adapters/ollama_context.py`,
+  `docs/PROVIDER_ADAPTERS.md`). This keeps the promise above: nothing is
+  pulled or deleted, and the family's model is not switched, since the copy
+  is the same model on the same files with more context. What changes is the
+  name Bede sends (`<model>-bede-ctx32k`), and `ollama list` shows it.
+- **Macs.** The installers only measured NVIDIA memory, so every Apple
+  Silicon Mac got the RAM tiers. `install.sh` and the Mac app's
+  `record-local-ai.sh` now size one by its shared memory: 48 GB and up as the
+  20 GB GPU tier, 32 GB as 10 GB, 24 GB as 5 GB; 16 GB (the pilot Mac mini)
+  and below are unchanged. The model table itself is unchanged.
+- **Not done.** NVIDIA thresholds still count only the model's files, so with
+  32K of context a card at the bottom of its tier may run part of the model on
+  the processor (slower, not broken); retuning them would change PC families'
+  models and is left for a separate ruling. No model has yet been run through
+  Bede's prompts on real hardware, so every quality result is still NOT RUN.
+
 **Related:** entry 20 (whether any local model is good enough to be Bede,
 still open), `docs/UNIX_INSTALLER.md`, `docs/WINDOWS_INSTALLER.md`,
 `docs/PROVIDER_ADAPTERS.md`, `docs/PARENT_SETUP.md`.

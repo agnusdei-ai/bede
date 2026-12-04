@@ -500,3 +500,82 @@ def test_an_explicit_model_is_never_overridden_by_the_one_already_kept():
     body = INSTALL_SH.read_text(encoding="utf-8")
     assert ('if [ -z "$MODEL_FAMILY_REQUESTED" ] && [ -z "$MODEL_CUSTOM" ]; then\n'
             '    model="$(model_to_keep') in body
+
+
+# ── Apple silicon: memory shared with the GPU (the context fix's sizing) ──────
+
+@pytest.mark.parametrize("ram,tier", [
+    (64, "gpu20"), (48, "gpu20"), (47, "gpu10"), (32, "gpu10"), (31, "gpu5"),
+    (24, "gpu5"), (23, "ram16"), (16, "ram16"), (15, "ram_small"), (8, "ram_small"),
+])
+def test_apple_silicon_tier_boundaries(ram, tier):
+    assert _bash_out(f"apple_silicon_tier {ram}") == tier
+
+
+def test_the_16_gb_pilot_mac_keeps_its_model():
+    """The pilot Mac is a 16 GB Mac mini: its model does not change."""
+    assert _bash_out("ollama_model_for_tier default $(apple_silicon_tier 16)") == "ministral-3:3b"
+
+
+def _recommended_on(tmp_path, *, os_name, arm64, ram_gib, vram_mb=""):
+    """Run install.sh's real recommended_ollama_model with a stand-in sysctl
+    (and nvidia-smi when vram_mb is given) on PATH."""
+    body = INSTALL_SH.read_text(encoding="utf-8")
+    fn = body[body.index("recommended_ollama_model() {"):]
+    fn = fn[:fn.index("\n}\n") + 3]
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    (bin_dir / "sysctl").write_text(
+        "#!/bin/sh\ncase \"$2\" in hw.memsize) echo %d ;; hw.optional.arm64) echo %s ;; *) exit 1 ;; esac\n"
+        % (ram_gib * 1073741824, "1" if arm64 else "0"))
+    if vram_mb:
+        (bin_dir / "nvidia-smi").write_text(f"#!/bin/sh\necho {vram_mb}\n")
+    for f in bin_dir.iterdir():
+        f.chmod(0o755)
+    snippet = (_bash_region() + "\nhave() { command -v \"$1\" >/dev/null 2>&1; }\n"
+               f"OS={os_name}; MODEL_FAMILY=default\n" + fn + "\nrecommended_ollama_model\n")
+    env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}"}
+    r = subprocess.run(["bash", "-c", snippet], capture_output=True, text=True, timeout=30, env=env)
+    assert r.returncode == 0, r.stderr
+    return r.stdout.strip()
+
+
+@pytest.mark.parametrize("ram,model", [
+    (64, "mistral-small3.2:24b"), (32, "ministral-3:14b"), (24, "granite3.3:8b"),
+    (16, "ministral-3:3b"), (8, "granite3.3:2b"),
+])
+def test_an_apple_silicon_mac_is_sized_by_its_shared_memory(tmp_path, ram, model):
+    assert _recommended_on(tmp_path, os_name="macos", arm64=True, ram_gib=ram) == model
+
+
+def test_an_intel_mac_and_a_pc_without_a_gpu_keep_the_ram_tiers(tmp_path):
+    assert _recommended_on(tmp_path, os_name="macos", arm64=False, ram_gib=64) == "ministral-3:3b"
+
+
+def test_a_linux_pc_is_still_sized_by_its_nvidia_card(tmp_path):
+    """sysctl answering arm64 on Linux (it cannot, but nothing should depend on
+    that) never moves a PC onto the Mac table."""
+    assert _recommended_on(tmp_path, os_name="linux", arm64=True, ram_gib=64,
+                           vram_mb="12288") == "ministral-3:14b"
+
+
+@pytest.mark.parametrize("family", ["default", "qwen"])
+@pytest.mark.parametrize("ram_gib", [8, 16, 24, 32, 48, 64])
+@pytest.mark.parametrize("apple", ["1", "0"])
+def test_the_mac_helper_agrees_with_the_installer_at_every_size(tmp_path, family, ram_gib, apple):
+    """record-local-ai.sh keeps its own copy of the Mac rule (the bundle does
+    not ship install.sh); this holds the two to the same answer."""
+    tier = _bash_out(f"apple_silicon_tier {ram_gib}") if apple == "1" else _bash_out(f'hardware_tier "" {ram_gib}')
+    expected = _bash_out(f"ollama_model_for_tier {family} {tier}")
+    server = _fake_ollama([expected, "something-else:1b"])
+    env = {**os.environ, "BEDE_OLLAMA_URL": f"http://127.0.0.1:{server.server_address[1]}",
+           "BEDE_HOST_RAM_BYTES": str(ram_gib * 1073741824), "BEDE_HOST_APPLE_SILICON": apple}
+    if family == "qwen":
+        env["BEDE_MODEL_FAMILY"] = "qwen"
+    else:
+        env.pop("BEDE_MODEL_FAMILY", None)
+    try:
+        subprocess.run(["bash", str(MAC_HELPER), str(tmp_path)], env=env, check=True, timeout=20)
+    finally:
+        server.shutdown()
+    assert json.loads((tmp_path / "local-ai.json").read_text())["model"] == expected

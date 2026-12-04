@@ -37,6 +37,54 @@ homeschool-api/services/adapters/
                                 resolve_with_failover() (Phase-6 failover router).
 ```
 
+### Ollama's context length (why a `-bede-ctx32k` model appears)
+
+Bede's first turn of a lesson is about 17,000 to 19,000 tokens before the
+conversation starts: its rules and constitution are about 8,500 and the 19
+tool descriptions about 8,800 (measured 2026-12-04 with Mistral's own
+tokenizer on the real tutoring call, grades K, 3, 6 and 10, English and
+Spanish). Ollama gives a model **4,096 tokens of context** on any machine with
+less than 24 GB of GPU memory (docs.ollama.com/context-length), which is every
+family machine below the largest tier, and the OpenAI-compatible endpoint has
+no way to ask for more. So on those machines most of Bede's instructions did
+not fit.
+
+`services/adapters/ollama_context.py` fixes it the way Ollama documents
+("Setting the local context size"): for the local adapter only, Bede asks the
+server (`POST /api/show`) what context the model runs with, and when that is
+under 32,768 tokens it creates a copy with `num_ctx` set (`POST /api/create`
+with `from` and `parameters`) and sends lessons to the copy. It does this once
+at startup, before a child's first turn, so a running install picks it up on
+its next restart or `make update` with nothing to edit.
+
+- The copy is named `<model>-bede-ctx32k`, for example
+  `ministral-3:3b-bede-ctx32k`. It **shares the model's files**: nothing is
+  downloaded, and `ollama list` shows it beside the original. `ollama rm` on
+  the copy removes only the copy; Bede makes it again on the next start.
+- A model already set to 32K or more is used as it is. A model trained for less
+  gets what it was trained for, and Bede logs that lessons may be cut short.
+- A server that is not Ollama (vLLM, LM Studio) has no `/api/show`, so nothing
+  is changed there. vLLM uses the model's full context unless told otherwise.
+  No other provider is ever asked.
+- If the copy cannot be made, Bede logs the reason and the manual fix once
+  (a Modelfile with `FROM <model>` and `PARAMETER num_ctx 32768`, then
+  `LOCAL_LLM_MODEL=` the new name) and keeps using the model as it is, which is
+  no worse than before.
+- With `LOCAL_LLM_MODEL` unset, a server serving one model plus Bede's copy of
+  it still counts as serving one model.
+- **Memory**: 32K of context costs memory beside the model's files, roughly
+  3 to 5 GB for the default lineup's models (an estimate from each family's
+  published shape, not yet measured). A machine at the bottom of its tier may
+  run some of the model on its processor, which is slower but works. Apple
+  Silicon Macs are now sized for this (`docs/UNIX_INSTALLER.md`); NVIDIA tiers
+  are unchanged.
+
+Covered by `tests/test_ollama_context.py`, which drives the real adapter and
+the real startup hook against a stand-in Ollama over HTTP. **Not yet run
+against a real Ollama**: the build environment cannot download a model, so
+the first real check is on a family or pilot machine (`ollama ps` shows the
+`CONTEXT` column).
+
 ### The one OpenAI-compatible class covers every non-Anthropic provider
 
 `OpenAICompatibleClient` talks to any endpoint that speaks OpenAI's

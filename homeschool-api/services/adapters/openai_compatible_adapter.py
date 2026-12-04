@@ -468,9 +468,19 @@ class OpenAICompatibleClient:
         self.messages = _Messages(self)
 
     async def _resolved_model(self) -> str:
-        """The model name to send. An explicit name is used unchanged; see
-        LocalModelNotConfiguredError above for what happens without one."""
-        if self._model or not self._discover_model:
+        """The model name to send. Every other provider gets exactly the name
+        it was configured with. The local adapter uses LOCAL_LLM_MODEL, or the
+        one model its server serves (LocalModelNotConfiguredError above), and
+        on an Ollama server makes sure that model runs with enough context
+        for Bede's prompt (ollama_context.py), which may mean sending a
+        derived model's name."""
+        if not self._discover_model:
+            return self._model
+        from services.adapters.ollama_context import ensure_context
+        return await ensure_context(self._base_url, await self._base_model())
+
+    async def _base_model(self) -> str:
+        if self._model:
             return self._model
         known = _DISCOVERED_MODELS.get(self._base_url)
         if known:
@@ -478,7 +488,9 @@ class OpenAICompatibleClient:
             return known
         try:
             listing = await asyncio.wait_for(self._openai.models.list(), timeout=10.0)
-            served = sorted({m.id for m in listing.data if getattr(m, "id", None)})
+            from services.adapters.ollama_context import without_derived
+            # Bede's own context-sized copies are not a second model.
+            served = sorted(without_derived({m.id for m in listing.data if getattr(m, "id", None)}))
         except Exception as exc:
             message = (
                 f"LOCAL_LLM_MODEL is not set, and the local model server at "

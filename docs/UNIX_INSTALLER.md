@@ -161,9 +161,28 @@ Not covered here: the Windows installer still takes `-ModelFamily default|qwen`
 only, and no model other than the two lineups has been run through Bede's
 tutoring or Spanish prompts (`spanish_local_model_probe.py` is the check).
 
-On Apple Silicon there's no discrete VRAM concept at all — memory is
-unified, so the RAM-based fallback tier is the *correct* path there, not a
-lesser fallback the way it is on a discrete-GPU machine. On a Raspberry Pi
+**On an Apple Silicon Mac** the GPU shares the Mac's memory, and `nvidia-smi`
+finds nothing, so until 2026-12-04 every Mac fell to the RAM tiers: a 64 GB
+Mac Studio got the same 3B model as a 16 GB Mac mini. `install.sh` now asks
+the Mac whether it has Apple silicon (`sysctl hw.optional.arm64`, which a
+Rosetta terminal still answers truthfully) and sizes it by its memory
+(`apple_silicon_tier`), using the same model table:
+
+| Apple Silicon Mac memory | Tier | Default model | Qwen option |
+|---|---|---|---|
+| 48 GB or more | as a 20 GB+ GPU | `mistral-small3.2:24b` | `qwen3:32b` |
+| 32 to 47 GB | as a 10 GB+ GPU | `ministral-3:14b` | `qwen3:14b` |
+| 24 to 31 GB | as a 5 GB+ GPU | `granite3.3:8b` | `qwen3:8b` |
+| 16 to 23 GB (the pilot Mac mini) | as 16 GB RAM, unchanged | `ministral-3:3b` | `qwen3:4b` |
+| less than 16 GB | as small RAM, unchanged | `granite3.3:2b` | `qwen3:1.7b` |
+
+The thresholds are set for each model's files **plus its 32K context**, which
+Bede now always gives a local model (`docs/PROVIDER_ADAPTERS.md`, "Ollama's
+context length"), inside the share of memory macOS lets the GPU use (about two
+thirds up to 36 GB, three quarters above), leaving room for macOS and Bede's
+containers. The context memory figures behind them are estimates from each
+model family's published shape and have not been measured on a Mac yet. An
+Intel Mac keeps the RAM tiers. On a Raspberry Pi
 or other low-RAM ARM board, expect the smallest tier (`granite3.3:2b`) and
 correspondingly modest quality — see `docs/PARENT_SETUP.md`'s "Choosing
 your server machine" and `docs/VOICE_SETUP.md`'s low-power-host section for
@@ -200,9 +219,10 @@ Now, on macOS and only while no `.env` exists yet, `start.sh` runs
 `packaging/bundle/record-local-ai.sh`. It asks the Mac's own Ollama
 (`http://127.0.0.1:11434/api/tags`) which models are installed and writes
 the same `local-ai.json` marker described above. It chooses the model
-`install.sh` would pull for this Mac (`ministral-3:3b` at 16 GB or more,
-else `granite3.3:2b`) if it is installed. If not, but the Qwen model for
-this Mac is (`qwen3:4b`, else `qwen3:1.7b`), it records that one, so a Mac
+`install.sh` would pull for this Mac (the Apple Silicon table above, or on an
+Intel Mac `ministral-3:3b` at 16 GB or more, else `granite3.3:2b`) if it is
+installed. If not, but the Qwen model for this Mac's tier is, it records
+that one, so a Mac
 already running a Qwen model keeps it; `BEDE_MODEL_FAMILY=qwen` makes the
 Qwen model the first choice. Otherwise it uses the one model installed, if
 there is exactly one. With no Ollama, no models, or several and none of them

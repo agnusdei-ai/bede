@@ -1669,7 +1669,7 @@ enough is part of this question.
 
 ## 33. `[RESEARCH]` The music repertoire cannot be broadened until a page-level source check is possible
 
-**Status:** open · needs: a page-level source check for every composer date and catalogue number, from an environment that can actually open a reference page
+**Status:** closed
 
 **The defect this blocks is live today.** `data/catalog/yearN.json`'s
 `subject_plans.art_music` names a different composer per year — **Mozart**
@@ -1750,6 +1750,24 @@ the egress proxy, so the page-level check this entry `needs:` is still
 unreachable and the entry is not stale for want of someone trying. Recorded so
 the next session does not spend the probe again; re-test only if the
 environment's network policy is known to have changed.
+
+**Decided (2026-12-04).** Closed under entry 50's exception 6. With
+`en.wikipedia.org` allowed in the session's network, each composer's dates and
+each work's catalogue number, date, movement and instrumentation were checked
+against the opened Wikipedia page for that work and composer, three works for
+each of the seven composers the year plans name besides Vivaldi (Mozart, Haydn,
+Bach, Schubert, Chopin, Tchaikovsky, Beethoven). The live defect is gone:
+`services/ai_service.py`'s `_YEAR_COMPOSERS` takes the composer from the K-8
+year plan, so the prompt names one composer, and grades 9-12 walk the same
+eight one per term. `tests/test_composer_study.py` holds the map to the year
+plans (both directions) and to the catalog, with a floor of three works per
+composer, and drives the real prompt builder; it was verified by breaking the
+map and the call site. Nicknames are stated as given by others where the page
+says so ("Surprise", "Moonlight", "Minute", "Air on the G String", "Raindrop").
+The Pastoral entry is the first movement only, since movements three to five
+run on without a pause. Still open and unchanged: a recording-rights field
+(Bede still points families at their own recording), and a founder read of the
+selection, which `CurationVerdict.accepted` never replaces.
 
 ---
 
@@ -3312,3 +3330,20 @@ entry 45.
 merge to `main` impossible (entry 41), so a test could only check that this
 text exists, not that the freeze held. The exception line in each pull request
 is what a reviewer checks.
+
+**Amendment (2026-12-04, owner).** The owner asked, in writing, to "finish
+unfinished work so that users will become buyers" and to "unfreeze the release
+if required", naming five items: physical-device testing, Apple notarization of
+the Mac installer, a classical educator's review of Essay Studio, composer
+study having only Vivaldi, and the school pilot release decision on HOLD. The
+freeze is **not lifted**. A sixth exception is added instead, so the release
+stays frozen for everything else:
+
+  6. Work on one of those five items, named in the pull request
+     (`Freeze exception: 6 (<item>)`).
+
+Three of the five cannot be finished from a pull request: physical-device and
+Mac acceptance and the release decision are owner-run, and the educator review
+needs a person. Notarization needs the owner's Apple Developer credentials and
+runs last, at the owner's request. Composer study is the one that is code and
+content, and is done under this exception (entry 33).

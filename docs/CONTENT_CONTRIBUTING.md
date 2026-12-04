@@ -239,9 +239,11 @@ Amabilis's "one composer at a time" practice. Metadata and original
 descriptive listening notes only, **never audio itself**: Bede has no
 audio output, and `services/ai_service.py`'s `_get_composer_context()`
 (which renders this into the prompt) explicitly tells Bede never to claim
-it's playing music. Which composer is featured rotates by grade + term
-(`_TERM_COMPOSERS` in `ai_service.py`, through the same `_term_rotation_index`
-as picture study's `_TERM_ARTISTS`); which of that composer's works comes
+it's playing music. Which composer is featured is the one the K-8 year plan
+names (`_YEAR_COMPOSERS` in `ai_service.py`; grades 9-12 rotate per term
+through `_term_rotation_index`), so a new composer means a year-plan change
+too, and `tests/test_composer_study.py` fails until the map, the year plans
+and at least three sourced works agree; which of that composer's works comes
 up rotates weekly off the calendar (`_this_weeks_pick`, shared with picture
 study), same mechanism as poetry/prayer below.
 

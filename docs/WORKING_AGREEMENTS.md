@@ -265,15 +265,18 @@ bind every consent and authorization.
 
 ---
 
-## 12. Stability code freeze (lifted)
+## 12. Release freeze for the pilots
 
-*Source: `CLAUDE.md` → Standing Workflow: Stability Code Freeze (lifted 2026-11-20)*
+*Source: `CLAUDE.md` → Standing Workflow: Release Freeze for the Pilots (from 2026-12-03)*
 
-The pilot v1.0 freeze was lifted by the owner in writing on 2026-11-20
-(`docs/DECISIONS.md` entry 45, amendment). `main` takes ordinary pull requests
-and none carries a `Freeze exception:` line. `site/` and `demo/` still need the
-owner's sign-off, and #862 and the pilot work on #837 still land only when the
-owner says so.
+`main` is frozen for the family and school pilots (`docs/DECISIONS.md` entry
+50). A pull request merges only under a named exception (a security fix, a red
+`main` or a world-caused gate failure, a defect found on the frozen release, a
+document of the system as it is, or a revert) and says which on its own line:
+`Freeze exception: <n>`. New features and content wait for the owner to lift
+the freeze in writing. `site/` and `demo/` still need the owner's sign-off, and
+no exception relaxes a guardrail. The earlier v1.0 freeze (entry 45) was lifted
+on 2026-11-20.
 
 ## The refusals
 

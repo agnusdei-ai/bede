@@ -1523,7 +1523,18 @@ adapter has its own model setting in `core/config.py`:
   logs the manual fix once; discovery folds Bede's copy into its base, so one
   served model is still one. `tests/test_ollama_context.py` drives the real
   adapter and startup hook against a stand-in Ollama over HTTP (8 guards, each
-  verified by breaking it); not yet run against a real Ollama.
+  verified by breaking it); not yet run against a real Ollama. **To measure a
+  model on a Mac**, `homeschool-api/scripts/local_model_check/run_on_mac.sh`
+  installs Ollama if missing, picks `install.sh`'s model for that Mac (or
+  `--models`), makes the same context copy and runs `check.py` (standard
+  library only): Bede's real first turn and a follow-up for three sample cases
+  from `requests.json` (exported from the real code by `export_requests.py`,
+  date fixed), reporting load time, time to first word, prompt tokens read
+  ("Cut?"), tokens per second, GPU share, question endings and tool-name
+  validity. `tests/test_local_model_check.py` holds the saved request to the
+  code and runs both scripts against stand-ins (7 guards, each verified by
+  breaking it). See `docs/PROVIDER_ADAPTERS.md`, "Checking a local model on a
+  Mac".
 
 **The local model lineup is non-Chinese by default; Qwen is an explicit
 choice (docs/DECISIONS.md entry 43, owner ruling 2026-11-16).** Both installers

@@ -85,6 +85,41 @@ against a real Ollama**: the build environment cannot download a model, so
 the first real check is on a family or pilot machine (`ollama ps` shows the
 `CONTEXT` column).
 
+### Checking a local model on a Mac
+
+`homeschool-api/scripts/local_model_check/run_on_mac.sh` measures how a model
+runs Bede's real lesson turn on the Mac it is run on, with nothing to set up
+first:
+
+```bash
+bash homeschool-api/scripts/local_model_check/run_on_mac.sh
+bash homeschool-api/scripts/local_model_check/run_on_mac.sh --models ministral-3:3b gemma4:12b granite4.2:8b
+```
+
+It installs Ollama if the Mac has none (Ollama's own download, the way
+`install.sh` does), picks the model `install.sh` would pick for this Mac unless
+`--models` names others, downloads what is missing (several GB each), makes the
+same 32K-context copy Bede makes, and sends Bede's real first turn and a
+follow-up for three sample cases (grade 3 math, grade 4 Morning Time in
+Spanish, kindergarten language arts; the learner is the sample "Sam"). It needs
+only the Mac's own Python 3.9 or later (`xcode-select --install` if missing),
+and talks only to the Mac's own Ollama.
+
+The report (`./bede-local-model-check/check-<time>.md`, plus a `.json` with
+every reply) gives, per turn: load time, time to the first word, how many prompt
+tokens the model read (**Cut? YES** means fewer than Bede's first turn holds),
+prompt and reply speed, how much of the model sits in the GPU, whether the reply
+ended on a question, and whether every tool it called is a real Bede tool.
+These are measurements, not a quality verdict: read the replies before deciding
+anything, and run `spanish_local_model_probe.py` for the Spanish check.
+
+The prompt it sends is a saved copy, `scripts/local_model_check/requests.json`,
+built from the real code by `export_requests.py` with the date fixed;
+`tests/test_local_model_check.py` fails when the copy no longer matches the
+code (run the exporter again), and also runs `check.py` against a stand-in
+Ollama and `run_on_mac.sh` with stand-in macOS commands. It has not been run on
+a real Mac yet.
+
 ### The one OpenAI-compatible class covers every non-Anthropic provider
 
 `OpenAICompatibleClient` talks to any endpoint that speaks OpenAI's

@@ -246,6 +246,15 @@
   font-size: 0.9rem;
   line-height: 1.65;
 }
+.bede-theme .classical-hero .classical-hero-copy > .classical-actions + p.demo-launch-note {
+  margin-top: 1.4rem;
+}
+.bede-theme .classical-hero-copy p a {
+  color: #f0ece3;
+  text-decoration: underline;
+  text-decoration-color: #e3c982;
+  text-underline-offset: 0.2em;
+}
 .bede-theme footer .footer-photo-credit {
   color: #d6d8d7;
   opacity: 1;

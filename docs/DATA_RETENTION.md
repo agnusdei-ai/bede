@@ -187,7 +187,7 @@ as possible, and what little it holds expires automatically:
 | `diagnostic_preview_uses` | Rolling window, per (hashed) IP | Opportunistic cleanup on each quota check (`core/diagnostic_preview_quota.py`) |
 | `demo_usage_salts` | Until its UTC day ends | One random salt per day; deleted at the first count or periodic purge after its day ends (`services/demo_usage.py`). Once gone, that day's tokens cannot be recomputed from any address. |
 | `demo_usage_events` | Until the day is rolled up, within about six and a half hours of the day ending | One row per counted event (code minted, session started, chat turn) holding the day, the kind and two daily-salted tokens; never an address, user agent, code or message. Rolled up and deleted by `main.py`'s periodic purge. Off unless `DEMO_USAGE_METRICS_ENABLED` (public demo only). |
-| `demo_usage_daily` | Kept | Counts only, one row per day. No identifier. |
+| `demo_usage_daily` | Kept | Counts only, one row per day. No identifier. When a day is rolled up its counts are also written as one log line, and each Sunday the week's counts are emailed to `FEEDBACK_EMAIL` when email is configured, so a copy survives losing the database, the host's logs or the email vendor. `GET /admin/demo-usage?format=csv` exports the history. |
 | `demo_usage_feature_daily` | Kept | Counts only, per day and feature (grade chosen, subject of a turn, a tool opened). Feature names come from a closed list. |
 | `demo_interaction_signals` | 30 days | **Automatic** background purge, every 6 hours, for the life of the process (`main.py`'s `_periodic_data_purge`, calling `services/interaction_signals.purge_old_signals()`) |
 

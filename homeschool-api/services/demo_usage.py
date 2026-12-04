@@ -26,6 +26,18 @@ behind one router counts once; a phone moving between networks can count
 more than once. "Visitors" (address plus browser) separates people sharing a
 router somewhat better, and is still an estimate.
 
+Three independent copies, so losing any one host or vendor loses nothing:
+
+1. The counts live in this app's own database (DemoUsageDaily and
+   DemoUsageFeatureDaily), so they move with any database backup or restore
+   (make db-backup) and need no log vendor. GET /admin/demo-usage reads them,
+   and ?format=csv exports the whole history as one file to keep anywhere.
+2. Each day, when it is rolled up, one log line with its counts is written, so
+   whatever host runs the demo keeps a copy in its own logs.
+3. Each Sunday's rollup emails the week's counts to FEEDBACK_EMAIL through the
+   existing Resend path, when email is configured. A failed or unconfigured
+   send is logged and never retried in a loop; copies 1 and 2 still hold it.
+
 Best-effort throughout: recording never blocks or fails a demo request.
 """
 from __future__ import annotations
@@ -34,7 +46,7 @@ import hashlib
 import hmac
 import logging
 import secrets
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from fastapi import Depends, Request
 from sqlalchemy import delete, distinct, func, select
@@ -185,6 +197,59 @@ async def _live_features(db, day: str) -> dict:
     return {name: {"events": int(n), "visitors": int(v)} for name, n, v in rows}
 
 
+def _day_line(day: str, counts: dict, features: dict) -> str:
+    used = " ".join(f"{name}={f['events']}/{f['visitors']}" for name, f in sorted(features.items()))
+    return (f"demo usage day={day} " + " ".join(f"{k}={counts[k]}" for k in COUNT_FIELDS)
+            + (f" features(events/visitors): {used}" if used else ""))
+
+
+async def weekly_summary(week_end: str) -> tuple[str, str]:
+    """(subject, html) for the seven UTC days ending on `week_end`."""
+    end = date.fromisoformat(week_end)
+    out = await report(7, now=datetime(end.year, end.month, end.day, 12, tzinfo=timezone.utc))
+    rows = "".join(f"<tr><td>{r['day']}</td>" + "".join(f"<td>{r[f]}</td>" for f in COUNT_FIELDS) + "</tr>"
+                   for r in out["days"])
+    feats = "".join(f"<li>{name}: {f['events']} uses, {f['sum_of_daily_visitors']} visitor-days</li>"
+                    for name, f in out["features"].items()) or "<li>none</li>"
+    html = (f"<p>Bede public demo, the seven days ending {week_end} (UTC).</p>"
+            "<table border='1' cellpadding='4'><tr><th>day</th>"
+            + "".join(f"<th>{f}</th>" for f in COUNT_FIELDS) + f"</tr>{rows}</table>"
+            f"<p>Features:</p><ul>{feats}</ul><p>{REPORT_NOTE}</p>"
+            "<p>The full history is also in the app's database (GET /admin/demo-usage?format=csv) "
+            "and in one log line per day.</p>")
+    return f"Bede demo usage, week ending {week_end}", html
+
+
+async def _email_week(week_end: str) -> bool:
+    from services import email_service
+    if not settings.feedback_email or not email_service.email_configured():
+        log.info("demo usage: week ending %s not emailed (email not configured); "
+                 "the daily log lines and /admin/demo-usage hold it", week_end)
+        return False
+    subject, html = await weekly_summary(week_end)
+    sent = await email_service.send_email(settings.feedback_email, subject=subject, html_body=html)
+    if not sent:
+        log.warning("demo usage: week ending %s email failed; the daily log lines and "
+                    "/admin/demo-usage hold it", week_end)
+    return sent
+
+
+async def export_csv() -> str:
+    """Every stored day as `day,metric,value` rows: the counts, and each
+    feature's events and visitors. Counts only, safe to keep anywhere."""
+    from core.database import AsyncSessionLocal, DemoUsageDaily, DemoUsageFeatureDaily
+
+    lines = ["day,metric,value"]
+    async with AsyncSessionLocal() as db:
+        for row in (await db.execute(select(DemoUsageDaily).order_by(DemoUsageDaily.day))).scalars():
+            lines += [f"{row.day},{f},{getattr(row, f)}" for f in COUNT_FIELDS]
+        for row in (await db.execute(select(DemoUsageFeatureDaily)
+                                     .order_by(DemoUsageFeatureDaily.day, DemoUsageFeatureDaily.name))).scalars():
+            lines += [f"{row.day},feature:{row.name}:events,{row.events}",
+                      f"{row.day},feature:{row.name}:visitors,{row.visitors}"]
+    return "\n".join(lines) + "\n"
+
+
 async def rollup_and_purge(now: datetime | None = None) -> dict:
     """Roll every finished day up into counts, delete its events, and delete
     every salt older than today. Run by main.py's periodic purge."""
@@ -193,24 +258,34 @@ async def rollup_and_purge(now: datetime | None = None) -> dict:
 
     moment = _now(now)
     today, cutoff = _day(moment), _day(moment - ROLLUP_GRACE)
-    rolled = 0
+    rolled, week_ends = 0, []
     async with AsyncSessionLocal() as db:
         days = list((await db.execute(select(distinct(DemoUsageEvent.day))
                                      .where(DemoUsageEvent.day < cutoff))).scalars())
         for day in sorted(days):
             counts = await _live_counts(db, day)
             if await db.get(DemoUsageDaily, day) is None:
+                features = await _live_features(db, day)
                 db.add(DemoUsageDaily(day=day, **counts))
-                for name, f in (await _live_features(db, day)).items():
+                for name, f in features.items():
                     db.add(DemoUsageFeatureDaily(day=day, name=name, **f))
                 rolled += 1
+                log.info("%s", _day_line(day, counts, features))      # copy 2: the host's own logs
+                if date.fromisoformat(day).isoweekday() == 7:
+                    week_ends.append(day)
             else:                         # a straggler after the day was counted: keep the counted day as is
                 log.warning("demo usage: late events for an already counted day were dropped")
             await db.execute(delete(DemoUsageEvent).where(DemoUsageEvent.day == day))
             await db.commit()
         salts = await db.execute(delete(DemoUsageSalt).where(DemoUsageSalt.day < today))
         await db.commit()
-    return {"days_rolled_up": rolled, "salts_deleted": salts.rowcount or 0}
+    emailed = 0
+    for week_end in week_ends:                                        # copy 3: the weekly email
+        try:
+            emailed += await _email_week(week_end)
+        except Exception as exc:          # noqa: BLE001 — a summary must never stop the purge
+            log.warning("demo usage: weekly summary failed (%s)", type(exc).__name__)
+    return {"days_rolled_up": rolled, "salts_deleted": salts.rowcount or 0, "weeks_emailed": emailed}
 
 
 async def report(days: int = 30, now: datetime | None = None) -> dict:

@@ -201,7 +201,7 @@ async def _periodic_data_purge():
         try:
             from services.demo_usage import rollup_and_purge
             usage = await rollup_and_purge()
-            if usage["days_rolled_up"] or usage["salts_deleted"]:
+            if any(usage.values()):
                 log.info("Periodic data purge: demo usage %s", usage)
         except Exception:
             log.warning("Demo usage rollup failed — will retry next interval", exc_info=True)

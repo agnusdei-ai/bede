@@ -130,10 +130,10 @@ async def test_a_day_is_counted_by_address_and_by_visitor(enabled):
 async def test_a_finished_day_is_rolled_up_and_its_tokens_and_salt_deleted(enabled):
     await _a_day_of_use()
     early = await demo_usage.rollup_and_purge(now=DAY2.replace(hour=0, minute=5))    # inside the grace period
-    assert early == {"days_rolled_up": 0, "salts_deleted": 1}    # the salt goes as soon as its day is over
+    assert early == {"days_rolled_up": 0, "salts_deleted": 1, "weeks_emailed": 0}    # the salt goes as soon as its day is over
     assert len(await _rows(database.DemoUsageEvent)) == 6
     done = await demo_usage.rollup_and_purge(now=DAY2.replace(hour=1))
-    assert done == {"days_rolled_up": 1, "salts_deleted": 0}
+    assert done == {"days_rolled_up": 1, "salts_deleted": 0, "weeks_emailed": 0}
     assert await _rows(database.DemoUsageEvent) == [] and await _rows(database.DemoUsageSalt) == []
     days = (await demo_usage.report(2, now=DAY2.replace(hour=1)))["days"]
     assert days[0] == {"day": "2026-12-07", "codes_minted": 3, "sessions_started": 1, "turns": 2,
@@ -296,3 +296,55 @@ async def test_only_a_demo_visitor_is_counted(enabled):
     await count(_request(), auth={"role": "demo_code", "code": "123456"})
     await _drain()
     assert [e.detail for e in await _rows(database.DemoUsageEvent)] == ["voice"]
+
+
+# ── three copies: the database, the host's logs, the weekly email ─────────────
+SUNDAY = datetime(2026, 12, 13, 15, 0, tzinfo=timezone.utc)
+AFTER_SUNDAY = SUNDAY + timedelta(days=1)
+
+
+async def test_rolling_up_a_sunday_emails_the_week_and_logs_each_day(enabled, monkeypatch, caplog):
+    from services import email_service
+    sent = []
+
+    async def fake_send(to, subject, html_body, **_):
+        sent.append((to, subject, html_body))
+        return True
+    monkeypatch.setattr(settings, "feedback_email", "usage@example.org")
+    monkeypatch.setattr(email_service, "email_configured", lambda: True)
+    monkeypatch.setattr(email_service, "send_email", fake_send)
+    await _a_day_of_use(DAY1)                 # Monday of the same week
+    await _a_day_of_use(SUNDAY)
+    caplog.set_level("INFO", logger="services.demo_usage")
+    out = await demo_usage.rollup_and_purge(now=AFTER_SUNDAY.replace(hour=1))
+    assert out["days_rolled_up"] == 2 and out["weeks_emailed"] == 1
+    (to, subject, html), = sent
+    assert to == "usage@example.org" and "2026-12-13" in subject
+    assert "<td>2026-12-07</td><td>3</td>" in html and "<td>2026-12-13</td><td>3</td>" in html
+    day_lines = [r.message for r in caplog.records if r.message.startswith("demo usage day=")]
+    assert len(day_lines) == 2 and "codes_minted=3" in day_lines[0]
+    assert IP_A not in html + "".join(day_lines) and UA_1 not in html + "".join(day_lines)
+
+
+async def test_losing_email_loses_nothing(enabled, monkeypatch):
+    """No email configured, or a send that fails: the rollup still finishes,
+    and the counts are still in the database and its export."""
+    from services import email_service
+
+    async def failing_send(*a, **k):
+        raise RuntimeError("vendor gone")
+    monkeypatch.setattr(settings, "feedback_email", "usage@example.org")
+    monkeypatch.setattr(email_service, "email_configured", lambda: True)
+    monkeypatch.setattr(email_service, "send_email", failing_send)
+    await _a_day_of_use(SUNDAY)
+    out = await demo_usage.rollup_and_purge(now=AFTER_SUNDAY.replace(hour=1))
+    assert out == {"days_rolled_up": 1, "salts_deleted": 1, "weeks_emailed": 0}
+    csv = await demo_usage.export_csv()
+    assert csv.startswith("day,metric,value\n") and "2026-12-13,codes_minted,3\n" in csv
+    assert IP_A not in csv and UA_1 not in csv
+
+
+def test_the_csv_export_is_on_the_guarded_route():
+    import inspect
+    from routers import admin
+    assert "export_csv" in inspect.getsource(admin.view_demo_usage)

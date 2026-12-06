@@ -44,6 +44,12 @@ import json
 import logging
 from typing import Any, Dict, List, Optional
 
+from .context_guard import (
+    ContextGuard,
+    LocalContextError,
+    LocalContextTooSmallError,
+    is_context_refusal,
+)
 from .base import (
     AdapterMessage,
     AdapterUsage,
@@ -100,6 +106,9 @@ def backend_failure_detail(exc: BaseException) -> str:
     fix = getattr(exc, "fix", None)
     if isinstance(exc, LocalModelNotConfiguredError) and fix:
         detail += f" fix={fix}"
+    if isinstance(exc, LocalContextError):
+        # Counts, the model name and the server kind only: never the request.
+        detail += f" {exc.summary()} fix={exc.fix}"
     return detail
 
 
@@ -268,11 +277,16 @@ class _StreamContext:
 
     async def __aenter__(self) -> "_StreamContext":
         self._request["model"] = await self._client._resolved_model()
-        self._raw = await self._client._openai.chat.completions.create(
-            stream=True,
-            stream_options={"include_usage": True},
-            **self._request,
-        )
+        await self._client._check_context(self._request)
+        try:
+            self._raw = await self._client._openai.chat.completions.create(
+                stream=True,
+                stream_options={"include_usage": True},
+                **self._request,
+            )
+        except Exception as exc:
+            self._client._raise_if_context_refusal(exc)
+            raise
         return self
 
     async def __aexit__(self, *exc: Any) -> None:
@@ -400,7 +414,12 @@ class _Messages:
     async def create(self, **kwargs: Any) -> AdapterMessage:
         request = self._request(kwargs)
         request["model"] = await self._client._resolved_model()
-        resp = await self._client._openai.chat.completions.create(**request)
+        await self._client._check_context(request)
+        try:
+            resp = await self._client._openai.chat.completions.create(**request)
+        except Exception as exc:
+            self._client._raise_if_context_refusal(exc)
+            raise
         choice = resp.choices[0]
         msg = choice.message
 
@@ -445,7 +464,7 @@ class OpenAICompatibleClient:
     def __init__(
         self, *, base_url: str = "", api_key: str = "", model: str = "",
         strict_local_transport: bool = False, discover_model: bool = False,
-        thinking_off_via: str = "",
+        thinking_off_via: str = "", context_guard: bool = False,
     ) -> None:
         # Enforce at the adapter construction boundary too, not just the
         # router. A direct caller must not bypass school-pilot egress policy
@@ -491,7 +510,25 @@ class OpenAICompatibleClient:
         if thinking_off_via not in ("", "reasoning_effort", "chat_template_kwargs"):
             raise ValueError(f"Unknown thinking switch {thinking_off_via!r}")
         self._thinking_off_via = thinking_off_via
+        # Only the local adapter checks that a request fits the context the
+        # server loaded (router._build); see context_guard.py.
+        self._context_guard: Optional[ContextGuard] = (
+            ContextGuard(base_url) if context_guard else None
+        )
         self.messages = _Messages(self)
+
+    async def _check_context(self, request: Dict[str, Any]) -> None:
+        if self._context_guard is not None:
+            await self._context_guard.check(request["model"], request)
+
+    def _raise_if_context_refusal(self, exc: BaseException) -> None:
+        """The server itself refused the request as longer than its context
+        (vLLM does this for prompt plus max_tokens). Report it as the same
+        context error the guard raises, so it is never failed over."""
+        if self._context_guard is not None and is_context_refusal(exc):
+            raise LocalContextTooSmallError(
+                "server_refused_length", model=str(self._model),
+            ) from exc
 
     async def _resolved_model(self) -> str:
         """The model name to send. An explicit name is used unchanged; see

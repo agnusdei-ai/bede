@@ -250,6 +250,13 @@ class Settings(BaseSettings):
     # short whatever is configured.
     moderation_timeout_seconds: float = 3.0
 
+    # Whether a lesson may move to a cloud provider when the local model
+    # fails (docs/DECISIONS.md entry 52). Off: nothing after `local` in the
+    # adapter order is tried, so a child's lesson never leaves for the cloud
+    # because the local model was down or too small. A cloud provider placed
+    # BEFORE local is a separate choice and is unaffected.
+    local_model_cloud_fallback: bool = False
+
     # ── OpenAI chat adapter (secondary; distinct from OpenAI TTS above) ────────
     # Reuses OPENAI_API_KEY (defined below for TTS) as the credential, plus this
     # model. Only used for tutoring when "openai" is added to BEDE_ADAPTER_ORDER.

@@ -63,6 +63,7 @@ from core.coppa_provider_policy import (approved_provider, enforcement_enabled,
                                         require_qualified_local_endpoint)
 from .anthropic_adapter import build_anthropic_client
 from .provider_errors import classify
+from .context_guard import LocalContextError
 from .openai_compatible_adapter import OpenAICompatibleClient
 
 log = logging.getLogger(__name__)
@@ -145,6 +146,9 @@ def _build(name: str, settings: Any) -> Any:
             # whole budget thinking; LOCAL_LLM_THINKING_OFF_VIA says how to
             # ask this server not to (empty sends nothing).
             thinking_off_via=getattr(settings, "local_llm_thinking_off_via", ""),
+            # Every request is checked against the context the server
+            # actually loaded before the model sees it (context_guard.py).
+            context_guard=True,
         )
     if name == "openai":
         return OpenAICompatibleClient(
@@ -511,6 +515,14 @@ class _FailoverStreamContext:
             ctx = adapter.messages.stream(**_kwargs_for(name, self._kwargs))
             try:
                 stream = await ctx.__aenter__()
+            except LocalContextError as exc:
+                # The local model cannot hold this request. Never move it to
+                # another provider: that would send a child's lesson to a
+                # cloud service because the local one was too small.
+                failures.append((name, exc.code))
+                log.warning("Adapter %r refused the request before sending it: %s", name, exc.summary())
+                _attach_failures(exc, failures)
+                raise
             except errs as exc:  # type: ignore[misc]
                 last_exc = exc
                 self._client._breaker.trip(name)
@@ -562,6 +574,14 @@ class _FailoverMessages:
             adapter = self._client._adapter(name)
             try:
                 result = await adapter.messages.create(**_kwargs_for(name, kwargs))
+            except LocalContextError as exc:
+                # The local model cannot hold this request. Never move it to
+                # another provider: that would send a child's lesson to a
+                # cloud service because the local one was too small.
+                failures.append((name, exc.code))
+                log.warning("Adapter %r refused the request before sending it: %s", name, exc.summary())
+                _attach_failures(exc, failures)
+                raise
             except errs as exc:  # type: ignore[misc]
                 last_exc = exc
                 self._client._breaker.trip(name)
@@ -590,6 +610,22 @@ class _FailoverMessages:
         raise RuntimeError("No configured Bede adapter available for create")
 
 
+def local_boundary(order: List[str], settings: Any = _global_settings) -> List[str]:
+    """Nothing after the local model, unless cloud fallback was authorized.
+
+    Owner decision (docs/DECISIONS.md entry 52): a local-model failure must
+    not silently route a lesson to a cloud provider. The boundary is enforced
+    before the request is sent, not reported after the data has left, so the
+    order is cut just after `local`: a cloud provider placed BEFORE the local
+    model (a household or a parent's override that chose the cloud first) is
+    a separate authorization and is kept, but nothing is tried after the
+    local model fails. LOCAL_MODEL_CLOUD_FALLBACK=true restores the old
+    behaviour for a household that wants a cloud backup on purpose."""
+    if "local" not in order or getattr(settings, "local_model_cloud_fallback", False):
+        return list(order)
+    return list(order[: order.index("local") + 1])
+
+
 class FailoverClient:
     """Anthropic-shaped `_client` that fails over across configured adapters.
 
@@ -615,7 +651,9 @@ class FailoverClient:
         circuit-breaker cooldown — unless every one is cooling down, in which
         case fall back to the full (overridden) configured order rather than
         refusing service."""
-        configured = provider_state.effective_order(_configured_order(self._settings))
+        configured = local_boundary(
+            provider_state.effective_order(_configured_order(self._settings)), self._settings,
+        )
         live = [n for n in configured if not self._breaker.is_open(n)]
         return live or configured
 

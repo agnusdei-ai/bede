@@ -192,6 +192,60 @@ single-resolved-client contract the existing tests rely on stays intact. When a
 non-primary adapter is used, it best-effort emails the operator
 (`PARENT_EMAIL`/Resend, via the existing `services/email_service.py`) as an FYI.
 
+### A lesson on the local model never moves to a cloud provider
+
+Owner ruling 2026-12-05 (`docs/DECISIONS.md` entry 52): when the local model
+fails, the lesson stops; it is not sent to a cloud provider listed after
+`local`. `router.local_boundary()` cuts the failover order just after `local`
+before anything is tried, so the boundary holds while the local model is in
+cooldown too. A cloud provider placed **before** `local`, by
+`BEDE_ADAPTER_ORDER` or a parent's primary choice in Setup, is a separate
+choice and still serves. A household that wants a cloud backup behind its
+local model on purpose sets `LOCAL_MODEL_CLOUD_FALLBACK=true`; the failover
+then works as described above. The public demo has no local model and is
+unaffected.
+
+### The local model must hold the whole lesson
+
+Static prompt measurements indicate a likely context-capacity mismatch under
+the documented default configuration. Actual truncation, its location, and
+its effects on Bede have not yet been verified on an installed system. Read
+from Ollama's source (not reproduced on a running server), Ollama's
+OpenAI-compatible endpoint drops older messages, and on a text-only model then
+the front of the prompt, when a request is longer than the context it loaded,
+and says nothing; Ollama loads 4,096 tokens below 24 GiB of VRAM unless told
+otherwise, and Bede's tutoring prompt is many times that.
+
+So the local adapter checks every call before the model sees it
+(`services/adapters/context_guard.py`):
+
+| Server | Loaded context | Request size | Refusal |
+| --- | --- | --- | --- |
+| Ollama 0.12.6 or later | `/api/ps` `context_length` for the model | the same request on `/api/chat` with `truncate: false`, `shift: false`; `prompt_eval_count` | the server's 400, or count plus `max_tokens` over the loaded context |
+| vLLM | `/v1/models` `max_model_len` | `/tokenize` with the messages and tools | count plus `max_tokens` over it, or vLLM's own 400 |
+| anything else, or an older Ollama | not known | not known | always: the lesson stops |
+
+A refused lesson is never failed over. The child is asked to let a grown-up
+know; the alert and Ask Bede name the reason (`context_too_small` or
+`context_unverified`), and the alert's detail carries `context_needed` and
+`context_loaded`. To fix it on Ollama, set `OLLAMA_CONTEXT_LENGTH` to at least
+`context_needed` on the computer running Ollama and restart it, or create a
+copy of the model with `num_ctx` set (below). On vLLM, raise
+`--max-model-len`. The check is one extra model call per local call; its cost
+on real hardware has not been measured (`docs/LOCAL_TOKEN_COMPACTION.md`).
+
+**New installs are sized by measurement.** After pulling a model, both native
+installers ask Ollama to count a real lesson request
+(`packaging/local-ai/context-sizing-request.json`, written by
+`homeschool-api/scripts/context_sizing_request.py`) and create Bede's own copy
+of the model (`bede/<model>:<tag>-ctx<N>`, sharing the downloaded files) with
+`num_ctx` set to the count plus the reply allowance plus a quarter, rounded up
+to a multiple of 4096. Ollama's own settings, other programs using Ollama, and
+an existing installation's model are left exactly as they were. If the count
+fails, or the computer cannot load the model with that much context, the
+installer keeps the model as pulled and says so; Bede then stops any lesson
+that does not fit.
+
 ## When a provider refuses: the reason, in plain words
 
 `services/adapters/provider_errors.py`'s `classify()` turns a provider's

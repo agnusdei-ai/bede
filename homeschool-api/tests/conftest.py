@@ -185,6 +185,10 @@ def pytest_configure(config):
     )
     config.addinivalue_line(
         "markers",
+        "real_context_guard: run the real local-context check (services/adapters/context_guard.py) instead of the test stub",
+    )
+    config.addinivalue_line(
+        "markers",
         "real_moderation: run the real moderation classifier (services/moderation.py) in the tutor route instead of the test stub",
     )
 
@@ -199,6 +203,28 @@ def _safeguarding_alert_memory_starts_empty():
     safeguarding_alerts._recent.clear()
     yield
     safeguarding_alerts._recent.clear()
+
+
+@pytest.fixture(autouse=True)
+def _local_requests_fit_unless_a_test_asks_otherwise(request, monkeypatch):
+    """The local adapter checks every request against the context its server
+    loaded (services/adapters/context_guard.py), which asks that server
+    questions no test stub answers. It is stubbed at `ContextGuard.check`,
+    so the call itself still runs on every local request.
+
+    Tests that are ABOUT the check carry `@pytest.mark.real_context_guard`;
+    tests/test_local_context_guard.py proves through the router-built local
+    adapter that every create and stream calls the real check."""
+    if request.node.get_closest_marker("real_context_guard"):
+        yield
+        return
+    from services.adapters import context_guard
+
+    async def fits(self, model, req):
+        return context_guard.FitReport("stub", None, context_guard.reply_allowance(req), 0)
+
+    monkeypatch.setattr(context_guard.ContextGuard, "check", fits)
+    yield
 
 
 @pytest.fixture(autouse=True)

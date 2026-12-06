@@ -104,6 +104,18 @@ current Ollama; on an older Ollama the download stops with Ollama's own
 "needs a newer version" message, and the installer tells you to update
 Ollama and run it again.
 
+**Context for a whole lesson.** After downloading a model, the installer
+asks Ollama to count a real lesson request with that model's own tokenizer
+and creates Bede's own copy of the model (`bede/<model>:<tag>-ctx<N>`, sharing
+the downloaded files) set to load enough context for it: the count, the reply
+allowance and a quarter more, rounded up to a multiple of 4096. Ollama's own
+settings and other programs that use Ollama are not touched, and a re-run that
+keeps an existing model sizes nothing. If the count fails or the computer
+cannot load that much context, the installer keeps the model as downloaded and
+says so; Bede then checks every lesson and stops one that does not fit, naming
+the context it needs (`docs/PROVIDER_ADAPTERS.md`, "The local model must hold
+the whole lesson"). This has not yet been run on a real installation.
+
 **Spanish.** Every default model lists Spanish among its languages except
 that Ollama's page for `mistral-small3.2` lists none (Mistral's own card for
 Mistral Small 3.1, the model 3.2 updates, lists Spanish). Nobody has yet run

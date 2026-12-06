@@ -310,6 +310,8 @@ export interface VisualAidData {
 
 export interface StreamChunk {
   type: 'text' | 'tool' | 'done' | 'assessment' | 'visual_aid' | 'subject_complete' | 'pause'
+  /** subject_complete only: the subject Bede is moving to, when the child asked for one. */
+  next_subject?: Subject
   content?: string
   tool?: string
   /** invite_practice only: which K-2 practice area the card opens. */

@@ -127,6 +127,8 @@
     "begin": "¡Empecemos!"
   },
   "chat": {
+    "movingToSubject": "✅ Pasamos a {{subject}}",
+    "allSubjectsComplete": "🎉 ¡Terminamos todas las materias! Buen trabajo hoy.",
     "bedeThinking": "Bede está pensando…",
     "transcribing": "Transcribiendo…",
     "voiceReviewSend": "Enviar",

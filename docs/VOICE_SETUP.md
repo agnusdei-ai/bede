@@ -136,8 +136,10 @@ is on a network with no internet access, publishes no port, runs read-only
 from a copy it makes there), and downloads nothing at run time.
 
 - **The voice.** `bm_fable` at speed 0.8, English read with lang `en-gb` and
-  Spanish with lang `es`, in the same voice. The owner listened to samples and
-  chose it on 2026-11-30. **Greek is never spoken**: Greek-script text is left
+  Spanish with lang `es-419` (Latin American Spanish, since the app's Spanish
+  is Mexican: `es` gave the Spain "th" in cielo, gracia and López), in the same
+  voice. The owner listened to samples and chose it on 2026-11-30; the Spanish
+  dialect moved on 2026-12-06 (`docs/DECISIONS.md` entry 46). **Greek is never spoken**: Greek-script text is left
   out of what is spoken and stays on screen, so the voice never reads out
   letter names or character codes (a line that is only Greek is silent). Latin
   is spoken like any other text.
@@ -361,7 +363,7 @@ hand; nothing here can be checked from a server.
 Some words are spelled the same and said differently depending on the
 sentence: "a live show" and "where I live", "I read" now and "I read"
 yesterday, "lead" the way and a "lead" pipe, the "wind" blows and "wind" the
-clock, a "record" and to "record". Bede's voice turns text into sounds with
+clock, a "record" and to "record", "close" the door and "close" by. Bede's voice turns text into sounds with
 espeak-ng before Kokoro speaks it, so where a word goes wrong was checked at
 that step, for the whole sentence and for the exact piece Bede hands the
 voice (2026-12-02, `voice-service/pronunciation_cases.json`):
@@ -371,21 +373,86 @@ voice (2026-12-02, `voice-service/pronunciation_cases.json`):
   just before the word, the piece "live." on its own was read as in "a live
   show", and "record the bird songs today." as the noun. Keeping sentences
   whole (above) fixes these.
-- **Three readings espeak-ng gets wrong even in a whole sentence:** "read"
-  in the past with no "had" or "have" ("Yesterday I read the whole chapter"),
-  "lead" the metal ("made of lead"), and "wind" a clock ("Please wind the
-  clock"). The voice service settles these one word at a time, by a small
-  rule about the words next to it (`voice-service/server.py`,
-  "Words spelled alike and said differently"): "read" after "yesterday",
-  "ago", "last week" and the like, or after "had", "has", "have", "was";
-  "lead" after "of" or before "pipe", "paint", "pencil"; "wind" before "up",
-  before "the clock", "the watch" and the like, or after "please". Only the
-  sounds handed to the voice change; the words on screen and in the
-  transcript never do, and no word is replaced everywhere it appears. A
-  reading that needs more than the next or previous word or two is left to
-  espeak-ng: for example "I read it" with nothing else in the sentence to
-  say when.
-- Spanish is not changed.
+- **Many readings espeak-ng gets wrong even in a whole sentence.** The first
+  check found three ("read" in the past, "lead" the metal, "wind" a clock).
+  A wider one (2026-12-06, at the owner's request to cover every heteronym a
+  lesson is likely to meet) measured 280 sentences, both readings of every
+  such word, and found espeak-ng wrong on about one in three of them,
+  including "Please close the door", "Lead is a soft gray metal", "Take a
+  bow", "Let me present the poem", "She wound the yarn", "Metals conduct
+  heat", "Separate the red beads", and the old "-ed" words of prayer and
+  Scripture: "Blessed art thou among women", "Blessed are the poor in
+  spirit", "my beloved Son", "a learned man". The Lord's Prayer's "lead us
+  not" was already right. The voice service now settles each of these one
+  word at a time, by a small rule about the words next to it
+  (`voice-service/server.py`, "Words spelled alike and said differently"):
+  - **meaning pairs**: read, lead, wind, wound, close, bow, minute, dove,
+    bass, lives, sow, does (deer), use, excuse, produce, combine;
+  - **stress pairs**, where the verb is said differently from the noun
+    (present, record, object, project, contract, permit, conduct, conflict,
+    contest, convict, insult, progress, protest, rebel, suspect, increase,
+    decrease, export, import, transport, survey, extract, attribute,
+    separate, estimate): the verb reading is used only where the words
+    around make it a verb (after "will", "can", "to", "not", "I" or "we",
+    "let me", the old "doth" and "wilt"; at the start of a command, "Present
+    your work"; after a plural subject, "Metals conduct heat"), never after
+    "a" or "the";
+  - **old "-ed" adjectives**: blessed, beloved, learned, aged ("Blessed art
+    thou", "Jesus blessed the bread"; "a learned man", "a learned
+    behavior").
+  Only the sounds handed to the voice change; the words on screen and in the
+  transcript never do, and no word is replaced everywhere it appears. Where
+  the neighboring words do not settle it, the word is left to espeak-ng: for
+  example "I read it" with nothing else in the sentence to say when, or "The
+  lead is ours" (the front of a race, or the metal?). The 280 sentences are
+  `voice-service/pronunciation_cases.json`; 114 of them were written after
+  the rules to check them, and Bede's own prayer, poetry and Shakespeare
+  texts were read through them too ("So long lives this", "Bow themselves",
+  "Who doth permit"), which is how eight rules were corrected.
+- **Sound Time's letter sounds.** espeak-ng read the held sounds Sound Time
+  uses as letter names ("sss" as "ess ess ess", "zzz" as "zed zed zed", "shh"
+  as "ess aitch aitch", "ks" as "kay ess") and three vowel sounds as other
+  vowels ("ih" as "eye", "ay" as "eye", "eh" as "ay"), so a child tapping a
+  letter heard the wrong sound. Each now gets its sound: a held sound is that
+  sound for about half a second. A vowel sound that is also a word ("ah",
+  "eh") is treated as a sound only beside another sound or on its own, so
+  "Ah, I see" is unchanged. Nobody has listened to these yet; they are checked
+  by the sounds handed to the voice.
+- **Math signs, fractions and abbreviations** are said in words before the
+  line is split into pieces: "3 x 4" as "3 times 4" (it was "three ex four"),
+  "1/2" as "one half" and "3/4" as "three fourths" (it was "one slash two"),
+  "Mt." as "Mount"; a date such as 3/4/2026 is left alone. In Spanish, "×" and
+  "÷" as "por" and "entre" (espeak dropped them, so "3 × 4 = 12" was "tres
+  cuatro igual doce"), "1/2" as "un medio", "Sto."/"Sta." as "Santo"/"Santa",
+  and the Mexican place names whose "x" is a "j" sound (Oaxaca, Xalapa,
+  Xavier, Texas). México and Xochimilco were already right.
+- **Latin and Greek.** Read by the English voice, Latin came out as English
+  ("Fides" as "fydz", "Ora et labora" as "OR-uh et LAY-buh-ruh"), the Greek
+  terms as English words ("agapē" as "AG-ape"), and the respellings Bede gives
+  for both ("say it: ah-GAH-pay") letter by letter, because espeak-ng spells a
+  capitalized syllable ("GAH" as G, A, H). Now:
+  - a respelling is said as its syllables, the capitalized one stressed;
+  - a catalog term or vocabulary word ("Caritas", "agapē", "Deus") is said as
+    the catalog's own respelling, which is what Bede is told to teach;
+  - other Latin the catalogs quote, and common liturgical Latin ("Agnus Dei,
+    qui tollis peccata mundi", "Gloria in excelsis Deo"), is said in Church
+    pronunciation: "Agnus" as AH-nyoos, "caeli" as CHAY-lee, "excelsis" as
+    ek-SHEL-sis, "ecce" as ET-che, the h silent, "ti" before a vowel as
+    "tsee". Stress follows the usual Latin rule, and a short list, taken from
+    the accents printed in liturgical books, gives the words whose stress the
+    spelling does not show (Regína, labóra, María, peccáta);
+  - a Latin word that is also an ordinary English or Spanish word ("in",
+    "via", "Maria", "Jesus"; "ora", "mente", "ave") is Latin only beside other
+    Latin, so "back in a minute" and "Ora por nosotros" are unchanged.
+  Latin in a Spanish lesson gets the same Church pronunciation. What the voice
+  knows comes from the Latin and Greek catalogs, copied into `server.py` by
+  `scripts/voice/build_classical_words.py`; a test fails when that copy goes
+  stale. Greek letters themselves are still never spoken.
+- **Shakespeare** was already mostly right ('Tis, o'er, wherefore, scatter'd,
+  strain'd and the names); "lour'd" (Richard III) is now said "lowered".
+- **Spanish is spoken as Latin American Spanish** (lang `es-419`, see "The
+  voice" above), and a double "l" between vowels is one sound ("calle"; the
+  `es-419` reading doubled it). The English word rules are English only.
 
 Checked with the real voice (`scripts/voice/check_pronunciation.py`, run by
 hand): every case in the fixture is handed to the voice with the right

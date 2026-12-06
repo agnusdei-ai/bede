@@ -729,17 +729,30 @@ TUTOR_TOOLS = [
     {
         "name": "suggest_next_subject",
         "description": (
-            "End the CURRENT subject early and move to the next one — for clear mastery "
-            "(continuing would add nothing) or frustration that persists after you've already "
-            "tried a gentler analogy. Never a shortcut around genuine Socratic engagement."
+            "End the CURRENT subject early and move to another of today's subjects — for clear "
+            "mastery (continuing would add nothing), frustration that persists after you've already "
+            "tried a gentler analogy, or the child asking to move to a particular subject in today's "
+            "plan (name it in next_subject). Never a shortcut around genuine Socratic engagement."
         ),
         "input_schema": {
             "type": "object",
             "properties": {
                 "reason": {
                     "type": "string",
-                    "enum": ["mastery", "frustration"],
-                    "description": "mastery=they've clearly got it, frustration=continuing wouldn't help",
+                    "enum": ["mastery", "frustration", "child_asked"],
+                    "description": (
+                        "mastery=they've clearly got it, frustration=continuing wouldn't help, "
+                        "child_asked=the child asked to move to another of today's subjects"
+                    ),
+                },
+                "next_subject": {
+                    "type": "string",
+                    "enum": [s.value for s in Subject],
+                    "description": (
+                        "The subject to move to, when the child asked for a particular one or the "
+                        "conversation plainly belongs to one. Only a subject in today's plan, never "
+                        "the current one. Leave it out to move to the next subject in today's order."
+                    ),
                 },
                 "message": {
                     "type": "string",
@@ -2491,7 +2504,10 @@ here would add nothing — OR when frustration continues after you've already tr
 easier rung). Prefer to have invited at least one narration first, in whichever mode fits their stage — unless \
 frustration means it's kinder to move on without one. Never use it as a shortcut around genuine Socratic \
 engagement; try slowing down first for ordinary difficulty. It ends the CURRENT subject early and moves to the next \
-one, not the whole day's session.
+one, not the whole day's session. When the child asks to move to a particular subject that is in today's plan \
+("can you switch me to math?"), use it with reason `child_asked` and name that subject in `next_subject`, and say \
+the subject you are moving to; never announce one subject and move to another. If the subject they ask for is not \
+in today's plan, say so kindly and stay with this one.
 
 Before you end a subject — whether by `suggest_next_subject` or because the session itself is wrapping up — \
 close with a brief moment of reinforcement: ask the child to say, in a sentence or two of their own, the one thing \
@@ -2598,10 +2614,38 @@ def _infer_year(config: SessionConfig) -> "int | None":
 _PLAN_WITH_BOOKS_SUBJECTS = frozenset({Subject.science})
 
 
+# The parent's day notes (lesson_focus, current_unit) are written once for
+# the whole day and reach every subject's prompt. Most belong to one subject.
+_DAY_NOTE_SCOPE = (
+    "\nThe parent's note and unit above are written once for the whole day. Where they belong to THIS "
+    "subject, teach from them ahead of this subject's own plan. Where they plainly belong to another "
+    "subject (multiplication belongs to Mathematics, a novel to Living Books), teach this subject's own "
+    "material and do not bend it toward the note; if the child asks about it, say warmly that it has its "
+    "own time today."
+)
+
+
+def _next_subject_target(raw, config: SessionConfig, current: Subject) -> Subject | None:
+    """The subject suggest_next_subject asked to move to, if it may be used.
+
+    Only a subject in today's plan, other than the current one. Anything
+    else (a made-up name, a subject the parent did not schedule) is dropped,
+    and the client then moves to the next subject in order, as before.
+    """
+    try:
+        target = Subject(raw)
+    except ValueError:
+        return None
+    if target == current or target not in config.subjects:
+        return None
+    return target
+
+
 def _get_catalog_context(config: SessionConfig, subject: Subject) -> str:
     """
-    Return a brief catalog note if a curriculum year can be inferred and no
-    explicit current_unit is set. Imports lazily to avoid circular dependency.
+    Return a brief catalog note if a curriculum year can be inferred, whether
+    or not the parent set a current_unit (see _DAY_NOTE_SCOPE). Imports lazily
+    to avoid circular dependency.
 
     Book-list subjects (history, living_books, nature_study, saints, science) get
     a note built from the catalog's book entries. The remaining graded subjects
@@ -2628,8 +2672,11 @@ def _get_catalog_context(config: SessionConfig, subject: Subject) -> str:
         authored = upper_context(config, subject)
         if authored:
             return authored
-    if config.current_unit:
-        return ""  # Parent already specified the unit — catalog note not needed
+    # A parent's current_unit used to suppress this note for EVERY subject,
+    # so a one-subject note ("multiplication") left Science, Language Arts
+    # and the rest with nothing to teach but that note, and Bede bent each
+    # of them toward it. The note now leads only in the subject it belongs
+    # to (_DAY_NOTE_SCOPE), so each subject keeps its own plan.
     try:
         from services.catalog_service import get_catalog_note, get_catechism_note, get_subject_plan
         year = _infer_year(config)
@@ -3896,6 +3943,8 @@ async def _build_subject_prompt(
     faith_note = f"\nToday's faith focus: {faith_raw}" if faith_raw else ""
     lesson_note = f"\nParent's note for today: {lesson_raw}" if lesson_raw else ""
     unit_note = f"\nCurrent unit of study: {unit_raw}" if unit_raw else ""
+    if lesson_raw or unit_raw:
+        unit_note += _DAY_NOTE_SCOPE
     if config.grade.strip() in DEMO_UPPER_GRADES:
         # The adult-selected reviewed Grades 9-12 lesson is the only curriculum
         # source on this path; without it Bede teaches from the grade focus.
@@ -6121,7 +6170,11 @@ async def stream_tutor_response(
                                         # instead of leaving a dangling reference.
                                         result_payload = {"found": False, "visual_aid_id": tool_input.get("visual_aid_id")}
                                 elif tc["name"] == "suggest_next_subject":
-                                    yield json.dumps({'type': 'subject_complete', 'reason': tool_input.get('reason'), 'content': tool_input.get('message', '')})
+                                    chunk = {'type': 'subject_complete', 'reason': tool_input.get('reason'), 'content': tool_input.get('message', '')}
+                                    target = _next_subject_target(tool_input.get('next_subject'), config, subject)
+                                    if target is not None:
+                                        chunk['next_subject'] = target.value
+                                    yield json.dumps(chunk)
                                     ends_on_questionless_tool = None
                                 elif tc["name"] == "record_skill_evidence":
                                     # Fully silent — no SSE chunk at all, stricter than

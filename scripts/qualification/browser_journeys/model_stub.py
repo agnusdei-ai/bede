@@ -24,6 +24,7 @@ import json, os, random, sys, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+MAX_MODEL_LEN = 32768  # the context the stub says it has loaded, as vLLM reports it
 CTL = Path(sys.argv[2]); LOG = CTL / "stub.jsonl"; LOCK = threading.Lock()
 READING = {"subject": "history", "sections": [{
   "label": "Ancient Egypt", "instructions": "Answer each question.", "required_format": "free",
@@ -118,12 +119,20 @@ class H(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path.rstrip("/").endswith("/models"):
-            return self._send(200, {"object": "list", "data": [{"id": "sample-stub", "object": "model"}]})
+            # max_model_len the way vLLM lists it, so the context guard
+            # (services/adapters/context_guard.py) can check each call.
+            return self._send(200, {"object": "list", "data": [
+                {"id": "sample-stub", "object": "model", "max_model_len": MAX_MODEL_LEN}]})
         self._send(404, {})
 
     def do_POST(self):
         t0 = time.time()
         body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+        if self.path.rstrip("/") == "/tokenize":
+            # vLLM's prompt count, roughly four characters a token: honest
+            # about size, so an oversized request is still refused.
+            size = len(json.dumps(body.get("messages") or [])) + len(json.dumps(body.get("tools") or []))
+            return self._send(200, {"count": size // 4 + 1, "max_model_len": MAX_MODEL_LEN})
         sysmsg = " ".join(str(m.get("content")) for m in body.get("messages", []) if m.get("role") == "system")
         imgs = sum(1 for m in body.get("messages", []) if isinstance(m.get("content"), list)
                    for p in m["content"] if p.get("type") == "image_url")

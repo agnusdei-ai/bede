@@ -185,6 +185,7 @@ export default function SocraticChat({
     return () => { unmountAbortRef.current = setTimeout(() => abortRef.current?.abort(), 0) }
   }, [])
   const advanceSubjectRef = useRef(false)  // set when Bede signals mastery/frustration mid-stream
+  const advanceTargetRef = useRef<import('../types').Subject | undefined>(undefined)  // the subject Bede named, if any
   const inactivityTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const consecutiveContinuesRef = useRef(0)
   // The child asked Bede to pause (the Pause button, or the server's `pause`
@@ -619,6 +620,7 @@ export default function SocraticChat({
     // session's turn any more), and a stale "replying" mark would block the
     // new session's opening message.
     advanceSubjectRef.current = false
+    advanceTargetRef.current = undefined
     setStreaming(false)
     setLessonPaused(false)
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -738,6 +740,7 @@ export default function SocraticChat({
           speechSegments.push(chunk.content ?? '')
           voice?.push(` ${chunk.content ?? ''} `)
           advanceSubjectRef.current = true
+          advanceTargetRef.current = chunk.next_subject
         } else if (chunk.type === 'done') {
           break
         }
@@ -1077,7 +1080,9 @@ export default function SocraticChat({
       // switch after one short settling beat instead of guessing.
       if (advanceSubjectRef.current && !lessonPausedRef.current) {
         advanceSubjectRef.current = false
-        setTimeout(() => nextSubject(), 1200)
+        const target = advanceTargetRef.current
+        advanceTargetRef.current = undefined
+        setTimeout(() => nextSubject(target), 1200)
         return  // sendOpener is about to fire for the new subject — no need to arm a silence timer
       }
       // Paused: no silence timer at all. Bede waits for the child.
@@ -1139,6 +1144,7 @@ export default function SocraticChat({
     setLessonPaused(true)
     clearInactivityTimer()
     advanceSubjectRef.current = false
+    advanceTargetRef.current = undefined
     stopSpeech()
     stopListening()
     cancelPrewarmRef.current()

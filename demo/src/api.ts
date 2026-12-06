@@ -55,7 +55,7 @@ export type StreamChunk =
   | { type: 'text'; content: string }
   | { type: 'tool'; tool: string; content: string }
   | { type: 'visual_aid'; visualAid: VisualAidData }
-  | { type: 'subject_complete'; reason: 'mastery' | 'frustration'; content: string }
+  | { type: 'subject_complete'; reason: 'mastery' | 'frustration' | 'child_asked'; content: string; next_subject?: Subject }
   | { type: 'pause' }
   | { type: 'done' }
 

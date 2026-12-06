@@ -1388,6 +1388,20 @@ note is a deliberate redirect, and Bede treats it as one. If a subject
 hasn't come up in a couple of weeks, Bede will say so honestly ("a while
 back...") rather than pretending it was yesterday.
 
+Your **lesson note** and **current unit** are written once for the whole
+day, so Bede sees them in every subject. Bede leads with them only in the
+subject they belong to. If you write "multiplication", that shapes
+Mathematics, while Science and Language Arts keep their own plans. In any
+other subject Bede doesn't bend the lesson toward your note. If your child
+brings it up there, Bede tells them it has its own time today. A note that
+fits several subjects (say, "Ancient Egypt") is picked up wherever it fits.
+
+**Changing subjects.** If your child asks to go to another subject that's
+on today's list ("can we do math now?"), Bede says which subject it's going
+to and goes there. If the subject they ask for isn't on today's list, Bede
+says so kindly and stays put. Subjects your child skipped aren't lost:
+after that subject, the lesson still moves on to the ones not finished yet.
+
 **The very first time you save a student here, you'll see one extra, fully
 optional prompt**: "What are you most hoping Bede helps with?", asked
 before you're taken on to the session or pod dashboard. This is a one-time beta

@@ -905,6 +905,17 @@ export function recordExchange(prev: SubjectExchanges, subject: Subject, childMe
  * something. Opening a subject and hearing Bede's greeting is not work in
  * progress. This replaced the Continuing Mastery card, which floated over
  * the conversation (owner choice 2026-11-29: mark it in the picker). */
+/**
+ * Where Bede's subject_complete moves the lesson. A subject Bede named (the
+ * visitor asked for it) wins when it is one of the session's subjects and not
+ * the current one; otherwise the next subject in order, as before.
+ */
+export function subjectAfter(subjects: readonly Subject[], current: Subject, target?: Subject): Subject | undefined {
+  if (target && target !== current && subjects.includes(target)) return target
+  const idx = subjects.indexOf(current)
+  return idx >= 0 ? subjects[idx + 1] : undefined
+}
+
 export function inProgressSubjects(subjects: readonly Subject[], exchanges: SubjectExchanges): Subject[] {
   return subjects.filter((s) => (MASTERY_SUBJECTS as readonly string[]).includes(s) && Boolean(exchanges[s]?.childSpoke))
 }
@@ -1137,6 +1148,7 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
     return () => { unmountAbortRef.current = setTimeout(() => abortRef.current?.abort(), 0) }
   }, [])
   const advanceSubjectRef = useRef(false)  // set when Bede signals mastery/frustration mid-stream
+  const advanceTargetRef = useRef<Subject | undefined>(undefined)  // the subject Bede named, if any
   // Only the restored subject is pre-marked as fired, not every subject
   // that may have been visited before an earlier reload — messages here
   // aren't tagged with which subject they belong to, so there's no
@@ -1589,6 +1601,7 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
           voice?.push(` ${chunk.content} `)
           setSubjectsCompleted((prev) => (prev.includes(subject) ? prev : [...prev, subject]))
           advanceSubjectRef.current = true
+          advanceTargetRef.current = chunk.next_subject
         } else if (chunk.type === PAUSE_CHUNK_TYPE) {
           // The visitor asked to pause. Bede's one-line acknowledgment (the
           // text just before this) is still spoken; after that, nothing
@@ -1666,11 +1679,12 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
       turnActiveRef.current = false
       if (advanceSubjectRef.current && !chatPausedRef.current) {
         advanceSubjectRef.current = false
+        const target = advanceTargetRef.current
+        advanceTargetRef.current = undefined
         // Brief pause so the child can read (and hear, if TTS is on)
         // Bede's transition line first.
         setTimeout(() => {
-          const idx = activeSubjects.indexOf(subject)
-          const next = idx >= 0 ? activeSubjects[idx + 1] : undefined
+          const next = subjectAfter(activeSubjects, subject, target)
           if (next) setSubject(next)
         }, 2500)
       }
@@ -1717,6 +1731,7 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
     logDebug('lesson paused by the Pause button')
     setChatPaused(true)
     advanceSubjectRef.current = false
+    advanceTargetRef.current = undefined
     stopSpeech()
     stopListening()
     cancelPrewarmRef.current()

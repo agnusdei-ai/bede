@@ -194,6 +194,13 @@ tells you how to keep it the same (in your router's settings this is usually
 called a DHCP reservation or fixed address), so tablets keep finding Bede
 after the router restarts.
 
+If this computer has more than one connection (for example Wi-Fi and a
+network cable), Bede lists each one with what it found (the cable's speed,
+or the Wi-Fi band, generation and signal), marks the one it recommends, and
+lets you choose another or type an address yourself. A cable is the steadiest
+choice for the computer running Bede. Any connection is fast enough: even ten
+tablets at once use only a few megabits per second.
+
 One question on that form is worth a moment's thought, because
 changing it later means running setup again or editing a file by hand.
 

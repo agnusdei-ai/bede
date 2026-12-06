@@ -1701,6 +1701,7 @@ def _detect(tmp_path, fakes):
 
 def test_detect_reads_a_linux_host(tmp_path):
     got = _detect(tmp_path, _FAKE_LINUX)
+    got.pop("HOST_LINKS")
     assert got == {"HOST_LAN_IP": "192.168.1.23", "HOST_LAN_PREFIX": "24", "HOST_GATEWAY": "192.168.1.1",
                    "HOST_DHCP": "yes", "HOST_DNS": "192.168.1.1,fd00::1", "HOST_SEARCH_DOMAIN": "lan",
                    "HOST_SHORTNAME": "family-pc"}
@@ -1708,6 +1709,7 @@ def test_detect_reads_a_linux_host(tmp_path):
 
 def test_detect_reads_a_mac_host(tmp_path):
     got = _detect(tmp_path, _FAKE_MAC)
+    got.pop("HOST_LINKS")
     assert got == {"HOST_LAN_IP": "10.0.0.42", "HOST_LAN_PREFIX": "22", "HOST_GATEWAY": "10.0.0.1",
                    "HOST_DHCP": "yes", "HOST_DNS": "10.0.0.1", "HOST_SEARCH_DOMAIN": "attlocal.net",
                    "HOST_SHORTNAME": "Familys-MacBook"}
@@ -1716,5 +1718,157 @@ def test_detect_reads_a_mac_host(tmp_path):
 def test_detect_with_nothing_found_still_prints_every_key(tmp_path):
     got = _detect(tmp_path, {"uname": "echo Linux"})
     assert set(got) == {"HOST_LAN_IP", "HOST_LAN_PREFIX", "HOST_GATEWAY", "HOST_DHCP", "HOST_DNS",
-                        "HOST_SEARCH_DOMAIN", "HOST_SHORTNAME"}
+                        "HOST_SEARCH_DOMAIN", "HOST_SHORTNAME", "HOST_LINKS"}
     assert got["HOST_DHCP"] == "unknown"
+
+
+# ── Connections: wired speed, Wi-Fi band and generation, and the choice ────
+
+WIRED_25 = "en5|wired|192.168.1.30|24|2500||||0"
+LINKS_RAW = ";".join([
+    "en0|wifi|192.168.1.23|24|1200|5|6|-55|1",
+    "en7|wired|192.168.1.31|24|1000||||0",
+    WIRED_25,
+    "en9|wifi|8.8.8.8|24|100|2.4|4|-50|0",          # a public address is never offered
+    "garbage",
+])
+
+
+def test_connections_are_read_and_a_public_address_is_dropped():
+    links = wizard.parse_links(LINKS_RAW)
+    assert [l["iface"] for l in links] == ["en0", "en7", "en5"]
+    wifi = links[0]
+    assert (wifi["kind"], wifi["band"], wifi["gen"], wifi["signal_dbm"], wifi["default"]) == ("wifi", "5", "6", -55, True)
+    assert links[2]["speed_mbps"] == 2500
+
+
+def test_labels_name_band_generation_speed_and_signal():
+    links = wizard.parse_links(LINKS_RAW)
+    assert wizard.link_label(links[0]) == "Wi-Fi, 5 GHz, Wi-Fi 6, strong signal: 192.168.1.23 (en0)"
+    assert wizard.link_label(links[2]) == "Wired Ethernet, 2.5 Gbit/s: 192.168.1.30 (en5)"
+    sixe = wizard.parse_links("w|wifi|10.0.0.2|24|2400|6|6E|-70|1")[0]
+    assert wizard.link_label(sixe) == "Wi-Fi, 6 GHz, Wi-Fi 6E, fair signal: 10.0.0.2 (w)"
+    ten = wizard.parse_links("e|wired|10.0.0.3|24|10000||||1")[0]
+    assert "10 Gbit/s" in wizard.link_label(ten)
+
+
+def test_the_recommendation_is_wired_fastest_then_the_better_wifi():
+    links = wizard.parse_links(LINKS_RAW)
+    assert wizard.recommended_link(links)["iface"] == "en5"          # 2.5 Gbit/s wired
+    wifi_only = wizard.parse_links("a|wifi|10.0.0.2|24||2.4|4|-40|1;b|wifi|10.0.0.3|24||5|5|-60|0")
+    assert wizard.recommended_link(wifi_only)["iface"] == "b"        # 5 GHz over 2.4 GHz
+    assert wizard.recommended_link([]) is None
+
+
+def test_advice_steers_to_a_cable_and_away_from_crowded_or_weak_wifi():
+    links = wizard.parse_links(LINKS_RAW)
+    text = " ".join(m for _, m in wizard.link_advice(links[0], links))
+    assert "also has a wired connection (192.168.1.31)" in text
+    weak24 = wizard.parse_links("w|wifi|10.0.0.2|24|72|2.4|4|-80|1")
+    adv = wizard.link_advice(weak24[0], weak24)
+    statuses = [s for s, _ in adv]
+    text = " ".join(m for _, m in adv)
+    assert statuses.count("warn") == 3                                   # Wi-Fi, 2.4 GHz, weak
+    assert "2.4 GHz" in text and "weak (-80 dBm)" in text and "network cable" in text
+    wired = [s for s, _ in wizard.link_advice(links[2], links)]
+    assert "warn" not in wired and "fail" not in wired
+
+
+def test_the_network_need_is_computed_from_bedes_audio_not_guessed():
+    assert wizard.TABLET_SPEAKING_MBPS == 0.256 and wizard.BEDE_SPEAKING_MBPS == 0.384
+    text = " ".join(m for _, m in wizard.link_advice(wizard.parse_links(WIRED_25)[0], []))
+    assert "about 6 Mbit/s even with 10 tablets" in text
+    # Both rates are read from the code that sends the audio.
+    root = _Path(__file__).resolve().parents[2]
+    assert "encodeWav(samples, 16000)" in (root / "homeschool-tutor/src/hooks/useVoiceRecorder.ts").read_text()
+    assert "SAMPLE_RATE = 24000" in (root / "voice-service/server.py").read_text()
+
+
+def test_choosing_another_connection_is_not_judged_by_the_routers_one(router):
+    links = wizard.parse_links("en0|wifi|192.168.1.23|24||5|6|-55|1;en7|wired|10.20.0.5|16|1000||||0")
+    checks = wizard.check_lan_network("10.20.0.5", "family-mac.lan", HOME, router.query, links)
+    assert not any("not on the same network" in m for _, m in checks)
+    assert any("own address on en7" in m for _, m in checks)
+    assert not any("reserve" in m for _, m in checks)           # DHCP state was read for en0, not en7
+
+
+def test_the_form_offers_each_connection_and_fills_in_the_recommended_one(router, monkeypatch):
+    links = wizard.parse_links(LINKS_RAW)
+    monkeypatch.setattr(wizard, "LINKS", links)
+    net = {**HOME, "links": links}
+    monkeypatch.setattr(wizard, "_DISCOVERED", wizard._discovered_network(net, router.query))
+    page = wizard.render_form()
+    assert "Which connection should tablets use?" in page
+    assert 'value="192.168.1.30" checked' in page and "2.5 Gbit/s: 192.168.1.30 (en5) (recommended)" in page
+    assert 'name="lan_ip" value="192.168.1.30"' in page
+    assert "Type an address myself" in page and 'onchange="useLink(this.value)"' in page
+    # DHCP was read for the Wi-Fi connection, not the recommended wired one.
+    assert "The router hands out this address" not in page
+
+
+def test_the_review_page_names_the_connection_and_its_advice(running_wizard, router, monkeypatch):
+    monkeypatch.setattr(wizard, "NETWORK", HOME)
+    monkeypatch.setattr(wizard, "LINKS", wizard.parse_links(LINKS_RAW))
+    monkeypatch.setattr(wizard, "_dns_query", router.query)
+    _, body = _continue(running_wizard, {**REVIEW_FIELDS, "lan_mode": "yes", "lan_ip": "192.168.1.23",
+                                         "lan_host": "family-mac.lan"})
+    assert "Wi-Fi, 5 GHz, Wi-Fi 6, strong signal" in body
+    assert "also has a wired connection" in body
+
+
+_LINUX_SYS = {
+    "wlp2s0": {"wireless": None},
+    "enp3s0": {"speed": "2500", "device": None},
+    "docker0": {"speed": "10000"},
+}
+_LINUX_IP = '''case "$*" in
+  "-4 route show default") echo "default via 192.168.1.1 dev wlp2s0 proto dhcp";;
+  "-4 -o addr show dev wlp2s0 scope global") echo "3: wlp2s0 inet 192.168.1.23/24 scope global dynamic wlp2s0";;
+  "-4 -o addr show dev enp3s0 scope global") echo "2: enp3s0 inet 192.168.1.30/24 scope global enp3s0";;
+  "-4 -o addr show dev docker0 scope global") echo "4: docker0 inet 172.17.0.1/16 scope global docker0";;
+esac'''
+_LINUX_IW = '''printf 'Connected to aa:bb\\n\\tfreq: 5180.0\\n\\tsignal: -58 dBm\\n\\ttx bitrate: 1200.9 MBit/s 80MHz HE-MCS 11 HE-NSS 2\\n\''''
+
+
+def test_detect_lists_every_linux_connection(tmp_path):
+    sysnet = tmp_path / "sys"
+    for dev, files in _LINUX_SYS.items():
+        d = sysnet / dev
+        d.mkdir(parents=True)
+        for f, v in files.items():
+            (d / f).mkdir() if v is None else (d / f).write_text(v + "\n")
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    for name, body in {"uname": "echo Linux", "hostname": "echo family-pc", "ip": _LINUX_IP, "iw": _LINUX_IW}.items():
+        (bindir / name).write_text("#!/bin/sh\n" + body + "\n")
+        (bindir / name).chmod(0o755)
+    out = _subprocess.run(["bash", str(_DETECT)], capture_output=True, text=True, check=True,
+                          env={"PATH": f"{bindir}:/usr/bin:/bin", "BEDE_SYS_NET": str(sysnet)}).stdout
+    got = dict(line.split("=", 1) for line in out.splitlines())
+    links = {l["iface"]: l for l in wizard.parse_links(got["HOST_LINKS"])}
+    assert set(links) == {"wlp2s0", "enp3s0"}                       # docker0 left out
+    assert links["enp3s0"]["kind"] == "wired" and links["enp3s0"]["speed_mbps"] == 2500
+    w = links["wlp2s0"]
+    assert (w["kind"], w["band"], w["gen"], w["signal_dbm"], w["speed_mbps"], w["default"]) == ("wifi", "5", "6", -58, 1200, True)
+
+
+_MAC_TOOLS = {
+    "uname": "echo Darwin",
+    "route": "printf '    gateway: 192.168.1.1\\n  interface: en0\\n'",
+    "scutil": "case \"$1\" in --get) echo Familys-MacBook;; esac",
+    "networksetup": "printf 'Hardware Port: Wi-Fi\\nDevice: en0\\n\\nHardware Port: Ethernet\\nDevice: en7\\n\\nHardware Port: Thunderbolt Bridge\\nDevice: bridge0\\n'",
+    "ipconfig": '''case "$*" in
+  "getifaddr en0") echo 192.168.1.23;; "getifaddr en7") echo 192.168.1.31;; "getifaddr bridge0") echo 192.168.1.99;;
+  "getoption "*" subnet_mask") echo 255.255.255.0;; esac''',
+    "ifconfig": "echo '\tmedia: autoselect (10Gbase-T <full-duplex>)'",
+    "system_profiler": "printf 'Wi-Fi:\\n  Current Network Information:\\n    PHY Mode: 802.11ax\\n    Channel: 37 (6GHz, 160MHz)\\n    Signal / Noise: -61 dBm / -94 dBm\\n    Transmit Rate: 2401\\n'",
+}
+
+
+def test_detect_lists_every_mac_connection(tmp_path):
+    got = _detect(tmp_path, _MAC_TOOLS)
+    links = {l["iface"]: l for l in wizard.parse_links(got["HOST_LINKS"])}
+    assert set(links) == {"en0", "en7"}                              # the bridge between Macs is left out
+    assert links["en7"]["speed_mbps"] == 10000
+    w = links["en0"]
+    assert (w["band"], w["gen"], w["signal_dbm"], w["speed_mbps"]) == ("6", "6E", -61, 2401)

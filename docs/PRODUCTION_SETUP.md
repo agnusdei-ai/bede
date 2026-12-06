@@ -116,6 +116,27 @@ answers it reports:
   computer in the router's settings (a "DHCP reservation"), with the
   router's address to open.
 
+**Which connection tablets use.** The launcher also lists every connection
+with an address (`HOST_LINKS`): wired Ethernet with its speed (1, 2.5, 5 or
+10 Gbit/s and so on), and Wi-Fi with its band (2.4, 5 or 6 GHz), generation
+(Wi-Fi 4, 5, 6, 6E or 7) and signal strength, read from `ifconfig`,
+`networksetup` and `system_profiler` on macOS, `/sys/class/net` and `iw` on
+Linux, and `Get-NetAdapter` and `netsh wlan` on Windows. Containers, bridges
+and VPNs are left out. The wizard recommends one (wired before Wi-Fi, the
+faster wire first, then 5 or 6 GHz over 2.4 GHz and the stronger signal),
+fills in its address, and lets the parent pick another or type an address.
+The chosen address is what Bede listens on and gives tablets
+(`BEDE_LAN_BIND_IP`). Check my answers names the connection and gives advice:
+use a cable when the computer has one, avoid 2.4 GHz when 5 GHz is offered,
+move closer below a -67 dBm signal.
+
+No other Bede setting changes with the connection, on purpose. Measured from
+the code that sends the audio, a tablet uses about 0.26 Mbit/s while a child
+speaks (16 kHz, 16-bit) and about 0.38 Mbit/s while Bede speaks (24 kHz,
+16-bit), so ten tablets at once need about 6 Mbit/s, which every Wi-Fi band
+and wired speed carries. What limits Bede is the AI model, not the network,
+so tuning by link speed would change nothing a family would notice.
+
 If the router's DNS cannot be asked, setup continues and says to check the
 name on a tablet. After Bede starts, the launcher opens
 `http://<name>/trust/` itself, the same way a tablet would; that proves the

@@ -558,6 +558,7 @@ def render_form(error: str = "", banner: str = "", values: dict | None = None, n
     </label>
     <div id="lan_settings" style="display:{'block' if lan_selected else 'none'}">
       {_network_summary_html(found)}
+      {_link_chooser_html(LINKS, lan_ip_value)}
       <label>This computer's address on your network</label>
       <input type="text" name="lan_ip" value="{html.escape(lan_ip_value)}" placeholder="For example: 192.168.1.50">
       <div class="hint">{'Filled in for you from this computer. ' if found["ip"] and not v.get("lan_ip") else ''}The address of the computer running Bede, not a tablet's.</div>
@@ -566,6 +567,9 @@ def render_form(error: str = "", banner: str = "", values: dict | None = None, n
       <div class="hint">{'Found in your router and checked: it leads to this computer. ' if found["name"] and not v.get("lan_host") else ''}Tablets open Bede by this name. When you continue, Bede asks your router's DNS that this name leads here, and stops if tablets would not find it.</div>
     </div>
     <script>
+      function useLink(ip) {{
+        if (ip) document.querySelector('input[name=lan_ip]').value = ip;
+      }}
       function toggleLan(enabled) {{
         document.getElementById('lan_settings').style.display = enabled ? 'block' : 'none';
       }}
@@ -1002,13 +1006,19 @@ def discover_lan_name(net: dict, query=None) -> str:
     return ""
 
 
-def check_lan_network(ip: str, name: str, net: dict, query=None) -> list:
+def check_lan_network(ip: str, name: str, net: dict, query=None, links: list | None = None) -> list:
     """What the wizard checked, as (status, sentence) pairs: ok, warn, fail
     or unknown. A fail stops setup; the others are shown."""
     query = query or _dns_query
     checks = []
     gw, prefix = net.get("gateway", ""), net.get("prefix", "")
-    if gw and prefix:
+    link = link_for_ip(ip, links or [])
+    other_link = link is not None and not link["default"]
+    if other_link:
+        # The router was found through another connection, so its address
+        # says nothing about this one.
+        checks.append(("ok", f"{ip} is this computer's own address on {link['iface']}."))
+    elif gw and prefix:
         try:
             same = ipaddress.ip_address(gw) in ipaddress.ip_network(f"{ip}/{prefix}", strict=False)
         except ValueError:
@@ -1041,7 +1051,7 @@ def check_lan_network(ip: str, name: str, net: dict, query=None) -> list:
                     " In your router's settings, give this computer a name (often under connected devices or DHCP), then check again.")
             checks.append(("fail", f"Your router's DNS does not know {name}, so tablets could not find Bede.{hint}"))
 
-    dhcp = net.get("dhcp", "unknown")
+    dhcp = "unknown" if other_link else net.get("dhcp", "unknown")
     where = f" (open http://{gw} to reach your router's settings)" if gw else ""
     if dhcp == "yes":
         checks.append(("warn", f"Your router hands this computer its address and could change it. In your router's settings{where}, "
@@ -1059,8 +1069,129 @@ def lan_network_problem(fields: dict, net: dict | None = None, query=None) -> st
     net = NETWORK if net is None else net
     ip = (fields.get("lan_ip") or "").strip()
     name = (fields.get("lan_host") or "").strip().lower()
-    fails = [msg for status, msg in check_lan_network(ip, name, net, query) if status == "fail"]
+    fails = [msg for status, msg in check_lan_network(ip, name, net, query, LINKS) if status == "fail"]
     return " ".join(fails)
+
+
+# ── Which connection tablets use: wired, Wi-Fi band and generation ─────────
+#
+# What Bede needs from the network, measured from its own code: while a child
+# speaks, the tablet uploads 16 kHz 16-bit audio (useVoiceRecorder.ts), about
+# 0.26 Mbit/s; while Bede speaks, it fetches 24 kHz 16-bit audio
+# (voice-service/server.py), about 0.38 Mbit/s; text is far less. So ten
+# tablets at once need only a few Mbit/s, which every Wi-Fi band and wired
+# speed carries. Connection SPEED is therefore not what limits Bede (the AI
+# model is), and no Bede setting changes with it. What does matter, and what
+# this section acts on: which connection's address Bede listens on and gives
+# tablets, a steady signal, and the Bede computer itself being wired.
+
+TABLET_SPEAKING_MBPS = 16_000 * 16 / 1_000_000      # 0.256
+BEDE_SPEAKING_MBPS = 24_000 * 16 / 1_000_000        # 0.384
+
+KINDS = ("wired", "wifi", "other")
+WIFI_NAMES = {"4": "Wi-Fi 4 (802.11n)", "5": "Wi-Fi 5 (802.11ac)", "6": "Wi-Fi 6 (802.11ax)",
+              "6E": "Wi-Fi 6E (802.11ax, 6 GHz)", "7": "Wi-Fi 7 (802.11be)"}
+SIGNAL_GOOD_DBM = -67     # the usual floor for steady voice and video calls
+SIGNAL_WEAK_DBM = -75
+
+
+def parse_links(raw: str) -> list:
+    """HOST_LINKS from the launcher: iface|kind|ip|prefix|speed|band|gen|signal|default."""
+    links = []
+    for item in (raw or "").split(";"):
+        parts = item.split("|")
+        if len(parts) != 9:
+            continue
+        iface, kind, ip, prefix, speed, band, gen, signal, default = (p.strip() for p in parts)
+        if not iface or not _is_private(ip):
+            continue
+        num = lambda v: int(v) if re.fullmatch(r"-?\d+", v or "") else None
+        links.append({
+            "iface": iface, "kind": kind if kind in KINDS else "other", "ip": ip,
+            "prefix": prefix if re.fullmatch(r"\d{1,3}", prefix) else "",
+            "speed_mbps": num(speed), "band": band if band in ("2.4", "5", "6") else "",
+            "gen": gen if gen in WIFI_NAMES else "", "signal_dbm": num(signal), "default": default == "1",
+        })
+    return links
+
+
+def _speed_words(mbps) -> str:
+    if not mbps:
+        return ""
+    return f"{mbps / 1000:g} Gbit/s" if mbps >= 1000 else f"{mbps} Mbit/s"
+
+
+def link_label(link: dict) -> str:
+    if link["kind"] == "wired":
+        sp = _speed_words(link["speed_mbps"])
+        what = f"Wired Ethernet, {sp}" if sp else "Wired Ethernet"
+    elif link["kind"] == "wifi":
+        bits = ["Wi-Fi"]
+        if link["band"]:
+            bits.append(f"{link['band']} GHz")
+        if link["gen"]:
+            bits.append(WIFI_NAMES[link["gen"]].split(" (")[0])
+        if link["signal_dbm"] is not None:
+            s = link["signal_dbm"]
+            bits.append("strong signal" if s >= SIGNAL_GOOD_DBM else "fair signal" if s >= SIGNAL_WEAK_DBM else "weak signal")
+        what = ", ".join(bits)
+    else:
+        what = "Other connection"
+    return f"{what}: {link['ip']} ({link['iface']})"
+
+
+def recommended_link(links: list):
+    """Wired first (fastest first), then Wi-Fi by band and signal; the
+    connection the computer already uses breaks a tie."""
+    if not links:
+        return None
+    band_rank = {"6": 3, "5": 2, "2.4": 1, "": 0}
+
+    def score(l):
+        kind = {"wired": 2, "wifi": 1}.get(l["kind"], 0)
+        return (kind, l["speed_mbps"] or 0 if l["kind"] == "wired" else band_rank[l["band"]],
+                l["signal_dbm"] if l["signal_dbm"] is not None else -100, l["default"])
+    return max(links, key=score)
+
+
+def link_for_ip(ip: str, links: list):
+    return next((l for l in links if l["ip"] == ip), None)
+
+
+def link_advice(link, links: list, tablets: int = 10) -> list:
+    """(status, sentence) pairs for the review page."""
+    if link is None:
+        return [("unknown", "Bede could not tell which connection this address belongs to. "
+                            "If tablets cannot reach Bede, choose one of the connections Bede found.")]
+    need = tablets * (TABLET_SPEAKING_MBPS + BEDE_SPEAKING_MBPS)
+    out = [("ok", f"Tablets will reach Bede over {link_label(link)}.")]
+    if link["kind"] == "wired":
+        out.append(("ok", "A wired connection is the steadiest choice for the computer running Bede."))
+    elif link["kind"] == "wifi":
+        wired = [l for l in links if l["kind"] == "wired"]
+        if wired:
+            out.append(("warn", f"This computer also has a wired connection ({wired[0]['ip']}). "
+                                "Choose it instead: tablets then share the Wi-Fi only with each other."))
+        else:
+            out.append(("warn", "This computer is on Wi-Fi. It works, but a network cable to the router "
+                                "makes lessons steadier, because the tablets and Bede then do not share the same Wi-Fi."))
+        if link["band"] == "2.4":
+            out.append(("warn", "This is the 2.4 GHz band, which neighbours, microwaves and Bluetooth crowd. "
+                                "If your router offers 5 GHz (often a second network name ending in 5G), use it for this computer."))
+        s = link["signal_dbm"]
+        if s is not None and s < SIGNAL_WEAK_DBM:
+            out.append(("warn", f"The Wi-Fi signal here is weak ({s} dBm). Move this computer closer to the router, "
+                                "or use a cable, or a child may wait for Bede's replies."))
+        elif s is not None and s < SIGNAL_GOOD_DBM:
+            out.append(("warn", f"The Wi-Fi signal here is fair ({s} dBm). Closer to the router, or a cable, would be steadier."))
+        if link["gen"] == "4":
+            out.append(("ok", "Wi-Fi 4 is older but still carries Bede's lessons."))
+    out.append(("ok", f"Bede needs little network: about {need:.0f} Mbit/s even with {tablets} tablets talking at once, "
+                      "so any of these connections is fast enough. Speed is set by the AI model, not the network."))
+    return out
+
+
+LINKS = parse_links(os.environ.get("HOST_LINKS", ""))
 
 
 _DISCOVERED = None
@@ -1073,18 +1204,41 @@ def _discovered_network(net: dict | None = None, query=None) -> dict:
     if net is None and _DISCOVERED is not None:
         return _DISCOVERED
     n = NETWORK if net is None else net
-    ip = n.get("ip", "") if _is_private(n.get("ip", "")) else ""
+    best = recommended_link(n.get("links", LINKS) if net is not None else LINKS)
+    ip = best["ip"] if best else (n.get("ip", "") if _is_private(n.get("ip", "")) else "")
     name = ""
     if ip:
         try:
             name = discover_lan_name({**n, "ip": ip}, query or _dns_query)
         except Exception:  # discovery helps; it must never stop the page
             name = ""
-    result = {"ip": ip, "name": name, "gateway": n.get("gateway", ""), "dhcp": n.get("dhcp", "unknown"),
+    # Whether the router hands out the address was read for the connection
+    # that reaches the router; it says nothing about another connection.
+    dhcp = n.get("dhcp", "unknown") if (not best or best["default"]) else "unknown"
+    result = {"ip": ip, "name": name, "gateway": n.get("gateway", ""), "dhcp": dhcp,
               "dns": ", ".join(router_dns_servers(n))}
     if net is None:
         _DISCOVERED = result
     return result
+
+
+def _link_chooser_html(links: list, chosen_ip: str) -> str:
+    """One choice per connection Bede found, the best one marked; picking one
+    fills in the address below, which stays editable for anyone who wants to
+    type their own."""
+    if not links:
+        return ""
+    best = recommended_link(links)
+    rows = ['<label>Which connection should tablets use?</label>']
+    for l in links:
+        checked = " checked" if l["ip"] == chosen_ip else ""
+        tag = " (recommended)" if l is best else ""
+        rows.append(f'<label class="choice"><input type="radio" name="lan_link" value="{html.escape(l["ip"])}"{checked} '
+                    f'onchange="useLink(this.value)"><span class="choice-title">{html.escape(link_label(l))}{tag}</span></label>')
+    rows.append('<label class="choice"><input type="radio" name="lan_link" value=""'
+                f'{"" if any(l["ip"] == chosen_ip for l in links) else " checked"} onchange="useLink(\'\')">'
+                '<span class="choice-title">Type an address myself</span></label>')
+    return "".join(rows)
 
 
 def _network_summary_html(found: dict) -> str:
@@ -1168,6 +1322,9 @@ def _review_rows(fields: dict) -> list:
     if fields.get("lan_mode") == "yes":
         rows.append(("Tablets on this network", "On"))
         rows.append(("This computer's address", fields.get("lan_ip", "")))
+        link = link_for_ip(fields.get("lan_ip", "").strip(), LINKS)
+        if link:
+            rows.append(("Connection", link_label(link)))
         rows.append(("Name tablets use", fields.get("lan_host", "")))
     else:
         rows.append(("Tablets on this network", "Off: Bede works only on this computer"))
@@ -1186,7 +1343,9 @@ def render_review(fields: dict, token: str, net: dict | None = None, query=None)
     body.append("</table>")
     if fields.get("lan_mode") == "yes":
         checks = check_lan_network(fields.get("lan_ip", "").strip(), fields.get("lan_host", "").strip().lower(),
-                                   NETWORK if net is None else net, query or _dns_query)
+                                   NETWORK if net is None else net, query or _dns_query, LINKS)
+        if LINKS:
+            checks += link_advice(link_for_ip(fields.get("lan_ip", "").strip(), LINKS), LINKS)
         body.append("<h2>Network check</h2><ul class=\"checks\">")
         for status, msg in checks:
             body.append(f'<li class="check-{status}"><span aria-hidden="true">{_CHECK_MARK[status]}</span> {html.escape(msg)}</li>')

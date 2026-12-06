@@ -7,7 +7,11 @@ one thing replaced, because a sample run must never reach a commercial
 API and must be deterministic.
 
 Speaks just enough of /v1 for services/adapters/openai_compatible_adapter.py:
-  GET  /v1/models            — the health check the lifespan task pings
+  GET  /v1/models            — the health check the lifespan task pings,
+                               with ``max_model_len`` the way vLLM lists it
+  POST /tokenize             — a vLLM-shaped prompt count, so the context
+                               guard (context_guard.py) can check each call
+                               instead of refusing it as unverifiable
   POST /v1/chat/completions  — streamed (SSE) or not; returns fixed sample
                                text in small chunks, slowly enough that a
                                revocation can land mid-stream.
@@ -25,6 +29,9 @@ import json
 import sys
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+#: The context the stub says it has loaded, as vLLM reports it.
+MAX_MODEL_LEN = 32768
 from pathlib import Path
 
 SAMPLE_REPLY = ("This is a sample qualification reply. "
@@ -61,7 +68,8 @@ class Handler(BaseHTTPRequestHandler):
         self._record(None)
         if self.path.rstrip("/").endswith("/models"):
             self._json(200, {"object": "list", "data": [
-                {"id": "sample-stub", "object": "model", "owned_by": "qualification"}]})
+                {"id": "sample-stub", "object": "model", "owned_by": "qualification",
+                 "max_model_len": MAX_MODEL_LEN}]})
         else:
             self._json(404, {"error": "not found"})
 
@@ -72,6 +80,12 @@ class Handler(BaseHTTPRequestHandler):
         except json.JSONDecodeError:
             body = {}
         self._record(body)
+        if self.path.rstrip("/") == "/tokenize":
+            # A rough count (about four characters a token). It only has to be
+            # honest about size: a real oversized request is still refused.
+            size = len(json.dumps(body.get("messages") or [])) + len(json.dumps(body.get("tools") or []))
+            self._json(200, {"count": size // 4 + 1, "max_model_len": MAX_MODEL_LEN})
+            return
         if not self.path.rstrip("/").endswith("/chat/completions"):
             self._json(404, {"error": "not found"})
             return

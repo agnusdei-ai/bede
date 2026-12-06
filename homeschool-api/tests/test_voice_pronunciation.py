@@ -373,3 +373,69 @@ def test_to_aac_encodes_the_trimmed_samples(monkeypatch):
     wav = mod.to_wav(pcm.astype(np.float32) / 32768.0)
     assert mod.to_aac(wav)
     assert handed == [4000]
+
+
+# ── 5. Sound Time's letter sounds ──────────────────────────────────────────
+# espeak read the held sounds as letter names ("sss" -> "ess ess ess") and
+# three vowel cues as other vowels, so a child tapping a letter heard the
+# wrong sound. The cues are Sound Time's own (phonics.py).
+
+def _phonics_cues():
+    from services.k2_practice import phonics
+    cues = set(phonics.LETTER_SOUNDS.values())
+    for words in phonics.DECODABLE.values():
+        for _word, graphemes in words:
+            cues |= {sound for _letters, sound in graphemes if sound}
+    return cues
+
+
+# What espeak-ng says for each cue on its own (measured 2026-12-06), and the
+# sound it must be.
+_CUE_ESPEAK = {"sss": "ˌɛsˌɛsˈɛs", "mmm": "ˌɛmˌɛmˈɛm", "nnn": "ˌɛnˌɛnˈɛn", "fff": "ˌɛfˌɛfˈɛf",
+               "zzz": "zˌɛdzˌɛdzˈɛd", "shh": "ˌɛsˌeɪtʃˈeɪtʃ", "lll": "ˌɛlˌɛlˈɛl", "rrr": "ˌɑːɹˌɑːɹˈɑː",
+               "vvv": "vˌiːvˌiːvˈiː", "ks": "kˌeɪˈɛs", "ih": "ˈaɪ", "ah": "ˈɑː", "aw": "ˈɔː",
+               "eh": "ˈeɪ", "ay": "ˈaɪ"}
+_CUE_RIGHT = {"kuh", "buh", "duh", "puh", "guh", "tuh", "huh", "wuh", "juh", "yuh", "kwuh", "uh",
+              "oh", "ee", "eye", "you"}
+
+
+def test_every_sound_time_cue_is_one_espeak_gets_right_or_one_the_voice_settles():
+    """A cue added to phonics.py must be measured and either be right in
+    espeak or have a reading here."""
+    for cue in _phonics_cues():
+        assert cue in _CUE_RIGHT or cue in mod.SOUND_CUES or cue in mod.VOWEL_CUES, cue
+    assert set(_CUE_ESPEAK) == set(mod.SOUND_CUES) | set(mod.VOWEL_CUES)
+
+
+@pytest.mark.parametrize("cue", sorted(set(mod.SOUND_CUES) | set(mod.VOWEL_CUES)))
+def test_a_cue_tapped_on_its_own_gets_its_sound(cue):
+    expected = {**mod.SOUND_CUES, **mod.VOWEL_CUES}[cue]
+    assert [r for _, _, r in mod.overrides(cue)] == [expected]
+    fake = _phonemizer({**_ESPEAK, cue: _CUE_ESPEAK[cue]})
+    assert mod.phonemes_with_overrides(cue, fake) == expected
+
+
+def test_the_watch_lines_speak_each_sound_not_its_letter_names():
+    import json as _json
+    en = _json.loads((REPO / "homeschool-tutor" / "src" / "i18n" / "locales" / "en.json").read_text())
+    watch = en["k2Phonics"]["watch"]
+    from services.k2_practice import phonics
+    for word, graphemes in phonics.DECODABLE["cvc_blending"] + phonics.DECODABLE["blends_digraphs"]:
+        sounds = ", ".join(s for _, s in graphemes if s)
+        line = watch["read_word_choice"].replace("{{sounds}}", sounds).replace("{{word}}", word)
+        settled = {line[s:e].lower(): r for s, e, r in mod.overrides(line)}
+        for _letters, sound in graphemes:
+            if sound in _CUE_ESPEAK:
+                assert settled.get(sound) == {**mod.SOUND_CUES, **mod.VOWEL_CUES}[sound], (word, sound, line)
+    line = watch["first_sound_choice"].replace("{{word}}", "sun").replace("{{sound}}", "sss").replace("{{letter}}", "s")
+    assert [(line[s:e], r) for s, e, r in mod.overrides(line)] == [("sss", "sss")]
+
+
+@pytest.mark.parametrize("text", [
+    "Ah, I see what you mean.",
+    "They say eh in Canada.",
+    "Aw, that was close.",
+    "Oh, look at the bird!",
+])
+def test_a_vowel_cue_in_an_ordinary_sentence_is_left_alone(text):
+    assert mod.overrides(text) == []

@@ -421,13 +421,41 @@ def _reading(words: List[str], i: int) -> Optional[str]:
     return None
 
 
+# Sound Time's letter sounds (services/k2_practice/phonics.py's cues: "sss",
+# "kuh", "ah"), spoken alone when a child taps a letter or inside a line
+# ("Listen: kuh, ah, tuh. Put the sounds together: cat!"). espeak reads a held
+# sound as letter names ("sss" -> "ess ess ess", "zzz" -> "zed zed zed",
+# "ks" -> "kay ess") and three vowel cues as other vowels ("ih" -> "eye",
+# "ay" -> "eye", "eh" -> "ay"), so a child heard the wrong sound. A held sound
+# is its phoneme three times (about half a second in Kokoro).
+# Never a word, so settled wherever it appears:
+SOUND_CUES = {"sss": "sss", "mmm": "mmm", "nnn": "nnn", "fff": "fff", "zzz": "zzz", "shh": "ʃʃʃ",
+              "lll": "lll", "rrr": "ɹɹɹ", "vvv": "vvv", "ks": "ks", "ih": "ˈɪ"}
+# Also ordinary words, so a sound only beside another cue, or as the whole line:
+VOWEL_CUES = {"ah": "ˈa", "aw": "ˈɒ", "eh": "ˈɛ", "ay": "ˈeɪ"}
+# Cues espeak already says right; they mark a line as a list of sounds.
+_OTHER_CUES = {"kuh", "buh", "duh", "puh", "guh", "tuh", "huh", "wuh", "juh", "yuh", "kwuh", "uh",
+               "oh", "ee"}
+
+
+def _sound_cue(words: List[str], i: int, cue_line: bool) -> Optional[str]:
+    w = words[i].lower()
+    if w in SOUND_CUES:
+        return SOUND_CUES[w]
+    if w in VOWEL_CUES and (cue_line or len(words) == 1):
+        return VOWEL_CUES[w]
+    return None
+
+
 def overrides(sentence: str) -> List[Tuple[int, int, str]]:
     """(start, end, phonemes) for every occurrence a rule settles, in order."""
     matches = list(_WORD.finditer(sentence))
     words = [m.group(0) for m in matches]
+    lowered = [w.lower() for w in words]
+    cue_line = any(w in SOUND_CUES or w in _OTHER_CUES and w not in {"uh", "oh", "ee"} for w in lowered)
     out = []
     for i, m in enumerate(matches):
-        reading = _reading(words, i)
+        reading = _sound_cue(words, i, cue_line) or _reading(words, i)
         if reading:
             out.append((m.start(), m.end(), reading))
     return out

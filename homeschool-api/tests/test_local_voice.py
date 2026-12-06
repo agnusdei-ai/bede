@@ -189,7 +189,7 @@ def test_a_long_line_is_spoken_a_sentence_at_a_time():
     assert " ".join(parts).split() == line[:2000].split()
     assert all(len(p) <= mod.PIECE_CHARS for p in mod.pieces("x" * 1000 + " " + "word " * 200))
     speak = SERVER_PY.read_text().split("def speak(text: str) -> bytes:", 1)[1].split("return to_wav", 1)[0]
-    assert "for piece in pieces(text):" in speak and "synthesize_piece(model, piece," in speak
+    assert "for piece in pieces(normalize(text, lang)):" in speak and "synthesize_piece(model, piece," in speak
 
 
 def test_the_engine_s_text_bearing_logs_are_kept_out():
@@ -670,7 +670,7 @@ def test_the_manifest_names_the_voice_the_owner_chose():
     release model-files-v1.0, pinned."""
     manifest = json.loads(MANIFEST.read_text())
     assert (manifest["voice"], manifest["speed"]) == ("bm_fable", 0.8)
-    assert manifest["languages"] == {"en": "en-gb", "es": "es"}
+    assert manifest["languages"] == {"en": "en-gb", "es": "es-419"}  # Latin American Spanish: the app's Spanish is Mexican
     assert manifest["engine"] == "kokoro-onnx==0.6.1"
     release = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/"
     assert {name: spec["url"] for name, spec in manifest["files"].items()} == {
@@ -693,8 +693,9 @@ def test_the_voice_is_read_with_the_manifest_s_voice_speed_and_languages():
     class FakeKokoro:
         def __init__(self, model, voices):
             self.voices = {"bm_fable": object()}
+            self.tokenizer = types.SimpleNamespace(phonemize=lambda text, lang: text)
 
-        def create(self, text, voice, speed, lang):
+        def create(self, text, voice, speed, lang, is_phonemes=False):
             calls.append((text, voice, speed, lang))
             return [0.0] * 240, 24000
 
@@ -717,7 +718,7 @@ def test_the_voice_is_read_with_the_manifest_s_voice_speed_and_languages():
     voices["en"]("Good morning.")
     voices["es"]("Buenos días.")
     assert calls == ["telemetry_off", ("Good morning.", "bm_fable", 0.8, "en-gb"),
-                     ("Buenos días.", "bm_fable", 0.8, "es")]
+                     ("Buenos días.", "bm_fable", 0.8, "es-419")]
 
 
 def test_with_no_directory_named_the_built_in_voice_is_used(tmp_path, monkeypatch):

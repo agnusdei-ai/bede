@@ -4,7 +4,7 @@
 `docs/DECISIONS.md` entry 46). This is Bede's provisional local voice: a small
 HTTP server that speaks Bede's lines on the family's own computer with
 **Kokoro-82M**, voice **`bm_fable`** at speed **0.8**, for English (lang
-`en-gb`) and Spanish (lang `es`, the same voice). Nothing it is asked to say
+`en-gb`) and Spanish (lang `es-419`, Latin American Spanish, the same voice). Nothing it is asked to say
 leaves that computer. The owner chose this voice after listening to samples.
 
 **License.** Kokoro-82M's code and weights are Apache-2.0; `kokoro-onnx`, which

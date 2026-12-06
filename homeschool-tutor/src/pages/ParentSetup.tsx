@@ -23,6 +23,7 @@ import ParentGreetingSettings from '../components/ParentGreetingSettings'
 import { useParentName } from '../hooks/useParentName'
 import AIProviderSettings from '../components/AIProviderSettings'
 import VoiceStatusNotice from '../components/VoiceStatusNotice'
+import BackupStatusNotice from '../components/BackupStatusNotice'
 import PilotOwnerPanel from '../components/PilotOwnerPanel'
 import AgenticLoopInsights from '../components/AgenticLoopInsights'
 import { listVoiceProfiles } from '../services/voiceApi'
@@ -678,6 +679,7 @@ export default function ParentSetup() {
         <LicenseSettings token={token!} />
         <AIProviderSettings token={token!} />
         <VoiceStatusNotice token={token!} />
+        <BackupStatusNotice token={token!} />
         <PilotOwnerPanel token={token!} />
         <AgenticLoopInsights token={token!} />
 

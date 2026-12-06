@@ -2168,5 +2168,22 @@
     "slowHint": "Bede habla más despacio",
     "normalHint": "Bede habla a su ritmo de siempre",
     "fasterHint": "Bede habla un poco más rápido"
+  },
+  "backupStatus": {
+    "incomplete": {
+      "title": "Configuración de respaldos incompleta",
+      "what": "Bede no ha hecho un respaldo del que se pueda recuperar. Si esta computadora fallara o se perdiera, los registros de sus estudiantes no se podrían recuperar.",
+      "next": "En esta computadora, abra la carpeta de Bede y haga doble clic en backup-setup. Toma unos minutos y necesita una memoria USB, una unidad de red o una carpeta que usted elija."
+    },
+    "limited": {
+      "title": "Respaldos solo en esta computadora",
+      "what": "El último respaldo, hecho el {{date}}, está en esta computadora. Protege contra errores, no contra una computadora que falle o se pierda.",
+      "next": "Haga doble clic de nuevo en backup-setup, en la carpeta de Bede, y elija una memoria USB, una unidad de red u otra carpeta fuera de esta computadora."
+    },
+    "configured": {
+      "title": "Respaldos",
+      "what": "El último respaldo se hizo el {{date}} en una unidad o carpeta aparte, y Bede comprobó que se puede restaurar.",
+      "next": "Bede todavía no hace respaldos con horario. Haga doble clic de nuevo en backup-setup, en la carpeta de Bede, para hacer uno más reciente. Guarde su clave de recuperación lejos de esta computadora."
+    }
   }
 }

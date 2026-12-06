@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field
 from core.audit import AuditEvent, audit_from_request, log_event, read_audit_log
 from core.api_usage import get_loop_stats, get_usage_summary
 from core.config import settings
-from core.database import DeviceRecord, LicenseConfig, get_db
+from core.database import BackupSetupStatus, DeviceRecord, LicenseConfig, get_db
 from core import device_registry, elevation, identity, license_heartbeat
 from core.deps import require_elevated_parent, require_parent
 from core import license_state, licensing, provider_state
@@ -456,3 +456,42 @@ async def revoke_device(
         **audit_from_request(request),
     )
     return _device_payload(await db.get(DeviceRecord, device_id))
+
+
+@router.get("/backup-status")
+async def backup_status(
+    _: dict = Depends(require_parent),
+    db: AsyncSession = Depends(get_db),
+):
+    """How far backup setup has got, for the parent page's Backups card.
+
+    Written only by the backup setup wizard (scripts/backup_wizard/), which
+    runs on this computer outside the API. "configured" is reported only when
+    the last backup went to a separate destination AND passed the full restore
+    check; anything less is "this_computer_only" or "incomplete". No row means
+    setup was never run, reported as "incomplete". Read-only and never a path,
+    a key or learner data (see BackupSetupStatus)."""
+    from sqlalchemy import select
+
+    row = (await db.execute(
+        select(BackupSetupStatus).where(BackupSetupStatus.key == "install")
+    )).scalar_one_or_none()
+    if row is None:
+        return {"state": "incomplete", "setup_type": None, "destination_kind": None,
+                "last_backup_at": None, "last_check": None, "key_confirmed_at": None}
+    checked = row.last_check == "restore_check_passed"
+    state = row.state
+    if state == "configured" and not checked:
+        state = "incomplete"
+    if state not in ("incomplete", "this_computer_only", "configured"):
+        state = "incomplete"
+    def _iso(value):
+        return value.isoformat() if value else None
+    return {
+        "state": state,
+        "setup_type": row.setup_type if row.setup_type in ("home", "school") else None,
+        "destination_kind": row.destination_kind,
+        "last_backup_at": _iso(row.last_backup_at),
+        "last_check": row.last_check,
+        "key_confirmed_at": _iso(row.key_confirmed_at),
+    }

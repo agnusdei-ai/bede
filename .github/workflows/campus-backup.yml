@@ -9,6 +9,10 @@ on:
       - 'homeschool-api/tests/test_campus_encrypted_backup.py'
       - 'homeschool-api/core/db_migrate.py'
       - 'docker-compose.yml'
+      - 'scripts/backup_wizard/**'
+      - 'backup-setup.sh'
+      - 'backup-setup.command'
+      - 'homeschool-api/core/database.py'
       - '.github/workflows/campus-backup.yml'
   workflow_dispatch:
 permissions:
@@ -29,6 +33,32 @@ jobs:
       - name: Sample encrypted backup qualification
         run: PYTHONPATH=homeschool-api:. python -m pytest -q homeschool-api/tests/test_campus_encrypted_backup.py
 
+
+  backup-setup-wizard:
+    name: Backup setup wizard against sample data
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: homeschool-api/requirements-dev.lock.txt
+      - name: Install existing locked backend dependencies
+        working-directory: homeschool-api
+        run: pip install --require-hashes -r requirements-dev.lock.txt
+      # The runner image ships PostgreSQL 16's programs; the tests start their
+      # own temporary database with them, as the runner's own user.
+      - name: Four steps, the recovery key, destinations, the backup and its restore check
+        env:
+          BEDE_PG_BIN: /usr/lib/postgresql/16/bin
+          BEDE_REQUIRE_BACKUP_PG: '1'
+        run: python -m pytest -q scripts/backup_wizard/test_backup_wizard.py
+      - name: The setup image builds and runs initdb as an ordinary user id
+        run: |
+          docker build -q -t bede-backup-wizard -f scripts/backup_wizard/Dockerfile .
+          docker run --rm --user 12345:12345 --read-only --tmpfs /tmp -v /work \
+            bede-backup-wizard /usr/lib/postgresql/16/bin/initdb -D /work/check --no-instructions
 
   live-postgres-restore:
     name: Sequential local PostgreSQL backup and disaster restore

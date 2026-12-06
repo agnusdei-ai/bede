@@ -1,5 +1,5 @@
 SHELL := /bin/bash
-.PHONY: setup setup-gui start stop restart logs logs-api logs-ui status caddy-trust update backup-env db-backup db-restore clean help generate-wizard-narration
+.PHONY: setup setup-gui start stop restart logs logs-api logs-ui status caddy-trust update backup-env db-backup backup-setup db-restore clean help generate-wizard-narration
 
 ##@ First-time setup
 setup:           ## Run interactive terminal wizard (generates .env, pulls images, starts services)
@@ -118,6 +118,9 @@ db-backup:       ## Back up the LOCAL Postgres database (only if COMPOSE_PROFILE
 	if ! bash scripts/db_dump.sh > $$F; then rm -f $$F; echo "Backup failed; nothing was saved."; exit 1; fi; \
 	chmod 600 $$F; \
 	echo "Saved to $$F (permissions 600 — this is a raw SQL dump, same file-permission bar as .env: most columns are pre-encrypted at the application layer, but the encryption_config table with the KEK-wrapped DATA_KEY is in this file too). Using a MANAGED database instead? Your provider (Neon/Supabase/etc.) handles backups for you."
+
+backup-setup:    ## Set up encrypted backups: recovery key, a drive or folder you choose, then a restore check
+	bash scripts/backup_wizard/launch.sh
 
 db-restore:      ## Restore the LOCAL Postgres database from a backup: make db-restore FILE=backups/bede-....sql
 	@test -n "$(FILE)" || { echo "Usage: make db-restore FILE=backups/bede-YYYYMMDD-HHMMSS.sql"; exit 1; }

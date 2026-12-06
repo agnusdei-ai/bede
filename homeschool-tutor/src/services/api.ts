@@ -2325,6 +2325,31 @@ export async function fetchVoiceStatus(token: string): Promise<VoiceStatus | nul
   }
 }
 
+export interface BackupStatus {
+  state: 'incomplete' | 'this_computer_only' | 'configured'
+  setupType: 'home' | 'school' | null
+  lastBackupAt: string | null
+}
+
+/** How far backup setup has got (GET /admin/backup-status), or null when it
+ *  cannot be read. Only the backup setup wizard on this computer changes it. */
+export async function fetchBackupStatus(token: string): Promise<BackupStatus | null> {
+  try {
+    const res = await fetch(`${BASE}/admin/backup-status`, { headers: { Authorization: `Bearer ${token}` } })
+    if (!res.ok) return null
+    const data = await res.json()
+    const state = data?.state
+    if (state !== 'incomplete' && state !== 'this_computer_only' && state !== 'configured') return null
+    return {
+      state,
+      setupType: data.setup_type === 'school' || data.setup_type === 'home' ? data.setup_type : null,
+      lastBackupAt: typeof data.last_backup_at === 'string' ? data.last_backup_at : null,
+    }
+  } catch {
+    return null
+  }
+}
+
 /** Whether Practice Coach is on for this installation (PRACTICE_COACH_ENABLED).
  *  Its cards are shown only on a clear yes. A server too old to have this
  *  route (404) always had Coach on, so it reads as on; any other failure

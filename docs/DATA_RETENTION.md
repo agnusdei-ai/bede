@@ -134,6 +134,19 @@ closes. A draft more than six hours old, or stamped with an impossible time, is
 discarded rather than restored. Only one draft is kept in a tab at a time, and
 another tab or device never sees it.
 
+## Backups made with `backup-setup`
+
+Each backup is a database file and a settings file (`MASTER_SECRET`,
+`SECRET_KEY`), both encrypted under the family's or school's recovery key and
+written only to the drive or folder the adult chose. Bede keeps no copy of the
+key. Bede does not delete old backups; the adult does. Whoever holds a backup
+and its key can read everything in it, including a learner deleted after the
+backup was made. `backup_setup_status` (one row: state, home or school,
+destination kind, dates, check level) holds no path, key or learner data;
+`backups/.backup-setup.json` holds the same plus a salted digest of the key
+and the destination's name. See docs/PRODUCTION_SETUP.md, "Backups with a
+recovery key".
+
 ## Saved lesson conversations (`session_transcripts`)
 
 Off by default for every child. Nothing is written to this table unless a

@@ -533,6 +533,7 @@ make logs-api     # FastAPI only
 make status       # container health + /api/health check
 
 # Local Postgres only (skip if you chose managed Postgres):
+make backup-setup # (or double-click backup-setup) encrypted backup to a drive or folder you pick, then a restore check
 make db-backup    # dump the local database to backups/ as the read-only bede_backup user — do this regularly
 make db-restore FILE=backups/bede-....sql   # restore from a backup (then re-grants bede_app and bede_backup)
 
@@ -829,3 +830,112 @@ now avoids a long-lived CI license entirely by minting a per-job throwaway
 license inside the runner and patching the checked-out `PUBLIC_KEY_PEM`
 before the build; nothing license-shaped needs to live in GitHub Actions
 secrets for that workflow anymore.
+
+
+## Backups with a recovery key (`backup-setup`)
+
+`backup-setup.command` (macOS, double-click) or `./backup-setup.sh` (Linux),
+or `make backup-setup`, opens four short pages in the browser. Local Postgres
+only (`COMPOSE_PROFILES` includes `local-db`); with a managed database the
+provider keeps the backups. Bede must be running. Windows has no launcher yet.
+
+1. **Introduction.** Set up backups, or Set up later. Choosing later records
+   "Backup setup incomplete", which the parent page's **Backups** card shows
+   until a checked backup exists.
+2. **Recovery key.** A random key (`BEDE-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX`, 125
+   bits) is shown once, to print or save. Bede never writes it anywhere and it
+   has nothing to do with any login password. The adult then types two parts
+   of it back from their copy; the step is not complete until they match. Back,
+   and Show the key again, keep the same key. If setup is interrupted before
+   the key is confirmed, the next run says so and makes a new key; after it is
+   confirmed, a resumed run asks the adult to type the key when the backup is
+   made, and refuses any other key.
+3. **Where to keep it.** Drives and folders found on this computer: removable
+   drives, mounted network shares, and folders the person's own cloud app
+   already syncs (iCloud Drive, Google Drive). Bede writes into a
+   `Bede backups` folder there and never signs in to, links or turns on any
+   service; a cloud folder needs its own tick saying the person's app will
+   upload it. Each choice is checked for being connected, writable and having
+   room (with how much each has free), and a saved recovery key found beside
+   the backups is pointed out. One place is marked **Suggested** for the
+   situation: for a home, a removable drive, to keep in another room or house;
+   for a school, its network drive, whose own IT should include the folder in
+   its backups; a cloud folder only when nothing else is ready; never this
+   computer. With nothing separate ready it says what size of USB drive to
+   plug in.
+   **This computer only** is offered and labelled limited: it is never counted
+   as disaster recovery. With nothing separate ready, the adult can keep a copy
+   here or set up later. `./backup-setup.sh --folder /path` offers another folder.
+4. **Create and check.** Bede dumps the database through the read-only
+   `bede_backup` user (inside one exported snapshot, with a row count of every
+   table taken in the same snapshot) and writes two files, renamed into place
+   only once complete:
+
+   - `bede-backup-<time>.enc` (or its parts): the database, gzip-compressed,
+     in `scripts/campus_backup.py`'s existing encrypted format (AES-256-GCM,
+     key from the recovery key by scrypt);
+   - `bede-backup-<time>.settings.enc`: `MASTER_SECRET` and `SECRET_KEY` in
+     the same format, which a database restored onto a new computer needs.
+
+   **How it backs up, and why.** Every backup is a full copy, compressed,
+   encrypted, and cut into parts of at most 256 MB (`bede-backup-<time>.enc`
+   when it fits in one, else `.part01.enc`, `.part02.enc` and so on), each part
+   its own authenticated file. Not incremental backups: Bede's records are
+   small rows of text, and a chain of partial backups makes every restore
+   depend on every earlier link, so one lost link loses them all. Parts keep
+   any one file small: a USB drive formatted FAT32 refuses files over 4 GB,
+   cloud apps restart a big upload on any hiccup, and a failure costs only the
+   part being written. A missing or cut-short part is named, never restored.
+
+   Then it checks, and reports each check separately:
+
+   | Check | What it proves |
+   | --- | --- |
+   | Written | both files read back from the destination in full |
+   | Decrypted | both open with the recovery key and their tags verify |
+   | Restored | the database loads into a separate temporary Postgres (its own directory, no network listener, deleted afterwards) and every table holds the rows the live database held at the moment of the backup |
+   | Readable | the saved `MASTER_SECRET` opens the restored data key, so the learner records in it could be read |
+
+   The live database is never changed. A backup that fails any check is renamed
+   to end in `.check-failed` and is not counted. Not checked: restoring onto a
+   different computer, that the saved key is complete beyond the two parts
+   typed, and (for a cloud folder) whether the upload finished.
+
+**Recovering.** With the key in `BEDE_BACKUP_PASSPHRASE` (type it as printed):
+
+```bash
+python3 scripts/campus_backup.py verify  "Bede backups/bede-backup-<time>.enc"
+python3 scripts/campus_backup.py restore-settings "Bede backups/bede-backup-<time>.settings.enc" --ack-replace-settings   # new computer: puts the two settings into .env (the old .env is kept as .env.before-restore)
+python3 scripts/campus_backup.py restore "Bede backups/bede-backup-<time>.enc" --ack-replace-local-db
+make restart
+```
+
+These need Python 3 and PyCryptodome on the computer. Older campus backups
+made with your own passphrase open exactly as before; only a key starting
+with `BEDE` is read in its printed form.
+
+**What it keeps and where.** Nothing in this flow keeps the recovery key.
+`backups/.backup-setup.json` (owner-only) holds when the key was confirmed, a
+salted scrypt digest of it (so a resumed run can tell the right key from any
+other; a 125-bit random key cannot be recovered from it), the destination's
+kind and name, and the last backup's time. The `backup_setup_status` table
+holds the state for the parent page and no path, key or learner data. Anyone
+who holds a backup and its recovery key can read everything in it, including
+a learner deleted after that backup was made, until the backup itself is
+destroyed. Encryption does not protect a running computer someone else
+controls.
+
+**Not built yet.** No schedule (run it again for a newer backup), no
+rotation or pruning of old backups, no Windows launcher, no way to replace a
+key once a backup was made with it.
+
+**When something goes wrong.** Every problem says what happened, what to do,
+and what else to try: reconnect the drive or choose another place, free some
+space, start Bede, try again. A backup that fails its check offers **Try
+again** and **Choose another place**. Only a serious problem shows the
+contact address, bede@agnusdei.ai, with a one-line summary to paste
+(`BEDE-B200`: the error, check level, destination kind, table and row
+counts, number of files and size, the first 16 characters of the first
+part's SHA-256, the time; never a key, path or learner data). Serious means
+Bede's settings are missing `MASTER_SECRET` or `SECRET_KEY`, or the copy, the
+temporary database, the restore or the settings check fails a second time.

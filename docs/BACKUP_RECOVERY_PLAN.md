@@ -1,7 +1,12 @@
 # Backups and recovery: implementation plan for review
 
-Status: **plan only, for the owner's review.** Nothing in this document is
-built. No upload, deletion, key rotation, merge or deployment is authorized by
+Status: **superseded in part.** The four-step setup the owner then asked for
+(2026-12-06) is built in `scripts/backup_wizard/`, on the existing
+`scripts/campus_backup.py` format rather than the `age` format proposed in
+section 3.1, with a symmetric recovery key and no stored key material (no
+schedule was in scope, so nothing needs to encrypt unattended). Scheduling,
+rotation and the 40 GB cap below are not built. See docs/PRODUCTION_SETUP.md,
+"Backups with a recovery key". The original plan follows. No upload, deletion, key rotation, merge or deployment is authorized by
 it. It answers the owner's direction of 2026-12-06 (recorded in section 1) and
 lists the evidence required before Bede may say backup recovery is qualified.
 
@@ -206,7 +211,7 @@ purpose to show its test catches it.
 | E7 | Full recovery on sample data | Fresh stack with real Postgres: seed sample household, back up, destroy the stack and volumes, restore with the key on a new folder, compare counts and a decrypted record, sign in |
 | E8 | The restore check never touches live data | Run it, then compare the live database before and after |
 | E9 | A missing drive or share is handled | Remove the destination: local backups continue, status says so; restore it: the next run catches up |
-| E10 | Rotation and the cap | Simulated 400 days: the expected set remains, the cap holds, the newest is kept, a file Bede did not make is never touched |
+| E10 | Rotation and the cap | 400 days on a test clock: the expected set remains, the cap holds, the newest is kept, a file Bede did not make is never touched |
 | E11 | A failed or interrupted run leaves no file that looks complete | Kill mid-write and fill the disk mid-write |
 | E12 | Setup refuses to finish backups without key confirmation, and the wizard never turns on a cloud folder by itself | Wizard tests over real HTTP |
 | E13 | Copy never promises protection against a compromised running computer, and names same-disk backups as limited | Text checks on wizard, card and docs |

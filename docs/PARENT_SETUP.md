@@ -2076,6 +2076,35 @@ for K-2, standard 1/2" for 3-5, tighter 1/4" for 6-8), and music staff paper
 ("big note" beginner spacing for K-2, standard manuscript spacing for 3-8),
 so what comes out matches the actual paper a parent would buy at that grade.
 
+## 8a. Backing up your records
+
+The **Backups** card on Setup says whether backups are set up. Until they
+are, it reads **Backup setup incomplete**.
+
+To set them up, on the computer running Bede open the Bede folder and
+double-click **backup-setup**. Four short pages open in your browser:
+
+1. Choose **Set up backups** (or **Set up later**).
+2. Bede shows a **recovery key**. Print it or save it, and keep it somewhere
+   apart from this computer and from the backup drive. Bede does not keep a
+   copy: without the key, nobody can open the backups, Bede included. Then
+   type the two parts Bede asks for from your copy.
+3. Choose where to keep the backup: a USB drive, a network drive, or a folder
+   your own iCloud or Google Drive app syncs. **This computer only** is
+   allowed but protects only against mistakes, not a failed or lost computer.
+4. Choose **Create and check the backup**. Bede saves it, then opens and
+   restores it in a separate temporary database to check it, and tells you
+   exactly what it checked.
+
+Bede marks one place **Suggested** for your situation. If something goes
+wrong (a drive unplugged, not enough room, Bede not running), the page says
+what to do and what else you can try. Only if a problem keeps happening does
+it ask you to email bede@agnusdei.ai, with a line to paste that holds no
+passwords, keys or information about your children.
+
+Bede does not back up on a schedule yet: double-click **backup-setup** again
+whenever you want a newer backup.
+
 ## 9. Renewing or upgrading your license
 
 You never need to touch the server for this. When your renewal or upgrade

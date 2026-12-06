@@ -171,6 +171,10 @@ We can find a clearer path together without rushing.
 ## What a lesson looks like
 
 - We'll go through your subjects for the day, one at a time.
+- If you'd like to go to a different subject that's on today's list, just ask
+  me ("Can we do math now?"). I'll tell you where we're going, and we'll go
+  there. If it isn't on today's list, I'll tell you, and we'll keep going
+  with what we're doing.
 - Each week during Morning Time, we'll pray one of the Church's own special prayers
   together, word for word: the same one all week, so you have time to learn it by
   heart if you'd like to. If your family prays in Spanish, I'll pray it in Spanish too.

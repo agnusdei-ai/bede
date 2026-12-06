@@ -1300,6 +1300,22 @@ export async function isFeedbackEnabled(): Promise<boolean> {
   }
 }
 
+/** Whether this installation lets a parent email the session notes (off
+ *  unless chosen, docs/DECISIONS.md entry 53). Any failure reads as off, so
+ *  the form never appears only to be refused. */
+export async function isSessionNotesEmailEnabled(token: string): Promise<boolean> {
+  try {
+    const res = await fetch(`${BASE}/tutor/email-summary/enabled`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    if (!res.ok) return false
+    const data = await res.json()
+    return data.enabled === true
+  } catch {
+    return false
+  }
+}
+
 export async function submitFeedback(
   token: string,
   category: FeedbackCategory,

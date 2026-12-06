@@ -162,6 +162,9 @@ services:
       # services/email_service.py, for what this powers.
       - RESEND_API_KEY=${RESEND_API_KEY:-}
       - RESEND_FROM_ADDRESS=${RESEND_FROM_ADDRESS:-Bede <bede@agnusdei.ai>}
+      # Emailing the session notes is off unless chosen (docs/DECISIONS.md
+      # entry 53); safety alerts do not read this.
+      - SESSION_NOTES_EMAIL_ENABLED=${SESSION_NOTES_EMAIL_ENABLED:-false}
       # Optional — urgent parent notification when Bede detects a child in
       # distress/danger and pauses the session. Reuses RESEND_API_KEY above.
       # Leave unset to disable this specific alert (the safeguarding event is

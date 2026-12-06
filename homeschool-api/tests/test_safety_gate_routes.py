@@ -193,6 +193,43 @@ async def test_essay_coaching_proceeds_on_a_clean_check(db, stand_in, audit):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("verdict", UNCHECKED_CASES)
+async def test_a_retry_after_an_unchecked_draft_is_checked_again_and_the_first_failure_stays_recorded(
+        db, stand_in, audit, verdict):
+    """The child asks again after a failed check. The retry gets its own
+    check, the model is reached only after that check came back clean, and
+    the first failure is still in the record rather than replaced by the
+    success."""
+    client = stand_in(verdict)
+    draft = await _draft(db)
+    with pytest.raises(HTTPException) as first:
+        await _coach(db, draft)
+    assert first.value.status_code == 503
+    assert client.other_calls == []
+    failures_before = [e for e, _ in audit].count(AuditEvent.MODERATION_UNAVAILABLE)
+    assert failures_before == 1
+
+    client.verdict = CLEAN
+    out = await _coach(db, draft)
+    assert out["coaching"]["criterion"] == "sequence"
+    assert len(client.other_calls) == 1
+    assert [e for e, _ in audit].count(AuditEvent.MODERATION_UNAVAILABLE) == failures_before
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("verdict", UNCHECKED_CASES)
+async def test_a_check_that_keeps_failing_never_lets_the_draft_through(db, stand_in, audit, verdict):
+    client = stand_in(verdict)
+    draft = await _draft(db)
+    for _ in range(4):
+        with pytest.raises(HTTPException) as caught:
+            await _coach(db, draft)
+        assert caught.value.status_code == 503
+    assert client.other_calls == []
+    assert [e for e, _ in audit].count(AuditEvent.MODERATION_UNAVAILABLE) == 4
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("verdict", [*UNCHECKED_CASES, pytest.param(VIOLENT, id="blocked")])
 async def test_no_reading_for_the_parent_of_an_essay_the_check_stopped(db, stand_in, audit, verdict):
     client = stand_in(verdict)

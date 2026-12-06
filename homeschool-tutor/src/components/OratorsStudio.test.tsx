@@ -414,17 +414,28 @@ describe('OratorsStudio', () => {
   })
 
   it('counts the time up from zero and never shows a target', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true })
-    await open('Where the bee sucks')
-    await screen.findByText('Where the bee sucks, there suck I:')
+    // The passage list loads on real time; the clock is then frozen, with no
+    // drift, before the rehearsal starts, so every second below is one the
+    // test chose. (The first version let real time advance the fake clock and
+    // advanced it before the timer's effect had run: alone, or on a slow
+    // runner, nothing was ticking yet and it read 0:00.)
+    render(<OratorsStudio token="t" transport={householdOratorTransport('t', 'Ada')} onClose={() => {}} />)
+    const choice = await screen.findByRole('button', { name: /Where the bee sucks/ })
+    vi.useFakeTimers()
+    fireEvent.click(choice)
+    await act(async () => { await vi.advanceTimersByTimeAsync(0) })   // the passage arrives, the timer starts
+    screen.getByText('Where the bee sucks, there suck I:')
     const timer = screen.getByTestId('orator-timer')
-    expect(timer.textContent).toContain('0:00')
-    await act(async () => { vi.advanceTimersByTime(3000) })
-    expect(timer.textContent).toMatch(/0:0[3-4]/)
+    expect(timer.textContent).toBe('Time0:00')
+    await act(async () => { await vi.advanceTimersByTimeAsync(999) })
+    expect(timer.textContent).toBe('Time0:00')
+    await act(async () => { await vi.advanceTimersByTimeAsync(1) })
+    expect(timer.textContent).toBe('Time0:01')
+    await act(async () => { await vi.advanceTimersByTimeAsync(2000) })
+    expect(timer.textContent).toBe('Time0:03')
     fireEvent.click(within(timer).getByRole('button', { name: en.oratorsStudio.pause }))
-    const paused = timer.textContent
-    await act(async () => { vi.advanceTimersByTime(5000) })
-    expect(timer.textContent).toBe(paused)
+    await act(async () => { await vi.advanceTimersByTimeAsync(5000) })
+    expect(timer.textContent).toBe('Time0:03')
     expect(timer.textContent).not.toMatch(/\//)
   })
 

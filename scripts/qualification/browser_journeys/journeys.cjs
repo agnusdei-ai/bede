@@ -96,8 +96,15 @@ async function logNav(pg, who, label) {
 // not change its state", #936/#943/#945). Each retry is logged with the
 // navigation state, so a page that resets itself shows up in the log rather
 // than being hidden by the retry.
+//
+// It waits for the box itself, not for 'networkidle'. Measured 2026-12-06 on
+// the mobile journeys: the Setup page never reaches Playwright's network-idle
+// state (requests begun at load, among them answered fetches whose bodies are
+// never marked finished, stay counted as open), so that wait always ran its
+// full 15 s and returned nothing. Each save tried twice cost 30 s of dead
+// time, which widened the window for other parents' saves to collide.
 async function tick(pg, who, box, label) {
-  await pg.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {});
+  await box.waitFor({ state: 'visible', timeout: 15000 });
   for (let attempt = 1; attempt <= 3; attempt++) {
     if (await box.isChecked()) return;
     await box.scrollIntoViewIfNeeded();
@@ -115,14 +122,38 @@ async function tick(pg, who, box, label) {
 // with 409 config_changed_elsewhere and nothing is written. The parent then
 // presses the page's own Reload button, redoes what they changed (`prepare`)
 // and saves again: the recovery the page offers, driven through the real UI.
-// Returns the last POST /pod/configs response (null if none was sent).
+//
+// How many tries: every parent journey in this run that saves Setup may save
+// at the same moment, and each refusal means another one's save committed
+// (the server writes with a guarded UPDATE), so a parent can be refused at
+// most once for each OTHER saver. The budget is therefore the number of
+// savers, not a fixed 4: with six parents, three essay parents and the
+// enrichment parent saving one household, the iPad parent in the #1014 run
+// was refused four times and the helper gave up while others were still
+// committing. A save that is refused more often than that, or never answered,
+// throws with what actually happened, instead of the caller waiting 30 s for
+// a page change that cannot come. Each try is logged under the real user.
+// Returns the accepted POST /pod/configs response.
+const SETUP_SAVERS = N + Object.keys(F.essayists || {}).length + (F.enrichment ? 1 : 0);
 async function saveSetup(p, who, prepare) {
-  for (let attempt = 1; attempt <= 4; attempt++) {
+  for (let attempt = 1; attempt <= SETUP_SAVERS; attempt++) {
     await prepare();
-    const save = p.waitForResponse(r => r.url().includes('/api/pod/configs') && r.request().method() === 'POST', { timeout: 30000 }).catch(() => null);
+    const isSave = r => r.url().includes('/api/pod/configs') && r.request().method() === 'POST';
+    const sent = p.waitForRequest(r => r.url().includes('/api/pod/configs') && r.method() === 'POST', { timeout: 30000 })
+      .then(() => true).catch(() => false);
+    const save = p.waitForResponse(isSave, { timeout: 30000 }).catch(() => null);
+    const t0 = now();
     await p.getByRole('button', { name: /Open Pod Dashboard|Begin Session with Bede/ }).click();
     const r = await save;
-    if (!r || r.status() !== 409) return r;
+    const wasSent = await sent;
+    console.log(`SETUP_SAVE ${who} attempt=${attempt}/${SETUP_SAVERS} sent=${wasSent} status=${r ? r.status() : 'none'} ms=${now() - t0}`);
+    if (!r) {
+      await logNav(p, who, 'setup_save_unanswered');
+      await p.screenshot({ path: path.join(OUT, `fail-${who}-setup.png`), fullPage: true }).catch(() => {});
+      throw new Error(wasSent ? 'POST /pod/configs sent, no response within 30 s'
+        : 'POST /pod/configs never sent within 30 s of pressing Save');
+    }
+    if (r.status() !== 409) return r;
     const body = await r.json().catch(() => null);
     const code = body && body.detail && body.detail.error;
     if (code !== 'config_changed_elsewhere') return r;
@@ -131,18 +162,20 @@ async function saveSetup(p, who, prepare) {
     await p.getByRole('button', { name: 'Reload the latest plan' }).click();
     await p.getByTestId('setup-changed-elsewhere').waitFor({ state: 'detached', timeout: 30000 });
   }
-  return null;
+  throw new Error(`POST /pod/configs refused as changed elsewhere ${SETUP_SAVERS} times, more than there are other savers`);
 }
-async function openCoach(p, learner, viaPodSave) {
+async function openCoach(p, learner, viaPodSave, who = 'coach') {
   await p.goto(F.ui + '/setup'); await p.getByText(learner).first().waitFor({ timeout: 30000 });
   let status = 'not-saved';
   if (viaPodSave) {
-    const r = await saveSetup(p, 'coach', async () => {
-      await tick(p, 'coach', p.getByRole('checkbox', { name: /I understand that Bede is an AI assistant/ }), 'hitl');
+    const r = await saveSetup(p, who, async () => {
+      await tick(p, who, p.getByRole('checkbox', { name: /I understand that Bede is an AI assistant/ }), 'hitl');
       const household = p.getByRole('checkbox', { name: /I am the parent or legal guardian/ });
-      if (await household.count()) await tick(p, 'coach', household, 'household_consent');
+      if (await household.count()) await tick(p, who, household, 'household_consent');
     });
-    status = r ? r.status() : null; await p.waitForURL(/pod|session/, { timeout: 30000 });
+    status = r.status();
+    if (![200, 201, 204].includes(status)) throw new Error(`POST /pod/configs -> ${status}`);
+    await p.waitForURL(/pod|session/, { timeout: 30000 });
   }
   await p.goto(F.ui + '/progress?student=' + encodeURIComponent(learner));
   const card = p.getByRole('region', { name: 'Practice from a graded quiz' }); await card.waitFor({ timeout: 30000 });
@@ -163,7 +196,7 @@ async function parent(br, bname, i) {
   try {
     await step(who, 'sign_in', () => parentLogin(p));
     await logNav(p, who, 'after_sign_in');
-    const { card, status } = await step(who, 'open_practice_coach', () => openCoach(p, learner, true));
+    const { card, status } = await step(who, 'open_practice_coach', () => openCoach(p, learner, true, who));
     check(who, 'overlapping_pod_save_ok', [200, 201, 204].includes(status), `POST /pod/configs -> ${status}`);
     await card.locator('select').first().selectOption('history');
     await card.getByLabel('Photos or a PDF of the graded pages').setInputFiles(path.join(F.fixtures, file));
@@ -350,7 +383,7 @@ async function mobileParent(br, dev, i) {
   try {
     await step(who, 'sign_in', () => parentLogin(p));
     check(who, 'setup_no_horizontal_scroll', await noHorizontalScroll(p));
-    const { card, status } = await step(who, 'open_practice_coach', () => openCoach(p, learner, true));
+    const { card, status } = await step(who, 'open_practice_coach', () => openCoach(p, learner, true, who));
     check(who, 'overlapping_pod_save_ok', [200, 201, 204].includes(status), `POST /pod/configs -> ${status}`);
     check(who, 'progress_no_horizontal_scroll', await noHorizontalScroll(p));
     await card.locator('select').first().selectOption('history');
@@ -490,7 +523,7 @@ async function boundaryParent(br, bname, i) {
     const [ctx, p] = await fresh();
     await step(who, 'sign_in', () => parentLogin(p));
     // The Practice Coach card appears once the parent turns it on in Setup (the pod save).
-    const { card } = await step(who, 'open_practice_coach', () => openCoach(p, learner, true));
+    const { card } = await step(who, 'open_practice_coach', () => openCoach(p, learner, true, who));
     await card.locator('select').first().selectOption('history');
     const input = card.getByLabel('Photos or a PDF of the graded pages');
     await readingExclusive(async () => {

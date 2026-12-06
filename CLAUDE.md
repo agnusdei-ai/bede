@@ -1535,6 +1535,26 @@ tutoring prompts yet: `homeschool-api/scripts/spanish_local_model_probe.py`
 is that check (run by hand; model downloads in CI are paused), and until it
 runs the result is recorded as NOT RUN, never inferred.
 
+**Comparing families before changing the lineup
+(`homeschool-api/scripts/local_model_comparison.py`,
+`docs/LOCAL_MODEL_COMPARISON.md`).** Ministral 3, Gemma 4 and Qwen3.5 are
+compared against the shipped baselines as exact artifacts (tag plus digest,
+one table held equal in the script and the doc by
+`tests/test_local_model_comparison.py`). Run by hand, it measures the real
+moderation classifier (every sample classified, each answered correctly, p95
+under `MODERATION_TIMEOUT_SECONDS`), a streamed tutor reply (first visible
+text, no thinking markup), a tool call and whether the whole prompt fit the
+context the server loaded, once per thinking switch. That last case exists
+because Ollama loads 4,096 tokens of context below 24 GiB of VRAM unless
+`OLLAMA_CONTEXT_LENGTH` is set, Bede's prompt is about 76,000 characters
+(roughly 19,000 tokens) before any history, a longer prompt is cut silently,
+and neither installer sets it: unmeasured on a real install, recorded in the
+doc as a finding to rule on. On Ollama
+a served digest that differs from the table is `ARTIFACT_MISMATCH` with no
+numbers kept. Every result is NOT RUN until measured. It decides nothing by
+itself: Gemma 4 does not become the default and Qwen stays opt-in until the
+owner rules on the results, and native audio is a separate experiment. `docs/LOCAL_TOKEN_COMPACTION.md` is the companion investigation (storage is dominated by model weights, not saved conversations; the prompt's length is the real cost; four proposals, none built).
+
 To change which model a given adapter uses, update its `*_model` setting in
 `core/config.py`; to change which adapter wins, update `BEDE_ADAPTER_ORDER`
 (or `render.yaml`'s copy of it for the demo).

@@ -10,7 +10,9 @@
 FROM python:3.12-alpine
 
 WORKDIR /app
-COPY homeschool-api/core/pin_policy.py homeschool-api/core/offline_boundary.py homeschool-api/core/__init__.py /app/homeschool-api/core/
+COPY homeschool-api/core/pin_policy.py homeschool-api/core/offline_boundary.py homeschool-api/core/private_inference.py homeschool-api/core/__init__.py /app/homeschool-api/core/
+# The qualified private AI configurations: setup pauses without a match.
+COPY packaging/local-ai/qualified-configurations.json /app/qualified-configurations.json
 COPY scripts/setup_wizard/wizard.py /app/wizard.py
 # Parental-consent notice shown first; its hash is written to .env. wizard.py
 # refuses to start without it.

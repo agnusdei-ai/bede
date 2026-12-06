@@ -20,12 +20,15 @@ import subprocess
 from pathlib import Path
 
 import pytest
+import sys as _sys_q
+_sys_q.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "setup_wizard"))
+import qualified_for_tests as _qft  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 NOTICE = ROOT / "homeschool-api" / "data" / "consent_notice.txt"
 
 # provider 1, api key, local db (default), parent password, child pin, licence
-ANSWERS = "1\nsk-ant-test\n\n\nparentpass123\n805274199\nlicense-value\n"
+ANSWERS = "\n\nparentpass123\n805274199\nlicense-value\n"
 
 
 @pytest.fixture
@@ -35,10 +38,7 @@ def sandbox(tmp_path):
     shutil.copy(NOTICE, tmp_path / "homeschool-api" / "data" / "consent_notice.txt")
     stubs = tmp_path / "stubs"
     stubs.mkdir()
-    for name in ("docker", "curl"):
-        f = stubs / name
-        f.write_text("#!/bin/sh\nexit 0\n")
-        f.chmod(0o755)
+    _qft.write_stubs(stubs)
     return tmp_path
 
 

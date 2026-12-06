@@ -1,0 +1,5 @@
+{
+  "schema": 1,
+  "_note": "Configurations qualified for Bede's family (home) and school releases. Setup continues only on a match; with no entry, every new install shows Setup paused. An entry is added only after its qualification run, with its decision-register entry and evidence (homeschool-api/tests/test_private_inference.py checks both). Owner ruling 2026-12-06: no cloud provider is ever the workaround.",
+  "configurations": []
+}

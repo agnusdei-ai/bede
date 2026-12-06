@@ -232,74 +232,71 @@ echo -e "${BOLD}Let's collect the required values.${RESET}"
 echo -e "Press Enter to skip optional fields."
 blank
 
-# ── AI provider ───────────────────────────────────────────────────────────────
-# No single vendor is required to get started — pick whichever fits your
-# family. See docs/PROVIDER_ADAPTERS.md for the full picture (including how
-# to add more than one later, for automatic failover).
-ANTHROPIC_API_KEY=""
-OPENAI_API_KEY=""
-MISTRAL_API_KEY=""
+# ── Bede's AI: a qualified private configuration only ─────────────────────────
+# Owner ruling 2026-12-06: Bede's family and school releases require a
+# qualified local AI configuration, and an unqualified one is never rescued by
+# sending lessons to an online AI provider. The same rules as the browser setup
+# (homeschool-api/core/private_inference.py) decide, run inside the setup
+# wizard's small image so both setups answer the same question the same way.
 LOCAL_LLM_BASE_URL=""
 LOCAL_LLM_MODEL=""
-BEDE_ADAPTER_ORDER=""
+BEDE_ADAPTER_ORDER="local"
+QUALIFIED_ENTRY=""
+QUALIFIED_WHERE=""
 
-info "1/6  AI provider"
-echo "     Which should Bede use for tutoring? Pick one:"
-echo "     1) Anthropic (Claude) — cloud, pay-as-you-go. console.anthropic.com"
-echo "     2) OpenAI — cloud, pay-as-you-go. platform.openai.com/api-keys"
-echo "     3) Mistral AI — cloud, pay-as-you-go. console.mistral.ai"
-echo "     4) A self-hosted model on your own server — open-weight, no"
-echo "        account, no per-message cost, but needs a separate computer"
-echo "        with a capable GPU running it. See docs/PROVIDER_ADAPTERS.md"
-echo "        if you haven't set one up yet."
-while true; do
-  read -rp "     Which one? [1-4]: " PROVIDER_CHOICE
-  case "$PROVIDER_CHOICE" in
-    1|2|3|4) break ;;
-    *) warn "Enter 1, 2, 3, or 4." ;;
-  esac
-done
+private_ai_check() { # "check", or "server ADDRESS"; prints KEY=VALUE lines
+  docker build -q -t bede-setup-wizard -f scripts/setup_wizard/Dockerfile . >/dev/null 2>&1 || true
+  docker run --rm --env-file "$AI_ENV" -e BEDE_INSTALL_CONTEXT="${BEDE_INSTALL_CONTEXT:-homeschool}" \
+    bede-setup-wizard python3 /app/homeschool-api/core/private_inference.py "$@" 2>/dev/null || true
+}
+field() { sed -n "s/^$1=//p" <<<"$2" | head -1; }
 
-case "$PROVIDER_CHOICE" in
-  1)
-    BEDE_ADAPTER_ORDER="anthropic"
-    while true; do
-      read -rp "     ANTHROPIC_API_KEY: " ANTHROPIC_API_KEY
-      [[ -n "$ANTHROPIC_API_KEY" ]] && break
-      warn "This field is required."
-    done
-    ;;
-  2)
-    BEDE_ADAPTER_ORDER="openai"
-    while true; do
-      read -rp "     OPENAI_API_KEY: " OPENAI_API_KEY
-      [[ -n "$OPENAI_API_KEY" ]] && break
-      warn "This field is required."
-    done
-    ;;
-  3)
-    BEDE_ADAPTER_ORDER="mistral"
-    while true; do
-      read -rp "     MISTRAL_API_KEY: " MISTRAL_API_KEY
-      [[ -n "$MISTRAL_API_KEY" ]] && break
-      warn "This field is required."
-    done
-    ;;
-  4)
-    BEDE_ADAPTER_ORDER="local"
-    echo "     Format: http://your-gpu-box.lan:8000/v1 (the model server's"
-    echo "     OpenAI-compatible endpoint — see docs/PROVIDER_ADAPTERS.md)"
-    while true; do
-      read -rp "     LOCAL_LLM_BASE_URL: " LOCAL_LLM_BASE_URL
-      [[ -n "$LOCAL_LLM_BASE_URL" ]] && break
-      warn "This field is required."
-    done
-    read -rp "     Model name [mistralai/Mistral-Small-3.2-24B-Instruct-2506]: " LOCAL_LLM_MODEL
-    # Written to .env even when the default is accepted, so a later change
-    # of Bede's default never switches this installation's model.
-    LOCAL_LLM_MODEL="${LOCAL_LLM_MODEL:-mistralai/Mistral-Small-3.2-24B-Instruct-2506}"
-    ;;
-esac
+show_paused() { # reason detail
+  blank
+  echo -e "${BOLD}Setup paused${RESET}"
+  echo "     Bede does not yet have a verified private AI configuration for this computer."
+  echo "     To protect learner privacy, setup will not continue by switching to a cloud"
+  echo "     AI provider."
+  if [[ -z "$PRIOR_ENV" ]]; then
+    echo "     No learner content has been sent to an AI provider during this check."
+  fi
+  echo "     You can connect to a qualified Bede server on your home or school network,"
+  echo "     or use a computer with a qualified local AI configuration."
+  blank
+  echo "     Why setup stopped: This configuration has not yet been qualified. That does"
+  echo "     not necessarily mean your computer is incapable of running Bede. Eligibility"
+  echo "     depends on the hardware, AI model, and runtime, not memory alone."
+  [[ -n "$2" ]] && echo "     $2"
+}
+
+info "1/6  Bede's AI"
+AI_ENV=$(mktemp)
+bash scripts/setup_wizard/detect-ai.sh > "$AI_ENV" 2>/dev/null || true
+AI_RESULT=$(private_ai_check check)
+if [[ "$(field ELIGIBLE "$AI_RESULT")" != "yes" ]]; then
+  show_paused "$(field REASON "$AI_RESULT")" "$(field DETAIL "$AI_RESULT")"
+  while true; do
+    blank
+    SERVER_ADDRESS=""
+    read -rp "     A Bede server's address to connect to (or press Enter to exit setup): " SERVER_ADDRESS || true
+    if [[ -z "$SERVER_ADDRESS" ]]; then
+      rm -f "$AI_ENV"
+      error "Setup paused. Nothing was written and nothing was started."
+    fi
+    AI_RESULT=$(private_ai_check server "$SERVER_ADDRESS")
+    [[ "$(field ELIGIBLE "$AI_RESULT")" == "yes" ]] && break
+    warn "That server is not a qualified configuration. $(field DETAIL "$AI_RESULT")"
+  done
+  QUALIFIED_WHERE="the Bede server at ${SERVER_ADDRESS}"
+else
+  QUALIFIED_WHERE="this computer"
+fi
+rm -f "$AI_ENV"
+LOCAL_LLM_BASE_URL=$(field BASE_URL "$AI_RESULT")
+LOCAL_LLM_MODEL=$(field MODEL "$AI_RESULT")
+QUALIFIED_ENTRY=$(field ENTRY "$AI_RESULT")
+success "Bede's AI: ${LOCAL_LLM_MODEL} on ${QUALIFIED_WHERE} (qualified configuration ${QUALIFIED_ENTRY})."
+echo "     Nothing a child writes or says is sent to an online AI service."
 
 # ── Bede's voice ──────────────────────────────────────────────────────────────
 # An installed Bede is local-only for voice (owner ruling 2026-11-30,
@@ -341,9 +338,8 @@ else
   echo "     If the voice is ever unavailable, lessons are text-first: everything"
   echo "     appears on screen (see docs/VOICE_SETUP.md)."
 fi
-if [[ "$BEDE_ADAPTER_ORDER" != "openai" && -n "$(prior_raw OPENAI_API_KEY "$PRIOR_ENV")" ]]; then
-  KEPT_OPENAI_KEY="$(prior_raw OPENAI_API_KEY "$PRIOR_ENV")"
-fi
+# An online AI key from an earlier setup is not carried forward: lessons never
+# go to an online provider now (the earlier file is kept as .env.backup).
 
 # ── Database ──────────────────────────────────────────────────────────────────
 blank
@@ -491,9 +487,7 @@ if [[ "$PRIVATE_DEFAULT" == "y" ]]; then PRIVATE_HINT="[Y/n]"; else PRIVATE_HINT
 ask_yes_no PRIVATE "$PRIVATE_DEFAULT" "     Keep everything on this computer? ${PRIVATE_HINT} "
 if [[ "$PRIVATE" == "y" ]]; then
   PRIVATE_PROBLEMS=()
-  if [[ "$BEDE_ADAPTER_ORDER" != "local" ]]; then
-    PRIVATE_PROBLEMS+=("the AI provider is a cloud service; choose the self-hosted model (4)")
-  elif [[ "$LOCAL_LLM_BASE_URL" == *@* ]] || ! is_home_model_host "$(url_host "$LOCAL_LLM_BASE_URL")"; then
+  if [[ "$LOCAL_LLM_BASE_URL" == *@* ]] || ! is_home_model_host "$(url_host "$LOCAL_LLM_BASE_URL")"; then
     PRIVATE_PROBLEMS+=("LOCAL_LLM_BASE_URL=${LOCAL_LLM_BASE_URL} is not on this computer or your home network")
   else
     OUTSIDE="$(model_host_outside_address "$(url_host "$LOCAL_LLM_BASE_URL")")"
@@ -565,7 +559,11 @@ cat > .env <<EOF
 # Generated by setup.sh on $(date -u +"%Y-%m-%d %H:%M UTC")
 # DO NOT commit this file — it contains secrets.
 
-BEDE_ADAPTER_ORDER=${BEDE_ADAPTER_ORDER}
+# Qualified configuration: ${QUALIFIED_ENTRY} (${QUALIFIED_WHERE})
+BEDE_ADAPTER_ORDER=local
+BEDE_FORCE_ADAPTER=local
+LOCAL_LLM_BASE_URL=${LOCAL_LLM_BASE_URL}
+LOCAL_LLM_MODEL=${LOCAL_LLM_MODEL}
 SECRET_KEY=${SECRET_KEY}
 MASTER_SECRET=${MASTER_SECRET}
 PARENT_PASSWORD=${PARENT_PASSWORD}
@@ -578,22 +576,6 @@ LICENSE_KEY=${LICENSE_KEY}
 CONSENT_INSTALL_ACK_HASH=${CONSENT_ACK_HASH}
 CONSENT_INSTALL_ACK_AT=${CONSENT_ACK_AT}
 EOF
-# Only the chosen provider's credential is written — see docs/PROVIDER_ADAPTERS.md
-# to add another one later for automatic failover.
-case "$BEDE_ADAPTER_ORDER" in
-  anthropic) echo "ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}" >> .env ;;
-  openai)    echo "OPENAI_API_KEY=${OPENAI_API_KEY}" >> .env ;;
-  mistral)   echo "MISTRAL_API_KEY=${MISTRAL_API_KEY}" >> .env ;;
-  local)
-    echo "LOCAL_LLM_BASE_URL=${LOCAL_LLM_BASE_URL}" >> .env
-    [[ -n "$LOCAL_LLM_MODEL" ]] && echo "LOCAL_LLM_MODEL=${LOCAL_LLM_MODEL}" >> .env
-    ;;
-esac
-# An OpenAI key kept from an earlier setup (for the text model only; it never
-# voices Bede). The OpenAI tutoring choice above already wrote its own key.
-if [[ -n "$KEPT_OPENAI_KEY" && "$BEDE_ADAPTER_ORDER" != "openai" ]]; then
-  echo "OPENAI_API_KEY=${KEPT_OPENAI_KEY}" >> .env
-fi
 if [[ -n "$KEPT_VOICE_SETTING" ]]; then echo "TTS_PROVIDER=${KEPT_VOICE_SETTING}" >> .env; fi
 if [[ -n "$KEPT_TRANSCRIPTION_PROVIDER" ]]; then echo "TRANSCRIPTION_PROVIDER=${KEPT_TRANSCRIPTION_PROVIDER}" >> .env; fi
 if [[ -n "$COMPOSE_PROFILES" ]]; then
@@ -629,7 +611,7 @@ if [[ -n "$PRIOR_ENV" && -f "$PRIOR_ENV" ]]; then
     # public demo's deployment marker is never carried into an install: it is
     # set in render.yaml alone (docs/DECISIONS.md entry 46).
     case "$key" in
-      ANTHROPIC_API_KEY|OPENAI_API_KEY|MISTRAL_API_KEY|BEDE_ADAPTER_ORDER|LOCAL_LLM_BASE_URL|LOCAL_LLM_MODEL|\
+      ANTHROPIC_API_KEY|OPENAI_API_KEY|MISTRAL_API_KEY|BEDE_ADAPTER_ORDER|BEDE_FORCE_ADAPTER|LOCAL_LLM_BASE_URL|LOCAL_LLM_MODEL|\
       COMPOSE_PROFILES|POSTGRES_PASSWORD|BEDE_APP_DB_PASSWORD|BEDE_BACKUP_DB_PASSWORD|MIGRATOR_DATABASE_URL|DATABASE_URL|TTS_PROVIDER|PRACTICE_COACH_ENABLED|\
       CURRICULUM_ENGINE_ENABLED|BEDE_GRADE8_CURRICULUM_ENABLED|RETAIN_MASTERY_PROFILES|CORS_ORIGINS|\
       TRANSCRIPTION_PROVIDER|BEDE_DEPLOYMENT|BEDE_OFFLINE_INSTALLATION|UVICORN_LOOP) continue ;;

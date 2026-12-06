@@ -16,12 +16,14 @@ a form in your browser. The whole setup takes under 20 minutes either way.
   Any of these is genuinely fine; see "Choosing your server machine" below if you're
   buying something for this or wondering whether what you already own is enough.
 - [Docker](https://docs.docker.com/get-docker/) installed on that machine.
-- An AI provider for Bede's actual tutoring conversation. Pick whichever
-  fits your family, `make setup` asks and there's no default forced on you:
-  an [Anthropic](https://console.anthropic.com/), [OpenAI](https://platform.openai.com/api-keys),
-  or [Mistral](https://console.mistral.ai/) account (cloud, pay-as-you-go),
-  or a self-hosted open-weight model on your own GPU server (no account,
-  no per-message cost: see `docs/PROVIDER_ADAPTERS.md`).
+- Bede's AI runs privately, on this computer or a Bede server in your home,
+  never on an online AI service. Setup checks that this computer, its AI
+  software and the AI model together are a configuration Bede has tested
+  ("qualified"). If they are not, setup stops with a page called **Setup
+  paused** that says why, and nothing is saved. That does not mean your
+  computer cannot run Bede, only that this combination has not been tested
+  yet. **View supported configurations** on that page lists the ones that
+  have. Bede is testing its first ones now.
 - A database: `make setup` asks which you want:
   - **Local Postgres (recommended)**: nothing to sign up for. It runs
     alongside Bede in Docker on your own machine; nothing leaves your house.
@@ -34,20 +36,17 @@ a form in your browser. The whole setup takes under 20 minutes either way.
 ### Choosing your server machine
 
 Bede's server does less heavy lifting than you might expect. For most of a
-lesson it's relaying the conversation to whichever AI provider you picked and
-storing your child's work encrypted, not doing the thinking itself. That's why
+lesson it's relaying the conversation to Bede's AI (on this computer or a Bede
+server in your home) and storing your child's work encrypted. That's why
 a modest always-on machine, including a Raspberry Pi, is a perfectly reasonable
 choice, and why you don't need a powerful or expensive computer to run this well.
 
 Two things genuinely depend on how strong that machine is, and one that doesn't:
 
-- **The AI provider you can choose.** The self-hosted open-weight model option
-  (the one with no account and no per-message cost) needs a dedicated NVIDIA
-  GPU on Linux. A Raspberry Pi, a NAS, a Mac, or an ordinary laptop **cannot**
-  run it. That's not a limitation of Bede. It's what that class of model
-  requires. On those machines, pick one of the cloud providers (Anthropic,
-  OpenAI, or Mistral) instead; everything else about Bede works identically.
-  Full hardware tiers are in `docs/PROVIDER_ADAPTERS.md`.
+- **Whether Bede's AI can run on it.** Bede's AI runs on a qualified
+  configuration only: this computer, or a Bede server in your home. A machine
+  that cannot run a qualified configuration itself can still use a Bede server
+  on your network (**Connect to a Bede server** on the Setup paused page).
 - **How fast the microphone feels.** When your child speaks, your server's own
   processor turns that recording into text. This is always done on your own
   machine. There is no cloud option for it, by design, so your child's voice
@@ -112,12 +111,10 @@ installer guide. If Bede already runs a local model on your computer,
 updating Bede or running the installer again keeps that model: nothing is
 re-downloaded, switched or deleted.
 
-A cloud AI provider (Anthropic, OpenAI, Mistral) skips this download and
-this RAM/VRAM cost entirely: the model runs on their servers, not yours.
-That's the real tradeoff behind the installer's one question: no account
-and no per-message cost, in exchange for a real download and a real chunk
-of your machine's memory while Bede is running; or an account and a small
-per-message cost, in exchange for needing none of that.
+Bede does not offer an online AI service as a way around this download: a
+child's lessons stay on your computer or a Bede server in your home. If this
+computer is not a qualified configuration, setup pauses instead, and a Bede
+server on your network can serve it.
 
 ### One server, or a server plus a separate display?
 
@@ -243,8 +240,8 @@ One more question comes after those: **"Keep everything on this computer?"**
   **Yes** for you then), or on another computer in your home, such as a
   separate computer with a graphics card. Either way, nothing leaves your
   home network. The database and Bede's voice always stay on this computer.
-- **No** is needed if you chose an online AI provider (Anthropic, OpenAI or
-  Mistral's online service).
+- **No** keeps Bede's own AI private all the same (Bede never uses an online
+  AI service); it only leaves room for the other connections listed below.
 
 Two things still go out with **Yes**, on purpose:
 

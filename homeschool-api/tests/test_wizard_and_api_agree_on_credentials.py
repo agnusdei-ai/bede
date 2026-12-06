@@ -48,11 +48,14 @@ def _load_wizard():
 
 wizard = _load_wizard()
 
+import sys as _sys
+_sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "setup_wizard"))
+import qualified_for_tests  # noqa: E402
+qualified_for_tests.qualify(wizard)
+
 
 def _wizard_fields(**overrides) -> dict:
     fields = {
-        "provider": "anthropic",
-        "anthropic_key": "sk-ant-test",
         "db_choice": "local",
         "parent_password": "a-real-parent-password",
         "child_pin": suggest_pin(),

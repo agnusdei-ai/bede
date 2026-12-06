@@ -30,6 +30,36 @@ import wizard
 # well-shaped PIN can still be an unusable one.
 TEST_PIN = wizard.suggest_pin()
 
+# A qualified configuration for tests only. The real list
+# (packaging/local-ai/qualified-configurations.json) starts empty, so without
+# this every test would meet Setup paused; tests about pausing opt out with
+# @pytest.mark.unqualified.
+TEST_DIGEST = "ab" * 32
+TEST_ENTRY = {
+    "id": "test-home-macos-arm64", "profile": "home", "role": "this_computer",
+    "platform": "macos", "arch": "arm64", "min_memory_gb": 24,
+    "runtime": "ollama", "runtime_versions": ["0.40.21"],
+    "model": "ministral-3:3b-instruct-2512-q4_K_M", "model_digest": TEST_DIGEST, "num_ctx": 32768,
+    "register_entry": 0, "evidence": ["test only"],
+}
+TEST_HOST = {"platform": "macos", "arch": "arm64", "memory_gb": 24}
+TEST_RUNTIME = {"name": "ollama", "version": "0.40.21", "models": {TEST_ENTRY["model"]: TEST_DIGEST}}
+
+
+@pytest.fixture(autouse=True)
+def qualified_here(monkeypatch, request):
+    wizard._SERVER.clear()
+    if request.node.get_closest_marker("unqualified"):
+        monkeypatch.setattr(wizard, "QUALIFIED", [])
+        yield
+        wizard._SERVER.clear()
+        return
+    monkeypatch.setattr(wizard, "QUALIFIED", [TEST_ENTRY, {**TEST_ENTRY, "id": "test-school-macos-arm64", "profile": "school"}])
+    monkeypatch.setattr(wizard, "HOST", dict(TEST_HOST))
+    monkeypatch.setattr(wizard, "AI_RUNTIME", dict(TEST_RUNTIME))
+    yield
+    wizard._SERVER.clear()
+
 def make_sample_entitlement(tier="trial", expiry="2099-12-31", location=None):
     obj = {"id": "unit-fixture", "licensee": "Mock", "tier": tier, "expires": expiry}
     if location:
@@ -123,25 +153,14 @@ def test_get_renders_form(running_wizard):
     body = resp.read().decode()
     assert resp.status == 200
     assert "Welcome to Bede" in body
-    assert 'name="anthropic_key"' in body
-
-
-def test_get_renders_all_four_provider_choices(running_wizard):
-    """No single vendor should be baked into the form — a family can pick
-    any of the four adapters services/adapters/ supports, including the
-    open, no-account local self-hosted option."""
-    body = urllib.request.urlopen(f"{running_wizard}/").read().decode()
-    for value in ("anthropic", "openai", "mistral", "local"):
-        assert f'name="provider" value="{value}"' in body
-    assert 'name="openai_key"' in body
-    assert 'name="mistral_key"' in body
-    assert 'name="local_base_url"' in body
+    assert "Bede's AI" in body and TEST_ENTRY["model"] in body
+    for cloud in ("anthropic_key", "openai_key", "mistral_key", 'value="anthropic"', 'value="openai"'):
+        assert cloud not in body
 
 
 def test_weak_pin_rejected_without_writing_env(running_wizard):
     with pytest.raises(urllib.error.HTTPError) as exc_info:
         _post(running_wizard, {
-            "anthropic_key": "sk-ant-test",
             "db_choice": "local",
             "parent_password": "parentpass123",
             "child_pin": "111111",
@@ -154,7 +173,6 @@ def test_weak_pin_rejected_without_writing_env(running_wizard):
 def test_short_parent_password_rejected(running_wizard):
     with pytest.raises(urllib.error.HTTPError) as exc_info:
         _post(running_wizard, {
-            "anthropic_key": "sk-ant-test",
             "db_choice": "local",
             "parent_password": "short",
             "child_pin": TEST_PIN,
@@ -166,7 +184,6 @@ def test_short_parent_password_rejected(running_wizard):
 def test_managed_db_without_url_rejected(running_wizard):
     with pytest.raises(urllib.error.HTTPError) as exc_info:
         _post(running_wizard, {
-            "anthropic_key": "sk-ant-test",
             "db_choice": "managed",
             "parent_password": "parentpass123",
             "child_pin": TEST_PIN,
@@ -178,7 +195,6 @@ def test_managed_db_without_url_rejected(running_wizard):
 def test_missing_license_key_rejected_without_writing_env(running_wizard):
     with pytest.raises(urllib.error.HTTPError) as exc_info:
         _post(running_wizard, {
-            "anthropic_key": "sk-ant-test",
             "db_choice": "local",
             "parent_password": "parentpass123",
             "child_pin": TEST_PIN,
@@ -276,7 +292,6 @@ def test_main_entrypoint_suppresses_keyboard_interrupt_traceback(monkeypatch, ca
 
 def test_valid_local_db_submission_writes_correct_env(running_wizard):
     resp = _post(running_wizard, {
-        "anthropic_key": "sk-ant-real-key",
         "db_choice": "local",
         "parent_password": "parentpass123",
         "child_pin": TEST_PIN,
@@ -289,7 +304,10 @@ def test_valid_local_db_submission_writes_correct_env(running_wizard):
 
     assert os.path.exists(wizard.ENV_PATH)
     env = open(wizard.ENV_PATH).read()
-    assert "ANTHROPIC_API_KEY=sk-ant-real-key" in env
+    assert "BEDE_ADAPTER_ORDER=local\nBEDE_FORCE_ADAPTER=local\n" in env
+    assert "LOCAL_LLM_BASE_URL=http://host.docker.internal:11434/v1" in env
+    assert f"LOCAL_LLM_MODEL={TEST_ENTRY['model']}" in env
+    assert "ANTHROPIC_API_KEY" not in env and "OPENAI_API_KEY" not in env and "MISTRAL_API_KEY" not in env
     assert "COMPOSE_PROFILES=local-db" in env
     assert "POSTGRES_PASSWORD=" in env
     assert "@db:5432/bede" in env
@@ -306,7 +324,6 @@ def test_local_db_gives_the_api_the_runtime_role_and_the_migrator_the_owner(runn
     """The API connects as bede_app, which cannot change the schema; only the
     migrate service gets the `sage` owner connection (core/db_migrate.py)."""
     _post(running_wizard, {
-        "anthropic_key": "sk-ant-real-key",
         "db_choice": "local",
         "parent_password": "parentpass123",
         "child_pin": TEST_PIN,
@@ -347,90 +364,6 @@ def test_a_rerun_over_an_env_without_a_backup_password_adds_one(running_wizard):
         assert second[name] == first[name], name
 
 
-def test_valid_openai_submission_writes_correct_env(running_wizard):
-    resp = _post(running_wizard, {
-        "provider": "openai",
-        "openai_key": "sk-proj-real-key",
-        "db_choice": "local",
-        "parent_password": "parentpass123",
-        "child_pin": TEST_PIN,
-        "license_key": MOCK_ENTITLEMENT,
-    })
-    assert resp.status == 200
-    env = open(wizard.ENV_PATH).read()
-    assert "BEDE_ADAPTER_ORDER=openai" in env
-    assert "OPENAI_API_KEY=sk-proj-real-key" in env
-    assert "ANTHROPIC_API_KEY" not in env
-
-
-def test_valid_mistral_submission_writes_correct_env(running_wizard):
-    _post(running_wizard, {
-        "provider": "mistral",
-        "mistral_key": "real-mistral-key",
-        "db_choice": "local",
-        "parent_password": "parentpass123",
-        "child_pin": TEST_PIN,
-        "license_key": MOCK_ENTITLEMENT,
-    })
-    env = open(wizard.ENV_PATH).read()
-    assert "BEDE_ADAPTER_ORDER=mistral" in env
-    assert "MISTRAL_API_KEY=real-mistral-key" in env
-    assert "ANTHROPIC_API_KEY" not in env
-
-
-def test_valid_local_submission_writes_correct_env(running_wizard):
-    """The actual open, no-account path — no vendor credential at all."""
-    _post(running_wizard, {
-        "provider": "local",
-        "local_base_url": "http://gpu-box.lan:8000/v1",
-        "local_model": "mistralai/Mistral-Small-3.2-24B-Instruct-2506",
-        "db_choice": "local",
-        "parent_password": "parentpass123",
-        "child_pin": TEST_PIN,
-        "license_key": MOCK_ENTITLEMENT,
-    })
-    env = open(wizard.ENV_PATH).read()
-    assert "BEDE_ADAPTER_ORDER=local" in env
-    assert "LOCAL_LLM_BASE_URL=http://gpu-box.lan:8000/v1" in env
-    # Always written for a local choice (docs/DECISIONS.md entry 43).
-    assert "LOCAL_LLM_MODEL=mistralai/Mistral-Small-3.2-24B-Instruct-2506" in env
-    assert "ANTHROPIC_API_KEY" not in env
-    assert "OPENAI_API_KEY" not in env
-    assert "MISTRAL_API_KEY" not in env
-
-
-def test_missing_credential_for_chosen_provider_rejected(running_wizard):
-    with pytest.raises(urllib.error.HTTPError) as exc_info:
-        _post(running_wizard, {
-            "provider": "openai",
-            "db_choice": "local",
-            "parent_password": "parentpass123",
-            "child_pin": TEST_PIN,
-            "license_key": MOCK_ENTITLEMENT,
-        })
-    assert exc_info.value.code == 400
-    assert "OpenAI API key" in exc_info.value.read().decode()
-    assert not os.path.exists(wizard.ENV_PATH)
-
-
-def test_local_choice_without_a_model_name_is_rejected(running_wizard):
-    """The wizard always writes LOCAL_LLM_MODEL for a local choice, so it
-    cannot accept one without a model name (docs/DECISIONS.md entry 43)."""
-    with pytest.raises(urllib.error.HTTPError) as exc_info:
-        _post(running_wizard, {
-            "provider": "local",
-            "local_base_url": "http://gpu-box.lan:8000/v1",
-            "local_model": "   ",
-            "db_choice": "local",
-            "parent_password": "parentpass123",
-            "child_pin": TEST_PIN,
-            "license_key": MOCK_ENTITLEMENT,
-        })
-    assert exc_info.value.code == 400
-    assert "Please enter the model name your model server serves" in exc_info.value.read().decode()
-    assert not os.path.exists(wizard.ENV_PATH)
-
-
 def test_the_local_model_hint_does_not_promise_a_default():
     """A blank model name never meant "Bede's default" for Ollama (the code
     default was a vLLM name no Ollama serves), and now is refused."""
@@ -439,48 +372,10 @@ def test_the_local_model_hint_does_not_promise_a_default():
     assert "Model name (optional)" not in source
 
 
-def test_missing_local_server_url_rejected(running_wizard):
-    with pytest.raises(urllib.error.HTTPError) as exc_info:
-        _post(running_wizard, {
-            "provider": "local",
-            "db_choice": "local",
-            "parent_password": "parentpass123",
-            "child_pin": TEST_PIN,
-            "license_key": MOCK_ENTITLEMENT,
-        })
-    assert exc_info.value.code == 400
-    assert "model server" in exc_info.value.read().decode()
-    assert not os.path.exists(wizard.ENV_PATH)
-
-
 def _write_local_ai_marker(tmp_path, model="qwen3:8b", base_url="http://host.docker.internal:11434/v1"):
     (tmp_path / wizard.LOCAL_AI_MARKER_NAME).write_text(
         json.dumps({"base_url": base_url, "model": model})
     )
-
-
-def test_local_auto_choice_hidden_without_marker(running_wizard):
-    """The Windows-installer-only path is invisible everywhere else — no
-    marker file means no "run on this computer" option at all, and the
-    long-standing anthropic default is unchanged."""
-    body = urllib.request.urlopen(f"{running_wizard}/").read().decode()
-    assert 'value="local_auto"' not in body
-    assert 'checked' in body  # something is still checked by default...
-    assert 'value="anthropic" onclick="showProvider(\'anthropic\')" checked' in body
-
-
-def test_local_auto_choice_shown_and_preselected_with_marker(running_wizard, tmp_path):
-    """Setup-Bede.ps1 already installed Ollama and pulled a model before
-    this container even started — the wizard should offer it as the
-    recommended, pre-selected choice rather than making the family retype
-    anything Setup-Bede.ps1 already figured out."""
-    _write_local_ai_marker(tmp_path, model="qwen3:8b")
-    body = urllib.request.urlopen(f"{running_wizard}/").read().decode()
-    assert 'name="provider" value="local_auto"' in body
-    assert 'value="local_auto" onclick="showProvider(\'local_auto\')" checked' in body
-    assert "Using qwen3:8b" in body
-    # No credential field, no URL to type — it's already configured.
-    assert 'name="local_auto_' not in body
 
 
 def test_valid_local_auto_submission_writes_correct_env_and_cleans_up_marker(running_wizard, tmp_path):
@@ -496,7 +391,8 @@ def test_valid_local_auto_submission_writes_correct_env_and_cleans_up_marker(run
     env = open(wizard.ENV_PATH).read()
     assert "BEDE_ADAPTER_ORDER=local" in env
     assert "LOCAL_LLM_BASE_URL=http://host.docker.internal:11434/v1" in env
-    assert "LOCAL_LLM_MODEL=qwen3:8b" in env
+    # The qualified model is written, never the marker's own choice.
+    assert f"LOCAL_LLM_MODEL={TEST_ENTRY['model']}" in env
     assert "ANTHROPIC_API_KEY" not in env
 
     # Transient install-time state — not something a family should find
@@ -504,59 +400,8 @@ def test_valid_local_auto_submission_writes_correct_env_and_cleans_up_marker(run
     assert not (tmp_path / wizard.LOCAL_AI_MARKER_NAME).exists()
 
 
-def test_local_auto_without_marker_rejected(running_wizard):
-    """Defense-in-depth: even if provider=local_auto is submitted directly
-    (stale form, direct POST) with no marker file backing it, this must be
-    rejected rather than writing a broken LOCAL_LLM_BASE_URL=None."""
-    with pytest.raises(urllib.error.HTTPError) as exc_info:
-        _post(running_wizard, {
-            "provider": "local_auto",
-            "db_choice": "local",
-            "parent_password": "parentpass123",
-            "child_pin": TEST_PIN,
-            "license_key": MOCK_ENTITLEMENT,
-        })
-    assert exc_info.value.code == 400
-    assert "Local AI setup" in exc_info.value.read().decode()
-    assert not os.path.exists(wizard.ENV_PATH)
-
-
-def test_choosing_a_cloud_provider_still_cleans_up_a_leftover_marker(running_wizard, tmp_path):
-    """A family can still change their mind to a cloud provider even after
-    Setup-Bede.ps1 set up local AI — the unused marker shouldn't linger."""
-    _write_local_ai_marker(tmp_path)
-    _post(running_wizard, {
-        "provider": "anthropic",
-        "anthropic_key": "sk-ant-test",
-        "db_choice": "local",
-        "parent_password": "parentpass123",
-        "child_pin": TEST_PIN,
-        "license_key": MOCK_ENTITLEMENT,
-    })
-    env = open(wizard.ENV_PATH).read()
-    assert "BEDE_ADAPTER_ORDER=anthropic" in env
-    assert not (tmp_path / wizard.LOCAL_AI_MARKER_NAME).exists()
-
-
-def test_omitted_provider_field_defaults_to_anthropic(running_wizard):
-    """Backward-compat: a submission with no `provider` field at all (an
-    old cached form, a direct API caller) still resolves to the
-    long-standing default rather than erroring confusingly."""
-    _post(running_wizard, {
-        "anthropic_key": "sk-ant-default-path",
-        "db_choice": "local",
-        "parent_password": "parentpass123",
-        "child_pin": TEST_PIN,
-        "license_key": MOCK_ENTITLEMENT,
-    })
-    env = open(wizard.ENV_PATH).read()
-    assert "BEDE_ADAPTER_ORDER=anthropic" in env
-    assert "ANTHROPIC_API_KEY=sk-ant-default-path" in env
-
-
 def test_valid_managed_db_submission_has_no_local_db_settings(running_wizard):
     _post(running_wizard, {
-        "anthropic_key": "sk-ant-test",
         "db_choice": "managed",
         "database_url": "postgresql://user:pass@neon.example/db",
         "parent_password": "parentpass123",
@@ -570,27 +415,24 @@ def test_valid_managed_db_submission_has_no_local_db_settings(running_wizard):
 
 def test_resubmission_backs_up_previous_env(running_wizard):
     _post(running_wizard, {
-        "anthropic_key": "sk-ant-first",
         "db_choice": "local",
-        "parent_password": "parentpass123",
+        "parent_password": "parentpass123-first",
         "child_pin": TEST_PIN,
         "license_key": MOCK_ENTITLEMENT,
     })
     _post(running_wizard, {
-        "anthropic_key": "sk-ant-second",
         "db_choice": "local",
-        "parent_password": "parentpass123",
+        "parent_password": "parentpass123-second",
         "child_pin": TEST_PIN,
         "license_key": MOCK_ENTITLEMENT,
     })
     assert os.path.exists(wizard.ENV_PATH + ".backup")
-    assert "sk-ant-first" in open(wizard.ENV_PATH + ".backup").read()
-    assert "sk-ant-second" in open(wizard.ENV_PATH).read()
+    assert "parentpass123-first" in open(wizard.ENV_PATH + ".backup").read()
+    assert "parentpass123-second" in open(wizard.ENV_PATH).read()
 
 
 def test_shutdown_signal_fires_after_success(running_wizard):
     _post(running_wizard, {
-        "anthropic_key": "sk-ant-test",
         "db_choice": "local",
         "parent_password": "parentpass123",
         "child_pin": TEST_PIN,
@@ -644,7 +486,6 @@ def test_form_page_includes_narration_and_mic_controls(running_wizard):
 
 def test_success_page_includes_narration_but_no_mic(running_wizard):
     resp = _post(running_wizard, {
-        "anthropic_key": "sk-ant-test",
         "db_choice": "local",
         "parent_password": "parentpass123",
         "child_pin": TEST_PIN,
@@ -688,7 +529,6 @@ def test_main_entrypoint_exits_after_successful_submission(tmp_path, monkeypatch
 
     _accept(f"http://127.0.0.1:{port}")
     _post(f"http://127.0.0.1:{port}", {
-        "anthropic_key": "sk-ant-test",
         "db_choice": "local",
         "parent_password": "parentpass123",
         "child_pin": TEST_PIN,
@@ -708,7 +548,6 @@ def test_main_entrypoint_exits_after_successful_submission(tmp_path, monkeypatch
 
 def test_choosing_not_to_keep_mastery_writes_the_setting(running_wizard):
     resp = _post(running_wizard, {
-        "anthropic_key": "sk-ant-real-key",
         "db_choice": "local",
         "parent_password": "parentpass123",
         "child_pin": TEST_PIN,
@@ -725,7 +564,6 @@ def test_the_default_install_writes_nothing_about_retention(running_wizard):
     ordinary install's .env should stay free of a setting nobody picked
     rather than restating the default back at itself."""
     resp = _post(running_wizard, {
-        "anthropic_key": "sk-ant-real-key",
         "db_choice": "local",
         "parent_password": "parentpass123",
         "child_pin": TEST_PIN,
@@ -741,7 +579,6 @@ def test_an_older_form_with_no_answer_keeps_todays_behaviour(running_wizard):
     """A submission from before this question existed must not silently
     switch a family onto the stricter posture."""
     resp = _post(running_wizard, {
-        "anthropic_key": "sk-ant-real-key",
         "db_choice": "local",
         "parent_password": "parentpass123",
         "child_pin": TEST_PIN,
@@ -772,7 +609,6 @@ def test_the_question_is_actually_shown(running_wizard):
 def test_the_published_example_pin_is_refused(running_wizard):
     with pytest.raises(urllib.error.HTTPError) as exc_info:
         _post(running_wizard, {
-            "anthropic_key": "sk-ant-real-key",
             "db_choice": "local",
             "parent_password": "parentpass123",
             "child_pin": "602656",
@@ -795,7 +631,6 @@ def test_the_suggested_pin_is_actually_accepted(running_wizard):
     """A suggestion the form then rejects would be the same defect wearing a
     different value."""
     resp = _post(running_wizard, {
-        "anthropic_key": "sk-ant-real-key",
         "db_choice": "local",
         "parent_password": "parentpass123",
         "child_pin": wizard.SUGGESTED_CHILD_PIN,
@@ -811,8 +646,6 @@ def test_campus_pilot_location_is_written_only_when_approved(monkeypatch):
     monkeypatch.setattr(wizard, "APPROVED_CAMPUS_ID", "bede-mac-pilot-2026")
     fields = {
         "db_choice": "local",
-        "provider": "openai",
-        "openai_key": "local-test-value",
         "parent_password": "pilot-test-password-unique",
         "child_pin": "648219",
         "license_key": MOCK_ENTITLEMENT,
@@ -849,7 +682,6 @@ def test_campus_pilot_location_is_written_only_when_approved(monkeypatch):
 def test_weak_administrator_password_rejected_without_configuration(running_wizard):
     with pytest.raises(urllib.error.HTTPError) as exc_info:
         _post(running_wizard, {
-            "anthropic_key": "sk-ant-test",
             "db_choice": "local",
             "parent_password": "Password",
             "child_pin": TEST_PIN,
@@ -886,14 +718,13 @@ def test_invalid_entitlement_is_rejected():
 
 def test_config_backup_keeps_secrets_private_and_no_temporary_file(running_wizard, tmp_path):
     fields = {
-        "anthropic_key": "sk-ant-sample-private",
         "db_choice": "local",
         "parent_password": "parentpass123",
         "child_pin": TEST_PIN,
         "license_key": MOCK_ENTITLEMENT,
     }
     _post(running_wizard, fields).close()
-    _post(running_wizard, {**fields, "anthropic_key": "sk-ant-sample-new"}).close()
+    _post(running_wizard, {**fields, "parent_password": "parentpass123-new"}).close()
     for path in (tmp_path / ".env", tmp_path / ".env.backup"):
         assert stat.S_IMODE(path.stat().st_mode) == 0o600
     assert list(tmp_path.glob(".env-tmp-*")) == []
@@ -905,7 +736,6 @@ def test_symlinked_env_does_not_overwrite_another_file(running_wizard, tmp_path)
     (tmp_path / ".env").symlink_to(outside)
     with pytest.raises(urllib.error.HTTPError) as exc:
         _post(running_wizard, {
-            "anthropic_key": "sk-ant-sample",
             "db_choice": "local",
             "parent_password": "parentpass123",
             "child_pin": TEST_PIN,
@@ -928,29 +758,6 @@ def test_audio_symlink_outside_asset_directory_is_rejected(running_wizard, tmp_p
     assert exc.value.code == 404
 
 
-@pytest.mark.parametrize("model,base_url", [
-    ("qwen3:8b\nSECRET_KEY=sample-injection", "http://host.docker.internal:11434/v1"),
-    ("../qwen3:8b", "http://host.docker.internal:11434/v1"),
-    ("qwen3:8b", "https://untrusted.example/v1"),
-])
-def test_local_auto_marker_rejects_env_injection_and_remote_endpoint(
-    running_wizard, tmp_path, model, base_url
-):
-    _write_local_ai_marker(tmp_path, model=model, base_url=base_url)
-    body = urllib.request.urlopen(f"{running_wizard}/").read().decode()
-    assert 'value="local_auto"' not in body
-    with pytest.raises(urllib.error.HTTPError) as exc:
-        _post(running_wizard, {
-            "provider": "local_auto",
-            "db_choice": "local",
-            "parent_password": "parentpass123",
-            "child_pin": TEST_PIN,
-            "license_key": MOCK_ENTITLEMENT,
-        })
-    assert exc.value.code == 400
-    assert not os.path.exists(wizard.ENV_PATH)
-
-
 # ── Parental-consent step (install time) ──────────────────────────────────
 #
 # A self-hosting family gives consent at install, with the notice in front of
@@ -964,7 +771,6 @@ from pathlib import Path
 
 NOTICE_FILE = Path(__file__).resolve().parents[2] / "homeschool-api" / "data" / "consent_notice.txt"
 VALID_FIELDS = {
-    "anthropic_key": "sk-ant-test",
     "db_choice": "local",
     "parent_password": "parentpass123",
     "child_pin": TEST_PIN,
@@ -1067,7 +873,6 @@ def test_a_fresh_wizard_shows_coach_on_and_curriculum_off(running_wizard):
 
 def test_submitted_feature_choices_reach_env(running_wizard):
     resp = _post(running_wizard, {
-        "anthropic_key": "sk-ant-real-key",
         "db_choice": "local",
         "parent_password": "parentpass123",
         "child_pin": TEST_PIN,
@@ -1175,17 +980,15 @@ def test_mac_detected_model_reaches_env_through_the_real_wizard(running_wizard, 
         _run_helper(tmp_path, f"http://127.0.0.1:{srv.server_address[1]}")
     finally:
         srv.shutdown()
-    body = urllib.request.urlopen(f"{running_wizard}/").read().decode()
-    assert 'value="local_auto" onclick="showProvider(\'local_auto\')" checked' in body
     _post(running_wizard, {
-        "provider": "local_auto",
         "db_choice": "local",
         "parent_password": "parentpass123",
         "child_pin": TEST_PIN,
         "license_key": MOCK_ENTITLEMENT,
     })
     env = open(wizard.ENV_PATH).read()
-    assert "LOCAL_LLM_MODEL=qwen3:4b" in env
+    # The helper's marker no longer chooses the model: the qualified one does.
+    assert f"LOCAL_LLM_MODEL={TEST_ENTRY['model']}" in env and "qwen3:4b" not in env
     assert "LOCAL_LLM_BASE_URL=http://host.docker.internal:11434/v1" in env
     assert "Qwen/Qwen3-Coder" not in env
 
@@ -1204,38 +1007,10 @@ def test_start_sh_records_the_model_on_mac_only_before_env_exists():
     assert '"record-local-ai.sh", out / "record-local-ai.sh"' in builder
 
 
-def test_hand_entered_local_model_reaches_env(running_wizard):
-    _post(running_wizard, {
-        "provider": "local",
-        "local_base_url": "http://host.docker.internal:11434/v1",
-        "local_model": "qwen3:4b",
-        "db_choice": "local",
-        "parent_password": "parentpass123",
-        "child_pin": TEST_PIN,
-        "license_key": MOCK_ENTITLEMENT,
-    })
-    assert "LOCAL_LLM_MODEL=qwen3:4b" in open(wizard.ENV_PATH).read()
-
-
-def test_hand_entered_local_model_cannot_inject_env_lines(running_wizard):
-    with pytest.raises(urllib.error.HTTPError) as exc_info:
-        _post(running_wizard, {
-            "provider": "local",
-            "local_base_url": "http://gpu-box.lan:8000/v1",
-            "local_model": "qwen3:4b\nLICENSE_KEY=forged",
-            "db_choice": "local",
-            "parent_password": "parentpass123",
-            "child_pin": TEST_PIN,
-            "license_key": MOCK_ENTITLEMENT,
-        })
-    assert exc_info.value.code == 400
-    assert not os.path.exists(wizard.ENV_PATH)
-
-
 # ── Bede's voice, and a re-run keeping what must be kept ────────────────
 
 def _submit(base, **extra):
-    fields = {"anthropic_key": "sk-ant-real-key", "db_choice": "local",
+    fields = {"db_choice": "local",
               "parent_password": "parentpass123", "child_pin": TEST_PIN,
               "license_key": MOCK_ENTITLEMENT, **extra}
     resp = _post(base, fields)
@@ -1262,31 +1037,25 @@ def test_the_form_asks_for_no_voice_key(running_wizard):
 def test_a_submitted_voice_key_is_ignored(running_wizard):
     env = _submit(running_wizard, voice_key="sk-voice-key-123")
     assert "OPENAI_API_KEY" not in env and "TTS_PROVIDER" not in env
-    assert env["BEDE_ADAPTER_ORDER"] == "anthropic"
+    assert env["BEDE_ADAPTER_ORDER"] == "local"
 
 
-def test_the_openai_tutoring_key_is_written_and_connects_no_voice(running_wizard):
-    env = _submit(running_wizard, provider="openai", openai_key="sk-proj-tutor-key",
-                  voice_key="sk-other-voice-key")
-    assert env["OPENAI_API_KEY"] == "sk-proj-tutor-key"
-    assert env["BEDE_ADAPTER_ORDER"] == "openai"
-    assert "TTS_PROVIDER" not in env
-
-
-def test_a_rerun_keeps_secrets_an_earlier_openai_key_and_a_deliberate_speech_off(running_wizard):
+def test_a_rerun_keeps_secrets_and_speech_off_but_drops_an_online_ai_key(running_wizard):
     first = _submit(running_wizard)
     with open(wizard.ENV_PATH, "a") as handle:
         handle.write("OPENAI_API_KEY=sk-voice-key-123\n")
     second = _submit(running_wizard)
     for name in ("SECRET_KEY", "MASTER_SECRET", "POSTGRES_PASSWORD", "BEDE_APP_DB_PASSWORD"):
         assert second[name] == first[name], name
-    # Kept for the text model (a backup the parent may have picked in the app).
-    assert second["OPENAI_API_KEY"] == "sk-voice-key-123"
+    # Not carried forward: lessons never go to an online provider now. The
+    # previous file stays as .env.backup.
+    assert "OPENAI_API_KEY" not in second
+    assert "OPENAI_API_KEY=sk-voice-key-123" in open(wizard.ENV_PATH + ".backup").read()
     with open(wizard.ENV_PATH, "a") as handle:
         handle.write("TTS_PROVIDER=none\n")
     third = _submit(running_wizard, voice_key="sk-another-key-456")
     assert third["TTS_PROVIDER"] == "none"
-    assert third["OPENAI_API_KEY"] == "sk-voice-key-123"
+    assert "OPENAI_API_KEY" not in third
     assert third["SECRET_KEY"] == first["SECRET_KEY"]
 
 
@@ -1330,9 +1099,9 @@ def test_a_rerun_keeps_settings_the_wizard_does_not_manage(running_wizard):
     _submit(running_wizard)
     with open(wizard.ENV_PATH, "a") as handle:
         handle.write("RESEND_API_KEY=re_sample_mail_key\nSANDBOX_PIN=482913\nANTHROPIC_API_KEY=old-removed\n")
-    env = _submit(running_wizard, anthropic_key="sk-ant-new")
+    env = _submit(running_wizard)
     assert env["RESEND_API_KEY"] == "re_sample_mail_key" and env["SANDBOX_PIN"] == "482913"
-    assert env["ANTHROPIC_API_KEY"] == "sk-ant-new"
+    assert "ANTHROPIC_API_KEY" not in env          # an online AI key is not carried forward
 
 
 
@@ -1402,7 +1171,6 @@ def test_the_consent_notice_box_fits_a_short_screen():
 # ── Check your answers: nothing is written until Confirm ───────────────────
 
 REVIEW_FIELDS = {
-    "anthropic_key": "sk-ant-test",
     "db_choice": "local",
     "parent_password": "parentpass123-review",
     "child_pin": TEST_PIN,
@@ -1872,3 +1640,216 @@ def test_detect_lists_every_mac_connection(tmp_path):
     assert links["en7"]["speed_mbps"] == 10000
     w = links["en0"]
     assert (w["band"], w["gen"], w["signal_dbm"], w["speed_mbps"]) == ("6", "6E", -61, 2401)
+
+
+# ── Setup paused: no qualified private AI, no online fallback ──────────────
+
+OWNER_COPY = (
+    "Setup paused",
+    "Bede does not yet have a verified private AI configuration for this computer.",
+    "To protect learner privacy, setup will not continue by switching to a cloud AI provider.",
+    "You can connect to a qualified Bede server on your home or school network, or use a computer with a qualified local AI configuration.",
+    "Why setup stopped",
+    "This configuration has not yet been qualified. That does not necessarily mean your computer is incapable of running Bede.",
+    "Connect to a Bede server", "View supported configurations", "Exit setup",
+)
+NOTHING_SENT = "No learner content has been sent to an AI provider during this check."
+
+
+@pytest.mark.unqualified
+def test_with_nothing_qualified_setup_pauses_in_the_owners_words(running_wizard, tmp_path):
+    status, body = _raw_get(running_wizard, "/")
+    assert status == 200
+    for line in OWNER_COPY:
+        assert line in body, line
+    assert NOTHING_SENT in body                     # fresh setup: verifiable
+    assert "No home configuration has been qualified yet." in body
+    assert 'name="parent_password"' not in body    # no form behind the pause
+    for cloud in ("anthropic", "openai", "mistral"):
+        assert cloud not in body.lower()
+    assert "API key" not in body
+    assert not re.search(r"\b\d+\s*GB\b", body)    # no universal memory number
+
+
+@pytest.mark.unqualified
+def test_on_an_existing_install_the_nothing_sent_line_is_left_out(running_wizard, tmp_path):
+    (tmp_path / ".env").write_text("PARENT_PASSWORD=x\n")
+    _, body = _raw_get(running_wizard, "/")
+    assert "Setup paused" in body and NOTHING_SENT not in body
+
+
+@pytest.mark.unqualified
+def test_nothing_can_be_written_while_paused(running_wizard, tmp_path):
+    fields = {"db_choice": "local", "parent_password": "parentpass123", "child_pin": TEST_PIN,
+              "license_key": MOCK_ENTITLEMENT}
+    status, body = _raw_post(running_wizard, "/submit", fields)
+    assert status == 409 and "Setup paused" in body
+    status, body = _raw_post(running_wizard, "/confirm", {"review_token": "anything"})
+    assert status == 409 and "Setup paused" in body
+    assert not (tmp_path / ".env").exists()
+
+
+def test_a_pause_after_review_still_blocks_confirm(running_wizard, tmp_path, monkeypatch):
+    _, review = _raw_post(running_wizard, "/submit", {"db_choice": "local", "parent_password": "parentpass123",
+                                                      "child_pin": TEST_PIN, "license_key": MOCK_ENTITLEMENT})
+    monkeypatch.setattr(wizard, "AI_RUNTIME", {"name": "", "version": "", "models": {}})   # the AI went away
+    status, body = _raw_post(running_wizard, "/confirm", {"review_token": _review_token(review)})
+    assert status == 409 and "No AI software was found running on this computer." in body
+    assert not (tmp_path / ".env").exists()
+
+
+@pytest.mark.parametrize("extra", [
+    {"provider": "anthropic", "anthropic_key": "sk-ant-x"},
+    {"provider": "openai", "openai_key": "sk-proj-x"},
+    {"provider": "mistral", "mistral_key": "m-x"},
+    {"anthropic_key": "sk-ant-x"},
+])
+def test_an_online_provider_is_refused_even_by_a_direct_post(running_wizard, tmp_path, extra):
+    fields = {"db_choice": "local", "parent_password": "parentpass123", "child_pin": TEST_PIN,
+              "license_key": MOCK_ENTITLEMENT, **extra}
+    status, body = _raw_post(running_wizard, "/submit", fields)
+    assert status == 400 and "does not send lessons to an online AI provider" in body
+    assert not (tmp_path / ".env").exists()
+
+
+def test_the_env_forces_the_private_ai_with_no_fallback(running_wizard):
+    env = _submit(running_wizard)
+    assert env["BEDE_ADAPTER_ORDER"] == "local" and env["BEDE_FORCE_ADAPTER"] == "local"
+    assert env["LOCAL_LLM_MODEL"] == TEST_ENTRY["model"]
+    assert "# Qualified configuration: test-home-macos-arm64 (this computer)" in open(wizard.ENV_PATH).read()
+
+
+def test_the_review_page_names_the_qualified_ai(running_wizard):
+    _, body = _raw_post(running_wizard, "/submit", {"db_choice": "local", "parent_password": "parentpass123",
+                                                    "child_pin": TEST_PIN, "license_key": MOCK_ENTITLEMENT})
+    assert f"{TEST_ENTRY['model']} on this computer (qualified configuration test-home-macos-arm64)" in body
+
+
+def test_a_school_install_uses_the_school_configuration(monkeypatch):
+    monkeypatch.setattr(wizard, "DEPLOYMENT_CONTEXT", "campus")
+    assert wizard.private_ai()["entry"] == "test-school-macos-arm64"
+    monkeypatch.setattr(wizard, "QUALIFIED", [TEST_ENTRY])           # home only
+    v = wizard.eligibility()
+    assert not v.eligible and v.detail == "No school configuration has been qualified yet."
+
+
+@pytest.mark.unqualified
+def test_the_supported_page_says_none_yet_without_a_memory_number(running_wizard):
+    _, body = _raw_get(running_wizard, "/supported")
+    assert "None yet." in body and "online AI service" in body
+    assert not re.search(r"\b\d+\s*GB\b", body)
+
+
+def test_the_supported_page_lists_each_qualified_configuration(running_wizard):
+    _, body = _raw_get(running_wizard, "/supported")
+    assert TEST_ENTRY["model"] in body and "macos, arm64, 24 GB or more" in body and "ollama 0.40.21" in body
+
+
+SERVER_ENTRY = {**TEST_ENTRY, "id": "test-home-lan-server", "role": "lan_server", "platform": "linux", "arch": "x86_64"}
+
+
+def _server_runtime(digest=TEST_DIGEST, version="0.40.21"):
+    return {"name": "ollama", "version": version, "models": {TEST_ENTRY["model"]: digest}}
+
+
+@pytest.mark.unqualified
+def test_connecting_to_a_qualified_server_lets_setup_continue(running_wizard, monkeypatch, tmp_path):
+    monkeypatch.setattr(wizard, "QUALIFIED", [SERVER_ENTRY])
+    asked = []
+    monkeypatch.setattr(wizard, "_probe_server", lambda ip: asked.append(ip) or _server_runtime())
+    status, _ = _raw_post(running_wizard, "/connect-server", {"server": "192.168.1.40"})
+    assert status == 303 and asked == ["192.168.1.40"]
+    _, body = _raw_get(running_wizard, "/")
+    assert "the Bede server at 192.168.1.40" in body
+    env = _submit(running_wizard)
+    assert env["LOCAL_LLM_BASE_URL"] == "http://192.168.1.40:11434/v1"
+    assert env["BEDE_FORCE_ADAPTER"] == "local"
+
+
+@pytest.mark.unqualified
+@pytest.mark.parametrize("runtime,why", [
+    (_server_runtime(digest="cd" * 32), "does not match a qualified configuration"),
+    (_server_runtime(version="0.39.0"), "does not match a qualified configuration"),
+    ({"name": "", "version": "", "models": {}}, "Nothing answered as an AI server"),
+])
+def test_an_unqualified_server_is_refused(running_wizard, monkeypatch, tmp_path, runtime, why):
+    monkeypatch.setattr(wizard, "QUALIFIED", [SERVER_ENTRY])
+    monkeypatch.setattr(wizard, "_probe_server", lambda ip: runtime)
+    status, body = _raw_post(running_wizard, "/connect-server", {"server": "192.168.1.40"})
+    assert status == 409 and why in body
+    _, page = _raw_get(running_wizard, "/")
+    assert "Setup paused" in page
+
+
+def test_a_public_address_is_never_asked(monkeypatch):
+    asked = []
+    v = wizard.connect_server("8.8.8.8", net={**HOME, "dns": ""}, probe=lambda ip: asked.append(ip) or _server_runtime())
+    assert not v.eligible and asked == []
+
+
+def test_a_server_name_is_found_through_the_router(router, monkeypatch):
+    router.records[("bede-server.lan", 1)] = ["192.168.1.40"]
+    monkeypatch.setattr(wizard, "QUALIFIED", [SERVER_ENTRY])
+    asked = []
+    v = wizard.connect_server("bede-server.lan", net=HOME, query=router.query,
+                              probe=lambda ip: asked.append(ip) or _server_runtime())
+    assert v.eligible and asked == ["192.168.1.40"]
+
+
+def test_the_server_probe_reads_a_real_ollama_answer(monkeypatch):
+    import http.server
+    tags = {"models": [{"name": TEST_ENTRY["model"], "model": TEST_ENTRY["model"], "size": 1, "digest": TEST_DIGEST}]}
+
+    class H(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            body = json.dumps({"version": "0.40.21"} if self.path == "/api/version" else tags).encode()
+            self.send_response(200); self.end_headers(); self.wfile.write(body)
+
+        def log_message(self, *a):
+            pass
+    srv = http.server.HTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    monkeypatch.setattr(wizard, "OLLAMA_PORT", srv.server_address[1])
+    try:
+        assert wizard._probe_server("127.0.0.1") == _server_runtime()
+    finally:
+        srv.shutdown()
+
+
+def test_detect_ai_reads_the_computer_and_its_ollama(tmp_path):
+    fakes = {
+        "uname": 'case "$1" in -m) echo arm64;; *) echo Darwin;; esac',
+        "sysctl": "echo 25769803776",
+        "curl": f'''case "$*" in
+  *api/version*) echo '{{"version":"0.40.21"}}';;
+  *api/tags*) printf '{{"models":[{{"name":"{TEST_ENTRY['model']}","model":"x","modified_at":"t","size":5,"digest":"{TEST_DIGEST}","details":{{"family":"m"}}}},{{"name":"other:1b","digest":"{"cd" * 32}"}}]}}';;
+esac''',
+    }
+    got = _detect_with(tmp_path, fakes, "detect-ai.sh")
+    assert got == {"HOST_PLATFORM": "macos", "HOST_ARCH": "arm64", "HOST_MEMORY_GB": "24", "HOST_AI_RUNTIME": "ollama",
+                   "HOST_AI_VERSION": "0.40.21", "HOST_AI_MODELS": f"{TEST_ENTRY['model']}@{TEST_DIGEST},other:1b@{'cd' * 32}"}
+
+
+def test_detect_ai_with_no_ollama_reports_none(tmp_path):
+    got = _detect_with(tmp_path, {"uname": 'case "$1" in -m) echo x86_64;; *) echo Linux;; esac', "curl": "exit 7"},
+                       "detect-ai.sh")
+    assert got["HOST_AI_RUNTIME"] == "" and got["HOST_AI_MODELS"] == "" and got["HOST_PLATFORM"] == "linux"
+
+
+def _detect_with(tmp_path, fakes, script):
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    for name, body in fakes.items():
+        (bindir / name).write_text("#!/bin/sh\n" + body + "\n")
+        (bindir / name).chmod(0o755)
+    out = _subprocess.run(["bash", str(_Path(__file__).with_name(script))], capture_output=True, text=True,
+                          check=True, env={"PATH": f"{bindir}:/usr/bin:/bin"}).stdout
+    return dict(line.split("=", 1) for line in out.splitlines())
+
+
+def _raw_get(base, path):
+    try:
+        resp = urllib.request.urlopen(f"{base}{path}")
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode()
+    return resp.status, resp.read().decode()

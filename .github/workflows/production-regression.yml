@@ -247,6 +247,26 @@ jobs:
         run: |
           echo "CI_CHILD_PIN=$(python3 -c 'import sys; sys.path.insert(0, "homeschool-api"); from core.pin_policy import suggest_pin; print(suggest_pin())')" >> "$GITHUB_ENV"
 
+      # Setup continues only with a qualified private AI configuration (owner
+      # ruling 2026-12-06), and the committed list starts empty. This run adds
+      # one CI-only entry to its own checkout, never committed, matching the
+      # computer and model it reports to the wizard below. No model is
+      # downloaded or run: the stack only names it.
+      - name: Record a CI-only qualified configuration in this checkout
+        run: |
+          python3 - <<'PY'
+          import json, pathlib
+          p = pathlib.Path("packaging/local-ai/qualified-configurations.json")
+          data = json.loads(p.read_text())
+          data["configurations"].append({
+              "id": "ci-only-linux-x86_64", "profile": "home", "role": "this_computer",
+              "platform": "linux", "arch": "x86_64", "min_memory_gb": 1,
+              "runtime": "ollama", "runtime_versions": ["0.40.21"],
+              "model": "ministral-3:3b-instruct-2512-q4_K_M", "model_digest": "ab" * 32, "num_ctx": 32768,
+              "register_entry": 0, "evidence": ["CI only, never committed"]})
+          p.write_text(json.dumps(data))
+          PY
+
       - name: Build the setup wizard image
         run: docker build -t bede-setup-wizard -f scripts/setup_wizard/Dockerfile .
 
@@ -257,6 +277,9 @@ jobs:
           trap 'docker rm -f wizard >/dev/null 2>&1 || true' EXIT
           docker run --rm -d --name wizard -p 127.0.0.1:8765:8765 \
             -e HOST_LAN_IP=192.168.1.50 \
+            -e HOST_PLATFORM=linux -e HOST_ARCH=x86_64 -e HOST_MEMORY_GB=16 \
+            -e HOST_AI_RUNTIME=ollama -e HOST_AI_VERSION=0.40.21 \
+            -e HOST_AI_MODELS=ministral-3:3b-instruct-2512-q4_K_M@abababababababababababababababababababababababababababababababab \
             -v "$(pwd)":/repo \
             --user "$(id -u):$(id -g)" \
             bede-setup-wizard >/dev/null
@@ -277,7 +300,6 @@ jobs:
           curl -fsS --max-time 10 -X POST http://127.0.0.1:8765/consent \
             --data-urlencode "agree=yes" -o /dev/null
           curl --silent --show-error --max-time 10 -X POST http://127.0.0.1:8765/submit \
-            --data-urlencode "anthropic_key=sk-ant-ci-test-key" \
             --data-urlencode "db_choice=local" \
             --data-urlencode "parent_password=cipassword123" \
             --data-urlencode "child_pin=${CI_CHILD_PIN}" \
@@ -322,7 +344,9 @@ jobs:
       - name: Verify the generated .env
         run: |
           test -f .env
-          grep -q '^ANTHROPIC_API_KEY=sk-ant-ci-test-key$' .env
+          grep -q '^BEDE_FORCE_ADAPTER=local$' .env
+          grep -q '^LOCAL_LLM_MODEL=ministral-3:3b-instruct-2512-q4_K_M$' .env
+          ! grep -q '_API_KEY=' .env
           grep -q '^COMPOSE_PROFILES=local-db$' .env
           grep -q '^POSTGRES_PASSWORD=' .env
           grep -q "^CHILD_PIN=${CI_CHILD_PIN}\$" .env

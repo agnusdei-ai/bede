@@ -123,11 +123,15 @@ def _wizard_rerun(tmp_path, monkeypatch, prior_lines: str) -> dict:
     from core.pin_policy import suggest_pin
 
     wiz = _load_wizard()
+    import sys as _sys
+    _sys.path.insert(0, str(REPO / "scripts" / "setup_wizard"))
+    import qualified_for_tests
+    qualified_for_tests.qualify(wiz)
     env_path = tmp_path / ".env"
     env_path.write_text(prior_lines)
     monkeypatch.setattr(wiz, "ENV_PATH", str(env_path))
     fields = {
-        "provider": "anthropic", "anthropic_key": "sk-ant-test", "db_choice": "local",
+        "db_choice": "local",
         "parent_password": "a-real-parent-password", "child_pin": suggest_pin(),
         "license_key": base64.urlsafe_b64encode(json.dumps({"stub": True}).encode()).decode(),
     }

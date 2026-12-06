@@ -9,6 +9,9 @@ import pytest
 import yaml
 
 from tests.test_wizard_and_api_agree_on_credentials import _wizard_fields
+import sys as _sys_q
+_sys_q.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "setup_wizard"))
+import qualified_for_tests as _qft  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 FLAG = "BEDE_GRADE8_CURRICULUM_ENABLED"
@@ -17,6 +20,7 @@ spec = importlib.util.spec_from_file_location(
 )
 wizard = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(wizard)
+_qft.qualify(wizard)
 
 
 def parse(text):
@@ -63,10 +67,7 @@ def test_terminal_installer_preserves_course_override_independently(tmp_path, ov
     shutil.copy(ROOT / "homeschool-api/data/consent_notice.txt", data)
     stubs = tmp_path / "stubs"
     stubs.mkdir()
-    for name in ("docker", "curl"):
-        stub = stubs / name
-        stub.write_text("#!/bin/sh\nexit 0\n")
-        stub.chmod(0o755)
+    _qft.write_stubs(stubs)
     path = tmp_path / ".env"
     if override is not None:
         path.write_text(f"{FLAG}={override}\n")
@@ -75,7 +76,7 @@ def test_terminal_installer_preserves_course_override_independently(tmp_path, ov
         # Provider, test key, skip voice, local database, test credentials,
         # license, Practice Coach default, institutional engine choice.
         answers = overwrite + (
-            "1\nsk-ant-test\n\n\nparentpass123\n805274199\nlicense-value\n\n"
+            "\n\nparentpass123\n805274199\nlicense-value\n\n"
             f"{curriculum}\n"
         )
         result = subprocess.run(

@@ -405,11 +405,11 @@ def test_parent_setup_and_the_decision_name_the_default_lineup():
     assert table == set(DEFAULT.values())
 
 
-def test_the_wizard_hint_names_a_default_model():
+def test_the_wizard_takes_no_typed_model_name():
+    """The model comes from a qualified configuration (owner ruling
+    2026-12-06), never from a name typed into the form."""
     text = WIZARD.read_text(encoding="utf-8")
-    placeholder = re.search(r'name="local_model"[^>]*placeholder="([^"]+)"', text).group(1)
-    hint = re.search(r"e\.g\. (\S+) for Ollama", text).group(1)
-    assert placeholder == hint and placeholder in DEFAULT.values()
+    assert 'name="local_model"' not in text and 'name="local_base_url"' not in text
 
 
 def test_the_spanish_probe_checks_the_default_lineup():

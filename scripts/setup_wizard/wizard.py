@@ -24,6 +24,7 @@ import secrets
 import socket
 import sys
 import threading
+import urllib.request
 import tempfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -45,6 +46,9 @@ from core.pin_policy import (  # noqa: E402
 # The same rules the API applies at boot to "keep everything on this
 # computer", so the wizard never writes a .env the API refuses to start on.
 from core.offline_boundary import offline_problems  # noqa: E402
+# Whether a qualified private AI configuration is available (owner ruling
+# 2026-12-06): setup pauses rather than fall back to an online AI provider.
+from core import private_inference  # noqa: E402
 
 # The parental-consent notice shown before anything else. The single source of
 # truth is homeschool-api/data/consent_notice.txt: inside the image the
@@ -157,9 +161,15 @@ _PAGE_HEAD = """\
   *, *::before, *::after { box-sizing: border-box; }
   .bede-brand { display:flex; gap:1.125rem; align-items:center; margin:0 0 1.5rem; }
   .bede-brand img { width:4.875rem; height:4.875rem; flex-shrink:0; border-radius:0.8rem; object-fit:cover; }
-  .bede-brand h1 { font-family:Georgia,serif; margin:0; }
+  /* agnusdei.ai's and the Bede app's own fonts (site/assets/site.css,
+     homeschool-tutor/tailwind.config.js): Georgia for text, Palatino for
+     headings. Both are already on the computer, so nothing is downloaded.
+     test_installer_fonts.py keeps the three in step. */
+  .bede-brand h1 { margin:0; }
+  h1, h2 { font-family: 'Palatino Linotype', Palatino, serif; }
+  input, button, select, textarea { font: inherit; }
   .bede-brand p { margin:0.25rem 0 0; color:#65716a; }
-  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  body { font-family: Georgia, Cambria, 'Times New Roman', serif; -webkit-font-smoothing: antialiased;
          background: #f7f3ec; color: #24382e; max-width: 42rem; margin: 0 auto;
          padding: 2rem 1.25rem; line-height: 1.5; overflow-wrap: anywhere; }
   h1 { font-size: 1.5rem; margin-bottom: 0.25rem; }
@@ -435,81 +445,15 @@ def render_form(error: str = "", banner: str = "", values: dict | None = None, n
     body.append(f'<details class="more-options" id="more-options"{" open" if (error or banner) else ""}>'
                 '<summary>More options (most families can skip this)</summary>')
 
-    body.append('<label>How should Bede provide tutoring?</label>')
-    body.append('<div class="hint">Choose who will run the tutoring model. Online services require an account and may charge for usage. You can change this later.</div>')
-    if local_ai:
-        body.append(f"""
-        <label class="choice {'selected' if provider == 'local_auto' else ''}">
-          <input type="radio" name="provider" value="local_auto" onclick="showProvider('local_auto')" {'checked' if provider == 'local_auto' else ''}>
-          <span class="choice-title">Run AI on this computer (recommended)</span>
-          <div class="choice-desc">Already set up for you — free, private, no account needed. Using {html.escape(local_ai['model'])}.</div>
-        </label>
-        """)
-    body.append(f"""
-    <label class="choice {'selected' if provider == 'anthropic' else ''}">
-      <input type="radio" name="provider" value="anthropic" onclick="showProvider('anthropic')" {'checked' if provider == 'anthropic' else ''}>
-      <span class="choice-title">Anthropic (Claude)</span>
-      <div class="choice-desc">Cloud, pay-as-you-go. Get a key free at console.anthropic.com.</div>
-    </label>
-    <label class="choice {'selected' if provider == 'openai' else ''}">
-      <input type="radio" name="provider" value="openai" onclick="showProvider('openai')" {'checked' if provider == 'openai' else ''}>
-      <span class="choice-title">OpenAI</span>
-      <div class="choice-desc">Cloud, pay-as-you-go. Get a key at platform.openai.com/api-keys.</div>
-    </label>
-    <label class="choice {'selected' if provider == 'mistral' else ''}">
-      <input type="radio" name="provider" value="mistral" onclick="showProvider('mistral')" {'checked' if provider == 'mistral' else ''}>
-      <span class="choice-title">Mistral AI</span>
-      <div class="choice-desc">Cloud, pay-as-you-go. Get a key at console.mistral.ai.</div>
-    </label>
-    <label class="choice {'selected' if provider == 'local' else ''}">
-      <input type="radio" name="provider" value="local" onclick="showProvider('local')" {'checked' if provider == 'local' else ''}>
-      <span class="choice-title">A tutoring model hosted by my school</span>
-      <div class="choice-desc">No per-message provider fee. Requires a separate computer with a suitable GPU and a configured model service.</div>
-    </label>
-    """)
-
-    def _field_style(name: str) -> str:
-        return "" if provider == name else 'style="display:none"'
-
-    body.append(f'<div id="provider_anthropic" {_field_style("anthropic")}>')
-    body.append('<label>Anthropic API key</label>')
-    body.append(f'<input type="text" name="anthropic_key" value="{html.escape(v.get("anthropic_key", ""))}" placeholder="sk-ant-...">')
-    body.append('</div>')
-
-    body.append(f'<div id="provider_openai" {_field_style("openai")}>')
-    body.append('<label>OpenAI API key</label>')
-    body.append(f'<input type="text" name="openai_key" value="{html.escape(v.get("openai_key", ""))}" placeholder="sk-proj-...">')
-    body.append('</div>')
-
-    body.append(f'<div id="provider_mistral" {_field_style("mistral")}>')
-    body.append('<label>Mistral API key</label>')
-    body.append(f'<input type="text" name="mistral_key" value="{html.escape(v.get("mistral_key", ""))}" placeholder="...">')
-    body.append('</div>')
-
-    body.append(f'<div id="provider_local" {_field_style("local")}>')
-    body.append('<label>Your model server\'s address</label>')
-    body.append('<div class="hint">The OpenAI-compatible /v1 endpoint URL, e.g. http://your-gpu-box.lan:8000/v1</div>')
-    body.append(f'<input type="text" name="local_base_url" value="{html.escape(v.get("local_base_url", ""))}" placeholder="http://your-gpu-box.lan:8000/v1">')
-    body.append('<label>Model name</label>')
-    body.append('<div class="hint">The exact name your model service serves, e.g. ministral-3:3b for Ollama, or mistralai/Mistral-Small-3.2-24B-Instruct-2506 for vLLM. Bede asks for exactly this model, so it must match what the server lists.</div>')
-    body.append(f'<input type="text" name="local_model" value="{html.escape(v.get("local_model", ""))}" placeholder="ministral-3:3b">')
-    body.append('</div>')
-
-    body.append("""
-    <script>
-    function showProvider(p) {
-      // local_auto has no field div of its own (nothing to fill in) — the
-      // guard skips it rather than requiring a stray empty div to exist.
-      ['anthropic', 'openai', 'mistral', 'local'].forEach(function(name) {
-        var el = document.getElementById('provider_' + name);
-        if (el) el.style.display = (name === p) ? 'block' : 'none';
-      });
-      document.querySelectorAll('input[name=provider]').forEach(function(el) {
-        el.closest('.choice').classList.toggle('selected', el.checked);
-      });
-    }
-    </script>
-    """)
+    # Lessons never go to an online AI service (owner ruling 2026-12-06):
+    # there is nothing to choose here, only the qualified configuration this
+    # setup found. GET / shows Setup paused instead when there is none.
+    ai = private_ai()
+    if ai:
+        body.append("<label>Bede's AI</label>")
+        body.append(f'<div class="hint">Runs on {html.escape(ai["where"])}: <strong>{html.escape(ai["model"])}</strong>, '
+                    f'a qualified configuration ({html.escape(ai["entry"])}). Nothing a child writes or says is sent to an online AI service.</div>')
+    body.append('<input type="hidden" name="provider" value="private">')
 
     prior = _prior_env()
     # An installed Bede is local-only for voice (owner ruling 2026-11-30,
@@ -709,6 +653,134 @@ def render_form(error: str = "", banner: str = "", values: dict | None = None, n
 
 # Why setup paused, in words an adult can act on. Never a memory number
 # unless qualification evidence establishes one (owner direction 2026-12-06).
+# ── The qualified private AI configuration ────────────────────────────────
+_QUALIFIED_CANDIDATES = (
+    Path("/app/qualified-configurations.json"),
+    Path(__file__).resolve().parent.parent.parent / "packaging" / "local-ai" / "qualified-configurations.json",
+)
+QUALIFIED = private_inference.load(next((p for p in _QUALIFIED_CANDIDATES if p.is_file()), _QUALIFIED_CANDIDATES[-1]))
+
+
+def _profile() -> str:
+    return "school" if DEPLOYMENT_CONTEXT == "campus" else "home"
+
+
+def _int_or_none(v: str):
+    return int(v) if re.fullmatch(r"\d{1,5}", (v or "").strip()) else None
+
+
+# What the launcher read on this computer (detect-ai.sh / detect-ai.ps1).
+HOST = {
+    "platform": os.environ.get("HOST_PLATFORM", "").strip(),
+    "arch": os.environ.get("HOST_ARCH", "").strip(),
+    "memory_gb": _int_or_none(os.environ.get("HOST_MEMORY_GB", "")),
+}
+AI_RUNTIME = {
+    "name": os.environ.get("HOST_AI_RUNTIME", "").strip(),
+    "version": os.environ.get("HOST_AI_VERSION", "").strip(),
+    "models": private_inference.parse_models(os.environ.get("HOST_AI_MODELS", "")),
+}
+# Ollama on this computer, as the Bede containers reach it.
+HOST_OLLAMA_URL = "http://host.docker.internal:11434/v1"
+OLLAMA_PORT = 11434
+_SERVER: dict = {}          # a qualified Bede server on the network, once connected
+
+
+def eligibility() -> "private_inference.Verdict":
+    if _SERVER:
+        return private_inference.Verdict(True, entry=_SERVER["entry_obj"])
+    return private_inference.evaluate(_profile(), HOST, AI_RUNTIME, QUALIFIED)
+
+
+def private_ai() -> dict | None:
+    """The qualified AI Bede will use, or None (setup then pauses)."""
+    if _SERVER:
+        return {k: _SERVER[k] for k in ("base_url", "model", "entry", "where")}
+    v = eligibility()
+    if not v.eligible:
+        return None
+    return {"base_url": HOST_OLLAMA_URL, "model": v.entry["model"], "entry": v.entry["id"], "where": "this computer"}
+
+
+def _probe_server(address: str) -> dict:
+    """Ask a Bede AI server on the network what it runs: version and models.
+    Never through a proxy, and only to a private address."""
+    op = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    base = f"http://{address}:{OLLAMA_PORT}"
+    try:
+        with op.open(f"{base}/api/version", timeout=3) as r:
+            version = json.loads(r.read(4096)).get("version", "")
+        with op.open(f"{base}/api/tags", timeout=5) as r:
+            tags = json.loads(r.read(1 << 20)).get("models", [])
+    except (OSError, ValueError, AttributeError):
+        return {"name": "", "version": "", "models": {}}
+    models = {m.get("name"): m.get("digest") for m in tags if isinstance(m, dict)}
+    return {"name": "ollama", "version": str(version),
+            "models": private_inference.parse_models(",".join(f"{n}@{d}" for n, d in models.items() if n and d))}
+
+
+def connect_server(address: str, net: dict | None = None, probe=None, query=None) -> "private_inference.Verdict":
+    """Connect to a Bede AI server on the home or school network, if qualified."""
+    address = (address or "").strip().lower()
+    ip = address
+    if not _is_private(address):
+        if not re.fullmatch(r"[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?", address):
+            return private_inference.Verdict(False, "lan_server_not_qualified",
+                                             "Enter the server's address on your network, such as 192.168.1.40 or bede-server.lan.")
+        answers, _ = ask_router(address, 1, NETWORK if net is None else net, query)
+        ip = next((a for a in answers if _is_private(a)), "")
+        if not ip:
+            return private_inference.Verdict(False, "lan_server_not_qualified",
+                                             f"Your router's DNS does not find {address} on your network.")
+    runtime = (probe or _probe_server)(ip)
+    v = private_inference.evaluate_server(_profile(), runtime, QUALIFIED)
+    if v.eligible:
+        _SERVER.clear()
+        _SERVER.update(base_url=f"http://{ip}:{OLLAMA_PORT}/v1", model=v.entry["model"], entry=v.entry["id"],
+                       entry_obj=v.entry, where=f"the Bede server at {address}")
+    return v
+
+
+def render_connect(error: str = "", address: str = "") -> str:
+    err = f'<div class="error">{html.escape(error)}</div>' if error else ""
+    body = f"""
+    <div class="bede-brand"><img src="/bede-icon.png" alt="Bede"><div><h1>Connect to a Bede server</h1></div></div>
+    <p>If your home or school has a Bede server, a computer running Bede's qualified AI, this computer can use it instead.
+    Bede asks the server what AI software and model it runs and continues only if they match a qualified configuration.
+    Nothing about a learner is sent to make this check.</p>
+    {err}
+    <form method="POST" action="/connect-server">
+      <label for="server">The server's address on your network</label>
+      <input type="text" id="server" name="server" value="{html.escape(address)}" placeholder="For example: 192.168.1.40 or bede-server.lan">
+      <div class="paused-actions"><button type="submit">Connect</button></div>
+    </form>
+    <p><a href="/">Back</a></p>
+    """
+    return _PAGE_HEAD + body + _PAGE_TAIL
+
+
+def render_supported() -> str:
+    rows = []
+    for e in QUALIFIED:
+        where = "A Bede server on your network" if e["role"] == "lan_server" else "This computer"
+        rows.append(f"<tr><td>{html.escape(e['profile'].title())}</td><td>{where}</td>"
+                    f"<td>{html.escape(e['platform'])}, {html.escape(e['arch'])}, {e['min_memory_gb']:g} GB or more</td>"
+                    f"<td>{html.escape(e['runtime'])} {html.escape(', '.join(map(str, e['runtime_versions'])))}</td>"
+                    f"<td>{html.escape(e['model'])}</td></tr>")
+    table = ('<table class="review"><tr><th>For</th><th>Where the AI runs</th><th>Computer</th><th>AI software</th><th>Model</th></tr>'
+             + "".join(rows) + "</table>") if rows else (
+        "<p><strong>None yet.</strong> Bede is testing its first configurations for home computers and for schools. "
+        "Until one is qualified, setup pauses rather than sending lessons to an online AI service.</p>")
+    body = f"""
+    <div class="bede-brand"><img src="/bede-icon.png" alt="Bede"><div><h1>Supported configurations</h1></div></div>
+    <p>Bede runs its AI privately, on your own computer or a Bede server on your network.
+    Each configuration below was tested with Bede: the computer, the AI software and the exact AI model together.</p>
+    {table}
+    <p><a href="/">Back</a></p>
+    """
+    return _PAGE_HEAD + body + _PAGE_TAIL
+
+
 PAUSE_REASONS = {
     "not_yet_tested": "This combination of computer, AI model and AI software has not been tested and qualified by Bede yet.",
     "insufficient_memory_for_model": "This computer does not have enough available memory for the AI model qualified for it.",
@@ -718,10 +790,10 @@ PAUSE_REASONS = {
 }
 
 
-def render_paused(reason: str, nothing_sent_verified: bool = False) -> str:
+def render_paused(reason: str, nothing_sent_verified: bool = False, detail: str = "") -> str:
     """Setup stops here when no qualified private AI configuration is
-    available. NOT YET WIRED: it is shown once the eligibility check
-    (core/private_inference.py, pending the owner's approval) decides.
+    available (core/private_inference.py decides; the owner's copy is used
+    word for word).
     "No learner content has been sent" appears only when the caller has
     verified it, which on a fresh setup it can (no AI provider set, no
     learner yet) and on an update it cannot."""
@@ -737,6 +809,7 @@ def render_paused(reason: str, nothing_sent_verified: bool = False) -> str:
     <h2>Why setup stopped</h2>
     <p>This configuration has not yet been qualified. That does not necessarily mean your computer is incapable of running Bede. Eligibility depends on the hardware, AI model, and runtime, not memory alone.</p>
     <p><strong>{why}</strong></p>
+    {f"<p>{html.escape(detail)}</p>" if detail else ""}
     <div class="paused-actions">
       <a href="/connect-server">Connect to a Bede server</a>
       <a href="/supported">View supported configurations</a>
@@ -1314,7 +1387,8 @@ def _review_rows(fields: dict) -> list:
         rows.append(("Student PIN", f"{fields.get('child_pin', '')} (write this down)"))
     lic = fields.get("license_key", "").strip()
     rows.append(("Activation code", f"Entered, ending {lic[-6:]}" if len(lic) > 6 else ("Entered" if lic else "None")))
-    rows.append(("AI", _PROVIDER_NAMES.get(fields.get("provider", ""), fields.get("provider", ""))))
+    ai = private_ai()
+    rows.append(("AI", f"{ai['model']} on {ai['where']} (qualified configuration {ai['entry']})" if ai else "None qualified"))
     rows.append(("Keep everything on this computer", yes("private")))
     rows.append(("Database", "On this computer" if fields.get("db_choice", "local") == "local" else "A database you manage"))
     rows.append(("Practice Coach", yes("practice_coach", "yes")))
@@ -1417,7 +1491,7 @@ def consent_env_lines() -> str:
 
 
 _DECIDED_BY_THE_WIZARD = frozenset({
-    "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "MISTRAL_API_KEY", "BEDE_ADAPTER_ORDER",
+    "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "MISTRAL_API_KEY", "BEDE_ADAPTER_ORDER", "BEDE_FORCE_ADAPTER",
     "LOCAL_LLM_BASE_URL", "LOCAL_LLM_MODEL", "COMPOSE_PROFILES", "POSTGRES_PASSWORD",
     "BEDE_APP_DB_PASSWORD", "BEDE_BACKUP_DB_PASSWORD", "MIGRATOR_DATABASE_URL",
     "DATABASE_URL", "TTS_PROVIDER", "PRACTICE_COACH_ENABLED", "CURRICULUM_ENGINE_ENABLED",
@@ -1478,19 +1552,18 @@ def build_env_file(fields: dict) -> str:
     )
     webauthn_host = lan_host if lan_enabled else "localhost"
 
-    provider = fields.get("provider", "anthropic")
-    if provider == "local_auto":
-        # BEDE_ADAPTER_ORDER wants the real adapter name (router.py's
-        # _KNOWN_ADAPTERS has no "local_auto" — that's a wizard-UI-only
-        # label for "local, already configured by Setup-Bede.ps1").
-        local_ai = _read_local_ai_marker()
-        provider_lines = (
-            "BEDE_ADAPTER_ORDER=local\n"
-            f"LOCAL_LLM_BASE_URL={local_ai['base_url']}\n"
-            f"LOCAL_LLM_MODEL={local_ai['model']}\n"
-        )
-    else:
-        provider_lines = f"BEDE_ADAPTER_ORDER={provider}\n" + _PROVIDER_ENV_LINES[provider](fields)
+    # The qualified private AI only: no online provider, no fallback to one.
+    ai = private_ai()
+    if ai is None:
+        raise ValueError("no qualified private AI configuration")
+    provider = "local"
+    provider_lines = (
+        f"# Qualified configuration: {ai['entry']} ({ai['where']})\n"
+        "BEDE_ADAPTER_ORDER=local\n"
+        "BEDE_FORCE_ADAPTER=local\n"
+        f"LOCAL_LLM_BASE_URL={ai['base_url']}\n"
+        f"LOCAL_LLM_MODEL={ai['model']}\n"
+    )
 
     # No voice key is asked for (local-only, owner ruling 2026-11-30). An
     # OpenAI key this installation already has is kept when tutoring runs on
@@ -1509,8 +1582,9 @@ def build_env_file(fields: dict) -> str:
     # Not on "keep everything on this computer", which refuses a cloud key at
     # boot: the key would serve nothing there, so it is dropped the same way
     # TTS_PROVIDER=openai is.
-    if provider != "openai" and prior.get("OPENAI_API_KEY") and fields.get("private") != "yes":
-        voice_lines += f"OPENAI_API_KEY={prior['OPENAI_API_KEY']}\n"
+    # An online AI key from an earlier setup is not carried forward: lessons
+    # never go to an online provider now. The earlier file is kept as
+    # .env.backup, so nothing is lost.
 
     # Settings the wizard neither asks about nor writes (an added mail key, a
     # custom port, a sandbox PIN) survive a re-run. Anything this run decides
@@ -1605,33 +1679,14 @@ def validate(fields: dict) -> str:
         return "Please choose whether Curriculum Intelligence is on or off."
     if fields.get("private", "no") not in ("yes", "no"):
         return "Please choose whether to keep everything on this computer."
-    if fields.get("private") == "yes" and fields.get("provider", "anthropic") not in ("local", "local_auto"):
-        return (
-            "Keeping everything on this computer needs the AI model to run on this computer or another computer in your home. "
-            "Choose the model on this computer, or answer No to that question."
-        )
     lan_error = validate_lan_fields(fields) or lan_network_problem(fields)
     if lan_error:
         return lan_error
-    provider = fields.get("provider", "anthropic")
-    if provider == "local_auto":
-        if _read_local_ai_marker() is None:
-            return (
-                "Local AI setup wasn't completed — choose a different provider, "
-                "or close this and run \"Bede Setup\" again."
-            )
-    elif provider not in _PROVIDER_FIELD_NAMES:
-        return "Please choose an AI provider."
-    else:
-        field_name = _PROVIDER_FIELD_NAMES[provider]
-        if not fields.get(field_name, "").strip():
-            return f"Please enter {_PROVIDER_LABELS[provider]}, or choose a different provider instead."
-        local_model = fields.get("local_model", "").strip()
-        if provider == "local" and not local_model:
-            return ("Please enter the model name your model server serves "
-                    "(for example ministral-3:3b for Ollama).")
-        if provider == "local" and not _LOCAL_MODEL_RE.fullmatch(local_model):
-            return "Enter the model name exactly as your model service lists it (letters, numbers, and . _ : / - only)."
+    if fields.get("provider", "private") in ("anthropic", "openai", "mistral") or any(
+            fields.get(k, "").strip() for k in ("anthropic_key", "openai_key", "mistral_key")):
+        return PAUSE_REASONS["cloud_provider_not_permitted"]
+    if private_ai() is None:
+        return "Setup paused: there is no qualified private AI configuration for this computer."
     if fields.get("db_choice") == "managed" and not fields.get("database_url", "").strip():
         return "Please enter your database connection string, or choose \"On this computer\" instead."
     if len(fields.get("parent_password", "")) < 12:
@@ -1756,6 +1811,13 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def _paused(self) -> str:
+        v = eligibility()
+        # Verifiable only on a fresh setup: no .env means no AI provider was
+        # ever configured and no learner record exists yet.
+        return render_paused(v.reason or "not_yet_tested", nothing_sent_verified=not os.path.exists(ENV_PATH),
+                             detail=v.detail)
+
     def do_GET(self):
         if self.path == "/bede-icon.png":
             image = Path("/app/BedeIcon.png")
@@ -1772,12 +1834,21 @@ class Handler(BaseHTTPRequestHandler):
         if self.path.startswith("/audio/"):
             self._serve_audio(self.path[len("/audio/"):])
             return
-        if self.path != "/":
+        if self.path not in ("/", "/connect-server", "/supported"):
             self.send_response(404)
             self.end_headers()
             return
         if not _consent:
             self._send_html(render_consent())
+            return
+        if self.path == "/supported":
+            self._send_html(render_supported())
+            return
+        if self.path == "/connect-server":
+            self._send_html(render_connect())
+            return
+        if private_ai() is None:
+            self._send_html(self._paused())
             return
         banner = (
             "A configuration already exists. Submitting this form will "
@@ -1826,7 +1897,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Location", "/")
             self.end_headers()
             return
-        if self.path not in ("/submit", "/edit", "/confirm"):
+        if self.path not in ("/submit", "/edit", "/confirm", "/connect-server"):
             self.send_response(404)
             self.end_headers()
             return
@@ -1840,6 +1911,22 @@ class Handler(BaseHTTPRequestHandler):
         parsed = parse_qs(raw)
         fields = {k: v[0] for k, v in parsed.items()}
         token = fields.pop("review_token", "")
+
+        if self.path == "/connect-server":
+            v = connect_server(fields.get("server", ""))
+            if v.eligible:
+                self.send_response(303)
+                self.send_header("Location", "/")
+                self.end_headers()
+            else:
+                self._send_html(render_connect(error=f"{PAUSE_REASONS[v.reason]} {v.detail}".strip(),
+                                               address=fields.get("server", "")), status=409)
+            return
+        if private_ai() is None:
+            # Checked on every step, Confirm included: nothing is written
+            # without a qualified private AI configuration.
+            self._send_html(self._paused(), status=409)
+            return
 
         if self.path == "/edit":
             held = take_pending(token)
@@ -1864,7 +1951,7 @@ class Handler(BaseHTTPRequestHandler):
             if held and not fields.get("parent_password"):
                 fields["parent_password"] = held.get("parent_password", "")
             fields.setdefault("db_choice", "local")
-            fields.setdefault("provider", "anthropic")
+            fields.setdefault("provider", "private")
 
         # Checked again on Confirm: the network may have changed meanwhile.
         error = validate(fields)

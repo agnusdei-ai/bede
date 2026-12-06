@@ -38,6 +38,10 @@ LAN_IP=$(detect_lan_ip)
 NET_ENV=$(mktemp)
 trap 'rm -f "$NET_ENV"' EXIT
 bash scripts/setup_wizard/detect-network.sh > "$NET_ENV" 2>/dev/null || true
+# This computer's kind and the AI software running on it, which the wizard
+# compares with Bede's qualified configurations; without a match setup pauses
+# rather than send lessons to an online AI service.
+bash scripts/setup_wizard/detect-ai.sh >> "$NET_ENV" 2>/dev/null || true
 if grep -q '^HOST_LAN_IP=.' "$NET_ENV"; then
   LAN_IP=$(sed -n 's/^HOST_LAN_IP=//p' "$NET_ENV")
 else

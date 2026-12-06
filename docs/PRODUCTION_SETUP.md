@@ -67,8 +67,8 @@ terminal:
 ```bash
 make setup        # or: bash setup.sh
 ```
-An interactive wizard: it asks which AI provider Bede should use (see
-below — no single vendor is required), your database choice (see below), a
+An interactive wizard: it checks for a qualified private AI configuration
+(see below; setup pauses without one), asks your database choice (see below), a
 parent password, and a child PIN, generates the cryptographic secrets,
 writes `.env`, and starts everything.
 
@@ -218,27 +218,47 @@ PIN, and API key always have to be typed, never spoken.
 > hood, so a literal double-click on macOS/Windows hasn't been observed —
 > if that differs for you, please report back.
 
-## Choosing an AI provider
+## Bede's AI: a qualified private configuration, never an online provider
 
-`make setup` asks which of these you want — pick whichever fits your
-family, there's no default to fight against:
+Owner ruling 2026-12-06: Bede's family and school releases require a
+qualified local inference configuration. An unqualified configuration is
+never rescued by sending learner content to a cloud provider, so neither
+setup offers Anthropic, OpenAI or Mistral's online service any more.
 
-1. **Anthropic (Claude)** or **OpenAI** or **Mistral AI** — cloud,
-   pay-as-you-go, needs an account and API key with that provider.
-2. **A self-hosted model on your own server** — open-weight
-   (`mistralai/Mistral-Small-3.2-24B-Instruct-2506` recommended for a vLLM
-   server; the installers pull an Ollama model sized to your computer
-   instead, see `docs/DECISIONS.md` entry 43), no account, no
-   per-message cost. Needs a separate computer with a capable GPU running
-   it (NVIDIA/Linux only — see `docs/PROVIDER_ADAPTERS.md` for hardware
-   tiers and setup); the machine running Bede itself just points at that
-   server's network address.
+Before anything is written, both setups (the browser wizard and `setup.sh`)
+read this computer's kind, memory and the AI software running on it
+(`scripts/setup_wizard/detect-ai.sh`, `detect-ai.ps1` on Windows; read only,
+from this computer alone) and compare them with
+`packaging/local-ai/qualified-configurations.json`, through one set of rules,
+`homeschool-api/core/private_inference.py`. An entry names the profile (home
+or school), the computer it was measured on, the AI runtime and versions, the
+exact model build (its digest), the context setting and the memory it needs,
+with the decision-register entry and evidence that qualified it. Eligibility
+comes from that match, never from a memory number alone.
 
-Whichever you pick, `core/config.py` refuses to start in production if
-none of them ends up configured — but never requires a *specific* one.
-See `docs/PROVIDER_ADAPTERS.md` for the full picture, including how to add
-a second provider afterward (by hand-editing `.env`) so Bede automatically
-fails over to it if the first becomes unavailable.
+- **A match:** setup shows the model in use and writes
+  `BEDE_FORCE_ADAPTER=local`, so there is no fallback to any other provider.
+- **No match:** setup shows **Setup paused** in the owner's words, with the
+  specific reason under "Why setup stopped" (not tested yet, not enough
+  memory for the qualified model, an unqualified AI software version, or a
+  network server that does not match). "No learner content has been sent to
+  an AI provider during this check" appears only on a fresh setup, where it
+  can be verified. Nothing is written.
+- **Connect to a Bede server:** a qualified AI server on the home or school
+  network (a private address, or a name your router's DNS finds) can serve
+  instead. Setup asks it what runtime version and model it runs and continues
+  only on a match. That it is the machine that was qualified is a trust
+  assumption about your own network.
+- **View supported configurations** lists every qualified configuration.
+
+**The list starts empty**, so until the first configuration is qualified,
+every new setup pauses. An entry is added only after its qualification run,
+with its register entry and evidence (`tests/test_private_inference.py`
+checks both). Re-running setup over an older `.env` does not carry an online
+AI key forward; the earlier file is kept as `.env.backup`. The API itself
+still accepts the provider settings below if someone edits `.env` by hand;
+switching those off in the family and school profiles is the next step of
+the privacy plan, not done here.
 
 ## Keep everything on this computer
 

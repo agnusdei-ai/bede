@@ -512,7 +512,7 @@ struct InstallerView: View {
                     .accessibilityLabel("Bede")
             }
             VStack(alignment: .leading, spacing: 4) {
-                Text("Welcome to Bede").font(.system(size: 29, weight: .semibold, design: .serif))
+                Text("Welcome to Bede").font(.custom("Palatino", size: 29).weight(.semibold))
                 Text("Prepare Bede for your pilot on this Mac.")
                     .foregroundStyle(.secondary)
             }
@@ -739,7 +739,9 @@ struct InstallerView: View {
 @main
 struct BedeInstallerApp: App {
     var body: some Scene {
-        WindowGroup("Bede Installer") { InstallerView() }
+        // agnusdei.ai's and the Bede app's fonts: Georgia for text, Palatino
+        // for the title. Both ship with macOS; nothing is downloaded.
+        WindowGroup("Bede Installer") { InstallerView().font(.custom("Georgia", size: 13, relativeTo: .body)) }
             .defaultSize(width: 620, height: 700)
             .windowResizability(.contentMinSize)
     }

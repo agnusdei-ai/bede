@@ -886,6 +886,9 @@ curl -sS --max-time 20 -X POST "$WIZARD/submit" \
   -o "$PRIVATE/wizard-review.html" || true
 # Continue only shows the answers; Confirm writes them.
 REVIEW_TOKEN=$(grep -o 'name="review_token" value="[^"]*"' "$PRIVATE/wizard-review.html" 2>/dev/null | head -1 | sed 's/.*value="//; s/"$//')
+if grep -q "Setup paused" "$PRIVATE/wizard-review.html" 2>/dev/null; then
+  die "setup paused: no qualified private AI configuration on this Mac yet (see $PRIVATE/wizard-review.html)"
+fi
 [ -n "$REVIEW_TOKEN" ] || die "the setup wizard did not show its review page (see $PRIVATE/wizard-review.html)"
 curl -sS --max-time 20 -X POST "$WIZARD/confirm" \
   --data-urlencode "review_token=$REVIEW_TOKEN" \

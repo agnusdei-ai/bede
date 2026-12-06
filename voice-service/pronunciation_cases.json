@@ -2240,6 +2240,14 @@
       "reading": "jˈuːs",
       "espeak_whole_sentence": "jˈuːs",
       "source": "Bede's own prayer, poetry and Shakespeare texts"
+    },
+    {
+      "id": "lour-d-and-all-the-clouds-that",
+      "text": "And all the clouds that lour'd upon our house",
+      "word": "lour'd",
+      "reading": "lˈaʊəd",
+      "espeak_whole_sentence": "lˈɜːd",
+      "source": "Bede's own prayer, poetry and Shakespeare texts"
     }
   ]
 }

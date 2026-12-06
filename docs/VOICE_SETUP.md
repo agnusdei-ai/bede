@@ -426,6 +426,30 @@ voice (2026-12-02, `voice-service/pronunciation_cases.json`):
   cuatro igual doce"), "1/2" as "un medio", "Sto."/"Sta." as "Santo"/"Santa",
   and the Mexican place names whose "x" is a "j" sound (Oaxaca, Xalapa,
   Xavier, Texas). México and Xochimilco were already right.
+- **Latin and Greek.** Read by the English voice, Latin came out as English
+  ("Fides" as "fydz", "Ora et labora" as "OR-uh et LAY-buh-ruh"), the Greek
+  terms as English words ("agapē" as "AG-ape"), and the respellings Bede gives
+  for both ("say it: ah-GAH-pay") letter by letter, because espeak-ng spells a
+  capitalized syllable ("GAH" as G, A, H). Now:
+  - a respelling is said as its syllables, the capitalized one stressed;
+  - a catalog term or vocabulary word ("Caritas", "agapē", "Deus") is said as
+    the catalog's own respelling, which is what Bede is told to teach;
+  - other Latin the catalogs quote, and common liturgical Latin ("Agnus Dei,
+    qui tollis peccata mundi", "Gloria in excelsis Deo"), is said in Church
+    pronunciation: "Agnus" as AH-nyoos, "caeli" as CHAY-lee, "excelsis" as
+    ek-SHEL-sis, "ecce" as ET-che, the h silent, "ti" before a vowel as
+    "tsee". Stress follows the usual Latin rule, and a short list, taken from
+    the accents printed in liturgical books, gives the words whose stress the
+    spelling does not show (Regína, labóra, María, peccáta);
+  - a Latin word that is also an ordinary English or Spanish word ("in",
+    "via", "Maria", "Jesus"; "ora", "mente", "ave") is Latin only beside other
+    Latin, so "back in a minute" and "Ora por nosotros" are unchanged.
+  Latin in a Spanish lesson gets the same Church pronunciation. What the voice
+  knows comes from the Latin and Greek catalogs, copied into `server.py` by
+  `scripts/voice/build_classical_words.py`; a test fails when that copy goes
+  stale. Greek letters themselves are still never spoken.
+- **Shakespeare** was already mostly right ('Tis, o'er, wherefore, scatter'd,
+  strain'd and the names); "lour'd" (Richard III) is now said "lowered".
 - **Spanish is spoken as Latin American Spanish** (lang `es-419`, see "The
   voice" above), and a double "l" between vowels is one sound ("calle"; the
   `es-419` reading doubled it). The English word rules are English only.

@@ -214,6 +214,7 @@ BELOVED_ADJ = "bɪlˈʌvɪd"
 LEARNED_ADJ = "lˈɜːnɪd"
 LEARNED_PAST = "lˈɜːnd"
 AGED_ADJ = "ˈeɪdʒɪd"
+LOURED = "lˈaʊəd"
 
 # Words whose verb is stressed on the second syllable and whose noun (or
 # adjective) is not. espeak reads the verb right after "to" and wrong in most
@@ -471,6 +472,8 @@ def _reading(words: List[str], i: int) -> Optional[str]:
                 and not nxt.isdigit():
             return AGED_ADJ
         return None
+    if w == "lour'd":
+        return LOURED  # "the clouds that lour'd upon our house" (Richard III): lowered
     if w in VERB_READINGS and _verb_context(words, i):
         return VERB_READINGS[w]
     return None
@@ -516,11 +519,531 @@ def overrides(sentence: str) -> List[Tuple[int, int, str]]:
     return out
 
 
-def phonemes_with_overrides(sentence: str, phonemize: Callable[[str], str]) -> Optional[str]:
+# ── Latin and Greek ─────────────────────────────────────────────────────────
+# Read by the English voice, Latin came out as English ("Fides" as "fydz",
+# "Ora et labora" as "OR-uh et LAY-buh-ruh"), the Greek terms as English words
+# ("agapē" as "AG-ape"), and the respellings Bede gives for both ("say it:
+# ah-GAH-pay") letter by letter, since espeak spells a capitalized syllable
+# ("GAH" as G, A, H). Three fixes, all from Bede's own catalogs (the block
+# generated below by scripts/voice/build_classical_words.py):
+#  - a respelling ("ah-GAH-pay", "KAH-ree-tahs") is said as its syllables, the
+#    capitalized one stressed;
+#  - a catalog term or vocabulary word ("Caritas", "agapē") is said as the
+#    catalog's own respelling, which is what Bede is told to teach;
+#  - any other Latin the catalogs quote, or common liturgical Latin ("Agnus
+#    Dei, qui tollis peccata mundi"), is said in Church Latin by latin_ipa.
+# A Latin word that is also an ordinary English (or Spanish) word ("in", "via",
+# "Maria"; "ora", "mente") is Latin only beside other Latin.
+
+_FRONT = "eiyæœ"
+_VIPA = {"a": "a", "e": "ɛ", "i": "i", "o": "ɔ", "u": "u", "y": "i", "ae": "ɛ", "oe": "ɛ", "au": "aʊ"}
+
+
+def _latin_units(w: str) -> List[Tuple[str, str]]:
+    """A Latin word as (V, vowel or diphthong) and (C, consonant) units."""
+    w = w.lower().replace("æ", "ae").replace("œ", "oe")
+    out, i = [], 0
+    while i < len(w):
+        if w[i:i + 2] in ("ae", "oe", "au"):
+            out.append(("V", w[i:i + 2]))
+            i += 2
+            continue
+        ch = w[i]
+        if ch in "aeiouy":
+            # consonantal i: before a vowel at the start of a word or between vowels (Iesus, maior)
+            if ch == "i" and i + 1 < len(w) and w[i + 1] in "aeiou" and (i == 0 or w[i - 1] in "aeiou"):
+                out.append(("C", "j"))
+            elif ch == "u" and i > 0 and w[i - 1] == "q":
+                out.append(("C", "w"))
+            else:
+                out.append(("V", ch))
+        else:
+            out.append(("C", ch))
+        i += 1
+    return out
+
+
+def _front(unit: str) -> bool:
+    return bool(unit) and (unit[:1] in _FRONT or unit in ("ae", "oe"))
+
+
+def _latin_consonant(units: List[Tuple[str, str]], k: int) -> str:
+    c = units[k][1]
+    nxt = units[k + 1][1] if k + 1 < len(units) else ""
+    nxt2 = units[k + 2][1] if k + 2 < len(units) else ""
+    prv = units[k - 1][1] if k > 0 else ""
+    if c == "c":
+        if prv == "s" and _front(nxt):
+            return ""                       # sc before e/i: said at the s
+        if prv == "x" and _front(nxt):
+            return "ʃ"                      # excelsis: ek-SHEL-sis
+        if nxt == "h":
+            return "k"
+        if nxt == "c" and _front(nxt2):
+            return "t"                      # ecce: ET-che
+        return "tʃ" if _front(nxt) else "k"
+    if c == "s" and nxt == "c" and _front(nxt2):
+        return "ʃ"
+    if c == "g":
+        if nxt == "n":
+            return "ɲ"                      # Agnus: AH-nyoos
+        return "dʒ" if _front(nxt) else "ɡ"
+    if c == "n" and prv == "g":
+        return ""
+    if c == "h":
+        return ""                           # silent; ch, ph, th are said at their first letter
+    if c == "p" and nxt == "h":
+        return "f"
+    if c == "t":
+        if nxt == "h":
+            return "t"
+        if nxt == "i" and k + 2 < len(units) and units[k + 2][0] == "V" and prv not in ("s", "t", "x"):
+            return "ts"                     # gratia: GRAH-tsee-ah
+        return "t"
+    return {"x": "ks", "z": "dz", "q": "k"}.get(c, c)
+
+
+def latin_ipa(word: str, stress_from_end: int = 0) -> str:
+    """A Latin word in Church (Italianate) pronunciation, as phonemes. The
+    stressed syllable is counted from the end; 0 takes the ordinary rule:
+    the next-to-last syllable when it is heavy (a diphthong, or two
+    consonants after it other than a stop and l or r), else the one before."""
+    word = {"mihi": "miki", "nihil": "nikil"}.get(word.lower(), word)
+    units = _latin_units(word)
+    vowels = [k for k, u in enumerate(units) if u[0] == "V"]
+    n = len(vowels)
+    if not stress_from_end:
+        if n <= 2:
+            stress_from_end = n
+        else:
+            p = vowels[-2]
+            between = [u[1] for u in units[p + 1:vowels[-1]]]
+            heavy = units[p][1] in ("ae", "oe", "au") or between in (["x"], ["z"]) or (
+                len(between) >= 2 and not (len(between) == 2 and between[0] in "bcdgpt" and between[1] in "lr"))
+            stress_from_end = 2 if heavy else 3
+    stressed = vowels[-stress_from_end] if 0 < stress_from_end <= n else None
+    out = []
+    for k, (kind, letters) in enumerate(units):
+        if kind == "V":
+            if k == stressed and n > 1:
+                out.append("ˈ")
+            out.append(_VIPA[letters])
+        elif k > 0 and units[k - 1] == (kind, letters) and letters not in "ckq":
+            out.append("ː")                 # a doubled consonant is one long one
+        else:
+            out.append(_latin_consonant(units, k))
+    return "".join(out).replace("kk", "kː")
+
+
+_RESPELLING = re.compile(r"(?<![\w-])([A-Za-z]+(?:-[A-Za-z]+)+)(?![\w-])")
+_IPA_VOWEL = re.compile(r"[aeiouɑɒɔəɛɜɪʊʌæɐ]")
+
+
+def _is_respelling(token: str) -> bool:
+    parts = token.split("-")
+    return any(p.isupper() and len(p) >= 2 for p in parts) and any(p.islower() for p in parts)
+
+
+def respelling_phonemes(respelling: str, phonemize: Callable[[str], str]) -> str:
+    """'ah-GAH-pay' as phonemes: each syllable as English reads it, the
+    capitalized one (or a lone syllable) stressed, and a final "s" kept an
+    "s" (a respelling writes "z" when it means one)."""
+    parts = respelling.split("-")
+    out = []
+    for part in parts:
+        # A respelling's g is hard ("ang-GEL"); a soft one is written "j".
+        syllable = re.sub(r"g(?=[eiy])", "gh", part.lower())
+        if syllable[:1] in "aeiou":
+            # espeak spells a short vowel-first syllable ("os" -> "oh ess"); read it
+            # after a "p" and drop the "p".
+            p = phonemize("p" + syllable).strip(" .,;:").replace("ˈ", "").replace("ˌ", "")
+            p = p[1:] if p.startswith("p") else p
+        else:
+            p = phonemize(syllable).strip(" .,;:").replace("ˈ", "").replace("ˌ", "")
+        if syllable.endswith("s") and p.endswith("z"):
+            p = p[:-1] + "s"
+        if syllable.endswith("eh") and p.endswith("eɪ"):
+            p = p[:-2] + "ɛ"  # a respelling's "eh" is the e of "bed"
+        if (part.isupper() and len(part) >= 2) or len(parts) == 1:
+            m = _IPA_VOWEL.search(p)
+            p = p[:m.start()] + "ˈ" + p[m.start():] if m else "ˈ" + p
+        out.append(p)
+    return "".join(out)
+
+
+_CLASSICAL_WORD = re.compile(r"[^\W\d_]+", re.UNICODE)
+
+
+def classical_spans(sentence: str, lang: str) -> List[Tuple[int, int, object]]:
+    """(start, end, reading) for the Latin and Greek in a line. A reading is
+    phonemes, or ("respell", respelling) to be phonemized syllable by syllable."""
+    english = lang.startswith("en")
+    out: List[Tuple[int, int, object]] = []
+    taken = []
+    if english:
+        for m in _RESPELLING.finditer(sentence):
+            if _is_respelling(m.group(1)):
+                out.append((m.start(1), m.end(1), ("respell", m.group(1))))
+                taken.append((m.start(1), m.end(1)))
+    toks = [m for m in _CLASSICAL_WORD.finditer(sentence)
+            if not any(a <= m.start() < b for a, b in taken)]
+    low = [m.group(0).lower() for m in toks]
+    shared = LATIN_ENGLISH_TOO if english else LATIN_SPANISH_TOO
+    latin_ctx = "latin" in low or any(w in LATIN_WORDS and w not in shared for w in low)
+    greek_ctx = bool(taken) or "greek" in low or any(w in GREEK_RESPELLED and w not in GREEK_ENGLISH_TOO for w in low)
+    i = 0
+    while i < len(toks):
+        j = i
+        while j < len(toks) and (low[j] in LATIN_WORDS or low[j] in LATIN_RESPELLED):
+            j += 1
+        run = list(range(i, j))
+        latin_only = [k for k in run if low[k] not in shared]
+        if len(run) >= 2 and latin_only and (english or len(latin_only) >= 1):
+            for k in run:
+                out.append((toks[k].start(), toks[k].end(), latin_ipa(low[k], LATIN_WORDS.get(low[k], 0))))
+        elif len(run) == 1 and english:
+            w = low[i]
+            if w in LATIN_RESPELLED and (w not in shared or latin_ctx and w != "in"):
+                out.append((toks[i].start(), toks[i].end(), ("respell", LATIN_RESPELLED[w])))
+            elif w in LATIN_WORDS and w not in shared:
+                out.append((toks[i].start(), toks[i].end(), latin_ipa(w, LATIN_WORDS[w])))
+        if english and j == i and low[i] in GREEK_RESPELLED and (low[i] not in GREEK_ENGLISH_TOO or greek_ctx):
+            out.append((toks[i].start(), toks[i].end(), ("respell", GREEK_RESPELLED[low[i]])))
+        i = max(j, i + 1)
+    return sorted(out)
+
+
+# region classical-words
+# Generated by scripts/voice/build_classical_words.py from Bede's Latin and
+# Greek catalogs. Do not edit by hand: change the catalogs or the script, then run it.
+LATIN_WORDS = {
+    "ad": 0,
+    "adveniat": 0,
+    "agnus": 0,
+    "alleluia": 2,
+    "amen": 0,
+    "anima": 0,
+    "animæ": 0,
+    "autem": 0,
+    "ave": 0,
+    "benedicta": 0,
+    "benedictus": 0,
+    "bonae": 0,
+    "caeli": 0,
+    "caelis": 0,
+    "caelo": 0,
+    "caritas": 0,
+    "christe": 0,
+    "christi": 0,
+    "corde": 0,
+    "corpus": 0,
+    "credendi": 0,
+    "credo": 0,
+    "cum": 0,
+    "da": 0,
+    "dei": 0,
+    "deo": 0,
+    "deum": 0,
+    "deus": 0,
+    "dicit": 0,
+    "diliges": 0,
+    "domini": 0,
+    "dominum": 0,
+    "dominus": 0,
+    "dona": 0,
+    "dulcedo": 2,
+    "ecce": 0,
+    "ego": 0,
+    "ei": 0,
+    "eleison": 0,
+    "erat": 0,
+    "es": 0,
+    "est": 0,
+    "et": 0,
+    "ex": 0,
+    "excelsis": 0,
+    "fiat": 0,
+    "fides": 0,
+    "filii": 0,
+    "filio": 0,
+    "gaudentes": 0,
+    "gloria": 0,
+    "gloriam": 0,
+    "gratia": 0,
+    "gratias": 0,
+    "hodie": 0,
+    "hominibus": 0,
+    "horum": 0,
+    "hosanna": 0,
+    "hæc": 0,
+    "in": 0,
+    "inimica": 2,
+    "instantes": 0,
+    "ite": 0,
+    "jesus": 0,
+    "kyrie": 0,
+    "labora": 2,
+    "laetare": 2,
+    "laudamus": 2,
+    "lex": 0,
+    "lumen": 0,
+    "magnificat": 0,
+    "maiorem": 2,
+    "major": 0,
+    "manent": 0,
+    "maria": 2,
+    "mater": 0,
+    "me": 0,
+    "mea": 0,
+    "mente": 0,
+    "miserere": 2,
+    "misericordiae": 0,
+    "missa": 0,
+    "mulieribus": 0,
+    "mundi": 0,
+    "nemo": 0,
+    "nisi": 0,
+    "nobis": 0,
+    "nomen": 0,
+    "nomine": 0,
+    "noster": 0,
+    "nostra": 0,
+    "nostrum": 0,
+    "nunc": 0,
+    "omnipotentem": 0,
+    "ora": 0,
+    "orandi": 0,
+    "orationi": 2,
+    "otiositas": 0,
+    "pace": 0,
+    "pacem": 0,
+    "panem": 0,
+    "pater": 0,
+    "patientes": 0,
+    "patrem": 0,
+    "patri": 0,
+    "patris": 0,
+    "pax": 0,
+    "peccata": 2,
+    "peccatoribus": 0,
+    "per": 0,
+    "plena": 0,
+    "pleni": 0,
+    "principio": 0,
+    "principium": 0,
+    "pro": 0,
+    "proximum": 0,
+    "prudentia": 0,
+    "qui": 0,
+    "quotidianum": 2,
+    "regina": 2,
+    "regnum": 0,
+    "requiescat": 0,
+    "sabaoth": 0,
+    "saecula": 0,
+    "saeculorum": 2,
+    "salve": 0,
+    "sancta": 0,
+    "sancte": 0,
+    "sancti": 0,
+    "sanctificetur": 2,
+    "sancto": 0,
+    "sanctorum": 2,
+    "sanctus": 0,
+    "sapientia": 0,
+    "sapientiæ": 0,
+    "scientia": 0,
+    "semper": 0,
+    "sicut": 0,
+    "spe": 0,
+    "spes": 0,
+    "spiritu": 0,
+    "spiritui": 0,
+    "spiritus": 0,
+    "sum": 0,
+    "sunt": 0,
+    "te": 0,
+    "tecum": 0,
+    "teipsum": 0,
+    "terra": 0,
+    "timor": 0,
+    "tollis": 0,
+    "tollit": 0,
+    "tota": 0,
+    "toto": 0,
+    "totus": 0,
+    "tria": 0,
+    "tribulatione": 2,
+    "tu": 0,
+    "tua": 0,
+    "tuo": 0,
+    "tuum": 0,
+    "tuus": 0,
+    "unum": 0,
+    "veni": 0,
+    "venit": 0,
+    "veritas": 0,
+    "via": 0,
+    "vita": 0,
+    "vobiscum": 0,
+    "voluntas": 0,
+    "voluntatis": 2
+}
+LATIN_RESPELLED = {
+    "amen": "AH-men",
+    "aqua": "AH-kwah",
+    "caelum": "CHAY-loom",
+    "caritas": "KAH-ree-tahs",
+    "credo": "KREH-doh",
+    "deus": "DEH-oos",
+    "evangelium": "eh-vahn-GHEH-lee-oom",
+    "fides": "FEE-dess",
+    "gloria": "GLOH-ree-ah",
+    "gratia": "GRAH-tsee-ah",
+    "humilitas": "hoo-MEE-lee-tahs",
+    "justitia": "yoo-STEE-tsee-ah",
+    "lux": "looks",
+    "misericordia": "mee-seh-ree-KOR-dee-ah",
+    "pax": "pahks",
+    "sapientia": "sah-pee-EN-tsee-ah",
+    "spes": "spess",
+    "terra": "TEH-rah",
+    "testamentum": "tess-tah-MEN-toom",
+    "verbum": "VEHR-boom",
+    "veritas": "VEH-ree-tahs",
+    "via": "VEE-ah",
+    "vita": "VEE-tah"
+}
+GREEK_RESPELLED = {
+    "agape": "ah-GAH-pay",
+    "agapē": "ah-GAH-pay",
+    "aletheia": "ah-LAY-thay-ah",
+    "alētheia": "ah-LAY-thay-ah",
+    "amen": "ah-MANE",
+    "amēn": "ah-MANE",
+    "basileia": "bah-si-LAY-ah",
+    "charis": "KAH-ris",
+    "christos": "chris-TOSS",
+    "doxa": "DOX-ah",
+    "eirene": "ay-RAY-nay",
+    "eirēnē": "ay-RAY-nay",
+    "ekklesia": "ek-klay-SEE-ah",
+    "ekklēsia": "ek-klay-SEE-ah",
+    "elpis": "el-PIS",
+    "euangelion": "yoo-ang-GEL-ee-on",
+    "hodos": "ho-DOSS",
+    "koinonia": "koy-no-NEE-ah",
+    "koinōnia": "koy-no-NEE-ah",
+    "logos": "LOG-os",
+    "martyria": "mar-too-REE-ah",
+    "metanoia": "meh-TAH-noy-ah",
+    "phos": "foce",
+    "phōs": "foce",
+    "pistis": "PIS-tis",
+    "sophia": "so-FEE-ah",
+    "theos": "theh-OSS",
+    "zoe": "zo-AY",
+    "zōē": "zo-AY"
+}
+LATIN_ENGLISH_TOO = frozenset([
+    "a",
+    "ad",
+    "alleluia",
+    "amen",
+    "aqua",
+    "ave",
+    "corpus",
+    "credo",
+    "cum",
+    "da",
+    "dona",
+    "ego",
+    "ei",
+    "es",
+    "est",
+    "ex",
+    "fiat",
+    "gloria",
+    "hosanna",
+    "in",
+    "jesus",
+    "lex",
+    "lumen",
+    "lux",
+    "major",
+    "maria",
+    "mater",
+    "me",
+    "nemo",
+    "pace",
+    "pater",
+    "pax",
+    "per",
+    "pro",
+    "regina",
+    "salve",
+    "semper",
+    "sum",
+    "te",
+    "terra",
+    "tota",
+    "toto",
+    "tu",
+    "veni",
+    "via",
+    "vita"
+])
+LATIN_SPANISH_TOO = frozenset([
+    "a",
+    "ad",
+    "amen",
+    "anima",
+    "ave",
+    "credo",
+    "da",
+    "de",
+    "dona",
+    "ego",
+    "es",
+    "ex",
+    "fiat",
+    "gloria",
+    "in",
+    "maria",
+    "me",
+    "mente",
+    "ora",
+    "pro",
+    "salve",
+    "se",
+    "te",
+    "tu",
+    "via"
+])
+GREEK_ENGLISH_TOO = frozenset([
+    "agape",
+    "amen",
+    "doxa",
+    "logos",
+    "sophia"
+])
+# endregion classical-words
+
+
+def phonemes_with_overrides(sentence: str, phonemize: Callable[[str], str],
+                            lang: str = "en-gb") -> Optional[str]:
     """The phonemes to give Kokoro for `sentence` when a rule changes one of
     its words, or None to give Kokoro the text unchanged (no rule matched, or
-    the placeholder could not be matched one for one)."""
-    found = overrides(sentence)
+    the placeholder could not be matched one for one). The English word rules
+    apply to English only; the Latin and Greek ones (classical_spans) to both."""
+    classical = []
+    for start, end, reading in classical_spans(sentence, lang):
+        if isinstance(reading, tuple):
+            reading = respelling_phonemes(reading[1], phonemize)
+        classical.append((start, end, reading))
+    english = overrides(sentence) if lang.startswith("en") else []
+    found = sorted(classical + [f for f in english
+                                if not any(a < f[1] and f[0] < b for a, b, _ in classical)])
     if not found or PLACEHOLDER in sentence.lower():
         return None
     swapped, at = [], 0
@@ -544,14 +1067,16 @@ def synthesize_piece(model, piece: str, voice: str, speed: float, lang: str):
     settles one of its words, as the phonemes of the whole piece with that
     word's reading put in. Same model, voice, speed and output either way."""
     if lang.startswith("en"):
-        phonemes = phonemes_with_overrides(piece, lambda s: model.tokenizer.phonemize(s, lang))
+        phonemes = phonemes_with_overrides(piece, lambda s: model.tokenizer.phonemize(s, lang), lang)
         if phonemes:
             return model.create(phonemes, voice=voice, speed=speed, lang=lang, is_phonemes=True)
     if lang == "es-419":
+        phonemize = lambda s: model.tokenizer.phonemize(s, lang)
+        changed = phonemes_with_overrides(piece, phonemize, lang)
+        phonemes = changed or phonemize(piece)
         # espeak's Latin American Spanish doubles the "ll" between vowels
         # ("calle" -> kˈajje) where it reads "llena" as ʝˈena: one sound.
-        phonemes = model.tokenizer.phonemize(piece, lang)
-        if "jj" in phonemes:
+        if changed or "jj" in phonemes:
             return model.create(phonemes.replace("jj", "ʝ"), voice=voice, speed=speed, lang=lang,
                                 is_phonemes=True)
     return model.create(piece, voice=voice, speed=speed, lang=lang)

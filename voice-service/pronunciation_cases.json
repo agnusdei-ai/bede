@@ -1,16 +1,2253 @@
 {
-  "_note": "Words spelled alike and said differently: Bede's voice regression set (owner direction 2026-12-02). Each case is one sentence, the word whose reading depends on its context, the reading Bede must speak (`reading`, the espeak-ng en-gb phonemes of that word, which is what Kokoro is fed), and what espeak-ng itself produced for that word in the whole sentence when this was measured (`espeak_whole_sentence`, kokoro-onnx 0.6.1, espeakng-loader 0.2.4, 2026-12-02). Where the two differ, voice-service/server.py's pronunciation rules must put `reading` in; where they agree, the rules must leave the word alone. Read by homeschool-api/tests/test_voice_pronunciation.py and by the real-audio check scripts/voice/check_pronunciation.py.",
+  "_note": "Words spelled alike and said differently: Bede's voice regression set (owner direction 2026-12-02; widened to every heteronym a lesson is likely to meet, owner direction 2026-12-06). Each case is one sentence, the word whose reading depends on its context, the reading Bede must speak (`reading`, the espeak-ng en-gb phonemes of that word, which is what Kokoro is fed), what espeak-ng itself produced for that word in the whole sentence when this was measured (`espeak_whole_sentence`, kokoro-onnx 0.6.1, espeakng-loader 0.2.4; the first 11 cases on 2026-12-02, the rest on 2026-12-06), and where the sentence came from (`source`): written with the rules, written after them to check them (8 rules were corrected from what that set found), or Bede's own prayer, poetry and Shakespeare texts. Every case must come out with `reading`: where espeak already reads it right a rule may leave the word alone or settle it to the same reading, and where espeak reads it wrong a rule must settle it. Read by homeschool-api/tests/test_voice_pronunciation.py and by the real-audio check scripts/voice/check_pronunciation.py.",
   "cases": [
-    {"id": "live-show",    "text": "We went to a live show.",              "word": "live",   "reading": "lˈaɪv",   "espeak_whole_sentence": "lˈaɪv"},
-    {"id": "live-how",     "text": "This is how I like to live.",          "word": "live",   "reading": "lˈɪv",    "espeak_whole_sentence": "lˈɪv"},
-    {"id": "live-where",   "text": "This is where I live.",                "word": "live",   "reading": "lˈɪv",    "espeak_whole_sentence": "lˈɪv"},
-    {"id": "read-present", "text": "I like to read books after lunch.",    "word": "read",   "reading": "ɹˈiːd",   "espeak_whole_sentence": "ɹˈiːd"},
-    {"id": "read-past",    "text": "Yesterday I read the whole chapter.",  "word": "read",   "reading": "ɹˈɛd",    "espeak_whole_sentence": "ɹˈiːd"},
-    {"id": "lead-verb",    "text": "You can lead the way to the garden.",  "word": "lead",   "reading": "lˈiːd",   "espeak_whole_sentence": "lˈiːd"},
-    {"id": "lead-metal",   "text": "The old pipes were made of lead.",     "word": "lead",   "reading": "lˈɛd",    "espeak_whole_sentence": "lˈiːd"},
-    {"id": "wind-air",     "text": "The wind blew the leaves away.",       "word": "wind",   "reading": "wˈɪnd",   "espeak_whole_sentence": "wˈɪnd"},
-    {"id": "wind-clock",   "text": "Please wind the clock before bed.",    "word": "wind",   "reading": "wˈaɪnd",  "espeak_whole_sentence": "wˈɪnd"},
-    {"id": "record-noun",  "text": "She set a new record in the race.",    "word": "record", "reading": "ɹˈɛkɔːd", "espeak_whole_sentence": "ɹˈɛkɔːd"},
-    {"id": "record-verb",  "text": "We will record the bird songs today.", "word": "record", "reading": "ɹɪkˈɔːd", "espeak_whole_sentence": "ɹɪkˈɔːd"}
+    {
+      "id": "live-show",
+      "text": "We went to a live show.",
+      "word": "live",
+      "reading": "lˈaɪv",
+      "espeak_whole_sentence": "lˈaɪv",
+      "source": "written with the rules"
+    },
+    {
+      "id": "live-how",
+      "text": "This is how I like to live.",
+      "word": "live",
+      "reading": "lˈɪv",
+      "espeak_whole_sentence": "lˈɪv",
+      "source": "written with the rules"
+    },
+    {
+      "id": "live-where",
+      "text": "This is where I live.",
+      "word": "live",
+      "reading": "lˈɪv",
+      "espeak_whole_sentence": "lˈɪv",
+      "source": "written with the rules"
+    },
+    {
+      "id": "read-present",
+      "text": "I like to read books after lunch.",
+      "word": "read",
+      "reading": "ɹˈiːd",
+      "espeak_whole_sentence": "ɹˈiːd",
+      "source": "written with the rules"
+    },
+    {
+      "id": "read-past",
+      "text": "Yesterday I read the whole chapter.",
+      "word": "read",
+      "reading": "ɹˈɛd",
+      "espeak_whole_sentence": "ɹˈiːd",
+      "source": "written with the rules"
+    },
+    {
+      "id": "lead-verb",
+      "text": "You can lead the way to the garden.",
+      "word": "lead",
+      "reading": "lˈiːd",
+      "espeak_whole_sentence": "lˈiːd",
+      "source": "written with the rules"
+    },
+    {
+      "id": "lead-metal",
+      "text": "The old pipes were made of lead.",
+      "word": "lead",
+      "reading": "lˈɛd",
+      "espeak_whole_sentence": "lˈiːd",
+      "source": "written with the rules"
+    },
+    {
+      "id": "wind-air",
+      "text": "The wind blew the leaves away.",
+      "word": "wind",
+      "reading": "wˈɪnd",
+      "espeak_whole_sentence": "wˈɪnd",
+      "source": "written with the rules"
+    },
+    {
+      "id": "wind-clock",
+      "text": "Please wind the clock before bed.",
+      "word": "wind",
+      "reading": "wˈaɪnd",
+      "espeak_whole_sentence": "wˈɪnd",
+      "source": "written with the rules"
+    },
+    {
+      "id": "record-noun",
+      "text": "She set a new record in the race.",
+      "word": "record",
+      "reading": "ɹˈɛkɔːd",
+      "espeak_whole_sentence": "ɹˈɛkɔːd",
+      "source": "written with the rules"
+    },
+    {
+      "id": "record-verb",
+      "text": "We will record the bird songs today.",
+      "word": "record",
+      "reading": "ɹɪkˈɔːd",
+      "espeak_whole_sentence": "ɹɪkˈɔːd",
+      "source": "written with the rules"
+    },
+    {
+      "id": "lead-and-lead-us-not-into",
+      "text": "And lead us not into temptation, but deliver us from evil.",
+      "word": "lead",
+      "reading": "lˈiːd",
+      "espeak_whole_sentence": "lˈiːd",
+      "source": "written with the rules"
+    },
+    {
+      "id": "lead-lead-us-lord-in-your",
+      "text": "Lead us, Lord, in your ways.",
+      "word": "lead",
+      "reading": "lˈiːd",
+      "espeak_whole_sentence": "lˈiːd",
+      "source": "written with the rules"
+    },
+    {
+      "id": "lead-will-you-take-the-lead",
+      "text": "Will you take the lead in the game?",
+      "word": "lead",
+      "reading": "lˈiːd",
+      "espeak_whole_sentence": "lˈiːd",
+      "source": "written with the rules"
+    },
+    {
+      "id": "lead-the-dog-will-lead-the",
+      "text": "The dog will lead the sheep home.",
+      "word": "lead",
+      "reading": "lˈiːd",
+      "espeak_whole_sentence": "lˈiːd",
+      "source": "written with the rules"
+    },
+    {
+      "id": "lead-lead-is-a-soft-gray",
+      "text": "Lead is a soft gray metal.",
+      "word": "lead",
+      "reading": "lˈɛd",
+      "espeak_whole_sentence": "lˈiːd",
+      "source": "written with the rules"
+    },
+    {
+      "id": "lead-the-pencil-has-no-lead",
+      "text": "The pencil has no lead in it.",
+      "word": "lead",
+      "reading": "lˈɛd",
+      "espeak_whole_sentence": "lˈiːd",
+      "source": "written with the rules"
+    },
+    {
+      "id": "lead-a-lead-weight-sinks-fast",
+      "text": "A lead weight sinks fast.",
+      "word": "lead",
+      "reading": "lˈɛd",
+      "espeak_whole_sentence": "lˈiːd",
+      "source": "written with the rules"
+    },
+    {
+      "id": "lead-gold-silver-and-lead-are",
+      "text": "Gold, silver and lead are metals.",
+      "word": "lead",
+      "reading": "lˈɛd",
+      "espeak_whole_sentence": "lˈiːd",
+      "source": "written with the rules"
+    },
+    {
+      "id": "lead-the-romans-made-their-pipes",
+      "text": "The Romans made their pipes from lead.",
+      "word": "lead",
+      "reading": "lˈɛd",
+      "espeak_whole_sentence": "lˈiːd",
+      "source": "written with the rules"
+    },
+    {
+      "id": "read-read-me-a-story-please",
+      "text": "Read me a story, please.",
+      "word": "read",
+      "reading": "ɹˈiːd",
+      "espeak_whole_sentence": "ɹˈiːd",
+      "source": "written with the rules"
+    },
+    {
+      "id": "read-can-you-read-this-word",
+      "text": "Can you read this word?",
+      "word": "read",
+      "reading": "ɹˈiːd",
+      "espeak_whole_sentence": "ɹˈiːd",
+      "source": "written with the rules"
+    },
+    {
+      "id": "read-we-read-a-chapter-every",
+      "text": "We read a chapter every day.",
+      "word": "read",
+      "reading": "ɹˈiːd",
+      "espeak_whole_sentence": "ɹˈiːd",
+      "source": "written with the rules"
+    },
+    {
+      "id": "read-i-have-read-that-book",
+      "text": "I have read that book twice.",
+      "word": "read",
+      "reading": "ɹˈɛd",
+      "espeak_whole_sentence": "ɹˈɛd",
+      "source": "written with the rules"
+    },
+    {
+      "id": "read-he-read-the-letter-last",
+      "text": "He read the letter last night.",
+      "word": "read",
+      "reading": "ɹˈɛd",
+      "espeak_whole_sentence": "ɹˈiːd",
+      "source": "written with the rules"
+    },
+    {
+      "id": "read-she-read-it-to-us",
+      "text": "She read it to us last week.",
+      "word": "read",
+      "reading": "ɹˈɛd",
+      "espeak_whole_sentence": "ɹˈiːd",
+      "source": "written with the rules"
+    },
+    {
+      "id": "read-have-you-read-the-poem",
+      "text": "Have you read the poem?",
+      "word": "read",
+      "reading": "ɹˈɛd",
+      "espeak_whole_sentence": "ɹˈɛd",
+      "source": "written with the rules"
+    },
+    {
+      "id": "wind-the-wind-was-cold-this",
+      "text": "The wind was cold this morning.",
+      "word": "wind",
+      "reading": "wˈɪnd",
+      "espeak_whole_sentence": "wˈɪnd",
+      "source": "written with the rules"
+    },
+    {
+      "id": "wind-wind-the-string-around-the",
+      "text": "Wind the string around the stick.",
+      "word": "wind",
+      "reading": "wˈaɪnd",
+      "espeak_whole_sentence": "wˈɪnd",
+      "source": "written with the rules"
+    },
+    {
+      "id": "wound-the-soldier-had-a-wound",
+      "text": "The soldier had a wound on his arm.",
+      "word": "wound",
+      "reading": "wˈuːnd",
+      "espeak_whole_sentence": "wˈuːnd",
+      "source": "written with the rules"
+    },
+    {
+      "id": "wound-the-doctor-cleaned-the-wound",
+      "text": "The doctor cleaned the wound.",
+      "word": "wound",
+      "reading": "wˈuːnd",
+      "espeak_whole_sentence": "wˈuːnd",
+      "source": "written with the rules"
+    },
+    {
+      "id": "wound-she-wound-the-yarn-into",
+      "text": "She wound the yarn into a ball.",
+      "word": "wound",
+      "reading": "wˈaʊnd",
+      "espeak_whole_sentence": "wˈuːnd",
+      "source": "written with the rules"
+    },
+    {
+      "id": "wound-he-wound-the-clock-every",
+      "text": "He wound the clock every night.",
+      "word": "wound",
+      "reading": "wˈaʊnd",
+      "espeak_whole_sentence": "wˈuːnd",
+      "source": "written with the rules"
+    },
+    {
+      "id": "wound-the-path-wound-up-the",
+      "text": "The path wound up the hill.",
+      "word": "wound",
+      "reading": "wˈaʊnd",
+      "espeak_whole_sentence": "wˈaʊnd",
+      "source": "written with the rules"
+    },
+    {
+      "id": "close-please-close-the-door",
+      "text": "Please close the door.",
+      "word": "close",
+      "reading": "klˈəʊz",
+      "espeak_whole_sentence": "klˈəʊs",
+      "source": "written with the rules"
+    },
+    {
+      "id": "close-close-your-eyes-and-listen",
+      "text": "Close your eyes and listen.",
+      "word": "close",
+      "reading": "klˈəʊz",
+      "espeak_whole_sentence": "klˈəʊs",
+      "source": "written with the rules"
+    },
+    {
+      "id": "close-let-us-close-with-a",
+      "text": "Let us close with a prayer.",
+      "word": "close",
+      "reading": "klˈəʊz",
+      "espeak_whole_sentence": "klˈəʊs",
+      "source": "written with the rules"
+    },
+    {
+      "id": "close-the-shop-will-close-soon",
+      "text": "The shop will close soon.",
+      "word": "close",
+      "reading": "klˈəʊz",
+      "espeak_whole_sentence": "klˈəʊz",
+      "source": "written with the rules"
+    },
+    {
+      "id": "close-the-house-is-close-to",
+      "text": "The house is close to the river.",
+      "word": "close",
+      "reading": "klˈəʊs",
+      "espeak_whole_sentence": "klˈəʊs",
+      "source": "written with the rules"
+    },
+    {
+      "id": "close-stay-close-to-me",
+      "text": "Stay close to me.",
+      "word": "close",
+      "reading": "klˈəʊs",
+      "espeak_whole_sentence": "klˈəʊs",
+      "source": "written with the rules"
+    },
+    {
+      "id": "close-they-are-close-friends",
+      "text": "They are close friends.",
+      "word": "close",
+      "reading": "klˈəʊs",
+      "espeak_whole_sentence": "klˈəʊs",
+      "source": "written with the rules"
+    },
+    {
+      "id": "close-look-at-it-up-close",
+      "text": "Look at it up close.",
+      "word": "close",
+      "reading": "klˈəʊs",
+      "espeak_whole_sentence": "klˈəʊs",
+      "source": "written with the rules"
+    },
+    {
+      "id": "present-i-have-a-present-for",
+      "text": "I have a present for you.",
+      "word": "present",
+      "reading": "pɹˈɛzənt",
+      "espeak_whole_sentence": "pɹˈɛzənt",
+      "source": "written with the rules"
+    },
+    {
+      "id": "present-live-in-the-present-moment",
+      "text": "Live in the present moment.",
+      "word": "present",
+      "reading": "pɹˈɛzənt",
+      "espeak_whole_sentence": "pɹˈɛzənt",
+      "source": "written with the rules"
+    },
+    {
+      "id": "present-everyone-was-present-today",
+      "text": "Everyone was present today.",
+      "word": "present",
+      "reading": "pɹˈɛzənt",
+      "espeak_whole_sentence": "pɹˈɛzənt",
+      "source": "written with the rules"
+    },
+    {
+      "id": "present-let-me-present-the-poem",
+      "text": "Let me present the poem to the class.",
+      "word": "present",
+      "reading": "pɹɪzˈɛnt",
+      "espeak_whole_sentence": "pɹˈɛzənt",
+      "source": "written with the rules"
+    },
+    {
+      "id": "present-present-your-work-to-your",
+      "text": "Present your work to your mother.",
+      "word": "present",
+      "reading": "pɹɪzˈɛnt",
+      "espeak_whole_sentence": "pɹˈɛzənt",
+      "source": "written with the rules"
+    },
+    {
+      "id": "present-we-will-present-our-project",
+      "text": "We will present our project tomorrow.",
+      "word": "present",
+      "reading": "pɹɪzˈɛnt",
+      "espeak_whole_sentence": "pɹɪzˈɛnt",
+      "source": "written with the rules"
+    },
+    {
+      "id": "bow-take-a-bow-after-you",
+      "text": "Take a bow after you recite the poem.",
+      "word": "bow",
+      "reading": "bˈaʊ",
+      "espeak_whole_sentence": "bˈəʊ",
+      "source": "written with the rules"
+    },
+    {
+      "id": "bow-bow-your-head-for-the",
+      "text": "Bow your head for the prayer.",
+      "word": "bow",
+      "reading": "bˈaʊ",
+      "espeak_whole_sentence": "bˈəʊ",
+      "source": "written with the rules"
+    },
+    {
+      "id": "bow-the-actors-bow-at-the",
+      "text": "The actors bow at the end.",
+      "word": "bow",
+      "reading": "bˈaʊ",
+      "espeak_whole_sentence": "bˈəʊ",
+      "source": "written with the rules"
+    },
+    {
+      "id": "bow-the-bow-of-the-ship",
+      "text": "The bow of the ship cut through the waves.",
+      "word": "bow",
+      "reading": "bˈaʊ",
+      "espeak_whole_sentence": "bˈəʊ",
+      "source": "written with the rules"
+    },
+    {
+      "id": "bow-she-tied-a-bow-in",
+      "text": "She tied a bow in her hair.",
+      "word": "bow",
+      "reading": "bˈəʊ",
+      "espeak_whole_sentence": "bˈəʊ",
+      "source": "written with the rules"
+    },
+    {
+      "id": "bow-he-shot-an-arrow-from",
+      "text": "He shot an arrow from his bow.",
+      "word": "bow",
+      "reading": "bˈəʊ",
+      "espeak_whole_sentence": "bˈəʊ",
+      "source": "written with the rules"
+    },
+    {
+      "id": "bow-the-violin-bow-is-made",
+      "text": "The violin bow is made of wood.",
+      "word": "bow",
+      "reading": "bˈəʊ",
+      "espeak_whole_sentence": "bˈəʊ",
+      "source": "written with the rules"
+    },
+    {
+      "id": "minute-wait-a-minute-please",
+      "text": "Wait a minute, please.",
+      "word": "minute",
+      "reading": "mˈɪnɪt",
+      "espeak_whole_sentence": "mˈɪnɪt",
+      "source": "written with the rules"
+    },
+    {
+      "id": "minute-it-takes-one-minute-to",
+      "text": "It takes one minute to boil.",
+      "word": "minute",
+      "reading": "mˈɪnɪt",
+      "espeak_whole_sentence": "mˈɪnɪt",
+      "source": "written with the rules"
+    },
+    {
+      "id": "minute-we-saw-a-minute-speck",
+      "text": "We saw a minute speck of dust.",
+      "word": "minute",
+      "reading": "maɪnjˈuːt",
+      "espeak_whole_sentence": "mˈɪnɪt",
+      "source": "written with the rules"
+    },
+    {
+      "id": "minute-the-cells-are-minute",
+      "text": "The cells are minute.",
+      "word": "minute",
+      "reading": "maɪnjˈuːt",
+      "espeak_whole_sentence": "mˈɪnɪt",
+      "source": "written with the rules"
+    },
+    {
+      "id": "dove-a-dove-landed-on-the",
+      "text": "A dove landed on the roof.",
+      "word": "dove",
+      "reading": "dˈʌv",
+      "espeak_whole_sentence": "dˈʌv",
+      "source": "written with the rules"
+    },
+    {
+      "id": "dove-the-dove-is-a-sign",
+      "text": "The dove is a sign of peace.",
+      "word": "dove",
+      "reading": "dˈʌv",
+      "espeak_whole_sentence": "dˈʌv",
+      "source": "written with the rules"
+    },
+    {
+      "id": "dove-the-duck-dove-under-the",
+      "text": "The duck dove under the water.",
+      "word": "dove",
+      "reading": "dˈəʊv",
+      "espeak_whole_sentence": "dˈʌv",
+      "source": "written with the rules"
+    },
+    {
+      "id": "dove-she-dove-into-the-pool",
+      "text": "She dove into the pool.",
+      "word": "dove",
+      "reading": "dˈəʊv",
+      "espeak_whole_sentence": "dˈʌv",
+      "source": "written with the rules"
+    },
+    {
+      "id": "bass-he-plays-the-bass-in",
+      "text": "He plays the bass in the band.",
+      "word": "bass",
+      "reading": "bˈeɪs",
+      "espeak_whole_sentence": "bˈeɪs",
+      "source": "written with the rules"
+    },
+    {
+      "id": "bass-sing-the-bass-part-softly",
+      "text": "Sing the bass part softly.",
+      "word": "bass",
+      "reading": "bˈeɪs",
+      "espeak_whole_sentence": "bˈeɪs",
+      "source": "written with the rules"
+    },
+    {
+      "id": "bass-he-caught-a-bass-in",
+      "text": "He caught a bass in the lake.",
+      "word": "bass",
+      "reading": "bˈas",
+      "espeak_whole_sentence": "bˈeɪs",
+      "source": "written with the rules"
+    },
+    {
+      "id": "bass-a-bass-is-a-kind",
+      "text": "A bass is a kind of fish.",
+      "word": "bass",
+      "reading": "bˈas",
+      "espeak_whole_sentence": "bˈeɪs",
+      "source": "written with the rules"
+    },
+    {
+      "id": "live-we-saw-live-animals-at",
+      "text": "We saw live animals at the farm.",
+      "word": "live",
+      "reading": "lˈaɪv",
+      "espeak_whole_sentence": "lˈaɪv",
+      "source": "written with the rules"
+    },
+    {
+      "id": "live-plants-live-in-the-soil",
+      "text": "Plants live in the soil.",
+      "word": "live",
+      "reading": "lˈɪv",
+      "espeak_whole_sentence": "lˈɪv",
+      "source": "written with the rules"
+    },
+    {
+      "id": "lives-the-saints-gave-their-lives",
+      "text": "The saints gave their lives for God.",
+      "word": "lives",
+      "reading": "lˈaɪvz",
+      "espeak_whole_sentence": "lˈaɪvz",
+      "source": "written with the rules"
+    },
+    {
+      "id": "lives-cats-have-nine-lives",
+      "text": "Cats have nine lives.",
+      "word": "lives",
+      "reading": "lˈaɪvz",
+      "espeak_whole_sentence": "lˈaɪvz",
+      "source": "written with the rules"
+    },
+    {
+      "id": "lives-she-lives-near-the-sea",
+      "text": "She lives near the sea.",
+      "word": "lives",
+      "reading": "lˈɪvz",
+      "espeak_whole_sentence": "lˈɪvz",
+      "source": "written with the rules"
+    },
+    {
+      "id": "lives-the-fox-lives-in-a",
+      "text": "The fox lives in a den.",
+      "word": "lives",
+      "reading": "lˈɪvz",
+      "espeak_whole_sentence": "lˈaɪvz",
+      "source": "written with the rules"
+    },
+    {
+      "id": "tear-a-tear-rolled-down-her",
+      "text": "A tear rolled down her cheek.",
+      "word": "tear",
+      "reading": "tˈiə",
+      "espeak_whole_sentence": "tˈiə",
+      "source": "written with the rules"
+    },
+    {
+      "id": "tear-be-careful-not-to-tear",
+      "text": "Be careful not to tear the page.",
+      "word": "tear",
+      "reading": "tˈeə",
+      "espeak_whole_sentence": "tˈeə",
+      "source": "written with the rules"
+    },
+    {
+      "id": "tears-her-eyes-filled-with-tears",
+      "text": "Her eyes filled with tears.",
+      "word": "tears",
+      "reading": "tˈiəz",
+      "espeak_whole_sentence": "tˈiəz",
+      "source": "written with the rules"
+    },
+    {
+      "id": "tears-he-tears-the-paper-in",
+      "text": "He tears the paper in half.",
+      "word": "tears",
+      "reading": "tˈeəz",
+      "espeak_whole_sentence": "tˈeəz",
+      "source": "written with the rules"
+    },
+    {
+      "id": "desert-moses-led-the-people-through",
+      "text": "Moses led the people through the desert.",
+      "word": "desert",
+      "reading": "dˈɛzət",
+      "espeak_whole_sentence": "dˈɛzət",
+      "source": "written with the rules"
+    },
+    {
+      "id": "desert-camels-live-in-the-desert",
+      "text": "Camels live in the desert.",
+      "word": "desert",
+      "reading": "dˈɛzət",
+      "espeak_whole_sentence": "dˈɛzət",
+      "source": "written with the rules"
+    },
+    {
+      "id": "desert-please-do-not-desert-your",
+      "text": "Please do not desert your friends.",
+      "word": "desert",
+      "reading": "dɪzˈɜːt",
+      "espeak_whole_sentence": "dɪzˈɜːt",
+      "source": "written with the rules"
+    },
+    {
+      "id": "object-what-is-this-object",
+      "text": "What is this object?",
+      "word": "object",
+      "reading": "ˈɒbdʒɛkt",
+      "espeak_whole_sentence": "ˈɒbdʒɛkt",
+      "source": "written with the rules"
+    },
+    {
+      "id": "object-i-object-to-that-idea",
+      "text": "I object to that idea.",
+      "word": "object",
+      "reading": "ɒbdʒˈɛkt",
+      "espeak_whole_sentence": "ɒbdʒˈɛkt",
+      "source": "written with the rules"
+    },
+    {
+      "id": "record-record-what-you-see-in",
+      "text": "Record what you see in your notebook.",
+      "word": "record",
+      "reading": "ɹɪkˈɔːd",
+      "espeak_whole_sentence": "ɹˈɛkɔːd",
+      "source": "written with the rules"
+    },
+    {
+      "id": "row-we-sat-in-a-row",
+      "text": "We sat in a row at church.",
+      "word": "row",
+      "reading": "ɹˈəʊ",
+      "espeak_whole_sentence": "ɹˈəʊ",
+      "source": "written with the rules"
+    },
+    {
+      "id": "row-row-the-boat-across-the",
+      "text": "Row the boat across the lake.",
+      "word": "row",
+      "reading": "ɹˈəʊ",
+      "espeak_whole_sentence": "ɹˈəʊ",
+      "source": "written with the rules"
+    },
+    {
+      "id": "sow-the-farmer-went-out-to",
+      "text": "The farmer went out to sow his seed.",
+      "word": "sow",
+      "reading": "sˈəʊ",
+      "espeak_whole_sentence": "sˈəʊ",
+      "source": "written with the rules"
+    },
+    {
+      "id": "sow-we-sow-the-seeds-in",
+      "text": "We sow the seeds in spring.",
+      "word": "sow",
+      "reading": "sˈəʊ",
+      "espeak_whole_sentence": "sˈəʊ",
+      "source": "written with the rules"
+    },
+    {
+      "id": "sow-the-sow-fed-her-piglets",
+      "text": "The sow fed her piglets.",
+      "word": "sow",
+      "reading": "sˈaʊ",
+      "espeak_whole_sentence": "sˈəʊ",
+      "source": "written with the rules"
+    },
+    {
+      "id": "sow-a-sow-is-a-mother",
+      "text": "A sow is a mother pig.",
+      "word": "sow",
+      "reading": "sˈaʊ",
+      "espeak_whole_sentence": "sˈəʊ",
+      "source": "written with the rules"
+    },
+    {
+      "id": "does-does-the-plant-need-water",
+      "text": "Does the plant need water?",
+      "word": "does",
+      "reading": "dˈʌz",
+      "espeak_whole_sentence": "dˈʌz",
+      "source": "written with the rules"
+    },
+    {
+      "id": "does-she-does-her-work-well",
+      "text": "She does her work well.",
+      "word": "does",
+      "reading": "dˈʌz",
+      "espeak_whole_sentence": "dˈʌz",
+      "source": "written with the rules"
+    },
+    {
+      "id": "does-two-does-and-a-buck",
+      "text": "Two does and a buck stood by the trees.",
+      "word": "does",
+      "reading": "dˈəʊz",
+      "espeak_whole_sentence": "dˈʌz",
+      "source": "written with the rules"
+    },
+    {
+      "id": "does-the-does-ran-into-the",
+      "text": "The does ran into the woods.",
+      "word": "does",
+      "reading": "dˈəʊz",
+      "espeak_whole_sentence": "dˈʌz",
+      "source": "written with the rules"
+    },
+    {
+      "id": "use-what-is-the-use-of",
+      "text": "What is the use of this tool?",
+      "word": "use",
+      "reading": "jˈuːs",
+      "espeak_whole_sentence": "jˈuːs",
+      "source": "written with the rules"
+    },
+    {
+      "id": "use-we-use-a-ruler-to",
+      "text": "We use a ruler to measure.",
+      "word": "use",
+      "reading": "jˈuːz",
+      "espeak_whole_sentence": "jˈuːz",
+      "source": "written with the rules"
+    },
+    {
+      "id": "use-use-your-words",
+      "text": "Use your words.",
+      "word": "use",
+      "reading": "jˈuːz",
+      "espeak_whole_sentence": "jˈuːs",
+      "source": "written with the rules"
+    },
+    {
+      "id": "house-the-house-is-on-the",
+      "text": "The house is on the hill.",
+      "word": "house",
+      "reading": "hˈaʊs",
+      "espeak_whole_sentence": "hˈaʊs",
+      "source": "written with the rules"
+    },
+    {
+      "id": "house-the-barn-will-house-the",
+      "text": "The barn will house the cows.",
+      "word": "house",
+      "reading": "hˈaʊz",
+      "espeak_whole_sentence": "hˈaʊz",
+      "source": "written with the rules"
+    },
+    {
+      "id": "excuse-excuse-me-may-i-ask",
+      "text": "Excuse me, may I ask a question?",
+      "word": "excuse",
+      "reading": "ɛkskjˈuːz",
+      "espeak_whole_sentence": "ɛkskjˈuːs",
+      "source": "written with the rules"
+    },
+    {
+      "id": "excuse-please-excuse-the-mess",
+      "text": "Please excuse the mess.",
+      "word": "excuse",
+      "reading": "ɛkskjˈuːz",
+      "espeak_whole_sentence": "ɛkskjˈuːs",
+      "source": "written with the rules"
+    },
+    {
+      "id": "excuse-that-is-not-a-good",
+      "text": "That is not a good excuse.",
+      "word": "excuse",
+      "reading": "ɛkskjˈuːs",
+      "espeak_whole_sentence": "ɛkskjˈuːs",
+      "source": "written with the rules"
+    },
+    {
+      "id": "content-the-content-of-the-lesson",
+      "text": "The content of the lesson is fractions.",
+      "word": "content",
+      "reading": "kˈɒntɛnt",
+      "espeak_whole_sentence": "kˈɒntɛnt",
+      "source": "written with the rules"
+    },
+    {
+      "id": "content-she-was-content-with-her",
+      "text": "She was content with her lunch.",
+      "word": "content",
+      "reading": "kəntˈɛnt",
+      "espeak_whole_sentence": "kəntˈɛnt",
+      "source": "written with the rules"
+    },
+    {
+      "id": "contract-they-signed-a-contract",
+      "text": "They signed a contract.",
+      "word": "contract",
+      "reading": "kˈɒntɹakt",
+      "espeak_whole_sentence": "kˈɒntɹakt",
+      "source": "written with the rules"
+    },
+    {
+      "id": "contract-muscles-contract-when-they-work",
+      "text": "Muscles contract when they work.",
+      "word": "contract",
+      "reading": "kəntɹˈakt",
+      "espeak_whole_sentence": "kˈɒntɹakt",
+      "source": "written with the rules"
+    },
+    {
+      "id": "project-our-science-project-is-due",
+      "text": "Our science project is due Friday.",
+      "word": "project",
+      "reading": "pɹˈɒdʒɛkt",
+      "espeak_whole_sentence": "pɹˈɒdʒɛkt",
+      "source": "written with the rules"
+    },
+    {
+      "id": "project-we-can-project-the-picture",
+      "text": "We can project the picture on the wall.",
+      "word": "project",
+      "reading": "pɹədʒˈɛkt",
+      "espeak_whole_sentence": "pɹədʒˈɛkt",
+      "source": "written with the rules"
+    },
+    {
+      "id": "permit-you-need-a-permit-to",
+      "text": "You need a permit to fish here.",
+      "word": "permit",
+      "reading": "pˈɜːmɪt",
+      "espeak_whole_sentence": "pˈɜːmɪt",
+      "source": "written with the rules"
+    },
+    {
+      "id": "permit-will-your-mother-permit-you",
+      "text": "Will your mother permit you to come?",
+      "word": "permit",
+      "reading": "pəmˈɪt",
+      "espeak_whole_sentence": "pˈɜːmɪt",
+      "source": "written with the rules"
+    },
+    {
+      "id": "conduct-his-conduct-was-very-good",
+      "text": "His conduct was very good.",
+      "word": "conduct",
+      "reading": "kˈɒndʌkt",
+      "espeak_whole_sentence": "kˈɒndʌkt",
+      "source": "written with the rules"
+    },
+    {
+      "id": "conduct-metals-conduct-heat-well",
+      "text": "Metals conduct heat well.",
+      "word": "conduct",
+      "reading": "kəndˈʌkt",
+      "espeak_whole_sentence": "kˈɒndʌkt",
+      "source": "written with the rules"
+    },
+    {
+      "id": "conflict-the-war-was-a-long",
+      "text": "The war was a long conflict.",
+      "word": "conflict",
+      "reading": "kˈɒnflɪkt",
+      "espeak_whole_sentence": "kˈɒnflɪkt",
+      "source": "written with the rules"
+    },
+    {
+      "id": "contest-she-won-the-spelling-contest",
+      "text": "She won the spelling contest.",
+      "word": "contest",
+      "reading": "kˈɒntɛst",
+      "espeak_whole_sentence": "kˈɒntɛst",
+      "source": "written with the rules"
+    },
+    {
+      "id": "convict-the-convict-escaped-from-prison",
+      "text": "The convict escaped from prison.",
+      "word": "convict",
+      "reading": "kˈɒnvɪkt",
+      "espeak_whole_sentence": "kˈɒnvɪkt",
+      "source": "written with the rules"
+    },
+    {
+      "id": "insult-that-was-an-insult",
+      "text": "That was an insult.",
+      "word": "insult",
+      "reading": "ˈɪnsʌlt",
+      "espeak_whole_sentence": "ˈɪnsʌlt",
+      "source": "written with the rules"
+    },
+    {
+      "id": "insult-do-not-insult-your-brother",
+      "text": "Do not insult your brother.",
+      "word": "insult",
+      "reading": "ɪnsˈʌlt",
+      "espeak_whole_sentence": "ˈɪnsʌlt",
+      "source": "written with the rules"
+    },
+    {
+      "id": "produce-we-bought-fresh-produce-at",
+      "text": "We bought fresh produce at the market.",
+      "word": "produce",
+      "reading": "pɹˈɒdjuːs",
+      "espeak_whole_sentence": "pɹədjˈuːs",
+      "source": "written with the rules"
+    },
+    {
+      "id": "produce-bees-produce-honey",
+      "text": "Bees produce honey.",
+      "word": "produce",
+      "reading": "pɹədjˈuːs",
+      "espeak_whole_sentence": "pɹədjˈuːs",
+      "source": "written with the rules"
+    },
+    {
+      "id": "progress-you-made-good-progress-today",
+      "text": "You made good progress today.",
+      "word": "progress",
+      "reading": "pɹˈəʊɡɹɛs",
+      "espeak_whole_sentence": "pɹˈəʊɡɹɛs",
+      "source": "written with the rules"
+    },
+    {
+      "id": "progress-the-plants-will-progress-each",
+      "text": "The plants will progress each week.",
+      "word": "progress",
+      "reading": "pɹəɡɹˈɛs",
+      "espeak_whole_sentence": "pɹəɡɹˈɛs",
+      "source": "written with the rules"
+    },
+    {
+      "id": "protest-the-people-held-a-protest",
+      "text": "The people held a protest.",
+      "word": "protest",
+      "reading": "pɹˈəʊtɛst",
+      "espeak_whole_sentence": "pɹˈəʊtɛst",
+      "source": "written with the rules"
+    },
+    {
+      "id": "protest-the-colonists-protest-the-new",
+      "text": "The colonists protest the new tax.",
+      "word": "protest",
+      "reading": "pɹətˈɛst",
+      "espeak_whole_sentence": "pɹˈəʊtɛst",
+      "source": "written with the rules"
+    },
+    {
+      "id": "rebel-the-rebel-army-marched-north",
+      "text": "The rebel army marched north.",
+      "word": "rebel",
+      "reading": "ɹˈɛbəl",
+      "espeak_whole_sentence": "ɹˈɛbəl",
+      "source": "written with the rules"
+    },
+    {
+      "id": "rebel-the-colonists-began-to-rebel",
+      "text": "The colonists began to rebel.",
+      "word": "rebel",
+      "reading": "ɹɪbˈɛl",
+      "espeak_whole_sentence": "ɹɪbˈɛl",
+      "source": "written with the rules"
+    },
+    {
+      "id": "suspect-the-police-caught-the-suspect",
+      "text": "The police caught the suspect.",
+      "word": "suspect",
+      "reading": "sˈʌspɛkt",
+      "espeak_whole_sentence": "sˈʌspɛkt",
+      "source": "written with the rules"
+    },
+    {
+      "id": "suspect-i-suspect-it-will-rain",
+      "text": "I suspect it will rain.",
+      "word": "suspect",
+      "reading": "səspˈɛkt",
+      "espeak_whole_sentence": "səspˈɛkt",
+      "source": "written with the rules"
+    },
+    {
+      "id": "increase-there-was-an-increase-in",
+      "text": "There was an increase in rain.",
+      "word": "increase",
+      "reading": "ˈɪŋkɹiːs",
+      "espeak_whole_sentence": "ˈɪŋkɹiːs",
+      "source": "written with the rules"
+    },
+    {
+      "id": "increase-add-heat-to-increase-the",
+      "text": "Add heat to increase the speed.",
+      "word": "increase",
+      "reading": "ɪŋkɹˈiːs",
+      "espeak_whole_sentence": "ɪŋkɹˈiːs",
+      "source": "written with the rules"
+    },
+    {
+      "id": "decrease-we-saw-a-decrease-in",
+      "text": "We saw a decrease in the number of birds.",
+      "word": "decrease",
+      "reading": "dˈiːkɹiːs",
+      "espeak_whole_sentence": "dˈiːkɹiːs",
+      "source": "written with the rules"
+    },
+    {
+      "id": "decrease-the-numbers-decrease-as-you",
+      "text": "The numbers decrease as you go down.",
+      "word": "decrease",
+      "reading": "dɪkɹˈiːs",
+      "espeak_whole_sentence": "dˈiːkɹiːs",
+      "source": "written with the rules"
+    },
+    {
+      "id": "export-cotton-was-the-main-export",
+      "text": "Cotton was the main export.",
+      "word": "export",
+      "reading": "ˈɛkspɔːt",
+      "espeak_whole_sentence": "ˈɛkspɔːt",
+      "source": "written with the rules"
+    },
+    {
+      "id": "export-egypt-would-export-grain-to",
+      "text": "Egypt would export grain to Rome.",
+      "word": "export",
+      "reading": "ɛkspˈɔːt",
+      "espeak_whole_sentence": "ɛkspˈɔːt",
+      "source": "written with the rules"
+    },
+    {
+      "id": "transport-trains-are-a-kind-of",
+      "text": "Trains are a kind of transport.",
+      "word": "transport",
+      "reading": "tɹˈanspɔːt",
+      "espeak_whole_sentence": "tɹˈanspɔːt",
+      "source": "written with the rules"
+    },
+    {
+      "id": "transport-ships-transport-goods-across-the",
+      "text": "Ships transport goods across the sea.",
+      "word": "transport",
+      "reading": "tɹanspˈɔːt",
+      "espeak_whole_sentence": "tɹˈanspɔːt",
+      "source": "written with the rules"
+    },
+    {
+      "id": "survey-we-did-a-survey-of",
+      "text": "We did a survey of the birds.",
+      "word": "survey",
+      "reading": "sˈɜːveɪ",
+      "espeak_whole_sentence": "sˈɜːveɪ",
+      "source": "written with the rules"
+    },
+    {
+      "id": "survey-survey-the-land-from-the",
+      "text": "Survey the land from the hill.",
+      "word": "survey",
+      "reading": "səvˈeɪ",
+      "espeak_whole_sentence": "sˈɜːveɪ",
+      "source": "written with the rules"
+    },
+    {
+      "id": "upset-she-was-upset-about-the",
+      "text": "She was upset about the rain.",
+      "word": "upset",
+      "reading": "ʌpsˈɛt",
+      "espeak_whole_sentence": "ʌpsˈɛt",
+      "source": "written with the rules"
+    },
+    {
+      "id": "upset-the-game-ended-in-an",
+      "text": "The game ended in an upset.",
+      "word": "upset",
+      "reading": "ˈʌpsɛt",
+      "espeak_whole_sentence": "ˈʌpsɛt",
+      "source": "written with the rules"
+    },
+    {
+      "id": "combine-the-farmer-drove-the-combine",
+      "text": "The farmer drove the combine through the wheat.",
+      "word": "combine",
+      "reading": "kˈɒmbaɪn",
+      "espeak_whole_sentence": "kəmbˈaɪn",
+      "source": "written with the rules"
+    },
+    {
+      "id": "combine-combine-the-flour-and-the",
+      "text": "Combine the flour and the eggs.",
+      "word": "combine",
+      "reading": "kəmbˈaɪn",
+      "espeak_whole_sentence": "kəmbˈaɪn",
+      "source": "written with the rules"
+    },
+    {
+      "id": "extract-add-a-drop-of-vanilla",
+      "text": "Add a drop of vanilla extract.",
+      "word": "extract",
+      "reading": "ˈɛkstɹakt",
+      "espeak_whole_sentence": "ˈɛkstɹakt",
+      "source": "written with the rules"
+    },
+    {
+      "id": "extract-we-extract-juice-from-the",
+      "text": "We extract juice from the oranges.",
+      "word": "extract",
+      "reading": "ɛkstɹˈakt",
+      "espeak_whole_sentence": "ɛkstɹˈakt",
+      "source": "written with the rules"
+    },
+    {
+      "id": "separate-put-them-in-separate-piles",
+      "text": "Put them in separate piles.",
+      "word": "separate",
+      "reading": "sˈɛpɹət",
+      "espeak_whole_sentence": "sˈɛpɹət",
+      "source": "written with the rules"
+    },
+    {
+      "id": "separate-separate-the-red-beads-from",
+      "text": "Separate the red beads from the blue ones.",
+      "word": "separate",
+      "reading": "sˈɛpəɹˌeɪt",
+      "espeak_whole_sentence": "sˈɛpɹət",
+      "source": "written with the rules"
+    },
+    {
+      "id": "estimate-make-an-estimate-of-the",
+      "text": "Make an estimate of the answer.",
+      "word": "estimate",
+      "reading": "ˈɛstɪmət",
+      "espeak_whole_sentence": "ˈɛstɪmət",
+      "source": "written with the rules"
+    },
+    {
+      "id": "estimate-estimate-how-many-beans-are",
+      "text": "Estimate how many beans are in the jar.",
+      "word": "estimate",
+      "reading": "ˈɛstɪmˌeɪt",
+      "espeak_whole_sentence": "ˈɛstɪmət",
+      "source": "written with the rules"
+    },
+    {
+      "id": "graduate-she-will-graduate-in-june",
+      "text": "She will graduate in June.",
+      "word": "graduate",
+      "reading": "ɡɹˈadjuːˌeɪt",
+      "espeak_whole_sentence": "ɡɹˈadjuːˌeɪt",
+      "source": "written with the rules"
+    },
+    {
+      "id": "attribute-kindness-is-a-good-attribute",
+      "text": "Kindness is a good attribute.",
+      "word": "attribute",
+      "reading": "ˈatɹɪbjˌuːt",
+      "espeak_whole_sentence": "ˈatɹɪbjˌuːt",
+      "source": "written with the rules"
+    },
+    {
+      "id": "attribute-we-attribute-the-poem-to",
+      "text": "We attribute the poem to Shakespeare.",
+      "word": "attribute",
+      "reading": "ɐtɹˈɪbjuːt",
+      "espeak_whole_sentence": "ɐtɹˈɪbjuːt",
+      "source": "written with the rules"
+    },
+    {
+      "id": "compound-water-is-a-compound",
+      "text": "Water is a compound.",
+      "word": "compound",
+      "reading": "kˈɒmpaʊnd",
+      "espeak_whole_sentence": "kˈɒmpaʊnd",
+      "source": "written with the rules"
+    },
+    {
+      "id": "blessed-blessed-are-the-poor-in",
+      "text": "Blessed are the poor in spirit.",
+      "word": "blessed",
+      "reading": "blˈɛsɪd",
+      "espeak_whole_sentence": "blˈɛst",
+      "source": "written with the rules"
+    },
+    {
+      "id": "blessed-blessed-art-thou-among-women",
+      "text": "Blessed art thou among women.",
+      "word": "blessed",
+      "reading": "blˈɛsɪd",
+      "espeak_whole_sentence": "blˈɛst",
+      "source": "written with the rules"
+    },
+    {
+      "id": "blessed-and-blessed-is-the-fruit",
+      "text": "And blessed is the fruit of thy womb.",
+      "word": "blessed",
+      "reading": "blˈɛsɪd",
+      "espeak_whole_sentence": "blˈɛst",
+      "source": "written with the rules"
+    },
+    {
+      "id": "blessed-we-pray-to-the-blessed",
+      "text": "We pray to the Blessed Mother.",
+      "word": "blessed",
+      "reading": "blˈɛsɪd",
+      "espeak_whole_sentence": "blˈɛst",
+      "source": "written with the rules"
+    },
+    {
+      "id": "blessed-jesus-blessed-the-bread",
+      "text": "Jesus blessed the bread.",
+      "word": "blessed",
+      "reading": "blˈɛst",
+      "espeak_whole_sentence": "blˈɛst",
+      "source": "written with the rules"
+    },
+    {
+      "id": "blessed-god-blessed-the-seventh-day",
+      "text": "God blessed the seventh day.",
+      "word": "blessed",
+      "reading": "blˈɛst",
+      "espeak_whole_sentence": "blˈɛst",
+      "source": "written with the rules"
+    },
+    {
+      "id": "beloved-this-is-my-beloved-son",
+      "text": "This is my beloved Son.",
+      "word": "beloved",
+      "reading": "bɪlˈʌvɪd",
+      "espeak_whole_sentence": "bɪlˈʌvd",
+      "source": "written with the rules"
+    },
+    {
+      "id": "beloved-he-was-beloved-by-all",
+      "text": "He was beloved by all.",
+      "word": "beloved",
+      "reading": "bɪlˈʌvd",
+      "espeak_whole_sentence": "bɪlˈʌvd",
+      "source": "written with the rules"
+    },
+    {
+      "id": "learned-he-was-a-learned-man",
+      "text": "He was a learned man.",
+      "word": "learned",
+      "reading": "lˈɜːnɪd",
+      "espeak_whole_sentence": "lˈɜːnd",
+      "source": "written with the rules"
+    },
+    {
+      "id": "learned-today-we-learned-about-fractions",
+      "text": "Today we learned about fractions.",
+      "word": "learned",
+      "reading": "lˈɜːnd",
+      "espeak_whole_sentence": "lˈɜːnd",
+      "source": "written with the rules"
+    },
+    {
+      "id": "aged-an-aged-man-sat-by",
+      "text": "An aged man sat by the door.",
+      "word": "aged",
+      "reading": "ˈeɪdʒɪd",
+      "espeak_whole_sentence": "ˈeɪdʒɪd",
+      "source": "written with the rules"
+    },
+    {
+      "id": "aged-a-boy-aged-ten-won",
+      "text": "A boy aged ten won the prize.",
+      "word": "aged",
+      "reading": "ˈeɪdʒd",
+      "espeak_whole_sentence": "ˈeɪdʒd",
+      "source": "written with the rules"
+    },
+    {
+      "id": "conflict-the-two-plans-conflict-with",
+      "text": "The two plans conflict with each other.",
+      "word": "conflict",
+      "reading": "kənflˈɪkt",
+      "espeak_whole_sentence": "kˈɒnflɪkt",
+      "source": "written with the rules"
+    },
+    {
+      "id": "contest-they-will-contest-the-result",
+      "text": "They will contest the result.",
+      "word": "contest",
+      "reading": "kəntˈɛst",
+      "espeak_whole_sentence": "kəntˈɛst",
+      "source": "written with the rules"
+    },
+    {
+      "id": "convict-the-jury-did-not-convict",
+      "text": "The jury did not convict him.",
+      "word": "convict",
+      "reading": "kənvˈɪkt",
+      "espeak_whole_sentence": "kənvˈɪkt",
+      "source": "written with the rules"
+    },
+    {
+      "id": "import-we-import-tea-from-india",
+      "text": "We import tea from India.",
+      "word": "import",
+      "reading": "ɪmpˈɔːt",
+      "espeak_whole_sentence": "ɪmpˈɔːt",
+      "source": "written with the rules"
+    },
+    {
+      "id": "bow-he-took-a-bow-and",
+      "text": "He took a bow and arrow to the woods.",
+      "word": "bow",
+      "reading": "bˈəʊ",
+      "espeak_whole_sentence": "bˈəʊ",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "bow-robin-hood-carried-a-long",
+      "text": "Robin Hood carried a long bow.",
+      "word": "bow",
+      "reading": "bˈəʊ",
+      "espeak_whole_sentence": "bˈəʊ",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "bow-the-knight-made-a-low",
+      "text": "The knight made a low bow to the king.",
+      "word": "bow",
+      "reading": "bˈaʊ",
+      "espeak_whole_sentence": "bˈəʊ",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "bow-we-bow-before-the-altar",
+      "text": "We bow before the altar.",
+      "word": "bow",
+      "reading": "bˈaʊ",
+      "espeak_whole_sentence": "bˈaʊ",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "bow-tie-a-bow-on-the",
+      "text": "Tie a bow on the present.",
+      "word": "bow",
+      "reading": "bˈəʊ",
+      "espeak_whole_sentence": "bˈəʊ",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "close-that-was-a-close-call",
+      "text": "That was a close call.",
+      "word": "close",
+      "reading": "klˈəʊs",
+      "espeak_whole_sentence": "klˈəʊs",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "close-we-are-very-close-to",
+      "text": "We are very close to the end.",
+      "word": "close",
+      "reading": "klˈəʊs",
+      "espeak_whole_sentence": "klˈəʊs",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "close-close-the-book-when-you",
+      "text": "Close the book when you finish.",
+      "word": "close",
+      "reading": "klˈəʊz",
+      "espeak_whole_sentence": "klˈəʊs",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "close-they-close-the-gates-at",
+      "text": "They close the gates at night.",
+      "word": "close",
+      "reading": "klˈəʊz",
+      "espeak_whole_sentence": "klˈəʊz",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "close-come-close-and-look-at",
+      "text": "Come close and look at the bug.",
+      "word": "close",
+      "reading": "klˈəʊs",
+      "espeak_whole_sentence": "klˈəʊs",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "close-we-will-close-our-eyes",
+      "text": "We will close our eyes to pray.",
+      "word": "close",
+      "reading": "klˈəʊz",
+      "espeak_whole_sentence": "klˈəʊz",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "present-write-the-verb-in-the",
+      "text": "Write the verb in the present tense.",
+      "word": "present",
+      "reading": "pɹˈɛzənt",
+      "espeak_whole_sentence": "pɹˈɛzənt",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "present-it-was-a-lovely-present",
+      "text": "It was a lovely present.",
+      "word": "present",
+      "reading": "pɹˈɛzənt",
+      "espeak_whole_sentence": "pɹˈɛzənt",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "present-each-child-will-present-a",
+      "text": "Each child will present a poem.",
+      "word": "present",
+      "reading": "pɹɪzˈɛnt",
+      "espeak_whole_sentence": "pɹɪzˈɛnt",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "present-the-angels-present-their-gifts",
+      "text": "The angels present their gifts.",
+      "word": "present",
+      "reading": "pɹɪzˈɛnt",
+      "espeak_whole_sentence": "pɹˈɛzənt",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "record-put-the-record-on-the",
+      "text": "Put the record on the player.",
+      "word": "record",
+      "reading": "ɹˈɛkɔːd",
+      "espeak_whole_sentence": "ɹˈɛkɔːd",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "record-keep-a-record-of-the",
+      "text": "Keep a record of the weather.",
+      "word": "record",
+      "reading": "ɹˈɛkɔːd",
+      "espeak_whole_sentence": "ɹˈɛkɔːd",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "record-scientists-record-what-they-see",
+      "text": "Scientists record what they see.",
+      "word": "record",
+      "reading": "ɹɪkˈɔːd",
+      "espeak_whole_sentence": "ɹˈɛkɔːd",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "lead-lead-the-children-to-the",
+      "text": "Lead the children to the door.",
+      "word": "lead",
+      "reading": "lˈiːd",
+      "espeak_whole_sentence": "lˈiːd",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "lead-the-shepherd-will-lead-his",
+      "text": "The shepherd will lead his flock.",
+      "word": "lead",
+      "reading": "lˈiːd",
+      "espeak_whole_sentence": "lˈiːd",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "lead-who-will-lead-the-prayer",
+      "text": "Who will lead the prayer today?",
+      "word": "lead",
+      "reading": "lˈiːd",
+      "espeak_whole_sentence": "lˈiːd",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "lead-lead-kindly-light-amid-the",
+      "text": "Lead kindly light, amid the encircling gloom.",
+      "word": "lead",
+      "reading": "lˈiːd",
+      "espeak_whole_sentence": "lˈiːd",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "lead-our-team-had-the-lead",
+      "text": "Our team had the lead at halftime.",
+      "word": "lead",
+      "reading": "lˈiːd",
+      "espeak_whole_sentence": "lˈiːd",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "lead-copper-is-softer-than-iron",
+      "text": "Copper is softer than iron but harder than lead.",
+      "word": "lead",
+      "reading": "lˈɛd",
+      "espeak_whole_sentence": "lˈiːd",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "lead-lead-was-used-in-old",
+      "text": "Lead was used in old paint.",
+      "word": "lead",
+      "reading": "lˈɛd",
+      "espeak_whole_sentence": "lˈiːd",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "read-read-the-next-page-aloud",
+      "text": "Read the next page aloud.",
+      "word": "read",
+      "reading": "ɹˈiːd",
+      "espeak_whole_sentence": "ɹˈiːd",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "read-we-read-every-night-before",
+      "text": "We read every night before bed.",
+      "word": "read",
+      "reading": "ɹˈiːd",
+      "espeak_whole_sentence": "ɹˈiːd",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "read-i-will-read-it-to",
+      "text": "I will read it to you tomorrow.",
+      "word": "read",
+      "reading": "ɹˈiːd",
+      "espeak_whole_sentence": "ɹˈiːd",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "read-last-night-we-read-a",
+      "text": "Last night we read a story about bears.",
+      "word": "read",
+      "reading": "ɹˈɛd",
+      "espeak_whole_sentence": "ɹˈiːd",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "read-she-read-the-whole-book",
+      "text": "She read the whole book a year ago.",
+      "word": "read",
+      "reading": "ɹˈɛd",
+      "espeak_whole_sentence": "ɹˈiːd",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "wound-the-wound-healed-in-a",
+      "text": "The wound healed in a week.",
+      "word": "wound",
+      "reading": "wˈuːnd",
+      "espeak_whole_sentence": "wˈuːnd",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "wound-clean-a-wound-with-water",
+      "text": "Clean a wound with water.",
+      "word": "wound",
+      "reading": "wˈuːnd",
+      "espeak_whole_sentence": "wˈuːnd",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "wound-arrows-wound-the-soldiers",
+      "text": "Arrows wound the soldiers.",
+      "word": "wound",
+      "reading": "wˈuːnd",
+      "espeak_whole_sentence": "wˈuːnd",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "wound-the-river-wound-through-the",
+      "text": "The river wound through the valley.",
+      "word": "wound",
+      "reading": "wˈaʊnd",
+      "espeak_whole_sentence": "wˈuːnd",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "wound-the-vine-wound-around-the",
+      "text": "The vine wound around the post.",
+      "word": "wound",
+      "reading": "wˈaʊnd",
+      "espeak_whole_sentence": "wˈuːnd",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "dove-the-dove-brought-back-an",
+      "text": "The dove brought back an olive branch.",
+      "word": "dove",
+      "reading": "dˈʌv",
+      "espeak_whole_sentence": "dˈʌv",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "dove-noah-sent-out-a-dove",
+      "text": "Noah sent out a dove.",
+      "word": "dove",
+      "reading": "dˈʌv",
+      "espeak_whole_sentence": "dˈʌv",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "dove-the-whale-dove-deep-into",
+      "text": "The whale dove deep into the sea.",
+      "word": "dove",
+      "reading": "dˈəʊv",
+      "espeak_whole_sentence": "dˈʌv",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "dove-a-white-dove-flew-in",
+      "text": "A white dove flew in the sky.",
+      "word": "dove",
+      "reading": "dˈʌv",
+      "espeak_whole_sentence": "dˈʌv",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "lives-doctors-save-lives-every-day",
+      "text": "Doctors save lives every day.",
+      "word": "lives",
+      "reading": "lˈaɪvz",
+      "espeak_whole_sentence": "lˈaɪvz",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "lives-the-lives-of-the-saints",
+      "text": "The lives of the saints inspire us.",
+      "word": "lives",
+      "reading": "lˈaɪvz",
+      "espeak_whole_sentence": "lˈaɪvz",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "lives-my-grandmother-lives-in-texas",
+      "text": "My grandmother lives in Texas.",
+      "word": "lives",
+      "reading": "lˈɪvz",
+      "espeak_whole_sentence": "lˈaɪvz",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "lives-an-owl-lives-in-that",
+      "text": "An owl lives in that tree.",
+      "word": "lives",
+      "reading": "lˈɪvz",
+      "espeak_whole_sentence": "lˈaɪvz",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "minute-in-a-minute-we-will",
+      "text": "In a minute we will begin.",
+      "word": "minute",
+      "reading": "mˈɪnɪt",
+      "espeak_whole_sentence": "mˈɪnɪt",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "minute-read-for-one-minute",
+      "text": "Read for one minute.",
+      "word": "minute",
+      "reading": "mˈɪnɪt",
+      "espeak_whole_sentence": "mˈɪnɪt",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "minute-every-minute-counts",
+      "text": "Every minute counts.",
+      "word": "minute",
+      "reading": "mˈɪnɪt",
+      "espeak_whole_sentence": "mˈɪnɪt",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "bass-the-bass-drum-is-loud",
+      "text": "The bass drum is loud.",
+      "word": "bass",
+      "reading": "bˈeɪs",
+      "espeak_whole_sentence": "bˈeɪs",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "bass-my-father-sings-bass-in",
+      "text": "My father sings bass in the choir.",
+      "word": "bass",
+      "reading": "bˈeɪs",
+      "espeak_whole_sentence": "bˈeɪs",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "bass-we-went-fishing-for-bass",
+      "text": "We went fishing for bass in the river.",
+      "word": "bass",
+      "reading": "bˈas",
+      "espeak_whole_sentence": "bˈeɪs",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "does-what-does-the-word-mean",
+      "text": "What does the word mean?",
+      "word": "does",
+      "reading": "dˈʌz",
+      "espeak_whole_sentence": "dˈʌz",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "does-the-cat-does-not-like",
+      "text": "The cat does not like water.",
+      "word": "does",
+      "reading": "dˈʌz",
+      "espeak_whole_sentence": "dˈʌz",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "does-how-does-the-story-end",
+      "text": "How does the story end?",
+      "word": "does",
+      "reading": "dˈʌz",
+      "espeak_whole_sentence": "dˈʌz",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "does-three-does-drank-from-the",
+      "text": "Three does drank from the stream.",
+      "word": "does",
+      "reading": "dˈəʊz",
+      "espeak_whole_sentence": "dˈʌz",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "sow-you-reap-what-you-sow",
+      "text": "You reap what you sow.",
+      "word": "sow",
+      "reading": "sˈəʊ",
+      "espeak_whole_sentence": "sˈəʊ",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "sow-the-parable-of-the-man",
+      "text": "The parable of the man who went out to sow.",
+      "word": "sow",
+      "reading": "sˈəʊ",
+      "espeak_whole_sentence": "sˈəʊ",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "sow-the-sow-and-her-piglets",
+      "text": "The sow and her piglets slept in the mud.",
+      "word": "sow",
+      "reading": "sˈaʊ",
+      "espeak_whole_sentence": "sˈəʊ",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "blessed-blessed-be-god",
+      "text": "Blessed be God.",
+      "word": "blessed",
+      "reading": "blˈɛsɪd",
+      "espeak_whole_sentence": "blˈɛst",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "blessed-mary-is-the-blessed-virgin",
+      "text": "Mary is the Blessed Virgin.",
+      "word": "blessed",
+      "reading": "blˈɛsɪd",
+      "espeak_whole_sentence": "blˈɛst",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "blessed-the-priest-blessed-the-water",
+      "text": "The priest blessed the water.",
+      "word": "blessed",
+      "reading": "blˈɛst",
+      "espeak_whole_sentence": "blˈɛst",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "blessed-we-are-blessed-to-have",
+      "text": "We are blessed to have you.",
+      "word": "blessed",
+      "reading": "blˈɛst",
+      "espeak_whole_sentence": "blˈɛst",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "blessed-blessed-are-the-peacemakers",
+      "text": "Blessed are the peacemakers.",
+      "word": "blessed",
+      "reading": "blˈɛsɪd",
+      "espeak_whole_sentence": "blˈɛst",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "beloved-dearly-beloved-let-us-pray",
+      "text": "Dearly beloved, let us pray.",
+      "word": "beloved",
+      "reading": "bɪlˈʌvɪd",
+      "espeak_whole_sentence": "bɪlˈʌvd",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "beloved-the-story-is-beloved-by",
+      "text": "The story is beloved by children.",
+      "word": "beloved",
+      "reading": "bɪlˈʌvd",
+      "espeak_whole_sentence": "bɪlˈʌvd",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "learned-is-it-an-instinct-or",
+      "text": "Is it an instinct or a learned behavior?",
+      "word": "learned",
+      "reading": "lˈɜːnd",
+      "espeak_whole_sentence": "lˈɜːnɪd",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "learned-i-learned-my-lesson",
+      "text": "I learned my lesson.",
+      "word": "learned",
+      "reading": "lˈɜːnd",
+      "espeak_whole_sentence": "lˈɜːnd",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "learned-the-learned-doctor-wrote-a",
+      "text": "The learned doctor wrote a book.",
+      "word": "learned",
+      "reading": "lˈɜːnɪd",
+      "espeak_whole_sentence": "lˈɜːnɪd",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "aged-children-aged-five-to-seven",
+      "text": "Children aged five to seven.",
+      "word": "aged",
+      "reading": "ˈeɪdʒd",
+      "espeak_whole_sentence": "ˈeɪdʒd",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "aged-the-aged-priest-said-mass",
+      "text": "The aged priest said Mass.",
+      "word": "aged",
+      "reading": "ˈeɪdʒɪd",
+      "espeak_whole_sentence": "ˈeɪdʒɪd",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "use-use-a-pencil-not-a",
+      "text": "Use a pencil, not a pen.",
+      "word": "use",
+      "reading": "jˈuːz",
+      "espeak_whole_sentence": "jˈuːs",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "use-there-is-no-use-in",
+      "text": "There is no use in crying.",
+      "word": "use",
+      "reading": "jˈuːs",
+      "espeak_whole_sentence": "jˈuːs",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "use-we-use-our-hands-to",
+      "text": "We use our hands to build.",
+      "word": "use",
+      "reading": "jˈuːz",
+      "espeak_whole_sentence": "jˈuːz",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "excuse-he-had-no-excuse-for",
+      "text": "He had no excuse for being late.",
+      "word": "excuse",
+      "reading": "ɛkskjˈuːs",
+      "espeak_whole_sentence": "ɛkskjˈuːs",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "excuse-excuse-my-mistake",
+      "text": "Excuse my mistake.",
+      "word": "excuse",
+      "reading": "ɛkskjˈuːz",
+      "espeak_whole_sentence": "ɛkskjˈuːs",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "conduct-good-conduct-earns-a-star",
+      "text": "Good conduct earns a star.",
+      "word": "conduct",
+      "reading": "kˈɒndʌkt",
+      "espeak_whole_sentence": "kˈɒndʌkt",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "conduct-copper-wires-conduct-electricity",
+      "text": "Copper wires conduct electricity.",
+      "word": "conduct",
+      "reading": "kəndˈʌkt",
+      "espeak_whole_sentence": "kˈɒndʌkt",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "conduct-we-will-conduct-an-experiment",
+      "text": "We will conduct an experiment.",
+      "word": "conduct",
+      "reading": "kəndˈʌkt",
+      "espeak_whole_sentence": "kəndˈʌkt",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "object-the-object-of-the-game",
+      "text": "The object of the game is to win.",
+      "word": "object",
+      "reading": "ˈɒbdʒɛkt",
+      "espeak_whole_sentence": "ˈɒbdʒɛkt",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "object-each-object-casts-a-shadow",
+      "text": "Each object casts a shadow.",
+      "word": "object",
+      "reading": "ˈɒbdʒɛkt",
+      "espeak_whole_sentence": "ˈɒbdʒɛkt",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "project-the-project-is-on-the",
+      "text": "The project is on the table.",
+      "word": "project",
+      "reading": "pɹˈɒdʒɛkt",
+      "espeak_whole_sentence": "pɹˈɒdʒɛkt",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "progress-progress-is-slow-but-steady",
+      "text": "Progress is slow but steady.",
+      "word": "progress",
+      "reading": "pɹˈəʊɡɹɛs",
+      "espeak_whole_sentence": "pɹˈəʊɡɹɛs",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "permit-the-permit-was-signed",
+      "text": "The permit was signed.",
+      "word": "permit",
+      "reading": "pˈɜːmɪt",
+      "espeak_whole_sentence": "pˈɜːmɪt",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "contract-the-contract-is-on-the",
+      "text": "The contract is on the desk.",
+      "word": "contract",
+      "reading": "kˈɒntɹakt",
+      "espeak_whole_sentence": "kˈɒntɹakt",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "contract-metals-contract-as-they-cool",
+      "text": "Metals contract as they cool.",
+      "word": "contract",
+      "reading": "kəntɹˈakt",
+      "espeak_whole_sentence": "kˈɒntɹakt",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "protest-the-protest-was-peaceful",
+      "text": "The protest was peaceful.",
+      "word": "protest",
+      "reading": "pɹˈəʊtɛst",
+      "espeak_whole_sentence": "pɹˈəʊtɛst",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "increase-prices-increase-every-year",
+      "text": "Prices increase every year.",
+      "word": "increase",
+      "reading": "ɪŋkɹˈiːs",
+      "espeak_whole_sentence": "ˈɪŋkɹiːs",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "increase-the-increase-was-small",
+      "text": "The increase was small.",
+      "word": "increase",
+      "reading": "ˈɪŋkɹiːs",
+      "espeak_whole_sentence": "ˈɪŋkɹiːs",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "decrease-a-decrease-in-temperature-makes",
+      "text": "A decrease in temperature makes ice.",
+      "word": "decrease",
+      "reading": "dˈiːkɹiːs",
+      "espeak_whole_sentence": "dˈiːkɹiːs",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "transport-public-transport-is-busy",
+      "text": "Public transport is busy.",
+      "word": "transport",
+      "reading": "tɹˈanspɔːt",
+      "espeak_whole_sentence": "tɹˈanspɔːt",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "survey-the-survey-asked-ten-questions",
+      "text": "The survey asked ten questions.",
+      "word": "survey",
+      "reading": "sˈɜːveɪ",
+      "espeak_whole_sentence": "sˈɜːveɪ",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "separate-use-a-separate-sheet-of",
+      "text": "Use a separate sheet of paper.",
+      "word": "separate",
+      "reading": "sˈɛpɹət",
+      "espeak_whole_sentence": "sˈɛpɹət",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "separate-we-separate-the-eggs-carefully",
+      "text": "We separate the eggs carefully.",
+      "word": "separate",
+      "reading": "sˈɛpəɹˌeɪt",
+      "espeak_whole_sentence": "sˈɛpəɹˌeɪt",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "estimate-your-estimate-was-close",
+      "text": "Your estimate was close.",
+      "word": "estimate",
+      "reading": "ˈɛstɪmət",
+      "espeak_whole_sentence": "ˈɛstɪmət",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "estimate-first-estimate-then-measure",
+      "text": "First estimate, then measure.",
+      "word": "estimate",
+      "reading": "ˈɛstɪmˌeɪt",
+      "espeak_whole_sentence": "ˈɛstɪmət",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "produce-plants-produce-oxygen",
+      "text": "Plants produce oxygen.",
+      "word": "produce",
+      "reading": "pɹədjˈuːs",
+      "espeak_whole_sentence": "pɹədjˈuːs",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "produce-the-produce-section-has-apples",
+      "text": "The produce section has apples.",
+      "word": "produce",
+      "reading": "pɹˈɒdjuːs",
+      "espeak_whole_sentence": "pɹˈɒdjuːs",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "combine-we-combine-the-two-numbers",
+      "text": "We combine the two numbers.",
+      "word": "combine",
+      "reading": "kəmbˈaɪn",
+      "espeak_whole_sentence": "kəmbˈaɪn",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "insult-he-took-it-as-an",
+      "text": "He took it as an insult.",
+      "word": "insult",
+      "reading": "ˈɪnsʌlt",
+      "espeak_whole_sentence": "ˈɪnsʌlt",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "rebel-the-rebel-leader-hid-in",
+      "text": "The rebel leader hid in the hills.",
+      "word": "rebel",
+      "reading": "ɹˈɛbəl",
+      "espeak_whole_sentence": "ɹˈɛbəl",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "rebel-the-servants-did-not-rebel",
+      "text": "The servants did not rebel.",
+      "word": "rebel",
+      "reading": "ɹɪbˈɛl",
+      "espeak_whole_sentence": "ɹɪbˈɛl",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "suspect-scientists-suspect-the-star-is",
+      "text": "Scientists suspect the star is old.",
+      "word": "suspect",
+      "reading": "səspˈɛkt",
+      "espeak_whole_sentence": "sˈʌspɛkt",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "attribute-they-attribute-the-song-to",
+      "text": "They attribute the song to David.",
+      "word": "attribute",
+      "reading": "ɐtɹˈɪbjuːt",
+      "espeak_whole_sentence": "ɐtɹˈɪbjuːt",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "export-farmers-export-wheat",
+      "text": "Farmers export wheat.",
+      "word": "export",
+      "reading": "ɛkspˈɔːt",
+      "espeak_whole_sentence": "ˈɛkspɔːt",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "extract-bees-extract-nectar-from-flowers",
+      "text": "Bees extract nectar from flowers.",
+      "word": "extract",
+      "reading": "ɛkstɹˈakt",
+      "espeak_whole_sentence": "ˈɛkstɹakt",
+      "source": "written after the rules, to check them (8 rules were then corrected)"
+    },
+    {
+      "id": "lead-lead-kindly-light-amid-the-2",
+      "text": "Lead, Kindly Light, amid the encircling gloom,",
+      "word": "lead",
+      "reading": "lˈiːd",
+      "espeak_whole_sentence": "lˈiːd",
+      "source": "Bede's own prayer, poetry and Shakespeare texts"
+    },
+    {
+      "id": "lead-lead-thou-me-on",
+      "text": "Lead Thou me on;",
+      "word": "lead",
+      "reading": "lˈiːd",
+      "espeak_whole_sentence": "lˈiːd",
+      "source": "Bede's own prayer, poetry and Shakespeare texts"
+    },
+    {
+      "id": "sow-where-there-is-hatred-let",
+      "text": "Where there is hatred, let me sow love;",
+      "word": "sow",
+      "reading": "sˈəʊ",
+      "espeak_whole_sentence": "sˈəʊ",
+      "source": "Bede's own prayer, poetry and Shakespeare texts"
+    },
+    {
+      "id": "lives-so-long-lives-this-and",
+      "text": "So long lives this and this gives life to thee.",
+      "word": "lives",
+      "reading": "lˈɪvz",
+      "espeak_whole_sentence": "lˈaɪvz",
+      "source": "Bede's own prayer, poetry and Shakespeare texts"
+    },
+    {
+      "id": "bow-bow-themselves-when-he-did",
+      "text": "Bow themselves when he did sing:",
+      "word": "bow",
+      "reading": "bˈaʊ",
+      "espeak_whole_sentence": "bˈəʊ",
+      "source": "Bede's own prayer, poetry and Shakespeare texts"
+    },
+    {
+      "id": "permit-who-doth-permit-the-base",
+      "text": "Who doth permit the base contagious clouds",
+      "word": "permit",
+      "reading": "pəmˈɪt",
+      "espeak_whole_sentence": "pˈɜːmɪt",
+      "source": "Bede's own prayer, poetry and Shakespeare texts"
+    },
+    {
+      "id": "permit-anon-permit-the-basest-clouds",
+      "text": "Anon permit the basest clouds to ride",
+      "word": "permit",
+      "reading": "pəmˈɪt",
+      "espeak_whole_sentence": "pˈɜːmɪt",
+      "source": "Bede's own prayer, poetry and Shakespeare texts"
+    },
+    {
+      "id": "tears-the-moon-into-salt-tears",
+      "text": "The moon into salt tears:",
+      "word": "tears",
+      "reading": "tˈiəz",
+      "espeak_whole_sentence": "tˈiəz",
+      "source": "Bede's own prayer, poetry and Shakespeare texts"
+    },
+    {
+      "id": "progress-point-out-the-beginning-direct",
+      "text": "Point out the beginning, direct the progress, and help in the completion.",
+      "word": "progress",
+      "reading": "pɹˈəʊɡɹɛs",
+      "espeak_whole_sentence": "pɹˈəʊɡɹɛs",
+      "source": "Bede's own prayer, poetry and Shakespeare texts"
+    },
+    {
+      "id": "blessed-hail-mary-full-of-grace",
+      "text": "Hail Mary, full of grace, the Lord is with thee; blessed art thou among women.",
+      "word": "blessed",
+      "reading": "blˈɛsɪd",
+      "espeak_whole_sentence": "blˈɛst",
+      "source": "Bede's own prayer, poetry and Shakespeare texts"
+    },
+    {
+      "id": "use-rather-in-power-than-use",
+      "text": "Rather in power than use, and keep thy friend",
+      "word": "use",
+      "reading": "jˈuːs",
+      "espeak_whole_sentence": "jˈuːs",
+      "source": "Bede's own prayer, poetry and Shakespeare texts"
+    },
+    {
+      "id": "lour-d-and-all-the-clouds-that",
+      "text": "And all the clouds that lour'd upon our house",
+      "word": "lour'd",
+      "reading": "lˈaʊəd",
+      "espeak_whole_sentence": "lˈɜːd",
+      "source": "Bede's own prayer, poetry and Shakespeare texts"
+    }
   ]
 }

@@ -369,16 +369,36 @@ class _StreamContext:
         return self._final
 
 
+def _apply_thinking_switch(request: Dict[str, Any], switch: str) -> Dict[str, Any]:
+    """Ask a thinking-capable model to answer without thinking first, using
+    exactly the mechanism LOCAL_LLM_THINKING_OFF_VIA names (core/config.py).
+    Empty adds nothing, so the request is byte-for-byte what it was before."""
+    if switch == "reasoning_effort":
+        request["reasoning_effort"] = "none"
+    elif switch == "chat_template_kwargs":
+        extra = dict(request.get("extra_body") or {})
+        kwargs = dict(extra.get("chat_template_kwargs") or {})
+        kwargs["enable_thinking"] = False
+        extra["chat_template_kwargs"] = kwargs
+        request["extra_body"] = extra
+    return request
+
+
 class _Messages:
     def __init__(self, client: "OpenAICompatibleClient") -> None:
         self._client = client
 
+    def _request(self, kwargs: Dict[str, Any]) -> Dict[str, Any]:
+        return _apply_thinking_switch(
+            _build_request(self._client._model, kwargs), self._client._thinking_off_via,
+        )
+
     def stream(self, **kwargs: Any) -> _StreamContext:
-        request = _build_request(self._client._model, kwargs)
+        request = self._request(kwargs)
         return _StreamContext(self._client, request)
 
     async def create(self, **kwargs: Any) -> AdapterMessage:
-        request = _build_request(self._client._model, kwargs)
+        request = self._request(kwargs)
         request["model"] = await self._client._resolved_model()
         resp = await self._client._openai.chat.completions.create(**request)
         choice = resp.choices[0]
@@ -425,6 +445,7 @@ class OpenAICompatibleClient:
     def __init__(
         self, *, base_url: str = "", api_key: str = "", model: str = "",
         strict_local_transport: bool = False, discover_model: bool = False,
+        thinking_off_via: str = "",
     ) -> None:
         # Enforce at the adapter construction boundary too, not just the
         # router. A direct caller must not bypass school-pilot egress policy
@@ -465,6 +486,11 @@ class OpenAICompatibleClient:
         # Only the local adapter discovers its model (router._build passes
         # it). Every other provider keeps sending exactly what it was given.
         self._discover_model = discover_model
+        # Only the local adapter is given one (router._build). See
+        # _apply_thinking_switch.
+        if thinking_off_via not in ("", "reasoning_effort", "chat_template_kwargs"):
+            raise ValueError(f"Unknown thinking switch {thinking_off_via!r}")
+        self._thinking_off_via = thinking_off_via
         self.messages = _Messages(self)
 
     async def _resolved_model(self) -> str:

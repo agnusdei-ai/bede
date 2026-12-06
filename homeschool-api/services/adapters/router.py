@@ -141,6 +141,10 @@ def _build(name: str, settings: Any) -> Any:
             # /models list when that names exactly one model, and is a
             # configuration error otherwise (openai_compatible_adapter.py).
             discover_model=True,
+            # A model that thinks before answering can spend a short reply's
+            # whole budget thinking; LOCAL_LLM_THINKING_OFF_VIA says how to
+            # ask this server not to (empty sends nothing).
+            thinking_off_via=getattr(settings, "local_llm_thinking_off_via", ""),
         )
     if name == "openai":
         return OpenAICompatibleClient(

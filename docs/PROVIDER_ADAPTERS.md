@@ -89,6 +89,8 @@ All in `homeschool-api/core/config.py` (env vars via `.env`):
 | `LOCAL_LLM_BASE_URL` | *(empty)* | vLLM/OpenAI-compatible `/v1` endpoint. Empty ⇒ local adapter skipped. |
 | `LOCAL_LLM_API_KEY` | `not-needed` | Placeholder; vLLM's OpenAI server has no built-in auth. |
 | `LOCAL_LLM_MODEL` | *(not set)* | Model name the local server serves. Written by every installer and by setup. Not set: the server's only model, or an error naming this setting (see "When `LOCAL_LLM_MODEL` is not set" below). Recommended for vLLM: `mistralai/Mistral-Small-3.2-24B-Instruct-2506`. |
+| `LOCAL_LLM_THINKING_OFF_VIA` | *(empty)* | How the local adapter asks a thinking model to answer without thinking first: `reasoning_effort` (Ollama, llama.cpp) or `chat_template_kwargs` (vLLM). Empty sends nothing extra. See "Thinking models" below. |
+| `MODERATION_TIMEOUT_SECONDS` | `3.0` | How long the moderation check of each child message may take before the message counts as unchecked and the turn stops (1-15). |
 | `OPENAI_MODEL` | `gpt-4.1-mini` | Chat model for the OpenAI adapter (reuses `OPENAI_API_KEY`). |
 | `MISTRAL_API_KEY` / `MISTRAL_MODEL` | *(empty)* / `mistral-large-latest` | Mistral secondary. |
 | `ANTHROPIC_WORKSPACE_ID` | *(empty)* | Only for an **organization-level** Anthropic key. Sent as the `anthropic-workspace-id` header on every Claude request, naming the workspace to bill. Without it such a key is refused with "API key is not scoped to a workspace" (seen on the demo, 2026-11-17). A key created inside a workspace needs nothing here, and sending the header with one is harmless. Checked at boot: letters, digits, `_` and `-` only, since it becomes a header value. `tests/test_anthropic_workspace_header.py` reads the header off the wire. |
@@ -99,6 +101,38 @@ An adapter is **"configured"** when the credentials it needs are present:
 adapter in the order and **skips the rest** — and never raises at import time
 even if nothing is configured (construction is lazy; only a real request would
 surface a misconfiguration), so the app always boots.
+
+### Thinking models
+
+Some open-weight models think before they answer: Qwen3.5 does by default, and
+Gemma 4 can. Bede shows a child only the answer (`content`), never the thinking,
+but the thinking still costs time and comes out of the same `max_tokens`. The
+moderation check (`services/moderation.py`) allows 100 tokens and 3 seconds; a
+model that spends them thinking returns no answer, and since entry 51 the check
+fails closed, so the child's turn stops. The tutor's 400-token turns lose
+answer length the same way.
+
+`LOCAL_LLM_THINKING_OFF_VIA` turns thinking off through the mechanism the
+server documents. Bede never guesses it, because the same field means different
+things on different servers:
+
+| Server | Value | What is sent |
+| --- | --- | --- |
+| Ollama (`/v1/chat/completions`), llama.cpp `llama-server` | `reasoning_effort` | `"reasoning_effort": "none"` |
+| vLLM | `chat_template_kwargs` | `"chat_template_kwargs": {"enable_thinking": false}` |
+| A model that does not think (Ministral 3, Mistral Small 3.2, Granite 3.3) | *(empty)* | nothing |
+
+Do not send `reasoning_effort` to vLLM: vLLM's documentation says any
+`reasoning_effort` turns Gemma 4's thinking **on**. Some builds have ignored
+`enable_thinking: false` for Qwen3.5 (vLLM issue #35574); check the reply has
+no thinking before relying on it, and leave the setting empty for a model that
+does not think. Only the `local` adapter sends it; OpenAI, Mistral and
+Anthropic requests are unchanged (`tests/test_local_model_runtime_settings.py`).
+
+`MODERATION_TIMEOUT_SECONDS` (default 3, bounded 1-15) is the other half: a
+slower local model may need more than 3 seconds for the check. Raising it makes
+a child wait longer for every reply, so measure the check's latency first
+(`docs/LOCAL_MODEL_COMPARISON.md`).
 
 ## Why the default is `local,anthropic` — the account-closure scenario
 

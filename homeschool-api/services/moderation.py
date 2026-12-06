@@ -43,7 +43,9 @@ from core.config import settings
 
 log = logging.getLogger(__name__)
 
-_TIMEOUT_SECONDS = 3.0
+# MODERATION_TIMEOUT_SECONDS (core/config.py, 1-15, default 3). Read once at
+# import, like every other setting this module uses.
+_TIMEOUT_SECONDS = settings.moderation_timeout_seconds
 _MAX_TOKENS = 100
 
 # Categories a fixed phrase list can't reasonably enumerate. self_harm

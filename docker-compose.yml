@@ -118,6 +118,8 @@ services:
       - LOCAL_LLM_BASE_URL=${LOCAL_LLM_BASE_URL:-}
       - LOCAL_LLM_API_KEY=${LOCAL_LLM_API_KEY:-not-needed}
       - LOCAL_LLM_MODEL=${LOCAL_LLM_MODEL:-}
+      - LOCAL_LLM_THINKING_OFF_VIA=${LOCAL_LLM_THINKING_OFF_VIA:-}
+      - MODERATION_TIMEOUT_SECONDS=${MODERATION_TIMEOUT_SECONDS:-3.0}
       - BEDE_OFFLINE_INSTALLATION=${BEDE_OFFLINE_INSTALLATION:-false}
       # uvicorn reads this itself. BEDE_OFFLINE_INSTALLATION=true needs
       # asyncio (uvloop's network calls are invisible to the boundary), and
@@ -424,6 +426,7 @@ services:
       - LOCAL_LLM_BASE_URL=${LOCAL_LLM_BASE_URL:-}
       - LOCAL_LLM_API_KEY=${LOCAL_LLM_API_KEY:-not-needed}
       - LOCAL_LLM_MODEL=${LOCAL_LLM_MODEL:-}
+      - LOCAL_LLM_THINKING_OFF_VIA=${LOCAL_LLM_THINKING_OFF_VIA:-}
       # Says which process this is, so core/config.py's production
       # validation applies the rules that are actually true of it. Exactly
       # one differs: `api` must have an AI provider configured, and this

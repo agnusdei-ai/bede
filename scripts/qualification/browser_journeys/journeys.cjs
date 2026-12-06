@@ -26,6 +26,26 @@ const PROFILE = F.profile || 'desktop';
 const N = PROFILE === 'mobile' ? F.devices.length : F.browsers.length, LEARNERS = Object.keys(F.learners);
 
 function check(user, name, ok, note = '') { checks.push({ user, check: name, ok: !!ok, note: String(note).slice(0, 300) }); console.log(`${ok ? 'PASS' : 'FAIL'} ${user} ${name} ${String(note).slice(0, 200)}`); }
+// Ask Bede for a note on the draft. The draft goes through the lesson's safety
+// check first, and a check that cannot finish in time refuses the note (503)
+// rather than sending the draft unchecked. A child asks again; so does this
+// journey, once. A route that never answers still fails on the second ask.
+// Returns whether it had to ask twice.
+async function askForEssayNote(studio, ask) {
+  await ask.click();
+  const coaching = studio.getByTestId('essay-coaching');
+  const notice = studio.getByText("Bede can't read essays right now", { exact: false });
+  await Promise.race([coaching.waitFor({ timeout: 60000 }), notice.waitFor({ timeout: 60000 })]
+    .map((w) => w.catch(() => {})));
+  let askedTwice = false;
+  if (!(await coaching.isVisible()) && await notice.isVisible()) {
+    askedTwice = true;
+    await ask.click();
+  }
+  await coaching.waitFor({ timeout: 60000 });
+  return askedTwice;
+}
+
 async function step(user, name, fn) {
   const t0 = now(); let ok = true, note = '', v;
   try { v = await fn(); } catch (e) { ok = false; note = String(e).split('\n')[0].slice(0, 240); }
@@ -770,13 +790,14 @@ async function essayChild(br, who, name, grade, ctxOpts) {
       await c.waitForFunction(() => { const t = document.querySelector('[data-testid="essay-draft-panel"] textarea'); return t && !t.readOnly && !t.disabled; }, null, { timeout: 15000 });
       await box.fill(ESSAY_TEXT);
     });
+    let askedTwice = false;
     await step(who, 'essay_coaching', async () => {
       const ask = studio.getByRole('button', { name: 'Ask Bede to read it' });
       if (!(await ask.isVisible())) await studio.getByRole('button', { name: "Bede's note" }).click();
-      await ask.click();
-      await studio.getByTestId('essay-coaching').waitFor({ timeout: 60000 });
+      askedTwice = await askForEssayNote(studio, ask);
     });
-    check(who, 'essay_coaching_shown', /What happens next/.test(await studio.getByTestId('essay-coaching').innerText().catch(() => '')));
+    check(who, 'essay_coaching_shown', /What happens next/.test(await studio.getByTestId('essay-coaching').innerText().catch(() => '')),
+      askedTwice ? 'asked twice: the safety check could not finish the first time' : '');
     await step(who, 'essay_finish', async () => {
       await studio.getByRole('button', { name: "I'm ready to check it" }).click();
       await studio.getByLabel('What did you notice?').fill('I put the dog part in the middle.');
@@ -993,8 +1014,7 @@ async function essayEnrichment(br, tag, ctxOpts, otherSetupSaves = Promise.resol
       await studio.getByTestId('essay-save-status').filter({ hasText: 'Saved' }).waitFor({ timeout: 30000 });
       const ask = studio.getByRole('button', { name: 'Ask Bede to read it' });
       if (!(await ask.isVisible())) await studio.getByRole('button', { name: "Bede's note" }).click();
-      await ask.click();
-      await studio.getByTestId('essay-coaching').waitFor({ timeout: 60000 });
+      await askForEssayNote(studio, ask);
     });
     const note = await studio.getByTestId('essay-coaching').innerText().catch(() => '');
     const afterNote = (await draftOf()).text;

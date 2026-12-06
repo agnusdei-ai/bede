@@ -972,9 +972,11 @@ fails:**
    across models, and the rules that would degrade first are the ones nothing
    else enforces.
 3. **The moderation classifier.** `services/moderation.py` runs on every turn
-   and **fails open**. On a local deployment it runs on the same model. A model
-   that classifies poorly there removes a safety layer without any signal that
-   it has.
+   on the same model. It failed open until entry 51 (2026-12-05); it now
+   fails closed, so a model that cannot answer in the documented shape within
+   the time budget no longer removes a safety layer silently: it stops lessons
+   instead. That makes format compliance and latency of the classifier call a
+   measured requirement of any local model, alongside its accuracy.
 4. **Non-English quality**, if a locale beyond `en` is ever offered here.
    Open-weight models degrade unevenly across languages.
 
@@ -3312,3 +3314,48 @@ entry 45.
 merge to `main` impossible (entry 41), so a test could only check that this
 text exists, not that the freeze held. The exception line in each pull request
 is what a reviewer checks.
+
+## 51. `[PRODUCT]` The moderation check fails closed
+
+**Status:** closed
+
+**Decided (2026-12-05, owner).** "A moderation timeout, malformed result, or
+unavailable service must not be recorded as a clean safety result or release
+unchecked generated content. The system should enter a bounded,
+understandable fallback state." Until this ruling `services/moderation.py`
+failed open: any failure returned `flagged=False`, the turn reached the tutor,
+and the record could not tell an unchecked message from a clean one. The
+campus pilot route (`routers/pilot_tutor.py`'s `_classify_local`) already
+failed closed; the household tutor now matches it.
+
+- **Unchecked is its own result.** A timeout (the 3-second budget), a provider
+  error, or a reply that is not exactly `{"flagged": bool, "categories":
+  [str], "confidence": low|medium|high}` is `status="unavailable"` with a
+  `reason`, `flagged=None` and `should_block=True`. A damaged reply is no
+  longer coerced into a low-confidence pass.
+- **Nothing is generated from it.** `routers/tutor.py` stops the turn before
+  the tutor is called, so no reply is produced from a message that was not
+  checked. The app resends earlier messages as history and only the newest is
+  classified, so the unchecked message is also removed from later turns'
+  history (`services/moderation_fallback.py`, by digest, 30 minutes).
+- **Bounded, understandable fallback.** The child sees a fixed line in the
+  session's language asking them to try again in a moment. After three
+  unchecked messages in a row for the same learner (`STREAK_LIMIT`) the line
+  says checking is not working and asks them to let a grown-up know. A
+  classified message ends the streak.
+- **Recorded as unchecked.** `AuditEvent.MODERATION_UNAVAILABLE`
+  (`reason=<timeout|error|malformed> streak=<n>`, never the message) and
+  `AuditEvent.AI_BACKEND_FAILURE` (`cause=moderation_<reason>`), whose pooled
+  rule emails the parent after three in ten minutes.
+
+**What this costs.** A local model that answers the classifier slowly or out
+of shape now stops lessons rather than letting them through unchecked. That
+makes the classifier's latency and format compliance part of entry 20's model
+evaluation.
+
+**Not changed here.** Picture checks (`services/content_screen.py`) and the
+campus route already failed closed. Essay Studio and the parent sandbox do not
+run this classifier; that is unchanged and recorded as open.
+
+`tests/test_moderation.py`, `tests/test_moderation_router.py`; each guard was
+verified by breaking it.

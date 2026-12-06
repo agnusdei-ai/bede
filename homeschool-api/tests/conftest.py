@@ -183,6 +183,10 @@ def pytest_configure(config):
         "markers",
         "real_content_screen: run the real upload content check (services/content_screen.py) instead of the test stub",
     )
+    config.addinivalue_line(
+        "markers",
+        "real_moderation: run the real moderation classifier (services/moderation.py) in the tutor route instead of the test stub",
+    )
 
 
 @pytest.fixture(autouse=True)
@@ -242,4 +246,33 @@ def _collection_consent_is_granted_unless_a_test_asks_otherwise(request, monkeyp
         return None
 
     monkeypatch.setattr(consent_module, "require_collection", _permitted)
+    yield
+
+
+@pytest.fixture(autouse=True)
+def _child_messages_pass_moderation_unless_a_test_asks_otherwise(request, monkeypatch):
+    """The tutor route checks every child message with a model before the
+    tutor sees it (services/moderation.py), and the check fails closed
+    (docs/DECISIONS.md entry 51). Route tests that are about something else
+    used to reach the tutor only because the real check called a provider
+    with no key, failed and failed open; with fail-closed that stops the turn,
+    and it also sent a request over the network from the suite. The check is
+    stubbed in the route to a clean result for them.
+
+    Tests that are ABOUT the check either stub `routers.tutor.
+    classify_child_message` themselves (which wins over this) or carry
+    `@pytest.mark.real_moderation`. tests/test_moderation_router.py proves the
+    route consults the check and stops on every unchecked result, so this stub
+    cannot hide a missing call.
+    """
+    if request.node.get_closest_marker("real_moderation"):
+        yield
+        return
+    import routers.tutor as tutor_module
+
+    async def clean(text, student_name=None):
+        return {"status": "classified", "flagged": False, "categories": [],
+                "confidence": "low", "should_block": False}
+
+    monkeypatch.setattr(tutor_module, "classify_child_message", clean)
     yield

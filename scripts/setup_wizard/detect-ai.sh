@@ -10,7 +10,8 @@
 #   HOST_AI_VERSION  its version
 #   HOST_AI_MODELS   installed models, "name@sha256,name@sha256"
 #
-# Reads only, and only from this computer (127.0.0.1). Nothing is sent
+# Reads only, and only from this computer (127.0.0.1, never through a web
+# proxy, which would answer for it). Nothing is sent
 # anywhere, nothing is downloaded, and no AI model is run.
 set -u
 OLLAMA=${BEDE_OLLAMA_URL:-http://127.0.0.1:11434}
@@ -32,10 +33,11 @@ case "$(uname -m)" in
 esac
 
 runtime="" version="" models=""
-ver_json=$(curl -s --max-time 3 "$OLLAMA/api/version" 2>/dev/null || true)
-if [[ "$ver_json" =~ \"version\":\"([^\"]+)\" ]]; then
+ver_json=$(curl -s --noproxy "*" --max-time 3 "$OLLAMA/api/version" 2>/dev/null || true)
+# Any JSON spacing is accepted ("version": "x" as well as "version":"x").
+if [[ "$ver_json" =~ \"version\"[[:space:]]*:[[:space:]]*\"([^\"]+)\" ]]; then
   runtime=ollama; version=${BASH_REMATCH[1]}
-  tags=$(curl -s --max-time 5 "$OLLAMA/api/tags" 2>/dev/null | tr -d '\n ' || true)
+  tags=$(curl -s --noproxy "*" --max-time 5 "$OLLAMA/api/tags" 2>/dev/null | tr -d '\n ' || true)
   # Each model object holds its "name" and later its "digest".
   models=$(grep -oE '"name":"[^"]+"[^{}]*"digest":"[0-9a-f]{64}"' <<<"$tags" \
     | sed -E 's/^"name":"([^"]+)".*"digest":"([0-9a-f]{64})"$/\1@\2/' | paste -sd, -)

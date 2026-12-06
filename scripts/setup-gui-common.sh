@@ -48,6 +48,13 @@ else
   sed -i.bak "s/^HOST_LAN_IP=.*/HOST_LAN_IP=${LAN_IP}/" "$NET_ENV" && rm -f "$NET_ENV.bak"
 fi
 
+# A paused setup left a small record (no passwords, keys or answers); this run
+# checks again from where it stopped.
+if [[ -f .bede-setup-paused.json ]]; then
+  PAUSED_SINCE=$(sed -n 's/.*"paused_at": *"\([0-9-]*\)T.*/\1/p' .bede-setup-paused.json)
+  info "Setup was paused${PAUSED_SINCE:+ on $PAUSED_SINCE}. Checking again from where it stopped..."
+fi
+
 info "Preparing the setup wizard (first run only takes a minute)..."
 docker build -q -t bede-setup-wizard -f scripts/setup_wizard/Dockerfile . >/dev/null
 
@@ -65,8 +72,28 @@ info "Opening the setup wizard in your browser..."
 # .env owned by root, and chmod 600 on a root-owned file then locks YOU
 # out of your own .env (caught by production-regression.yml's CI run).
 WIZARD_STATUS=0
+# host.docker.internal lets "Check again" ask this computer's AI software
+# (Docker Desktop provides it; Linux Docker Engine needs the mapping).
 docker run --rm -p 127.0.0.1:8765:8765 --env-file "$NET_ENV" -v "$(pwd)":/repo \
+  --add-host=host.docker.internal:host-gateway \
   --user "$(id -u):$(id -g)" bede-setup-wizard || WIZARD_STATUS=$?
+
+# A paused setup ends one of three ways, none an error: kept for later (4),
+# closed after 24 hours with no answer (5), or removed (6). Nothing was saved
+# or started in any of them.
+case "$WIZARD_STATUS" in
+  4) echo ""; info "Setup is paused. Nothing was saved or started. Run Bede Setup again any time; it checks again where it stopped."
+     read -rp "Press Enter to close this window..." || true; exit 4 ;;
+  5) echo ""; info "Setup was paused for 24 hours with no answer, so it closed. Nothing was saved or started; your place is kept."
+     exit 5 ;;
+  6) echo ""; docker image rm bede-setup-wizard >/dev/null 2>&1 || true
+     success "Bede setup removed: the paused record and the setup program. Docker, any AI software and this folder were left as they were."
+     read -rp "Press Enter to close this window..." || true; exit 0 ;;
+esac
+
+# The setup program's own image is not needed after a final answer (set up,
+# declined or cancelled); a paused setup above keeps it for the next run.
+docker image rm bede-setup-wizard >/dev/null 2>&1 || true
 
 # A non-zero exit means the Parental Notice and Consent was declined or setup
 # was cancelled. Stop here even if an older .env is lying around: declining

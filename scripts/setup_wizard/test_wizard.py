@@ -1853,3 +1853,171 @@ def _raw_get(base, path):
     except urllib.error.HTTPError as e:
         return e.code, e.read().decode()
     return resp.status, resp.read().decode()
+
+
+# ── A paused setup: kept, resumed, exited, removed, closed after 24 hours ──
+
+def _pause_record(tmp_path):
+    p = tmp_path / wizard.PAUSE_STATE_NAME
+    return json.loads(p.read_text()) if p.exists() else None
+
+
+@pytest.mark.unqualified
+def test_a_pause_keeps_a_small_record_and_counts_checks(running_wizard, tmp_path):
+    _raw_get(running_wizard, "/")
+    first = _pause_record(tmp_path)
+    # An earlier run paused on another day: that first time is kept.
+    (tmp_path / wizard.PAUSE_STATE_NAME).write_text(json.dumps({**first, "paused_at": "2026-11-30T08:00:00Z"}))
+    first = _pause_record(tmp_path)
+    assert set(first) == {"schema", "paused_at", "last_checked_at", "checks", "reason", "detail", "code", "summary"}
+    assert first["checks"] == 1 and first["reason"] == "not_yet_tested" and first["code"] == "BEDE-S101"
+    assert first["summary"].startswith("BEDE-S101 | profile=home | computer=")
+    _, body = _raw_get(running_wizard, "/")
+    second = _pause_record(tmp_path)
+    assert second["checks"] == 2 and second["paused_at"] == first["paused_at"]
+    assert f"paused since {first['paused_at'][:10]} and has checked 2 times" in body
+
+
+@pytest.mark.unqualified
+def test_the_paused_page_offers_every_way_on(running_wizard):
+    _, body = _raw_get(running_wizard, "/")
+    for what in ('action="/check-again"', 'action="/pause-exit"', 'href="/remove"',
+                 "closes by itself after 24 hours and keeps your place"):
+        assert what in body, what
+
+
+@pytest.mark.unqualified
+def test_check_again_continues_once_the_ai_is_there(running_wizard, monkeypatch):
+    monkeypatch.setattr(wizard, "QUALIFIED", [TEST_ENTRY])
+    monkeypatch.setattr(wizard, "HOST", dict(TEST_HOST))
+    monkeypatch.setattr(wizard, "AI_RUNTIME", {"name": "", "version": "", "models": {}})
+    _, body = _raw_get(running_wizard, "/")
+    assert "Setup paused" in body
+    asked = []
+    monkeypatch.setattr(wizard, "_probe_base", lambda base: asked.append(base) or dict(TEST_RUNTIME))
+    status, _ = _raw_post(running_wizard, "/check-again", {})
+    assert status == 303 and asked[0] == "http://host.docker.internal:11434"
+    _, body = _raw_get(running_wizard, "/")
+    assert 'name="parent_password"' in body
+
+
+@pytest.mark.unqualified
+def test_exit_keeps_the_place_and_ends_with_its_own_code(running_wizard, tmp_path):
+    _raw_get(running_wizard, "/")
+    status, body = _raw_post(running_wizard, "/pause-exit", {})
+    assert status == 200 and "Your place is kept." in body
+    assert wizard._outcome["code"] == wizard.EXIT_PAUSED
+    assert _pause_record(tmp_path) is not None and not (tmp_path / ".env").exists()
+
+
+@pytest.mark.unqualified
+def test_remove_says_what_it_removes_and_what_stays(running_wizard, tmp_path):
+    _raw_get(running_wizard, "/")
+    _, page = _raw_get(running_wizard, "/remove")
+    assert "the record that setup is paused" in page and "Docker Desktop" in page and "this Bede folder" in page
+    status, body = _raw_post(running_wizard, "/remove", {})
+    assert status == 200 and "Bede setup removed" in body
+    assert wizard._outcome["code"] == wizard.EXIT_REMOVED
+    assert _pause_record(tmp_path) is None and not (tmp_path / ".env").exists()
+
+
+def test_completing_setup_deletes_the_record(running_wizard, tmp_path):
+    (tmp_path / wizard.PAUSE_STATE_NAME).write_text('{"schema": 1, "paused_at": "2026-12-01T00:00:00Z", "checks": 3}')
+    _submit(running_wizard)
+    assert _pause_record(tmp_path) is None
+
+
+def test_the_wait_ends_only_after_24_hours_with_no_activity(monkeypatch):
+    monkeypatch.setitem(wizard._pause_clock, "paused", True)
+    monkeypatch.setitem(wizard._pause_clock, "last_activity", 1000.0)
+    assert wizard.PAUSE_WAIT_SECONDS == 24 * 3600
+    assert not wizard.pause_wait_expired(1000.0 + 24 * 3600 - 1)
+    assert wizard.pause_wait_expired(1000.0 + 24 * 3600)
+    monkeypatch.setitem(wizard._pause_clock, "paused", False)
+    assert not wizard.pause_wait_expired(1000.0 + 48 * 3600)   # only a paused setup closes itself
+
+
+@pytest.mark.unqualified
+def test_main_closes_a_paused_setup_after_the_wait(tmp_path, monkeypatch):
+    monkeypatch.setattr(wizard, "REPO_DIR", str(tmp_path))
+    monkeypatch.setattr(wizard, "ENV_PATH", str(tmp_path / ".env"))
+    monkeypatch.setattr(wizard, "PORT", 0)
+    monkeypatch.setattr(wizard, "PAUSE_WAIT_SECONDS", 1.5)   # each request resets it
+    monkeypatch.setattr(wizard, "PAUSE_CHECK_INTERVAL", 0.05)
+    wizard._shutdown_event.clear()
+    real = wizard.ThreadingHTTPServer
+    started = []
+
+    def server(addr, handler):
+        srv = real(("127.0.0.1", 0), handler)
+        started.append(srv)
+        return srv
+    monkeypatch.setattr(wizard, "ThreadingHTTPServer", server)
+    result = {}
+    t = threading.Thread(target=lambda: result.update(code=wizard.main()), daemon=True)
+    t.start()
+    for _ in range(100):
+        if started:
+            break
+        time.sleep(0.02)
+    base = f"http://127.0.0.1:{started[0].server_address[1]}"
+    _accept(base)
+    _, body = _raw_get(base, "/")
+    assert "Setup paused" in body
+    t.join(timeout=10)
+    assert result.get("code") == wizard.EXIT_PAUSE_TIMEOUT
+    assert _pause_record(tmp_path) is not None
+
+
+def test_the_ai_check_never_goes_through_a_web_proxy():
+    text = _Path(__file__).with_name("detect-ai.sh").read_text()
+    assert text.count('curl -s --noproxy "*"') == 2
+
+
+def test_both_launchers_end_a_pause_without_calling_it_an_error():
+    root = _Path(__file__).resolve().parents[2]
+    common = (root / "scripts" / "setup-gui-common.sh").read_text()
+    assert "--add-host=host.docker.internal:host-gateway" in common
+    for code in ("  4)", "  5)", "  6)"):
+        assert code in common
+    assert common.index("  6)") < common.index("docker image rm bede-setup-wizard")
+    bat = (root / "setup-gui.bat").read_text()
+    for code in ('"%WIZARD_ERR%"=="4"', '"%WIZARD_ERR%"=="5"', '"%WIZARD_ERR%"=="6"'):
+        assert code in bat
+    assert bat.index('"%WIZARD_ERR%"=="6"') < bat.index('if not "%WIZARD_ERR%"=="0"')
+
+
+@pytest.mark.unqualified
+def test_the_paused_page_names_the_cause_with_its_code_and_an_engineer_line(running_wizard, monkeypatch):
+    monkeypatch.setattr(wizard, "QUALIFIED", [TEST_ENTRY])
+    monkeypatch.setattr(wizard, "HOST", dict(TEST_HOST))
+    monkeypatch.setattr(wizard, "AI_RUNTIME", {**TEST_RUNTIME, "models": {}})      # model missing
+    _, body = _raw_get(running_wizard, "/")
+    assert "The qualified AI model is not installed on this computer." in body
+    assert "Error code BEDE-S106" in body
+    assert "For a Bede engineer" in body and "Copy this line" in body
+    line = re.search(r'<pre id="engineer-line">([^<]+)</pre>', body).group(1)
+    assert line.startswith("BEDE-S106 | profile=home | computer=macos/arm64/24GB | ai=ollama 0.40.21 | models=0")
+
+
+@pytest.mark.unqualified
+def test_a_server_refusal_carries_its_code(running_wizard, monkeypatch):
+    monkeypatch.setattr(wizard, "QUALIFIED", [SERVER_ENTRY])
+    monkeypatch.setattr(wizard, "_probe_server", lambda ip: {"name": "", "version": "", "models": {}})
+    _, body = _raw_post(running_wizard, "/connect-server", {"server": "192.168.1.40"})
+    assert "Error code BEDE-S202" in body and "No Bede server answered at that address." in body
+
+
+def test_detect_ai_accepts_any_json_spacing(tmp_path):
+    """Found by the Linux journey: a server answering `"version": "x"` (valid
+    JSON, with spaces) was read as no AI software at all (BEDE-S103)."""
+    fakes = {
+        "uname": 'case "$1" in -m) echo x86_64;; *) echo Linux;; esac',
+        "curl": f'''case "$*" in
+  *api/version*) echo '{{"version": "0.40.21"}}';;
+  *api/tags*) printf '{{"models": [{{"name": "{TEST_ENTRY['model']}", "size": 5, "digest": "{TEST_DIGEST}"}}]}}';;
+esac''',
+    }
+    got = _detect_with(tmp_path, fakes, "detect-ai.sh")
+    assert got["HOST_AI_RUNTIME"] == "ollama" and got["HOST_AI_VERSION"] == "0.40.21"
+    assert got["HOST_AI_MODELS"] == f"{TEST_ENTRY['model']}@{TEST_DIGEST}"

@@ -160,7 +160,12 @@ _PAGE_HEAD = """\
      scrolling sideways (scripts/adaptive_layout_check.cjs measures it). */
   *, *::before, *::after { box-sizing: border-box; }
   .bede-brand { display:flex; gap:1.125rem; align-items:center; margin:0 0 1.5rem; }
-  .bede-brand img { width:4.875rem; height:4.875rem; flex-shrink:0; border-radius:0.8rem; object-fit:cover; }
+  /* Bede's portrait as agnusdei.ai shows it (site/assets/site.css,
+     img.bede-portrait): a circle with a gilt rim, up to 112px (7rem), and
+     scaling smoothly with the screen instead of jumping between two sizes. */
+  .bede-brand img { width: clamp(3.5rem, 6vw + 2rem, 7rem); height: auto; aspect-ratio: 1; flex-shrink: 0;
+                    border-radius: 50%; object-fit: cover; border: 3px solid #b8860b;
+                    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12); }
   /* agnusdei.ai's and the Bede app's own fonts (site/assets/site.css,
      homeschool-tutor/tailwind.config.js): Georgia for text, Palatino for
      headings. Both are already on the computer, so nothing is downloaded.
@@ -216,7 +221,6 @@ _PAGE_HEAD = """\
   @media (max-width: 30rem) {
     body { padding: 1.25rem 1rem; }
     .bede-brand { gap: 0.75rem; }
-    .bede-brand img { width: 3.5rem; height: 3.5rem; }
     .success { padding: 1.5rem 0.25rem; }
   }
   /* A phone turned sideways: little height, so less space above and below. */
@@ -229,6 +233,10 @@ details.more-options { margin: 1.5rem 0 0.5rem; border: 1px solid #d9d4c7; borde
 details.more-options > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
 .steps { padding-left: 1.25rem; } .steps li { margin: 0.5rem 0; }
 .note { background: #eef3ee; border: 1px solid #b9cbb9; color: #2f4a35; border-radius: 0.75rem; padding: 0.75rem 1rem; margin: 1rem 0; }
+.error-code { display: inline-block; margin-left: 0.5rem; font-weight: 400; font-size: 0.875rem; color: #6b7280; white-space: nowrap; }
+details.engineer { margin: 1rem 0; }
+details.engineer > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
+details.engineer pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #efeae0; padding: 0.75rem; border-radius: 0.5rem; font-size: 0.8125rem; }
 table.review { width: 100%; border-collapse: collapse; margin: 1rem 0; }
 table.review th, table.review td { text-align: left; padding: 0.5rem 0.25rem; border-bottom: 1px solid #e6e1d4; vertical-align: top; overflow-wrap: anywhere; }
 table.review th { width: 40%; font-weight: 600; }
@@ -238,6 +246,11 @@ ul.checks li { padding: 0.4rem 0; }
 .check-warn { color: #7a5a12; }
 .paused-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1rem; }
 .paused-actions a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 1rem; border-radius: 0.6rem; border: 1px solid #d9d4c7; text-decoration: none; }
+/* Buttons and links in an action row: one height, one line, side by side
+   (each wraps onto its own line when the screen is narrow). */
+.paused-actions { align-items: stretch; }
+.paused-actions form { margin: 0; display: flex; }
+.paused-actions button { margin: 0; width: auto; min-height: 44px; padding: 0 1.25rem; }
 </style>
 </head>
 <body>
@@ -473,7 +486,7 @@ def render_form(error: str = "", banner: str = "", values: dict | None = None, n
     body.append(f"""
     <label class="choice {'selected' if db_choice == 'local' else ''}">
       <input type="radio" name="db_choice" value="local" onclick="showManaged(false)" {'checked' if db_choice == 'local' else ''}>
-      <span class="choice-title">Keep records on this Mac (recommended)</span>
+      <span class="choice-title">Keep records on this computer (recommended)</span>
       <div class="choice-desc">Nothing to sign up for. Runs alongside Bede — nothing ever leaves this machine. You'll want to back it up occasionally (there's a simple command for that).</div>
     </label>
     <label class="choice {'selected' if db_choice == 'managed' else ''}">
@@ -555,7 +568,7 @@ def render_form(error: str = "", banner: str = "", values: dict | None = None, n
     <label class="choice {'selected' if private == 'no' else ''}">
       <input type="radio" name="private" value="no" onclick="privateTouched = true" {'checked' if private == 'no' else ''}>
       <span class="choice-title">No</span>
-      <div class="choice-desc">Needed for a cloud AI provider.</div>
+      <div class="choice-desc">Bede's AI stays private either way. No only allows outside services you choose, such as a database you manage elsewhere.</div>
     </label>
     <script>
     var privateTouched = {'true' if v.get('private') else 'false'};
@@ -579,7 +592,7 @@ def render_form(error: str = "", banner: str = "", values: dict | None = None, n
     <label class="choice {'selected' if practice_coach == 'yes' else ''}">
       <input type="radio" name="practice_coach" value="yes" {'checked' if practice_coach == 'yes' else ''}>
       <span class="choice-title">On (recommended)</span>
-      <div class="choice-desc">Photograph a graded quiz and Bede suggests practice. A parent or teacher approves everything before a learner sees it, and each upload asks before any photo is sent to an online AI service.</div>
+      <div class="choice-desc">Photograph a graded quiz and Bede suggests practice. A parent or teacher approves everything before a learner sees it. Photos are read by Bede's own AI, not an online service.</div>
     </label>
     <label class="choice {'selected' if practice_coach == 'no' else ''}">
       <input type="radio" name="practice_coach" value="no" {'checked' if practice_coach == 'no' else ''}>
@@ -705,8 +718,11 @@ def private_ai() -> dict | None:
 def _probe_server(address: str) -> dict:
     """Ask a Bede AI server on the network what it runs: version and models.
     Never through a proxy, and only to a private address."""
+    return _probe_base(f"http://{address}:{OLLAMA_PORT}")
+
+
+def _probe_base(base: str) -> dict:
     op = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-    base = f"http://{address}:{OLLAMA_PORT}"
     try:
         with op.open(f"{base}/api/version", timeout=3) as r:
             version = json.loads(r.read(4096)).get("version", "")
@@ -781,6 +797,157 @@ def render_supported() -> str:
     return _PAGE_HEAD + body + _PAGE_TAIL
 
 
+# ── A paused setup: what is kept, how it resumes, how it ends ──────────────
+#
+# Setup pauses when there is no qualified private AI configuration. It never
+# waits forever and never leaves anything half done:
+#   * A small record, PAUSE_STATE_NAME in the Bede folder, says when setup
+#     first paused and why. It holds no password, key, PIN or answer (none is
+#     collected before the pause). The next run reads it, checks again, and
+#     deletes it once setup completes or the family removes Bede's setup.
+#   * On the paused page the person chooses: Check again (after installing or
+#     starting the AI software), Connect to a Bede server, Keep for later
+#     (exit, record kept), or Remove Bede setup (record deleted; the launcher
+#     removes the setup image it built). Removal touches only what Bede's setup
+#     itself made: never Docker, an AI model the family installed, or this
+#     folder, which the page says how to remove.
+#   * Left untouched on the paused page for PAUSE_WAIT_SECONDS (24 hours),
+#     setup closes by itself, keeping the record. Any request counts as
+#     activity.
+# Exit codes, which every launcher reads: 0 set up, 130 cancelled or
+# declined, EXIT_PAUSED kept for later, EXIT_PAUSE_TIMEOUT closed after the
+# wait, EXIT_REMOVED setup removed.
+PAUSE_STATE_NAME = ".bede-setup-paused.json"
+PAUSE_WAIT_SECONDS = 24 * 3600
+EXIT_PAUSED, EXIT_PAUSE_TIMEOUT, EXIT_REMOVED = 4, 5, 6
+_outcome: dict = {}
+_pause_clock = {"paused": False, "last_activity": 0.0}
+
+
+def _pause_state_path() -> Path:
+    return Path(REPO_DIR) / PAUSE_STATE_NAME
+
+
+def read_pause_state() -> dict | None:
+    p = _pause_state_path()
+    if p.is_symlink():
+        return None
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) and isinstance(data.get("paused_at"), str) else None
+
+
+def record_pause(reason: str, detail: str, code: str = "", summary: str = "") -> dict:
+    """Write or refresh the paused record; first paused time is kept."""
+    now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    prior = read_pause_state() or {}
+    state = {"schema": 1, "paused_at": prior.get("paused_at", now), "last_checked_at": now,
+             "checks": int(prior.get("checks", 0)) + 1 if str(prior.get("checks", "0")).isdigit() else 1,
+             "reason": reason if reason in private_inference.REASONS else "not_yet_tested",
+             "detail": " ".join(str(detail).split())[:300],
+             "code": code if code in private_inference.CODES else "",
+             "summary": " ".join(str(summary).split())[:400]}
+    p = _pause_state_path()
+    if p.is_symlink():
+        return state
+    tmp = ""
+    try:
+        fd, tmp = tempfile.mkstemp(dir=REPO_DIR, prefix=".bede-pause-")
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(state, f)
+        os.replace(tmp, p)
+    except OSError:
+        # The record helps a later run; failing to write it never blocks the
+        # page, and never leaves a half-written temporary file behind.
+        if tmp:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+    return state
+
+
+def clear_pause() -> None:
+    try:
+        p = _pause_state_path()
+        if p.exists() or p.is_symlink():
+            p.unlink()
+    except OSError:
+        pass
+
+
+def _touch_activity(paused: bool | None = None) -> None:
+    import time as _time
+    _pause_clock["last_activity"] = _time.monotonic()
+    if paused is not None:
+        _pause_clock["paused"] = paused
+
+
+def pause_wait_expired(now: float) -> bool:
+    return _pause_clock["paused"] and now - _pause_clock["last_activity"] >= PAUSE_WAIT_SECONDS
+
+
+PAUSE_CHECK_INTERVAL = 60.0
+
+
+def _pause_watchdog(stop: threading.Event, interval: float | None = None) -> None:
+    import time as _time
+    while not stop.wait(PAUSE_CHECK_INTERVAL if interval is None else interval):
+        if pause_wait_expired(_time.monotonic()):
+            _outcome["code"] = EXIT_PAUSE_TIMEOUT
+            print("Setup was paused for 24 hours with no answer, so it closed. Nothing was started.", flush=True)
+            _shutdown_event.set()
+            return
+
+
+def recheck_local_ai(bases: tuple = ("http://host.docker.internal:11434", "http://127.0.0.1:11434")) -> None:
+    """Check again: ask this computer's AI software once more (the family may
+    have installed or started it). The computer itself does not change."""
+    for base in bases:
+        runtime = _probe_base(base)
+        if runtime.get("name"):
+            AI_RUNTIME.update(runtime)
+            return
+    AI_RUNTIME.update({"name": "", "version": "", "models": {}})
+
+
+def _ended_page(title: str, paragraphs: list) -> str:
+    body = (f'<div class="success"><div class="bede-brand"><img src="/bede-icon.png" alt="Bede"><div><h1>{html.escape(title)}</h1></div></div>'
+            + "".join(f"<p>{p}</p>" for p in paragraphs) + "</div>")
+    return _PAGE_HEAD + body + _PAGE_TAIL
+
+
+def render_remove_confirm() -> str:
+    body = """
+    <div class="bede-brand"><img src="/bede-icon.png" alt="Bede"><div><h1>Remove Bede setup?</h1></div></div>
+    <p>This removes what Bede's setup made on this computer and stops setup:</p>
+    <ul><li>the record that setup is paused;</li><li>the setup program Bede prepared (its Docker image).</li></ul>
+    <p>Nothing else was installed or saved: setup stopped before any settings, learner records or AI model were made.
+    These stay, because Bede did not set them up for this pause, or you may use them for other things:</p>
+    <ul><li>Docker Desktop;</li><li>any AI software or model on this computer;</li>
+    <li>this Bede folder. Delete it yourself if you no longer want it. If Bede's installer added the AI software,
+    its own uninstaller removes it (see the Bede folder's docs/UNIX_INSTALLER.md or docs/WINDOWS_INSTALLER.md).</li></ul>
+    <form method="POST" action="/remove"><button type="submit">Remove Bede setup</button></form>
+    <p><a href="/">Back</a></p>
+    """
+    return _PAGE_HEAD + body + _PAGE_TAIL
+
+
+def _engineer_box(summary: str) -> str:
+    """The one line a Bede engineer needs (docs/SETUP_ERROR_CODES.md). It holds
+    nothing personal, so a family can copy it into an email safely."""
+    if not summary:
+        return ""
+    s = html.escape(summary)
+    return f"""<details class="engineer"><summary>For a Bede engineer</summary>
+    <p class="hint">If you ask Bede for help, copy this line into your message. It says what setup found on this computer
+    and nothing about you or your family.</p>
+    <pre id="engineer-line">{s}</pre>
+    <button type="button" class="cancel-setup" onclick="navigator.clipboard &amp;&amp; navigator.clipboard.writeText(document.getElementById('engineer-line').textContent).then(function(){{this.textContent='Copied'}}.bind(this))">Copy this line</button>
+    </details>"""
+
 PAUSE_REASONS = {
     "not_yet_tested": "This combination of computer, AI model and AI software has not been tested and qualified by Bede yet.",
     "insufficient_memory_for_model": "This computer does not have enough available memory for the AI model qualified for it.",
@@ -790,14 +957,20 @@ PAUSE_REASONS = {
 }
 
 
-def render_paused(reason: str, nothing_sent_verified: bool = False, detail: str = "") -> str:
+def render_paused(reason: str, nothing_sent_verified: bool = False, detail: str = "", state: dict | None = None,
+                  code: str = "", summary: str = "") -> str:
     """Setup stops here when no qualified private AI configuration is
     available (core/private_inference.py decides; the owner's copy is used
     word for word).
     "No learner content has been sent" appears only when the caller has
     verified it, which on a fresh setup it can (no AI provider set, no
     learner yet) and on an update it cannot."""
-    why = html.escape(PAUSE_REASONS.get(reason, PAUSE_REASONS["not_yet_tested"]))
+    why = html.escape(private_inference.CODES[code][1] if code in private_inference.CODES
+                      else PAUSE_REASONS.get(reason, PAUSE_REASONS["not_yet_tested"]))
+    since = ""
+    if state and state.get("checks", 1) > 1:
+        since = (f'<p class="hint">Setup has been paused since {html.escape(state["paused_at"][:10])} '
+                 f'and has checked {int(state["checks"])} times.</p>')
     sent = ("<p>No learner content has been sent to an AI provider during this check.</p>"
             if nothing_sent_verified else "")
     body = f"""
@@ -808,13 +981,23 @@ def render_paused(reason: str, nothing_sent_verified: bool = False, detail: str 
     <p>You can connect to a qualified Bede server on your home or school network, or use a computer with a qualified local AI configuration.</p>
     <h2>Why setup stopped</h2>
     <p>This configuration has not yet been qualified. That does not necessarily mean your computer is incapable of running Bede. Eligibility depends on the hardware, AI model, and runtime, not memory alone.</p>
-    <p><strong>{why}</strong></p>
+    <p><strong>{why}</strong>{f' <span class="error-code">Error code {html.escape(code)}</span>' if code else ''}</p>
     {f"<p>{html.escape(detail)}</p>" if detail else ""}
+    {since}
+    {_engineer_box(summary)}
     <div class="paused-actions">
       <a href="/connect-server">Connect to a Bede server</a>
       <a href="/supported">View supported configurations</a>
     </div>
-    <form action="/cancel" method="post"><button class="cancel-setup" type="submit">Exit setup</button></form>
+    <h2>What would you like to do?</h2>
+    <div class="paused-actions">
+      <form action="/check-again" method="post"><button type="submit">Check again</button></form>
+      <form action="/pause-exit" method="post"><button class="cancel-setup" type="submit">Exit setup</button></form>
+      <a href="/remove">Remove Bede setup</a>
+    </div>
+    <p class="hint"><strong>Check again</strong> after installing or starting the AI software.
+    <strong>Exit setup</strong> keeps your place: run Bede Setup again any time and it checks again where it stopped.
+    <strong>Remove Bede setup</strong> removes what setup made. Left open with no answer, setup closes by itself after 24 hours and keeps your place.</p>
     """
     return _PAGE_HEAD + body + _PAGE_TAIL
 
@@ -1815,12 +1998,18 @@ class Handler(BaseHTTPRequestHandler):
         v = eligibility()
         # Verifiable only on a fresh setup: no .env means no AI provider was
         # ever configured and no learner record exists yet.
+        when = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        summary = private_inference.diagnostic_summary(v.code, _profile(), HOST, AI_RUNTIME, QUALIFIED, when)
+        state = record_pause(v.reason or "not_yet_tested", v.detail, v.code, summary)
+        _touch_activity(paused=True)
         return render_paused(v.reason or "not_yet_tested", nothing_sent_verified=not os.path.exists(ENV_PATH),
-                             detail=v.detail)
+                             detail=v.detail, state=state, code=v.code, summary=summary)
 
     def do_GET(self):
         if self.path == "/bede-icon.png":
-            image = Path("/app/BedeIcon.png")
+            image = next((p for p in (Path("/app/BedeIcon.png"),
+                                       Path(__file__).resolve().parents[2] / "site" / "assets" / "bede-portrait.png")
+                          if p.is_file()), Path("/app/BedeIcon.png"))
             if not image.is_file():
                 self.send_error(404)
                 return
@@ -1834,7 +2023,8 @@ class Handler(BaseHTTPRequestHandler):
         if self.path.startswith("/audio/"):
             self._serve_audio(self.path[len("/audio/"):])
             return
-        if self.path not in ("/", "/connect-server", "/supported"):
+        _touch_activity()
+        if self.path not in ("/", "/connect-server", "/supported", "/remove"):
             self.send_response(404)
             self.end_headers()
             return
@@ -1844,12 +2034,16 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/supported":
             self._send_html(render_supported())
             return
+        if self.path == "/remove":
+            self._send_html(render_remove_confirm())
+            return
         if self.path == "/connect-server":
             self._send_html(render_connect())
             return
         if private_ai() is None:
             self._send_html(self._paused())
             return
+        _touch_activity(paused=False)
         banner = (
             "A configuration already exists. Submitting this form will "
             "overwrite it (the old one is saved as .env.backup first)."
@@ -1866,8 +2060,8 @@ class Handler(BaseHTTPRequestHandler):
             self._send_html(
                 _PAGE_HEAD
                 + '<div class="success"><div class="bede-brand"><img src="/bede-icon.png" alt="Bede"><div><h1>Setup stopped</h1></div></div>'
-                + "<p>No new configuration was saved. Close this tab and return "
-                  "the Bede installer when you have an approved license key.</p></div>"
+                + "<p>No new configuration was saved and nothing was started. "
+                  "You can close this tab.</p></div>"
                 + _PAGE_TAIL
             )
             # Let the browser receive the confirmation before signaling exit.
@@ -1897,6 +2091,28 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Location", "/")
             self.end_headers()
             return
+        _touch_activity()
+        if self.path == "/pause-exit" and _consent:
+            _outcome["code"] = EXIT_PAUSED
+            self._send_html(_ended_page("Setup is paused", [
+                "Nothing was saved and nothing was started. Your place is kept.",
+                "Run Bede Setup again any time: it checks again where it stopped. You can close this tab."]))
+            threading.Timer(0.5, _shutdown_event.set).start()
+            return
+        if self.path == "/remove" and _consent:
+            clear_pause()
+            _outcome["code"] = EXIT_REMOVED
+            self._send_html(_ended_page("Bede setup removed", [
+                "The paused record is deleted, and the setup program is being removed now. Nothing else was changed.",
+                "Docker, any AI software, and this Bede folder are still here. Delete the folder yourself if you no longer want it. You can close this tab."]))
+            threading.Timer(0.5, _shutdown_event.set).start()
+            return
+        if self.path == "/check-again" and _consent:
+            recheck_local_ai()
+            self.send_response(303)
+            self.send_header("Location", "/")
+            self.end_headers()
+            return
         if self.path not in ("/submit", "/edit", "/confirm", "/connect-server"):
             self.send_response(404)
             self.end_headers()
@@ -1919,7 +2135,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_header("Location", "/")
                 self.end_headers()
             else:
-                self._send_html(render_connect(error=f"{PAUSE_REASONS[v.reason]} {v.detail}".strip(),
+                self._send_html(render_connect(error=f"{private_inference.CODES[v.code][1] if v.code else PAUSE_REASONS[v.reason]} "
+                                                     f"{v.detail} (Error code {v.code})".strip(),
                                                address=fields.get("server", "")), status=409)
             return
         if private_ai() is None:
@@ -1967,6 +2184,7 @@ class Handler(BaseHTTPRequestHandler):
 
         try:
             _save_configuration(fields)
+            clear_pause()
         except OSError:
             self.send_error(500, "Unable to save Bede configuration securely")
             return
@@ -1989,6 +2207,10 @@ class Handler(BaseHTTPRequestHandler):
 def main() -> int:
     _cancel_event.clear()
     _consent.clear()
+    _outcome.clear()
+    _touch_activity(paused=False)
+    watchdog_stop = threading.Event()
+    threading.Thread(target=_pause_watchdog, args=(watchdog_stop,), daemon=True).start()
     consent_notice_bytes()  # fail at start, not mid-install, if the notice is absent
     server = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
     server_thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -2000,9 +2222,12 @@ def main() -> int:
         print("\nBede setup canceled from the terminal. No new configuration was saved.", flush=True)
         return 130
     finally:
+        watchdog_stop.set()
         server.shutdown()
         server.server_close()
         server_thread.join(timeout=5)
+    if _outcome.get("code"):
+        return _outcome["code"]
     if _cancel_event.is_set():
         print("Bede setup canceled in the browser. No new configuration was saved.", flush=True)
         return 130

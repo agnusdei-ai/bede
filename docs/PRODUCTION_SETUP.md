@@ -251,6 +251,27 @@ comes from that match, never from a memory number alone.
   assumption about your own network.
 - **View supported configurations** lists every qualified configuration.
 
+**When setup pauses.** Each cause has a stable error code
+(`BEDE-S101` to `BEDE-S110` for this computer, `BEDE-S201` to `BEDE-S204` for
+a network server), shown with one plain sentence and, under "For a Bede
+engineer", a one-line summary of what setup found: the code, profile,
+computer, memory, AI software and version, its models and the time, never a
+name, address, password or anything typed. `docs/SETUP_ERROR_CODES.md` is the
+troubleshooting table. A pause is never left hanging:
+
+- a small record, `.bede-setup-paused.json` in the Bede folder, keeps when
+  setup first paused, when it last checked, how many times, and the code and
+  summary. The next run says "Checking again from where it stopped" and
+  deletes the record once setup completes;
+- **Check again** asks this computer's AI software once more (after it is
+  installed or started); **Exit setup** keeps the record (exit code 4);
+  **Remove Bede setup** deletes the record and the setup program's own image
+  and nothing else (exit 0), and says what stays (Docker, any AI software,
+  this folder);
+- left untouched for 24 hours, setup closes by itself and keeps the record
+  (exit code 5). `setup.sh` offers the same choices and the same 24-hour
+  limit (`PAUSE_WAIT_SECONDS`).
+
 **The list starts empty**, so until the first configuration is qualified,
 every new setup pauses. An entry is added only after its qualification run,
 with its register entry and evidence (`tests/test_private_inference.py`

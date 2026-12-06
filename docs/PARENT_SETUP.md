@@ -23,7 +23,13 @@ a form in your browser. The whole setup takes under 20 minutes either way.
   paused** that says why, and nothing is saved. That does not mean your
   computer cannot run Bede, only that this combination has not been tested
   yet. **View supported configurations** on that page lists the ones that
-  have. Bede is testing its first ones now.
+  have. Bede is testing its first ones now. The page also shows an error
+  code (such as BEDE-S106) and, under "For a Bede engineer", one line you can
+  copy into a message if you ask for help; it says what setup found on the
+  computer and nothing about your family. From that page you can **Check
+  again** (after installing or starting the AI software), **Exit setup** and
+  come back later (setup remembers where it stopped), or **Remove Bede
+  setup**. If you leave it open, it closes by itself after 24 hours.
 - A database: `make setup` asks which you want:
   - **Local Postgres (recommended)**: nothing to sign up for. It runs
     alongside Bede in Docker on your own machine; nothing leaves your house.

@@ -267,25 +267,78 @@ show_paused() { # reason detail
   echo "     not necessarily mean your computer is incapable of running Bede. Eligibility"
   echo "     depends on the hardware, AI model, and runtime, not memory alone."
   [[ -n "$2" ]] && echo "     $2"
+  [[ -n "${3:-}" ]] && echo "     Error code: $3 (see docs/SETUP_ERROR_CODES.md)"
+  if [[ -n "${4:-}" ]]; then
+    blank
+    echo "     For a Bede engineer (nothing personal; safe to copy into an email):"
+    echo "     $4"
+  fi
+  return 0
+}
+
+# A paused setup keeps a small record (when and why; no password, key or
+# answer) so the next run checks again where it stopped. It is deleted when
+# setup completes or Bede setup is removed. Waiting for an answer ends after
+# 24 hours (PAUSE_WAIT_SECONDS), keeping the record. Exit codes match the
+# browser setup: 4 kept for later, 5 closed after the wait, 0 removed.
+PAUSE_STATE=.bede-setup-paused.json
+PAUSE_WAIT_SECONDS=${PAUSE_WAIT_SECONDS:-86400}
+record_pause() { # reason code
+  local now since checks
+  now=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+  since=""; checks=""
+  if [[ -f "$PAUSE_STATE" ]]; then
+    since=$(sed -n 's/.*"paused_at": *"\([^"]*\)".*/\1/p' "$PAUSE_STATE" | head -1) || since=""
+    checks=$(sed -n 's/.*"checks": *\([0-9]*\).*/\1/p' "$PAUSE_STATE" | head -1) || checks=""
+  fi
+  [[ -L "$PAUSE_STATE" ]] && return 0
+  printf '{"schema": 1, "paused_at": "%s", "last_checked_at": "%s", "checks": %s, "reason": "%s", "code": "%s"}\n' \
+    "${since:-$now}" "$now" "$(( ${checks:-0} + 1 ))" "$1" "${2:-}" > "$PAUSE_STATE" 2>/dev/null || true
 }
 
 info "1/6  Bede's AI"
+if [[ -f "$PAUSE_STATE" ]]; then
+  info "Setup was paused before. Checking again from where it stopped..."
+fi
 AI_ENV=$(mktemp)
+trap 'rm -f "$AI_ENV"' EXIT   # removed however setup ends, Ctrl-C included
 bash scripts/setup_wizard/detect-ai.sh > "$AI_ENV" 2>/dev/null || true
 AI_RESULT=$(private_ai_check check)
 if [[ "$(field ELIGIBLE "$AI_RESULT")" != "yes" ]]; then
-  show_paused "$(field REASON "$AI_RESULT")" "$(field DETAIL "$AI_RESULT")"
+  show_paused "$(field REASON "$AI_RESULT")" "$(field DETAIL "$AI_RESULT")" "$(field CODE "$AI_RESULT")" "$(field SUMMARY "$AI_RESULT")"
+  record_pause "$(field REASON "$AI_RESULT")" "$(field CODE "$AI_RESULT")"
   while true; do
     blank
+    echo "     What would you like to do?"
+    echo "       - type a Bede server's address on your network to connect to it"
+    echo "       - type r to remove Bede setup (the paused record and the setup program)"
+    echo "       - or press Enter to keep your place and exit; run setup again any time"
     SERVER_ADDRESS=""
-    read -rp "     A Bede server's address to connect to (or press Enter to exit setup): " SERVER_ADDRESS || true
+    READ_STATUS=0
+    read -t "$PAUSE_WAIT_SECONDS" -rp "     Your choice: " SERVER_ADDRESS || READ_STATUS=$?
+    if [[ "$READ_STATUS" -gt 128 ]]; then
+      rm -f "$AI_ENV"; echo ""
+      info "Setup was paused for 24 hours with no answer, so it closed. Nothing was saved or started; your place is kept."
+      exit 5
+    elif [[ "$READ_STATUS" -ne 0 ]]; then
+      rm -f "$AI_ENV"; echo ""
+      info "Setup is paused. Nothing was saved or started; your place is kept."
+      exit 4
+    fi
     if [[ -z "$SERVER_ADDRESS" ]]; then
       rm -f "$AI_ENV"
-      error "Setup paused. Nothing was written and nothing was started."
+      info "Setup is paused. Nothing was saved or started. Run setup again any time; it checks again where it stopped."
+      exit 4
+    fi
+    if [[ "$SERVER_ADDRESS" == "r" || "$SERVER_ADDRESS" == "R" ]]; then
+      rm -f "$AI_ENV" "$PAUSE_STATE"
+      docker image rm bede-setup-wizard >/dev/null 2>&1 || true
+      success "Bede setup removed: the paused record and the setup program. Docker, any AI software and this folder were left as they were."
+      exit 0
     fi
     AI_RESULT=$(private_ai_check server "$SERVER_ADDRESS")
     [[ "$(field ELIGIBLE "$AI_RESULT")" == "yes" ]] && break
-    warn "That server is not a qualified configuration. $(field DETAIL "$AI_RESULT")"
+    warn "That server is not a qualified configuration. $(field DETAIL "$AI_RESULT") (Error code $(field CODE "$AI_RESULT"))"
   done
   QUALIFIED_WHERE="the Bede server at ${SERVER_ADDRESS}"
 else
@@ -625,6 +678,8 @@ if [[ -n "$PRIOR_ENV" && -f "$PRIOR_ENV" ]]; then
 fi
 chmod 600 .env
 success ".env written (mode 600 — only readable by you)"
+rm -f "$PAUSE_STATE"   # setup completed: the paused record is no longer needed
+docker image rm bede-setup-wizard >/dev/null 2>&1 || true   # the setup check's own image; rebuilt if setup runs again
 
 # ── Start services ────────────────────────────────────────────────────────────
 blank

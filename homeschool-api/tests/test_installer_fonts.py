@@ -44,3 +44,16 @@ def test_the_native_installer_windows_use_them_too():
         text = (ROOT / "packaging" / "windows" / iss).read_text()
         assert f"DialogFontName={body[0]}" in text, iss
         assert f"WelcomeFontName={heading[0]}" in text and f"TitleFontName={heading[0]}" in text, iss
+
+
+def test_the_installer_draws_bede_as_the_site_does():
+    css = (ROOT / "site" / "assets" / "site.css").read_text()
+    gilt = re.search(r"--gilt:\s*(#[0-9a-fA-F]{6})", css).group(1).lower()
+    site_rule = re.search(r"img\.bede-portrait\s*\{([^}]*)\}", css).group(1)
+    assert "border-radius: 50%" in site_rule and "112px" in site_rule
+    wiz = (ROOT / "scripts" / "setup_wizard" / "wizard.py").read_text()
+    rule = re.search(r"\.bede-brand img \{([^}]*)\}", wiz).group(1)
+    assert "border-radius: 50%" in rule and f"3px solid {gilt}" in rule
+    assert "7rem" in rule and "clamp(" in rule and "aspect-ratio: 1" in rule   # 7rem = 112px, scaling
+    swift = (ROOT / "packaging" / "macos" / "BedeInstallerApp.swift").read_text()
+    assert ".clipShape(Circle())" in swift and "lineWidth: 3" in swift

@@ -22,6 +22,7 @@ real resolver does), because this machine has no such names. Everything
 after the lookup is real: the hook, the recording, and the TCP connection to
 a real listening socket on this machine's own non-loopback address.
 """
+import json
 import os
 import socket
 import subprocess
@@ -705,3 +706,77 @@ def test_compose_passes_both_settings_to_the_api():
     compose = (ROOT / "docker-compose.yml").read_text()
     assert "- BEDE_OFFLINE_INSTALLATION=${BEDE_OFFLINE_INSTALLATION:-false}" in compose
     assert "- UVICORN_LOOP=${UVICORN_LOOP:-auto}" in compose
+
+
+# ── setup.sh: a paused setup is kept, resumed, removed, or closes itself ───
+
+def test_setup_sh_keeps_a_record_when_paused_and_checks_again_next_run(setup_sandbox):
+    record = setup_sandbox / ".bede-setup-paused.json"
+    first = _setup(setup_sandbox, "\n", BEDE_TEST_AI="paused")
+    assert first.returncode == 4 and "checks again where it stopped" in first.stdout
+    data = json.loads(record.read_text())
+    assert data["checks"] == 1 and data["reason"] == "not_yet_tested"
+    assert set(data) == {"schema", "paused_at", "last_checked_at", "checks", "reason", "code"}   # nothing typed is kept
+    assert data["code"] == "BEDE-S101"
+    assert "Error code: BEDE-S101" in first.stdout and "For a Bede engineer" in first.stdout
+    second = _setup(setup_sandbox, _local_answers())   # the AI is there now
+    assert second.returncode == 0, second.stdout + second.stderr
+    assert "Checking again from where it stopped" in second.stdout
+    assert not record.exists()                          # completed: the record is gone
+
+
+def test_setup_sh_remove_deletes_only_what_setup_made(setup_sandbox):
+    log = setup_sandbox / "docker.log"
+    (setup_sandbox / "stubs" / "docker").write_text(
+        f"#!/bin/sh\necho \"$*\" >> {log}\n" + (setup_sandbox / "stubs" / "docker").read_text().split("\n", 1)[1])
+    _setup(setup_sandbox, "\n", BEDE_TEST_AI="paused")
+    result = _setup(setup_sandbox, "r\n", BEDE_TEST_AI="paused")
+    assert result.returncode == 0 and "Bede setup removed" in result.stdout
+    assert not (setup_sandbox / ".bede-setup-paused.json").exists() and not (setup_sandbox / ".env").exists()
+    assert "image rm bede-setup-wizard" in log.read_text()
+    assert (setup_sandbox / "setup.sh").exists()        # the folder itself is left alone
+
+
+def test_setup_sh_closes_after_the_wait_with_no_answer(setup_sandbox):
+    env = {**os.environ, "PATH": f"{setup_sandbox / 'stubs'}:{os.environ['PATH']}",
+           "BEDE_TEST_AI": "paused", "PAUSE_WAIT_SECONDS": "1"}
+    # stdin stays open and silent, as an unattended window would.
+    proc = subprocess.Popen(["bash", "setup.sh", "--accept-consent-notice"], cwd=setup_sandbox, env=env,
+                            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    try:
+        proc.wait(timeout=30)
+        out = proc.stdout.read()
+    finally:
+        proc.stdin.close()
+    assert proc.returncode == 5, out
+    assert "paused for 24 hours with no answer" in out
+    assert (setup_sandbox / ".bede-setup-paused.json").exists() and not (setup_sandbox / ".env").exists()
+
+
+def test_setup_sh_waits_24_hours_by_default():
+    text = (ROOT / "setup.sh").read_text()
+    assert 'PAUSE_WAIT_SECONDS=${PAUSE_WAIT_SECONDS:-86400}' in text
+    assert 'read -t "$PAUSE_WAIT_SECONDS"' in text
+
+
+def test_setup_leaves_no_temporary_files_and_drops_its_own_image(setup_sandbox):
+    log = setup_sandbox / "docker.log"
+    (setup_sandbox / "stubs" / "docker").write_text(
+        f"#!/bin/sh\necho \"$*\" >> {log}\n" + (setup_sandbox / "stubs" / "docker").read_text().split("\n", 1)[1])
+    import tempfile
+    before = set(os.listdir(tempfile.gettempdir()))
+    result = _setup(setup_sandbox, _local_answers())
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "image rm bede-setup-wizard" in log.read_text()
+    leaked = {f for f in set(os.listdir(tempfile.gettempdir())) - before if f.startswith("tmp.")}
+    assert not leaked, leaked
+    left = {p.name for p in setup_sandbox.iterdir()}
+    assert not {n for n in left if n.startswith((".bede-pause", ".env-tmp", ".bede-setup-paused"))}
+
+
+def test_the_browser_launchers_drop_the_setup_image_after_a_final_answer():
+    common = (ROOT / "scripts" / "setup-gui-common.sh").read_text()
+    final = common.index("docker image rm bede-setup-wizard >/dev/null 2>&1 || true\n\n# A non-zero exit")
+    assert common.index("  4)") < final < common.index('if [[ "$WIZARD_STATUS" -ne 0 ]]')
+    bat = (ROOT / "setup-gui.bat").read_text()
+    assert bat.index('"%WIZARD_ERR%"=="5"') < bat.rindex("docker image rm bede-setup-wizard") < bat.index('if not "%WIZARD_ERR%"=="0"')

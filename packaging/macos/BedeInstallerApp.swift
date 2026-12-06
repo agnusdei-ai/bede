@@ -507,8 +507,10 @@ struct InstallerView: View {
                 Image(nsImage: icon)
                     .resizable()
                     .scaledToFit()
-                    .frame(width: 72, height: 72)
-                    .clipShape(RoundedRectangle(cornerRadius: 13))
+                    .frame(width: 88, height: 88)
+                    // As agnusdei.ai shows Bede: a circle with a gilt rim.
+                    .clipShape(Circle())
+                    .overlay(Circle().stroke(Color(red: 0.722, green: 0.525, blue: 0.043), lineWidth: 3))
                     .accessibilityLabel("Bede")
             }
             VStack(alignment: .leading, spacing: 4) {

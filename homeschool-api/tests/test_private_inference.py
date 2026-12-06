@@ -27,22 +27,45 @@ def test_a_matching_computer_is_eligible():
     assert v.eligible and v.entry["id"] == "t" and v.reason is None
 
 
-@pytest.mark.parametrize("entries,host,runtime,reason,phrase", [
-    ([], HOST, RUNTIME, "not_yet_tested", "No home configuration has been qualified yet"),
-    ([{**ENTRY, "profile": "school"}], HOST, RUNTIME, "not_yet_tested", "No home configuration"),
-    ([ENTRY], {**HOST, "arch": "x86_64"}, RUNTIME, "not_yet_tested", "this kind of computer"),
-    ([ENTRY], HOST, {"name": "", "version": "", "models": {}}, "not_yet_tested", "No AI software was found"),
-    ([ENTRY], HOST, {**RUNTIME, "name": "vllm"}, "unsupported_runtime", "runs vllm"),
-    ([ENTRY], HOST, {**RUNTIME, "version": "0.40.20"}, "unsupported_runtime", "the qualified version is 0.40.21"),
-    ([ENTRY], HOST, {**RUNTIME, "models": {}}, "not_yet_tested", "is not installed"),
-    ([ENTRY], HOST, {**RUNTIME, "models": {"m:1": "cd" * 32}}, "not_yet_tested", "a different build"),
-    ([ENTRY], {**HOST, "memory_gb": 16}, RUNTIME, "insufficient_memory_for_model", "at least 24 GB"),
-    ([ENTRY], {**HOST, "memory_gb": None}, RUNTIME, "insufficient_memory_for_model", "unknown amount"),
+@pytest.mark.parametrize("entries,host,runtime,code,phrase", [
+    ([], HOST, RUNTIME, "BEDE-S101", "No home configuration has been qualified yet"),
+    ([{**ENTRY, "profile": "school"}], HOST, RUNTIME, "BEDE-S101", "No home configuration"),
+    ([ENTRY], {**HOST, "arch": "x86_64"}, RUNTIME, "BEDE-S102", "this kind of computer"),
+    ([ENTRY], HOST, {"name": "", "version": "", "models": {}}, "BEDE-S103", "No AI software was found"),
+    ([ENTRY], HOST, {**RUNTIME, "name": "vllm"}, "BEDE-S104", "runs vllm"),
+    ([ENTRY], HOST, {**RUNTIME, "version": "0.40.20"}, "BEDE-S105", "the qualified version is 0.40.21"),
+    ([ENTRY], HOST, {**RUNTIME, "models": {}}, "BEDE-S106", "is not installed"),
+    ([ENTRY], HOST, {**RUNTIME, "models": {"m:1": "cd" * 32}}, "BEDE-S107", "different build"),
+    ([ENTRY], {**HOST, "memory_gb": 16}, RUNTIME, "BEDE-S108", "at least 24 GB"),
+    ([ENTRY], {**HOST, "memory_gb": None}, RUNTIME, "BEDE-S109", "unknown amount"),
 ])
-def test_each_reason_is_named(entries, host, runtime, reason, phrase):
+def test_each_cause_has_its_own_code(entries, host, runtime, code, phrase):
     v = pi.evaluate("home", host, runtime, entries)
-    assert not v.eligible and v.reason == reason and phrase in v.detail
-    assert v.reason in pi.REASONS
+    assert not v.eligible and v.code == code and phrase in v.detail
+    assert v.reason == pi.CODES[code][0] and v.reason in pi.REASONS
+
+
+def test_server_causes_have_their_own_codes():
+    server = {**ENTRY, "role": "lan_server"}
+    assert pi.evaluate_server("home", RUNTIME, [ENTRY]).code == "BEDE-S204"
+    assert pi.evaluate_server("home", {"name": "", "version": "", "models": {}}, [server]).code == "BEDE-S202"
+    assert pi.evaluate_server("home", {**RUNTIME, "version": "0.1"}, [server]).code == "BEDE-S203"
+
+
+def test_every_code_is_documented_for_engineers_exactly_as_defined():
+    doc = (ROOT / "docs" / "SETUP_ERROR_CODES.md").read_text()
+    rows = {m.group(1): (m.group(2).strip(), m.group(3).strip(), m.group(4).strip())
+            for m in re.finditer(r"^\| (BEDE-S\d{3}) \| `([a-z_]+)` \| ([^|]+) \| ([^|]+) \|$", doc, re.M)}
+    assert set(rows) == set(pi.CODES)
+    for code, (reason, family, engineer) in pi.CODES.items():
+        assert rows[code] == (reason, family, engineer), code
+
+
+def test_the_summary_carries_nothing_personal():
+    line = pi.diagnostic_summary("BEDE-S106", "home", HOST, RUNTIME, [ENTRY], "2026-12-06T00:00:00Z")
+    assert line == "BEDE-S106 | profile=home | computer=macos/arm64/24GB | ai=ollama 0.40.21 | models=1 (m:1) | qualified_entries=1 | 2026-12-06T00:00:00Z"
+    for personal in ("@", "192.168", ".lan", "password", "key"):
+        assert personal not in line
 
 
 def test_a_server_matches_only_its_qualified_runtime_and_model():
@@ -118,7 +141,8 @@ def test_the_setup_command_reports_this_computer(tmp_path, monkeypatch):
            "HOST_AI_RUNTIME": "ollama", "HOST_AI_VERSION": "0.40.21", "HOST_AI_MODELS": f"m:1@{DIGEST}"}
     assert pi.main(["check"], env) == 0
     assert out == ["ELIGIBLE=yes", "REASON=", "DETAIL=", "ENTRY=t", "MODEL=m:1",
-                   "BASE_URL=http://host.docker.internal:11434/v1"]
+                   "BASE_URL=http://host.docker.internal:11434/v1", "CODE="]
     out.clear()
     assert pi.main(["check"], {**env, "HOST_MEMORY_GB": "16"}) == 3
-    assert "REASON=insufficient_memory_for_model" in out
+    assert "REASON=insufficient_memory_for_model" in out and "CODE=BEDE-S108" in out
+    assert any(o.startswith("SUMMARY=BEDE-S108 | profile=home | computer=macos/arm64/16GB") for o in out)

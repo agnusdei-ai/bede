@@ -42,14 +42,14 @@ case "$*" in
     if [ "${{BEDE_TEST_AI:-this}}" = this ]; then
       printf 'ELIGIBLE=yes\\nREASON=\\nDETAIL=\\nENTRY={ENTRY["id"]}\\nMODEL={MODEL}\\nBASE_URL=http://host.docker.internal:11434/v1\\n'
     else
-      printf 'ELIGIBLE=no\\nREASON=not_yet_tested\\nDETAIL=No home configuration has been qualified yet.\\nENTRY=\\nMODEL=\\nBASE_URL=\\n'
+      printf 'ELIGIBLE=no\\nREASON=not_yet_tested\\nDETAIL=No home configuration has been qualified yet.\\nENTRY=\\nMODEL=\\nBASE_URL=\\nCODE=BEDE-S101\\nSUMMARY=BEDE-S101 | profile=home | computer=linux/x86_64/16GB | ai=none | models=0 | qualified_entries=0 | 2026-12-06T00:00:00Z\\n'
     fi;;
   *private_inference.py\\ server\\ *)
     addr=$(echo "$*" | sed 's/.* server //')
     if [ -n "${{BEDE_TEST_SERVER:-}}" ] && [ "$addr" = "${{BEDE_TEST_SERVER%%=*}}" ]; then
       printf 'ELIGIBLE=yes\\nREASON=\\nDETAIL=\\nENTRY={SERVER["id"]}\\nMODEL={MODEL}\\nBASE_URL=http://%s:11434/v1\\n' "${{BEDE_TEST_SERVER#*=}}"
     else
-      printf 'ELIGIBLE=no\\nREASON=lan_server_not_qualified\\nDETAIL=The server answered, but its AI software or model does not match a qualified configuration.\\nENTRY=\\nMODEL=\\nBASE_URL=\\n'
+      printf 'ELIGIBLE=no\\nREASON=lan_server_not_qualified\\nDETAIL=The server answered, but its AI software or model does not match a qualified configuration.\\nENTRY=\\nMODEL=\\nBASE_URL=\\nCODE=BEDE-S203\\n'
     fi;;
 esac
 exit 0

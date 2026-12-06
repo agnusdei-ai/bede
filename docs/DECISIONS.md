@@ -2658,6 +2658,20 @@ checking the hardware-to-model match). Two defects, one cause each:
   models and is left for a separate ruling. No model has yet been run through
   Bede's prompts on real hardware, so every quality result is still NOT RUN.
 
+**Amendment (2026-12-06): signed model releases, Satellite-style (owner
+ruling).** Privacy matters most and the owner's accounts are never used on a
+family computer, so the local model is updated only from releases the owner
+signs, read from a USB folder (no network, the default) or downloaded
+anonymously from one owner-run server: no registration, account, licence key,
+installation ID or report back, and Ollama itself fetches nothing.
+`services/model_release.py`, `scripts/model_update.py`,
+`scripts/model_release/sign_release.py`, `docs/LOCAL_MODEL_UPDATES.md`. Still
+open: the owner's key (empty, so every release is refused), the release
+server, and switching the Mac and Windows installers from Ollama's desktop
+app, which checks ollama.com hourly, to the plain server with cloud features
+off. Part of the #1011 candidate only; nothing here ships until that pull
+request is approved.
+
 **Related:** entry 20 (whether any local model is good enough to be Bede,
 still open), `docs/UNIX_INSTALLER.md`, `docs/WINDOWS_INSTALLER.md`,
 `docs/PROVIDER_ADAPTERS.md`, `docs/PARENT_SETUP.md`.

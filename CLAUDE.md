@@ -1536,6 +1536,18 @@ adapter has its own model setting in `core/config.py`:
   breaking it). See `docs/PROVIDER_ADAPTERS.md`, "Checking a local model on a
   Mac".
 
+  **Model updates are signed releases, Satellite-style** (owner ruling
+  2026-12-06, `docs/LOCAL_MODEL_UPDATES.md`): `scripts/model_update.py` installs
+  only a release signed with the owner's offline Ed25519 key
+  (`services/model_release.py`'s `RELEASE_PUBLIC_KEY_PEM`, empty until the
+  owner makes it, so everything is refused), from a USB folder (no network) or
+  anonymously from one owner-run HTTPS server (fixed User-Agent, no ID, no
+  redirects), checking every SHA-256, refusing an older or expired release and
+  less than 32K of context, and creating the model in Ollama from those files
+  so Ollama fetches nothing. No registration or report back, unlike Satellite.
+  `tests/test_model_release.py`, every guard verified by breaking it; checked
+  against real Ollama 0.40.21 with no network.
+
 **The local model lineup is non-Chinese by default; Qwen is an explicit
 choice (docs/DECISIONS.md entry 43, owner ruling 2026-11-16).** Both installers
 hold one table, family × hardware tier (`$OllamaModelTiers` in

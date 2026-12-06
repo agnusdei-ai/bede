@@ -92,10 +92,12 @@ TOO_SMALL_FIX = (
     "room for more context on the same computer."
 )
 UNVERIFIED_FIX = (
-    "Bede could not confirm that the local model server holds a whole lesson, "
-    "so it stopped the lesson instead of risking a cut-off prompt. Bede can "
-    "check Ollama 0.12.6 or later and vLLM. Update Ollama, or check that the "
-    "server is running and LOCAL_LLM_BASE_URL points at it."
+    "This local model setup is unsupported or could not be verified: Bede could "
+    "not confirm that the server holds a whole lesson, so it stopped the lesson "
+    "instead of risking a cut-off prompt. The lesson itself is kept. Bede can "
+    "verify Ollama 0.12.6 or later and vLLM. Update Ollama, or check that the "
+    "server is running and LOCAL_LLM_BASE_URL points at it, then press Check in "
+    "Setup's AI provider card."
 )
 
 
@@ -168,31 +170,62 @@ def server_root(base_url: str) -> str:
     return root
 
 
+#: The data-URL prefixes Ollama's OpenAI-compatible endpoint accepts for a
+#: picture (openai.decodeImageURL); anything else it refuses, so the count
+#: must not accept it either.
+_OLLAMA_IMAGE_PREFIXES = tuple(f"data:image/{t};base64," for t in ("jpeg", "jpg", "png", "webp")) + (
+    "data:;base64,",
+)
+
+
+def _unsupported(what: str) -> "LocalContextUnverifiedError":
+    return LocalContextUnverifiedError(f"request_shape_unsupported_{what}", server="ollama")
+
+
 def _native_messages(messages: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """OpenAI-shaped messages (what openai_compatible_adapter sends) in
-    Ollama's native shape: text content, and pictures as base64 in
-    ``images`` rather than data URLs."""
+    """The messages Ollama builds from Bede's OpenAI-shaped request.
+
+    The real lesson call goes to Ollama's OpenAI-compatible endpoint, which
+    converts it with ``openai.FromChatRequest`` and hands the result to the
+    same chat handler, template and tokenizer as native ``/api/chat``. The
+    count is only of the right prompt if this produces what that conversion
+    produces, so it follows it for every shape Bede sends: a string content is
+    one message; a list content becomes one message per part, in order, a
+    text part as its text and a picture as a message with no text and the
+    picture in ``images`` (the parts are NOT joined, which would render a
+    different prompt). ``tests/test_ollama_message_parity.py`` holds this to
+    vectors produced by Ollama's own conversion code.
+
+    Shapes Bede never sends (assistant tool calls, tool-role messages, audio
+    parts, a picture by web address, an unknown part) are refused rather than
+    approximated: a count of a different prompt is not a check.
+    """
     out: List[Dict[str, Any]] = []
     for message in messages:
+        role = str(message.get("role", "user")).lower()
+        if message.get("tool_calls") or role == "tool":
+            raise _unsupported("tool_message")
         content = message.get("content", "")
-        native: Dict[str, Any] = {"role": message.get("role", "user")}
-        if isinstance(content, list):
-            texts: List[str] = []
-            images: List[str] = []
-            for part in content:
-                if not isinstance(part, dict):
-                    continue
-                if part.get("type") == "text":
-                    texts.append(part.get("text", ""))
-                elif part.get("type") == "image_url":
-                    url = (part.get("image_url") or {}).get("url", "")
-                    images.append(url.split(",", 1)[1] if "," in url else url)
-            native["content"] = "\n".join(texts)
-            if images:
-                native["images"] = images
-        else:
-            native["content"] = content if isinstance(content, str) else str(content)
-        out.append(native)
+        if isinstance(content, str):
+            out.append({"role": role, "content": content})
+            continue
+        if not isinstance(content, list):
+            raise _unsupported("content_type")
+        for part in content:
+            kind = part.get("type") if isinstance(part, dict) else None
+            if kind == "text" and isinstance(part.get("text"), str):
+                out.append({"role": role, "content": part["text"]})
+            elif kind == "image_url":
+                ref = part.get("image_url")
+                url = ref.get("url") if isinstance(ref, dict) else ref
+                if not isinstance(url, str):
+                    raise _unsupported("image")
+                prefix = next((p for p in _OLLAMA_IMAGE_PREFIXES if url.startswith(p)), None)
+                if prefix is None:
+                    raise _unsupported("image")
+                out.append({"role": role, "content": "", "images": [url[len(prefix):]]})
+            else:
+                raise _unsupported("part")
     return out
 
 
@@ -269,6 +302,19 @@ class ContextGuard:
         if kind == "vllm":
             return await self._check_vllm(model, request)
         raise LocalContextUnverifiedError("server_not_recognised", model=model)
+
+    async def loaded_context(self, model: str) -> Optional[int]:
+        """The context the server has this model loaded with, or None."""
+        kind, _ = await self.server_kind()
+        if kind == "ollama":
+            return await self._ollama_loaded_context(model)
+        if kind == "vllm":
+            status, body = await self._get_json(f"{self._base_url}/models")
+            for entry in (body or {}).get("data") or [] if status == 200 else []:
+                if isinstance(entry, dict) and entry.get("id") == model:
+                    value = entry.get("max_model_len")
+                    return int(value) if isinstance(value, int) and value > 0 else None
+        return None
 
     # ── Ollama ────────────────────────────────────────────────────────────
 
@@ -365,6 +411,11 @@ class ContextGuard:
             }
             if request.get("tools"):
                 payload["tools"] = request["tools"]
+            kwargs = (request.get("extra_body") or {}).get("chat_template_kwargs")
+            if kwargs:
+                # The real call turns thinking off through the template; the
+                # count must render the same template.
+                payload["chat_template_kwargs"] = kwargs
             resp = await self._client().post(
                 f"{self._root}/tokenize", json=payload, timeout=_QUICK_TIMEOUT_SECONDS * 6,
             )

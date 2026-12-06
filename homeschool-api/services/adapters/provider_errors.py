@@ -49,15 +49,18 @@ _MESSAGES = {
     "context_too_small": (
         "The local model server loaded less context than one lesson needs, so "
         "Bede stopped the lesson instead of letting the model see only part of "
-        "it. On the computer running Ollama, set OLLAMA_CONTEXT_LENGTH to at "
-        "least the context_needed number in the alert and restart Ollama (on "
-        "vLLM, raise --max-model-len). Bede did not send the lesson anywhere else."
+        "it, and kept the lesson. On the computer running Ollama, set "
+        "OLLAMA_CONTEXT_LENGTH to at least the context the lesson needed (shown "
+        "here and in the alert) and restart Ollama (on vLLM, raise "
+        "--max-model-len), then press Check again. Bede did not send the lesson "
+        "anywhere else."
     ),
     "context_unverified": (
-        "Bede could not confirm that the local model server holds a whole lesson, "
-        "so it stopped the lesson. Bede can check Ollama 0.12.6 or later and vLLM: "
-        "update Ollama, or check that the server is running. Bede did not send "
-        "the lesson anywhere else."
+        "This local model setup is unsupported or could not be verified: Bede could "
+        "not confirm that the server holds a whole lesson, so it stopped the lesson "
+        "and kept it. Bede can verify Ollama 0.12.6 or later and vLLM: update Ollama, "
+        "or check that the server is running, then press Check again. Bede did not "
+        "send the lesson anywhere else."
     ),
     "unknown": "Failed for a reason Bede does not recognise. The provider's own message is below.",
 }

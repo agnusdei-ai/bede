@@ -519,6 +519,7 @@ class _FailoverStreamContext:
                 # The local model cannot hold this request. Never move it to
                 # another provider: that would send a child's lesson to a
                 # cloud service because the local one was too small.
+                _remember_local_refusal(exc)
                 failures.append((name, exc.code))
                 log.warning("Adapter %r refused the request before sending it: %s", name, exc.summary())
                 _attach_failures(exc, failures)
@@ -578,6 +579,7 @@ class _FailoverMessages:
                 # The local model cannot hold this request. Never move it to
                 # another provider: that would send a child's lesson to a
                 # cloud service because the local one was too small.
+                _remember_local_refusal(exc)
                 failures.append((name, exc.code))
                 log.warning("Adapter %r refused the request before sending it: %s", name, exc.summary())
                 _attach_failures(exc, failures)
@@ -716,6 +718,70 @@ CHECK_TIMEOUT_SECONDS = 20.0
 _CHECK_PROMPT = "Reply with the single word OK."
 
 
+# The last local lesson stopped because its context could not be shown to fit,
+# kept in memory so Setup's "Check" can tell the adult what happened and when
+# it is fixed. Only codes and token counts, never the request.
+_last_local_refusal: Optional[Dict[str, Any]] = None
+
+
+def _remember_local_refusal(exc: LocalContextError) -> None:
+    global _last_local_refusal
+    _last_local_refusal = {"code": exc.code, "reason": exc.reason,
+                           "needed": exc.needed, "loaded": exc.loaded}
+
+
+def _cloud_after_local(settings: Any) -> List[str]:
+    """Configured cloud adapters the local-only boundary now keeps a local
+    lesson from moving to (empty when the household allowed it on purpose)."""
+    if getattr(settings, "local_model_cloud_fallback", False):
+        return []
+    order = [n for n in preference_order(settings) if n in configured_adapters(settings)]
+    if "local" not in order:
+        return []
+    return order[order.index("local") + 1:]
+
+
+async def _local_check(client: Any, settings: Any) -> Optional[Dict[str, Any]]:
+    """After the tiny probe answered: report a lesson that was stopped for its
+    context until the model is loaded with enough, so the adult who fixes it
+    can see that it is fixed."""
+    global _last_local_refusal
+    refusal = _last_local_refusal
+    if refusal is None:
+        return None
+    if refusal["code"] != "context_too_small":
+        # The probe went through the same check and passed, so the server can
+        # be verified again.
+        _last_local_refusal = None
+        return None
+    needed, before = refusal.get("needed"), refusal.get("loaded")
+    # Enough is what the lesson needed; when the server refused without a
+    # count, more than it had loaded then.
+    enough = needed or (before + 1 if before else None)
+    guard = getattr(client, "_context_guard", None)
+    loaded = None
+    if guard is not None:
+        try:
+            loaded = await guard.loaded_context(await client._resolved_model())
+        except Exception:
+            loaded = None
+    if enough is None or (loaded is not None and loaded >= enough):
+        # Fixed, or nothing to compare: the next lesson that does not fit is
+        # recorded again.
+        _last_local_refusal = None
+        if enough is not None:
+            return None
+    from .provider_errors import message_for
+    shown = loaded if loaded is not None else before
+    if needed:
+        detail = f"The last lesson that stopped needed {needed} tokens of context"
+    else:
+        detail = "The last lesson that stopped needed more context than the model had"
+    detail += f"; the model is loaded with {shown}." if shown is not None else "."
+    return {"ok": False, "code": "context_too_small", "message": message_for("context_too_small"),
+            "detail": detail}
+
+
 async def check_providers(settings: Any = _global_settings) -> List[Dict[str, Any]]:
     import asyncio
 
@@ -735,11 +801,26 @@ async def check_providers(settings: Any = _global_settings) -> List[Dict[str, An
             log.warning("Provider check: %r failed (%s)", name, problem.code)
             return {"provider": name, "ok": False, "code": problem.code,
                     "message": problem.message, "detail": problem.detail}
+        if name == "local":
+            stopped = await _local_check(client, settings)
+            if stopped is not None:
+                return {"provider": name, **stopped}
         return {"provider": name, "ok": True, "code": "ok",
                 "message": _provider_ok_message(), "detail": ""}
 
     names = configured_adapters(settings)
-    return list(await asyncio.gather(*(one(n) for n in names)))
+    results = list(await asyncio.gather(*(one(n) for n in names)))
+    kept_from = _cloud_after_local(settings)
+    if kept_from:
+        # An installation that used to fall back to a cloud provider learns
+        # why lessons now stop instead, and how to allow it on purpose.
+        for r in results:
+            if r["provider"] == "local":
+                r["message"] = (r["message"] + " Bede keeps lessons on the local model and no longer "
+                                "moves one to " + ", ".join(kept_from) + " on its own when the local "
+                                "model cannot take it. To allow that on purpose, set "
+                                "LOCAL_MODEL_CLOUD_FALLBACK=true.")
+    return results
 
 
 def _provider_ok_message() -> str:

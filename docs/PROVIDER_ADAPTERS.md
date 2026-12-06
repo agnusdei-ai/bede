@@ -222,13 +222,40 @@ So the local adapter checks every call before the model sees it
 | Server | Loaded context | Request size | Refusal |
 | --- | --- | --- | --- |
 | Ollama 0.12.6 or later | `/api/ps` `context_length` for the model | the same request on `/api/chat` with `truncate: false`, `shift: false`; `prompt_eval_count` | the server's 400, or count plus `max_tokens` over the loaded context |
-| vLLM | `/v1/models` `max_model_len` | `/tokenize` with the messages and tools | count plus `max_tokens` over it, or vLLM's own 400 |
+| vLLM | `/v1/models` `max_model_len` | `/tokenize` with the messages, tools and the same `chat_template_kwargs` | count plus `max_tokens` over it, or vLLM's own 400 |
 | anything else, or an older Ollama | not known | not known | always: the lesson stops |
 
+**Why the count is of the prompt the model will see.** The lesson call goes to
+Ollama's OpenAI-compatible endpoint, which converts it with
+`openai.FromChatRequest` and passes it to the same chat handler, template and
+tokenizer as `/api/chat`. So the check converts the request the same way before
+counting: a string content is one message, and a list content (a child's
+picture with a caption) becomes one message per part, the picture a message of
+its own with no text. `tests/test_ollama_message_parity.py` holds this to
+vectors produced by Ollama's own conversion code at v0.40.21 (copied verbatim
+by `homeschool-api/scripts/ollama_message_parity.py`), for a text turn, a
+drawing turn and the second round of a tool turn. Shapes Bede never sends
+(assistant tool calls, tool-role messages, audio, a picture by web address)
+are refused rather than approximated. Bede turns thinking off the same way in
+both (`reasoning_effort: "none"` becomes `think: false`). Ollama's count
+(`prompt_eval_count`) is cached plus newly evaluated prompt tokens, pictures
+included, and the context it reports is the one each request gets. That much
+is read from Ollama's and llama.cpp's source; a run against a real Ollama has
+not been made.
+
+A configuration Bede cannot verify (an unrecognised server, an Ollama older
+than 0.12.6) is unsupported or unverified, not judged unsafe: the lesson stops
+and is kept, and the adult is told what to change.
+
 A refused lesson is never failed over. The child is asked to let a grown-up
-know; the alert and Ask Bede name the reason (`context_too_small` or
+know; the lesson is kept, and nothing is recorded for the stopped turn. The
+alert and Ask Bede name the reason (`context_too_small` or
 `context_unverified`), and the alert's detail carries `context_needed` and
-`context_loaded`. To fix it on Ollama, set `OLLAMA_CONTEXT_LENGTH` to at least
+`context_loaded`. **Check**, in Setup's AI provider card, reports the last
+lesson that stopped for its context, with the numbers, until the model is
+loaded with enough, and on an installation that used to fall back to a cloud
+provider it says that lessons now stay on the local model and how to allow the
+fallback on purpose. To fix it on Ollama, set `OLLAMA_CONTEXT_LENGTH` to at least
 `context_needed` on the computer running Ollama and restart it, or create a
 copy of the model with `num_ctx` set (below). On vLLM, raise
 `--max-model-len`. The check is one extra model call per local call; its cost
@@ -240,7 +267,11 @@ installers ask Ollama to count a real lesson request
 `homeschool-api/scripts/context_sizing_request.py`) and create Bede's own copy
 of the model (`bede/<model>:<tag>-ctx<N>`, sharing the downloaded files) with
 `num_ctx` set to the count plus the reply allowance plus a quarter, rounded up
-to a multiple of 4096. Ollama's own settings, other programs using Ollama, and
+to a multiple of 4096: `ceil((N + R) * 5 / 4 / 4096) * 4096`, where `N` is the
+measured lesson and `R` the reply allowance (500 tokens, the tutor's
+`max_tokens`). For example, `N = 22,000` gives `ceil(28,125 / 4096) * 4096 =
+28,672`. The measured lesson is a sample, not a maximum, so the per-call check
+stays on. Ollama's own settings, other programs using Ollama, and
 an existing installation's model are left exactly as they were. If the count
 fails, or the computer cannot load the model with that much context, the
 installer keeps the model as pulled and says so; Bede then stops any lesson

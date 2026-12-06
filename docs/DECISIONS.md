@@ -3423,3 +3423,33 @@ whose cost has not been measured on real hardware.
 
 `tests/test_local_context_guard.py`, `tests/test_context_sizing_request.py`;
 each guard was verified by breaking it.
+
+**Amended (2026-12-06, owner).** Three rulings, policy only (not approval to
+merge or dispatch):
+
+1. The quarter of headroom is accepted as provisional:
+   `num_ctx = ceil((N + R) * 5 / 4 / 4096) * 4096`, `N` the measured lesson,
+   `R` the reply allowance. A sampled lesson is not a maximum, so the per-call
+   check stays. The owner also asked that the hardware-memory budget be
+   enforced; today the installers only accept Bede's copy if Ollama loads it,
+   which is not a budget, and no budget number has been set (open below).
+2. A child's lesson on a configuration whose context cannot be verified is
+   refused. Such a configuration is described as unsupported or unverified,
+   not as an unsafe server; the lesson is kept, and Setup's **Check** is the
+   adult's recovery route (it reports the last lesson that stopped for its
+   context, with the numbers, until the model is loaded with enough).
+3. A local-only lesson stops rather than falling back to a cloud provider.
+   **Check** tells an installation that used to fall back why, and how to
+   allow it on purpose (`LOCAL_MODEL_CLOUD_FALLBACK=true`); a cloud provider
+   the household placed first is kept. This is not new permission to use
+   cloud inference.
+
+The same day the count was found not to convert a picture turn the way
+Ollama's OpenAI endpoint does (it joined the caption and picture into one
+message where Ollama makes two), so the count was of a slightly different
+prompt. Corrected and held to vectors from Ollama's own conversion code
+(`tests/test_ollama_message_parity.py`); vLLM's count now uses the same
+`chat_template_kwargs` as the call.
+
+**Still open:** the hardware-memory budget for the sized copy (a number per
+tier), and a run against a real Ollama, which needs the approved download.

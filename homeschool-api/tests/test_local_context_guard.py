@@ -88,6 +88,7 @@ class VllmStandIn:
     def __init__(self, max_model_len: int, tokenize: bool = True) -> None:
         self.max_model_len = max_model_len
         self.tokenize = tokenize
+        self.tokenize_bodies: list = []
 
     def handler(self, request: httpx.Request) -> httpx.Response:
         path = request.url.path
@@ -98,6 +99,7 @@ class VllmStandIn:
                 {"id": MODEL, "object": "model", "max_model_len": self.max_model_len},
             ]})
         if path == "/tokenize" and self.tokenize:
+            self.tokenize_bodies.append(json.loads(request.content))
             return httpx.Response(200, json={"count": fake_count(json.loads(request.content)),
                                              "max_model_len": self.max_model_len})
         return httpx.Response(404, text="not found")
@@ -197,8 +199,21 @@ async def test_the_count_uses_the_same_thinking_choice_and_pictures_as_the_real_
     await guard_for(ollama).check(MODEL, request)
     body = ollama.chat_bodies[-1]
     assert body["think"] is False
-    assert body["messages"][1] == {"role": "user", "content": "Look at my drawing", "images": ["QUJD"]}
+    # Ollama's OpenAI endpoint makes one message per part (openai.FromChatRequest),
+    # so the count does too; tests/test_ollama_message_parity.py holds the rule
+    # to vectors from Ollama's own code.
+    assert body["messages"][1:3] == [{"role": "user", "content": "Look at my drawing"},
+                                     {"role": "user", "content": "", "images": ["QUJD"]}]
     assert body["tools"] == request["tools"]
+
+
+@pytest.mark.asyncio
+async def test_vllm_counts_with_the_same_template_switch_as_the_real_call():
+    vllm = VllmStandIn(max_model_len=32768)
+    request = small_request()
+    request["extra_body"] = {"chat_template_kwargs": {"enable_thinking": False}}
+    await guard_for(vllm, "http://vllm.lan:8000/v1").check(MODEL, request)
+    assert vllm.tokenize_bodies[-1]["chat_template_kwargs"] == {"enable_thinking": False}
 
 
 @pytest.mark.asyncio
@@ -466,3 +481,70 @@ def test_the_setting_reaches_the_container_and_defaults_off():
 
     compose = (Path(__file__).resolve().parents[2] / "docker-compose.yml").read_text()
     assert "LOCAL_MODEL_CLOUD_FALLBACK=${LOCAL_MODEL_CLOUD_FALLBACK:-false}" in compose
+
+
+# ── Recovery: what an adult sees in Setup's Check, and the local-only note ──
+
+def _check_settings(**kw):
+    return _local_settings(tutor_model="claude-x", **kw)
+
+
+@pytest.mark.asyncio
+async def test_check_reports_a_stopped_lesson_until_the_model_is_loaded_with_enough(monkeypatch):
+    """A lesson stopped for its context is reported by Check with the numbers,
+    stays reported while the model is still too small, and clears once the
+    adult has loaded it with enough. Nothing is sent anywhere else."""
+    monkeypatch.setattr(router, "_last_local_refusal", None)
+    small = OllamaStandIn(context=4096)
+    client, sent = _local_client(monkeypatch, small, [_TEXT_ROUND])
+    failover = router.FailoverClient(_check_settings())
+    monkeypatch.setattr(failover, "_live_order", lambda: ["local"])
+    monkeypatch.setattr(failover, "_adapter", lambda name: client)
+    big = {"system": "rule " * 20000, "messages": [{"role": "user", "content": "hi"}], "max_tokens": 500}
+    with pytest.raises(cg.LocalContextTooSmallError):
+        await failover.messages.create(**big)
+    assert sent == []
+    remembered = router._last_local_refusal
+    assert remembered["code"] == "context_too_small" and remembered["loaded"] == 4096
+
+    async def tiny(**request):  # the probe still goes through the guard
+        return SimpleNamespace(usage=None, choices=[SimpleNamespace(
+            message=SimpleNamespace(content="o", tool_calls=None), finish_reason="stop")])
+    client._openai = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=tiny)))
+    monkeypatch.setattr(router, "_build", lambda name, s: client)
+    results = await router.check_providers(_check_settings(bede_adapter_order="local"))
+    local = next(r for r in results if r["provider"] == "local")
+    assert local["ok"] is False and local["code"] == "context_too_small"
+    assert "4096" in local["detail"] and "Check again" in local["message"]
+
+    small.context = 65536  # the adult raised OLLAMA_CONTEXT_LENGTH and restarted Ollama
+    results = await router.check_providers(_check_settings(bede_adapter_order="local"))
+    assert next(r for r in results if r["provider"] == "local")["ok"] is True
+    assert router._last_local_refusal is None
+
+
+@pytest.mark.asyncio
+async def test_check_tells_an_existing_installation_why_lessons_no_longer_move_to_the_cloud(monkeypatch):
+    monkeypatch.setattr(router, "_last_local_refusal", None)
+
+    async def tiny(**request):
+        return SimpleNamespace(content=[], usage=None)
+    monkeypatch.setattr(router, "_build", lambda name, s: SimpleNamespace(
+        messages=SimpleNamespace(create=tiny)))
+    results = await router.check_providers(_check_settings())
+    local = next(r for r in results if r["provider"] == "local")
+    assert "no longer moves one to anthropic" in local["message"]
+    assert "LOCAL_MODEL_CLOUD_FALLBACK=true" in local["message"]
+    # A household that allowed the fallback on purpose is not told otherwise.
+    results = await router.check_providers(_check_settings(local_model_cloud_fallback=True))
+    assert "no longer moves" not in next(r for r in results if r["provider"] == "local")["message"]
+    # Nor is one whose cloud provider comes first by its own choice.
+    results = await router.check_providers(_check_settings(bede_adapter_order="anthropic,local"))
+    assert "no longer moves" not in next(r for r in results if r["provider"] == "local")["message"]
+
+
+def test_the_adult_wording_calls_it_unsupported_or_unverified_not_unsafe():
+    for text in (message_for("context_unverified"), cg.UNVERIFIED_FIX):
+        assert "unsupported or could not be verified" in text
+        assert "unsafe" not in text.lower()
+    assert "kept" in message_for("context_unverified") and "kept the lesson" in message_for("context_too_small")

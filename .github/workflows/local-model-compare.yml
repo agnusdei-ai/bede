@@ -1,25 +1,21 @@
-name: Local model comparison, first round (baseline against one candidate)
+name: Local model comparison, first round (CPU-only CI qualification)
 
-# NOT AUTHORIZED TO RUN. Written so the owner can approve one exact file at
-# one exact commit before anything is downloaded (docs/LOCAL_MODEL_COMPARISON.md,
-# "Proposed first round"). Dispatch only; it never runs on a push, a pull
-# request or a schedule.
+# NOT AUTHORIZED TO RUN. Written so the owner can approve one exact file at one
+# exact commit before anything is downloaded (docs/LOCAL_MODEL_COMPARISON.md,
+# "Proposed first round"). Dispatch only, with no inputs: the Ollama release,
+# its checksum, both models and their layers are fixed here, so nothing can be
+# widened at dispatch time.
 #
-# What it does, and nothing else: installs the Ollama release the dispatcher
-# names (checked against the release's own checksums when published), pulls
-# exactly two models (the installed small-tier baseline and one candidate),
-# measures Bede's whole-lesson sizing request on each with truncation off,
-# runs scripts/local_model_comparison.py against each (every case, the context
-# measured first), uploads the evidence for 14 days and removes the models.
-# Loopback only, no paid provider keys, no learner data. The model list is
-# fixed here rather than an input, so the download budget cannot grow at
-# dispatch time.
+# Per model, one at a time: pull, verify every layer against the pinned IDs,
+# run the real-Ollama context boundary check (stage 1), and only if it passes,
+# the educational comparison (English and Spanish teaching cases). Then unload
+# the model, verify nothing is loaded, and remove it before the next one. A
+# failed boundary check stops every later stage, for that model and the next,
+# and the evidence is still uploaded. Loopback only, no paid provider keys, no
+# learner data. This is a CPU-only CI qualification of these two files on this
+# runner, not a performance bound for family computers.
 on:
   workflow_dispatch:
-    inputs:
-      ollama_tag:
-        description: "Exact Ollama release tag to install, for example v0.40.9 (0.12.6 or later)"
-        required: true
 
 permissions:
   contents: read
@@ -39,9 +35,14 @@ jobs:
       OLLAMA_KEEP_ALIVE: "10m"
       OLLAMA_NOPRUNE: "1"
       DO_NOT_TRACK: "1"
-      OLLAMA_TAG: ${{ inputs.ollama_tag }}
-      BASELINE: "ministral-3:3b-instruct-2512-q4_K_M"
-      CANDIDATE: "gemma4:e2b-it-qat"
+      # Ollama v0.40.21 (commit e0e730131950d51c7a75b4381237212d9d1652e1),
+      # checksum from that release's own sha256sum.txt.
+      OLLAMA_TAG: "v0.40.21"
+      OLLAMA_TARBALL_SHA256: "cd138f8e33433ad7d5c227859e7dc04f6333e69fb1ad1729da5d972602064d7b"
+      # tag|thinking switch|manifest id|layer ids (model,license,params,template or projector)|GB
+      MODELS: |
+        ministral-3:3b-instruct-2512-q4_K_M||f04aa1c738f6|910e4bf4e233,43070e2d4e53,e0daf17ff83e,24c6226aca35|3.0
+        gemma4:e2b-it-qat|reasoning_effort|07ea59a47401|3646b4c147cd,0d542e0c8804,56380ca2ab89,58c187648007|4.3
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -49,91 +50,105 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Record the machine and require room for the run
+      - name: Record the machine and require 20 GB free before any download
         run: |
           set -euo pipefail
           mkdir -p evidence
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
-          { echo "runner=ubuntu-24.04"; nproc | sed 's/^/vcpus=/'; free -m | awk '/Mem:/{print "ram_mb="$2}';
-            df -BG --output=avail / | tail -1 | tr -d ' G' | sed 's/^/disk_free_gb_start=/';
+          { echo "runner=ubuntu-24.04 kind=cpu-only-ci"; echo "vcpus=$(nproc)";
+            grep -m1 'model name' /proc/cpuinfo | sed 's/^model name[[:space:]]*:[[:space:]]*/cpu=/';
+            free -m | awk '/Mem:/{print "ram_total_mb="$2" ram_available_mb="$7}';
+            echo "disk_free_gb_start=$(df -BG --output=avail / | tail -1 | tr -d ' G')";
+            echo "kernel=$(uname -r)"; echo "python=$(python3 --version)";
             echo "ollama_context_length=${OLLAMA_CONTEXT_LENGTH}"; } | tee evidence/machine.txt
           free_gb="$(df -BG --output=avail / | tail -1 | tr -d ' G')"
-          if [ "$free_gb" -lt 20 ]; then echo "Only ${free_gb} GB free; the run needs 20 GB. Stopping before any download."; exit 1; fi
+          if [ "$free_gb" -lt 20 ]; then echo "Only ${free_gb} GB free; 20 GB needed. Stopping before any download."; exit 1; fi
 
-      - name: Install the named Ollama release and record its checksum
+      - name: Install the pinned Ollama release, verified against its checksum
         run: |
           set -euo pipefail
-          if ! printf '%s' "$OLLAMA_TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then echo "ollama_tag must look like v0.40.9"; exit 1; fi
-          python3 - "$OLLAMA_TAG" <<'EOF'
-          import sys
-          v = tuple(int(x) for x in sys.argv[1].lstrip("v").split("."))
-          sys.exit(0 if v >= (0, 12, 6) else "Ollama 0.12.6 or later is needed: earlier releases ignore truncate and shift")
-          EOF
           sudo apt-get install -y zstd >/dev/null
-          base="https://github.com/ollama/ollama/releases/download/${OLLAMA_TAG}"
-          curl -fL --retry 3 -o /tmp/ollama.tar.zst "${base}/ollama-linux-amd64.tar.zst"
-          actual="$(sha256sum /tmp/ollama.tar.zst | cut -d' ' -f1)"
-          { echo "ollama_tag=${OLLAMA_TAG}"; echo "tarball_sha256=${actual}"; echo "tarball_bytes=$(stat -c %s /tmp/ollama.tar.zst)"; } | tee evidence/runtime.txt
-          if curl -fsSL -o /tmp/sha256sum.txt "${base}/sha256sum.txt"; then
-            expected="$(grep 'ollama-linux-amd64.tar.zst' /tmp/sha256sum.txt | awk '{print $1}' | head -1)"
-            if [ -n "$expected" ] && [ "$expected" != "$actual" ]; then echo "Checksum does not match the release's sha256sum.txt"; exit 1; fi
-            echo "release_checksum=${expected:-not_listed}" | tee -a evidence/runtime.txt
-          else
-            echo "release_checksum=not_published" | tee -a evidence/runtime.txt
-          fi
+          curl -fL --retry 3 -o /tmp/ollama.tar.zst \
+            "https://github.com/ollama/ollama/releases/download/${OLLAMA_TAG}/ollama-linux-amd64.tar.zst"
+          echo "${OLLAMA_TARBALL_SHA256}  /tmp/ollama.tar.zst" | sha256sum -c -
+          { echo "ollama_tag=${OLLAMA_TAG}"; echo "tarball_sha256=${OLLAMA_TARBALL_SHA256}";
+            echo "tarball_bytes=$(stat -c %s /tmp/ollama.tar.zst)"; } | tee evidence/runtime.txt
+          before="$(df -B1 --output=used / | tail -1)"
           sudo tar -C /usr --zstd -xf /tmp/ollama.tar.zst && rm -f /tmp/ollama.tar.zst
+          echo "unpacked_bytes=$(( $(df -B1 --output=used / | tail -1) - before ))" | tee -a evidence/runtime.txt
           nohup ollama serve > evidence/ollama.log 2>&1 &
           for _ in $(seq 1 60); do curl -fsS http://127.0.0.1:11434/api/version && break; sleep 2; done
           curl -fsS http://127.0.0.1:11434/api/version | tee -a evidence/runtime.txt
 
-      - name: Pull the two models and record digest and size
+      - name: Install backend dependencies, then check one model will fit
         run: |
-          set -uo pipefail
-          before="$(du -sb ~/.ollama/models 2>/dev/null | cut -f1 || echo 0)"
-          for m in "$BASELINE" "$CANDIDATE"; do
-            if timeout 1800 ollama pull "$m"; then echo "$m PULLED" >> evidence/pulls.txt; else echo "$m PULL_FAILED" >> evidence/pulls.txt; fi
-          done
-          after="$(du -sb ~/.ollama/models | cut -f1)"
-          echo "model_bytes_downloaded=$((after - before))" | tee -a evidence/pulls.txt
-          df -BG --output=avail / | tail -1 | tr -d ' G' | sed 's/^/disk_free_gb_after_pull=/' | tee -a evidence/machine.txt
-          curl -fsS http://127.0.0.1:11434/api/tags > evidence/tags.json
-          cat evidence/pulls.txt
+          set -euo pipefail
+          before="$(df -B1 --output=used / | tail -1)"
+          python3 -m pip install --quiet --require-hashes -r homeschool-api/requirements.lock.txt
+          echo "dependency_bytes=$(( $(df -B1 --output=used / | tail -1) - before ))" | tee -a evidence/runtime.txt
+          python3 -m pip freeze | grep -iE '^(openai|httpx|pydantic|anthropic)==' | tee -a evidence/runtime.txt
+          free_gb="$(df -BG --output=avail / | tail -1 | tr -d ' G')"
+          echo "disk_free_gb_before_models=${free_gb}" | tee -a evidence/machine.txt
+          # One model on disk at a time: the largest is 4.3 GB, plus 2 GB for logs and evidence.
+          if [ "$free_gb" -lt 7 ]; then echo "Only ${free_gb} GB free; 7 needed. Stopping before any model download."; exit 1; fi
 
-      - name: Measure the whole-lesson sizing request on each model (truncation off)
-        run: |
-          set -uo pipefail
-          for m in "$BASELINE" "$CANDIDATE"; do
-            MODEL="$m" python3 -I - <<'EOF' >> evidence/sizing.jsonl
-          import json, os, urllib.request
-          body = json.load(open("packaging/local-ai/context-sizing-request.json"))
-          body.pop("_about", None)
-          body.update(model=os.environ["MODEL"], stream=False, truncate=False, shift=False,
-                      options={"num_ctx": 65536, "num_predict": 1})
-          req = urllib.request.Request("http://127.0.0.1:11434/api/chat", data=json.dumps(body).encode(),
-                                       headers={"Content-Type": "application/json"})
-          try:
-              with urllib.request.urlopen(req, timeout=2400) as r:
-                  out = json.load(r)
-              print(json.dumps({"model": os.environ["MODEL"], "prompt_tokens": out.get("prompt_eval_count"),
-                                "seconds": round(out.get("prompt_eval_duration", 0) / 1e9, 1)}))
-          except Exception as exc:
-              print(json.dumps({"model": os.environ["MODEL"], "error": f"{type(exc).__name__}: {str(exc)[:200]}"}))
-          EOF
-          done
-          cat evidence/sizing.jsonl
-
-      - name: Install backend dependencies
-        run: python3 -m pip install --quiet --require-hashes -r homeschool-api/requirements.lock.txt
-
-      - name: Compare (each model as Bede would configure it; a person still reads the report)
+      - name: Each model in turn - pull, verify, boundary check, compare, unload, remove
         working-directory: homeschool-api
+        # Leaves the 180-minute job room to upload the evidence whatever happens.
+        # Per model: pull 30 min; boundary 10 + sizing 15 + comparison 35 = 60.
+        timeout-minutes: 160
         run: |
           set -uo pipefail
-          timeout 3600 python3 scripts/local_model_comparison.py --models "$BASELINE" --thinking "" || echo "baseline exited $?" | tee -a ../evidence/pulls.txt
-          timeout 3600 python3 scripts/local_model_comparison.py --models "$CANDIDATE" --thinking reasoning_effort || echo "candidate exited $?" | tee -a ../evidence/pulls.txt
-          cp ../docs/local-model-probes/local-model-comparison-*.json ../evidence/ 2>/dev/null || true
-          curl -fsS http://127.0.0.1:11434/api/ps > ../evidence/ps.json || true
-          free -m > ../evidence/memory-after.txt
+          ev=../evidence
+          printf '%s' "$MODELS" | while IFS='|' read -r tag switch manifest_id layers _gb; do
+            [ -n "$tag" ] || continue
+            slug="${tag//[:\/]/_}"
+            if [ -f "$ev/STOP" ]; then echo "$tag NOT_RUN (an earlier stage failed)" | tee -a "$ev/summary.txt"; continue; fi
+            echo "== $tag"
+            if ! timeout 1800 ollama pull "$tag" </dev/null; then echo "$tag PULL_FAILED" | tee -a "$ev/summary.txt"; touch "$ev/STOP"; continue; fi
+            mf="$HOME/.ollama/models/manifests/registry.ollama.ai/library/${tag%%:*}/${tag#*:}"
+            full="$(sha256sum "$mf" | cut -d' ' -f1)"
+            echo "$tag manifest_sha256=$full" | tee -a "$ev/digests.txt"
+            cp "$mf" "$ev/manifest-${slug}.json"
+            ok=yes
+            [ "${full:0:12}" = "$manifest_id" ] || { echo "$tag manifest is not $manifest_id"; ok=no; }
+            for layer in ${layers//,/ }; do
+              grep -q "sha256:${layer}" "$mf" || { echo "$tag has no layer $layer"; ok=no; }
+            done
+            lic="$(python3 -c 'import json,sys;print(next(l["digest"] for l in json.load(open(sys.argv[1]))["layers"] if l["mediaType"].endswith("license")))' "$mf")"
+            cp "$HOME/.ollama/models/blobs/${lic/:/-}" "$ev/license-${slug}.txt"
+            grep -q "Apache License" "$ev/license-${slug}.txt" || { echo "$tag licence is not Apache-2.0"; ok=no; }
+            if [ "$ok" != yes ]; then echo "$tag ARTIFACT_MISMATCH" | tee -a "$ev/summary.txt"; touch "$ev/STOP"; ollama rm "$tag"; continue; fi
+
+            # Stage 1: the real-Ollama boundary check. A failure stops every later stage.
+            if timeout 600 python3 scripts/local_context_boundary_check.py --model "$tag" \
+                 --thinking-off-via "$switch" --ollama-log "$ev/ollama.log" --out "$ev/boundary-${slug}.json" </dev/null; then
+              echo "$tag boundary PASS" | tee -a "$ev/summary.txt"
+              # The whole-lesson sizing request, counted with truncation off.
+              MODEL="$tag" timeout 900 python3 -I ../scripts/qualification/count_sizing_request.py </dev/null >> "$ev/sizing.jsonl" \
+                || echo "{\"model\": \"$tag\", \"error\": \"timeout_or_failure\"}" >> "$ev/sizing.jsonl"
+              # Stage 2: the educational comparison, as Bede would configure the model.
+              timeout 2100 python3 scripts/local_model_comparison.py --models "$tag" --thinking "$switch" </dev/null \
+                || echo "$tag comparison exited $?" | tee -a "$ev/summary.txt"
+            else
+              echo "$tag boundary FAIL: later stages not run" | tee -a "$ev/summary.txt"
+              touch "$ev/STOP"
+            fi
+
+            # Unload, verify nothing is loaded, then remove before the next model.
+            curl -fsS http://127.0.0.1:11434/api/generate -d "{\"model\":\"$tag\",\"keep_alive\":0}" >/dev/null || true
+            loaded=1
+            for _ in $(seq 1 30); do
+              loaded="$(curl -fsS http://127.0.0.1:11434/api/ps | python3 -c 'import json,sys;print(len(json.load(sys.stdin)["models"]))')"
+              [ "$loaded" = 0 ] && break; sleep 2
+            done
+            if [ "$loaded" = 0 ]; then echo "$tag unloaded=yes" | tee -a "$ev/summary.txt"
+            else echo "$tag unloaded=no: later models not run" | tee -a "$ev/summary.txt"; touch "$ev/STOP"; fi
+            free -m | awk -v t="$tag" '/Mem:/{print t" ram_available_mb_after="$7}' | tee -a "$ev/summary.txt"
+            ollama rm "$tag"
+          done
+          cp ../docs/local-model-probes/local-model-comparison-*.json "$ev/" 2>/dev/null || true
+          cat "$ev/summary.txt"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
@@ -142,8 +157,6 @@ jobs:
           path: evidence/
           retention-days: 14
 
-      - name: Remove the models (the runner is discarded anyway)
+      - name: Remove anything left (the runner is discarded anyway)
         if: always()
-        run: |
-          ollama rm "$BASELINE" "$CANDIDATE" 2>/dev/null || true
-          rm -rf ~/.ollama/models
+        run: rm -rf ~/.ollama/models

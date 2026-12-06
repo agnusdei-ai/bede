@@ -365,15 +365,24 @@ skipped; the guard (20 tests) and the sizing request (14 passed, one
 PowerShell test skipped for want of `pwsh`) each verified by breaking it. CI
 runs on the PR.
 
-**Comparison.** The comparison now measures context the same way, first, so
-it cannot report a pass on a cut prompt (PR #1017, head `c08b331`; 39 tests).
-The first round is written out as `.github/workflows/local-model-compare.yml`
-for approval: the installed small-tier baseline
-(`ministral-3:3b-instruct-2512-q4_K_M`, `f04aa1c738f6`, 3.0 GB) against
-`gemma4:e2b-it-qat` (`07ea59a47401`, 4.3 GB) on a no-GPU 16 GB runner, about
-7.3 GB of models plus the named Ollama release, a 180-minute limit, evidence
-kept 14 days, models removed. **It has not been dispatched.** Every result is
-NOT RUN. Gemma 4 is not the default and Qwen stays opt-in.
+**Counting what the model sees** (2026-12-06). The check counted a picture turn
+as one message where Ollama's OpenAI endpoint makes two, so it counted a
+slightly different prompt; corrected in #1016 and held to vectors from
+Ollama's own conversion code (v0.40.21). That equivalence is shown in code and
+source, not yet on a running server.
+
+**Comparison.** The comparison measures context the same way, first, so it
+cannot report a pass on a cut prompt (PR #1017). The first round is
+`.github/workflows/local-model-compare.yml`, with no inputs: Ollama v0.40.21
+(SHA-256 `cd138f8e33433ad7d5c227859e7dc04f6333e69fb1ad1729da5d972602064d7b`),
+`ministral-3:3b-instruct-2512-q4_K_M` (`f04aa1c738f6`) then `gemma4:e2b-it-qat`
+(`07ea59a47401`), each pinned by layer ids too, one at a time on a no-GPU
+`ubuntu-24.04` runner. Stage 1 is a real-Ollama boundary check (fitting text,
+tool-round and picture turns whose counted tokens must equal the
+generation's, and an oversized request refused before generation and kept from
+the cloud); a failure stops everything after it. 180 minutes, evidence kept 14
+days, models removed. **It has not been dispatched.** Every result is NOT RUN.
+Gemma 4 is not the default and Qwen stays opt-in.
 
 **Product fixes.**
 

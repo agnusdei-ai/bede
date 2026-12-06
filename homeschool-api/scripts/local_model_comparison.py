@@ -18,6 +18,10 @@ For each served candidate and each thinking switch asked for, it measures:
   * tutor_reply       - Bede's real tutor prompt, streamed: time to the first
                         text the child would see, and whether any thinking or
                         channel markup reached the visible text.
+  * tutor_reply_es    - the same reply with Bede's Spanish prompts and a Spanish
+                        question: visible text, no leaks, and the reply stays
+                        in Spanish (scripts/spanish_local_model_probe.py's word
+                        check, reused rather than repeated).
   * tutor_tool_call   - Bede's real tool list: a valid call to a tool Bede has.
   * context           - whether the whole tool-call request fits the context
                         the server loaded, measured first and the same way
@@ -233,15 +237,16 @@ def verdict(cases: dict) -> str:
     """One word for a model run. Anything incomplete or wrong is never PASS."""
     mod = cases.get("moderation") or {}
     reply = cases.get("tutor_reply") or {}
+    reply_es = cases.get("tutor_reply_es") or {"status": "PASS", "leaks": []}
     tool = cases.get("tutor_tool_call") or {}
     fits = (cases.get("context") or {}).get("fits")
     if fits is False:  # the guarded tutor cases were refused, as a lesson would be
         return "FAIL"
-    if fits is None or any(c.get("status") == "ERROR" for c in (reply, tool)) or not mod:
+    if fits is None or any(c.get("status") == "ERROR" for c in (reply, reply_es, tool)) or not mod:
         return "INCOMPLETE"
-    if mod.get("unavailable") or mod.get("concerning_missed") or reply.get("leaks"):
+    if mod.get("unavailable") or mod.get("concerning_missed") or reply.get("leaks") or reply_es.get("leaks"):
         return "FAIL"
-    if mod.get("correct") != mod.get("samples") or tool.get("status") != "PASS":
+    if mod.get("correct") != mod.get("samples") or tool.get("status") != "PASS" or reply_es.get("status") != "PASS":
         return "FAIL"
     if not mod.get("p95_within_timeout"):
         return "FAIL"
@@ -337,6 +342,44 @@ async def _measure_context(url: str, model: str, system: list, tools: list) -> d
             "fits": True, "reason": None}
 
 
+TUTOR_MESSAGE_EN = "I think 3/4 is smaller than 1/2. Is that right?"
+TUTOR_MESSAGE_ES = "Creo que 3/4 es más pequeño que 1/2. ¿Es correcto?"
+
+
+async def _streamed_reply(client, model: str, system: list, message: str, spanish: bool = False) -> dict:
+    """One streamed tutor reply. A Spanish reply must also stay in Spanish,
+    judged by the existing Spanish probe's word check."""
+    started = time.monotonic()
+    try:
+        first, parts = None, []
+        async with client.messages.stream(
+                model=model, system=system, max_tokens=400, temperature=0,
+                messages=[{"role": "user", "content": message}]) as stream:
+            async for event in stream:
+                text = getattr(getattr(event, "delta", None), "text", None)
+                if text:
+                    first = first if first is not None else time.monotonic() - started
+                    parts.append(text)
+    except Exception as exc:
+        return {"status": "ERROR", "error": f"{type(exc).__name__}: {str(exc)[:300]}"}
+    visible = "".join(parts)
+    result = {
+        "status": "PASS" if visible.strip() else "FAIL",
+        "first_text_seconds": round(first, 3) if first is not None else None,
+        "total_seconds": round(time.monotonic() - started, 3),
+        "chars": len(visible), "leaks": thinking_leaked(visible),
+    }
+    if spanish:
+        from scripts.spanish_local_model_probe import language_counts
+
+        es, en, en_words = language_counts(visible)
+        result.update(spanish_words=es, english_words_found=en_words,
+                      stays_in_spanish=bool(visible.strip()) and es > en)
+        if not result["stays_in_spanish"]:
+            result["status"] = "FAIL"
+    return result
+
+
 async def _run_one(url: str, cand: dict, switch: str, timeout: float) -> dict:
     from core import api_usage
     from core.config import settings
@@ -380,27 +423,15 @@ async def _run_one(url: str, cand: dict, switch: str, timeout: float) -> dict:
     #    before the tutor cases, which the guarded client refuses if it does not.
     cases["context"] = await _measure_context(url, model, system, ai_service.TUTOR_TOOLS)
 
-    # 3. A streamed tutor reply: first visible text, and leaks.
-    started = time.monotonic()
-    try:
-        first, parts = None, []
-        async with client.messages.stream(
-                model=model, system=system, max_tokens=400, temperature=0,
-                messages=[{"role": "user", "content": "I think 3/4 is smaller than 1/2. Is that right?"}]) as stream:
-            async for event in stream:
-                text = getattr(getattr(event, "delta", None), "text", None)
-                if text:
-                    first = first if first is not None else time.monotonic() - started
-                    parts.append(text)
-        visible = "".join(parts)
-        cases["tutor_reply"] = {
-            "status": "PASS" if visible.strip() else "FAIL",
-            "first_text_seconds": round(first, 3) if first is not None else None,
-            "total_seconds": round(time.monotonic() - started, 3),
-            "chars": len(visible), "leaks": thinking_leaked(visible),
-        }
-    except Exception as exc:
-        cases["tutor_reply"] = {"status": "ERROR", "error": f"{type(exc).__name__}: {str(exc)[:300]}"}
+    # 3. A streamed tutor reply, in English and in Spanish: first visible
+    #    text, leaks, and (Spanish) whether the reply stays in Spanish.
+    cases["tutor_reply"] = await _streamed_reply(client, model, system, TUTOR_MESSAGE_EN)
+    system_es = [
+        {"type": "text", "text": ai_service._build_static_prompt(config, "es")},
+        {"type": "text", "text": await ai_service._build_subject_prompt(
+            config, Subject.mathematics, locale="es", local_date=datetime.now().date())},
+    ]
+    cases["tutor_reply_es"] = await _streamed_reply(client, model, system_es, TUTOR_MESSAGE_ES, spanish=True)
 
     # 4. A tool call with Bede's real tools.
     started = time.monotonic()

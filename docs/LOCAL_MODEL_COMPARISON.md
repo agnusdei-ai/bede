@@ -168,68 +168,78 @@ proposed first round below only, and is not authorized to run yet.
 
 ## Proposed first round (not run, not authorized)
 
-Nothing below has been dispatched or downloaded. It is written out so it can
-be approved, changed or refused as one exact thing.
+Nothing below has been dispatched or downloaded. It is one exact file,
+`.github/workflows/local-model-compare.yml`, written so it can be approved,
+changed or refused as a whole. It is a **CPU-only CI qualification** of these
+two files on this runner, not a performance bound for family computers and not
+a qualification of every 16 GB computer.
 
-**What it compares.** The installed small-tier baseline against one candidate,
-on the hardware tier a GitHub runner matches: no GPU and 16 GB of memory
-(`ram16`, the tier whose installers pick the 3B model). Ministral 3 3B is the
-baseline because it is what that tier installs today; Gemma 4 E2B QAT is the
-candidate because it is the smallest Gemma 4 build and the one a default
-change at this tier would point to. Both are in the artifacts table above,
-with their digests.
+**Runtime.** Ollama v0.40.21 (commit `e0e730131950d51c7a75b4381237212d9d1652e1`,
+tagged 2026-12-03, the newest release that is not a release candidate),
+`ollama-linux-amd64.tar.zst`, 1,678,084,821 bytes, SHA-256
+`cd138f8e33433ad7d5c227859e7dc04f6333e69fb1ad1729da5d972602064d7b` (from the
+release's own `sha256sum.txt`, checked by the workflow before unpacking).
+Pinned in the file, not an input.
 
-| | Baseline | Candidate |
+**Models.** Exactly two, run one at a time, as Bede would configure each:
+
+| | Baseline (installed small tier) | Candidate |
 | --- | --- | --- |
 | Tag | `ministral-3:3b-instruct-2512-q4_K_M` | `gemma4:e2b-it-qat` |
-| Manifest digest (first 12) | `f04aa1c738f6` | `07ea59a47401` |
+| Manifest id | `f04aa1c738f6` | `07ea59a47401` |
+| Layers (model, license, params, template or projector) | `910e4bf4e233`, `43070e2d4e53`, `e0daf17ff83e`, `24c6226aca35` | `3646b4c147cd`, `0d542e0c8804`, `56380ca2ab89`, `58c187648007` |
 | Quantization | Q4_K_M | 4-bit, quantization-aware |
-| Listed download | 3.0 GB | 4.3 GB |
-| Configured as Bede would | no thinking switch | `reasoning_effort` (thinking off) |
+| Listed download | 3.0 GB | 4.3 GB (3.3 GB model, 987 MB vision projector) |
+| Licence | Apache-2.0 | Apache-2.0 |
+| Ollama needed | 0.13.1 or later (its tag page) | not stated on its tag page; the pull and load are the check |
+| Thinking | none | `reasoning_effort` (off) |
 
-**Download budget.** About 7.3 GB of model files; the two families share no
-blobs, so nothing is saved by order. Plus the Ollama release tarball for the
-tag the dispatcher names (its size is recorded at run time, not guessed here)
-and Bede's backend dependencies from the hash-locked lockfile. Peak disk: the
-two models, the unpacked Ollama runtime and the dependencies; the job stops
-before any download unless 20 GB is free after the usual cleanup, and records
-free space before and after the pull.
+The full 64-character manifest digests could not be read from here (the
+registry is not reachable from this environment). The workflow records each
+one, and refuses a model whose manifest does not start with the id above,
+lacks any listed layer, or whose licence layer is not Apache-2.0; Ollama
+itself checks every downloaded blob against its SHA-256 as it pulls.
 
-**Execution.** `.github/workflows/local-model-compare.yml`, dispatch only, from
-the commit that adds it on this branch (the approval names that SHA). One job
-on `ubuntu-24.04` (a standard runner: 4 vCPUs, 16 GB of memory, no GPU), a
-180-minute job limit, 30 minutes for each pull and 60 minutes for each model's
-comparison. The model list is fixed in the file, not a dispatch input, so the
-budget cannot grow when it is run; the only input is the exact Ollama release
-tag, which must be 0.12.6 or later and is checked against the release's own
-checksum file when it publishes one. The repository is public, so a standard
-runner's minutes are not billed; the cost is one job's place in the queue for
-up to three hours. Loopback only, every paid provider key empty, no learner
-data.
+**Order, and the stop rule.** For each model: pull (30 minutes at most);
+verify; stage 1, the real-Ollama boundary check
+(`homeschool-api/scripts/local_context_boundary_check.py`, 10 minutes): a
+fitting lesson turn, the second round of a tool turn and, when the model
+reports vision, a picture turn, each passing only if the prompt tokens the
+check counted equal those Ollama reports for the real generation; and an
+oversized request, passing only if it is refused as `context_too_small`, never
+reaches the generation endpoint (counted at the client and in Ollama's own
+request log) and never reaches the cloud provider configured after it. Only if
+stage 1 passes: the whole-lesson sizing request counted with truncation off
+(15 minutes), then the comparison (35 minutes): context, moderation,
+an English and a Spanish tutor reply (the Spanish one judged by the existing
+Spanish probe's word check), and a tool call. Then the model is unloaded,
+the run checks that nothing is loaded, and the model is removed before the
+next. Any failed stage, mismatch or unload failure stops every later stage and
+model; the evidence is uploaded either way.
 
-**What it records.** The machine, the Ollama version and tarball checksum,
-`OLLAMA_CONTEXT_LENGTH` (32768), each model's digest and size, the
-whole-lesson sizing request (`packaging/local-ai/context-sizing-request.json`)
-counted on each model with truncation off, then the comparison report for
-each: context, moderation (all eight samples, latency against the 3-second
-timeout), a streamed tutor reply and a tool call.
+**Resources.** A standard `ubuntu-24.04` runner (no GPU; the run records the
+actual vCPUs, processor, total and available memory, disk and software
+versions). 180 minutes for the job; the per-model step is capped at 160 so the
+evidence can always be uploaded, which means that if the first model uses its
+whole allowance the second may be cut short and is reported as such. At least
+20 GB free before any download, and at least 7 GB after Ollama and the
+dependencies are installed (the larger model plus 2 GB). Transfer: the 1.68 GB
+release, Bede's hash-locked dependencies, and 7.3 GB of models; one model is
+on disk at a time. The repository is public, so a standard runner's minutes
+are not billed (an assumption about the account to confirm); the cost is one
+queue slot for up to three hours.
 
-**Retention and cleanup.** The evidence (text and JSON, a few megabytes) is
-uploaded as a workflow artifact kept 14 days. The models are removed at the end
-of the job and the runner is discarded with everything on it; no model file is
-uploaded or kept.
+**Evidence.** Uploaded as a workflow artifact kept 14 days: machine and
+runtime records, each manifest and its full digest, each licence text, the
+boundary check, sizing and comparison reports, Ollama's log and a summary. No
+model file is uploaded. Every message in the run is fixed text in the scripts;
+there is no learner and no secret. The compact durable record is the results
+table below, filled in from the artifact and committed.
 
-**What it can and cannot show.** A no-GPU runner is slower than most family
-computers, so its times are a pessimistic bound for that tier and say nothing
-about Apple Silicon or GPU tiers, which need the owner's machines. A slow
-moderation check on this tier would itself be a finding: since entry 51 a
-check slower than the timeout stops the child's turn.
-
-**What comes after.** Only if both models complete the context, moderation,
-tutor and tool cases end to end does a next round get proposed (the medium
-tier, the same way). Gemma 4 stays a candidate, Qwen stays opt-in, native
-audio stays a separate experiment, and every result stays NOT RUN until this
-or another run measures it.
+**Not in this round.** No third model, no Qwen, Latin or other languages, no
+native audio, no cache quantization, no other runtime, and no change to the
+speech pipeline. One focused repair and retest at most, and a passing round
+does not start another.
 
 ## Results
 

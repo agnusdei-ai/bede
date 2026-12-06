@@ -192,6 +192,8 @@ class _FakeClient:
     """Stands in for OpenAICompatibleClient and records what it was built with."""
     built: list = []
 
+    reply_es: tuple = ()
+
     def __init__(self, *, base_url, api_key, model, thinking_off_via="", context_guard=False):
         self.model = model
         self.thinking_off_via = thinking_off_via
@@ -223,7 +225,9 @@ class _FakeClient:
                 return None
 
             async def __aiter__(self):
-                for piece in ("Let's ", "compare ", "them."):
+                spanish = "Creo que" in kwargs["messages"][0]["content"]
+                pieces = (("Vamos ", "a ", "comparar ", "las ", "dos ", "partes."), ) if spanish else (("Let's ", "compare ", "them."), )
+                for piece in (client.reply_es if spanish and client.reply_es else pieces[0]):
                     yield SimpleNamespace(delta=SimpleNamespace(text=piece))
 
         assert client
@@ -277,6 +281,7 @@ async def test_a_run_uses_the_real_classifier_with_the_named_model_and_switch(is
     assert cases["moderation"]["correct"] == len(cmp.MODERATION_SAMPLES)
     assert cases["tutor_reply"]["first_text_seconds"] is not None
     assert cases["tutor_tool_call"]["status"] == "PASS"
+    assert cases["tutor_reply_es"]["stays_in_spanish"] is True
     assert cases["context"]["fits"] is True and cases["context"]["prompt_tokens"] == 4090
     assert cmp.verdict(cases) == "PASS_NEEDS_HUMAN_REVIEW"
 
@@ -380,36 +385,65 @@ def _compare_workflow():
     return yaml.safe_load(path.read_text()), path.read_text()
 
 
-def test_the_proposed_round_runs_only_when_dispatched():
+def _models(wf):
+    rows = [r.split("|") for r in wf["jobs"]["compare"]["env"]["MODELS"].strip().splitlines()]
+    return [{"tag": r[0], "switch": r[1], "manifest": r[2], "layers": r[3].split(","), "gb": r[4]} for r in rows]
+
+
+def test_the_proposed_round_runs_only_when_dispatched_and_takes_no_inputs():
     wf, _ = _compare_workflow()
     on = wf.get("on", wf.get(True))  # PyYAML reads a bare `on:` key as True
     assert set(on) == {"workflow_dispatch"}
-    assert set(on["workflow_dispatch"]["inputs"]) == {"ollama_tag"}
+    assert not (on["workflow_dispatch"] or {}).get("inputs")
 
 
 def test_the_proposed_round_downloads_exactly_the_two_listed_artifacts():
     wf, text = _compare_workflow()
-    job = wf["jobs"]["compare"]
-    models = {job["env"]["BASELINE"], job["env"]["CANDIDATE"]}
-    assert models == {"ministral-3:3b-instruct-2512-q4_K_M", "gemma4:e2b-it-qat"}
-    listed = {c["tag"] for c in cmp.CANDIDATES}
-    assert models <= listed
+    models = _models(wf)
+    assert [m["tag"] for m in models] == ["ministral-3:3b-instruct-2512-q4_K_M", "gemma4:e2b-it-qat"]
+    listed = {c["tag"]: c for c in cmp.CANDIDATES}
     doc = (cmp.REPO_ROOT / "docs" / "LOCAL_MODEL_COMPARISON.md").read_text()
     section = doc[doc.index("## Proposed first round"):doc.index("## Results")]
-    for c in cmp.CANDIDATES:
-        if c["tag"] in models:
-            assert c["tag"] in section and c["digest"][:12] in section
-    assert "ollama pull" in text and text.count("ollama pull") == 1  # one loop over the two
+    for m in models:
+        assert m["manifest"] == listed[m["tag"]]["digest"][:12]
+        assert m["tag"] in section and m["manifest"] in section
+        assert len(m["layers"]) == 4 and all(len(x) == 12 for x in m["layers"])
+        for layer in m["layers"]:
+            assert layer in section
+    assert text.count("ollama pull") == 1  # one loop over the fixed list
+
+
+def test_the_runtime_is_one_pinned_release_checked_against_its_checksum():
+    wf, text = _compare_workflow()
+    env = wf["jobs"]["compare"]["env"]
+    assert env["OLLAMA_TAG"] == "v0.40.21"
+    assert len(env["OLLAMA_TARBALL_SHA256"]) == 64
+    assert "sha256sum -c -" in text
+    assert "releases/latest" not in text
+
+
+def test_the_boundary_check_runs_first_and_a_failure_stops_the_rest():
+    _, text = _compare_workflow()
+    loop = text[text.index("Each model in turn"):]
+    assert loop.index("local_context_boundary_check.py") < loop.index("count_sizing_request.py") \
+        < loop.index("local_model_comparison.py")
+    assert 'touch "$ev/STOP"' in loop and 'if [ -f "$ev/STOP" ]' in loop
+    # One model at a time: unloaded and checked unloaded before the next.
+    assert '"keep_alive\\":0' in loop and "/api/ps" in loop and 'ollama rm "$tag"' in loop
 
 
 def test_the_proposed_round_is_bounded_and_keeps_no_model():
     wf, text = _compare_workflow()
     job = wf["jobs"]["compare"]
     assert job["timeout-minutes"] == 180
+    loop_step = next(s for s in job["steps"] if s.get("name", "").startswith("Each model in turn"))
+    assert loop_step["timeout-minutes"] < 180
+    assert "timeout 1800 ollama pull" in text  # 30 minutes per pull
+    assert "timeout 600 " in text and "timeout 900 " in text and "timeout 2100 " in text  # 10 + 15 + 35 = 60
     assert job["env"]["OLLAMA_CONTEXT_LENGTH"] == "32768"
     for key in cmp.PAID_KEYS:
         assert job["env"].get(key) == ""
+    assert "-lt 20 ]" in text  # 20 GB free before any download
     upload = [s for s in job["steps"] if "upload-artifact" in str(s.get("uses", ""))]
     assert len(upload) == 1 and upload[0]["with"]["retention-days"] == 14
-    assert upload[0]["with"]["path"] == "evidence/"
-    assert "ollama rm" in text
+    assert upload[0]["with"]["path"] == "evidence/" and upload[0]["if"] == "always()"

@@ -114,10 +114,14 @@ def pieces(text: str, limit: int = PIECE_CHARS) -> list:
 # wrong only when the sentence is cut before the word, which is what Bede's
 # first-piece chunking used to do: "live." on its own is read /laɪv/. That was
 # fixed in the chunker (speechPieces.ts keeps sentences whole), not here.
-# espeak reads three cases wrong even in a whole sentence: "read" in the past
+# espeak reads many words wrong even in a whole sentence: "read" in the past
 # with no auxiliary ("Yesterday I read"), "lead" the metal ("made of lead"),
-# and "wind" a clock ("Please wind the clock"). Those are settled here by a
-# small, local rule about the neighboring words, and only those.
+# "wind" a clock, "close" the door, "take a bow", "blessed are", and the verb of
+# a stress pair ("Metals conduct heat"). The owner asked for every heteronym a
+# lesson is likely to meet (2026-12-06); the measured set, both readings of
+# each word, is voice-service/pronunciation_cases.json. Each is settled here by
+# a small, local rule about the neighboring words, and only where those words
+# make the reading clear; anywhere else the word is left to espeak.
 #
 # How an occurrence is changed: the word is swapped, in the string handed to
 # espeak only, for a placeholder espeak reads predictably, the sentence is
@@ -137,6 +141,38 @@ def pieces(text: str, limit: int = PIECE_CHARS) -> list:
 READ_PAST = "ɹˈɛd"
 LEAD_METAL = "lˈɛd"
 WIND_TURN = "wˈaɪnd"
+WOUND_TURN = "wˈaʊnd"
+CLOSE_SHUT = "klˈəʊz"
+BOW_BEND = "bˈaʊ"
+MINUTE_TINY = "maɪnjˈuːt"
+DOVE_DIVED = "dˈəʊv"
+BASS_FISH = "bˈas"
+LIVES_VERB = "lˈɪvz"
+SOW_PIG = "sˈaʊ"
+DOES_DEER = "dˈəʊz"
+USE_VERB = "jˈuːz"
+EXCUSE_VERB = "ɛkskjˈuːz"
+PRODUCE_NOUN = "pɹˈɒdjuːs"
+COMBINE_NOUN = "kˈɒmbaɪn"
+BLESSED_ADJ = "blˈɛsɪd"
+BELOVED_ADJ = "bɪlˈʌvɪd"
+LEARNED_ADJ = "lˈɜːnɪd"
+LEARNED_PAST = "lˈɜːnd"
+AGED_ADJ = "ˈeɪdʒɪd"
+
+# Words whose verb is stressed on the second syllable and whose noun (or
+# adjective) is not. espeak reads the verb right after "to" and wrong in most
+# other places a verb stands, so these get the verb reading where the words
+# around them make it a verb (_verb_context), and are otherwise left alone.
+VERB_READINGS = {
+    "present": "pɹɪzˈɛnt", "record": "ɹɪkˈɔːd", "object": "ɒbdʒˈɛkt", "project": "pɹədʒˈɛkt",
+    "contract": "kəntɹˈakt", "permit": "pəmˈɪt", "conduct": "kəndˈʌkt", "conflict": "kənflˈɪkt",
+    "contest": "kəntˈɛst", "convict": "kənvˈɪkt", "insult": "ɪnsˈʌlt", "progress": "pɹəɡɹˈɛs",
+    "protest": "pɹətˈɛst", "rebel": "ɹɪbˈɛl", "suspect": "səspˈɛkt", "increase": "ɪŋkɹˈiːs",
+    "decrease": "dɪkɹˈiːs", "export": "ɛkspˈɔːt", "import": "ɪmpˈɔːt", "transport": "tɹanspˈɔːt",
+    "survey": "səvˈeɪ", "extract": "ɛkstɹˈakt", "attribute": "ɐtɹˈɪbjuːt",
+    "separate": "sˈɛpəɹˌeɪt", "estimate": "ˈɛstɪmˌeɪt",
+}
 
 # Ends in a consonant: a placeholder ending in a vowel took a British linking
 # "r" before the next word ("zebra about" -> zˈɛbɹəɹ), which would be left
@@ -152,47 +188,236 @@ _PRESENT_BEFORE = {"to", "will", "would", "can", "could", "should", "must", "mig
 # A word right before "read" that makes it the past participle (had read).
 _PAST_BEFORE = {"had", "has", "have", "i've", "we've", "you've", "they've", "already", "was",
                 "were", "been", "being"}
-# Words anywhere earlier in the sentence that put a bare "read" in the past.
+# Words anywhere in the sentence that put a bare "read" in the past.
 _PAST_TIME = {"yesterday", "ago"}
 _LAST_WHAT = {"night", "week", "month", "year", "time", "summer", "winter", "spring", "autumn", "fall"}
 
 _LEAD_METAL_AFTER = {"pipe", "pipes", "paint", "pencil", "pencils", "poisoning", "weight",
                      "weights", "shot", "soldier", "soldiers"}
+_METALS = {"gold", "silver", "copper", "iron", "tin", "zinc", "mercury", "metal", "metals",
+           "aluminum", "aluminium", "steel", "bronze", "brass", "nickel", "platinum"}
 
 _DETERMINERS = {"the", "a", "an", "my", "your", "his", "her", "our", "their", "this", "that", "its"}
+_POSSESSIVES = {"my", "your", "his", "her", "our", "their", "its", "thy"}
+_SUBJECTS = {"i", "we", "you", "they", "he", "she", "it"}
+_OBJECTS = {"me", "you", "him", "her", "us", "them", "it"}
+_MODALS = {"will", "would", "can", "could", "may", "might", "must", "shall", "should", "do",
+           "does", "did", "don't", "doesn't", "didn't", "won't", "can't", "cannot", "please",
+           "not", "to", "let's", "i'll", "we'll", "you'll", "they'll",
+           # the older forms in prayers, Scripture and Shakespeare
+           "doth", "dost", "didst", "wilt", "shalt", "canst", "wouldst", "shouldst", "couldst", "mayst"}
 _WOUND_THINGS = {"clock", "clocks", "watch", "watches", "yarn", "string", "thread", "rope",
                  "bandage", "spring", "toy", "key", "music"}
+_WOUND_PATH = {"up", "around", "round", "through", "down", "along", "back", "its"}
+_DIVE_WHERE = {"into", "under", "in", "off", "down", "deep", "beneath", "through", "below",
+               "underwater", "after"}
+_LIVE_WHERE = {"in", "on", "at", "near", "with", "by", "under", "there", "here", "alone", "far",
+               "inside", "among", "beside", "underground", "together"}
+_BOW_BEND_AFTER = {"down", "low", "before", "to", "at", "and", "your", "my", "his", "her", "our",
+                   "their", "our", "politely", "themselves", "himself", "herself", "ourselves",
+                   "yourself", "yourselves", "myself"}
+_BOW_THING = {"arrow", "arrows", "ribbon", "ribbons", "tie", "tied", "ties", "violin", "cello",
+              "fiddle", "string", "strings", "archer", "archery", "hunter", "shot", "shoot", "knot"}
+_SHIP = {"ship", "ships", "boat", "boats", "vessel", "canoe", "ark"}
+_TINY_THINGS = {"speck", "specks", "detail", "details", "amount", "amounts", "particle",
+                "particles", "creature", "creatures", "grain", "grains", "piece", "pieces",
+                "quantity", "quantities", "hair", "hairs", "insects", "bits", "drop", "drops"}
+_FISHING = {"caught", "catch", "fish", "fished", "fishing", "lake", "river", "pond", "hook", "bait"}
+_MUSIC = {"play", "plays", "played", "sing", "sings", "sang", "guitar", "band", "voice", "voices",
+          "part", "clef", "drum", "notes", "note", "music", "choir", "singer", "line"}
+_PIG = {"piglet", "piglets", "pig", "pigs", "litter", "farrow", "boar", "pigsty", "sty"}
+_SOW_PIG_AFTER = {"fed", "feeds", "nursed", "nurses", "is", "was", "has", "had", "lay", "lies",
+                  "slept", "sleeps", "and", "with", "grunted", "rolled"}
+_COUNTS = {"two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "many",
+           "several", "some", "the", "these", "those", "few"}
+_DEER_DO = {"and", "ran", "run", "runs", "graze", "grazed", "grazing", "were", "are", "stood",
+            "eat", "ate", "with", "in", "of", "leaped", "leapt", "jumped", "fed", "drank", "drink"}
+_BLESSED_AFTER = {"are", "is", "art", "be", "mother", "virgin", "sacrament", "trinity", "among",
+                  "lady", "saint", "saints", "day", "feast", "hope", "assurance", "peace"}
+_BLESSED_AFTER_WORD = {"the", "most", "thrice", "ever", "all", "a", "o", "and", "truly"}
+_LEARNED_HABIT = {"behavior", "behaviour", "behaviors", "behaviours", "skill", "skills",
+                  "response", "responses", "habit", "habits", "lesson", "lessons", "word", "words"}
+_AGED_THINGS = {"cheese", "wine", "wood", "meat", "beef"}
+_NUMBERS = {"one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+            "eleven", "twelve", "between", "from", "over", "under", "about"}
+# Words ending in "s" that are not a plural subject.
+_NOT_PLURAL = {"this", "his", "its", "is", "was", "has", "does", "yes", "us", "as", "thus", "plus",
+               "always", "perhaps", "sometimes", "across", "bus", "gas", "class", "glass", "grass",
+               "guess", "less", "miss", "kiss", "press", "dress", "focus", "jesus", "moses", "lots",
+               "whereas", "unless", "news", "ours", "yours", "theirs", "hers", "series", "species"}
+_PLURAL_VERB_NEXT = _DETERMINERS | {"when", "well", "heat", "electricity", "goods", "as", "against",
+                                     "quickly", "slowly", "together", "if", "them", "it"}
+_SEQUENCE_WORDS = {"first", "then", "next", "now", "finally", "always", "never", "also",
+                   "carefully", "quickly", "often", "sometimes", "usually", "anon"}
+_PLURAL_DETERMINERS = {"the", "these", "those", "many", "some", "all", "most", "our", "their",
+                       "your", "my", "two", "three", "four", "few"}
+_IMPERATIVE_NEXT = _DETERMINERS | {"how", "what", "each", "every", "them", "it", "me", "us",
+                                   "these", "those", "all"}
+
+
+def _verb_context(words: List[str], i: int) -> bool:
+    """Whether the words around word i make it a verb: after a modal, "to",
+    "not" or a subject pronoun; "let me/us ___"; first in a sentence and
+    followed by what a command takes ("Present your work"); after a plural
+    subject and before what a verb takes ("Metals conduct heat"); or before an
+    object pronoun ("permit you"). Never after a determiner."""
+    prev = words[i - 1].lower() if i > 0 else ""
+    before_prev = words[i - 2].lower() if i > 1 else ""
+    nxt = words[i + 1].lower() if i + 1 < len(words) else ""
+    if prev in _DETERMINERS or prev in {"an", "no", "new", "good", "fresh", "big"}:
+        return False
+    if prev in _MODALS or prev in _SUBJECTS - {"it"}:
+        return True
+    if prev in {"me", "us"} and before_prev == "let":
+        return True
+    if i == 0 and nxt in _IMPERATIVE_NEXT:
+        return True
+    if prev in _SEQUENCE_WORDS and before_prev not in _DETERMINERS:
+        return True  # "First estimate, then measure."
+    if (len(prev) > 3 and prev.endswith("s") and not prev.endswith("ss") and prev not in _NOT_PLURAL
+            and "'" not in prev and (i == 1 or before_prev in _PLURAL_DETERMINERS)):
+        return True  # "Prices increase every year.", "The colonists protest the tax."
+    if (len(prev) > 3 and prev.endswith("s") and not prev.endswith("ss") and prev not in _NOT_PLURAL
+            and before_prev not in {"a", "an"} and nxt in _PLURAL_VERB_NEXT):
+        return True
+    return nxt in _OBJECTS - {"it", "her"} and i > 0
 
 
 def _reading(words: List[str], i: int) -> Optional[str]:
     """The reading word i must take, or None to leave it to espeak."""
     w = words[i].lower()
     prev = words[i - 1].lower() if i > 0 else ""
-    after = [x.lower() for x in words[i + 1:i + 3]]
+    before_prev = words[i - 2].lower() if i > 1 else ""
+    after = [x.lower() for x in words[i + 1:i + 4]]
     nxt = after[0] if after else ""
+    lowered = {x.lower() for x in words}
     if w == "read":
         if prev in _PRESENT_BEFORE:
             return None
         if prev in _PAST_BEFORE:
             return READ_PAST
-        before = [x.lower() for x in words[:i]]
-        if any(x in _PAST_TIME for x in before):
+        everywhere = [x.lower() for x in words]
+        if any(x in _PAST_TIME for x in everywhere):
             return READ_PAST
-        if any(a == "last" and b in _LAST_WHAT for a, b in zip(before, before[1:])):
+        if any(a == "last" and b in _LAST_WHAT for a, b in zip(everywhere, everywhere[1:])):
             return READ_PAST
         return None
     if w == "lead":
-        if prev == "of" or nxt in _LEAD_METAL_AFTER:
+        if prev in {"of", "from", "no", "some", "pencil", "red", "white"} or nxt in _LEAD_METAL_AFTER:
+            return LEAD_METAL
+        if i == 0 and nxt in {"is", "was", "weighs", "melts", "can", "has"}:
+            return LEAD_METAL
+        if lowered & _METALS and prev not in _MODALS | _SUBJECTS and nxt not in _OBJECTS | _DETERMINERS:
             return LEAD_METAL
         return None
     if w == "wind":
         if nxt == "up" or after[:2] in (["it", "up"], ["them", "up"]):
             return WIND_TURN
-        if len(after) == 2 and after[0] in _DETERMINERS and after[1] in _WOUND_THINGS:
+        if len(after) >= 2 and after[0] in _DETERMINERS and after[1] in _WOUND_THINGS:
             return WIND_TURN
         if prev == "please":
             return WIND_TURN
         return None
+    if w == "wound":
+        if prev in _DETERMINERS or prev in {"to", "a", "deep", "open", "bad"}:
+            return None
+        if nxt in _WOUND_PATH:
+            return WOUND_TURN
+        if prev in _SUBJECTS and nxt in _DETERMINERS:
+            return WOUND_TURN
+        if len(after) >= 2 and after[0] in _DETERMINERS and after[1] in _WOUND_THINGS:
+            return WOUND_TURN
+        return None
+    if w == "close":
+        if nxt in {"to", "by", "friends", "friend", "call", "together", "up"} and prev not in _MODALS:
+            return None
+        if prev in _MODALS or prev in _SUBJECTS or (prev == "us" and before_prev == "let"):
+            return CLOSE_SHUT
+        if i == 0 and nxt in _IMPERATIVE_NEXT | {"your", "our"}:
+            return CLOSE_SHUT
+        return None
+    if w == "bow":
+        if lowered & _BOW_THING:
+            return None  # a bow and arrow, a violin bow, a bow tied in a ribbon
+        if prev == "a" and before_prev in {"take", "took", "takes", "taking"}:
+            return BOW_BEND
+        if prev in _DETERMINERS and _SHIP & {x.lower() for x in words[i + 1:i + 5]}:
+            return BOW_BEND
+        if prev not in _DETERMINERS and prev not in {"violin", "cello", "fiddle", "his", "her"} \
+                and nxt in _BOW_BEND_AFTER:
+            return BOW_BEND
+        return None
+    if w == "minute":
+        if nxt in _TINY_THINGS:
+            return MINUTE_TINY
+        if prev in {"are", "is", "was", "were", "very", "so", "too"} and not nxt:
+            return MINUTE_TINY
+        return None
+    if w == "dove":
+        if prev not in _DETERMINERS and prev not in {"white", "gray", "grey", "little"} \
+                and nxt in _DIVE_WHERE:
+            return DOVE_DIVED
+        return None
+    if w == "bass":
+        if lowered & _FISHING and not lowered & _MUSIC:
+            return BASS_FISH
+        return None
+    if w == "lives":
+        if prev == "long" and before_prev in {"so", "as"}:
+            return LIVES_VERB  # "So long lives this" (Sonnet 18)
+        if prev not in _POSSESSIVES | _COUNTS | {"whose", "save", "saved", "saving", "many", "our"} \
+                and nxt in _LIVE_WHERE:
+            return LIVES_VERB
+        return None
+    if w == "sow":
+        if prev in {"the", "a", "old", "mother"} and (nxt in _SOW_PIG_AFTER or lowered & _PIG):
+            return SOW_PIG
+        return None
+    if w == "does":
+        if prev in _COUNTS and nxt in _DEER_DO:
+            return DOES_DEER
+        return None
+    if w == "use":
+        if i == 0 and nxt in _IMPERATIVE_NEXT | {"your", "our"}:
+            return USE_VERB
+        return None
+    if w == "excuse":
+        if prev in _DETERMINERS or prev in {"an", "no", "good", "poor"}:
+            return None
+        if nxt in {"me", "us", "him", "her", "them", "my", "the", "our", "this", "yourself"} \
+                or prev in _MODALS:
+            return EXCUSE_VERB
+        return None
+    if w == "produce":
+        if prev in {"fresh", "the", "farm", "local", "of", "garden", "some"}:
+            return PRODUCE_NOUN
+        return None
+    if w == "combine":
+        if prev in _DETERMINERS or prev == "combine":
+            return COMBINE_NOUN
+        return None
+    if w == "blessed":
+        if (i == 0 and nxt in {"are", "is", "art", "be"}) or nxt in _BLESSED_AFTER \
+                or prev in _BLESSED_AFTER_WORD:
+            return BLESSED_ADJ
+        return None
+    if w == "beloved":
+        if prev in _POSSESSIVES | {"the", "a", "dearly", "most", "o"}:
+            return BELOVED_ADJ
+        return None
+    if w == "learned":
+        if nxt in _LEARNED_HABIT:
+            return LEARNED_PAST  # "a learned behavior": espeak says lˈɜːnɪd after "a"
+        if prev in {"a", "an", "the", "very", "most", "so"}:
+            return LEARNED_ADJ
+        return None
+    if w == "aged":
+        if prev in {"an", "the", "very"} | _POSSESSIVES and nxt not in _NUMBERS | _AGED_THINGS \
+                and not nxt.isdigit():
+            return AGED_ADJ
+        return None
+    if w in VERB_READINGS and _verb_context(words, i):
+        return VERB_READINGS[w]
     return None
 
 

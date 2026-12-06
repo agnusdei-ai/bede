@@ -361,7 +361,7 @@ hand; nothing here can be checked from a server.
 Some words are spelled the same and said differently depending on the
 sentence: "a live show" and "where I live", "I read" now and "I read"
 yesterday, "lead" the way and a "lead" pipe, the "wind" blows and "wind" the
-clock, a "record" and to "record". Bede's voice turns text into sounds with
+clock, a "record" and to "record", "close" the door and "close" by. Bede's voice turns text into sounds with
 espeak-ng before Kokoro speaks it, so where a word goes wrong was checked at
 that step, for the whole sentence and for the exact piece Bede hands the
 voice (2026-12-02, `voice-service/pronunciation_cases.json`):
@@ -371,20 +371,42 @@ voice (2026-12-02, `voice-service/pronunciation_cases.json`):
   just before the word, the piece "live." on its own was read as in "a live
   show", and "record the bird songs today." as the noun. Keeping sentences
   whole (above) fixes these.
-- **Three readings espeak-ng gets wrong even in a whole sentence:** "read"
-  in the past with no "had" or "have" ("Yesterday I read the whole chapter"),
-  "lead" the metal ("made of lead"), and "wind" a clock ("Please wind the
-  clock"). The voice service settles these one word at a time, by a small
-  rule about the words next to it (`voice-service/server.py`,
-  "Words spelled alike and said differently"): "read" after "yesterday",
-  "ago", "last week" and the like, or after "had", "has", "have", "was";
-  "lead" after "of" or before "pipe", "paint", "pencil"; "wind" before "up",
-  before "the clock", "the watch" and the like, or after "please". Only the
-  sounds handed to the voice change; the words on screen and in the
-  transcript never do, and no word is replaced everywhere it appears. A
-  reading that needs more than the next or previous word or two is left to
-  espeak-ng: for example "I read it" with nothing else in the sentence to
-  say when.
+- **Many readings espeak-ng gets wrong even in a whole sentence.** The first
+  check found three ("read" in the past, "lead" the metal, "wind" a clock).
+  A wider one (2026-12-06, at the owner's request to cover every heteronym a
+  lesson is likely to meet) measured 280 sentences, both readings of every
+  such word, and found espeak-ng wrong on about one in three of them,
+  including "Please close the door", "Lead is a soft gray metal", "Take a
+  bow", "Let me present the poem", "She wound the yarn", "Metals conduct
+  heat", "Separate the red beads", and the old "-ed" words of prayer and
+  Scripture: "Blessed art thou among women", "Blessed are the poor in
+  spirit", "my beloved Son", "a learned man". The Lord's Prayer's "lead us
+  not" was already right. The voice service now settles each of these one
+  word at a time, by a small rule about the words next to it
+  (`voice-service/server.py`, "Words spelled alike and said differently"):
+  - **meaning pairs**: read, lead, wind, wound, close, bow, minute, dove,
+    bass, lives, sow, does (deer), use, excuse, produce, combine;
+  - **stress pairs**, where the verb is said differently from the noun
+    (present, record, object, project, contract, permit, conduct, conflict,
+    contest, convict, insult, progress, protest, rebel, suspect, increase,
+    decrease, export, import, transport, survey, extract, attribute,
+    separate, estimate): the verb reading is used only where the words
+    around make it a verb (after "will", "can", "to", "not", "I" or "we",
+    "let me", the old "doth" and "wilt"; at the start of a command, "Present
+    your work"; after a plural subject, "Metals conduct heat"), never after
+    "a" or "the";
+  - **old "-ed" adjectives**: blessed, beloved, learned, aged ("Blessed art
+    thou", "Jesus blessed the bread"; "a learned man", "a learned
+    behavior").
+  Only the sounds handed to the voice change; the words on screen and in the
+  transcript never do, and no word is replaced everywhere it appears. Where
+  the neighboring words do not settle it, the word is left to espeak-ng: for
+  example "I read it" with nothing else in the sentence to say when, or "The
+  lead is ours" (the front of a race, or the metal?). The 280 sentences are
+  `voice-service/pronunciation_cases.json`; 114 of them were written after
+  the rules to check them, and Bede's own prayer, poetry and Shakespeare
+  texts were read through them too ("So long lives this", "Bow themselves",
+  "Who doth permit"), which is how eight rules were corrected.
 - Spanish is not changed.
 
 Checked with the real voice (`scripts/voice/check_pronunciation.py`, run by

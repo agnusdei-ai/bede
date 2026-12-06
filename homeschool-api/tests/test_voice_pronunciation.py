@@ -61,53 +61,92 @@ mod = _load_server()
 
 # What espeak-ng says for each word, as measured (the wrong readings
 # included): a stand-in that behaves like the real phonemizer for these words.
+# A word espeak reads differently by sentence takes each case's own measured
+# reading (fake_for), since the stand-in cannot read context.
 _ESPEAK = {c["word"]: None for c in CASES}
 _ESPEAK.update({"read": "ɹˈiːd", "lead": "lˈiːd", "wind": "wˈɪnd", "live": "lˈɪv", "record": "ɹˈɛkɔːd",
                 "zigzag": "zˈɪɡzaɡ"})
 
 
-def fake_phonemize(text: str) -> str:
-    out = []
-    for token in text.split():
-        core = token.strip(".,!?;:")
-        tail = token[len(token.rstrip(".,!?;:")):]
-        out.append((_ESPEAK.get(core.lower()) or f"<{core.lower()}>") + tail)
-    return " ".join(out)
+def _phonemizer(table):
+    def phonemize(text: str) -> str:
+        out = []
+        for token in text.split():
+            core = token.strip(".,!?;:\"'")
+            tail = token[len(token.rstrip(".,!?;:\"'")):]
+            out.append((table.get(core.lower()) or f"<{core.lower()}>") + tail)
+        return " ".join(out)
+    return phonemize
+
+
+fake_phonemize = _phonemizer(_ESPEAK)
+
+
+def fake_for(case):
+    return _phonemizer({**_ESPEAK, case["word"].lower(): case["espeak_whole_sentence"]})
+
+
+def _span(case):
+    """Where the case's word is in its sentence (its first whole-word match)."""
+    import re
+    m = re.search(rf"\b{case['word']}\b", case["text"], re.IGNORECASE)
+    assert m, case["id"]
+    return m.start(), m.end()
 
 
 # ── 1. The rules on the shared fixture ─────────────────────────────────────
 
 def test_the_fixture_covers_the_owner_s_cases_and_each_word_both_ways():
     texts = {c["text"] for c in CASES}
-    assert {"We went to a live show.", "This is how I like to live.", "This is where I live."} <= texts
-    for word in ("read", "lead", "wind", "record"):
+    assert {"We went to a live show.", "This is how I like to live.", "This is where I live.",
+            "And lead us not into temptation, but deliver us from evil.", "Lead is a soft gray metal.",
+            "Blessed art thou among women."} <= texts
+    for word in ("read", "lead", "wind", "record", "close", "bow", "wound", "present", "blessed"):
         readings = {c["reading"] for c in CASES if c["word"] == word}
         assert len(readings) == 2, f"{word} needs a sentence for each reading"
-    assert 10 <= len(CASES) <= 15
+    assert len(CASES) >= 250
+    assert len({c["id"] for c in CASES}) == len(CASES)
+
+
+def test_every_reading_a_rule_can_give_has_a_measured_sentence():
+    """A rule with no case behind it was never measured against real espeak."""
+    import re
+    source = SERVER_PY.read_text()
+    names = set(re.findall(r"return ([A-Z][A-Z_]+)\b", source)) - {"None", "True", "False"}
+    readings = {getattr(mod, n) for n in names if isinstance(getattr(mod, n), str)}
+    readings |= set(mod.VERB_READINGS.values())
+    measured = {c["reading"] for c in CASES}
+    assert readings - measured == set()
+    assert len(readings) > 40
 
 
 @pytest.mark.parametrize("case", CASES, ids=[c["id"] for c in CASES])
-def test_a_word_is_changed_only_where_espeak_reads_it_wrong(case):
-    found = mod.overrides(case["text"])
-    if case["reading"] == case["espeak_whole_sentence"]:
-        assert found == [], f"{case['id']}: espeak already reads it right, so leave it alone"
+def test_every_case_comes_out_with_its_reading(case):
+    start, end = _span(case)
+    settled = {(s, e): r for s, e, r in mod.overrides(case["text"])}
+    if (start, end) in settled:
+        assert settled[(start, end)] == case["reading"], f"{case['id']}: the rule gives the wrong reading"
     else:
-        assert [(case["text"][s:e], r) for s, e, r in found] == [(case["word"], case["reading"])]
+        assert case["espeak_whole_sentence"] == case["reading"], \
+            f"{case['id']}: espeak reads it wrong and no rule settles it"
 
 
 @pytest.mark.parametrize("case", CASES, ids=[c["id"] for c in CASES])
 def test_the_phonemes_fed_to_kokoro_carry_the_fixture_s_reading_and_nothing_else_moves(case):
-    plain = fake_phonemize(case["text"])
-    fed = mod.phonemes_with_overrides(case["text"], fake_phonemize)
-    if case["reading"] == case["espeak_whole_sentence"]:
+    fake = fake_for(case)
+    text = case["text"]
+    found = mod.overrides(text)
+    fed = mod.phonemes_with_overrides(text, fake)
+    if not found:
         assert fed is None  # Kokoro is given the text, exactly as before
         return
-    assert fed is not None
-    a, b = plain.split(), fed.split()
-    assert len(a) == len(b)
-    changed = [(x, y) for x, y in zip(a, b) if x != y]
-    assert len(changed) == 1
-    assert changed[0][1].rstrip(".,!?") == case["reading"]
+    plain, fed = fake(text).split(), fed.split()
+    assert len(plain) == len(fed)
+    settled = {len(text[:s].split()) for s, _, _ in found}
+    changed = {i for i, (x, y) in enumerate(zip(plain, fed)) if x != y}
+    assert changed <= settled  # nothing a rule did not settle moves
+    start, _ = _span(case)
+    assert fed[len(text[:start].split())].strip(".,!?;:\"'") == case["reading"]
 
 
 # ── 2. Local rules, no global replacement ──────────────────────────────────
@@ -143,6 +182,13 @@ def test_only_the_occurrence_the_rule_matches_is_changed():
     fed = mod.phonemes_with_overrides(text, fake_phonemize)
     assert fed.split().count(mod.READ_PAST) == 1
     assert fed.split().count("ɹˈiːd") == 1
+
+
+def test_two_words_settled_in_one_sentence_each_keep_their_own_reading():
+    text = "Please close the door and take a bow."
+    assert [r for _, _, r in mod.overrides(text)] == [mod.CLOSE_SHUT, mod.BOW_BEND]
+    fed = mod.phonemes_with_overrides(text, fake_phonemize).split()
+    assert fed[1] == mod.CLOSE_SHUT and fed[-1].rstrip(".") == mod.BOW_BEND
 
 
 def test_nothing_changes_when_the_placeholder_cannot_be_matched_one_for_one():

@@ -336,6 +336,53 @@ exploration was read-only; agent role was `explore`, tool agent ID
 `913eb3c5-525b-4a40-8069-39ac8185aa0f`; session and model identities were
 not exposed. No production demo session was started.
 
+### Local model context and three product fixes (2026-12-06)
+
+None of this is merged, deployed or covered by a freeze exception, and none of
+it changes an installation already in use. It is recorded so the owner can
+decide on it after the freeze.
+
+**Context.** Static prompt measurements indicate a likely context-capacity
+mismatch under the documented default configuration. Actual truncation, its
+location, and its effects on Bede have not yet been verified on an installed
+system. No model was downloaded and no installed system was used; Ollama's
+behaviour was read from its documentation and source, not observed.
+
+**The fix and the guard for existing installs** (PR #1016, head `4a92496`).
+Every local lesson call is counted by the server with truncation off before
+the model sees it (Ollama 0.12.6 or later, or vLLM); a request that does not
+fit, or a server that cannot be checked, stops the lesson with an
+adult-facing reason (`context_too_small` or `context_unverified`, with
+`context_needed` and `context_loaded` in the alert), and is never sent part
+of the way, passed through, or moved to a cloud provider. Nothing listed after
+the local model is tried unless `LOCAL_MODEL_CLOUD_FALLBACK=true` is set on
+purpose. New installs from the native installers size a newly pulled model by
+measuring a whole lesson request, into Bede's own copy of the model with
+`num_ctx`; the Ollama service's own settings and any existing model are left
+alone. Long conversations and multi-round tool turns are covered by tests.
+Result on that head, run locally: the full API suite, 8,773 passed and 160
+skipped; the guard (20 tests) and the sizing request (14 passed, one
+PowerShell test skipped for want of `pwsh`) each verified by breaking it. CI
+runs on the PR.
+
+**Comparison.** The comparison now measures context the same way, first, so
+it cannot report a pass on a cut prompt (PR #1017, head `c08b331`; 39 tests).
+The first round is written out as `.github/workflows/local-model-compare.yml`
+for approval: the installed small-tier baseline
+(`ministral-3:3b-instruct-2512-q4_K_M`, `f04aa1c738f6`, 3.0 GB) against
+`gemma4:e2b-it-qat` (`07ea59a47401`, 4.3 GB) on a no-GPU 16 GB runner, about
+7.3 GB of models plus the named Ollama release, a 180-minute limit, evidence
+kept 14 days, models removed. **It has not been dispatched.** Every result is
+NOT RUN. Gemma 4 is not the default and Qwen stays opt-in.
+
+**Product fixes.**
+
+| Fix | PR | State |
+| --- | --- | --- |
+| Local-only inference never moves to a cloud provider; a separately configured cloud setup is kept | #1016 | Built and tested as above; draft |
+| Session-notes email off by default for new configurations; safety alerts unchanged; an existing explicit setting kept | #1018 | All CI checks green on its head; draft |
+| Essay Studio and both test chats run the lesson's safety check, including on checker timeout or failure | #1019 | api-tests green. Two macOS journeys failed: one essay note waited on a moderation check that timed out under load and was refused as designed, so the journeys now ask again once (`80a3a12`, checked in real Chrome); CI is rerunning. `dependency-audit` is red from `filelock` 4.2.1 advisories published upstream, not from this change |
+
 ## Owner decisions recorded 2026-11-20
 
 Recorded from the owner's written answers; they narrow the decisions below

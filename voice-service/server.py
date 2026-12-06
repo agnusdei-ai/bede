@@ -80,6 +80,61 @@ def speakable(text: str) -> str:
     return out if _ANYTHING_TO_SAY.search(out) else ""
 
 
+# ── Saying math signs, fractions and a few abbreviations in words ──────────
+# espeak reads "3 x 4" as "three ex four" and "1/2" as "one slash two", says
+# "Mt." letter by letter, and in Spanish drops "×" and "÷" altogether ("3 × 4
+# = 12" became "tres cuatro igual doce") and does not expand "Sto."/"Sta.".
+# normalize() rewrites those in the text handed to the voice, before the line
+# is split into pieces (so "Sto. Tomás" is not cut at its full stop). The words
+# on screen never change.
+_TIMES = re.compile(r"(?<=\d)\s*[x×✕]\s*(?=\d)")
+_DIVIDED = re.compile(r"(?<=\d)\s*÷\s*(?=\d)")
+# A fraction: not part of a date (12/25/2026) or a longer slash run.
+_FRACTION = re.compile(r"(?<![\d/])(\d{1,2})/(\d{1,3})(?![\d/])")
+_EN_CARDINAL = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+                "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen",
+                "eighteen", "nineteen", "twenty"]
+_EN_ORDINAL = {2: ("half", "halves"), 3: ("third", "thirds"), 4: ("fourth", "fourths"),
+               5: ("fifth", "fifths"), 6: ("sixth", "sixths"), 7: ("seventh", "sevenths"),
+               8: ("eighth", "eighths"), 9: ("ninth", "ninths"), 10: ("tenth", "tenths"),
+               12: ("twelfth", "twelfths"), 100: ("hundredth", "hundredths")}
+_ES_CARDINAL = ["cero", "un", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez",
+                "once", "doce", "trece", "catorce", "quince", "dieciséis", "diecisiete", "dieciocho",
+                "diecinueve", "veinte"]
+_ES_ORDINAL = {2: "medio", 3: "tercio", 4: "cuarto", 5: "quinto", 6: "sexto", 7: "séptimo",
+               8: "octavo", 9: "noveno", 10: "décimo", 100: "centésimo"}
+# Spanish words whose x is the Mexican j sound, and abbreviations espeak leaves.
+_ES_WORDS = {"Oaxaca": "Uajaca", "Xalapa": "Jalapa", "Xavier": "Javier", "Texas": "Tejas",
+             "Sto.": "Santo", "Sta.": "Santa", "Mt.": "Monte"}
+_EN_WORDS = {"Mt.": "Mount"}
+
+
+def _fraction(m: "re.Match", lang: str) -> str:
+    top, bottom = int(m.group(1)), int(m.group(2))
+    if lang.startswith("es"):
+        if top > 20 or bottom not in _ES_ORDINAL:
+            return m.group(0)
+        word = _ES_ORDINAL[bottom]
+        return f"{_ES_CARDINAL[top]} {word if top == 1 else word + 's'}"
+    if top > 20 or bottom not in _EN_ORDINAL:
+        return m.group(0)
+    one, many = _EN_ORDINAL[bottom]
+    return f"{_EN_CARDINAL[top]} {one if top == 1 else many}"
+
+
+def normalize(text: str, lang: str) -> str:
+    """The line as the voice should say it: math signs, fractions and a few
+    abbreviations in words, for this language."""
+    spanish = lang.startswith("es")
+    out = _TIMES.sub(" por " if spanish else " times ", text)
+    out = _DIVIDED.sub(" entre " if spanish else " divided by ", out)
+    out = _FRACTION.sub(lambda m: _fraction(m, lang), out)
+    for written, said in (_ES_WORDS if spanish else _EN_WORDS).items():
+        pattern = re.escape(written) + (r"(?=\s)" if written.endswith(".") else r"\b")
+        out = re.sub(r"(?<![\w.])" + pattern, said, out)
+    return out
+
+
 _SENTENCE_END = re.compile(r"(?<=[.!?;:])\s+")
 PIECE_CHARS = 240           # the longest piece of a line synthesized at once
 PAUSE_SECONDS = 0.25        # Kokoro's own pause between sentences
@@ -492,6 +547,13 @@ def synthesize_piece(model, piece: str, voice: str, speed: float, lang: str):
         phonemes = phonemes_with_overrides(piece, lambda s: model.tokenizer.phonemize(s, lang))
         if phonemes:
             return model.create(phonemes, voice=voice, speed=speed, lang=lang, is_phonemes=True)
+    if lang == "es-419":
+        # espeak's Latin American Spanish doubles the "ll" between vowels
+        # ("calle" -> kˈajje) where it reads "llena" as ʝˈena: one sound.
+        phonemes = model.tokenizer.phonemize(piece, lang)
+        if "jj" in phonemes:
+            return model.create(phonemes.replace("jj", "ʝ"), voice=voice, speed=speed, lang=lang,
+                                is_phonemes=True)
     return model.create(piece, voice=voice, speed=speed, lang=lang)
 
 def quiet_engine() -> None:
@@ -752,7 +814,7 @@ def kokoro_voices(files: Dict[str, str], manifest: dict) -> Dict[str, Synthesize
 
             parts, rate = [], SAMPLE_RATE
             with lock:
-                for piece in pieces(text):
+                for piece in pieces(normalize(text, lang)):
                     samples, rate = synthesize_piece(model, piece, voice, speed, lang)
                     if parts:
                         parts.append(np.zeros(int(PAUSE_SECONDS * rate), dtype=np.float32))

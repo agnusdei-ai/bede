@@ -136,8 +136,10 @@ is on a network with no internet access, publishes no port, runs read-only
 from a copy it makes there), and downloads nothing at run time.
 
 - **The voice.** `bm_fable` at speed 0.8, English read with lang `en-gb` and
-  Spanish with lang `es`, in the same voice. The owner listened to samples and
-  chose it on 2026-11-30. **Greek is never spoken**: Greek-script text is left
+  Spanish with lang `es-419` (Latin American Spanish, since the app's Spanish
+  is Mexican: `es` gave the Spain "th" in cielo, gracia and López), in the same
+  voice. The owner listened to samples and chose it on 2026-11-30; the Spanish
+  dialect moved on 2026-12-06 (`docs/DECISIONS.md` entry 46). **Greek is never spoken**: Greek-script text is left
   out of what is spoken and stays on screen, so the voice never reads out
   letter names or character codes (a line that is only Greek is silent). Latin
   is spoken like any other text.
@@ -407,7 +409,26 @@ voice (2026-12-02, `voice-service/pronunciation_cases.json`):
   the rules to check them, and Bede's own prayer, poetry and Shakespeare
   texts were read through them too ("So long lives this", "Bow themselves",
   "Who doth permit"), which is how eight rules were corrected.
-- Spanish is not changed.
+- **Sound Time's letter sounds.** espeak-ng read the held sounds Sound Time
+  uses as letter names ("sss" as "ess ess ess", "zzz" as "zed zed zed", "shh"
+  as "ess aitch aitch", "ks" as "kay ess") and three vowel sounds as other
+  vowels ("ih" as "eye", "ay" as "eye", "eh" as "ay"), so a child tapping a
+  letter heard the wrong sound. Each now gets its sound: a held sound is that
+  sound for about half a second. A vowel sound that is also a word ("ah",
+  "eh") is treated as a sound only beside another sound or on its own, so
+  "Ah, I see" is unchanged. Nobody has listened to these yet; they are checked
+  by the sounds handed to the voice.
+- **Math signs, fractions and abbreviations** are said in words before the
+  line is split into pieces: "3 x 4" as "3 times 4" (it was "three ex four"),
+  "1/2" as "one half" and "3/4" as "three fourths" (it was "one slash two"),
+  "Mt." as "Mount"; a date such as 3/4/2026 is left alone. In Spanish, "×" and
+  "÷" as "por" and "entre" (espeak dropped them, so "3 × 4 = 12" was "tres
+  cuatro igual doce"), "1/2" as "un medio", "Sto."/"Sta." as "Santo"/"Santa",
+  and the Mexican place names whose "x" is a "j" sound (Oaxaca, Xalapa,
+  Xavier, Texas). México and Xochimilco were already right.
+- **Spanish is spoken as Latin American Spanish** (lang `es-419`, see "The
+  voice" above), and a double "l" between vowels is one sound ("calle"; the
+  `es-419` reading doubled it). The English word rules are English only.
 
 Checked with the real voice (`scripts/voice/check_pronunciation.py`, run by
 hand): every case in the fixture is handed to the voice with the right

@@ -2729,6 +2729,8 @@ What survives the lift, because it was never the freeze's:
 
 **Status:** open · needs: the owner's acceptance on the pilot Mac. The voice itself is chosen, pinned and built, and the operator bundle carries it (amendment of 2026-11-30, later, below).
 
+**Amended (2026-12-06, owner direction to make Spanish pronunciation a priority): Spanish is spoken as Latin American Spanish (lang `es-419`), not `es`.** Measured with the real espeak-ng and Kokoro: `es` is the Spain pronunciation, with the "th" sound in cielo, gracia, rezar and López, while the app's Spanish is deliberately Mexican (`docs/LOCALIZATION.md`). `es-419` says those with an "s", reads "ll" and "y" the Mexican way, and gives Nahuatl names their "ts" (Tonantzin, Cuauhtlatoatzin). Every phoneme it produces is in Kokoro's set. The voice (`bm_fable`), speed and model files are unchanged; only the language code moves, in `voice-service/bede-voice.json`, which the product voice and the demo read alike. The owner has not yet listened to it, so this stays open on the same acceptance as the rest of this entry.
+
 **Amended (2026-11-30, owner direction, after the demo went live): speed 0.8.** "Change Kokoro setting model for voice to the next speed higher." The owner had listened to 0.7 and 0.8 before choosing 0.7; this moves both English and Spanish to 0.8, in `voice-service/bede-voice.json`, which the product voice and the demo read alike. Voice, language codes and pinned model files are unchanged. The measurements recorded below were taken at 0.7 and are left as they were. The child's Slow / Normal / Faster control still scales playback on top of this.
 
 **Amended (2026-11-30, owner direction, latest): the public demo speaks in the

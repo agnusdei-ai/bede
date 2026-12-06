@@ -439,3 +439,55 @@ def test_the_watch_lines_speak_each_sound_not_its_letter_names():
 ])
 def test_a_vowel_cue_in_an_ordinary_sentence_is_left_alone(text):
     assert mod.overrides(text) == []
+
+
+# ── 6. Math signs, fractions, abbreviations, and Spanish ───────────────────
+# Measured 2026-12-06 with the real espeak-ng: "3 x 4" was "three ex four",
+# "1/2" "one slash two", "Mt." letter by letter; in Spanish "×" and "÷" were
+# dropped ("tres cuatro igual doce") and "Sto." was not expanded. The voice
+# speaks Latin American Spanish (es-419): the app's Spanish is Mexican, and
+# espeak's "es" gave the Spain "th" in cielo, gracia and López.
+
+@pytest.mark.parametrize("lang,text,said", [
+    ("en-gb", "3 x 4 = 12", "3 times 4 = 12"),
+    ("en-gb", "3 × 4 = 12", "3 times 4 = 12"),
+    ("en-gb", "12 ÷ 3 = 4", "12 divided by 3 = 4"),
+    ("en-gb", "Half is 1/2, and 3/4 is more than 2/3.", "Half is one half, and three fourths is more than two thirds."),
+    ("en-gb", "We climbed Mt. Sinai.", "We climbed Mount Sinai."),
+    ("es-419", "3 × 4 = 12", "3 por 4 = 12"),
+    ("es-419", "12 ÷ 3 = 4", "12 entre 3 = 4"),
+    ("es-419", "La mitad es 1/2 y 3/4 es más que 2/3.", "La mitad es un medio y tres cuartos es más que dos tercios."),
+    ("es-419", "Sto. Tomás y Sta. María.", "Santo Tomás y Santa María."),
+    ("es-419", "Oaxaca, Xalapa, Xavier y Texas.", "Uajaca, Jalapa, Javier y Tejas."),
+])
+def test_signs_fractions_and_abbreviations_are_said_in_words(lang, text, said):
+    assert mod.normalize(text, lang) == said
+
+
+@pytest.mark.parametrize("lang,text", [
+    ("en-gb", "Born on 12/25/2026 at 3:30."),
+    ("en-gb", "Solve 2x + 3 = 11."),
+    ("en-gb", "The fox ran fast."),
+    ("es-419", "El 12/12/1531."),
+    ("en-gb", "The play is on 3/4/2026."),   # a date, not three fourths
+    ("es-419", "Nació el 1/2/2020."),
+    ("es-419", "México y Xochimilco."),
+    ("en-gb", "Oaxaca is in Mexico."),     # English keeps espeak's own reading
+])
+def test_dates_algebra_and_ordinary_words_are_left_alone(lang, text):
+    assert mod.normalize(text, lang) == text
+
+
+def test_normalizing_happens_before_the_line_is_split_so_sto_stays_with_its_name():
+    assert mod.pieces(mod.normalize("Sto. Tomás de Aquino escribió mucho.", "es-419")) == \
+        ["Santo Tomás de Aquino escribió mucho."]
+
+
+def test_spanish_is_latin_american_and_the_double_l_is_one_sound():
+    assert json.loads(MANIFEST.read_text())["languages"]["es"] == "es-419"
+    seen = []
+    model = types.SimpleNamespace(
+        tokenizer=types.SimpleNamespace(phonemize=lambda text, lang: "en la kˈajje."),
+        create=lambda text, **kw: seen.append((text, kw.get("is_phonemes"))) or ([0.0], RATE))
+    mod.synthesize_piece(model, "en la calle.", "bm_fable", 0.8, "es-419")
+    assert seen == [("en la kˈaʝe.", True)]

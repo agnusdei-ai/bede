@@ -215,6 +215,19 @@ _PAGE_HEAD = """\
     .bede-brand { margin-bottom: 1rem; }
     .bede-brand img { width: 3rem; height: 3rem; }
   }
+details.more-options { margin: 1.5rem 0 0.5rem; border: 1px solid #d9d4c7; border-radius: 0.75rem; padding: 0 1rem 0.75rem; }
+details.more-options > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
+.steps { padding-left: 1.25rem; } .steps li { margin: 0.5rem 0; }
+.note { background: #eef3ee; border: 1px solid #b9cbb9; color: #2f4a35; border-radius: 0.75rem; padding: 0.75rem 1rem; margin: 1rem 0; }
+table.review { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+table.review th, table.review td { text-align: left; padding: 0.5rem 0.25rem; border-bottom: 1px solid #e6e1d4; vertical-align: top; overflow-wrap: anywhere; }
+table.review th { width: 40%; font-weight: 600; }
+ul.checks { list-style: none; padding: 0; }
+ul.checks li { padding: 0.4rem 0; }
+.check-fail { color: #8b2c1f; font-weight: 600; }
+.check-warn { color: #7a5a12; }
+.paused-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1rem; }
+.paused-actions a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 1rem; border-radius: 0.6rem; border: 1px solid #d9d4c7; text-decoration: none; }
 </style>
 </head>
 <body>
@@ -396,7 +409,7 @@ def _prior_env() -> dict:
     return found
 
 
-def render_form(error: str = "", banner: str = "", values: dict | None = None) -> str:
+def render_form(error: str = "", banner: str = "", values: dict | None = None, note: str = "") -> str:
     v = values or {}
     if DEPLOYMENT_CONTEXT == "campus" and APPROVED_CAMPUS_ID and not v.get("location_id"):
         v = {**v, "location_id": APPROVED_CAMPUS_ID}
@@ -404,14 +417,23 @@ def render_form(error: str = "", banner: str = "", values: dict | None = None) -
     local_ai = _read_local_ai_marker()
     provider = v.get("provider", "local_auto" if local_ai else "anthropic")
     body = []
-    body.append('<div class="bede-brand"><img src="/bede-icon.png" alt="Bede"><div><h1>Welcome to Bede</h1><p>Prepare Bede for your pilot.</p></div></div>')
+    body.append('<div class="bede-brand"><img src="/bede-icon.png" alt="Bede"><div><h1>Welcome to Bede</h1><p>A few things to fill in, then Bede does the rest.</p></div></div>')
     body.append(_narration_block("welcome", enable_mic=True))
-    body.append('<p class="sub">Choose your settings. Bede will guide you through the rest.</p>')
+    body.append('<p class="sub">Fill in the boxes below. Everything else already has a safe setting; you can look under More options, but most families never need to.</p>')
+    if note:
+        body.append(f'<div class="note" role="status">{html.escape(note)}</div>')
     if banner:
         body.append(f'<div class="error">{banner}</div>')
     if error:
         body.append(f'<div class="error">{html.escape(error)}</div>')
     body.append('<form method="POST" action="/submit">')
+    # Simple setup: the few things only the adult can answer come first, and
+    # every other choice (each already defaulted) sits under More options.
+    # It opens by itself when the page comes back with a message, so nothing
+    # that needs attention is hidden.
+    essentials_at = len(body)
+    body.append(f'<details class="more-options" id="more-options"{" open" if (error or banner) else ""}>'
+                '<summary>More options (most families can skip this)</summary>')
 
     body.append('<label>How should Bede provide tutoring?</label>')
     body.append('<div class="hint">Choose who will run the tutoring model. Online services require an account and may charge for usage. You can change this later.</div>')
@@ -524,20 +546,24 @@ def render_form(error: str = "", banner: str = "", values: dict | None = None) -
 
 
     lan_selected = v.get("lan_mode") == "yes"
+    found = _discovered_network()
+    lan_ip_value = v.get("lan_ip") or found["ip"]
+    lan_host_value = v.get("lan_host") or found["name"]
     body.append('<label>Who needs access to Bede?</label>')
     body.append(f"""
     <label class="choice">
       <input type="checkbox" name="lan_mode" value="yes" onchange="toggleLan(this.checked)" {'checked' if lan_selected else ''}>
-      <span class="choice-title">Allow approved teachers on our private network</span>
-      <div class="choice-desc">Advanced pilot mode: needs a stable private IP, real private DNS, trusted HTTPS and local firewall restrictions. Disabled by default.</div>
+      <span class="choice-title">Let tablets and other computers on this network use Bede</span>
+      <div class="choice-desc">Off by default: Bede then works only on this computer. Turn it on to use Bede from a child's tablet or a teacher's computer on the same Wi-Fi.</div>
     </label>
     <div id="lan_settings" style="display:{'block' if lan_selected else 'none'}">
-      <label>Bede computer's private network address (IPv4 or IPv6)</label>
-      <input type="text" name="lan_ip" value="{html.escape(v.get('lan_ip', ''))}" placeholder="For example: 192.168.1.50 or fd12:3456::50">
-      <div class="hint">Enter the address of the computer running Bede, not the teacher's computer. Find it in System Settings → Network.</div>
-      <label>Private DNS hostname for Bede</label>
-      <input type="text" name="lan_host" value="{html.escape(v.get('lan_host', ''))}" placeholder="bede-pilot.school.example.org">
-      <div class="hint">Must resolve from the teacher's Mac to the Mac mini. The passkey and TLS certificate use this exact hostname. Do not enter .local, an IP, or a nonresolving placeholder.</div>
+      {_network_summary_html(found)}
+      <label>This computer's address on your network</label>
+      <input type="text" name="lan_ip" value="{html.escape(lan_ip_value)}" placeholder="For example: 192.168.1.50">
+      <div class="hint">{'Filled in for you from this computer. ' if found["ip"] and not v.get("lan_ip") else ''}The address of the computer running Bede, not a tablet's.</div>
+      <label>This computer's name on your network</label>
+      <input type="text" name="lan_host" value="{html.escape(lan_host_value)}" placeholder="For example: family-mac.lan">
+      <div class="hint">{'Found in your router and checked: it leads to this computer. ' if found["name"] and not v.get("lan_host") else ''}Tablets open Bede by this name. When you continue, Bede asks your router's DNS that this name leads here, and stops if tablets would not find it.</div>
     </div>
     <script>
       function toggleLan(enabled) {{
@@ -625,18 +651,24 @@ def render_form(error: str = "", banner: str = "", values: dict | None = None) -
     </label>
     """)
 
+    body.append('</details>')
+    essentials_start = len(body)
     if DEPLOYMENT_CONTEXT == "campus":
         body.append('<label>Create your administrator password</label>')
         body.append('<div class="hint">Set a strong temporary administrator recovery password (12 or more characters) until owner passkey enrollment is available. Teachers sign in separately with approved passkeys.</div>')
         body.append('<input type="password" name="parent_password">')
+        if v.get("review_token"):
+            body.append('<div class="hint">Leave this blank to keep the password you already typed.</div>')
         body.append(f'<input type="hidden" name="child_pin" value="{SUGGESTED_CHILD_PIN}">')
     else:
         body.append('<label>Parent password</label>')
         body.append('<div class="hint">Use a unique parent recovery password of at least 12 characters. Passwordless parent access is not yet supported.</div>')
         body.append('<input type="password" name="parent_password">')
+        if v.get("review_token"):
+            body.append('<div class="hint">Leave this blank to keep the password you already typed.</div>')
         body.append('<label>Student PIN</label>')
-        body.append(f'<div class="hint">At least 6 digits. You can use this randomly generated suggestion: {SUGGESTED_CHILD_PIN}.</div>')
-        body.append(f'<input type="text" name="child_pin" value="{html.escape(v.get("child_pin", ""))}" placeholder="{SUGGESTED_CHILD_PIN}">')
+        body.append('<div class="hint">Your children type this to start a lesson. We made one for you; keep it or type your own (at least 6 digits). Write it down.</div>')
+        body.append(f'<input type="text" name="child_pin" value="{html.escape(v.get("child_pin") or SUGGESTED_CHILD_PIN)}" placeholder="{SUGGESTED_CHILD_PIN}">')
 
     if DEPLOYMENT_CONTEXT == "campus":
         body.append('<label>School or campus code</label>')
@@ -646,8 +678,13 @@ def render_form(error: str = "", banner: str = "", values: dict | None = None) -
     body.append('<label>Bede activation code</label>')
     body.append('<div class="hint">Enter the activation code provided for your Bede pilot. If you do not have one yet, choose Cancel setup and return when it arrives. The code can be verified without an internet connection.</div>')
     body.append(f'<input type="text" name="license_key" value="{html.escape(v.get("license_key", ""))}" placeholder="eyJ...">')
+    essentials = body[essentials_start:]
+    del body[essentials_start:]
+    body[essentials_at:essentials_at] = essentials
 
-    body.append('<button type="submit">Set up Bede</button>')
+    if v.get("review_token"):
+        body.append(f'<input type="hidden" name="review_token" value="{html.escape(v["review_token"])}">')
+    body.append('<button type="submit">Check my answers</button>')
     body.append('</form>')
     # A separate form avoids transmitting passwords, PINs or provider keys
     # when someone cancels before receiving their license.
@@ -664,6 +701,45 @@ def render_form(error: str = "", banner: str = "", values: dict | None = None) -
     </script>
     """)
     return _PAGE_HEAD + "".join(body) + _PAGE_TAIL
+
+
+# Why setup paused, in words an adult can act on. Never a memory number
+# unless qualification evidence establishes one (owner direction 2026-12-06).
+PAUSE_REASONS = {
+    "not_yet_tested": "This combination of computer, AI model and AI software has not been tested and qualified by Bede yet.",
+    "insufficient_memory_for_model": "This computer does not have enough available memory for the AI model qualified for it.",
+    "unsupported_runtime": "The AI software on this computer is a version Bede has not been qualified with.",
+    "cloud_provider_not_permitted": "Bede's family and school setup does not send lessons to an online AI provider.",
+    "lan_server_not_qualified": "The Bede server on your network did not report a qualified configuration.",
+}
+
+
+def render_paused(reason: str, nothing_sent_verified: bool = False) -> str:
+    """Setup stops here when no qualified private AI configuration is
+    available. NOT YET WIRED: it is shown once the eligibility check
+    (core/private_inference.py, pending the owner's approval) decides.
+    "No learner content has been sent" appears only when the caller has
+    verified it, which on a fresh setup it can (no AI provider set, no
+    learner yet) and on an update it cannot."""
+    why = html.escape(PAUSE_REASONS.get(reason, PAUSE_REASONS["not_yet_tested"]))
+    sent = ("<p>No learner content has been sent to an AI provider during this check.</p>"
+            if nothing_sent_verified else "")
+    body = f"""
+    <div class="bede-brand"><img src="/bede-icon.png" alt="Bede"><div><h1>Setup paused</h1></div></div>
+    <p>Bede does not yet have a verified private AI configuration for this computer.</p>
+    <p>To protect learner privacy, setup will not continue by switching to a cloud AI provider.</p>
+    {sent}
+    <p>You can connect to a qualified Bede server on your home or school network, or use a computer with a qualified local AI configuration.</p>
+    <h2>Why setup stopped</h2>
+    <p>This configuration has not yet been qualified. That does not necessarily mean your computer is incapable of running Bede. Eligibility depends on the hardware, AI model, and runtime, not memory alone.</p>
+    <p><strong>{why}</strong></p>
+    <div class="paused-actions">
+      <a href="/connect-server">Connect to a Bede server</a>
+      <a href="/supported">View supported configurations</a>
+    </div>
+    <form action="/cancel" method="post"><button class="cancel-setup" type="submit">Exit setup</button></form>
+    """
+    return _PAGE_HEAD + body + _PAGE_TAIL
 
 
 def render_success(fields: dict | None = None) -> str:
@@ -688,7 +764,23 @@ def render_success(fields: dict | None = None) -> str:
             "After the installer confirms that Bede is ready, "
             "open it on this computer at:"
         )
-        detail = "<p>Access from other computers is turned off.</p>"
+        detail = ("<p><strong>Tablets:</strong> Bede is set up for this computer only, so tablets "
+                  "cannot reach it yet. To use Bede on your children's tablets, run setup again, "
+                  "open More options, and turn on access from other devices.</p>")
+    tablet = ""
+    if lan_enabled and host:
+        trust = f"http://{html.escape(host)}/trust"
+        tablet = f"""
+      <h2>Add a tablet</h2>
+      <ol class="steps">
+        <li>On the tablet, connect to the same Wi-Fi as this computer.</li>
+        <li>Open <strong>{trust}</strong>, or scan the QR code on that page with the tablet's camera.</li>
+        <li>Tap the download it offers and allow it. On an iPad or iPhone, also open
+          <strong>Settings &rarr; General &rarr; About &rarr; Certificate Trust Settings</strong>
+          and turn on Bede.</li>
+        <li>Open <strong>{access_url}</strong>, then use Share &rarr; Add to Home Screen so Bede has its own icon.</li>
+      </ol>
+      <p>Repeat these steps once for each tablet.</p>{_keep_address_note(fields)}"""
     body += f"""
     <div class="success">
       <div class="bede-brand"><img src="/bede-icon.png" alt="Bede"><div><h1>Starting Bede</h1></div></div>
@@ -696,6 +788,7 @@ def render_success(fields: dict | None = None) -> str:
       <p><strong>{access_message}</strong></p>
       <p><strong>{access_url}</strong> (opens after the native installer verifies certificate trust)</p>
       {detail}
+      {tablet}
       <p><strong>Return to the Bede Installer window to watch installation checkpoints and complete macOS certificate approval.</strong> This browser page confirms only that settings were saved; Bede is not ready until the installer finishes its checks.</p>
     </div>
     """
@@ -752,6 +845,359 @@ def validate_lan_fields(fields: dict) -> str:
     if name.endswith((".local", ".localhost", ".test", ".invalid", ".example")):
         return "Use an organization-controlled hostname with real private DNS, not a placeholder or .local name."
     return ""
+
+
+# ── Finding this computer on the network, and checking tablets can too ─────
+#
+# The launcher reads the host's network (detect-network.sh / .ps1) and passes
+# it in, since this container cannot see it. The wizard then asks the
+# ROUTER's own DNS, the one tablets use, two questions: what name it has for
+# this computer's address, and whether a name points back at this address.
+# Only a DNS server at a private address is ever asked (the router or a
+# school's own server); a public resolver is never sent a home's names.
+
+NETWORK = {
+    "ip": os.environ.get("HOST_LAN_IP", "").strip(),
+    "prefix": os.environ.get("HOST_LAN_PREFIX", "").strip(),
+    "gateway": os.environ.get("HOST_GATEWAY", "").strip(),
+    "dhcp": os.environ.get("HOST_DHCP", "unknown").strip() or "unknown",
+    "dns": os.environ.get("HOST_DNS", "").strip(),
+    "search": os.environ.get("HOST_SEARCH_DOMAIN", "").strip().strip(".").lower(),
+    "short": os.environ.get("HOST_SHORTNAME", "").strip().lower(),
+}
+
+DNS_TIMEOUT_S = 1.5
+_PRIVATE_NETS = tuple(ipaddress.ip_network(n) for n in (
+    "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7"))
+
+
+def _is_private(addr: str) -> bool:
+    try:
+        a = ipaddress.ip_address(addr)
+    except ValueError:
+        return False
+    return any(a in n for n in _PRIVATE_NETS if n.version == a.version)
+
+
+def router_dns_servers(net: dict) -> list:
+    """The DNS servers worth asking: private addresses only, in order."""
+    out = []
+    for s in (net.get("dns") or "").split(","):
+        s = s.strip()
+        if s and _is_private(s) and s not in out:
+            out.append(s)
+    return out
+
+
+def _dns_query(name: str, qtype: int, server: str, port: int = 53,
+               timeout: float = DNS_TIMEOUT_S) -> list:
+    """One plain DNS question over UDP. Returns A (1), AAAA (28) or PTR (12)
+    answers as strings; [] when there is no answer. Raises OSError when the
+    server cannot be reached."""
+    qid = secrets.randbits(16)
+    qname = b"".join(bytes([len(p)]) + p.encode("ascii") for p in name.strip(".").split(".")) + b"\0"
+    packet = qid.to_bytes(2, "big") + b"\x01\x00\x00\x01\x00\x00\x00\x00\x00\x00" + qname + qtype.to_bytes(2, "big") + b"\x00\x01"
+    family = socket.AF_INET6 if ":" in server else socket.AF_INET
+    with socket.socket(family, socket.SOCK_DGRAM) as sock:
+        sock.settimeout(timeout)
+        sock.sendto(packet, (server, port))
+        while True:
+            data, _ = sock.recvfrom(4096)
+            if len(data) >= 12 and int.from_bytes(data[:2], "big") == qid:
+                break
+
+    def read_name(pos: int):
+        labels, jumped, end = [], False, None
+        for _ in range(128):
+            n = data[pos]
+            if n == 0:
+                pos += 1
+                break
+            if n & 0xC0 == 0xC0:
+                if not jumped:
+                    end = pos + 2
+                jumped = True
+                pos = ((n & 0x3F) << 8) | data[pos + 1]
+                continue
+            labels.append(data[pos + 1:pos + 1 + n].decode("ascii", "replace"))
+            pos += 1 + n
+        return ".".join(labels), (end if jumped else pos)
+
+    if data[3] & 0x0F:          # an error code, such as "no such name"
+        return []
+    qd, an = int.from_bytes(data[4:6], "big"), int.from_bytes(data[6:8], "big")
+    pos = 12
+    for _ in range(qd):
+        _, pos = read_name(pos)
+        pos += 4
+    answers = []
+    for _ in range(an):
+        _, pos = read_name(pos)
+        rtype = int.from_bytes(data[pos:pos + 2], "big")
+        rdlen = int.from_bytes(data[pos + 8:pos + 10], "big")
+        rdata = pos + 10
+        if rtype == qtype == 1 and rdlen == 4:
+            answers.append(str(ipaddress.IPv4Address(data[rdata:rdata + 4])))
+        elif rtype == qtype == 28 and rdlen == 16:
+            answers.append(str(ipaddress.IPv6Address(data[rdata:rdata + 16])))
+        elif rtype == qtype == 12:
+            answers.append(read_name(rdata)[0].lower())
+        pos = rdata + rdlen
+    return answers
+
+
+def ask_router(name: str, qtype: int, net: dict, query=None):
+    """Ask each private DNS server in turn. Returns (answers, reached):
+    `reached` is False when no server could be asked at all."""
+    query = query or _dns_query
+    reached = False
+    for server in router_dns_servers(net):
+        try:
+            answers = query(name, qtype, server)
+        except (OSError, ValueError, IndexError):
+            continue
+        reached = True
+        if answers:
+            return answers, True
+    return [], reached
+
+
+def lan_name_candidates(net: dict, query=None) -> list:
+    """Names the router may already have for this computer, best first: the
+    one it gives for this address, then short name plus its domain."""
+    query = query or _dns_query
+    names = []
+    ip = net.get("ip", "")
+    if ip and router_dns_servers(net):
+        try:
+            rev = ipaddress.ip_address(ip).reverse_pointer
+        except ValueError:
+            rev = ""
+        if rev:
+            names += ask_router(rev, 12, net, query)[0]
+    short, search = net.get("short", ""), net.get("search", "")
+    if short and search:
+        names.append(f"{short.split('.')[0]}.{search}")
+    out = []
+    for n in names:
+        n = n.strip(".").lower()
+        if n and n not in out:
+            out.append(n)
+    return out
+
+
+def discover_lan_name(net: dict, query=None) -> str:
+    """The first candidate the router resolves back to this address and that
+    the wizard would accept, or "" if none."""
+    query = query or _dns_query
+    ip = net.get("ip", "")
+    if not ip:
+        return ""
+    for name in lan_name_candidates(net, query):
+        if validate_lan_fields({"lan_mode": "yes", "lan_ip": ip, "lan_host": name}):
+            continue
+        qtype = 28 if ":" in ip else 1
+        if ip in ask_router(name, qtype, net, query)[0]:
+            return name
+    return ""
+
+
+def check_lan_network(ip: str, name: str, net: dict, query=None) -> list:
+    """What the wizard checked, as (status, sentence) pairs: ok, warn, fail
+    or unknown. A fail stops setup; the others are shown."""
+    query = query or _dns_query
+    checks = []
+    gw, prefix = net.get("gateway", ""), net.get("prefix", "")
+    if gw and prefix:
+        try:
+            same = ipaddress.ip_address(gw) in ipaddress.ip_network(f"{ip}/{prefix}", strict=False)
+        except ValueError:
+            same = None
+        if same:
+            checks.append(("ok", f"{ip} is on the same network as your router ({gw})."))
+        elif same is False:
+            checks.append(("fail", f"{ip} is not on the same network as your router ({gw}). Use this computer's own address: {net.get('ip') or 'see Network settings'}."))
+    elif gw:
+        checks.append(("ok", f"Your router is at {gw}."))
+    else:
+        checks.append(("unknown", "Bede could not find your router from this computer."))
+
+    if not router_dns_servers(net):
+        checks.append(("unknown", "Bede could not ask your router's DNS, so it could not check that tablets will find "
+                                  f"{name}. Open https://{name} on a tablet after setup to check."))
+    else:
+        answers, reached = ask_router(name, 28 if ":" in ip else 1, net, query)
+        if not reached:
+            checks.append(("unknown", "Your router's DNS did not answer, so Bede could not check the name. "
+                                      f"Open https://{name} on a tablet after setup to check."))
+        elif ip in answers:
+            checks.append(("ok", f"Your router's DNS finds {name} at {ip}, so tablets will too."))
+        elif answers:
+            checks.append(("fail", f"Your router's DNS sends {name} to {', '.join(answers)}, not to this computer ({ip}). "
+                                   "Pick the name Bede suggests, or change it in your router."))
+        else:
+            found = discover_lan_name(net, query)
+            hint = (f" Your router knows this computer as {found}; use that." if found else
+                    " In your router's settings, give this computer a name (often under connected devices or DHCP), then check again.")
+            checks.append(("fail", f"Your router's DNS does not know {name}, so tablets could not find Bede.{hint}"))
+
+    dhcp = net.get("dhcp", "unknown")
+    where = f" (open http://{gw} to reach your router's settings)" if gw else ""
+    if dhcp == "yes":
+        checks.append(("warn", f"Your router hands this computer its address and could change it. In your router's settings{where}, "
+                               f"reserve {ip} for this computer. Routers call this a DHCP reservation or a fixed address."))
+    elif dhcp == "no":
+        checks.append(("ok", f"{ip} is set on this computer, so it will not change."))
+    return checks
+
+
+def lan_network_problem(fields: dict, net: dict | None = None, query=None) -> str:
+    """The submit-time check: "" unless something tablets depend on fails."""
+    query = query or _dns_query
+    if fields.get("lan_mode") != "yes":
+        return ""
+    net = NETWORK if net is None else net
+    ip = (fields.get("lan_ip") or "").strip()
+    name = (fields.get("lan_host") or "").strip().lower()
+    fails = [msg for status, msg in check_lan_network(ip, name, net, query) if status == "fail"]
+    return " ".join(fails)
+
+
+_DISCOVERED = None
+
+
+def _discovered_network(net: dict | None = None, query=None) -> dict:
+    """What the launcher found, plus a name the router resolves back here.
+    Asked once per wizard run; the router is not asked again on every page."""
+    global _DISCOVERED
+    if net is None and _DISCOVERED is not None:
+        return _DISCOVERED
+    n = NETWORK if net is None else net
+    ip = n.get("ip", "") if _is_private(n.get("ip", "")) else ""
+    name = ""
+    if ip:
+        try:
+            name = discover_lan_name({**n, "ip": ip}, query or _dns_query)
+        except Exception:  # discovery helps; it must never stop the page
+            name = ""
+    result = {"ip": ip, "name": name, "gateway": n.get("gateway", ""), "dhcp": n.get("dhcp", "unknown"),
+              "dns": ", ".join(router_dns_servers(n))}
+    if net is None:
+        _DISCOVERED = result
+    return result
+
+
+def _network_summary_html(found: dict) -> str:
+    if not (found["ip"] or found["gateway"]):
+        return ""
+    rows = []
+    if found["ip"]:
+        rows.append(f"<li>This computer: <strong>{html.escape(found['ip'])}</strong></li>")
+    if found["gateway"]:
+        rows.append(f"<li>Your router: <strong>{html.escape(found['gateway'])}</strong></li>")
+    if found["dns"]:
+        rows.append(f"<li>Your router's DNS: <strong>{html.escape(found['dns'])}</strong></li>")
+    if found["name"]:
+        rows.append(f"<li>Name tablets can use: <strong>{html.escape(found['name'])}</strong> (checked)</li>")
+    if found["dhcp"] == "yes":
+        rows.append("<li>The router hands out this address; Bede will tell you how to keep it.</li>")
+    return '<div class="hint"><strong>Found on your network</strong><ul>' + "".join(rows) + "</ul></div>"
+
+
+def _keep_address_note(fields: dict | None, net: dict | None = None) -> str:
+    """On the success page: keep tablets working after the router restarts."""
+    net = NETWORK if net is None else net
+    ip = (fields or {}).get("lan_ip", "").strip()
+    if not ip or net.get("dhcp") != "yes":
+        return ""
+    gw = net.get("gateway", "")
+    where = f" Open <strong>http://{html.escape(gw)}</strong> to reach your router's settings." if gw else ""
+    return ("<p><strong>Keep this address:</strong> your router gave this computer the address "
+            f"<strong>{html.escape(ip)}</strong> and could change it after a restart, which would stop tablets "
+            f"finding Bede. In your router's settings, reserve this address for this computer (often called a "
+            f"DHCP reservation or fixed address).{where}</p>")
+
+
+# ── Check your answers ─────────────────────────────────────────────────────
+# Continue never writes anything. It shows every answer and what Bede checked
+# on the network; only Confirm writes .env. The answers wait here, in this
+# process's memory, never in the page: the review page shows no password and
+# the browser sends back only a random token.
+_pending: dict = {}
+_pending_lock = threading.Lock()
+
+_PROVIDER_NAMES = {"local_auto": "AI on this computer (set up by the installer)", "local": "AI on this computer or in your home",
+                   "anthropic": "Claude (Anthropic)", "openai": "OpenAI", "mistral": "Mistral"}
+
+
+def hold_for_review(fields: dict) -> str:
+    token = secrets.token_urlsafe(24)
+    with _pending_lock:
+        _pending.clear()
+        _pending.update(token=token, fields=dict(fields))
+    return token
+
+
+def take_pending(token: str, consume: bool = False) -> dict | None:
+    with _pending_lock:
+        held = _pending.get("token", "")
+        if not token or not held or not secrets.compare_digest(token, held):
+            return None
+        fields = dict(_pending["fields"])
+        if consume:
+            _pending.clear()
+        return fields
+
+
+def _review_rows(fields: dict) -> list:
+    yes = lambda k, d="no": "On" if fields.get(k, d) == "yes" else "Off"
+    pw = fields.get("parent_password", "")
+    rows = [
+        ("Parent password" if DEPLOYMENT_CONTEXT != "campus" else "Administrator password",
+         f"Set ({len(pw)} characters). Not shown here."),
+    ]
+    if DEPLOYMENT_CONTEXT != "campus":
+        rows.append(("Student PIN", f"{fields.get('child_pin', '')} (write this down)"))
+    lic = fields.get("license_key", "").strip()
+    rows.append(("Activation code", f"Entered, ending {lic[-6:]}" if len(lic) > 6 else ("Entered" if lic else "None")))
+    rows.append(("AI", _PROVIDER_NAMES.get(fields.get("provider", ""), fields.get("provider", ""))))
+    rows.append(("Keep everything on this computer", yes("private")))
+    rows.append(("Database", "On this computer" if fields.get("db_choice", "local") == "local" else "A database you manage"))
+    rows.append(("Practice Coach", yes("practice_coach", "yes")))
+    rows.append(("Curriculum Intelligence", yes("curriculum")))
+    if fields.get("lan_mode") == "yes":
+        rows.append(("Tablets on this network", "On"))
+        rows.append(("This computer's address", fields.get("lan_ip", "")))
+        rows.append(("Name tablets use", fields.get("lan_host", "")))
+    else:
+        rows.append(("Tablets on this network", "Off: Bede works only on this computer"))
+    return rows
+
+
+_CHECK_MARK = {"ok": "✓", "warn": "!", "unknown": "?", "fail": "✗"}
+
+
+def render_review(fields: dict, token: str, net: dict | None = None, query=None) -> str:
+    body = ['<div class="bede-brand"><img src="/bede-icon.png" alt="Bede"><div><h1>Check your answers</h1>'
+            '<p>Nothing has been saved yet.</p></div></div>']
+    body.append('<table class="review">')
+    for label, value in _review_rows(fields):
+        body.append(f"<tr><th scope=\"row\">{html.escape(label)}</th><td>{html.escape(str(value))}</td></tr>")
+    body.append("</table>")
+    if fields.get("lan_mode") == "yes":
+        checks = check_lan_network(fields.get("lan_ip", "").strip(), fields.get("lan_host", "").strip().lower(),
+                                   NETWORK if net is None else net, query or _dns_query)
+        body.append("<h2>Network check</h2><ul class=\"checks\">")
+        for status, msg in checks:
+            body.append(f'<li class="check-{status}"><span aria-hidden="true">{_CHECK_MARK[status]}</span> {html.escape(msg)}</li>')
+        body.append("</ul>")
+    t = html.escape(token)
+    body.append('<div class="paused-actions">'
+                f'<form method="POST" action="/confirm"><input type="hidden" name="review_token" value="{t}">'
+                '<button type="submit">Confirm and set up Bede</button></form>'
+                f'<form method="POST" action="/edit"><input type="hidden" name="review_token" value="{t}">'
+                '<button class="cancel-setup" type="submit">Change my answers</button></form></div>')
+    return _PAGE_HEAD + "".join(body) + _PAGE_TAIL
 
 
 CONSENT_HEADING = "Parental Notice and Consent"
@@ -1005,7 +1451,7 @@ def validate(fields: dict) -> str:
             "Keeping everything on this computer needs the AI model to run on this computer or another computer in your home. "
             "Choose the model on this computer, or answer No to that question."
         )
-    lan_error = validate_lan_fields(fields)
+    lan_error = validate_lan_fields(fields) or lan_network_problem(fields)
     if lan_error:
         return lan_error
     provider = fields.get("provider", "anthropic")
@@ -1221,7 +1667,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Location", "/")
             self.end_headers()
             return
-        if self.path != "/submit":
+        if self.path not in ("/submit", "/edit", "/confirm"):
             self.send_response(404)
             self.end_headers()
             return
@@ -1234,12 +1680,43 @@ class Handler(BaseHTTPRequestHandler):
         raw = self.rfile.read(length).decode("utf-8")
         parsed = parse_qs(raw)
         fields = {k: v[0] for k, v in parsed.items()}
-        fields.setdefault("db_choice", "local")
-        fields.setdefault("provider", "anthropic")
+        token = fields.pop("review_token", "")
 
+        if self.path == "/edit":
+            held = take_pending(token)
+            if held is None:
+                self._send_html(render_form(error="Those answers have expired. Please fill in the form again."), status=409)
+                return
+            self._send_html(render_form(
+                note="Change anything you need, then press Check my answers again.",
+                values={**held, "review_token": token}))
+            return
+
+        if self.path == "/confirm":
+            held = take_pending(token, consume=True)
+            if held is None:
+                self._send_html(render_form(error="Those answers have expired. Please fill in the form again."), status=409)
+                return
+            fields = held
+        else:
+            # Coming back from Change my answers: a blank password keeps the
+            # one already typed, so the parent never has to type it twice.
+            held = take_pending(token) if token else None
+            if held and not fields.get("parent_password"):
+                fields["parent_password"] = held.get("parent_password", "")
+            fields.setdefault("db_choice", "local")
+            fields.setdefault("provider", "anthropic")
+
+        # Checked again on Confirm: the network may have changed meanwhile.
         error = validate(fields)
         if error:
-            self._send_html(render_form(error=error, values=fields), status=400)
+            values = dict(fields)
+            values.pop("parent_password", None)
+            self._send_html(render_form(error=error, values=values), status=400)
+            return
+
+        if self.path == "/submit":
+            self._send_html(render_review(fields, hold_for_review(fields)))
             return
 
         try:

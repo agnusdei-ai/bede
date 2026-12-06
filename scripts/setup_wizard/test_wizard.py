@@ -101,10 +101,21 @@ def _accept(base_url):
     assert status == 303
 
 
+def _review_token(body):
+    m = re.search(r'name="review_token" value="([^"]+)"', body)
+    return m.group(1) if m else ""
+
+
 def _post(base_url, fields):
+    """Continue, then Confirm on the review page: the two steps a parent takes.
+    Nothing is written by the first; a validation error raises on it."""
     data = urllib.parse.urlencode(fields).encode()
     req = urllib.request.Request(f"{base_url}/submit", data=data, method="POST")
-    return urllib.request.urlopen(req)
+    review = urllib.request.urlopen(req).read().decode()
+    assert "Check your answers" in review and 'action="/confirm"' in review, review[:500]
+    token = _review_token(review)
+    confirm = urllib.parse.urlencode({"review_token": token}).encode()
+    return urllib.request.urlopen(urllib.request.Request(f"{base_url}/confirm", data=confirm, method="POST"))
 
 
 def test_get_renders_form(running_wizard):
@@ -1386,3 +1397,324 @@ def test_the_consent_notice_box_fits_a_short_screen():
     page = wizard.render_consent()
     assert "max-height:340px" not in page
     assert _re.search(r"#consent-notice \{ max-height: min\([\d.]+rem, \d+vh\); \}", _style(page))
+
+
+# ── Check your answers: nothing is written until Confirm ───────────────────
+
+REVIEW_FIELDS = {
+    "anthropic_key": "sk-ant-test",
+    "db_choice": "local",
+    "parent_password": "parentpass123-review",
+    "child_pin": TEST_PIN,
+    "license_key": MOCK_ENTITLEMENT,
+}
+
+
+def _continue(base, fields):
+    return _raw_post(base, "/submit", fields)
+
+
+def test_continue_shows_the_answers_and_writes_nothing(running_wizard, tmp_path):
+    status, body = _continue(running_wizard, REVIEW_FIELDS)
+    assert status == 200
+    assert "Check your answers" in body and "Nothing has been saved yet" in body
+    assert TEST_PIN in body                       # the parent writes the PIN down
+    assert "parentpass123-review" not in body     # the password is never echoed
+    assert "Set (20 characters)" in body
+    assert 'action="/confirm"' in body and 'action="/edit"' in body
+    assert not (tmp_path / ".env").exists()
+    assert not wizard._shutdown_event.is_set()
+
+
+def test_confirm_writes_exactly_what_was_reviewed(running_wizard, tmp_path):
+    _, body = _continue(running_wizard, REVIEW_FIELDS)
+    status, done = _raw_post(running_wizard, "/confirm", {"review_token": _review_token(body)})
+    assert status == 200
+    env = (tmp_path / ".env").read_text()
+    assert "PARENT_PASSWORD=parentpass123-review\n" in env
+    assert f"CHILD_PIN={TEST_PIN}\n" in env
+
+
+def test_change_my_answers_brings_back_the_form_filled_in(running_wizard, tmp_path):
+    _, body = _continue(running_wizard, REVIEW_FIELDS)
+    token = _review_token(body)
+    status, form = _raw_post(running_wizard, "/edit", {"review_token": token})
+    assert status == 200
+    assert "Change anything you need" in form
+    assert f'value="{TEST_PIN}"' in form
+    assert f'name="review_token" value="{token}"' in form
+    assert "parentpass123-review" not in form     # kept on the server, not in the page
+    assert "Leave this blank to keep the password you already typed" in form
+    assert not (tmp_path / ".env").exists()
+
+    # Change the PIN, leave the password blank: the typed password is kept.
+    new_pin = wizard.suggest_pin()
+    changed = {**REVIEW_FIELDS, "parent_password": "", "child_pin": new_pin, "review_token": token}
+    status, body2 = _continue(running_wizard, changed)
+    assert status == 200 and new_pin in body2
+    assert not (tmp_path / ".env").exists()
+    _raw_post(running_wizard, "/confirm", {"review_token": _review_token(body2)})
+    env = (tmp_path / ".env").read_text()
+    assert f"CHILD_PIN={new_pin}\n" in env
+    assert "PARENT_PASSWORD=parentpass123-review\n" in env
+
+
+def test_a_wrong_or_used_token_writes_nothing(running_wizard, tmp_path):
+    _, body = _continue(running_wizard, REVIEW_FIELDS)
+    token = _review_token(body)
+    status, _ = _raw_post(running_wizard, "/confirm", {"review_token": "not-the-token"})
+    assert status == 409 and not (tmp_path / ".env").exists()
+    status, _ = _raw_post(running_wizard, "/edit", {"review_token": "not-the-token"})
+    assert status == 409
+    status, _ = _raw_post(running_wizard, "/confirm", {"review_token": token})
+    assert status == 200
+    (tmp_path / ".env").unlink()
+    status, _ = _raw_post(running_wizard, "/confirm", {"review_token": token})
+    assert status == 409 and not (tmp_path / ".env").exists()
+
+
+def test_confirm_and_edit_need_consent_first(fresh_wizard, tmp_path):
+    for path in ("/confirm", "/edit"):
+        status, _ = _raw_post(fresh_wizard, path, {"review_token": "x"})
+        assert status == 403
+    assert not (tmp_path / ".env").exists()
+
+
+def test_an_invalid_answer_still_returns_the_form_not_the_review(running_wizard, tmp_path):
+    status, body = _continue(running_wizard, {**REVIEW_FIELDS, "child_pin": "123456"})
+    assert status == 400
+    assert "Check your answers" not in body
+    assert not (tmp_path / ".env").exists()
+
+
+# ── Finding this computer on the network, and checking tablets can too ─────
+
+import socket as _socket  # noqa: E402
+import struct as _struct  # noqa: E402
+
+
+class _StubDNS:
+    """A real DNS server on loopback answering from a table, so the wizard's
+    own packet building and parsing are exercised, compression included."""
+
+    def __init__(self, records):
+        self.records = records          # {(name, qtype): [answers]}
+        self.asked = []
+        self.sock = _socket.socket(_socket.AF_INET, _socket.SOCK_DGRAM)
+        self.sock.bind(("127.0.0.1", 0))
+        self.port = self.sock.getsockname()[1]
+        threading.Thread(target=self._serve, daemon=True).start()
+
+    @staticmethod
+    def _name(n):
+        return b"".join(bytes([len(p)]) + p.encode() for p in n.strip(".").split(".")) + b"\0"
+
+    def _serve(self):
+        while True:
+            try:
+                data, addr = self.sock.recvfrom(512)
+            except OSError:
+                return
+            pos, labels = 12, []
+            while data[pos]:
+                labels.append(data[pos + 1:pos + 1 + data[pos]].decode())
+                pos += 1 + data[pos]
+            qname, qtype = ".".join(labels).lower(), _struct.unpack(">H", data[pos + 1:pos + 3])[0]
+            self.asked.append((qname, qtype))
+            question = data[12:pos + 5]
+            answers = self.records.get((qname, qtype), [])
+            rcode = 0 if answers else 3
+            out = data[:2] + _struct.pack(">HHHHH", 0x8180 | rcode, 1, len(answers), 0, 0) + question
+            for a in answers:
+                if qtype == 1:
+                    rdata = _socket.inet_aton(a)
+                elif qtype == 28:
+                    rdata = _socket.inet_pton(_socket.AF_INET6, a)
+                else:
+                    rdata = self._name(a)
+                out += b"\xc0\x0c" + _struct.pack(">HHIH", qtype, 1, 60, len(rdata)) + rdata
+            self.sock.sendto(out, addr)
+
+    _real_query = staticmethod(wizard._dns_query)
+
+    def query(self, name, qtype, server, *_, **__):
+        # The wizard decides WHICH server; the stub stands in for it.
+        return self._real_query(name, qtype, "127.0.0.1", self.port, timeout=1.0)
+
+    def close(self):
+        self.sock.close()
+
+
+HOME = {"ip": "192.168.1.23", "prefix": "24", "gateway": "192.168.1.1", "dhcp": "yes",
+        "dns": "192.168.1.1", "search": "lan", "short": "family-mac"}
+
+
+@pytest.fixture
+def router():
+    stub = _StubDNS({
+        ("23.1.168.192.in-addr.arpa", 12): ["Familys-MacBook.lan."],
+        ("familys-macbook.lan", 1): ["192.168.1.23"],
+        ("family-mac.lan", 1): ["192.168.1.23"],
+        ("printer.lan", 1): ["192.168.1.40"],
+        ("bede6.lan", 28): ["fd12::23"],
+    })
+    yield stub
+    stub.close()
+
+
+def test_the_wire_format_reads_a_aaaa_ptr_and_no_such_name(router):
+    assert wizard._dns_query("printer.lan", 1, "127.0.0.1", router.port) == ["192.168.1.40"]
+    assert wizard._dns_query("bede6.lan", 28, "127.0.0.1", router.port) == ["fd12::23"]
+    assert wizard._dns_query("23.1.168.192.in-addr.arpa", 12, "127.0.0.1", router.port) == ["familys-macbook.lan"]
+    assert wizard._dns_query("nobody.lan", 1, "127.0.0.1", router.port) == []
+
+
+def test_only_a_private_dns_server_is_ever_asked():
+    asked = []
+    fake = lambda name, qtype, server: asked.append(server) or ["192.168.1.23"]
+    net = {**HOME, "dns": "8.8.8.8,1.1.1.1,2001:4860:4860::8888"}
+    assert wizard.router_dns_servers(net) == []
+    assert wizard.discover_lan_name(net, fake) == ""
+    wizard.check_lan_network("192.168.1.23", "family-mac.lan", net, fake)
+    assert asked == []
+    assert wizard.router_dns_servers({**HOME, "dns": "8.8.8.8,192.168.1.1"}) == ["192.168.1.1"]
+
+
+def test_discovery_finds_the_name_the_router_already_has(router):
+    assert wizard.discover_lan_name(HOME, router.query) == "familys-macbook.lan"
+    # The router's name for this address comes first, then short name + domain.
+    assert wizard.lan_name_candidates(HOME, router.query) == ["familys-macbook.lan", "family-mac.lan"]
+
+
+def test_discovery_skips_a_name_that_leads_somewhere_else(router):
+    router.records[("23.1.168.192.in-addr.arpa", 12)] = ["printer.lan"]
+    assert wizard.discover_lan_name(HOME, router.query) == "family-mac.lan"
+
+
+def test_discovery_offers_nothing_rather_than_a_guess(router):
+    net = {**HOME, "ip": "192.168.1.99", "short": "other"}
+    assert wizard.discover_lan_name(net, router.query) == ""
+
+
+def test_a_name_leading_here_passes_and_dhcp_asks_for_a_reservation(router):
+    checks = dict((s, m) for s, m in wizard.check_lan_network("192.168.1.23", "family-mac.lan", HOME, router.query)
+                  if s != "ok") 
+    statuses = [s for s, _ in wizard.check_lan_network("192.168.1.23", "family-mac.lan", HOME, router.query)]
+    assert "fail" not in statuses
+    assert "reserve 192.168.1.23" in checks["warn"] and "http://192.168.1.1" in checks["warn"]
+
+
+def test_a_name_leading_elsewhere_or_unknown_stops_setup(router):
+    msg = wizard.lan_network_problem({"lan_mode": "yes", "lan_ip": "192.168.1.23", "lan_host": "printer.lan"},
+                                     HOME, router.query)
+    assert "192.168.1.40" in msg and "not to this computer" in msg
+    msg = wizard.lan_network_problem({"lan_mode": "yes", "lan_ip": "192.168.1.23", "lan_host": "nobody.lan"},
+                                     HOME, router.query)
+    assert "does not know nobody.lan" in msg and "familys-macbook.lan" in msg
+
+
+def test_an_address_off_the_routers_network_stops_setup(router):
+    msg = wizard.lan_network_problem({"lan_mode": "yes", "lan_ip": "10.0.0.5", "lan_host": "family-mac.lan"},
+                                     HOME, router.query)
+    assert "not on the same network as your router" in msg
+
+
+def test_a_router_that_cannot_be_asked_does_not_block_setup():
+    def down(name, qtype, server):
+        raise OSError("no route")
+    fields = {"lan_mode": "yes", "lan_ip": "192.168.1.23", "lan_host": "family-mac.lan"}
+    assert wizard.lan_network_problem(fields, HOME, down) == ""
+    statuses = [s for s, _ in wizard.check_lan_network("192.168.1.23", "family-mac.lan", HOME, down)]
+    assert "unknown" in statuses
+    assert wizard.lan_network_problem(fields, {**HOME, "dns": ""}, down) == ""
+
+
+def test_tablets_off_means_no_network_check():
+    assert wizard.lan_network_problem({"lan_ip": "8.8.8.8", "lan_host": "x"}, HOME, lambda *a: []) == ""
+
+
+def test_the_form_prefills_what_was_found(router, monkeypatch):
+    monkeypatch.setattr(wizard, "_DISCOVERED", wizard._discovered_network(HOME, router.query))
+    page = wizard.render_form()
+    assert 'name="lan_ip" value="192.168.1.23"' in page
+    assert 'name="lan_host" value="familys-macbook.lan"' in page
+    assert "Found on your network" in page and "192.168.1.1" in page
+    assert 'id="lan_settings" style="display:none"' in page   # still off until the parent turns it on
+
+
+def test_the_review_page_and_the_submit_check_use_the_router(running_wizard, router, monkeypatch, tmp_path):
+    monkeypatch.setattr(wizard, "NETWORK", HOME)
+    monkeypatch.setattr(wizard, "_dns_query", router.query)
+    lan = {**REVIEW_FIELDS, "lan_mode": "yes", "lan_ip": "192.168.1.23"}
+    status, body = _continue(running_wizard, {**lan, "lan_host": "nobody.lan"})
+    assert status == 400 and "does not know nobody.lan" in body
+    status, body = _continue(running_wizard, {**lan, "lan_host": "family-mac.lan"})
+    assert status == 200 and "Network check" in body, re.findall(r"class=.error.>([^<]*)", body)
+    assert "finds family-mac.lan at 192.168.1.23" in body
+    assert not (tmp_path / ".env").exists()
+
+
+def test_the_success_page_reminds_a_dhcp_home_to_keep_the_address(monkeypatch):
+    monkeypatch.setattr(wizard, "NETWORK", HOME)
+    page = wizard.render_success({"lan_mode": "yes", "lan_ip": "192.168.1.23", "lan_host": "family-mac.lan"})
+    assert "Keep this address" in page and "http://192.168.1.1" in page
+    monkeypatch.setattr(wizard, "NETWORK", {**HOME, "dhcp": "no"})
+    page = wizard.render_success({"lan_mode": "yes", "lan_ip": "192.168.1.23", "lan_host": "family-mac.lan"})
+    assert "Keep this address" not in page
+
+
+# ── detect-network.sh: what the launcher reads from the host ───────────────
+
+import subprocess as _subprocess  # noqa: E402
+from pathlib import Path as _Path  # noqa: E402
+
+_DETECT = _Path(__file__).with_name("detect-network.sh")
+
+_FAKE_LINUX = {
+    "uname": "echo Linux",
+    "hostname": "echo family-pc",
+    "ip": '''case "$*" in
+  "-4 route show default") echo "default via 192.168.1.1 dev wlp2s0 proto dhcp src 192.168.1.23 metric 600";;
+  "-4 -o addr show dev wlp2s0 scope global") echo "3: wlp2s0 inet 192.168.1.23/24 brd 192.168.1.255 scope global dynamic noprefixroute wlp2s0";;
+esac''',
+    "resolvectl": '''case "$1" in dns) echo "Link 3 (wlp2s0): 192.168.1.1 fd00::1";; domain) echo "Link 3 (wlp2s0): lan ~.";; esac''',
+}
+_FAKE_MAC = {
+    "uname": "echo Darwin",
+    "route": "printf '    gateway: 10.0.0.1\\n  interface: en0\\n'",
+    "ipconfig": '''case "$*" in "getifaddr en0") echo 10.0.0.42;; "getoption en0 subnet_mask") echo 255.255.252.0;; "getpacket en0") echo "yiaddr = 10.0.0.42";; esac''',
+    "scutil": '''case "$1" in --dns) printf '  search domain[0] : attlocal.net\\n  nameserver[0] : 10.0.0.1\\n  nameserver[1] : 10.0.0.1\\n';; --get) echo Familys-MacBook;; esac''',
+}
+
+
+def _detect(tmp_path, fakes):
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    for name, body in fakes.items():
+        f = bindir / name
+        f.write_text("#!/bin/sh\n" + body + "\n")
+        f.chmod(0o755)
+    out = _subprocess.run(["bash", str(_DETECT)], capture_output=True, text=True, check=True,
+                          env={"PATH": f"{bindir}:/usr/bin:/bin"}).stdout
+    return dict(line.split("=", 1) for line in out.splitlines())
+
+
+def test_detect_reads_a_linux_host(tmp_path):
+    got = _detect(tmp_path, _FAKE_LINUX)
+    assert got == {"HOST_LAN_IP": "192.168.1.23", "HOST_LAN_PREFIX": "24", "HOST_GATEWAY": "192.168.1.1",
+                   "HOST_DHCP": "yes", "HOST_DNS": "192.168.1.1,fd00::1", "HOST_SEARCH_DOMAIN": "lan",
+                   "HOST_SHORTNAME": "family-pc"}
+
+
+def test_detect_reads_a_mac_host(tmp_path):
+    got = _detect(tmp_path, _FAKE_MAC)
+    assert got == {"HOST_LAN_IP": "10.0.0.42", "HOST_LAN_PREFIX": "22", "HOST_GATEWAY": "10.0.0.1",
+                   "HOST_DHCP": "yes", "HOST_DNS": "10.0.0.1", "HOST_SEARCH_DOMAIN": "attlocal.net",
+                   "HOST_SHORTNAME": "Familys-MacBook"}
+
+
+def test_detect_with_nothing_found_still_prints_every_key(tmp_path):
+    got = _detect(tmp_path, {"uname": "echo Linux"})
+    assert set(got) == {"HOST_LAN_IP", "HOST_LAN_PREFIX", "HOST_GATEWAY", "HOST_DHCP", "HOST_DNS",
+                        "HOST_SEARCH_DOMAIN", "HOST_SHORTNAME"}
+    assert got["HOST_DHCP"] == "unknown"

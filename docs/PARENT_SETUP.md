@@ -178,9 +178,21 @@ Open the unzipped folder and:
 - **Windows**: double-click `setup-gui.bat`.
 
 A browser tab opens with a short form: fill in the items from step 1
-above, click the button, and everything else happens automatically. When
+above and press **Check my answers**. Bede shows everything you chose on one
+page and saves nothing yet. If something is wrong, press **Change my
+answers**, fix it, and check again. When it all looks right, press
+**Confirm and set up Bede**, and everything else happens automatically. When
 it says Bede is running, open `https://localhost` on the same computer to
 confirm.
+
+**Using Bede on your children's tablets.** Open **More options** and tick
+**Let tablets and other computers on this network use Bede**. Bede has
+already looked up this computer's address and the name your router knows it
+by, and filled them in. On the check page it confirms your router will lead
+tablets here. If your router hands this computer its address, the check page
+tells you how to keep it the same (in your router's settings this is usually
+called a DHCP reservation or fixed address), so tablets keep finding Bede
+after the router restarts.
 
 One question on that form is worth a moment's thought, because
 changing it later means running setup again or editing a file by hand.

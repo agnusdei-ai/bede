@@ -118,4 +118,9 @@ def test_launchers_stop_on_a_declined_wizard_even_if_an_old_env_exists():
     assert 'if [[ "$WIZARD_STATUS" -ne 0 ]]' in common
     bat = (ROOT / "setup-gui.bat").read_text()
     run = bat.index("docker run --rm -p 127.0.0.1:8765:8765")
-    assert bat.index("if errorlevel 1", run) < bat.index("if not exist .env", run)
+    # The status is saved straight after the wizard (deleting the network
+    # file in between would overwrite errorlevel) and checked before .env.
+    saved = bat.index("set WIZARD_ERR=%errorlevel%", run)
+    assert bat[run:saved].count("\n") == 1
+    stop = bat.index('if not "%WIZARD_ERR%"=="0"', saved)
+    assert stop < bat.index("if not exist .env", run)

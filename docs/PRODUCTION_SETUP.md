@@ -86,6 +86,42 @@ tab when it says Bede is starting. It asks the exact same questions as the
 terminal wizard, just as text fields and clickable choices instead of typed
 answers, and produces the identical `.env`/Docker setup underneath.
 
+**Nothing is saved until you confirm.** **Check my answers** shows every
+answer on one page (the password as its length only, never the password) and,
+when tablets are turned on, the network check below. **Confirm and set up
+Bede** is the only button that writes `.env`; **Change my answers** brings
+the form back filled in (leave the password blank to keep the one already
+typed). The answers wait in the wizard's memory, not in the page: the page
+carries only a one-time random token, used once. Every answer is checked
+again on Confirm, since the network can change in between. An unattended
+install posts to `/submit`, reads `review_token` from the reply, and posts it
+to `/confirm` (`production-regression.yml`, `scripts/mac/collect-g3-evidence.sh`).
+
+**Tablets: found and checked, not typed.** Before the form opens, the
+launcher reads this computer's network (`scripts/setup_wizard/detect-network.sh`
+on macOS and Linux, `detect-network.ps1` on Windows): its address, the
+router, whether the router hands out the address (DHCP), the DNS servers and
+the router's domain. It only reads; it sends nothing and changes nothing.
+The wizard then asks the router's own DNS (the one tablets use, and only a
+DNS server at a private address, never a public resolver) what name it has
+for this computer, and fills in the address and a name it checked leads back
+here. Turning tablets on stays a choice: it is off by default. On Check my
+answers it reports:
+
+- the address is on the same network as the router;
+- the router's DNS finds the name at this computer's address. If it points
+  somewhere else, or the router does not know the name, setup stops there and
+  says which name the router does know;
+- when the router hands out the address, a reminder to reserve it for this
+  computer in the router's settings (a "DHCP reservation"), with the
+  router's address to open.
+
+If the router's DNS cannot be asked, setup continues and says to check the
+name on a tablet. After Bede starts, the launcher opens
+`http://<name>/trust/` itself, the same way a tablet would; that proves the
+name and Bede, not this computer's firewall, so a tablet is still the real
+test.
+
 **Optional features, asked by both wizards.** Both setups ask two
 questions together, near the end:
 

@@ -174,7 +174,10 @@ def test_each_choice_is_one_radio_pair_on_the_form():
     page = wizard.render_form()
     assert page.count('name="practice_coach"') == 2
     assert page.count('name="curriculum"') == 2
-    assert page.index('name="practice_coach"') < page.index('name="curriculum"') < page.index('name="parent_password"')
+    # The essentials (password, PIN, activation code) come first; optional
+    # features wait under "More options", which most families skip.
+    more = page.index('id="more-options"')
+    assert page.index('name="parent_password"') < more < page.index('name="practice_coach"') < page.index('name="curriculum"')
 
 
 def test_each_setting_is_passed_and_documented_exactly_once():

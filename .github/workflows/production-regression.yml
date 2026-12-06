@@ -282,6 +282,14 @@ jobs:
             --data-urlencode "parent_password=cipassword123" \
             --data-urlencode "child_pin=${CI_CHILD_PIN}" \
             --data-urlencode "license_key=${CI_TEST_LICENSE_KEY}" \
+            -o "$RUNNER_TEMP/wizard-review.html"
+          # Continue only shows the answers; nothing is written until Confirm.
+          grep -Fq "Check your answers" "$RUNNER_TEMP/wizard-review.html"
+          test ! -e .env || { echo "The wizard wrote .env before Confirm" >&2; exit 1; }
+          REVIEW_TOKEN=$(grep -o 'name="review_token" value="[^"]*"' "$RUNNER_TEMP/wizard-review.html" | head -1 | sed 's/.*value="//; s/"$//')
+          test -n "$REVIEW_TOKEN"
+          curl --silent --show-error --max-time 10 -X POST http://127.0.0.1:8765/confirm \
+            --data-urlencode "review_token=${REVIEW_TOKEN}" \
             -o "$RUNNER_TEMP/wizard-result.html" || true
           if [[ -s "$RUNNER_TEMP/wizard-result.html" ]]; then
             grep -Fq "Starting Bede" "$RUNNER_TEMP/wizard-result.html"

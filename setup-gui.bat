@@ -46,8 +46,15 @@ start "" cmd /c "timeout /t 2 >nul & start http://localhost:8765"
 
 REM Foreground on purpose — returns once the wizard container exits, which
 REM it does itself right after a successful submission.
-docker run --rm -p 127.0.0.1:8765:8765 -e HOST_LAN_IP=%LAN_IP% -v "%cd%":/repo bede-setup-wizard
-if errorlevel 1 (
+REM What this computer knows about its network (address, router, DHCP, DNS,
+REM domain), for the wizard to prefill and check. Read only; nothing is sent.
+set NET_ENV=%TEMP%\bede-network-%RANDOM%.env
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\setup_wizard\detect-network.ps1 > "%NET_ENV%" 2>nul
+findstr /b /c:"HOST_LAN_IP=" "%NET_ENV%" >nul 2>&1 || echo HOST_LAN_IP=%LAN_IP%>> "%NET_ENV%"
+docker run --rm -p 127.0.0.1:8765:8765 --env-file "%NET_ENV%" -v "%cd%":/repo bede-setup-wizard
+set WIZARD_ERR=%errorlevel%
+del "%NET_ENV%" >nul 2>&1
+if not "%WIZARD_ERR%"=="0" (
   echo Installation not completed. Consent was not given or setup was cancelled. Nothing was started.
   pause
   exit /b 1

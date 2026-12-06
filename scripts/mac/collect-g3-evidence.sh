@@ -883,6 +883,12 @@ curl -sS --max-time 20 -X POST "$WIZARD/submit" \
   --data-urlencode "child_pin=$CHILD_PIN" \
   --data-urlencode "license_key=$LICENSE_KEY" \
   --data-urlencode "location_id=$CAMPUS_ID" \
+  -o "$PRIVATE/wizard-review.html" || true
+# Continue only shows the answers; Confirm writes them.
+REVIEW_TOKEN=$(grep -o 'name="review_token" value="[^"]*"' "$PRIVATE/wizard-review.html" 2>/dev/null | head -1 | sed 's/.*value="//; s/"$//')
+[ -n "$REVIEW_TOKEN" ] || die "the setup wizard did not show its review page (see $PRIVATE/wizard-review.html)"
+curl -sS --max-time 20 -X POST "$WIZARD/confirm" \
+  --data-urlencode "review_token=$REVIEW_TOKEN" \
   -o "$PRIVATE/wizard-result.html" || true
 install_status=0
 wait "$installer" || install_status=$?

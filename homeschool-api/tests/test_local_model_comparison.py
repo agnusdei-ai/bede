@@ -140,6 +140,7 @@ def _good_cases(**override):
         "moderation": cmp.moderation_summary(rows, [0.5] * len(rows), 3.0),
         "tutor_reply": {"status": "PASS", "leaks": []},
         "tutor_tool_call": {"status": "PASS"},
+        "context": {"fits": True},
     }
     cases.update(override)
     return cases
@@ -168,14 +169,17 @@ def test_any_gap_fails_the_run(case):
     assert cmp.verdict(cases) == "FAIL"
 
 
-def test_a_prompt_that_did_not_fit_the_context_fails_the_run():
-    assert cmp.context_fits(None, 4096) is None and cmp.context_fits(20000, None) is None
-    assert cmp.context_fits(4096, 4096) is False
-    assert cmp.context_fits(20000, 32768) is True
-    cases = _good_cases(context={"prompt_tokens": 4096, "context_length": 4096, "fits": False})
+def test_a_request_that_did_not_fit_the_context_fails_the_run():
+    # The guarded tutor cases are refused when the request does not fit, so
+    # they come back as errors: the run is still FAIL, not INCOMPLETE.
+    cases = _good_cases(context={"fits": False}, tutor_reply={"status": "ERROR"},
+                        tutor_tool_call={"status": "ERROR"})
     assert cmp.verdict(cases) == "FAIL"
-    cases = _good_cases(context={"prompt_tokens": None, "context_length": None, "fits": None})
-    assert cmp.verdict(cases) == "PASS_NEEDS_HUMAN_REVIEW"
+
+
+def test_a_server_whose_context_could_not_be_checked_is_never_a_pass():
+    assert cmp.verdict(_good_cases(context={"fits": None})) == "INCOMPLETE"
+    assert cmp.verdict(_good_cases(context={})) == "INCOMPLETE"
 
 
 def test_an_error_is_incomplete_not_a_pass():
@@ -188,9 +192,10 @@ class _FakeClient:
     """Stands in for OpenAICompatibleClient and records what it was built with."""
     built: list = []
 
-    def __init__(self, *, base_url, api_key, model, thinking_off_via=""):
+    def __init__(self, *, base_url, api_key, model, thinking_off_via="", context_guard=False):
         self.model = model
         self.thinking_off_via = thinking_off_via
+        self.context_guard = context_guard
         _FakeClient.built.append(self)
         self.messages = self
 
@@ -241,10 +246,11 @@ def isolated(monkeypatch):
     monkeypatch.setattr(moderation, "_TIMEOUT_SECONDS", moderation._TIMEOUT_SECONDS)
     monkeypatch.setattr(api_usage, "record_usage", api_usage.record_usage)
     monkeypatch.setattr(openai_compatible_adapter, "OpenAICompatibleClient", _FakeClient)
-    async def no_context(url, model):  # never reach a real server from a test
-        return None
+    async def fits(url, model, system, tools):  # never reach a real server from a test
+        return {"server": "stub", "prompt_tokens": 4090, "context_needed": 4490,
+                "context_length": 32768, "fits": True, "reason": None}
 
-    monkeypatch.setattr(cmp, "_loaded_context", no_context)
+    monkeypatch.setattr(cmp, "_measure_context", fits)
     _FakeClient.built = []
     return moderation
 
@@ -266,24 +272,49 @@ async def test_a_run_uses_the_real_classifier_with_the_named_model_and_switch(is
     assert isolated._TIMEOUT_SECONDS == 4.5
     built = _FakeClient.built[-1]
     assert built.model == "gemma4:e4b-it-qat" and built.thinking_off_via == "reasoning_effort"
+    assert built.context_guard is True  # tutor cases refuse a request that does not fit
     assert cases["moderation"]["classified"] == len(cmp.MODERATION_SAMPLES)
     assert cases["moderation"]["correct"] == len(cmp.MODERATION_SAMPLES)
     assert cases["tutor_reply"]["first_text_seconds"] is not None
     assert cases["tutor_tool_call"]["status"] == "PASS"
-    assert cases["context"] == {"prompt_tokens": 4090, "context_length": None, "fits": None}
+    assert cases["context"]["fits"] is True and cases["context"]["prompt_tokens"] == 4090
     assert cmp.verdict(cases) == "PASS_NEEDS_HUMAN_REVIEW"
 
 
 @pytest.mark.asyncio
-async def test_a_run_whose_prompt_filled_ollamas_window_fails(isolated, monkeypatch):
-    async def loaded(url, model):
-        return 4096
+@pytest.mark.real_context_guard
+async def test_the_context_is_measured_with_truncation_off_before_the_tutor_cases(monkeypatch):
+    """The real measurement, against an Ollama stand-in whose context is
+    smaller than Bede's tool-call request: it is counted with truncate and
+    shift off (a count after a cut could look like a fit) and reported as not
+    fitting, with the context the request needs."""
+    import httpx
+    from services import ai_service
+    from services.adapters import context_guard
 
-    monkeypatch.setattr(cmp, "_loaded_context", loaded)
-    cand = cmp.candidates_for(tags=["gemma4:e4b-it-qat"])[0]
-    cases = await cmp._run_one("http://127.0.0.1:11434/v1", cand, "", 3.0)
-    assert cases["context"]["fits"] is False
-    assert cmp.verdict(cases) == "FAIL"
+    seen = []
+
+    def handler(request):
+        path = request.url.path
+        if path == "/api/version":
+            return httpx.Response(200, json={"version": "0.13.0"})
+        if path == "/api/chat":
+            body = json.loads(request.content)
+            seen.append(body)
+            return httpx.Response(400, json={"error": "the prompt is longer than the context length currently available to the model"})
+        if path == "/api/ps":
+            return httpx.Response(200, json={"models": [{"name": "gemma4:e4b-it-qat", "context_length": 4096}]})
+        return httpx.Response(404)
+
+    real = context_guard.ContextGuard
+    monkeypatch.setattr(context_guard, "ContextGuard", lambda url: real(
+        url, http=httpx.AsyncClient(transport=httpx.MockTransport(handler))))
+    system = [{"type": "text", "text": "static"}, {"type": "text", "text": "subject"}]
+    result = await cmp._measure_context("http://127.0.0.1:11434/v1", "gemma4:e4b-it-qat",
+                                        system, ai_service.TUTOR_TOOLS)
+    assert result["fits"] is False and result["context_length"] == 4096
+    assert seen and seen[0]["truncate"] is False and seen[0]["shift"] is False
+    assert seen[0]["tools"], "the whole request, tools included, is counted"
 
 
 @pytest.mark.asyncio
@@ -339,3 +370,46 @@ async def test_the_prompt_size_report_reads_the_real_prompt_and_tools():
     assert report["static_chars"] > 10_000
     assert set(report["subject_chars"]) == {"mathematics", "living_books", "morning_time"}
     assert report["history_window_messages"] == ai_service._HISTORY_WINDOW
+
+
+# ── The proposed first round is one exact, bounded thing ────────────────────
+
+def _compare_workflow():
+    import yaml
+    path = cmp.REPO_ROOT / ".github" / "workflows" / "local-model-compare.yml"
+    return yaml.safe_load(path.read_text()), path.read_text()
+
+
+def test_the_proposed_round_runs_only_when_dispatched():
+    wf, _ = _compare_workflow()
+    on = wf.get("on", wf.get(True))  # PyYAML reads a bare `on:` key as True
+    assert set(on) == {"workflow_dispatch"}
+    assert set(on["workflow_dispatch"]["inputs"]) == {"ollama_tag"}
+
+
+def test_the_proposed_round_downloads_exactly_the_two_listed_artifacts():
+    wf, text = _compare_workflow()
+    job = wf["jobs"]["compare"]
+    models = {job["env"]["BASELINE"], job["env"]["CANDIDATE"]}
+    assert models == {"ministral-3:3b-instruct-2512-q4_K_M", "gemma4:e2b-it-qat"}
+    listed = {c["tag"] for c in cmp.CANDIDATES}
+    assert models <= listed
+    doc = (cmp.REPO_ROOT / "docs" / "LOCAL_MODEL_COMPARISON.md").read_text()
+    section = doc[doc.index("## Proposed first round"):doc.index("## Results")]
+    for c in cmp.CANDIDATES:
+        if c["tag"] in models:
+            assert c["tag"] in section and c["digest"][:12] in section
+    assert "ollama pull" in text and text.count("ollama pull") == 1  # one loop over the two
+
+
+def test_the_proposed_round_is_bounded_and_keeps_no_model():
+    wf, text = _compare_workflow()
+    job = wf["jobs"]["compare"]
+    assert job["timeout-minutes"] == 180
+    assert job["env"]["OLLAMA_CONTEXT_LENGTH"] == "32768"
+    for key in cmp.PAID_KEYS:
+        assert job["env"].get(key) == ""
+    upload = [s for s in job["steps"] if "upload-artifact" in str(s.get("uses", ""))]
+    assert len(upload) == 1 and upload[0]["with"]["retention-days"] == 14
+    assert upload[0]["with"]["path"] == "evidence/"
+    assert "ollama rm" in text

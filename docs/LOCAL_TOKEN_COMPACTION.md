@@ -49,8 +49,12 @@ encrypted row per subject. Measured on realistic conversations:
 | 60 | 19.9 KB | 7.1 KB (2.8x) | 6.9 KB (2.9x) | 28 bytes |
 | 120 | 40.0 KB | 13.7 KB (2.9x) | 13.0 KB (3.1x) | 28 bytes |
 
-At six subjects a day and 20 to 60 messages a subject, one child is about 40
-to 120 KB a day, or roughly 4 to 11 MB over 90 days uncompressed. That is
+These are measured on constructed transcripts written to look like lessons,
+not on any family's saved conversations. Projected from them, assuming six
+subjects a day, 20 to 60 messages a subject, saving turned on, and a lesson
+every day for the whole 90 days: about 40 to 120 KB a day, or roughly 4 to 11
+MB per child over 90 days uncompressed. This is a projection from those
+assumptions, not observed household usage. That is
 under a quarter of one percent of a single 6 GB model. Compressing before
 encryption would cut it by about 2.5 to 3 times (encrypted bytes do not
 compress, so it would have to happen first), but the saving is a few
@@ -72,11 +76,16 @@ each part, with no model server. For a grade 4 student on 2026-12-05:
 | Subject block | about 8,400 to 10,100 | Per subject, and with the day's catalog rotation |
 | History | up to 20 messages | Every turn |
 
-That is about 76,000 characters, roughly 19,000 tokens, before the
-conversation. Ollama loads 4,096 tokens of context below 24 GiB of video memory
-unless `OLLAMA_CONTEXT_LENGTH` is set, and neither installer sets it. The
-comparison document records this as a finding to rule on, and its context
-check measures it on a real model.
+That is about 76,000 characters before the conversation, roughly 19,000
+tokens at four characters a token (an estimate; each model's tokenizer gives
+its own count).
+
+Static prompt measurements indicate a likely context-capacity mismatch under the documented default configuration. Actual truncation, its location, and its effects on Bede have not yet been verified on an installed system.
+
+The runtime change (`docs/DECISIONS.md` entry 52) now checks every local lesson
+request with truncation off and stops a lesson that does not fit, and the
+native installers size a newly pulled model by measurement into Bede's own
+copy. Neither has been run on an installed system yet.
 
 The tool list is the largest single part, and most of it cannot be used in a
 given lesson. Seven `record_*_evidence` tools are about 20,100 characters
@@ -91,9 +100,15 @@ A model server holds a cache for every token of context it loads, on top of
 the model file, and that cache grows with the context length. Raising the
 context to fit Bede's prompt therefore costs memory. Ollama can store that
 cache at 8 bits instead of 16 (`OLLAMA_FLASH_ATTENTION=1` with
-`OLLAMA_KV_CACHE_TYPE=q8_0`), which roughly halves it; its documentation
-describes the precision loss as very small. On a model whose architecture does
-not support it, Ollama falls back to the 16-bit cache without saying so.
+`OLLAMA_KV_CACHE_TYPE=q8_0`). That roughly halves the context cache, from f16
+to q8_0; it does not halve the model or the total memory, and the model file is
+unchanged. The setting is global to the Ollama server, so it applies to every
+model that server loads, not only Bede's. Ollama's documentation describes the
+precision loss as small, but the effect on quality depends on the model and
+the task and has not been measured on Bede's checks. On a model whose
+architecture does not support it, Ollama falls back to the 16-bit cache
+without saying so. Treat it as an experiment until the comparison's
+moderation, tutor and tool cases pass with it on.
 
 ### Reuse between turns
 
@@ -108,16 +123,18 @@ which a lesson's pace usually stays within. None of this has been measured on
 Bede's prompt; the comparison run's time to first text, on a first and a later
 turn, is how it would be.
 
-## Proposals, all waiting for the owner
+## Proposals, in the order to take them
 
-| Proposal | What it saves | Cost and risk | Status |
-| --- | --- | --- | --- |
-| Set `OLLAMA_CONTEXT_LENGTH` (for example 32768) in the installers for new installs | Stops a prompt longer than the loaded context from being cut | More memory for the context cache; needs the memory tiers rechecked | Proposed; affects new installs only, never one already in use |
-| Offer each lesson only the tools its subject can use | About 4,400 tokens a Mathematics turn; similar elsewhere | A change to what the tutor is sent; the tool registry and dispatch gates already know which tool belongs where | Proposed; needs its own tests that no reachable tool is dropped |
-| Recommend `OLLAMA_FLASH_ATTENTION=1` and `OLLAMA_KV_CACHE_TYPE=q8_0` | About half the context cache memory | Silent fallback on unsupported models; small precision loss | Proposed for the installer docs; measure on the comparison machine first |
-| Keep the history window but drop it in blocks rather than one message a turn | More reuse of the history prefix | Bede sees a little less history at times | Not proposed until reuse is measured |
-| Compress saved conversations before encryption | A few megabytes per child over 90 days | New stored format and a schema change | Not recommended |
-| Remove unused models after an installer changes tier | Several gigabytes per unused model | Must never remove the model a family is using | Not proposed; a re-run keeps the family's model by design |
+Each step waits for the one before it. Conversation storage is left as it is.
+
+| Order | Proposal | What it saves | Cost and risk | Status |
+| --- | --- | --- | --- | --- |
+| 1 | Size the context for new installs and check every request fits | Stops a lesson running on a cut-off prompt; a lesson that cannot fit stops with an adult-facing reason | More memory for the context cache; one extra count per local call, cost unmeasured | Built in the runtime change (entry 52), not merged or deployed; existing installs are checked at run time, never reconfigured |
+| 2 | Offer each lesson only the tools it can use | About 4,400 tokens a Mathematics turn; similar elsewhere | Must keep every safeguarding, accessibility and active-workflow tool, must not shorten any safety instruction; needs tests that omitted tools are unreachable in that lesson and required ones stay reachable | Next; not built |
+| 3 | Measure how much of the prompt the server reuses between turns | Tells whether trimming the history window in blocks is worth anything | A measurement only | After step 2; not run |
+| 4 | Try the 8-bit context cache (`OLLAMA_KV_CACHE_TYPE=q8_0`) | About half the context cache, not the model or total memory | Global to the server; quality depends on model and task; silent fallback on unsupported models | Experiment only, after the comparison passes without it |
+| | Compress saved conversations before encryption | A few megabytes per child over 90 days (projected) | New stored format and a schema change | Not recommended |
+| | Remove unused models after an installer changes tier | Several gigabytes per unused model | Must never remove the model a family is using | Not proposed; a re-run keeps the family's model by design |
 
 ## How the numbers were measured
 

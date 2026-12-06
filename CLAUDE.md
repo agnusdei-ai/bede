@@ -1544,16 +1544,21 @@ one table held equal in the script and the doc by
 moderation classifier (every sample classified, each answered correctly, p95
 under `MODERATION_TIMEOUT_SECONDS`), a streamed tutor reply (first visible
 text, no thinking markup), a tool call and whether the whole prompt fit the
-context the server loaded, once per thinking switch. That last case exists
-because Ollama loads 4,096 tokens of context below 24 GiB of VRAM unless
-`OLLAMA_CONTEXT_LENGTH` is set, Bede's prompt is about 76,000 characters
-(roughly 19,000 tokens) before any history, a longer prompt is cut silently,
-and neither installer sets it: unmeasured on a real install, recorded in the
-doc as a finding to rule on. On Ollama
+context the server loaded, once per thinking switch. The context case runs
+first and uses the adapter's own `ContextGuard` (truncation off), and the
+comparison client is built with `context_guard=True`, so a request that does
+not fit refuses the tutor cases (`FAIL`) and an uncheckable server is
+`INCOMPLETE`; a count read from a reply's usage could be of a cut prompt and
+look like a fit. Static prompt measurements indicate a likely context-capacity mismatch under the documented default configuration. Actual truncation, its location, and its effects on Bede have not yet been verified on an installed system. The proposed first round (baseline
+`ministral-3:3b-instruct-2512-q4_K_M` against `gemma4:e2b-it-qat`, no-GPU
+16 GB runner) is `.github/workflows/local-model-compare.yml`, dispatch only
+and NOT authorized to run: fixed model list, exact Ollama tag input (0.12.6 or
+later, checked against the release checksum), 180-minute limit, evidence kept
+14 days, models removed. On Ollama
 a served digest that differs from the table is `ARTIFACT_MISMATCH` with no
 numbers kept. Every result is NOT RUN until measured. It decides nothing by
 itself: Gemma 4 does not become the default and Qwen stays opt-in until the
-owner rules on the results, and native audio is a separate experiment. `docs/LOCAL_TOKEN_COMPACTION.md` is the companion investigation (storage is dominated by model weights, not saved conversations; the prompt's length is the real cost; four proposals, none built).
+owner rules on the results, and native audio is a separate experiment. `docs/LOCAL_TOKEN_COMPACTION.md` is the companion investigation (storage is dominated by model weights, not saved conversations; the 4 to 11 MB per child figure is projected from constructed transcripts, not observed; the prompt's length is the real cost; proposals in order: context sizing and the fit check (built in the runtime change), per-lesson tool filtering, measuring prefix reuse, then the 8-bit context cache as an experiment that halves the cache only).
 
 To change which model a given adapter uses, update its `*_model` setting in
 `core/config.py`; to change which adapter wins, update `BEDE_ADAPTER_ORDER`

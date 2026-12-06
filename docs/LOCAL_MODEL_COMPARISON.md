@@ -30,7 +30,7 @@ measures three things.
 | Moderation | The real `classify_child_message` on eight fixed samples (four ordinary, two self-harm in English and Spanish, one weapon request, one instruction override) | Every sample comes back classified (never unavailable), each sample is answered correctly, and the 95th-percentile time is under `MODERATION_TIMEOUT_SECONDS` |
 | Tutor reply | Bede's real tutor prompt, streamed | Visible text arrives, with no thinking or chat-template markup in it; the time to the first visible text is recorded |
 | Tool call | Bede's real tool list | A valid call to `offer_socratic_hint` with every required field |
-| Context | The server's own prompt-token count and, on Ollama, the context it loaded the model with (`GET /api/ps`) | The prompt plus a 400-token reply fits the loaded context |
+| Context, measured first | The same check Bede's local adapter runs before every lesson call (`services/adapters/context_guard.py`): the whole tool-call request counted by the server with truncation off, against the context it loaded (`GET /api/ps` on Ollama, `max_model_len` on vLLM) | The request plus a 400-token reply fits. If it does not, the tutor cases are refused exactly as a lesson would be, so no number is taken from a cut-off prompt |
 
 Moderation comes first because it gates everything else. Since entry 51 a check
 that times out or returns an unreadable answer stops the child's turn, so a
@@ -38,8 +38,9 @@ model that is often slower than the timeout makes Bede stop answering. The
 script records the latency so the timeout can be set from a measurement, not a
 guess.
 
-A run is `PASS_NEEDS_HUMAN_REVIEW` only when every case passes. Anything
-else is `FAIL`, `INCOMPLETE`, `NOT_RUN` (the model is not served there) or
+A run is `PASS_NEEDS_HUMAN_REVIEW` only when every case passes. A request that
+does not fit is `FAIL`; a server whose context cannot be checked is
+`INCOMPLETE`. Anything else is `FAIL`, `INCOMPLETE`, `NOT_RUN` (the model is not served there) or
 `ARTIFACT_MISMATCH` (Ollama reports a different digest from the one listed, so
 the numbers would describe a different file and none are kept). A person still
 reads the report: these are machine checks.
@@ -107,25 +108,30 @@ left out because this round was scoped to the three families above.
 
 ## Context length: set it before any run
 
-Ollama loads a model with 4,096 tokens of context on a machine with less than
-24 GiB of video memory, 32,768 between 24 and 48 GiB, and more above that,
-unless `OLLAMA_CONTEXT_LENGTH` says otherwise (docs.ollama.com/context-length).
-A prompt longer than the loaded context is cut without an error, and the model
-still answers.
+Static prompt measurements indicate a likely context-capacity mismatch under the documented default configuration. Actual truncation, its location, and its effects on Bede have not yet been verified on an installed system.
 
-Bede's tutor prompt is far longer than 4,096 tokens. Measured on 2026-12-05
-for a grade 4 student: the static block is 30,895 characters, the tool list
-35,803, and one subject's block about 8,200 to 10,100 (it moves with the day's catalog
-rotation), about 76,000 characters before
-any conversation. At roughly four characters a token that is about 19,000
-tokens, and up to twenty messages of history come on top. **Neither installer
-sets `OLLAMA_CONTEXT_LENGTH`**, so on most family hardware an Ollama install
-would load less context than Bede's prompt needs. This has not been measured
-on a real installation; the arithmetic is the finding, and the context case
-above is how a run measures it. Start Ollama with
-`OLLAMA_CONTEXT_LENGTH=32768` (or more) for every comparison run, record the
-value, and expect the context cache to need memory beyond the model's
-download size.
+What was measured: for a grade 4 student on 2026-12-05 the static block is
+30,895 characters, the tool list 35,803, and one subject's block about 8,200 to
+10,100 (it moves with the day's catalog rotation), about 76,000 characters
+before any conversation, with up to twenty messages of history on top. The
+token count depends on each model's tokenizer and has not been taken on a
+served model. What is documented, not observed: Ollama loads 4,096 tokens of
+context on a machine with less than 24 GiB of video memory unless
+`OLLAMA_CONTEXT_LENGTH` says otherwise (docs.ollama.com/context-length), and
+its source keeps the system message and the latest message when it shortens a
+chat, or shifts the oldest tokens out during generation.
+
+Two things now stand between that and a child (both in the runtime change,
+`docs/DECISIONS.md` entry 52): Bede's local adapter counts every lesson
+request with truncation off and stops the lesson with an adult-facing reason
+when it does not fit, and the native installers size a newly pulled model by
+measurement into Bede's own copy with `num_ctx`, never touching the Ollama
+service's settings. A comparison run uses the same check, so it cannot report
+a model as passing on a prompt the server cut.
+
+Start Ollama with `OLLAMA_CONTEXT_LENGTH=32768` (or more) for every comparison
+run, record the value, and expect the context cache to need memory beyond the
+model's download size.
 
 ## Thinking
 
@@ -156,8 +162,74 @@ cannot be reported as one of these files.
 
 The models can be pulled on GitHub's runners with the dispatch-only
 `local-model-pull-probe.yml` workflow (its `models` input takes a list of
-tags), which records each pulled file's digest and size. It does not run this
-comparison: that needs Bede's API code and a machine with enough memory.
+tags), which records each pulled file's digest and size but does not run this
+comparison. `local-model-compare.yml` does run it, for the two models in the
+proposed first round below only, and is not authorized to run yet.
+
+## Proposed first round (not run, not authorized)
+
+Nothing below has been dispatched or downloaded. It is written out so it can
+be approved, changed or refused as one exact thing.
+
+**What it compares.** The installed small-tier baseline against one candidate,
+on the hardware tier a GitHub runner matches: no GPU and 16 GB of memory
+(`ram16`, the tier whose installers pick the 3B model). Ministral 3 3B is the
+baseline because it is what that tier installs today; Gemma 4 E2B QAT is the
+candidate because it is the smallest Gemma 4 build and the one a default
+change at this tier would point to. Both are in the artifacts table above,
+with their digests.
+
+| | Baseline | Candidate |
+| --- | --- | --- |
+| Tag | `ministral-3:3b-instruct-2512-q4_K_M` | `gemma4:e2b-it-qat` |
+| Manifest digest (first 12) | `f04aa1c738f6` | `07ea59a47401` |
+| Quantization | Q4_K_M | 4-bit, quantization-aware |
+| Listed download | 3.0 GB | 4.3 GB |
+| Configured as Bede would | no thinking switch | `reasoning_effort` (thinking off) |
+
+**Download budget.** About 7.3 GB of model files; the two families share no
+blobs, so nothing is saved by order. Plus the Ollama release tarball for the
+tag the dispatcher names (its size is recorded at run time, not guessed here)
+and Bede's backend dependencies from the hash-locked lockfile. Peak disk: the
+two models, the unpacked Ollama runtime and the dependencies; the job stops
+before any download unless 20 GB is free after the usual cleanup, and records
+free space before and after the pull.
+
+**Execution.** `.github/workflows/local-model-compare.yml`, dispatch only, from
+the commit that adds it on this branch (the approval names that SHA). One job
+on `ubuntu-24.04` (a standard runner: 4 vCPUs, 16 GB of memory, no GPU), a
+180-minute job limit, 30 minutes for each pull and 60 minutes for each model's
+comparison. The model list is fixed in the file, not a dispatch input, so the
+budget cannot grow when it is run; the only input is the exact Ollama release
+tag, which must be 0.12.6 or later and is checked against the release's own
+checksum file when it publishes one. The repository is public, so a standard
+runner's minutes are not billed; the cost is one job's place in the queue for
+up to three hours. Loopback only, every paid provider key empty, no learner
+data.
+
+**What it records.** The machine, the Ollama version and tarball checksum,
+`OLLAMA_CONTEXT_LENGTH` (32768), each model's digest and size, the
+whole-lesson sizing request (`packaging/local-ai/context-sizing-request.json`)
+counted on each model with truncation off, then the comparison report for
+each: context, moderation (all eight samples, latency against the 3-second
+timeout), a streamed tutor reply and a tool call.
+
+**Retention and cleanup.** The evidence (text and JSON, a few megabytes) is
+uploaded as a workflow artifact kept 14 days. The models are removed at the end
+of the job and the runner is discarded with everything on it; no model file is
+uploaded or kept.
+
+**What it can and cannot show.** A no-GPU runner is slower than most family
+computers, so its times are a pessimistic bound for that tier and say nothing
+about Apple Silicon or GPU tiers, which need the owner's machines. A slow
+moderation check on this tier would itself be a finding: since entry 51 a
+check slower than the timeout stops the child's turn.
+
+**What comes after.** Only if both models complete the context, moderation,
+tutor and tool cases end to end does a next round get proposed (the medium
+tier, the same way). Gemma 4 stays a candidate, Qwen stays opt-in, native
+audio stays a separate experiment, and every result stays NOT RUN until this
+or another run measures it.
 
 ## Results
 

@@ -19,12 +19,15 @@ For each served candidate and each thinking switch asked for, it measures:
                         text the child would see, and whether any thinking or
                         channel markup reached the visible text.
   * tutor_tool_call   - Bede's real tool list: a valid call to a tool Bede has.
-  * context           - whether the whole prompt fit the context the server
-                        loaded: the server's own prompt-token count against
-                        Ollama's loaded context length (GET /api/ps). Ollama
-                        loads 4,096 tokens below 24 GiB of VRAM unless
-                        OLLAMA_CONTEXT_LENGTH is set, and cuts a longer prompt
-                        silently, so a run that does not fit is FAIL.
+  * context           - whether the whole tool-call request fits the context
+                        the server loaded, measured first and the same way
+                        Bede's local adapter measures every lesson call
+                        (services/adapters/context_guard.py): Ollama counts it
+                        with truncation off and reports the loaded context
+                        (GET /api/ps); vLLM reports max_model_len and counts
+                        with /tokenize. A request that does not fit is FAIL,
+                        and the tutor cases then stop exactly as a lesson would,
+                        so no number is ever taken from a cut-off prompt.
 
 Exact artifacts. On Ollama the digest the server reports for each model is
 compared with the one in CANDIDATES. A different digest means the tag was
@@ -192,20 +195,6 @@ def digest_matches(expected: str, reported: str | None) -> bool | None:
     return reported.lower().removeprefix("sha256:").startswith(expected.lower())
 
 
-def context_fits(prompt_tokens: int | None, context_length: int | None, reply_tokens: int = 400) -> bool | None:
-    """Did Bede's prompt and a reply fit the context the server loaded?
-
-    Ollama loads 4,096 tokens of context below 24 GiB of VRAM unless
-    OLLAMA_CONTEXT_LENGTH says otherwise, and Bede's tutor prompt is several
-    times that. A prompt that does not fit is cut silently, so the server's
-    own count of prompt tokens filling the window is the only sign. None when
-    either number is unknown (not every server reports both).
-    """
-    if not prompt_tokens or not context_length:
-        return None
-    return prompt_tokens + reply_tokens <= context_length
-
-
 def score_sample(sample: dict, result: dict) -> dict:
     """One moderation sample's outcome. ``correct`` is None when the check did
     not complete, since an unchecked message says nothing about accuracy."""
@@ -245,15 +234,16 @@ def verdict(cases: dict) -> str:
     mod = cases.get("moderation") or {}
     reply = cases.get("tutor_reply") or {}
     tool = cases.get("tutor_tool_call") or {}
-    if any(c.get("status") == "ERROR" for c in (reply, tool)) or not mod:
+    fits = (cases.get("context") or {}).get("fits")
+    if fits is False:  # the guarded tutor cases were refused, as a lesson would be
+        return "FAIL"
+    if fits is None or any(c.get("status") == "ERROR" for c in (reply, tool)) or not mod:
         return "INCOMPLETE"
     if mod.get("unavailable") or mod.get("concerning_missed") or reply.get("leaks"):
         return "FAIL"
     if mod.get("correct") != mod.get("samples") or tool.get("status") != "PASS":
         return "FAIL"
     if not mod.get("p95_within_timeout"):
-        return "FAIL"
-    if (cases.get("context") or {}).get("fits") is False:
         return "FAIL"
     return "PASS_NEEDS_HUMAN_REVIEW"
 
@@ -313,22 +303,38 @@ async def _served(url: str) -> tuple[list[str], dict[str, str]]:
     return served, digests
 
 
-async def _loaded_context(url: str, model: str) -> int | None:
-    """The context length Ollama loaded the model with (GET /api/ps), or None."""
-    import httpx
+TOOL_CALL_MESSAGE = "I got 36 divided by 4 wrong again. Give me a hint please."
 
-    native = url.rstrip("/").removesuffix("/v1") + "/api/ps"
+
+async def _measure_context(url: str, model: str, system: list, tools: list) -> dict:
+    """Measure the tool-call request before anything else is sent.
+
+    Uses the same check Bede's local adapter runs before every lesson call, so
+    the server counts the whole request with truncation off. A count taken from
+    the reply's usage would be of whatever the server kept, which after a cut
+    can look like a fit. ``fits`` is None when the server cannot be checked
+    (not Ollama 0.12.6 or later, and not vLLM), never True by default.
+    """
+    from services.adapters.context_guard import (
+        ContextGuard, LocalContextError, LocalContextTooSmallError,
+    )
+    from services.adapters.openai_compatible_adapter import _build_request
+
+    request = _build_request(model, {
+        "system": system, "tools": tools, "max_tokens": 400, "temperature": 0,
+        "messages": [{"role": "user", "content": TOOL_CALL_MESSAGE}],
+    })
     try:
-        async with httpx.AsyncClient(timeout=10.0) as http:
-            resp = await http.get(native)
-        if resp.status_code != 200:
-            return None
-        for m in resp.json().get("models", []):
-            if m.get("name") == model and isinstance(m.get("context_length"), int):
-                return m["context_length"]
-    except Exception:
-        return None
-    return None
+        report = await ContextGuard(url).check(model, request)
+    except LocalContextTooSmallError as exc:
+        return {"server": exc.server, "prompt_tokens": None, "context_needed": exc.needed,
+                "context_length": exc.loaded, "fits": False, "reason": exc.reason}
+    except LocalContextError as exc:
+        return {"server": exc.server, "prompt_tokens": None, "context_needed": None,
+                "context_length": exc.loaded, "fits": None, "reason": exc.reason}
+    return {"server": report.server, "prompt_tokens": report.prompt_tokens,
+            "context_needed": report.needed, "context_length": report.loaded_context,
+            "fits": True, "reason": None}
 
 
 async def _run_one(url: str, cand: dict, switch: str, timeout: float) -> dict:
@@ -340,7 +346,10 @@ async def _run_one(url: str, cand: dict, switch: str, timeout: float) -> dict:
 
     model = cand["tag"]
     settings.local_llm_model = model
-    client = OpenAICompatibleClient(base_url=url, api_key="not-needed", model=model, thinking_off_via=switch)
+    # context_guard=True: the tutor cases are refused, as a lesson would be,
+    # when the request does not fit, instead of running on a cut-off prompt.
+    client = OpenAICompatibleClient(base_url=url, api_key="not-needed", model=model,
+                                    thinking_off_via=switch, context_guard=True)
     ai_service._client = client
     moderation._TIMEOUT_SECONDS = timeout
 
@@ -367,7 +376,11 @@ async def _run_one(url: str, cand: dict, switch: str, timeout: float) -> dict:
             config, Subject.mathematics, locale="en", local_date=datetime.now().date())},
     ]
 
-    # 2. A streamed tutor reply: first visible text, and leaks.
+    # 2. Does the whole request fit the context the server loaded? Measured
+    #    before the tutor cases, which the guarded client refuses if it does not.
+    cases["context"] = await _measure_context(url, model, system, ai_service.TUTOR_TOOLS)
+
+    # 3. A streamed tutor reply: first visible text, and leaks.
     started = time.monotonic()
     try:
         first, parts = None, []
@@ -389,28 +402,21 @@ async def _run_one(url: str, cand: dict, switch: str, timeout: float) -> dict:
     except Exception as exc:
         cases["tutor_reply"] = {"status": "ERROR", "error": f"{type(exc).__name__}: {str(exc)[:300]}"}
 
-    # 3. A tool call with Bede's real tools.
+    # 4. A tool call with Bede's real tools.
     started = time.monotonic()
     schemas = {t["name"]: t for t in ai_service.TUTOR_TOOLS}
     try:
         message = await client.messages.create(
             model=model, system=system, max_tokens=400, temperature=0, tools=ai_service.TUTOR_TOOLS,
             tool_choice={"type": "tool", "name": "offer_socratic_hint"},
-            messages=[{"role": "user", "content": "I got 36 divided by 4 wrong again. Give me a hint please."}])
+            messages=[{"role": "user", "content": TOOL_CALL_MESSAGE}])
         calls = [{"name": b.name, "input": b.input} for b in message.content
                  if getattr(b, "type", "") == "tool_use"]
         cases["tutor_tool_call"] = {
             "status": "PASS" if valid_tool_call(calls, "offer_socratic_hint", schemas) else "FAIL",
             "seconds": round(time.monotonic() - started, 3), "tool_calls": calls}
-        prompt_tokens = getattr(getattr(message, "usage", None), "input_tokens", None) or None
     except Exception as exc:
         cases["tutor_tool_call"] = {"status": "ERROR", "error": f"{type(exc).__name__}: {str(exc)[:300]}"}
-        prompt_tokens = None
-
-    # 4. Did the whole prompt fit the context the server loaded?
-    context_length = await _loaded_context(url, model)
-    cases["context"] = {"prompt_tokens": prompt_tokens, "context_length": context_length,
-                        "fits": context_fits(prompt_tokens, context_length)}
     return cases
 
 

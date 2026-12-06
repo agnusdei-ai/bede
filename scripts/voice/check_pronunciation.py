@@ -100,11 +100,13 @@ def word_token(phonemes: str, readings: list) -> str:
     # espeak runs some words into their neighbor ("does not" -> dʌznˌɒt):
     # look inside each token, longest reading first, secondary stress ignored.
     for r in sorted(readings, key=len, reverse=True):
-        bare = r.replace("ˈ", "").replace("ˌ", "")
-        for t in tokens:
-            if r in t or (bare and bare in t.replace("ˈ", "").replace("ˌ", "") and len(readings) == 1):
-                return r
-    return "(other)"
+        if any(r in t for t in tokens):
+            return r
+    # ...where it can also lose its stress mark ("does not" -> dʌznˌɒt): accept
+    # a bare reading only when exactly one of the word's readings is there.
+    bare = lambda x: x.replace("ˈ", "").replace("ˌ", "")
+    hits = [r for r in readings if any(bare(r) in bare(t) for t in tokens)]
+    return hits[0] if len(hits) == 1 else "(other)"
 
 
 def main() -> int:

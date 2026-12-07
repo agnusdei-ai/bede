@@ -36,7 +36,7 @@
     nav ol { columns: 2; }
     h2 { margin-top: 1.5rem; }
     h2, h3 { break-after: avoid; }
-    .tip, .warn, tr { break-inside: avoid; }
+    .tip, .warn, tr, p, li { break-inside: avoid; }
     a { text-decoration: none; }
     .no-print { display: none; }
   }
@@ -206,6 +206,9 @@ start, the tool opens straight to this.</p>
   the backup was made will not be in Bede afterwards. Bede stops for a few minutes while it works.</li>
 </ol>
 <p>When Bede has finished, open Bede and check your learners are there, then make a new backup.</p>
+<p>If the computer was switched off, or the tool was closed, while records were being replaced,
+Bede may not open until you double-click <span class="ui">backup-setup</span> again. It then
+finishes, or puts back the records that were there before, and says which.</p>
 <div class="warn">The records that were on this computer before are kept as a separate copy, not
 deleted, so they take up disk space. Bede does not remove kept copies by itself; removing them is not
 yet a step on Bede's pages.</div>

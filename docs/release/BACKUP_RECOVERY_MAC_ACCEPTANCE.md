@@ -1,92 +1,103 @@
 # Backup and recovery: owner acceptance on the Mac mini
 
-**Status: NOT RUN.** One session, about 45 minutes, on the 48 GB Mac mini,
-with a disposable sample copy of Bede and sample records only. It uses the
-real launchers (`setup-gui`, `backup-setup`) and real Docker Desktop.
+**Status: NOT RUN.** One session, about an hour, on the 48 GB Mac mini, with
+a disposable sample copy of Bede and sample records only. It uses the real
+launchers (`setup-gui`, `backup-setup`), real Docker Desktop and the real
+local AI. Nothing here touches the owner's real learner records.
 
 **Unsigned development build.** The candidate comes from a branch, not a
 signed release. Evidence from this session is labelled "unsigned
 development"; signed distribution stays on HOLD. Do not bypass macOS
 protections: if macOS refuses to open a file, stop and mark the session
-BLOCKED (do not use right-click Open, and do not change security settings).
+BLOCKED (no right-click Open, no change to security settings).
 
-Every step for the adult is a double-click, a click or typing into a page.
+For the adult, every step is a double-click, a click or typing into a page.
 There are no terminal commands.
 
 ## Before the session (the person running it)
 
 1. **The candidate is on the Mac.** In GitHub Desktop, clone the branch
    `claude/simple-setup-wizard` into a NEW folder named `bede-acceptance`
-   (for example in Documents). Needs the branch to be pushed first, which is
-   awaiting approval. A clone made by GitHub Desktop is not marked as
-   downloaded, so its launchers open without a security bypass. If they do
-   not, the session is BLOCKED.
-2. **The real Bede is stopped, not removed.** Both copies use the same web
-   ports, so they cannot run at once. In Docker Desktop, open Containers,
-   find the real Bede group (named after its folder), and press **Stop**.
-   Never press Delete. Write the group's name here: `__________`.
-   If it is also named `bede-acceptance`, stop: the session is BLOCKED.
+   (for example in Documents). This needs the branch pushed first, which is
+   awaiting approval. A GitHub Desktop clone is not marked as downloaded, so
+   its launchers open without a security bypass; if they do not, BLOCKED.
+2. **The owner approves stopping the real Bede for the session.** Both
+   copies use the same web ports (80 and 443), so they cannot run at once.
+   With the owner's approval only: Docker Desktop, Containers, the real Bede
+   group, **Stop**. Never Delete. Record:
+   - real group name: `__________`
+   - how it is started again afterwards: Docker Desktop, Containers, that
+     group, **Start** (or the owner's usual way of starting Bede: `________`).
+   Without that approval the session is BLOCKED.
 3. **A spare USB stick** with nothing needed on it, labelled "SAMPLE ONLY".
-4. **Bede's local AI is ready on this Mac.** Setup pauses rather than use an
-   online service; if it pauses at step 1, the session is BLOCKED (not a
-   backup failure).
-5. **Sample names only:** Sample Learner One, Sample Learner Two, Sample
-   Learner Three. A made-up parent password used for nothing else.
+   Unplug every other drive that holds Bede backups.
+4. **The local AI is ready.** Setup refuses to continue without a qualified
+   private AI rather than use an online service. If setup pauses, write down
+   its code and the words on the page; the session is BLOCKED at that point.
+   Do not change the qualification rules to get past it.
+5. **Sample names only:** Sample Learner One, Two and Three. A made-up parent
+   password used for nothing else.
 
-## Isolation check (show it before step 2)
+## The isolation check (PASS or BLOCKED)
 
-After step 1 below, and before any backup:
+In the `bede-acceptance` folder, open `scripts`, `backup_wizard`,
+`acceptance` and double-click **check-sample-copy**. It prints PASS or
+BLOCKED and saves the result as `acceptance-preflight.txt`. It changes
+nothing (it never stops, removes or edits anything). It checks, from
+Docker's own resolved settings for this copy:
 
-- Docker Desktop, **Containers**: a separate group named `bede-acceptance`
-  is running, and the real group from "Before the session" is **stopped**.
-- Docker Desktop, **Volumes**: a volume named `bede-acceptance_pgdata`
-  exists, separate from the real group's `…_pgdata` volume.
-- Bede (opened from the `bede-acceptance` copy) shows no learners before you
-  add the sample ones.
+- this copy has its own name in Docker, used by no other folder;
+- its database and certificate storage are its own (`bede-acceptance_…`),
+  not shared or outside;
+- it opens no file outside its own folder and has no fixed container names;
+- its settings were made for it, not copied from another Bede (compared by
+  digest; no secret is read out);
+- no other Bede is running;
+- no plugged-in drive holds Bede backups older than this copy.
 
-Why this isolates it: Bede's Docker setup has no fixed name, so each folder
-gets its own containers and its own database volume, named after the folder.
-The backup tool works only on the folder it was double-clicked in.
-
-If any of these does not hold, mark the session **BLOCKED** and stop.
+Run it **after step 1 and before step 2**, and **again before step 6**. Any
+BLOCKED ends the session at that point.
 
 ## The session
 
 | # | Do | Expect | Pass? |
 |---|----|--------|-------|
-| 1 | In `bede-acceptance`, double-click **setup-gui** and finish setup with the made-up password. Open Bede, add Sample Learner One and Sample Learner Two in Setup, save. | Bede shows the two sample learners. Then do the isolation check. | |
-| 2 | Double-click **backup-setup**. **Set up backups**. Save the key as a file on the Mac (sample only), type the two parts it asks for. Plug in the USB stick. | The stick appears in the list by itself within a few seconds. | |
-| 3 | Choose the stick, then **Create and check the backup**. | "Backup made and checked". | |
-| 4 | Close the page. In Bede, add Sample Learner Three and save. Double-click **backup-setup** again and make a second backup on the stick (it asks you to type the key). | A second "Backup made and checked". | |
-| 5 | Close the page. Double-click **backup-setup** again and choose **Get my records back**, then **Choose the backup**. | Two backups listed by date, neither already chosen. | |
-| 6 | Choose the **older** backup. Type a wrong key on purpose. | "That key does not open this backup… Nothing on this computer has changed." | |
-| 7 | Type the right key. **Check the backup**. | The review page lists what was checked and what was not, and says the records are replaced, not merged, and the current ones kept. | |
-| 8 | **Replace the records**. Keep the page open. | The page updates by itself to "Your records are back". | |
-| 9 | Open Bede. | Sample Learner One and Two only. Three is gone (replaced, not merged). | |
-| 10 | Get my records back again, choose the **newer** backup, replace. | Bede shows One, Two and Three again: the records from before step 8 were recoverable. | |
-| 11 | In Docker Desktop, in the `bede-acceptance` group, stop only the container named **api**. Bede no longer opens. Double-click **backup-setup**. | The tool opens and **Get my records back** works up to the review page. Choose **Cancel, change nothing**. Then start the api container again in Docker Desktop. | |
+| 1 | In `bede-acceptance`, double-click **setup-gui**; finish with the made-up password. Open Bede, add Sample Learner One and Two, save. Run the isolation check. | Bede shows the two sample learners. Check: PASS. | |
+| 2 | Double-click **backup-setup**. **Set up backups**. Save the key as a file on the Mac (sample only); type the two parts it asks for. Plug in the SAMPLE ONLY stick. | The stick appears in the list by itself within a few seconds. | |
+| 3 | Choose the stick, **Create and check the backup**. | "Backup made and checked", with the list of checks. | |
+| 4 | Close the page. In Bede add Sample Learner Three, save. Double-click **backup-setup** again and make a second backup on the stick (it asks for the key). | A second "Backup made and checked". | |
+| 5 | Close the page. Run the isolation check again. | PASS. | |
+| 6 | Double-click **backup-setup**, **Get my records back**, **Choose the backup**. | Two backups listed by date, neither already chosen. | |
+| 7 | Choose the **older** one. Type a wrong key on purpose, then the right one. **Check the backup**. | The wrong key: "That key does not open this backup… Nothing on this computer has changed." Then the review page: what was checked, what was not, "replaces… not merge", current records kept. | |
+| 8 | **Replace the records**; keep the page open. | The page updates itself to the result. | |
+| 9 | Open Bede. | Sample Learner One and Two only (Three gone: replaced, not merged). | |
+| 10 | **Get my records back** again; choose the **newer** backup; replace. | Bede shows One, Two and Three again: the records from before step 8 were recoverable. | |
+| 11 | Close the tool. Double-click **backup-setup** again. Then open Bede as usual. | The tool opens on its normal first page (not in the middle of a recovery). Bede opens with One, Two and Three. | |
+| 12 | In Docker Desktop, in the `bede-acceptance` group only, stop the container named **api**. Bede no longer opens. Double-click **backup-setup**. | The tool opens and **Get my records back** works up to the review page. Choose **Cancel, change nothing**. Start the api container again in Docker Desktop; Bede opens. | |
 
-Write down, for any step: what the adult hesitated over, the exact words
-that confused them, and the time each step took.
+For any step, write down: where the adult hesitated, the exact words that
+confused them, and how long it took.
 
-## Not covered here, on purpose
+## What this session does and does not show
 
-- A damaged database that will not start (the tool's recovery mode for it
-  was tested only with a stand-in for Docker): no database files are
-  damaged on this Mac.
-- Power loss or a forced stop during replacement (tested only on disposable
-  sample installs).
-- Removing kept recovery copies (not a page yet).
+| Kind of failure | In this session? |
+|---|---|
+| Bede's app stopped on purpose (step 12) | Shown |
+| Bede's app failing to start by itself | Not shown. The tool's recovery path is the same as step 12, but only the deliberate stop is shown here. |
+| Bede's database unreachable | Not shown. Covered only by sample-data tests and a stand-in for Docker. |
+| Bede's database storage damaged | Not shown, on purpose. No database files are damaged on this Mac; it stays a support case. |
+| Power loss or a forced stop during replacement | Not shown, on purpose. Covered only by process-kill tests on disposable installs, which are not the same as power loss. |
 
 ## After the session
 
-1. In Docker Desktop, **Stop** the `bede-acceptance` group. Do not delete it
-   or its volume; whether to remove the sample copy is a separate decision.
-2. **Start** the real Bede group again and open Bede: your real learners are
-   there. Change nothing.
-3. Keep the "SAMPLE ONLY" stick apart from real backups.
+1. Docker Desktop: **Stop** the `bede-acceptance` group. Do not delete it or
+   its volume; removing the sample copy is a separate decision.
+2. **Start** the real Bede the way recorded in "Before the session" and open
+   it: the real learners are there. Change nothing.
+3. Keep the SAMPLE ONLY stick apart from real backups.
 
 ## Result
 
-MAC ACCEPTANCE: PASS / FAIL / BLOCKED (circle one), unsigned development
-build, date: __________, commit: __________.
+MAC ACCEPTANCE: PASS / FAIL / BLOCKED (circle one). Unsigned development
+build. Date: ________. Commit: ________. Isolation check results attached:
+yes / no.

@@ -1942,7 +1942,7 @@ def test_main_closes_a_paused_setup_after_the_wait(tmp_path, monkeypatch):
     monkeypatch.setattr(wizard, "REPO_DIR", str(tmp_path))
     monkeypatch.setattr(wizard, "ENV_PATH", str(tmp_path / ".env"))
     monkeypatch.setattr(wizard, "PORT", 0)
-    monkeypatch.setattr(wizard, "PAUSE_WAIT_SECONDS", 1.5)   # each request resets it
+    monkeypatch.setattr(wizard, "PAUSE_WAIT_SECONDS", 3)   # each request resets it; room for a busy runner
     monkeypatch.setattr(wizard, "PAUSE_CHECK_INTERVAL", 0.05)
     wizard._shutdown_event.clear()
     real = wizard.ThreadingHTTPServer

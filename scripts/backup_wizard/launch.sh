@@ -49,9 +49,28 @@ add_dest() { # kind label hostpath same_disk
   MOUNTS+=(-v "$3:/dest/$n")
   DEST_ENV="${DEST_ENV:+$DEST_ENV;}$1|$2|/dest/$n|$4"
 }
+EXCLUDE=""
 while IFS='|' read -r kind label path same; do
+  if [[ "$kind" == "exclude" ]]; then EXCLUDE="${EXCLUDE:+$EXCLUDE|}$label"; continue; fi
   [[ -n "$path" ]] && add_dest "$kind" "$label" "$path" "$same"
 done < <(bash scripts/backup_wizard/detect-destinations.sh "$(pwd)")
+
+# Where removable drives appear, shared with the setup program so it sees a
+# drive plugged in while its pages are open. On Linux the share is "rslave",
+# so a drive mounted later shows through; Docker Desktop on a Mac shares
+# /Volumes as it changes.
+ROOTS=""
+if [[ "$(uname)" == "Darwin" ]]; then
+  MOUNTS+=(-v /Volumes:/removable/volumes)
+  ROOTS="/removable/volumes|volumes"
+else
+  for dir in /media /run/media; do
+    [[ -d "$dir" ]] || continue
+    name=$(basename "$dir")
+    MOUNTS+=(--mount "type=bind,source=$dir,target=/removable/$name,bind-propagation=rslave")
+    ROOTS="${ROOTS:+$ROOTS;}/removable/$name|mounts"
+  done
+fi
 for folder in "${EXTRA[@]+"${EXTRA[@]}"}"; do
   [[ -d "$folder" ]] || fail "Not a folder: $folder"
   same=0
@@ -70,6 +89,7 @@ docker create --name "$NAME" --rm -p 127.0.0.1:8766:8766 \
   --cap-drop ALL --security-opt no-new-privileges \
   --user "$(id -u):$(id -g)" \
   -e BEDE_DESTINATIONS="$DEST_ENV" -e BEDE_LIVE_PGHOST=db \
+  -e BEDE_REMOVABLE_ROOTS="$ROOTS" -e BEDE_REMOVABLE_EXCLUDE="$EXCLUDE" \
   -v "$(pwd)":/bede "${MOUNTS[@]+"${MOUNTS[@]}"}" \
   bede-backup-wizard >/dev/null
 docker network connect "$NETWORK" "$NAME"

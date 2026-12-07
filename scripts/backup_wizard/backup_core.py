@@ -137,7 +137,55 @@ def parse_destinations(text: str, bede_dir: Path) -> list[Destination]:
         same = len(parts) > 3 and parts[3] == "1"
         if kind not in ("removable", "network", "cloud_folder", "folder"):
             continue
-        found.append(Destination(f"d{i}", kind, label[:80], path, same))
+        found.append(Destination(f"d{i}", kind, friendly_name(label)[:80], path, same))
+    return found
+
+
+def friendly_name(label: str) -> str:
+    """A drive's name as a person reads it: names that arrive in capitals
+    ("BACKUP DRIVE", "NO NAME") are shown in sentence case."""
+    label = " ".join((label or "").split())
+    if label and label.upper() == label and any(c.isalpha() for c in label):
+        return label[0].upper() + label[1:].lower()
+    return label
+
+
+def scan_removable(roots_spec: str, exclude: set | None = None) -> list[Destination]:
+    """Drives plugged in right now, found by looking, so one plugged in while
+    the pages are open appears without starting again.
+
+    `roots_spec` lists the folders backup-setup.sh shares with this program,
+    each "path|mode" separated by ";":
+      volumes  every folder in it is a drive (macOS /Volumes)
+      mounts   folders up to two levels down that are mount points (Linux
+               /media and /run/media, shared so later mounts show through)
+    `exclude` names folders that are not removable drives (the startup disk,
+    network shares listed separately)."""
+    exclude = exclude or set()
+    found: list = []
+    for spec in filter(None, (roots_spec or "").split(";")):
+        root_text, _, mode = spec.partition("|")
+        root = Path(root_text)
+        try:
+            entries = sorted(p for p in root.iterdir() if p.is_dir() and not p.name.startswith("."))
+        except OSError:
+            continue
+        candidates = []
+        if mode == "volumes":
+            candidates = entries
+        else:
+            for p in entries:
+                if os.path.ismount(p):
+                    candidates.append(p)
+                    continue
+                try:
+                    candidates += sorted(q for q in p.iterdir() if q.is_dir() and os.path.ismount(q))
+                except OSError:
+                    pass
+        for p in candidates:
+            if p.name in exclude:
+                continue
+            found.append(Destination("r:" + p.name, "removable", friendly_name(p.name)[:80], str(p), False))
     return found
 
 
@@ -177,11 +225,10 @@ def check_destination(dest: Destination, need_bytes: int, bede_dir: Path) -> Des
         return DestinationCheck(False, _problem_for(exc))
     free = stats.f_bavail * stats.f_frsize
     target = folder_for(dest)
-    try:
-        target.mkdir(mode=0o700, exist_ok=True)
-    except OSError as exc:
-        return DestinationCheck(False, _problem_for(exc), free)
-    probe = target / f"{PARTIAL_PREFIX}probe-{os.getpid()}"
+    # The "Bede backups" folder is made only when a backup is saved, so
+    # looking at a drive changes nothing on it but one test file, removed
+    # at once.
+    probe = (target if target.is_dir() else path) / f"{PARTIAL_PREFIX}probe-{os.getpid()}"
     try:
         with open(probe, "wb") as f:
             f.write(b"bede")
@@ -197,8 +244,8 @@ def check_destination(dest: Destination, need_bytes: int, bede_dir: Path) -> Des
     if free < need_bytes:
         return DestinationCheck(False, "full", free)
     try:
-        key_files = sorted(p.name for folder in {path, target} for p in folder.iterdir()
-                           if KEY_FILE_PATTERN.search(p.name))
+        key_files = sorted(p.name for folder in {path, target} if folder.is_dir()
+                           for p in folder.iterdir() if KEY_FILE_PATTERN.search(p.name))
     except OSError:
         key_files = []
     return DestinationCheck(True, "", free, key_files)

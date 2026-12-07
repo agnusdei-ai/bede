@@ -11,7 +11,7 @@ const { chromium } = require('playwright')
 const fs = require('fs')
 const path = require('path')
 
-const [base, out, journey] = process.argv.slice(2)
+const [base, out, journey, volumes] = process.argv.slice(2)
 fs.mkdirSync(out, { recursive: true })
 const findings = { journey, checks: [], failures: [] }
 const check = (name, ok, detail) => {
@@ -98,8 +98,10 @@ async function typeParts(page, key, wrong) {
     await shot(page, '03-check-key')
     await typeParts(page, key, true)
     await page.getByRole('button', { name: 'Check' }).click()
-    const focused = await page.evaluate(() => document.activeElement?.getAttribute('role'))
-    check('wrong parts: focus moves to the error', focused === 'alert')
+    await page.waitForLoadState('load')
+    const focused = await page.waitForFunction(() => document.activeElement?.getAttribute('role') === 'alert', null, { timeout: 5000 })
+      .then(() => true, () => false)
+    check('wrong parts: focus moves to the error', focused)
     check('wrong parts: says which parts', /Part \d and part \d do not match/i.test(await page.textContent('[role=alert]')))
     await shot(page, '04-check-key-wrong', ['input[name^=g]'])
     await page.getByRole('link', { name: 'Show the key again' }).click()
@@ -109,8 +111,21 @@ async function typeParts(page, key, wrong) {
     await page.getByRole('button', { name: 'Check' }).click()
     await page.waitForURL('**/destination')
     const text = await page.textContent('body')
-    check('destination: unplugged drive named', text.includes('Not connected'))
+    check('destination: no capitals in drive names', text.includes('Removable drive: Backup drive') && !text.includes('BACKUP DRIVE'))
+    check('destination: startup disk left out', !text.includes('Macintosh'))
     check('destination: read-only drive named', text.includes('cannot save here'))
+    // Plug in a drive while the page is open: it appears and is announced,
+    // and the choice already made stays made.
+    await page.getByLabel(/Removable drive: Backup drive/).check()
+    fs.mkdirSync(path.join(volumes, 'TRAVEL USB'))
+    fs.chmodSync(path.join(volumes, 'TRAVEL USB'), 0o777)
+    await page.waitForFunction(() => /Found Travel usb/.test(document.getElementById('watch').textContent), null, { timeout: 15000 })
+    check('plugged-in drive appears by itself', await page.getByLabel(/Removable drive: Travel usb/).count() === 1)
+    check('choice kept when the list changes', await page.getByLabel(/Removable drive: Backup drive/).isChecked())
+    await shot(page, '05b-destination-drive-plugged-in')
+    fs.rmdirSync(path.join(volumes, 'TRAVEL USB'))
+    await page.waitForFunction(() => /Travel usb was unplugged/.test(document.getElementById('watch').textContent), null, { timeout: 15000 })
+    check('unplugged drive leaves the list', await page.getByLabel(/Removable drive: Travel usb/).count() === 0)
     check('destination: this computer marked limited', text.includes('Limited'))
     await layout(page, 'destination')
     await shot(page, '05-destination')
@@ -118,7 +133,7 @@ async function typeParts(page, key, wrong) {
     await page.getByRole('button', { name: 'Continue' }).click()
     check('cloud needs its own tick', (await page.textContent('[role=alert]')).includes('tick the box'))
     await shot(page, '06-destination-cloud-needs-tick')
-    await page.getByLabel(/Removable drive: BACKUP DRIVE/).check()
+    await page.getByLabel(/Removable drive: Backup drive/).check()
     await page.getByRole('button', { name: 'Continue' }).click()
     await page.waitForURL('**/create')
     await layout(page, 'create')
@@ -171,11 +186,11 @@ async function typeParts(page, key, wrong) {
     // Arrow keys move between radio choices; find the working drive.
     for (let i = 0; i < 6; i++) {
       const v = await page.evaluate(() => document.activeElement?.value)
-      if (v === 'd1') break
+      if (v === 'r:BACKUP DRIVE') break
       await page.keyboard.press('ArrowDown')
     }
     await page.keyboard.press('Space')
-    check('keyboard: destination chosen', picked && (await page.evaluate(() => document.querySelector('input[value=d1]').checked)))
+    check('keyboard: destination chosen', picked && (await page.evaluate(() => [...document.querySelectorAll('input[name=dest]')].some((i) => i.value === 'r:BACKUP DRIVE' && i.checked))))
     check('keyboard: Continue on destination', await press('Continue'))
     await page.waitForURL('**/create')
     check('keyboard: Create reachable', await press('Create and check the backup'))

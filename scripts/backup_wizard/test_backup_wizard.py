@@ -308,7 +308,8 @@ def test_back_and_continue_never_change_the_key(run):
     w = run()
     w.post("/start")
     key, positions = wizard.S["key"], wizard.S["positions"]
-    assert key in w.get("/key")[2].replace("</span> <span>", "-").replace("<span>", "").replace("</span>", "")
+    shown = w.get("/key")[2].replace("</span> <span>", "-").replace("<span>", "").replace("</span>", "")
+    assert key.lower() in shown and key not in shown   # shown in lowercase, no capitals
     w.get("/")                      # Back to the introduction
     w.post("/start")                # Set up backups again
     w.post("/key/next")             # Continue
@@ -337,7 +338,7 @@ def test_saving_or_printing_proves_nothing_until_parts_are_typed(run):
     w = run()
     w.post("/start")
     status, _, text = w.get(f"/key.txt?t={wizard._TOKEN}")
-    assert status == 200 and wizard.S["key"] in text
+    assert status == 200 and wizard.S["key"].lower() in text
     # Pressing Save or Print (or cancelling either) does not confirm the key.
     assert wizard.S.get("key_confirmed_at") is None
     status, loc, _ = w.get("/destination")
@@ -630,7 +631,7 @@ def test_no_key_secret_or_learner_content_reaches_logs_state_status_or_destinati
     w.post("/create")
     w.get("/result")
     w.close()
-    secrets_seen = [key, body_part, live["env"]["MASTER_SECRET"], live["env"]["SECRET_KEY"],
+    secrets_seen = [key, key.lower(), body_part, body_part.lower(), live["env"]["MASTER_SECRET"], live["env"]["SECRET_KEY"],
                     live["env"]["BEDE_BACKUP_DB_PASSWORD"], SAMPLE_CONTENT, *SAMPLE_NAMES]
     log = w.log.getvalue()
     assert log, "the request log should exist"
@@ -779,7 +780,7 @@ def test_a_repeated_failure_points_to_bede_with_a_safe_summary(run, live, dest, 
     assert "This needs help from Bede" in second and "mailto:bede@agnusdei.ai" in second
     assert "still cannot copy its database" in second
     assert "BEDE-B200" in second and "error=dump_failed" in second
-    assert wizard.S["key"] not in second
+    assert wizard.S["key"] not in second and wizard.S["key"].lower() not in second
 
 
 def test_missing_settings_go_straight_to_bede(run, live, dest):
@@ -809,3 +810,87 @@ def test_a_damaged_compressed_backup_is_refused_not_crashed_on(live, dest):
     path.write_bytes(bytes(data))
     with pytest.raises(ValueError):
         campus_backup.verified_backup(path, key)
+
+
+# ── Drives recognised when plugged in; names without capitals ───────────────
+
+def test_capitalised_drive_names_are_shown_in_sentence_case():
+    assert core.friendly_name("BACKUP DRIVE") == "Backup drive"
+    assert core.friendly_name("NO NAME") == "No name"
+    assert core.friendly_name("Kristian's USB") == "Kristian's USB"
+    assert core.friendly_name("  SAMPLE   USB ") == "Sample usb"
+    assert core.friendly_name("2024") == "2024"
+
+
+def test_drives_are_found_by_looking_and_the_startup_disk_is_left_out(tmp_path, monkeypatch):
+    volumes = tmp_path / "Volumes"
+    for name in ("Macintosh HD", "BACKUP DRIVE", ".hidden"):
+        (volumes / name).mkdir(parents=True)
+    found = core.scan_removable(f"{volumes}|volumes", {"Macintosh HD"})
+    assert [(d.label, d.kind, d.separate) for d in found] == [("Backup drive", "removable", True)]
+    # Linux: only mount points count, one or two levels down.
+    media = tmp_path / "media"
+    (media / "sample" / "USB STICK").mkdir(parents=True)
+    (media / "sample" / "not-a-drive").mkdir()
+    mounted = {str(media / "sample" / "USB STICK")}
+    monkeypatch.setattr(core.os.path, "ismount", lambda p: str(p) in mounted)
+    assert [d.label for d in core.scan_removable(f"{media}|mounts")] == ["Usb stick"]
+    assert core.scan_removable(f"{tmp_path / 'gone'}|volumes") == []
+
+
+@pytest.fixture
+def volumes(tmp_path, monkeypatch):
+    root = tmp_path / "Volumes"
+    root.mkdir()
+    monkeypatch.setenv("BEDE_REMOVABLE_ROOTS", f"{root}|volumes")
+    monkeypatch.setenv("BEDE_REMOVABLE_EXCLUDE", "Macintosh HD")
+    return root
+
+
+def test_a_drive_plugged_in_while_the_page_is_open_appears_and_can_be_used(run, live, bede_dir, volumes):
+    w = run(env=live["env"], destinations=[_local(bede_dir)])
+    w.confirm_key()
+    body = w.get("/destination")[2]
+    assert "appears here by itself" in body and 'aria-live="polite"' in body
+    live_url = f"/destination/live?t={wizard._TOKEN}"
+    assert json.loads(w.get(live_url)[2])["names"] == []
+    (volumes / "TRAVEL USB").mkdir()                     # plugged in
+    assert json.loads(w.get(live_url)[2])["names"] == ["Travel usb"]
+    full = json.loads(w.get(live_url + "&full=1")[2])
+    assert "Removable drive: Travel usb" in full["html"] and "Suggested" in full["html"]
+    status, loc, _ = w.post("/destination", {"dest": "r:TRAVEL USB"})
+    assert (status, loc) == (303, "/create")
+    w.post("/create")
+    assert wizard.S["report"].readable
+    assert list((volumes / "TRAVEL USB" / core.SUBFOLDER).glob("*.enc"))
+
+
+def test_watching_drives_changes_nothing_on_them(run, live, bede_dir, volumes):
+    drive = volumes / "SAMPLE DRIVE"
+    drive.mkdir()
+    (drive / "photos").mkdir()
+    w = run(env=live["env"], destinations=[_local(bede_dir)])
+    w.confirm_key()
+    w.get("/destination")
+    for _ in range(5):
+        w.get(f"/destination/live?t={wizard._TOKEN}")
+        w.get(f"/destination/live?t={wizard._TOKEN}&full=1")
+    assert sorted(p.name for p in drive.iterdir()) == ["photos"]
+
+
+def test_the_live_list_needs_the_pages_token_and_a_confirmed_key(run, volumes):
+    w = run()
+    assert w.get("/destination/live?t=" + wizard._TOKEN)[0] == 404    # key not confirmed yet
+    w.confirm_key()
+    assert w.get("/destination/live?t=wrong")[0] == 404
+    assert w.get("/destination/live?t=" + wizard._TOKEN)[0] == 200
+
+
+def test_an_unplugged_chosen_drive_is_reported_at_create(run, live, bede_dir, volumes):
+    (volumes / "TRAVEL USB").mkdir()
+    w = run(env=live["env"], destinations=[_local(bede_dir)])
+    w.confirm_key()
+    w.post("/destination", {"dest": "r:TRAVEL USB"})
+    shutil.rmtree(volumes / "TRAVEL USB")                 # unplugged
+    status, _, body = w.post("/create")
+    assert status == 422 and "no longer connected" in body and "Back to pick another place" in body

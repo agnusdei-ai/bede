@@ -96,6 +96,17 @@ def reset(env: dict | None = None, destinations: list | None = None) -> None:
     S["error"] = None
 
 
+def dests() -> list:
+    """The places to offer right now: this computer, what the launcher found
+    (network shares, cloud folders, any --folder), and every drive plugged in
+    at this moment."""
+    live = core.scan_removable(os.environ.get("BEDE_REMOVABLE_ROOTS", ""),
+                               set(filter(None, os.environ.get("BEDE_REMOVABLE_EXCLUDE", "").split("|"))))
+    fixed = S.get("destinations") or []
+    taken = {d.path for d in fixed}
+    return fixed + [d for d in live if d.path not in taken]
+
+
 def role() -> str:
     return "administrator" if S.get("type") == "school" else "parent"
 
@@ -128,7 +139,7 @@ button:focus-visible,.button:focus-visible,input:focus-visible,summary:focus-vis
 .key span{white-space:nowrap}
 label{display:block;font-weight:600;margin:1rem 0 .375rem}
 input[type=text]{font:inherit;font-size:1rem;width:100%;max-width:16rem;min-height:2.75rem;padding:.5rem .75rem;
- border:1px solid #a9aebb;border-radius:.5rem;font-family:'Courier New',Courier,monospace;text-transform:uppercase}
+ border:1px solid #a9aebb;border-radius:.5rem;font-family:'Courier New',Courier,monospace}
 input.wide{max-width:100%}
 .error{background:#f8ece8;border:1px solid #e3c3bb;color:#8c3b2e;padding:.75rem 1rem;border-radius:.5rem;margin:0 0 1rem}
 .warn{background:#fdf6e3;border:1px solid #e9d8a6;color:#5e4708;padding:.75rem 1rem;border-radius:.5rem;margin:1rem 0}
@@ -146,6 +157,7 @@ ul.checks li::before{position:absolute;left:0;font-weight:700}
 ul.checks li.pass::before{content:'\\2713';color:#1c2438}
 ul.checks li.fail::before{content:'\\2717';color:#8c3b2e}
 ul.checks li.skip::before{content:'\\2013';color:#635f54}
+.watch{color:#1c2438;background:#eceef4;border:1px solid #c3c8d6;padding:.5rem .75rem;border-radius:.5rem}
 .badge{display:inline-block;margin-left:.5rem;padding:0 .5rem;border-radius:999px;background:#b8860b;color:#1c2438;font-size:.8125rem;font-weight:600}
 pre{white-space:pre-wrap;background:#f1e7d2;padding:.75rem;border-radius:.5rem;font-size:.8125rem}
 @media (max-width:30rem){body{padding:1.25rem 1rem}}
@@ -163,9 +175,56 @@ document.addEventListener('submit', function (e) {
   var b = e.target.querySelector('[data-busy]');
   if (b) { b.disabled = true; b.textContent = b.getAttribute('data-busy'); }
 });
+// On "Where to keep it": look for drives every few seconds. Only the drive
+// names are fetched; the full list (which tests each drive) is fetched only
+// when a drive was plugged in or out. The choice already made, the cloud
+// tick and keyboard focus are kept, and the change is announced.
+function byValue(root, value) {
+  var inputs = root.querySelectorAll('input[name=dest]');
+  for (var i = 0; i < inputs.length; i++) { if (inputs[i].value === value) { return inputs[i]; } }
+  return null;
+}
 window.addEventListener('load', function () {
   var f = document.querySelector('[data-focus]');
   if (f) { f.focus(); }
+  var watch = document.querySelector('[data-live]');
+  var places = document.getElementById('places');
+  if (!watch || !places) { return; }
+  var url = watch.getAttribute('data-live');
+  var known = null;
+  function get(u) {
+    return fetch(u, { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; });
+  }
+  function swap(data, added, gone) {
+    var picked = places.querySelector('input[name=dest]:checked');
+    var ticked = places.querySelector('input[name=cloud_ok]:checked');
+    var focused = places.contains(document.activeElement) ? document.activeElement.value : null;
+    places.innerHTML = data.html;
+    var again = picked && byValue(places, picked.value);
+    if (again && !again.disabled) { again.checked = true; }
+    var box = places.querySelector('input[name=cloud_ok]');
+    if (ticked && box) { box.checked = true; }
+    var back = focused && byValue(places, focused);
+    if (back) { back.focus(); }
+    watch.textContent = added.length
+      ? 'Found ' + added.join(', ') + '. It is in the list below.'
+      : gone.join(', ') + (gone.length > 1 ? ' were' : ' was') + ' unplugged.';
+  }
+  function tick() {
+    get(url).then(function (data) {
+      if (!data) { return; }
+      if (known !== null) {
+        var added = data.names.filter(function (n) { return known.indexOf(n) < 0; });
+        var gone = known.filter(function (n) { return data.names.indexOf(n) < 0; });
+        if (added.length || gone.length) {
+          get(url + '&full=1').then(function (full) { if (full) { swap(full, added, gone); } });
+        }
+      }
+      known = data.names;
+    }).catch(function () {});
+  }
+  tick();
+  setInterval(tick, 2500);
 });
 """
 
@@ -247,7 +306,7 @@ def render_key(error: str = "") -> str:
         notice = ('<div class="warn"><strong>This is a new key.</strong> The key shown last time was '
                   "never confirmed, so Bede did not keep it and will not use it. Throw away any copy "
                   "of that one.</div>")
-    key = S["key"]
+    key = S["key"].lower()
     shown = " ".join(f"<span>{html.escape(part)}</span>" for part in key.split("-"))
     body = (
         f"{error_box(error)}{notice}"
@@ -284,14 +343,14 @@ def render_key_check(error: str = "", values: dict | None = None) -> str:
     a, b = S["positions"]
     fields = "".join(
         f'<label for="g{n}">Part {n} of your key</label>'
-        f'<input type="text" id="g{n}" name="g{n}" autocomplete="off" autocapitalize="characters" '
+        f'<input type="text" id="g{n}" name="g{n}" autocomplete="off" autocapitalize="none" '
         f'spellcheck="false" inputmode="text" maxlength="9" value="{html.escape(values.get(f"g{n}", ""))}"'
         f'{" aria-invalid=true" if error else ""}>'
         for n in (a, b))
     body = (
         f"{error_box(error)}"
         f"<p>From the copy you printed or saved (not this screen), type part {a} and part {b} of the "
-        "key. Parts are counted after the word BEDE.</p>"
+        "key. Parts are counted after the word bede.</p>"
         f'<form method="post" action="/key/check"><input type="hidden" name="t" value="{_TOKEN}">{fields}'
         '<div class="actions"><a class="button secondary" href="/key">Show the key again</a>'
         '<button type="submit">Check</button></div></form>'
@@ -328,13 +387,16 @@ def _problem_text(check, need: int) -> str:
     return "Bede could not use this folder. Choose another place."
 
 
-def render_destination(error: str = "") -> str:
+def destination_choices() -> tuple[str, list]:
+    """The suggestion and the list of places, as HTML, and the names shown.
+    Built fresh each time, so a drive plugged in a moment ago is in it."""
     need = _need()
-    checks = {d.id: core.check_destination(d, need, BEDE_DIR) for d in S["destinations"]}
+    places = dests()
+    checks = {d.id: core.check_destination(d, need, BEDE_DIR) for d in places}
     S["checks"] = checks
-    tip = core.recommend(S["destinations"], checks, S.get("type", "home"), need)
+    tip = core.recommend(places, checks, S.get("type", "home"), need)
     rows = []
-    for d in S["destinations"]:
+    for d in places:
         check = checks[d.id]
         ok = check.ok
         title = (f"{_KIND_WORDS.get(d.kind, 'Folder')}: {html.escape(d.label)}"
@@ -366,22 +428,32 @@ def render_destination(error: str = "") -> str:
         '<label class="choice" id="cloud-ok-row"><input type="checkbox" name="cloud_ok" value="1">'
         "If I choose a cloud drive folder: I understand the encrypted backup will be uploaded by "
         "my own cloud app.</label>"
-        if any(d.kind == "cloud_folder" for d in S["destinations"]) else "")
-    tip_box = (f'<div class="{"ok" if tip.dest_id else "warn"}">{html.escape(tip.text)}</div>')
+        if any(d.kind == "cloud_folder" for d in places) else "")
+    tip_box = f'<div class="{"ok" if tip.dest_id else "warn"}">{html.escape(tip.text)}</div>'
+    body = (f'{tip_box}<fieldset style="border:0;padding:0;margin:0"><legend style="font-weight:600">'
+            f'Destination</legend>{"".join(rows)}</fieldset>{cloud_tick}')
+    return body, [d.label for d in places if d.kind == "removable"]
+
+
+def render_destination(error: str = "") -> str:
+    choices, _ = destination_choices()
+    watching = bool(os.environ.get("BEDE_REMOVABLE_ROOTS"))
+    live = (f'<p class="watch" id="watch" role="status" aria-live="polite" data-live="/destination/live?t={_TOKEN}">'
+            "Plug in a USB drive at any time; it appears here by itself.</p>" if watching else "")
     body = (
-        f"{error_box(error)}{tip_box}"
+        f"{error_box(error)}"
         "<p>Pick where Bede saves the backup. A drive or folder apart from this computer protects "
         "against losing it.</p>"
+        f"{live}"
         f'<form method="post" action="/destination"><input type="hidden" name="t" value="{_TOKEN}">'
-        f'<fieldset style="border:0;padding:0;margin:0"><legend class="no-print" style="font-weight:600">Destination</legend>'
-        f'{"".join(rows)}</fieldset>{cloud_tick}'
+        f'<div id="places">{choices}</div>'
         '<div class="actions"><button type="submit">Continue</button></div></form>'
         '<div class="actions">' + back("/key/check") + form("/destination/recheck", "Check again", cls="secondary")
         + form("/later", "Set up later", cls="secondary") + "</div>"
         "<details><summary>My drive or folder is not listed</summary>"
-        "<p>Bede lists drives and folders it found when it started. Plug in the drive, then close "
-        "this page and double-click backup-setup again. To use a particular folder, run "
-        "<code>./backup-setup.sh --folder /path/to/folder</code>.</p></details>"
+        "<p>Plug the drive in and wait a few seconds: it appears in the list by itself. If it still "
+        "does not, unplug it and plug it in again. To use a particular folder, close this page and "
+        "run <code>./backup-setup.sh --folder /path/to/folder</code>.</p></details>"
         "<details><summary>Which should I choose?</summary>"
         "<p>A USB drive you keep in another room or house is simplest for most homes. A school's "
         "network drive suits a school, since its own IT keeps copies too. A cloud drive folder works "
@@ -571,10 +643,13 @@ def _need() -> int:
 
 
 def _chosen():
-    for d in S["destinations"]:
+    for d in dests():
         if d.id == S.get("destination_id"):
             return d
-    return None
+    # A drive chosen and then unplugged is no longer in the live list; keep
+    # it, so the next step can say it is not connected rather than vanish.
+    kept = S.get("chosen_dest")
+    return kept if kept is not None and kept.id == S.get("destination_id") else None
 
 
 def _status_note() -> str:
@@ -658,7 +733,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Content-Security-Policy",
-                         "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; "
+                         "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; "
                          "script-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
         for k, v in (extra or {}).items():
             self.send_header(k, v)
@@ -688,7 +763,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/key.txt":
                 if parse_qs(url.query).get("t", [""])[0] != _TOKEN or not S.get("key"):
                     return self._send("Not available", 404, "text/plain")
-                text = (f"Bede backup recovery key\n\n{S['key']}\n\n"
+                text = (f"Bede backup recovery key\n\n{S['key'].lower()}\n\n"
                         "This key unlocks your Bede backups. Bede does not keep a copy.\n"
                         "Keep it apart from the computer running Bede and from the backups.\n")
                 return self._send(text, ctype="text/plain; charset=utf-8",
@@ -719,6 +794,16 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(render_result())
             if path == "/later":
                 return self._send(render_later())
+            if path == "/destination/live":
+                if parse_qs(url.query).get("t", [""])[0] != _TOKEN or not S.get("key_confirmed_at"):
+                    return self._send("{}", 404, "application/json")
+                # Names only, unless asked: the full check writes a test file
+                # on each drive, so it runs only when the list has changed.
+                if parse_qs(url.query).get("full", [""])[0] == "1":
+                    choices, names = destination_choices()
+                    return self._send(json.dumps({"html": choices, "names": names}), ctype="application/json")
+                names = [d.label for d in dests() if d.kind == "removable"]
+                return self._send(json.dumps({"names": names}), ctype="application/json")
         return self._send("Not found", 404, "text/plain")
 
     def do_POST(self):
@@ -782,7 +867,7 @@ class Handler(BaseHTTPRequestHandler):
     def _destination(self, fields: dict):
         if not S.get("key_confirmed_at"):
             return self._redirect("/")
-        chosen = next((d for d in S["destinations"] if d.id == fields.get("dest")), None)
+        chosen = next((d for d in dests() if d.id == fields.get("dest")), None)
         if chosen is None:
             return self._send(render_destination("Choose where to keep the backup."), 422)
         check = core.check_destination(chosen, _need(), BEDE_DIR)
@@ -793,6 +878,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(render_destination(
                 "To use a cloud drive folder, tick the box that says your own cloud app will upload it."), 422)
         S["destination_id"] = chosen.id
+        S["chosen_dest"] = chosen
         return self._redirect("/create")
 
     def _create(self, fields: dict):

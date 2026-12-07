@@ -38,14 +38,17 @@ def main():
     root = Path(tempfile.mkdtemp(prefix="bede-sample-"))
     bede = root / "bede"
     bede.mkdir()
-    usb, ro, cloud = root / "BACKUP DRIVE", root / "OLD DRIVE", root / "iCloud Drive"
-    for d in (usb, ro, cloud):
-        d.mkdir()
+    # Drives appear in a folder the pages watch, as /Volumes does on a Mac:
+    # a working one, a read-only one, and the startup disk (left out).
+    volumes = root / "Volumes"
+    usb, ro, cloud = volumes / "BACKUP DRIVE", volumes / "OLD DRIVE", root / "iCloud Drive"
+    for d in (usb, ro, cloud, volumes / "Macintosh HD"):
+        d.mkdir(parents=True)
     ro.chmod(0o555)
+    volumes.chmod(0o777)  # so the browser check can "plug in" a drive
+    os.environ["BEDE_REMOVABLE_ROOTS"] = f"{volumes}|volumes"
+    os.environ["BEDE_REMOVABLE_EXCLUDE"] = "Macintosh HD"
     dests = [core.parse_destinations("", bede)[0],
-             core.Destination("d1", "removable", "BACKUP DRIVE", str(usb)),
-             core.Destination("d2", "removable", "TRAVEL USB", str(root / "unplugged")),
-             core.Destination("d3", "removable", "OLD DRIVE", str(ro)),
              core.Destination("d4", "cloud_folder", "iCloud Drive", str(cloud))]
     wizard.BEDE_DIR = bede
     wizard.reset(env=live["env"], destinations=dests)
@@ -53,7 +56,7 @@ def main():
     threading.Thread(target=server.serve_forever, daemon=True).start()
     for sig in (signal.SIGINT, signal.SIGTERM):
         signal.signal(sig, lambda *_: wizard._shutdown.set())
-    print(f"READY http://localhost:{port}", flush=True)
+    print(f"READY http://localhost:{port} {volumes}", flush=True)
     try:
         wizard._shutdown.wait()
     finally:

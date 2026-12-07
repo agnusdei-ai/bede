@@ -842,16 +842,18 @@ provider keeps the backups. Bede must be running. Windows has no launcher yet.
 1. **Introduction.** Set up backups, or Set up later. Choosing later records
    "Backup setup incomplete", which the parent page's **Backups** card shows
    until a checked backup exists.
-2. **Recovery key.** A random key (`BEDE-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX`, 125
+2. **Recovery key.** A random key (`bede-xxxxx-xxxxx-xxxxx-xxxxx-xxxxx`, 125
    bits) is shown once, to print or save. Bede never writes it anywhere and it
    has nothing to do with any login password. The adult then types two parts
-   of it back from their copy; the step is not complete until they match. Back,
+   of it back from their copy (shown in lowercase; either case is accepted); the step is not complete until they match. Back,
    and Show the key again, keep the same key. If setup is interrupted before
    the key is confirmed, the next run says so and makes a new key; after it is
    confirmed, a resumed run asks the adult to type the key when the backup is
    made, and refuses any other key.
-3. **Where to keep it.** Drives and folders found on this computer: removable
-   drives, mounted network shares, and folders the person's own cloud app
+3. **Where to keep it.** Drives and folders on this computer: removable
+   drives (looked for every few seconds while the page is open, so one plugged
+   in then appears by itself, with a spoken announcement; capitalised drive
+   names are shown in sentence case), mounted network shares, and folders the person's own cloud app
    already syncs (iCloud Drive, Google Drive). Bede writes into a
    `Bede backups` folder there and never signs in to, links or turns on any
    service; a cloud folder needs its own tick saying the person's app will

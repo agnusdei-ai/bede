@@ -147,8 +147,8 @@ destination kind, dates, check level) holds no path, key or learner data;
 and the destination's name. See docs/PRODUCTION_SETUP.md, "Backups with a
 recovery key".
 
-**Getting records back keeps copies.** (Built, awaiting the owner's
-acceptance; not yet described to families.) Bringing records back from a
+**Getting records back keeps copies.** (Built and submitted for the owner's
+review; not released. The candidate guide's Section 11 tells families this.) Bringing records back from a
 backup never deletes the records it replaces: they stay on the same database
 server as a database named `<name>_before_restore_<time>`, and the previous
 `.env` stays beside the new one as `.env.before-restore-<time>` (permissions

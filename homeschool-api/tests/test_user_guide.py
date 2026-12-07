@@ -105,6 +105,16 @@ def test_the_wizards_serve_the_guide_and_its_pdf_from_this_computer():
     assert guide_help.response_for("/guide", [Path("/nonexistent")])[2] == 404
 
 
+def test_the_guide_asks_nobody_to_use_a_terminal():
+    """Owner ruling 2026-12-07: the guide is for parents and school
+    administrators, so no step in it is a command to type. Technical steps
+    belong in docs/PRODUCTION_SETUP.md."""
+    text = HTML.read_text()
+    assert "<pre" not in text and "<code" not in text.replace("<code>http://</code>", "").replace("<code>/trust</code>", "")
+    for word in ("python3", "campus_backup", "make restart", "terminal", "export ", "sudo", "docker compose"):
+        assert word not in text, word
+
+
 def test_the_guide_reaches_nothing_outside_this_computer():
     text = HTML.read_text()
     assert "<script" not in text.lower()

@@ -31,13 +31,12 @@
   th, td { text-align: left; vertical-align: top; padding: .5rem; border-bottom: 1px solid #ddd5c4; }
   th { width: 38%; }
   code { font-family: 'Courier New', Courier, monospace; background: #f1e7d2; padding: 0 .25rem; border-radius: .25rem; }
-  pre { background: #f1e7d2; padding: .75rem; border-radius: .5rem; white-space: pre-wrap; overflow-wrap: anywhere; }
   @media print {
     body { background: #fff; max-width: none; padding: 0; font-size: 11pt; }
     nav ol { columns: 2; }
     h2 { margin-top: 1.5rem; }
     h2, h3 { break-after: avoid; }
-    .tip, .warn, tr, pre { break-inside: avoid; }
+    .tip, .warn, tr { break-inside: avoid; }
     a { text-decoration: none; }
     .no-print { display: none; }
   }
@@ -186,16 +185,18 @@ run <span class="ui">backup-setup</span> again whenever you want a newer backup.
 </table>
 
 <h2 id="recover">11. Getting your records back</h2>
-<p>You need the backup files and your recovery key. On the computer that will run Bede, whoever set
-it up runs, with the key ready:</p>
-<pre>read -rs BEDE_BACKUP_PASSPHRASE &amp;&amp; export BEDE_BACKUP_PASSPHRASE   # type the key; it is not shown or saved
-python3 scripts/campus_backup.py verify "Bede backups/bede-backup-&lt;date&gt;.enc"
-python3 scripts/campus_backup.py restore-settings "Bede backups/bede-backup-&lt;date&gt;.settings.enc" --ack-replace-settings
-python3 scripts/campus_backup.py restore "Bede backups/bede-backup-&lt;date&gt;.enc" --ack-replace-local-db
-make restart</pre>
-<p>The first line asks for the key without showing it or saving it in the terminal's history.
-Restoring replaces the records on that computer, so do it only on purpose. These steps need Python 3
-and PyCryptodome on that computer.</p>
+<p>If this computer fails or is lost, your records come back from the backup onto a computer
+running Bede. You need two things: the backup drive (or folder) and your recovery key.</p>
+<p>Bringing records back is not yet a step on Bede's own pages, so this is one of the few times
+to ask for help. Email <a href="mailto:bede@agnusdei.ai">bede@agnusdei.ai</a> and say you need to
+restore from a backup. Never send your recovery key: you will type it in yourself, on your own
+computer.</p>
+<p>Until then:</p>
+<ul>
+  <li>Keep the backup drive and the recovery key safe, and apart from each other.</li>
+  <li>Do not delete, reformat or reuse the backup drive.</li>
+  <li>Setting Bede up again on a new computer is fine; the restore brings your records into it.</li>
+</ul>
 
 <h2 id="help">12. Getting help</h2>
 <p>Almost everything can be fixed from the page itself: each problem says what to do and what else

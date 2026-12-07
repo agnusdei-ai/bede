@@ -32,6 +32,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import backup_core as core  # noqa: E402
 import recovery_key  # noqa: E402
+import recovery_core  # noqa: E402
 
 sys.path.insert(0, str(HERE.parent / "user_guide"))
 import guide_help  # noqa: E402
@@ -190,6 +191,17 @@ function byValue(root, value) {
 window.addEventListener('load', function () {
   var f = document.querySelector('[data-focus]');
   if (f) { f.focus(); }
+  // While records are being brought back the tool stops and starts again
+  // (launch.sh stops and starts Bede's app); keep asking until it has finished.
+  var poll = document.querySelector('[data-poll]');
+  if (poll) {
+    setInterval(function () {
+      fetch(poll.getAttribute('data-poll'), { cache: 'no-store' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) { if (d && d.settled) { location.href = '/recover/result'; } })
+        .catch(function () {});
+    }, 2000);
+  }
   var watch = document.querySelector('[data-live]');
   var places = document.getElementById('places');
   if (!watch || !places) { return; }
@@ -290,6 +302,10 @@ def render_intro() -> str:
         "<p>Bede makes a recovery key for you to keep, saves an encrypted copy of the database "
         "where you choose, then opens and restores that copy in a separate temporary database to "
         "check it. Nothing is sent anywhere by Bede, and no account is linked.</p></details>"
+        # A separate task, never a step of setting up backups.
+        '<h2 class="other-task">Lost records?</h2>'
+        "<p>If records were lost or this computer was replaced, Bede can bring them back from a backup.</p>"
+        '<p><a class="button secondary" href="/recover">Get my records back</a></p>'
     )
     return page("Back up your Bede records", body, step=1)
 
@@ -718,6 +734,259 @@ def _finish_create(key: str) -> None:
 
 # ── HTTP ─────────────────────────────────────────────────────────────────────
 
+
+# ── Getting records back (a separate task, not a step of setup) ─────────────
+#
+# Reached from "Get my records back" on the first page, or directly when
+# launch.sh starts this tool in recovery mode because Bede's app or database
+# cannot start (BEDE_MODE=recover). recovery_core.py does the work; these
+# pages say what it found and ask before anything is replaced.
+
+RECOVERY_MODE = os.environ.get("BEDE_MODE", "") == "recover"
+
+_RECOVER_WHY = {
+    "no_database": "Bede's database is not running on this computer, so backups cannot be made right now.",
+    "no_app": "Bede could not prepare this computer for backups, so backups cannot be made right now.",
+}
+
+_RECOVER_ERRORS = {
+    "wrong_key": ("That key does not open this backup. Check each group of the key against your "
+                  "copy, or choose a different backup. Nothing on this computer has changed."),
+    "no_settings": "This backup is missing its settings file, so its records could not be unlocked.",
+    "part_missing": "One of this backup's files is missing. Choose another backup, or find the missing file.",
+    "not_bede": "These files are not a Bede backup.",
+    "disconnected": ("The drive with the backup is no longer connected. Plug it in again and wait "
+                     "for it to appear, then choose the backup again. Nothing on this computer has changed."),
+    "damaged": ("This backup is damaged: a file was changed or cut short since it was made. "
+                "Choose an older backup. Nothing on this computer has changed."),
+    "unreadable": ("This backup's settings do not unlock its records. Choose another backup. "
+                   "Nothing on this computer has changed."),
+    "incompatible": ("This backup was made by a different version of Bede, and Bede does not "
+                     "convert backups between versions. Nothing on this computer has changed."),
+    "no_room_here": ("There is not enough free space on this computer to check the backup. "
+                     "Free some space, then try again. Nothing on this computer has changed."),
+    "no_room_server": ("There is not enough free space on this computer to bring the records back "
+                       "safely (Bede keeps the current records as well). Free some space, then try "
+                       "again. Nothing on this computer has changed."),
+    "database_unreachable": ("Bede's database on this computer is not running, so the records "
+                             "cannot be put back yet. The backup itself checked out."),
+    "check_unavailable": "Bede could not start its temporary checking database.",
+    "stage_failed": "Bede could not make the copy of the backup on this computer. Nothing has changed.",
+    "still_running": ("Bede's app is still running, so the records cannot be replaced safely. "
+                      "Close Bede on every tablet, then try again. Nothing has changed."),
+    "no_owner": "This computer's Bede settings are incomplete, so the records cannot be put back.",
+    "not_ready": "This step is out of date. Start again from the first page.",
+}
+# Problems no page can fix by itself: the contact box is shown at once.
+_RECOVER_SERIOUS = {"database_unreachable", "check_unavailable", "no_owner", "stage_failed"}
+
+_PROBLEM_WORDS = {
+    "part_missing": "A file of this backup is missing",
+    "no_settings": "Its settings file is missing",
+    "not_bede": "Not a Bede backup",
+    "unreadable": "Cannot be read",
+}
+
+
+def _when(c) -> str:
+    return c.when.strftime("%-d %B %Y at %H:%M UTC")
+
+
+def _recover_contact_box(code: str) -> str:
+    j = recovery_core.load_journal(BEDE_DIR)
+    line = "BEDE-B300 | " + " | ".join([
+        f"error={code}", f"state={j.get('state', 'none')}", f"outcome={j.get('outcome', 'none')}",
+        f"attempt={j.get('id', 'none')}", f"mode={'recover' if RECOVERY_MODE else 'normal'}",
+        f"when={_now()}"])
+    return ('<div class="warn"><strong>This needs help from Bede.</strong> Email '
+            f'<a href="mailto:{CONTACT}">{CONTACT}</a> and paste the line below. It holds no '
+            "passwords, keys or learner information. Never send your recovery key.</div>"
+            f"<pre>{html.escape(line)}</pre>")
+
+
+def _recover_error(code: str) -> str:
+    text = html.escape(_RECOVER_ERRORS.get(code, _RECOVER_ERRORS["stage_failed"]))
+    return error_box(text) + (_recover_contact_box(code) if code in _RECOVER_SERIOUS else "")
+
+
+def _places() -> list:
+    return [(d.label, d.path) for d in dests()]
+
+
+def render_recover_intro() -> str:
+    why = ""
+    if RECOVERY_MODE:
+        why = (f'<div class="warn">{html.escape(_RECOVER_WHY.get(os.environ.get("BEDE_RECOVER_REASON", ""), _RECOVER_WHY["no_app"]))} '
+               "You can still get your records back.</div>")
+    note = ""
+    if S.get("recover_note"):
+        note = f'<div class="ok">{html.escape(S["recover_note"])}</div>'
+    body = (
+        f"{why}{note}"
+        f"<p>This brings back your learners' records from a backup onto this computer. You need "
+        "the drive or folder with the backup, and your recovery key.</p>"
+        '<div class="ok">Nothing on this computer changes until Bede has checked the backup and you '
+        "have confirmed.</div>"
+        '<div class="actions"><a class="button" href="/recover/choose">Choose the backup</a>'
+        + ("" if RECOVERY_MODE else back("/")) + "</div>")
+    return page("Get your records back", body, help="help")
+
+
+def render_recover_choose(error: str = "") -> str:
+    cands = recovery_core.find_backups(_places())
+    S["candidates"] = {c.id: c for c in cands}
+    usable = [c for c in cands if not c.problem]
+    rows = []
+    for c in cands:
+        size = core.size_words(c.size)
+        if c.problem:
+            rows.append(f'<div class="choice unavailable"><strong>{html.escape(_when(c))}</strong>'
+                        f"<small>On {html.escape(c.place)}. {html.escape(_PROBLEM_WORDS.get(c.problem, 'Cannot be used'))}.</small></div>")
+            continue
+        checked = " checked" if len(usable) == 1 else ""
+        rows.append(f'<label class="choice"><input type="radio" name="backup" value="{c.id}"{checked}>'
+                    f"<strong>{html.escape(_when(c))}</strong>"
+                    f"<small>On {html.escape(c.place)}. {c.files} files, {html.escape(size)}. "
+                    "A Bede backup (format 1); the rest of its details are locked until you unlock it.</small></label>")
+    if not cands:
+        listing = ('<div class="warn">No backups found. Plug in the drive with your backups, wait a few '
+                   "seconds, then choose Look again.</div>")
+    else:
+        listing = "".join(rows)
+    pick = ("<p>Choose one. The newest is first.</p>" if len(usable) > 1 else "")
+    body = (
+        (error_box(error) if error else "")
+        + pick
+        + f'<form method="post" action="/recover/choose"><input type="hidden" name="t" value="{_TOKEN}">'
+        + listing
+        + '<div class="actions">'
+        + (f'<button type="submit">Use this backup</button>' if usable else "")
+        + '<a class="button secondary" href="/recover/choose">Look again</a>'
+        + back("/recover") + "</div></form>")
+    return page("Choose the backup", body, help="help")
+
+
+def render_recover_unlock(error: str = "") -> str:
+    c = S.get("chosen_backup")
+    body = (
+        (error_box(error) if error else "")
+        + f"<p>Backup from <strong>{html.escape(_when(c))}</strong>, on {html.escape(c.place)}.</p>"
+        + "<p>Type the recovery key from your printed or saved copy. Spaces and capital letters do not "
+        "matter. The key stays on this computer and is not saved.</p>"
+        + f'<form method="post" action="/recover/unlock"><input type="hidden" name="t" value="{_TOKEN}">'
+        '<label for="rkey">Recovery key</label>'
+        '<input type="text" class="wide" id="rkey" name="key" autocomplete="off" autocapitalize="off" '
+        'spellcheck="false" data-focus>'
+        '<div class="actions"><button type="submit" data-busy="Unlocking…">Unlock</button>'
+        + back("/recover/choose") + "</div></form>")
+    return page("Unlock the backup", body, help="help")
+
+
+def render_recover_check(error: str = "") -> str:
+    c = S.get("chosen_backup")
+    body = (
+        (error if error else "")
+        + f"<p>Backup from <strong>{html.escape(_when(c))}</strong> is unlocked.</p>"
+        "<p>Bede now opens the whole backup in a separate, temporary place and checks it, then makes "
+        "a copy beside the records on this computer. Your current records are not changed. This can "
+        "take a few minutes; keep this page open.</p>"
+        + '<div class="actions">'
+        + form("/recover/check", "Check the backup", busy="Checking… this can take a few minutes")
+        + back("/recover/choose") + "</div>")
+    return page("Check the backup", body, help="help")
+
+
+_CHECK_WORDS = {
+    "digests": "Every file matches the fingerprint the backup recorded when it was made.",
+    "digests_none": "This backup recorded no fingerprints, so each file was checked by opening it instead.",
+    "opened": "Every file opened with your recovery key, and none was cut short.",
+    "loaded": "The whole backup loaded into a separate temporary database ({detail}). That copy was then deleted.",
+    "readable": "The settings saved with the backup unlock its records.",
+    "compatible": "Its records match this version of Bede.",
+    "staged": "A copy was made on this computer, beside your current records, with the same number of entries of every kind.",
+}
+
+
+def render_recover_review() -> str:
+    j = recovery_core.load_journal(BEDE_DIR)
+    c = S.get("chosen_backup")
+    r = S.get("recover_check")
+    if j.get("state") != "staged" or c is None or r is None:
+        return page("Start again", '<p>This step is out of date.</p><div class="actions">'
+                    '<a class="button" href="/recover">Start again</a></div>', help="help")
+    items = []
+    for s in r.steps:
+        key = "digests_none" if s.code == "digests" and s.detail == "not recorded" else s.code
+        items.append(f'<li class="pass">{html.escape(_CHECK_WORDS[key].format(detail=s.detail))}</li>')
+    items.append(f'<li class="pass">{html.escape(_CHECK_WORDS["staged"])}</li>')
+    older = ""
+    if r.missing_tables:
+        older = (f'<p>This backup is older than this copy of Bede: {len(r.missing_tables)} kinds of record '
+                 "it predates will start empty.</p>")
+    date = html.escape(_when(c))
+    body = (
+        f'<h2>What Bede checked</h2><ul class="checks">{"".join(items)}</ul>{older}'
+        "<h2>Not checked</h2><ul>"
+        "<li>That every entry's contents are exactly as they were. Bede compares the number of entries "
+        "of every kind, and that the records unlock.</li>"
+        f"<li>Anything recorded on this computer after {date}: it is not in this backup.</li></ul>"
+        f'<div class="warn"><strong>This replaces the learning records currently on this computer with '
+        f"the records from {date}.</strong> It does not merge them: anything recorded here after that "
+        "will not be in Bede afterwards. The records on this computer now are kept as a separate copy, "
+        "not deleted.</div>"
+        "<p>Bede stops for a few minutes while this happens. Children using Bede should stop first.</p>"
+        '<div class="actions">'
+        + form("/recover/confirm", "Replace the records", busy="Replacing…")
+        + form("/recover/cancel", "Cancel, change nothing", cls="secondary")
+        + "</div>")
+    return page("Check and confirm", body, help="help")
+
+
+def render_recover_progress() -> str:
+    body = ('<p data-poll="/recover/status" role="status">Bede is bringing your records back. Keep this page '
+            "open: it updates by itself when Bede has finished. This can take a few minutes.</p>"
+            '<noscript><p><a href="/recover/result">Show the result</a></p></noscript>')
+    return page("Bringing your records back", body, help="help")
+
+
+def render_recover_result() -> str:
+    j = recovery_core.load_journal(BEDE_DIR)
+    state, outcome = j.get("state"), j.get("outcome")
+    backup = j.get("backup") or {}
+    try:
+        date = datetime.strptime(backup.get("stamp", ""), "%Y%m%d-%H%M%S").strftime("%-d %B %Y at %H:%M UTC")
+    except ValueError:
+        date = "the backup"
+    finish = form("/close", "Finish")
+    if state == "done":
+        checks = {"counts": "Every kind of record has the same number of entries as the checked backup.",
+                  "readable": "This computer's settings unlock the restored records.",
+                  "app": "Bede's app started and answers on the restored records."}
+        items = "".join(f'<li class="pass">{html.escape(checks[s["code"]])}'
+                        f'{" (not checked)" if s.get("detail") == "not checked" else ""}</li>'
+                        for s in j.get("verification", []))
+        body = (f'<div class="ok" role="status">Your records are back: the records from {html.escape(date)} '
+                f'are now on this computer.</div><ul class="checks">{items}</ul>'
+                "<p>The records that were on this computer before are kept as a separate copy, not deleted.</p>"
+                "<p>Next: open Bede and check your learners are there, then make a new backup.</p>"
+                f'<div class="actions">{finish}</div>')
+        return page("Records brought back", body, help="help")
+    if state == "rolled_back":
+        why = {"verify_failed": "the restored records did not pass Bede's final check",
+               "interrupted": "the work was interrupted"}.get(outcome, "it could not finish")
+        body = (f'<div class="error" role="alert">Bede did not bring the records back, because {why}. '
+                "It put the records that were on this computer back as they were.</div>"
+                "<p>You can try again, or choose another backup.</p>"
+                + (_recover_contact_box(outcome or "rolled_back") if outcome == "verify_failed" else "")
+                + '<div class="actions"><a class="button" href="/recover">Try again</a>' + finish + "</div>")
+        return page("Records not changed", body, help="help")
+    if outcome == "still_running":
+        body = (_recover_error("still_running")
+                + f'<div class="actions"><a class="button" href="/recover">Start again</a>{finish}</div>')
+        return page("Records not changed", body, help="help")
+    return render_recover_progress()
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "BedeBackups"
     sys_version = ""
@@ -783,7 +1052,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(text, ctype="text/plain; charset=utf-8",
                                   extra={"Content-Disposition": 'attachment; filename="bede-recovery-key.txt"'})
             if path == "/":
+                if RECOVERY_MODE:
+                    return self._redirect("/recover")
                 return self._send(render_intro())
+            if path.startswith("/recover"):
+                return self._recover_get(path)
             if path == "/key":
                 if not S.get("key") and not S.get("key_confirmed_at"):
                     return self._redirect("/")
@@ -853,11 +1126,103 @@ class Handler(BaseHTTPRequestHandler):
                 return self._destination(fields)
             if path == "/create":
                 return self._create(fields)
+            if path.startswith("/recover/"):
+                return self._recover_post(path, fields)
             if path == "/close":
                 self._send(page("You can close this tab", "<p>Backup setup has finished.</p>"))
                 threading.Timer(0.3, _shutdown.set).start()
                 return
         return self._send("Not found", 404, "text/plain")
+
+    # ── Getting records back ──
+    def _recover_get(self, path: str):
+        if path == "/recover":
+            return self._send(render_recover_intro())
+        if path == "/recover/choose":
+            return self._send(render_recover_choose())
+        if path == "/recover/unlock":
+            if not S.get("chosen_backup"):
+                return self._redirect("/recover/choose")
+            return self._send(render_recover_unlock())
+        if path == "/recover/check":
+            if not S.get("unlocked"):
+                return self._redirect("/recover/choose")
+            return self._send(render_recover_check())
+        if path == "/recover/review":
+            return self._send(render_recover_review())
+        if path == "/recover/progress":
+            return self._send(render_recover_progress())
+        if path == "/recover/result":
+            return self._send(render_recover_result())
+        if path == "/recover/status":
+            j = recovery_core.load_journal(BEDE_DIR)
+            settled = (j.get("state") in recovery_core.TERMINAL and not
+                       (j.get("needs_start") and not j.get("start_requested"))) or j.get("outcome") == "still_running"
+            return self._send(json.dumps({"state": j.get("state", ""), "settled": bool(settled)}),
+                              ctype="application/json")
+        return self._send("Not found", 404, "text/plain")
+
+    def _recover_post(self, path: str, fields: dict):
+        if path == "/recover/choose":
+            c = (S.get("candidates") or {}).get(fields.get("backup", ""))
+            if c is None or c.problem:
+                return self._send(render_recover_choose("Choose a backup from the list."), 422)
+            S["chosen_backup"], S["unlocked"], S["recover_check"] = c, None, None
+            return self._redirect("/recover/unlock")
+        if path == "/recover/unlock":
+            c = S.get("chosen_backup")
+            if c is None:
+                return self._redirect("/recover/choose")
+            try:
+                S["unlocked"] = recovery_core.unlock(c, fields.get("key", ""))
+            except recovery_core.RecoveryError as exc:
+                return self._send(render_recover_unlock(
+                    html.escape(_RECOVER_ERRORS.get(exc.code, _RECOVER_ERRORS["damaged"]))), 422)
+            return self._redirect("/recover/check")
+        if path == "/recover/check":
+            return self._recover_check()
+        if path == "/recover/confirm":
+            try:
+                recovery_core.confirm(BEDE_DIR)
+            except recovery_core.RecoveryError:
+                return self._redirect("/recover")
+            _exit["code"] = recovery_core.EXIT_STOP_APP
+            self._send(render_recover_progress())
+            HAND_TO_HOST(recovery_core.EXIT_STOP_APP)
+            return
+        if path == "/recover/cancel":
+            try:
+                recovery_core.cancel(BEDE_DIR, recovery_core.LiveServer(S["env"]))
+            except recovery_core.RecoveryError:
+                pass
+            S["recover_note"] = "Cancelled. Nothing on this computer was changed."
+            return self._redirect("/recover")
+        return self._send("Not found", 404, "text/plain")
+
+    def _recover_check(self):
+        c, u = S.get("chosen_backup"), S.get("unlocked")
+        if c is None or u is None:
+            return self._redirect("/recover/choose")
+        live_schema, server = None, None
+        try:
+            server = recovery_core.LiveServer(S["env"])
+            if server.reachable():
+                live_schema = server.schema(server.live)
+        except recovery_core.RecoveryError:
+            server = None
+        work = Path(os.environ.get("BEDE_CHECK_TMP", "")) if os.environ.get("BEDE_CHECK_TMP") else None
+        r = recovery_core.check(c, u, live_schema=live_schema, workdir=work)
+        if r.failure:
+            S["unlocked"] = None
+            return self._send(render_recover_check(_recover_error(r.failure)), 422)
+        try:
+            recovery_core.stage(BEDE_DIR, server, c, u, r)
+        except recovery_core.RecoveryError as exc:
+            S["unlocked"] = None
+            return self._send(render_recover_check(_recover_error(exc.code)), 422)
+        S["unlocked"] = None          # the key is not needed again
+        S["recover_check"] = r
+        return self._redirect("/recover/review")
 
     def _key_check(self, fields: dict):
         if not S.get("key") or S.get("key_confirmed_at"):
@@ -917,8 +1282,32 @@ class Handler(BaseHTTPRequestHandler):
         return self._redirect("/result")
 
 
+def _hand_to_host(code: int) -> None:
+    """Stops serving so launch.sh can stop or start Bede's app; it then
+    starts this tool again, which carries on from the journal."""
+    _exit["code"] = code
+    threading.Timer(0.5, _shutdown.set).start()
+
+
+HAND_TO_HOST = _hand_to_host   # the tests replace it
+
+
 def main() -> int:
     reset()
+    try:
+        code = recovery_core.on_start(BEDE_DIR, S["env"], resumed=os.environ.get("BEDE_RECOVERY_RESUME") == "1")
+    except recovery_core.RecoveryError as exc:
+        # The database cannot be reached to finish or undo an earlier attempt;
+        # the journal is left as it is, and the pages say so.
+        code = None
+        S["recover_note"] = ("An earlier attempt to bring records back is unfinished, and Bede's "
+                             f"database cannot be reached to finish it ({exc.code}).")
+    if code is not None:
+        return code
+    j = recovery_core.load_journal(BEDE_DIR)
+    if j.get("outcome") == "stopped_before_change":
+        S["recover_note"] = "An earlier attempt stopped before anything changed. Nothing on this computer was changed."
+        recovery_core.archive_journal(BEDE_DIR)
     server = ThreadingHTTPServer((BIND, PORT), Handler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()

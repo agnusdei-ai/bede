@@ -54,6 +54,14 @@ jobs:
           BEDE_PG_BIN: /usr/lib/postgresql/16/bin
           BEDE_REQUIRE_BACKUP_PG: '1'
         run: python -m pytest -q scripts/backup_wizard/test_backup_wizard.py
+      # Getting records back: disposable installs, records saved and read
+      # back through Bede's own app, interruption and rollback; and launch.sh's
+      # stop/start hand-offs against a stand-in docker.
+      - name: Getting records back, with the records read through the app
+        env:
+          BEDE_PG_BIN: /usr/lib/postgresql/16/bin
+          BEDE_REQUIRE_BACKUP_PG: '1'
+        run: python -m pytest -q scripts/backup_wizard/test_recovery.py scripts/backup_wizard/test_launch_recovery.py
       - name: The setup image builds and runs initdb as an ordinary user id
         run: |
           docker build -q -t bede-backup-wizard -f scripts/backup_wizard/Dockerfile .

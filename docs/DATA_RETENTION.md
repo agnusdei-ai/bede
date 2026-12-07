@@ -147,6 +147,18 @@ destination kind, dates, check level) holds no path, key or learner data;
 and the destination's name. See docs/PRODUCTION_SETUP.md, "Backups with a
 recovery key".
 
+**Getting records back keeps copies.** (Built, awaiting the owner's
+acceptance; not yet described to families.) Bringing records back from a
+backup never deletes the records it replaces: they stay on the same database
+server as a database named `<name>_before_restore_<time>`, and the previous
+`.env` stays beside the new one as `.env.before-restore-<time>` (permissions
+600). If the restored records fail Bede's final check, they are set aside as
+`<name>_failed_restore_<time>` rather than deleted. Bede removes none of these
+by itself, so a learner deleted after a backup was restored can still be in a
+kept copy until an adult removes it. Removing them is not yet a step on Bede's
+pages. The unfinished-work journal `backups/.recovery.json` holds no key and no
+learner data (state, database names, per-table counts, the backup's date).
+
 ## Saved lesson conversations (`session_transcripts`)
 
 Off by default for every child. Nothing is written to this table unless a

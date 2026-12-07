@@ -1225,7 +1225,7 @@ export async function fetchSessionSummary(
   subjectsCompleted: Subject[],
   durationMinutes: number,
   sessionId?: string | null
-): Promise<string> {
+): Promise<{ summary: string; checkedWork: SessionTrace | null }> {
   const res = await fetch(`${BASE}/tutor/summary`, {
     method: 'POST',
     headers: {
@@ -1244,7 +1244,7 @@ export async function fetchSessionSummary(
   })
   if (!res.ok) throw new Error('Failed to generate summary')
   const data = await res.json()
-  return data.summary
+  return { summary: data.summary as string, checkedWork: (data.checked_work ?? null) as SessionTrace | null }
 }
 
 // Emails the same summary to a parent-supplied address once via Resend.
@@ -2674,3 +2674,63 @@ export const answerMathTask = (
   token, `/${encodeURIComponent(studentName)}/math/lessons/${encodeURIComponent(lessonId)}/answers`,
   { method: 'POST', body: JSON.stringify({ phase, index, ...answer }) },
 )
+
+
+// ── The mastery trace, phase 1 (docs/DECISIONS.md entry 56) ─────────────────
+// Adults only. Each piece says who decided it; nothing here is a score for
+// the child, and no child screen fetches it.
+
+export type TraceStatus = 'said' | 'missed' | 'swapped' | 'added'
+/** One mark on the passage: the passage's own word (none for an added word). */
+export interface TraceMark { w?: string; s: TraceStatus }
+export type TraceLevel = 'beginning' | 'developing' | 'secure_today' | 'held'
+export interface RecitationObservation {
+  id?: string
+  area: 'orators_studio' | 'shakespeare_recitation'
+  passage_id: string
+  title: string
+  turn: number
+  lines: TraceMark[][]
+  counts: { said: number; missed: number; swapped: number; added: number; total: number }
+  aid: 'full' | 'first_letters' | 'blanks' | 'hidden'
+  lines_shown: number
+  mode: 'spoken' | 'typed'
+  checked_all: boolean
+  proposed_level: TraceLevel
+  next_step: 'rehearse_with_letters' | 'try_hidden' | 'again_another_day' | 'new_passage'
+  retention: { since: string; said: number; total: number } | null
+  observed_at?: string
+  on?: string
+}
+export interface TraceSkill {
+  subject_area: string
+  skill_id: string
+  label: string
+  first_try: number
+  after_hint: number
+  next_step: { kind: 'keep_practising' | 'move_on' | 'secure'; label: string } | null
+}
+export interface SessionTrace {
+  session: string
+  on: string | null
+  practice: { decided_by: 'code'; skills: TraceSkill[] }
+  lesson_checkins: { decided_by: 'bede'; skills: TraceSkill[] }
+  recitation: { decided_by: 'educator'; proposals_only: true; observations: RecitationObservation[] }
+  essay: { decided_by: 'educator'; drafts: string[]; readings_awaiting_you: number }
+}
+
+export async function fetchSessionTraces(token: string, studentName: string): Promise<{ enabled: boolean; sessions: SessionTrace[] }> {
+  const res = await fetch(`${BASE}/diagnostic/${encodeURIComponent(studentName)}/sessions`,
+    { headers: { Authorization: `Bearer ${token}` } })
+  if (!res.ok) throw new Error('Failed to load the session summaries')
+  return res.json()
+}
+
+export async function fetchRecitationObservations(
+  token: string, studentName: string,
+): Promise<{ enabled: boolean; observations: RecitationObservation[] }> {
+  const res = await fetch(`${BASE}/diagnostic/${encodeURIComponent(studentName)}/recitation-observations`,
+    { headers: { Authorization: `Bearer ${token}` } })
+  if (!res.ok) throw new Error('Failed to load the recitation observations')
+  return res.json()
+}

@@ -2168,5 +2168,66 @@
     "slowHint": "Bede talks more slowly",
     "normalHint": "Bede talks at his usual speed",
     "fasterHint": "Bede talks a little faster"
+  },
+  "masteryTrace": {
+    "title": "Sessions, for grown-ups",
+    "subtitle": "What each session showed and who decided it. Your child never sees this.",
+    "sessionTitle": "This session",
+    "nothingChecked": "Nothing was checked in this session.",
+    "noSessions": "No sessions recorded yet.",
+    "practice": "Practice answers",
+    "decidedCode": "Checked by Bede's code",
+    "firstTryAfterHint": "{{first}} right first try, {{hint}} after a hint",
+    "lessonCheckins": "Lesson check-ins",
+    "decidedBede": "Bede's judgment",
+    "noted_one": "{{count}} noted",
+    "noted_other": "{{count}} noted",
+    "recitation": "Recitation",
+    "decidedYou": "You decide",
+    "proposalsOnly": "Proposals only. Nothing counts toward mastery until you decide, which comes next.",
+    "essay": "Essay Studio",
+    "essayDrafts_one": "{{count}} draft worked on",
+    "essayDrafts_other": "{{count}} drafts worked on",
+    "readingsAwaiting_one": "{{count}} reading awaits you",
+    "readingsAwaiting_other": "{{count}} readings await you",
+    "nextKeep": "Next: keep practising {{label}}",
+    "nextMoveOn": "Next: {{label}}",
+    "nextSecure": "Secure: {{label}}",
+    "level": {
+      "beginning": "Beginning",
+      "developing": "Developing",
+      "secure_today": "Secure today",
+      "held": "Held"
+    },
+    "proposal": "Proposal: {{level}}",
+    "recitationNext": {
+      "rehearse_with_letters": "Next: rehearse with the first letters showing",
+      "try_hidden": "Next: try it with the words hidden",
+      "again_another_day": "Next: say it again on another day",
+      "new_passage": "Next: choose a new passage"
+    },
+    "counts": "Said {{said}}, missed {{missed}}, said differently {{swapped}}, added {{added}}",
+    "aid": {
+      "full": "All words showing",
+      "first_letters": "First letters showing",
+      "blanks": "Blanks showing",
+      "hidden": "Words hidden"
+    },
+    "mode": {
+      "spoken": "Spoken",
+      "typed": "Typed"
+    },
+    "linesShown_one": "{{count}} line shown",
+    "linesShown_other": "{{count}} lines shown",
+    "retention": "Again after {{since}}: {{said}} of {{total}} words, with the words hidden",
+    "transcriptionNote": "A spoken attempt passes through transcription, which can mishear a word.",
+    "areaOrators": "Orator's Studio",
+    "areaShakespeare": "Shakespeare practice",
+    "observationsTitle": "Recitation observations",
+    "observationsSubtitle": "Two areas, kept apart: a passage held in one never counts for the other. Each is a proposal for you.",
+    "noObservations": "None yet.",
+    "markMissed": "missed",
+    "markSwapped": "said differently",
+    "markAdded": "a word added here"
   }
 }

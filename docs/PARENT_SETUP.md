@@ -1579,6 +1579,36 @@ aloud in Bede's own voice.
   **Prayers, Scripture and the devotional poems are never recorded at all**:
   Bede never measures a child's faith.
 
+### Sessions and recitation, for grown-ups (when your installation turns it on)
+
+This is off unless whoever installed Bede set `MASTERY_TRACE_ENABLED=true`. With it off, nothing below
+is kept and these cards do not appear.
+
+With it on, the Progress page has two more cards, and the end-of-session summary has one more section.
+
+**Recitation observations.** After your child finishes an Orator's Studio rehearsal, or a "Your turn" in
+Shakespeare practice, you see the passage with each word marked: said, missed, said differently, or a word
+added. You also see which help was showing (all words, first letters, blanks, or hidden), whether your
+child spoke or typed, and a proposed level: Beginning, Developing, Secure today, or Held (recalled with the
+words hidden on a later day as well). It is a proposal for you, and nothing counts toward mastery yet. Orator's
+Studio and Shakespeare practice are kept apart: a passage held in one never counts for the other. Bede never
+keeps what your child said or typed, so you see the marks on the passage, not their words. A spoken attempt
+passes through transcription, which can mishear a word.
+
+**Sessions, for grown-ups.** Each session lists what was checked and who decided it:
+
+- *Practice answers* (Sound Time, Number Time, Map Practice), checked by Bede's code: how many were right on
+  the first try and how many after a hint, with a next step for each skill. A missed answer is never listed.
+- *Lesson check-ins*, Bede's judgment: skills Bede noticed in a lesson.
+- *Recitation*, you decide: the observations above.
+- *Essay Studio*, you decide: drafts worked on and readings waiting for you.
+
+There are no minutes, percentages or scores for your child here, and your child never sees these cards.
+
+**Morning Time.** With this turned on, Morning Time stays open discussion: a prayer, a verse or a poem touched
+lightly. When it is done, Bede asks your child whether they are ready to go on to the first subject in your
+plan that Bede can follow toward mastery, and moves only if they say yes. Morning Time still lasts 20 minutes.
+
 ### Turn a graded quiz into practice
 
 When your child brings home a graded quiz or worksheet, open **Pod

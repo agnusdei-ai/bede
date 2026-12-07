@@ -833,6 +833,36 @@ class FormationRecord(Base):
     )
 
 
+class RecitationObservation(Base):
+    """One recitation observation for the grown-ups (docs/DECISIONS.md entry
+    56, phase 1): what a finished Orator's Studio rehearsal or a Shakespeare
+    practice "Your turn" attempt showed, computed in code from the server's
+    own check. Written only while MASTERY_TRACE_ENABLED is on.
+
+    `detail_enc` holds the passage's own words, each marked said, missed,
+    swapped or added (an added word is a mark with no word), the counts, the
+    aids used, the mode (spoken or typed), whether the whole turn was checked,
+    the proposed level and the session reference. It never holds the child's
+    attempt: no audio, no spoken or typed text, and no word the child said in
+    place of the passage's. Encrypted with the student's own key and bound to
+    this row by its id (generated before insert). `area` keeps the two
+    recitation areas apart (orators_studio, shakespeare_recitation): evidence
+    in one never feeds the other. Nothing here moves mastery in phase 1.
+    Kept until the student is deleted, which crypto-shreds it.
+    """
+
+    __tablename__ = "recitation_observations"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    student_name: Mapped[str] = mapped_column(String(100), index=True, nullable=False)
+    area: Mapped[str] = mapped_column(String(32), nullable=False)
+    passage_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    observed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False,
+    )
+    detail_enc: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+
+
 class AdaptiveInstructionTrace(Base):
     """
     Parent-confidential, student-key-encrypted trace of ONE instructional

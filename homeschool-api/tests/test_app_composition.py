@@ -298,6 +298,10 @@ GUARDS = {
     ('GET', '/diagnostic/pod/activity'): 'require_parent',
     ('GET', '/diagnostic/summary'): '_require_diagnostic_quota',
     ('GET', '/diagnostic/{student_name}/activity'): 'require_parent',
+    # The grown-ups' session summary and recitation observations (entry 56,
+    # phase 1): adults only, never a child, an educator or the demo.
+    ('GET', '/diagnostic/{student_name}/sessions'): 'require_parent',
+    ('GET', '/diagnostic/{student_name}/recitation-observations'): 'require_parent',
     # A child's instructional recommendation history is parent-confidential,
     # just like the work ledger it references. Never widen to require_auth.
     ('GET', '/diagnostic/{student_name}/adaptive-learning'): 'require_parent',

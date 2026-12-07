@@ -349,6 +349,50 @@ async def delete_educator_assessment_record(
         raise HTTPException(status_code=404, detail="Assessment record not found")
 
 
+@router.get("/{student_name}/sessions")
+async def get_student_sessions(
+    student_name: str,
+    auth: dict = Depends(require_parent),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """The grown-ups' per-session summary (docs/DECISIONS.md entry 56, phase
+    1): code-checked answers, lesson check-ins labelled as Bede's judgment,
+    recitation observations as proposals, and essay work, each skill with a
+    next step from its own engine. Parent-only; no child route serves it.
+    Answers {"enabled": false} while MASTERY_TRACE_ENABLED is off."""
+    from core.config import settings
+    from services import session_summary
+
+    if not settings.mastery_trace_enabled:
+        return {"enabled": False, "sessions": []}
+    return {"enabled": True, "sessions": await session_summary.recent(
+        db, student_name, lambda area: _summary_for(db, student_name, area))}
+
+
+@router.get("/{student_name}/recitation-observations")
+async def get_recitation_observations(
+    student_name: str,
+    auth: dict = Depends(require_parent),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """Recitation observations for the educator (entry 56, phase 1): the
+    passage's own words marked said, missed, swapped or added, the aids, the
+    mode and a proposed level labelled as a proposal. Never the child's
+    attempt, which is never stored. Parent-only."""
+    from core.config import settings
+    from services import recitation_observations
+
+    if not settings.mastery_trace_enabled:
+        return {"enabled": False, "observations": []}
+    rows = await recitation_observations.read(db, student_name)
+    return {"enabled": True, "observations": [recitation_observations.view(r) for r in rows]}
+
+
+async def _summary_for(db: AsyncSession, student_name: str, area: str):
+    builder = _SUMMARY_BUILDERS.get(area)
+    return await builder(db, student_name) if builder else None
+
+
 @router.get("/{student_name}/activity")
 async def get_student_activity(
     student_name: str,

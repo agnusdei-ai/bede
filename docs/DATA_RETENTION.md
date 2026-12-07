@@ -329,6 +329,19 @@ count of turns. The public demo writes none. Shown to the parent on Progress
 (`GET /diagnostic/{student}/formation`), included in the export, deleted with
 the student. See `services/formation_record.py`.
 
+## Recitation observations (`recitation_observations`)
+
+Written only while `MASTERY_TRACE_ENABLED` is on (docs/DECISIONS.md entry 56, phase 1). One row per finished
+Orator's Studio rehearsal turn or Shakespeare practice "Your turn": the passage's own words marked said,
+missed, swapped or added (an added word is a mark with no word), the counts, the aids shown, the mode
+(spoken or typed), a proposed level and a session reference (a keyed hash of the sign-in, never the
+token). Never audio, never the spoken or typed attempt, never a word the child said in place of the
+passage's. `detail_enc` is encrypted with the student's own key and bound to its row id; the student name,
+area, passage id and time are plain columns. Kept until the student is deleted; in Delete all data and the
+parent export. With `RETAIN_MASTERY_PROFILES=false`, observations are held in memory for the sign-in only
+and never written. Work-ledger rows written while the trace is on also carry the session reference inside
+their encrypted detail.
+
 ## The work ledger (`skill_activity_log`)
 
 One row per completed learning activity — what a student actually finished,

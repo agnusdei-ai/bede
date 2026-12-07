@@ -797,6 +797,14 @@ class Settings(BaseSettings):
     # often. See docs/diagnostic/EPHEMERAL_DIAGNOSTIC_SPEC.md.
     retain_mastery_profiles: bool = True
 
+    # ── Mastery trace, phase 1 (docs/DECISIONS.md entry 56) ───────────────────
+    # Off by default. On, Bede keeps per-session recitation observations
+    # (counts and marks on the passage, never the attempt), stamps a keyed
+    # session reference on code-checked work, shows grown-ups a per-session
+    # summary, and lets Morning Time hand off to an observable subject. Off,
+    # nothing is written and every path behaves exactly as before.
+    mastery_trace_enabled: bool = False
+
     # ── Install-time custodian acknowledgement (core/consent.py) ──────────────
     # Written by the installers when the person installing Bede reads the
     # family notice and confirms they are the operator and custodian of the

@@ -23,7 +23,8 @@ import {
 } from '../utils/lessonHeaderLayout'
 import { useChatTheme } from '../hooks/useChatTheme'
 import { useMeetBede } from '../hooks/useMeetBede'
-import { emailSessionSummary, fetchSessionSummary, fetchStudentConfig, isFeedbackEnabled } from '../services/api'
+import { emailSessionSummary, fetchSessionSummary, fetchStudentConfig, isFeedbackEnabled, type SessionTrace } from '../services/api'
+import SessionTraceCard from '../components/SessionTraceCard'
 import { SUBJECT_MAP } from '../types'
 import {
   getTimerConfig, getPhase, fmtTime, effectiveEyeRestMinutes, effectiveSessionCap,
@@ -90,6 +91,7 @@ export default function TutorSession() {
 
   const [showSummary, setShowSummary] = useState(false)
   const [summary, setSummary] = useState('')
+  const [checkedWork, setCheckedWork] = useState<SessionTrace | null>(null)
   const [summaryLoading, setSummaryLoading] = useState(false)
   const [summaryDurationMin, setSummaryDurationMin] = useState(0)
   const [configLoading, setConfigLoading] = useState(false)
@@ -401,8 +403,9 @@ export default function TutorSession() {
       try {
         const elapsed = sessionStartedAt ? Math.floor((Date.now() - sessionStartedAt.getTime()) / 60000) : 0
         setSummaryDurationMin(elapsed)
-        const text = await fetchSessionSummary(token, sessionConfig, getApiMessages(useSessionStore.getState().displayMessages), subjectsCompleted, elapsed, endingSessionId)
+        const { summary: text, checkedWork: work } = await fetchSessionSummary(token, sessionConfig, getApiMessages(useSessionStore.getState().displayMessages), subjectsCompleted, elapsed, endingSessionId)
         setSummary(text)
+        setCheckedWork(work)
       } catch {
         setSummary(t('tutorSession.unableToGenerateSummary'))
       } finally {
@@ -417,6 +420,7 @@ export default function TutorSession() {
   if (showSummary) return (
     <SessionSummaryView
       summary={summary}
+      checkedWork={checkedWork}
       loading={summaryLoading}
       onDone={() => { logout(); navigate('/') }}
       onEmail={(email) => emailSessionSummary(
@@ -820,9 +824,10 @@ export default function TutorSession() {
 }
 
 function SessionSummaryView({
-  summary, loading, onDone, onEmail,
+  summary, checkedWork, loading, onDone, onEmail,
 }: {
   summary: string
+  checkedWork?: SessionTrace | null
   loading: boolean
   onDone: () => void
   onEmail: (email: string) => Promise<void>
@@ -863,6 +868,11 @@ function SessionSummaryView({
             <div className="prose prose-sm max-w-none text-gray-700 leading-relaxed whitespace-pre-wrap bg-parchment-50 rounded-xl p-5 border border-parchment-200 font-serif text-sm">
               {renderEmphasis(summary)}
             </div>
+            {checkedWork && (
+              <div className="mt-4">
+                <SessionTraceCard trace={checkedWork} />
+              </div>
+            )}
 
             <div className="mt-6 pt-6 border-t border-navy-100">
               {emailStatus === 'sent' ? (

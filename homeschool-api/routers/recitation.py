@@ -21,8 +21,9 @@ anyone (services/diagnostic/activity.py).
 from __future__ import annotations
 
 import logging
+import re
 import time
-from typing import Literal
+from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
@@ -37,9 +38,12 @@ from core.deps import (
     require_parent,
     require_real_user,
 )
+from core.config import settings
 from core.encryption import decrypt_json, student_aad
+from core.session_ref import trace_ref
 from models.schemas import VALID_GRADES
 from services import recitation, shakespeare_catalog
+from services import recitation_observations as observations
 from services.diagnostic.activity import record_activity
 
 logger = logging.getLogger(__name__)
@@ -107,6 +111,9 @@ class Attempt(BaseModel):
     passage_id: str = Field(max_length=40)
     phase: Literal["together", "your_turn"]
     text: str = Field(max_length=recitation.MAX_ATTEMPT_CHARS)
+    #: How the attempt was given, for the grown-ups' observation (entry 56).
+    #: Optional; older clients send none and are answered as before.
+    mode: Optional[Literal["spoken", "typed"]] = None
 
 
 @router.post("/{student_name}/attempts")
@@ -130,8 +137,24 @@ async def check_attempt(
             f"Recited \"{passage.title}\"", "correct",
             source="recitation",
             words_recalled=result["recalled"], words_total=result["total"],
+            session_ref=trace_ref(auth),
         )
+        if recorded and settings.mastery_trace_enabled:
+            # "Your turn" shows no text, so the attempt is unaided. Only the
+            # passage's own words and their marks are kept, never the attempt.
+            await observations.store(db, student_name, observations.Observation(
+                area=LEDGER_SUBJECT_AREA, passage_id=passage.id, title=passage.title, turn=0,
+                marks=observations.marks_from_recall(
+                    [_display_words(line) for line in passage.lines], result["lines"]),
+                aid="hidden", lines_shown=0, mode=body.mode or "typed", checked_all=True,
+                session_ref=trace_ref(auth),
+            ))
     return {**result, "recorded": recorded}
+
+
+def _display_words(line: str) -> list[str]:
+    """The passage's words as printed, one for each word recall() counts."""
+    return [w for w in recitation._WORD.findall(line or "") if re.sub(r"[^a-z]", "", w.lower())]
 
 
 @router.get("/{student_name}/history")

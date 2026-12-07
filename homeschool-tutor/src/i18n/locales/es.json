@@ -2168,5 +2168,66 @@
     "slowHint": "Bede habla más despacio",
     "normalHint": "Bede habla a su ritmo de siempre",
     "fasterHint": "Bede habla un poco más rápido"
+  },
+  "masteryTrace": {
+    "title": "Sesiones, para los adultos",
+    "subtitle": "Lo que mostró cada sesión y quién lo decidió. Su hijo nunca ve esto.",
+    "sessionTitle": "Esta sesión",
+    "nothingChecked": "No se revisó nada en esta sesión.",
+    "noSessions": "Aún no hay sesiones registradas.",
+    "practice": "Respuestas de práctica",
+    "decidedCode": "Revisado por el código de Bede",
+    "firstTryAfterHint": "{{first}} bien al primer intento, {{hint}} después de una pista",
+    "lessonCheckins": "Observaciones en la lección",
+    "decidedBede": "Criterio de Bede",
+    "noted_one": "{{count}} anotada",
+    "noted_other": "{{count}} anotadas",
+    "recitation": "Recitación",
+    "decidedYou": "Usted decide",
+    "proposalsOnly": "Solo propuestas. Nada cuenta para el dominio hasta que usted decida, lo cual viene después.",
+    "essay": "Estudio de Ensayo",
+    "essayDrafts_one": "{{count}} borrador trabajado",
+    "essayDrafts_other": "{{count}} borradores trabajados",
+    "readingsAwaiting_one": "{{count}} lectura le espera",
+    "readingsAwaiting_other": "{{count}} lecturas le esperan",
+    "nextKeep": "Siguiente: seguir practicando {{label}}",
+    "nextMoveOn": "Siguiente: {{label}}",
+    "nextSecure": "Seguro: {{label}}",
+    "level": {
+      "beginning": "Inicio",
+      "developing": "En desarrollo",
+      "secure_today": "Seguro hoy",
+      "held": "Retenido"
+    },
+    "proposal": "Propuesta: {{level}}",
+    "recitationNext": {
+      "rehearse_with_letters": "Siguiente: ensayar con las primeras letras a la vista",
+      "try_hidden": "Siguiente: intentarlo con las palabras ocultas",
+      "again_another_day": "Siguiente: decirlo de nuevo otro día",
+      "new_passage": "Siguiente: elegir un pasaje nuevo"
+    },
+    "counts": "Dijo {{said}}, faltaron {{missed}}, dichas de otra forma {{swapped}}, añadidas {{added}}",
+    "aid": {
+      "full": "Todas las palabras a la vista",
+      "first_letters": "Primeras letras a la vista",
+      "blanks": "Espacios en blanco",
+      "hidden": "Palabras ocultas"
+    },
+    "mode": {
+      "spoken": "Hablado",
+      "typed": "Escrito"
+    },
+    "linesShown_one": "{{count}} línea mostrada",
+    "linesShown_other": "{{count}} líneas mostradas",
+    "retention": "De nuevo después del {{since}}: {{said}} de {{total}} palabras, con las palabras ocultas",
+    "transcriptionNote": "Un intento hablado pasa por una transcripción, que puede oír mal una palabra.",
+    "areaOrators": "Estudio del Orador",
+    "areaShakespeare": "Práctica de Shakespeare",
+    "observationsTitle": "Observaciones de recitación",
+    "observationsSubtitle": "Dos áreas, separadas: un pasaje retenido en una nunca cuenta para la otra. Cada una es una propuesta para usted.",
+    "noObservations": "Todavía ninguna.",
+    "markMissed": "faltó",
+    "markSwapped": "dicha de otra forma",
+    "markAdded": "aquí se añadió una palabra"
   }
 }

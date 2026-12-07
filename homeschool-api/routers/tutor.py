@@ -20,6 +20,7 @@ from core.demo_code_session import (
     load_session_settings as load_demo_session_settings,
     claim_message as demo_code_claim_message,
 )
+from core.session_ref import set_current as set_session_ref, trace_ref
 from core.deps import require_auth, require_email_summary, require_parent, require_learner_access
 from core.sse_utils import STREAM_STALL_TIMEOUT_SECONDS, with_stall_timeout
 from models.schemas import (
@@ -239,6 +240,10 @@ async def chat(
 
     role = auth.get("role")
     is_demo_code = role == "demo_code"
+    # Phase 1 mastery trace (entry 56): which sign-in a lesson check-in made
+    # in this turn belongs to. A family's own sessions only; None when the
+    # trace is off, so nothing new is written.
+    set_session_ref(trace_ref(auth) if role in ("parent", "child") else None)
     # The educator's resolved authorization context (services/pilot_authz.py).
     # None for every other role. When set, the turn re-validates the grant
     # before context retrieval, before every chunk it releases, before every
@@ -720,7 +725,21 @@ async def session_summary(
         **audit_from_request(request),
     )
     summary = await generate_session_summary(req, locale=auth.get("locale", "en"), db=db)
-    return {"summary": summary}
+    # Phase 1 mastery trace (entry 56): what this sign-in's code-checked work
+    # showed, computed in code beside the model's text, which is unchanged.
+    checked_work = None
+    if settings.mastery_trace_enabled:
+        from datetime import datetime, timezone
+
+        from routers.diagnostic import _summary_for
+        from services import session_summary as checked
+
+        iat = auth.get("iat")
+        since = datetime.fromtimestamp(iat, timezone.utc) if isinstance(iat, (int, float)) else None
+        student = req.session_config.student_name
+        checked_work = await checked.current(
+            db, student, trace_ref(auth), since, lambda area: _summary_for(db, student, area))
+    return {"summary": summary, "checked_work": checked_work}
 
 
 @router.post("/email-summary")

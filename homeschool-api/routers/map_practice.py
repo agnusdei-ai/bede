@@ -28,6 +28,7 @@ from core import lesson_id as lesson_signing
 from core.database import StudentConfig, get_db
 from core.deps import require_family_data_write, require_learner_access, require_real_user
 from core.encryption import decrypt_json
+from core.session_ref import trace_ref
 from models.schemas import SessionConfig
 from services import map_practice as maps
 from services.diagnostic.activity import record_activity
@@ -189,6 +190,6 @@ async def answer(
         state["done"].add(body.index)
         recorded = await record_activity(
             db, student_name, maps.LEDGER_SUBJECT_AREA, skill, maps.SKILL_LABELS[skill],
-            "correct" if misses == 0 else "partial",
+            "correct" if misses == 0 else "partial", session_ref=trace_ref(auth),
         )
     return {"understood": True, "correct": True, "recorded": recorded}

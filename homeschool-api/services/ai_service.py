@@ -1720,6 +1720,60 @@ fields, are things {config.display_name} reads — say them in {language_name}, 
 </language>"""
 
 
+def _morning_handoff_target(config: SessionConfig) -> Optional[Subject]:
+    """Where Morning Time hands off (docs/DECISIONS.md entry 56): the first
+    subject after Morning Time in today's plan that is tracked toward a
+    mastery outcome, else the next subject in the plan, else None. Chosen in
+    code so Bede never guesses."""
+    from models.schemas import MASTERY_SUBJECTS
+
+    plan = list(config.subjects)
+    after = plan[plan.index(Subject.morning_time) + 1:] if Subject.morning_time in plan else plan
+    after = [s for s in after if s != Subject.morning_time]
+    for s in after:
+        if s in MASTERY_SUBJECTS:
+            return s
+    return after[0] if after else None
+
+
+def _morning_handoff_note(config: SessionConfig, locale: str) -> str:
+    """Morning Time stays open discussion and hands off to mastery time
+    (owner direction 2026-12-07, entry 56). Only under the mastery trace; an
+    empty string otherwise, so the prompt is unchanged when it is off."""
+    if not settings.mastery_trace_enabled:
+        return ""
+    target = _morning_handoff_target(config)
+    go = (
+        f"Once the opening is done (the prayer said, or the poem's finish line reached), ask once, warmly, "
+        f"whether the child is ready to go on to {subject_label(target, locale)}. Move only when the child "
+        f"says yes: then call `suggest_next_subject` (reason `mastery`, next_subject `{target.value}`). If "
+        f"the child would rather stay, keep it light, offer once more near the end of Morning Time, and "
+        f"never press. The Morning Time timer still ends the block as usual."
+        if target is not None else
+        "Once the opening is done, let Morning Time close naturally; there is no next subject in today's plan."
+    )
+    return f"""
+
+<morning_time_handoff>
+Morning Time is open discussion only: a prayer, a verse, a hymn or a poem touched lightly, and the saint or
+feast where it fits. It is not a lesson. Do not go into depth, do not start a chain of follow-up questions,
+and keep any telling-back to a line. When the child asks something that needs depth, welcome it and offer to
+take it up in the subject where it belongs ("That's a good one for History. Shall we take it there?").
+{go}
+Never tell the child that time is being saved or that Morning Time matters less. Nothing in Morning Time is
+scored or recorded about the child.
+</morning_time_handoff>"""
+
+
+def _morning_poem_handoff(config: SessionConfig, subject: Subject, locale: str):
+    """The poem's finish-line target in Morning Time under the trace, else
+    None (the #1024 hand-off, unchanged)."""
+    if not settings.mastery_trace_enabled or subject != Subject.morning_time:
+        return None
+    target = _morning_handoff_target(config)
+    return (target.value, subject_label(target, locale)) if target is not None else None
+
+
 def _native_poetry_note(locale: str) -> str:
     """
     Non-English substitute for services/poetry_catalog.py's verbatim
@@ -4012,9 +4066,17 @@ async def _build_subject_prompt(
     # docstring); the English poem was quoted regardless of locale until a
     # live Spanish session showed exactly the mixed-language "kink" that
     # produces.
+    # Morning Time stays open discussion and hands off to mastery time under
+    # the mastery trace (entry 56); empty otherwise.
+    morning_handoff_note = (
+        _morning_handoff_note(config, locale) if subject == Subject.morning_time else ""
+    )
     poetry_note = (
         (
-            _poetry_catalog_note(config.grade, config.grade_stage, week_salt=config.current_term, today=local_date)
+            _poetry_catalog_note(
+                config.grade, config.grade_stage, week_salt=config.current_term, today=local_date,
+                handoff=_morning_poem_handoff(config, subject, locale),
+            )
             if locale == "en"
             else _native_poetry_note(locale)
         )
@@ -4093,7 +4155,7 @@ async def _build_subject_prompt(
     time_note = _time_remaining_note(time_remaining_seconds)
 
     return f"""CURRENT SUBJECT: {subject_label(subject, locale)}
-{_SUBJECT_CONTEXT[subject]}{faith_note}{lesson_note}{unit_note}{resume_note}{bookmark_note}{catalog_note}{fable_note}{visual_aids_note}{composer_note}{poetry_note}{prayer_recitation_note}{subject_catalog_note}{term_note}{session_position_note}{time_of_day_note}{transition_note}{processing_style_note}{composition_note}{phonics_note}{map_practice_note}{practice_note}{essay_studio_note}{orators_studio_note}{literacy_note}{language_note}{music_so_far_note}{music_note}{science_note}{nature_study_note}{work_scoring_note}{diagnostic_note}{guadalupe_note}{faith_tradition_note}{bible_translation_note}{companion_note}{pacing_note}{time_note}{adaptive_instruction_note}"""
+{_SUBJECT_CONTEXT[subject]}{faith_note}{lesson_note}{unit_note}{resume_note}{bookmark_note}{catalog_note}{fable_note}{visual_aids_note}{composer_note}{poetry_note}{morning_handoff_note}{prayer_recitation_note}{subject_catalog_note}{term_note}{session_position_note}{time_of_day_note}{transition_note}{processing_style_note}{composition_note}{phonics_note}{map_practice_note}{practice_note}{essay_studio_note}{orators_studio_note}{literacy_note}{language_note}{music_so_far_note}{music_note}{science_note}{nature_study_note}{work_scoring_note}{diagnostic_note}{guadalupe_note}{faith_tradition_note}{bible_translation_note}{companion_note}{pacing_note}{time_note}{adaptive_instruction_note}"""
 
 
 def _processing_style_note(processing_style: Optional[str]) -> str:
@@ -4958,6 +5020,7 @@ async def _record_work_done(
     if db is None:
         return
     try:
+        from core.session_ref import current as current_session_ref
         from services.diagnostic.activity import record_activity
 
         await record_activity(
@@ -4966,6 +5029,7 @@ async def _record_work_done(
             quality=getattr(ev, "quality", None),
             distinction=getattr(ev, "distinction", None),
             speed=getattr(ev, "speed", None),
+            session_ref=current_session_ref(),
         )
     except Exception as exc:
         log.warning("Work-ledger write failed for %s/%s: %s", learner_ref(student_name), skill_id, exc_text(exc, student_name))

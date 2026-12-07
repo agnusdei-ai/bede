@@ -51,9 +51,12 @@ from core.deps import (
     require_demo_practice_preview, require_family_data_write, require_learner_access, require_parent,
     require_real_user,
 )
+from core.config import settings
 from core.encryption import decrypt_json, student_aad
+from core.session_ref import trace_ref
 from models.schemas import SessionConfig
 from services import orators_studio as studio
+from services import recitation_observations as observations
 from services.diagnostic.activity import record_activity
 
 log = logging.getLogger("sage.orators_studio")
@@ -159,6 +162,14 @@ class CompareRequest(BaseModel):
     #: The student's own passage, sent again with each check because it is
     #: never stored; its id must match (studio.own_passage).
     own_text: Optional[str] = Field(None, max_length=_OWN_TEXT_BODY)
+    #: What the screen showed for this check, for the grown-ups' observation
+    #: (entry 56, phase 1). Used only while MASTERY_TRACE_ENABLED is on, and
+    #: only for a passage that is both checked and recorded. Older clients
+    #: send none of these and are answered exactly as before.
+    aid: Optional[Literal["full", "first_letters", "blanks", "hidden"]] = None
+    lines_shown: int = Field(0, ge=0, le=500)
+    mode: Optional[Literal["spoken", "typed"]] = None
+    rehearsal_id: Optional[str] = Field(None, min_length=8, max_length=64, pattern=r"^[A-Za-z0-9-]+$")
 
     @field_validator("text")
     @classmethod
@@ -183,7 +194,57 @@ async def compare(
         raise HTTPException(status_code=404, detail=NOT_FOUND)
     # The attempt is compared in memory and dropped; it is never logged. The
     # alignment runs off the event loop (the API is one worker process).
-    return await asyncio.to_thread(studio.compare, p.turns[body.turn], body.text)
+    result = await asyncio.to_thread(studio.compare, p.turns[body.turn], body.text)
+    if settings.mastery_trace_enabled and p.records and body.rehearsal_id:
+        _hold_check(student_name, auth, body, p, result)
+    return result
+
+
+# ── The grown-ups' observation (entry 56, phase 1) ──────────────────────────
+# The last check of each turn in a rehearsal is held here, in memory, as marks
+# on the passage (never the attempt), and kept as one observation when the
+# rehearsal finishes. A finish never takes counts from the client: only what
+# the server itself checked is kept.
+_held: dict[str, dict] = {}
+
+
+def _held_key(student_name: str, auth: dict, rehearsal_id: str) -> str:
+    from routers.k2_practice import sign_in_key
+    return f"{student_name}|{sign_in_key(auth)}|{rehearsal_id}"
+
+
+def _hold_check(student_name: str, auth: dict, body: "CompareRequest", p, result: dict) -> None:
+    now = time.monotonic()
+    key = _held_key(student_name, auth, body.rehearsal_id)
+    if key not in _held:
+        _make_room(_held, lambda v: v["at"], now)
+    entry = _held.setdefault(key, {"at": now, "passage_id": p.id, "turns": {}})
+    if entry["passage_id"] != p.id:
+        entry.update(passage_id=p.id, turns={})
+    entry["at"] = now
+    entry["turns"][body.turn] = {
+        "marks": observations.marks_from_compare(result),
+        "aid": body.aid or "full",
+        "lines_shown": body.lines_shown,
+        "mode": body.mode or "typed",
+        "checked_all": bool(result.get("checked_all", True)),
+    }
+
+
+async def _keep_observations(db, student_name: str, auth: dict, p, rehearsal_id: str) -> int:
+    held = _held.pop(_held_key(student_name, auth, rehearsal_id), None)
+    if not held or held["passage_id"] != p.id:
+        return 0
+    ref = trace_ref(auth)
+    kept = 0
+    for turn, h in sorted(held["turns"].items()):
+        obs = observations.Observation(
+            area=studio.LEDGER_SUBJECT_AREA, passage_id=p.id, title=p.title, turn=turn,
+            marks=h["marks"], aid=h["aid"], lines_shown=h["lines_shown"], mode=h["mode"],
+            checked_all=h["checked_all"], session_ref=ref,
+        )
+        kept += int(await observations.store(db, student_name, obs))
+    return kept
 
 
 # ── The public demo ─────────────────────────────────────────────────────────
@@ -463,10 +524,13 @@ async def finish(
             recorded = await record_activity(
                 db, student_name, studio.LEDGER_SUBJECT_AREA, f"orator.{p.id}",
                 f"Rehearsed \"{p.title}\"", "correct", source=studio.LEDGER_SOURCE, title=p.title,
+                session_ref=trace_ref(auth),
             )
         finally:
             if not recorded:
                 _release(slot)
+    if settings.mastery_trace_enabled and p.records and p.checks and (slot is None or recorded):
+        await _keep_observations(db, student_name, auth, p, body.rehearsal_id)
     return {"recorded": recorded}
 
 

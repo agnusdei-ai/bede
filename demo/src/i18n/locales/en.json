@@ -264,7 +264,7 @@
     "feedbackTooltip": "Tell us what's working and what isn't",
     "finishDemoTooltip": "Finish the demo and optionally get Bede's notes by email",
     "more": "More",
-    "finishDemo": "Finish the demo"
+    "finishDemo": "Exit"
   },
   "continuingMastery": {
     "followingOwnLesson": "Following your own lesson: {{unit}}",

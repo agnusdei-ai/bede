@@ -251,7 +251,9 @@ full commit the owner approved. Its first step, before checkout, any action,
 download or script, stops the run unless the commit being run is that one;
 checkout then takes that exact commit and the next step stops again unless the
 checked-out tree is it. An approval names that commit, not a branch, and a
-change after approval needs a new approval.
+change after approval needs a new approval. The file is not yet on `main`, and
+`workflow_dispatch` runs only workflows on the default branch, so it cannot be
+dispatched until it is (a separate approval).
 
 **Order, and the stop rule.** For each model: pull (30 minutes at most);
 verify; stage 1, the real-Ollama boundary check
@@ -276,7 +278,9 @@ qualified, not an established default. It covers the whole adapter call: the
 context check, then queue wait, model load, prompt evaluation and generation;
 reading the reply happens after it. The round measures each part separately,
 after an unload (cold) and again (warm), with one English and one Spanish
-sample message, then calls the real classifier once more from cold under the
+sample message (every cold sample starts unloaded, and its load is timed on
+its own, since in the real path the guard's count request is what loads the
+model), then calls the real classifier once more from cold under the
 real limit, with no retry. A refusal for time is a safety success and an
 availability failure for that turn, and is reported as both; the run's
 verdict counts it, so it is never left out of the experience. Each call is

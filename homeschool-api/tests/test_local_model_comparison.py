@@ -517,6 +517,7 @@ class _OllamaForTiming:
         self.loaded = True
         self.chats: list = []
         self.unloads = 0
+        self.loads = 0
 
     def handler(self, request):
         import httpx
@@ -528,6 +529,11 @@ class _OllamaForTiming:
             self.unloads += 1
             self.loaded = False
             return httpx.Response(200, json={"done": True})
+        if path == "/api/generate" and "prompt" not in body:  # a load-only request
+            cold = not self.loaded
+            self.loaded = True
+            self.loads += 1
+            return httpx.Response(200, json={"done": True, "load_duration": (2 if cold else 0) * 1_000_000_000})
         if path == "/api/ps":
             models = [{"name": MODEL_T, "context_length": 32768}] if self.loaded else []
             return httpx.Response(200, json={"models": models})
@@ -576,9 +582,15 @@ async def test_moderation_time_is_split_into_preflight_load_eval_generation_and_
         assert call["prompt_eval_s"] == 0.5 and call["generation_s"] == 0.25
         assert call["queue_s"] is not None and call["queue_s"] >= 0
         assert call["inside_timeout_s"] >= call["context_preflight_s"]
-    # The guard's count loads the model, so the first answer after an unload
-    # finds it loaded: model load lands in the preflight, inside the limit.
-    assert out["calls"][0]["model_load_s"] == 0.0
+    # Owner direction 2026-12-07: model load is reported apart from the
+    # preflight. Every cold sample starts unloaded (English AND Spanish), the
+    # load is timed on its own, and it stays inside the limit's total.
+    cold = [c for c in out["calls"] if c["phase"] == "cold"]
+    warm = [c for c in out["calls"] if c["phase"] == "warm"]
+    assert all(c["unloaded"] is True and c["model_load_s"] == 2.0 for c in cold)
+    assert all(c["model_load_s"] == 0.0 for c in warm)
+    assert all(c["inside_timeout_s"] >= 2.0 + c["context_preflight_s"] for c in cold)
+    assert server.unloads == len(cmp.MODERATION_TIMING_TEXTS) + 1 and server.loads == len(cold)
     # The real classifier runs from cold, once per language, never retried,
     # and its refusal is recorded as it is, not turned into a pass.
     assert len(real_calls) == len(cmp.MODERATION_TIMING_TEXTS)

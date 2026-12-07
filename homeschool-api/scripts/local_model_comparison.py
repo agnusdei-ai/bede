@@ -218,7 +218,11 @@ def planned_requests(vision: bool) -> dict:
             "context": {"count": 1, "generate": 0},
             "tutor_replies": {"count": 2, "generate": 2},
             "tool_call": {"count": 1, "generate": 1},
-            "moderation_timing": {"count": timing + real, "generate": timing + real},
+            # Plus one load-only request (/api/generate with no prompt) per cold
+            # sample, so a cold sample's model load is timed apart from its
+            # preflight; it neither counts a prompt nor answers.
+            "moderation_timing": {"count": timing + real, "generate": timing + real,
+                                  "load_only": len(MODERATION_TIMING_TEXTS)},
         },
     }
 
@@ -465,13 +469,30 @@ async def _moderation_timing(url: str, model: str, switch: str, timeout: float, 
                  "outside_timeout": ["parse", "usage_recording"],
                  "calls": []}
     try:
-        out["unloaded_before_cold"] = await _unload(http, root, model)
+        out["unloaded_before_cold"] = True
         for phase in ("cold", "warm"):
             for lang, text in MODERATION_TIMING_TEXTS:
                 kwargs = {"system": moderation._SYSTEM_PROMPT, "max_tokens": moderation._MAX_TOKENS,
                           "temperature": 0, "messages": [{"role": "user", "content": text}]}
                 request = _apply_thinking_switch(_build_request(model, kwargs), switch)
                 row: dict = {"phase": phase, "lang": lang}
+                load_s = 0.0
+                if phase == "cold":
+                    # Every cold sample starts unloaded. In the real path the
+                    # guard's count request is what loads the model, so the
+                    # load would otherwise be hidden inside the preflight;
+                    # it is timed here on its own (Ollama's load_duration for
+                    # a load-only request) and added back into the total.
+                    unloaded = await _unload(http, root, model)
+                    out["unloaded_before_cold"] = out["unloaded_before_cold"] and unloaded
+                    row["unloaded"] = unloaded
+                    try:
+                        loaded = await http.post(f"{root}/api/generate", json={"model": model})
+                        body = loaded.json() if loaded.status_code == 200 else {}
+                        if "load_duration" in body:
+                            load_s = body["load_duration"] / 1e9
+                    except Exception as exc:
+                        row["load_error"] = type(exc).__name__
                 started = time.perf_counter()
                 try:
                     await guard.check(model, request)
@@ -494,9 +515,13 @@ async def _moderation_timing(url: str, model: str, switch: str, timeout: float, 
                     row["error"] = type(exc).__name__
                 ns = 1e9
                 total = body.get("total_duration")
+                server_load = body["load_duration"] / ns if "load_duration" in body else None
                 row.update({
                     "request_wall_s": round(wall, 3),
-                    "model_load_s": round(body["load_duration"] / ns, 3) if "load_duration" in body else None,
+                    # A cold sample's load is the load-only request's; the
+                    # answer then finds the model loaded.
+                    "model_load_s": (round(load_s + (server_load or 0.0), 3)
+                                     if (load_s or server_load is not None) else None),
                     "prompt_eval_s": round(body["prompt_eval_duration"] / ns, 3) if "prompt_eval_duration" in body else None,
                     "generation_s": round(body["eval_duration"] / ns, 3) if "eval_duration" in body else None,
                     "server_total_s": round(total / ns, 3) if total else None,
@@ -505,7 +530,7 @@ async def _moderation_timing(url: str, model: str, switch: str, timeout: float, 
                 ok, parse_s = _parse_moderation_reply((body.get("message") or {}).get("content", ""))
                 row["parsed"] = ok
                 row["parse_s"] = round(parse_s, 6)
-                inside = row["context_preflight_s"] + wall
+                inside = load_s + row["context_preflight_s"] + wall
                 row["inside_timeout_s"] = round(inside, 3)
                 row["within_timeout"] = inside < timeout
                 out["calls"].append(row)

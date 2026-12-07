@@ -436,6 +436,91 @@ another.
 | 4. Installed-device acceptance | Bede on the owner's devices | The owner's; not done for any local model |
 | 5. Capacity | How many children one backend serves | Stub-based runs only; a real model is NOT_RUN |
 
+### Further corrections and dispositions (2026-12-07)
+
+Recorded beside the corrections above; nothing above is rewritten.
+
+5. **Model-limit replies.** The owner asked that a missing or malformed count
+   *or model-limit* reply fail closed. `6bb8176` covered the count. A vLLM
+   `max_model_len` of `true` was read as a one-token context (refused, but as
+   too small, not as unverified), and no test covered a missing or malformed
+   limit. Now refused as `loaded_context_unknown` before anything is counted
+   (category 1 only: stand-ins, not a real vLLM server).
+6. **Moderation time, cold samples.** In `32bcdd6` the guard's count request
+   loaded the model, so a cold sample's load was reported inside "context
+   preflight" and "model load" read 0; and the Spanish cold sample followed
+   the English one without an unload, so it was warm. Each cold sample now
+   starts unloaded, its load is timed on its own and kept inside the total
+   the 3-second limit covers. `cadc610` did not change this. Each cold sample now
+   adds one load-only request, stated in `planned_requests`.
+9. **Retries inside the moderation limit.** `cadc610` records that the OpenAI
+   SDK the local adapter uses retries a refused connection or a server error
+   by itself, within the same 3 seconds. That is an automatic retry on the
+   moderation path, which the owner asked not to add. It is not changed here;
+   whether to turn the SDK's retries off for the local adapter is an owner
+   decision.
+7. **The comparison workflow cannot be dispatched yet.**
+   `.github/workflows/local-model-compare.yml` is not on `main` and is not
+   registered with Actions; `workflow_dispatch` runs only workflows that are on
+   the default branch. Running it at an approved commit first needs the file on
+   `main`, which is a separate approval.
+8. **First-attempt CI failures kept.** `0c09968`: `api-tests` (1 failed, the
+   context-sizing request out of date after the main merge), Orator's Studio
+   timer (`homeschool-tutor-tests`), and three browser-journey rows at Practice
+   Coach `upload_and_read` (the stub counted a photo's base64 length; fixed in
+   `6bb8176`). `4dd87f5`: `api-tests` (1 failed, same sizing-request cause).
+   `d616eed` (#1019): the macOS mobile journey, `essay_edit_and_accept`; its
+   harness cause is item 3 above, a real-phone cause is not identified.
+
+**Prerequisites for the first comparison round**
+
+| Prerequisite | State | Evidence or gap |
+| --- | --- | --- |
+| Model manifest and layer identities | OPEN | `cadc610` adds `ollama_model_metadata.py`, one metadata-only request (manifests plus licence, parameter and template layers, digest-checked). It has not run, so only the 12-character ids are pinned. Gap: approve and run that request where the registry is reachable, then pin the full 64-character digests in a new commit |
+| Licence and applicable policy review | OPEN | `cadc610` records what was read and what is open (Gemma 4 and Google's Prohibited Use Policy; any Mistral usage policy; Ollama registry terms), from summaries only. Gap: a person reads the verbatim, digest-verified licence files from the metadata request before a download is approved; legal conclusions are counsel's |
+| Runtime integrity | CLOSED | Ollama v0.40.21 tarball SHA-256 pinned in the workflow and checked before unpacking; Python dependencies installed `--require-hashes`; models checked by manifest prefix and every layer, and by Ollama's own blob hashes. Limit: the tarball hash comes from the same release's `sha256sum.txt`, not an independent signature |
+| Memory reserve, resource budget, stop conditions | CLOSED (as written, not yet run) | `cadc610`: swap off and 12 GiB available before any download, 4 GiB reserve, the model server in a cgroup capped at 8 GiB with no swap (`MEMORY_BUDGET_EXCEEDED` stops later models), a 2-second monitor stopping under 1.5 GiB available or on any swap, plus the disk checks and per-step timeouts. CI runner only; the installers' budgets are separate |
+| Oversized-request evidence contract | CLOSED (as written) | Stage 1 passes only if the oversized request is refused as `context_too_small`, never reaches the generation endpoint (client counter and Ollama's request log) and never reaches the cloud provider after it; fitting turns must match Ollama's own prompt count. Not yet run |
+| Approved single-user performance limits | OPEN | Proposed, never approved. The results table has columns but no limits |
+| Durable summary beyond the 14-day artifact | OPEN | The design commits a results table filled from the artifact. Gap: nothing makes that happen before the artifact expires; it needs a named owner and a date |
+
+**App and demo claims, qualified**
+
+- *Same prompts and curriculum.* Code parity only: the demo's turns go through
+  the same `stream_tutor_response` and prompt builders. The deployed demo was
+  last verified at `23722a4`; the local-model branch is `32bcdd6` and later, so
+  the two run different code until this merges. Not a claim that teaching is
+  equivalent.
+- *Mirrored speech code.* Code parity (`demo/src/speechPieces.ts` byte-equal to
+  the app's), not equal sound or timing: the demo voice runs in the demo image
+  at lower priority with 2 threads and AAC, the app's in its own service with WAV.
+- *3.2 s and 3.8 s.* One sample each, one 4-core x86-64 machine, real Chromium,
+  real Kokoro voice (`bm_fable`), the tutor's text from a model stub. Start: the
+  test sees the whole long reply on the page (polled). End: the first audio
+  element's `play()` resolves. The voice process had already spoken earlier
+  lines in the run (model loaded); cache state was not recorded. App: product
+  profile, WAV. Demo: the demo image's two processes, AAC. Measured before the
+  2026-11-30 speak-while-streaming change. Not a comparison of the two.
+- *Context limits in the demo.* The demo uses a cloud provider, so it never
+  exercises the local context guard. It can still meet that provider's own
+  context limit.
+
+Demo and local teaching are not described as equivalent before a real-model
+comparison and human review.
+
+**Demo privacy (separate from the family and school release)**
+
+The demo's privacy notice (`demo/public/privacy.html`, `privacy.es.html`) says
+the conversation goes to OpenAI (Mistral or Claude as backup), microphone audio
+to OpenAI's transcription, photos and quiz sources to OpenAI with a tick, and
+that this stays so until 2026-12-31. The owner's privacy decision ("family and
+school releases require a qualified local inference configuration") covers
+those releases; the demo profile is excluded from it (decision 49). Whether real
+learner content may be entered in the demo is therefore not settled by that
+decision. Two statements in the notice ("does not use it to train its models")
+assert a provider's practice and are not verified here. Until decided,
+qualification uses sample text only. Nothing in production was changed.
+
 ## Owner decisions recorded 2026-11-20
 
 Recorded from the owner's written answers; they narrow the decisions below

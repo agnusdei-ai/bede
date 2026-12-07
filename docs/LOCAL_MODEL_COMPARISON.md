@@ -126,6 +126,36 @@ Apache 2.0's own conditions bite on redistribution (a copy of the licence,
 notices kept, changes marked); this round redistributes nothing (no model file
 is uploaded or kept).
 
+### Basis for the diagnostic use, and what stays open (2026-12-07)
+
+Both licence layers were fetched by `scripts/qualification/ollama_model_metadata.py`
+on 2026-12-07, verified against their full digests
+(`43070e2d4e532684de521b885f385d0841030efa2b1a20bafb76133a5e1379c1` and
+`0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594`) and read
+in full by a person: each is the Apache License 2.0 terms text, naming no
+licensor and pointing to no NOTICE file.
+
+**The intended diagnostic use is permitted on that basis.** The run uses the
+two models once, on a throwaway CI runner, with sample prompts only (no
+learner content, no paid service), and keeps no model file: the weights are
+removed before the next model and the runner is discarded. Apache 2.0 grants
+the right to use and reproduce the work; its conditions apply on
+redistribution, and the run redistributes nothing.
+
+**Not settled by the licence file, and open for family distribution:**
+
+- Gemma 4: whether Google's Gemma Terms of Use or Prohibited Use Policy apply
+  to Gemma 4 in addition to Apache 2.0. Google's own pages were not reachable
+  from the build environment on 2026-12-07; the earlier summary-only reading
+  above is not a review.
+- Ministral 3: whether a separate Mistral usage policy applies to the open
+  weights.
+- Both: Ollama's own registry terms for the download.
+
+These questions do not block the diagnostic. They must be answered, from the
+publishers' own current pages and with counsel where needed, before either
+model is offered to families. Decision 43's lineup is unchanged until then.
+
 ## Context length: set it before any run
 
 Static prompt measurements indicate a likely context-capacity mismatch under the documented default configuration. Actual truncation, its location, and its effects on Bede have not yet been verified on an installed system.

@@ -3314,3 +3314,126 @@ entry 45.
 merge to `main` impossible (entry 41), so a test could only check that this
 text exists, not that the freeze held. The exception line in each pull request
 is what a reviewer checks.
+
+## 57. `[PRODUCT]` Approved local model and runtime versions, verified before use
+
+**Status:** closed
+
+**Decided (2026-12-07, owner).** The policy below is adopted: approved model
+and runtime identities, verified before use, with the last known-good
+installation preserved. Implementing it in the installers is a separate,
+minimal scope that is not yet authorized and needs a written freeze exception
+(entry 50); until then the installers behave as described under "As built
+today".
+
+**Policy.** Bede uses approved model and runtime versions, verifies
+them before use, and preserves a working installation when verification or an
+update fails. This governs the home, educator and tutor installs. It is not a
+prerequisite for model metadata retrieval or the comparison diagnostic run,
+which go ahead under their own approvals.
+
+**As built today.** `packaging/unix/install.sh` and
+`packaging/windows/Setup-Bede.ps1` pull a model by its tag and never check a
+digest, so a repointed tag would be accepted. Ollama itself is not pinned: the
+Linux installer runs Ollama's install script, and the Mac and Windows installers
+download the current desktop app, which updates itself. Only
+`local-model-compare.yml` pins Ollama's version and the full model digests.
+
+**Requirements.**
+1. **Staging first.** A new model is pulled into a separate staging store by a
+   Bede-run Ollama on a temporary loopback port. The installer checks that the
+   manifest's SHA-256 equals the approved pin, that it lists exactly the
+   approved layers, and that every file hashes to its own name. Only then are
+   the files added to the live store, with no existing file overwritten, and
+   `.env` names the model. A new runtime is checked against its release
+   checksum the same way before it replaces anything.
+2. **On mismatch, refuse.** The new artifact is not activated, the staging
+   store is removed, and the adult is told what failed and what to do next
+   (try again later, or contact support with the short code shown). The
+   existing model and the shared model store are never deleted or edited.
+3. **Last known-good.** The approved digest in use is recorded beside `.env`.
+   An update that fails leaves that model and runtime in place and running. If
+   the known-good model no longer matches its own pin, Bede does not use it: it
+   stops before any lesson and says so, rather than tutor with unverified files.
+4. **Who manages Ollama.** A Bede-managed Ollama is one the installer installed
+   and recorded as such. An owner-managed Ollama is any other one. For an
+   owner-managed one, Bede never installs, replaces or reconfigures Ollama,
+   never changes its update setting, and only reads its model store. If the
+   approved model is missing or does not match, Bede shows the exact name and
+   digest and leaves the pull to the owner. A model the owner names
+   (`--model`) is recorded as owner-chosen and unverified, never as approved.
+5. **Separate claims.** A digest match means *integrity*: these are the bytes
+   that were approved. It does not show *provenance* (the registry publishes
+   no publisher signature, so the pin trusts what the registry served when it
+   was read), *behaviour* (that is the qualification run's job), or *privacy*
+   (that is `core/offline_boundary.py` and the deployment profile). No screen
+   or document may call a verified model "safe".
+6. **The network boundary, stated plainly.** "Keep everything on this
+   computer" restricts the connections the Bede API process opens. It does not
+   block the computer's other traffic: Ollama, Docker Desktop, the browser,
+   the operating system and Ollama's own updater are outside it. Bede adds no
+   firewall. Pulls happen only when the installer or an approved update runs.
+7. **Schedule.** Full verification (every file re-hashed by the host
+   installer) runs at install, at each approved update, and when the adult
+   presses **Check the AI files**. At each Bede start, the launcher compares
+   the manifest's SHA-256 and file sizes with the recorded pin, which takes
+   seconds; a mismatch blocks lessons and offers the full check. Recovery is
+   the same in every case: keep the known-good install if it verifies,
+   otherwise stop with the next step named. No other periodic scan.
+8. **Separate from the qualification work** (`ollama_model_metadata.py`, the
+   comparison diagnostic), which keeps its own approvals.
+
+## 58. `[PRODUCT]` Whether to offer an online version for families
+
+**Status:** deferred · until: the owner lifts the release freeze (entry 50) and asks for an online family offering again
+
+**Deferred (2026-12-07, owner).** No online family offering, and no hosting or
+new infrastructure work. It is not to be added to avoid resolving local
+qualification. The analysis below stays as the starting point.
+
+**The question.** Some parents may want Bede without running it at home. Bede
+today is a family install on the family's own computer. The only online
+instance is the public demo, an evaluation that keeps a visitor's entries for
+at most 6 hours and closes on 2026-12-31 (`docs/marketing/PUBLIC_DEMO_CLOSURE.md`).
+There is no online version a family can keep its records in, and
+`docs/DEPLOYMENT_PROFILES.md` (entry 49) has no profile for one.
+
+**What stands in the way, as built.**
+1. **A standing ruling.** Entry 46 makes every product install local-only for
+   voice and transcription, and boot refuses cloud voice or transcription
+   outside `BEDE_DEPLOYMENT=public_demo`. An online version needs either a new
+   ruling permitting cloud AI, voice and transcription for children's lessons,
+   or hosted local servers (Kokoro, Whisper, a local model) run by us.
+2. **One household per deployment.** A deployment has one parent identity and
+   one shared `CHILD_PIN`. Serving many families from one server is a rebuild
+   of identity and data separation. One server per family works with today's
+   code.
+3. **Hosted sign-in is half-built.** `HOSTED_PROFILE` makes the server require
+   a parent second factor and approved child tablets, but the app does not
+   handle either refusal yet, so turning it on breaks sign-in
+   (`docs/COPPA_READINESS_CHECKLIST.md` C-22, C-23).
+4. **COPPA, with us as the operator.** Open: per-feature provider approval with
+   expiry (C-09), proof that providers neither store nor train on child data
+   (C-10), a retention bound for hosted child data (C-21, counsel sets it), a
+   completed breach runbook and a practice run (C-30), and whether the recorded
+   consent method is sufficient (counsel).
+5. **Capacity and cost.** One API process per deployment, measured passing at
+   10 concurrent lessons in a browser (`docs/CAPACITY.md`). A family on cloud
+   AI costs us per lesson, which no current price was set against.
+6. **Selling it.** Checkout is not live (plans are inquiry-only), and entry 50's
+   freeze holds new features.
+
+**Options.**
+- **A. Do not offer it now.** Keep the family install as the product; revisit
+  after the pilots (entry 50's review date, 2027-01-15). No work.
+- **B. One hosted server per family.** Reuses today's code. Needs: the ruling
+  in item 1, finishing C-22 and C-23 in the app, an approved provider list,
+  counsel's answers in item 4, backups and deletion run by us
+  (`docs/COPPA_OPERATOR_PROFILE.md` §4), and a price that covers AI and hosting.
+- **C. One shared service for many families.** Everything in B plus the
+  identity and data-separation rebuild in item 2. Largest; not before B is
+  proven.
+
+**What this entry does not change.** The family install stays local-only, entry
+46 stands until the owner rules otherwise, and the public demo still closes on
+its date. Nothing here is built, priced or published.

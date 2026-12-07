@@ -1554,7 +1554,10 @@ not fit refuses the tutor cases (`FAIL`) and an uncheckable server is
 look like a fit. Static prompt measurements indicate a likely context-capacity mismatch under the documented default configuration. Actual truncation, its location, and its effects on Bede have not yet been verified on an installed system. The proposed first round (baseline
 `ministral-3:3b-instruct-2512-q4_K_M` against `gemma4:e2b-it-qat`, no-GPU
 16 GB runner) is `.github/workflows/local-model-compare.yml`, dispatch only
-and NOT authorized to run, with no inputs: Ollama v0.40.21 pinned with its
+and NOT authorized to run, taking only `expected_sha` (the approved commit;
+the first step stops the run before checkout or any download unless it is
+running exactly that commit, and the checked-out tree is checked again):
+Ollama v0.40.21 pinned with its
 release checksum, both models pinned by manifest id and layer ids, one model
 at a time, stage 1 the real-Ollama boundary check
 (`scripts/local_context_boundary_check.py`: a fitting text, tool-round and
@@ -1562,7 +1565,10 @@ picture turn whose counted tokens must equal the generation's, and an
 oversized request that must be refused before generation and never reach the
 cloud provider configured after it), a failure stopping every later stage,
 then the sizing count and the comparison with an English and a Spanish tutor
-reply; 180-minute job, evidence kept 14 days, models removed. On Ollama
+reply and a moderation timing breakdown (`_moderation_timing`: context
+preflight, queue, model load, prompt evaluation and generation inside the
+classifier's limit, parse outside it, cold and warm, then the real classifier
+from cold with no retry; the 3-second limit is an unqualified setting); 180-minute job, evidence kept 14 days, models removed. On Ollama
 a served digest that differs from the table is `ARTIFACT_MISMATCH` with no
 numbers kept. Every result is NOT RUN until measured. It decides nothing by
 itself: Gemma 4 does not become the default and Qwen stays opt-in until the

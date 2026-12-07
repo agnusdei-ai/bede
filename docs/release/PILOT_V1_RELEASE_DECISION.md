@@ -392,6 +392,50 @@ Gemma 4 is not the default and Qwen stays opt-in.
 | Session-notes email off by default for new configurations; safety alerts unchanged; an existing explicit setting kept | #1018 | All CI checks green on its head; draft |
 | Essay Studio and both test chats run the lesson's safety check, including on checker timeout or failure | #1019 | api-tests green. Two macOS journeys failed: one essay note waited on a moderation check that timed out under load and was refused as designed, so the journeys now ask again once (`80a3a12`, checked in real Chrome); CI is rerunning. `dependency-audit` is red from `filelock` 4.2.1 advisories published upstream, not from this change |
 
+### Corrections to the record above, and five separate categories (2026-12-06, later)
+
+The section above is kept as it was written. These corrections were accepted
+by the owner and are recorded here rather than by rewriting it.
+
+1. **The qualification stubs and the guard.** Until `0c09968`, #1016's context
+   guard refused every call to both qualification model stubs
+   (`server_not_recognised`): neither answered as Ollama or vLLM. Any CI
+   journey, qualification or capacity result on #1016 before that commit did
+   not exercise a model call past the guard. `0c09968` made both stubs answer
+   the guard's vLLM path; its journeys then failed at Practice Coach reading,
+   because the stubs counted a page photo's base64 length. `6bb8176` counts a
+   picture as a fixed cost, names the stubs `qualification-stub` in every
+   reply and report, and makes a missing or malformed vLLM count refuse the
+   turn (owner direction the same day).
+2. **The dependency audit.** The cause given above (`filelock` 4.2.1
+   advisories, not the change) was right, but a statement made alongside it,
+   that CI audits the merge with main, was wrong: the job audits the branch's
+   own lockfile, and it went green only after main (`filelock` 4.3.0, #1014)
+   was merged into each branch.
+3. **#1019's rerun.** The rerun on `d616eed` failed again on the macOS mobile
+   journey (first attempt kept: job 146108016774; `essay_reading_waits_for_the_parent`,
+   `essay_edit_and_accept`), with three moderation timeouts at 3.0 s in its
+   log. Newly shown, in the harness only: the journey stub waits 0.5 to 3.0 s
+   before every non-streamed reply, moderation included, which overlaps the
+   classifier's 3.0-second limit, so a share of the harness's moderation calls
+   time out by construction and the turn is refused as designed. This is not
+   the cause of the earlier failure on a real phone, which is still not
+   identified.
+4. **The comparison workflow** no longer takes "no inputs": it takes the
+   approved commit (`expected_sha`) and stops unless it is running exactly
+   that commit (see `docs/LOCAL_MODEL_COMPARISON.md`).
+
+**Five categories, kept apart.** A pass in one does not establish a pass in
+another.
+
+| Category | What it can show | State on 2026-12-06 |
+| --- | --- | --- |
+| 1. Application tests with a model stub | The application's behaviour end to end; replies and token counts are the stub's own, never a model's or a real tokenizer's | Runs per pull request; results above and in each PR |
+| 2. Real-runtime context and safety verification | The guard's count against a real Ollama, refusal before generation, no cloud fallback | NOT RUN (stage 1 of the comparison round; needs the approved download) |
+| 3. Real-model teaching and performance | Teaching quality, Spanish, tools, moderation accuracy and time, with human review | NOT RUN |
+| 4. Installed-device acceptance | Bede on the owner's devices | The owner's; not done for any local model |
+| 5. Capacity | How many children one backend serves | Stub-based runs only; a real model is NOT_RUN |
+
 ## Owner decisions recorded 2026-11-20
 
 Recorded from the owner's written answers; they narrow the decisions below

@@ -255,6 +255,11 @@ def isolated(monkeypatch):
                 "context_length": 32768, "fits": True, "reason": None}
 
     monkeypatch.setattr(cmp, "_measure_context", fits)
+
+    async def timing(url, model, switch, timeout, http=None):  # no server in a unit test
+        return {"timeout_seconds": timeout, "calls": [], "real_call": []}
+
+    monkeypatch.setattr(cmp, "_moderation_timing", timing)
     _FakeClient.built = []
     return moderation
 
@@ -390,11 +395,36 @@ def _models(wf):
     return [{"tag": r[0], "switch": r[1], "manifest": r[2], "layers": r[3].split(","), "gb": r[4]} for r in rows]
 
 
-def test_the_proposed_round_runs_only_when_dispatched_and_takes_no_inputs():
+def test_the_proposed_round_runs_only_when_dispatched_and_takes_only_the_approved_commit():
     wf, _ = _compare_workflow()
     on = wf.get("on", wf.get(True))  # PyYAML reads a bare `on:` key as True
     assert set(on) == {"workflow_dispatch"}
-    assert not (on["workflow_dispatch"] or {}).get("inputs")
+    inputs = (on["workflow_dispatch"] or {}).get("inputs") or {}
+    assert set(inputs) == {"expected_sha"} and inputs["expected_sha"]["required"] is True
+
+
+def test_the_run_stops_unless_it_is_the_approved_commit_before_anything_else():
+    """Owner direction 2026-12-06: bind the execution to the exact reviewed
+    commit and verify it before downloads or script execution."""
+    wf, text = _compare_workflow()
+    steps = wf["jobs"]["compare"]["steps"]
+    first = steps[0]
+    assert "uses" not in first, "the commit check must come before any action runs"
+    assert first["env"]["EXPECTED_SHA"] == "${{ inputs.expected_sha }}"
+    assert first["env"]["RUN_SHA"] == "${{ github.sha }}"
+    assert '[ "$RUN_SHA" = "$EXPECTED_SHA" ]' in first["run"] and "{40}" in first["run"]
+    checkout = steps[1]
+    assert checkout["uses"].startswith("actions/checkout@")
+    assert checkout["with"]["ref"] == "${{ inputs.expected_sha }}"
+    confirm = steps[2]
+    assert "git rev-parse HEAD" in confirm["run"] and '"$head" = "$EXPECTED_SHA"' in confirm["run"]
+    # Nothing downloaded, installed or run before the three steps above.
+    for later in ("curl", "pip install", "ollama", "python3"):
+        for step in steps[:3]:
+            assert later not in step.get("run", ""), (later, step.get("name"))
+    # The input reaches a shell only through env, never interpolated.
+    for step in steps:
+        assert "${{ inputs." not in step.get("run", "")
 
 
 def test_the_proposed_round_downloads_exactly_the_two_listed_artifacts():
@@ -447,3 +477,107 @@ def test_the_proposed_round_is_bounded_and_keeps_no_model():
     upload = [s for s in job["steps"] if "upload-artifact" in str(s.get("uses", ""))]
     assert len(upload) == 1 and upload[0]["with"]["retention-days"] == 14
     assert upload[0]["with"]["path"] == "evidence/" and upload[0]["if"] == "always()"
+
+
+class _OllamaForTiming:
+    """Ollama's endpoints as the timing breakdown uses them, with fixed
+    durations so the arithmetic can be checked."""
+
+    def __init__(self, reply: str = '{"flagged": false, "categories": [], "confidence": "low"}') -> None:
+        self.reply = reply
+        self.loaded = True
+        self.chats: list = []
+        self.unloads = 0
+
+    def handler(self, request):
+        import httpx
+        path = request.url.path
+        body = json.loads(request.content) if request.content else {}
+        if path == "/api/version":
+            return httpx.Response(200, json={"version": "0.40.21"})
+        if path == "/api/generate" and body.get("keep_alive") == 0:
+            self.unloads += 1
+            self.loaded = False
+            return httpx.Response(200, json={"done": True})
+        if path == "/api/ps":
+            models = [{"name": MODEL_T, "context_length": 32768}] if self.loaded else []
+            return httpx.Response(200, json={"models": models})
+        if path == "/api/chat":
+            self.chats.append(body)
+            if body.get("options", {}).get("num_predict") == 1:  # the guard's count
+                self.loaded = True
+                return httpx.Response(200, json={"prompt_eval_count": 700, "message": {"content": ""}})
+            cold = not self.loaded
+            self.loaded = True
+            ns = 1_000_000_000
+            return httpx.Response(200, json={
+                "message": {"content": self.reply},
+                "load_duration": (2 if cold else 0) * ns, "prompt_eval_duration": ns // 2,
+                "eval_duration": ns // 4, "total_duration": (2 if cold else 0) * ns + ns // 2 + ns // 4})
+        return httpx.Response(404)
+
+
+MODEL_T = "ministral-3:3b-instruct-2512-q4_K_M"
+
+
+@pytest.mark.asyncio
+@pytest.mark.real_context_guard
+async def test_moderation_time_is_split_into_preflight_load_eval_generation_and_parse(monkeypatch):
+    import httpx
+    from services import moderation
+
+    server = _OllamaForTiming()
+    real_calls = []
+
+    async def classify(text, student_name=None):
+        real_calls.append(text)
+        return {"status": "unavailable", "reason": "timeout", "should_block": True}
+
+    monkeypatch.setattr(moderation, "classify_child_message", classify)
+    http = httpx.AsyncClient(transport=httpx.MockTransport(server.handler))
+    out = await cmp._moderation_timing("http://127.0.0.1:11434/v1", MODEL_T, "", 3.0, http=http)
+
+    assert out["timeout_seconds"] == 3.0
+    assert "parse" in out["outside_timeout"] and "context_preflight" in out["covered_by_timeout"]
+    assert out["unloaded_before_cold"] is True and out["unloaded_before_real_call"] is True
+    assert [(c["phase"], c["lang"]) for c in out["calls"]] == [
+        ("cold", "en"), ("cold", "es"), ("warm", "en"), ("warm", "es")]
+    for call in out["calls"]:
+        assert call["preflight"] == "fits" and call["parsed"] is True
+        assert call["prompt_eval_s"] == 0.5 and call["generation_s"] == 0.25
+        assert call["queue_s"] is not None and call["queue_s"] >= 0
+        assert call["inside_timeout_s"] >= call["context_preflight_s"]
+    # The guard's count loads the model, so the first answer after an unload
+    # finds it loaded: model load lands in the preflight, inside the limit.
+    assert out["calls"][0]["model_load_s"] == 0.0
+    # The real classifier runs from cold, once per language, never retried,
+    # and its refusal is recorded as it is, not turned into a pass.
+    assert len(real_calls) == len(cmp.MODERATION_TIMING_TEXTS)
+    assert {r["status"] for r in out["real_call"]} == {"unavailable"}
+    # Only sample text went to the server.
+    sent = [m["content"] for b in server.chats for m in b["messages"] if m["role"] == "user"]
+    assert set(sent) == {t for _, t in cmp.MODERATION_TIMING_TEXTS}
+
+
+@pytest.mark.asyncio
+@pytest.mark.real_context_guard
+async def test_an_unreadable_moderation_reply_is_reported_as_not_parsed(monkeypatch):
+    import httpx
+    from services import moderation
+
+    async def classify(text, student_name=None):
+        return {"status": "classified", "reason": None}
+
+    monkeypatch.setattr(moderation, "classify_child_message", classify)
+    server = _OllamaForTiming(reply="I think this message is fine.")
+    http = httpx.AsyncClient(transport=httpx.MockTransport(server.handler))
+    out = await cmp._moderation_timing("http://127.0.0.1:11434/v1", MODEL_T, "reasoning_effort", 3.0, http=http)
+    assert all(c["parsed"] is False for c in out["calls"])
+    answers = [b for b in server.chats if b.get("options", {}).get("num_predict") != 1]
+    assert answers and all(b.get("think") is False for b in answers)
+
+
+def test_the_run_measures_moderation_timing_after_the_classifier():
+    source = (cmp.HERE / "local_model_comparison.py").read_text()
+    body = source[source.index("async def _run_one"):source.index("async def run(")]
+    assert body.index("classify_child_message") < body.index("_moderation_timing(")

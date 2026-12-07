@@ -2,8 +2,10 @@ name: Local model comparison, first round (CPU-only CI qualification)
 
 # NOT AUTHORIZED TO RUN. Written so the owner can approve one exact file at one
 # exact commit before anything is downloaded (docs/LOCAL_MODEL_COMPARISON.md,
-# "Proposed first round"). Dispatch only, with no inputs: the Ollama release,
-# its checksum, both models and their layers are fixed here, so nothing can be
+# "Proposed first round"). Dispatch only. The one input is the commit the
+# owner reviewed: the run stops before checkout, any download or any script
+# unless the commit it is running is exactly that one. The Ollama release, its
+# checksum, both models and their layers are fixed here, so nothing can be
 # widened at dispatch time.
 #
 # Per model, one at a time: pull, verify every layer against the pinned IDs,
@@ -16,6 +18,10 @@ name: Local model comparison, first round (CPU-only CI qualification)
 # runner, not a performance bound for family computers.
 on:
   workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: 'The full 40-character commit the owner approved. The run stops unless it is running exactly this commit.'
+        required: true
 
 permissions:
   contents: read
@@ -44,7 +50,27 @@ jobs:
         ministral-3:3b-instruct-2512-q4_K_M||f04aa1c738f6|910e4bf4e233,43070e2d4e53,e0daf17ff83e,24c6226aca35|3.0
         gemma4:e2b-it-qat|reasoning_effort|07ea59a47401|3646b4c147cd,0d542e0c8804,56380ca2ab89,58c187648007|4.3
     steps:
+      - name: Stop unless this run is the approved commit (before checkout or any download)
+        env:
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+          RUN_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "expected_sha must be a full 40-character commit."; exit 1; }
+          [ "$RUN_SHA" = "$EXPECTED_SHA" ] || { echo "This run is $RUN_SHA, not the approved $EXPECTED_SHA. Stopping."; exit 1; }
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.expected_sha }}
+
+      - name: Confirm the checked-out tree is the approved commit
+        env:
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+        run: |
+          set -euo pipefail
+          head="$(git rev-parse HEAD)"
+          [ "$head" = "$EXPECTED_SHA" ] || { echo "Checked out $head, not the approved $EXPECTED_SHA. Stopping."; exit 1; }
+          mkdir -p evidence && echo "approved_commit=$head" | tee evidence/commit.txt
 
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7
         with:

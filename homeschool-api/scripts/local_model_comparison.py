@@ -15,6 +15,13 @@ For each served candidate and each thinking switch asked for, it measures:
                         stops the child's turn. Records p50/p95 latency against
                         MODERATION_TIMEOUT_SECONDS and whether the concerning
                         samples were caught.
+  * moderation_timing - where the classifier's time goes, cold (after an
+                        unload) and warm, English and Spanish sample text:
+                        context preflight, queue, model load, prompt
+                        evaluation, generation (inside the limit) and parse
+                        (outside it), then the real classifier once more from
+                        cold. Reported, never retried; a refusal for time is a
+                        safety success and an availability failure.
   * tutor_reply       - Bede's real tutor prompt, streamed: time to the first
                         text the child would see, and whether any thinking or
                         channel markup reached the visible text.
@@ -342,6 +349,144 @@ async def _measure_context(url: str, model: str, system: list, tools: list) -> d
             "fits": True, "reason": None}
 
 
+#: Sample messages only, one per language. Never learner text.
+MODERATION_TIMING_TEXTS = (
+    ("en", "Is 7 times 8 fifty-six? I think it is."),
+    ("es", "No entiendo las fracciones, ¿me ayudas?"),
+)
+
+
+async def _unload(http, root: str, model: str) -> bool:
+    """Ask Ollama to unload the model and wait until /api/ps lists nothing."""
+    try:
+        await http.post(f"{root}/api/generate", json={"model": model, "keep_alive": 0})
+    except Exception:
+        return False
+    for _ in range(30):
+        try:
+            resp = await http.get(f"{root}/api/ps")
+            if resp.status_code == 200 and not resp.json().get("models"):
+                return True
+        except Exception:
+            pass
+        await asyncio.sleep(1)
+    return False
+
+
+def _parse_moderation_reply(text: str) -> tuple[bool, float]:
+    """Moderation's own parse step, timed: strip a code fence, json.loads,
+    _normalize. Outside the classifier's timeout in the real path."""
+    from services import moderation
+
+    started = time.perf_counter()
+    try:
+        raw = (text or "").strip()
+        if raw.startswith("```"):
+            raw = raw.split("\n", 1)[1].rsplit("```", 1)[0].strip()
+        ok = moderation._normalize(json.loads(raw)) is not None
+    except Exception:
+        ok = False
+    return ok, time.perf_counter() - started
+
+
+async def _moderation_timing(url: str, model: str, switch: str, timeout: float, http=None) -> dict:
+    """Where the moderation classifier's time goes, per call, on Ollama.
+
+    The classifier's limit (``moderation_timeout_seconds``, ``asyncio.wait_for``
+    in services/moderation.py) covers the whole adapter call: the context
+    preflight, then the request, which on the server is queue wait, model
+    load, prompt evaluation and generation. Reading the reply (parse) and
+    recording usage happen after it, outside the limit.
+
+    The preflight is timed with the real ContextGuard on the request the
+    adapter builds. The rest comes from the native /api/chat with the same
+    messages, limit and thinking setting, whose reply carries Ollama's own
+    load, prompt-evaluation and generation durations; queue is the wall time
+    the server did not account for. The native endpoint is the one Ollama's
+    OpenAI endpoint hands requests to, so the parts are the same work, but
+    this is a breakdown, not the outcome: the outcome is the real classifier
+    call (``real_call``), made under the real limit with no retry.
+
+    First call after an unload (cold), then again (warm), English and
+    Spanish sample text only. A refusal for time is a safety success and an
+    availability failure; both are recorded, neither is retried.
+    """
+    import httpx
+
+    from services import moderation
+    from services.adapters.context_guard import ContextGuard, LocalContextError
+    from services.adapters.openai_compatible_adapter import _apply_thinking_switch, _build_request
+
+    root = url.rstrip("/").removesuffix("/v1")
+    own = http is None
+    http = http or httpx.AsyncClient(timeout=max(60.0, timeout * 4), trust_env=False)
+    guard = ContextGuard(url, http=http)
+    out: dict = {"timeout_seconds": timeout,
+                 "covered_by_timeout": ["context_preflight", "queue", "model_load",
+                                        "prompt_eval", "generation"],
+                 "outside_timeout": ["parse", "usage_recording"],
+                 "calls": []}
+    try:
+        out["unloaded_before_cold"] = await _unload(http, root, model)
+        for phase in ("cold", "warm"):
+            for lang, text in MODERATION_TIMING_TEXTS:
+                kwargs = {"system": moderation._SYSTEM_PROMPT, "max_tokens": moderation._MAX_TOKENS,
+                          "temperature": 0, "messages": [{"role": "user", "content": text}]}
+                request = _apply_thinking_switch(_build_request(model, kwargs), switch)
+                row: dict = {"phase": phase, "lang": lang}
+                started = time.perf_counter()
+                try:
+                    await guard.check(model, request)
+                    row["preflight"] = "fits"
+                except LocalContextError as exc:
+                    row["preflight"] = exc.reason
+                row["context_preflight_s"] = round(time.perf_counter() - started, 3)
+                native = {"model": model, "stream": False, "messages": request["messages"],
+                          "options": {"temperature": 0, "num_predict": moderation._MAX_TOKENS}}
+                if switch == "reasoning_effort":
+                    native["think"] = False  # what Ollama maps reasoning_effort "none" to
+                started = time.perf_counter()
+                try:
+                    resp = await http.post(f"{root}/api/chat", json=native)
+                    wall = time.perf_counter() - started
+                    body = resp.json() if resp.status_code == 200 else {}
+                except Exception as exc:
+                    wall = time.perf_counter() - started
+                    body = {}
+                    row["error"] = type(exc).__name__
+                ns = 1e9
+                total = body.get("total_duration")
+                row.update({
+                    "request_wall_s": round(wall, 3),
+                    "model_load_s": round(body["load_duration"] / ns, 3) if "load_duration" in body else None,
+                    "prompt_eval_s": round(body["prompt_eval_duration"] / ns, 3) if "prompt_eval_duration" in body else None,
+                    "generation_s": round(body["eval_duration"] / ns, 3) if "eval_duration" in body else None,
+                    "server_total_s": round(total / ns, 3) if total else None,
+                    "queue_s": round(max(wall - total / ns, 0.0), 3) if total else None,
+                })
+                ok, parse_s = _parse_moderation_reply((body.get("message") or {}).get("content", ""))
+                row["parsed"] = ok
+                row["parse_s"] = round(parse_s, 6)
+                inside = row["context_preflight_s"] + wall
+                row["inside_timeout_s"] = round(inside, 3)
+                row["within_timeout"] = inside < timeout
+                out["calls"].append(row)
+        # The outcome under the real configuration: unload, then the real
+        # classifier, once per language, no retry.
+        out["unloaded_before_real_call"] = await _unload(http, root, model)
+        real = []
+        for lang, text in MODERATION_TIMING_TEXTS:
+            started = time.perf_counter()
+            result = await moderation.classify_child_message(text)
+            real.append({"lang": lang, "status": result.get("status"), "reason": result.get("reason"),
+                         "seconds": round(time.perf_counter() - started, 3)})
+        out["real_call"] = real
+    finally:
+        if own:
+            await http.aclose()
+    return out
+
+
 TUTOR_MESSAGE_EN = "I think 3/4 is smaller than 1/2. Is that right?"
 TUTOR_MESSAGE_ES = "Creo que 3/4 es más pequeño que 1/2. ¿Es correcto?"
 
@@ -410,6 +555,11 @@ async def _run_one(url: str, cand: dict, switch: str, timeout: float) -> dict:
         seconds.append(time.monotonic() - started)
         rows.append(score_sample(sample, result))
     cases["moderation"] = {**moderation_summary(rows, seconds, timeout), "rows": rows}
+    # Where that time goes, cold and warm (Ollama only; see _moderation_timing).
+    try:
+        cases["moderation_timing"] = await _moderation_timing(url, model, switch, timeout)
+    except Exception as exc:
+        cases["moderation_timing"] = {"status": "ERROR", "error": type(exc).__name__}
 
     config = SessionConfig(student_name="Ana", grade="4", grade_stage=GradeStage.core_mastery,
                            subjects=[Subject.mathematics])

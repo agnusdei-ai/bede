@@ -200,6 +200,13 @@ one, and refuses a model whose manifest does not start with the id above,
 lacks any listed layer, or whose licence layer is not Apache-2.0; Ollama
 itself checks every downloaded blob against its SHA-256 as it pulls.
 
+**Bound to one commit.** The workflow takes one input, `expected_sha`, the
+full commit the owner approved. Its first step, before checkout, any action,
+download or script, stops the run unless the commit being run is that one;
+checkout then takes that exact commit and the next step stops again unless the
+checked-out tree is it. An approval names that commit, not a branch, and a
+change after approval needs a new approval.
+
 **Order, and the stop rule.** For each model: pull (30 minutes at most);
 verify; stage 1, the real-Ollama boundary check
 (`homeschool-api/scripts/local_context_boundary_check.py`, 10 minutes): a
@@ -211,11 +218,23 @@ reaches the generation endpoint (counted at the client and in Ollama's own
 request log) and never reaches the cloud provider configured after it. Only if
 stage 1 passes: the whole-lesson sizing request counted with truncation off
 (15 minutes), then the comparison (35 minutes): context, moderation,
-an English and a Spanish tutor reply (the Spanish one judged by the existing
+where moderation's time goes (below), an English and a Spanish tutor reply (the Spanish one judged by the existing
 Spanish probe's word check), and a tool call. Then the model is unloaded,
 the run checks that nothing is loaded, and the model is removed before the
 next. Any failed stage, mismatch or unload failure stops every later stage and
 model; the evidence is uploaded either way.
+
+**Moderation time.** The classifier's 3-second limit
+(`MODERATION_TIMEOUT_SECONDS`) is a local performance setting nobody has
+qualified, not an established default. It covers the whole adapter call: the
+context check, then queue wait, model load, prompt evaluation and generation;
+reading the reply happens after it. The round measures each part separately,
+after an unload (cold) and again (warm), with one English and one Spanish
+sample message, then calls the real classifier once more from cold under the
+real limit, with no retry. A refusal for time is a safety success and an
+availability failure for that turn, and is reported as both. The limit is not
+raised and no retry is added on the strength of this round; what to do with
+the numbers is the owner's decision.
 
 **Resources.** A standard `ubuntu-24.04` runner (no GPU; the run records the
 actual vCPUs, processor, total and available memory, disk and software

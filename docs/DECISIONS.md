@@ -3361,6 +3361,16 @@ made the same day:
    number is validated; both are revisited after the agent-run agreement
    check and again after real educator review.
 
+6. **Morning Time hands off to mastery time (owner direction, same day).**
+   Morning Time is open discussion only: a prayer, a verse, a hymn or a poem
+   touched lightly, never a lesson in depth, because depth there takes time
+   from mastery. Once its opening is done, Bede encourages, and never forces,
+   a move to the first subject in today's plan tracked toward a mastery
+   outcome, named in code, and moves only on the child's yes. A question that
+   needs depth is carried to the subject where it belongs. Nothing about
+   Morning Time is scored, and the hand-off records nothing. This extends the
+   poem finish line from #1024 and sits in phase 1 under ruling 2.
+
 **Measurement limits.** Every observation is computed in code with no model
 call. The essay word-sequence count uses spelling and mechanics rules only
 (a word list, sentence capitals and end punctuation, a word written twice);
@@ -3390,15 +3400,21 @@ routers, `student_deletion.py` and `student_export.py`, plus
 the Orator's Studio mirror the parity test requires, and a session summary
 held in page memory only. Docs: this entry, `CLAUDE.md`,
 `docs/PARENT_SETUP.md`, `docs/DATA_RETENTION.md`, and a new inventory row in
-`docs/COPPA_READINESS_TEMPLATES.md`. Tests: new
+`docs/COPPA_READINESS_TEMPLATES.md`. Morning Time: `services/ai_service.py`, `services/poetry_catalog.py`. A
+grown-ups' session view, labelled by who decided each row, on Progress and
+in the demo. Tests: new
 `test_recitation_observations.py`, `test_session_summary.py` and
-`test_session_reference.py`, component tests for the new cards and the
+`test_session_reference.py` and `test_morning_time_handoff.py`, component tests for the new cards and the
 summary block, a scan that no child screen shows a level, and a demo test
 that the summary is never sent or stored; each verified by breaking it.
 Rollback: switch the setting off; or revert, leaving the new table with
 encrypted rows that Delete all data still removes until a follow-up drops it.
 
-**Open within these rulings.** The work ledger records no missed answer by
+**Open within these rulings.** Lesson check-ins (Bede noting a skill during
+a lesson) move mastery today on Bede's judgment alone, at a confidence Bede
+chooses, with no educator decision. Ruling 3's rule covers observations, not
+these; bringing them under it would change every existing mastery area and is
+not in phase 1. The work ledger records no missed answer by
 design, so phase 1's summary lists answers right on the first try or after a
 hint and not missed or shown answers; listing them would change the ledger's
 standing refusal and needs its own ruling.

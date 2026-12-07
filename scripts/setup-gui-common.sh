@@ -33,6 +33,28 @@ detect_lan_ip() {
 }
 LAN_IP=$(detect_lan_ip)
 
+# What this computer knows about its network (address, router, DHCP, DNS,
+# domain), for the wizard to prefill and check. Read only; nothing is sent.
+NET_ENV=$(mktemp)
+trap 'rm -f "$NET_ENV"' EXIT
+bash scripts/setup_wizard/detect-network.sh > "$NET_ENV" 2>/dev/null || true
+# This computer's kind and the AI software running on it, which the wizard
+# compares with Bede's qualified configurations; without a match setup pauses
+# rather than send lessons to an online AI service.
+bash scripts/setup_wizard/detect-ai.sh >> "$NET_ENV" 2>/dev/null || true
+if grep -q '^HOST_LAN_IP=.' "$NET_ENV"; then
+  LAN_IP=$(sed -n 's/^HOST_LAN_IP=//p' "$NET_ENV")
+else
+  sed -i.bak "s/^HOST_LAN_IP=.*/HOST_LAN_IP=${LAN_IP}/" "$NET_ENV" && rm -f "$NET_ENV.bak"
+fi
+
+# A paused setup left a small record (no passwords, keys or answers); this run
+# checks again from where it stopped.
+if [[ -f .bede-setup-paused.json ]]; then
+  PAUSED_SINCE=$(sed -n 's/.*"paused_at": *"\([0-9-]*\)T.*/\1/p' .bede-setup-paused.json)
+  info "Setup was paused${PAUSED_SINCE:+ on $PAUSED_SINCE}. Checking again from where it stopped..."
+fi
+
 info "Preparing the setup wizard (first run only takes a minute)..."
 docker build -q -t bede-setup-wizard -f scripts/setup_wizard/Dockerfile . >/dev/null
 
@@ -50,8 +72,28 @@ info "Opening the setup wizard in your browser..."
 # .env owned by root, and chmod 600 on a root-owned file then locks YOU
 # out of your own .env (caught by production-regression.yml's CI run).
 WIZARD_STATUS=0
-docker run --rm -p 127.0.0.1:8765:8765 -e HOST_LAN_IP="$LAN_IP" -v "$(pwd)":/repo \
+# host.docker.internal lets "Check again" ask this computer's AI software
+# (Docker Desktop provides it; Linux Docker Engine needs the mapping).
+docker run --rm -p 127.0.0.1:8765:8765 --env-file "$NET_ENV" -v "$(pwd)":/repo \
+  --add-host=host.docker.internal:host-gateway \
   --user "$(id -u):$(id -g)" bede-setup-wizard || WIZARD_STATUS=$?
+
+# A paused setup ends one of three ways, none an error: kept for later (4),
+# closed after 24 hours with no answer (5), or removed (6). Nothing was saved
+# or started in any of them.
+case "$WIZARD_STATUS" in
+  4) echo ""; info "Setup is paused. Nothing was saved or started. Run Bede Setup again any time; it checks again where it stopped."
+     read -rp "Press Enter to close this window..." || true; exit 4 ;;
+  5) echo ""; info "Setup was paused for 24 hours with no answer, so it closed. Nothing was saved or started; your place is kept."
+     exit 5 ;;
+  6) echo ""; docker image rm bede-setup-wizard >/dev/null 2>&1 || true
+     success "Bede setup removed: the paused record and the setup program. Docker, any AI software and this folder were left as they were."
+     read -rp "Press Enter to close this window..." || true; exit 0 ;;
+esac
+
+# The setup program's own image is not needed after a final answer (set up,
+# declined or cancelled); a paused setup above keeps it for the next run.
+docker image rm bede-setup-wizard >/dev/null 2>&1 || true
 
 # A non-zero exit means the Parental Notice and Consent was declined or setup
 # was cancelled. Stop here even if an older .env is lying around: declining
@@ -83,9 +125,22 @@ done
 echo ""
 echo -e "${BOLD}${GREEN}Bede is running!${RESET}"
 echo "  Open in your browser: https://localhost"
-if [[ -n "$LAN_IP" ]]; then
-  echo "  From tablets on your network: https://${LAN_IP}"
-  echo "  (Run 'make caddy-trust' to install the cert on each tablet — no more warnings)"
+LAN_NAME=$(sed -n 's/^WEBAUTHN_RP_ID=//p' .env | head -1)
+if grep -q '^BEDE_LAN_ENABLED=true' .env && [[ -n "$LAN_NAME" && "$LAN_NAME" != "localhost" ]]; then
+  echo "  From tablets on your network: https://${LAN_NAME}"
+  echo "  To add a tablet, open http://${LAN_NAME}/trust on it."
+  # Asks for the name the same way a tablet would (through the router's DNS),
+  # from this computer. A tablet is still the real test: a firewall on this
+  # computer can block other devices while this check passes.
+  if curl -sf -o /dev/null --max-time 5 "http://${LAN_NAME}/trust/"; then
+    success "Checked: ${LAN_NAME} leads to Bede on this computer."
+  else
+    echo "  Could not open http://${LAN_NAME}/trust from this computer. Check that the name"
+    echo "  still leads here in your router, then try it on a tablet."
+  fi
+else
+  echo "  Tablets: Bede is set up for this computer only. Run setup again and turn on"
+  echo "  'Let tablets and other computers on this network use Bede' to add tablets."
 fi
 echo ""
 read -rp "Press Enter to close this window..."

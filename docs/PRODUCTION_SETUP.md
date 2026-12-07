@@ -67,8 +67,8 @@ terminal:
 ```bash
 make setup        # or: bash setup.sh
 ```
-An interactive wizard: it asks which AI provider Bede should use (see
-below — no single vendor is required), your database choice (see below), a
+An interactive wizard: it checks for a qualified private AI configuration
+(see below; setup pauses without one), asks your database choice (see below), a
 parent password, and a child PIN, generates the cryptographic secrets,
 writes `.env`, and starts everything.
 
@@ -85,6 +85,63 @@ A browser tab opens with a form — fill it in, click the button, close the
 tab when it says Bede is starting. It asks the exact same questions as the
 terminal wizard, just as text fields and clickable choices instead of typed
 answers, and produces the identical `.env`/Docker setup underneath.
+
+**Nothing is saved until you confirm.** **Check my answers** shows every
+answer on one page (the password as its length only, never the password) and,
+when tablets are turned on, the network check below. **Confirm and set up
+Bede** is the only button that writes `.env`; **Change my answers** brings
+the form back filled in (leave the password blank to keep the one already
+typed). The answers wait in the wizard's memory, not in the page: the page
+carries only a one-time random token, used once. Every answer is checked
+again on Confirm, since the network can change in between. An unattended
+install posts to `/submit`, reads `review_token` from the reply, and posts it
+to `/confirm` (`production-regression.yml`, `scripts/mac/collect-g3-evidence.sh`).
+
+**Tablets: found and checked, not typed.** Before the form opens, the
+launcher reads this computer's network (`scripts/setup_wizard/detect-network.sh`
+on macOS and Linux, `detect-network.ps1` on Windows): its address, the
+router, whether the router hands out the address (DHCP), the DNS servers and
+the router's domain. It only reads; it sends nothing and changes nothing.
+The wizard then asks the router's own DNS (the one tablets use, and only a
+DNS server at a private address, never a public resolver) what name it has
+for this computer, and fills in the address and a name it checked leads back
+here. Turning tablets on stays a choice: it is off by default. On Check my
+answers it reports:
+
+- the address is on the same network as the router;
+- the router's DNS finds the name at this computer's address. If it points
+  somewhere else, or the router does not know the name, setup stops there and
+  says which name the router does know;
+- when the router hands out the address, a reminder to reserve it for this
+  computer in the router's settings (a "DHCP reservation"), with the
+  router's address to open.
+
+**Which connection tablets use.** The launcher also lists every connection
+with an address (`HOST_LINKS`): wired Ethernet with its speed (1, 2.5, 5 or
+10 Gbit/s and so on), and Wi-Fi with its band (2.4, 5 or 6 GHz), generation
+(Wi-Fi 4, 5, 6, 6E or 7) and signal strength, read from `ifconfig`,
+`networksetup` and `system_profiler` on macOS, `/sys/class/net` and `iw` on
+Linux, and `Get-NetAdapter` and `netsh wlan` on Windows. Containers, bridges
+and VPNs are left out. The wizard recommends one (wired before Wi-Fi, the
+faster wire first, then 5 or 6 GHz over 2.4 GHz and the stronger signal),
+fills in its address, and lets the parent pick another or type an address.
+The chosen address is what Bede listens on and gives tablets
+(`BEDE_LAN_BIND_IP`). Check my answers names the connection and gives advice:
+use a cable when the computer has one, avoid 2.4 GHz when 5 GHz is offered,
+move closer below a -67 dBm signal.
+
+No other Bede setting changes with the connection, on purpose. Measured from
+the code that sends the audio, a tablet uses about 0.26 Mbit/s while a child
+speaks (16 kHz, 16-bit) and about 0.38 Mbit/s while Bede speaks (24 kHz,
+16-bit), so ten tablets at once need about 6 Mbit/s, which every Wi-Fi band
+and wired speed carries. What limits Bede is the AI model, not the network,
+so tuning by link speed would change nothing a family would notice.
+
+If the router's DNS cannot be asked, setup continues and says to check the
+name on a tablet. After Bede starts, the launcher opens
+`http://<name>/trust/` itself, the same way a tablet would; that proves the
+name and Bede, not this computer's firewall, so a tablet is still the real
+test.
 
 **Optional features, asked by both wizards.** Both setups ask two
 questions together, near the end:
@@ -161,27 +218,68 @@ PIN, and API key always have to be typed, never spoken.
 > hood, so a literal double-click on macOS/Windows hasn't been observed —
 > if that differs for you, please report back.
 
-## Choosing an AI provider
+## Bede's AI: a qualified private configuration, never an online provider
 
-`make setup` asks which of these you want — pick whichever fits your
-family, there's no default to fight against:
+Owner ruling 2026-12-06: Bede's family and school releases require a
+qualified local inference configuration. An unqualified configuration is
+never rescued by sending learner content to a cloud provider, so neither
+setup offers Anthropic, OpenAI or Mistral's online service any more.
 
-1. **Anthropic (Claude)** or **OpenAI** or **Mistral AI** — cloud,
-   pay-as-you-go, needs an account and API key with that provider.
-2. **A self-hosted model on your own server** — open-weight
-   (`mistralai/Mistral-Small-3.2-24B-Instruct-2506` recommended for a vLLM
-   server; the installers pull an Ollama model sized to your computer
-   instead, see `docs/DECISIONS.md` entry 43), no account, no
-   per-message cost. Needs a separate computer with a capable GPU running
-   it (NVIDIA/Linux only — see `docs/PROVIDER_ADAPTERS.md` for hardware
-   tiers and setup); the machine running Bede itself just points at that
-   server's network address.
+Before anything is written, both setups (the browser wizard and `setup.sh`)
+read this computer's kind, memory and the AI software running on it
+(`scripts/setup_wizard/detect-ai.sh`, `detect-ai.ps1` on Windows; read only,
+from this computer alone) and compare them with
+`packaging/local-ai/qualified-configurations.json`, through one set of rules,
+`homeschool-api/core/private_inference.py`. An entry names the profile (home
+or school), the computer it was measured on, the AI runtime and versions, the
+exact model build (its digest), the context setting and the memory it needs,
+with the decision-register entry and evidence that qualified it. Eligibility
+comes from that match, never from a memory number alone.
 
-Whichever you pick, `core/config.py` refuses to start in production if
-none of them ends up configured — but never requires a *specific* one.
-See `docs/PROVIDER_ADAPTERS.md` for the full picture, including how to add
-a second provider afterward (by hand-editing `.env`) so Bede automatically
-fails over to it if the first becomes unavailable.
+- **A match:** setup shows the model in use and writes
+  `BEDE_FORCE_ADAPTER=local`, so there is no fallback to any other provider.
+- **No match:** setup shows **Setup paused** in the owner's words, with the
+  specific reason under "Why setup stopped" (not tested yet, not enough
+  memory for the qualified model, an unqualified AI software version, or a
+  network server that does not match). "No learner content has been sent to
+  an AI provider during this check" appears only on a fresh setup, where it
+  can be verified. Nothing is written.
+- **Connect to a Bede server:** a qualified AI server on the home or school
+  network (a private address, or a name your router's DNS finds) can serve
+  instead. Setup asks it what runtime version and model it runs and continues
+  only on a match. That it is the machine that was qualified is a trust
+  assumption about your own network.
+- **View supported configurations** lists every qualified configuration.
+
+**When setup pauses.** Each cause has a stable error code
+(`BEDE-S101` to `BEDE-S110` for this computer, `BEDE-S201` to `BEDE-S204` for
+a network server), shown with one plain sentence and, under "For a Bede
+engineer", a one-line summary of what setup found: the code, profile,
+computer, memory, AI software and version, its models and the time, never a
+name, address, password or anything typed. `docs/SETUP_ERROR_CODES.md` is the
+troubleshooting table. A pause is never left hanging:
+
+- a small record, `.bede-setup-paused.json` in the Bede folder, keeps when
+  setup first paused, when it last checked, how many times, and the code and
+  summary. The next run says "Checking again from where it stopped" and
+  deletes the record once setup completes;
+- **Check again** asks this computer's AI software once more (after it is
+  installed or started); **Exit setup** keeps the record (exit code 4);
+  **Remove Bede setup** deletes the record and the setup program's own image
+  and nothing else (exit 0), and says what stays (Docker, any AI software,
+  this folder);
+- left untouched for 24 hours, setup closes by itself and keeps the record
+  (exit code 5). `setup.sh` offers the same choices and the same 24-hour
+  limit (`PAUSE_WAIT_SECONDS`).
+
+**The list starts empty**, so until the first configuration is qualified,
+every new setup pauses. An entry is added only after its qualification run,
+with its register entry and evidence (`tests/test_private_inference.py`
+checks both). Re-running setup over an older `.env` does not carry an online
+AI key forward; the earlier file is kept as `.env.backup`. The API itself
+still accepts the provider settings below if someone edits `.env` by hand;
+switching those off in the family and school profiles is the next step of
+the privacy plan, not done here.
 
 ## Keep everything on this computer
 
@@ -435,6 +533,7 @@ make logs-api     # FastAPI only
 make status       # container health + /api/health check
 
 # Local Postgres only (skip if you chose managed Postgres):
+make backup-setup # (or double-click backup-setup) encrypted backup to a drive or folder you pick, then a restore check
 make db-backup    # dump the local database to backups/ as the read-only bede_backup user — do this regularly
 make db-restore FILE=backups/bede-....sql   # restore from a backup (then re-grants bede_app and bede_backup)
 
@@ -731,3 +830,118 @@ now avoids a long-lived CI license entirely by minting a per-job throwaway
 license inside the runner and patching the checked-out `PUBLIC_KEY_PEM`
 before the build; nothing license-shaped needs to live in GitHub Actions
 secrets for that workflow anymore.
+
+
+## Backups with a recovery key (`backup-setup`)
+
+A plain-language walk-through of these steps, and of setup, is in
+`docs/user-guide/` (HTML and a printable PDF); each wizard page links to its
+own section of it.
+
+`backup-setup.command` (macOS, double-click) or `./backup-setup.sh` (Linux),
+or `make backup-setup`, opens four short pages in the browser. Local Postgres
+only (`COMPOSE_PROFILES` includes `local-db`); with a managed database the
+provider keeps the backups. Bede must be running. Windows has no launcher yet.
+
+1. **Introduction.** Set up backups, or Set up later. Choosing later records
+   "Backup setup incomplete", which the parent page's **Backups** card shows
+   until a checked backup exists.
+2. **Recovery key.** A random key (`bede-xxxxx-xxxxx-xxxxx-xxxxx-xxxxx`, 125
+   bits) is shown once, to print or save. Bede never writes it anywhere and it
+   has nothing to do with any login password. The adult then types two parts
+   of it back from their copy (shown in lowercase; either case is accepted); the step is not complete until they match. Back,
+   and Show the key again, keep the same key. If setup is interrupted before
+   the key is confirmed, the next run says so and makes a new key; after it is
+   confirmed, a resumed run asks the adult to type the key when the backup is
+   made, and refuses any other key.
+3. **Where to keep it.** Drives and folders on this computer: removable
+   drives (looked for every few seconds while the page is open, so one plugged
+   in then appears by itself, with a spoken announcement; capitalised drive
+   names are shown in sentence case), mounted network shares, and folders the person's own cloud app
+   already syncs (iCloud Drive, Google Drive). Bede writes into a
+   `Bede backups` folder there and never signs in to, links or turns on any
+   service; a cloud folder needs its own tick saying the person's app will
+   upload it. Each choice is checked for being connected, writable and having
+   room (with how much each has free), and a saved recovery key found beside
+   the backups is pointed out. One place is marked **Suggested** for the
+   situation: for a home, a removable drive, to keep in another room or house;
+   for a school, its network drive, whose own IT should include the folder in
+   its backups; a cloud folder only when nothing else is ready; never this
+   computer. With nothing separate ready it says what size of USB drive to
+   plug in.
+   **This computer only** is offered and labelled limited: it is never counted
+   as disaster recovery. With nothing separate ready, the adult can keep a copy
+   here or set up later. `./backup-setup.sh --folder /path` offers another folder.
+4. **Create and check.** Bede dumps the database through the read-only
+   `bede_backup` user (inside one exported snapshot, with a row count of every
+   table taken in the same snapshot) and writes two files, renamed into place
+   only once complete:
+
+   - `bede-backup-<time>.enc` (or its parts): the database, gzip-compressed,
+     in `scripts/campus_backup.py`'s existing encrypted format (AES-256-GCM,
+     key from the recovery key by scrypt);
+   - `bede-backup-<time>.settings.enc`: `MASTER_SECRET` and `SECRET_KEY` in
+     the same format, which a database restored onto a new computer needs.
+
+   **How it backs up, and why.** Every backup is a full copy, compressed,
+   encrypted, and cut into parts of at most 256 MB (`bede-backup-<time>.enc`
+   when it fits in one, else `.part01.enc`, `.part02.enc` and so on), each part
+   its own authenticated file. Not incremental backups: Bede's records are
+   small rows of text, and a chain of partial backups makes every restore
+   depend on every earlier link, so one lost link loses them all. Parts keep
+   any one file small: a USB drive formatted FAT32 refuses files over 4 GB,
+   cloud apps restart a big upload on any hiccup, and a failure costs only the
+   part being written. A missing or cut-short part is named, never restored.
+
+   Then it checks, and reports each check separately:
+
+   | Check | What it proves |
+   | --- | --- |
+   | Written | both files read back from the destination in full |
+   | Decrypted | both open with the recovery key and their tags verify |
+   | Restored | the database loads into a separate temporary Postgres (its own directory, no network listener, deleted afterwards) and every table holds the rows the live database held at the moment of the backup |
+   | Readable | the saved `MASTER_SECRET` opens the restored data key, so the learner records in it could be read |
+
+   The live database is never changed. A backup that fails any check is renamed
+   to end in `.check-failed` and is not counted. Not checked: restoring onto a
+   different computer, that the saved key is complete beyond the two parts
+   typed, and (for a cloud folder) whether the upload finished.
+
+**Recovering.** With the key in `BEDE_BACKUP_PASSPHRASE` (type it as printed):
+
+```bash
+python3 scripts/campus_backup.py verify  "Bede backups/bede-backup-<time>.enc"
+python3 scripts/campus_backup.py restore-settings "Bede backups/bede-backup-<time>.settings.enc" --ack-replace-settings   # new computer: puts the two settings into .env (the old .env is kept as .env.before-restore)
+python3 scripts/campus_backup.py restore "Bede backups/bede-backup-<time>.enc" --ack-replace-local-db
+make restart
+```
+
+These need Python 3 and PyCryptodome on the computer. Older campus backups
+made with your own passphrase open exactly as before; only a key starting
+with `BEDE` is read in its printed form.
+
+**What it keeps and where.** Nothing in this flow keeps the recovery key.
+`backups/.backup-setup.json` (owner-only) holds when the key was confirmed, a
+salted scrypt digest of it (so a resumed run can tell the right key from any
+other; a 125-bit random key cannot be recovered from it), the destination's
+kind and name, and the last backup's time. The `backup_setup_status` table
+holds the state for the parent page and no path, key or learner data. Anyone
+who holds a backup and its recovery key can read everything in it, including
+a learner deleted after that backup was made, until the backup itself is
+destroyed. Encryption does not protect a running computer someone else
+controls.
+
+**Not built yet.** No schedule (run it again for a newer backup), no
+rotation or pruning of old backups, no Windows launcher, no way to replace a
+key once a backup was made with it.
+
+**When something goes wrong.** Every problem says what happened, what to do,
+and what else to try: reconnect the drive or choose another place, free some
+space, start Bede, try again. A backup that fails its check offers **Try
+again** and **Choose another place**. Only a serious problem shows the
+contact address, bede@agnusdei.ai, with a one-line summary to paste
+(`BEDE-B200`: the error, check level, destination kind, table and row
+counts, number of files and size, the first 16 characters of the first
+part's SHA-256, the time; never a key, path or learner data). Serious means
+Bede's settings are missing `MASTER_SECRET` or `SECRET_KEY`, or the copy, the
+temporary database, the restore or the settings check fails a second time.

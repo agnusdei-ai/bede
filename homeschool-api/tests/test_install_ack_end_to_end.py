@@ -14,6 +14,9 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
+import sys as _sys_q
+_sys_q.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "setup_wizard"))
+import qualified_for_tests as _qft  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 NOTICE = ROOT / "homeschool-api" / "data" / "consent_notice.txt"
@@ -27,7 +30,7 @@ def _self_hosted_install_ack_environment(monkeypatch):
 
 
 # provider 1, api key, local db (default), parent password, child pin, licence
-ANSWERS = "1\nsk-ant-test\n\n\nparentpass123\n805274199\nlicense-value\n"
+ANSWERS = "\n\nparentpass123\n805274199\nlicense-value\n"
 
 
 def _install(tmp_path: Path) -> dict:
@@ -36,9 +39,7 @@ def _install(tmp_path: Path) -> dict:
     shutil.copy(NOTICE, tmp_path / "homeschool-api" / "data" / "consent_notice.txt")
     stubs = tmp_path / "stubs"
     stubs.mkdir()
-    for name in ("docker", "curl"):
-        (stubs / name).write_text("#!/bin/sh\nexit 0\n")
-        (stubs / name).chmod(0o755)
+    _qft.write_stubs(stubs)
     env = {**os.environ, "PATH": f"{stubs}:{os.environ['PATH']}"}
     result = subprocess.run(
         ["bash", "setup.sh", "--accept-consent-notice"],

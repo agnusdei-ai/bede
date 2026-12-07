@@ -22,6 +22,7 @@ real resolver does), because this machine has no such names. Everything
 after the lookup is real: the hook, the recording, and the TCP connection to
 a real listening socket on this machine's own non-loopback address.
 """
+import json
 import os
 import socket
 import subprocess
@@ -470,6 +471,14 @@ def _wizard():
 
 wizard = _wizard()
 
+import sys as _sys
+_sys.path.insert(0, str(ROOT / "scripts" / "setup_wizard"))
+import qualified_for_tests  # noqa: E402
+import sys as _sys_q
+_sys_q.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "setup_wizard"))
+import qualified_for_tests as _qft  # noqa: E402
+qualified_for_tests.qualify(wizard)
+
 
 def _parse(text: str) -> dict:
     out = {}
@@ -489,8 +498,7 @@ def _boots(env: dict) -> Settings:
 
 def _local_fields(**overrides):
     from tests.test_wizard_and_api_agree_on_credentials import _wizard_fields
-    fields = _wizard_fields(provider="local", local_base_url="http://host.docker.internal:11434/v1",
-                            local_model="ministral-3:3b", private="yes")
+    fields = _wizard_fields(private="yes")
     fields.update(overrides)
     return fields
 
@@ -518,12 +526,12 @@ def test_the_wizard_writes_nothing_on_no(wizard_env):
 @pytest.mark.parametrize("provider,key_field", [
     ("anthropic", "anthropic_key"), ("openai", "openai_key"), ("mistral", "mistral_key"),
 ])
-def test_the_wizard_refuses_a_cloud_provider_with_yes_as_the_api_would(wizard_env, provider, key_field):
+def test_the_wizard_refuses_a_cloud_provider_on_yes_and_on_no(wizard_env, provider, key_field):
+    """Owner ruling 2026-12-06: never an online provider, whatever the answer."""
     from tests.test_wizard_and_api_agree_on_credentials import _wizard_fields
-    fields = _wizard_fields(provider=provider, private="yes", **{key_field: "sk-test"})
-    assert "needs the AI model to run on this computer or another computer in your home" in wizard.validate(fields)
-    with pytest.raises(ValueError, match="BEDE_OFFLINE_INSTALLATION"):
-        _boots(_parse(wizard.build_env_file(fields)))
+    for private in ("yes", "no"):
+        fields = _wizard_fields(provider=provider, private=private, **{key_field: "sk-test"})
+        assert "does not send lessons to an online AI provider" in wizard.validate(fields)
 
 
 def test_the_wizard_refuses_a_kept_outside_setting_and_names_it(wizard_env):
@@ -535,25 +543,34 @@ def test_the_wizard_refuses_a_kept_outside_setting_and_names_it(wizard_env):
 
 
 @pytest.mark.parametrize("url", ["http://192.168.1.50:8000/v1", "http://gpu-box.lan:8000/v1"])
-def test_the_wizard_accepts_a_model_on_another_computer_in_the_home(wizard_env, monkeypatch, url):
-    real = socket.getaddrinfo
-    monkeypatch.setattr(socket, "getaddrinfo", lambda host, port, *a, **k: (
-        [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("192.168.1.50", 0))]
-        if host == "gpu-box.lan" else real(host, port, *a, **k)))
-    fields = _local_fields(local_base_url=url)
-    assert wizard.validate(fields) == ""
-    assert _boots(_parse(wizard.build_env_file(fields))).bede_offline_installation is True
+def test_the_wizard_accepts_a_qualified_server_in_the_home(wizard_env, monkeypatch, url):
+    """A qualified Bede server on the home network, reached through Connect
+    to a Bede server; the router's DNS finds a name."""
+    host = url.split("//")[1].split(":")[0]
+    try:
+        monkeypatch.setattr(wizard, "NETWORK", {**wizard.NETWORK, "dns": "192.168.1.1"})
+        qualified_for_tests.connect(wizard, host, query=lambda name, qtype, server: ["192.168.1.50"])
+        fields = _local_fields()
+        assert wizard.validate(fields) == ""
+        env = _parse(wizard.build_env_file(fields))
+        assert env["LOCAL_LLM_BASE_URL"] == "http://192.168.1.50:11434/v1"
+        assert _boots(env).bede_offline_installation is True
+    finally:
+        wizard._SERVER.clear()
 
 
-def test_the_wizard_refuses_a_model_address_outside_the_home(wizard_env):
-    assert "LOCAL_LLM_BASE_URL" in wizard.validate(_local_fields(local_base_url="http://8.8.8.8:8000/v1"))
+def test_the_wizard_never_connects_to_a_server_outside_the_home(wizard_env):
+    asked = []
+    v = wizard.connect_server("8.8.8.8", probe=lambda ip: asked.append(ip) or {})
+    assert not v.eligible and asked == []
 
 
-def test_the_wizard_refuses_a_model_name_that_resolves_publicly(wizard_env, monkeypatch):
-    monkeypatch.setattr(socket, "getaddrinfo", lambda host, port, *a, **k: (
-        [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("8.8.8.8", 0))]))
-    error = wizard.validate(_local_fields(local_base_url="http://public-box.example:8000/v1"))
-    assert "LOCAL_LLM_BASE_URL" in error and "8.8.8.8" in error
+def test_the_wizard_refuses_a_server_name_that_resolves_publicly(wizard_env, monkeypatch):
+    monkeypatch.setattr(wizard, "NETWORK", {**wizard.NETWORK, "dns": "192.168.1.1"})
+    asked = []
+    v = wizard.connect_server("public-box.example", probe=lambda ip: asked.append(ip) or {},
+                              query=lambda name, qtype, server: ["8.8.8.8"])
+    assert not v.eligible and asked == []
 
 
 def test_the_wizard_refuses_a_managed_database_with_yes(wizard_env):
@@ -568,8 +585,8 @@ def test_yes_drops_an_earlier_openai_key_that_would_stop_boot(wizard_env):
     env = _parse(wizard.build_env_file(fields))
     assert "OPENAI_API_KEY" not in env
     _boots(env)
-    # On No it is still kept, as before.
-    assert _parse(wizard.build_env_file(_local_fields(private="no")))["OPENAI_API_KEY"] == "sk-old"
+    # On No too: lessons never go to an online provider (owner ruling 2026-12-06).
+    assert "OPENAI_API_KEY" not in _parse(wizard.build_env_file(_local_fields(private="no")))
 
 
 def test_the_form_defaults_to_yes_only_with_a_model_installed_on_this_computer(wizard_env):
@@ -614,14 +631,12 @@ def setup_sandbox(tmp_path):
                 tmp_path / "homeschool-api" / "data" / "consent_notice.txt")
     stubs = tmp_path / "stubs"
     stubs.mkdir()
-    for name in ("docker", "curl"):
-        (stubs / name).write_text("#!/bin/sh\nexit 0\n")
-        (stubs / name).chmod(0o755)
+    _qft.write_stubs(stubs)
     return tmp_path
 
 
-def _setup(sandbox, stdin):
-    env = {**os.environ, "PATH": f"{sandbox / 'stubs'}:{os.environ['PATH']}"}
+def _setup(sandbox, stdin, **extra_env):
+    env = {**os.environ, "PATH": f"{sandbox / 'stubs'}:{os.environ['PATH']}", **extra_env}
     return subprocess.run(["bash", "setup.sh", "--accept-consent-notice"], cwd=sandbox, input=stdin,
                           text=True, capture_output=True, env=env, timeout=60)
 
@@ -629,9 +644,10 @@ def _setup(sandbox, stdin):
 _TAIL = "\nparentpass123\n805274199\nlicense-value\n"
 
 
-def _local_answers(url="http://host.docker.internal:11434/v1", private=""):
-    # provider 4, url, model, local db, password, pin, licence, coach, curriculum, private
-    return f"4\n{url}\nministral-3:3b\n{_TAIL}\n\n{private}\n"
+def _local_answers(private=""):
+    # local db, password, pin, licence, coach, curriculum, private. No AI
+    # question: setup.sh finds the qualified private AI (owner ruling 2026-12-06).
+    return f"{_TAIL}\n\n{private}\n"
 
 
 def test_setup_sh_defaults_to_yes_for_a_model_on_this_computer_and_the_result_boots(setup_sandbox):
@@ -639,47 +655,36 @@ def test_setup_sh_defaults_to_yes_for_a_model_on_this_computer_and_the_result_bo
     assert result.returncode == 0, result.stdout + result.stderr
     env = _parse((setup_sandbox / ".env").read_text())
     assert env["BEDE_OFFLINE_INSTALLATION"] == "true" and env["UVICORN_LOOP"] == "asyncio"
+    assert env["BEDE_FORCE_ADAPTER"] == "local" and env["LOCAL_LLM_BASE_URL"] == "http://host.docker.internal:11434/v1"
     assert "Keep everything on this computer" in result.stdout
     assert _boots(env).bede_offline_installation is True
 
 
-def test_setup_sh_defaults_to_no_for_a_cloud_provider(setup_sandbox):
-    result = _setup(setup_sandbox, "1\nsk-ant-test\n" + _TAIL)
-    assert result.returncode == 0, result.stdout + result.stderr
-    assert "BEDE_OFFLINE_INSTALLATION" not in _parse((setup_sandbox / ".env").read_text())
+def test_setup_sh_pauses_and_writes_nothing_without_a_qualified_configuration(setup_sandbox):
+    result = _setup(setup_sandbox, "\n", BEDE_TEST_AI="paused")
+    assert result.returncode != 0 and not (setup_sandbox / ".env").exists()
+    for line in ("Setup paused", "will not continue by switching to a cloud",
+                 "No learner content has been sent to an AI provider during this check.",
+                 "No home configuration has been qualified yet."):
+        assert line in result.stdout, line
+    for cloud in ("Anthropic", "OpenAI", "Mistral"):
+        assert cloud not in result.stdout
 
 
-def test_setup_sh_refuses_yes_with_a_cloud_provider_and_writes_nothing(setup_sandbox):
-    result = _setup(setup_sandbox, "1\nsk-ant-test\n" + _TAIL + "\n\ny\n")
-    assert result.returncode != 0
-    assert "cloud service" in result.stdout and not (setup_sandbox / ".env").exists()
-
-
-def test_setup_sh_refuses_yes_with_a_model_address_outside_the_home(setup_sandbox):
-    result = _setup(setup_sandbox, _local_answers(url="http://8.8.8.8:8000/v1", private="y"))
-    assert result.returncode != 0
-    assert "LOCAL_LLM_BASE_URL" in result.stdout and not (setup_sandbox / ".env").exists()
-
-
-def test_setup_sh_refuses_a_model_name_that_resolves_publicly(setup_sandbox):
-    (setup_sandbox / "stubs" / "getent").write_text(
-        "#!/bin/sh\necho '8.8.8.8 STREAM public-box.example'\n")
-    (setup_sandbox / "stubs" / "getent").chmod(0o755)
-    result = _setup(setup_sandbox, _local_answers(url="http://public-box.example:8000/v1", private="y"))
-    assert result.returncode != 0
-    assert "resolves to 8.8.8.8" in result.stdout and not (setup_sandbox / ".env").exists()
-
-
-@pytest.mark.parametrize("url", ["http://192.168.1.50:8000/v1", "http://gpu-box.lan:8000/v1"])
-def test_setup_sh_accepts_a_model_on_another_computer_in_the_home(setup_sandbox, url):
-    (setup_sandbox / "stubs" / "getent").write_text(
-        "#!/bin/sh\necho '192.168.1.50 STREAM gpu-box.lan'\n")
-    (setup_sandbox / "stubs" / "getent").chmod(0o755)
-    result = _setup(setup_sandbox, _local_answers(url=url))
+def test_setup_sh_connects_to_a_qualified_server_in_the_home(setup_sandbox):
+    result = _setup(setup_sandbox, "bede-server.lan\n" + _local_answers(),
+                    BEDE_TEST_AI="paused", BEDE_TEST_SERVER="bede-server.lan=192.168.1.40")
     assert result.returncode == 0, result.stdout + result.stderr
     env = _parse((setup_sandbox / ".env").read_text())
-    assert env["BEDE_OFFLINE_INSTALLATION"] == "true"
+    assert env["LOCAL_LLM_BASE_URL"] == "http://192.168.1.40:11434/v1"
+    assert "the Bede server at bede-server.lan" in result.stdout
     assert _boots(env).bede_offline_installation is True
+
+
+def test_setup_sh_refuses_an_unqualified_server_and_writes_nothing(setup_sandbox):
+    result = _setup(setup_sandbox, "8.8.8.8\n\n", BEDE_TEST_AI="paused", BEDE_TEST_SERVER="bede-server.lan=192.168.1.40")
+    assert result.returncode != 0 and not (setup_sandbox / ".env").exists()
+    assert "not a qualified configuration" in result.stdout
 
 
 def test_setup_sh_rerun_keeps_yes_and_a_no_drops_it(setup_sandbox):
@@ -701,3 +706,77 @@ def test_compose_passes_both_settings_to_the_api():
     compose = (ROOT / "docker-compose.yml").read_text()
     assert "- BEDE_OFFLINE_INSTALLATION=${BEDE_OFFLINE_INSTALLATION:-false}" in compose
     assert "- UVICORN_LOOP=${UVICORN_LOOP:-auto}" in compose
+
+
+# ── setup.sh: a paused setup is kept, resumed, removed, or closes itself ───
+
+def test_setup_sh_keeps_a_record_when_paused_and_checks_again_next_run(setup_sandbox):
+    record = setup_sandbox / ".bede-setup-paused.json"
+    first = _setup(setup_sandbox, "\n", BEDE_TEST_AI="paused")
+    assert first.returncode == 4 and "checks again where it stopped" in first.stdout
+    data = json.loads(record.read_text())
+    assert data["checks"] == 1 and data["reason"] == "not_yet_tested"
+    assert set(data) == {"schema", "paused_at", "last_checked_at", "checks", "reason", "code"}   # nothing typed is kept
+    assert data["code"] == "BEDE-S101"
+    assert "Error code: BEDE-S101" in first.stdout and "For a Bede engineer" in first.stdout
+    second = _setup(setup_sandbox, _local_answers())   # the AI is there now
+    assert second.returncode == 0, second.stdout + second.stderr
+    assert "Checking again from where it stopped" in second.stdout
+    assert not record.exists()                          # completed: the record is gone
+
+
+def test_setup_sh_remove_deletes_only_what_setup_made(setup_sandbox):
+    log = setup_sandbox / "docker.log"
+    (setup_sandbox / "stubs" / "docker").write_text(
+        f"#!/bin/sh\necho \"$*\" >> {log}\n" + (setup_sandbox / "stubs" / "docker").read_text().split("\n", 1)[1])
+    _setup(setup_sandbox, "\n", BEDE_TEST_AI="paused")
+    result = _setup(setup_sandbox, "r\n", BEDE_TEST_AI="paused")
+    assert result.returncode == 0 and "Bede setup removed" in result.stdout
+    assert not (setup_sandbox / ".bede-setup-paused.json").exists() and not (setup_sandbox / ".env").exists()
+    assert "image rm bede-setup-wizard" in log.read_text()
+    assert (setup_sandbox / "setup.sh").exists()        # the folder itself is left alone
+
+
+def test_setup_sh_closes_after_the_wait_with_no_answer(setup_sandbox):
+    env = {**os.environ, "PATH": f"{setup_sandbox / 'stubs'}:{os.environ['PATH']}",
+           "BEDE_TEST_AI": "paused", "PAUSE_WAIT_SECONDS": "1"}
+    # stdin stays open and silent, as an unattended window would.
+    proc = subprocess.Popen(["bash", "setup.sh", "--accept-consent-notice"], cwd=setup_sandbox, env=env,
+                            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    try:
+        proc.wait(timeout=30)
+        out = proc.stdout.read()
+    finally:
+        proc.stdin.close()
+    assert proc.returncode == 5, out
+    assert "paused for 24 hours with no answer" in out
+    assert (setup_sandbox / ".bede-setup-paused.json").exists() and not (setup_sandbox / ".env").exists()
+
+
+def test_setup_sh_waits_24_hours_by_default():
+    text = (ROOT / "setup.sh").read_text()
+    assert 'PAUSE_WAIT_SECONDS=${PAUSE_WAIT_SECONDS:-86400}' in text
+    assert 'read -t "$PAUSE_WAIT_SECONDS"' in text
+
+
+def test_setup_leaves_no_temporary_files_and_drops_its_own_image(setup_sandbox):
+    log = setup_sandbox / "docker.log"
+    (setup_sandbox / "stubs" / "docker").write_text(
+        f"#!/bin/sh\necho \"$*\" >> {log}\n" + (setup_sandbox / "stubs" / "docker").read_text().split("\n", 1)[1])
+    import tempfile
+    before = set(os.listdir(tempfile.gettempdir()))
+    result = _setup(setup_sandbox, _local_answers())
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "image rm bede-setup-wizard" in log.read_text()
+    leaked = {f for f in set(os.listdir(tempfile.gettempdir())) - before if f.startswith("tmp.")}
+    assert not leaked, leaked
+    left = {p.name for p in setup_sandbox.iterdir()}
+    assert not {n for n in left if n.startswith((".bede-pause", ".env-tmp", ".bede-setup-paused"))}
+
+
+def test_the_browser_launchers_drop_the_setup_image_after_a_final_answer():
+    common = (ROOT / "scripts" / "setup-gui-common.sh").read_text()
+    final = common.index("docker image rm bede-setup-wizard >/dev/null 2>&1 || true\n\n# A non-zero exit")
+    assert common.index("  4)") < final < common.index('if [[ "$WIZARD_STATUS" -ne 0 ]]')
+    bat = (ROOT / "setup-gui.bat").read_text()
+    assert bat.index('"%WIZARD_ERR%"=="5"') < bat.rindex("docker image rm bede-setup-wizard") < bat.index('if not "%WIZARD_ERR%"=="0"')

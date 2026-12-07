@@ -48,6 +48,10 @@ shutil.copy2(root / "packaging" / "bundle" / "README.md", out / "README.md")
 shutil.copy2(root / "packaging" / "bundle" / "Valor-Prepilot-Walkthrough.html", out / "Open-Bede-Prepilot.html")
 shutil.copy2(root / "packaging" / "bundle" / "Teacher-Operator-Acceptance.html", out / "Open-Bede-Teacher-Operator-Acceptance.html")
 shutil.copytree(root / "packaging" / "simulation", out / "simulation", dirs_exist_ok=True)
+# The setup and backup guide, readable without the internet; the HTML links
+# to the PDF beside it by this exact name.
+shutil.copy2(root / "docs" / "user-guide" / "bede-setup-guide.html", out / "Open-Bede-Setup-Guide.html")
+shutil.copy2(root / "docs" / "user-guide" / "Bede-Setup-Guide.pdf", out / "Bede-Setup-Guide.pdf")
 shutil.copy2(root / "packaging" / "bundle" / ".env.example", out / ".env.example")
 (out / "WIZARD_IMAGE").write_text(f"{repository}-wizard:sha-{sha}-{arch}\n")
 (out / "RELEASE").write_text(sha + "\n")

@@ -313,8 +313,11 @@ def test_resolve_local_only_clients_discover_too(monkeypatch, server_factory):
 
 def test_setup_sh_always_writes_the_model():
     text = (ROOT / "setup.sh").read_text(encoding="utf-8")
-    assert f'LOCAL_LLM_MODEL="${{LOCAL_LLM_MODEL:-{LOCAL_LLM_DEFAULT_MODEL}}}"' in text
-    assert f"Model name [{LOCAL_LLM_DEFAULT_MODEL}]" in text
+    # The model is the qualified configuration's (owner ruling 2026-12-06),
+    # written on every run and never typed in.
+    assert 'LOCAL_LLM_MODEL=$(field MODEL "$AI_RESULT")' in text
+    assert "\nLOCAL_LLM_MODEL=${LOCAL_LLM_MODEL}\n" in text
+    assert "Model name [" not in text
 
 
 def test_the_provider_doc_describes_the_unset_behaviour():

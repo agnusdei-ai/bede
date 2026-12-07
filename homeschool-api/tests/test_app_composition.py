@@ -239,6 +239,8 @@ GUARDS = {
     ('GET', '/pilot/owner/deletion-receipts'): 'require_elevated_parent',
     ('GET', '/pilot/me/learners/{learner_id}/diagnostic'): 'require_educator',
     ('GET', '/admin/agentic-loop-stats'): 'require_parent',
+    # Read-only: how far backup setup got; never a path, a key or learner data.
+    ('GET', '/admin/backup-status'): 'require_parent',
     ('GET', '/admin/ai-provider'): 'require_parent',
     ('POST', '/admin/ai-provider'): 'require_elevated_parent',
     ('POST', '/admin/ai-provider/secondary'): 'require_elevated_parent',

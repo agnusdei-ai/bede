@@ -152,11 +152,19 @@ class FactsTheScriptCopies(unittest.TestCase):
 
     def test_wizard_form_fields_still_exist(self):
         wizard = (ROOT / "scripts" / "setup_wizard" / "wizard.py").read_text()
-        for field in ("provider", "local_base_url", "local_model", "db_choice", "parent_password", "child_pin",
-                      "license_key", "location_id"):
-            self.assertIn(f"{field}=", self.script)
-            self.assertIn(f'"{field}"', wizard)
-        self.assertIn('"local": "local_base_url"', wizard)
+        posted = re.findall(r'--data-urlencode "([a-z_]+)=', self.script)
+        for field in ("provider", "db_choice", "parent_password", "child_pin", "license_key", "location_id"):
+            self.assertIn(field, posted)
+        # Every field the script posts to the setup form is one the wizard reads.
+        for field in set(posted) - {"agree", "review_token"}:
+            self.assertIn(f'"{field}"', wizard, field)
+        # The AI comes from the qualified configuration (owner ruling
+        # 2026-12-06): the form's only provider is "private", and a script
+        # that still posted a model would claim to choose one.
+        self.assertIn('name="provider" value="private"', wizard)
+        self.assertIn('"provider=private"', self.script)
+        for stale in ("local_base_url", "local_model"):
+            self.assertNotIn(stale, posted)
         self.assertIn('name="child_pin" value="{SUGGESTED_CHILD_PIN}"', wizard)
         self.assertIn('"/consent"', wizard)
         self.assertIn("agree=yes", self.script)

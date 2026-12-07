@@ -8,12 +8,15 @@ SPEC = importlib.util.spec_from_file_location("bede_setup_wizard", ROOT / "scrip
 wizard = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(wizard)
 
+import sys as _sys
+_sys.path.insert(0, str(ROOT / "scripts" / "setup_wizard"))
+import qualified_for_tests  # noqa: E402
+qualified_for_tests.qualify(wizard)
+
 
 def fields(**kwargs):
     f = {
         "db_choice": "local",
-        "provider": "openai",
-        "openai_key": "sample-do-not-send",
         "parent_password": "sample-strong-test-passphrase",
         "child_pin": "805274199",
         "license_key": "sample-license-not-valid",

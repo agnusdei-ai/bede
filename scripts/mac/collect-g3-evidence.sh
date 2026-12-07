@@ -39,11 +39,9 @@
 #   --bundle PATH         bede-operator-<sha>-<arch>.tar.gz already downloaded, with
 #                         its .sha256 file beside it
 #   --arch arm64|amd64    defaults to this Mac's processor
-#   --local-model-url URL OpenAI-compatible local model for the instance
-#                         (default http://host.docker.internal:11434/v1, Ollama)
-#   --local-model NAME    the model that server serves, written as LOCAL_LLM_MODEL;
-#                         default: the one model this Mac's Ollama lists (refuses
-#                         to guess when it lists several or none)
+#   (The AI is not chosen here: setup takes it from the qualified configuration,
+#    owner ruling 2026-12-06, and pauses when there is none. The former
+#    --local-model-url and --local-model options are refused.)
 #   --work DIR            defaults to ~/Bede-G3/<UTC time>
 #   --mac-check           also run the Touch ID teacher check (needs git, Python 3.12
 #                         and Node 20+; installs its own dependencies in DIR)
@@ -699,8 +697,6 @@ if [ "${1:-}" = "--session" ]; then shift; session_main "$@"; exit $?; fi
 # ── Arguments ─────────────────────────────────────────────────────────────────
 
 LICENSE_FILE=""; RUN_ID=""; BUNDLE=""; ARCH=""; WORK=""; MAC_CHECK=0; TEARDOWN=0
-LOCAL_MODEL_URL="http://host.docker.internal:11434/v1"
-LOCAL_MODEL=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --license-file) LICENSE_FILE="$2"; shift 2 ;;
@@ -708,8 +704,8 @@ while [ $# -gt 0 ]; do
     --bundle) BUNDLE="$2"; shift 2 ;;
     --arch) ARCH="$2"; shift 2 ;;
     --work) WORK="$2"; shift 2 ;;
-    --local-model-url) LOCAL_MODEL_URL="$2"; shift 2 ;;
-    --local-model) LOCAL_MODEL="$2"; shift 2 ;;
+    --local-model-url|--local-model)
+      die "$1 is no longer used: setup takes the AI from the qualified configuration (owner ruling 2026-12-06)" ;;
     --mac-check) MAC_CHECK=1; shift ;;
     --teardown) TEARDOWN=1; shift ;;
     -h|--help) sed -n '2,/^# Written for macOS/p' "$0"; exit 0 ;;
@@ -865,24 +861,24 @@ if [ -z "$CHILD_PIN" ]; then
 fi
 [ -n "$CHILD_PIN" ] || die "could not read the wizard's generated student PIN"
 printf 'student_pin=%s\n' "$CHILD_PIN" >> "$PRIVATE/credentials.txt"
-# The wizard requires a model name for a local choice (docs/DECISIONS.md
-# entry 43). Without --local-model, use the one model Ollama lists; never guess.
-if [ -z "$LOCAL_MODEL" ]; then
-  LOCAL_MODEL="$(curl -fsS --max-time 3 "http://127.0.0.1:11434/api/tags" 2>/dev/null \
-    | grep -oE '"name"[[:space:]]*:[[:space:]]*"[^"]*"' \
-    | sed -E 's/^"name"[[:space:]]*:[[:space:]]*"([^"]*)"$/\1/' || true)"
-  [ -n "$LOCAL_MODEL" ] && [ "$(printf '%s\n' "$LOCAL_MODEL" | wc -l | tr -d ' ')" = 1 ] \
-    || die "pass --local-model NAME: this Mac's Ollama does not list exactly one model"
-fi
+# The AI comes from the qualified configuration (owner ruling 2026-12-06):
+# the form posts provider=private and no model fields.
 curl -sS --max-time 20 -X POST "$WIZARD/submit" \
-  --data-urlencode "provider=local" \
-  --data-urlencode "local_base_url=$LOCAL_MODEL_URL" \
-  --data-urlencode "local_model=$LOCAL_MODEL" \
+  --data-urlencode "provider=private" \
   --data-urlencode "db_choice=local" \
   --data-urlencode "parent_password=$ADMIN_PASSWORD" \
   --data-urlencode "child_pin=$CHILD_PIN" \
   --data-urlencode "license_key=$LICENSE_KEY" \
   --data-urlencode "location_id=$CAMPUS_ID" \
+  -o "$PRIVATE/wizard-review.html" || true
+# Continue only shows the answers; Confirm writes them.
+REVIEW_TOKEN=$(grep -o 'name="review_token" value="[^"]*"' "$PRIVATE/wizard-review.html" 2>/dev/null | head -1 | sed 's/.*value="//; s/"$//')
+if grep -q "Setup paused" "$PRIVATE/wizard-review.html" 2>/dev/null; then
+  die "setup paused: no qualified private AI configuration on this Mac yet (see $PRIVATE/wizard-review.html)"
+fi
+[ -n "$REVIEW_TOKEN" ] || die "the setup wizard did not show its review page (see $PRIVATE/wizard-review.html)"
+curl -sS --max-time 20 -X POST "$WIZARD/confirm" \
+  --data-urlencode "review_token=$REVIEW_TOKEN" \
   -o "$PRIVATE/wizard-result.html" || true
 install_status=0
 wait "$installer" || install_status=$?

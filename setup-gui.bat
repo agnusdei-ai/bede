@@ -46,8 +46,38 @@ start "" cmd /c "timeout /t 2 >nul & start http://localhost:8765"
 
 REM Foreground on purpose — returns once the wizard container exits, which
 REM it does itself right after a successful submission.
-docker run --rm -p 127.0.0.1:8765:8765 -e HOST_LAN_IP=%LAN_IP% -v "%cd%":/repo bede-setup-wizard
-if errorlevel 1 (
+REM What this computer knows about its network (address, router, DHCP, DNS,
+REM domain), for the wizard to prefill and check. Read only; nothing is sent.
+set NET_ENV=%TEMP%\bede-network-%RANDOM%.env
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\setup_wizard\detect-network.ps1 > "%NET_ENV%" 2>nul
+REM This computer's kind and its AI software, compared with Bede's qualified
+REM configurations; without a match setup pauses (no online AI fallback).
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\setup_wizard\detect-ai.ps1 >> "%NET_ENV%" 2>nul
+findstr /b /c:"HOST_LAN_IP=" "%NET_ENV%" >nul 2>&1 || echo HOST_LAN_IP=%LAN_IP%>> "%NET_ENV%"
+if exist .bede-setup-paused.json echo Setup was paused before. Checking again from where it stopped...
+docker run --rm -p 127.0.0.1:8765:8765 --env-file "%NET_ENV%" -v "%cd%":/repo bede-setup-wizard
+set WIZARD_ERR=%errorlevel%
+del "%NET_ENV%" >nul 2>&1
+REM A paused setup ends one of three ways, none an error: kept for later (4),
+REM closed after 24 hours with no answer (5), or removed (6).
+if "%WIZARD_ERR%"=="4" (
+  echo Setup is paused. Nothing was saved or started. Run Bede Setup again any time; it checks again where it stopped.
+  pause
+  exit /b 4
+)
+if "%WIZARD_ERR%"=="5" (
+  echo Setup was paused for 24 hours with no answer, so it closed. Nothing was saved or started; your place is kept.
+  exit /b 5
+)
+if "%WIZARD_ERR%"=="6" (
+  docker image rm bede-setup-wizard >nul 2>&1
+  echo Bede setup removed: the paused record and the setup program. Docker, any AI software and this folder were left as they were.
+  pause
+  exit /b 0
+)
+REM The setup program's own image is not needed after a final answer.
+docker image rm bede-setup-wizard >nul 2>&1
+if not "%WIZARD_ERR%"=="0" (
   echo Installation not completed. Consent was not given or setup was cancelled. Nothing was started.
   pause
   exit /b 1

@@ -134,6 +134,33 @@ closes. A draft more than six hours old, or stamped with an impossible time, is
 discarded rather than restored. Only one draft is kept in a tab at a time, and
 another tab or device never sees it.
 
+## Backups made with `backup-setup`
+
+Each backup is a database file and a settings file (`MASTER_SECRET`,
+`SECRET_KEY`), both encrypted under the family's or school's recovery key and
+written only to the drive or folder the adult chose. Bede keeps no copy of the
+key. Bede does not delete old backups; the adult does. Whoever holds a backup
+and its key can read everything in it, including a learner deleted after the
+backup was made. `backup_setup_status` (one row: state, home or school,
+destination kind, dates, check level) holds no path, key or learner data;
+`backups/.backup-setup.json` holds the same plus a salted digest of the key
+and the destination's name. See docs/PRODUCTION_SETUP.md, "Backups with a
+recovery key".
+
+**Getting records back keeps copies.** (Built and submitted for the owner's
+review; not released. The candidate guide's Section 11 tells families this.) Bringing records back from a
+backup never deletes the records it replaces: they stay on the same database
+server as a database named `<name>_before_restore_<time>`, and the previous
+`.env` stays beside the new one as `.env.before-restore-<time>` (permissions
+600). If the restored records fail Bede's final check, they are set aside as
+`<name>_failed_restore_<time>` rather than deleted. Bede removes none of these
+by itself, so a learner deleted after a backup was restored can still be in a
+kept copy until an adult removes it. Removing them is not yet a step on Bede's
+pages. The unfinished-work journal `backups/.recovery.json` holds no key and no
+learner data (state, database names, per-table counts, the backup's date), and
+the final check's report `backups/.recovery-readback.json` holds counts only
+(how many saved learner plans Bede's app opened).
+
 ## Saved lesson conversations (`session_transcripts`)
 
 Off by default for every child. Nothing is written to this table unless a

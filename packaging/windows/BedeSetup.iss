@@ -54,6 +54,13 @@ UninstallDisplayIcon={app}\bede.ico
 Compression=lzma2
 SolidCompression=yes
 
+;; agnusdei.ai's and the Bede app's fonts: Georgia for text, Palatino
+;; Linotype for titles. Both ship with Windows; nothing is downloaded.
+[LangOptions]
+DialogFontName=Georgia
+WelcomeFontName=Palatino Linotype
+TitleFontName=Palatino Linotype
+
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
 

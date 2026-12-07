@@ -10,6 +10,10 @@
 
 ## When your school is ready to test an actual installation
 
+The setup and backup guide is in this folder: **Open-Bede-Setup-Guide.html**
+in any browser, or **Bede-Setup-Guide.pdf** to print. Each setup and backup
+page also opens its own part of it ("Help with this page"), without the internet.
+
 Use \`Install-Bede.command\` (Mac) or the approved platform launcher. The real software still needs Docker Engine/Compose, an authorized license, a properly configured private HTTPS origin and actual passkey verification. A first-run wizard configures the environment; the walkthrough above does not.
 
 If installation stops, the installer prints a plain-language **stage** and writes a **secret-free diagnostic** in \`bede-support/setup-*.log\` beside the installer. The report contains the package SHA, architecture, Docker readiness, stage and exit status. It intentionally does **not** collect credentials, .env files, student records, docker logs or form contents. Share only the report after inspecting it.

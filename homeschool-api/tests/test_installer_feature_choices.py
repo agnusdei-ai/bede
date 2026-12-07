@@ -37,6 +37,14 @@ def _load_wizard():
 
 wizard = _load_wizard()
 
+import sys as _sys
+_sys.path.insert(0, str(ROOT / "scripts" / "setup_wizard"))
+import qualified_for_tests  # noqa: E402
+import sys as _sys_q
+_sys_q.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "setup_wizard"))
+import qualified_for_tests as _qft  # noqa: E402
+qualified_for_tests.qualify(wizard)
+
 COMBOS = [("yes", "no"), ("yes", "yes"), ("no", "no"), ("no", "yes")]  # (coach, curriculum)
 
 
@@ -51,6 +59,10 @@ def _parse(text: str) -> dict:
 
 def _settings_from(env: dict) -> Settings:
     kwargs = {k.lower(): v for k, v in env.items() if k.lower() in Settings.model_fields}
+    # tests/conftest.py sets a sample cloud key in the environment; an
+    # installer-written .env never has one (owner ruling 2026-12-06).
+    for key in ("anthropic_api_key", "openai_api_key", "mistral_api_key"):
+        kwargs.setdefault(key, "")
     return Settings(**kwargs)
 
 
@@ -174,7 +186,10 @@ def test_each_choice_is_one_radio_pair_on_the_form():
     page = wizard.render_form()
     assert page.count('name="practice_coach"') == 2
     assert page.count('name="curriculum"') == 2
-    assert page.index('name="practice_coach"') < page.index('name="curriculum"') < page.index('name="parent_password"')
+    # The essentials (password, PIN, activation code) come first; optional
+    # features wait under "More options", which most families skip.
+    more = page.index('id="more-options"')
+    assert page.index('name="parent_password"') < more < page.index('name="practice_coach"') < page.index('name="curriculum"')
 
 
 def test_each_setting_is_passed_and_documented_exactly_once():
@@ -188,7 +203,7 @@ def test_each_setting_is_passed_and_documented_exactly_once():
 # ── setup.sh, the terminal installer ─────────────────────────────────────
 
 # provider 1, api key, voice (skipped), local db (default), parent password, child pin, licence
-_ANSWERS = "1\nsk-ant-test\n\n\nparentpass123\n805274199\nlicense-value\n"
+_ANSWERS = "\n\nparentpass123\n805274199\nlicense-value\n"
 
 
 @pytest.fixture
@@ -199,9 +214,7 @@ def sandbox(tmp_path):
                 tmp_path / "homeschool-api" / "data" / "consent_notice.txt")
     stubs = tmp_path / "stubs"
     stubs.mkdir()
-    for name in ("docker", "curl"):
-        (stubs / name).write_text("#!/bin/sh\nexit 0\n")
-        (stubs / name).chmod(0o755)
+    _qft.write_stubs(stubs)
     return tmp_path
 
 
@@ -318,23 +331,12 @@ def test_the_switch_is_not_readable_without_signing_in(http, monkeypatch):
 # and never suggests adding an OpenAI key for voice. These replaced tests
 # that pinned the old OpenAI voice-key step.
 
-def _answers(provider="1", key="sk-ant-test", voice=None, db="", tail="parentpass123\n805274199\nlicense-value\n"):
-    """Scripted stdin. setup.sh asks no voice question any more; `voice`
-    stays a parameter only so a stray answer line can be fed on purpose."""
+def _answers(voice=None, db="", tail="parentpass123\n805274199\nlicense-value\n"):
+    """Scripted stdin. setup.sh asks no AI-provider question (the qualified
+    private AI is found, owner ruling 2026-12-06) and no voice question;
+    `voice` stays a parameter only so a stray answer line can be fed on purpose."""
     voice_line = "" if voice is None else f"{voice}\n"
-    return f"{provider}\n{key}\n{voice_line}{db}\n{tail}"
-
-
-def _provider_number(sandbox, name):
-    import re
-    out = subprocess.run(["bash", "setup.sh", "--accept-consent-notice"], cwd=sandbox, input="\n",
-                         text=True, capture_output=True,
-                         env={**os.environ, "PATH": f"{sandbox / 'stubs'}:{os.environ['PATH']}"}, timeout=60).stdout
-    for line in out.splitlines():
-        m = re.search(r"(\d)\)\s*.*" + name, line, re.I)
-        if m:
-            return m.group(1)
-    raise AssertionError(f"no provider menu entry for {name}:\n{out}")
+    return f"{voice_line}{db}\n{tail}"
 
 
 def test_setup_asks_for_no_voice_key_and_says_bede_reads_aloud_locally(sandbox):
@@ -342,7 +344,7 @@ def test_setup_asks_for_no_voice_key_and_says_bede_reads_aloud_locally(sandbox):
     # says Bede reads aloud in it (it used to say lessons were text-first).
     env, out = _run_setup(sandbox, _answers())
     assert "OPENAI_API_KEY" not in env
-    assert env["BEDE_ADAPTER_ORDER"] == "anthropic"
+    assert env["BEDE_ADAPTER_ORDER"] == "local" and env["BEDE_FORCE_ADAPTER"] == "local"
     assert "TTS_PROVIDER" not in env
     assert "OpenAI key for Bede's voice" not in out
     assert "never sends what it says to a" in out and "cloud voice" in out
@@ -353,24 +355,24 @@ def test_setup_asks_for_no_voice_key_and_says_bede_reads_aloud_locally(sandbox):
     assert "Bede's voice is connected" not in out
 
 
-def test_the_openai_tutoring_choice_does_not_connect_a_voice(sandbox):
-    number = _provider_number(sandbox, "OpenAI")
-    (sandbox / ".env").unlink(missing_ok=True)
-    env, out = _run_setup(sandbox, _answers(provider=number, key="sk-openai-once"))
-    assert env["OPENAI_API_KEY"] == "sk-openai-once"
-    assert env["BEDE_ADAPTER_ORDER"] == "openai"
-    assert "TTS_PROVIDER" not in env
-    assert "Bede's voice is connected" not in out
-    assert "sk-openai-once" not in out
+def test_setup_sh_offers_no_online_ai_provider(sandbox):
+    """Owner ruling 2026-12-06: no online provider is ever offered."""
+    env, out = _run_setup(sandbox, _answers())
+    for name in ("Anthropic", "OpenAI", "Mistral", "API_KEY:"):
+        assert name not in out
+    assert "Bede's AI:" in out and "qualified configuration" in out
+    assert not any(k.endswith("_API_KEY") for k in env)
 
 
-def test_a_rerun_keeps_an_earlier_openai_key_for_the_text_model_only(sandbox):
+def test_a_rerun_drops_an_earlier_online_ai_key(sandbox):
     _run_setup(sandbox, _answers())
     with open(sandbox / ".env", "a") as handle:
         handle.write("OPENAI_API_KEY=sk-voice-test\n")
     env, out = _run_setup(sandbox, "y\n" + _answers())
-    # Kept: it may still serve the text model (a backup chosen in the app).
-    assert env["OPENAI_API_KEY"] == "sk-voice-test"
+    # Not carried forward: lessons never go to an online provider now; the
+    # earlier file stays as .env.backup.
+    assert "OPENAI_API_KEY" not in env
+    assert "OPENAI_API_KEY=sk-voice-test" in (sandbox / ".env.backup").read_text()
     assert "TTS_PROVIDER" not in env
     assert "OpenAI key for Bede's voice" not in out
     assert "Bede's voice is connected" not in out
@@ -455,8 +457,8 @@ def test_a_rerun_keeps_settings_the_installer_does_not_manage(sandbox):
     _run_setup(sandbox, _answers())
     with open(sandbox / ".env", "a") as handle:
         handle.write("RESEND_API_KEY=re_sample_mail_key\nSANDBOX_PIN=482913\nANTHROPIC_API_KEY=old-removed\n")
-    env, out = _run_setup(sandbox, "y\n" + _answers(key="sk-ant-new"))
+    env, out = _run_setup(sandbox, "y\n" + _answers())
     assert env["RESEND_API_KEY"] == "re_sample_mail_key"
     assert env["SANDBOX_PIN"] == "482913"
-    assert env["ANTHROPIC_API_KEY"] == "sk-ant-new"  # the answer given this time wins
+    assert "ANTHROPIC_API_KEY" not in env  # an online AI key is never carried forward
     assert "Kept 2 other setting(s)" in out

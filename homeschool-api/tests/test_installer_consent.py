@@ -20,12 +20,15 @@ import subprocess
 from pathlib import Path
 
 import pytest
+import sys as _sys_q
+_sys_q.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "setup_wizard"))
+import qualified_for_tests as _qft  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 NOTICE = ROOT / "homeschool-api" / "data" / "consent_notice.txt"
 
 # provider 1, api key, local db (default), parent password, child pin, licence
-ANSWERS = "1\nsk-ant-test\n\n\nparentpass123\n805274199\nlicense-value\n"
+ANSWERS = "\n\nparentpass123\n805274199\nlicense-value\n"
 
 
 @pytest.fixture
@@ -35,10 +38,7 @@ def sandbox(tmp_path):
     shutil.copy(NOTICE, tmp_path / "homeschool-api" / "data" / "consent_notice.txt")
     stubs = tmp_path / "stubs"
     stubs.mkdir()
-    for name in ("docker", "curl"):
-        f = stubs / name
-        f.write_text("#!/bin/sh\nexit 0\n")
-        f.chmod(0o755)
+    _qft.write_stubs(stubs)
     return tmp_path
 
 
@@ -118,4 +118,9 @@ def test_launchers_stop_on_a_declined_wizard_even_if_an_old_env_exists():
     assert 'if [[ "$WIZARD_STATUS" -ne 0 ]]' in common
     bat = (ROOT / "setup-gui.bat").read_text()
     run = bat.index("docker run --rm -p 127.0.0.1:8765:8765")
-    assert bat.index("if errorlevel 1", run) < bat.index("if not exist .env", run)
+    # The status is saved straight after the wizard (deleting the network
+    # file in between would overwrite errorlevel) and checked before .env.
+    saved = bat.index("set WIZARD_ERR=%errorlevel%", run)
+    assert bat[run:saved].count("\n") == 1
+    stop = bat.index('if not "%WIZARD_ERR%"=="0"', saved)
+    assert stop < bat.index("if not exist .env", run)

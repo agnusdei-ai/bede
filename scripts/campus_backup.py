@@ -8,10 +8,12 @@ from __future__ import annotations
 import argparse
 import hashlib
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import zlib
 
 from Crypto.Cipher import AES
 from Crypto.Random import get_random_bytes
@@ -24,6 +26,31 @@ HEADER_SIZE = len(MAGIC) + SALT_SIZE + NONCE_SIZE
 CHUNK_SIZE = 1024 * 1024
 
 SCRIPTS = Path(__file__).resolve().parent
+
+# A backup made by the backup setup wizard is protected by a recovery key of
+# the form BEDE-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX. A key copied by hand may differ
+# in spaces, case or a confused letter (O for 0); it is read as its canonical
+# form. Any other passphrase is used exactly as given, as before.
+sys.path.insert(0, str(SCRIPTS / "backup_wizard"))
+try:
+    import recovery_key as _recovery_key  # noqa: E402
+except ImportError:  # copied without the wizard: plain passphrases only
+    _recovery_key = None
+
+
+def canonical_passphrase(secret: str) -> str:
+    if _recovery_key is not None:
+        key = _recovery_key.normalize(secret)
+        if key is not None and secret.strip().upper().replace(" ", "").startswith(_recovery_key.PREFIX):
+            return key
+    return secret
+
+# The settings that make a restored database readable: without MASTER_SECRET
+# the wrapped data key in encryption_config cannot be opened, so a database
+# restored onto a new computer would be unreadable. The wizard writes them to
+# a companion file encrypted the same way as the backup, with the same key.
+SETTINGS_MAGIC_LINE = "BEDE-BACKUP-SETTINGS 1"
+SETTINGS_NAMES = ("MASTER_SECRET", "SECRET_KEY")
 # scripts/db_dump.sh brings an older .env up to date and runs the migrator,
 # then dumps through docker-compose.yml's `backup` service as the read-only
 # backup role (only that role's credential reaches that container). An install
@@ -48,15 +75,31 @@ def _key(secret: str, salt: bytes) -> bytes:
     return hashlib.scrypt(secret.encode(), salt=salt, n=2**15, r=8, p=1, dklen=32, maxmem=128 * 1024 * 1024)
 
 
+class Encryptor:
+    """Writes one BEDEBK01 file a piece at a time: the same bytes
+    encrypt_stream writes, for a caller that produces its data in pieces."""
+
+    def __init__(self, dest, secret: str):
+        salt, nonce = get_random_bytes(SALT_SIZE), get_random_bytes(NONCE_SIZE)
+        header = MAGIC + salt + nonce
+        self.dest = dest
+        dest.write(header)
+        self.cipher = AES.new(_key(secret, salt), AES.MODE_GCM, nonce=nonce)
+        self.cipher.update(header)
+
+    def write(self, data: bytes) -> int:
+        self.dest.write(self.cipher.encrypt(data))
+        return len(data)
+
+    def finish(self) -> None:
+        self.dest.write(self.cipher.digest())
+
+
 def encrypt_stream(src, dest, secret: str) -> None:
-    salt, nonce = get_random_bytes(SALT_SIZE), get_random_bytes(NONCE_SIZE)
-    header = MAGIC + salt + nonce
-    dest.write(header)
-    cipher = AES.new(_key(secret, salt), AES.MODE_GCM, nonce=nonce)
-    cipher.update(header)
+    enc = Encryptor(dest, secret)
     while block := src.read(CHUNK_SIZE):
-        dest.write(cipher.encrypt(block))
-    dest.write(cipher.digest())
+        enc.write(block)
+    enc.finish()
 
 
 def decrypt_stream(src, dest, secret: str) -> None:
@@ -83,10 +126,87 @@ class _Null:
         return len(data)
 
 
+# A backup made by the backup setup wizard is gzip-compressed SQL, cut into
+# parts of bounded size, each part its own BEDEBK01 file:
+#     bede-backup-<time>.enc                  one part
+#     bede-backup-<time>.part01.enc, part02…  several parts
+# A backup made before (or by `backup` below) is one file of plain SQL. Both
+# open the same way: name any part (normally the first) and the rest are
+# found beside it.
+PART_RE = re.compile(r"^(?P<base>.+)\.part(?P<n>\d{2,})\.enc$")
+GZIP_MAGIC = b"\x1f\x8b"
+
+
+def backup_parts(path: Path) -> list:
+    match = PART_RE.match(path.name)
+    if not match:
+        return [path]
+    base, parts, n = match.group("base"), [], 1
+    while True:
+        part = path.with_name(f"{base}.part{n:02d}.enc")
+        if not part.exists():
+            break
+        parts.append(part)
+        n += 1
+    later = sorted(int(m.group("n")) for p in path.parent.iterdir()
+                   if (m := PART_RE.match(p.name)) and m.group("base") == base and int(m.group("n")) > n)
+    if later:
+        raise ValueError(f"Part {n} of this backup is missing")
+    if not parts:
+        raise ValueError("Part 1 of this backup is missing")
+    return parts
+
+
+class _Unzip:
+    """Passes plain SQL through unchanged; decompresses a gzip backup, and
+    refuses one that ends before its compressed data does (a missing or
+    cut-short last part)."""
+
+    def __init__(self, out):
+        self.out, self.head, self.inflate = out, b"", None
+
+    def write(self, data: bytes) -> int:
+        if self.inflate is None and len(self.head) < 2:
+            self.head += data
+            if len(self.head) < 2:
+                return len(data)
+            data, self.head = self.head, b"\x00\x00"
+            if data[:2] == GZIP_MAGIC:
+                self.inflate = zlib.decompressobj(31)
+            else:
+                self.inflate = False
+        if self.inflate:
+            try:
+                plain = self.inflate.decompress(data)
+            except zlib.error:
+                # Damaged data is caught here before its tag is checked;
+                # either way it is the same answer: this backup is damaged.
+                raise ValueError("This backup is damaged and cannot be opened") from None
+            self.out.write(plain)
+        else:
+            self.out.write(data)
+        return len(data)
+
+    def close(self) -> None:
+        if self.inflate is None and self.head not in (b"", b"\x00\x00"):
+            self.out.write(self.head)
+        if self.inflate and not self.inflate.eof:
+            raise ValueError("This backup is incomplete: its last part is missing or cut short")
+
+
+def open_backup(path: Path, secret: str, out) -> None:
+    """Decrypts every part of a backup, in order, into `out` as SQL."""
+    sink = _Unzip(out)
+    for part in backup_parts(path):
+        with part.open("rb") as f:
+            decrypt_stream(f, sink, secret)
+    sink.close()
+
+
 def verified_backup(path: Path, secret: str) -> None:
-    # Fail closed before ever writing database SQL to psql.
-    with path.open("rb") as f:
-        decrypt_stream(f, _Null(), secret)
+    # Fail closed before ever writing database SQL to psql: every part's tag,
+    # and (for a compressed backup) that its data is complete.
+    open_backup(path, secret, _Null())
 
 
 def backup(path: Path, secret: str) -> None:
@@ -120,6 +240,56 @@ def backup(path: Path, secret: str) -> None:
             Path(temp_name).unlink(missing_ok=True)
 
 
+def read_settings(path: Path, secret: str) -> dict:
+    """The settings in a companion file, after its tag is verified."""
+    import io
+    sink = io.BytesIO()
+    with path.open("rb") as f:
+        decrypt_stream(f, sink, secret)
+    lines = sink.getvalue().decode("utf-8").splitlines()
+    if not lines or lines[0] != SETTINGS_MAGIC_LINE:
+        raise ValueError("Not a Bede backup settings file")
+    values = {}
+    for line in lines[1:]:
+        name, _, value = line.partition("=")
+        if name in SETTINGS_NAMES and value:
+            values[name] = value
+    missing = [n for n in SETTINGS_NAMES if n not in values]
+    if missing:
+        raise ValueError("Backup settings file is missing " + ", ".join(missing))
+    return values
+
+
+def settings_bytes(values: dict, extra: list | None = None) -> bytes:
+    """The settings file's contents. `extra` lines (which parts the backup
+    has, and their digests) are read by the wizard's check; read_settings
+    ignores them, so a file without them still opens."""
+    lines = [SETTINGS_MAGIC_LINE] + [f"{n}={values[n]}" for n in SETTINGS_NAMES] + list(extra or [])
+    return ("\n".join(lines) + "\n").encode("utf-8")
+
+
+def restore_settings(path: Path, secret: str, env_path: Path, *, acknowledge: bool) -> None:
+    """Puts a backup's MASTER_SECRET and SECRET_KEY into env_path, keeping the
+    previous file beside it (permissions 600) so nothing is lost."""
+    if not acknowledge:
+        raise ValueError("Restoring settings needs explicit --ack-replace-settings")
+    values = read_settings(path, secret)
+    old = env_path.read_text() if env_path.exists() else ""
+    if old:
+        keep = env_path.with_name(env_path.name + ".before-restore")
+        fd = os.open(keep, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        os.fchmod(fd, 0o600)  # an existing file keeps its mode on O_TRUNC
+        with os.fdopen(fd, "w") as f:
+            f.write(old)
+    kept = [line for line in old.splitlines()
+            if line.split("=", 1)[0] not in SETTINGS_NAMES]
+    kept += [f"{n}={values[n]}" for n in SETTINGS_NAMES]
+    fd = os.open(env_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    os.fchmod(fd, 0o600)  # an existing file keeps its mode on O_TRUNC
+    with os.fdopen(fd, "w") as f:
+        f.write("\n".join(kept) + "\n")
+
+
 def restore(path: Path, secret: str, *, acknowledge: bool) -> None:
     if not acknowledge:
         raise ValueError("Restore needs explicit --ack-replace-local-db")
@@ -130,8 +300,7 @@ def restore(path: Path, secret: str, *, acknowledge: bool) -> None:
     try:
         assert proc.stdin is not None
         try:
-            with path.open("rb") as stream:
-                decrypt_stream(stream, proc.stdin, secret)
+            open_backup(path, secret, proc.stdin)
         finally:
             proc.stdin.close()
         if proc.wait() != 0:
@@ -145,14 +314,19 @@ def restore(path: Path, secret: str, *, acknowledge: bool) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Bede local encrypted campus backup")
-    parser.add_argument("action", choices=("backup", "verify", "restore"))
+    parser.add_argument("action", choices=("backup", "verify", "restore", "restore-settings"))
     parser.add_argument("path", type=Path)
     parser.add_argument("--ack-replace-local-db", action="store_true")
+    parser.add_argument("--ack-replace-settings", action="store_true")
+    parser.add_argument("--env", type=Path, default=Path(".env"))
     args = parser.parse_args()
     secret = os.environ.get("BEDE_BACKUP_PASSPHRASE", "")
     if not secret:
         parser.error("Set BEDE_BACKUP_PASSPHRASE using a protected secret source")
-    if args.action == "backup":
+    secret = canonical_passphrase(secret)
+    if args.action == "restore-settings":
+        restore_settings(args.path, secret, args.env, acknowledge=args.ack_replace_settings)
+    elif args.action == "backup":
         backup(args.path, secret)
     elif args.action == "verify":
         verified_backup(args.path, secret)

@@ -3314,3 +3314,91 @@ entry 45.
 merge to `main` impossible (entry 41), so a test could only check that this
 text exists, not that the freeze held. The exception line in each pull request
 is what a reviewer checks.
+
+## 56. `[PRODUCT]` Observed recitation and essay work feeds mastery only through the educator
+
+**Status:** closed
+
+**Decided (2026-12-07, owner).** The owner ruled on a design for per-session
+observations in Orator's Studio, Shakespeare practice and Essay Studio. The
+design itself is kept outside this repository. Rulings, with the corrections
+made the same day:
+
+1. **Adult screens only.** The Orator's Studio ruling of 2026-12-03, "help,
+   never a verdict", is amended for adult screens only. It stands for the
+   child: no level, score, estimate or verdict on the child's screen, in the
+   demo, or in any export a child can open. An adult sees the passage with
+   each word marked said, missed, swapped or added, the aids used, the mode
+   (spoken or typed), the criterion, and a proposed level labelled as a
+   proposal. The child's attempt is never shown, because it is never stored:
+   audio and the spoken or typed attempt stay on the never-stored list.
+   Essay observations may sit beside text Essay Studio already keeps.
+2. **A named freeze exception to entry 50, not a lift.** Scope: mastery
+   traceability, meaning the per-session summary of code-checked answers
+   across subjects (plus recitation and essay), the Mastery area's link back
+   to source sessions, the adult observation view, and the demo. Demo changes
+   need the owner's sign-off before they are published. A session is
+   organised around mastery goals; the 2-hour session budget is a ceiling,
+   not the measure of the day. Phase 1 starts once its request (files, tests,
+   rollback) is on record, and each later phase is checked against this
+   scope.
+3. **The educator.** In a family install, the parent or guardian with admin
+   rights. In a school, the assigned teacher; an administrator may view and
+   reassign but never confirms on a teacher's behalf. In a school, the
+   school's data authorization is a precondition: nothing is stored before
+   it, the feature stays off for that school, and only the per-session
+   summary of code-checked answers remains. Every decision records who made
+   it, when, and whether the proposal was changed.
+4. **Two recitation mastery areas, one view.** Shakespeare practice and
+   Orator's Studio stay separate, each with its own evidence trail; evidence
+   from one never feeds the other. One Mastery view lists both. Merging is
+   revisited after validity checks show the rubrics agree. This ruling gates
+   phase 2.
+5. **Weight and calibration, provisional.** A confirmed observation counts at
+   0.5, equal to the teacher-marked quiz weight. An unconfirmed observation
+   counts 0; an edited one enters with the educator's value. The estimate
+   stays labelled as calibrating until 5 confirmed sessions per skill. Neither
+   number is validated; both are revisited after the agent-run agreement
+   check and again after real educator review.
+
+**Measurement limits.** Every observation is computed in code with no model
+call. The essay word-sequence count uses spelling and mechanics rules only
+(a word list, sentence capitals and end punctuation, a word written twice);
+grammar and usage stay with the educator. Nothing names or measures timing,
+speed, delivery, expression, enjoyment or talent, and prayer and devotional
+Scripture never produce an observation. Each published standard the design
+cites is checked against the publisher's current document before any outside
+use.
+
+**Phases.** 1: recitation observations shown to the educator, the
+cross-subject session summary, and session references for the Mastery trail,
+with nothing feeding mastery. 2: confirm, edit or reject, feeding the two
+recitation areas (depends on ruling 4). 3: essay session measures beside the
+existing proposed reading. 4: validity checks and adjusted cut points and
+weights.
+
+**Phase 1 request.** Behind one setting, `MASTERY_TRACE_ENABLED`, default
+`false`; off, nothing is written and Bede behaves as before. Backend:
+`core/config.py`, `core/database.py` (a `recitation_observations` table under
+the student key), two new services (`recitation_observations.py`,
+`session_summary.py`), `services/diagnostic/activity.py`, the Orator's
+Studio, recitation, K-2 practice, map practice, diagnostic and tutor
+routers, `student_deletion.py` and `student_export.py`, plus
+`docker-compose.yml` and both `.env.example` files. App: `OratorsStudio.tsx`,
+`RecitationPractice.tsx`, their API modules, two new Progress cards,
+`TutorSession.tsx`, `api.ts` and both locale files. Demo (sign-off needed):
+the Orator's Studio mirror the parity test requires, and a session summary
+held in page memory only. Docs: this entry, `CLAUDE.md`,
+`docs/PARENT_SETUP.md`, `docs/DATA_RETENTION.md`, and a new inventory row in
+`docs/COPPA_READINESS_TEMPLATES.md`. Tests: new
+`test_recitation_observations.py`, `test_session_summary.py` and
+`test_session_reference.py`, component tests for the new cards and the
+summary block, a scan that no child screen shows a level, and a demo test
+that the summary is never sent or stored; each verified by breaking it.
+Rollback: switch the setting off; or revert, leaving the new table with
+encrypted rows that Delete all data still removes until a follow-up drops it.
+
+**Open within these rulings.** The work ledger records no missed answer by
+design, so phase 1's summary lists answers right on the first try or after a
+hint and not missed or shown answers; listing them would change the ledger's
+standing refusal and needs its own ruling.

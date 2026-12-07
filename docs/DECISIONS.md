@@ -3400,8 +3400,9 @@ on an installed system.
   rendered request with the model's own tokenizer (tools and template
   included) and refuses rather than truncates; `/api/ps` gives the context the
   server actually loaded for that model; the count plus the call's
-  `max_tokens` must fit. On vLLM, `max_model_len` and `/tokenize`, with
-  vLLM's own refusal mapped to the same error. Any other server, an older
+  `max_tokens` must fit. On vLLM, `max_model_len` and `/tokenize` (a
+  missing or malformed count refuses the turn), with vLLM's own refusal
+  mapped to the same error as a second line. Any other server, an older
   Ollama, or a check that cannot complete stops the lesson
   (`context_unverified`) rather than letting it through.
 - **The refusal is never failed over**, even where a cloud backup is
@@ -3452,6 +3453,17 @@ message where Ollama makes two), so the count was of a slightly different
 prompt. Corrected and held to vectors from Ollama's own conversion code
 (`tests/test_ollama_message_parity.py`); vLLM's count now uses the same
 `chat_template_kwargs` as the call.
+
+A second owner direction the same day: a vLLM count that is missing or
+malformed fails closed. Before it, a vLLM server that did not answer
+`/tokenize` with a count was let through, relying on vLLM's own 400 after
+the call. Now the turn is refused before the call (`count_missing`,
+`count_malformed`, `tokenize_status_<code>`, `tokenize_failed_<error>`), and
+vLLM's 400 stays only as a second line. The qualification stubs answer the
+guard's normal vLLM path, name themselves `qualification-stub` in every
+reply, and count a picture as a fixed cost
+(`tests/test_qualification_stub_guard.py`). That shows the harness and the
+guard agree; it says nothing about how a real tokenizer counts.
 
 **Still open:** the hardware-memory budget for the sized copy (a number per
 tier), and a run against a real Ollama, which needs the approved download.

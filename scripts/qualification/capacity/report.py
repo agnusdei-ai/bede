@@ -262,6 +262,8 @@ def markdown(report: dict) -> str:
     lines = [f"# Bede capacity run: {meta['sha'][:12]}", "",
              f"- Target: **{meta['target']}** ({meta['layout']})",
              f"- Model: {meta['model']}; stub delays {_public(meta.get('stub', {}))}",
+             "- Model replies and token counts come from the loopback qualification stub, "
+             "not from a model or a real tokenizer.",
              f"- Settings: {'**NON-DEFAULT** ' if meta.get('non_default') else 'shipped defaults '}{meta.get('settings', {})}",
              f"- Client addresses: {meta.get('client_addresses', 'not recorded')}",
              f"- Reference: Family Membership seats = {meta.get('reference_seats')} (a line, not a gate)",

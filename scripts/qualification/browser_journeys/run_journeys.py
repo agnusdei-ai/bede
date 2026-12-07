@@ -335,6 +335,11 @@ def main() -> int:
                "os": sys.platform, "os_detail": platform.platform(), "sha": a.sha,
                "profile": a.profile, "devices": devices}
     (out / "fixture.json").write_text(json.dumps(fixture))
+    # Said in the evidence itself, so no reader takes these runs for a model's.
+    (out / "model.json").write_text(json.dumps({
+        "model": "sample-stub", "served_by": "qualification-stub (browser_journeys/model_stub.py)",
+        "note": "Replies and token counts are produced by the stub, not by a model or a real "
+                "tokenizer. These journeys test the application, not teaching quality."}, indent=1))
     load_env = dict(env, FIX=str(out / "fixture.json"), JOURNEY_PARENT_PASSWORD=parent_password)
     load = subprocess.Popen(["node", str(HERE / "journeys.cjs")], env=load_env,
                             stdout=(out / "journeys.log").open("ab"), stderr=subprocess.STDOUT, **own_group())

@@ -38,6 +38,11 @@ from urllib.parse import parse_qs
 _CONTAINER_PATH = "/app/homeschool-api"
 _REPO_PATH = str(Path(__file__).resolve().parent.parent.parent / "homeschool-api")
 sys.path.insert(0, _CONTAINER_PATH if os.path.isdir(_CONTAINER_PATH) else _REPO_PATH)
+# The setup guide's help links (scripts/user_guide/guide_help.py; the image
+# copies it beside this file).
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "user_guide"))
+import guide_help  # noqa: E402
 from core.pin_policy import (  # noqa: E402
     is_published_credential,
     pin_is_strong,
@@ -173,14 +178,14 @@ _PAGE_HEAD = """\
   .bede-brand h1 { margin:0; }
   h1, h2 { font-family: 'Palatino Linotype', Palatino, serif; }
   input, button, select, textarea { font: inherit; }
-  .bede-brand p { margin:0.25rem 0 0; color:#635f54; }
+  .bede-brand p { margin:0.25rem 0 0; color:#4d4a42; }
   body { font-family: Georgia, Cambria, 'Times New Roman', serif; -webkit-font-smoothing: antialiased;
          background: #faf6ec; color: #1c2438; max-width: 42rem; margin: 0 auto;
          padding: 2rem 1.25rem; line-height: 1.5; overflow-wrap: anywhere; }
   h1 { font-size: 1.5rem; margin-bottom: 0.25rem; }
-  .sub { color: #635f54; margin-top: 0; margin-bottom: 1.75rem; }
+  .sub { color: #4d4a42; margin-top: 0; margin-bottom: 1.75rem; }
   label { display: block; font-weight: 600; margin-top: 1.25rem; margin-bottom: 0.375rem; }
-  .hint { font-weight: 400; color: #635f54; font-size: 0.8125rem; margin-top: 0.125rem; }
+  .hint { font-weight: 400; color: #4d4a42; font-size: 0.8125rem; margin-top: 0.125rem; }
   /* 1rem (16px) keeps a phone from zooming the page when a field is tapped. */
   input[type=text], input[type=password] {
     width: 100%; min-height: 2.75rem; padding: 0.625rem 0.75rem; font-size: 1rem;
@@ -192,7 +197,7 @@ _PAGE_HEAD = """\
   .choice.selected { border-color: #1c2438; background: #eceef4; }
   .choice input { margin-right: 0.5rem; }
   .choice-title { font-weight: 600; }
-  .choice-desc { color: #635f54; font-size: 0.8125rem; margin-top: 0.125rem; }
+  .choice-desc { color: #4d4a42; font-size: 0.8125rem; margin-top: 0.125rem; }
   button { margin-top: 1.75rem; width: 100%; min-height: 2.75rem; padding: 0.875rem; font-size: 1rem;
            font-weight: 600; color: #faf6ec; background: #1c2438; border: none;
            border-radius: 999px; cursor: pointer; }
@@ -200,10 +205,12 @@ _PAGE_HEAD = """\
   .cancel-setup { margin-top: 0.75rem; background: transparent; color: #1c2438;
                   border: 1px solid #a9aebb; }
   .cancel-setup:hover { background: #eceef4; }
-  .error { background: #f8ece8; border: 1px solid #e3c3bb; color: #8c3b2e;
+  .error { background: #f8ece8; border: 1px solid #e3c3bb; color: #6f2b20;
            padding: 0.75rem 1rem; border-radius: 0.5rem; margin-bottom: 1rem; }
   .success { text-align: center; padding: 2.5rem 1.25rem; }
   a { color: #1c2438; }
+  /* Keyboard focus: a navy ring with a light-gilt halo, clear on any ground. */
+  :focus-visible { outline: 3px solid #1c2438; outline-offset: 2px; box-shadow: 0 0 0 5px #e0b84a; }
   pre { white-space: pre-wrap; max-width: 100%; }
   #consent-notice { max-height: min(21rem, 55vh); }
   .narration-bar { display: none; align-items: center; gap: 0.625rem; flex-wrap: wrap;
@@ -215,8 +222,8 @@ _PAGE_HEAD = """\
     color: #1c2438; cursor: pointer; }
   .narration-btn:hover, .mic-btn:hover { background: #dfe2ec; }
   .mic-btn.on { background: #1c2438; color: #faf6ec; }
-  .mic-status { font-size: 0.8125rem; color: #635f54; flex-basis: 100%; }
-  .voice-hint { font-size: 0.75rem; color: #635f54; flex-basis: 100%; }
+  .mic-status { font-size: 0.8125rem; color: #4d4a42; flex-basis: 100%; }
+  .voice-hint { font-size: 0.75rem; color: #4d4a42; flex-basis: 100%; }
   /* A phone: less padding around the page, a smaller emblem. */
   @media (max-width: 30rem) {
     body { padding: 1.25rem 1rem; }
@@ -233,7 +240,7 @@ details.more-options { margin: 1.5rem 0 0.5rem; border: 1px solid #d9d4c7; borde
 details.more-options > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
 .steps { padding-left: 1.25rem; } .steps li { margin: 0.5rem 0; }
 .note { background: #eceef4; border: 1px solid #c3c8d6; color: #1c2438; border-radius: 0.75rem; padding: 0.75rem 1rem; margin: 1rem 0; }
-.error-code { display: inline-block; margin-left: 0.5rem; font-weight: 400; font-size: 0.875rem; color: #635f54; white-space: nowrap; }
+.error-code { display: inline-block; margin-left: 0.5rem; font-weight: 400; font-size: 0.875rem; color: #4d4a42; white-space: nowrap; }
 details.engineer { margin: 1rem 0; }
 details.engineer > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
 details.engineer pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #f1e7d2; padding: 0.75rem; border-radius: 0.5rem; font-size: 0.8125rem; }
@@ -242,8 +249,8 @@ table.review th, table.review td { text-align: left; padding: 0.5rem 0.25rem; bo
 table.review th { width: 40%; font-weight: 600; }
 ul.checks { list-style: none; padding: 0; }
 ul.checks li { padding: 0.4rem 0; }
-.check-fail { color: #8c3b2e; font-weight: 600; }
-.check-warn { color: #7a5a12; }
+.check-fail { color: #6f2b20; font-weight: 600; }
+.check-warn { color: #5e4708; }
 .paused-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1rem; }
 .paused-actions a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 1rem; border-radius: 0.6rem; border: 1px solid #d9d4c7; text-decoration: none; }
 /* Buttons and links in an action row: one height, one line, side by side
@@ -256,6 +263,15 @@ ul.checks li { padding: 0.4rem 0; }
 <body>
 """
 _PAGE_TAIL = "</body></html>"
+_PAGE_HEAD = _PAGE_HEAD.replace("</style>", guide_help.CSS + "\n</style>", 1)
+
+_BRAND = re.compile(r'(<div class="bede-brand">.*?</div></div>)', re.S)
+
+
+def _with_help(page_html: str, section: str) -> str:
+    """Put the "Help with this page" link just under the page's heading."""
+    return _BRAND.sub(lambda m: m.group(1) + guide_help.help_link(section), page_html, count=1)
+
 
 
 def _narration_block(clip: str, enable_mic: bool) -> str:
@@ -1958,6 +1974,35 @@ def _save_configuration(fields: dict) -> None:
             os.unlink(temp_name)
 
 
+# Each page's section of the guide. A page is wrapped here, once, so a render
+# function cannot forget its link; test_user_guide.py checks every section
+# exists in the guide and that each page shows its link.
+PAGE_HELP = {
+    "render_consent": "setup",
+    "render_declined": "setup",
+    "render_form": "setup",
+    "render_review": "review",
+    "render_connect": "tablets",
+    "render_success": "tablets",
+    "render_paused": "paused",
+    "render_supported": "paused",
+    "render_remove_confirm": "paused",
+    "_ended_page": "paused",
+}
+
+
+def _helped(fn, section):
+    import functools
+
+    @functools.wraps(fn)
+    def wrapper(*args, **kwargs):
+        return _with_help(fn(*args, **kwargs), section)
+    return wrapper
+
+
+for _name, _section in PAGE_HELP.items():
+    globals()[_name] = _helped(globals()[_name], _section)
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         pass  # keep the parent's terminal quiet — errors still show via 500s
@@ -2007,8 +2052,11 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path == "/bede-icon.png":
-            image = next((p for p in (Path("/app/BedeIcon.png"),
-                                       Path(__file__).resolve().parents[2] / "site" / "assets" / "bede-portrait.png")
+            # Every ancestor, not parents[2]: inside the image this file is
+            # /app/wizard.py, which has only two, and indexing a third raised.
+            here = Path(__file__).resolve()
+            image = next((p for p in [Path("/app/BedeIcon.png")]
+                          + [d / "site" / "assets" / "bede-portrait.png" for d in here.parents]
                           if p.is_file()), Path("/app/BedeIcon.png"))
             if not image.is_file():
                 self.send_error(404)
@@ -2017,6 +2065,18 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(200)
             self.send_header("Content-Type", "image/png")
             self.send_header("Content-Length", str(len(content)))
+            self.end_headers()
+            self.wfile.write(content)
+            return
+        guide = guide_help.response_for(self.path.split("?", 1)[0],
+                                        guide_help.guide_dirs(Path(__file__).resolve().parent))
+        if guide:
+            content, ctype, status = guide
+            self.send_response(status)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(content)))
+            self.send_header("Content-Security-Policy", guide_help.GUIDE_CSP)
+            self.send_header("X-Content-Type-Options", "nosniff")
             self.end_headers()
             self.wfile.write(content)
             return

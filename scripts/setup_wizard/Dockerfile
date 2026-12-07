@@ -18,6 +18,9 @@ COPY scripts/setup_wizard/wizard.py /app/wizard.py
 # refuses to start without it.
 COPY homeschool-api/data/consent_notice.txt /app/consent_notice.txt
 COPY site/assets/bede-portrait.png /app/BedeIcon.png
+# The setup guide each page links to ("Help with this page"), served at /guide.
+COPY scripts/user_guide/guide_help.py /app/guide_help.py
+COPY docs/user-guide/bede-setup-guide.html docs/user-guide/Bede-Setup-Guide.pdf /app/guide/
 # Optional spoken narration (see generate_narration.py) — copies whatever's
 # committed there, even if empty; wizard.py degrades gracefully either way.
 COPY scripts/setup_wizard/audio/ /app/audio/

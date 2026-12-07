@@ -33,6 +33,9 @@ sys.path.insert(0, str(HERE))
 import backup_core as core  # noqa: E402
 import recovery_key  # noqa: E402
 
+sys.path.insert(0, str(HERE.parent / "user_guide"))
+import guide_help  # noqa: E402
+
 BEDE_DIR = Path(os.environ.get("BEDE_DIR", "/bede"))
 PORT = int(os.environ.get("BACKUP_WIZARD_PORT", "8766"))
 BIND = os.environ.get("BACKUP_WIZARD_BIND", "0.0.0.0")
@@ -120,7 +123,7 @@ body{font-family:Georgia,Cambria,'Times New Roman',serif;background:#faf6ec;colo
 h1,h2{font-family:'Palatino Linotype',Palatino,serif;line-height:1.25}
 h1{font-size:1.5rem;margin:0 0 .5rem}
 h1[tabindex="-1"]:focus{outline:none}
-.steps{font-size:.875rem;color:#635f54;margin:0 0 1rem}
+.steps{font-size:.875rem;color:#4d4a42;margin:0 0 1rem}
 .brand{display:flex;gap:1rem;align-items:center;margin:0 0 1.25rem}
 .brand img{width:clamp(3rem,5vw + 2rem,5rem);height:auto;aspect-ratio:1;border-radius:50%;
  object-fit:cover;border:3px solid #b8860b}
@@ -132,7 +135,7 @@ button,.button{font:inherit;font-weight:600;min-height:2.75rem;padding:0 1.25rem
  display:inline-flex;align-items:center;justify-content:center}
 .secondary{background:#faf6ec;color:#1c2438}
 button:focus-visible,.button:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible{
- outline:3px solid #b8860b;outline-offset:2px}
+ outline:3px solid #1c2438;outline-offset:2px;box-shadow:0 0 0 5px #e0b84a}
 .key{font-family:'Courier New',Courier,monospace;font-size:clamp(1.05rem,3.6vw,1.5rem);font-weight:700;
  letter-spacing:.06em;background:#fffdf7;border:2px dashed #b8860b;border-radius:.75rem;padding:1rem;
  text-align:center;word-spacing:.2em}
@@ -141,24 +144,24 @@ label{display:block;font-weight:600;margin:1rem 0 .375rem}
 input[type=text]{font:inherit;font-size:1rem;width:100%;max-width:16rem;min-height:2.75rem;padding:.5rem .75rem;
  border:1px solid #a9aebb;border-radius:.5rem;font-family:'Courier New',Courier,monospace}
 input.wide{max-width:100%}
-.error{background:#f8ece8;border:1px solid #e3c3bb;color:#8c3b2e;padding:.75rem 1rem;border-radius:.5rem;margin:0 0 1rem}
+.error{background:#f8ece8;border:1px solid #e3c3bb;color: #6f2b20;padding:.75rem 1rem;border-radius:.5rem;margin:0 0 1rem}
 .warn{background:#fdf6e3;border:1px solid #e9d8a6;color:#5e4708;padding:.75rem 1rem;border-radius:.5rem;margin:1rem 0}
 .ok{background:#eceef4;border:1px solid #c3c8d6;color:#1c2438;padding:.75rem 1rem;border-radius:.5rem;margin:1rem 0}
 .choice{display:block;border:2px solid #d9d4c7;border-radius:.625rem;padding:.75rem 1rem;margin:.625rem 0;cursor:pointer;background:#fffdf7}
 .choice:has(input:checked){border-color:#1c2438;background:#eceef4}
-.choice.unavailable{opacity:.75;cursor:default}
+.choice.unavailable{border-style:dashed;cursor:default;background:#faf6ec}
 .choice input{width:1.125rem;height:1.125rem;margin-right:.5rem;vertical-align:-.15rem;accent-color:#1c2438}
-.choice small{display:block;color:#635f54;font-weight:400;margin-top:.25rem}
+.choice small{display:block;color:#4d4a42;font-weight:400;margin-top:.25rem}
 details{margin:1rem 0}
 summary{min-height:2.75rem;display:flex;align-items:center;cursor:pointer;font-weight:600}
 ul.checks{list-style:none;padding:0}
 ul.checks li{padding:.4rem 0 .4rem 1.75rem;position:relative}
 ul.checks li::before{position:absolute;left:0;font-weight:700}
 ul.checks li.pass::before{content:'\\2713';color:#1c2438}
-ul.checks li.fail::before{content:'\\2717';color:#8c3b2e}
-ul.checks li.skip::before{content:'\\2013';color:#635f54}
+ul.checks li.fail::before{content:'\\2717';color: #6f2b20}
+ul.checks li.skip::before{content:'\\2013';color:#4d4a42}
 .watch{color:#1c2438;background:#eceef4;border:1px solid #c3c8d6;padding:.5rem .75rem;border-radius:.5rem}
-.badge{display:inline-block;margin-left:.5rem;padding:0 .5rem;border-radius:999px;background:#b8860b;color:#1c2438;font-size:.8125rem;font-weight:600}
+.badge{display:inline-block;margin-left:.5rem;padding:0 .5rem;border-radius:999px;background:#e0b84a;color:#1c2438;font-size:.8125rem;font-weight:600}
 pre{white-space:pre-wrap;background:#f1e7d2;padding:.75rem;border-radius:.5rem;font-size:.8125rem}
 @media (max-width:30rem){body{padding:1.25rem 1rem}}
 @media print{body{background:#fff;max-width:none}.no-print{display:none!important}
@@ -231,7 +234,12 @@ window.addEventListener('load', function () {
 STEP_NAMES = ["Introduction", "Recovery key", "Where to keep it", "Create and check"]
 
 
-def page(title: str, body: str, step: int | None = None) -> str:
+# The guide section each step's "Help with this page" link opens (guide_help.py).
+STEP_HELP = {1: "backups", 2: "backup-key", 3: "backup-place", 4: "backup-check"}
+
+
+def page(title: str, body: str, step: int | None = None, help: str | None = None) -> str:
+    section = help or STEP_HELP.get(step or 0, "backups")
     steps = ""
     if step:
         steps = f'<p class="steps">Step {step} of 4: {STEP_NAMES[step - 1]}</p>'
@@ -239,10 +247,10 @@ def page(title: str, body: str, step: int | None = None) -> str:
         '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
         f'<title>{html.escape(title)} – Bede backups</title>'
-        f'<style>{CSS}</style><script src="/app.js" defer></script></head><body><main>'
+        f'<style>{CSS}{guide_help.CSS}</style><script src="/app.js" defer></script></head><body><main>'
         '<div class="brand no-print"><img src="/bede-icon.png" alt=""><div>'
         '<strong>Bede backups</strong></div></div>'
-        f'{steps}<h1 tabindex="-1" {"" if "data-focus" in body else "data-focus"}>{html.escape(title)}</h1>'
+        f'{steps}{guide_help.help_link(section)}<h1 tabindex="-1" {"" if "data-focus" in body else "data-focus"}>{html.escape(title)}</h1>'
         f'{body}</main></body></html>'
     )
 
@@ -490,7 +498,7 @@ def render_create(error: str = "", typed: str = "", extra: str = "") -> str:
         "Create and check the backup</button></div></form>"
         '<div class="actions">' + back("/destination") + "</div>"
     )
-    return page("Create and check", body, step=4)
+    return page("Create and check", body, step=4, help="backup-problems" if error else None)
 
 
 def render_result() -> str:
@@ -547,7 +555,7 @@ def render_result() -> str:
         + _status_note()
         + f'<div class="actions">{actions}</div>'
     )
-    return page(headline, body, step=4)
+    return page(headline, body, step=4, help=None if rep.readable else "backup-problems")
 
 
 _FAIL_WORDS = {
@@ -732,10 +740,12 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
-        self.send_header("Content-Security-Policy",
-                         "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; "
-                         "script-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
-        for k, v in (extra or {}).items():
+        extra = dict(extra or {})
+        self.send_header("Content-Security-Policy", extra.pop(
+            "Content-Security-Policy",
+            "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; "
+            "script-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"))
+        for k, v in extra.items():
             self.send_header(k, v)
         self.end_headers()
         self.wfile.write(data)
@@ -754,6 +764,10 @@ class Handler(BaseHTTPRequestHandler):
         with _lock:
             if path == "/app.js":
                 return self._send(JS, ctype="application/javascript")
+            guide = guide_help.response_for(path, guide_help.guide_dirs(HERE, BEDE_DIR))
+            if guide:
+                body, ctype, status = guide
+                return self._send(body, status, ctype=ctype, extra={"Content-Security-Policy": guide_help.GUIDE_CSP})
             if path == "/bede-icon.png":
                 for p in (Path("/app/BedeIcon.png"), HERE.parents[1] / "site" / "assets" / "bede-portrait.png",
                           BEDE_DIR / "site" / "assets" / "bede-portrait.png"):

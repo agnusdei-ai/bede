@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bede setup and backup guide</title>
+<!--
+  The guide that comes with every Bede installation. The setup and backup
+  pages link to its sections ("Help with this page", scripts/user_guide/guide_help.py), and
+  Bede-Setup-Guide.pdf is made from this file by scripts/user_guide/build.sh.
+  After editing this file, run that script: test_user_guide.py fails while the
+  PDF is older than this file. Colours are agnusdei.ai's, every text pair at
+  7:1 or better.
+-->
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  body { font-family: Georgia, Cambria, 'Times New Roman', serif; background: #faf6ec; color: #1c2438;
+         max-width: 44rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; line-height: 1.6; }
+  h1, h2, h3 { font-family: 'Palatino Linotype', Palatino, serif; line-height: 1.25; }
+  h1 { font-size: 1.9rem; margin: 0 0 .25rem; }
+  h2 { font-size: 1.4rem; margin: 2.5rem 0 .5rem; padding-top: .5rem; border-top: 2px solid #e0b84a; }
+  h3 { font-size: 1.1rem; margin: 1.5rem 0 .25rem; }
+  .lede { color: #4d4a42; margin-top: 0; }
+  a { color: #1c2438; }
+  a:focus-visible { outline: 3px solid #1c2438; outline-offset: 2px; box-shadow: 0 0 0 5px #e0b84a; }
+  nav ol { padding-left: 1.25rem; }
+  .ui { font-weight: 600; white-space: nowrap; }
+  .tip { background: #eceef4; border-left: 4px solid #1c2438; padding: .75rem 1rem; margin: 1rem 0; }
+  .warn { background: #fdf6e3; border-left: 4px solid #e0b84a; color: #5e4708; padding: .75rem 1rem; margin: 1rem 0; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { text-align: left; vertical-align: top; padding: .5rem; border-bottom: 1px solid #ddd5c4; }
+  th { width: 38%; }
+  code { font-family: 'Courier New', Courier, monospace; background: #f1e7d2; padding: 0 .25rem; border-radius: .25rem; }
+  pre { background: #f1e7d2; padding: .75rem; border-radius: .5rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+  @media print {
+    body { background: #fff; max-width: none; padding: 0; font-size: 11pt; }
+    nav ol { columns: 2; }
+    h2 { margin-top: 1.5rem; }
+    h2, h3 { break-after: avoid; }
+    .tip, .warn, tr, pre { break-inside: avoid; }
+    a { text-decoration: none; }
+    .no-print { display: none; }
+  }
+</style>
+</head>
+<body>
+<h1>Bede setup and backup guide</h1>
+<p class="lede">For the parent or school administrator who sets Bede up. Each page of the setup and
+backup screens has a <strong>Help with this page</strong> link that opens the part of this guide
+about it. The guide is on this computer; reading it uses no internet.</p>
+<p class="no-print"><a href="Bede-Setup-Guide.pdf">Download this guide to print (PDF)</a></p>
+
+<nav aria-label="Contents">
+<h2 style="border:0;margin-top:1.5rem">Contents</h2>
+<ol>
+  <li><a href="#before">Before you start</a></li>
+  <li><a href="#setup">Setting up Bede</a></li>
+  <li><a href="#review">Checking your answers</a></li>
+  <li><a href="#tablets">Tablets and other computers</a></li>
+  <li><a href="#paused">If setup pauses</a></li>
+  <li><a href="#backups">Backing up your records</a></li>
+  <li><a href="#backup-key">The recovery key</a></li>
+  <li><a href="#backup-place">Where to keep the backup</a></li>
+  <li><a href="#backup-check">Making and checking the backup</a></li>
+  <li><a href="#backup-problems">If a backup has a problem</a></li>
+  <li><a href="#recover">Getting your records back</a></li>
+  <li><a href="#help">Getting help</a></li>
+</ol>
+</nav>
+
+<h2 id="before">1. Before you start</h2>
+<ul>
+  <li>The computer that will run Bede, with Docker Desktop installed and running.</li>
+  <li>Your Bede activation code.</li>
+  <li>About half an hour, and a USB drive (or a network drive) for backups afterwards.</li>
+</ul>
+<p>Open the Bede folder and double-click <span class="ui">setup-gui</span>. A page opens in your
+browser. Everything happens on this computer; nothing you type is sent anywhere.</p>
+
+<h2 id="setup">2. Setting up Bede</h2>
+<p>First comes the parental notice. Read it and choose <span class="ui">I Consent and Continue</span>
+to go on, or <span class="ui">I Do Not Consent</span> to stop without setting anything up.</p>
+<p>Then three boxes:</p>
+<table>
+  <tr><th>Parent password</th><td>At least 12 characters, used for nothing else. You need it to
+  open the parent pages.</td></tr>
+  <tr><th>Student PIN</th><td>Bede makes one for you. Keep it or type your own (at least 6 digits).
+  Write it down: your children type it to start a lesson.</td></tr>
+  <tr><th>Bede activation code</th><td>The code that came with Bede. No internet is needed to check
+  it. If it has not arrived yet, choose <span class="ui">Cancel setup for now</span> and come back.</td></tr>
+</table>
+<p><span class="ui">More options</span> holds everything else, each already set to a safe choice.
+Most families never open it.</p>
+
+<h2 id="review">3. Checking your answers</h2>
+<p><span class="ui">Check my answers</span> shows everything on one page and saves nothing yet. Your
+password shows only as its length. Choose <span class="ui">Confirm and set up Bede</span> to save and
+start, or <span class="ui">Change my answers</span> to go back with everything still filled in.</p>
+
+<h2 id="tablets">4. Tablets and other computers</h2>
+<p>To use Bede from a child's tablet, open <span class="ui">More options</span> and tick
+<span class="ui">Let tablets and other computers on this network use Bede</span>. Bede finds this
+computer on your network by itself and lists each connection (cable or Wi-Fi). It suggests the best
+one; a cable is best, and on Wi-Fi 5 GHz is better than 2.4 GHz.</p>
+<p>Bede asks your router for this computer's name and checks that it leads here. If your router
+hands out addresses, the review page tells you how to keep this computer's address the same.</p>
+<p>On each tablet, open <code>http://</code> followed by that name and <code>/trust</code>, and
+follow the steps there.</p>
+
+<h2 id="paused">5. If setup pauses</h2>
+<p>Bede's AI runs privately, on this computer or another computer in your home. If Bede cannot find
+an AI setup it supports, setup pauses rather than send lessons to an online service. The page says
+why in plain words, with a short code.</p>
+<ul>
+  <li><span class="ui">Check again</span>: after you install or start the AI software it names.</li>
+  <li><span class="ui">Exit setup</span>: stop for now. Bede remembers where it stopped and checks
+  again next time.</li>
+  <li><span class="ui">Remove Bede setup</span>: remove the setup program and its note. Docker, any AI
+  software and the Bede folder stay as they are.</li>
+</ul>
+<p>If you leave it open, setup closes by itself after 24 hours and keeps its place.</p>
+
+<h2 id="backups">6. Backing up your records</h2>
+<p>A backup is a locked copy of your learners' records kept away from this computer. If the
+computer fails or is lost, the backup and its recovery key bring the records back. Until you set one
+up, the Setup page in Bede shows <strong>Backup setup incomplete</strong>.</p>
+<p>With Bede running, open the Bede folder and double-click <span class="ui">backup-setup</span>.
+There are four short steps. <span class="ui">Set up later</span> is always there; nothing is lost by
+waiting, but there is no backup until you finish.</p>
+
+<h2 id="backup-key">7. The recovery key</h2>
+<p>Bede makes a key that unlocks your backups and shows it once. It has nothing to do with your
+password, and changing your password never affects it.</p>
+<ol>
+  <li>Choose <span class="ui">Print the key</span> or <span class="ui">Save the key as a file</span>
+  (or both).</li>
+  <li>Keep it apart from this computer and from your backups: on paper filed away, or in a password
+  manager on another device.</li>
+  <li>Bede then asks you to type two parts of it from your copy. If a part does not match, check your
+  copy or choose <span class="ui">Show the key again</span> and fix it.</li>
+</ol>
+<div class="warn">Bede does not keep a copy of the key. Without it, nobody can open your backups,
+Bede included. A school keeps it under its own procedure for records.</div>
+
+<h2 id="backup-place">8. Where to keep the backup</h2>
+<p>Bede lists the places it can use and marks one <strong>Suggested</strong> for your situation:</p>
+<table>
+  <tr><th>A USB drive</th><td>Best for most homes. Plug it in while the page is open: it appears in
+  the list by itself within a few seconds. Afterwards, keep it in another room or another house.</td></tr>
+  <tr><th>A network drive</th><td>Best for most schools. Ask whoever looks after it to include the
+  Bede backups folder in its own backups.</td></tr>
+  <tr><th>A cloud drive folder</th><td>Your own iCloud or Google Drive app uploads it, not Bede, so
+  choosing it needs its own tick. The backup is locked before your app ever sees it.</td></tr>
+  <tr><th>This computer only</th><td>A last resort: it protects against mistakes, not against a
+  failed or lost computer.</td></tr>
+</table>
+<p>A place Bede cannot use says why, for example <em>Not connected</em>, <em>cannot save here</em> or
+<em>Not enough room</em>, with what to do.</p>
+
+<h2 id="backup-check">9. Making and checking the backup</h2>
+<p>Choose <span class="ui">Create and check the backup</span> and keep the page open; it can take a
+few minutes. Bede saves the backup in pieces of at most 256 MB, then checks it four ways:</p>
+<ol>
+  <li>It reads every file back from the drive.</li>
+  <li>It opens them with your recovery key.</li>
+  <li>It restores them into a separate, temporary database and compares every table with your
+  records. The temporary copy is then deleted. Your records are never changed.</li>
+  <li>It checks the saved settings unlock the restored records.</li>
+</ol>
+<p>The page lists each check, and what was not checked. Bede does not back up on a schedule yet:
+run <span class="ui">backup-setup</span> again whenever you want a newer backup.</p>
+
+<h2 id="backup-problems">10. If a backup has a problem</h2>
+<table>
+  <tr><th>The drive is not connected</th><td>Plug it in again and wait for it to appear, or go back
+  and pick another place.</td></tr>
+  <tr><th>Bede cannot save there</th><td>The drive may be locked (some have a small switch) or set up
+  for another kind of computer. Pick another place or another drive.</td></tr>
+  <tr><th>Not enough room</th><td>Delete old files from the drive, or pick another place. The page
+  says how much room is needed.</td></tr>
+  <tr><th>Bede's database did not answer</th><td>Check Bede is running (open it in your browser),
+  then try again.</td></tr>
+  <tr><th>The backup did not pass its check</th><td>Choose <span class="ui">Try again</span>. If the
+  files came back changed, the drive may be failing: choose another place. Files that failed are set
+  aside, never counted.</td></tr>
+</table>
+
+<h2 id="recover">11. Getting your records back</h2>
+<p>You need the backup files and your recovery key. On the computer that will run Bede, whoever set
+it up runs, with the key ready:</p>
+<pre>read -rs BEDE_BACKUP_PASSPHRASE &amp;&amp; export BEDE_BACKUP_PASSPHRASE   # type the key; it is not shown or saved
+python3 scripts/campus_backup.py verify "Bede backups/bede-backup-&lt;date&gt;.enc"
+python3 scripts/campus_backup.py restore-settings "Bede backups/bede-backup-&lt;date&gt;.settings.enc" --ack-replace-settings
+python3 scripts/campus_backup.py restore "Bede backups/bede-backup-&lt;date&gt;.enc" --ack-replace-local-db
+make restart</pre>
+<p>The first line asks for the key without showing it or saving it in the terminal's history.
+Restoring replaces the records on that computer, so do it only on purpose. These steps need Python 3
+and PyCryptodome on that computer.</p>
+
+<h2 id="help">12. Getting help</h2>
+<p>Almost everything can be fixed from the page itself: each problem says what to do and what else
+to try. Only for a serious problem does a page ask you to email
+<a href="mailto:bede@agnusdei.ai">bede@agnusdei.ai</a>, with one line to paste. That line holds no
+passwords, keys or information about your children. Never send your recovery key, your password or
+your children's PIN to anyone, Bede included.</p>
+</body>
+</html>

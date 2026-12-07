@@ -48,14 +48,14 @@ _PAGE_HEAD = """\
          padding: 32px 20px; line-height: 1.55; }
   h1 { font-size: 24px; margin-bottom: 4px; }
   h2 { font-size: 17px; margin-top: 32px; }
-  .sub { color: #635f54; margin-top: 0; margin-bottom: 24px; }
+  .sub { color: #4d4a42; margin-top: 0; margin-bottom: 24px; }
   .qr { text-align: center; margin: 24px 0; }
   .qr img { background: white; padding: 12px; border-radius: 12px; max-width: 240px; }
   .btn { display: inline-block; margin-top: 16px; padding: 14px 20px; font-size: 16px;
          font-weight: 600; color: #faf6ec; background: #1c2438; border: none;
          border-radius: 999px; text-decoration: none; }
   .btn:hover { background: #3a4358; }
-  .error { background: #f8ece8; border: 1px solid #e3c3bb; color: #8c3b2e;
+  .error { background: #f8ece8; border: 1px solid #e3c3bb; color: #6f2b20;
            padding: 12px 16px; border-radius: 8px; }
   ol { padding-left: 20px; }
   li { margin-bottom: 8px; }

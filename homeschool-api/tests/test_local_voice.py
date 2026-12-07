@@ -446,7 +446,7 @@ def test_the_operator_bundle_carries_the_voice_like_the_api(tmp_path):
                 "scripts/db_runtime_role_env.sh"):
         (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(REPO / rel, tmp_path / rel)
-    for rel in ("packaging/bundle", "packaging/simulation"):
+    for rel in ("packaging/bundle", "packaging/simulation", "docs/user-guide"):
         shutil.copytree(REPO / rel, tmp_path / rel)
     sha = "0" * 40
     env = {"RELEASE_SHA": sha, "RELEASE_ARCH": "arm64", "PATH": "/usr/bin:/bin"}

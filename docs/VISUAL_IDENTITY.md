@@ -161,3 +161,9 @@ and the Suggested badge; madder (`--madder`) for errors. The green they used
 to wear is gone. `homeschool-api/tests/test_installer_palette.py` reads the
 tokens from `site/assets/site.css` and fails if an installer drifts from them.
 The Windows installer (Inno Setup) uses Windows' own colours.
+
+The setup and backup guide (`docs/user-guide/`) wears the same colours, and
+each installer page's **Help with this page** link uses the badge pairing:
+a gilt-light (`#e0b84a`) circle with an ink "?" (8.19:1), never gilt text on
+vellum, which falls short of 7:1. `homeschool-api/tests/test_user_guide.py`
+checks the guide's text pairs and the help mark.

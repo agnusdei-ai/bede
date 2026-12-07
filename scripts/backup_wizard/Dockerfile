@@ -22,6 +22,9 @@ COPY scripts/campus_backup.py /app/scripts/campus_backup.py
 COPY scripts/backup_wizard/recovery_key.py scripts/backup_wizard/backup_core.py scripts/backup_wizard/wizard.py /app/scripts/backup_wizard/
 COPY scripts/backup_wizard/entrypoint.sh /app/entrypoint.sh
 COPY site/assets/bede-portrait.png /app/BedeIcon.png
+# The setup guide each step links to ("Help with this page"), served at /guide.
+COPY scripts/user_guide/guide_help.py /app/scripts/user_guide/guide_help.py
+COPY docs/user-guide/bede-setup-guide.html docs/user-guide/Bede-Setup-Guide.pdf /app/guide/
 
 ENV BEDE_DIR=/bede BEDE_PG_BIN=/usr/lib/postgresql/16/bin BEDE_CHECK_TMP=/work \
     PYTHONDONTWRITEBYTECODE=1

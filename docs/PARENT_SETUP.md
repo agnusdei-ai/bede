@@ -2078,6 +2078,11 @@ so what comes out matches the actual paper a parent would buy at that grade.
 
 ## 8a. Backing up your records
 
+Every setup and backup page has a **Help with this page** link that opens the
+matching part of the setup and backup guide on this computer. The same guide
+is in the Bede folder as `docs/user-guide/bede-setup-guide.html` and, to
+print, `Bede-Setup-Guide.pdf`.
+
 The **Backups** card on Setup says whether backups are set up. Until they
 are, it reads **Backup setup incomplete**.
 

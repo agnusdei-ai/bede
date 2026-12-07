@@ -834,6 +834,10 @@ secrets for that workflow anymore.
 
 ## Backups with a recovery key (`backup-setup`)
 
+A plain-language walk-through of these steps, and of setup, is in
+`docs/user-guide/` (HTML and a printable PDF); each wizard page links to its
+own section of it.
+
 `backup-setup.command` (macOS, double-click) or `./backup-setup.sh` (Linux),
 or `make backup-setup`, opens four short pages in the browser. Local Postgres
 only (`COMPOSE_PROFILES` includes `local-db`); with a managed database the

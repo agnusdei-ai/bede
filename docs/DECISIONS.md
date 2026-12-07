@@ -3314,3 +3314,44 @@ entry 45.
 merge to `main` impossible (entry 41), so a test could only check that this
 text exists, not that the freeze held. The exception line in each pull request
 is what a reviewer checks.
+
+## 55. `[PRODUCT]` Home local AI launches at 24 GB and up; the school profile is 48 GB
+
+**Status:** closed
+
+**Decided (2026-12-06, owner).** Bede targets two local deployment profiles:
+Home (16-32 GB) and School (48 GB). The only home test machine available is a
+24 GB MacBook Pro; there is no 16 GB machine to measure. The owner ruled:
+**launch Home at 24 GB and up.**
+
+- **Home.** The supported claim starts at 24 GB, for the exact configuration
+  measured on the 24 GB MacBook Pro (mains power, Low Power Mode off, power and
+  thermal state logged). Candidates are the lightweight Ministral 3 / Gemma 4
+  small-tier pair from the local-model comparison, so a 16 GB machine could
+  later be measured with the same models and cases. The household workload and
+  concurrency target are set before testing; the school 12/24-user requirement
+  does not apply to Home.
+- **16-23 GB.** Not a launch claim. It stays TARGETED, NOT YET QUALIFIED, with
+  the named gap: no physical 16 GB machine. A memory cap on a larger machine is
+  not evidence for it.
+- **School.** The existing 48 GB Mac mini: single-user qualification first, then
+  only the approved 1, 12, 24 capacity progression. A school result does not
+  qualify Home, and a missing Home machine does not block School evidence.
+- **Model.** One common model where the evidence supports it, otherwise at most
+  one default per profile. No multiplication across memory sizes, operating
+  systems, quantizations or runtimes. Windows and Raspberry Pi claims stay
+  separate from both profiles.
+- **Voice.** Kokoro (bm_fable) stays fixed and is measured in each profile.
+- **Reporting.** Each profile is reported on its own as QUALIFIED (exact
+  measured configuration and workload), TARGETED, NOT YET QUALIFIED, or BLOCKED
+  (named missing evidence). Today both are TARGETED, NOT YET QUALIFIED.
+
+**What this does not change yet.** The installers still pick a local model for
+machines under 24 GB (`packaging/unix/install.sh`, `Setup-Bede.ps1`). Changing
+what they offer below 24 GB, and any published hardware copy, is a separate
+change that needs its own approval; this entry records the launch claim, not
+that change.
+
+**Related:** entry 20 (whether a local model is good enough to be Bede), entry
+43 (the local model lineup), entry 46 (Bede's voice), entry 49 (deployment
+profiles), entry 50 (release freeze).

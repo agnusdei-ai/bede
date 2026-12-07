@@ -3410,11 +3410,28 @@ that the summary is never sent or stored; each verified by breaking it.
 Rollback: switch the setting off; or revert, leaving the new table with
 encrypted rows that Delete all data still removes until a follow-up drops it.
 
-**Open within these rulings.** Lesson check-ins (Bede noting a skill during
-a lesson) move mastery today on Bede's judgment alone, at a confidence Bede
-chooses, with no educator decision. Ruling 3's rule covers observations, not
-these; bringing them under it would change every existing mastery area and is
-not in phase 1. The work ledger records no missed answer by
-design, so phase 1's summary lists answers right on the first try or after a
-hint and not missed or shown answers; listing them would change the ledger's
-standing refusal and needs its own ruling.
+**Further rulings, the same day.**
+
+- **The demo.** The Orator's Studio change is mirrored into the demo copy on
+  the phase 1 branch, unpublished and behind the setting. The demo's
+  per-session view for grown-ups is a design only, not yet authorized to be
+  built or published.
+- **Missed answers.** The work ledger keeps its refusal of missed answers.
+  The session summary shows answers right on the first try and after a hint,
+  and a next step for each skill worked.
+- **Lesson check-ins: a known exception.** Bede noting a skill during an
+  ordinary lesson moves mastery on model output alone, at a confidence Bede
+  chooses. That stays unchanged and outside phase 1, as the one recorded
+  exception to "no mastery change from model output alone". It keeps its
+  "Bede's judgment" label wherever an adult sees it, and the
+  educator-decision guard is scoped to observations. A separate proposal
+  follows phase 1.
+- **Morning Time.** The hand-off above is inside the exception on its stated
+  conditions. Morning Time stays 20 minutes.
+- **Cited standards.** The NAEP and fluency-rubric figures the design first
+  cited stay withdrawn. A standard is labelled unconfirmed until it is
+  checked on the publisher's own page.
+- **Word sequences.** The rule-checked word-sequence design is approved.
+- **Sequence.** Phase 1 begins on its own branch once the owner confirms the
+  exception list. No merge, publication or deployment is authorized by this
+  entry. Renumber this entry at merge if another lands first.

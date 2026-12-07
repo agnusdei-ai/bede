@@ -8,6 +8,10 @@ verdict, a picture-check verdict, a moderation verdict, or streamed tutor text. 
 token, then chunks) so concurrent requests genuinely overlap.
 Logs t_start/t_end/kind per request (never content) to <dir>/stub.jsonl.
 
+A test fixture, and it says so: the model list, the /tokenize answer and
+every completion name ``qualification-stub`` (../stub_tokens.py). Its token
+counts and replies come from here, not from a model or a real tokenizer.
+
 Essay Studio (the essay journeys): when the system prompt carries the
 <essay_studio> note and the child's message is the opening "[START]", the
 stream ends with an `invite_essay_studio` tool call for the first exercise the
@@ -24,7 +28,8 @@ import json, os, random, sys, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-MAX_MODEL_LEN = 32768  # the context the stub says it has loaded, as vLLM reports it
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from stub_tokens import models_entry, template_kwargs, tokenize_reply  # noqa: E402  (run as a script)
 CTL = Path(sys.argv[2]); LOG = CTL / "stub.jsonl"; LOCK = threading.Lock()
 READING = {"subject": "history", "sections": [{
   "label": "Ancient Egypt", "instructions": "Answer each question.", "required_format": "free",
@@ -121,18 +126,18 @@ class H(BaseHTTPRequestHandler):
         if self.path.rstrip("/").endswith("/models"):
             # max_model_len the way vLLM lists it, so the context guard
             # (services/adapters/context_guard.py) can check each call.
-            return self._send(200, {"object": "list", "data": [
-                {"id": "sample-stub", "object": "model", "max_model_len": MAX_MODEL_LEN}]})
+            return self._send(200, {"object": "list", "data": [models_entry()]})
         self._send(404, {})
 
     def do_POST(self):
         t0 = time.time()
         body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
         if self.path.rstrip("/") == "/tokenize":
-            # vLLM's prompt count, roughly four characters a token: honest
-            # about size, so an oversized request is still refused.
-            size = len(json.dumps(body.get("messages") or [])) + len(json.dumps(body.get("tools") or []))
-            return self._send(200, {"count": size // 4 + 1, "max_model_len": MAX_MODEL_LEN})
+            # The stub's own estimate (stub_tokens.prompt_tokens), each picture
+            # a fixed cost: honest about size, so an oversized request is refused.
+            log({"t0": t0, "t1": time.time(), "kind": "tokenize",
+                 "template_kwargs": template_kwargs(body)})
+            return self._send(200, tokenize_reply(body))
         sysmsg = " ".join(str(m.get("content")) for m in body.get("messages", []) if m.get("role") == "system")
         imgs = sum(1 for m in body.get("messages", []) if isinstance(m.get("content"), list)
                    for p in m["content"] if p.get("type") == "image_url")
@@ -147,23 +152,24 @@ class H(BaseHTTPRequestHandler):
                 time.sleep(random.uniform(*FIRST_TOKEN))
                 words = REPLY.split(" ")
                 for i in range(0, len(words), 2):
-                    ch = {"id": "x", "object": "chat.completion.chunk", "created": 0, "model": "sample-stub",
+                    ch = {"id": "x", "object": "chat.completion.chunk", "created": 0, "model": "sample-stub", "system_fingerprint": "qualification-stub",
                           "choices": [{"index": 0, "delta": {"role": "assistant", "content": " ".join(words[i:i+2]) + " "}, "finish_reason": None}]}
                     self.wfile.write(b"data: " + json.dumps(ch).encode() + b"\n\n"); self.wfile.flush()
                     time.sleep(random.uniform(*CHUNK))
                 if essay_call:
-                    tc = {"id": "x", "object": "chat.completion.chunk", "created": 0, "model": "sample-stub",
+                    tc = {"id": "x", "object": "chat.completion.chunk", "created": 0, "model": "sample-stub", "system_fingerprint": "qualification-stub",
                           "choices": [{"index": 0, "delta": {"tool_calls": [{"index": 0, "id": "call_essay", "type": "function",
                                        "function": {"name": "invite_essay_studio", "arguments": json.dumps(essay_call)}}]},
                                        "finish_reason": None}]}
                     self.wfile.write(b"data: " + json.dumps(tc).encode() + b"\n\n"); self.wfile.flush()
-                end = {"id": "x", "object": "chat.completion.chunk", "created": 0, "model": "sample-stub",
+                end = {"id": "x", "object": "chat.completion.chunk", "created": 0, "model": "sample-stub", "system_fingerprint": "qualification-stub",
                        "choices": [{"index": 0, "delta": {}, "finish_reason": "tool_calls" if essay_call else "stop"}]}
                 self.wfile.write(b"data: " + json.dumps(end).encode() + b"\n\ndata: [DONE]\n\n"); self.wfile.flush()
             except (BrokenPipeError, ConnectionResetError):
                 kind = "stream-cancelled"
             self.close_connection = True
-            log({"t0": t0, "t1": time.time(), "kind": kind, "images": imgs}); return
+            log({"t0": t0, "t1": time.time(), "kind": kind, "images": imgs,
+                 "template_kwargs": template_kwargs(body)}); return
         time.sleep(random.uniform(*NONSTREAM))
         if SCREEN_MARK in sysmsg:
             # The upload/lesson picture check (services/content_screen.py)
@@ -185,12 +191,13 @@ class H(BaseHTTPRequestHandler):
         else:
             kind, content = "other", "STUB-SUMMARY sample."
         try:
-            self._send(200, {"id": "x", "object": "chat.completion", "created": int(time.time()), "model": "sample-stub",
+            self._send(200, {"id": "x", "object": "chat.completion", "created": int(time.time()), "model": "sample-stub", "system_fingerprint": "qualification-stub",
                 "choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": content}}],
                 "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2}})
         except (BrokenPipeError, ConnectionResetError):
             kind += "-cancelled"
-        log({"t0": t0, "t1": time.time(), "kind": kind, "images": imgs})
+        log({"t0": t0, "t1": time.time(), "kind": kind, "images": imgs,
+                 "template_kwargs": template_kwargs(body)})
 
 
 if __name__ == "__main__":

@@ -85,9 +85,12 @@ class OllamaStandIn:
 
 
 class VllmStandIn:
-    def __init__(self, max_model_len: int, tokenize: bool = True) -> None:
+    def __init__(self, max_model_len: int, tokenize: bool = True, count: Any = None) -> None:
         self.max_model_len = max_model_len
         self.tokenize = tokenize
+        #: When set, /tokenize answers this instead of the real count (a
+        #: server that under-counts, or a malformed reply).
+        self.count = count
         self.tokenize_bodies: list = []
 
     def handler(self, request: httpx.Request) -> httpx.Response:
@@ -100,8 +103,8 @@ class VllmStandIn:
             ]})
         if path == "/tokenize" and self.tokenize:
             self.tokenize_bodies.append(json.loads(request.content))
-            return httpx.Response(200, json={"count": fake_count(json.loads(request.content)),
-                                             "max_model_len": self.max_model_len})
+            count = fake_count(json.loads(request.content)) if self.count is None else self.count
+            return httpx.Response(200, json={"count": count, "max_model_len": self.max_model_len})
         return httpx.Response(404, text="not found")
 
 
@@ -229,12 +232,13 @@ async def test_vllm_uses_max_model_len_and_its_own_tokenizer():
 
 @pytest.mark.asyncio
 async def test_a_vllm_refusal_on_the_real_call_is_a_context_error_not_a_failover():
-    """Without /tokenize the guard cannot count, so vLLM's own 400 is the
-    enforcement; the adapter reports it as the same context error."""
+    """A server whose count said the call fits and then refuses it anyway:
+    vLLM's own 400 is the second line, and the adapter reports it as the
+    same context error, never a failover."""
     import openai
 
     client = OpenAICompatibleClient(base_url="http://vllm.lan:8000/v1", model=MODEL, context_guard=True)
-    client._context_guard = guard_for(VllmStandIn(max_model_len=4096, tokenize=False), "http://vllm.lan:8000/v1")
+    client._context_guard = guard_for(VllmStandIn(max_model_len=4096, count=10), "http://vllm.lan:8000/v1")
     refusal = openai.BadRequestError(
         "Error code: 400 - This model's maximum context length is 4096 tokens. "
         "However, you requested 9000 tokens.",
@@ -245,6 +249,36 @@ async def test_a_vllm_refusal_on_the_real_call_is_a_context_error_not_a_failover
         create=AsyncMock(side_effect=refusal))))
     with pytest.raises(cg.LocalContextTooSmallError):
         await client.messages.create(system="s", messages=[{"role": "user", "content": "hi"}], max_tokens=10)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("stand_in, reason", [
+    (VllmStandIn(max_model_len=4096, tokenize=False), "tokenize_status_404"),
+    (VllmStandIn(max_model_len=4096, count="1200"), "count_malformed"),
+    (VllmStandIn(max_model_len=4096, count=True), "count_malformed"),
+    (VllmStandIn(max_model_len=4096, count=0), "count_malformed"),
+    (VllmStandIn(max_model_len=4096, count=-5), "count_malformed"),
+], ids=["no-tokenize", "string", "bool", "zero", "negative"])
+async def test_a_vllm_server_that_cannot_count_is_refused_before_the_call(stand_in, reason):
+    """Owner direction 2026-12-06: a missing or malformed count fails
+    closed. Before this the guard let an uncounted call through and relied
+    on the server's own 400 afterwards."""
+    with pytest.raises(cg.LocalContextUnverifiedError) as caught:
+        await guard_for(stand_in, "http://vllm.lan:8000/v1").check(MODEL, small_request())
+    assert caught.value.reason == reason
+    assert caught.value.server == "vllm"
+
+
+@pytest.mark.asyncio
+async def test_a_vllm_tokenize_that_cannot_be_reached_is_refused():
+    class Broken(VllmStandIn):
+        def handler(self, request):
+            if request.url.path == "/tokenize":
+                raise httpx.ConnectError("refused", request=request)
+            return super().handler(request)
+    with pytest.raises(cg.LocalContextUnverifiedError) as caught:
+        await guard_for(Broken(max_model_len=4096), "http://vllm.lan:8000/v1").check(MODEL, small_request())
+    assert caught.value.reason == "tokenize_failed_ConnectError"
 
 
 def test_what_the_adult_is_told_names_the_fix_and_never_the_request():

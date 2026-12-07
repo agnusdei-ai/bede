@@ -222,7 +222,7 @@ So the local adapter checks every call before the model sees it
 | Server | Loaded context | Request size | Refusal |
 | --- | --- | --- | --- |
 | Ollama 0.12.6 or later | `/api/ps` `context_length` for the model | the same request on `/api/chat` with `truncate: false`, `shift: false`; `prompt_eval_count` | the server's 400, or count plus `max_tokens` over the loaded context |
-| vLLM | `/v1/models` `max_model_len` | `/tokenize` with the messages, tools and the same `chat_template_kwargs` | count plus `max_tokens` over it, or vLLM's own 400 |
+| vLLM | `/v1/models` `max_model_len` | `/tokenize` with the messages, tools and the same `chat_template_kwargs` | count plus `max_tokens` over it, no usable count (missing, malformed, or `/tokenize` not answering), or vLLM's own 400 as a second line |
 | anything else, or an older Ollama | not known | not known | always: the lesson stops |
 
 **Why the count is of the prompt the model will see.** The lesson call goes to

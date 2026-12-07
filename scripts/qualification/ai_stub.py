@@ -17,8 +17,13 @@ Speaks just enough of /v1 for services/adapters/openai_compatible_adapter.py:
                                revocation can land mid-stream.
 
 Every request is appended to <out>/ai-stub-requests.jsonl (path, model,
-stream flag, message count — never message content) so the run can show the
-stub was reached and nothing else was.
+stream flag, message count, chat-template settings — never message content)
+so the run can show the stub was reached and nothing else was.
+
+It is a test fixture and says so: the model list, the /tokenize answer and
+every completion name ``qualification-stub`` (stub_tokens.STUB_IDENTITY).
+Its token counts and replies are produced here, not by a model or a real
+tokenizer, and reports state that.
 
     python scripts/qualification/ai_stub.py --host 127.0.0.1 --port 8766
 """
@@ -29,10 +34,12 @@ import json
 import sys
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-
-#: The context the stub says it has loaded, as vLLM reports it.
-MAX_MODEL_LEN = 32768
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from stub_tokens import (  # noqa: E402  (the stub runs as a script)
+    MAX_MODEL_LEN, STUB_IDENTITY, models_entry, template_kwargs, tokenize_reply,
+)
 
 SAMPLE_REPLY = ("This is a sample qualification reply. "
                    "What do you notice about the example? ") * 3
@@ -52,7 +59,9 @@ class Handler(BaseHTTPRequestHandler):
         entry = {"t": time.time(), "method": self.command, "path": self.path}
         if body:
             entry.update(model=body.get("model"), stream=bool(body.get("stream")),
-                         messages=len(body.get("messages") or []))
+                         messages=len(body.get("messages") or []),
+                         template_kwargs=template_kwargs(body),
+                         max_tokens=body.get("max_tokens") or body.get("max_completion_tokens"))
         with self.log_path.open("a") as fh:
             fh.write(json.dumps(entry) + "\n")
 
@@ -67,9 +76,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):  # noqa: N802
         self._record(None)
         if self.path.rstrip("/").endswith("/models"):
-            self._json(200, {"object": "list", "data": [
-                {"id": "sample-stub", "object": "model", "owned_by": "qualification",
-                 "max_model_len": MAX_MODEL_LEN}]})
+            self._json(200, {"object": "list", "data": [models_entry()]})
         else:
             self._json(404, {"error": "not found"})
 
@@ -81,10 +88,9 @@ class Handler(BaseHTTPRequestHandler):
             body = {}
         self._record(body)
         if self.path.rstrip("/") == "/tokenize":
-            # A rough count (about four characters a token). It only has to be
-            # honest about size: a real oversized request is still refused.
-            size = len(json.dumps(body.get("messages") or [])) + len(json.dumps(body.get("tools") or []))
-            self._json(200, {"count": size // 4 + 1, "max_model_len": MAX_MODEL_LEN})
+            # The stub's own estimate (stub_tokens.prompt_tokens), not a real
+            # tokenizer's: honest about size, so an oversized request is refused.
+            self._json(200, tokenize_reply(body))
             return
         if not self.path.rstrip("/").endswith("/chat/completions"):
             self._json(404, {"error": "not found"})
@@ -94,7 +100,7 @@ class Handler(BaseHTTPRequestHandler):
         if not body.get("stream"):
             self._json(200, {
                 "id": "chatcmpl-sample", "object": "chat.completion", "created": created,
-                "model": model,
+                "model": model, "system_fingerprint": STUB_IDENTITY,
                 "choices": [{"index": 0, "finish_reason": "stop",
                              "message": {"role": "assistant", "content": SAMPLE_REPLY}}],
                 "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
@@ -114,7 +120,7 @@ class Handler(BaseHTTPRequestHandler):
             words = SAMPLE_REPLY.split(" ")
             for i in range(0, len(words), 3):
                 emit({"id": "chatcmpl-sample", "object": "chat.completion.chunk",
-                      "created": created, "model": model,
+                      "created": created, "model": model, "system_fingerprint": STUB_IDENTITY,
                       "choices": [{"index": 0, "delta": {"content": " ".join(words[i:i + 3]) + " "},
                                    "finish_reason": None}]})
                 time.sleep(CHUNK_DELAY_S)

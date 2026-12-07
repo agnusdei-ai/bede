@@ -35,10 +35,12 @@ What this guard does, per call, on the local adapter only:
    not the model's advertised maximum). The request fits when the count plus
    the call's ``max_tokens`` is within it.
 3. vLLM: ``max_model_len`` is the loaded context. ``POST /tokenize`` with the
-   chat messages and tools gives the exact count when the server offers it;
-   vLLM itself refuses (400) a request whose prompt plus ``max_tokens``
-   exceeds ``max_model_len`` and never truncates unless asked, so a server
-   without /tokenize is still enforced by the server.
+   chat messages, tools and the same ``chat_template_kwargs`` as the real
+   call gives the count. A server that does not answer it with a whole
+   number (no /tokenize, an error, a malformed reply) is refused as
+   unverified, like Ollama without a count: vLLM's own 400 for a prompt
+   plus ``max_tokens`` beyond ``max_model_len`` still backs the check up,
+   but a refusal from the server after the call is not a check before it.
 
 A request that does not fit raises `LocalContextTooSmallError`; the failover
 router stops there (it never moves the turn to a cloud provider), and the
@@ -403,6 +405,7 @@ class ContextGuard:
         if loaded is None:
             raise LocalContextUnverifiedError("loaded_context_unknown", server="vllm", model=model)
         count: Optional[int] = None
+        reason = "count_missing"
         try:
             payload: Dict[str, Any] = {
                 "model": model,
@@ -419,14 +422,24 @@ class ContextGuard:
             resp = await self._client().post(
                 f"{self._root}/tokenize", json=payload, timeout=_QUICK_TIMEOUT_SECONDS * 6,
             )
-            if resp.status_code == 200:
-                value = resp.json().get("count")
-                count = int(value) if isinstance(value, int) else None
+            if resp.status_code != 200:
+                reason = f"tokenize_status_{resp.status_code}"
+            else:
+                body = resp.json()
+                value = body.get("count") if isinstance(body, dict) else None
+                # bool is an int in Python; a count of True is not a count.
+                if isinstance(value, int) and not isinstance(value, bool) and value > 0:
+                    count = value
+                else:
+                    reason = "count_malformed"
         except Exception as exc:
             log.debug("vLLM tokenize failed: %s", type(exc).__name__)
-        # Without /tokenize, vLLM's own 400 for prompt + max_tokens beyond
-        # max_model_len is the enforcement; openai_compatible_adapter maps
-        # that refusal to LocalContextTooSmallError.
+            reason = f"tokenize_failed_{type(exc).__name__}"
+        if count is None:
+            # Fail closed: a turn whose length could not be counted is not
+            # sent. vLLM's own 400 (mapped to LocalContextTooSmallError by
+            # openai_compatible_adapter) remains a second line, not the check.
+            raise LocalContextUnverifiedError(reason, server="vllm", model=model)
         report = FitReport("vllm", count, allowance, loaded)
         if report.needed is not None and report.needed > loaded:
             raise LocalContextTooSmallError(

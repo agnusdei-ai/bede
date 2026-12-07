@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
 import type { SessionConfig, Subject, ChatMessage, VisualAidData } from '../types'
 import { SUBJECTS } from '../types'
+import i18n from '../i18n'
 import { displayNameOf } from '../utils/displayName'
 import { clearAllDrafts } from '../utils/chatDraft'
 
@@ -140,7 +141,10 @@ interface SessionState {
   addToolMessage: (tool: string, content: string, essay?: EssayInvitation) => void
   addVisualAidMessage: (visualAid: VisualAidData) => void
   finalizeAssistantMessage: () => void
-  nextSubject: () => void
+  /** Ends the current subject. `target` (from Bede's suggest_next_subject)
+   *  moves to that subject when it is in today's plan; otherwise the next
+   *  subject in order not yet done. */
+  nextSubject: (target?: Subject) => void
   endSession: () => void
   setStreaming: (v: boolean) => void
   setVoiceActive: (v: boolean) => void
@@ -207,6 +211,26 @@ export function getApiMessages(msgs: DisplayMessage[], from = 0): ChatMessage[] 
       return { role: m.role as 'user' | 'assistant', content: m.content }
     })
     .filter((m): m is ChatMessage => m !== null)
+}
+
+/**
+ * Where nextSubject() goes. A subject Bede named (the child asked for it)
+ * wins when it is in today's plan and is neither the current subject nor
+ * already done. Otherwise the next subject in order that is not done yet,
+ * so a jump ahead never makes the subjects it passed over unreachable.
+ * Returns an index past the end when nothing is left.
+ */
+export function nextSubjectIndex(
+  subjects: readonly Subject[], current: number, completed: readonly Subject[], target?: Subject,
+): number {
+  const open = (i: number) => i !== current && !completed.includes(subjects[i])
+  if (target) {
+    const i = subjects.indexOf(target)
+    if (i >= 0 && open(i)) return i
+  }
+  for (let i = current + 1; i < subjects.length; i++) if (open(i)) return i
+  for (let i = 0; i < current; i++) if (open(i)) return i
+  return subjects.length
 }
 
 export const useSessionStore = create<SessionState>()(
@@ -377,7 +401,7 @@ export const useSessionStore = create<SessionState>()(
     })
   },
 
-  nextSubject: () => {
+  nextSubject: (target) => {
     const { currentSubjectIndex, sessionConfig, currentSubject, subjectsCompleted } = get()
     if (!sessionConfig) return
     // Every subject already marked complete — nothing left to transition
@@ -385,15 +409,19 @@ export const useSessionStore = create<SessionState>()(
     // after the day is already wrapped up) must be a no-op, not another
     // "All subjects complete!" system message stacking up.
     if (subjectsCompleted.length >= sessionConfig.subjects.length) return
-    const nextIndex = currentSubjectIndex + 1
+    const nextIndex = nextSubjectIndex(sessionConfig.subjects, currentSubjectIndex, subjectsCompleted, target)
     const nextSubj = sessionConfig.subjects[nextIndex]
     set((s) => {
       const transitionMsg: DisplayMessage = {
         id: nextId(),
         role: 'system',
         content: nextSubj
-          ? `✅ Moving to ${SUBJECTS.find((sub) => sub.id === nextSubj)?.label ?? nextSubj}`
-          : '🎉 All subjects complete! Great work today.',
+          // In the reader's language: this line used to be English in a
+          // Spanish lesson, beside the localized subject picker.
+          ? i18n.t('chat.movingToSubject', {
+            subject: i18n.t(`subjects.${nextSubj}`, { defaultValue: SUBJECTS.find((sub) => sub.id === nextSubj)?.label ?? nextSubj }),
+          })
+          : i18n.t('chat.allSubjectsComplete'),
         timestamp: new Date(),
       }
       return {

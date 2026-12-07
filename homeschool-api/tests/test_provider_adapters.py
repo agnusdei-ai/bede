@@ -447,6 +447,9 @@ async def test_failover_create_falls_through_to_the_next_adapter():
         bede_adapter_order="local,anthropic",
         anthropic_api_key="sk-ant",
         local_llm_base_url="http://gpu-box.lan:8000/v1",
+        # The failover mechanism itself: a household that authorized a cloud
+        # backup (decision 52). Without it nothing after local is tried.
+        local_model_cloud_fallback=True,
     )
     fc = router.FailoverClient(s)
 
@@ -520,6 +523,9 @@ async def test_failover_skips_a_tripped_adapter_on_the_next_call():
         bede_adapter_order="local,anthropic",
         anthropic_api_key="sk-ant",
         local_llm_base_url="http://gpu-box.lan:8000/v1",
+        # The failover mechanism itself: a household that authorized a cloud
+        # backup (decision 52). Without it nothing after local is tried.
+        local_model_cloud_fallback=True,
     )
     fc = router.FailoverClient(s)
     good = SimpleNamespace(messages=SimpleNamespace(create=AsyncMock(return_value="ok")))

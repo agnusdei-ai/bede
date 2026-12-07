@@ -44,6 +44,24 @@ _MESSAGES = {
     ),
     "unreachable": "Could not be reached. It may be down, or the address may be wrong.",
     "refused": "Refused the request. The provider's own message is below.",
+    # The two local-context refusals (context_guard.py). The alert's detail
+    # carries the numbers (context_needed, context_loaded).
+    "context_too_small": (
+        "The local model server loaded less context than one lesson needs, so "
+        "Bede stopped the lesson instead of letting the model see only part of "
+        "it, and kept the lesson. On the computer running Ollama, set "
+        "OLLAMA_CONTEXT_LENGTH to at least the context the lesson needed (shown "
+        "here and in the alert) and restart Ollama (on vLLM, raise "
+        "--max-model-len), then press Check again. Bede did not send the lesson "
+        "anywhere else."
+    ),
+    "context_unverified": (
+        "This local model setup is unsupported or could not be verified: Bede could "
+        "not confirm that the server holds a whole lesson, so it stopped the lesson "
+        "and kept it. Bede can verify Ollama 0.12.6 or later and vLLM: update Ollama, "
+        "or check that the server is running, then press Check again. Bede did not "
+        "send the lesson anywhere else."
+    ),
     "unknown": "Failed for a reason Bede does not recognise. The provider's own message is below.",
 }
 
@@ -81,6 +99,10 @@ def classify(exc: BaseException) -> ProviderProblem:
     detail = _provider_message(exc)
     lowered = detail.lower()
     name = type(exc).__name__
+
+    code = getattr(exc, "code", None)
+    if isinstance(code, str) and code in ("context_too_small", "context_unverified"):
+        return ProviderProblem(code=code, message=_MESSAGES[code], detail=detail)
 
     def problem(code: str) -> ProviderProblem:
         return ProviderProblem(code=code, message=_MESSAGES[code], detail=detail)

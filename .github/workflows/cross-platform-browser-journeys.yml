@@ -63,6 +63,7 @@ on:
       - 'homeschool-api/core/security.py'
       - 'homeschool-api/requirements-dev.lock.txt'
       - 'scripts/qualification/browser_journeys/**'
+      - 'scripts/qualification/stub_tokens.py'
       - '.github/workflows/cross-platform-browser-journeys.yml'
 
 permissions:

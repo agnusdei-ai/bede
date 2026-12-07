@@ -98,6 +98,33 @@ model_to_keep() {  # <configured model> <installed model names, one per line>
 }
 # endregion local-model-tiers
 
+# The context Bede's own copy of the model loads with (docs/DECISIONS.md
+# entry 52). Measured, never guessed: Ollama counts a real lesson request
+# (packaging/local-ai/context-sizing-request.json) with the model's own
+# tokenizer, and the context is that count plus the reply allowance plus a
+# quarter for longer lessons, rounded up to a multiple of 4096. The setting
+# lives in a model of Bede's own (`ollama create` with num_ctx, sharing the
+# downloaded files), so Ollama's service settings and every other program
+# that uses Ollama are left exactly as they were. Pure, like the region above.
+# region local-context-sizing
+bede_context_length() {  # <prompt tokens> <reply allowance> -> context to load
+  local need=$(( ($1 + $2) * 5 / 4 ))
+  echo $(( (need + 4095) / 4096 * 4096 ))
+}
+
+bede_context_alias() {  # <model> <context> -> the name of Bede's own copy
+  local base="${1##*/}" repo tag
+  repo="${base%%:*}"
+  if [ "$repo" = "$base" ]; then tag="latest"; else tag="${base#*:}"; fi
+  echo "bede/${repo}:${tag}-ctx$2"
+}
+
+sizing_request_body() {  # <model> <num_ctx> <fixture> -> /api/chat body that refuses to truncate
+  printf '{"model":"%s","stream":false,"truncate":false,"shift":false,"options":{"num_ctx":%s,"num_predict":1},' "$1" "$2"
+  tail -n +2 "$3"
+}
+# endregion local-context-sizing
+
 MODEL_FAMILY_REQUESTED="${BEDE_MODEL_FAMILY:-}"
 MODEL_CUSTOM="${BEDE_MODEL:-}"
 while [ "$#" -gt 0 ]; do
@@ -345,6 +372,41 @@ choose_model_interactively() {
   exec 3<&-
 }
 
+size_local_context() {  # <model> -> prints Bede's sized copy, or the model unchanged
+  local model="$1" fixture="$APP_DIR/packaging/local-ai/context-sizing-request.json"
+  local reply count="" num_ctx response context alias
+  if [ ! -f "$fixture" ]; then echo "$model"; return 0; fi
+  reply="$(grep -oE '"max_tokens": *[0-9]+' "$fixture" | grep -oE '[0-9]+$' || echo 500)"
+  step "Measuring how much context a lesson needs with $model" >&2
+  for num_ctx in 32768 65536; do
+    response="$(sizing_request_body "$model" "$num_ctx" "$fixture" \
+      | curl -fsS --max-time 900 -H 'Content-Type: application/json' --data-binary @- \
+        http://localhost:11434/api/chat 2>/dev/null || true)"
+    count="$(printf '%s' "$response" | grep -oE '"prompt_eval_count": *[0-9]+' | grep -oE '[0-9]+$' || true)"
+    [ -n "$count" ] && break
+  done
+  if [ -z "$count" ]; then
+    echo "  Could not measure the context a lesson needs with $model. Bede will check every" >&2
+    echo "  lesson itself and stop one that does not fit, naming the context it needs." >&2
+    echo "$model"; return 0
+  fi
+  context="$(bede_context_length "$count" "$reply")"
+  alias="$(bede_context_alias "$model" "$context")"
+  if curl -fsS --max-time 300 -H 'Content-Type: application/json' \
+       -d "{\"model\":\"$alias\",\"from\":\"$model\",\"parameters\":{\"num_ctx\":$context},\"stream\":false}" \
+       http://localhost:11434/api/create >/dev/null 2>&1 \
+     && curl -fsS --max-time 900 -H 'Content-Type: application/json' \
+       -d "{\"model\":\"$alias\",\"messages\":[{\"role\":\"user\",\"content\":\"hello\"}],\"stream\":false,\"options\":{\"num_predict\":1}}" \
+       http://localhost:11434/api/chat >/dev/null 2>&1; then
+    echo "  A lesson measured $count tokens; Bede's copy of the model loads $context." >&2
+    echo "$alias"; return 0
+  fi
+  echo "  A lesson needs about $context tokens of context, and this computer could not load" >&2
+  echo "  $model with that much. Bede will stop lessons that do not fit and say so; a smaller" >&2
+  echo "  model or more memory would let it hold a whole lesson." >&2
+  echo "$model"
+}
+
 setup_local_ai() {
   if ollama_installed; then
     wait_for_ollama
@@ -376,6 +438,9 @@ setup_local_ai() {
     step "Downloading the $model AI model (first time only — can take a while, several GB)"
     ollama pull "$model" \
       || die "Downloading the $model model failed. Check your internet connection; if Ollama says it needs a newer version, update Ollama (https://ollama.com/download), then run this again."
+    # Only a model this run downloaded gets a sized copy: an existing
+    # installation keeps exactly what it had.
+    model="$(size_local_context "$model")"
   fi
 
   # host.docker.internal is Docker Desktop's own DNS name for the host

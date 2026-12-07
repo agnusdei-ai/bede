@@ -100,7 +100,8 @@ def build_manifest(out: Path, env: dict, images: dict) -> dict:
                          "version": env.get("ImageVersion", "")},
         "image_digests": images,
         "lockfile_sha256": lockfiles,
-        "stubs": ["ai_stub: loopback OpenAI-compatible model",
+        "stubs": ["ai_stub: loopback vLLM-shaped model stub (qualification-stub); its token "
+                  "counts and replies are produced by the stub, not by a model or a real tokenizer",
                   "mail_sink: loopback Resend-compatible mail endpoint"],
         "mail_sink_messages": (sum(1 for _ in (out / "mail-sink-messages.jsonl").open())
                                if (out / "mail-sink-messages.jsonl").exists() else 0),

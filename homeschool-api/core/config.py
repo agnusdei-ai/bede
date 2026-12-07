@@ -127,6 +127,12 @@ LOCAL_LLM_DEFAULT_MIN_VLLM = "0.9.1"
 TTS_PROVIDERS = frozenset({"", "local", "openai", "none"})
 
 
+#: The values LOCAL_LLM_THINKING_OFF_VIA accepts; "" sends nothing extra.
+LOCAL_LLM_THINKING_SWITCHES = ("", "reasoning_effort", "chat_template_kwargs")
+MODERATION_TIMEOUT_MIN_SECONDS = 1.0
+MODERATION_TIMEOUT_MAX_SECONDS = 15.0
+
+
 class Settings(BaseSettings):
     # "Keep everything on this computer" (core/offline_boundary.py): the API
     # reaches only its own parts (local model, database, local voice) and,
@@ -224,6 +230,32 @@ class Settings(BaseSettings):
     # non-empty key, so this placeholder is fine for a private/tunnelled server.
     local_llm_api_key: str = "not-needed"
     local_llm_model: str = ""  # empty = not set; see the comment above
+    # How the local adapter asks a thinking-capable model to answer without
+    # thinking first (docs/PROVIDER_ADAPTERS.md, "Thinking models"). Empty, the
+    # default, sends nothing extra, exactly as before this setting existed.
+    # "reasoning_effort" sends `reasoning_effort: "none"` (Ollama's and
+    # llama.cpp's OpenAI-compatible endpoints); "chat_template_kwargs" sends
+    # `chat_template_kwargs: {"enable_thinking": false}` (vLLM). No value is
+    # guessed from the server: the same field means different things on
+    # different servers (vLLM turns Gemma 4's thinking ON for any
+    # reasoning_effort). A model that thinks spends its token budget before
+    # answering, so the moderation check's 100-token reply can come back
+    # empty and the turn stops (docs/DECISIONS.md entry 51).
+    local_llm_thinking_off_via: str = ""
+
+    # How long services/moderation.py waits for the classifier before the
+    # message counts as unchecked and the turn stops (docs/DECISIONS.md entry
+    # 51). 3 seconds suits a cloud model; a slower local model may need more.
+    # Bounded to 1-15 seconds so the child's wait for the fallback line stays
+    # short whatever is configured.
+    moderation_timeout_seconds: float = 3.0
+
+    # Whether a lesson may move to a cloud provider when the local model
+    # fails (docs/DECISIONS.md entry 52). Off: nothing after `local` in the
+    # adapter order is tried, so a child's lesson never leaves for the cloud
+    # because the local model was down or too small. A cloud provider placed
+    # BEFORE local is a separate choice and is unaffected.
+    local_model_cloud_fallback: bool = False
 
     # ── OpenAI chat adapter (secondary; distinct from OpenAI TTS above) ────────
     # Reuses OPENAI_API_KEY (defined below for TTS) as the credential, plus this
@@ -746,6 +778,27 @@ class Settings(BaseSettings):
     # Reviewed original Grades 9-12 student instruction, same contract: available
     # by default, an explicit false is an operator kill switch, never corpus promotion.
     bede_upper_curriculum_enabled: bool = True
+
+    @field_validator("local_llm_thinking_off_via", mode="before")
+    @classmethod
+    def _known_thinking_switch(cls, value):
+        text = (value or "").strip() if isinstance(value, str) else value
+        if text not in LOCAL_LLM_THINKING_SWITCHES:
+            raise ValueError(
+                "LOCAL_LLM_THINKING_OFF_VIA must be empty, 'reasoning_effort' (Ollama, "
+                "llama.cpp) or 'chat_template_kwargs' (vLLM); see docs/PROVIDER_ADAPTERS.md"
+            )
+        return text
+
+    @field_validator("moderation_timeout_seconds", mode="after")
+    @classmethod
+    def _bounded_moderation_timeout(cls, value: float) -> float:
+        if not (MODERATION_TIMEOUT_MIN_SECONDS <= value <= MODERATION_TIMEOUT_MAX_SECONDS):
+            raise ValueError(
+                f"MODERATION_TIMEOUT_SECONDS must be between {MODERATION_TIMEOUT_MIN_SECONDS:g} "
+                f"and {MODERATION_TIMEOUT_MAX_SECONDS:g}"
+            )
+        return value
 
     @field_validator("curriculum_engine_enabled", mode="before")
     @classmethod

@@ -182,6 +182,31 @@ function Select-ModelToKeep {
 }
 #endregion local-model-tiers
 
+# The context Bede's own copy of the model loads with (docs/DECISIONS.md
+# entry 52). Same rule as packaging/unix/install.sh's local-context-sizing
+# region: Ollama counts a real lesson request with the model's own tokenizer,
+# and the context is that count plus the reply allowance plus a quarter,
+# rounded up to a multiple of 4096, kept in a model of Bede's own so Ollama's
+# own settings are left alone. Pure, like the region above.
+#region local-context-sizing
+function Get-BedeContextLength {
+    param([Parameter(Mandatory)][int]$PromptTokens, [Parameter(Mandatory)][int]$ReplyAllowance)
+    $need = [math]::Floor(($PromptTokens + $ReplyAllowance) * 5 / 4)
+    return [int]([math]::Ceiling($need / 4096) * 4096)
+}
+
+function Get-BedeContextAlias {
+    param([Parameter(Mandatory)][string]$Model, [Parameter(Mandatory)][int]$Context)
+    $base = ($Model -split '/')[-1]
+    if ($base.Contains(':')) {
+        $repo, $tag = $base -split ':', 2
+    } else {
+        $repo = $base; $tag = 'latest'
+    }
+    return "bede/${repo}:${tag}-ctx$Context"
+}
+#endregion local-context-sizing
+
 $ModelFamilyRequested = if ($ModelFamily) { $ModelFamily } else { $env:BEDE_MODEL_FAMILY }
 $ResolvedModelFamily  = Resolve-ModelFamily $ModelFamilyRequested
 
@@ -247,6 +272,45 @@ function Install-Ollama {
     Wait-ForOllamaToBeReady
 }
 
+function Get-SizedLocalModel {
+    param([Parameter(Mandatory)][string]$Model, [Parameter(Mandatory)][string]$AppDir)
+    $fixturePath = Join-Path $AppDir 'packaging/local-ai/context-sizing-request.json'
+    if (-not (Test-Path $fixturePath)) { return $Model }
+    $fixture = Get-Content -Raw -Path $fixturePath | ConvertFrom-Json
+    $reply = if ($fixture.max_tokens) { [int]$fixture.max_tokens } else { 500 }
+    Write-Step "Measuring how much context a lesson needs with $Model"
+    $count = $null
+    foreach ($numCtx in 32768, 65536) {
+        $body = [ordered]@{
+            model    = $Model; stream = $false; truncate = $false; shift = $false
+            options  = @{ num_ctx = $numCtx; num_predict = 1 }
+            messages = $fixture.messages; tools = $fixture.tools
+        } | ConvertTo-Json -Depth 64 -Compress
+        try {
+            $answer = Invoke-RestMethod -Method Post -Uri 'http://localhost:11434/api/chat' `
+                -ContentType 'application/json' -Body ([Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 900
+            if ($answer.prompt_eval_count) { $count = [int]$answer.prompt_eval_count; break }
+        } catch { }
+    }
+    if (-not $count) {
+        Write-Warn2 "Could not measure the context a lesson needs with $Model. Bede will check every lesson itself and stop one that does not fit, naming the context it needs."
+        return $Model
+    }
+    $context = Get-BedeContextLength -PromptTokens $count -ReplyAllowance $reply
+    $alias = Get-BedeContextAlias -Model $Model -Context $context
+    try {
+        $create = @{ model = $alias; from = $Model; parameters = @{ num_ctx = $context }; stream = $false } | ConvertTo-Json -Compress
+        Invoke-RestMethod -Method Post -Uri 'http://localhost:11434/api/create' -ContentType 'application/json' -Body $create -TimeoutSec 300 | Out-Null
+        $hello = @{ model = $alias; stream = $false; options = @{ num_predict = 1 }; messages = @(@{ role = 'user'; content = 'hello' }) } | ConvertTo-Json -Depth 8 -Compress
+        Invoke-RestMethod -Method Post -Uri 'http://localhost:11434/api/chat' -ContentType 'application/json' -Body $hello -TimeoutSec 900 | Out-Null
+        Write-Host "    A lesson measured $count tokens; Bede's copy of the model loads $context."
+        return $alias
+    } catch {
+        Write-Warn2 "A lesson needs about $context tokens of context, and this computer could not load $Model with that much. Bede will stop lessons that do not fit and say so; a smaller model or more memory would let it hold a whole lesson."
+        return $Model
+    }
+}
+
 function Set-LocalAI {
     param([Parameter(Mandatory)][string]$AppDir)
 
@@ -272,6 +336,9 @@ function Set-LocalAI {
         if ($LASTEXITCODE -ne 0) {
             throw "Downloading the $model model failed. Check your internet connection; if Ollama says it needs a newer version, update Ollama (https://ollama.com/download), then try again."
         }
+        # Only a model this run downloaded gets a sized copy: an existing
+        # installation keeps exactly what it had.
+        $model = Get-SizedLocalModel -Model $model -AppDir $AppDir
     }
 
     # host.docker.internal is Docker Desktop's own DNS name for the host

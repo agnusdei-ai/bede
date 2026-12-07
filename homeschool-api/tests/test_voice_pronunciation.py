@@ -61,53 +61,92 @@ mod = _load_server()
 
 # What espeak-ng says for each word, as measured (the wrong readings
 # included): a stand-in that behaves like the real phonemizer for these words.
+# A word espeak reads differently by sentence takes each case's own measured
+# reading (fake_for), since the stand-in cannot read context.
 _ESPEAK = {c["word"]: None for c in CASES}
 _ESPEAK.update({"read": "ɹˈiːd", "lead": "lˈiːd", "wind": "wˈɪnd", "live": "lˈɪv", "record": "ɹˈɛkɔːd",
                 "zigzag": "zˈɪɡzaɡ"})
 
 
-def fake_phonemize(text: str) -> str:
-    out = []
-    for token in text.split():
-        core = token.strip(".,!?;:")
-        tail = token[len(token.rstrip(".,!?;:")):]
-        out.append((_ESPEAK.get(core.lower()) or f"<{core.lower()}>") + tail)
-    return " ".join(out)
+def _phonemizer(table):
+    def phonemize(text: str) -> str:
+        out = []
+        for token in text.split():
+            core = token.strip(".,!?;:\"'")
+            tail = token[len(token.rstrip(".,!?;:\"'")):]
+            out.append((table.get(core.lower()) or f"<{core.lower()}>") + tail)
+        return " ".join(out)
+    return phonemize
+
+
+fake_phonemize = _phonemizer(_ESPEAK)
+
+
+def fake_for(case):
+    return _phonemizer({**_ESPEAK, case["word"].lower(): case["espeak_whole_sentence"]})
+
+
+def _span(case):
+    """Where the case's word is in its sentence (its first whole-word match)."""
+    import re
+    m = re.search(rf"\b{case['word']}\b", case["text"], re.IGNORECASE)
+    assert m, case["id"]
+    return m.start(), m.end()
 
 
 # ── 1. The rules on the shared fixture ─────────────────────────────────────
 
 def test_the_fixture_covers_the_owner_s_cases_and_each_word_both_ways():
     texts = {c["text"] for c in CASES}
-    assert {"We went to a live show.", "This is how I like to live.", "This is where I live."} <= texts
-    for word in ("read", "lead", "wind", "record"):
+    assert {"We went to a live show.", "This is how I like to live.", "This is where I live.",
+            "And lead us not into temptation, but deliver us from evil.", "Lead is a soft gray metal.",
+            "Blessed art thou among women."} <= texts
+    for word in ("read", "lead", "wind", "record", "close", "bow", "wound", "present", "blessed"):
         readings = {c["reading"] for c in CASES if c["word"] == word}
         assert len(readings) == 2, f"{word} needs a sentence for each reading"
-    assert 10 <= len(CASES) <= 15
+    assert len(CASES) >= 250
+    assert len({c["id"] for c in CASES}) == len(CASES)
+
+
+def test_every_reading_a_rule_can_give_has_a_measured_sentence():
+    """A rule with no case behind it was never measured against real espeak."""
+    import re
+    source = SERVER_PY.read_text()
+    names = set(re.findall(r"return ([A-Z][A-Z_]+)\b", source)) - {"None", "True", "False"}
+    readings = {getattr(mod, n) for n in names if isinstance(getattr(mod, n), str)}
+    readings |= set(mod.VERB_READINGS.values())
+    measured = {c["reading"] for c in CASES}
+    assert readings - measured == set()
+    assert len(readings) > 40
 
 
 @pytest.mark.parametrize("case", CASES, ids=[c["id"] for c in CASES])
-def test_a_word_is_changed_only_where_espeak_reads_it_wrong(case):
-    found = mod.overrides(case["text"])
-    if case["reading"] == case["espeak_whole_sentence"]:
-        assert found == [], f"{case['id']}: espeak already reads it right, so leave it alone"
+def test_every_case_comes_out_with_its_reading(case):
+    start, end = _span(case)
+    settled = {(s, e): r for s, e, r in mod.overrides(case["text"])}
+    if (start, end) in settled:
+        assert settled[(start, end)] == case["reading"], f"{case['id']}: the rule gives the wrong reading"
     else:
-        assert [(case["text"][s:e], r) for s, e, r in found] == [(case["word"], case["reading"])]
+        assert case["espeak_whole_sentence"] == case["reading"], \
+            f"{case['id']}: espeak reads it wrong and no rule settles it"
 
 
 @pytest.mark.parametrize("case", CASES, ids=[c["id"] for c in CASES])
 def test_the_phonemes_fed_to_kokoro_carry_the_fixture_s_reading_and_nothing_else_moves(case):
-    plain = fake_phonemize(case["text"])
-    fed = mod.phonemes_with_overrides(case["text"], fake_phonemize)
-    if case["reading"] == case["espeak_whole_sentence"]:
+    fake = fake_for(case)
+    text = case["text"]
+    found = mod.overrides(text)
+    fed = mod.phonemes_with_overrides(text, fake)
+    if not found:
         assert fed is None  # Kokoro is given the text, exactly as before
         return
-    assert fed is not None
-    a, b = plain.split(), fed.split()
-    assert len(a) == len(b)
-    changed = [(x, y) for x, y in zip(a, b) if x != y]
-    assert len(changed) == 1
-    assert changed[0][1].rstrip(".,!?") == case["reading"]
+    plain, fed = fake(text).split(), fed.split()
+    assert len(plain) == len(fed)
+    settled = {len(text[:s].split()) for s, _, _ in found}
+    changed = {i for i, (x, y) in enumerate(zip(plain, fed)) if x != y}
+    assert changed <= settled  # nothing a rule did not settle moves
+    start, _ = _span(case)
+    assert fed[len(text[:start].split())].strip(".,!?;:\"'") == case["reading"]
 
 
 # ── 2. Local rules, no global replacement ──────────────────────────────────
@@ -143,6 +182,13 @@ def test_only_the_occurrence_the_rule_matches_is_changed():
     fed = mod.phonemes_with_overrides(text, fake_phonemize)
     assert fed.split().count(mod.READ_PAST) == 1
     assert fed.split().count("ɹˈiːd") == 1
+
+
+def test_two_words_settled_in_one_sentence_each_keep_their_own_reading():
+    text = "Please close the door and take a bow."
+    assert [r for _, _, r in mod.overrides(text)] == [mod.CLOSE_SHUT, mod.BOW_BEND]
+    fed = mod.phonemes_with_overrides(text, fake_phonemize).split()
+    assert fed[1] == mod.CLOSE_SHUT and fed[-1].rstrip(".") == mod.BOW_BEND
 
 
 def test_nothing_changes_when_the_placeholder_cannot_be_matched_one_for_one():
@@ -327,3 +373,121 @@ def test_to_aac_encodes_the_trimmed_samples(monkeypatch):
     wav = mod.to_wav(pcm.astype(np.float32) / 32768.0)
     assert mod.to_aac(wav)
     assert handed == [4000]
+
+
+# ── 5. Sound Time's letter sounds ──────────────────────────────────────────
+# espeak read the held sounds as letter names ("sss" -> "ess ess ess") and
+# three vowel cues as other vowels, so a child tapping a letter heard the
+# wrong sound. The cues are Sound Time's own (phonics.py).
+
+def _phonics_cues():
+    from services.k2_practice import phonics
+    cues = set(phonics.LETTER_SOUNDS.values())
+    for words in phonics.DECODABLE.values():
+        for _word, graphemes in words:
+            cues |= {sound for _letters, sound in graphemes if sound}
+    return cues
+
+
+# What espeak-ng says for each cue on its own (measured 2026-12-06), and the
+# sound it must be.
+_CUE_ESPEAK = {"sss": "ˌɛsˌɛsˈɛs", "mmm": "ˌɛmˌɛmˈɛm", "nnn": "ˌɛnˌɛnˈɛn", "fff": "ˌɛfˌɛfˈɛf",
+               "zzz": "zˌɛdzˌɛdzˈɛd", "shh": "ˌɛsˌeɪtʃˈeɪtʃ", "lll": "ˌɛlˌɛlˈɛl", "rrr": "ˌɑːɹˌɑːɹˈɑː",
+               "vvv": "vˌiːvˌiːvˈiː", "ks": "kˌeɪˈɛs", "ih": "ˈaɪ", "ah": "ˈɑː", "aw": "ˈɔː",
+               "eh": "ˈeɪ", "ay": "ˈaɪ"}
+_CUE_RIGHT = {"kuh", "buh", "duh", "puh", "guh", "tuh", "huh", "wuh", "juh", "yuh", "kwuh", "uh",
+              "oh", "ee", "eye", "you"}
+
+
+def test_every_sound_time_cue_is_one_espeak_gets_right_or_one_the_voice_settles():
+    """A cue added to phonics.py must be measured and either be right in
+    espeak or have a reading here."""
+    for cue in _phonics_cues():
+        assert cue in _CUE_RIGHT or cue in mod.SOUND_CUES or cue in mod.VOWEL_CUES, cue
+    assert set(_CUE_ESPEAK) == set(mod.SOUND_CUES) | set(mod.VOWEL_CUES)
+
+
+@pytest.mark.parametrize("cue", sorted(set(mod.SOUND_CUES) | set(mod.VOWEL_CUES)))
+def test_a_cue_tapped_on_its_own_gets_its_sound(cue):
+    expected = {**mod.SOUND_CUES, **mod.VOWEL_CUES}[cue]
+    assert [r for _, _, r in mod.overrides(cue)] == [expected]
+    fake = _phonemizer({**_ESPEAK, cue: _CUE_ESPEAK[cue]})
+    assert mod.phonemes_with_overrides(cue, fake) == expected
+
+
+def test_the_watch_lines_speak_each_sound_not_its_letter_names():
+    import json as _json
+    en = _json.loads((REPO / "homeschool-tutor" / "src" / "i18n" / "locales" / "en.json").read_text())
+    watch = en["k2Phonics"]["watch"]
+    from services.k2_practice import phonics
+    for word, graphemes in phonics.DECODABLE["cvc_blending"] + phonics.DECODABLE["blends_digraphs"]:
+        sounds = ", ".join(s for _, s in graphemes if s)
+        line = watch["read_word_choice"].replace("{{sounds}}", sounds).replace("{{word}}", word)
+        settled = {line[s:e].lower(): r for s, e, r in mod.overrides(line)}
+        for _letters, sound in graphemes:
+            if sound in _CUE_ESPEAK:
+                assert settled.get(sound) == {**mod.SOUND_CUES, **mod.VOWEL_CUES}[sound], (word, sound, line)
+    line = watch["first_sound_choice"].replace("{{word}}", "sun").replace("{{sound}}", "sss").replace("{{letter}}", "s")
+    assert [(line[s:e], r) for s, e, r in mod.overrides(line)] == [("sss", "sss")]
+
+
+@pytest.mark.parametrize("text", [
+    "Ah, I see what you mean.",
+    "They say eh in Canada.",
+    "Aw, that was close.",
+    "Oh, look at the bird!",
+])
+def test_a_vowel_cue_in_an_ordinary_sentence_is_left_alone(text):
+    assert mod.overrides(text) == []
+
+
+# ── 6. Math signs, fractions, abbreviations, and Spanish ───────────────────
+# Measured 2026-12-06 with the real espeak-ng: "3 x 4" was "three ex four",
+# "1/2" "one slash two", "Mt." letter by letter; in Spanish "×" and "÷" were
+# dropped ("tres cuatro igual doce") and "Sto." was not expanded. The voice
+# speaks Latin American Spanish (es-419): the app's Spanish is Mexican, and
+# espeak's "es" gave the Spain "th" in cielo, gracia and López.
+
+@pytest.mark.parametrize("lang,text,said", [
+    ("en-gb", "3 x 4 = 12", "3 times 4 = 12"),
+    ("en-gb", "3 × 4 = 12", "3 times 4 = 12"),
+    ("en-gb", "12 ÷ 3 = 4", "12 divided by 3 = 4"),
+    ("en-gb", "Half is 1/2, and 3/4 is more than 2/3.", "Half is one half, and three fourths is more than two thirds."),
+    ("en-gb", "We climbed Mt. Sinai.", "We climbed Mount Sinai."),
+    ("es-419", "3 × 4 = 12", "3 por 4 = 12"),
+    ("es-419", "12 ÷ 3 = 4", "12 entre 3 = 4"),
+    ("es-419", "La mitad es 1/2 y 3/4 es más que 2/3.", "La mitad es un medio y tres cuartos es más que dos tercios."),
+    ("es-419", "Sto. Tomás y Sta. María.", "Santo Tomás y Santa María."),
+    ("es-419", "Oaxaca, Xalapa, Xavier y Texas.", "Uajaca, Jalapa, Javier y Tejas."),
+])
+def test_signs_fractions_and_abbreviations_are_said_in_words(lang, text, said):
+    assert mod.normalize(text, lang) == said
+
+
+@pytest.mark.parametrize("lang,text", [
+    ("en-gb", "Born on 12/25/2026 at 3:30."),
+    ("en-gb", "Solve 2x + 3 = 11."),
+    ("en-gb", "The fox ran fast."),
+    ("es-419", "El 12/12/1531."),
+    ("en-gb", "The play is on 3/4/2026."),   # a date, not three fourths
+    ("es-419", "Nació el 1/2/2020."),
+    ("es-419", "México y Xochimilco."),
+    ("en-gb", "Oaxaca is in Mexico."),     # English keeps espeak's own reading
+])
+def test_dates_algebra_and_ordinary_words_are_left_alone(lang, text):
+    assert mod.normalize(text, lang) == text
+
+
+def test_normalizing_happens_before_the_line_is_split_so_sto_stays_with_its_name():
+    assert mod.pieces(mod.normalize("Sto. Tomás de Aquino escribió mucho.", "es-419")) == \
+        ["Santo Tomás de Aquino escribió mucho."]
+
+
+def test_spanish_is_latin_american_and_the_double_l_is_one_sound():
+    assert json.loads(MANIFEST.read_text())["languages"]["es"] == "es-419"
+    seen = []
+    model = types.SimpleNamespace(
+        tokenizer=types.SimpleNamespace(phonemize=lambda text, lang: "en la kˈajje."),
+        create=lambda text, **kw: seen.append((text, kw.get("is_phonemes"))) or ([0.0], RATE))
+    mod.synthesize_piece(model, "en la calle.", "bm_fable", 0.8, "es-419")
+    assert seen == [("en la kˈaʝe.", True)]

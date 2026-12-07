@@ -203,6 +203,7 @@ def test_failover_live_order_honors_db_override():
         bede_adapter_order="local,mistral",
         local_llm_base_url="http://gpu-box.lan:8000/v1",
         mistral_api_key="sk-mistral",
+        local_model_cloud_fallback=True,  # cloud backup authorized (decision 52)
     )
     fc = adapter_router.FailoverClient(s)
     assert fc._live_order() == ["local", "mistral"]

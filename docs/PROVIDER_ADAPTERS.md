@@ -89,6 +89,8 @@ All in `homeschool-api/core/config.py` (env vars via `.env`):
 | `LOCAL_LLM_BASE_URL` | *(empty)* | vLLM/OpenAI-compatible `/v1` endpoint. Empty ⇒ local adapter skipped. |
 | `LOCAL_LLM_API_KEY` | `not-needed` | Placeholder; vLLM's OpenAI server has no built-in auth. |
 | `LOCAL_LLM_MODEL` | *(not set)* | Model name the local server serves. Written by every installer and by setup. Not set: the server's only model, or an error naming this setting (see "When `LOCAL_LLM_MODEL` is not set" below). Recommended for vLLM: `mistralai/Mistral-Small-3.2-24B-Instruct-2506`. |
+| `LOCAL_LLM_THINKING_OFF_VIA` | *(empty)* | How the local adapter asks a thinking model to answer without thinking first: `reasoning_effort` (Ollama, llama.cpp) or `chat_template_kwargs` (vLLM). Empty sends nothing extra. See "Thinking models" below. |
+| `MODERATION_TIMEOUT_SECONDS` | `3.0` | How long the moderation check of each child message may take before the message counts as unchecked and the turn stops (1-15). |
 | `OPENAI_MODEL` | `gpt-4.1-mini` | Chat model for the OpenAI adapter (reuses `OPENAI_API_KEY`). |
 | `MISTRAL_API_KEY` / `MISTRAL_MODEL` | *(empty)* / `mistral-large-latest` | Mistral secondary. |
 | `ANTHROPIC_WORKSPACE_ID` | *(empty)* | Only for an **organization-level** Anthropic key. Sent as the `anthropic-workspace-id` header on every Claude request, naming the workspace to bill. Without it such a key is refused with "API key is not scoped to a workspace" (seen on the demo, 2026-11-17). A key created inside a workspace needs nothing here, and sending the header with one is harmless. Checked at boot: letters, digits, `_` and `-` only, since it becomes a header value. `tests/test_anthropic_workspace_header.py` reads the header off the wire. |
@@ -99,6 +101,38 @@ An adapter is **"configured"** when the credentials it needs are present:
 adapter in the order and **skips the rest** — and never raises at import time
 even if nothing is configured (construction is lazy; only a real request would
 surface a misconfiguration), so the app always boots.
+
+### Thinking models
+
+Some open-weight models think before they answer: Qwen3.5 does by default, and
+Gemma 4 can. Bede shows a child only the answer (`content`), never the thinking,
+but the thinking still costs time and comes out of the same `max_tokens`. The
+moderation check (`services/moderation.py`) allows 100 tokens and 3 seconds; a
+model that spends them thinking returns no answer, and since entry 51 the check
+fails closed, so the child's turn stops. The tutor's 400-token turns lose
+answer length the same way.
+
+`LOCAL_LLM_THINKING_OFF_VIA` turns thinking off through the mechanism the
+server documents. Bede never guesses it, because the same field means different
+things on different servers:
+
+| Server | Value | What is sent |
+| --- | --- | --- |
+| Ollama (`/v1/chat/completions`), llama.cpp `llama-server` | `reasoning_effort` | `"reasoning_effort": "none"` |
+| vLLM | `chat_template_kwargs` | `"chat_template_kwargs": {"enable_thinking": false}` |
+| A model that does not think (Ministral 3, Mistral Small 3.2, Granite 3.3) | *(empty)* | nothing |
+
+Do not send `reasoning_effort` to vLLM: vLLM's documentation says any
+`reasoning_effort` turns Gemma 4's thinking **on**. Some builds have ignored
+`enable_thinking: false` for Qwen3.5 (vLLM issue #35574); check the reply has
+no thinking before relying on it, and leave the setting empty for a model that
+does not think. Only the `local` adapter sends it; OpenAI, Mistral and
+Anthropic requests are unchanged (`tests/test_local_model_runtime_settings.py`).
+
+`MODERATION_TIMEOUT_SECONDS` (default 3, bounded 1-15) is the other half: a
+slower local model may need more than 3 seconds for the check. Raising it makes
+a child wait longer for every reply, so measure the check's latency first
+(`docs/LOCAL_MODEL_COMPARISON.md`).
 
 ## Why the default is `local,anthropic` — the account-closure scenario
 
@@ -157,6 +191,91 @@ isn't safe). It is an opt-in helper, not the default `_client`, so the
 single-resolved-client contract the existing tests rely on stays intact. When a
 non-primary adapter is used, it best-effort emails the operator
 (`PARENT_EMAIL`/Resend, via the existing `services/email_service.py`) as an FYI.
+
+### A lesson on the local model never moves to a cloud provider
+
+Owner ruling 2026-12-05 (`docs/DECISIONS.md` entry 52): when the local model
+fails, the lesson stops; it is not sent to a cloud provider listed after
+`local`. `router.local_boundary()` cuts the failover order just after `local`
+before anything is tried, so the boundary holds while the local model is in
+cooldown too. A cloud provider placed **before** `local`, by
+`BEDE_ADAPTER_ORDER` or a parent's primary choice in Setup, is a separate
+choice and still serves. A household that wants a cloud backup behind its
+local model on purpose sets `LOCAL_MODEL_CLOUD_FALLBACK=true`; the failover
+then works as described above. The public demo has no local model and is
+unaffected.
+
+### The local model must hold the whole lesson
+
+Static prompt measurements indicate a likely context-capacity mismatch under
+the documented default configuration. Actual truncation, its location, and
+its effects on Bede have not yet been verified on an installed system. Read
+from Ollama's source (not reproduced on a running server), Ollama's
+OpenAI-compatible endpoint drops older messages, and on a text-only model then
+the front of the prompt, when a request is longer than the context it loaded,
+and says nothing; Ollama loads 4,096 tokens below 24 GiB of VRAM unless told
+otherwise, and Bede's tutoring prompt is many times that.
+
+So the local adapter checks every call before the model sees it
+(`services/adapters/context_guard.py`):
+
+| Server | Loaded context | Request size | Refusal |
+| --- | --- | --- | --- |
+| Ollama 0.12.6 or later | `/api/ps` `context_length` for the model | the same request on `/api/chat` with `truncate: false`, `shift: false`; `prompt_eval_count` | the server's 400, or count plus `max_tokens` over the loaded context |
+| vLLM | `/v1/models` `max_model_len` | `/tokenize` with the messages, tools and the same `chat_template_kwargs` | count plus `max_tokens` over it, no usable count (missing, malformed, or `/tokenize` not answering), or vLLM's own 400 as a second line |
+| anything else, or an older Ollama | not known | not known | always: the lesson stops |
+
+**Why the count is of the prompt the model will see.** The lesson call goes to
+Ollama's OpenAI-compatible endpoint, which converts it with
+`openai.FromChatRequest` and passes it to the same chat handler, template and
+tokenizer as `/api/chat`. So the check converts the request the same way before
+counting: a string content is one message, and a list content (a child's
+picture with a caption) becomes one message per part, the picture a message of
+its own with no text. `tests/test_ollama_message_parity.py` holds this to
+vectors produced by Ollama's own conversion code at v0.40.21 (copied verbatim
+by `homeschool-api/scripts/ollama_message_parity.py`), for a text turn, a
+drawing turn and the second round of a tool turn. Shapes Bede never sends
+(assistant tool calls, tool-role messages, audio, a picture by web address)
+are refused rather than approximated. Bede turns thinking off the same way in
+both (`reasoning_effort: "none"` becomes `think: false`). Ollama's count
+(`prompt_eval_count`) is cached plus newly evaluated prompt tokens, pictures
+included, and the context it reports is the one each request gets. That much
+is read from Ollama's and llama.cpp's source; a run against a real Ollama has
+not been made.
+
+A configuration Bede cannot verify (an unrecognised server, an Ollama older
+than 0.12.6) is unsupported or unverified, not judged unsafe: the lesson stops
+and is kept, and the adult is told what to change.
+
+A refused lesson is never failed over. The child is asked to let a grown-up
+know; the lesson is kept, and nothing is recorded for the stopped turn. The
+alert and Ask Bede name the reason (`context_too_small` or
+`context_unverified`), and the alert's detail carries `context_needed` and
+`context_loaded`. **Check**, in Setup's AI provider card, reports the last
+lesson that stopped for its context, with the numbers, until the model is
+loaded with enough, and on an installation that used to fall back to a cloud
+provider it says that lessons now stay on the local model and how to allow the
+fallback on purpose. To fix it on Ollama, set `OLLAMA_CONTEXT_LENGTH` to at least
+`context_needed` on the computer running Ollama and restart it, or create a
+copy of the model with `num_ctx` set (below). On vLLM, raise
+`--max-model-len`. The check is one extra model call per local call; its cost
+on real hardware has not been measured (`docs/LOCAL_TOKEN_COMPACTION.md`).
+
+**New installs are sized by measurement.** After pulling a model, both native
+installers ask Ollama to count a real lesson request
+(`packaging/local-ai/context-sizing-request.json`, written by
+`homeschool-api/scripts/context_sizing_request.py`) and create Bede's own copy
+of the model (`bede/<model>:<tag>-ctx<N>`, sharing the downloaded files) with
+`num_ctx` set to the count plus the reply allowance plus a quarter, rounded up
+to a multiple of 4096: `ceil((N + R) * 5 / 4 / 4096) * 4096`, where `N` is the
+measured lesson and `R` the reply allowance (500 tokens, the tutor's
+`max_tokens`). For example, `N = 22,000` gives `ceil(28,125 / 4096) * 4096 =
+28,672`. The measured lesson is a sample, not a maximum, so the per-call check
+stays on. Ollama's own settings, other programs using Ollama, and
+an existing installation's model are left exactly as they were. If the count
+fails, or the computer cannot load the model with that much context, the
+installer keeps the model as pulled and says so; Bede then stops any lesson
+that does not fit.
 
 ## When a provider refuses: the reason, in plain words
 

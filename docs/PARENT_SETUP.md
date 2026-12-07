@@ -1619,8 +1619,9 @@ tablet appears as its own entry; this is not a whole-day view.
 - *Lesson check-ins*, Bede's judgment: skills Bede noticed in a lesson.
 - *Recitation*, you decide: the observations above.
 - *Essay Studio*, you decide: drafts worked on and readings waiting for you. This is activity, not a
-  measure of writing. A draft is listed when it was saved during the sign-in's time, and is labelled
-  "matched by time"; a link to the exact sign-in comes in a later update.
+  measure of writing. A draft worked on in the sign-in is linked to it; a draft from before this
+  update is listed by the time it was saved and labelled "matched by time". A link says the draft was worked
+  on then, not that all of it was, nor that your child worked alone.
 - *Your essay decisions*: readings of Bede's you accepted or edited, shown as your decisions. The essay
   exercises have not yet been reviewed by an independent educator.
 

@@ -2705,6 +2705,50 @@ review, the revert, and the reader who finds it in between.
 This is a standing rule for this repo across sessions, not a one-off for
 whichever change prompted it.
 
+## Standing Workflow: Words On Screen Sound Like A Person
+
+**Everything Bede shows a parent, teacher or child is written the way a
+helpful person would say it out loud** (owner rule 2026-12-07). That covers
+page text, buttons, error and status messages, emails, the guides and the
+installers, in English and Spanish alike. It is a UI design rule, on the same
+footing as the palette and the 44px tap targets.
+
+1. **Say what happened, then the one thing to do.** "Bede couldn't tell how
+   much free space this computer has, so it stopped before changing anything.
+   Close this page and double-click backup-setup to try again." One next step,
+   never a menu of possibilities.
+2. **Short, ordinary words and contractions.** "couldn't", "won't", "it's".
+   Not "is unable to", "has been successfully", "please be advised".
+3. **Name things the way the reader does.** "your records", "your learners",
+   "this computer", "the drive". Not table names, internal states, "the
+   restored records", "entries of every kind", or a component ("Bede's app")
+   when "Bede" will do.
+4. **Lead with the outcome.** "Your records are back." Detail comes after,
+   and only what the reader needs to act or to trust the result.
+5. **Never claim more than was checked.** Plain wording does not loosen
+   accuracy: "Your records are back" is shown only after Bede has opened every
+   learner's plan, and an empty backup says "Your backup has been restored. It
+   contains no learner records." If something was not checked, say so plainly.
+6. **No alarm and no blame.** State the problem, never "you did something
+   wrong", and keep warnings for things that can actually be lost.
+7. **Sentence case** for titles and buttons, as the rest of Bede uses.
+
+Before and after, from the recovery pages:
+
+| Before | After |
+|---|---|
+| Every kind of record has the same number of entries as the checked backup. | Every record from the backup is here. |
+| The records that were on this computer before are kept as a separate copy, not deleted. | Your old records are saved as a separate copy. Nothing was deleted. |
+| An earlier attempt to bring records back is unfinished, and Bede's database cannot be reached to finish it. | Bede was partway through putting your records back when its database stopped. |
+
+Tests pin the meaning of a message, not its exact phrasing, wherever they
+can, so improving the wording is not blocked by a test written against the
+old sentence. `site/` and `demo/` wording still changes only with the owner's
+sign-off.
+
+This is a standing rule for this repo across sessions, not a one-off for
+whichever change prompted it.
+
 ## Standing Workflow: Feature Documentation
 
 Every feature or user-facing behavior change introduced to this repo needs

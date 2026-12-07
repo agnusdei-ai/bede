@@ -682,3 +682,88 @@ def test_the_metadata_request_names_exactly_the_workflow_models():
     wf, _ = _compare_workflow()
     pinned = [(m["tag"], m["manifest"], tuple(m["layers"])) for m in _models(wf)]
     assert pinned == [(f"{n}:{t}", mid, layers) for n, t, mid, layers in meta.MODELS]
+
+
+# ── One attempt per call in the diagnostic, as production behaves today ──────
+
+class _Always500:
+    """A loopback server that answers every chat request with 500 and counts them."""
+
+    def __init__(self):
+        import http.server
+        import threading
+        hits = self.hits = []
+
+        class H(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                hits.append(self.path)
+                self.rfile.read(int(self.headers.get("Content-Length") or 0))
+                body = b'{"error": {"message": "sample server error"}}'
+                self.send_response(500)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *a):
+                pass
+
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+        self.url = f"http://127.0.0.1:{self.server.server_address[1]}/v1"
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def close(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+
+async def _one_call(client):
+    try:
+        await client.messages.create(model="sample-model", max_tokens=8,
+                                     messages=[{"role": "user", "content": "sample"}])
+    except Exception as exc:  # the server error must reach the caller
+        return type(exc).__name__
+    return None
+
+
+@pytest.mark.asyncio
+async def test_the_diagnostic_makes_exactly_one_attempt_on_a_server_error(monkeypatch):
+    monkeypatch.setenv("NO_PROXY", "127.0.0.1")
+    server = _Always500()
+    try:
+        client = cmp.diagnostic_client(server.url, "sample-model", "reasoning_effort", context_guard=False)
+        assert client._openai.max_retries == 0
+        assert await _one_call(client) is not None
+        assert len(server.hits) == 1, server.hits
+    finally:
+        server.close()
+
+
+@pytest.mark.asyncio
+async def test_the_production_adapter_still_retries_twice_by_itself(monkeypatch):
+    """What the diagnostic turns off, shown on the production construction:
+    one call is three requests. Production behaviour is not changed here."""
+    from services.adapters.openai_compatible_adapter import OpenAICompatibleClient
+    monkeypatch.setenv("NO_PROXY", "127.0.0.1")
+    server = _Always500()
+    try:
+        client = OpenAICompatibleClient(base_url=server.url, api_key="not-needed", model="sample-model")
+        client._openai = client._openai.with_options(timeout=5.0)
+        assert await _one_call(client) is not None
+        assert len(server.hits) == 3, server.hits
+    finally:
+        server.close()
+
+
+@pytest.mark.asyncio
+async def test_the_run_builds_its_client_through_the_no_retry_helper(monkeypatch):
+    class Built(Exception):
+        pass
+
+    def spy(url, model, switch, *, context_guard=True):
+        raise Built((url, model, switch, context_guard))
+
+    monkeypatch.setattr(cmp, "diagnostic_client", spy)
+    with pytest.raises(Built) as got:
+        await cmp._run_one("http://127.0.0.1:1/v1", {"tag": "sample-model"}, "reasoning_effort", 3.0)
+    assert got.value.args[0] == ("http://127.0.0.1:1/v1", "sample-model", "reasoning_effort", True)

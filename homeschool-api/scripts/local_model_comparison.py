@@ -588,19 +588,38 @@ async def _streamed_reply(client, model: str, system: list, message: str, spanis
     return result
 
 
+# The OpenAI SDK retries a refused connection, a timeout, 408, 409, 429 and
+# 5xx by itself, twice by default (openai 3.5.0, DEFAULT_MAX_RETRIES = 2),
+# with a backoff, all inside one adapter call. The production adapter keeps
+# that default; this diagnostic turns it off on its own client only, so one
+# application call is one request and a failure is seen as a failure.
+DIAGNOSTIC_SDK_RETRIES = 0
+
+
+def diagnostic_client(url: str, model: str, switch: str, *, context_guard: bool = True):
+    """The production adapter class, built as production builds it, with the
+    SDK's automatic retries off for this diagnostic only."""
+    from services.adapters.openai_compatible_adapter import OpenAICompatibleClient
+
+    client = OpenAICompatibleClient(base_url=url, api_key="not-needed", model=model,
+                                    thinking_off_via=switch, context_guard=context_guard)
+    sdk = getattr(client, "_openai", None)       # a test's stand-in client has none
+    if sdk is not None:
+        client._openai = sdk.with_options(max_retries=DIAGNOSTIC_SDK_RETRIES)
+    return client
+
+
 async def _run_one(url: str, cand: dict, switch: str, timeout: float) -> dict:
     from core import api_usage
     from core.config import settings
     from models.schemas import GradeStage, SessionConfig, Subject
     from services import ai_service, moderation
-    from services.adapters.openai_compatible_adapter import OpenAICompatibleClient
 
     model = cand["tag"]
     settings.local_llm_model = model
     # context_guard=True: the tutor cases are refused, as a lesson would be,
     # when the request does not fit, instead of running on a cut-off prompt.
-    client = OpenAICompatibleClient(base_url=url, api_key="not-needed", model=model,
-                                    thinking_off_via=switch, context_guard=True)
+    client = diagnostic_client(url, model, switch, context_guard=True)
     ai_service._client = client
     moderation._TIMEOUT_SECONDS = timeout
 
@@ -608,7 +627,7 @@ async def _run_one(url: str, cand: dict, switch: str, timeout: float) -> dict:
         return None
 
     api_usage.record_usage = _no_usage
-    cases: dict = {}
+    cases: dict = {"sdk_max_retries": getattr(getattr(client, "_openai", None), "max_retries", None)}
 
     # 1. Moderation with the real classifier.
     rows, seconds = [], []

@@ -293,6 +293,24 @@ to do with the numbers is the owner's decision. One observation for that
 decision: the OpenAI SDK the local adapter uses retries a refused connection
 or a server error itself, inside the same limit.
 
+**Retries on the measured path (reconciled).** One application call goes
+through these layers. Production behaviour is unchanged by this round.
+
+| Layer | Retries |
+|---|---|
+| `services/moderation.py` | none; one `asyncio.wait_for` around the whole call |
+| the failover router (production only) | tries each configured adapter once; a local-only install has one, so one adapter call |
+| the context guard's count and `/api/ps` requests | plain `httpx`, no retries |
+| the OpenAI SDK (openai 3.5.0) | `DEFAULT_MAX_RETRIES = 2` on a refused connection, a timeout, 408, 409, 429 or 5xx, with a backoff |
+| the workflow | `curl --retry 3` only for the Ollama download before measuring; none around requests |
+
+So in production one moderation call is up to **three** model requests, all
+inside the 3-second limit. The diagnostic builds the same adapter class but
+turns the SDK's retries off on its own client (`diagnostic_client`,
+`DIAGNOSTIC_SDK_RETRIES = 0`), so there one call is **one** request; its
+report records `sdk_max_retries`. Tests show a server error costs the
+diagnostic exactly one request and the production construction three.
+
 **Memory budget (this CI run only).** A standard public `ubuntu-24.04`
 runner has 16 GiB. Before any download the run turns swap off and stops unless
 swap is really off and at least **12 GiB** is available. Of that, **4 GiB** is

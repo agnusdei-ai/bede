@@ -42,6 +42,7 @@ import {
   ORATOR_MENU_SLOT_CLASS, ORATOR_SLOT_CLASS, SUBJECT_BUTTON_CLASS,
 } from './lessonHeaderLayout'
 import DemoParentSetup from './DemoParentSetup'
+import LocutoPreview from './LocutoPreview'
 import EssayStudio from './EssayStudio'
 import EssayStudioEntry from './EssayStudioEntry'
 import OratorsStudio from './OratorsStudio'
@@ -994,6 +995,7 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
   // server has just been told this session does not include.
   const [activeSubjects, setActiveSubjects] = useState<readonly Subject[]>(subjects)
   const [showParentSetup, setShowParentSetup] = useState(false)
+  const [showLocutoPreview, setShowLocutoPreview] = useState(false)
   const [parentSetup, setParentSetup] = useState<DemoParentConfig | undefined>(initialParentConfig)
   // Re-render every 15s so break/conclude transitions are noticed promptly
   // even when nothing else is happening (same trick as the full app).
@@ -2002,6 +2004,10 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
                         onToggleDebug={() => setShowDebug((v) => !v)}
                         label={t('parentControls.tooltip')}
                       />
+                      <button type="button" data-more-item="" className={MORE_ITEM_CLASS}
+                        onClick={() => { close(); setShowLocutoPreview(true) }}>
+                        <MessageSquare size={16} aria-hidden="true" /> {t('moreMenu.locuto')}
+                      </button>
                       {/* Ask Bede, Mastery preview and Feedback: rows, each closing the menu. */}
                       <div onClick={close} className="flex flex-col">
                         {header}
@@ -2419,6 +2425,8 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
           onClose={() => { setEssayDraftId(null); setEssayRefresh((n) => n + 1) }}
         />
       )}
+
+      {showLocutoPreview && <LocutoPreview onClose={() => setShowLocutoPreview(false)} />}
 
       {showParentSetup && (
         <DemoParentSetup

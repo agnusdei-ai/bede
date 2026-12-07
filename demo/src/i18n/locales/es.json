@@ -1178,7 +1178,8 @@
     "thisLesson": "Esta lección",
     "lookAndSound": "Apariencia y sonido",
     "grownUps": "Para adultos",
-    "close": "Cerrar"
+    "close": "Cerrar",
+    "locuto": "Vista previa de Locuto"
   },
   "voiceSpeed": {
     "label": "Velocidad de Bede",
@@ -1302,5 +1303,113 @@
     "artQuote": "“Speak the speech, I pray you … trippingly on the tongue.”",
     "artQuoteSource": "Hamlet, acto 3, escena 2 (“Di el parlamento con soltura”)",
     "artDates": "1564–1616"
+  },
+  "locutoPreview": {
+    "title": "Vista previa de Locuto",
+    "badge": "Vista previa",
+    "close": "Cerrar vista previa de Locuto",
+    "intro": "Locuto es el mensajero privado de su familia y su cooperativa. Así podría ayudarle Bede a escribir a otras personas, con usted a cargo de cada palabra.",
+    "notLive": "Esta es una vista previa con guion. Esta demostración no está conectada a Locuto y no envía nada. Bede solo propone un borrador; usted lo lee, lo cambia y lo envía.",
+    "journeysLabel": "Recorridos",
+    "stepOf": "Paso {{n}} de {{total}}",
+    "loopsBack": "luego vuelve a empezar",
+    "back": "Atrás",
+    "next": "Siguiente",
+    "again": "Empezar de nuevo",
+    "journeys": {
+      "coopUpdate": {
+        "title": "Informar a la maestra de la cooperativa",
+        "goal": "Mantenga al día a la maestra sin reescribir lo que Bede ya vio.",
+        "steps": [
+          {
+            "title": "Usted elige qué puede ver Bede",
+            "body": "En Locuto selecciona los pocos mensajes con los que quiere ayuda y escribe una instrucción breve. Bede solo ve lo seleccionado.",
+            "sample": "Instrucción: \"Dile a la Sra. Reyes cómo le fue a Lucy con la poesía esta semana.\""
+          },
+          {
+            "title": "Bede propone un borrador",
+            "body": "Bede escribe un solo mensaje sugerido y nada más: sin puntajes, sin alternativas, sin notas ocultas.",
+            "sample": "\"Hola, Sra. Reyes: esta semana Lucy dijo de memoria cuatro versos del poema y describió la imagen del cordero con sus propias palabras. ¡Gracias por el ánimo!\""
+          },
+          {
+            "title": "Usted revisa y edita",
+            "body": "El borrador aparece en su cuadro de mensaje, marcado como propuesto. Cámbielo o descártelo. Aún no sale de su dispositivo.",
+            "sample": "Marcado como \"Propuesto por Bede\" en su cuadro de mensaje."
+          },
+          {
+            "title": "Usted lo envía desde Locuto",
+            "body": "Enviar es un botón que solo usted puede pulsar, dentro de Locuto, con cifrado de extremo a extremo. Bede no puede enviar.",
+            "sample": "Su mensaje, enviado por usted."
+          },
+          {
+            "title": "La próxima vez, un paso más fácil",
+            "body": "La próxima semana elige otros mensajes y el ritmo se repite: elegir, redactar, revisar, enviar.",
+            "sample": "Abre la conversación otra vez."
+          }
+        ]
+      },
+      "familyReply": {
+        "title": "Responder a otra familia",
+        "goal": "Responda con amabilidad cuando le falte tiempo.",
+        "steps": [
+          {
+            "title": "Seleccione el mensaje",
+            "body": "Selecciona la pregunta de la familia y escribe: \"Di que sí al sábado y pregunta qué llevar.\"",
+            "sample": "Su mensaje: \"¿Pueden los niños reunirse el sábado para estudiar la naturaleza?\""
+          },
+          {
+            "title": "Bede propone una respuesta",
+            "body": "Un borrador breve y cálido, dentro de su límite de palabras.",
+            "sample": "\"¡Sí, el sábado nos viene bien! ¿Qué llevamos?\""
+          },
+          {
+            "title": "Usted decide",
+            "body": "Edite, envíe o descarte. Si Bede no está disponible, Locuto lo dice con claridad y usted lo escribe.",
+            "sample": "Editar, enviar o descartar: usted elige."
+          },
+          {
+            "title": "Usted lo envía",
+            "body": "Solo usted envía. Bede nunca responde por su cuenta.",
+            "sample": "Su respuesta, enviada por usted."
+          },
+          {
+            "title": "De vuelta a la bandeja",
+            "body": "El ciclo comienza otra vez con el siguiente mensaje.",
+            "sample": "Siguiente mensaje, mismos pasos."
+          }
+        ]
+      },
+      "celebrate": {
+        "title": "Compartir un logro con los abuelos",
+        "goal": "Convierta una buena mañana en un mensaje que valga la pena enviar.",
+        "steps": [
+          {
+            "title": "Bede anota un momento",
+            "body": "Tras el Tiempo de la Mañana, su resumen dice lo que su hijo realmente hizo.",
+            "sample": "Resumen: \"Dijo de memoria la primera estrofa; describió el cordero.\""
+          },
+          {
+            "title": "Usted pide una nota",
+            "body": "En Locuto selecciona un mensaje de la abuela y escribe: \"Dale las gracias y cuéntale del poema.\"",
+            "sample": "Instrucción: \"Dale las gracias y cuéntale del poema.\""
+          },
+          {
+            "title": "Bede propone un borrador",
+            "body": "Un párrafo amable que cuenta lo ocurrido, sin puntuar ni comparar.",
+            "sample": "\"¡Gracias por el libro! Esta mañana Lucy dijo su primer poema de memoria.\""
+          },
+          {
+            "title": "Usted revisa y luego envía",
+            "body": "Conserva lo que sea cierto y envía desde Locuto.",
+            "sample": "Conserva lo verdadero y lo envía."
+          },
+          {
+            "title": "El ciclo continúa",
+            "body": "Mañana habrá otro momento para compartir, y usted decide cada vez.",
+            "sample": "Otra mañana, otra decisión."
+          }
+        ]
+      }
+    }
   }
 }

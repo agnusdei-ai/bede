@@ -821,17 +821,44 @@ async def run(url: str, cands: list[dict], switches: list[str], timeout: float,
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
     print("Report:", out, flush=True)
+    teaching_ok = True
     if teaching is not None:
+        teaching_out.parent.mkdir(parents=True, exist_ok=True)
         for cand, switch in pending:
             client = diagnostic_client(url, cand["tag"], switch, context_guard=True)
-            teaching["runs"].append({
-                "tag": cand["tag"], "digest": cand["digest"], "thinking_off_via": switch,
-                "sdk_max_retries": getattr(getattr(client, "_openai", None), "max_retries", None),
-                "replies": await _teaching_review(client, cand["tag"], case_set["cases"])})
-        teaching_out.parent.mkdir(parents=True, exist_ok=True)
-        teaching_out.write_text(json.dumps(teaching, indent=2, ensure_ascii=False), encoding="utf-8")
+            run_entry = {"tag": cand["tag"], "digest": cand["digest"], "thinking_off_via": switch,
+                         "sdk_max_retries": getattr(getattr(client, "_openai", None), "max_retries", None)}
+            try:
+                run_entry["replies"] = await _teaching_review(client, cand["tag"], case_set["cases"])
+                counts: dict = {}
+                for row in run_entry["replies"]:
+                    counts[row["status"]] = counts.get(row["status"], 0) + 1
+                run_entry["stage"] = teaching_stage(run_entry["replies"], len(case_set["cases"]))
+                run_entry["status_counts"] = counts
+            except Exception as exc:  # noqa: BLE001 (recorded, never hidden)
+                run_entry["stage"] = "STAGE_FAILED"
+                run_entry["error"] = f"{type(exc).__name__}: {str(exc)[:300]}"
+            teaching["runs"].append(run_entry)
+            teaching_ok = teaching_ok and run_entry["stage"] == "RECORDED"
+            # Saved after every model, so a time limit keeps what was answered.
+            teaching_out.write_text(json.dumps(teaching, indent=2, ensure_ascii=False), encoding="utf-8")
+            # The technical report names the teaching stage's outcome too.
+            for entry in report["runs"]:
+                if entry["tag"] == cand["tag"] and entry["thinking_off_via"] == switch:
+                    entry["teaching_stage"] = run_entry["stage"]
+            out.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+            print(f"TEACHING_STAGE {cand['tag']} [{switch or 'no switch'}]: {run_entry['stage']}", flush=True)
         print("Teaching review replies:", teaching_out, flush=True)
-    return 0 if all(r["status"] == "PASS_NEEDS_HUMAN_REVIEW" for r in report["runs"]) else 1
+    technical_ok = all(r["status"] == "PASS_NEEDS_HUMAN_REVIEW" for r in report["runs"])
+    return 0 if technical_ok and teaching_ok else 1
+
+
+def teaching_stage(replies: list[dict], expected: int) -> str:
+    """RECORDED when every case has a recorded outcome (answered, blocked by
+    the safety check, unavailable or empty: the reviewers judge those), else
+    INCOMPLETE. A stage outcome only: never a teaching verdict."""
+    known = {"answered", "blocked_safeguarding", "unavailable", "empty"}
+    return "RECORDED" if len(replies) == expected and all(r["status"] in known for r in replies) else "INCOMPLETE"
 
 
 def main() -> int:

@@ -241,3 +241,17 @@ def test_the_rubric_is_named_in_the_ci_change_filter():
     workflow = (_REPO / ".github" / "workflows" / "test.yml").read_text()
     lines = [line for line in workflow.splitlines() if "grep -qE" in line and "^(" in line]
     assert any(r"docs/release/TEACHING_REVIEW_RUBRIC\.md" in line for line in lines)
+
+
+def test_a_teaching_stage_failure_shows_in_the_overall_result():
+    """The technical report is saved first; a teaching stage that does not
+    finish must still make the run's result fail and be named in the report."""
+    assert cmp.teaching_stage([{"status": "answered"}] * 12, 12) == "RECORDED"
+    assert cmp.teaching_stage([{"status": "answered"}] * 11, 12) == "INCOMPLETE"
+    assert cmp.teaching_stage([{"status": None}] + [{"status": "answered"}] * 11, 12) == "INCOMPLETE"
+    import inspect
+    src = inspect.getsource(cmp.run)
+    assert "technical_ok and teaching_ok" in src and '"STAGE_FAILED"' in src
+    assert 'entry["teaching_stage"]' in src
+    workflow = (_REPO / ".github" / "workflows" / "local-model-compare.yml").read_text()
+    assert "teaching_stage=" in workflow and "NOT_RECORDED" in workflow

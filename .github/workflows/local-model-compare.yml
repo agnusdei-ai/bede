@@ -243,6 +243,8 @@ jobs:
               # (docs/release/TEACHING_REVIEW_RUBRIC.md); the technical report is written first.
               timeout 3300 /tmp/bede-lo scripts/local_model_comparison.py --models "$tag" --thinking "$switch" --teaching-review </dev/null \
                 || echo "$tag comparison exited $?" | tee -a "$ev/summary.txt"
+              # The teaching stage's own outcome, apart from the technical one.
+              python3 -c 'import glob,json,sys; runs=[r for f in sorted(glob.glob("../docs/local-model-probes/teaching-review-*.json")) for r in json.load(open(f))["runs"] if r["tag"]==sys.argv[1]]; print(sys.argv[1], "teaching_stage="+(runs[-1]["stage"] if runs else "NOT_RECORDED"))' "$tag" | tee -a "$ev/summary.txt"
             else
               echo "$tag boundary FAIL: later stages not run" | tee -a "$ev/summary.txt"
               touch "$ev/STOP"

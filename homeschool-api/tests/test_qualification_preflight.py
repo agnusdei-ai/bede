@@ -87,7 +87,8 @@ def _digest(data: bytes) -> str:
 
 
 class _Registry:
-    def __init__(self, tamper_license: bool = False):
+    def __init__(self, tamper_license: bool = False, redirect_to: str = "", extra_text_layers: int = 0):
+        self.redirect_to = redirect_to      # blobs answer 307 to this base, with a signed query
         self.blobs: dict[str, bytes] = {}
         self.manifests: dict[str, bytes] = {}
         self.requested: list[str] = []
@@ -104,6 +105,8 @@ class _Registry:
                       ("application/vnd.ollama.image.license", lic),
                       ("application/vnd.ollama.image.params", params),
                       ("application/vnd.ollama.image.template", template)]
+            layers += [("application/vnd.ollama.image.system", f"system {i}".encode())
+                       for i in range(extra_text_layers)]
             for _, data in layers + [("config", config)]:
                 self.blobs[_digest(data)] = data
             if tamper_license:
@@ -127,6 +130,14 @@ class _Registry:
                 reg.requested.append(self.path)
                 if self.path in reg.manifests:
                     body = reg.manifests[self.path]
+                elif "/stored/" in self.path:
+                    body = reg.blobs.get(self.path.split("?", 1)[0].rsplit("/", 1)[1])
+                elif "/blobs/" in self.path and reg.redirect_to:
+                    self.send_response(307)
+                    self.send_header("Location", f"{reg.redirect_to}/stored/{self.path.rsplit('/', 1)[1]}"
+                                     "?X-Amz-Signature=SECRET-SIGNATURE")
+                    self.end_headers()
+                    return
                 elif "/blobs/" in self.path:
                     body = reg.blobs.get(self.path.rsplit("/", 1)[1])
                 else:
@@ -196,3 +207,38 @@ def test_no_registry_but_ollamas_is_accepted():
         meta.main(["--out", "/tmp/x", "--registry", "https://example.com"])
     with pytest.raises(SystemExit):
         meta.main(["--out", "/tmp/x", "--registry", "http://127.0.0.1:1"])  # loopback only with the test flag
+
+
+def test_a_redirect_to_an_unexpected_host_stops_the_run(registry, tmp_path):
+    reg, base, _ = registry(redirect_to="http://storage.example")
+    assert meta.main(["--out", str(tmp_path), "--registry", base, "--allow-loopback-registry"]) == 1
+    report = json.loads((tmp_path / "metadata.json").read_text())
+    assert any("unexpected destination: storage.example" in p for p in report["problems"])
+    assert report["request_counts"]["small_file"] == 1          # stopped at the first one
+    assert not list(tmp_path.glob("license-*"))
+
+
+def test_an_allowed_redirect_is_followed_and_recorded_without_its_signature(registry, tmp_path):
+    reg, base, _ = registry()
+    reg.redirect_to = base                                       # same loopback host: allowed in the test
+    assert meta.main(["--out", str(tmp_path), "--registry", base, "--allow-loopback-registry"]) == 0
+    raw = (tmp_path / "metadata.json").read_text()
+    report = json.loads(raw)
+    hops = [h for r in report["requests"] for h in r["redirects"]]
+    assert hops and all(h["status"] == 307 and "/stored/" in h["to"]["path"] for h in hops)
+    assert "SECRET-SIGNATURE" not in raw and "X-Amz" not in raw
+
+
+def test_the_request_budget_is_enforced_before_the_request(registry, tmp_path):
+    reg, base, _ = registry(extra_text_layers=1)                 # 4 small files a model: 8 > 6
+    assert meta.main(["--out", str(tmp_path), "--registry", base, "--allow-loopback-registry"]) == 1
+    report = json.loads((tmp_path / "metadata.json").read_text())
+    assert len([p for p in reg.requested if "/blobs/" in p]) == meta.MAX_SMALL_FILE_REQUESTS
+    assert any("request budget reached" in p for p in report["problems"])
+
+
+def test_an_output_folder_with_files_is_refused(tmp_path):
+    (tmp_path / "keep.txt").write_text("x")
+    with pytest.raises(SystemExit):
+        meta.main(["--out", str(tmp_path), "--registry", "http://127.0.0.1:1", "--allow-loopback-registry"])
+    assert (tmp_path / "keep.txt").read_text() == "x"

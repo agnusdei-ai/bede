@@ -62,15 +62,92 @@ TEXT_LAYERS = {
 }
 MAX_TEXT_LAYER_BYTES = 1_048_576
 MAX_MANIFEST_BYTES = 65_536
+#: The whole budget: two manifests and at most six small files, refused
+#: before the request is made, never after.
+MAX_MANIFEST_REQUESTS = 2
+MAX_SMALL_FILE_REQUESTS = 6
+MAX_REDIRECTS = 2
+#: Where a registry request may be redirected: HTTPS only, the registry
+#: itself or Cloudflare R2 (where registry.ollama.ai keeps blobs). Anything
+#: else stops the run.
+REDIRECT_HOST_SUFFIXES = (".r2.cloudflarestorage.com",)
 
 
-def _get(url: str, accept: str, limit: int) -> tuple[bytes, dict]:
+class Stop(Exception):
+    """An unexpected destination, size or request count: the run stops here."""
+
+
+class _Budget:
+    def __init__(self, base: str, allow_loopback: bool):
+        self.base_host = urllib.parse.urlparse(base).hostname or ""
+        self.allow_loopback = allow_loopback
+        self.counts = {"manifest": 0, "small_file": 0}
+        self.log: list[dict] = []          # hosts and paths only; never a query string
+
+    def allowed(self, url: str) -> bool:
+        u = urllib.parse.urlparse(url)
+        host = (u.hostname or "").lower()
+        if self.allow_loopback and host == self.base_host and u.scheme in ("http", "https"):
+            return True
+        return u.scheme == "https" and (host == "registry.ollama.ai"
+                                        or any(host.endswith(sfx) for sfx in REDIRECT_HOST_SUFFIXES))
+
+    def take(self, kind: str) -> None:
+        limit = MAX_MANIFEST_REQUESTS if kind == "manifest" else MAX_SMALL_FILE_REQUESTS
+        if self.counts[kind] >= limit:
+            raise Stop(f"request budget reached: {limit} {kind} requests")
+        self.counts[kind] += 1
+
+
+def _where(url: str) -> dict:
+    u = urllib.parse.urlparse(url)
+    return {"host": u.hostname, "path": u.path}
+
+
+def _opener(budget: _Budget, hops: list):
+    class Redirects(urllib.request.HTTPRedirectHandler):
+        max_redirections = MAX_REDIRECTS
+
+        def redirect_request(self, req, fp, code, msg, headers, newurl):
+            target = urllib.parse.urljoin(req.full_url, newurl)
+            hops.append({"status": code, "from": _where(req.full_url), "to": _where(target)})
+            if not budget.allowed(target):
+                raise Stop(f"redirect to an unexpected destination: {urllib.parse.urlparse(target).hostname}")
+            if len(hops) > MAX_REDIRECTS:
+                raise Stop("too many redirects")
+            return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+    return urllib.request.build_opener(Redirects)
+
+
+_BUDGET: _Budget | None = None
+
+
+def _get(url: str, accept: str, limit: int, kind: str = "manifest") -> tuple[bytes, dict]:
+    budget = _BUDGET
+    if budget is None:
+        raise Stop("no request budget set")
+    if not budget.allowed(url):
+        raise Stop(f"unexpected destination: {urllib.parse.urlparse(url).hostname}")
+    budget.take(kind)
+    hops: list = []
+    entry = {"kind": kind, "request": _where(url), "redirects": hops}
+    budget.log.append(entry)
     req = urllib.request.Request(url, headers={"Accept": accept, "User-Agent": "bede-model-metadata/1"})
-    with urllib.request.urlopen(req, timeout=60) as resp:
+    with _opener(budget, hops).open(req, timeout=60) as resp:
+        final = resp.geturl()
+        entry["final"] = _where(final)
+        entry["status"] = resp.status
+        if not budget.allowed(final):
+            raise Stop(f"answered from an unexpected destination: {urllib.parse.urlparse(final).hostname}")
+        declared = resp.headers.get("Content-Length")
+        if declared and declared.isdigit() and int(declared) > limit:
+            raise Stop(f"declared size {declared} is over the {limit}-byte limit")
         data = resp.read(limit + 1)
         headers = {k.lower(): v for k, v in resp.headers.items()}
+    entry["bytes"] = len(data)
     if len(data) > limit:
-        raise ValueError(f"response larger than {limit} bytes")
+        raise Stop(f"response larger than {limit} bytes")
     return data, headers
 
 
@@ -87,9 +164,23 @@ def _registry_ok(base: str, allow_loopback: bool) -> None:
         raise SystemExit(f"Refusing registry {base!r}: only {REGISTRY} (or a loopback test server).")
 
 
-def fetch(base: str, out: Path) -> dict:
+def fetch(base: str, out: Path, allow_loopback: bool = False) -> dict:
+    global _BUDGET
+    if out.exists() and any(out.iterdir()):
+        raise SystemExit(f"Refusing to write into {out}: it already holds files. Use a new folder.")
     out.mkdir(parents=True, exist_ok=True)
-    report: dict = {"registry": base, "models": [], "problems": []}
+    _BUDGET = _Budget(base, allow_loopback)
+    report: dict = {"registry": base, "models": [], "problems": [], "requests": _BUDGET.log}
+    try:
+        _fetch_models(base, out, report)
+    except (Stop, OSError, ValueError) as exc:
+        report["problems"].append(f"stopped: {exc}")
+    report["request_counts"] = dict(_BUDGET.counts)
+    (out / "metadata.json").write_text(json.dumps(report, indent=2))
+    return report
+
+
+def _fetch_models(base: str, out: Path, report: dict) -> None:
     for name, tag, pinned_manifest, pinned_layers in MODELS:
         entry: dict = {"model": f"{name}:{tag}", "pinned_manifest_id": pinned_manifest}
         url = f"{base}/v2/library/{name}/manifests/{tag}"
@@ -107,7 +198,8 @@ def fetch(base: str, out: Path) -> dict:
             row = {"media_type": media, "digest": ldigest, "size": size}
             kind = TEXT_LAYERS.get(media)
             if kind and isinstance(size, int) and size <= MAX_TEXT_LAYER_BYTES and ldigest.startswith("sha256:"):
-                blob, _ = _get(f"{base}/v2/library/{name}/blobs/{ldigest}", "*/*", MAX_TEXT_LAYER_BYTES)
+                blob, _ = _get(f"{base}/v2/library/{name}/blobs/{ldigest}", "*/*", MAX_TEXT_LAYER_BYTES,
+                               kind="small_file")
                 got = "sha256:" + hashlib.sha256(blob).hexdigest()
                 row["fetched"] = True
                 row["verified"] = got == ldigest
@@ -127,8 +219,6 @@ def fetch(base: str, out: Path) -> dict:
             if not ok:
                 report["problems"].append(f"{name}:{tag} has no layer starting {p}")
         report["models"].append(entry)
-    (out / "metadata.json").write_text(json.dumps(report, indent=2))
-    return report
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -138,7 +228,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--allow-loopback-registry", action="store_true", help=argparse.SUPPRESS)
     args = ap.parse_args(argv)
     _registry_ok(args.registry, args.allow_loopback_registry)
-    report = fetch(args.registry, Path(args.out))
+    report = fetch(args.registry, Path(args.out), args.allow_loopback_registry)
     for m in report["models"]:
         print(f"{m['model']}: manifest sha256 {m['manifest_sha256']}")
         for layer in m["layers"]:

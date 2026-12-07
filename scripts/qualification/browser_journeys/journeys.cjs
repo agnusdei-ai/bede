@@ -62,12 +62,22 @@ const stubEntries = () => { try { return fs.readFileSync(path.join(OUT, 'stub.js
 async function essayCheckFailures(who, studio, box, ask, base) {
   const coaching = studio.getByTestId('essay-coaching');
   const notice = studio.getByText("Bede can't read essays right now", { exact: false });
+  // On a phone the essay and Bede's note are separate panels, so each action
+  // first brings its own panel into view.
+  const showEssay = async () => {
+    if (await box.isVisible()) return;
+    const mine = studio.getByRole('button', { name: 'My essay' });
+    await ((await mine.count()) ? mine : studio.getByRole('button', { name: 'Write it' })).click();
+  };
+  const showNote = async () => { if (!(await ask.isVisible())) await studio.getByRole('button', { name: "Bede's note" }).click(); };
   const askAndSee = async () => {
+    await showNote();
     await ask.click();
     await Promise.race([coaching.waitFor({ timeout: 60000 }), notice.waitFor({ timeout: 60000 })].map((w) => w.catch(() => {})));
     return { coached: await coaching.isVisible(), refused: await notice.isVisible() };
   };
   const saveText = async (t) => {
+    await showEssay();
     await box.fill(t);
     await studio.getByTestId('essay-save-status').filter({ hasText: 'Saved' }).waitFor({ timeout: 30000 });
   };

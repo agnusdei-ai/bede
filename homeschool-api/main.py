@@ -25,7 +25,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from core import (
     constitution, device_registry, elevation, identity, license_heartbeat, license_state,
-    parent_credential, provider_state,
+    parent_credential, provider_state, trace_state,
 )
 from core.audit import AuditEvent, log_event
 from core.database import AsyncSessionLocal, LicenseConfig, create_tables, engine
@@ -223,6 +223,19 @@ async def _periodic_data_purge():
                 log.info("Periodic data purge: removed %d saved conversation(s) past retention", removed)
         except Exception:
             log.warning("Saved-conversation purge failed — will retry next interval", exc_info=True)
+
+        # Recitation observations past their retention period
+        # (services/recitation_observations.py's RETENTION_DAYS,
+        # docs/DATA_RETENTION.md). Its own try, like the sweeps around it.
+        try:
+            from core import database as _database
+            from services.recitation_observations import purge_expired as purge_expired_observations
+            async with _database.AsyncSessionLocal() as db:
+                removed = await purge_expired_observations(db)
+            if removed:
+                log.info("Periodic data purge: removed %d recitation observation(s) past retention", removed)
+        except Exception:
+            log.warning("Recitation-observation purge failed — will retry next interval", exc_info=True)
 
         # Expired privileged-access grants (core/elevation.py). Hygiene, not
         # a security control — is_elevated() checks the timestamp, so an
@@ -540,6 +553,8 @@ async def lifespan(app: FastAPI):
             await parent_credential.refresh_from_db(db)
         async with AsyncSessionLocal() as db:
             await provider_state.refresh_from_db(db)
+        async with AsyncSessionLocal() as db:
+            await trace_state.refresh_from_db(db)
         async with AsyncSessionLocal() as db:
             await device_registry.refresh_from_db(db)
     # SQLAlchemyError/OSError alongside RuntimeError because the steps above

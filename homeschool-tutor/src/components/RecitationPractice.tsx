@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Volume2 } from 'lucide-react'
 
@@ -23,6 +23,14 @@ export function cueLine(line: string, offset: number): string {
  * nothing recorded), Your turn (from memory; the words said back are counted
  * and that count, never the words, is kept for the parent).
  */
+function newAttemptId(): string {
+  try {
+    return crypto.randomUUID()
+  } catch {
+    return `a-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
+  }
+}
+
 export default function RecitationPractice({ token, studentName, onClose, onSpeak }: {
   token: string
   studentName: string
@@ -34,6 +42,9 @@ export default function RecitationPractice({ token, studentName, onClose, onSpea
   const [failed, setFailed] = useState(false)
   const [step, setStep] = useState<RoutineStep>('watch')
   const [text, setText] = useState('')
+  // One id per attempt, reused if the same attempt is sent again, so a retry
+  // never records twice. A new step or a changed answer is a new attempt.
+  const attemptIdRef = useRef(newAttemptId())
   const [result, setResult] = useState<RecallResult | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(false)
@@ -46,13 +57,16 @@ export default function RecitationPractice({ token, studentName, onClose, onSpea
     return () => { live = false }
   }, [token, studentName])
 
-  const go = (next: RoutineStep) => { setStep(next); setText(''); setResult(null); setError(false) }
+  const go = (next: RoutineStep) => {
+    setStep(next); setText(''); setResult(null); setError(false); attemptIdRef.current = newAttemptId()
+  }
 
   const check = async () => {
     if (!passage || !text.trim()) return
     setBusy(true); setError(false)
     try {
-      setResult(await checkAttempt(token, studentName, passage.id, step === 'together' ? 'together' : 'your_turn', text))
+      setResult(await checkAttempt(token, studentName, passage.id, step === 'together' ? 'together' : 'your_turn', text,
+        attemptIdRef.current))
     } catch {
       setError(true)
     } finally {
@@ -89,7 +103,7 @@ export default function RecitationPractice({ token, studentName, onClose, onSpea
       <label htmlFor="recitation-attempt" className="text-sm font-medium text-gray-700">{label}</label>
       <textarea
         id="recitation-attempt" value={text} rows={6} maxLength={4000}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => { setText(e.target.value); attemptIdRef.current = newAttemptId() }}
         className="mt-1 w-full rounded-xl border border-gray-300 p-3 text-base"
       />
       <p className="mt-1 text-xs text-gray-500">{t('recitation.notKept')}</p>

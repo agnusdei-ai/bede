@@ -1579,31 +1579,54 @@ aloud in Bede's own voice.
   **Prayers, Scripture and the devotional poems are never recorded at all**:
   Bede never measures a child's faith.
 
-### Sessions and recitation, for grown-ups (when your installation turns it on)
+### Record checked work for grown-ups
 
-This is off unless whoever installed Bede set `MASTERY_TRACE_ENABLED=true`. With it off, nothing below
-is kept and these cards do not appear.
+This adds a few records to Bede's usual ones, for you to read. It does not change the work record or
+mastery: those carry on exactly as before, whether this is on or off.
 
-With it on, the Progress page has two more cards, and the end-of-session summary has one more section.
+**Choosing.** A new installation asks "Record checked work for grown-ups?" during setup, with **Yes**
+selected; you can pick **No** before you finish. If your installation was set up before this question
+existed, nothing extra is recorded until you choose: **Parent Setup** shows a card asking you, with **Yes,
+record it**, **No**, and **Not now**. "Not now" hides the card and starts nothing. Whatever you choose, the
+switch stays in Parent Setup, and your choice there wins over the one made during setup. Running setup again
+keeps an earlier yes or no; an installation that never answered is offered "decide later in Parent Setup".
+Any signed-in parent can change it; a child cannot see or change it.
+
+**What is saved when it is on:** which sign-in each checked answer came from, and for recitation the
+passage's own words marked said, missed or said differently, with the help that was showing. Never audio and
+never your child's own words. **Where you see it:** each child's **Progress** page and the summary at the end
+of a session. Your child never sees it. **Turning it off** stops new records. Earlier ones stay readable on
+Progress, marked as earlier; recitation observations are deleted a year after they were made, or at once if
+you delete the child's data.
 
 **Recitation observations.** After your child finishes an Orator's Studio rehearsal, or a "Your turn" in
 Shakespeare practice, you see the passage with each word marked: said, missed, said differently, or a word
 added. You also see which help was showing (all words, first letters, blanks, or hidden), whether your
-child spoke or typed, and a proposed level: Beginning, Developing, Secure today, or Held (recalled with the
-words hidden on a later day as well). It is a proposal for you, and nothing counts toward mastery yet. Orator's
-Studio and Shakespeare practice are kept apart: a passage held in one never counts for the other. Bede never
-keeps what your child said or typed, so you see the marks on the passage, not their words. A spoken attempt
-passes through transcription, which can mishear a word.
+child spoke or typed (Shakespeare practice is always typed), and a proposed level: Beginning, Developing,
+Secure today, or Held (recalled with the words hidden on a later day as well). This compares what was said or
+typed with the passage. It does not judge understanding, pronunciation or delivery. It is a proposal for
+you, and nothing counts toward mastery yet. Orator's Studio and Shakespeare practice are kept apart: a passage
+held in one never counts for the other. A spoken attempt passes through transcription, which can mishear a
+word.
 
-**Sessions, for grown-ups.** Each session lists what was checked and who decided it:
+**Sign-ins, for grown-ups.** Each sign-in lists what was checked and who decided it. A sign-in on another
+tablet appears as its own entry; this is not a whole-day view.
 
 - *Practice answers* (Sound Time, Number Time, Map Practice), checked by Bede's code: how many were right on
-  the first try and how many after a hint, with a next step for each skill. A missed answer is never listed.
+  the first try, after a hint, and with help, kept apart, with a next step for each skill. When Bede shows an
+  answer, nothing is recorded: answer shown; independent understanding not assessed.
+- *Marked quizzes*, marked by an adult: questions the teacher marked right on a quiz you confirmed.
 - *Lesson check-ins*, Bede's judgment: skills Bede noticed in a lesson.
 - *Recitation*, you decide: the observations above.
-- *Essay Studio*, you decide: drafts worked on and readings waiting for you.
+- *Essay Studio*, you decide: drafts worked on and readings waiting for you. This is activity, not a
+  measure of writing. A draft is listed when it was saved during the sign-in's time, and is labelled
+  "matched by time"; a link to the exact sign-in comes in a later update.
+- *Your essay decisions*: readings of Bede's you accepted or edited, shown as your decisions. The essay
+  exercises have not yet been reviewed by an independent educator.
 
-There are no minutes, percentages or scores for your child here, and your child never sees these cards.
+At the end of a session, a subject in today's plan that Bede follows toward mastery but that had nothing
+checked is listed as **not assessed in this sign-in**, which is not the same as not yet mastered. There are no
+minutes, percentages or scores for your child here.
 
 **Morning Time.** With this turned on, Morning Time stays open discussion: a prayer, a verse or a poem touched
 lightly. When it is done, Bede asks your child whether they are ready to go on to the first subject in your

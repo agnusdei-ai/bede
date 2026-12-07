@@ -127,6 +127,8 @@ def _setting_names() -> set[str]:
 def _expected_default(name: str) -> str:
     """config.py's default, rendered the way compose has to write it."""
     value = Settings.model_fields[name.lower()].default
+    if value is None:
+        return ""  # "not set" in code is a blank value in compose
     if isinstance(value, bool):
         return "true" if value else "false"
     return str(value)

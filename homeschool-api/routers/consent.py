@@ -25,7 +25,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from core import consent, parent_profile
+from core import consent, parent_profile, trace_state
 from core.audit import AuditEvent, audit_from_request, log_event
 from core.database import get_db
 from core.deps import require_parent
@@ -145,6 +145,53 @@ async def clear_parent_profile(
         AuditEvent.PARENT_PROFILE_CHANGED, role="parent", detail="name cleared", **audit_from_request(request),
     )
     return {"parent_display_name": None}
+
+
+class MasteryTraceRequest(BaseModel):
+    """The adult's answer to "Record checked work for grown-ups?"."""
+    enabled: bool
+
+
+@router.get("/household/mastery-trace")
+async def get_mastery_trace(_: dict = Depends(require_parent)) -> dict:
+    """Whether the trace is collecting and who decided. Parent-only: a child
+    session cannot read or change it (require_parent), and an expired
+    session is refused by the same token check as every other route."""
+    return trace_state.status()
+
+
+@router.put("/household/mastery-trace")
+async def set_mastery_trace(
+    req: MasteryTraceRequest,
+    request: Request,
+    _: dict = Depends(require_parent),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    if not trace_state.status()["available"]:
+        raise HTTPException(status_code=409, detail={"code": "not_available_here"})
+    await trace_state.set_choice(db, req.enabled)
+    await log_event(
+        AuditEvent.MASTERY_TRACE_CHANGED, role="parent",
+        detail="on" if req.enabled else "off", **audit_from_request(request),
+    )
+    return trace_state.status()
+
+
+@router.post("/household/mastery-trace/dismiss")
+async def dismiss_mastery_trace_card(
+    request: Request,
+    _: dict = Depends(require_parent),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """Hide the Parent Setup card without choosing. Nothing starts."""
+    if not trace_state.status()["available"]:
+        raise HTTPException(status_code=409, detail={"code": "not_available_here"})
+    await trace_state.dismiss_card(db)
+    await log_event(
+        AuditEvent.MASTERY_TRACE_CHANGED, role="parent", detail="card dismissed",
+        **audit_from_request(request),
+    )
+    return trace_state.status()
 
 
 @router.get("/consent/notice")

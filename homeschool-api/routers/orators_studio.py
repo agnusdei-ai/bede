@@ -44,14 +44,13 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from core import consent, student_keys
+from core import consent, student_keys, trace_state
 from core.audit import AuditEvent, audit_from_request, log_event, run_in_background
 from core.database import SkillActivityLog, get_db
 from core.deps import (
     require_demo_practice_preview, require_family_data_write, require_learner_access, require_parent,
     require_real_user,
 )
-from core.config import settings
 from core.encryption import decrypt_json, student_aad
 from core.session_ref import trace_ref
 from models.schemas import SessionConfig
@@ -195,7 +194,7 @@ async def compare(
     # The attempt is compared in memory and dropped; it is never logged. The
     # alignment runs off the event loop (the API is one worker process).
     result = await asyncio.to_thread(studio.compare, p.turns[body.turn], body.text)
-    if settings.mastery_trace_enabled and p.records and body.rehearsal_id:
+    if trace_state.enabled() and p.records and body.rehearsal_id:
         _hold_check(student_name, auth, body, p, result)
     return result
 
@@ -529,7 +528,7 @@ async def finish(
         finally:
             if not recorded:
                 _release(slot)
-    if settings.mastery_trace_enabled and p.records and p.checks and (slot is None or recorded):
+    if trace_state.enabled() and p.records and p.checks and (slot is None or recorded):
         await _keep_observations(db, student_name, auth, p, body.rehearsal_id)
     return {"recorded": recorded}
 

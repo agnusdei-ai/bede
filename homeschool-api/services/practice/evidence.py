@@ -139,7 +139,8 @@ async def _grade_stage(db, student_name: str) -> Optional[tuple[str, str]]:
     return config.grade_stage.value, band_for_grade(config.grade, config.grade_stage.value)
 
 
-async def count_quiz(db, student_name: str, assessment_id: int, assessment: GradedAssessment) -> int:
+async def count_quiz(db, student_name: str, assessment_id: int, assessment: GradedAssessment,
+                     *, session_ref: Optional[str] = None) -> int:
     """Count a confirmed quiz toward progress, once. Returns how many
     observations were recorded (0 when already counted or nothing applies).
 
@@ -201,6 +202,7 @@ async def count_quiz(db, student_name: str, assessment_id: int, assessment: Grad
                 await record_activity(
                     db, student_name, ev.subject_area, ev.skill_id,
                     _work_label(ev.subject_area, ev.skill_id), ev.outcome, source="marked_quiz",
+                    session_ref=session_ref,
                 )
             recorded += 1
         except Exception as exc:

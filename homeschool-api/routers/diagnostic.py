@@ -359,14 +359,17 @@ async def get_student_sessions(
     1): code-checked answers, lesson check-ins labelled as Bede's judgment,
     recitation observations as proposals, and essay work, each skill with a
     next step from its own engine. Parent-only; no child route serves it.
-    Answers {"enabled": false} while MASTERY_TRACE_ENABLED is off."""
-    from core.config import settings
+    While the trace is not collecting, earlier traced sign-ins stay
+    readable and nothing new is built: only work that already carries a
+    sign-in reference appears, so ordinary ledger rows never bring the view
+    back. `collecting` says which."""
+    from core import trace_state
     from services import session_summary
 
-    if not settings.mastery_trace_enabled:
-        return {"enabled": False, "sessions": []}
-    return {"enabled": True, "sessions": await session_summary.recent(
-        db, student_name, lambda area: _summary_for(db, student_name, area))}
+    return {"collecting": trace_state.enabled(),
+            "sessions": await session_summary.recent(
+                db, student_name, lambda area: _summary_for(db, student_name, area)),
+            "essay_decisions": await session_summary.essay_decisions(db, student_name)}
 
 
 @router.get("/{student_name}/recitation-observations")
@@ -378,14 +381,14 @@ async def get_recitation_observations(
     """Recitation observations for the educator (entry 56, phase 1): the
     passage's own words marked said, missed, swapped or added, the aids, the
     mode and a proposed level labelled as a proposal. Never the child's
-    attempt, which is never stored. Parent-only."""
-    from core.config import settings
+    attempt, which is never stored. Parent-only. Earlier observations stay
+    readable while the trace is not collecting; `collecting` says which."""
+    from core import trace_state
     from services import recitation_observations
 
-    if not settings.mastery_trace_enabled:
-        return {"enabled": False, "observations": []}
     rows = await recitation_observations.read(db, student_name)
-    return {"enabled": True, "observations": [recitation_observations.view(r) for r in rows]}
+    return {"collecting": trace_state.enabled(),
+            "observations": [recitation_observations.view(r) for r in rows]}
 
 
 async def _summary_for(db: AsyncSession, student_name: str, area: str):

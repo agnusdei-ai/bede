@@ -2,7 +2,7 @@ import re
 import hmac
 from pydantic_settings import BaseSettings
 from pydantic import Field, field_validator, model_validator
-from typing import List
+from typing import List, Optional
 
 from core.offline_boundary import offline_problems
 from core.scanner_url import ScannerUrlRefused, parse_scanner_url
@@ -798,12 +798,24 @@ class Settings(BaseSettings):
     retain_mastery_profiles: bool = True
 
     # ── Mastery trace, phase 1 (docs/DECISIONS.md entry 56) ───────────────────
-    # Off by default. On, Bede keeps per-session recitation observations
-    # (counts and marks on the passage, never the attempt), stamps a keyed
-    # session reference on code-checked work, shows grown-ups a per-session
-    # summary, and lets Morning Time hand off to an observable subject. Off,
-    # nothing is written and every path behaves exactly as before.
-    mastery_trace_enabled: bool = False
+    # The installer's answer to "Record checked work for grown-ups?": true,
+    # false, or unset. Unset (missing or blank, as on every installation that
+    # predates the question) means NOT CHOSEN, never permission: the trace
+    # stays off and Parent Setup asks the adult. An explicit in-app choice
+    # (core/trace_state.py) wins over this value, and the public demo is
+    # always off. On, Bede keeps per-sign-in recitation observations (marks
+    # on the passage, never the attempt), stamps a keyed sign-in reference on
+    # checked work and essay drafts, shows grown-ups a per-sign-in summary,
+    # and lets Morning Time hand off to an observable subject. Off, none of
+    # that is written; the work ledger and mastery record as they always did.
+    mastery_trace_enabled: Optional[bool] = None
+
+    @field_validator("mastery_trace_enabled", mode="before")
+    @classmethod
+    def _blank_trace_is_not_chosen(cls, value):
+        if value is None or (isinstance(value, str) and not value.strip()):
+            return None
+        return value
 
     # ── Install-time custodian acknowledgement (core/consent.py) ──────────────
     # Written by the installers when the person installing Bede reads the

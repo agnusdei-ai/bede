@@ -30,7 +30,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from core import consent, student_keys
+from core import consent, student_keys, trace_state
 from core.database import SkillActivityLog, get_db
 from core.deps import (
     require_family_data_write,
@@ -38,7 +38,6 @@ from core.deps import (
     require_parent,
     require_real_user,
 )
-from core.config import settings
 from core.encryption import decrypt_json, student_aad
 from core.session_ref import trace_ref
 from models.schemas import VALID_GRADES
@@ -57,6 +56,30 @@ LEDGER_SUBJECT_AREA = "shakespeare_recitation"
 MAX_RECORDED_PER_SIGN_IN = 5
 _SIGN_IN_TTL = 6 * 3600
 _recorded: dict[tuple[str, str, str], tuple[int, float]] = {}
+
+
+#: Attempts already answered in a sign-in, by their attempt id: whether that
+#: first answer recorded. A repeat gets the same answer and records nothing.
+_seen_attempts: dict[str, tuple[bool, float]] = {}
+_MAX_SEEN_ATTEMPTS = 20_000
+
+
+def _attempt_key(student_name: str, auth: dict, attempt_id: str) -> str:
+    from routers.k2_practice import sign_in_key
+
+    return f"{student_name}|{sign_in_key(auth)}|{attempt_id}"
+
+
+def _seen(key: str) -> Optional[bool]:
+    now = time.monotonic()
+    if len(_seen_attempts) >= _MAX_SEEN_ATTEMPTS:
+        for k, (_, at) in list(_seen_attempts.items()):
+            if now - at > _SIGN_IN_TTL:
+                del _seen_attempts[k]
+        while len(_seen_attempts) >= _MAX_SEEN_ATTEMPTS:
+            del _seen_attempts[next(iter(_seen_attempts))]
+    hit = _seen_attempts.get(key)
+    return hit[0] if hit is not None else None
 
 
 def _take_slot(student_name: str, auth: dict, passage_id: str) -> bool:
@@ -111,9 +134,11 @@ class Attempt(BaseModel):
     passage_id: str = Field(max_length=40)
     phase: Literal["together", "your_turn"]
     text: str = Field(max_length=recitation.MAX_ATTEMPT_CHARS)
-    #: How the attempt was given, for the grown-ups' observation (entry 56).
-    #: Optional; older clients send none and are answered as before.
-    mode: Optional[Literal["spoken", "typed"]] = None
+    #: One id per attempt, made by the screen and reused on its retries, so a
+    #: repeated request records nothing twice (entry 56). Optional: an older
+    #: client sends none and is answered as before. Shakespeare practice is
+    #: typed recall only; there is no mode and no voice input here.
+    attempt_id: Optional[str] = Field(default=None, min_length=8, max_length=64, pattern=r"^[A-Za-z0-9-]+$")
 
 
 @router.post("/{student_name}/attempts")
@@ -130,8 +155,18 @@ async def check_attempt(
         # The parent changed the passage since this screen opened.
         raise HTTPException(status_code=409, detail={"code": "passage_changed"})
     result = recitation.recall(passage.lines, passage.variants, body.text)
-    recorded = False
+    # A retried attempt answers as the first did and records nothing. The
+    # check and the claim run with no await between them, so two retries in
+    # flight cannot both record; a failed write hands the claim back.
+    key = _attempt_key(student_name, auth, body.attempt_id) if body.attempt_id else None
+    if key is not None:
+        earlier = _seen(key)
+        if earlier is not None:
+            return {**result, "recorded": earlier}
+        _seen_attempts[key] = (False, time.monotonic())
+    recorded = attempted = False
     if body.phase == "your_turn" and result["recalled"] > 0 and _take_slot(student_name, auth, passage.id):
+        attempted = True
         recorded = await record_activity(
             db, student_name, LEDGER_SUBJECT_AREA, f"recitation.{passage.id}",
             f"Recited \"{passage.title}\"", "correct",
@@ -139,16 +174,21 @@ async def check_attempt(
             words_recalled=result["recalled"], words_total=result["total"],
             session_ref=trace_ref(auth),
         )
-        if recorded and settings.mastery_trace_enabled:
+        if recorded and trace_state.enabled():
             # "Your turn" shows no text, so the attempt is unaided. Only the
             # passage's own words and their marks are kept, never the attempt.
             await observations.store(db, student_name, observations.Observation(
                 area=LEDGER_SUBJECT_AREA, passage_id=passage.id, title=passage.title, turn=0,
                 marks=observations.marks_from_recall(
                     [_display_words(line) for line in passage.lines], result["lines"]),
-                aid="hidden", lines_shown=0, mode=body.mode or "typed", checked_all=True,
+                aid="hidden", lines_shown=0, mode="typed", checked_all=True,
                 session_ref=trace_ref(auth),
             ))
+    if key is not None:
+        if attempted and not recorded:
+            _seen_attempts.pop(key, None)  # the write failed: a retry may record
+        else:
+            _seen_attempts[key] = (recorded, time.monotonic())
     return {**result, "recorded": recorded}
 
 

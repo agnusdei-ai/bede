@@ -9,6 +9,7 @@ quizzes with answer keys, local model only, nothing stored), `/practice/demo/*`
 for the demo, and the child's delivery route only ever returns approved sets.
 """
 import logging
+from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -26,6 +27,7 @@ from core.deps import (
     require_real_user,
 )
 from core import consent
+from core.session_ref import trace_ref
 from core.log_redaction import exc_summary
 from models.practice import (
     MAX_QUIZ_QUESTIONS,
@@ -387,7 +389,7 @@ async def enter_assessment(
         record_id = await store.save_assessment(db, student_name, req.assessment, status)
     except LookupError as exc:
         raise HTTPException(status_code=404, detail="Student not found") from exc
-    return await _confirmed_view(db, student_name, record_id, status, req.assessment)
+    return await _confirmed_view(db, student_name, record_id, status, req.assessment, trace_ref(auth))
 
 
 @router.put("/{student_name}/assessments/{record_id}")
@@ -407,17 +409,18 @@ async def confirm_assessment(
     row, _ = found
     status = "needs_review" if req.assessment.needs_parent() else "confirmed"
     await store.replace_assessment(db, row, req.assessment, status)
-    return await _confirmed_view(db, student_name, record_id, status, req.assessment)
+    return await _confirmed_view(db, student_name, record_id, status, req.assessment, trace_ref(auth))
 
 
-async def _confirmed_view(db, student_name: str, record_id: int, status: str, assessment) -> dict:
+async def _confirmed_view(db, student_name: str, record_id: int, status: str, assessment,
+                          session_ref: Optional[str] = None) -> dict:
     """A confirmed reading counts toward the mastery estimate and the work
     record, once (services/practice/evidence.py). `counted` is how many
     marked questions this confirmation recorded: 0 on a re-confirmation."""
     counted = 0
     if status == "confirmed":
         from services.practice import evidence
-        counted = await evidence.count_quiz(db, student_name, record_id, assessment)
+        counted = await evidence.count_quiz(db, student_name, record_id, assessment, session_ref=session_ref)
     return {**_view(record_id, status, assessment), "counted": counted}
 
 

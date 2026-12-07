@@ -34,6 +34,14 @@ CHILD = {"sub": "child", "role": "child", "learner": "Ada", "iat": 3, "exp": 4}
 SENTINEL = "zebracornflake"   # never a word of any passage
 
 
+@pytest.fixture(autouse=True)
+def _no_household_choice():
+    from core import trace_state
+    trace_state.reset_cache_for_tests()
+    yield
+    trace_state.reset_cache_for_tests()
+
+
 @pytest.fixture
 def trace_on(monkeypatch):
     monkeypatch.setattr(settings, "mastery_trace_enabled", True)
@@ -173,8 +181,9 @@ async def test_nothing_is_written_while_the_trace_is_off(db, monkeypatch):
     assert (await _rehearse(db))["recorded"] is True
     assert await _observation_rows(db) == []
     assert all("session_ref" not in d for d in await _ledger(db))
-    assert (await diag_routes.get_recitation_observations("Ada", auth=PARENT, db=db)) == {"enabled": False, "observations": []}
-    assert (await diag_routes.get_student_sessions("Ada", auth=PARENT, db=db)) == {"enabled": False, "sessions": []}
+    assert (await diag_routes.get_recitation_observations("Ada", auth=PARENT, db=db)) == {"collecting": False, "observations": []}
+    assert (await diag_routes.get_student_sessions("Ada", auth=PARENT, db=db)) == {
+        "collecting": False, "sessions": [], "essay_decisions": []}
 
 
 @pytest.mark.asyncio
@@ -310,11 +319,16 @@ def test_the_summary_never_reports_time_percentages_or_a_score():
             for x in v:
                 yield from keys(x)
     sample = {"session": "a" * 24, "on": "2026-12-07",
-              "practice": {"decided_by": "code", "skills": [{"subject_area": "p", "skill_id": "s", "label": "L",
-                                                             "first_try": 1, "after_hint": 0, "next_step": None}]},
+              "practice": {"decided_by": "code", "answers_shown_recorded": False,
+                           "skills": [{"subject_area": "p", "skill_id": "s", "label": "L", "first_try": 1,
+                                       "after_hint": 0, "with_help": 0, "not_recorded": 0, "next_step": None}]},
+              "marked_quizzes": {"decided_by": "adult", "skills": []},
               "lesson_checkins": {"decided_by": "bede", "skills": []},
-              "recitation": {"decided_by": "educator", "proposals_only": True, "observations": []},
-              "essay": {"decided_by": "educator", "drafts": [], "readings_awaiting_you": 0}}
+              "recitation": {"decided_by": "educator", "proposals_only": True, "method": "passage_comparison",
+                             "observations": []},
+              "essay": {"decided_by": "educator", "activity_only": True, "drafts_linked": [],
+                        "drafts_matched_by_time": [], "links_incomplete": False, "readings_awaiting_you": 0},
+              "not_assessed": []}
     for k in keys(sample):
         assert not any(b in k for b in bad), k
     src = open(session_summary.__file__).read()

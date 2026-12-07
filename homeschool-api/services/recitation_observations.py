@@ -23,6 +23,12 @@ checks the passage's `checks` and `records` flags first).
 
 The level cut points below are PROVISIONAL: set in code, to be reviewed with
 an educator before launch (entry 56).
+
+Retention: an observation exists so the adult can see recitation practice
+across a school year and, once phase 2 is approved, decide whether to confirm
+it into a mastery estimate. Each is deleted RETENTION_DAYS after it was
+observed by main.py's periodic purge, or at once with the learner's data.
+Turning the trace off stops new ones and deletes none.
 """
 from __future__ import annotations
 
@@ -32,6 +38,8 @@ from datetime import date
 from typing import Iterable, Optional, Sequence
 
 AREAS = ("orators_studio", "shakespeare_recitation")
+#: How long an observation is kept (one school year, with room for a summer).
+RETENTION_DAYS = 365
 AIDS = ("full", "first_letters", "blanks", "hidden")
 MODES = ("spoken", "typed")
 STATUSES = ("said", "missed", "swapped", "added")
@@ -213,7 +221,9 @@ async def store(db, student_name: str, obs: Observation) -> bool:
     from core.config import settings
     from core.log_redaction import exc_summary, learner_ref
 
-    if not settings.mastery_trace_enabled or obs.area not in AREAS:
+    from core import trace_state
+
+    if not trace_state.enabled() or obs.area not in AREAS:
         return False
     detail = obs.detail()
     if not settings.retain_mastery_profiles:
@@ -280,3 +290,18 @@ def view(row: dict) -> dict:
     """What an adult is shown: never the child's attempt (it was never kept)."""
     return {k: (v.isoformat() if isinstance(v, date) else v)
             for k, v in row.items() if k != "session_ref"}
+
+
+async def purge_expired(db, now=None) -> int:
+    """Delete observations older than RETENTION_DAYS. Called by main.py's
+    periodic purge. Returns how many rows were deleted."""
+    from datetime import datetime, timedelta, timezone
+
+    from sqlalchemy import delete
+
+    from core.database import RecitationObservation
+
+    cutoff = (now or datetime.now(timezone.utc)) - timedelta(days=RETENTION_DAYS)
+    result = await db.execute(delete(RecitationObservation).where(RecitationObservation.observed_at < cutoff))
+    await db.commit()
+    return result.rowcount or 0

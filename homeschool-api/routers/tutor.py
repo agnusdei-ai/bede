@@ -13,7 +13,7 @@ from services.adapters.openai_compatible_adapter import backend_failure_detail
 from core.audit import AuditEvent, audit_from_request, log_event, log_event_nowait, run_in_background
 from core.log_redaction import exc_summary, learner_ref
 from core.config import settings
-from core import consent
+from core import consent, trace_state
 from core.database import get_db, release_idle_connection
 from core.demo_code_session import (
     claim_email_send as demo_code_claim_email_send,
@@ -728,7 +728,7 @@ async def session_summary(
     # Phase 1 mastery trace (entry 56): what this sign-in's code-checked work
     # showed, computed in code beside the model's text, which is unchanged.
     checked_work = None
-    if settings.mastery_trace_enabled:
+    if trace_state.enabled():
         from datetime import datetime, timezone
 
         from routers.diagnostic import _summary_for
@@ -738,7 +738,8 @@ async def session_summary(
         since = datetime.fromtimestamp(iat, timezone.utc) if isinstance(iat, (int, float)) else None
         student = req.session_config.student_name
         checked_work = await checked.current(
-            db, student, trace_ref(auth), since, lambda area: _summary_for(db, student, area))
+            db, student, trace_ref(auth), since, lambda area: _summary_for(db, student, area),
+            plan_subjects=[sub.value for sub in req.session_config.subjects])
     return {"summary": summary, "checked_work": checked_work}
 
 

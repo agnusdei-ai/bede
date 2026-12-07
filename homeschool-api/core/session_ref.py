@@ -32,10 +32,21 @@ def session_ref(auth: dict) -> str:
     return hmac.new(settings.secret_key.encode(), _DOMAIN + parts.encode(), hashlib.sha256).hexdigest()[:24]
 
 
+#: Only a family's own sign-ins are traced. The demo, educators (school
+#: rollout is out of scope) and transient roles never get a reference.
+TRACED_ROLES = ("parent", "child")
+
+
 def trace_ref(auth: dict) -> Optional[str]:
-    """The reference when the mastery trace is on, else None, so a caller
-    can pass it straight through and write nothing new when it is off."""
-    return session_ref(auth) if settings.mastery_trace_enabled else None
+    """The reference when the mastery trace is collecting and this is a
+    family sign-in, else None, so a caller can pass it straight through and
+    write nothing new otherwise. Always computed from the authenticated
+    token on the server, never taken from a request."""
+    from core import trace_state
+
+    if auth.get("role") not in TRACED_ROLES or not trace_state.enabled():
+        return None
+    return session_ref(auth)
 
 
 # The lesson turn's reference, for writes deep inside the tutoring stream

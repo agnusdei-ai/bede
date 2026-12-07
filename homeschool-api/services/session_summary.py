@@ -1,19 +1,24 @@
-"""The grown-ups' per-session summary (docs/DECISIONS.md entry 56, phase 1).
+"""The grown-ups' per-sign-in summary (docs/DECISIONS.md entry 56, phase 1).
 
-One entry per sign-in, organised around mastery goals rather than time. Each
+One entry per sign-in (not per day, and not across devices: a sign-in on
+another tablet is its own entry), organised around mastery goals rather than
+time. What each record is comes from services/evidence_contract.py, and each
 piece says who decided it, as in the scoring matrix:
 
   * practice: code-checked answers (Sound Time, Number Time, Map Practice),
-    counted right on the first try and after a hint. The work ledger never
-    records a missed or shown answer, and neither does this summary (owner
-    ruling 2026-12-07). Decided by code.
+    counted right on the first try, after a hint, and with help, kept apart.
+    The work ledger never records a missed or shown answer, and neither does
+    this summary (owner ruling 2026-12-07); the view says so in words.
+  * marked_quizzes: questions the teacher marked right on a quiz the adult
+    confirmed, under the adult's confirming sign-in. Decided by an adult.
   * lesson_checkins: skills Bede noted during a lesson. They move mastery on
     Bede's judgment alone, the one recorded exception to "no mastery change
     from model output alone", and are labelled so. Decided by Bede.
-  * recitation: the session's recitation observations, each a proposal for
-    the educator. Nothing moves mastery in phase 1.
-  * essay: Essay Studio drafts worked on in the session's span, and readings
-    awaiting the educator.
+  * recitation: the sign-in's recitation observations, passage comparison
+    only, each a proposal for the educator. Nothing moves mastery in phase 1.
+  * essay: Essay Studio drafts linked to this sign-in by its reference, and,
+    for drafts with no such link, drafts matched by time and labelled so.
+    Activity, not a measure of writing. Readings awaiting the educator.
 
 Every practice and check-in skill carries a next step taken from that
 skill's own mastery engine; a recitation observation carries its own.
@@ -31,17 +36,11 @@ from datetime import datetime, timezone
 from typing import Awaitable, Callable, Optional
 
 from core.log_redaction import learner_ref
-from core.session_ref import REF_PATTERN
+from services import evidence_contract as contract
 from services import recitation_observations as observations
 
 log = logging.getLogger(__name__)
 
-#: Code-checked ledger rows: a practice round, or Map Practice (which records
-#: with no source). Handwriting is never checked, so it is not here.
-_PRACTICE_AREAS_WITHOUT_SOURCE = ("map_skills",)
-_NOT_CHECKED_AREAS = ("handwriting",)
-#: Recitation ledger rows are shown through their observations instead.
-_RECITATION_SOURCES = ("recitation", "recitation_rehearsal")
 _MAX_LEDGER_ROWS = 400
 MAX_SESSIONS = 10
 
@@ -49,17 +48,9 @@ SummaryFor = Callable[[str], Awaitable[Optional[dict]]]
 
 
 def kind_of(subject_area: str, detail: dict) -> Optional[str]:
-    """practice, lesson_checkin, or None for a row the summary leaves out."""
-    source = detail.get("source")
-    if source in _RECITATION_SOURCES or source == "marked_quiz":
-        return None
-    if subject_area in _NOT_CHECKED_AREAS:
-        return None
-    if source == "practice_round" or subject_area in _PRACTICE_AREAS_WITHOUT_SOURCE:
-        return "practice"
-    if source is None:
-        return "lesson_checkin"
-    return None
+    """Which section a ledger row belongs to (practice, marked_quizzes,
+    lesson_checkins), or None for a row the summary leaves out."""
+    return contract.section_of(subject_area, detail)
 
 
 def next_step(summary: Optional[dict], skill_id: str) -> Optional[dict]:
@@ -95,7 +86,8 @@ def group(ledger: list[dict], recitation: list[dict]) -> dict[str, dict]:
 
     def entry(ref: str) -> dict:
         return sessions.setdefault(ref, {"session": ref, "first": None, "last": None,
-                                         "practice": {}, "lesson_checkins": {}, "recitation": []})
+                                         "practice": {}, "marked_quizzes": {}, "lesson_checkins": {},
+                                         "recitation": []})
 
     def stretch(s: dict, when: datetime) -> None:
         s["first"] = when if s["first"] is None or when < s["first"] else s["first"]
@@ -104,7 +96,7 @@ def group(ledger: list[dict], recitation: list[dict]) -> dict[str, dict]:
     for row in ledger:
         d = row["detail"]
         ref = d.get("session_ref")
-        if not isinstance(ref, str) or not REF_PATTERN.match(ref):
+        if contract.ref_of(ref) is None:
             continue
         kind = kind_of(row["subject_area"], d)
         if kind is None:
@@ -112,17 +104,17 @@ def group(ledger: list[dict], recitation: list[dict]) -> dict[str, dict]:
         s = entry(ref)
         stretch(s, row["at"])
         key = (row["subject_area"], row["skill_id"])
-        item = s["practice" if kind == "practice" else "lesson_checkins"].setdefault(key, {
+        item = s[kind].setdefault(key, {
             "subject_area": row["subject_area"], "skill_id": row["skill_id"],
-            "label": d.get("label") or row["skill_id"], "first_try": 0, "after_hint": 0,
+            "label": d.get("label") or row["skill_id"],
+            "first_try": 0, "after_hint": 0, "with_help": 0, "not_recorded": 0,
         })
-        if d.get("assistance") == "unaided":
-            item["first_try"] += 1
-        else:
-            item["after_hint"] += 1
+        # Kept apart, and never guessed: a row that does not say how it went
+        # is counted as not recorded, not as first try.
+        item[contract.attempt_of(d.get("assistance")) or "not_recorded"] += 1
     for obs in recitation:
         ref = obs.get("session_ref")
-        if not isinstance(ref, str) or not REF_PATTERN.match(ref):
+        if contract.ref_of(ref) is None:
             continue
         s = entry(ref)
         stretch(s, obs["at"])
@@ -161,24 +153,84 @@ def _aware(when: datetime) -> datetime:
     return when if when.tzinfo else when.replace(tzinfo=timezone.utc)
 
 
-async def _essay(db, student_name: str, first: Optional[datetime], last: Optional[datetime]) -> dict:
-    """Plaintext columns only: drafts updated in the span, and readings
-    awaiting the educator. Nothing the student wrote is read."""
+#: How many sign-in links one draft keeps (the newest). Past that the oldest
+#: link is dropped and counted, and a draft with dropped links never claims
+#: its links are complete.
+MAX_DRAFT_SIGN_INS = 20
+
+
+async def _essay_drafts(db, student_name: str) -> list[dict]:
+    """Saved drafts: status, last update, and the sign-in links kept in each
+    draft's encrypted detail. The text is decrypted with the rest of the
+    detail and dropped here; nothing the student wrote leaves this function."""
+    from sqlalchemy import select
+
+    from core import student_keys
+    from core.database import EssayDraft
+    from core.encryption import decrypt_json, student_aad
+
+    rows = (await db.execute(select(EssayDraft).where(EssayDraft.student_name == student_name))).scalars().all()
+    if not rows:
+        return []
+    key = await student_keys.get_existing(db, student_name)
+    out = []
+    for row in rows:
+        links: list = []
+        dropped = 0
+        try:
+            d = decrypt_json(row.detail_enc, student_aad("essay_drafts", "detail_enc", student_name, row.id), key)
+            links = [r for r in (d.get("sign_ins") or []) if contract.ref_of(r)]
+            dropped = int(d.get("sign_ins_dropped") or 0)
+        except Exception:
+            log.warning("session summary: an essay draft was unreadable for %s", learner_ref(student_name))
+        out.append({"status": row.status, "at": _aware(row.updated_at), "links": set(links), "dropped": dropped})
+    return out
+
+
+async def _essay(db, student_name: str, ref: Optional[str], first: Optional[datetime],
+                 last: Optional[datetime]) -> dict:
+    """Drafts linked to this sign-in by its reference, and drafts with no link
+    to it that were last saved within its span, labelled as matched by time.
+    A link records that the draft was worked on in this sign-in, not that all
+    of it was, nor that the child worked alone. Readings awaiting the adult."""
     from sqlalchemy import func, select
 
-    from core.database import EssayDraft, EssayProposal
+    from core.database import EssayProposal
 
-    drafts: list[str] = []
-    if first is not None and last is not None:
-        found = (await db.execute(
-            select(EssayDraft.status, EssayDraft.updated_at).where(EssayDraft.student_name == student_name)
-        )).all()
-        drafts = sorted(status for status, at in found if first <= _aware(at) <= last)
+    linked: list[str] = []
+    by_time: list[str] = []
+    incomplete = False
+    for draft in await _essay_drafts(db, student_name):
+        if ref is not None and ref in draft["links"]:
+            linked.append(draft["status"])
+            incomplete = incomplete or draft["dropped"] > 0
+        elif first is not None and last is not None and first <= draft["at"] <= last:
+            by_time.append(draft["status"])
+            incomplete = incomplete or draft["dropped"] > 0
     pending = (await db.execute(
         select(func.count()).select_from(EssayProposal).where(
             EssayProposal.student_name == student_name, EssayProposal.status == "pending")
     )).scalar_one()
-    return {"drafts": drafts, "readings_awaiting_you": int(pending)}
+    return {"decided_by": "educator", "activity_only": True,
+            "drafts_linked": sorted(linked), "drafts_matched_by_time": sorted(by_time),
+            "links_incomplete": incomplete, "readings_awaiting_you": int(pending)}
+
+
+async def essay_decisions(db, student_name: str, limit: int = MAX_SESSIONS) -> list[dict]:
+    """The adult's accepted or edited essay readings, newest first, as adult
+    decisions on Bede's reading (never as an independently reviewed rubric).
+    Ratings in words only, never the writing."""
+    from routers.essay_studio import _proposals
+
+    items = []
+    for p in await _proposals(db, student_name):
+        item = contract.from_essay_decision(student_name, p)
+        if item is not None:
+            items.append({"on": (item["at"] or "")[:10] or None, "exercise": item["skill_id"].split(".", 1)[1],
+                          "decision": item["decision"], "ratings": item["result"],
+                          "method": item["method"], "judged_by": item["judged_by"]})
+    items.sort(key=lambda i: i["on"] or "", reverse=True)
+    return items[:limit]
 
 
 async def _finish(db, student_name: str, s: dict, summary_for: SummaryFor, summaries: dict) -> dict:
@@ -199,10 +251,13 @@ async def _finish(db, student_name: str, s: dict, summary_for: SummaryFor, summa
     return {
         "session": s["session"],
         "on": s["last"].date().isoformat() if s["last"] else None,
-        "practice": {"decided_by": "code", "skills": await items(s["practice"])},
+        "practice": {"decided_by": "code", "answers_shown_recorded": False,
+                     "skills": await items(s["practice"])},
+        "marked_quizzes": {"decided_by": "adult", "skills": await items(s["marked_quizzes"])},
         "lesson_checkins": {"decided_by": "bede", "skills": await items(s["lesson_checkins"])},
-        "recitation": {"decided_by": "educator", "proposals_only": True, "observations": s["recitation"]},
-        "essay": {"decided_by": "educator", **await _essay(db, student_name, s["first"], s["last"])},
+        "recitation": {"decided_by": "educator", "proposals_only": True, "method": "passage_comparison",
+                       "observations": s["recitation"]},
+        "essay": await _essay(db, student_name, s["session"], s["first"], s["last"]),
     }
 
 
@@ -218,18 +273,31 @@ async def recent(db, student_name: str, summary_for: SummaryFor, limit: int = MA
 
 
 async def current(db, student_name: str, ref: str, since: Optional[datetime],
-                  summary_for: SummaryFor) -> dict:
-    """One session, for the end-of-session summary: the sign-in `ref`, with
-    essay work counted from `since` (the sign-in's own start)."""
+                  summary_for: SummaryFor, plan_subjects: Optional[list[str]] = None) -> dict:
+    """One sign-in, for the end-of-session summary: the sign-in `ref`, with
+    essay work matched by time from `since` (the sign-in's own start), and
+    the mastery-tracked subjects in today's plan with no checked work listed
+    as not assessed in this sign-in (which is not "not yet mastered")."""
     sessions = [s for s in await recent(db, student_name, summary_for, limit=MAX_SESSIONS * 5)
                 if s["session"] == ref]
     if sessions:
         out = sessions[0]
     else:
         out = {"session": ref, "on": None,
-               "practice": {"decided_by": "code", "skills": []},
+               "practice": {"decided_by": "code", "answers_shown_recorded": False, "skills": []},
+               "marked_quizzes": {"decided_by": "adult", "skills": []},
                "lesson_checkins": {"decided_by": "bede", "skills": []},
-               "recitation": {"decided_by": "educator", "proposals_only": True, "observations": []}}
-    out["essay"] = {"decided_by": "educator",
-                    **await _essay(db, student_name, since, datetime.now(timezone.utc))}
+               "recitation": {"decided_by": "educator", "proposals_only": True,
+                              "method": "passage_comparison", "observations": []}}
+    out["essay"] = await _essay(db, student_name, ref, since, datetime.now(timezone.utc))
+    out["not_assessed"] = not_assessed(out, plan_subjects or [])
     return out
+
+
+def not_assessed(entry: dict, plan_subjects: list[str]) -> list[str]:
+    """Mastery-tracked subjects in the plan with no checked work or lesson
+    check-in in this sign-in. Says nothing about mastery."""
+    seen = {item["subject_area"] for section in ("practice", "marked_quizzes", "lesson_checkins")
+            for item in entry.get(section, {}).get("skills", [])}
+    return [subject for subject in plan_subjects
+            if subject in contract.SUBJECT_AREAS and not seen & set(contract.SUBJECT_AREAS[subject])]

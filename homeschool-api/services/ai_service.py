@@ -1740,7 +1740,9 @@ def _morning_handoff_note(config: SessionConfig, locale: str) -> str:
     """Morning Time stays open discussion and hands off to mastery time
     (owner direction 2026-12-07, entry 56). Only under the mastery trace; an
     empty string otherwise, so the prompt is unchanged when it is off."""
-    if not settings.mastery_trace_enabled:
+    from core import trace_state
+
+    if not trace_state.enabled():
         return ""
     target = _morning_handoff_target(config)
     go = (
@@ -1768,7 +1770,9 @@ scored or recorded about the child.
 def _morning_poem_handoff(config: SessionConfig, subject: Subject, locale: str):
     """The poem's finish-line target in Morning Time under the trace, else
     None (the #1024 hand-off, unchanged)."""
-    if not settings.mastery_trace_enabled or subject != Subject.morning_time:
+    from core import trace_state
+
+    if not trace_state.enabled() or subject != Subject.morning_time:
         return None
     target = _morning_handoff_target(config)
     return (target.value, subject_label(target, locale)) if target is not None else None

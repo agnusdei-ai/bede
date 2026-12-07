@@ -3415,7 +3415,8 @@ encrypted rows that Delete all data still removes until a follow-up drops it.
 - **The demo.** The Orator's Studio change is mirrored into the demo copy on
   the phase 1 branch, unpublished and behind the setting. The demo's
   per-session view for grown-ups is a design only, not yet authorized to be
-  built or published.
+  built or published, and authorizes no timing or production-behavior
+  change.
 - **Missed answers.** The work ledger keeps its refusal of missed answers.
   The session summary shows answers right on the first try and after a hint,
   and a next step for each skill worked.
@@ -3427,7 +3428,8 @@ encrypted rows that Delete all data still removes until a follow-up drops it.
   educator-decision guard is scoped to observations. A separate proposal
   follows phase 1.
 - **Morning Time.** The hand-off above is inside the exception on its stated
-  conditions. Morning Time stays 20 minutes.
+  conditions, and does not broaden the exception beyond them. Morning Time
+  stays 20 minutes.
 - **Cited standards.** The NAEP and fluency-rubric figures the design first
   cited stay withdrawn. A standard is labelled unconfirmed until it is
   checked on the publisher's own page.

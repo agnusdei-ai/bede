@@ -209,6 +209,15 @@ fi
 case "$(prior_value CURRICULUM_ENGINE_ENABLED "$PRIOR_ENV")" in
   1|true|yes|on) CURRICULUM_DEFAULT="y" ;;
 esac
+# Mastery trace (docs/DECISIONS.md entry 56): yes on a new installation; an
+# earlier clear yes or no is kept; an installation being replaced that never
+# answered defaults to "decide later in Parent Setup", so re-running setup for
+# something else never switches collection on by itself.
+if [[ -n "$PRIOR_ENV" ]]; then TRACE_DEFAULT="l"; else TRACE_DEFAULT="y"; fi
+case "$(prior_value MASTERY_TRACE_ENABLED "$PRIOR_ENV")" in
+  1|true|yes|on|t|y) TRACE_DEFAULT="y" ;;
+  0|false|no|off|f|n) TRACE_DEFAULT="n" ;;
+esac
 
 # ask_yes_no VAR DEFAULT PROMPT: y or n into VAR. End of input keeps DEFAULT.
 ask_yes_no() {
@@ -518,6 +527,33 @@ if [[ "$PRIVATE" == "y" ]]; then
   KEPT_OPENAI_KEY=""
 fi
 
+# ── Record checked work for grown-ups (asked last, so it adds a question
+# without moving any earlier answer) ───────────────────────────────────────────
+blank
+echo "     Record checked work for grown-ups: in addition to Bede's usual records,"
+echo "     which sign-in each checked answer came from, and for recitation the"
+echo "     passage's own words marked said, missed or said differently. Never audio,"
+echo "     never the child's own wording. You see it on each child's Progress page;"
+echo "     the child never does. Turn it off any time in Parent Setup: new records"
+echo "     stop, earlier ones stay readable, and the usual records carry on."
+case "$TRACE_DEFAULT" in
+  y) TRACE_HINT="[Y/n]" ;;
+  n) TRACE_HINT="[y/N]" ;;
+  *) TRACE_HINT="[y/n, Enter = decide later in Parent Setup]" ;;
+esac
+while true; do
+  if ! read -rp "     Record checked work for grown-ups? ${TRACE_HINT} " TRACE_ANSWER; then
+    MASTERY_TRACE="$TRACE_DEFAULT"; break
+  fi
+  TRACE_ANSWER="${TRACE_ANSWER,,}"
+  case "${TRACE_ANSWER:-$TRACE_DEFAULT}" in
+    y|yes) MASTERY_TRACE="y"; break ;;
+    n|no)  MASTERY_TRACE="n"; break ;;
+    l)     MASTERY_TRACE="l"; break ;;
+  esac
+  warn "Please answer y or n."
+done
+
 # ── Auto-generate secrets ─────────────────────────────────────────────────────
 blank
 info "6/6  Encryption secrets"
@@ -609,6 +645,10 @@ fi
 # wizard does: silence means Practice Coach on, Curriculum Intelligence off.
 if [[ "$PRACTICE_COACH" == "n" ]]; then echo "PRACTICE_COACH_ENABLED=false" >> .env; fi
 if [[ "$CURRICULUM" == "y" ]]; then echo "CURRICULUM_ENGINE_ENABLED=true" >> .env; fi
+# Mastery trace: written whenever answered; "decide later" writes nothing,
+# which the API reads as not chosen (off until Parent Setup).
+if [[ "$MASTERY_TRACE" == "y" ]]; then echo "MASTERY_TRACE_ENABLED=true" >> .env; fi
+if [[ "$MASTERY_TRACE" == "n" ]]; then echo "MASTERY_TRACE_ENABLED=false" >> .env; fi
 # Written only on yes. The API refuses this setting on uvloop, so the loop
 # line travels with it (homeschool-api/core/offline_boundary.py).
 if [[ "$PRIVATE" == "y" ]]; then printf 'BEDE_OFFLINE_INSTALLATION=true\nUVICORN_LOOP=asyncio\n' >> .env; fi
@@ -631,7 +671,7 @@ if [[ -n "$PRIOR_ENV" && -f "$PRIOR_ENV" ]]; then
     case "$key" in
       ANTHROPIC_API_KEY|OPENAI_API_KEY|MISTRAL_API_KEY|BEDE_ADAPTER_ORDER|LOCAL_LLM_BASE_URL|LOCAL_LLM_MODEL|\
       COMPOSE_PROFILES|POSTGRES_PASSWORD|BEDE_APP_DB_PASSWORD|BEDE_BACKUP_DB_PASSWORD|MIGRATOR_DATABASE_URL|DATABASE_URL|TTS_PROVIDER|PRACTICE_COACH_ENABLED|\
-      CURRICULUM_ENGINE_ENABLED|BEDE_GRADE8_CURRICULUM_ENABLED|RETAIN_MASTERY_PROFILES|CORS_ORIGINS|\
+      CURRICULUM_ENGINE_ENABLED|BEDE_GRADE8_CURRICULUM_ENABLED|RETAIN_MASTERY_PROFILES|MASTERY_TRACE_ENABLED|CORS_ORIGINS|\
       TRANSCRIPTION_PROVIDER|BEDE_DEPLOYMENT|BEDE_OFFLINE_INSTALLATION|UVICORN_LOOP) continue ;;
     esac
     grep -q "^${key}=" .env && continue

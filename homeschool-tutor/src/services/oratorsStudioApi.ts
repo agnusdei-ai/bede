@@ -7,7 +7,7 @@
  */
 import { jsonCaller, who } from './jsonCaller'
 import type {
-  Comparison, OratorTransport, OwnFileKind, OwnFileResult, OwnPassageResult, Rehearsal, StudioPassage,
+  CheckMeta, Comparison, OratorTransport, OwnFileKind, OwnFileResult, OwnPassageResult, Rehearsal, StudioPassage,
   StudioPassageSummary, StudioStatus,
 } from './oratorsStudioTypes'
 
@@ -28,10 +28,14 @@ export const fetchOratorPassage = (token: string, student: string, passageId: st
 
 export const compareAttempt = (
   token: string, student: string, passageId: string, turn: number, text: string, ownText?: string,
+  meta?: CheckMeta,
 ) =>
   call<Comparison>(token, `/${who(student)}/compare`, {
     method: 'POST',
-    body: JSON.stringify({ passage_id: passageId, turn, text, ...(ownText === undefined ? {} : { own_text: ownText }) }),
+    body: JSON.stringify({
+      passage_id: passageId, turn, text, ...(ownText === undefined ? {} : { own_text: ownText }),
+      ...(meta ? { aid: meta.aid, lines_shown: meta.linesShown, mode: meta.mode, rehearsal_id: meta.rehearsalId } : {}),
+    }),
   })
 
 export const makeOwnPassage = (token: string, student: string, text: string, prayerOrScripture = false) =>
@@ -56,7 +60,7 @@ export const fetchOratorHistory = (token: string, student: string) =>
 export const householdOratorTransport = (token: string, student: string): OratorTransport => ({
   passages: () => fetchOratorPassages(token, student),
   passage: (id) => fetchOratorPassage(token, student, id),
-  compare: (id, turn, text, ownText) => compareAttempt(token, student, id, turn, text, ownText),
+  compare: (id, turn, text, ownText, meta) => compareAttempt(token, student, id, turn, text, ownText, meta),
   finish: (id, rehearsalId) => finishRehearsal(token, student, id, rehearsalId),
   ownPassage: (text, faith) => makeOwnPassage(token, student, text, faith),
   readFile: (kind, b64) => readOwnFile(token, student, kind, b64),

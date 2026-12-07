@@ -37,6 +37,7 @@ UI calls it.
 from __future__ import annotations
 
 from core.log_redaction import exc_summary, exc_text, learner_ref
+from core.session_ref import REF_PATTERN as SESSION_REF_PATTERN
 import logging
 from datetime import datetime, timedelta, timezone
 from typing import Optional
@@ -94,6 +95,7 @@ async def record_activity(
     words_recalled: Optional[int] = None,
     words_total: Optional[int] = None,
     title: Optional[str] = None,
+    session_ref: Optional[str] = None,
 ) -> bool:
     """
     Append one completed-activity row. Returns True if a row was written.
@@ -146,6 +148,11 @@ async def record_activity(
                     # its own field so the parent's list never has to parse it
                     # back out of the label.
                     **({"title": str(title)} if title else {}),
+                    # Which sign-in the work belongs to (core/session_ref.py):
+                    # a keyed hash, never the token. Written only while the
+                    # mastery trace is on, so rows are unchanged when it is off.
+                    **({"session_ref": session_ref}
+                       if session_ref and SESSION_REF_PATTERN.match(session_ref) else {}),
                 },
                 student_aad("skill_activity_log", "detail_enc", student_name,
                             subject_area, skill_id),

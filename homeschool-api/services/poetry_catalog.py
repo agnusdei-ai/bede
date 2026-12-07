@@ -199,6 +199,7 @@ def poem_for_week(
 
 def poetry_note(
     grade: "str | None", stage: GradeStage, week_salt: int = 0, today: "date | None" = None,
+    handoff: "tuple[str, str] | None" = None,
 ) -> str:
     """Prompt block for poetry co-study in morning_time / living_books:
     this week's poem, given VERBATIM, and how to teach it the Mater
@@ -230,9 +231,26 @@ SEEN (one image they can describe in their own words), FELT (what it stirred in 
 as they say it — never graded), LIVED (one place it touches their own day), and RECALLED (they say a
 line or stanza from memory, with a gentle prompt if needed). Never return to a beat the child has
 already shown. The poem is finished when the child has shown HEARD, SEEN, FELT, LIVED, and RECALLED
-in their own words, or after about six exchanges on it, whichever comes first. Then do not ask a
-further question about the poem: call `suggest_next_subject` (reason `mastery`) and make its message
-one warm sentence naming concretely what this child did (for example, the line they said by heart
-and the image they saw), then move on. Say what was shown, not how well they did, and never put a
+in their own words, or after about six exchanges on it, whichever comes first. {_finish(handoff)} Say what was shown, not how well they did, and never put a
 number or a score on it. What a child felt or lives out of their faith is never measured here.
 </poetry_co_study>"""
+
+
+def _finish(handoff: "tuple[str, str] | None") -> str:
+    """How a finished poem hands off. With no hand-off target this is the
+    #1024 behaviour, unchanged. With one (Morning Time under the mastery
+    trace, docs/DECISIONS.md entry 56), Bede asks first and moves only on the
+    child's yes, to the subject named in code."""
+    if handoff is None:
+        return (
+            "Then do not ask a\nfurther question about the poem: call `suggest_next_subject` (reason `mastery`) "
+            "and make its message\none warm sentence naming concretely what this child did (for example, the "
+            "line they said by heart\nand the image they saw), then move on."
+        )
+    key, label = handoff
+    return (
+        "Then do not ask a further question about the poem. Say one warm sentence naming concretely what this "
+        "child did (for example, the line they said by heart and the image they saw), and ask, once, whether "
+        f"they are ready to go on to {label}. Only when the child says yes, call `suggest_next_subject` (reason "
+        f"`mastery`, next_subject `{key}`). If they would rather stay, follow the Morning Time hand-off note."
+    )

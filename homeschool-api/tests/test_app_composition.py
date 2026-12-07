@@ -298,6 +298,10 @@ GUARDS = {
     ('GET', '/diagnostic/pod/activity'): 'require_parent',
     ('GET', '/diagnostic/summary'): '_require_diagnostic_quota',
     ('GET', '/diagnostic/{student_name}/activity'): 'require_parent',
+    # The grown-ups' session summary and recitation observations (entry 56,
+    # phase 1): adults only, never a child, an educator or the demo.
+    ('GET', '/diagnostic/{student_name}/sessions'): 'require_parent',
+    ('GET', '/diagnostic/{student_name}/recitation-observations'): 'require_parent',
     # A child's instructional recommendation history is parent-confidential,
     # just like the work ledger it references. Never widen to require_auth.
     ('GET', '/diagnostic/{student_name}/adaptive-learning'): 'require_parent',
@@ -411,6 +415,9 @@ GUARDS = {
     ('GET', '/household/profile'): 'require_parent',
     ('PUT', '/household/profile'): 'require_parent',
     ('DELETE', '/household/profile'): 'require_parent',
+    ('GET', '/household/mastery-trace'): 'require_parent',
+    ('PUT', '/household/mastery-trace'): 'require_parent',
+    ('POST', '/household/mastery-trace/dismiss'): 'require_parent',
     ('GET', '/consent/notice'): 'require_parent',
     ('GET', '/consent/{student_name}'): 'require_parent',
     ('POST', '/consent/{student_name}'): 'require_parent',

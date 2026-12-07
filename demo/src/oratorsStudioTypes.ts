@@ -94,13 +94,23 @@ export interface OwnFileResult {
   message?: string
 }
 
+/** What the screen showed for one check, for the grown-ups' observation
+ * (docs/DECISIONS.md entry 56). The household server keeps it only while its
+ * mastery trace is on; the demo's transport ignores it. Never the attempt. */
+export interface CheckMeta {
+  aid: 'full' | 'first_letters' | 'blanks' | 'hidden'
+  linesShown: number
+  mode: 'spoken' | 'typed'
+  rehearsalId: string
+}
+
 /** What the screen needs from the server. The household transport records a
  * finished rehearsal for the parent; the demo's records nothing. A student's
  * own passage is never stored, so its text goes with each check. */
 export interface OratorTransport {
   passages: () => Promise<{ suggested: string | null; passages: StudioPassageSummary[] }>
   passage: (passageId: string) => Promise<StudioPassage>
-  compare: (passageId: string, turn: number, text: string, ownText?: string) => Promise<Comparison>
+  compare: (passageId: string, turn: number, text: string, ownText?: string, meta?: CheckMeta) => Promise<Comparison>
   finish: (passageId: string, rehearsalId: string) => Promise<{ recorded: boolean }>
   ownPassage: (text: string, prayerOrScripture: boolean) => Promise<OwnPassageResult>
   readFile: (kind: OwnFileKind, contentBase64: string) => Promise<OwnFileResult>

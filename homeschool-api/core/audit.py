@@ -84,6 +84,9 @@ class AuditEvent:
     LICENSE_APPLIED          = "license.applied"
     AI_PROVIDER_CHANGED      = "ai_provider.changed"
     PARENT_PROFILE_CHANGED   = "parent_profile.changed"
+    #: The adult turned the mastery trace on or off, or dismissed its card.
+    #: Detail: the new state and its source only. No learner, no content.
+    MASTERY_TRACE_CHANGED    = "mastery_trace.changed"
     ANOMALY_ALERT            = "security.anomaly_alert"
     MODERATION_FLAGGED       = "moderation.flagged"
     TOOL_INVOKED             = "tool.invoked"

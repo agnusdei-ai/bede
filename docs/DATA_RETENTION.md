@@ -329,6 +329,38 @@ count of turns. The public demo writes none. Shown to the parent on Progress
 (`GET /diagnostic/{student}/formation`), included in the export, deleted with
 the student. See `services/formation_record.py`.
 
+## Recitation observations (`recitation_observations`)
+
+Written only while the mastery trace is collecting (docs/DECISIONS.md entry 56): an adult chose **Yes** in
+Parent Setup or at setup. Not chosen is off; the public demo is always off. One row per finished Orator's
+Studio rehearsal turn or Shakespeare practice "Your turn": the passage's own words marked said, missed,
+swapped or added (an added word is a mark with no word), the counts, the aids shown, the mode (spoken or
+typed; Shakespeare practice is always typed), a proposed level and a sign-in reference (a keyed hash of the
+sign-in, never the token). Never audio, never the spoken or typed attempt, never a word the child said in
+place of the passage's. `detail_enc` is encrypted with the student's own key and bound to its row id; the
+student name, area, passage id and time are plain columns.
+
+- **Purpose:** lets the adult see recitation practice across a school year and, once phase 2 is approved,
+  decide whether to confirm an observation into a mastery estimate. Passage comparison only: not a measure
+  of understanding, pronunciation or delivery.
+- **Retention:** each row is deleted **365 days** after it was observed
+  (`services/recitation_observations.py`'s `RETENTION_DAYS`) by the periodic purge in `main.py`, and at once
+  with the learner's data (the deletion cascade, which also crypto-shreds it). It is in the parent export.
+- **Turning the trace off** stops new rows and deletes none; earlier rows stay readable on Progress until
+  they expire. There is no separate control yet for deleting trace records alone (follow-up work).
+- With `RETAIN_MASTERY_PROFILES=false`, observations are held in memory for the sign-in only and never
+  written.
+
+Work-ledger rows written while the trace is collecting also carry the sign-in reference inside their
+encrypted detail, as do marked-quiz rows (the confirming adult's sign-in). Those rows keep the work ledger's
+own retention; the reference changes nothing about how long they are kept.
+
+## The household choice for the trace (`mastery_trace_setting`)
+
+One row, no learner, no content: whether the adult turned the trace on or off in Parent Setup, whether the
+card was dismissed, and when. Kept as long as the installation; changing it is recorded in the audit log as
+`mastery_trace.changed` with only "on", "off" or "card dismissed".
+
 ## The work ledger (`skill_activity_log`)
 
 One row per completed learning activity — what a student actually finished,

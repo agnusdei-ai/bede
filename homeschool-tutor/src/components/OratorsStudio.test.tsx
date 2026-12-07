@@ -206,7 +206,10 @@ describe('OratorsStudio', () => {
     typeAttempt('where the see in and')
     fireEvent.click(screen.getByRole('button', { name: en.oratorsStudio.compare }))
     const view = await screen.findByTestId('orator-comparison')
-    expect(posts('/compare')).toEqual([{ passage_id: 'shakespeare.where_the_bee', turn: 0, text: 'where the see in and' }])
+    // What the screen showed rides along for the grown-ups' observation (entry
+    // 56): the aid, lines shown, the mode and the rehearsal, never more.
+    expect(posts('/compare')).toEqual([{ passage_id: 'shakespeare.where_the_bee', turn: 0, text: 'where the see in and',
+      aid: 'full', lines_shown: 0, mode: 'typed', rehearsal_id: expect.any(String) }])
     expect(view.querySelector('[data-status="swapped"]')?.textContent).toContain('Bede heard: see')
     expect(view.querySelector('[data-status="missed"]')?.textContent).toContain('sucks,')
     expect(view.querySelector('[data-status="added"]')?.textContent).toContain('and')
@@ -225,7 +228,8 @@ describe('OratorsStudio', () => {
     expect((screen.getByLabelText(en.oratorsStudio.attemptLabel) as HTMLTextAreaElement).value).toBe('where the bee sucks')
     // Spoken words are checked straight away: no extra press.
     await screen.findByTestId('orator-comparison')
-    expect(posts('/compare')).toEqual([{ passage_id: 'shakespeare.where_the_bee', turn: 0, text: 'where the bee sucks' }])
+    expect(posts('/compare')).toEqual([{ passage_id: 'shakespeare.where_the_bee', turn: 0, text: 'where the bee sucks',
+      aid: 'full', lines_shown: 0, mode: 'spoken', rehearsal_id: expect.any(String) }])
     act(() => voice.onFinal!('there suck I'))
     expect((screen.getByLabelText(en.oratorsStudio.attemptLabel) as HTMLTextAreaElement).value).toBe('where the bee sucks there suck I')
   })
@@ -251,7 +255,8 @@ describe('OratorsStudio', () => {
     fireEvent.click(screen.getByRole('button', { name: en.oratorsStudio.compare }))
     await screen.findByTestId('orator-comparison')
     expect(posts('/compare')[0]).toEqual({
-      passage_id: 'own.abc', turn: 0, text: 'the rain it raineth', own_text: 'The rain it raineth every day' })
+      passage_id: 'own.abc', turn: 0, text: 'the rain it raineth', own_text: 'The rain it raineth every day',
+      aid: 'full', lines_shown: 0, mode: 'typed', rehearsal_id: expect.any(String) })
   })
 
   it('reads a file the student adds into the box to check, and refuses other kinds before sending', async () => {

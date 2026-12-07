@@ -27,7 +27,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import AsyncIterator, Optional
 
-from sqlalchemy import BigInteger, DateTime, Integer, LargeBinary, String, Text, UniqueConstraint
+from sqlalchemy import BigInteger, Boolean, DateTime, Integer, LargeBinary, String, Text, UniqueConstraint
 from sqlalchemy.ext.asyncio import (
     AsyncSession,
     async_sessionmaker,
@@ -829,6 +829,61 @@ class FormationRecord(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+
+
+class RecitationObservation(Base):
+    """One recitation observation for the grown-ups (docs/DECISIONS.md entry
+    56, phase 1): what a finished Orator's Studio rehearsal or a Shakespeare
+    practice "Your turn" attempt showed, computed in code from the server's
+    own check. Written only while MASTERY_TRACE_ENABLED is on.
+
+    `detail_enc` holds the passage's own words, each marked said, missed,
+    swapped or added (an added word is a mark with no word), the counts, the
+    aids used, the mode (spoken or typed), whether the whole turn was checked,
+    the proposed level and the session reference. It never holds the child's
+    attempt: no audio, no spoken or typed text, and no word the child said in
+    place of the passage's. Encrypted with the student's own key and bound to
+    this row by its id (generated before insert). `area` keeps the two
+    recitation areas apart (orators_studio, shakespeare_recitation): evidence
+    in one never feeds the other. Nothing here moves mastery in phase 1.
+    Kept until the student is deleted, which crypto-shreds it.
+    """
+
+    __tablename__ = "recitation_observations"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    student_name: Mapped[str] = mapped_column(String(100), index=True, nullable=False)
+    area: Mapped[str] = mapped_column(String(32), nullable=False)
+    passage_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    observed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False,
+    )
+    detail_enc: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+
+
+class MasteryTraceSetting(Base):
+    """Single row (key="household") holding the adult's in-app answer to
+    "Record checked work for grown-ups?" (docs/DECISIONS.md entry 56). A
+    household setting, not a learner record: no student column, no content.
+
+    `enabled` is the adult's explicit choice (True or False) or NULL when they
+    only dismissed the card without choosing; `card_dismissed` hides the
+    Parent Setup card without enabling anything. An explicit choice here wins
+    over the installer's MASTERY_TRACE_ENABLED (core/trace_state.py). No row
+    and no installer value means not chosen, which is off.
+    """
+
+    __tablename__ = "mastery_trace_setting"
+
+    key: Mapped[str] = mapped_column(String(20), primary_key=True, default="household")
+    enabled: Mapped[Optional[bool]] = mapped_column(Boolean, nullable=True)
+    card_dismissed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc),
         nullable=False,
     )
 

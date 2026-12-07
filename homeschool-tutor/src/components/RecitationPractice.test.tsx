@@ -61,6 +61,30 @@ describe('RecitationPractice', () => {
     expect(posts().every((p) => p.passage_id === 'where_the_bee')).toBe(true)
   })
 
+  it('sends one attempt id per attempt, the same on a resend, never a mode', async () => {
+    render(<RecitationPractice token="t" studentName="Ada" onClose={() => {}} />)
+    await screen.findByText('Where the bee sucks, there suck I:')
+    fireEvent.click(screen.getByRole('button', { name: en.recitation.toTogether }))
+    fireEvent.click(screen.getByRole('button', { name: en.recitation.toYourTurn }))
+    fireEvent.change(screen.getByLabelText(en.recitation.yourTurnLabel), { target: { value: 'where the bee sucks' } })
+    // The first send fails on the way back; pressing Check again resends the same attempt.
+    fetchMock.mockImplementationOnce(async () => json({}, 500))
+    fireEvent.click(screen.getByRole('button', { name: en.recitation.check }))
+    await screen.findByText(en.recitation.checkFailed)
+    fireEvent.click(screen.getByRole('button', { name: en.recitation.check }))
+    await screen.findByText('You remembered 9 of the 13 words.')
+    // A new attempt gets a new id.
+    fireEvent.click(screen.getByRole('button', { name: en.recitation.tryAgain }))
+    fireEvent.change(screen.getByLabelText(en.recitation.yourTurnLabel), { target: { value: 'where the bee' } })
+    fireEvent.click(screen.getByRole('button', { name: en.recitation.check }))
+    await waitFor(() => expect(posts()).toHaveLength(3))
+    const ids = posts().map((p) => p.attempt_id)
+    expect(ids[0]).toMatch(/^[A-Za-z0-9-]{8,64}$/)
+    expect(ids[1]).toBe(ids[0])
+    expect(ids[2]).not.toBe(ids[0])
+    expect(posts().every((p) => !('mode' in p))).toBe(true)
+  })
+
   it('without a voice there is no Hear it button', async () => {
     render(<RecitationPractice token="t" studentName="Ada" onClose={() => {}} />)
     await screen.findByText('Where the bee sucks, there suck I:')

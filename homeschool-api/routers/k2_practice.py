@@ -63,6 +63,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core import consent, student_keys
 from core import lesson_id as lesson_signing
 from core.config import settings
+from core.session_ref import trace_ref
 from core.database import StudentConfig, get_db
 from core.demo_code_session import get_personalization
 from core.deps import (
@@ -335,7 +336,8 @@ class PhonicsAnswer(BaseModel):
         return self
 
 
-async def _record(db: AsyncSession, student_name: str, domain: str, first_try: bool) -> bool:
+async def _record(db: AsyncSession, student_name: str, domain: str, first_try: bool,
+                  ref: Optional[str] = None) -> bool:
     """One completed question: a ledger row, then the weighted observation.
     Both best-effort, as every diagnostic write is. The observation moves the
     estimate by its weight alone and does not count toward the early-evidence
@@ -343,7 +345,7 @@ async def _record(db: AsyncSession, student_name: str, domain: str, first_try: b
     recorded = await record_activity(
         db, student_name, phonics.LEDGER_SUBJECT_AREA, domain, phonics.DOMAIN_LABELS[domain],
         "correct" if first_try else "partial",
-        source="practice_round",
+        source="practice_round", session_ref=ref,
     )
     if settings.retain_mastery_profiles:
         await phonics_record.process_evidence(
@@ -380,7 +382,8 @@ async def answer(
 
     return await _settle(db, student_name, lesson_id, body, auth, task, AREA,
                          lambda text: phonics.match_spoken(task, text),
-                         lambda first_try: _record(db, student_name, domain, first_try=first_try))
+                         lambda first_try: _record(db, student_name, domain, first_try=first_try,
+                                                   ref=trace_ref(auth)))
 
 
 async def _settle(db, student_name: str, lesson_id: str, body: "PhonicsAnswer", auth: dict, task,
@@ -622,7 +625,8 @@ class MathAnswer(PhonicsAnswer):
     nothing a child says is kept."""
 
 
-async def _record_math(db: AsyncSession, student_name: str, skill: str, first_try: bool) -> bool:
+async def _record_math(db: AsyncSession, student_name: str, skill: str, first_try: bool,
+                       ref: Optional[str] = None) -> bool:
     """One completed question: a ledger row naming `skill`, then the
     observation for it at its weight, through the math engine's own evidence
     path (services/diagnostic's process_evidence `confidence`). `skill` is
@@ -636,7 +640,7 @@ async def _record_math(db: AsyncSession, student_name: str, skill: str, first_tr
     recorded = await record_activity(
         db, student_name, practical_math.LEDGER_SUBJECT_AREA, skill, get_skill(skill).label,
         "correct" if first_try else "partial",
-        source="practice_round",
+        source="practice_round", session_ref=ref,
     )
     if settings.retain_mastery_profiles:
         await math_record.process_evidence(
@@ -668,4 +672,4 @@ async def answer_math(
     return await _settle(db, student_name, lesson_id, body, auth, task, MATH_AREA,
                          lambda text: practical_math.match_spoken(task, text),
                          lambda first_try: _record_math(db, student_name, practical_math.recorded_skill(task),
-                                                        first_try=first_try))
+                                                        first_try=first_try, ref=trace_ref(auth)))

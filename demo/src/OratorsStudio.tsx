@@ -100,6 +100,9 @@ export default function OratorsStudio({ token, transport, onClose, onSpeak }: {
   // part's opening line again even though the turn is already 0.
   const [run, setRun] = useState(0)
   const rehearsalIdRef = useRef(newRehearsalId())
+  // Whether any of this attempt was spoken, for the grown-ups' observation
+  // (entry 56). Only the mode is sent, never what was said.
+  const spokenRef = useRef(false)
   const onSpeakRef = useRef(onSpeak)
   onSpeakRef.current = onSpeak
   // A caller may build its transport on every render; the screen asks for
@@ -110,7 +113,7 @@ export default function OratorsStudio({ token, transport, onClose, onSpeak }: {
   const voice = useHybridVoiceInput({
     token,
     language: passage ? speechLanguage(passage.lang) : i18n.language === 'es' ? 'es-MX' : 'en-US',
-    onFinal: (heard) => { setAttempt((prev) => appendHeard(prev, heard)); setAutoCheck(true) },
+    onFinal: (heard) => { spokenRef.current = true; setAttempt((prev) => appendHeard(prev, heard)); setAutoCheck(true) },
   })
   const stopVoiceRef = useRef(voice.stop)
   stopVoiceRef.current = voice.stop
@@ -149,6 +152,7 @@ export default function OratorsStudio({ token, transport, onClose, onSpeak }: {
   const resetTurn = () => {
     voice.stop()
     setAttempt(''); setResult(null); setCheckFailed(false); setTyping(false); setAutoCheck(false)
+    spokenRef.current = false
   }
 
   const begin = (p: StudioPassage, chosenPart: string | null) => {
@@ -178,7 +182,12 @@ export default function OratorsStudio({ token, transport, onClose, onSpeak }: {
     setChecking(true); setCheckFailed(false)
     try {
       const own = passage.kind === 'own' ? ownUsedRef.current : undefined
-      setResult(await transportRef.current.compare(passage.id, turn, attempt, own))
+      setResult(await transportRef.current.compare(passage.id, turn, attempt, own, {
+        aid: passage.aids ? aid : 'full',
+        linesShown: revealed[turn] ?? 0,
+        mode: spokenRef.current ? 'spoken' : 'typed',
+        rehearsalId: rehearsalIdRef.current,
+      }))
     } catch {
       setCheckFailed(true)
     } finally {

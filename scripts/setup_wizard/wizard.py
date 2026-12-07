@@ -375,6 +375,12 @@ def existing_choices(env_path: str | None = None) -> dict:
         choices["keep_mastery"] = "no"
     if "BEDE_OFFLINE_INSTALLATION" in found:
         choices["private"] = "yes" if found["BEDE_OFFLINE_INSTALLATION"] in _PYDANTIC_TRUE else "no"
+    # Only a clear true or false is an earlier choice. A blank or unreadable
+    # value was never an answer, so it is asked again, never assumed.
+    if found.get("MASTERY_TRACE_ENABLED") in _PYDANTIC_TRUE:
+        choices["mastery_trace"] = "yes"
+    elif found.get("MASTERY_TRACE_ENABLED") in _PYDANTIC_FALSE:
+        choices["mastery_trace"] = "no"
     return choices
 
 
@@ -394,6 +400,36 @@ def _prior_env() -> dict:
         key, _, value = line.partition("=")
         found[key.strip()] = value.strip().strip('"').strip("'")
     return found
+
+
+def _mastery_trace_block(v: dict) -> list:
+    """The "Record checked work for grown-ups?" question (docs/DECISIONS.md
+    entry 56). Yes is selected on a new installation. Running setup again
+    keeps an earlier yes or no; an installation that has never answered is
+    offered "Decide later in Parent Setup" instead, so a re-run to change
+    something else never switches collection on by itself."""
+    rerun = bool(_prior_env())
+    choice = v.get("mastery_trace") or ("later" if rerun else "yes")
+    out = ['<label>Record checked work for grown-ups?</label>',
+           '<div class="hint">Saved in addition to Bede\'s usual records: which sign-in each checked answer came from, '
+           'and for recitation the passage\'s own words marked said, missed or said differently, with the aids used. '
+           'Never audio and never the child\'s own wording. You see it on each child\'s Progress page; your child never does. '
+           'You can turn it off any time in Parent Setup. Turning it off stops new records; what was already saved stays '
+           'readable, and Bede\'s usual lesson records and mastery carry on either way.</div>']
+    options = [("yes", "Yes", "Bede keeps these extra records for you."),
+               ("no", "No", "Bede keeps only its usual records.")]
+    if rerun and choice == "later":
+        options.append(("later", "Decide later in Parent Setup",
+                        "Nothing extra is recorded until you choose there."))
+    for value, title, desc in options:
+        sel = choice == value
+        out.append(f"""
+    <label class="choice {'selected' if sel else ''}">
+      <input type="radio" name="mastery_trace" value="{value}" {'checked' if sel else ''}>
+      <span class="choice-title">{title}</span>
+      <div class="choice-desc">{desc}</div>
+    </label>""")
+    return out
 
 
 def render_form(error: str = "", banner: str = "", values: dict | None = None) -> str:
@@ -625,6 +661,9 @@ def render_form(error: str = "", banner: str = "", values: dict | None = None) -
     </label>
     """)
 
+    if DEPLOYMENT_CONTEXT != "campus":
+        body.extend(_mastery_trace_block(v))
+
     if DEPLOYMENT_CONTEXT == "campus":
         body.append('<label>Create your administrator password</label>')
         body.append('<div class="hint">Set a strong temporary administrator recovery password (12 or more characters) until owner passkey enrollment is available. Teachers sign in separately with approved passkeys.</div>')
@@ -816,6 +855,7 @@ _DECIDED_BY_THE_WIZARD = frozenset({
     "LOCAL_LLM_BASE_URL", "LOCAL_LLM_MODEL", "COMPOSE_PROFILES", "POSTGRES_PASSWORD",
     "BEDE_APP_DB_PASSWORD", "BEDE_BACKUP_DB_PASSWORD", "MIGRATOR_DATABASE_URL",
     "DATABASE_URL", "TTS_PROVIDER", "PRACTICE_COACH_ENABLED", "CURRICULUM_ENGINE_ENABLED",
+    "MASTERY_TRACE_ENABLED",
     "RETAIN_MASTERY_PROFILES", "SECRET_KEY", "MASTER_SECRET", "PARENT_PASSWORD", "CHILD_PIN",
     "CORS_ORIGINS", "WEBAUTHN_RP_ID", "WEBAUTHN_ORIGIN", "WEBAUTHN_RP_NAME",
     "BEDE_LAN_ENABLED", "BEDE_LAN_BIND_IP", "CONSENT_INSTALL_ACK_HASH", "CONSENT_INSTALL_ACK_AT",
@@ -947,6 +987,10 @@ def build_env_file(fields: dict) -> str:
         # Curriculum Intelligence off are what silence means.
         + ("PRACTICE_COACH_ENABLED=false\n" if fields.get("practice_coach") == "no" else "")
         + ("CURRICULUM_ENGINE_ENABLED=true\n" if fields.get("curriculum") == "yes" else "")
+        # Mastery trace: written whenever the adult answered, yes or no. A
+        # campus installation is a school, which this scope leaves out, so it
+        # is written off. "Decide later" writes nothing, which is "not chosen".
+        + _mastery_trace_line(fields)
         # Written only on yes. UVICORN_LOOP=asyncio travels with it, since the
         # API refuses this setting on uvloop (core/offline_boundary.py).
         + ("BEDE_OFFLINE_INSTALLATION=true\nUVICORN_LOOP=asyncio\n" if fields.get("private") == "yes" else "")
@@ -955,6 +999,17 @@ def build_env_file(fields: dict) -> str:
         + f"BEDE_GRADE8_CURRICULUM_ENABLED={prior.get('BEDE_GRADE8_CURRICULUM_ENABLED', 'true')}\n"
         + kept_block
     )
+
+
+def _mastery_trace_line(fields: dict) -> str:
+    if DEPLOYMENT_CONTEXT == "campus":
+        return "MASTERY_TRACE_ENABLED=false\n"
+    answer = fields.get("mastery_trace", "yes")
+    if answer == "yes":
+        return "MASTERY_TRACE_ENABLED=true\n"
+    if answer == "no":
+        return "MASTERY_TRACE_ENABLED=false\n"
+    return ""
 
 
 _PROVIDER_LABELS = {
@@ -998,6 +1053,8 @@ def validate(fields: dict) -> str:
         return "Please choose whether Practice Coach is on or off."
     if fields.get("curriculum", "no") not in ("yes", "no"):
         return "Please choose whether Curriculum Intelligence is on or off."
+    if fields.get("mastery_trace", "yes") not in ("yes", "no", "later"):
+        return "Please choose whether to record checked work for grown-ups."
     if fields.get("private", "no") not in ("yes", "no"):
         return "Please choose whether to keep everything on this computer."
     if fields.get("private") == "yes" and fields.get("provider", "anthropic") not in ("local", "local_auto"):

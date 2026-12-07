@@ -13,13 +13,14 @@ from services.adapters.openai_compatible_adapter import backend_failure_detail
 from core.audit import AuditEvent, audit_from_request, log_event, log_event_nowait, run_in_background
 from core.log_redaction import exc_summary, learner_ref
 from core.config import settings
-from core import consent
+from core import consent, trace_state
 from core.database import get_db, release_idle_connection
 from core.demo_code_session import (
     claim_email_send as demo_code_claim_email_send,
     load_session_settings as load_demo_session_settings,
     claim_message as demo_code_claim_message,
 )
+from core.session_ref import set_current as set_session_ref, trace_ref
 from core.deps import require_auth, require_email_summary, require_parent, require_learner_access
 from core.sse_utils import STREAM_STALL_TIMEOUT_SECONDS, with_stall_timeout
 from models.schemas import (
@@ -239,6 +240,10 @@ async def chat(
 
     role = auth.get("role")
     is_demo_code = role == "demo_code"
+    # Phase 1 mastery trace (entry 56): which sign-in a lesson check-in made
+    # in this turn belongs to. A family's own sessions only; None when the
+    # trace is off, so nothing new is written.
+    set_session_ref(trace_ref(auth) if role in ("parent", "child") else None)
     # The educator's resolved authorization context (services/pilot_authz.py).
     # None for every other role. When set, the turn re-validates the grant
     # before context retrieval, before every chunk it releases, before every
@@ -720,7 +725,22 @@ async def session_summary(
         **audit_from_request(request),
     )
     summary = await generate_session_summary(req, locale=auth.get("locale", "en"), db=db)
-    return {"summary": summary}
+    # Phase 1 mastery trace (entry 56): what this sign-in's code-checked work
+    # showed, computed in code beside the model's text, which is unchanged.
+    checked_work = None
+    if trace_state.enabled():
+        from datetime import datetime, timezone
+
+        from routers.diagnostic import _summary_for
+        from services import session_summary as checked
+
+        iat = auth.get("iat")
+        since = datetime.fromtimestamp(iat, timezone.utc) if isinstance(iat, (int, float)) else None
+        student = req.session_config.student_name
+        checked_work = await checked.current(
+            db, student, trace_ref(auth), since, lambda area: _summary_for(db, student, area),
+            plan_subjects=[sub.value for sub in req.session_config.subjects])
+    return {"summary": summary, "checked_work": checked_work}
 
 
 @router.post("/email-summary")

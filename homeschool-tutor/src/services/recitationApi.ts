@@ -54,9 +54,10 @@ export const fetchPassage = (token: string, student: string) =>
   call<Passage>(token, `/${who(student)}/passage`)
 
 export const checkAttempt = (token: string, student: string, passageId: string,
-  phase: 'together' | 'your_turn', text: string) =>
+  phase: 'together' | 'your_turn', text: string, attemptId?: string) =>
   call<RecallResult>(token, `/${who(student)}/attempts`, {
-    method: 'POST', body: JSON.stringify({ passage_id: passageId, phase, text }),
+    method: 'POST',
+    body: JSON.stringify({ passage_id: passageId, phase, text, ...(attemptId ? { attempt_id: attemptId } : {}) }),
   })
 
 export const fetchRecitationHistory = (token: string, student: string) =>

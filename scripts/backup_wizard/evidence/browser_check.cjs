@@ -33,7 +33,8 @@ async function layout(page, label) {
 }
 
 async function shot(page, name, mask = []) {
-  await page.screenshot({ path: path.join(out, `${name}.png`), fullPage: true, mask: mask.map((s) => page.locator(s)) })
+  // Masked in the site's navy (Playwright's own default is magenta).
+  await page.screenshot({ path: path.join(out, `${name}.png`), fullPage: true, mask: mask.map((s) => page.locator(s)), maskColor: '#1c2438' })
 }
 
 async function readKey(page) {

@@ -104,50 +104,50 @@ def role() -> str:
 
 CSS = """
 *,*::before,*::after{box-sizing:border-box}
-body{font-family:Georgia,Cambria,'Times New Roman',serif;background:#f7f3ec;color:#24382e;
+body{font-family:Georgia,Cambria,'Times New Roman',serif;background:#faf6ec;color:#1c2438;
  max-width:40rem;margin:0 auto;padding:2rem 1.25rem;line-height:1.55;overflow-wrap:anywhere}
 h1,h2{font-family:'Palatino Linotype',Palatino,serif;line-height:1.25}
 h1{font-size:1.5rem;margin:0 0 .5rem}
 h1[tabindex="-1"]:focus{outline:none}
-.steps{font-size:.875rem;color:#5b6660;margin:0 0 1rem}
+.steps{font-size:.875rem;color:#635f54;margin:0 0 1rem}
 .brand{display:flex;gap:1rem;align-items:center;margin:0 0 1.25rem}
 .brand img{width:clamp(3rem,5vw + 2rem,5rem);height:auto;aspect-ratio:1;border-radius:50%;
  object-fit:cover;border:3px solid #b8860b}
 p{margin:.5rem 0 1rem}
 .actions{display:flex;flex-wrap:wrap;gap:.75rem;margin-top:1.5rem}
 .actions form{margin:0;display:flex}
-button,.button{font:inherit;font-weight:600;min-height:2.75rem;padding:0 1.25rem;border-radius:.625rem;
- border:2px solid #4b6555;background:#4b6555;color:#fff;cursor:pointer;text-decoration:none;
+button,.button{font:inherit;font-weight:600;min-height:2.75rem;padding:0 1.25rem;border-radius:999px;
+ border:2px solid #1c2438;background:#1c2438;color:#faf6ec;cursor:pointer;text-decoration:none;
  display:inline-flex;align-items:center;justify-content:center}
-.secondary{background:#fff;color:#4b6555}
+.secondary{background:#faf6ec;color:#1c2438}
 button:focus-visible,.button:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible{
  outline:3px solid #b8860b;outline-offset:2px}
 .key{font-family:'Courier New',Courier,monospace;font-size:clamp(1.05rem,3.6vw,1.5rem);font-weight:700;
- letter-spacing:.06em;background:#fff;border:2px dashed #4b6555;border-radius:.75rem;padding:1rem;
+ letter-spacing:.06em;background:#fffdf7;border:2px dashed #b8860b;border-radius:.75rem;padding:1rem;
  text-align:center;word-spacing:.2em}
 .key span{white-space:nowrap}
 label{display:block;font-weight:600;margin:1rem 0 .375rem}
 input[type=text]{font:inherit;font-size:1rem;width:100%;max-width:16rem;min-height:2.75rem;padding:.5rem .75rem;
- border:1px solid #9aa39d;border-radius:.5rem;font-family:'Courier New',Courier,monospace;text-transform:uppercase}
+ border:1px solid #a9aebb;border-radius:.5rem;font-family:'Courier New',Courier,monospace;text-transform:uppercase}
 input.wide{max-width:100%}
-.error{background:#fef2f2;border:1px solid #fecaca;color:#8b1c1c;padding:.75rem 1rem;border-radius:.5rem;margin:0 0 1rem}
+.error{background:#f8ece8;border:1px solid #e3c3bb;color:#8c3b2e;padding:.75rem 1rem;border-radius:.5rem;margin:0 0 1rem}
 .warn{background:#fdf6e3;border:1px solid #e9d8a6;color:#5e4708;padding:.75rem 1rem;border-radius:.5rem;margin:1rem 0}
-.ok{background:#eef3ee;border:1px solid #b9cbb9;color:#2f4a35;padding:.75rem 1rem;border-radius:.5rem;margin:1rem 0}
-.choice{display:block;border:2px solid #d9d4c7;border-radius:.625rem;padding:.75rem 1rem;margin:.625rem 0;cursor:pointer;background:#fff}
-.choice:has(input:checked){border-color:#4b6555;background:#eef2f8}
+.ok{background:#eceef4;border:1px solid #c3c8d6;color:#1c2438;padding:.75rem 1rem;border-radius:.5rem;margin:1rem 0}
+.choice{display:block;border:2px solid #d9d4c7;border-radius:.625rem;padding:.75rem 1rem;margin:.625rem 0;cursor:pointer;background:#fffdf7}
+.choice:has(input:checked){border-color:#1c2438;background:#eceef4}
 .choice.unavailable{opacity:.75;cursor:default}
-.choice input{width:1.125rem;height:1.125rem;margin-right:.5rem;vertical-align:-.15rem}
-.choice small{display:block;color:#5b6660;font-weight:400;margin-top:.25rem}
+.choice input{width:1.125rem;height:1.125rem;margin-right:.5rem;vertical-align:-.15rem;accent-color:#1c2438}
+.choice small{display:block;color:#635f54;font-weight:400;margin-top:.25rem}
 details{margin:1rem 0}
 summary{min-height:2.75rem;display:flex;align-items:center;cursor:pointer;font-weight:600}
 ul.checks{list-style:none;padding:0}
 ul.checks li{padding:.4rem 0 .4rem 1.75rem;position:relative}
 ul.checks li::before{position:absolute;left:0;font-weight:700}
-ul.checks li.pass::before{content:'\\2713';color:#2f6b3a}
-ul.checks li.fail::before{content:'\\2717';color:#8b1c1c}
-ul.checks li.skip::before{content:'\\2013';color:#5b6660}
-.badge{display:inline-block;margin-left:.5rem;padding:0 .5rem;border-radius:999px;background:#4b6555;color:#fff;font-size:.8125rem;font-weight:600}
-pre{white-space:pre-wrap;background:#efeae0;padding:.75rem;border-radius:.5rem;font-size:.8125rem}
+ul.checks li.pass::before{content:'\\2713';color:#1c2438}
+ul.checks li.fail::before{content:'\\2717';color:#8c3b2e}
+ul.checks li.skip::before{content:'\\2013';color:#635f54}
+.badge{display:inline-block;margin-left:.5rem;padding:0 .5rem;border-radius:999px;background:#b8860b;color:#1c2438;font-size:.8125rem;font-weight:600}
+pre{white-space:pre-wrap;background:#f1e7d2;padding:.75rem;border-radius:.5rem;font-size:.8125rem}
 @media (max-width:30rem){body{padding:1.25rem 1rem}}
 @media print{body{background:#fff;max-width:none}.no-print{display:none!important}
  .print-only{display:block!important}.key{border:2px solid #000}}

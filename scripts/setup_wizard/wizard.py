@@ -173,50 +173,50 @@ _PAGE_HEAD = """\
   .bede-brand h1 { margin:0; }
   h1, h2 { font-family: 'Palatino Linotype', Palatino, serif; }
   input, button, select, textarea { font: inherit; }
-  .bede-brand p { margin:0.25rem 0 0; color:#65716a; }
+  .bede-brand p { margin:0.25rem 0 0; color:#635f54; }
   body { font-family: Georgia, Cambria, 'Times New Roman', serif; -webkit-font-smoothing: antialiased;
-         background: #f7f3ec; color: #24382e; max-width: 42rem; margin: 0 auto;
+         background: #faf6ec; color: #1c2438; max-width: 42rem; margin: 0 auto;
          padding: 2rem 1.25rem; line-height: 1.5; overflow-wrap: anywhere; }
   h1 { font-size: 1.5rem; margin-bottom: 0.25rem; }
-  .sub { color: #6b7280; margin-top: 0; margin-bottom: 1.75rem; }
+  .sub { color: #635f54; margin-top: 0; margin-bottom: 1.75rem; }
   label { display: block; font-weight: 600; margin-top: 1.25rem; margin-bottom: 0.375rem; }
-  .hint { font-weight: 400; color: #6b7280; font-size: 0.8125rem; margin-top: 0.125rem; }
+  .hint { font-weight: 400; color: #635f54; font-size: 0.8125rem; margin-top: 0.125rem; }
   /* 1rem (16px) keeps a phone from zooming the page when a field is tapped. */
   input[type=text], input[type=password] {
     width: 100%; min-height: 2.75rem; padding: 0.625rem 0.75rem; font-size: 1rem;
-    border: 1px solid #d1d5db; border-radius: 0.5rem;
+    border: 1px solid #c9c2b0; border-radius: 0.5rem;
   }
-  input[type=radio], input[type=checkbox] { width: 1.125rem; height: 1.125rem; vertical-align: -0.125rem; }
-  .choice { border: 2px solid #e5e7eb; border-radius: 0.625rem; padding: 0.875rem 1rem;
+  input[type=radio], input[type=checkbox] { width: 1.125rem; height: 1.125rem; vertical-align: -0.125rem; accent-color: #1c2438; }
+  .choice { border: 2px solid #ddd5c4; border-radius: 0.625rem; padding: 0.875rem 1rem;
             margin-top: 0.625rem; cursor: pointer; }
-  .choice.selected { border-color: #4b6555; background: #eef2f8; }
+  .choice.selected { border-color: #1c2438; background: #eceef4; }
   .choice input { margin-right: 0.5rem; }
   .choice-title { font-weight: 600; }
-  .choice-desc { color: #6b7280; font-size: 0.8125rem; margin-top: 0.125rem; }
+  .choice-desc { color: #635f54; font-size: 0.8125rem; margin-top: 0.125rem; }
   button { margin-top: 1.75rem; width: 100%; min-height: 2.75rem; padding: 0.875rem; font-size: 1rem;
-           font-weight: 600; color: white; background: #4b6555; border: none;
-           border-radius: 0.625rem; cursor: pointer; }
-  button:hover { background: #1f3a63; }
-  .cancel-setup { margin-top: 0.75rem; background: transparent; color: #4b6555;
-                  border: 1px solid #a6b1c1; }
-  .cancel-setup:hover { background: #eef2f8; }
-  .error { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b;
+           font-weight: 600; color: #faf6ec; background: #1c2438; border: none;
+           border-radius: 999px; cursor: pointer; }
+  button:hover { background: #3a4358; }
+  .cancel-setup { margin-top: 0.75rem; background: transparent; color: #1c2438;
+                  border: 1px solid #a9aebb; }
+  .cancel-setup:hover { background: #eceef4; }
+  .error { background: #f8ece8; border: 1px solid #e3c3bb; color: #8c3b2e;
            padding: 0.75rem 1rem; border-radius: 0.5rem; margin-bottom: 1rem; }
   .success { text-align: center; padding: 2.5rem 1.25rem; }
-  a { color: #4b6555; }
+  a { color: #1c2438; }
   pre { white-space: pre-wrap; max-width: 100%; }
   #consent-notice { max-height: min(21rem, 55vh); }
   .narration-bar { display: none; align-items: center; gap: 0.625rem; flex-wrap: wrap;
-                    background: #eef2f8; border-radius: 0.625rem; padding: 0.625rem 0.875rem;
+                    background: #eceef4; border-radius: 0.625rem; padding: 0.625rem 0.875rem;
                     margin-bottom: 1.25rem; }
   .narration-btn, .mic-btn { width: auto; min-height: 2.75rem; margin-top: 0;
     padding: 0.5rem 0.875rem; font-size: 0.875rem; font-weight: 600;
-    border: 1px solid #4b6555; border-radius: 1.25rem; background: white;
-    color: #4b6555; cursor: pointer; }
-  .narration-btn:hover, .mic-btn:hover { background: #e0e7f2; }
-  .mic-btn.on { background: #4b6555; color: white; }
-  .mic-status { font-size: 0.8125rem; color: #6b7280; flex-basis: 100%; }
-  .voice-hint { font-size: 0.75rem; color: #6b7280; flex-basis: 100%; }
+    border: 1px solid #1c2438; border-radius: 1.25rem; background: #faf6ec;
+    color: #1c2438; cursor: pointer; }
+  .narration-btn:hover, .mic-btn:hover { background: #dfe2ec; }
+  .mic-btn.on { background: #1c2438; color: #faf6ec; }
+  .mic-status { font-size: 0.8125rem; color: #635f54; flex-basis: 100%; }
+  .voice-hint { font-size: 0.75rem; color: #635f54; flex-basis: 100%; }
   /* A phone: less padding around the page, a smaller emblem. */
   @media (max-width: 30rem) {
     body { padding: 1.25rem 1rem; }
@@ -232,17 +232,17 @@ _PAGE_HEAD = """\
 details.more-options { margin: 1.5rem 0 0.5rem; border: 1px solid #d9d4c7; border-radius: 0.75rem; padding: 0 1rem 0.75rem; }
 details.more-options > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
 .steps { padding-left: 1.25rem; } .steps li { margin: 0.5rem 0; }
-.note { background: #eef3ee; border: 1px solid #b9cbb9; color: #2f4a35; border-radius: 0.75rem; padding: 0.75rem 1rem; margin: 1rem 0; }
-.error-code { display: inline-block; margin-left: 0.5rem; font-weight: 400; font-size: 0.875rem; color: #6b7280; white-space: nowrap; }
+.note { background: #eceef4; border: 1px solid #c3c8d6; color: #1c2438; border-radius: 0.75rem; padding: 0.75rem 1rem; margin: 1rem 0; }
+.error-code { display: inline-block; margin-left: 0.5rem; font-weight: 400; font-size: 0.875rem; color: #635f54; white-space: nowrap; }
 details.engineer { margin: 1rem 0; }
 details.engineer > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
-details.engineer pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #efeae0; padding: 0.75rem; border-radius: 0.5rem; font-size: 0.8125rem; }
+details.engineer pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #f1e7d2; padding: 0.75rem; border-radius: 0.5rem; font-size: 0.8125rem; }
 table.review { width: 100%; border-collapse: collapse; margin: 1rem 0; }
 table.review th, table.review td { text-align: left; padding: 0.5rem 0.25rem; border-bottom: 1px solid #e6e1d4; vertical-align: top; overflow-wrap: anywhere; }
 table.review th { width: 40%; font-weight: 600; }
 ul.checks { list-style: none; padding: 0; }
 ul.checks li { padding: 0.4rem 0; }
-.check-fail { color: #8b2c1f; font-weight: 600; }
+.check-fail { color: #8c3b2e; font-weight: 600; }
 .check-warn { color: #7a5a12; }
 .paused-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1rem; }
 .paused-actions a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 1rem; border-radius: 0.6rem; border: 1px solid #d9d4c7; text-decoration: none; }
@@ -1642,7 +1642,7 @@ def render_consent(error: str = "") -> str:
           f"<h1>{CONSENT_HEADING}</h1></div></div>"
         + err
         + f"<p><strong>{html.escape(CONSENT_ASSURANCE)}</strong></p>"
-        + '<pre id="consent-notice" style="background:#f6f4ee;'
+        + '<pre id="consent-notice" style="background:#faf6ec;'
           f'padding:0.875rem;border-radius:0.5rem;overflow:auto">{notice}</pre>'
         + '<form method="POST" action="/consent">'
           '<label><input type="checkbox" name="agree" value="yes"> '

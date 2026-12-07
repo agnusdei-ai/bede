@@ -148,3 +148,16 @@ page fetches them from anywhere else.
 
 `demo/src/oratorsParity.test.ts` holds the component and both files equal
 across the two apps and checks the component fetches nothing from outside.
+
+
+## The installers
+
+The setup wizard, the backup setup pages, the tablet trust page and the Mac
+installer window wear the same palette as agnusdei.ai: ink navy (`--ink`,
+`#1c2438`) for buttons, headings, selected choices and done marks, with vellum
+(`--vellum`) lettering on pill-shaped buttons as the site draws its own;
+vellum for the page; gilt (`--gilt`) for Bede's portrait rim, focus outlines
+and the Suggested badge; madder (`--madder`) for errors. The green they used
+to wear is gone. `homeschool-api/tests/test_installer_palette.py` reads the
+tokens from `site/assets/site.css` and fails if an installer drifts from them.
+The Windows installer (Inno Setup) uses Windows' own colours.

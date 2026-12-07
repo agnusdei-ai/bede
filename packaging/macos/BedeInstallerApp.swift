@@ -497,8 +497,11 @@ struct InstallerView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var confirmRemoval = false
     @State private var confirmHousekeeping = false
-    private let green = Color(red: 0.29, green: 0.38, blue: 0.32)
-    private let cream = Color(red: 0.97, green: 0.95, blue: 0.92)
+    // agnusdei.ai's own colours (site/assets/site.css): ink navy for actions
+    // and done marks, vellum for the page. test_installer_palette.py keeps
+    // them equal to the site's.
+    private let ink = Color(red: 0.110, green: 0.141, blue: 0.220)  // #1c2438
+    private let vellum = Color(red: 0.980, green: 0.965, blue: 0.925)  // #faf6ec
 
     @ViewBuilder private var headerSection: some View {
         HStack(alignment: .center, spacing: 16) {
@@ -515,6 +518,7 @@ struct InstallerView: View {
             }
             VStack(alignment: .leading, spacing: 4) {
                 Text("Welcome to Bede").font(.custom("Palatino", size: 29).weight(.semibold))
+                    .foregroundStyle(ink)
                 Text("Prepare Bede for your pilot on this Mac.")
                     .foregroundStyle(.secondary)
             }
@@ -556,7 +560,7 @@ struct InstallerView: View {
             ForEach(SetupStage.allCases) { stage in
                 HStack(spacing: 11) {
                     if installer.finished.contains(stage) {
-                        Image(systemName: "checkmark.circle.fill").foregroundStyle(green)
+                        Image(systemName: "checkmark.circle.fill").foregroundStyle(ink)
                     } else if installer.running && installer.current == stage {
                         ProgressView().controlSize(.small)
                     } else {
@@ -602,7 +606,7 @@ struct InstallerView: View {
         }
 
         Text(installer.message)
-            .foregroundStyle(installer.completed ? green : .secondary)
+            .foregroundStyle(installer.completed ? ink : .secondary)
             .frame(maxWidth: .infinity, alignment: .leading)
 
         if let error = installer.removalError {
@@ -666,17 +670,17 @@ struct InstallerView: View {
                     NSWorkspace.shared.open(URL(string: "https://localhost")!)
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(green)
+                .tint(ink)
             } else {
                 Button("Review certificate") { installer.revealCertificate() }
                 Button("Check secure access") { installer.verifyBrowserTrust() }
                     .buttonStyle(.borderedProminent)
-                    .tint(green)
+                    .tint(ink)
             }
         } else {
             Button("Install Bede") { installer.begin() }
                 .buttonStyle(.borderedProminent)
-                .tint(green)
+                .tint(ink)
                 .disabled(!installer.prepared || installer.removing || installer.checkingMac)
         }
     }
@@ -716,7 +720,7 @@ struct InstallerView: View {
             actionsSection
         }
         .padding(28)
-        .background(cream)
+        .background(vellum)
         .frame(minWidth: 520, idealWidth: 620, maxWidth: .infinity,
                minHeight: 440, idealHeight: 700, maxHeight: .infinity)
         .onAppear { installer.reconcileInstallationState() }

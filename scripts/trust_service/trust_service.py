@@ -44,22 +44,22 @@ _PAGE_HEAD = """\
 <title>Add a tablet to Bede</title>
 <style>
   body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-         background: #f7f3ec; color: #2d3142; max-width: 560px; margin: 0 auto;
+         background: #faf6ec; color: #1c2438; max-width: 560px; margin: 0 auto;
          padding: 32px 20px; line-height: 1.55; }
   h1 { font-size: 24px; margin-bottom: 4px; }
   h2 { font-size: 17px; margin-top: 32px; }
-  .sub { color: #6b7280; margin-top: 0; margin-bottom: 24px; }
+  .sub { color: #635f54; margin-top: 0; margin-bottom: 24px; }
   .qr { text-align: center; margin: 24px 0; }
   .qr img { background: white; padding: 12px; border-radius: 12px; max-width: 240px; }
   .btn { display: inline-block; margin-top: 16px; padding: 14px 20px; font-size: 16px;
-         font-weight: 600; color: white; background: #2b4c7e; border: none;
-         border-radius: 10px; text-decoration: none; }
-  .btn:hover { background: #1f3a63; }
-  .error { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b;
+         font-weight: 600; color: #faf6ec; background: #1c2438; border: none;
+         border-radius: 999px; text-decoration: none; }
+  .btn:hover { background: #3a4358; }
+  .error { background: #f8ece8; border: 1px solid #e3c3bb; color: #8c3b2e;
            padding: 12px 16px; border-radius: 8px; }
   ol { padding-left: 20px; }
   li { margin-bottom: 8px; }
-  a { color: #2b4c7e; }
+  a { color: #1c2438; }
 </style>
 </head>
 <body>
@@ -158,7 +158,7 @@ class Handler(BaseHTTPRequestHandler):
         cert_url = f"http://{host}/trust/root-ca.crt"
         qr = segno.make(cert_url, error="m")
         buf = io.BytesIO()
-        qr.save(buf, kind="svg", scale=4, dark="#2d3142")
+        qr.save(buf, kind="svg", scale=4, dark="#1c2438")
         encoded = buf.getvalue()
         self.send_response(200)
         self.send_header("Content-Type", "image/svg+xml")

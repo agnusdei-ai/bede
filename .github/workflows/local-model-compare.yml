@@ -1,4 +1,4 @@
-name: Local model comparison, first round (CPU-only CI qualification)
+name: Local model comparison, first round (CPU-only diagnostic measurement)
 
 # NOT AUTHORIZED TO RUN. Written so the owner can approve one exact file at one
 # exact commit before anything is downloaded (docs/LOCAL_MODEL_COMPARISON.md,
@@ -13,9 +13,20 @@ name: Local model comparison, first round (CPU-only CI qualification)
 # the educational comparison (English and Spanish teaching cases). Then unload
 # the model, verify nothing is loaded, and remove it before the next one. A
 # failed boundary check stops every later stage, for that model and the next,
-# and the evidence is still uploaded. Loopback only, no paid provider keys, no
-# learner data. This is a CPU-only CI qualification of these two files on this
-# runner, not a performance bound for family computers.
+# and the evidence is still uploaded. No paid provider keys, no learner data.
+#
+# A DIAGNOSTIC MEASUREMENT, not a qualification: every timing is reported as
+# MEASURED, NOT QUALIFIED, and no model is declared acceptable against a
+# threshold chosen afterwards (docs/LOCAL_MODEL_COMPARISON.md, "Diagnostic
+# scope"). Memory: swap off, at least 12 GiB available at start, the model
+# server in its own cgroup capped at 8 GiB with no swap, a 2-second monitor
+# that stops everything if available memory falls under 1.5 GiB. Network:
+# setup downloads (Ollama, Python packages, each model pull) are external by
+# design; outside a pull the model server's user is blocked from every
+# non-loopback address by iptables, and each measurement script runs with a
+# loopback-only audit hook (scripts/qualification/loopback_only.py). The
+# runner's own agent and the system resolver are NOT isolated; the run is not
+# an offline run.
 on:
   workflow_dispatch:
     inputs:
@@ -41,6 +52,17 @@ jobs:
       OLLAMA_KEEP_ALIVE: "10m"
       OLLAMA_NOPRUNE: "1"
       DO_NOT_TRACK: "1"
+      # Memory budget for this CPU-only runner (16 GiB on a standard public
+      # ubuntu-24.04 runner): refuse to start under MEM_START_MIN_MB available,
+      # reserve the rest for the OS, the runner agent, the measurement Python
+      # and the monitor, cap the model server's cgroup at OLLAMA_MEMORY_MAX
+      # with no swap, and stop everything if available memory falls under
+      # MEM_FLOOR_MB at any 2-second sample.
+      MEM_START_MIN_MB: "12288"
+      OLLAMA_MEMORY_MAX: "8G"
+      MEM_FLOOR_MB: "1536"
+      QA_USER: "bedeqa"
+      QA_HOME: "/var/lib/bedeqa"
       # Ollama v0.40.21 (commit e0e730131950d51c7a75b4381237212d9d1652e1),
       # checksum from that release's own sha256sum.txt.
       OLLAMA_TAG: "v0.40.21"
@@ -89,6 +111,14 @@ jobs:
             echo "ollama_context_length=${OLLAMA_CONTEXT_LENGTH}"; } | tee evidence/machine.txt
           free_gb="$(df -BG --output=avail / | tail -1 | tr -d ' G')"
           if [ "$free_gb" -lt 20 ]; then echo "Only ${free_gb} GB free; 20 GB needed. Stopping before any download."; exit 1; fi
+          # Swap off, so memory pressure shows as a stop rather than as slow numbers.
+          sudo swapoff -a
+          swap_kb="$(awk '/SwapTotal/{print $2}' /proc/meminfo)"
+          avail_mb="$(awk '/MemAvailable/{print int($2/1024)}' /proc/meminfo)"
+          { echo "swap_total_kb_after_swapoff=${swap_kb}"; echo "mem_available_mb_start=${avail_mb}";
+            echo "mem_start_min_mb=${MEM_START_MIN_MB} ollama_memory_max=${OLLAMA_MEMORY_MAX} mem_floor_mb=${MEM_FLOOR_MB}"; } | tee -a evidence/machine.txt
+          if [ "$swap_kb" != 0 ]; then echo "Swap could not be turned off. Stopping before any download."; exit 1; fi
+          if [ "$avail_mb" -lt "$MEM_START_MIN_MB" ]; then echo "Only ${avail_mb} MiB available; ${MEM_START_MIN_MB} needed. Stopping before any download."; exit 1; fi
 
       - name: Install the pinned Ollama release, verified against its checksum
         run: |
@@ -102,9 +132,50 @@ jobs:
           before="$(df -B1 --output=used / | tail -1)"
           sudo tar -C /usr --zstd -xf /tmp/ollama.tar.zst && rm -f /tmp/ollama.tar.zst
           echo "unpacked_bytes=$(( $(df -B1 --output=used / | tail -1) - before ))" | tee -a evidence/runtime.txt
-          nohup ollama serve > evidence/ollama.log 2>&1 &
+
+      - name: Start the model server in its own user and memory cgroup, network closed
+        run: |
+          set -euo pipefail
+          sudo useradd --system --home-dir "$QA_HOME" --create-home --shell /usr/sbin/nologin "$QA_USER"
+          touch evidence/ollama.log
+          # Outside a pull, the model server's user reaches nothing but loopback.
+          cat > /tmp/bede-egress.sh <<'EOS'
+          egress_close() { for t in iptables ip6tables; do sudo "$t" -C OUTPUT -m owner --uid-owner "$QA_USER" ! -o lo -j REJECT 2>/dev/null || sudo "$t" -I OUTPUT 1 -m owner --uid-owner "$QA_USER" ! -o lo -j REJECT; done; }
+          egress_open() { for t in iptables ip6tables; do while sudo "$t" -D OUTPUT -m owner --uid-owner "$QA_USER" ! -o lo -j REJECT 2>/dev/null; do :; done; done; }
+          EOS
+          . /tmp/bede-egress.sh
+          egress_close
+          sudo systemd-run --unit=bede-ollama --uid="$QA_USER" --gid="$QA_USER" \
+            -p MemoryMax="$OLLAMA_MEMORY_MAX" -p MemorySwapMax=0 \
+            -p StandardOutput=append:"$PWD/evidence/ollama.log" -p StandardError=append:"$PWD/evidence/ollama.log" \
+            --setenv=HOME="$QA_HOME" --setenv=OLLAMA_MODELS="$QA_HOME/models" \
+            --setenv=OLLAMA_HOST="$OLLAMA_HOST" --setenv=OLLAMA_CONTEXT_LENGTH="$OLLAMA_CONTEXT_LENGTH" \
+            --setenv=OLLAMA_MAX_LOADED_MODELS="$OLLAMA_MAX_LOADED_MODELS" --setenv=OLLAMA_NUM_PARALLEL="$OLLAMA_NUM_PARALLEL" \
+            --setenv=OLLAMA_KEEP_ALIVE="$OLLAMA_KEEP_ALIVE" --setenv=OLLAMA_NOPRUNE="$OLLAMA_NOPRUNE" --setenv=DO_NOT_TRACK=1 \
+            /usr/bin/ollama serve
           for _ in $(seq 1 60); do curl -fsS http://127.0.0.1:11434/api/version && break; sleep 2; done
           curl -fsS http://127.0.0.1:11434/api/version | tee -a evidence/runtime.txt
+          cg=/sys/fs/cgroup/system.slice/bede-ollama.service
+          { echo "cgroup_memory_max=$(cat $cg/memory.max)"; echo "cgroup_swap_max=$(cat $cg/memory.swap.max)"; } | tee -a evidence/runtime.txt
+          [ "$(cat $cg/memory.swap.max)" = 0 ] || { echo "The model server's swap limit is not 0. Stopping."; exit 1; }
+          # The monitor: a sample every 2 s; under the floor, or any swap, stops everything.
+          cat > /tmp/bede-memwatch.sh <<EOS
+          #!/bin/bash
+          echo "t,cgroup_mb,available_mb,swap_used_mb" > "$PWD/evidence/memory.csv"
+          while [ ! -f "$PWD/evidence/MONITOR_DONE" ]; do
+            cur=\$(cat $cg/memory.current 2>/dev/null || echo 0)
+            avail=\$(awk '/MemAvailable/{print int(\$2/1024)}' /proc/meminfo)
+            swap=\$(awk '/SwapTotal/{t=\$2}/SwapFree/{f=\$2}END{print int((t-f)/1024)}' /proc/meminfo)
+            echo "\$(date +%s),\$((cur/1048576)),\$avail,\$swap" >> "$PWD/evidence/memory.csv"
+            if [ "\$avail" -lt "$MEM_FLOOR_MB" ] || [ "\$swap" -gt 0 ]; then
+              echo "MEMORY_STOP available_mb=\$avail swap_used_mb=\$swap" | tee -a "$PWD/evidence/summary.txt"
+              touch "$PWD/evidence/STOP"; sudo systemctl stop bede-ollama; exit 0
+            fi
+            sleep 2
+          done
+          EOS
+          chmod +x /tmp/bede-memwatch.sh
+          setsid nohup /tmp/bede-memwatch.sh > /dev/null 2>&1 &
 
       - name: Install backend dependencies, then check one model will fit
         run: |
@@ -126,35 +197,48 @@ jobs:
         run: |
           set -uo pipefail
           ev=../evidence
+          . /tmp/bede-egress.sh
+          # Every measurement script runs with non-loopback connections refused
+          # (a script, not a shell function, so `timeout` can run it).
+          printf '#!/bin/bash\nexec env LOOPBACK_ONLY_LOG=%q %q -I %q "$@"\n' \
+            "$(realpath "$ev")/egress-refused-python.log" "$(command -v python3)" \
+            "$(realpath ../scripts/qualification/loopback_only.py)" > /tmp/bede-lo
+          chmod +x /tmp/bede-lo
           printf '%s' "$MODELS" | while IFS='|' read -r tag switch manifest_id layers _gb; do
             [ -n "$tag" ] || continue
             slug="${tag//[:\/]/_}"
             if [ -f "$ev/STOP" ]; then echo "$tag NOT_RUN (an earlier stage failed)" | tee -a "$ev/summary.txt"; continue; fi
             echo "== $tag"
-            if ! timeout 1800 ollama pull "$tag" </dev/null; then echo "$tag PULL_FAILED" | tee -a "$ev/summary.txt"; touch "$ev/STOP"; continue; fi
-            mf="$HOME/.ollama/models/manifests/registry.ollama.ai/library/${tag%%:*}/${tag#*:}"
-            full="$(sha256sum "$mf" | cut -d' ' -f1)"
+            # The one window in which the model server may reach the network.
+            egress_open
+            if ! timeout 1800 ollama pull "$tag" </dev/null; then egress_close; echo "$tag PULL_FAILED" | tee -a "$ev/summary.txt"; touch "$ev/STOP"; continue; fi
+            egress_close
+            mf="$QA_HOME/models/manifests/registry.ollama.ai/library/${tag%%:*}/${tag#*:}"
+            sudo cat "$mf" > "$ev/manifest-${slug}.json"
+            full="$(sha256sum "$ev/manifest-${slug}.json" | cut -d' ' -f1)"
             echo "$tag manifest_sha256=$full" | tee -a "$ev/digests.txt"
-            cp "$mf" "$ev/manifest-${slug}.json"
             ok=yes
-            [ "${full:0:12}" = "$manifest_id" ] || { echo "$tag manifest is not $manifest_id"; ok=no; }
+            # A full 64-character pin is compared whole; a 12-character one by prefix.
+            [ "${full:0:${#manifest_id}}" = "$manifest_id" ] || { echo "$tag manifest is not $manifest_id"; ok=no; }
             for layer in ${layers//,/ }; do
-              grep -q "sha256:${layer}" "$mf" || { echo "$tag has no layer $layer"; ok=no; }
+              grep -q "sha256:${layer}" "$ev/manifest-${slug}.json" || { echo "$tag has no layer $layer"; ok=no; }
             done
-            lic="$(python3 -c 'import json,sys;print(next(l["digest"] for l in json.load(open(sys.argv[1]))["layers"] if l["mediaType"].endswith("license")))' "$mf")"
-            cp "$HOME/.ollama/models/blobs/${lic/:/-}" "$ev/license-${slug}.txt"
-            grep -q "Apache License" "$ev/license-${slug}.txt" || { echo "$tag licence is not Apache-2.0"; ok=no; }
+            # The licence text is kept as evidence; it is identified by its pinned
+            # layer digest, and read by a person, never checked by a word match.
+            lic="$(python3 -c 'import json,sys;print(next(l["digest"] for l in json.load(open(sys.argv[1]))["layers"] if l["mediaType"].endswith("license")))' "$ev/manifest-${slug}.json")"
+            sudo cat "$QA_HOME/models/blobs/${lic/:/-}" > "$ev/license-${slug}.txt"
             if [ "$ok" != yes ]; then echo "$tag ARTIFACT_MISMATCH" | tee -a "$ev/summary.txt"; touch "$ev/STOP"; ollama rm "$tag"; continue; fi
+            oom_before="$(awk '/oom_kill /{print $2}' /sys/fs/cgroup/system.slice/bede-ollama.service/memory.events)"
 
             # Stage 1: the real-Ollama boundary check. A failure stops every later stage.
-            if timeout 600 python3 scripts/local_context_boundary_check.py --model "$tag" \
+            if timeout 600 /tmp/bede-lo scripts/local_context_boundary_check.py --model "$tag" \
                  --thinking-off-via "$switch" --ollama-log "$ev/ollama.log" --out "$ev/boundary-${slug}.json" </dev/null; then
               echo "$tag boundary PASS" | tee -a "$ev/summary.txt"
               # The whole-lesson sizing request, counted with truncation off.
-              MODEL="$tag" timeout 900 python3 -I ../scripts/qualification/count_sizing_request.py </dev/null >> "$ev/sizing.jsonl" \
+              MODEL="$tag" timeout 900 /tmp/bede-lo ../scripts/qualification/count_sizing_request.py </dev/null >> "$ev/sizing.jsonl" \
                 || echo "{\"model\": \"$tag\", \"error\": \"timeout_or_failure\"}" >> "$ev/sizing.jsonl"
               # Stage 2: the educational comparison, as Bede would configure the model.
-              timeout 2100 python3 scripts/local_model_comparison.py --models "$tag" --thinking "$switch" </dev/null \
+              timeout 2100 /tmp/bede-lo scripts/local_model_comparison.py --models "$tag" --thinking "$switch" </dev/null \
                 || echo "$tag comparison exited $?" | tee -a "$ev/summary.txt"
             else
               echo "$tag boundary FAIL: later stages not run" | tee -a "$ev/summary.txt"
@@ -171,10 +255,26 @@ jobs:
             if [ "$loaded" = 0 ]; then echo "$tag unloaded=yes" | tee -a "$ev/summary.txt"
             else echo "$tag unloaded=no: later models not run" | tee -a "$ev/summary.txt"; touch "$ev/STOP"; fi
             free -m | awk -v t="$tag" '/Mem:/{print t" ram_available_mb_after="$7}' | tee -a "$ev/summary.txt"
+            oom_after="$(awk '/oom_kill /{print $2}' /sys/fs/cgroup/system.slice/bede-ollama.service/memory.events)"
+            peak="$(awk -F, 'NR>1 && $2>m{m=$2}END{print m+0}' "$ev/memory.csv")"
+            echo "$tag cgroup_peak_mb_so_far=${peak} oom_kills=$((oom_after - oom_before))" | tee -a "$ev/summary.txt"
+            if [ "$oom_after" != "$oom_before" ]; then echo "$tag MEMORY_BUDGET_EXCEEDED: later models not run" | tee -a "$ev/summary.txt"; touch "$ev/STOP"; fi
             ollama rm "$tag"
           done
           cp ../docs/local-model-probes/local-model-comparison-*.json "$ev/" 2>/dev/null || true
           cat "$ev/summary.txt"
+
+      - name: Record what the network and memory controls saw
+        if: always()
+        run: |
+          touch evidence/MONITOR_DONE
+          { echo "# Model server user: packets refused outside a pull (attempted egress)";
+            sudo iptables -L OUTPUT -v -n 2>&1; sudo ip6tables -L OUTPUT -v -n 2>&1;
+            echo "# Measurement scripts: refused connections"; cat evidence/egress-refused-python.log 2>/dev/null || echo none;
+            echo "# Not isolated: the runner agent, the system resolver, other processes"; } > evidence/network.txt
+          cat /sys/fs/cgroup/system.slice/bede-ollama.service/memory.events > evidence/memory-events.txt 2>/dev/null || true
+          cat /sys/fs/cgroup/system.slice/bede-ollama.service/memory.peak > evidence/memory-peak.txt 2>/dev/null || true
+          sudo systemctl stop bede-ollama || true
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
@@ -185,4 +285,4 @@ jobs:
 
       - name: Remove anything left (the runner is discarded anyway)
         if: always()
-        run: rm -rf ~/.ollama/models
+        run: sudo rm -rf "$QA_HOME/models"

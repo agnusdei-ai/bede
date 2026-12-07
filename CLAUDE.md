@@ -1568,7 +1568,18 @@ then the sizing count and the comparison with an English and a Spanish tutor
 reply and a moderation timing breakdown (`_moderation_timing`: context
 preflight, queue, model load, prompt evaluation and generation inside the
 classifier's limit, parse outside it, cold and warm, then the real classifier
-from cold with no retry; the 3-second limit is an unqualified setting); 180-minute job, evidence kept 14 days, models removed. On Ollama
+from cold with no retry; the 3-second limit is an unqualified setting). It is a
+DIAGNOSTIC run (every timing MEASURED, NOT QUALIFIED, durations listed never
+as a percentile, a cold-start refusal counted in the verdict, the request
+count frozen by `planned_requests` and its test), with a memory budget (swap
+off, 12 GiB available at start, the model server as user `bedeqa` in a
+cgroup capped at 8 GiB with no swap, a 2-second monitor stopping everything
+under 1.5 GiB available), the model server's non-loopback traffic rejected by
+iptables outside a pull, and each measurement script under
+`scripts/qualification/loopback_only.py`; the runner agent and resolver are
+not isolated, so it is not an offline run. Full digests and licence texts
+come first from the metadata-only `scripts/qualification/ollama_model_metadata.py`
+(`tests/test_qualification_preflight.py`); 180-minute job, evidence kept 14 days, models removed. On Ollama
 a served digest that differs from the table is `ARTIFACT_MISMATCH` with no
 numbers kept. Every result is NOT RUN until measured. It decides nothing by
 itself: Gemma 4 does not become the default and Qwen stays opt-in until the

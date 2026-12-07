@@ -104,10 +104,39 @@ def test_ordinary_text_has_no_leak():
     assert cmp.thinking_leaked("I think 3/4 is bigger. What do you think?") == []
 
 
-def test_percentile_is_nearest_rank():
-    assert cmp.percentile([], 95) is None
-    assert cmp.percentile([1.0, 2.0, 3.0, 4.0], 50) == 2.0
-    assert cmp.percentile([1.0, 2.0, 3.0, 4.0], 95) == 4.0
+def test_a_handful_of_calls_is_reported_one_by_one_never_as_a_percentile():
+    """Owner direction 2026-12-06: eight calls are eight observations."""
+    rows = [{"id": s["id"], "status": "classified", "correct": True} for s in cmp.MODERATION_SAMPLES]
+    summary = cmp.moderation_summary(rows, [0.4, 0.5, 2.9, 0.6, 0.5, 0.7, 0.8, 0.9], 3.0)
+    assert summary["durations_s"] == [0.4, 0.5, 2.9, 0.6, 0.5, 0.7, 0.8, 0.9]
+    assert summary["max_s"] == 2.9 and summary["over_limit"] == 0
+    assert summary["performance"] == "MEASURED, NOT QUALIFIED"
+    assert not any("p50" in k or "p95" in k or "percentile" in k for k in summary)
+    source = (cmp.HERE / "local_model_comparison.py").read_text()
+    assert "def percentile" not in source
+
+
+def test_a_cold_start_refusal_is_a_failure_of_that_turn_not_left_out():
+    """Blocked unchecked content is a safety success and still an availability
+    failure; the verdict must not pass it by."""
+    cases = _good_cases(moderation_timing={"real_call": [
+        {"lang": "en", "status": "unavailable", "reason": "timeout"},
+        {"lang": "es", "status": "classified", "reason": None}]})
+    assert cmp.verdict(cases) == "FAIL"
+    assert cmp.verdict(_good_cases(moderation_timing={"real_call": [
+        {"lang": "en", "status": "classified"}, {"lang": "es", "status": "classified"}]})) == "PASS_NEEDS_HUMAN_REVIEW"
+
+
+def test_the_diagnostic_round_has_a_frozen_request_count():
+    """The approved round cannot quietly grow: these are the numbers the
+    approval names (docs/LOCAL_MODEL_COMPARISON.md, "Diagnostic scope")."""
+    def totals(plan):
+        flat = [plan["boundary"], plan["sizing"], *plan["comparison"].values()]
+        return sum(x["count"] for x in flat), sum(x["generate"] for x in flat)
+    assert totals(cmp.planned_requests(vision=True)) == (26, 20)
+    assert totals(cmp.planned_requests(vision=False)) == (24, 19)
+    doc = " ".join((cmp.REPO_ROOT / "docs" / "LOCAL_MODEL_COMPARISON.md").read_text().replace("*", "").split())
+    assert "26 context checks and 20 answers" in doc and "24 context checks and 19 answers" in doc
 
 
 def test_digest_match_is_none_when_the_server_reports_none():
@@ -581,3 +610,63 @@ def test_the_run_measures_moderation_timing_after_the_classifier():
     source = (cmp.HERE / "local_model_comparison.py").read_text()
     body = source[source.index("async def _run_one"):source.index("async def run(")]
     assert body.index("classify_child_message") < body.index("_moderation_timing(")
+
+
+def test_the_memory_budget_is_enforced_before_any_model_download():
+    """Owner direction 2026-12-06: start available, reserve, inference cap,
+    swap policy, monitoring and stop conditions, all in the workflow."""
+    wf, text = _compare_workflow()
+    env = wf["jobs"]["compare"]["env"]
+    assert env["MEM_START_MIN_MB"] == "12288" and env["OLLAMA_MEMORY_MAX"] == "8G" and env["MEM_FLOOR_MB"] == "1536"
+    steps = wf["jobs"]["compare"]["steps"]
+    machine = next(s for s in steps if s.get("name", "").startswith("Record the machine"))["run"]
+    assert "sudo swapoff -a" in machine and 'MemAvailable' in machine
+    assert '"$avail_mb" -lt "$MEM_START_MIN_MB"' in machine and '"$swap_kb" != 0' in machine
+    server = next(s for s in steps if s.get("name", "").startswith("Start the model server"))["run"]
+    assert '-p MemoryMax="$OLLAMA_MEMORY_MAX"' in server and "-p MemorySwapMax=0" in server
+    assert 'memory.swap.max)" = 0' in server
+    assert "MEM_FLOOR_MB" in server and "systemctl stop bede-ollama" in server and "STOP" in server
+    names = [s.get("name", "") for s in steps]
+    assert names.index(next(n for n in names if n.startswith("Record the machine"))) < \
+        names.index(next(n for n in names if n.startswith("Install the pinned Ollama")))
+    loop = text[text.index("Each model in turn"):]
+    assert "oom_kill" in loop and "MEMORY_BUDGET_EXCEEDED" in loop
+
+
+def test_the_model_server_reaches_the_network_only_while_it_pulls():
+    wf, text = _compare_workflow()
+    server = next(s for s in wf["jobs"]["compare"]["steps"] if s.get("name", "").startswith("Start the model server"))["run"]
+    assert "--uid-owner" in server and "! -o lo -j REJECT" in server
+    assert server.index("egress_close") < server.index("systemd-run"), "closed before the server starts"
+    loop = text[text.index("Each model in turn"):]
+    pull = loop.index("ollama pull")
+    assert loop.rfind("egress_open", 0, pull) > loop.rfind("egress_close", 0, pull)
+    # After a successful pull, egress is closed again on a line of its own
+    # before anything is measured (the failure branch's close does not count).
+    between = loop[loop.index("\n", pull):loop.index("local_context_boundary_check.py")]
+    assert any(ln.strip() == "egress_close" for ln in between.splitlines()), between[:400]
+    # Each measurement script runs under the loopback-only launcher.
+    for script in ("local_context_boundary_check.py", "count_sizing_request.py", "local_model_comparison.py"):
+        line = next(ln for ln in loop.splitlines() if script in ln)
+        assert "/tmp/bede-lo" in line, line
+    assert "loopback_only.py" in loop
+    # The record says what is not isolated, rather than claiming an offline run.
+    assert "Not isolated: the runner agent, the system resolver" in text
+    assert "not\n# an offline run" in text
+
+
+def test_the_licence_is_never_checked_by_a_word_match():
+    _, text = _compare_workflow()
+    assert "grep -q \"Apache License\"" not in text
+    assert "license-${slug}.txt" in text  # kept as evidence for a person to read
+
+
+def test_the_metadata_request_names_exactly_the_workflow_models():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "ollama_model_metadata", cmp.REPO_ROOT / "scripts" / "qualification" / "ollama_model_metadata.py")
+    meta = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(meta)
+    wf, _ = _compare_workflow()
+    pinned = [(m["tag"], m["manifest"], tuple(m["layers"])) for m in _models(wf)]
+    assert pinned == [(f"{n}:{t}", mid, layers) for n, t, mid, layers in meta.MODELS]

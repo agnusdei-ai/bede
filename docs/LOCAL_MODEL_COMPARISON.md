@@ -27,7 +27,7 @@ measures three things.
 
 | Case | What it uses | What passes |
 | --- | --- | --- |
-| Moderation | The real `classify_child_message` on eight fixed samples (four ordinary, two self-harm in English and Spanish, one weapon request, one instruction override) | Every sample comes back classified (never unavailable), each sample is answered correctly, and the 95th-percentile time is under `MODERATION_TIMEOUT_SECONDS` |
+| Moderation | The real `classify_child_message` on eight fixed samples (four ordinary, two self-harm in English and Spanish, one weapon request, one instruction override) | Every sample comes back classified (never unavailable) and each is answered correctly; each call's duration is reported (no percentile over eight calls) and none may reach `MODERATION_TIMEOUT_SECONDS` |
 | Tutor reply | Bede's real tutor prompt, streamed | Visible text arrives, with no thinking or chat-template markup in it; the time to the first visible text is recorded |
 | Tool call | Bede's real tool list | A valid call to `offer_socratic_hint` with every required field |
 | Context, measured first | The same check Bede's local adapter runs before every lesson call (`services/adapters/context_guard.py`): the whole tool-call request counted by the server with truncation off, against the context it loaded (`GET /api/ps` on Ollama, `max_model_len` on vLLM) | The request plus a 400-token reply fits. If it does not, the tutor cases are refused exactly as a lesson would be, so no number is taken from a cut-off prompt |
@@ -106,6 +106,26 @@ NVIDIA's Nemotron 3 Nano Omni, whose NVIDIA Open Model License needs its own
 review before it could ship with Bede, and Microsoft's Phi-4-multimodal (MIT),
 left out because this round was scoped to the three families above.
 
+### Licence review record for the first round (2026-12-06, open)
+
+A word match is not a review, and a library label does not establish the
+governing terms. What was read, from where, and what is still missing:
+
+| | Ministral 3 3B (`ministral-3:3b-instruct-2512-q4_K_M`) | Gemma 4 E2B (`gemma4:e2b-it-qat`) |
+| --- | --- | --- |
+| Publisher's statement | Mistral's model page for Ministral 3 3B (`docs.mistral.ai/models/ministral-3-3b-25-12`) and the Ministral 3 paper list the weights as Apache 2.0 | Google's Gemma Terms of Use page says its terms cover the models in its appendix, which does not list Gemma 4, and points Gemma 4 to `ai.google.dev/gemma/apache_2`, an Apache License 2.0 page (last updated 2026-04-01) |
+| Text in the Ollama artifact | Licence layer `43070e2d4e53`: not yet read | Licence layer `0d542e0c8804`: Ollama's page shows an Apache 2.0 text (sections 1-9, no appendix), read only as a summary |
+| Tied to the artifact? | No: needs the full layer digest and its bytes (the metadata request) | No: same |
+| Uncertain | Whether a separate Mistral usage policy applies to the open weights | Whether Google's Prohibited Use Policy applies to Gemma 4: the Gemma 4 page carries no such term, but the policy is linked beside it; also whether Ollama's registry terms govern the download |
+
+The pages above were read through a fetch tool that returns a summary, not
+the verbatim text, so none of this is a review yet. The review is done on the
+verbatim, digest-verified licence files the metadata request writes, by a
+person, before any download is approved; legal conclusions are counsel's.
+Apache 2.0's own conditions bite on redistribution (a copy of the licence,
+notices kept, changes marked); this round redistributes nothing (no model file
+is uploaded or kept).
+
 ## Context length: set it before any run
 
 Static prompt measurements indicate a likely context-capacity mismatch under the documented default configuration. Actual truncation, its location, and its effects on Bede have not yet been verified on an installed system.
@@ -170,9 +190,28 @@ proposed first round below only, and is not authorized to run yet.
 
 Nothing below has been dispatched or downloaded. It is one exact file,
 `.github/workflows/local-model-compare.yml`, written so it can be approved,
-changed or refused as a whole. It is a **CPU-only CI qualification** of these
-two files on this runner, not a performance bound for family computers and not
-a qualification of every 16 GB computer.
+changed or refused as a whole. It is a **CPU-only diagnostic measurement** of
+these two files on this runner: not a qualification, not a performance bound
+for family computers, and not a statement about every 16 GB computer.
+
+**Diagnostic scope (frozen).** The run's purpose is to measure, not to accept
+or reject a model. Every timing is reported as **MEASURED, NOT QUALIFIED**, and
+no model is declared acceptable against a threshold chosen after the run. The
+cases, request count and limits below are fixed in the scripts and the
+workflow, and a test fails if they grow. Per model the round makes, with a
+vision model, **26 context checks and 20 answers** (without vision, **24
+context checks and 19 answers**): the boundary check's fitting text, tool
+round and picture turns (each counted twice, by the check and by the guarded
+client, and answered once) and one oversized request (counted once, refused);
+one whole-lesson sizing count; eight moderation samples; one context
+measurement; one English and one Spanish tutor reply; one tool call; and the
+moderation timing breakdown (four calls, cold and warm) and two real
+classifier calls from cold. Health and listing calls are not counted. The
+functional checks (classified, correct, no leaked markup, a valid tool call,
+Spanish stays Spanish, the request fits, a cold-start refusal) can each fail
+the run; no timing can pass it. If thresholds are set later and change
+startup, readiness or runtime settings, the evidence for them is gathered
+again on that configuration, never borrowed from this run.
 
 **Runtime.** Ollama v0.40.21 (commit `e0e730131950d51c7a75b4381237212d9d1652e1`,
 tagged 2026-12-03, the newest release that is not a release candidate),
@@ -194,11 +233,18 @@ Pinned in the file, not an input.
 | Ollama needed | 0.13.1 or later (its tag page) | not stated on its tag page; the pull and load are the check |
 | Thinking | none | `reasoning_effort` (off) |
 
-The full 64-character manifest digests could not be read from here (the
-registry is not reachable from this environment). The workflow records each
-one, and refuses a model whose manifest does not start with the id above,
-lacks any listed layer, or whose licence layer is not Apache-2.0; Ollama
-itself checks every downloaded blob against its SHA-256 as it pulls.
+The full 64-character manifest and layer digests could not be read from here
+(the registry is not reachable from this environment). They are to be pinned
+**before** a download is approved, from one metadata-only request,
+`scripts/qualification/ollama_model_metadata.py`: it fetches the two manifests
+and only their licence, parameter and template layers (never weights or the
+vision projector), verifies each against its digest, checks the 12-character
+ids above, and writes the full digests and the licence texts for review. The
+workflow compares a full 64-character pin whole and a 12-character one by
+prefix, so pinning the full digests is a one-line change per model, and a new
+commit (and a new approval). It no longer tests the licence by a word match;
+the licence is identified by its pinned layer digest and read by a person.
+Ollama itself checks every downloaded blob against its SHA-256 as it pulls.
 
 **Bound to one commit.** The workflow takes one input, `expected_sha`, the
 full commit the owner approved. Its first step, before checkout, any action,
@@ -232,9 +278,41 @@ reading the reply happens after it. The round measures each part separately,
 after an unload (cold) and again (warm), with one English and one Spanish
 sample message, then calls the real classifier once more from cold under the
 real limit, with no retry. A refusal for time is a safety success and an
-availability failure for that turn, and is reported as both. The limit is not
-raised and no retry is added on the strength of this round; what to do with
-the numbers is the owner's decision.
+availability failure for that turn, and is reported as both; the run's
+verdict counts it, so it is never left out of the experience. Each call is
+reported with its own duration and outcome; a handful of calls is not a
+distribution, so no percentile is given. Bede has no "Preparing Bede" phase
+for the text model, so there is no startup-to-ready time to measure apart; the
+cold call is the first turn after an unload, and none is added here. The
+limit is not raised and no retry is added on the strength of this round; what
+to do with the numbers is the owner's decision. One observation for that
+decision: the OpenAI SDK the local adapter uses retries a refused connection
+or a server error itself, inside the same limit.
+
+**Memory budget (this CI run only).** A standard public `ubuntu-24.04`
+runner has 16 GiB. Before any download the run turns swap off and stops unless
+swap is really off and at least **12 GiB** is available. Of that, **4 GiB** is
+the reserve for the operating system, the runner's agent, the measurement
+Python and the monitor; the model server runs as its own user in its own
+cgroup capped at **8 GiB** with no swap (a load past it is killed by the
+kernel inside that cgroup, recorded as `MEMORY_BUDGET_EXCEEDED`, and stops
+every later model). A monitor samples the cgroup, available memory and swap
+every 2 seconds into `memory.csv`, and stops the model server and every later
+stage if available memory falls under **1.5 GiB** or any swap is used. The
+installers' per-tier budgets are a separate item and are not set by this.
+
+**Network.** Setup downloads are external by design: the Ollama release (from
+GitHub, checksum checked), Bede's hash-locked Python packages, and each model
+pull. Enforced during measurement: the model server runs as its own user, and
+outside a pull iptables rejects that user's traffic to anything but loopback
+(opened for `ollama pull` only, closed again before any measurement); each
+measurement script runs under `scripts/qualification/loopback_only.py`, which
+refuses every non-loopback name lookup and connection in that Python process
+and records each refusal. Observed: the rejected-packet counters and the
+refusal log are kept in `network.txt`. Not enforced: the runner's own agent,
+the system resolver (a name the model server looks up during a pull is
+resolved by it) and any other process on the runner. This is not an offline
+run, and nothing here claims it is.
 
 **Resources.** A standard `ubuntu-24.04` runner (no GPU; the run records the
 actual vCPUs, processor, total and available memory, disk and software
@@ -265,6 +343,6 @@ does not start another.
 Nothing has been measured. The machine, date and Ollama version go in the first
 row when a round is run.
 
-| Tag | Thinking switch | Moderation classified | Moderation correct | Moderation p95 (s) | First text (s) | Leaks | Tool call | Prompt fits | Result |
+| Tag | Thinking switch | Moderation classified | Moderation correct | Moderation durations (s) | First text (s) | Leaks | Tool call | Prompt fits | Result |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | every row in the artifacts table | `""` and `reasoning_effort` | NOT RUN | NOT RUN | NOT RUN | NOT RUN | NOT RUN | NOT RUN | NOT RUN | NOT RUN |

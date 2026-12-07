@@ -1605,8 +1605,10 @@ class BackupSetupStatus(Base):
     state (incomplete, this_computer_only or configured), home or school, the
     kind of destination (removable, network, cloud_folder, folder or
     this_computer), when the recovery key was confirmed, when the last backup
-    was made and which check it passed. Never a path, a drive's name, the
-    recovery key, anything derived from it, or learner data. No row means
+    was made and which check it passed, and, separately, when the most recent
+    attempt was made and whether it passed (a failed attempt never changes
+    the fields about the last checked backup). Never a path, a drive's name,
+    the recovery key, anything derived from it, or learner data. No row means
     backup setup has not been run, which the card shows as incomplete."""
     __tablename__ = "backup_setup_status"
 
@@ -1617,6 +1619,8 @@ class BackupSetupStatus(Base):
     key_confirmed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     last_backup_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     last_check: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
+    last_attempt_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_attempt_result: Mapped[Optional[str]] = mapped_column(String(10), nullable=True)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         default=lambda: datetime.now(timezone.utc),

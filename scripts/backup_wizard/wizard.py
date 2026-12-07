@@ -607,6 +607,7 @@ _BACKUP_ERRORS = {
                             "checks it. Choose Create again."),
     "restore_failed": "The check did not finish. Choose Create again.",
     "exists": "A backup with the same name already exists. Wait a moment and choose Create again.",
+    "not_set_up": "Bede needs to finish setup before you can make a backup. Open Bede once, then choose Create again.",
     "error": "Bede could not save the backup. Choose Create again, or go Back to pick another place.",
 }
 
@@ -722,14 +723,15 @@ def _finish_create(key: str) -> None:
                 os.rename(src, src.with_name(src.name + ".check-failed"))
             except OSError:
                 pass
-        _record("incomplete", kind=d.kind, last_check=report.level)
+        # Only the failed attempt: the card keeps the last checked backup (D2).
+        _record("incomplete", kind=d.kind, attempt="failed")
         return
     S["last_backup_at"] = result.created_at
     S["last_check"] = report.level
     S["destination"] = {"kind": d.kind, "label": d.label}
     save_state()
     _record("configured" if d.separate else "this_computer_only", kind=d.kind,
-            last_backup_at=result.created_at, last_check=report.level)
+            last_backup_at=result.created_at, last_check=report.level, attempt="passed")
 
 
 # ── HTTP ─────────────────────────────────────────────────────────────────────
@@ -770,6 +772,9 @@ _RECOVER_ERRORS = {
                        "again. Nothing on this computer has changed."),
     "database_unreachable": ("Bede's database on this computer is not running, so the records "
                              "cannot be put back yet. The backup itself checked out."),
+    "space_unknown": ("Bede couldn't tell how much free space this computer has, so it stopped "
+                      "before changing anything. Close this page and double-click backup-setup "
+                      "to try again."),
     "check_unavailable": "Bede could not start its temporary checking database.",
     "stage_failed": "Bede could not make the copy of the backup on this computer. Nothing has changed.",
     "still_running": ("Bede's app is still running, so the records cannot be replaced safely. "
@@ -924,8 +929,13 @@ def render_recover_review() -> str:
         older = (f'<p>This backup is older than this copy of Bede: {len(r.missing_tables)} kinds of record '
                  "it predates will start empty.</p>")
     date = html.escape(_when(c))
+    empty = ""
+    if not r.counts.get("student_configs"):
+        empty = ('<div class="warn" role="alert"><strong>This backup has no learners in it.</strong> '
+                 "If you use it, Bede will have no learners. Choose a different backup unless that's "
+                 "what you want.</div>")
     body = (
-        f'<h2>What Bede checked</h2><ul class="checks">{"".join(items)}</ul>{older}'
+        empty + f'<h2>What Bede checked</h2><ul class="checks">{"".join(items)}</ul>{older}'
         "<h2>Not checked</h2><ul>"
         "<li>That every entry's contents are exactly as they were. Bede compares the number of entries "
         "of every kind, and that the records unlock.</li>"
@@ -959,18 +969,24 @@ def render_recover_result() -> str:
         date = "the backup"
     finish = form("/close", "Finish")
     if state == "done":
-        checks = {"counts": "Every kind of record has the same number of entries as the checked backup.",
-                  "readable": "This computer's settings unlock the restored records.",
-                  "app": "Bede's app started and answers on the restored records."}
+        steps = j.get("verification", [])
+        empty = any(s["code"] == "records" and s.get("detail") == "none in this backup" for s in steps)
+        checks = {"counts": "Every record from the backup is here.",
+                  "readable": "This computer can unlock them.",
+                  "app": "Bede starts and runs with them.",
+                  "records": "Bede opened every learner's plan."}
+        if empty:
+            checks["records"] = "There were no learners in this backup to open."
         items = "".join(f'<li class="pass">{html.escape(checks[s["code"]])}'
                         f'{" (not checked)" if s.get("detail") == "not checked" else ""}</li>'
-                        for s in j.get("verification", []))
-        body = (f'<div class="ok" role="status">Your records are back: the records from {html.escape(date)} '
-                f'are now on this computer.</div><ul class="checks">{items}</ul>'
-                "<p>The records that were on this computer before are kept as a separate copy, not deleted.</p>"
-                "<p>Next: open Bede and check your learners are there, then make a new backup.</p>"
+                        for s in steps)
+        head = ("Your backup has been restored. It contains no learner records."
+                if empty else f"Your records are back, from the backup made {html.escape(date)}.")
+        body = (f'<div class="ok" role="status">{head}</div><ul class="checks">{items}</ul>'
+                "<p>Your old records are saved as a separate copy. Nothing was deleted.</p>"
+                "<p>Next, open Bede and check your learners are there. Then make a new backup.</p>"
                 f'<div class="actions">{finish}</div>')
-        return page("Records brought back", body, help="help")
+        return page("Your records are back" if not empty else "Backup restored", body, help="help")
     if state == "rolled_back":
         why = {"verify_failed": "the restored records did not pass Bede's final check",
                "interrupted": "the work was interrupted"}.get(outcome, "it could not finish")
@@ -1113,7 +1129,7 @@ class Handler(BaseHTTPRequestHandler):
                 S["deferred_at"] = _now()
                 save_state()
                 if not S.get("last_backup_at"):
-                    _record("incomplete", key_confirmed_at=S.get("key_confirmed_at") or "")
+                    _record("incomplete", key_confirmed_at=S.get("key_confirmed_at") or "", keep_state=True)
                 _exit["code"] = EXIT_LATER
                 return self._redirect("/later")
             if path == "/key/next":
@@ -1211,6 +1227,14 @@ class Handler(BaseHTTPRequestHandler):
         except recovery_core.RecoveryError:
             server = None
         work = Path(os.environ.get("BEDE_CHECK_TMP", "")) if os.environ.get("BEDE_CHECK_TMP") else None
+        if live_schema is not None:
+            # The live database is running: its disk must have known, enough
+            # room before the check copies anything (G5).
+            try:
+                recovery_core.ensure_room(recovery_core.room_for_check(c.size))
+            except recovery_core.RecoveryError as exc:
+                S["unlocked"] = None
+                return self._send(render_recover_check(_recover_error(exc.code)), 422)
         r = recovery_core.check(c, u, live_schema=live_schema, workdir=work)
         if r.failure:
             S["unlocked"] = None
@@ -1240,7 +1264,7 @@ class Handler(BaseHTTPRequestHandler):
         S["key_shown_unconfirmed"] = None
         S["replaced_unconfirmed"] = False
         save_state()
-        _record("incomplete", key_confirmed_at=S["key_confirmed_at"])
+        _record("incomplete", key_confirmed_at=S["key_confirmed_at"], keep_state=True)
         return self._redirect("/destination")
 
     def _destination(self, fields: dict):
@@ -1300,8 +1324,10 @@ def main() -> int:
         # The database cannot be reached to finish or undo an earlier attempt;
         # the journal is left as it is, and the pages say so.
         code = None
-        S["recover_note"] = ("An earlier attempt to bring records back is unfinished, and Bede's "
-                             f"database cannot be reached to finish it ({exc.code}).")
+        S["recover_note"] = ("Bede was partway through putting your records back when its database "
+                             f"stopped ({exc.code}). Bede won't start until this is finished. Make sure "
+                             "Docker Desktop is running, close this page, and double-click backup-setup "
+                             "again. It will finish the job.")
     if code is not None:
         return code
     j = recovery_core.load_journal(BEDE_DIR)

@@ -583,6 +583,9 @@ def test_failed_verification_is_reported_and_not_counted(run, live, dest, monkey
         result.parts[0][1] = core._read_back(path)  # the file reads back; it must fail to open
         return result
     monkeypatch.setattr(core, "take_backup", corrupt)
+    # The shared sample database may already hold an earlier good backup.
+    before = _owner_sql(live, "SELECT coalesce((SELECT state FROM backup_setup_status), 'incomplete') || '|' "
+                              "|| coalesce((SELECT last_check FROM backup_setup_status), '-')")
     w = run(env=live["env"])
     w.confirm_key()
     w.post("/destination", {"dest": dest.id})
@@ -597,8 +600,35 @@ def test_failed_verification_is_reported_and_not_counted(run, live, dest, monkey
     assert "Not checked, because the step above failed" in body
     names = [p.name for p in (Path(dest.path) / core.SUBFOLDER).iterdir()]
     assert names and all(n.endswith(".check-failed") for n in names)
-    assert _owner_sql(live, "SELECT state FROM backup_setup_status") == "incomplete"
+    # D2: the failed attempt is recorded as such; the last good backup's
+    # state and check are exactly what they were.
+    state, check = before.split("|")
+    assert _owner_sql(live, "SELECT state || '|' || last_attempt_result || '|' || coalesce(last_check, '-') "
+                            "FROM backup_setup_status") == f"{state}|failed|{check}"
     assert wizard._exit["code"] == wizard.EXIT_LATER
+
+
+def test_a_later_failed_attempt_never_changes_the_last_checked_backup(live):
+    """D2: the parent's card keeps the last backup that passed; the failed one
+    is recorded only as the most recent attempt."""
+    assert core.record_status(live["env"], state="configured", kind="removable",
+                              last_backup_at="2026-12-01T10:00:00+00:00",
+                              last_check="restore_check_passed", attempt="passed")
+    assert core.record_status(live["env"], state="incomplete", kind="network", attempt="failed")
+    row = _owner_sql(live, "SELECT state || '|' || destination_kind || '|' || last_check || '|' "
+                           "|| last_attempt_result || '|' || (last_backup_at < last_attempt_at) "
+                           "FROM backup_setup_status")
+    assert row == "configured|removable|restore_check_passed|failed|true"
+    # A new good backup replaces both.
+    assert core.record_status(live["env"], state="configured", kind="removable",
+                              last_backup_at="2026-12-08T10:00:00+00:00",
+                              last_check="restore_check_passed", attempt="passed")
+    assert _owner_sql(live, "SELECT last_attempt_result FROM backup_setup_status") == "passed"
+    # Confirming a new key (setup run again) keeps the last checked backup on the card.
+    assert core.record_status(live["env"], state="incomplete", key_confirmed_at="2026-12-09T10:00:00+00:00",
+                              keep_state=True)
+    assert _owner_sql(live, "SELECT state || '|' || last_check FROM backup_setup_status") \
+        == "configured|restore_check_passed"
 
 
 def test_each_deeper_check_fails_on_its_own(live, dest):

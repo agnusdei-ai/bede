@@ -157,7 +157,9 @@ server as a database named `<name>_before_restore_<time>`, and the previous
 by itself, so a learner deleted after a backup was restored can still be in a
 kept copy until an adult removes it. Removing them is not yet a step on Bede's
 pages. The unfinished-work journal `backups/.recovery.json` holds no key and no
-learner data (state, database names, per-table counts, the backup's date).
+learner data (state, database names, per-table counts, the backup's date), and
+the final check's report `backups/.recovery-readback.json` holds counts only
+(how many saved learner plans Bede's app opened).
 
 ## Saved lesson conversations (`session_transcripts`)
 

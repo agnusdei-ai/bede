@@ -478,7 +478,8 @@ async def backup_status(
     )).scalar_one_or_none()
     if row is None:
         return {"state": "incomplete", "setup_type": None, "destination_kind": None,
-                "last_backup_at": None, "last_check": None, "key_confirmed_at": None}
+                "last_backup_at": None, "last_check": None, "key_confirmed_at": None,
+                "failed_attempt_at": None}
     checked = row.last_check == "restore_check_passed"
     state = row.state
     if state == "configured" and not checked:
@@ -494,4 +495,9 @@ async def backup_status(
         "last_backup_at": _iso(row.last_backup_at),
         "last_check": row.last_check,
         "key_confirmed_at": _iso(row.key_confirmed_at),
+        # The most recent attempt, only when it failed and came after the last
+        # checked backup: shown on its own line, never as the backup's state.
+        "failed_attempt_at": _iso(row.last_attempt_at) if (
+            row.last_attempt_result == "failed" and row.last_attempt_at is not None
+            and (row.last_backup_at is None or row.last_attempt_at > row.last_backup_at)) else None,
     }

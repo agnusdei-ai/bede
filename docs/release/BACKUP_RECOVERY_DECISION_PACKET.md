@@ -108,16 +108,16 @@ SIGKILL tests a stopped process; they say nothing about power loss.
 
 | Gate | Status |
 |---|---|
-| Implementation review | READY FOR OWNER REVIEW, with D1 to D3 and G2 to G5 open for decision |
-| Mac native acceptance | NOT RUN (needs the push, the owner's approval to stop the real Bede, and the session) |
-| Non-technical usability | NOT RUN |
-| Signed/notarized distribution | HOLD |
+| Engineering close-out | See section 9 |
+| Mac native acceptance | PENDING: the owner's session, at a time the owner sets (section 10) |
+| Non-technical usability | PENDING: observed in the same session |
+| Signed/notarized distribution | HOLD; distribution waits for the Mac session and any other adopted release requirement |
 | Model qualification | Separate workstream (packet B) |
 | Other platforms | Linux native NOT RUN; Windows NOT QUALIFIED. These restrict claims for those platforms; they do not block a Mac-only release unless a release requirement says so |
 
 The release freeze (decision 50) applies to merging this feature.
 
-## 7. Proposed PR update (needs approval)
+## 7. Proposed PR update (superseded by section 9's push target)
 
 Push `ea6fdd85..` this commit to `claude/simple-setup-wizard` (draft PR
 #1023, which stays a draft, "Not for merge"), and add a section to its body
@@ -125,3 +125,93 @@ that links this file and `BACKUP_RECOVERY_MAC_ACCEPTANCE.md`, states the
 test grouping above, and lists D1 to D3 and G2 to G5 as open. Known red
 check on #1023: `packaging/tests/test_g3_evidence_script.py` (an earlier
 commit removed a form field the G3 script posts).
+
+## 8. Repair cycle (owner approval 2026-12-07), expected outcomes recorded before coding
+
+One bounded cycle, sample data only. Each item states the safe outcome the
+change must produce and the test that shows it. First-attempt failures are
+recorded in section 9, not rewritten.
+
+| Item | Expected safe outcome | Shown by |
+|---|---|---|
+| D1 | Every settings file the tool writes (`.env.before-restore-*`, the new `.env`, the staged settings) is fsynced, then its folder is fsynced, before the journal moves on. A leftover `.env.recovery-tmp` from an interrupted write is removed when the replacement is undone. | A test that records every `fsync` during a real restore and fails if any file write is not followed by a sync of its folder. Physical power-loss safety stays unproved: this is the ordering the file system needs, not a power-cut test. |
+| D2 | A backup whose check fails never changes the parent's card from the last checked backup. The card keeps "last checked backup" (date and check) and shows the failed attempt on its own line, "Most recent attempt, <date>: did not pass its check; it is not counted." | Real-Postgres test: a good backup, then a failed one; the status row and `GET /admin/backup-status` keep the good backup; the app card test shows both lines. |
+| D3 | "Your records are back" is said only after Bede's own code, in Bede's running app container with its own settings, has opened every saved learner plan in the restored records (`homeschool-api/scripts/recovery_readback.py`, the same decryption `GET /pod/configs` uses, read-only transaction, counts only). The number opened must equal the number in the checked backup. Any failure puts the old records back. | The restore tests read the result through this step; a test where one plan cannot be opened puts the old records back. |
+| Empty backup | A backup with no learner plans is verified by: every table's count matching (all zero where empty), the data key opening, the app answering, and the readback reporting zero plans with zero failures. The review page says before replacement that the backup holds no learner records; the result says "put back" and "this backup held no learner records", never "your learners are back". | Test restoring an empty installation's backup over one with learners: warned at review, verified, worded as above. |
+| G5 / T5 | Replacement is refused, before anything is copied, when the free space where Bede keeps its database is unknown, or smaller than the room for the temporary check copy plus the staged copy plus a margin. Backups and recovery points are never removed to make room. | Tests: unknown free space refused; too little refused; and, on a size-limited file system made for the test, a near-full disk refused with the live database still answering. |
+| T2 | Killed just before the new `.env` is renamed into place: the next start undoes; `.env` byte-identical to before; old records open through the app. | SIGKILL test with a pause at that point. |
+| T3 | Killed between undo's two renames: the next start completes the undo; old records under the live name and readable through the app; the restored copy kept as `_failed_restore_`. | SIGKILL test with a pause between undo's renames. |
+| T4 | The database stops between the two renames: the replacement stops with the journal unfinished; the tool says Bede will not start until it is finished and to double-click backup-setup again; after the database returns, the next start puts the old records back. | Test stopping and restarting the test database between the renames. |
+| G3 | The setup wizard's current contract (owner ruling 2026-12-06: the AI comes from the qualified configuration; the form posts `provider=private` and no model fields) is the correct one. The G3 evidence script still posts `provider=local`, `local_base_url` and `local_model`, which the wizard ignores. Repair the script, and keep the test checking every field the script posts against the wizard. | `packaging/tests/test_g3_evidence_script.py`, with a guard that the script posts no field the wizard ignores. |
+
+Interruption tests stop a process; they do not show what a power cut does
+to the disk.
+
+## 9. Repair cycle results (2026-12-07)
+
+**Engineering close-out: READY.** Sample data only. The final run was one run
+of the affected suite against the final tree:
+
+`BEDE_REQUIRE_BACKUP_PG=1 BEDE_SMALL_FS=<400 MB tmpfs> python3 -m pytest scripts/backup_wizard/`
+as a non-root user with Postgres 16: **92 passed, 0 failed, 0 skipped**.
+
+| Group | Tests |
+|---|---|
+| Backup setup, real Postgres and no-database (`test_backup_wizard.py`) | 44 |
+| Recovery, real Postgres and Bede's real app (`test_recovery.py`, incl. 2 on a size-limited file system) | 31 |
+| Launcher, stand-in Docker (`test_launch_recovery.py`) | 6 |
+| Isolation preflight (`acceptance/test_preflight.py`) | 11 |
+| **Total, counted once** | **92** |
+
+Also on the final tree: the parent's backup card (`BackupStatusNotice.test.tsx`) 9 passed;
+`tests/test_backup_status.py`, `test_user_guide.py`, `test_installer_palette.py`
+57 passed; the G3 evidence script (`packaging/tests/test_g3_evidence_script.py`)
+30 passed; `tsc --noEmit` clean; `check_nomenclature.sh` clean.
+
+| Item | Disposition |
+|---|---|
+| D1 | Fixed: every settings file is followed by a sync of its folder; a cut-short `.env` write is removed on undo. Tested by recording every fsync in a real restore. Physical power loss: not tested, not claimed. |
+| D2 | Fixed: a failed check is recorded only as the latest attempt; confirming a key when setup is run again no longer resets the card either (found in this cycle). The card keeps the last good backup and shows a failed later attempt on its own line, labelled as not counting. |
+| D3 | Fixed: "Your records are back" only after Bede's own code, in the running app container, opened every learner's plan (`homeschool-api/scripts/recovery_readback.py`, read-only, counts only); otherwise the old records go back. |
+| Empty backup | Two states kept apart. Never started (no keys yet): no backup is made, nothing is written, "Bede needs to finish setup before you can make a backup." Started, no learners: warned before replacing, verified (counts, key, app, zero plans opened), "Your backup has been restored. It contains no learner records." |
+| G5 / T5 | Fixed: copying refused while the live database runs unless free space is known and enough (check copy, staged copy, 512 MB margin). On a 400 MB file system filled near full: refused, live database answering. With the rule bypassed by a wrong measurement: staging failed, its copy dropped, live database answering. |
+| T2, T3, T4 | Pass: killed before the settings rename, killed between undo's renames, and the database stopped between the swap's renames each end with the old records and `.env` back and readable through the app. T4's page now says Bede won't start until this is finished and to double-click backup-setup again. |
+| Lingering connection (found in this cycle) | T2 and T3 each failed once, intermittently, with "still running" while no app was running. A just-closed connection is counted for a moment; the tool now counts only client connections and waits up to 15 seconds for them to close. A test shows the wait matters (removing it fails the test) and a connection that stays is still refused. Autovacuum was checked directly and not observed. |
+| G3 | The wizard's contract is correct (owner ruling 2026-12-06: the AI comes from the qualified configuration). The evidence script posted stale model fields; it now posts `provider=private` and no model fields, and its test checks every posted field against the wizard. 30 passed. |
+
+**First attempts, kept as found:** the version-mismatch test lacked the
+free-space measurement launch.sh provides (test setup); the empty-backup test
+used a never-started install, which was correctly refused (test setup; led to
+the two-state definition above); the interrupted single-test rerun is UNKNOWN
+(no output, no test left running); full run 1, 4 failed of 91 (two assertions
+on HTML-escaped apostrophes and one assuming a fresh status row: test fixes;
+T2: product, above); full run 2, 1 failed (key confirmation reset the card:
+product, fixed); full run 3, 1 failed (T3: product, above); full run 4,
+92 passed.
+
+**Not claimed:** physical power-loss safety; any platform other than the
+sandbox's Linux; a non-technical adult's experience (the Mac session).
+
+**Branch owner:** this session maintains `claude/simple-setup-wizard`
+(draft #1023). The diagnostic branches (#1016, #1017) are owned by the
+session already maintaining them; others hand over exact commits.
+
+## 10. Mac session handoff
+
+Plan: `BACKUP_RECOVERY_MAC_ACCEPTANCE.md`, unchanged in scope.
+
+- **Candidate:** the head of `claude/simple-setup-wizard` after the push
+  named in the close-out (the commit that adds this section), cloned into a
+  new folder `bede-acceptance` with GitHub Desktop. Unsigned development build.
+- **Isolation:** `scripts/backup_wizard/acceptance/check-sample-copy`, after
+  the clone and again before step 6; any BLOCKED ends the session.
+- **Records and drive:** Sample Learner One, Two, Three; a spare USB stick
+  labelled SAMPLE ONLY; a made-up parent password used for nothing else.
+- **Every step is a double-click, a click or typing in a page:** setup-gui,
+  backup-setup, Get my records back. No terminal.
+- **Real Bede:** stopped only at the time the owner sets (Docker Desktop,
+  Containers, its group, Stop; never Delete) and started again the same way
+  afterwards. No real-data restore and no failure injected on the working
+  installation.
+- **Result:** the Result line of the plan (PASS / FAIL / BLOCKED, date,
+  commit, isolation results attached), copied into this packet's section 6.

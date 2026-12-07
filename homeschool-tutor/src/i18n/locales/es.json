@@ -2184,6 +2184,7 @@
       "title": "Respaldos",
       "what": "El último respaldo se hizo el {{date}} en una unidad o carpeta aparte, y Bede comprobó que se puede restaurar.",
       "next": "Bede todavía no hace respaldos con horario. Haga doble clic de nuevo en backup-setup, en la carpeta de Bede, para hacer uno más reciente. Guarde su clave de recuperación lejos de esta computadora."
-    }
+    },
+    "failedAttempt": "Su respaldo más reciente, del {{date}}, no pasó la comprobación, así que no cuenta. El de arriba sigue siendo su último respaldo bueno."
   }
 }

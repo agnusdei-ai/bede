@@ -60,6 +60,10 @@ import campus_backup
 
 EXIT_STOP_APP = 10   # launch.sh: stop Bede's app, then start this tool again
 EXIT_START_APP = 11  # launch.sh: run the migrator, start Bede's app, then this tool
+EXIT_READBACK = 12   # launch.sh: have Bede's app open every saved learner plan, then this tool
+READBACK_NAME = ".recovery-readback.json"
+READBACK_MARK = "BEDE-READBACK "
+OTHERS_SETTLE_SECONDS = 15.0   # how long a just-stopped app's connections may take to close
 
 JOURNAL_NAME = ".recovery.json"
 NAME_RE = re.compile(r"^bede-backup-(?P<stamp>\d{8}-\d{6})(?:\.part01)?\.enc$")
@@ -275,10 +279,23 @@ class LiveServer:
     def roles(self) -> set:
         return set(self.sql("SELECT rolname FROM pg_roles"))
 
-    def others(self, names: list) -> int:
+    def others(self, names: list, *, settle: float | None = None) -> int:
+        """Client connections to these databases, other than this one. Only
+        client backends count: Postgres's own background workers are not
+        Bede. A connection from an app that has just stopped can stay listed
+        for a moment, so this waits up to `settle` seconds for them to go
+        before answering (a running app keeps its connections and is still
+        counted)."""
         quoted = ", ".join(f"'{n}'" for n in names)
-        return int(self.sql(f"SELECT count(*) FROM pg_stat_activity WHERE datname IN ({quoted}) "
-                            "AND pid <> pg_backend_pid()")[0])
+        query = (f"SELECT count(*) FROM pg_stat_activity WHERE datname IN ({quoted}) "
+                 "AND pid <> pg_backend_pid() AND backend_type = 'client backend'")
+        wait = OTHERS_SETTLE_SECONDS if settle is None else settle
+        deadline = time.monotonic() + wait
+        while True:
+            n = int(self.sql(query)[0])
+            if n == 0 or time.monotonic() >= deadline:
+                return n
+            time.sleep(0.5)
 
     def owner_of(self, db: str) -> str:
         return self.sql(f"SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname = '{db}'")[0]
@@ -514,12 +531,37 @@ class _GrantFilter:
 
 
 def free_bytes_on_server() -> int | None:
+    """Free space where Bede's database keeps its files, measured by
+    launch.sh when the tool starts. None when it could not be measured."""
     value = os.environ.get("BEDE_DB_FREE_BYTES", "").strip()
     return int(value) if value.isdigit() else None
 
 
+# Space rules (decision packet G5). On a Mac the tool's temporary check copy,
+# the staged copy and the live database all live on Docker Desktop's one disk,
+# so filling it could stop the live database. The free space is therefore
+# required to be KNOWN and large enough before anything is copied while the
+# live database is running. Nothing is ever deleted to make room.
+SPACE_MARGIN = 512 * 1024 * 1024   # left free for the live database's own writes
+CHECK_EXPANSION = 4                 # restored size per byte of backup file, an over-estimate
+
+
 def room_needed(size_bytes: int) -> int:
     return int(max(size_bytes, 32 * 1024 * 1024) * 1.5)
+
+
+def room_for_check(backup_bytes: int) -> int:
+    """Before the isolated check: its copy and, later, the staged copy."""
+    estimate = max(backup_bytes * CHECK_EXPANSION, 32 * 1024 * 1024)
+    return 2 * int(estimate * 1.5) + SPACE_MARGIN
+
+
+def ensure_room(need: int) -> None:
+    free = free_bytes_on_server()
+    if free is None:
+        raise RecoveryError("space_unknown")
+    if free < need:
+        raise RecoveryError("no_room_server", str(need))
 
 
 def stage(bede_dir: Path, server: LiveServer, c: Candidate, u: Unlocked, r: CheckResult, *,
@@ -527,9 +569,7 @@ def stage(bede_dir: Path, server: LiveServer, c: Candidate, u: Unlocked, r: Chec
     """Loads the backup into a new database beside the live one and checks
     it. The live database is not touched; on any failure the staged copy is
     dropped and nothing else has changed."""
-    free = free_bytes_on_server()
-    if free is not None and free < room_needed(r.size_bytes):
-        raise RecoveryError("no_room_server", str(room_needed(r.size_bytes)))
+    ensure_room(room_needed(r.size_bytes) + SPACE_MARGIN)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S")
     names = {
         "live": server.live,
@@ -619,14 +659,40 @@ def _env_lines_with(settings: dict, current: str) -> str:
     return "\n".join(kept) + "\n"
 
 
-def _write_private(path: Path, text: str) -> None:
+def _fsync_dir(folder: Path) -> None:
+    """A rename or a new file is durable only once its folder is synced
+    (decision packet D1). This orders the writes; it does not by itself make
+    the whole sequence safe against a power cut, which is not tested."""
+    dirfd = os.open(folder, os.O_RDONLY)
+    try:
+        os.fsync(dirfd)
+    finally:
+        os.close(dirfd)
+
+
+def _write_private(path: Path, text: str, *, before_rename=None) -> None:
     tmp = path.with_name(path.name + ".recovery-tmp")
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w") as f:
         f.write(text)
         f.flush()
         os.fsync(f.fileno())
+    if before_rename:
+        before_rename()
     os.replace(tmp, path)
+    _fsync_dir(path.parent)
+
+
+def _create_private_once(path: Path, text: str) -> None:
+    """A recovery point that is never overwritten: a new name per attempt."""
+    if path.exists():
+        return
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "w") as f:
+        f.write(text)
+        f.flush()
+        os.fsync(f.fileno())
+    _fsync_dir(path.parent)
 
 
 # The two settings the restored records need are kept from staging until the
@@ -643,7 +709,8 @@ def _forget_staged_settings(bede_dir: Path, j: dict) -> None:
     (bede_dir / "backups" / f".recovery-settings-{j['id']}").unlink(missing_ok=True)
 
 
-def replace(bede_dir: Path, server: LiveServer, *, between_hook=None, after_swap_hook=None) -> None:
+def replace(bede_dir: Path, server: LiveServer, *, between_hook=None, after_swap_hook=None,
+            settings_hook=None, undo_hook=None) -> None:
     """Bede's app must be stopped. Renames, then settings; journal first.
     Every table's count is compared with the checked backup right after the
     swap, while nothing else can write (the app writes as it starts); a
@@ -663,12 +730,7 @@ def replace(bede_dir: Path, server: LiveServer, *, between_hook=None, after_swap
     before_env = bede_dir / j["env_before"]
 
     # The recovery point for .env first (never overwritten: a new name per attempt).
-    if not before_env.exists():
-        fd = os.open(before_env, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-        with os.fdopen(fd, "w") as f:
-            f.write(env_path.read_text() if env_path.exists() else "")
-            f.flush()
-            os.fsync(f.fileno())
+    _create_private_once(before_env, env_path.read_text() if env_path.exists() else "")
 
     j["state"] = "swapping"
     save_journal(bede_dir, j)
@@ -684,10 +746,10 @@ def replace(bede_dir: Path, server: LiveServer, *, between_hook=None, after_swap
     if not counts_ok:
         j["state"], j["outcome"] = "rollback_needed", "verify_failed"
         save_journal(bede_dir, j)
-        undo(bede_dir, server)
+        undo(bede_dir, server, between_hook=undo_hook)
         return
     current = env_path.read_text() if env_path.exists() else ""
-    _write_private(env_path, _env_lines_with(settings, current))
+    _write_private(env_path, _env_lines_with(settings, current), before_rename=settings_hook)
     j["state"], j["replaced_at"] = "replaced", _now()
     save_journal(bede_dir, j)
     _forget_staged_settings(bede_dir, j)
@@ -699,10 +761,12 @@ def _restore_env(bede_dir: Path, j: dict) -> None:
         _write_private(bede_dir / ".env", before_env.read_text())
 
 
-def undo(bede_dir: Path, server: LiveServer) -> None:
+def undo(bede_dir: Path, server: LiveServer, *, between_hook=None) -> None:
     """Puts the records that were on this computer back under the live name,
     whatever point an interruption or failure left things at. Bede's app must
-    be stopped. Keeps the restored copy (as `failed`) if it had replaced them."""
+    be stopped. Keeps the restored copy (as `failed`) if it had replaced them.
+    It decides from the databases that exist, so running it again after it
+    was itself interrupted finishes it (decision packet T3)."""
     j = load_journal(bede_dir)
     n = j["names"]
     if server.others([n["live"], n["before"], n["staged"]]):
@@ -712,10 +776,14 @@ def undo(bede_dir: Path, server: LiveServer) -> None:
     if before:
         if live:
             server.rename(n["live"], n["failed"])
+        if between_hook:
+            between_hook()
         server.rename(n["before"], n["live"])
     if staged:
         server.drop_staged(n["staged"])
     _restore_env(bede_dir, j)
+    # A settings write cut short leaves its temporary file: never kept (T2).
+    (bede_dir / ".env.recovery-tmp").unlink(missing_ok=True)
     _forget_staged_settings(bede_dir, j)
     j["state"], j["outcome"], j["undone_at"] = "rolled_back", j.get("outcome") or "interrupted", _now()
     j["needs_start"] = True
@@ -745,6 +813,42 @@ def app_answers(url: str, *, wait: float = 90.0) -> bool:
         time.sleep(2)
 
 
+def readback_path(bede_dir: Path) -> Path:
+    return bede_dir / "backups" / READBACK_NAME
+
+
+def read_readback(bede_dir: Path) -> dict | None:
+    """What Bede's app reported when it opened every saved learner plan
+    (homeschool-api/scripts/recovery_readback.py, run by launch.sh), or None
+    when there is no report."""
+    try:
+        lines = readback_path(bede_dir).read_text().splitlines()
+    except OSError:
+        return None
+    for line in reversed(lines):
+        if line.startswith(READBACK_MARK):
+            try:
+                data = json.loads(line[len(READBACK_MARK):])
+            except ValueError:
+                return None
+            return data if isinstance(data, dict) else None
+    return None
+
+
+def records_step(bede_dir: Path, j: dict) -> Step:
+    """Every learner plan in the checked backup was opened by Bede's own app.
+    An empty backup (no plans) passes only when the app reports none and no
+    failure: it is verified, and the result page says it held no learner
+    records (decision packet, "Empty backup")."""
+    expected = int((j.get("counts") or {}).get("student_configs", 0))
+    rb = read_readback(bede_dir)
+    if rb is None or rb.get("error"):
+        return Step("records", False, "Bede's app did not report")
+    ok = rb.get("failed") == 0 and rb.get("plans") == expected and rb.get("opened") == expected
+    return Step("records", ok, "none in this backup" if expected == 0 and ok
+                else f"{rb.get('opened', 0)} of {expected}")
+
+
 def verify(bede_dir: Path, server: LiveServer, env: dict) -> Verification:
     """With Bede's app running on the restored records."""
     j = load_journal(bede_dir)
@@ -767,6 +871,7 @@ def verify(bede_dir: Path, server: LiveServer, env: dict) -> Verification:
         v.steps.append(Step("app", app_answers(url, wait=float(os.environ.get("BEDE_API_WAIT", "90")))))
     else:
         v.steps.append(Step("app", True, "not checked"))
+    v.steps.append(records_step(bede_dir, j))
     return v
 
 
@@ -823,6 +928,13 @@ def on_start(bede_dir: Path, env: dict, *, resumed: bool) -> int | None:
             j["start_requested"] = True
             save_journal(bede_dir, j)
             return EXIT_START_APP
+        if not j.get("readback_requested"):
+            # Bede's own app, running on the restored records, opens every
+            # saved learner plan before anything is called "back" (D3).
+            readback_path(bede_dir).unlink(missing_ok=True)
+            j["readback_requested"] = True
+            save_journal(bede_dir, j)
+            return EXIT_READBACK
         v = verify(bede_dir, server, core.read_env(bede_dir / ".env"))
         j = load_journal(bede_dir)
         j["verification"] = [s.__dict__ for s in v.steps]

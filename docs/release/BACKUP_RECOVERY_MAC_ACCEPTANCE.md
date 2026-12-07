@@ -1,6 +1,7 @@
 # Backup and recovery: owner acceptance on the Mac mini
 
-**Status: NOT RUN.** One session, about an hour, on the 48 GB Mac mini, with
+**Status: NOT RUN.** Approved in principle by the owner on 2026-12-07; the
+real Bede is stopped only at a time agreed with the owner in advance. One session, about an hour, on the 48 GB Mac mini, with
 a disposable sample copy of Bede and sample records only. It uses the real
 launchers (`setup-gui`, `backup-setup`), real Docker Desktop and the real
 local AI. Nothing here touches the owner's real learner records.
@@ -21,10 +22,11 @@ There are no terminal commands.
    (for example in Documents). This needs the branch pushed first, which is
    awaiting approval. A GitHub Desktop clone is not marked as downloaded, so
    its launchers open without a security bypass; if they do not, BLOCKED.
-2. **The owner approves stopping the real Bede for the session.** Both
-   copies use the same web ports (80 and 443), so they cannot run at once.
-   With the owner's approval only: Docker Desktop, Containers, the real Bede
-   group, **Stop**. Never Delete. Record:
+2. **Stop the real Bede only at the agreed time.** Both copies use the same
+   web ports (80 and 443), so they cannot run at once. The session is
+   approved in principle (2026-12-07); the stop itself happens only at a time
+   the owner has agreed for it: `__________` (date and time). Then: Docker
+   Desktop, Containers, the real Bede group, **Stop**. Never Delete. Record:
    - real group name: `__________`
    - how it is started again afterwards: Docker Desktop, Containers, that
      group, **Start** (or the owner's usual way of starting Bede: `________`).
@@ -69,7 +71,7 @@ BLOCKED ends the session at that point.
 | 5 | Close the page. Run the isolation check again. | PASS. | |
 | 6 | Double-click **backup-setup**, **Get my records back**, **Choose the backup**. | Two backups listed by date, neither already chosen. | |
 | 7 | Choose the **older** one. Type a wrong key on purpose, then the right one. **Check the backup**. | The wrong key: "That key does not open this backup… Nothing on this computer has changed." Then the review page: what was checked, what was not, "replaces… not merge", current records kept. | |
-| 8 | **Replace the records**; keep the page open. | The page updates itself to the result. | |
+| 8 | **Replace the records**; keep the page open. | The page updates itself to the result: "Your records are back… and Bede's app has opened every learner's saved plan", with four checks listed. | |
 | 9 | Open Bede. | Sample Learner One and Two only (Three gone: replaced, not merged). | |
 | 10 | **Get my records back** again; choose the **newer** backup; replace. | Bede shows One, Two and Three again: the records from before step 8 were recoverable. | |
 | 11 | Close the tool. Double-click **backup-setup** again. Then open Bede as usual. | The tool opens on its normal first page (not in the middle of a recovery). Bede opens with One, Two and Three. | |
@@ -77,6 +79,10 @@ BLOCKED ends the session at that point.
 
 For any step, write down: where the adult hesitated, the exact words that
 confused them, and how long it took.
+
+A wrong key, a backup with no learner records (warned before replacing) and
+running out of disk space are covered by the sample-data tests, not by this
+session. No failure is injected into this copy, and none into the real Bede.
 
 ## What this session does and does not show
 

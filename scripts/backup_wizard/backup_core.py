@@ -380,6 +380,21 @@ def database_size(conn: dict) -> int:
     return int(out.stdout.strip() or 0)
 
 
+def keys_present(conn: dict) -> bool:
+    """Whether Bede has created its encryption keys, which happens the first
+    time it starts. A backup of an installation that never started could not
+    be unlocked, so none is made (decision packet, "Empty backup")."""
+    out = subprocess.run([_pg("psql"), "-X", "-A", "-t", "-c",
+                          "SELECT count(*) FROM encryption_config WHERE key IN ('device_salt', 'data_key')"],
+                         env=_clean_env(conn), capture_output=True, text=True, timeout=30)
+    if out.returncode != 0:
+        err = out.stderr.lower()
+        if "does not exist" in err:
+            return False
+        raise BackupError("database_unreachable", "key query failed")
+    return out.stdout.strip() == "2"
+
+
 def need_bytes(db_bytes: int) -> int:
     """Room to ask for: the database's size (a plain dump of Bede's tables is
     smaller than the database on disk, which also holds indexes), at least
@@ -472,6 +487,8 @@ def take_backup(env: dict, dest: Destination, key: str, *,
     master, secret_key = env.get("MASTER_SECRET", ""), env.get("SECRET_KEY", "")
     if not master or not secret_key:
         raise BackupError("no_settings", "MASTER_SECRET or SECRET_KEY missing")
+    if not keys_present(conn):
+        raise BackupError("not_set_up", "no encryption keys yet")
     folder = folder_for(dest)
     try:
         folder.mkdir(mode=0o700, parents=False, exist_ok=True)
@@ -825,31 +842,52 @@ STATES = ("incomplete", "this_computer_only", "configured")
 
 
 def record_status(env: dict, *, state: str, kind: str = "", key_confirmed_at: str = "",
-                  last_backup_at: str = "", last_check: str = "") -> bool:
+                  last_backup_at: str = "", last_check: str = "", attempt: str = "",
+                  keep_state: bool = False) -> bool:
     """One row the parent page reads (table backup_setup_status). Holds no
     path, key, verifier or learner data. Returns False when it could not be
-    written; the wizard then says so rather than claim the page is current."""
+    written; the wizard then says so rather than claim the page is current.
+
+    keep_state=True (confirming a key, setting up later) changes nothing about
+    the last checked backup either: an earlier backup still opens with its own
+    key, so the card must keep saying so.
+
+    attempt="failed" records a backup that did not pass its check as the most
+    recent attempt ONLY: the state, destination, last backup and its check
+    stay those of the last backup that passed, so a failed attempt can never
+    make the card claim less, or more, than the last checked backup proves
+    (decision packet D2). attempt="passed" marks the attempt that produced
+    last_backup_at."""
     url = owner_url(env)
-    if not url or state not in STATES:
+    if not url or state not in STATES or attempt not in ("", "passed", "failed"):
         return False
     kind = kind if kind in ("", "this_computer", "removable", "network", "cloud_folder", "folder") else ""
     check = last_check if last_check in ("", "restore_check_passed", "decrypt_check_passed", "not_checked") else ""
     values = {
         "state": state, "setup_type": setup_type(env), "destination_kind": kind,
         "key_confirmed_at": key_confirmed_at, "last_backup_at": last_backup_at,
-        "last_check": check,
+        "last_check": check, "attempt": attempt,
+        "attempt_at": datetime.now(timezone.utc).isoformat() if attempt else "",
+        "keep": "1" if keep_state or attempt == "failed" else "0",
     }
     sql = (
         "INSERT INTO backup_setup_status (key, state, setup_type, destination_kind, "
-        "key_confirmed_at, last_backup_at, last_check, updated_at) VALUES ('install', "
-        ":'state', :'setup_type', NULLIF(:'destination_kind', ''), "
+        "key_confirmed_at, last_backup_at, last_check, last_attempt_at, last_attempt_result, updated_at) "
+        "VALUES ('install', :'state', :'setup_type', NULLIF(:'destination_kind', ''), "
         "NULLIF(:'key_confirmed_at', '')::timestamptz, NULLIF(:'last_backup_at', '')::timestamptz, "
-        "NULLIF(:'last_check', ''), now()) ON CONFLICT (key) DO UPDATE SET "
-        "state = EXCLUDED.state, setup_type = EXCLUDED.setup_type, "
-        "destination_kind = EXCLUDED.destination_kind, "
+        "NULLIF(:'last_check', ''), NULLIF(:'attempt_at', '')::timestamptz, NULLIF(:'attempt', ''), now()) "
+        "ON CONFLICT (key) DO UPDATE SET "
+        # A failed attempt leaves everything about the last checked backup as it was.
+        "state = CASE WHEN :'keep' = '1' THEN backup_setup_status.state "
+        "ELSE EXCLUDED.state END, setup_type = EXCLUDED.setup_type, "
+        "destination_kind = CASE WHEN :'keep' = '1' "
+        "THEN backup_setup_status.destination_kind ELSE EXCLUDED.destination_kind END, "
         "key_confirmed_at = COALESCE(EXCLUDED.key_confirmed_at, backup_setup_status.key_confirmed_at), "
         "last_backup_at = COALESCE(EXCLUDED.last_backup_at, backup_setup_status.last_backup_at), "
-        "last_check = COALESCE(EXCLUDED.last_check, backup_setup_status.last_check), "
+        "last_check = CASE WHEN :'keep' = '1' THEN backup_setup_status.last_check "
+        "ELSE COALESCE(EXCLUDED.last_check, backup_setup_status.last_check) END, "
+        "last_attempt_at = COALESCE(EXCLUDED.last_attempt_at, backup_setup_status.last_attempt_at), "
+        "last_attempt_result = COALESCE(EXCLUDED.last_attempt_result, backup_setup_status.last_attempt_result), "
         "updated_at = now();"
     )
     args = [_pg("psql"), "-X", "-q", "-v", "ON_ERROR_STOP=1", url]

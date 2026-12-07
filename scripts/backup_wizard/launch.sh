@@ -10,7 +10,8 @@
 # Getting records back stays reachable when Bede's app or database cannot
 # start: the tool then opens in recovery mode (BEDE_MODE=recover). While it
 # replaces records it asks this script, by its exit code, to stop Bede's app
-# (10) or to run the migrator and start the app again (11), then is started
+# (10), to run the migrator and start the app again (11), or to have the
+# running app open every saved learner plan (12), then is started
 # again and carries on from its journal (backups/.recovery.json).
 #
 # The setup program runs in a short-lived container that can reach Bede's
@@ -146,7 +147,7 @@ fi
 
 MARK=$(mktemp)
 STATUS=0
-for round in 1 2 3 4 5 6 7 8; do
+for round in 1 2 3 4 5 6 7 8 9 10; do
   STATUS=0
   run_tool "$round" || STATUS=$?
   case "$STATUS" in
@@ -157,6 +158,20 @@ for round in 1 2 3 4 5 6 7 8; do
         bash scripts/db_runtime_role_env.sh .env >/dev/null </dev/null || true
         docker compose run --rm -T migrate >/dev/null </dev/null || true
         docker compose up -d api >/dev/null 2>&1 </dev/null || true
+        RESUME=1 ;;
+    12) info "Checking that Bede opens your records..."
+        # Bede's own code, in its running app container, opens every saved
+        # learner plan (read-only, counts only). No report means the check fails.
+        rm -f backups/.recovery-readback.json backups/.recovery-readback.json.tmp
+        for _ in $(seq 30); do
+          [[ -n "$(docker compose ps -q --status running api 2>/dev/null)" ]] && break; sleep 2
+        done
+        if docker compose exec -T api python scripts/recovery_readback.py \
+             > backups/.recovery-readback.json.tmp 2>/dev/null </dev/null \
+           || grep -q '^BEDE-READBACK ' backups/.recovery-readback.json.tmp 2>/dev/null; then
+          mv backups/.recovery-readback.json.tmp backups/.recovery-readback.json
+        fi
+        rm -f backups/.recovery-readback.json.tmp
         RESUME=1 ;;
     *) break ;;
   esac

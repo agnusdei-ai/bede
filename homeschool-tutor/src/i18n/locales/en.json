@@ -2184,6 +2184,7 @@
       "title": "Backups",
       "what": "The last backup was made {{date}} to a separate drive or folder, and Bede checked that it restores.",
       "next": "Bede does not make backups on a schedule yet. Double-click backup-setup in the Bede folder again to make a newer one. Keep your recovery key apart from this computer."
-    }
+    },
+    "failedAttempt": "Your most recent backup, on {{date}}, didn't pass its check, so it doesn't count. The one above is still your latest good backup."
   }
 }

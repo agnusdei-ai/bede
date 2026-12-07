@@ -52,6 +52,19 @@ async def test_configured_without_the_restore_check_is_reported_incomplete(db, c
     assert (await backup_status(_={"role": "parent"}, db=db))["state"] == "incomplete"
 
 
+async def test_a_later_failed_attempt_is_reported_apart_and_changes_nothing_else(db):
+    await _row(db, last_attempt_at=datetime(2026, 12, 7, tzinfo=timezone.utc), last_attempt_result="failed")
+    status = await backup_status(_={"role": "parent"}, db=db)
+    assert status["state"] == "configured" and status["last_backup_at"].startswith("2026-12-06")
+    assert status["failed_attempt_at"].startswith("2026-12-07")
+
+
+@pytest.mark.parametrize("result,when", [("passed", 7), ("failed", 5)])
+async def test_no_failed_attempt_line_unless_it_failed_after_the_checked_backup(db, result, when):
+    await _row(db, last_attempt_at=datetime(2026, 12, when, tzinfo=timezone.utc), last_attempt_result=result)
+    assert (await backup_status(_={"role": "parent"}, db=db))["failed_attempt_at"] is None
+
+
 async def test_this_computer_only_is_its_own_state(db):
     await _row(db, state="this_computer_only", destination_kind="this_computer")
     assert (await backup_status(_={"role": "parent"}, db=db))["state"] == "this_computer_only"

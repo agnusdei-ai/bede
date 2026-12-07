@@ -200,12 +200,15 @@ start, the tool opens straight to this.</p>
   <li><strong>Unlock it.</strong> Type the recovery key from your copy. It stays on this computer. A
   wrong key changes nothing.</li>
   <li><strong>Check it.</strong> Bede checks the whole backup without changing anything, then shows
-  what it checked and what it did not.</li>
+  what it checked and what it did not. If this computer is low on space, or Bede can't tell how
+  much it has, Bede stops here without changing anything. If the backup has no learners in it, Bede
+  warns you.</li>
   <li><strong>Confirm.</strong> Read the page carefully: the records on this computer are
   <strong>replaced</strong> by the ones in the backup, not merged with them. Anything recorded after
   the backup was made will not be in Bede afterwards. Bede stops for a few minutes while it works.</li>
 </ol>
-<p>When Bede has finished, open Bede and check your learners are there, then make a new backup.</p>
+<p>Bede only tells you your records are back once it has opened every learner's plan. Then open
+Bede, check your learners are there, and make a new backup.</p>
 <p>If the computer was switched off, or the tool was closed, while records were being replaced,
 Bede may not open until you double-click <span class="ui">backup-setup</span> again. It then
 finishes, or puts back the records that were there before, and says which.</p>

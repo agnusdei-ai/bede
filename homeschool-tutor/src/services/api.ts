@@ -2329,6 +2329,8 @@ export interface BackupStatus {
   state: 'incomplete' | 'this_computer_only' | 'configured'
   setupType: 'home' | 'school' | null
   lastBackupAt: string | null
+  /** The most recent attempt, only when it failed after the last checked backup. */
+  failedAttemptAt: string | null
 }
 
 /** How far backup setup has got (GET /admin/backup-status), or null when it
@@ -2344,6 +2346,7 @@ export async function fetchBackupStatus(token: string): Promise<BackupStatus | n
       state,
       setupType: data.setup_type === 'school' || data.setup_type === 'home' ? data.setup_type : null,
       lastBackupAt: typeof data.last_backup_at === 'string' ? data.last_backup_at : null,
+      failedAttemptAt: typeof data.failed_attempt_at === 'string' ? data.failed_attempt_at : null,
     }
   } catch {
     return null

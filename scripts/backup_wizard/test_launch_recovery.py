@@ -29,6 +29,10 @@ case "$*" in
   "compose run --rm -T migrate") exit 0 ;;
   "compose exec -T db"*) echo 123456789; exit 0 ;;
   "compose stop api"|"compose up -d api") exit 0 ;;
+  "compose ps -q --status running api") echo apiid; exit 0 ;;
+  "compose exec -T api python scripts/recovery_readback.py")
+    [[ "$FAKE_READBACK" == none ]] && exit 1
+    echo 'BEDE-READBACK {"failed": 0, "opened": 2, "plans": 2}'; exit 0 ;;
   build*|"image rm"*|"network connect"*) exit 0 ;;
   inspect*) echo bede_default; exit 0 ;;
   create*) exit 0 ;;
@@ -60,13 +64,13 @@ def bede(tmp_path):
     return root, bin_dir, tmp_path
 
 
-def launch(bede, codes, *, db="up", args=()):
+def launch(bede, codes, *, db="up", args=(), readback="ok"):
     root, bin_dir, tmp = bede
     log, code_file = tmp / "docker.log", tmp / "codes"
     log.write_text("")
     code_file.write_text("".join(f"{c}\n" for c in codes))
     env = {"PATH": f"{bin_dir}:/usr/bin:/bin", "HOME": str(tmp), "FAKE_LOG": str(log),
-           "FAKE_CODES": str(code_file), "FAKE_DB": db}
+           "FAKE_CODES": str(code_file), "FAKE_DB": db, "FAKE_READBACK": readback}
     out = subprocess.run(["bash", str(root / "scripts" / "backup_wizard" / "launch.sh"), *args],
                          cwd=root, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)
     return out, log.read_text().splitlines()
@@ -115,3 +119,24 @@ def test_an_unfinished_attempt_stops_the_app_before_the_tool_starts(bede):
 def test_recover_flag_opens_straight_into_recovery(bede):
     _, calls = launch(bede, [0], args=("--recover",))
     assert "BEDE_MODE=recover" in _runs(calls)[0]
+
+
+def test_readback_step_runs_bedes_own_code_in_the_app_container_and_keeps_its_report(bede):
+    """D3: on exit code 12 the launcher has the running app open every saved
+    learner plan, keeps the one-line report, and starts the tool again."""
+    root = bede[0]
+    out, calls = launch(bede, [12, 0])
+    assert "docker compose exec -T api python scripts/recovery_readback.py" in calls
+    runs = _runs(calls)
+    assert len(runs) == 2 and "BEDE_RECOVERY_RESUME=1" in runs[1]
+    report = (root / "backups" / ".recovery-readback.json").read_text()
+    assert report.startswith("BEDE-READBACK ") and "Sample" not in report
+    assert not (root / "backups" / ".recovery-readback.json.tmp").exists()
+
+
+def test_no_readback_report_when_the_app_cannot_be_reached(bede):
+    """No report means the tool's final check fails and the old records go back."""
+    root = bede[0]
+    (root / "backups" / ".recovery-readback.json").write_text("BEDE-READBACK {\"plans\": 9}")   # stale
+    launch(bede, [12, 0], readback="none")
+    assert not (root / "backups" / ".recovery-readback.json").exists()

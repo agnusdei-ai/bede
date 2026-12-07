@@ -33,6 +33,7 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 API = REPO / "homeschool-api"
 APP = HERE / "evidence" / "app_records.py"
+READBACK = API / "scripts" / "recovery_readback.py"
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
 
@@ -169,6 +170,14 @@ class Install:
         os.environ["BEDE_API_HEALTH_URL"] = url + "/health"
         return url
 
+    def readback(self):
+        """What launch.sh does on EXIT_READBACK: Bede's own code, with this
+        installation's settings, opens every saved learner plan."""
+        out = subprocess.run([sys.executable, str(READBACK)], cwd=API, env=self._run_env(),
+                             capture_output=True, text=True, timeout=300)
+        if rc.READBACK_MARK in out.stdout:
+            rc.readback_path(self.dir).write_text(out.stdout)
+
     def stop_app(self):
         if self.app is not None:
             self.app.terminate()
@@ -189,6 +198,8 @@ class Host:
         elif code == rc.EXIT_START_APP:
             self.install.migrate()
             self.install.start_app()
+        elif code == rc.EXIT_READBACK:
+            self.install.readback()
 
     def run_to_end(self, first: int, *, limit: int = 8):
         code = first
@@ -221,6 +232,8 @@ def world(cluster, tmp_path):
     key = recovery_key.generate()
     backup_of(a, drive, key)
     b = Install(cluster, tmp_path, f"b_{tag}")
+    # launch.sh measures the free space where the database keeps its files.
+    os.environ["BEDE_DB_FREE_BYTES"] = str(shutil.disk_usage(tmp_path).free)
     yield {"a": a, "b": b, "drive": drive, "key": key}
     a.stop_app()
     b.stop_app()
@@ -274,8 +287,10 @@ def test_restore_onto_a_fresh_installation_shows_the_records_in_the_app(world, c
 
     assert "This replaces the learning records currently on this computer with the records from" in review
     assert "It does not merge them" in review
-    assert host.steps == [rc.EXIT_STOP_APP, rc.EXIT_START_APP]
+    assert host.steps == [rc.EXIT_STOP_APP, rc.EXIT_START_APP, rc.EXIT_READBACK]
     assert "Your records are back" in result
+    assert "Bede opened every learner's plan" in __import__("html").unescape(result)
+    assert [s["code"] for s in rc.load_journal(b.dir)["verification"]] == ["counts", "readable", "app", "records"]
     # Through Bede's own app, on B: A's learners, decrypted with the restored settings.
     b.stop_app()
     assert b.app_records("read") == [["Sample Learner One", "SAMPLE-UNIT-ONE"],
@@ -352,6 +367,7 @@ def test_a_backup_from_a_different_version_is_refused_not_converted(cluster, tmp
     key = recovery_key.generate()
     backup_of(a, drive, key)
     b = Install(cluster, tmp_path, f"w_{secrets.token_hex(3)}")
+    os.environ["BEDE_DB_FREE_BYTES"] = str(shutil.disk_usage(tmp_path).free)   # as launch.sh measures
     before, dbs = fingerprint(cluster, b.db), databases(cluster)
     w = tool(b, drive)
     try:
@@ -528,6 +544,8 @@ def test_a_failed_final_check_puts_the_old_records_back_and_keeps_the_restored_c
         monkeypatch.setenv("BEDE_API_HEALTH_URL", "http://127.0.0.1:1/health")
         monkeypatch.setenv("BEDE_API_WAIT", "2")
         b.migrate()
+        assert rc.on_start(b.dir, b.env, resumed=True) == rc.EXIT_READBACK
+        host(rc.EXIT_READBACK)
         assert rc.on_start(b.dir, b.env, resumed=True) == rc.EXIT_STOP_APP    # final check failed
         host.run_to_end(rc.EXIT_STOP_APP)
         _, _, result = w.get("/recover/result")
@@ -600,6 +618,7 @@ def test_no_key_settings_or_learner_content_in_logs_pages_or_files(world, cluste
     content = {"Sample Learner", "SAMPLE-UNIT"}
     log = w.log.getvalue()
     journal = (b.dir / "backups" / rc.JOURNAL_NAME).read_text()
+    journal += rc.readback_path(b.dir).read_text()          # counts only
     for s in secrets_:
         assert s not in log and s not in review and s not in result and s not in journal
     for s in content:
@@ -643,3 +662,402 @@ def test_only_the_tools_own_staged_copy_can_ever_be_dropped():
                  "bede_restore_", "other"):
         with pytest.raises(rc.RecoveryError):
             server.drop_staged(name)
+
+
+# ── Repair cycle (decision packet section 8) ────────────────────────────────
+
+def test_d1_every_settings_file_is_followed_by_a_sync_of_its_folder(world, cluster, monkeypatch):
+    """D1: a rename or new file is durable only once its folder is synced."""
+    b = world["b"]
+    events = []
+    real_fsync = os.fsync
+
+    def spy(fd):
+        st = os.fstat(fd)
+        events.append(("dir" if __import__("stat").S_ISDIR(st.st_mode) else "file", st.st_ino))
+        return real_fsync(fd)
+
+    monkeypatch.setattr(os, "fsync", spy)
+    real_write, real_create = rc._write_private, rc._create_private_once
+    written = []
+    monkeypatch.setattr(rc, "_write_private", lambda p, *a, **k: (written.append(p), real_write(p, *a, **k))[1])
+    monkeypatch.setattr(rc, "_create_private_once", lambda p, *a: (written.append(p), real_create(p, *a))[1])
+    restore_through_pages(world, b)
+    monkeypatch.setattr(os, "fsync", real_fsync)
+    names = {p.name for p in written}
+    assert ".env" in names and any(n.startswith(".env.before-restore-") for n in names)
+    assert any(n.startswith(".recovery-settings-") for n in names)
+    # After every file sync, the next sync is of a folder (the file's own).
+    for i, (kind, _) in enumerate(events):
+        if kind == "file":
+            assert i + 1 < len(events) and events[i + 1][0] == "dir", events[i:i + 3]
+
+
+def test_d3_a_plan_the_app_cannot_open_puts_the_old_records_back(world, cluster):
+    """D3: success is said only after Bede's app opened every saved plan."""
+    b = world["b"]
+    assert b.app_records("seed", suffix=" B") != []
+    before, env_before = fingerprint(cluster, b.db), (b.dir / ".env").read_text()
+    host = Host(b)
+    real = b.readback
+
+    def one_unopenable():
+        # The restored records lose one learner's key after the counts were
+        # checked: that plan can no longer be opened.
+        sql(cluster, b.db, "DELETE FROM student_keys WHERE student_name = 'Sample Learner One'")
+        real()
+    b.readback = one_unopenable
+    w = tool(b, world["drive"], host)
+    try:
+        choose_and_unlock(w, world["key"])
+        w.post("/recover/check")
+        w.post("/recover/confirm")
+        host.run_to_end(rc.EXIT_STOP_APP)
+        _, _, result = w.get("/recover/result")
+    finally:
+        w.close()
+    j = rc.load_journal(b.dir)
+    assert j["state"] == "rolled_back" and j["outcome"] == "verify_failed"
+    assert any(s["code"] == "records" and not s["passed"] and s["detail"] == "1 of 2" for s in j["verification"])
+    assert "Your records are back" not in result
+    assert fingerprint(cluster, b.db) == before and (b.dir / ".env").read_text() == env_before
+    b.stop_app()
+    assert [n for n, _ in b.app_records("read")] == ["Sample Learner One B", "Sample Learner Two B"]
+
+
+def test_an_empty_backup_is_warned_about_verified_and_never_called_learners_back(cluster, tmp_path):
+    """Empty backup: counts all match, the key opens, the app answers and
+    opens no plans; the words say it held no learner records."""
+    tag = secrets.token_hex(3)
+    empty = Install(cluster, tmp_path, f"e_{tag}")
+    # A real installation with no learners has been started at least once,
+    # which is when Bede creates its encryption keys.
+    assert empty.app_records("read") == []
+    drive = tmp_path / "drive"
+    drive.mkdir()
+    key = recovery_key.generate()
+    backup_of(empty, drive, key)
+    b = Install(cluster, tmp_path, f"b_{tag}")
+    assert b.app_records("seed", suffix=" B") != []
+    os.environ["BEDE_DB_FREE_BYTES"] = str(shutil.disk_usage(tmp_path).free)
+    world = {"a": empty, "b": b, "drive": drive, "key": key}
+    try:
+        review, result, host, _ = restore_through_pages(world, b)
+    finally:
+        b.stop_app()
+    assert "This backup has no learners in it" in review
+    assert "Your backup has been restored. It contains no learner records." in result
+    assert "Your records are back" not in result
+    j = rc.load_journal(b.dir)
+    assert j["state"] == "done"
+    assert any(s["code"] == "records" and s["passed"] and s["detail"] == "none in this backup"
+               for s in j["verification"])
+    assert b.app_records("read") == []
+    # The learners that were there are kept in the recovery point.
+    assert "Sample Learner One B" in sql(cluster, j["names"]["before"],
+                                         "SELECT string_agg(student_name, ',') FROM student_configs")
+
+
+@pytest.mark.parametrize("free,words,unchanged", [
+    (None, "couldn't tell how much free space", "stopped before changing anything"),
+    ("1000", "not enough free space on this computer", "Nothing on this computer has changed")])
+def test_g5_unknown_or_too_little_space_is_refused_before_anything_is_copied(world, cluster, monkeypatch,
+                                                                              free, words, unchanged):
+    b = world["b"]
+    before, dbs = fingerprint(cluster, b.db), databases(cluster)
+    if free is None:
+        monkeypatch.delenv("BEDE_DB_FREE_BYTES", raising=False)
+    else:
+        monkeypatch.setenv("BEDE_DB_FREE_BYTES", free)
+    checked = []
+    monkeypatch.setattr(rc, "check", lambda *a, **k: checked.append(1) or pytest.fail("no copy may be made"))
+    w = tool(b, world["drive"])
+    try:
+        choose_and_unlock(w, world["key"])
+        st, _, body = w.post("/recover/check")
+        body = __import__("html").unescape(body)
+        assert st == 422 and words in body and unchanged in body
+    finally:
+        w.close()
+    assert not checked
+    _nothing_changed(world, cluster, before, dbs)
+
+
+def test_g5_staging_also_refuses_unknown_space(world, cluster, monkeypatch):
+    b = world["b"]
+    server = rc.LiveServer(b.env)
+    c = rc.find_backups([("d", world["drive"])])[0]
+    u = rc.unlock(c, world["key"])
+    r = rc.check(c, u, live_schema=server.schema(server.live), workdir=None)
+    dbs = databases(cluster)
+    monkeypatch.delenv("BEDE_DB_FREE_BYTES", raising=False)
+    with pytest.raises(rc.RecoveryError) as err:
+        rc.stage(b.dir, server, c, u, r)
+    assert err.value.code == "space_unknown" and databases(cluster) == dbs
+    assert rc.load_journal(b.dir) == {}
+
+
+DRIVER_MORE = r"""
+import os, sys, time
+sys.path.insert(0, {here!r}); sys.path.insert(0, {scripts!r})
+import backup_core as core, recovery_core as rc
+core.PG_BIN = os.environ["BEDE_PG_BIN"]
+bede = __import__("pathlib").Path({bede!r})
+env = core.read_env(bede / ".env")
+server = rc.LiveServer(env)
+def pause():
+    open({mark!r}, "w").close()
+    time.sleep(600)
+c = rc.find_backups([("d", {drive!r})])[0]
+u = rc.unlock(c, {key!r})
+r = rc.check(c, u, live_schema=server.schema(server.live), workdir=None)
+rc.stage(bede, server, c, u, r)
+rc.confirm(bede)
+if {phase!r} == "settings":
+    rc.replace(bede, server, settings_hook=pause)
+else:   # "undo": a mismatch after the swap starts an undo, killed between its renames
+    def spoil():
+        server.sql("DELETE FROM student_configs WHERE student_name = 'Sample Learner One'", server.live)
+    rc.replace(bede, server, after_swap_hook=spoil, undo_hook=pause)
+"""
+
+
+def _killed_in(world, phase: str, tmp_path) -> None:
+    b = world["b"]
+    mark = tmp_path / f"{phase}.reached"
+    code = DRIVER_MORE.format(here=str(HERE), scripts=str(HERE.parent), bede=str(b.dir), mark=str(mark),
+                              phase=phase, drive=str(world["drive"]), key=world["key"])
+    proc = subprocess.Popen([sys.executable, "-c", code], env=os.environ.copy(),
+                            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    deadline = time.monotonic() + 300
+    while not mark.exists():
+        assert proc.poll() is None, proc.stderr.read().decode()[-2000:]
+        assert time.monotonic() < deadline
+        time.sleep(0.2)
+    proc.send_signal(signal.SIGKILL)
+    proc.wait()
+
+
+def test_t2_killed_just_before_the_new_settings_are_renamed_into_place(world, cluster, tmp_path):
+    b = world["b"]
+    assert b.app_records("seed", suffix=" B") != []
+    before, env_before = fingerprint(cluster, b.db), (b.dir / ".env").read_text()
+    _killed_in(world, "settings", tmp_path)
+    assert rc.load_journal(b.dir)["state"] == "swapping"
+    assert (b.dir / ".env").read_text() == env_before            # not yet renamed
+    assert (b.dir / ".env.recovery-tmp").exists()                 # the cut-short write
+    Host(b).run_to_end(rc.on_start(b.dir, b.env, resumed=True))
+    j = rc.load_journal(b.dir)
+    assert j["state"] == "rolled_back" and j["outcome"] == "interrupted", (
+        j, sql(cluster, "postgres", "SELECT string_agg(coalesce(datname,'-') || ':' || backend_type, ', ') "
+                                    "FROM pg_stat_activity WHERE pid <> pg_backend_pid()"))
+    assert (b.dir / ".env").read_bytes() == env_before.encode()
+    assert not (b.dir / ".env.recovery-tmp").exists()
+    assert fingerprint(cluster, b.db) == before
+    b.stop_app()
+    assert [n for n, _ in b.app_records("read")] == ["Sample Learner One B", "Sample Learner Two B"]
+
+
+def test_t3_killed_between_the_two_renames_of_an_undo(world, cluster, tmp_path):
+    b = world["b"]
+    assert b.app_records("seed", suffix=" B") != []
+    before, env_before = fingerprint(cluster, b.db), (b.dir / ".env").read_text()
+    _killed_in(world, "undo", tmp_path)
+    j = rc.load_journal(b.dir)
+    assert j["state"] == "rollback_needed"
+    assert b.db not in databases(cluster) and j["names"]["failed"] in databases(cluster)
+    Host(b).run_to_end(rc.on_start(b.dir, b.env, resumed=True))
+    j = rc.load_journal(b.dir)
+    assert j["state"] == "rolled_back"
+    assert fingerprint(cluster, b.db) == before and (b.dir / ".env").read_text() == env_before
+    assert j["names"]["failed"] in databases(cluster)            # kept, not deleted
+    b.stop_app()
+    assert [n for n, _ in b.app_records("read")] == ["Sample Learner One B", "Sample Learner Two B"]
+
+
+def test_t4_the_database_stops_between_the_renames(world, cluster, tmp_path):
+    b = world["b"]
+    assert b.app_records("seed", suffix=" B") != []
+    before, env_before = fingerprint(cluster, b.db), (b.dir / ".env").read_text()
+    server = rc.LiveServer(b.env)
+    c = rc.find_backups([("d", world["drive"])])[0]
+    u = rc.unlock(c, world["key"])
+    r = rc.check(c, u, live_schema=server.schema(server.live), workdir=None)
+    rc.stage(b.dir, server, c, u, r)
+    rc.confirm(b.dir)
+    pg_data = Path(sql(cluster, "postgres", "SHOW data_directory"))
+    ctl = cluster["bin"] / "pg_ctl"
+
+    def stop_db():
+        subprocess.run([ctl, "-D", pg_data, "-m", "fast", "-w", "stop"], check=True, capture_output=True)
+
+    with pytest.raises(rc.RecoveryError) as err:
+        rc.replace(b.dir, server, between_hook=stop_db)
+    assert err.value.code == "database_unreachable"
+    assert rc.load_journal(b.dir)["state"] == "swapping"
+    # Started now, the tool cannot finish (the page then says so; see the next test).
+    with pytest.raises(rc.RecoveryError):
+        rc.on_start(b.dir, b.env, resumed=True)
+    port = cluster["port"]
+    subprocess.run([ctl, "start", "-D", pg_data, "-w", "-l", pg_data.parent / "log", "-o",
+                    f"-c listen_addresses=127.0.0.1 -p {port} -k {cluster['sock']}"],
+                   check=True, capture_output=True)
+    Host(b).run_to_end(rc.on_start(b.dir, b.env, resumed=True))
+    j = rc.load_journal(b.dir)
+    assert j["state"] == "rolled_back" and j["outcome"] == "interrupted"
+    assert fingerprint(cluster, b.db) == before and (b.dir / ".env").read_text() == env_before
+    b.stop_app()
+    assert [n for n, _ in b.app_records("read")] == ["Sample Learner One B", "Sample Learner Two B"]
+
+
+def test_t4_the_page_says_bede_will_not_start_until_it_is_finished(world, monkeypatch):
+    b = world["b"]
+    monkeypatch.setattr(rc, "on_start", lambda *a, **k: (_ for _ in ()).throw(rc.RecoveryError("database_unreachable")))
+    monkeypatch.setattr(wizard, "_shutdown", __import__("threading").Event())
+    wizard._shutdown.set()
+    monkeypatch.setattr(wizard, "BEDE_DIR", b.dir)
+    monkeypatch.setattr(wizard, "PORT", 0)
+    wizard.main()
+    assert "Bede won't start until this is finished" in wizard.S["recover_note"]
+    assert "double-click backup-setup again" in wizard.S["recover_note"]
+
+
+# ── T5: a real full disk (only where a size-limited file system is provided) ──
+#
+# BEDE_SMALL_FS names an empty folder on a small, size-limited file system
+# owned by the test user (for example a 400 MB tmpfs). The database cluster
+# lives there, the disk is filled close to full, and the tool must refuse
+# before copying anything, with the live database still answering. Skipped
+# without it: making such a file system needs the machine's administrator.
+
+SMALL_FS = os.environ.get("BEDE_SMALL_FS", "")
+
+
+def _fill(folder: Path, leave: int) -> Path:
+    filler = folder / "filler.bin"
+    free = shutil.disk_usage(folder).free
+    with filler.open("wb") as f:
+        remaining = max(free - leave, 0)
+        block = b"\0" * (1 << 20)
+        while remaining > 0:
+            n = min(remaining, len(block))
+            try:
+                f.write(block[:n])
+                f.flush()
+            except OSError:
+                break
+            remaining -= n
+    return filler
+
+
+@pytest.fixture
+def small(tmp_path):
+    if not SMALL_FS:
+        pytest.skip("BEDE_SMALL_FS is not set (needs a size-limited file system)")
+    root = Path(SMALL_FS) / secrets.token_hex(3)
+    root.mkdir()
+    gen = start_cluster(root)
+    c = next(gen)
+    yield c, root
+    for f in root.glob("filler.bin"):
+        f.unlink()
+    next(gen, None)
+    shutil.rmtree(root, ignore_errors=True)
+
+
+def _small_world(c, root, tmp_path):
+    a = Install(c, tmp_path, f"sa_{secrets.token_hex(3)}")
+    a.app_records("seed")
+    drive = tmp_path / "drive"
+    drive.mkdir()
+    key = recovery_key.generate()
+    backup_of(a, drive, key)
+    b = Install(c, tmp_path, f"sb_{secrets.token_hex(3)}")
+    assert b.app_records("seed", suffix=" B") != []
+    return {"a": a, "b": b, "drive": drive, "key": key}
+
+
+def test_t5_a_nearly_full_disk_is_refused_and_the_live_database_keeps_answering(small, tmp_path):
+    c, root = small
+    world = _small_world(c, root, tmp_path)
+    b = world["b"]
+    _fill(root, 100 * 1024 * 1024)
+    os.environ["BEDE_DB_FREE_BYTES"] = str(shutil.disk_usage(root).free)    # what launch.sh measures
+    before, dbs = fingerprint(c, b.db), databases(c)
+    w = tool(b, world["drive"])
+    try:
+        choose_and_unlock(w, world["key"])
+        st, _, body = w.post("/recover/check")
+        assert st == 422 and "not enough free space on this computer" in body
+    finally:
+        w.close()
+    assert databases(c) == dbs and fingerprint(c, b.db) == before
+    assert sql(c, b.db, "SELECT 1") == "1"
+    assert [n for n, _ in b.app_records("read")] == ["Sample Learner One B", "Sample Learner Two B"]
+
+
+def test_t5_if_the_measurement_were_wrong_staging_fails_and_drops_its_copy(small, tmp_path):
+    """Not a safety claim: what happens when the space rule is bypassed by a
+    wrong measurement and staging meets a really full disk."""
+    c, root = small
+    world = _small_world(c, root, tmp_path)
+    b = world["b"]
+    server = rc.LiveServer(b.env)
+    cand = rc.find_backups([("d", world["drive"])])[0]
+    u = rc.unlock(cand, world["key"])
+    r = rc.check(cand, u, live_schema=server.schema(server.live), workdir=None)
+    before, dbs = fingerprint(c, b.db), databases(c)
+    _fill(root, 1 * 1024 * 1024)
+    os.environ["BEDE_DB_FREE_BYTES"] = str(10 * 1024 ** 4)                 # wrong on purpose
+    with pytest.raises(rc.RecoveryError) as err:
+        rc.stage(b.dir, server, cand, u, r)
+    assert err.value.code in ("stage_failed", "database_error")
+    for f in root.glob("filler.bin"):
+        f.unlink()
+    assert databases(c) == dbs, "the staged copy was not dropped"
+    assert sql(c, b.db, "SELECT 1") == "1" and fingerprint(c, b.db) == before
+
+
+def test_an_installation_that_never_started_is_not_backed_up(cluster, tmp_path):
+    """Never initialized: Bede has not created its keys yet, so no backup is
+    made and nothing is written; the page says to finish setup first."""
+    fresh = Install(cluster, tmp_path, f"n_{secrets.token_hex(3)}")    # migrated, never started
+    drive = tmp_path / "drive"
+    drive.mkdir()
+    with pytest.raises(core.BackupError) as err:
+        backup_of(fresh, drive, recovery_key.generate())
+    assert err.value.code == "not_set_up"
+    assert not any(drive.rglob("*"))
+    assert wizard._BACKUP_ERRORS["not_set_up"].startswith("Bede needs to finish setup before you can make a backup.")
+
+
+def test_a_connection_that_is_just_closing_is_waited_for_not_called_bede_running(world, cluster):
+    """A just-stopped app's connection can stay listed for a moment (seen as
+    an intermittent "still running" refusal in T2 and T3). The tool waits for
+    it rather than telling the adult to close Bede when Bede is closed; a
+    connection that stays is still counted."""
+    b = world["b"]
+    server = rc.LiveServer(b.env)
+
+    def lingering(seconds):
+        return subprocess.Popen([cluster["bin"] / "psql", "-X", "-h", str(cluster["sock"]), "-p",
+                                 str(cluster["port"]), "-U", "sage", "-d", b.db, "-c",
+                                 f"SELECT pg_sleep({seconds})"], stdout=subprocess.DEVNULL)
+
+    p = lingering(3)
+    try:
+        deadline = time.monotonic() + 10
+        while server.others([b.db], settle=0) == 0:          # wait until it is listed
+            assert time.monotonic() < deadline
+            time.sleep(0.1)
+        assert server.others([b.db], settle=0) == 1          # without waiting: refused
+        assert server.others([b.db], settle=10) == 0         # with the wait: it closed
+    finally:
+        p.wait(timeout=30)
+    stays = lingering(30)
+    try:
+        time.sleep(1)
+        assert server.others([b.db], settle=2) == 1          # a connection that stays still counts
+    finally:
+        stays.kill()
+        stays.wait()

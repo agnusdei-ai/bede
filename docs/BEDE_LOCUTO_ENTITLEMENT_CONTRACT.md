@@ -20,9 +20,11 @@ other is a defect, not a divergence.
 bare `seats` count included — verification and pod seat caps are untouched.
 
 **It is not a Locuto IPC capability contract.** It does not register a
-capability, and it does not fill `services/locuto_ipc/capabilities.py`'s
-deliberately empty registry. That registry stays empty, and this document may
-not be cited as the schema negotiation that would fill it.
+capability, and it adds nothing to `services/locuto_ipc/capabilities.py`'s
+registry. That registry holds exactly one entry, `PrepareUserReviewableSendDraft`
+(`docs/DECISIONS.md` entry 59), specified in Locuto's `bede-ipc-spec.md` §5.1 and
+not here. This document may not be cited as the schema negotiation for it or for
+any other capability.
 
 <!-- CONTRACT-V1-BEGIN -->
 ## Contract identity

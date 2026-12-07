@@ -205,12 +205,11 @@ def test_default_allowed_uids_is_just_this_process():
 
 # ── capabilities.py ─────────────────────────────────────────────────────
 
-def test_registry_is_empty_in_v1():
-    """The whole point of this version — see the package's own docstring.
-    A future PR registering a real capability is expected to change this;
-    if it fails unexpectedly, that's a signal this test needs a deliberate
-    update, not silent breakage."""
-    assert capabilities_module.CAPABILITIES == {}
+def test_registry_holds_only_the_one_specified_capability():
+    """docs/DECISIONS.md entry 59: the registry holds exactly the capability
+    bede-ipc-spec.md §5.1 specifies. Adding another is a new spec on Locuto's
+    side first, then a new decision entry; this test fails until both exist."""
+    assert set(capabilities_module.CAPABILITIES) == {"PrepareUserReviewableSendDraft"}
 
 
 def test_is_registered_false_for_any_name_in_v1():

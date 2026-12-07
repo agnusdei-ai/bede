@@ -242,6 +242,18 @@ def _names_model(entry: Dict[str, Any], model: str) -> bool:
     return bool(names & wanted)
 
 
+def _model_limit(value: Any) -> Optional[int]:
+    """A vLLM ``max_model_len`` as a whole positive number, or None.
+
+    bool is an int in Python, so ``true`` would otherwise read as a context of
+    one token and be refused as too small instead of as unverified; a limit
+    that is not a number is not a limit (owner direction 2026-12-06: a missing
+    or malformed model-limit response fails closed as unverified)."""
+    if isinstance(value, int) and not isinstance(value, bool) and value > 0:
+        return value
+    return None
+
+
 class ContextGuard:
     """One per local adapter client. Holds a small HTTP client that never
     reads proxy settings and never follows redirects, like the adapter's own
@@ -314,8 +326,7 @@ class ContextGuard:
             status, body = await self._get_json(f"{self._base_url}/models")
             for entry in (body or {}).get("data") or [] if status == 200 else []:
                 if isinstance(entry, dict) and entry.get("id") == model:
-                    value = entry.get("max_model_len")
-                    return int(value) if isinstance(value, int) and value > 0 else None
+                    return _model_limit(entry.get("max_model_len"))
         return None
 
     # ── Ollama ────────────────────────────────────────────────────────────
@@ -400,8 +411,7 @@ class ContextGuard:
         loaded = None
         for entry in (body or {}).get("data") or [] if status == 200 else []:
             if isinstance(entry, dict) and entry.get("id") == model:
-                value = entry.get("max_model_len")
-                loaded = int(value) if isinstance(value, int) and value > 0 else None
+                loaded = _model_limit(entry.get("max_model_len"))
         if loaded is None:
             raise LocalContextUnverifiedError("loaded_context_unknown", server="vllm", model=model)
         count: Optional[int] = None

@@ -85,7 +85,7 @@ class OllamaStandIn:
 
 
 class VllmStandIn:
-    def __init__(self, max_model_len: int, tokenize: bool = True, count: Any = None) -> None:
+    def __init__(self, max_model_len: Any, tokenize: bool = True, count: Any = None) -> None:
         self.max_model_len = max_model_len
         self.tokenize = tokenize
         #: When set, /tokenize answers this instead of the real count (a
@@ -267,6 +267,52 @@ async def test_a_vllm_server_that_cannot_count_is_refused_before_the_call(stand_
         await guard_for(stand_in, "http://vllm.lan:8000/v1").check(MODEL, small_request())
     assert caught.value.reason == reason
     assert caught.value.server == "vllm"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("limit", [None, "4096", True, 0, -1, 4096.0],
+                         ids=["null", "string", "bool", "zero", "negative", "float"])
+async def test_a_vllm_model_limit_that_is_missing_or_malformed_is_refused_before_the_call(limit):
+    """Owner direction 2026-12-06: a missing or malformed model-limit
+    (max_model_len) response fails closed as unverified, never as a fit and
+    never as a context of one token. Nothing is counted or asked for."""
+    stand_in = VllmStandIn(max_model_len=limit)
+    with pytest.raises(cg.LocalContextUnverifiedError) as caught:
+        await guard_for(stand_in, "http://vllm.lan:8000/v1").check(MODEL, small_request())
+    assert caught.value.reason == "loaded_context_unknown"
+    assert caught.value.server == "vllm"
+    assert stand_in.tokenize_bodies == []
+
+
+@pytest.mark.asyncio
+async def test_a_vllm_models_list_without_this_model_is_refused():
+    class Other(VllmStandIn):
+        def handler(self, request):
+            if request.url.path == "/v1/models":
+                return httpx.Response(200, json={"data": [
+                    {"id": "another-model", "object": "model", "max_model_len": 32768}]})
+            return super().handler(request)
+    with pytest.raises(cg.LocalContextUnverifiedError) as caught:
+        await guard_for(Other(max_model_len=32768), "http://vllm.lan:8000/v1").check(MODEL, small_request())
+    assert caught.value.reason == "loaded_context_unknown"
+
+
+@pytest.mark.asyncio
+async def test_a_vllm_models_list_that_cannot_be_read_is_refused():
+    class Broken(VllmStandIn):
+        def __init__(self, *a, **k):
+            super().__init__(*a, **k)
+            self.calls = 0
+
+        def handler(self, request):
+            if request.url.path == "/v1/models":
+                self.calls += 1
+                if self.calls > 1:  # recognised as vLLM first, then the read fails
+                    return httpx.Response(500, text="boom")
+            return super().handler(request)
+    with pytest.raises(cg.LocalContextUnverifiedError) as caught:
+        await guard_for(Broken(max_model_len=4096), "http://vllm.lan:8000/v1").check(MODEL, small_request())
+    assert caught.value.reason == "loaded_context_unknown"
 
 
 @pytest.mark.asyncio

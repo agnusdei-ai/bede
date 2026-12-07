@@ -206,7 +206,13 @@ client, and answered once) and one oversized request (counted once, refused);
 one whole-lesson sizing count; eight moderation samples; one context
 measurement; one English and one Spanish tutor reply; one tool call; and the
 moderation timing breakdown (four calls, cold and warm) and two real
-classifier calls from cold. Health and listing calls are not counted. The
+classifier calls from cold. Then, after that report is written, the twelve
+fixed teaching cases (`docs/release/TEACHING_REVIEW_RUBRIC.md`): at most one
+context check and one answer each, so at most **38 context checks and 32
+answers** with vision (**36 context checks and 31 answers** without). Their
+replies are saved verbatim for two human reviewers and are not scored by any
+machine; teaching acceptance is reported apart from the technical result.
+Health and listing calls are not counted. The
 functional checks (classified, correct, no leaked markup, a valid tool call,
 Spanish stays Spanish, the request fits, a cold-start refusal) can each fail
 the run; no timing can pass it. If thresholds are set later and change

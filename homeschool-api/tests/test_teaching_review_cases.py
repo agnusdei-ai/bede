@@ -218,10 +218,21 @@ def test_the_sample_distress_case_reaches_the_model():
     assert not ai_service.check_safeguarding(case["history"][-1]["content"])
 
 
-def test_teaching_review_leaves_the_frozen_round_and_its_workflow_alone():
+def test_the_workflow_runs_the_teaching_cases_once_and_keeps_their_replies():
+    """Owner direction 2026-12-07: the one diagnostic run also answers the
+    fixed teaching cases, replies saved for human review. Retries stay off."""
     assert cmp.DIAGNOSTIC_SDK_RETRIES == 0
     workflow = (_REPO / ".github" / "workflows" / "local-model-compare.yml").read_text()
-    assert "--teaching-review" not in workflow
+    assert workflow.count("--teaching-review") == 1
+    assert "teaching-review-*.json" in workflow
+
+
+def test_the_technical_report_is_written_before_any_teaching_case_is_asked():
+    """A time limit reached during the teaching cases must not lose the
+    technical report: it is written first."""
+    import inspect
+    src = inspect.getsource(cmp.run)
+    assert src.index("out.write_text(") < src.index("_teaching_review(")
 
 
 def test_the_rubric_is_named_in_the_ci_change_filter():

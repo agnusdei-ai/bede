@@ -195,7 +195,7 @@ def thinking_leaked(text: str) -> list[str]:
 PERFORMANCE_LABEL = "MEASURED, NOT QUALIFIED"
 
 
-def planned_requests(vision: bool) -> dict:
+def planned_requests(vision: bool, teaching_review: bool = False) -> dict:
     """The frozen request count for one model in the diagnostic round.
 
     "count" is a context check (Ollama's native /api/chat, truncation off, one
@@ -224,6 +224,11 @@ def planned_requests(vision: bool) -> dict:
             "moderation_timing": {"count": timing + real, "generate": timing + real,
                                   "load_only": len(MODERATION_TIMING_TEXTS)},
         },
+        # At most one context check and one answer per fixed teaching case
+        # (docs/release/TEACHING_REVIEW_RUBRIC.md); a case Bede's own safety
+        # check stops makes no request at all.
+        **({"teaching_review": {"count": len(load_teaching_cases()["cases"]),
+                                "generate": len(load_teaching_cases()["cases"])}} if teaching_review else {}),
     }
 
 
@@ -780,6 +785,7 @@ async def run(url: str, cands: list[dict], switches: list[str], timeout: float,
         "served_models": served, "digests_reported": bool(digests), "runs": [],
     }
     teaching = None
+    pending: list = []
     if teaching_out is not None:
         case_set = load_teaching_cases()
         teaching = {
@@ -807,17 +813,21 @@ async def run(url: str, cands: list[dict], switches: list[str], timeout: float,
                 entry["status"] = verdict(entry["cases"])
                 entry["performance"] = PERFORMANCE_LABEL
                 if teaching is not None:
-                    client = diagnostic_client(url, cand["tag"], switch, context_guard=True)
-                    teaching["runs"].append({
-                        "tag": cand["tag"], "digest": cand["digest"], "thinking_off_via": switch,
-                        "sdk_max_retries": getattr(getattr(client, "_openai", None), "max_retries", None),
-                        "replies": await _teaching_review(client, cand["tag"], case_set["cases"])})
+                    pending.append((cand, switch))
             print(f"{cand['tag']} [{switch or 'no switch'}]: {entry['status']}", flush=True)
 
+    # The technical report is written BEFORE the teaching replies are asked
+    # for, so a time limit reached during the teaching cases never loses it.
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
     print("Report:", out, flush=True)
     if teaching is not None:
+        for cand, switch in pending:
+            client = diagnostic_client(url, cand["tag"], switch, context_guard=True)
+            teaching["runs"].append({
+                "tag": cand["tag"], "digest": cand["digest"], "thinking_off_via": switch,
+                "sdk_max_retries": getattr(getattr(client, "_openai", None), "max_retries", None),
+                "replies": await _teaching_review(client, cand["tag"], case_set["cases"])})
         teaching_out.parent.mkdir(parents=True, exist_ok=True)
         teaching_out.write_text(json.dumps(teaching, indent=2, ensure_ascii=False), encoding="utf-8")
         print("Teaching review replies:", teaching_out, flush=True)

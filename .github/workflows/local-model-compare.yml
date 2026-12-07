@@ -239,7 +239,9 @@ jobs:
               MODEL="$tag" timeout 900 /tmp/bede-lo ../scripts/qualification/count_sizing_request.py </dev/null >> "$ev/sizing.jsonl" \
                 || echo "{\"model\": \"$tag\", \"error\": \"timeout_or_failure\"}" >> "$ev/sizing.jsonl"
               # Stage 2: the educational comparison, as Bede would configure the model.
-              timeout 2100 /tmp/bede-lo scripts/local_model_comparison.py --models "$tag" --thinking "$switch" </dev/null \
+              # Then the fixed teaching cases, replies saved verbatim for human review
+              # (docs/release/TEACHING_REVIEW_RUBRIC.md); the technical report is written first.
+              timeout 3300 /tmp/bede-lo scripts/local_model_comparison.py --models "$tag" --thinking "$switch" --teaching-review </dev/null \
                 || echo "$tag comparison exited $?" | tee -a "$ev/summary.txt"
             else
               echo "$tag boundary FAIL: later stages not run" | tee -a "$ev/summary.txt"
@@ -263,6 +265,7 @@ jobs:
             ollama rm "$tag"
           done
           cp ../docs/local-model-probes/local-model-comparison-*.json "$ev/" 2>/dev/null || true
+          cp ../docs/local-model-probes/teaching-review-*.json "$ev/" 2>/dev/null || true
           cat "$ev/summary.txt"
 
       - name: Record what the network and memory controls saw

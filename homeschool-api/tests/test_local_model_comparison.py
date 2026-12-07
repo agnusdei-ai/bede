@@ -131,12 +131,19 @@ def test_the_diagnostic_round_has_a_frozen_request_count():
     """The approved round cannot quietly grow: these are the numbers the
     approval names (docs/LOCAL_MODEL_COMPARISON.md, "Diagnostic scope")."""
     def totals(plan):
-        flat = [plan["boundary"], plan["sizing"], *plan["comparison"].values()]
+        flat = [plan["boundary"], plan["sizing"], *plan["comparison"].values(),
+                *([plan["teaching_review"]] if "teaching_review" in plan else [])]
         return sum(x["count"] for x in flat), sum(x["generate"] for x in flat)
     assert totals(cmp.planned_requests(vision=True)) == (26, 20)
     assert totals(cmp.planned_requests(vision=False)) == (24, 19)
+    # With the fixed teaching cases, as the workflow runs it: at most 12 more of each.
+    assert totals(cmp.planned_requests(vision=True, teaching_review=True)) == (38, 32)
+    assert totals(cmp.planned_requests(vision=False, teaching_review=True)) == (36, 31)
+    wf = (cmp.REPO_ROOT / ".github" / "workflows" / "local-model-compare.yml").read_text()
+    assert wf.count("--teaching-review") == 1 and "teaching-review-*.json" in wf
     doc = " ".join((cmp.REPO_ROOT / "docs" / "LOCAL_MODEL_COMPARISON.md").read_text().replace("*", "").split())
     assert "26 context checks and 20 answers" in doc and "24 context checks and 19 answers" in doc
+    assert "38 context checks and 32 answers" in doc and "36 context checks and 31 answers" in doc
 
 
 def test_digest_match_is_none_when_the_server_reports_none():
@@ -500,7 +507,9 @@ def test_the_proposed_round_is_bounded_and_keeps_no_model():
     loop_step = next(s for s in job["steps"] if s.get("name", "").startswith("Each model in turn"))
     assert loop_step["timeout-minutes"] < 180
     assert "timeout 1800 ollama pull" in text  # 30 minutes per pull
-    assert "timeout 600 " in text and "timeout 900 " in text and "timeout 2100 " in text  # 10 + 15 + 35 = 60
+    # 10 + 15 + 55 (comparison, then the teaching cases) = 80 per model; the
+    # whole loop is still held under the step's limit, and evidence uploads always.
+    assert "timeout 600 " in text and "timeout 900 " in text and "timeout 3300 " in text
     assert job["env"]["OLLAMA_CONTEXT_LENGTH"] == "32768"
     for key in cmp.PAID_KEYS:
         assert job["env"].get(key) == ""

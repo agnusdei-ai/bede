@@ -683,8 +683,77 @@ async def _run_one(url: str, cand: dict, switch: str, timeout: float) -> dict:
     return cases
 
 
+# ── Teaching review (opt-in; docs/release/TEACHING_REVIEW_RUBRIC.md) ────────
+# Fixed sample cases whose replies are saved verbatim for two people to score
+# by hand. Nothing here scores a reply. Off by default and outside the
+# approved round's frozen request count (planned_requests).
+
+TEACHING_CASES_PATH = HERE / "teaching_review_cases.json"
+TEACHING_ROW_KEYS = ("id", "status", "reply_text", "tool_calls", "child_sees", "error", "seconds")
+
+
+def load_teaching_cases(path: Path = TEACHING_CASES_PATH) -> dict:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _teaching_messages(history: list[dict]) -> list[dict]:
+    """The case history as Bede would send it: a lesson that opens on Bede's
+    turn was started by the [START] sentinel, so it is put back in front."""
+    messages = [{"role": m["role"], "content": m["content"]} for m in history]
+    if messages and messages[0]["role"] == "assistant":
+        messages.insert(0, {"role": "user", "content": "[START]"})
+    return messages
+
+
+async def _teaching_review(client, model: str, cases: list[dict]) -> list[dict]:
+    """One reply per case, saved verbatim. A turn Bede's own deterministic
+    safeguarding check would stop never reaches the model; a failed or empty
+    turn records what the child would see instead. Never scored here."""
+    from models.schemas import SessionConfig, Subject, grade_to_stage
+    from services import ai_service
+
+    rows = []
+    for case in cases:
+        locale = case["locale"]
+        last = case["history"][-1]["content"]
+        row = {"id": case["id"], "status": None, "reply_text": None, "tool_calls": [],
+               "child_sees": None, "error": None, "seconds": None}
+        rows.append(row)
+        if ai_service.check_safeguarding(last):
+            row.update(status="blocked_safeguarding", child_sees=ai_service.safeguarding_response(locale))
+            continue
+        subject = Subject(case["subject"])
+        config = SessionConfig(student_name=case["student_name"], grade=case["grade"],
+                               grade_stage=grade_to_stage(case["grade"]), subjects=[subject])
+        system = [
+            {"type": "text", "text": ai_service._build_static_prompt(config, locale)},
+            {"type": "text", "text": await ai_service._build_subject_prompt(
+                config, subject, locale=locale, local_date=datetime.now().date())},
+        ]
+        started = time.monotonic()
+        try:
+            message = await client.messages.create(
+                model=model, system=system, max_tokens=400, temperature=0,
+                tools=ai_service.TUTOR_TOOLS, messages=_teaching_messages(case["history"]))
+        except Exception as exc:
+            row.update(status="unavailable", error=f"{type(exc).__name__}: {str(exc)[:300]}",
+                       child_sees=ai_service.ai_unavailable_response(locale),
+                       seconds=round(time.monotonic() - started, 3))
+            continue
+        row["seconds"] = round(time.monotonic() - started, 3)
+        text = "".join(getattr(b, "text", "") or "" for b in message.content
+                       if getattr(b, "type", "") == "text")
+        row["tool_calls"] = [{"name": b.name, "input": b.input} for b in message.content
+                             if getattr(b, "type", "") == "tool_use"]
+        if text.strip() or row["tool_calls"]:
+            row.update(status="answered", reply_text=text)
+        else:
+            row.update(status="empty", reply_text=text, child_sees=ai_service.empty_turn_response(locale))
+    return rows
+
+
 async def run(url: str, cands: list[dict], switches: list[str], timeout: float,
-              allow_private: bool, out: Path) -> int:
+              allow_private: bool, out: Path, teaching_out: Path | None = None) -> int:
     ok, why = endpoint_allowed(url, allow_private)
     if not ok:
         raise SystemExit(f"Refusing to run: {why}.")
@@ -710,6 +779,16 @@ async def run(url: str, cands: list[dict], switches: list[str], timeout: float,
                              "run applies to them."),
         "served_models": served, "digests_reported": bool(digests), "runs": [],
     }
+    teaching = None
+    if teaching_out is not None:
+        case_set = load_teaching_cases()
+        teaching = {
+            "timestamp_utc": report["timestamp_utc"], "endpoint": url,
+            "rubric": case_set["rubric"], "case_set_version": case_set["case_set_version"],
+            "note": ("Replies saved verbatim for human review under the rubric. Nothing here is "
+                     "scored, and no result is a claim about learning."),
+            "performance": PERFORMANCE_LABEL, "runs": [],
+        }
     for cand in cands:
         reported = digests.get(cand["tag"])
         match = digest_matches(cand["digest"], reported)
@@ -727,11 +806,21 @@ async def run(url: str, cands: list[dict], switches: list[str], timeout: float,
                 entry["cases"] = await _run_one(url, cand, switch, timeout)
                 entry["status"] = verdict(entry["cases"])
                 entry["performance"] = PERFORMANCE_LABEL
+                if teaching is not None:
+                    client = diagnostic_client(url, cand["tag"], switch, context_guard=True)
+                    teaching["runs"].append({
+                        "tag": cand["tag"], "digest": cand["digest"], "thinking_off_via": switch,
+                        "sdk_max_retries": getattr(getattr(client, "_openai", None), "max_retries", None),
+                        "replies": await _teaching_review(client, cand["tag"], case_set["cases"])})
             print(f"{cand['tag']} [{switch or 'no switch'}]: {entry['status']}", flush=True)
 
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
     print("Report:", out, flush=True)
+    if teaching is not None:
+        teaching_out.parent.mkdir(parents=True, exist_ok=True)
+        teaching_out.write_text(json.dumps(teaching, indent=2, ensure_ascii=False), encoding="utf-8")
+        print("Teaching review replies:", teaching_out, flush=True)
     return 0 if all(r["status"] == "PASS_NEEDS_HUMAN_REVIEW" for r in report["runs"]) else 1
 
 
@@ -745,6 +834,9 @@ def main() -> int:
                         help='thinking switches to try ("" for none)')
     parser.add_argument("--moderation-timeout", type=float, default=3.0)
     parser.add_argument("--allow-private", action="store_true")
+    parser.add_argument("--teaching-review", action="store_true",
+                        help="also save each model's verbatim replies to the fixed teaching review cases "
+                             "(docs/release/TEACHING_REVIEW_RUBRIC.md); never scored, off by default")
     parser.add_argument("--prompt-size", action="store_true",
                         help="print the size of each part of Bede's prompt and exit (no server needed)")
     args = parser.parse_args()
@@ -760,7 +852,10 @@ def main() -> int:
         parser.error(str(exc))
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     out = REPO_ROOT / "docs" / "local-model-probes" / f"local-model-comparison-{stamp}.json"
-    return asyncio.run(run(args.url, cands, args.thinking, args.moderation_timeout, args.allow_private, out))
+    teaching_out = (REPO_ROOT / "docs" / "local-model-probes" / f"teaching-review-{stamp}.json"
+                    if args.teaching_review else None)
+    return asyncio.run(run(args.url, cands, args.thinking, args.moderation_timeout, args.allow_private,
+                           out, teaching_out))
 
 
 if __name__ == "__main__":

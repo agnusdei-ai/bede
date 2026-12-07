@@ -355,6 +355,14 @@ model file is uploaded. Every message in the run is fixed text in the scripts;
 there is no learner and no secret. The compact durable record is the results
 table below, filled in from the artifact and committed.
 
+**Teaching review (separate, by hand).** The machine checks above say nothing
+about teaching. `docs/release/TEACHING_REVIEW_RUBRIC.md` and its fixed sample
+cases (`homeschool-api/scripts/teaching_review_cases.json`) let two people score
+replies blind, with the rubric and passing rules fixed before any reply exists.
+`--teaching-review` saves each reply verbatim and scores nothing. It is off by
+default, is not part of this round's frozen request count, and the workflow does
+not pass it; adding it needs its own approval.
+
 **Not in this round.** No third model, no Qwen, Latin or other languages, no
 native audio, no cache quantization, no other runtime, and no change to the
 speech pipeline. One focused repair and retest at most, and a passing round

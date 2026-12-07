@@ -43,10 +43,10 @@ REGISTRY = "https://registry.ollama.ai"
 #: values as the MODELS block of .github/workflows/local-model-compare.yml;
 #: tests/test_local_model_comparison.py keeps the two in step.
 MODELS = (
-    ("ministral-3", "3b-instruct-2512-q4_K_M", "f04aa1c738f6",
-     ("910e4bf4e233", "43070e2d4e53", "e0daf17ff83e", "24c6226aca35")),
-    ("gemma4", "e2b-it-qat", "07ea59a47401",
-     ("3646b4c147cd", "0d542e0c8804", "56380ca2ab89", "58c187648007")),
+    ("ministral-3", "3b-instruct-2512-q4_K_M", "f04aa1c738f64e13c625b82ae92504fc0260fa6723b509ed1ece0fa188179b1d",
+     ("910e4bf4e2338f181e99796d7452404e85c1b6bbbf8cd0bb094672cf9b6f2f22", "43070e2d4e532684de521b885f385d0841030efa2b1a20bafb76133a5e1379c1", "e0daf17ff83eace4813f9e8554b262f6cc33ad880ff8df41a156ff9ef5522ddb", "24c6226aca35b16350187fb9125e7cb4e746795c78edd3cb1de45654c7e77181")),
+    ("gemma4", "e2b-it-qat", "07ea59a474013479c8b6b802bef095c40e964a1d776ba02f264c0e30e1aede0c",
+     ("3646b4c147cd235a44d91df1546d3b7d8e29b547dbe4e1f80856419aa455e6fd", "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594", "56380ca2ab89f1f68c283f4d50863c0bcab52ae3f1b9a88e4ab5617b176f71a3", "58c187648007cab392bd5678b87e862c3e8794017deb945feea2cf256195e96a")),
 )
 
 MANIFEST_ACCEPT = ("application/vnd.docker.distribution.manifest.v2+json, "

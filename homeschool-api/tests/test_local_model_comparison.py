@@ -464,11 +464,13 @@ def test_the_proposed_round_downloads_exactly_the_two_listed_artifacts():
     doc = (cmp.REPO_ROOT / "docs" / "LOCAL_MODEL_COMPARISON.md").read_text()
     section = doc[doc.index("## Proposed first round"):doc.index("## Results")]
     for m in models:
-        assert m["manifest"] == listed[m["tag"]]["digest"][:12]
-        assert m["tag"] in section and m["manifest"] in section
-        assert len(m["layers"]) == 4 and all(len(x) == 12 for x in m["layers"])
+        # The workflow pins the full sha256 (read by ollama_model_metadata.py);
+        # the catalogue and the doc name the first 12 characters of it.
+        assert len(m["manifest"]) == 64 and m["manifest"].startswith(listed[m["tag"]]["digest"])
+        assert m["tag"] in section and m["manifest"][:12] in section
+        assert len(m["layers"]) == 4 and all(len(x) == 64 for x in m["layers"])
         for layer in m["layers"]:
-            assert layer in section
+            assert layer[:12] in section
     assert text.count("ollama pull") == 1  # one loop over the fixed list
 
 

@@ -61,7 +61,20 @@ ASSISTANCE_LEVELS = ("unaided", "with_a_hint", "with_help")
 # "recitation_rehearsal": a passage rehearsed aloud in Orator's Studio
 # (routers/orators_studio.py). It carries no count, no score and no time:
 # only that the rehearsal was finished.
-ACTIVITY_SOURCES = ("marked_quiz", "practice_round", "recitation", "recitation_rehearsal")
+# "answer_shown": a K-2 practice round or Map Practice question where the child
+# missed twice and was SHOWN the answer (record_answer_shown below). It is not
+# completed work and not a wrong answer: it carries no assistance level, never
+# reaches a mastery estimate, and summarize() counts it apart from `completed`
+# as "answer shown, not assessed", so "was shown the answer" no longer looks
+# the same as "never tried".
+ANSWER_SHOWN = "answer_shown"
+ACTIVITY_SOURCES = ("marked_quiz", "practice_round", "recitation", "recitation_rehearsal", ANSWER_SHOWN)
+
+# How the child answered in the lesson turn that produced a row (TutorRequest.
+# input_mode), set by the app from what it already knows: a voice turn, an
+# attached drawing, otherwise typed. A row written by an older client, or
+# outside a lesson turn, has no input_mode at all; missing stays missing.
+INPUT_MODES = ("typed", "spoken", "drawn")
 
 # Maps the outcome vocabulary every diagnostic in this package already uses
 # onto that factual scale. `incorrect` is deliberately absent: a task that
@@ -94,6 +107,7 @@ async def record_activity(
     words_recalled: Optional[int] = None,
     words_total: Optional[int] = None,
     title: Optional[str] = None,
+    input_mode: Optional[str] = None,
 ) -> bool:
     """
     Append one completed-activity row. Returns True if a row was written.
@@ -146,6 +160,9 @@ async def record_activity(
                     # its own field so the parent's list never has to parse it
                     # back out of the label.
                     **({"title": str(title)} if title else {}),
+                    # How the child answered in that lesson turn. Absent when
+                    # the client did not say, never guessed.
+                    **({"input_mode": input_mode} if input_mode in INPUT_MODES else {}),
                 },
                 student_aad("skill_activity_log", "detail_enc", student_name,
                             subject_area, skill_id),
@@ -157,6 +174,60 @@ async def record_activity(
     except Exception as exc:
         await db.rollback()
         log.warning("Skill-activity write failed for %s/%s: %s", learner_ref(student_name), skill_id, exc_text(exc, student_name))
+        return False
+
+
+async def record_answer_shown(
+    db,
+    student_name: str,
+    subject_area: str,
+    skill_id: str,
+    label: str,
+) -> bool:
+    """
+    One question where the child was shown the answer after their tries ran
+    out. Returns True if a row was written.
+
+    Deliberately NOT completed work and NOT a wrong answer: the row carries
+    no assistance level and no score, only that the answer was shown, with
+    source ANSWER_SHOWN. It never writes a mastery estimate (callers must not
+    either), and summarize() keeps it out of `completed` and `total`, so the
+    ledger's standing rule holds: an attempt that was missed is not recorded
+    as work, and an `incorrect` outcome still writes no row. What it adds is
+    the difference between "was shown the answer" and "never tried".
+    Best-effort like record_activity: a failure is logged and swallowed.
+    """
+    from core import student_keys
+    from core.database import SkillActivityLog
+    from core.encryption import encrypt_json, student_aad
+
+    try:
+        _key = await student_keys.get_or_create(db, student_name)
+        db.add(SkillActivityLog(
+            student_name=student_name,
+            subject_area=subject_area,
+            skill_id=skill_id,
+            detail_enc=encrypt_json(
+                {
+                    "skill_id": skill_id,
+                    "label": label,
+                    "assistance": None,
+                    "subject_area": subject_area,
+                    "quality": None,
+                    "distinction": None,
+                    "speed": None,
+                    "source": ANSWER_SHOWN,
+                },
+                student_aad("skill_activity_log", "detail_enc", student_name,
+                            subject_area, skill_id),
+                _key,
+            ),
+        ))
+        await db.commit()
+        return True
+    except Exception as exc:
+        await db.rollback()
+        log.warning("Answer-shown write failed for %s/%s: %s", learner_ref(student_name), skill_id, exc_text(exc, student_name))
         return False
 
 
@@ -192,7 +263,7 @@ async def summarize(
         rows = (await db.execute(stmt)).scalars().all()
     except Exception as exc:
         log.warning("Skill-activity summary failed for %s: %s", learner_ref(student_name), exc_text(exc, student_name))
-        return {"student_name": student_name, "since_days": since_days, "total": 0, "skills": []}
+        return {"student_name": student_name, "since_days": since_days, "total": 0, "answers_shown": 0, "skills": []}
 
     # Resolved once for the whole batch rather than per row — it is the same
     # student for every row, and get_existing caches. None is correct for a
@@ -271,6 +342,14 @@ def summarize_records(
             "label": detail.get("label") or skill_id,
             "subject_area": subject_area,
             "completed": 0,
+            # Questions where the child was shown the answer: counted apart,
+            # never as completed work and never as a mark ("answer shown,
+            # not assessed" on the parent's card).
+            "answers_shown": 0,
+            # How the child answered in the lesson turn behind each completed
+            # row, where the app said. Rows without it are simply not counted
+            # here; nothing is inferred.
+            "input_modes": {mode: 0 for mode in INPUT_MODES},
             "unaided": 0,
             "with_a_hint": 0,
             "with_help": 0,
@@ -280,7 +359,14 @@ def summarize_records(
             "speed": {level: 0 for level in WORK_SPEED_LEVELS},
             "last_worked": None,
         })
+        if detail.get("source") == ANSWER_SHOWN:
+            entry["answers_shown"] += 1
+            if entry["last_worked"] is None or stamp > entry["last_worked"]:
+                entry["last_worked"] = stamp
+            continue
         entry["completed"] += 1
+        if detail.get("input_mode") in INPUT_MODES:
+            entry["input_modes"][detail["input_mode"]] += 1
         assistance = detail.get("assistance")
         if assistance in ASSISTANCE_LEVELS:
             entry[assistance] += 1
@@ -307,6 +393,8 @@ def summarize_records(
         "student_name": student_name,
         "since_days": since_days,
         "total": sum(e["completed"] for e in skills),
+        # Kept apart from `total`: a shown answer is not finished work.
+        "answers_shown": sum(e["answers_shown"] for e in skills),
         "skills": skills,
     }
 
@@ -395,6 +483,9 @@ async def pod_activity(
     by_skill: dict[str, dict] = {}
     for name, summary in per_student.items():
         for entry in summary["skills"]:
+            if entry["completed"] == 0:
+                # Only shown answers: not work done, so not on the roster.
+                continue
             skill = by_skill.setdefault(entry["skill_id"], {
                 "skill_id": entry["skill_id"],
                 "label": entry["label"],

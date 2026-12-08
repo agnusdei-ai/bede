@@ -266,6 +266,8 @@ async def test_your_turn_records_one_ledger_row_once_and_no_score(db):
 
 @pytest.mark.asyncio
 async def test_two_misses_show_the_answer_and_are_not_recorded_as_done(db):
+    """Shown, not done: one "answer shown" row, never a completed one."""
+    from services.diagnostic.activity import count_from_source
     lesson = await routes.new_lesson("Ada", auth=PARENT, db=db)
     task = _task("Ada", lesson, "your_turn", 1)
     one = await _send(db, "Ada", lesson, "your_turn", 1, **_wrong(task))
@@ -274,7 +276,8 @@ async def test_two_misses_show_the_answer_and_are_not_recorded_as_done(db):
     assert two["tries_left"] == 0 and two["reveal"] == task.reveal()
     after = await _send(db, "Ada", lesson, "your_turn", 1, **_right(task))
     assert after["correct"] is True and after["recorded"] is False
-    assert await _ledger(db, "Ada") == 0
+    assert await _ledger(db, "Ada") == 1
+    assert await count_from_source(db, "Ada", "map_skills", "answer_shown") == 1
 
 
 @pytest.mark.asyncio

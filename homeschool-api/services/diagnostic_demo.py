@@ -124,6 +124,7 @@ async def record_work_done_demo(
     quality: str | None = None,
     distinction: str | None = None,
     speed: str | None = None,
+    input_mode: str | None = None,
 ) -> None:
     """Demo-scoped equivalent of services.diagnostic.activity.record_activity.
 
@@ -131,7 +132,7 @@ async def record_work_done_demo(
     module's own assistance_for_outcome — a missed attempt is not completed
     work in the demo either, and the demo must not be the place that quietly
     turns this into a record of failures. Never raises."""
-    from services.diagnostic.activity import assistance_for_outcome
+    from services.diagnostic.activity import INPUT_MODES, assistance_for_outcome
     from models.schemas import (
         WORK_DISTINCTION_LEVELS, WORK_QUALITY_LEVELS, WORK_SPEED_LEVELS,
     )
@@ -150,6 +151,9 @@ async def record_work_done_demo(
         "quality": quality if quality in WORK_QUALITY_LEVELS else None,
         "distinction": distinction if distinction in WORK_DISTINCTION_LEVELS else None,
         "speed": speed if speed in WORK_SPEED_LEVELS else None,
+        # How the visitor answered on that turn, as in the product's ledger;
+        # absent when the client did not say.
+        **({"input_mode": input_mode} if input_mode in INPUT_MODES else {}),
         # Recorded per entry rather than derived from the row's own
         # created_at, since one row holds the whole session's list.
         "at": _now_iso(),

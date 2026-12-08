@@ -4974,6 +4974,7 @@ async def _record_work_done(
     skill_id: str,
     outcome: str,
     ev=None,
+    input_mode: Optional[str] = None,
 ) -> None:
     """
     Append one row to the work ledger (services/diagnostic/activity.py).
@@ -5001,6 +5002,9 @@ async def _record_work_done(
             quality=getattr(ev, "quality", None),
             distinction=getattr(ev, "distinction", None),
             speed=getattr(ev, "speed", None),
+            # How the child answered on the turn that produced this work
+            # (TutorRequest.input_mode). Stored only, never put in a prompt.
+            input_mode=input_mode,
         )
     except Exception as exc:
         log.warning("Work-ledger write failed for %s/%s: %s", learner_ref(student_name), skill_id, exc_text(exc, student_name))
@@ -5013,6 +5017,7 @@ async def _record_work_done_demo(
     skill_id: str,
     outcome: str,
     ev=None,
+    input_mode: Optional[str] = None,
 ) -> None:
     """
     The public demo's counterpart to _record_work_done above.
@@ -5039,6 +5044,7 @@ async def _record_work_done_demo(
             quality=getattr(ev, "quality", None),
             distinction=getattr(ev, "distinction", None),
             speed=getattr(ev, "speed", None),
+            input_mode=input_mode,
         )
     except Exception as exc:
         log.warning("Demo work-ledger write failed for %s: %s", skill_id, exc)
@@ -5051,6 +5057,7 @@ async def _record_skill_evidence(
     subject: Subject,
     tool_input: dict,
     session_id: Optional[str] = None,
+    input_mode: Optional[str] = None,
 ) -> bool:
     """
     Silently record math-skill diagnostic evidence. Routes to exactly one
@@ -5086,7 +5093,7 @@ async def _record_skill_evidence(
             )
             # The demo's own ephemeral ledger — see _record_work_done_demo.
             await _record_work_done_demo(
-                demo_code, "mathematics", skill_id, ev.outcome, ev,
+                demo_code, "mathematics", skill_id, ev.outcome, ev, input_mode=input_mode,
             )
         elif not settings.retain_mastery_profiles:
             # Deployment-wide privacy posture: run the same diagnostic, hold
@@ -5106,7 +5113,7 @@ async def _record_skill_evidence(
                 )
             if db is not None:
                 await _record_work_done(
-                    db, config.student_name, "mathematics", skill_id, ev.outcome, ev,
+                    db, config.student_name, "mathematics", skill_id, ev.outcome, ev, input_mode=input_mode,
                 )
         elif db is not None:
             from services.diagnostic import process_evidence
@@ -5118,7 +5125,7 @@ async def _record_skill_evidence(
             # update — the two answer different questions and both are
             # wanted. See services/diagnostic/activity.py.
             await _record_work_done(
-                db, config.student_name, "mathematics", skill_id, ev.outcome, ev,
+                db, config.student_name, "mathematics", skill_id, ev.outcome, ev, input_mode=input_mode,
             )
         return True
     except Exception as exc:
@@ -5417,6 +5424,7 @@ async def _record_literacy_evidence(
     config: SessionConfig,
     subject: Subject,
     tool_input: dict,
+    input_mode: Optional[str] = None,
 ) -> bool:
     """
     Silently record reading/spelling evidence — see
@@ -5455,9 +5463,9 @@ async def _record_literacy_evidence(
         # events, not an estimate — so a demo visitor gets the real card.
         if db is not None:
             await _process_literacy(db, config.student_name, ev.domain, ev.outcome, grade=config.grade)
-            await _record_work_done(db, config.student_name, "literacy", ev.domain, ev.outcome, ev)
+            await _record_work_done(db, config.student_name, "literacy", ev.domain, ev.outcome, ev, input_mode=input_mode)
         else:
-            await _record_work_done_demo(demo_code, "literacy", ev.domain, ev.outcome, ev)
+            await _record_work_done_demo(demo_code, "literacy", ev.domain, ev.outcome, ev, input_mode=input_mode)
         return True
     except Exception as exc:
         log.warning("Literacy-evidence record failed for %s: %s", learner_ref(config.student_name), exc_text(exc, config.student_name))
@@ -5470,6 +5478,7 @@ async def _record_music_evidence(
     config: SessionConfig,
     subject: Subject,
     tool_input: dict,
+    input_mode: Optional[str] = None,
 ) -> bool:
     """
     Silently record music-knowledge evidence — see
@@ -5499,9 +5508,9 @@ async def _record_music_evidence(
         ev = RecordMusicEvidenceInput(**tool_input)  # validate/clamp
         if db is not None:
             await _process_music(db, config.student_name, ev.domain, ev.outcome)
-            await _record_work_done(db, config.student_name, "music_knowledge", ev.domain, ev.outcome, ev)
+            await _record_work_done(db, config.student_name, "music_knowledge", ev.domain, ev.outcome, ev, input_mode=input_mode)
         else:
-            await _record_work_done_demo(demo_code, "music_knowledge", ev.domain, ev.outcome, ev)
+            await _record_work_done_demo(demo_code, "music_knowledge", ev.domain, ev.outcome, ev, input_mode=input_mode)
         return True
     except Exception as exc:
         log.warning("Music-evidence record failed for %s: %s", learner_ref(config.student_name), exc_text(exc, config.student_name))
@@ -5521,6 +5530,7 @@ async def _record_observational_evidence(
     process,
     label: str,
     domain_allowed=None,
+    input_mode: Optional[str] = None,
 ) -> bool:
     """Shared body of _record_science_evidence and
     _record_nature_study_evidence: music's gate, validation and
@@ -5546,9 +5556,9 @@ async def _record_observational_evidence(
             return False
         if db is not None:
             await process(db, config.student_name, ev.domain, ev.outcome, config.grade)
-            await _record_work_done(db, config.student_name, subject_area, ev.domain, ev.outcome, ev)
+            await _record_work_done(db, config.student_name, subject_area, ev.domain, ev.outcome, ev, input_mode=input_mode)
         else:
-            await _record_work_done_demo(demo_code, subject_area, ev.domain, ev.outcome, ev)
+            await _record_work_done_demo(demo_code, subject_area, ev.domain, ev.outcome, ev, input_mode=input_mode)
         return True
     except Exception as exc:
         log.warning("%s-evidence record failed for %s: %s", label, learner_ref(config.student_name), exc_text(exc, config.student_name))
@@ -5561,6 +5571,7 @@ async def _record_science_evidence(
     config: SessionConfig,
     subject: Subject,
     tool_input: dict,
+    input_mode: Optional[str] = None,
 ) -> bool:
     """Silently record science evidence, see services/diagnostic/science.py.
     Gated at the code level to Science, matching where the prompt guidance
@@ -5574,6 +5585,7 @@ async def _record_science_evidence(
         allowed_subjects=_SCIENCE_CHECKIN_SUBJECTS, subject_area="science",
         input_model=RecordScienceEvidenceInput, process=_process_science, label="Science",
         domain_allowed=lambda domain: _science_is_taught(config.grade, domain),
+        input_mode=input_mode,
     )
 
 
@@ -5583,6 +5595,7 @@ async def _record_nature_study_evidence(
     config: SessionConfig,
     subject: Subject,
     tool_input: dict,
+    input_mode: Optional[str] = None,
 ) -> bool:
     """Silently record nature-study evidence, see
     services/diagnostic/nature_study.py. Gated at the code level to Nature
@@ -5596,6 +5609,7 @@ async def _record_nature_study_evidence(
         allowed_subjects=_NATURE_CHECKIN_SUBJECTS, subject_area="nature_study",
         input_model=RecordNatureStudyEvidenceInput, process=_process_nature, label="Nature-study",
         domain_allowed=lambda domain: _nature_is_taught(config.grade, domain),
+        input_mode=input_mode,
     )
 
 
@@ -5605,6 +5619,7 @@ async def _record_phonics_evidence(
     config: SessionConfig,
     subject: Subject,
     tool_input: dict,
+    input_mode: Optional[str] = None,
 ) -> bool:
     """
     Silently record phonics/reading-foundations evidence from a light
@@ -5633,9 +5648,9 @@ async def _record_phonics_evidence(
         # events, not an estimate — so a demo visitor gets the real card.
         if db is not None:
             await _process_phonics(db, config.student_name, ev.domain, ev.outcome)
-            await _record_work_done(db, config.student_name, "phonics", ev.domain, ev.outcome, ev)
+            await _record_work_done(db, config.student_name, "phonics", ev.domain, ev.outcome, ev, input_mode=input_mode)
         else:
-            await _record_work_done_demo(demo_code, "phonics", ev.domain, ev.outcome, ev)
+            await _record_work_done_demo(demo_code, "phonics", ev.domain, ev.outcome, ev, input_mode=input_mode)
         return True
     except Exception as exc:
         log.warning("Phonics-evidence record failed for %s: %s", learner_ref(config.student_name), exc_text(exc, config.student_name))
@@ -5648,6 +5663,7 @@ async def _record_language_evidence(
     config: SessionConfig,
     subject: Subject,
     tool_input: dict,
+    input_mode: Optional[str] = None,
 ) -> bool:
     """
     Silently record language-exposure evidence from a light teach-then-
@@ -5696,9 +5712,9 @@ async def _record_language_evidence(
         # events, not an estimate — so a demo visitor gets the real card.
         if db is not None:
             await _process_language(db, config.student_name, ev.language, ev.outcome)
-            await _record_work_done(db, config.student_name, "language_exposure", ev.language, ev.outcome, ev)
+            await _record_work_done(db, config.student_name, "language_exposure", ev.language, ev.outcome, ev, input_mode=input_mode)
         else:
-            await _record_work_done_demo(demo_code, "language_exposure", ev.language, ev.outcome, ev)
+            await _record_work_done_demo(demo_code, "language_exposure", ev.language, ev.outcome, ev, input_mode=input_mode)
         return True
     except Exception as exc:
         log.warning("Language-evidence record failed for %s: %s", learner_ref(config.student_name), exc_text(exc, config.student_name))
@@ -5724,9 +5740,15 @@ async def stream_tutor_response(
     user_agent: str = "",
     learner_scope: Optional["LearnerScope"] = None,
     evidence_gate: Optional["EvidenceGate"] = None,
+    input_mode: Optional[str] = None,
 ) -> AsyncIterator[str]:
     """
     Stream the Socratic tutor response token by token using Claude Sonnet.
+
+    input_mode ("typed", "spoken" or "drawn", TutorRequest.input_mode) is
+    stored in the detail of each work-ledger row this turn writes, and is
+    passed to nothing else: it never reaches a prompt. None (an older
+    client) stores nothing.
 
     evidence_gate (services/turn_replay.py) lets exactly one attempt of a
     retried turn record the child's work. None, which every caller but
@@ -6218,28 +6240,28 @@ async def stream_tutor_response(
                                     # backend (demo_code vs db) actually persists it.
                                     await _gated_save(
                                         record_gate, _effect_name(tc["name"], tool_input),
-                                        lambda: _record_skill_evidence(db, demo_code, config, subject, tool_input, session_id),
+                                        lambda: _record_skill_evidence(db, demo_code, config, subject, tool_input, session_id, input_mode=input_mode),
                                     )
                                 elif tc["name"] == "record_phonics_evidence":
                                     # Fully silent, same as record_skill_evidence above —
                                     # see _record_phonics_evidence's own docstring.
                                     await _gated_save(
                                         record_gate, _effect_name(tc["name"], tool_input),
-                                        lambda: _record_phonics_evidence(db, demo_code, config, subject, tool_input),
+                                        lambda: _record_phonics_evidence(db, demo_code, config, subject, tool_input, input_mode=input_mode),
                                     )
                                 elif tc["name"] == "record_literacy_evidence":
                                     # Fully silent, same as record_skill_evidence above —
                                     # see _record_literacy_evidence's own docstring.
                                     await _gated_save(
                                         record_gate, _effect_name(tc["name"], tool_input),
-                                        lambda: _record_literacy_evidence(db, demo_code, config, subject, tool_input),
+                                        lambda: _record_literacy_evidence(db, demo_code, config, subject, tool_input, input_mode=input_mode),
                                     )
                                 elif tc["name"] == "record_language_evidence":
                                     # Fully silent, same as record_skill_evidence above —
                                     # see _record_language_evidence's own docstring.
                                     await _gated_save(
                                         record_gate, _effect_name(tc["name"], tool_input),
-                                        lambda: _record_language_evidence(db, demo_code, config, subject, tool_input),
+                                        lambda: _record_language_evidence(db, demo_code, config, subject, tool_input, input_mode=input_mode),
                                     )
                                 elif tc["name"] == "record_music_evidence":
                                     # Fully silent, same as record_skill_evidence above —
@@ -6248,21 +6270,21 @@ async def stream_tutor_response(
                                     # what the child knows and never how they responded.
                                     await _gated_save(
                                         record_gate, _effect_name(tc["name"], tool_input),
-                                        lambda: _record_music_evidence(db, demo_code, config, subject, tool_input),
+                                        lambda: _record_music_evidence(db, demo_code, config, subject, tool_input, input_mode=input_mode),
                                     )
                                 elif tc["name"] == "record_science_evidence":
                                     # Fully silent — see _record_science_evidence and
                                     # services/diagnostic/science.py.
                                     await _gated_save(
                                         record_gate, _effect_name(tc["name"], tool_input),
-                                        lambda: _record_science_evidence(db, demo_code, config, subject, tool_input),
+                                        lambda: _record_science_evidence(db, demo_code, config, subject, tool_input, input_mode=input_mode),
                                     )
                                 elif tc["name"] == "record_nature_study_evidence":
                                     # Fully silent — see _record_nature_study_evidence and
                                     # services/diagnostic/nature_study.py.
                                     await _gated_save(
                                         record_gate, _effect_name(tc["name"], tool_input),
-                                        lambda: _record_nature_study_evidence(db, demo_code, config, subject, tool_input),
+                                        lambda: _record_nature_study_evidence(db, demo_code, config, subject, tool_input, input_mode=input_mode),
                                     )
                                 elif tc["name"] == "invite_map_practice" and not _map_practice_allowed(
                                     config, subject, demo_code, history

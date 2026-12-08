@@ -173,3 +173,86 @@ describe('WorkLedger', () => {
     expect(container.firstChild).toBeNull()
   })
 })
+
+describe('shown answers and how work came in', () => {
+  const base = ledger().skills[0]
+
+  it('says a shown answer was shown and not assessed, apart from finished work', () => {
+    render(
+      <WorkLedger
+        studentName="Ada"
+        loading={false}
+        ledger={ledger({
+          total: 7,
+          answers_shown: 3,
+          skills: [
+            { ...base, answers_shown: 1 },
+            {
+              ...base, skill_id: 'cc.count', label: 'Counts to 20', completed: 0, unaided: 0,
+              with_a_hint: 0, with_help: 0, scored: 0, answers_shown: 2,
+              quality: { adequate: 0, proficient: 0, exemplary: 0 },
+              distinction: { expected: 0, noteworthy: 0, original: 0 },
+              speed: { deliberate: 0, steady: 0, brisk: 0 },
+            },
+          ],
+        })}
+      />,
+    )
+    expect(screen.getByText('1 answer shown, not assessed')).toBeTruthy()
+    expect(screen.getByText('2 answers shown, not assessed')).toBeTruthy()
+    // The header keeps finished work and shown answers apart.
+    expect(screen.getByText(/7 finished · 3 answers shown/)).toBeTruthy()
+    // A skill met only by shown answers gets no assistance chips and no
+    // finished count: zeros there would read as a verdict.
+    const row = screen.getByText('Counts to 20').closest('li') as HTMLElement
+    expect(row.textContent).not.toContain('on their own')
+    expect(row.textContent).not.toContain('0×')
+  })
+
+  it('renders a ledger that holds only shown answers instead of the empty state', () => {
+    render(
+      <WorkLedger
+        studentName="Ada"
+        loading={false}
+        ledger={ledger({ total: 0, answers_shown: 1, skills: [{ ...base, completed: 0, answers_shown: 1 }] })}
+      />,
+    )
+    expect(screen.queryByText(/nothing recorded yet/i)).toBeNull()
+    expect(screen.getByText('1 answer shown, not assessed')).toBeTruthy()
+  })
+
+  it('names how the work came in, only for the modes that occurred', () => {
+    render(
+      <WorkLedger
+        studentName="Ada"
+        loading={false}
+        ledger={ledger({ skills: [{ ...base, input_modes: { typed: 1, spoken: 3, drawn: 0 } }] })}
+      />,
+    )
+    expect(screen.getByText(/How they answered:/).textContent).toBe('How they answered: typed 1 · said aloud 3')
+  })
+
+  it('says nothing about modes or shown answers for rows that never had them (an older client)', () => {
+    render(<WorkLedger studentName="Ada" loading={false} ledger={ledger()} />)
+    expect(screen.queryByText(/How they answered:/)).toBeNull()
+    expect(screen.queryByText(/^\d+ answers? shown, not assessed$/)).toBeNull()
+  })
+
+  it('has the words in Spanish too', async () => {
+    await i18n.changeLanguage('es')
+    render(
+      <WorkLedger
+        studentName="Ada"
+        loading={false}
+        ledger={ledger({
+          answers_shown: 2,
+          skills: [{ ...base, answers_shown: 2, input_modes: { typed: 0, spoken: 1, drawn: 1 } }],
+        })}
+      />,
+    )
+    expect(screen.getByText('2 respuestas mostradas, sin evaluar')).toBeTruthy()
+    expect(screen.getByText(/Cómo respondió:/).textContent).toBe(
+      'Cómo respondió: dicho en voz alta 1 · dibujado o mostrado en una imagen 1',
+    )
+  })
+})

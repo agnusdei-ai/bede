@@ -14,10 +14,12 @@
 # This writes the SAME marker in the SAME format, so the wizard's existing,
 # validated consumption logic is reused rather than duplicated. It pulls
 # nothing: it records a model that is already present. Selection mirrors
-# packaging/unix/install.sh's ollama_model_for_tier() for a Mac (no NVIDIA
-# GPU, so the RAM tiers): ministral-3:3b at 16 GB or more, else
-# granite3.3:2b (docs/DECISIONS.md entry 43). BEDE_MODEL_FAMILY=qwen prefers
-# the Qwen 3 tier instead (qwen3:4b, else qwen3:1.7b). When the preferred
+# packaging/unix/install.sh for a Mac: on Apple silicon its apple_silicon_tier()
+# (memory shared with the GPU: 48 GB and up mistral-small3.2:24b, 32 GB
+# ministral-3:14b, 24 GB granite3.3:8b, 16 GB ministral-3:3b, less
+# granite3.3:2b), and on an Intel Mac the RAM tiers (ministral-3:3b at 16 GB
+# or more, else granite3.3:2b) (docs/DECISIONS.md entry 43).
+# BEDE_MODEL_FAMILY=qwen prefers the Qwen 3 model for the same tier. When the preferred
 # family's model is not installed but the other family's model for this Mac
 # is, that one is recorded, so a Mac that already runs a Qwen model keeps
 # it. Otherwise a single installed model is used; with none, or several and
@@ -51,7 +53,20 @@ else
   ram_bytes="$(sysctl -n hw.memsize 2>/dev/null || echo 0)"
 fi
 ram_gb=$(( (ram_bytes + 536870912) / 1073741824 ))
-if [ "$ram_gb" -ge 16 ]; then
+if [ -n "${BEDE_HOST_APPLE_SILICON:-}" ]; then
+  apple="$BEDE_HOST_APPLE_SILICON"
+else
+  apple="$(sysctl -n hw.optional.arm64 2>/dev/null || echo 0)"
+fi
+# Same thresholds and models as packaging/unix/install.sh's apple_silicon_tier
+# and ollama_model_for_tier (tests/test_local_model_default.py compares them).
+if [ "$apple" = "1" ] && [ "$ram_gb" -ge 48 ]; then
+  default_pick="mistral-small3.2:24b"; qwen_pick="qwen3:32b"
+elif [ "$apple" = "1" ] && [ "$ram_gb" -ge 32 ]; then
+  default_pick="ministral-3:14b"; qwen_pick="qwen3:14b"
+elif [ "$apple" = "1" ] && [ "$ram_gb" -ge 24 ]; then
+  default_pick="granite3.3:8b"; qwen_pick="qwen3:8b"
+elif [ "$ram_gb" -ge 16 ]; then
   default_pick="ministral-3:3b"; qwen_pick="qwen3:4b"
 else
   default_pick="granite3.3:2b"; qwen_pick="qwen3:1.7b"

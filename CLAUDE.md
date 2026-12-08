@@ -1514,7 +1514,45 @@ adapter has its own model setting in `core/config.py`:
   `LOCAL_LLM_MODEL=<the model your server serves>`, which
   `backend_failure_detail()` puts in every `AI_BACKEND_FAILURE` detail.
   `main.py`'s one-shot `_discover_local_model_at_startup` does the same check
-  at boot. Nothing is downloaded, replaced or deleted.
+  at boot. Nothing is downloaded, replaced or deleted. **Ollama's context**
+  (`services/adapters/ollama_context.py`, entry 43's 2026-12-04 amendment):
+  Bede's first lesson turn is about 17-19K tokens and Ollama runs a model at
+  4,096 below 24 GB of GPU memory, with no way to ask for more through the
+  OpenAI-compatible endpoint. So for the local adapter only, `_resolved_model`
+  asks `POST /api/show` what context the model runs with and, under 32,768,
+  creates `<model>-bede-ctx32k` (`POST /api/create` with `from` and
+  `parameters.num_ctx`; same files, nothing downloaded) and sends that name.
+  The startup hook now runs with `LOCAL_LLM_MODEL` set too, so the copy exists
+  before a child's first turn. A server without Ollama's `/api/show` (vLLM, LM
+  Studio) is asked once and left alone; a reply only counts as Ollama's when
+  it carries Ollama's own fields; a failed create keeps the base model and
+  logs the manual fix once; discovery folds Bede's copy into its base, so one
+  served model is still one. `tests/test_ollama_context.py` drives the real
+  adapter and startup hook against a stand-in Ollama over HTTP (8 guards, each
+  verified by breaking it); not yet run against a real Ollama. **To measure a
+  model on a Mac**, `homeschool-api/scripts/local_model_check/run_on_mac.sh`
+  installs Ollama if missing, picks `install.sh`'s model for that Mac (or
+  `--models`), makes the same context copy and runs `check.py` (standard
+  library only): Bede's real first turn and a follow-up for three sample cases
+  from `requests.json` (exported from the real code by `export_requests.py`,
+  date fixed), reporting load time, time to first word, prompt tokens read
+  ("Cut?"), tokens per second, GPU share, question endings and tool-name
+  validity. `tests/test_local_model_check.py` holds the saved request to the
+  code and runs both scripts against stand-ins (7 guards, each verified by
+  breaking it). See `docs/PROVIDER_ADAPTERS.md`, "Checking a local model on a
+  Mac".
+
+  **Model updates are signed releases, Satellite-style** (owner ruling
+  2026-12-06, `docs/LOCAL_MODEL_UPDATES.md`): `scripts/model_update.py` installs
+  only a release signed with the owner's offline Ed25519 key
+  (`services/model_release.py`'s `RELEASE_PUBLIC_KEY_PEM`, empty until the
+  owner makes it, so everything is refused), from a USB folder (no network) or
+  anonymously from one owner-run HTTPS server (fixed User-Agent, no ID, no
+  redirects), checking every SHA-256, refusing an older or expired release and
+  less than 32K of context, and creating the model in Ollama from those files
+  so Ollama fetches nothing. No registration or report back, unlike Satellite.
+  `tests/test_model_release.py`, every guard verified by breaking it; checked
+  against real Ollama 0.40.21 with no network.
 
 **The local model lineup is non-Chinese by default; Qwen is an explicit
 choice (docs/DECISIONS.md entry 43, owner ruling 2026-11-16).** Both installers
@@ -1526,7 +1564,14 @@ hold one table, family × hardware tier (`$OllamaModelTiers` in
 RAM), `granite3.3:2b` (no GPU, under 16 GB RAM) — Mistral AI and IBM,
 Apache-2.0, all with tool calling in Ollama. `-ModelFamily qwen` /
 `--model-family qwen` / `BEDE_MODEL_FAMILY=qwen` selects the Qwen 3 tiers that
-were the default before the ruling. A re-run never switches an existing
+were the default before the ruling. **An Apple Silicon Mac is sized by its
+shared memory** (`install.sh`'s `apple_silicon_tier`, mirrored in
+`packaging/bundle/record-local-ai.sh` and held to it by a test at every size):
+48 GB and up maps to the gpu20 tier, 32 GB to gpu10, 24 GB to gpu5, and 16 GB
+(the pilot Mac mini) and below keep the RAM tiers, sized for each model plus
+its 32K context; Apple silicon is asked of the hardware (`sysctl
+hw.optional.arm64`), not `uname -m`, which a Rosetta shell reports as x86_64.
+Before this every Mac got the RAM tiers. NVIDIA thresholds are unchanged. A re-run never switches an existing
 installation: when `.env` already names a `LOCAL_LLM_MODEL` that Ollama still
 has and no family was asked for, the installer keeps it and pulls nothing;
 `packaging/bundle/record-local-ai.sh` (the Mac app) likewise records an

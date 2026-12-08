@@ -339,20 +339,22 @@ _LOCAL_HEALTH_CHECK_INTERVAL_SECONDS = 10 * 60  # every 10 minutes
 
 
 async def _discover_local_model_at_startup() -> None:
-    """Once at startup: if the local adapter is configured but LOCAL_LLM_MODEL
-    is not set, ask the local server which model it serves now, so the
-    finding (or the configuration error) is in the log before a child's
-    first turn rather than during it. docs/DECISIONS.md entry 43: one served
-    model is used and logged; several, none, or an unreachable server is an
-    error naming LOCAL_LLM_MODEL, logged and recorded as AI_BACKEND_FAILURE.
-    It only lists models (GET /models): nothing is downloaded, replaced or
-    deleted."""
+    """Once at startup, when the local adapter is configured: settle the
+    model to send before a child's first turn rather than during it.
+    Without LOCAL_LLM_MODEL the local server is asked which model it serves
+    (docs/DECISIONS.md entry 43: one served model is used and logged;
+    several, none, or an unreachable server is an error naming
+    LOCAL_LLM_MODEL, logged and recorded as AI_BACKEND_FAILURE). On an
+    Ollama server the model is then checked for enough context for Bede's
+    prompt, and a derived model with a 32K context is created when it has
+    less (services/adapters/ollama_context.py). Nothing is downloaded,
+    replaced or deleted."""
     from services.adapters.openai_compatible_adapter import (
         LocalModelNotConfiguredError, backend_failure_detail,
     )
     from services.adapters.router import resolve_local_only
 
-    if not settings.local_llm_base_url or settings.local_llm_model.strip():
+    if not settings.local_llm_base_url:
         return
     try:
         client = resolve_local_only(settings)

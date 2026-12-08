@@ -37,6 +37,89 @@ homeschool-api/services/adapters/
                                 resolve_with_failover() (Phase-6 failover router).
 ```
 
+### Ollama's context length (why a `-bede-ctx32k` model appears)
+
+Bede's first turn of a lesson is about 17,000 to 19,000 tokens before the
+conversation starts: its rules and constitution are about 8,500 and the 19
+tool descriptions about 8,800 (measured 2026-12-04 with Mistral's own
+tokenizer on the real tutoring call, grades K, 3, 6 and 10, English and
+Spanish). Ollama gives a model **4,096 tokens of context** on any machine with
+less than 24 GB of GPU memory (docs.ollama.com/context-length), which is every
+family machine below the largest tier, and the OpenAI-compatible endpoint has
+no way to ask for more. So on those machines most of Bede's instructions did
+not fit.
+
+`services/adapters/ollama_context.py` fixes it the way Ollama documents
+("Setting the local context size"): for the local adapter only, Bede asks the
+server (`POST /api/show`) what context the model runs with, and when that is
+under 32,768 tokens it creates a copy with `num_ctx` set (`POST /api/create`
+with `from` and `parameters`) and sends lessons to the copy. It does this once
+at startup, before a child's first turn, so a running install picks it up on
+its next restart or `make update` with nothing to edit.
+
+- The copy is named `<model>-bede-ctx32k`, for example
+  `ministral-3:3b-bede-ctx32k`. It **shares the model's files**: nothing is
+  downloaded, and `ollama list` shows it beside the original. `ollama rm` on
+  the copy removes only the copy; Bede makes it again on the next start.
+- A model already set to 32K or more is used as it is. A model trained for less
+  gets what it was trained for, and Bede logs that lessons may be cut short.
+- A server that is not Ollama (vLLM, LM Studio) has no `/api/show`, so nothing
+  is changed there. vLLM uses the model's full context unless told otherwise.
+  No other provider is ever asked.
+- If the copy cannot be made, Bede logs the reason and the manual fix once
+  (a Modelfile with `FROM <model>` and `PARAMETER num_ctx 32768`, then
+  `LOCAL_LLM_MODEL=` the new name) and keeps using the model as it is, which is
+  no worse than before.
+- With `LOCAL_LLM_MODEL` unset, a server serving one model plus Bede's copy of
+  it still counts as serving one model.
+- **Memory**: 32K of context costs memory beside the model's files, roughly
+  3 to 5 GB for the default lineup's models (an estimate from each family's
+  published shape, not yet measured). A machine at the bottom of its tier may
+  run some of the model on its processor, which is slower but works. Apple
+  Silicon Macs are now sized for this (`docs/UNIX_INSTALLER.md`); NVIDIA tiers
+  are unchanged.
+
+Covered by `tests/test_ollama_context.py`, which drives the real adapter and
+the real startup hook against a stand-in Ollama over HTTP. **Not yet run
+against a real Ollama**: the build environment cannot download a model, so
+the first real check is on a family or pilot machine (`ollama ps` shows the
+`CONTEXT` column).
+
+### Checking a local model on a Mac
+
+`homeschool-api/scripts/local_model_check/run_on_mac.sh` measures how a model
+runs Bede's real lesson turn on the Mac it is run on, with nothing to set up
+first:
+
+```bash
+bash homeschool-api/scripts/local_model_check/run_on_mac.sh
+bash homeschool-api/scripts/local_model_check/run_on_mac.sh --models ministral-3:3b gemma4:12b granite4.2:8b
+```
+
+It installs Ollama if the Mac has none (Ollama's own download, the way
+`install.sh` does), picks the model `install.sh` would pick for this Mac unless
+`--models` names others, downloads what is missing (several GB each), makes the
+same 32K-context copy Bede makes, and sends Bede's real first turn and a
+follow-up for three sample cases (grade 3 math, grade 4 Morning Time in
+Spanish, kindergarten language arts; the learner is the sample "Sam"). It needs
+only the Mac's own Python 3.9 or later (`xcode-select --install` if missing),
+and talks only to the Mac's own Ollama.
+
+The report (`./bede-local-model-check/check-<time>.md`, plus a `.json` with
+every reply) gives, per turn: load time, time to the first word, how many prompt
+tokens the model read (**Cut? YES** means fewer than Bede's first turn holds),
+prompt and reply speed, how much of the model sits in the GPU, whether the reply
+ended on a question, and whether every tool it called is a real Bede tool.
+These are measurements, not a quality verdict: read the replies before deciding
+anything, and run `spanish_local_model_probe.py` for the Spanish check.
+
+The prompt it sends is a saved copy, `scripts/local_model_check/requests.json`,
+built from the real code by `export_requests.py` with the date fixed;
+`tests/test_local_model_check.py` fails when the copy no longer matches the
+code (run the exporter again), and also runs `check.py` against a stand-in
+Ollama and `run_on_mac.sh` with stand-in macOS commands. It has not been run on
+a real Mac yet.
+
 ### The one OpenAI-compatible class covers every non-Anthropic provider
 
 `OpenAICompatibleClient` talks to any endpoint that speaks OpenAI's

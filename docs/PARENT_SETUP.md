@@ -2960,7 +2960,13 @@ with a book's moral or religious claims. Your learner's own essays are
 recorded by Essay Studio on the writing and argument rows, so nothing is
 counted twice. A learner moving up from grade 8 keeps everything already
 recorded, and the row then shows the high-school picture. A marked reading
-or spelling quiz counts toward reading for grades 3-8. Everything else on the
+or spelling quiz counts toward reading and spelling for grades 3-8. For grades
+9-12 a marked reading quiz counts toward this row too (a question about what a
+word means toward academic vocabulary, a "why" or judgement question toward
+literary analysis, and a question about what the passage says toward close
+reading). Spelling isn't measured for grades 9-12: the year's courses don't
+teach it, so Bede won't show you a record for something the year never covers,
+and a marked spelling quiz at these grades doesn't change the row. Everything else on the
 page works as it does for any grade: narration history, the writing row, subject coverage, the work you can
 see Bede noticed, and the pod view. On the educator's assessment
 screen, DIBELS 8 also covers only kindergarten through grade 8, so for a

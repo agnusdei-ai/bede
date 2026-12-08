@@ -1231,7 +1231,12 @@ The eight domains, in the order `next_steps` walks them:
 reading the words accurately and in their precise sense comes first, then
 how one work is built and what its figures do, then judging its argument and
 placing it in context, then reading works against each other, and finally
-drawing many sources together. Decoding, fluency and spelling stay K-8.
+drawing many sources together. Decoding and fluency stay K-8.
+
+**Spelling is intentionally not assessed for grades 9-12** (owner decision
+2026-12-08): the upper courses teach no spelling, so the per-grade scope gate has nothing to cite, and a parent would be shown a record for material the year never covers. There is no `hs_` spelling domain, no
+scope-file entry for one, and nothing in the check-in note, the summary or
+Progress asks for it. A marked 9-12 spelling quiz records nothing (below).
 
 **Derived from the courses, cited by week.** Each domain's entry lists, per
 grade, the literature, composition and logic and rhetoric weeks whose own
@@ -1265,8 +1270,17 @@ hallucinated domain from leaving a ledger row). The static
 `_diagnostic_guidance` names reading beside Mathematics, Science and Nature
 Study, and `GRADE_FOCI` gains a per-grade "Reading (...)" line held to the
 scope and a separate "Writing:" line. The public demo declines 9-12 reading
-(no note, no record). Marked reading and spelling quizzes for 9-12 still
-record nothing, since their packs map to K-8 domains.
+(no note, no record). **Marked quizzes (2026-12-08):**
+`services/practice/evidence.py`'s `evidence_from(assessment, grade_stage,
+grade)` reads the band from the GRADE. For 9-12 a reading question maps to
+`hs_literary_analysis` (a judgement about the work, checked first, so "what
+does Homer mean by" is analysis), `hs_academic_vocabulary` (what a word means)
+or `hs_close_reading` (what the passage says), each kept only when
+`literacy.is_taught` admits it for that grade; `count_quiz` (whose
+`_grade_stage` now also returns the grade) passes the grade to the engine and
+drops any literacy observation the grade does not record before either write.
+A 9-12 spelling question records nothing, by the decision above. K-8 quizzes
+map exactly as before.
 `tests/diagnostic/test_upper_school_reading.py` reads every cited week from
 the pinned courses and checks its teaching text names the domain, that no
 writing-only composition week is cited, the per-grade gate and fail-closed
@@ -1464,6 +1478,7 @@ tutoring produces this evidence volume.
 
 **Still K-8, and declining for 9-12:** the K-8 reading and spelling domains
 (`literacy.py`'s `DOMAINS`, including marked reading and spelling quizzes;
-9-12 reading has its own band, §13.6), phonics, music,
+9-12 reading has its own band and marked 9-12 reading quizzes record against
+it, while 9-12 spelling is intentionally not assessed, §13.6), phonics, music,
 language exposure, DIBELS, the yearN catalog plans, and the public demo's
 diagnostic preview (opening the demo is the owner's call).

@@ -84,7 +84,7 @@ def categorical_is_valid(premises: list, conclusion: tuple) -> bool:
     for size in range(1, len(profiles) + 1):
         for inhabited in itertools.combinations(profiles, size):
             for assigned in itertools.product(inhabited, repeat=len(names)):
-                things = dict(zip(names, assigned))
+                things = dict(zip(names, assigned, strict=True))
                 if all(_holds(s, inhabited, things, terms) for s in premises) and not _holds(
                         tuple(conclusion), inhabited, things, terms):
                     return False

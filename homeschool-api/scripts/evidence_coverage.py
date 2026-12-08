@@ -1,0 +1,463 @@
+#!/usr/bin/env python3
+"""
+How much of Bede's curriculum produces evidence about learning, computed from
+the code rather than written down by hand. See docs/ASSESSMENT_METHODS.md for
+what each route measures and how.
+
+    cd homeschool-api
+    python3 scripts/evidence_coverage.py           # plain text
+    python3 scripts/evidence_coverage.py --json    # the same numbers as JSON
+
+Every number is printed with its denominator ("4 of 17 subjects"), because a
+count without one reads as more than it is.
+
+ADDING AN EVIDENCE ROUTE NEEDS ONE LINE HERE. Append a `Route(...)` to
+`ROUTES` below, pointing at the real constants your route reads (the subjects
+it is gated to, the grades it records for, the skills or domains it tracks).
+If the route covers a subject listed in `NOT_YET_ASSESSED`, delete that line
+too. tests/test_evidence_coverage.py fails, and says exactly what to add, when
+a new engine, ledger area, `_record_*_evidence` function, prompt loader or
+`record_activity` call site appears that no Route accounts for, and when a
+subject is neither covered nor listed with a reason. docs/ASSESSMENT_METHODS.md
+then needs a section with the route's key (tests/test_assessment_methods_doc.py).
+
+Like every backend script, run it in the backend's own environment (its .env):
+it imports the engines and the tutor service so their own constants are used.
+It reads no database and makes no network call. Not run in CI; its
+computation is pinned by tests/test_evidence_coverage.py.
+"""
+from __future__ import annotations
+
+import argparse
+import inspect
+import json
+import re
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Callable, Iterable, Optional, Sequence
+
+API_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(API_ROOT))
+
+from models.schemas import (  # noqa: E402
+    DEMO_UPPER_GRADES,
+    VALID_GRADES,
+    GradeStage,
+    Subject,
+    grade_to_stage,
+)
+
+#: The four grade bands the grid reports, each a tuple of real grade labels.
+BANDS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("K-2", ("K", "1", "2")),
+    ("3-5", ("3", "4", "5")),
+    ("6-8", ("6", "7", "8")),
+    ("9-12", tuple(DEMO_UPPER_GRADES)),
+)
+
+#: What kind of evidence a route produces.
+#:   estimate  updates a mastery estimate (a MasteryProfile row)
+#:   ledger    writes only to the work record (what was done, never a level)
+#:   entered   holds results an adult typed in; Bede computes nothing from them
+KINDS = ("estimate", "ledger", "entered")
+
+
+def _ai():
+    from services import ai_service
+    return ai_service
+
+
+def _all_grades(_grade: str, subject: Optional[Subject] = None) -> bool:
+    return True
+
+
+def _k2(grade: str, subject: Optional[Subject] = None) -> bool:
+    return grade_to_stage(grade) == GradeStage.foundations
+
+
+def _below_upper(grade: str, subject: Optional[Subject] = None) -> bool:
+    return grade not in DEMO_UPPER_GRADES
+
+
+def _literacy_grades(grade: str, subject: Optional[Subject] = None) -> bool:
+    from services.diagnostic import literacy
+    return grade_to_stage(grade) in _ai()._LITERACY_STAGES and bool(literacy.recordable_domains(grade))
+
+
+def _science_grades(grade: str, subject: Optional[Subject] = None) -> bool:
+    from services.diagnostic import science
+    return bool(science.recordable_domains(grade))
+
+
+def _nature_grades(grade: str, subject: Optional[Subject] = None) -> bool:
+    from services.diagnostic import nature_study
+    return bool(nature_study.recordable_domains(grade))
+
+
+def _argument_grades(grade: str, subject: Optional[Subject] = None) -> bool:
+    from services import essay_studio
+    return essay_studio.stage_band(SimpleNamespace(grade=grade, essay_rhetoric_from_grade=None)) is not None
+
+
+def _recitation_grades(grade: str, subject: Optional[Subject] = None) -> bool:
+    from services import shakespeare_catalog
+    return bool(shakespeare_catalog.passages_for_grade(grade))
+
+
+def _orator_grades(grade: str, subject: Optional[Subject] = None) -> bool:
+    from services import orators_studio
+    return orators_studio.grade_allows(grade)
+
+
+def _map_grades(grade: str, subject: Optional[Subject] = None) -> bool:
+    from services import map_practice
+    return grade in map_practice.LEVELS
+
+
+def _dibels_grades(grade: str, subject: Optional[Subject] = None) -> bool:
+    from services import assessment_interop
+    return grade in assessment_interop.DIBELS_GRADES
+
+
+def _recitation_passages() -> Sequence[str]:
+    from services import shakespeare_catalog
+    return tuple(p.id for p in shakespeare_catalog.PASSAGES)
+
+
+def _marked_quiz_grades(grade: str, subject: Optional[Subject] = None) -> bool:
+    """Math quizzes count at every grade; reading and spelling quizzes only
+    where services/practice/evidence.py lets them: grade stages 3-5 and 6-8,
+    and never 9-12."""
+    from services.practice import evidence
+    if subject == Subject.mathematics:
+        return True
+    return grade_to_stage(grade).value in evidence._LITERACY_STAGES and grade not in DEMO_UPPER_GRADES
+
+
+def _k2_round_subjects() -> Iterable[Subject]:
+    from services import k2_practice
+    for area in sorted(k2_practice.ENABLED_AREAS):
+        yield from k2_practice.AREA_SUBJECTS[area]
+
+
+def _language_subjects() -> Iterable[Subject]:
+    ai = _ai()
+    return (*ai._LANGUAGE_CHECKIN_SUBJECTS, *ai._CLASSICAL_LANGUAGE_SUBJECTS)
+
+
+def _map_skills() -> Sequence[str]:
+    from services import map_practice
+    seen: list[str] = []
+    for skills in map_practice.SKILLS.values():
+        seen.extend(s for s in skills if s not in seen)
+    return tuple(seen)
+
+
+@dataclass(frozen=True)
+class Route:
+    """One way evidence about learning is produced.
+
+    key          unique id; docs/ASSESSMENT_METHODS.md has a section for it
+    label        what a parent would call it
+    kind         one of KINDS
+    areas        the subject_area values it writes (MasteryProfile rows or
+                 work-record rows); empty for "entered"
+    subjects     the Subject members it is gated to, read from the real gate
+    records_at   (grade label, subject) -> whether it records there; the
+                 subject is None when asking about the route as a whole
+    tracked      its own skills or domains, or None when it feeds another
+                 engine's (then `feeds` names which)
+    any_subject  True when the code does not gate it to particular subjects
+    recorders    ai_service `_record_*_evidence` functions it owns
+    call_sites   files (from homeschool-api/) whose record_activity calls it owns
+    prompt_loader  the ai_service loader that reads its estimate back into the
+                 lesson prompt, or None when it is write-only
+    """
+    key: str
+    label: str
+    kind: str
+    areas: tuple[str, ...]
+    subjects: Callable[[], Iterable[Subject]]
+    records_at: Callable[..., bool]
+    tracked: Optional[Callable[[], Sequence[str]]] = None
+    feeds: tuple[str, ...] = ()
+    any_subject: bool = False
+    recorders: tuple[str, ...] = ()
+    call_sites: tuple[str, ...] = ()
+    prompt_loader: Optional[str] = None
+
+
+def _skill_map_ids() -> Sequence[str]:
+    from services.diagnostic import skill_map
+    return skill_map.all_skill_ids()
+
+
+def _domains(module: str, name: str) -> Callable[[], Sequence[str]]:
+    def get() -> Sequence[str]:
+        import importlib
+        return tuple(getattr(importlib.import_module(module), name))
+    return get
+
+
+def _const(module: str, name: str) -> Callable[[], Iterable[Subject]]:
+    def get() -> Iterable[Subject]:
+        import importlib
+        return tuple(getattr(importlib.import_module(module), name))
+    return get
+
+
+_AI = "services.ai_service"
+_SESSION = "services/ai_service.py"
+
+#: ONE LINE PER EVIDENCE ROUTE. Order is the order docs/ASSESSMENT_METHODS.md
+#: and the report use.
+ROUTES: tuple[Route, ...] = (
+    # Gate: _record_skill_evidence returns early unless subject is Mathematics.
+    Route("mathematics", "Mathematics", "estimate", ("mathematics",),
+          lambda: (Subject.mathematics,), _all_grades, _skill_map_ids,
+          recorders=("_record_skill_evidence",), call_sites=(_SESSION,),
+          prompt_loader="_load_mastery_vector_readonly"),
+    # Gate: _record_phonics_evidence returns early unless K-2 Language Arts.
+    Route("phonics", "Reading foundations (K-2)", "estimate", ("phonics",),
+          lambda: (Subject.language_arts,), _k2,
+          _domains("services.diagnostic.phonics", "DOMAINS"),
+          recorders=("_record_phonics_evidence",), call_sites=(_SESSION,)),
+    Route("literacy", "Reading and spelling (3-12)", "estimate", ("literacy",),
+          _const(_AI, "_LITERACY_CHECKIN_SUBJECTS"), _literacy_grades,
+          _domains("services.diagnostic.literacy", "ALL_DOMAINS"),
+          recorders=("_record_literacy_evidence",), call_sites=(_SESSION,)),
+    # assess_narration is dispatched in every subject: nothing gates it.
+    Route("composition", "Writing and narration", "estimate", ("composition",),
+          lambda: tuple(Subject), _all_grades,
+          _domains("services.diagnostic.composition", "DOMAINS"),
+          any_subject=True, call_sites=(_SESSION,)),
+    Route("argument", "Essay Studio argument", "estimate", ("argument",),
+          _const("services.essay_studio", "ESSAY_SUBJECTS"), _argument_grades,
+          _domains("services.essay_studio", "ARGUMENT_DOMAINS")),
+    Route("science", "Science", "estimate", ("science",),
+          _const(_AI, "_SCIENCE_CHECKIN_SUBJECTS"), _science_grades,
+          _domains("services.diagnostic.science", "ALL_DOMAINS"),
+          recorders=("_record_science_evidence", "_record_observational_evidence"),
+          call_sites=(_SESSION,)),
+    Route("nature_study", "Nature Study", "estimate", ("nature_study",),
+          _const(_AI, "_NATURE_CHECKIN_SUBJECTS"), _nature_grades,
+          _domains("services.diagnostic.nature_study", "ALL_DOMAINS"),
+          recorders=("_record_nature_study_evidence",), call_sites=(_SESSION,)),
+    Route("music_knowledge", "Music knowledge", "estimate", ("music_knowledge",),
+          _const(_AI, "_MUSIC_CHECKIN_SUBJECTS"), _below_upper,
+          _domains("services.diagnostic.music", "DOMAINS"),
+          recorders=("_record_music_evidence",), call_sites=(_SESSION,),
+          prompt_loader="_load_music_vector_readonly"),
+    Route("language_exposure", "Language exposure", "estimate", ("language_exposure",),
+          _language_subjects, _below_upper,
+          _domains("services.diagnostic.language_exposure", "LANGUAGES"),
+          recorders=("_record_language_evidence",), call_sites=(_SESSION,)),
+    Route("k2_rounds", "K-2 practice rounds (Sound Time, Number Time, Letter Time)", "estimate",
+          ("phonics", "mathematics", "handwriting"), _k2_round_subjects, _k2,
+          feeds=("phonics", "mathematics"), call_sites=("routers/k2_practice.py",)),
+    Route("map_practice", "Map Practice", "ledger", ("map_skills",),
+          _const(_AI, "_MAP_PRACTICE_SUBJECTS"), _map_grades, _map_skills,
+          call_sites=("routers/map_practice.py",)),
+    # Practice Coach packs are not lesson subjects; math and the reading and
+    # spelling packs land in these two.
+    Route("marked_quiz", "Marked quizzes (Practice Coach)", "estimate", ("mathematics", "literacy"),
+          lambda: (Subject.mathematics, Subject.language_arts), _marked_quiz_grades,
+          feeds=("mathematics", "literacy"), call_sites=("services/practice/evidence.py",)),
+    # Shakespeare recitation is the Art & Music strand.
+    Route("recitation", "Shakespeare recitation", "ledger", ("shakespeare_recitation",),
+          lambda: (Subject.art_music,), _recitation_grades,
+          _recitation_passages,
+          call_sites=("routers/recitation.py",)),
+    Route("orators_studio", "Orator's Studio rehearsals", "ledger", ("orators_studio",),
+          _const("services.orators_studio", "STUDIO_SUBJECTS"), _orator_grades,
+          call_sites=("routers/orators_studio.py",)),
+    # Entered by an adult from a printed report; reading, so Language Arts.
+    Route("dibels", "DIBELS 8 results entered by an adult", "entered", (),
+          lambda: (Subject.language_arts,), _dibels_grades,
+          _domains("services.assessment_interop", "DIBELS_MEASURES")),
+)
+
+#: Subjects whose own content Bede deliberately never measures, with the
+#: reason. A subject here may still appear in a route that records something
+#: else in its lessons (a Latin word in a Saints lesson).
+INTENTIONALLY_NOT_ASSESSED: dict[Subject, str] = {
+    Subject.morning_time: "Prayer, hymn and poetry together; Morning Time is not a mastery subject.",
+    Subject.scripture: "Faith formation is never scored (CLAUDE.md, Bede's Constitution).",
+    Subject.saints: "Faith formation is never scored (CLAUDE.md, Bede's Constitution).",
+    Subject.free_study: "Child-directed exploration; nothing is set to measure.",
+}
+
+#: Subjects with no evidence route of their own yet. Delete a line when a
+#: route covering the subject is added to ROUTES; the test fails if you don't.
+NOT_YET_ASSESSED: dict[Subject, str] = {
+    Subject.logic: "No logic engine yet.",
+    Subject.spanish: "No modern-language engine yet.",
+    Subject.computing: "No computing engine yet.",
+    Subject.movement_health: "No movement and health engine yet.",
+}
+
+
+# ── The computation ──────────────────────────────────────────────────────────
+
+def route_subjects(route: Route) -> tuple[Subject, ...]:
+    seen: list[Subject] = []
+    for s in route.subjects():
+        if s not in seen:
+            seen.append(s)
+    return tuple(seen)
+
+
+def route_grades(route: Route) -> tuple[str, ...]:
+    """Grades the route records for in at least one of its subjects."""
+    subjects = route_subjects(route)
+    return tuple(g for g in VALID_GRADES if any(route.records_at(g, s) for s in subjects))
+
+
+def subjects_with_route(*, include_any_subject: bool = False) -> list[Subject]:
+    """Subjects at least one route is gated to. Routes the code does not gate
+    to any subject (narration) are left out unless asked, since counting them
+    would make every subject "covered" by one rubric."""
+    covered = set()
+    for route in ROUTES:
+        if route.any_subject and not include_any_subject:
+            continue
+        covered.update(route_subjects(route))
+    return [s for s in Subject if s in covered]
+
+
+def unclassified_subjects() -> list[Subject]:
+    covered = set(subjects_with_route())
+    return [s for s in Subject
+            if s not in covered and s not in INTENTIONALLY_NOT_ASSESSED and s not in NOT_YET_ASSESSED]
+
+
+def tracked_counts() -> dict[str, Optional[int]]:
+    return {r.key: (len(tuple(r.tracked())) if r.tracked else None) for r in ROUTES}
+
+
+def prompt_loaders_in_code() -> list[str]:
+    source = inspect.getsource(_ai())
+    return sorted(set(re.findall(r"^async def (_load_\w+_vector_readonly)\(", source, re.M)))
+
+
+def engines_reaching_prompt() -> list[str]:
+    return [r.key for r in ROUTES if r.prompt_loader]
+
+
+def estimate_engines() -> list[str]:
+    """Routes with their own estimate (those that feed another engine's
+    estimate are not separate engines)."""
+    return [r.key for r in ROUTES if r.kind == "estimate" and not r.feeds]
+
+
+def grid() -> dict[str, dict[str, list[str]]]:
+    """subject value -> band name -> keys of the subject-gated routes that
+    record for some grade in that band."""
+    out: dict[str, dict[str, list[str]]] = {}
+    for subject in Subject:
+        row: dict[str, list[str]] = {}
+        for band, grades in BANDS:
+            row[band] = [
+                r.key for r in ROUTES
+                if not r.any_subject and subject in route_subjects(r)
+                and any(r.records_at(g, subject) for g in grades)
+            ]
+        out[subject.value] = row
+    return out
+
+
+def compute() -> dict:
+    total = len(Subject)
+    covered = subjects_with_route()
+    engines = estimate_engines()
+    reaching = engines_reaching_prompt()
+    g = grid()
+    band_cover = {
+        band: sum(1 for s in Subject if g[s.value][band]) for band, _ in BANDS
+    }
+    return {
+        "subjects_total": total,
+        "subjects_with_route": [s.value for s in covered],
+        "subjects_with_route_count": len(covered),
+        "any_subject_routes": [r.key for r in ROUTES if r.any_subject],
+        "intentionally_not_assessed": {s.value: why for s, why in INTENTIONALLY_NOT_ASSESSED.items()},
+        "not_yet_assessed": {s.value: why for s, why in NOT_YET_ASSESSED.items()},
+        "unclassified": [s.value for s in unclassified_subjects()],
+        "routes_total": len(ROUTES),
+        "engines_total": len(engines),
+        "tracked": tracked_counts(),
+        "engines_reaching_prompt": reaching,
+        "engines_reaching_prompt_count": len(reaching),
+        "grid": g,
+        "band_subjects_with_route": band_cover,
+        "routes": {
+            r.key: {
+                "label": r.label, "kind": r.kind, "areas": list(r.areas), "feeds": list(r.feeds),
+                "subjects": [s.value for s in route_subjects(r)], "grades": list(route_grades(r)),
+                "any_subject": r.any_subject, "prompt_loader": r.prompt_loader,
+            }
+            for r in ROUTES
+        },
+    }
+
+
+def render_text(data: dict) -> str:
+    n = data["subjects_total"]
+    lines = [
+        "Evidence coverage (computed from the code)",
+        "",
+        f"Subjects with at least one subject-specific evidence route: "
+        f"{data['subjects_with_route_count']} of {n}",
+        f"  {', '.join(data['subjects_with_route'])}",
+        f"Routes not gated to any subject (counted separately): "
+        f"{', '.join(data['any_subject_routes']) or 'none'}",
+        f"Intentionally not assessed: {len(data['intentionally_not_assessed'])} of {n}",
+    ]
+    lines += [f"  {s}: {why}" for s, why in data["intentionally_not_assessed"].items()]
+    lines.append(f"Not yet assessed: {len(data['not_yet_assessed'])} of {n}")
+    lines += [f"  {s}: {why}" for s, why in data["not_yet_assessed"].items()]
+    if data["unclassified"]:
+        lines.append(f"UNCLASSIFIED: {len(data['unclassified'])} of {n}: {', '.join(data['unclassified'])}")
+    lines += [
+        "",
+        f"Evidence routes: {data['routes_total']}; engines with their own estimate: {data['engines_total']}",
+        f"Engines whose estimate reaches the lesson prompt: "
+        f"{data['engines_reaching_prompt_count']} of {data['engines_total']} "
+        f"({', '.join(data['engines_reaching_prompt'])})",
+        "",
+        "Skills or domains tracked per route:",
+    ]
+    for key, count in data["tracked"].items():
+        route = data["routes"][key]
+        if count is None:
+            what = f"feeds {', '.join(route['feeds'])}" if route["feeds"] else "no fixed list (one per passage)"
+        else:
+            what = str(count)
+        lines.append(f"  {key}: {what}")
+    lines += ["", "Grade band x subject (subject-specific routes that record there):"]
+    bands = [b for b, _ in BANDS]
+    width = max(len(s.value) for s in Subject)
+    lines.append("  " + "subject".ljust(width) + " | " + " | ".join(bands))
+    for subject, row in data["grid"].items():
+        cells = [",".join(row[b]) or "-" for b in bands]
+        lines.append("  " + subject.ljust(width) + " | " + " | ".join(cells))
+    lines.append("  " + "with a route".ljust(width) + " | " + " | ".join(
+        f"{data['band_subjects_with_route'][b]} of {n}" for b in bands))
+    lines.append("")
+    lines.append("Narration (composition) is recorded in any subject and is not in the grid.")
+    return "\n".join(lines) + "\n"
+
+
+def main(argv: Optional[list[str]] = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--json", action="store_true", help="print JSON instead of text")
+    args = parser.parse_args(argv)
+    data = compute()
+    sys.stdout.write(json.dumps(data, indent=2) + "\n" if args.json else render_text(data))
+    return 0 if not data["unclassified"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

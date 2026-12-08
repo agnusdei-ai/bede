@@ -121,6 +121,10 @@ def _dibels_grades(grade: str, subject: Optional[Subject] = None) -> bool:
     return grade in assessment_interop.DIBELS_GRADES
 
 
+def _narration_subjects() -> Iterable[Subject]:
+    return tuple(s for s in Subject if _ai().narration_is_scored(s))
+
+
 def _recitation_passages() -> Sequence[str]:
     from services import shakespeare_catalog
     return tuple(p.id for p in shakespeare_catalog.PASSAGES)
@@ -169,7 +173,8 @@ class Route:
                  subject is None when asking about the route as a whole
     tracked      its own skills or domains, or None when it feeds another
                  engine's (then `feeds` names which)
-    any_subject  True when the code does not gate it to particular subjects
+    any_subject  True when it runs in nearly every lesson rather than in a few
+                 subjects (narration), so it is counted apart from the rest
     recorders    ai_service `_record_*_evidence` functions it owns
     call_sites   files (from homeschool-api/) whose record_activity calls it owns
     prompt_loader  the ai_service loader that reads its estimate back into the
@@ -228,9 +233,10 @@ ROUTES: tuple[Route, ...] = (
           _const(_AI, "_LITERACY_CHECKIN_SUBJECTS"), _literacy_grades,
           _domains("services.diagnostic.literacy", "ALL_DOMAINS"),
           recorders=("_record_literacy_evidence",), call_sites=(_SESSION,)),
-    # assess_narration is dispatched in every subject: nothing gates it.
+    # assess_narration is scored in every subject except the faith subjects
+    # (ai_service.NARRATION_UNSCORED_SUBJECTS, owner ruling 2026-12-08).
     Route("composition", "Writing and narration", "estimate", ("composition",),
-          lambda: tuple(Subject), _all_grades,
+          _narration_subjects, _all_grades,
           _domains("services.diagnostic.composition", "DOMAINS"),
           any_subject=True, call_sites=(_SESSION,)),
     Route("argument", "Essay Studio argument", "estimate", ("argument",),
@@ -316,9 +322,10 @@ def route_grades(route: Route) -> tuple[str, ...]:
 
 
 def subjects_with_route(*, include_any_subject: bool = False) -> list[Subject]:
-    """Subjects at least one route is gated to. Routes the code does not gate
-    to any subject (narration) are left out unless asked, since counting them
-    would make every subject "covered" by one rubric."""
+    """Subjects at least one route is gated to. A route that runs in nearly
+    every subject (narration, everywhere but the faith subjects) is left out
+    unless asked, since counting it would make almost every subject "covered"
+    by one rubric."""
     covered = set()
     for route in ROUTES:
         if route.any_subject and not include_any_subject:
@@ -411,7 +418,7 @@ def render_text(data: dict) -> str:
         f"Subjects with at least one subject-specific evidence route: "
         f"{data['subjects_with_route_count']} of {n}",
         f"  {', '.join(data['subjects_with_route'])}",
-        f"Routes not gated to any subject (counted separately): "
+        f"Routes that run in nearly every subject (counted separately): "
         f"{', '.join(data['any_subject_routes']) or 'none'}",
         f"Intentionally not assessed: {len(data['intentionally_not_assessed'])} of {n}",
     ]
@@ -446,7 +453,8 @@ def render_text(data: dict) -> str:
     lines.append("  " + "with a route".ljust(width) + " | " + " | ".join(
         f"{data['band_subjects_with_route'][b]} of {n}" for b in bands))
     lines.append("")
-    lines.append("Narration (composition) is recorded in any subject and is not in the grid.")
+    lines.append("Narration (composition) is scored in every subject except Morning Time, Scripture and "
+                 "Saints & Catechism, and is not in the grid.")
     return "\n".join(lines) + "\n"
 
 

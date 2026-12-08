@@ -234,6 +234,18 @@ def test_composition():
     }, "composition")
 
 
+def test_composition_names_every_subject_where_narration_is_unscored():
+    from models.schemas import SUBJECT_LABELS
+    from services import ai_service
+    section = ROUTE_SECTIONS["composition"]
+    _check(section, {
+        "Subjects where narration is never scored": len(ai_service.NARRATION_UNSCORED_SUBJECTS),
+    }, "composition")
+    text = section["What makes a result not count"]
+    for subject in ai_service.NARRATION_UNSCORED_SUBJECTS:
+        assert SUBJECT_LABELS[subject] in text, f"{SUBJECT_LABELS[subject]} is not named"
+
+
 def test_argument():
     from services import essay_studio as es
     _check(ROUTE_SECTIONS["argument"], {

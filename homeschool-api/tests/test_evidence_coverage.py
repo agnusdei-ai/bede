@@ -205,6 +205,18 @@ def test_subject_gates_are_the_real_gates(cov):
     }
 
 
+def test_narration_is_counted_only_outside_the_faith_subjects(cov):
+    from services import ai_service
+    routes = {r.key: r for r in cov.ROUTES}
+    narration = set(cov.route_subjects(routes["composition"]))
+    assert narration == set(Subject) - set(ai_service.NARRATION_UNSCORED_SUBJECTS)
+    for faith in (Subject.morning_time, Subject.scripture, Subject.saints):
+        assert faith not in narration
+        assert faith not in cov.subjects_with_route(include_any_subject=True) or any(
+            faith in cov.route_subjects(r) for r in cov.ROUTES if not r.any_subject
+        )
+
+
 def test_the_two_inline_gates_are_still_where_the_registry_says(cov):
     """Mathematics and phonics are gated by an `if` rather than a constant,
     so the registry names the subject; check the `if` still says it."""

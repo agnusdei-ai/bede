@@ -549,6 +549,9 @@ async def test_refused_at_both_gates_for_k2_other_subjects_the_demo_and_too_litt
 async def test_once_per_session_and_once_per_turn():
     tools, _ = await _dispatch(_config(), Subject.logic, calls=2)
     assert [t["tool"] for t in tools] == ["invite_logic_practice"]
+    # With no session id only the per-turn flag stops a second card in one turn.
+    tools, _ = await _dispatch(_config(), Subject.logic, calls=2, session_id=None)
+    assert [t["tool"] for t in tools] == ["invite_logic_practice"]
     tools, system = await _dispatch(_config(), Subject.logic)
     assert tools == [] and "<logic_practice>" not in system
     # An older client with no session id: the card in history is enough.

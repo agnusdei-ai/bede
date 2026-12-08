@@ -151,6 +151,10 @@ GUARDS = {
     # Letter Time (handwriting): the same split. Finishing a round writes one
     # ledger row, so it needs the family-data write guard.
     ('GET', '/k2-practice/{student_name}/handwriting/lesson'): 'require_real_user',
+    # Logic practice (grades 3-12): the same split as the K-2 rounds. Each
+    # route also checks require_learner_access and consent itself.
+    ('GET', '/logic-practice/{student_name}/lesson'): 'require_real_user',
+    ('POST', '/logic-practice/{student_name}/lessons/{lesson_id}/answers'): 'require_family_data_write',
     # The public demo's Essay Studio: demo identity only, memory only (owner
     # direction 2026-11-29). Never a family token, never a family's data.
     # English Drama recitation: the passage list is the parent's; a child

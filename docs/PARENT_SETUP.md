@@ -794,6 +794,31 @@ break every hour for every child, but it will not tell you that your
    can look perfectly sound, and catching that is precisely what your child
    is still learning to do.
 
+   **What Logic records.** The Progress page has a **Logic** row for
+   grades 3–12 (never K–2). It shows what your child knows and can do in
+   reasoning: at 3–5 the moves above (telling a reason from a claim said
+   again, always or just sometimes, after versus because, spotting a
+   contradiction, how we could check a claim, stating the other side
+   fairly); from 6th grade the formal material (all-and-some arguments,
+   if-then arguments, valid versus true, the named fallacies, and the parts
+   of a disputed question). It never records whether your child agrees with
+   any conclusion, whether an argument convinced them, anything about their
+   faith, or how kind or humble they are. The row fills in slowly, since
+   Logic is one short block, and says so while it is still forming.
+
+   **Reasoning Practice** 🧩. In a Logic lesson, Bede may offer a short
+   round at most once a session: your child watches one worked question,
+   does one together, then three on their own by tapping. Every question is
+   one of the fixed examples above, and every answer is checked by Bede's
+   own code, never by the AI (whether an argument holds is worked out from
+   its shape). The questions ask only how an argument is built or what a
+   reasoning move does, never what your child believes. A question right on
+   the first try counts a little toward the Logic row, right on the second
+   try half as much, and one where the answer had to be shown counts for
+   nothing; only the first round each time your child signs in counts, and
+   nothing they tap is kept beyond that. There is nothing to turn on: it
+   comes with Logic.
+
    Once you enable Scripture & Bible Study or Saints & Catechism, a
    **Church Tradition** field appears under that student's "session context"
    panel (the same collapsible section as Current Unit and Faith/Virtue

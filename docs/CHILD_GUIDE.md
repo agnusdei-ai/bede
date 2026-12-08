@@ -311,6 +311,14 @@ We can find a clearer path together without rushing.
   Nothing went wrong with the *shape* of that. It went wrong because the first
   sentence isn't true.
 
+  Sometimes in Logic I'll ask if you'd like to do some **Reasoning Practice** 🧩.
+  First you watch me work one out, and I'll show you why the answer is right.
+  Then we do one together. Then it's your turn: read it, and tap the answer you
+  think is best. If it isn't the one, look again and try once more, and then
+  I'll show you the answer and why. There's no score and no timer, and I'm only
+  ever asking how an argument works, never what you believe. You can close it
+  whenever you like.
+
   Here's the part that matters most to me, though, and I'll say it more than once:
   **this is for finding out what's true together with someone, not for winning
   against them.** It would be easy to learn a few of these and start using them to

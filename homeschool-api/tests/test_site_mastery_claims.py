@@ -53,6 +53,7 @@ AREA_LABEL_KEY = {
     "music_knowledge": "areaMusic",
     "science": "areaScience",
     "nature_study": "areaNatureStudy",
+    "logic": "areaLogic",
 }
 
 

@@ -16,6 +16,7 @@ from services.diagnostic.phonics import get_phonics_summary
 from services.diagnostic.language_exposure import get_language_summary
 from services.diagnostic.literacy import get_literacy_summary
 from services.diagnostic.music import get_music_summary
+from services.diagnostic.logic import get_logic_summary
 from services.diagnostic.nature_study import get_nature_study_summary
 from services.diagnostic.science import get_science_summary
 from services.diagnostic_demo import get_mastery_summary_demo
@@ -177,6 +178,7 @@ _SUMMARY_BUILDERS = {
     "music_knowledge": get_music_summary,
     "science": get_science_summary,
     "nature_study": get_nature_study_summary,
+    "logic": get_logic_summary,
 }
 
 
@@ -498,6 +500,9 @@ async def get_student_mastery_summary(
     * "science" and "nature_study" — what a child knows and can do in
       those two subjects, and never their wonder, curiosity, delight or
       the quality of a drawing; see each module's docstring.
+    * "logic" — what a student knows and can do in reasoning (grades 3-12),
+      and never whether they agree with a conclusion or anything about
+      their faith or character; see services/diagnostic/logic.py.
 
     Every one reads the same mastery_profiles table keyed by (student_name,
     subject_area), so this one endpoint covers all of them without a

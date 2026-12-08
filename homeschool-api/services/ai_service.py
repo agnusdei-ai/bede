@@ -39,6 +39,13 @@ from services.diagnostic.language_exposure import (
     LANGUAGE_CHECKIN_HINTS as _EXPOSURE_LANGUAGE_HINTS,
     LANGUAGE_LABELS as _EXPOSURE_LANGUAGE_LABELS,
 )
+from services.diagnostic.logic import (
+    ALL_DOMAINS as _LOGIC_ALL_DOMAINS,
+    DOMAIN_CHECKIN_HINTS as _LOGIC_DOMAIN_HINTS,
+    DOMAIN_LABELS as _LOGIC_DOMAIN_LABELS,
+    is_recordable as _logic_is_recordable,
+    recordable_domains as _logic_recordable_domains,
+)
 from services.diagnostic.music import (
     DOMAINS as _MUSIC_DOMAINS,
     DOMAIN_CHECKIN_HINTS as _MUSIC_DOMAIN_HINTS,
@@ -456,6 +463,19 @@ TUTOR_TOOLS = [
             "things are (in a story's setting, on a nature walk, or on a map in the history "
             "lesson). Never ask the child where they live, their street, town or school, and "
             "never describe a real place as if it were on the practice map."
+        ),
+        "input_schema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "invite_logic_practice",
+        "description": (
+            "Logic lessons, grades 3-12 only. Open a short reasoning practice on the student's "
+            "screen: Watch one worked question, try one Together, then three on their own. The "
+            "app chooses every question from the fixed Logic catalog and checks every answer "
+            "itself, so you send nothing with this call. Use it at most once in a session, at a "
+            "natural pause after the student has worked through this week's argument or move "
+            "with you. The questions are only about how an argument is built or what a reasoning "
+            "move does; never present it as a test of what the student believes."
         ),
         "input_schema": {"type": "object", "properties": {}},
     },
@@ -916,6 +936,42 @@ TUTOR_TOOLS = [
                     "enum": ["correct", "partial", "incorrect", "hint_dependent"],
                     "description": (
                         "How it went: correct=knew it unaided, partial=some grasp, "
+                        "incorrect=didn't have it, hint_dependent=only after you helped"
+                    ),
+                },
+                **_WORK_SCORE_TOOL_FIELDS,
+            },
+            "required": ["domain", "outcome"],
+        },
+    },
+    {
+        "name": "record_logic_evidence",
+        "description": (
+            "SILENTLY record what a Logic lesson showed about what this student KNOWS or CAN DO "
+            "in reasoning: telling a reason from a claim said again, spotting a contradiction, "
+            "judging whether an argument's conclusion follows, telling valid from true, naming a "
+            "fallacy from the fixed examples, or knowing the parts of a disputed question. Call "
+            "this at most once per session, only when the student's own reasoning genuinely "
+            "showed you something, and never after inventing an argument or a quiz to produce it. "
+            "Record only reasoning knowledge and skill. NEVER record, score, or infer whether the "
+            "student agrees with any conclusion, whether they were convinced by an argument, "
+            "anything about their faith or beliefs, or how kind, humble or charitable they are. "
+            "There is deliberately no field here to put any of that in. The student never sees "
+            "this."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "domain": {
+                    "type": "string",
+                    "enum": list(_LOGIC_ALL_DOMAINS),
+                    "description": "Which kind of reasoning knowledge or skill this observation is evidence about",
+                },
+                "outcome": {
+                    "type": "string",
+                    "enum": ["correct", "partial", "incorrect", "hint_dependent"],
+                    "description": (
+                        "How it went: correct=did it unaided, partial=some grasp, "
                         "incorrect=didn't have it, hint_dependent=only after you helped"
                     ),
                 },
@@ -3230,6 +3286,65 @@ fill time, and do not mention that anything is recorded.
 </map_practice>"""
 
 
+# Logic practice (services/logic_practice.py, routers/logic_practice.py):
+# grades 3-12, in a Logic lesson only. The same shape as map practice's gate,
+# checked when the note is built AND again when the tool is dispatched. The
+# card's emoji prefix is the same in every locale, so the once-a-session scan
+# keys on it rather than on translated words.
+_LOGIC_CARD_PREFIX = "\U0001F9E9 "
+
+
+def _logic_practice_allowed(
+    config: SessionConfig, subject: Subject, demo_code: Optional[str],
+    history: Optional[List[ChatMessage]], *,
+    time_remaining_seconds: Optional[int] = None, session_id: Optional[str] = None,
+) -> bool:
+    """Whether Bede may open the logic practice round on this turn.
+
+    Refused: any lesson but Logic, or Logic not in today's plan; K-2 (by
+    grade or by stage); the public demo (its screen has no round to open);
+    too little time left in the block to finish one; and a second offer in
+    one session.
+    """
+    from services import k2_practice
+    from services.action_governance import MIN_SECONDS_FOR_LONG_FORM_TASK
+    from services.logic_practice import level_for_grade
+
+    if demo_code is not None or subject != Subject.logic or subject not in config.subjects:
+        return False
+    if config.grade_stage == GradeStage.foundations or level_for_grade(config.grade) is None:
+        return False
+    if time_remaining_seconds is not None and time_remaining_seconds < MIN_SECONDS_FOR_LONG_FORM_TASK:
+        return False
+    if k2_practice.was_offered(config.student_name, session_id, "logic"):
+        return False
+    return not any(
+        m.role == "assistant" and _LOGIC_CARD_PREFIX in (m.content or "") for m in (history or [])
+    )
+
+
+def _logic_practice_note(
+    config: SessionConfig, subject: Subject, demo_code: Optional[str],
+    history: Optional[List[ChatMessage]], *,
+    time_remaining_seconds: Optional[int] = None, session_id: Optional[str] = None,
+) -> str:
+    if not _logic_practice_allowed(config, subject, demo_code, history,
+                                   time_remaining_seconds=time_remaining_seconds, session_id=session_id):
+        return ""
+    return """
+
+<logic_practice>
+Once the student has worked through this week's argument or move with you, you may call
+`invite_logic_practice` once, at a natural pause, as the applied step after that talk. The app
+chooses every question from the fixed Logic catalog and checks every answer itself; you send
+nothing with the call. The questions ask only how an argument is built or what a reasoning move
+does, never what the student believes. The parent's plan comes first: if today's lesson focus
+points somewhere else, follow it instead. It is an invitation: if the student would rather not,
+carry on with the lesson. Do not use it to fill time, and do not mention that anything is
+recorded.
+</logic_practice>"""
+
+
 # K-2 practice (services/k2_practice/, docs/K2_PRACTICE.md §4). The same
 # shape as map practice's gate, checked when the note is built AND again when
 # the tool is dispatched, with the per-child setting, today's routine and the
@@ -4004,6 +4119,10 @@ async def _build_subject_prompt(
             f"{_literacy_checkin_note(config, subject, demo_code)}"
             f"{_science_checkin_note(config, subject, demo_code)}"
             f"{_nature_study_checkin_note(config, subject, demo_code)}"
+            # Logic is taught through grade 12: the formal band's check-in and
+            # the practice round reach a 9-12 Logic lesson too.
+            f"{_logic_practice_note(config, subject, demo_code, history, time_remaining_seconds=time_remaining_seconds, session_id=session_id)}"
+            f"{_logic_checkin_note(config, subject)}"
         )
     resume_note = _lesson_resume_note(config, subject, locale)
     # A parent's explicit lesson_resume note is a strictly more authoritative
@@ -4104,6 +4223,11 @@ async def _build_subject_prompt(
         config, subject, demo_code, history,
         time_remaining_seconds=time_remaining_seconds, session_id=session_id,
     )
+    logic_practice_note = _logic_practice_note(
+        config, subject, demo_code, history,
+        time_remaining_seconds=time_remaining_seconds, session_id=session_id,
+    )
+    logic_note = _logic_checkin_note(config, subject)
     work_scoring_note = _WORK_SCORING_NOTE
     literacy_note = _literacy_checkin_note(config, subject)
     language_note = _language_checkin_note(config, subject)
@@ -4122,7 +4246,7 @@ async def _build_subject_prompt(
     time_note = _time_remaining_note(time_remaining_seconds)
 
     return f"""CURRENT SUBJECT: {subject_label(subject, locale)}
-{_SUBJECT_CONTEXT[subject]}{faith_note}{lesson_note}{unit_note}{resume_note}{bookmark_note}{catalog_note}{fable_note}{visual_aids_note}{composer_note}{poetry_note}{prayer_recitation_note}{subject_catalog_note}{term_note}{session_position_note}{time_of_day_note}{transition_note}{processing_style_note}{composition_note}{phonics_note}{map_practice_note}{practice_note}{essay_studio_note}{orators_studio_note}{literacy_note}{language_note}{music_so_far_note}{music_note}{science_note}{nature_study_note}{work_scoring_note}{diagnostic_note}{guadalupe_note}{faith_tradition_note}{bible_translation_note}{companion_note}{pacing_note}{time_note}{adaptive_instruction_note}"""
+{_SUBJECT_CONTEXT[subject]}{faith_note}{lesson_note}{unit_note}{resume_note}{bookmark_note}{catalog_note}{fable_note}{visual_aids_note}{composer_note}{poetry_note}{prayer_recitation_note}{subject_catalog_note}{term_note}{session_position_note}{time_of_day_note}{transition_note}{processing_style_note}{composition_note}{phonics_note}{map_practice_note}{practice_note}{essay_studio_note}{orators_studio_note}{logic_practice_note}{literacy_note}{language_note}{music_so_far_note}{music_note}{science_note}{nature_study_note}{logic_note}{work_scoring_note}{diagnostic_note}{guadalupe_note}{faith_tradition_note}{bible_translation_note}{companion_note}{pacing_note}{time_note}{adaptive_instruction_note}"""
 
 
 def _processing_style_note(processing_style: Optional[str]) -> str:
@@ -4207,6 +4331,8 @@ _CARD_PHRASES = {
         "practice_handwriting_body": "Let's write some letters. Watch first, then we'll trace two together, then it's your turn.",
         "essay_title": "Essay Studio",
         "essay_body": "Your ideas. Your words. Bede helps you make them stronger.",
+        "logic_title": "Reasoning Practice",
+        "logic_body": "A few short questions about how arguments work. Watch one, try one together, then three on your own.",
         "orator_title": "Orator's Studio",
         "orator_body": "Choose a passage, learn it by heart, and say it aloud. You can take a part in a scene, and Bede reads the others.",
         "hint_with_analogy": "Here's a thought to try: {analogy} ... so with that in mind — {hint}",
@@ -4225,6 +4351,8 @@ _CARD_PHRASES = {
         "practice_handwriting_body": "Vamos a escribir unas letras. Primero mira, luego repasamos dos juntos y después te toca a ti.",
         "essay_title": "Estudio de Ensayo",
         "essay_body": "Tus ideas. Tus palabras. Bede te ayuda a hacerlas más fuertes.",
+        "logic_title": "Práctica de Razonamiento",
+        "logic_body": "Unas preguntas cortas sobre cómo funcionan los argumentos. Mira una, prueba otra juntos y luego tres tú solo.",
         "orator_title": "Estudio del Orador",
         "orator_body": "Elige un pasaje, apréndelo de memoria y dilo en voz alta. Puedes hacer un papel en una escena y Bede lee los demás.",
         "hint_with_analogy": "Aquí va una idea para probar: {analogy} ... y con eso en mente — {hint}",
@@ -4274,6 +4402,10 @@ def _process_tool_use(tool_name: str, tool_input: dict, locale: str = "en") -> s
     if tool_name == "invite_map_practice":
         # Wholly server-composed: the model sends nothing with this call.
         return f"{_MAP_CARD_PREFIX}*{phrases['map_title']}* — {phrases['map_body']}"
+
+    if tool_name == "invite_logic_practice":
+        # Wholly server-composed: the model sends nothing with this call.
+        return f"{_LOGIC_CARD_PREFIX}*{phrases['logic_title']}* — {phrases['logic_body']}"
 
     if tool_name == "invite_practice":
         # Wholly server-composed: the model sends only the area, and an area
@@ -4958,6 +5090,8 @@ def _work_label(subject_area: str, skill_id: str) -> str:
         return _SCIENCE_DOMAIN_LABELS.get(skill_id, skill_id)
     if subject_area == "nature_study":
         return _NATURE_DOMAIN_LABELS.get(skill_id, skill_id)
+    if subject_area == "logic":
+        return _LOGIC_DOMAIN_LABELS.get(skill_id, skill_id)
     if subject_area == "map_skills":
         from services.map_practice import SKILL_LABELS
         return SKILL_LABELS.get(skill_id, skill_id)
@@ -5333,6 +5467,47 @@ naturalist, call `record_nature_study_evidence` once with that domain id and an 
 </nature_study_checkin>"""
 
 
+def _logic_checkin_note(config: SessionConfig, subject: Subject) -> str:
+    """
+    Logic: a nudge to record what the lesson showed about what the student
+    KNOWS or CAN DO in reasoning, and a hard refusal to record agreement,
+    belief, faith or character. See services/diagnostic/logic.py.
+
+    Lists only the domains of the student's own band
+    (logic.recordable_domains: the informal moves for grades 3-5, the
+    formal material for 6-12), the same set `_record_logic_evidence`
+    accepts, and nothing at all for K-2. Observational, never probing, at
+    most once per session: the same prompt-only limit the music check-in
+    carries, since `record_logic_evidence` is fully silent.
+    """
+    if subject != Subject.logic or config.grade_stage == GradeStage.foundations:
+        return ""
+    domains = _logic_recordable_domains(config.grade)
+    if not domains:
+        return ""
+    domain_lines = "\n".join(
+        f"  - {domain} ({_LOGIC_DOMAIN_LABELS[domain]}): {_LOGIC_DOMAIN_HINTS[domain]}"
+        for domain in domains
+    )
+    return f"""
+
+<logic_checkin>
+If this lesson genuinely showed you something about what this student KNOWS or CAN DO in
+reasoning, call `record_logic_evidence` once with that domain id and an honest outcome:
+{domain_lines}
+Record only what the student actually showed while working through this lesson's arguments and
+moves with you: their own judgement of an argument and their explanation of it. Do NOT invent
+an argument or a quiz to produce evidence, do not announce that you are noting anything, and never
+record more than one domain in a session.
+
+Never record whether the student agrees with any conclusion, whether an argument convinced them,
+anything about their faith or beliefs, or how kind, humble or charitable they are. There is
+deliberately no field for any of that: what a student believes belongs to them and their family,
+and charity is the subject's rule, not something to be scored. Judge the reasoning, never the
+student.
+</logic_checkin>"""
+
+
 _UPPER_READING_RULES = """Record only what the student actually showed in the ordinary course of the lesson: their own
 reading of the text, their answers, and what they noticed. Do NOT invent an exercise or a quiz to
 produce evidence, do not announce that you are noting anything, and never record more than one
@@ -5505,6 +5680,43 @@ async def _record_music_evidence(
         return True
     except Exception as exc:
         log.warning("Music-evidence record failed for %s: %s", learner_ref(config.student_name), exc_text(exc, config.student_name))
+        return False
+
+
+async def _record_logic_evidence(
+    db: Optional["AsyncSession"],
+    demo_code: Optional[str],
+    config: SessionConfig,
+    subject: Subject,
+    tool_input: dict,
+) -> bool:
+    """Silently record logic evidence, see services/diagnostic/logic.py.
+
+    Gated at the code level to a Logic lesson and to the domains of the
+    student's own band (logic.is_recordable), matching the check-in note,
+    before either write: a K-2 grade has no band, so nothing is ever
+    recorded for it, and a 3-5 student is never given a formal domain.
+    Mastery with a database only; the work ledger either way, music's
+    demo/production split."""
+    if db is None and demo_code is None:
+        return False
+    if subject != Subject.logic or config.grade_stage == GradeStage.foundations:
+        return False
+    try:
+        from models.schemas import RecordLogicEvidenceInput
+        from services.diagnostic.logic import process_evidence as _process_logic
+
+        ev = RecordLogicEvidenceInput(**tool_input)  # validate/clamp
+        if not _logic_is_recordable(config.grade, ev.domain):
+            return False
+        if db is not None:
+            await _process_logic(db, config.student_name, ev.domain, ev.outcome, config.grade)
+            await _record_work_done(db, config.student_name, "logic", ev.domain, ev.outcome, ev)
+        else:
+            await _record_work_done_demo(demo_code, "logic", ev.domain, ev.outcome, ev)
+        return True
+    except Exception as exc:
+        log.warning("Logic-evidence record failed for %s: %s", learner_ref(config.student_name), exc_text(exc, config.student_name))
         return False
 
 
@@ -5968,6 +6180,7 @@ async def stream_tutor_response(
     practice_areas_offered_this_turn: set[str] = set()
     essay_studio_offered_this_turn = False
     orators_studio_offered_this_turn = False
+    logic_practice_offered_this_turn = False
     final_message = None
 
     # Bounded tool_result loop (see _MAX_TOOL_LOOP_ROUNDS's own comment for
@@ -6264,6 +6477,23 @@ async def stream_tutor_response(
                                         record_gate, _effect_name(tc["name"], tool_input),
                                         lambda: _record_nature_study_evidence(db, demo_code, config, subject, tool_input),
                                     )
+                                elif tc["name"] == "record_logic_evidence":
+                                    # Fully silent — see _record_logic_evidence and
+                                    # services/diagnostic/logic.py.
+                                    await _gated_save(
+                                        record_gate, _effect_name(tc["name"], tool_input),
+                                        lambda: _record_logic_evidence(db, demo_code, config, subject, tool_input),
+                                    )
+                                elif tc["name"] == "invite_logic_practice" and (
+                                    logic_practice_offered_this_turn
+                                    or not _logic_practice_allowed(
+                                        config, subject, demo_code, history,
+                                        time_remaining_seconds=time_remaining_seconds, session_id=session_id,
+                                    )
+                                ):
+                                    # Not Logic, K-2, the demo, too little time, or a
+                                    # second offer: dropped, never shown.
+                                    log.info("Logic practice invitation dropped for %s", learner_ref(config.student_name))
                                 elif tc["name"] == "invite_map_practice" and not _map_practice_allowed(
                                     config, subject, demo_code, history
                                 ):
@@ -6337,6 +6567,11 @@ async def stream_tutor_response(
                                             yield json.dumps({'type': 'tool', 'tool': tc['name'], 'content': tool_response,
                                                               'essay_prompt': essay_studio_card_prompt(tool_input),
                                                               'exercise': tool_input.get("exercise")})
+                                        elif tc["name"] == "invite_logic_practice":
+                                            from services.k2_practice import mark_offered
+                                            mark_offered(config.student_name, session_id, "logic")
+                                            logic_practice_offered_this_turn = True
+                                            yield json.dumps({'type': 'tool', 'tool': tc['name'], 'content': tool_response})
                                         elif tc["name"] == "invite_orators_studio":
                                             from services.k2_practice import mark_offered
                                             mark_offered(config.student_name, session_id, "orators_studio")

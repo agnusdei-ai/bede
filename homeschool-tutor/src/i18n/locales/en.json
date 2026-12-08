@@ -554,6 +554,9 @@
     "noNatureStudyMasteryData": "No nature study data yet. In Nature Study, Bede notices what {{name}} knows and can do as a young naturalist: looking closely, naming living things, keeping a nature record, comparing, and noticing seasons and habitats. Never how good a drawing looks. Check back after a few nature lessons.",
     "natureStudyMasteryCalibration_one": "Bede is still forming a first picture of what {{name}} knows and can do in nature study, based on {{count}} observation so far — treat this as an early signal, not a settled read. Nature study is a weekly habit, so this row fills in slowly.",
     "natureStudyMasteryCalibration_other": "Bede is still forming a first picture of what {{name}} knows and can do in nature study, based on {{count}} observations so far — treat this as an early signal, not a settled read. Nature study is a weekly habit, so this row fills in slowly.",
+    "noLogicMasteryData": "No logic data yet. In Logic, Bede notices what {{name}} knows and can do in reasoning: telling a reason from a claim, judging whether an argument holds, telling valid from true. Never whether {{name}} agrees with a conclusion, and nothing about faith or character. Check back after a few Logic lessons.",
+    "logicMasteryCalibration_one": "Bede is still forming a first picture of what {{name}} knows and can do in logic, based on {{count}} observation so far — treat this as an early signal, not a settled read.",
+    "logicMasteryCalibration_other": "Bede is still forming a first picture of what {{name}} knows and can do in logic, based on {{count}} observations so far — treat this as an early signal, not a settled read.",
     "languageMasteryCalibration_one": "Bede is still forming a first picture of how {{name}} responds to brief foreign-language moments, based on {{count}} observation so far — treat this as an early signal, not a settled read. It will sharpen the more {{name}} works with Bede.",
     "musicMasteryCalibration_one": "Bede is still forming a first picture of what {{name}} knows about the music they have listened to, based on {{count}} observation so far — treat this as an early signal, not a settled read. Music is one listening lesson a week, so this row takes longer than the others to fill in.",
     "languageMasteryCalibration_other": "Bede is still forming a first picture of how {{name}} responds to brief foreign-language moments, based on {{count}} observations so far — treat this as an early signal, not a settled read. It will sharpen the more {{name}} works with Bede.",
@@ -731,6 +734,7 @@
     "areaMusic": "Music knowledge",
     "areaScience": "Science",
     "areaNatureStudy": "Nature study",
+    "areaLogic": "Logic",
     "notStartedYet": "not started yet",
     "stillGettingToKnow": "still getting to know — {{count}} so far",
     "stillGettingToKnowWithPractice": "still getting to know: {{checkIns}} so far, plus {{practice}}",
@@ -1420,6 +1424,30 @@
       "watch": "Watch",
       "together": "Together",
       "your_turn": "Your turn"
+    }
+  },
+  "logicPractice": {
+    "title": "Reasoning Practice",
+    "open": "Start Reasoning Practice",
+    "loading": "Getting the questions ready…",
+    "loadTrouble": "The practice could not be loaded.",
+    "tryAgain": "Try again",
+    "finished": "You finished Reasoning Practice!",
+    "backToBede": "Back to Bede",
+    "another": "Another round",
+    "letsTry": "Let’s try one",
+    "next": "Next",
+    "hearAgain": "Hear it again",
+    "pickAnAnswer": "Pick an answer",
+    "thisOne": "This one",
+    "right": "Yes, that’s it!",
+    "again": "Let’s look again. Try once more.",
+    "shown": "Here it is, and here is why.",
+    "checkTrouble": "That answer could not be checked. Try again.",
+    "lead": {
+      "watch": "Watch Bede work one through.",
+      "together": "Now we do one together.",
+      "your_turn": "Your turn."
     }
   },
   "mapPractice": {

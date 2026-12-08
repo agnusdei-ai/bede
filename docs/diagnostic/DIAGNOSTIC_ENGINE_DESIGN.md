@@ -1288,6 +1288,64 @@ behavior, the band split, the real record path and a real
 `stream_tutor_response` turn, the prompt, the focus lines and the demo; each
 guard was verified by breaking it.
 
+### 13.7 Logic — reasoning, never belief (implemented)
+
+**Before this, Logic was taught at grades 3-12 and recorded nothing at any
+grade.** `services/diagnostic/logic.py` is the ninth `MasteryProfile` area
+(`subject_area="logic"`), music's shape end to end: the shared `_blend`,
+`CALIBRATION_THRESHOLD` 3, a silent tool (`record_logic_evidence`), a
+check-in note, `_work_label`, `_SUMMARY_BUILDERS`, `known_skill_ids`,
+`outcomes_evidence.CALIBRATION_THRESHOLDS`, and a Progress row for grades 3-12.
+
+**The domains are the catalog's own content** (`services/logic_catalog.py`),
+in two bands read from the grade (`grade_to_stage`), as the catalog reads it:
+
+  * grades 3-5, the informal moves (`_MOVES`; every move maps to exactly one
+    domain, `MOVE_DOMAIN`): `reasons_and_claims` → `generalizations` →
+    `cause_and_sequence` → `contradiction` → `testing_a_claim` →
+    `the_other_side`;
+  * grades 6-12, the formal material (`_SYLLOGISMS`, `_FALLACIES`,
+    `_SUMMA_ARTICLES`): `categorical_syllogisms` → `conditional_arguments` →
+    `validity_and_truth` → `informal_fallacies` → `disputed_question_form`.
+
+`next_steps` walks the band in that taught order (phonics' and music's rule),
+and K-2 has no band at all: `recordable_domains` is empty, so the engine, the
+recorder and the check-in note all refuse a K-2 learner, after the config
+validator, Parent Setup and the catalog. A 3-5 vector never carries a formal
+domain; a promoted learner keeps every 3-5 value and gains the formal band.
+
+**The refusal.** Logic is the one subject where a score could quietly become
+a score of what a student believes. The engine records reasoning knowledge
+and skill and never whether a student agrees with a conclusion, was
+convinced, holds any belief, or how charitable or humble they are; the Summa
+article (the subject's one religious item) is recorded only as knowledge of
+its five-part shape. `FORBIDDEN_DOMAIN_SUBSTRINGS` (agree, belief, convince,
+persuade, faith, prayer, church, charity, kindness, humility, virtue,
+character, moral, politics, parent, obedience, and others) is scanned against
+the domains, the tool's input schema and the summary payload, with a breadth
+test against the synonyms someone would reach for (it caught "belief" slipping
+past "believ" on its first run).
+
+**The practice round is the stronger evidence, and it is rule-checked.**
+`services/logic_practice.py` (`routers/logic_practice.py`) is a short round a
+Logic lesson can open with `invite_logic_practice`: Watch one worked question,
+one Together, three Your turn, every question drawn from the catalog (plus
+three practice-only arguments and twelve 3-5 move questions added to the
+catalog under its own rules) and every answer worked out in code. Validity is
+computed from each argument's structured `form`: a truth table over P and Q for
+if-then arguments, and every model of the terms for all/no/is arguments (with
+one-place terms a model is fixed by which combinations of terms are inhabited
+and each named thing's combination, so the check is a complete proof). Tests
+hold each catalog verdict to what the checker computes. A fallacy answer is
+the example's own fallacy, a Summa answer the next part in the catalog's order,
+a 3-5 answer its fixed reviewed key. Records follow the K-2 rounds exactly
+(shared `k2_practice._settle`): 0.5 first try, 0.25 after a hint, nothing when
+shown, without the early-evidence boost and outside `evidence_count`, ledger
+`source="practice_round"`, one recorded round per sign-in. The summary reports
+`practice_answers` apart from Bede's check-ins.
+`tests/diagnostic/test_logic.py` and `tests/test_logic_practice.py`; each guard
+was verified by breaking it.
+
 ## 14. Open-Standards Appendix
 
 Standards implemented from scratch (proprietary implementation of open, published algorithms):

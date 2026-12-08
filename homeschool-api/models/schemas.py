@@ -1688,6 +1688,23 @@ class RecordClassicalLanguageEvidenceInput(WorkScoreFields):
     language: Literal["latin", "greek"]
     domain:   str = Field(..., max_length=40)
     outcome:  Literal["correct", "partial", "incorrect", "hint_dependent"]
+class RecordGrade8CourseEvidenceInput(WorkScoreFields):
+    """Server-side validation of the three silent Grade 8 course tools
+    (record_spanish_course_evidence, record_computing_evidence,
+    record_health_literacy_evidence), see services/diagnostic/course_engine.py.
+    The recorder refuses a domain the grade 8 course does not teach before
+    either write; same unvalidated-domain reasoning as the siblings here.
+    `speed` is always dropped: these tools do not offer it (an ease-or-effort
+    note on health knowledge is the physical-effort judgment owner ruling
+    2026-12-08 forbids, and neither language nor computing course sets a
+    speed), so a value sent anyway is never stored."""
+    domain:  str = Field(..., max_length=40)
+    outcome: Literal["correct", "partial", "incorrect", "hint_dependent"]
+
+    @field_validator("speed", mode="before")
+    @classmethod
+    def _never_speed(cls, _value):
+        return None
 
 
 class RecordLanguageEvidenceInput(WorkScoreFields):

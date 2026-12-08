@@ -1638,6 +1638,62 @@ public demo still declines grades 9-12 for both.
 `tests/diagnostic/test_upper_school_art_music.py` pin all of it, including
 real `stream_tutor_response` turns (picture study at kindergarten and grade
 10, music at grades 10 and 12); each guard was verified by breaking it.
+### 13.12 The Grade 8 course subjects — Spanish, Computing & Research, Movement & Health Literacy (implemented)
+
+The accepted Grade 8 release added three course subjects (`Subject.spanish`,
+`Subject.computing`, `Subject.movement_health`) that recorded no evidence at
+all. Three engines now do, as new `MasteryProfile` rows, not new tables:
+`subject_area="spanish_course"` (deliberately not `"spanish"`, which is a
+language id inside `language_exposure`), `"computing"` and
+`"health_literacy"`. They share one body, `services/diagnostic/course_engine.py`
+(the shared `mastery._blend`, `CALIBRATION_THRESHOLD` 3, the nature-study
+load/update/store and render-only summary contract), and each module
+(`spanish_course.py`, `computing.py`, `health_literacy.py`) holds only its
+words: domains, labels, hints and refusals.
+
+**Grade 8 only, and only what the course teaches.**
+`data/curriculum/grade8-course-scope.json` cites, per domain, the course weeks
+that teach it (read by `catalog_service.get_grade8_course_scope`, never the
+hash-pinned course files themselves, which are not edited). Any grade but 8
+gets no domains, so no note and no record; an unreadable scope records
+nothing rather than everything. `tests/diagnostic/test_grade8_course_engines.py`
+reads every cited week from the pinned course and checks its title or
+explicit teaching carries one of the domain's evidence terms.
+
+**Domains.** Spanish: words and meaning, sounds and spelling, grammar and
+agreement, verbs and tenses, listening, speaking and interaction, reading,
+writing, kept apart as the course keeps its modes apart (a read script is
+never listening). Computing & Research: algorithms and programs (the course's
+computational thinking), data and records, testing and debugging, searching
+and ranking, evaluating sources, citing and permissions, privacy and security,
+explaining the work. Movement & Health Literacy: stop and pause rules, rest
+as part of a plan, a clear space and usual support, cues and agreed signals,
+asking a responsible adult. None of the three courses is a ladder across
+these strands, so `next_steps` names the least secure unsecured domains
+(composition's rule), never an invented order.
+
+**Health KNOWLEDGE only (owner ruling 2026-12-08).** Bede never sees any
+movement, and the course itself forbids personal health metrics and inferring
+movement or fitness from conversation, so `health_literacy` records only what
+the learner can explain. Never fitness, the body, weight, appearance, effort,
+physical performance, or anything about the learner's own body or habits
+(eating, sleep, exercise, pain, conditions). `FORBIDDEN_DOMAIN_SUBSTRINGS`
+names those words and the tests scan the domains, labels, hints, tool fields
+and enum values, the note's domain lines and the summary payload, with a
+breadth test for synonyms. The check-in note tells Bede never to ask about or
+record the learner's own body, weight, appearance, eating, sleep or exercise.
+None of the three tools offers the `speed` work score (for health it would be
+an effort judgment, and neither other course sets a speed);
+`RecordGrade8CourseEvidenceInput` drops one sent anyway.
+
+Wiring: three silent tools (`record_spanish_course_evidence`,
+`record_computing_evidence`, `record_health_literacy_evidence`), check-in
+notes in the subject prompt, recorders through `_record_observational_evidence`
+(mastery with a database, ledger either way), `_work_label`,
+`_SUMMARY_BUILDERS`, `content_curation.known_skill_ids()`,
+`outcomes_evidence.CALIBRATION_THRESHOLDS`, and grade 8 Progress rows.
+Grades 9-12 also offer these course subjects through the upper release; they
+record nothing here, since no 9-12 scope has been written for them.
 
 ## 14. Open-Standards Appendix
 

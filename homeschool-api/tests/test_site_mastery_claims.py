@@ -59,6 +59,9 @@ AREA_LABEL_KEY = {
     "geography": "areaGeography",
     "latin": "areaLatin",
     "greek": "areaGreek",
+    "spanish_course": "areaSpanishCourse",
+    "computing": "areaComputing",
+    "health_literacy": "areaHealthLiteracy",
 }
 
 
@@ -83,6 +86,9 @@ SITE_LINE_PENDING = {
         "default like every Bede-estimated engine (NEW_EVIDENCE_ENGINES_ENABLED); site "
         "line held for owner sign-off"
     ),
+    "spanish_course": "2026-12-10: grade 8 Spanish (services/diagnostic/spanish_course.py); site line held for owner sign-off",
+    "computing": "2026-12-10: grade 8 Computing & Research (services/diagnostic/computing.py); site line held for owner sign-off",
+    "health_literacy": "2026-12-10: grade 8 health knowledge (services/diagnostic/health_literacy.py); site line held for owner sign-off",
 }
 
 

@@ -45,6 +45,8 @@ from services.adaptive_learning import WorkObservation
 from services.diagnostic import (
     classical_languages,
     composition,
+    computing,
+    health_literacy,
     language_exposure,
     literacy,
     logic,
@@ -56,6 +58,7 @@ from services.diagnostic import (
     phonics,
     picture_study,
     science,
+    spanish_course,
 )
 from services.essay_studio import ARGUMENT_CALIBRATION_THRESHOLD, RATING_WORDS
 
@@ -96,6 +99,9 @@ CALIBRATION_THRESHOLDS: dict[str, int] = {
     "geography": geography.CALIBRATION_THRESHOLD,
     "latin": classical_languages.CALIBRATION_THRESHOLD,
     "greek": classical_languages.CALIBRATION_THRESHOLD,
+    "spanish_course": spanish_course.CALIBRATION_THRESHOLD,
+    "computing": computing.CALIBRATION_THRESHOLD,
+    "health_literacy": health_literacy.CALIBRATION_THRESHOLD,
     "argument": ARGUMENT_CALIBRATION_THRESHOLD,
 }
 

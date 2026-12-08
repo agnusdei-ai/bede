@@ -79,6 +79,9 @@ def known_skill_ids() -> Set[str]:
     from services.diagnostic.phonics import DOMAINS as PHONICS_DOMAINS
     from services.diagnostic.picture_study import ALL_DOMAINS as PICTURE_STUDY_DOMAINS
     from services.diagnostic.science import ALL_DOMAINS as SCIENCE_DOMAINS
+    from services.diagnostic.computing import DOMAINS as COMPUTING_DOMAINS
+    from services.diagnostic.health_literacy import DOMAINS as HEALTH_LITERACY_DOMAINS
+    from services.diagnostic.spanish_course import DOMAINS as SPANISH_COURSE_DOMAINS
     from services.diagnostic.skill_map import SKILL_MAP
 
     ids: Set[str] = set(SKILL_MAP)
@@ -86,6 +89,7 @@ def known_skill_ids() -> Set[str]:
         PHONICS_DOMAINS, LITERACY_DOMAINS, COMPOSITION_DOMAINS, LANGUAGES,
         MUSIC_DOMAINS, PICTURE_STUDY_DOMAINS, SCIENCE_DOMAINS, NATURE_STUDY_DOMAINS,
         LOGIC_DOMAINS, HISTORY_DOMAINS, GEOGRAPHY_DOMAINS,
+        SPANISH_COURSE_DOMAINS, COMPUTING_DOMAINS, HEALTH_LITERACY_DOMAINS,
     ):
         ids.update(vocabulary)
     # Latin and Greek share domain names ("vocabulary", "translation"), so

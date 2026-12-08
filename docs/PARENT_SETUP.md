@@ -1366,6 +1366,20 @@ practice round counts each time your child signs in, and the row says "still
 getting to know" until two rounds have been answered. No practice map names a
 real place, and Bede never asks where your child lives. Kindergarten to grade 2
 map practice still shows only in the work notes, with no score.
+**Grade 8 also has Spanish, Computing & research and Health knowledge rows.**
+These follow the three Grade 8 course subjects you can add to a grade 8 plan.
+In Spanish, Bede notices words and meaning, sounds and spelling, grammar,
+verbs, listening, speaking, reading and writing, and keeps them apart: a script
+your child read aloud never counts as listening. In Computing & research, Bede
+notices how your child works with the lesson's made-up records: algorithms,
+data, testing, searching, judging and citing sources, privacy, and explaining
+their work. In Health knowledge, Bede notices only what your child can
+explain: the stop and pause rules, that rest is part of the plan, why an adult
+checks the space first, agreed signals, and how to ask a responsible adult.
+Bede never sees any movement, so it never records whether your child did it or
+how well, and it never asks about or records your child's own body, weight,
+fitness, eating, sleep or exercise. These rows appear only for a grade 8
+learner; no other grade records evidence in these subjects.
 
 **Art & Music is always part of the plan.** Its card in the subject list is
 ticked and cannot be unticked, every starting preset (Book Companion, A Bit More

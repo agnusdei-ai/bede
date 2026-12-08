@@ -3118,6 +3118,35 @@ def _time_of_day_note(time_of_day: Optional[str], already_greeted: bool = False)
     return ""
 
 
+#: The faith subjects whose narrations are never scored (owner ruling
+#: 2026-12-08). A child may still tell back a Bible story or a saint's life
+#: here, and Bede still listens and asks; nothing about it is rated. The gate
+#: runs twice: the subject prompt tells Bede not to call assess_narration
+#: (`_narration_unscored_note`), and `_save_assessment` refuses the call if
+#: the model makes it anyway, so no NarrationAssessment row, no composition
+#: update and no work-record row is written. Latin and Greek are language
+#: subjects and are not in this set.
+NARRATION_UNSCORED_SUBJECTS: frozenset[Subject] = frozenset({
+    Subject.morning_time, Subject.scripture, Subject.saints,
+})
+
+
+def narration_is_scored(subject: Subject) -> bool:
+    return subject not in NARRATION_UNSCORED_SUBJECTS
+
+
+def _narration_unscored_note(subject: Subject) -> str:
+    if narration_is_scored(subject):
+        return ""
+    return (
+        "\n\n<narration_not_scored>\n"
+        "Narration in this subject is never scored. Invite and welcome it as always, listen, and ask about it, "
+        "but do NOT call assess_narration here, and never rate, grade or score what the child tells back. "
+        "Nothing about a child's prayer, Scripture or faith is measured.\n"
+        "</narration_not_scored>"
+    )
+
+
 def _composition_note(history: Optional[List[ChatMessage]]) -> str:
     """
     Once-per-session composition encouragement: handwritten composition is
@@ -4060,7 +4089,7 @@ async def _build_subject_prompt(
     term_note = _term_outcomes_note(config, subject)
     diagnostic_note = await _diagnostic_context(config, subject, demo_code, db_vector, db_evidence_count)
     processing_style_note = _processing_style_note(processing_style)
-    composition_note = _composition_note(history)
+    composition_note = _composition_note(history) + _narration_unscored_note(subject)
     phonics_note = _phonics_checkin_note(config, subject)
     map_practice_note = _map_practice_note(config, subject, demo_code, history)
     practice_note = _practice_note(
@@ -4452,7 +4481,13 @@ async def _save_assessment(
     """
     Persist narration rubric scores to DB (encrypted).
     Returns a minimal summary dict for the SSE event, or None on failure.
+
+    Never for a faith subject (NARRATION_UNSCORED_SUBJECTS, owner ruling
+    2026-12-08): the call is refused before anything is written, even if the
+    model makes it despite the subject prompt's note.
     """
+    if not narration_is_scored(subject):
+        return None
     if db is None:
         return None
     try:

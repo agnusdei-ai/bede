@@ -46,7 +46,7 @@ from services.ai_service import (
     safeguarding_response,
     stream_tutor_response,
 )
-from services import content_screen, file_safety, pilot_authz, safeguarding_alerts, turn_replay
+from services import content_screen, demo_usage, file_safety, pilot_authz, safeguarding_alerts, turn_replay
 from services.adversarial_detection import build_signals
 from services.document_extraction import extract_narration_text, UnsupportedNarrationFileError
 from services.email_service import build_summary_email_html, send_email
@@ -341,6 +341,8 @@ async def chat(
         # so an over-quota turn never reaches stream_tutor_response below
         # and two concurrent turns cannot both spend the last message.
         demo_quota_exceeded = not await demo_code_claim_message(demo_code)
+        if not demo_quota_exceeded:
+            demo_usage.record_nowait("turn", request, also=[("feature", f"subject:{req.current_subject.value}")])
 
     # Fire-and-forget — log_event() runs in its own independent DB session
     # and already swallows its own failures (see core/audit.py), so there's

@@ -162,6 +162,12 @@ services:
       # palindrome) since core/config.py validates it the same way regardless.
       - key: DEMO_PIN
         sync: false
+      # Daily usage counts for the public demo (services/demo_usage.py):
+      # codes minted, sessions, turns, unique addresses and visitors per UTC
+      # day through a daily salt that is deleted, so no address is stored.
+      # Disclosed in demo/public/privacy.html. Report: GET /admin/demo-usage.
+      - key: DEMO_USAGE_METRICS_ENABLED
+        value: "true"
 
       # Auto-generated — random by design, nobody needs to remember these.
       - key: SECRET_KEY

@@ -196,6 +196,16 @@ async def _periodic_data_purge():
         except Exception:
             log.warning("Periodic data purge failed — will retry next interval", exc_info=True)
 
+        # Public-demo usage counts (services/demo_usage.py): roll each finished
+        # day up into counts, delete its events, and delete old daily salts.
+        try:
+            from services.demo_usage import rollup_and_purge
+            usage = await rollup_and_purge()
+            if any(usage.values()):
+                log.info("Periodic data purge: demo usage %s", usage)
+        except Exception:
+            log.warning("Demo usage rollup failed — will retry next interval", exc_info=True)
+
         # Audit-log retention and IP minimisation (core/audit.py's
         # purge_audit_log, COPPA readiness C-18). Its own try so a failure
         # here cannot stop the sweeps around it.

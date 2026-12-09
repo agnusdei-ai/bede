@@ -170,6 +170,7 @@ async def test_non_parent_tokens_get_no_session_id(role):
 # fails this file instead of quietly shrinking the list.
 GUARDED = [
     ("GET",    "/admin/audit"),
+    ("GET",    "/admin/demo-usage"),
     ("POST",   "/admin/license"),
     ("POST",   "/admin/ai-provider"),
     ("POST",   "/admin/ai-provider/secondary"),

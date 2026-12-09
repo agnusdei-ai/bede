@@ -55,6 +55,7 @@ from core.encryption import decrypt_json, student_aad
 from models.schemas import SessionConfig
 from services import orators_studio as studio
 from services.diagnostic.activity import record_activity
+from services import demo_usage
 
 log = logging.getLogger("sage.orators_studio")
 
@@ -216,7 +217,7 @@ async def demo_status(auth: dict = Depends(require_demo_practice_preview)) -> di
     return {"available": reason is None, "reason": reason}
 
 
-@demo_router.get("/passages")
+@demo_router.get("/passages", dependencies=[Depends(demo_usage.count_demo_feature("orators_studio"))])
 async def demo_passages(auth: dict = Depends(require_demo_practice_preview)) -> dict:
     config = await _open_demo(auth)
     return {

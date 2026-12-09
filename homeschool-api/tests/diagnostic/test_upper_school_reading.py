@@ -561,3 +561,160 @@ async def test_the_real_turn_drops_k8_reading_evidence_for_grade_12(db_session):
     assert "<literacy_checkin>" in system and "  - inference (" not in system
     assert (await _stored(db_session))[0] is None
     assert await _ledger(db_session) == []
+
+
+# ── Marked quizzes for grades 9-12 ───────────────────────────────────────
+#
+# A confirmed reading quiz for a 9-12 learner records against the
+# high-school reading domains, gated per grade exactly as a lesson is. A
+# spelling quiz records nothing for 9-12, on purpose (owner decision
+# 2026-12-08): the upper courses teach no spelling, so the scope gate has
+# nothing to cite and a parent would be shown a record for material the year
+# never covers.
+
+from models.practice import ConfirmAssessmentRequest, GradedAssessment  # noqa: E402
+from services.practice import evidence  # noqa: E402
+
+
+def _quiz(subject: str, items: list[dict]) -> GradedAssessment:
+    return GradedAssessment.model_validate({
+        "subject": subject,
+        "sections": [{"label": "Quiz", "items": [
+            {"number": n, **item} for n, item in enumerate(items, start=1)]}],
+    })
+
+
+SPELLING_QUIZ = _quiz("spelling", [
+    {"prompt": "Spell: accommodate", "student_response": "accommodate", "teacher_mark": "correct"},
+    {"prompt": "Spell: rhythm", "student_response": "rythm", "teacher_mark": "incorrect",
+     "teacher_correction": "rhythm"},
+])
+READING_QUIZ = _quiz("reading", [
+    {"prompt": "What does 'hamartia' mean?", "student_response": "a tragic flaw", "teacher_mark": "correct"},
+    {"prompt": "Why does Antigone defy Creon?", "student_response": "her duty to bury her brother",
+     "teacher_mark": "partial"},
+    {"prompt": "Who is Antigone's sister?", "student_response": "Ismene", "teacher_mark": "correct"},
+])
+
+
+def _edited_scope():
+    return _json.loads(_json.dumps(SCOPE))
+
+
+@pytest.mark.parametrize("grade", UPPER)
+def test_a_9_12_reading_quiz_maps_to_the_high_school_reading_domains(grade):
+    assert [(e.skill_id, e.outcome) for e in evidence.evidence_from(READING_QUIZ, "6-8", grade)] == [
+        ("hs_academic_vocabulary", "correct"), ("hs_literary_analysis", "partial"),
+        ("hs_close_reading", "correct")]
+    for ev in evidence.evidence_from(READING_QUIZ, "6-8", grade):
+        assert ev.subject_area == "literacy" and ev.skill_id in literacy.UPPER_DOMAINS
+
+
+@pytest.mark.parametrize("grade", UPPER)
+def test_a_9_12_spelling_quiz_is_intentionally_not_assessed(grade):
+    assert evidence.evidence_from(SPELLING_QUIZ, "6-8", grade) == []
+    # And no spelling domain exists for these grades to record against.
+    assert not any("spell" in d for d in literacy.recordable_domains(grade))
+
+
+def test_a_k8_quiz_maps_exactly_as_before():
+    assert [e.skill_id for e in evidence.evidence_from(SPELLING_QUIZ, "6-8", "7")] == [
+        "spelling_patterns", "spelling_patterns"]
+    assert [e.skill_id for e in evidence.evidence_from(READING_QUIZ, "6-8", "7")] == [
+        "vocabulary", "inference", "literal_comprehension"]
+    # Without a grade the stage alone decides, as before.
+    assert [e.skill_id for e in evidence.evidence_from(READING_QUIZ, "6-8")] == [
+        "vocabulary", "inference", "literal_comprehension"]
+
+
+def test_a_9_12_reading_quiz_records_only_domains_the_grade_records(monkeypatch):
+    edited = _edited_scope()
+    edited["literacy"]["domains"]["hs_literary_analysis"]["weeks"].pop("11")
+    monkeypatch.setattr(catalog_service, "_UPPER_SCHOOL_SCOPE", edited)
+    assert [e.skill_id for e in evidence.evidence_from(READING_QUIZ, "6-8", "11")] == [
+        "hs_academic_vocabulary", "hs_close_reading"]
+    assert [e.skill_id for e in evidence.evidence_from(READING_QUIZ, "6-8", "12")] == [
+        "hs_academic_vocabulary", "hs_literary_analysis", "hs_close_reading"]
+
+
+async def _enroll(db, name: str, grade: str) -> None:
+    from core.database import StudentConfig
+    from core.encryption import encrypt_json
+    from routers.pod import _config_aad
+
+    key = await student_keys.get_or_create(db, name)
+    config = _config(grade, student_name=name, subjects=[Subject.language_arts, Subject.living_books])
+    db.add(StudentConfig(student_name=name, config_enc=encrypt_json(
+        config.model_dump(), _config_aad(name), key)))
+    await db.commit()
+
+
+async def _confirm(db, name: str, quiz: GradedAssessment) -> dict:
+    from routers import practice as practice_router
+
+    return await practice_router.enter_assessment(
+        name, ConfirmAssessmentRequest(assessment=quiz), auth={"role": "parent"}, db=db)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("grade", UPPER)
+async def test_a_confirmed_9_12_reading_quiz_records_through_the_real_route(db_session, grade):
+    await _enroll(db_session, "Wren", grade)
+    view = await _confirm(db_session, "Wren", READING_QUIZ)
+    assert view["status"] == "confirmed" and view["counted"] == 3
+    row, vector = await _stored(db_session)
+    assert row.evidence_count == 3
+    assert set(vector) == EXPECTED[grade]  # the high-school band, never a K-8 domain
+    assert vector["hs_academic_vocabulary"] > 0.5 and vector["hs_close_reading"] > 0.5
+    # Only completed work goes on the ledger, tagged as a marked quiz.
+    rows = await _ledger(db_session)
+    assert sorted(r.skill_id for r in rows) == ["hs_academic_vocabulary", "hs_close_reading"]
+    key = await student_keys.get_existing(db_session, "Wren")
+    for r in rows:
+        detail = decrypt_json(r.detail_enc, student_aad(
+            "skill_activity_log", "detail_enc", "Wren", "literacy", r.skill_id), key)
+        assert detail["source"] == "marked_quiz"
+        assert detail["label"] == literacy.DOMAIN_LABELS[r.skill_id]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("grade", UPPER)
+async def test_a_confirmed_9_12_spelling_quiz_records_nothing(db_session, grade):
+    await _enroll(db_session, "Wren", grade)
+    view = await _confirm(db_session, "Wren", SPELLING_QUIZ)
+    assert view["status"] == "confirmed" and view["counted"] == 0
+    assert (await _stored(db_session))[0] is None
+    assert await _ledger(db_session) == []
+
+
+@pytest.mark.asyncio
+async def test_a_confirmed_9_12_quiz_writes_nothing_the_grade_does_not_record(db_session, monkeypatch):
+    edited = _edited_scope()
+    for domain in literacy.UPPER_DOMAINS:
+        edited["literacy"]["domains"][domain]["weeks"].pop("9")
+    monkeypatch.setattr(catalog_service, "_UPPER_SCHOOL_SCOPE", edited)
+    await _enroll(db_session, "Wren", "9")
+    view = await _confirm(db_session, "Wren", READING_QUIZ)
+    assert view["counted"] == 0
+    assert (await _stored(db_session))[0] is None
+    assert await _ledger(db_session) == []
+
+
+@pytest.mark.asyncio
+async def test_a_confirmed_k8_quiz_still_records_k8_domains(db_session):
+    await _enroll(db_session, "Wren", "7")
+    view = await _confirm(db_session, "Wren", SPELLING_QUIZ)
+    assert view["counted"] == 2
+    _, vector = await _stored(db_session)
+    assert set(vector) == set(literacy.DOMAINS)
+    assert [r.skill_id for r in await _ledger(db_session)] == ["spelling_patterns"]
+
+
+def test_a_question_asking_what_an_author_means_is_analysis_not_vocabulary():
+    """"What does Homer mean by ...?" asks about the work, not a word's
+    dictionary sense, though it uses the word "mean": judgement is checked
+    first, exactly as the K-8 mapping does."""
+    quiz = _quiz("reading", [{"prompt": "What does Homer mean by 'the wine-dark sea'?",
+                              "student_response": "the sea looks deep and strange", "teacher_mark": "correct"}])
+    assert [e.skill_id for e in evidence.evidence_from(quiz, "6-8", "9")] == ["hs_literary_analysis"]
+    assert [e.skill_id for e in evidence.evidence_from(quiz, "6-8", "7")] == ["inference"]

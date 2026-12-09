@@ -360,7 +360,8 @@ async def _quiz_band(monkeypatch, evidence, grade):
         lambda *_a, **_k: {"student_name": "Sample", "grade": grade, "grade_stage": stage},
     )
     monkeypatch.setattr("core.student_keys.get_existing", AsyncMock(return_value=b"k"))
-    stage_value, band = await evidence._grade_stage(_Db(), "Sample")
+    stage_value, band, read_grade = await evidence._grade_stage(_Db(), "Sample")
+    assert read_grade == grade
     assert stage_value == stage
     return band
 
@@ -372,7 +373,7 @@ async def test_count_quiz_hands_the_9_12_band_to_the_engine(monkeypatch):
     from services.practice import evidence
 
     monkeypatch.setattr(settings, "retain_mastery_profiles", True)
-    monkeypatch.setattr(evidence, "_grade_stage", AsyncMock(return_value=("6-8", "9-12")))
+    monkeypatch.setattr(evidence, "_grade_stage", AsyncMock(return_value=("6-8", "9-12", "10")))
     monkeypatch.setattr(evidence, "evidence_from", lambda *_a: [
         evidence.QuizEvidence("mathematics", "alg2.quadratic_formula", "incorrect"),
         # The K-8 reading engine must not take a 9-12 learner's quiz.

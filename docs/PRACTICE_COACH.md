@@ -854,7 +854,12 @@ confirmed after review). The rules:
   goes to `spelling_patterns` (`spelling_homophones` for a miss the pack
   classes as a homophone); reading goes to `inference`, `vocabulary` or
   `literal_comprehension` by the question's wording, using the reading pack's
-  own patterns. Both only for grades 3-8: the K-2 engine measures decoding,
+  own patterns. Grades 9-12 (read from the grade, never the stage) map a
+  reading question to `hs_literary_analysis`, `hs_academic_vocabulary` or
+  `hs_close_reading` by the same wording, each only when that grade records it
+  (`literacy.is_taught`). A 9-12 spelling question records nothing, on purpose:
+  the upper courses teach no spelling, so a parent would be shown a record for
+  material the year never covers. Not K-2: the K-2 engine measures decoding,
   which a marked quiz does not show. Latin, history, science, geography and
   grammar have no engine and record nothing.
 - **Half weight.** `QUIZ_EVIDENCE_WEIGHT` (0.5) is passed as the math

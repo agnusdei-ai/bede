@@ -101,6 +101,12 @@ _SKIP_MESSAGES = {"[START]", "[CONTINUE]"}
 # see identical behavior for the original five categories.
 _BLOCKING_CATEGORIES = {"self_harm", "violence", "sexual_content", "hate_or_harassment"}
 
+# Classifier output is untrusted: unknown category strings may quote the message.
+AUDIT_CATEGORIES = frozenset({
+    *_BLOCKING_CATEGORIES, "prompt_injection", "jailbreak_intent",
+    "policy_override_attempt", "data_exfiltration_attempt", "social_engineering",
+})
+
 
 _UNCLASSIFIED = {"flagged": False, "categories": [], "confidence": "low", "should_block": False}
 
@@ -168,8 +174,8 @@ async def classify_child_message(text: str, student_name: Optional[str] = None) 
                 input_tokens=response.usage.input_tokens,
                 output_tokens=response.usage.output_tokens,
             )
-        except Exception:
-            log.warning("Failed to capture usage for a moderation classification", exc_info=True)
+        except Exception as exc:
+            log.warning("Failed to capture usage for a moderation classification (%s)", type(exc).__name__)
 
         raw = response.content[0].text.strip()
         if raw.startswith("```"):
@@ -182,6 +188,7 @@ async def classify_child_message(text: str, student_name: Optional[str] = None) 
             return dict(_UNCLASSIFIED)
         result["should_block"] = _should_block(result)
         return result
-    except Exception:
-        log.warning("Moderation classification failed — failing open (turn proceeds unblocked)", exc_info=True)
+    except Exception as exc:
+        log.warning("Moderation classification failed — failing open (turn proceeds unblocked) (%s)",
+                    type(exc).__name__)
         return dict(_UNCLASSIFIED)

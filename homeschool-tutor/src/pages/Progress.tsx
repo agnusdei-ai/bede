@@ -831,6 +831,9 @@ export default function Progress() {
     // Grade 8 course subjects. Health knowledge is what the learner can
     // explain about health and safe movement, never anything about their own
     // body or physical performance (owner ruling 2026-12-08).
+    // These engines ship off for the pilot (NEW_EVIDENCE_ENGINES_ENABLED), and
+    // the server serves no summary while they are off, so a row is shown only
+    // once there is a summary: never an empty row for an engine that is off.
     ...(activeStudentIsGrade8 ? [
       {
         key: 'spanish_course',
@@ -853,7 +856,7 @@ export default function Progress() {
         noDataText: t('progress.noHealthLiteracyMasteryData', { name: activeStudent }),
         calibrationText: t('progress.healthLiteracyMasteryCalibration', { name: activeStudent, count: healthLiteracySummary?.evidence_count ?? 0 }),
       },
-    ] : []),
+    ].filter((area) => area.summary !== null) : []),
     {
       key: 'language_exposure',
       label: t('mastery.areaLanguage'),

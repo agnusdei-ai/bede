@@ -72,6 +72,14 @@ ENGINES = [
 engines = pytest.mark.parametrize("e", ENGINES, ids=repr)
 
 
+@pytest.fixture(autouse=True)
+def _engines_on(monkeypatch):
+    """The engines ship OFF (NEW_EVIDENCE_ENGINES_ENABLED, release decision
+    2026-12-08). Every test below exercises the switched-on path; the
+    switched-off path has its own section, which turns it back off."""
+    monkeypatch.setattr(settings, "new_evidence_engines_enabled", True)
+
+
 def _config(subject=None, **kw) -> SessionConfig:
     """A grade 8 learner on the accepted Grade 8 release, with `subject` in
     the plan (a course subject needs the adult-selected curriculum)."""
@@ -526,3 +534,52 @@ async def test_the_real_grade_7_turn_has_no_note_and_records_nothing(e, db_sessi
     assert e.tag not in _json.dumps(captured.get("system", []))
     assert await _profile(db_session, e.m.SUBJECT_AREA) is None
     assert await _ledger(db_session, e.m.SUBJECT_AREA) == []
+
+
+# ── Switched off: the pilot default (NEW_EVIDENCE_ENGINES_ENABLED) ───────
+
+def test_the_engines_ship_off_by_default_and_compose_passes_the_flag():
+    from core.config import Settings
+    assert Settings.model_fields["new_evidence_engines_enabled"].default is False
+    compose = (API.parent / "docker-compose.yml").read_text(encoding="utf-8")
+    assert "NEW_EVIDENCE_ENGINES_ENABLED=${NEW_EVIDENCE_ENGINES_ENABLED:-false}" in compose
+    for example in (API.parent / ".env.example", API / ".env.example"):
+        assert "NEW_EVIDENCE_ENGINES_ENABLED=false" in example.read_text(encoding="utf-8"), example
+
+
+@engines
+@pytest.mark.asyncio
+async def test_switched_off_a_real_grade_8_turn_has_no_note_and_writes_nothing(e, db_session, monkeypatch):
+    monkeypatch.setattr(settings, "new_evidence_engines_enabled", False)
+    captured = await _run_turn(e, _config(e.subject), db_session)
+    assert e.tag not in _json.dumps(captured.get("system", []))
+    assert await _profile(db_session, e.m.SUBJECT_AREA) is None
+    assert await _ledger(db_session, e.m.SUBJECT_AREA) == []
+
+
+@engines
+@pytest.mark.asyncio
+async def test_switched_off_the_recorder_refuses_even_the_demo_ledger(e, db_session, monkeypatch):
+    monkeypatch.setattr(settings, "new_evidence_engines_enabled", False)
+    recorded = []
+
+    async def _fake(*a, **k):
+        recorded.append(a)
+
+    monkeypatch.setattr(ai_service, "_record_work_done_demo", _fake)
+    tool_input = {"domain": e.m.DOMAINS[0], "outcome": "correct"}
+    assert await e.recorder(db_session, None, _config(e.subject), e.subject, tool_input) is False
+    assert await e.recorder(None, "ABC123", _config(e.subject), e.subject, tool_input) is False
+    assert recorded == []
+    assert await e.m.process_evidence(db_session, "Sam", e.m.DOMAINS[0], "correct", "8") is None
+    assert await _ledger(db_session, e.m.SUBJECT_AREA) == []
+    assert e.note(_config(e.subject), e.subject) == ""
+
+
+@engines
+@pytest.mark.asyncio
+async def test_switched_off_no_summary_is_served_even_for_stored_evidence(e, db_session, monkeypatch):
+    await e.m.process_evidence(db_session, "Sam", e.m.DOMAINS[0], "correct", "8")
+    assert await e.summary(db_session, "Sam") is not None
+    monkeypatch.setattr(settings, "new_evidence_engines_enabled", False)
+    assert await e.summary(db_session, "Sam") is None

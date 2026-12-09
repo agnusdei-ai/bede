@@ -43,6 +43,17 @@ log = logging.getLogger(__name__)
 
 MasteryVector = dict[str, float]
 
+
+def engines_enabled() -> bool:
+    """Release decision 2026-12-08: these engines ship off for the pilot
+    behind `NEW_EVIDENCE_ENGINES_ENABLED` (core/config.py, default False).
+    Off means no check-in note, the tool refused at dispatch, nothing
+    written, and no summary served. Read live, so a test or an operator
+    change takes effect without re-importing anything."""
+    from core.config import settings
+    return bool(getattr(settings, "new_evidence_engines_enabled", False))
+
+
 _OUTCOME_SCORES: dict[str, float] = {
     "correct": 1.0,
     "partial": 0.65,
@@ -162,7 +173,7 @@ class CourseEngine:
         mirroring nature_study.process_evidence. Refuses (None, nothing
         written) a grade other than 8 or a domain the course does not teach.
         Best-effort: every exception is caught and logged, never raised."""
-        if not self.is_taught(grade, domain) or outcome not in _OUTCOME_SCORES:
+        if not engines_enabled() or not self.is_taught(grade, domain) or outcome not in _OUTCOME_SCORES:
             return None
         from sqlalchemy import select
 
@@ -228,7 +239,10 @@ class CourseEngine:
         return updated
 
     async def get_summary(self, db, student_name: str) -> Optional[dict]:
-        """Render-only parent summary; None when nothing has been recorded."""
+        """Render-only parent summary; None when nothing has been recorded,
+        and None while the engines are switched off (engines_enabled)."""
+        if not engines_enabled():
+            return None
         from sqlalchemy import select
 
         from core import student_keys

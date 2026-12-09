@@ -94,6 +94,7 @@ from services.diagnostic import (
     health_literacy as _health_literacy_engine,
     spanish_course as _spanish_course_engine,
 )
+from services.diagnostic.course_engine import engines_enabled as _new_evidence_engines_enabled
 from models.schemas import (
     SessionConfig,
     Subject,
@@ -6249,8 +6250,9 @@ def _course_checkin_note(
 ) -> str:
     """The Grade 8 course check-in: lists exactly the domains the grade 8
     course scope cites (the recorder accepts exactly these), and nothing at
-    all for any other subject or grade."""
-    if subject not in subjects:
+    all for any other subject or grade, or while NEW_EVIDENCE_ENGINES_ENABLED
+    is off (the pilot default)."""
+    if subject not in subjects or not _new_evidence_engines_enabled():
         return ""
     domains = engine.recordable_domains(config.grade)
     if not domains:
@@ -6684,7 +6686,11 @@ async def _record_course_evidence(
     """Shared body of the three Grade 8 course recorders: the observational
     recorders' gate, validation and demo/production split, with the domain
     refused before either write unless the grade 8 course scope cites it for
-    this learner's grade (so any grade but 8 records nothing at all)."""
+    this learner's grade (so any grade but 8 records nothing at all).
+    Refused outright, before validation or any write (the demo ledger
+    included), while NEW_EVIDENCE_ENGINES_ENABLED is off."""
+    if not _new_evidence_engines_enabled():
+        return False
     from models.schemas import RecordGrade8CourseEvidenceInput
     return await _record_observational_evidence(
         db, demo_code, config, subject, tool_input,

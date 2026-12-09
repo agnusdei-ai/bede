@@ -60,10 +60,29 @@ async function show(students: SessionConfig[]) {
 const areasAsked = () => fetchSummary.mock.calls.map((c) => c[2])
 
 describe('Progress for the Grade 8 course subjects', () => {
-  it('asks for and shows all three rows for a grade 8 learner', async () => {
+  it('asks for all three for a grade 8 learner and shows a row only where a summary came back', async () => {
+    // The engines ship off (NEW_EVIDENCE_ENGINES_ENABLED); off, the server
+    // serves no summary, and Progress shows no row.
     await show([student('Cal', '8', '6-8')])
     for (const area of COURSE_AREAS) expect(areasAsked()).toContain(area)
-    for (const label of COURSE_LABELS) expect(screen.getByText(label)).toBeTruthy()
+    for (const label of COURSE_LABELS) expect(screen.queryByText(label)).toBeNull()
+  })
+
+  it('shows the rows once the server serves their summaries', async () => {
+    fetchSummary.mockImplementation((_t: unknown, _s: unknown, area: string) =>
+      Promise.resolve(COURSE_AREAS.includes(area)
+        ? { student_name: 'Cal', subject_area: area, evidence_count: 1, calibration: true,
+            domains: [], gaps: [], next_steps: [], updated_at: '2026-12-08T00:00:00' }
+        : null))
+    try {
+      await show([student('Cal', '8', '6-8')])
+      for (const label of COURSE_LABELS) expect(screen.getByText(label)).toBeTruthy()
+      // The health row's label is "Health knowledge", never "health" or "fitness".
+      expect(en.mastery.areaHealthLiteracy).toBe('Health knowledge')
+    } finally {
+      fetchSummary.mockReset()
+      fetchSummary.mockResolvedValue(null)
+    }
   })
 
   for (const grade of ['7', '9', '4']) {

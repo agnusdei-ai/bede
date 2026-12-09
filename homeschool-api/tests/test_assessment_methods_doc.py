@@ -163,9 +163,11 @@ def test_every_engine_uses_the_shared_outcomes():
     """The doc states one outcome scale; an engine with its own would need
     its own lines."""
     from services.diagnostic import (
-        classical_languages, language_exposure, literacy, music, nature_study, phonics, qmatrix, science,
+        classical_languages, course_engine, language_exposure, literacy, music, nature_study, phonics,
+        qmatrix, science,
     )
-    for module in (phonics, literacy, science, nature_study, music, language_exposure, classical_languages):
+    for module in (phonics, literacy, science, nature_study, music, language_exposure, classical_languages,
+                   course_engine):
         assert module._OUTCOME_SCORES == qmatrix._OUTCOME_SCORES, module.__name__
 
 
@@ -276,6 +278,19 @@ def test_observational_engines(key, module_name):
         "Calibration threshold": module.CALIBRATION_THRESHOLD,
         "One correct answer on a fresh domain reads as": _fresh_correct(module, module.CALIBRATION_THRESHOLD),
     }, key)
+
+
+@pytest.mark.parametrize("key", ["spanish_course", "computing", "health_literacy"])
+def test_grade8_course_engines(key):
+    import importlib
+    from services.diagnostic import course_engine
+    module = importlib.import_module(f"services.diagnostic.{key}")
+    _check(ROUTE_SECTIONS[key], {
+        "Domains tracked": len(module.DOMAINS),
+        "Calibration threshold": module.CALIBRATION_THRESHOLD,
+        "One correct answer on a fresh domain reads as": _fresh_correct(course_engine, module.CALIBRATION_THRESHOLD),
+    }, key)
+    assert module.ENGINE.calibration_threshold == module.CALIBRATION_THRESHOLD
 
 
 def test_language_exposure():

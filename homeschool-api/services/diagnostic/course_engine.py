@@ -43,11 +43,6 @@ log = logging.getLogger(__name__)
 
 MasteryVector = dict[str, float]
 
-#: The light engines' shared threshold. These are weekly-or-less course
-#: subjects with one check-in a session at most, so three observations is
-#: about three weeks; kept, not lowered, so the row does not settle early.
-CALIBRATION_THRESHOLD = 3
-
 _OUTCOME_SCORES: dict[str, float] = {
     "correct": 1.0,
     "partial": 0.65,
@@ -71,6 +66,8 @@ class CourseEngine:
     labels: dict
     hints: dict
     forbidden: frozenset
+    #: Each engine module declares its own CALIBRATION_THRESHOLD and passes it.
+    calibration_threshold: int
 
     # ── What may be recorded ────────────────────────────────────────────
 
@@ -149,7 +146,7 @@ class CourseEngine:
             "student_name": student_name,
             "subject_area": self.subject_area,
             "evidence_count": evidence_count,
-            "calibration": evidence_count < CALIBRATION_THRESHOLD,
+            "calibration": evidence_count < self.calibration_threshold,
             "domains": domains,
             "gaps": gaps,
             "next_steps": next_steps,
@@ -202,7 +199,7 @@ class CourseEngine:
         count_before = 0 if cold else row.evidence_count
         updated, updates = self.apply_evidence(
             vector, domain, outcome,
-            calibration_weight=calibration_weight_for(count_before, CALIBRATION_THRESHOLD),
+            calibration_weight=calibration_weight_for(count_before, self.calibration_threshold),
         )
         if not updates:
             await db.rollback()

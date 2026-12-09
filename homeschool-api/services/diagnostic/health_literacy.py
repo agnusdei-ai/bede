@@ -43,12 +43,16 @@ from __future__ import annotations
 from typing import Optional
 
 from services.diagnostic.course_engine import (
-    CALIBRATION_THRESHOLD,  # noqa: F401  (re-exported, the engine contract)
     CourseEngine,
     MasteryVector,
 )
 
 SUBJECT_AREA = "health_literacy"
+
+#: The light engines' shared threshold. A weekly-or-less course subject with
+#: one check-in a session at most, so three observations is about three
+#: weeks; kept, not lowered, so the row does not settle early.
+CALIBRATION_THRESHOLD = 3
 
 DOMAINS: tuple[str, ...] = (
     "stop_and_pause_rules",
@@ -109,6 +113,7 @@ FORBIDDEN_DOMAIN_SUBSTRINGS: frozenset[str] = frozenset({
 ENGINE = CourseEngine(
     subject_area=SUBJECT_AREA, domains=DOMAINS, labels=DOMAIN_LABELS,
     hints=DOMAIN_CHECKIN_HINTS, forbidden=FORBIDDEN_DOMAIN_SUBSTRINGS,
+    calibration_threshold=CALIBRATION_THRESHOLD,
 )
 
 

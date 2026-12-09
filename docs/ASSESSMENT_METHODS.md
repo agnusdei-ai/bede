@@ -265,6 +265,82 @@ watches the child answer during a lesson.
   Progress.
 - **Status:** Provisional, not an established standard; not reviewed by an educator.
 
+## Spanish (grade 8 course)
+
+- **Route key:** `spanish_course`
+- **Recorded as:** `spanish_course`
+- **What it measures:** In the grade 8 Spanish course only: words and
+  meaning, sounds and spelling, grammar and agreement, verbs and tenses,
+  listening, speaking and conversation, reading, and writing. The four modes
+  are kept apart, as the course keeps them: a script the learner read is
+  never listening.
+- **Domains tracked:** 8
+- **Scale:** An estimate per domain from 0 to 1, with the shared cut points.
+- **Calibration threshold:** 3 check-ins
+- **One correct answer on a fresh domain reads as:** 1.0
+- **Where these rules come from:** `services/diagnostic/spanish_course.py`
+  and `services/diagnostic/course_engine.py`, with each domain's course weeks
+  cited in `data/curriculum/grade8-course-scope.json`. Product defaults.
+- **Partial credit:** The shared outcomes.
+- **Help and hints:** The shared outcomes. No speed is ever recorded.
+- **What makes a result not count:** Any grade but 8, or a domain the course
+  doesn't teach, is refused. Where a learner or their family is from, an
+  accent, and how fast they speak are never recorded.
+- **What an adult reviews:** Nothing before it counts. A parent sees it on
+  Progress.
+- **Status:** Provisional, not an established standard; not reviewed by an educator.
+
+## Computing & Research (grade 8 course)
+
+- **Route key:** `computing`
+- **Recorded as:** `computing`
+- **What it measures:** In the grade 8 Computing & Research course only:
+  algorithms and programs traced by hand, data and records, testing and
+  debugging, searching and ranking, evaluating sources, citing and
+  permissions, privacy and security, and explaining the work.
+- **Domains tracked:** 8
+- **Scale:** An estimate per domain from 0 to 1, with the shared cut points.
+- **Calibration threshold:** 3 check-ins
+- **One correct answer on a fresh domain reads as:** 1.0
+- **Where these rules come from:** `services/diagnostic/computing.py` and
+  `services/diagnostic/course_engine.py`, with each domain's course weeks
+  cited in `data/curriculum/grade8-course-scope.json`. Product defaults.
+- **Partial credit:** The shared outcomes.
+- **Help and hints:** The shared outcomes. No speed is ever recorded.
+- **What makes a result not count:** Any grade but 8, or a domain the course
+  doesn't teach, is refused. Nothing about the learner's own accounts,
+  devices or habits is ever recorded.
+- **What an adult reviews:** Nothing before it counts. A parent sees it on
+  Progress.
+- **Status:** Provisional, not an established standard; not reviewed by an educator.
+
+## Health knowledge (grade 8 Movement & Health Literacy)
+
+- **Route key:** `health_literacy`
+- **Recorded as:** `health_literacy`
+- **What it measures:** Only what the learner can explain about health and
+  safe movement as the grade 8 course teaches it: stop and pause rules, rest
+  as part of a plan, a clear space and usual support, agreed cues and
+  signals, and asking a responsible adult. Bede never sees any movement.
+- **Domains tracked:** 5
+- **Scale:** An estimate per domain from 0 to 1, with the shared cut points.
+- **Calibration threshold:** 3 check-ins
+- **One correct answer on a fresh domain reads as:** 1.0
+- **Where these rules come from:** `services/diagnostic/health_literacy.py`
+  and `services/diagnostic/course_engine.py`, with each domain's course weeks
+  cited in `data/curriculum/grade8-course-scope.json`; owner ruling
+  2026-12-08 limits it to health knowledge. Product defaults.
+- **Partial credit:** The shared outcomes.
+- **Help and hints:** The shared outcomes. No speed or effort is ever
+  recorded.
+- **What makes a result not count:** Any grade but 8, or a domain the course
+  doesn't teach, is refused. Fitness, the body, weight, appearance, effort,
+  physical performance, and the learner's own eating, sleep or exercise are
+  never asked about or recorded.
+- **What an adult reviews:** Nothing before it counts. A parent sees it on
+  Progress.
+- **Status:** Provisional, not an established standard; not reviewed by an educator.
+
 ## Music knowledge
 
 - **Route key:** `music_knowledge`

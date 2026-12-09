@@ -42,7 +42,7 @@ early-evidence boost other check-ins get (owner ruling 2026-11-16), so from a
 fresh record no single practice answer can make a domain secure.
     answer shown              one ledger row with source "answer_shown"
                               and no assistance level: not completed work,
-                              not a wrong answer, never a mastery write.
+                              not a mark against the child, never a mastery write.
                               The parent sees it as "answer shown, not
                               assessed", so being shown the answer no
                               longer looks the same as never trying. It

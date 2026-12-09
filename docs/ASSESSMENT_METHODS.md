@@ -15,7 +15,13 @@ Two kinds of record come up again and again:
   child has a skill. It moves with each piece of evidence and can move back.
 - **The work record** (the "work ledger") lists what a child actually did:
   which skill, on what day, and how much help it took. It never holds a
-  level, a score or a percentage, and a missed attempt writes nothing.
+  level, a score or a percentage. A single try that did not land writes
+  nothing. Two further facts sit in it: a practice question where the child
+  used both tries and was shown the answer is a row marked "answer shown, not
+  assessed" (source `answer_shown`), never finished work, never a mark, and
+  never part of an estimate; and, where the app could tell, a lesson row says whether the
+  child typed, spoke or drew their answer (`input_mode`). That mode is never
+  put in a prompt, and a row from an older app simply has none.
 
 `homeschool-api/tests/test_assessment_methods_doc.py` reads every number on
 this page from the code and fails when they disagree, or when an engine has
@@ -319,7 +325,11 @@ watches the child answer during a lesson.
 - **What makes a result not count:** An answer that was shown, a spoken
   answer that only repeats the question, anything after the first recorded
   round in a sign-in, and anything in Watch or Together. Practice answers
-  don't count toward the calibration threshold.
+  don't count toward the calibration threshold. A shown answer moves no
+  estimate; in the recorded round it writes one work-record row marked
+  "answer shown, not assessed" (source `answer_shown`), which counts toward
+  that round's recorded answers and never toward finished work or the
+  practice-answer count.
 - **What an adult reviews:** Nothing before it counts. A parent sees practice
   answers counted apart on Progress, and can turn offers off in Parent Setup.
 - **Status:** Provisional, not an established standard; not reviewed by an educator.
@@ -339,7 +349,9 @@ watches the child answer during a lesson.
 - **Partial credit:** Right on the second try is recorded `with_a_hint`.
 - **Help and hints:** Together shows hints and records nothing.
 - **What makes a result not count:** A shown answer, or a question already
-  recorded in that lesson.
+  recorded in that lesson. A shown answer writes one work-record row marked
+  "answer shown, not assessed" (source `answer_shown`), once, and never
+  counts as finished work.
 - **What an adult reviews:** Nothing before it counts. A parent sees it in
   the work record.
 - **Status:** Provisional, not an established standard; not reviewed by an educator.

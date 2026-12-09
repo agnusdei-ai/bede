@@ -11,7 +11,7 @@ lesson to check an answer and a made-up id is refused. A task finished in
 "Your turn" adds one row to the work ledger, once; there is no map score.
 A task whose answer is shown after the last try adds one "answer shown" row
 (source "answer_shown", no assistance level), also once: not completed work
-and not a wrong answer, so the parent can tell it apart from never trying.
+and not a mark against the child, so the parent can tell it apart from never trying.
 """
 from __future__ import annotations
 

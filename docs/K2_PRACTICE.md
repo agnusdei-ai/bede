@@ -75,7 +75,7 @@ which is deliberate: the same rhythm everywhere.
 answered correctly writes one work-ledger row: unaided on the first try, "after a
 nudge" on the second. An item that ended with the answer shown writes one
 "answer shown" row (source `answer_shown`, no assistance level): it is not
-finished work and not a wrong answer, it never feeds a mastery estimate, and the
+finished work and not a mark against the child, it never feeds a mastery estimate, and the
 parent's work ledger shows it apart as "answer shown, not assessed", so being
 shown the answer no longer looks the same as never trying. A miss on its own
 still writes nothing, the ledger's standing rule. Whether a Your turn item also

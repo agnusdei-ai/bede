@@ -62,8 +62,8 @@ ASSISTANCE_LEVELS = ("unaided", "with_a_hint", "with_help")
 # (routers/orators_studio.py). It carries no count, no score and no time:
 # only that the rehearsal was finished.
 # "answer_shown": a K-2 practice round or Map Practice question where the child
-# missed twice and was SHOWN the answer (record_answer_shown below). It is not
-# completed work and not a wrong answer: it carries no assistance level, never
+# used both tries and was shown the answer (record_answer_shown below). It is not
+# completed work and not a mark against the child: it carries no assistance level, never
 # reaches a mastery estimate, and summarize() counts it apart from `completed`
 # as "answer shown, not assessed", so "was shown the answer" no longer looks
 # the same as "never tried".
@@ -188,11 +188,11 @@ async def record_answer_shown(
     One question where the child was shown the answer after their tries ran
     out. Returns True if a row was written.
 
-    Deliberately NOT completed work and NOT a wrong answer: the row carries
+    Deliberately NOT completed work and NOT a mark against the child: the row carries
     no assistance level and no score, only that the answer was shown, with
     source ANSWER_SHOWN. It never writes a mastery estimate (callers must not
     either), and summarize() keeps it out of `completed` and `total`, so the
-    ledger's standing rule holds: an attempt that was missed is not recorded
+    ledger's standing rule holds: a try that did not land is not recorded
     as work, and an `incorrect` outcome still writes no row. What it adds is
     the difference between "was shown the answer" and "never tried".
     Best-effort like record_activity: a failure is logged and swallowed.

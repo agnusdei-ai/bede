@@ -621,3 +621,33 @@ def test_the_mode_is_never_in_the_prompt_text_names():
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and (
                 node.name.endswith("_note") or node.name.startswith("_build_")):
             assert "input_mode" not in ast.get_source_segment(source, node), node.name
+
+
+# ── The parent export carries both ────────────────────────────────────────────
+
+@pytest.mark.asyncio
+async def test_the_parent_export_holds_shown_answers_and_the_mode(db):
+    """The family's copy of their data (services/student_export.py) includes
+    the new facts: a shown-answer row and a lesson row's input mode."""
+    from services.student_export import export_student
+
+    await record_answer_shown(db, "Ben", "phonics", "cvc_blending", "Blending")
+    await record_activity(db, "Ben", "mathematics", "oa.add_within_20", "Add", "correct", input_mode="spoken")
+    exported = _json.dumps(await export_student(db, "Ben"), default=str)
+    assert f'"source": "{ANSWER_SHOWN}"' in exported
+    assert '"input_mode": "spoken"' in exported
+
+
+# ── The methods page says the same ────────────────────────────────────────────
+
+def test_the_assessment_methods_page_describes_shown_answers_and_the_mode():
+    """docs/ASSESSMENT_METHODS.md lists every evidence route for parents and
+    reviewers; both practice sections and the work-record introduction must say
+    what a shown answer now writes, and the introduction must name the mode."""
+    doc = (_API.parent / "docs" / "ASSESSMENT_METHODS.md").read_text()
+    for name in ("K-2 practice rounds", "Map Practice (K-2)"):
+        body = doc.split(f"## {name}", 1)[1].split("\n## ", 1)[0]
+        assert '"answer shown, not assessed"' in body and f"`{ANSWER_SHOWN}`" in body, name
+    intro = " ".join(doc.split("\n## ", 1)[0].split())
+    assert f"`{ANSWER_SHOWN}`" in intro and "`input_mode`" in intro
+    assert "never put in a prompt" in intro

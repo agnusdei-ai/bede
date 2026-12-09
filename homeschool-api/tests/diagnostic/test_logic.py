@@ -28,6 +28,14 @@ from services.diagnostic import logic
 from tests.diagnostic.test_science_and_nature_study import _tool_use_events
 
 
+@pytest.fixture(autouse=True)
+def _check_ins_on(monkeypatch):
+    """The model-judged check-in ships off (NEW_EVIDENCE_ENGINES_ENABLED,
+    release decision 2026-12-08). Every test here exercises it switched on;
+    the off state has its own tests at the end of this file."""
+    monkeypatch.setattr(settings, "new_evidence_engines_enabled", True)
+
+
 def _config(grade="4", stage=GradeStage.core_mastery, **kw) -> SessionConfig:
     base = dict(student_name="Sam", grade=grade, grade_stage=stage,
                 subjects=[Subject.morning_time, Subject.logic])
@@ -336,3 +344,31 @@ async def test_a_real_turn_never_records_a_domain_outside_the_grades_band(db_ses
     await _turn(db_session, _config("4"), {"domain": "informal_fallacies", "outcome": "correct"})
     assert await _row(db_session) is None
     assert (await db_session.execute(select(SkillActivityLog))).scalars().all() == []
+
+
+# ── The release flag: the model-judged check-in ships off ────────────────
+
+def test_the_flag_ships_off_and_compose_and_both_env_examples_carry_it():
+    from pathlib import Path
+    from core.config import Settings
+    assert Settings.model_fields["new_evidence_engines_enabled"].default is False
+    repo = Path(__file__).resolve().parents[3]
+    assert "NEW_EVIDENCE_ENGINES_ENABLED=${NEW_EVIDENCE_ENGINES_ENABLED:-false}" in (
+        repo / "docker-compose.yml").read_text()
+    for env in (repo / ".env.example", repo / "homeschool-api" / ".env.example"):
+        assert "NEW_EVIDENCE_ENGINES_ENABLED=false" in env.read_text(), env
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("grade", ["7", "11"])
+async def test_with_the_flag_off_no_note_reaches_the_prompt_and_the_tool_records_nothing(
+        db_session, monkeypatch, grade):
+    monkeypatch.setattr(settings, "new_evidence_engines_enabled", False)
+    config = _config(grade, GradeStage.independent)
+    assert ai_service._logic_checkin_note(config, Subject.logic) == ""
+    system = await _turn(db_session, config, {"domain": "validity_and_truth", "outcome": "correct"})
+    assert "<logic_checkin>" not in system
+    assert await _row(db_session) is None
+    assert (await db_session.execute(select(SkillActivityLog))).scalars().all() == []
+    assert await ai_service._record_logic_evidence(
+        None, "ABC123", config, Subject.logic, {"domain": "validity_and_truth", "outcome": "correct"}) is False

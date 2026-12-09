@@ -1343,6 +1343,9 @@ a 3-5 answer its fixed reviewed key. Records follow the K-2 rounds exactly
 shown, without the early-evidence boost and outside `evidence_count`, ledger
 `source="practice_round"`, one recorded round per sign-in. The summary reports
 `practice_answers` apart from Bede's check-ins.
+**Release state (decision 2026-12-08):** the round ships on; the model-judged
+check-in ships off behind `NEW_EVIDENCE_ENGINES_ENABLED` (default false), which
+removes the note from both prompt paths and refuses the tool before any write.
 `tests/diagnostic/test_logic.py` and `tests/test_logic_practice.py`; each guard
 was verified by breaking it.
 

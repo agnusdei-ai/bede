@@ -397,6 +397,19 @@ def test_when_the_answer_is_shown_nothing_is_recorded(ctx):
     assert query(lambda s: _ledger(s, BEN)) == [] and query(lambda s: _vector(s, BEN)) == (None, None)
 
 
+@pytest.mark.parametrize("flag", [False, True])
+def test_the_round_records_whatever_the_check_in_flag_says(ctx, monkeypatch, flag):
+    """Release decision 2026-12-08: the code-checked round ships on; only the
+    model-judged check-in waits behind NEW_EVIDENCE_ENGINES_ENABLED."""
+    c, parent, query = ctx
+    monkeypatch.setattr(settings, "new_evidence_engines_enabled", flag)
+    lesson = _lesson(c, parent, BEN).json()
+    task = _task(BEN, lesson, "your_turn", 0)
+    assert _answer(c, parent, BEN, lesson["lesson_id"], "your_turn", 0, task.answer).json()["recorded"] is True
+    vector, _count = query(lambda s: _vector(s, BEN))
+    assert vector[task.item.domain] == pytest.approx(0.75)
+
+
 def test_one_recorded_round_per_sign_in_and_each_question_records_once(ctx):
     c, parent, query = ctx
     first = _lesson(c, parent, BEN).json()

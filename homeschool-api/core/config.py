@@ -730,6 +730,13 @@ class Settings(BaseSettings):
     #: this process's memory for the sign-in that wrote them, never in the
     #: database, and the studio says so before writing begins.
     essay_studio_save_drafts: bool = True
+    #: Model-judged lesson check-ins for evidence engines added in the
+    #: learning-evidence coverage work (first: Logic's record_logic_evidence).
+    #: Off by default (release decision 2026-12-08): when off, the check-in
+    #: note never reaches the prompt and the tool is refused at dispatch.
+    #: Code-checked practice rounds (Logic's Reasoning Practice) record
+    #: either way, since no model judges them.
+    new_evidence_engines_enabled: bool = False
 
     # Curriculum Intelligence (services/curriculum/). Off by default; the
     # installers write CURRICULUM_ENGINE_ENABLED=true only on an explicit

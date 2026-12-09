@@ -804,7 +804,10 @@ break every hour for every child, but it will not tell you that your
    of a disputed question). It never records whether your child agrees with
    any conclusion, whether an argument convinced them, anything about their
    faith, or how kind or humble they are. The row fills in slowly, since
-   Logic is one short block, and says so while it is still forming.
+   Logic is one short block, and says so while it is still forming. Out of
+   the box it fills only from Reasoning Practice below, whose answers are
+   checked by code. Bede's own in-lesson notes on Logic are off unless
+   whoever runs your Bede sets `NEW_EVIDENCE_ENGINES_ENABLED=true`.
 
    **Reasoning Practice** 🧩. In a Logic lesson, Bede may offer a short
    round at most once a session: your child watches one worked question,

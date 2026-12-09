@@ -5480,7 +5480,8 @@ def _logic_checkin_note(config: SessionConfig, subject: Subject) -> str:
     most once per session: the same prompt-only limit the music check-in
     carries, since `record_logic_evidence` is fully silent.
     """
-    if subject != Subject.logic or config.grade_stage == GradeStage.foundations:
+    if (subject != Subject.logic or config.grade_stage == GradeStage.foundations
+            or not settings.new_evidence_engines_enabled):
         return ""
     domains = _logic_recordable_domains(config.grade)
     if not domains:
@@ -5699,6 +5700,9 @@ async def _record_logic_evidence(
     Mastery with a database only; the work ledger either way, music's
     demo/production split."""
     if db is None and demo_code is None:
+        return False
+    if not settings.new_evidence_engines_enabled:
+        # Release decision 2026-12-08: the model-judged check-in ships off.
         return False
     if subject != Subject.logic or config.grade_stage == GradeStage.foundations:
         return False

@@ -3315,6 +3315,35 @@ merge to `main` impossible (entry 41), so a test could only check that this
 text exists, not that the freeze held. The exception line in each pull request
 is what a reviewer checks.
 
+**Amendment (2026-12-08, owner): the learning-evidence coverage items.** The
+owner lifted the freeze, in writing in the working session, for one named set
+of changes, each to merge once its checks pass. Pull requests in this set say
+`Freeze exception: 4 — owner lifted the freeze for the learning-evidence
+coverage items (2026-12-08)`. The set is:
+
+- the assessment methods document and the evidence coverage report (#1033,
+  merged), with the owner's ruling that narration is never scored in Morning
+  Time, Scripture and Saints & Catechism;
+- marked 9-12 reading quizzes counting toward the high-school reading areas,
+  with 9-12 spelling recorded as intentionally not assessed (owner reversal
+  the same day; #1034);
+- Logic, history and geography past K-2, picture study, music for 9-12, Latin
+  and Greek, the three grade 8 courses (Movement & Health Literacy records
+  health knowledge only, never fitness, the body or effort), and K-2 listening
+  comprehension and spelling;
+- recording when an answer was shown and whether an answer was spoken, typed
+  or drawn, which waits for a separate owner decision because it stores new
+  data about a child.
+
+Two conditions came with the lift. Answers checked in code (the practice
+rounds) ship on. Estimates built from Bede's own judgment of a lesson answer
+ship switched off for the pilot behind one setting,
+`NEW_EVIDENCE_ENGINES_ENABLED`, because no cut point has been reviewed by an
+educator and a family on `make update` would otherwise see new, uncalibrated
+rows mid-pilot. `site/` and `demo/` lines for these items still need the
+owner's sign-off and are held as one batch. Nothing else in this entry
+changes.
+
 ## 57. `[PRODUCT]` Approved local model and runtime versions, verified before use
 
 **Status:** closed

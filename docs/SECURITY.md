@@ -488,10 +488,29 @@ list as items are closed.
 
   PRs #1015 and #1019 remain unmerged, overlapping work; neither was
   incorporated. An alert about a child implicating their parent currently
-  routes to that parent in household mode. A safe alternative and its
-  unavailable case require owner direction. Adult planning routes do not
-  establish a learner or an alert recipient, which also needs a decision
-  before recipient-dependent acceptance tests can be completed.
+  routes to that parent in household mode. The owner has directed that an
+  implicated or unverified recipient must not receive the alert, but that
+  protection has not yet been connected to delivery. Adult planning routes
+  do not establish a learner or an alert recipient; a configured address
+  alone is not evidence that it is safe to notify.
+
+  Disclosure can also travel through saved lesson transcripts, parent
+  exports, model-generated summaries and summary emails, and model-derived
+  assessment fields. Protecting only the chat route would leave those paths
+  open. Existing saved records and household administrator access need
+  separate consideration; no historical cleanup or access change is claimed.
+
+  Two standalone contracts are present but **not connected to any route**.
+  `services/contextual_safety.py` bounds conversation input, separates it
+  from classifier instructions, uses only the local adapter, and reports
+  classifier failure as unavailable. It does not choose a response or send
+  a notification. `services/safeguarding_recipient_policy.py` evaluates
+  supplied reviewed records without resolving or delivering to a recipient.
+  Neither contract changes the legacy behavior described above. Completing
+  this work still requires integrating the decision and recipient checks,
+  protecting the other disclosure paths, and verifying their side effects.
+  Removing these unused modules reverts the partial implementation without
+  changing current safeguarding behavior.
 
 - **A picture safety alert could repeat, go to the wrong place, or fail
   unseen — closed 2026-11-14 (owner direction).** The chat's crisis email

@@ -3315,13 +3315,16 @@ merge to `main` impossible (entry 41), so a test could only check that this
 text exists, not that the freeze held. The exception line in each pull request
 is what a reviewer checks.
 
-**Contextual safeguarding (#1035).** The issue branch is not accepted or
-authorized to merge or deploy. Its privacy-only change does not implement the
-requested contextual decisions. Owner direction is needed on safe alert
-recipients when a household disclosure implicates the parent, and on
-recipient and response policy for adult planning chats without a bound
-learner. This note does not change the freeze or any existing safeguarding
-rule. See `SECURITY.md` for the route inventory and overlapping unmerged work.
+**Contextual safeguarding (#1035).** Implementation, branch pushes, and
+existing automatic non-production previews are authorized for this scoped
+change. Merge and production deployment are authorized after the recorded
+acceptance requirements pass. Sample tests must not send real alerts or
+modify production learner data. The privacy-only change does not implement
+the requested contextual decisions. Recipient safety and institutional
+reporting require reviewed policy; configuration alone does not establish
+recipient eligibility. This note does not lift Pilot HOLD or change any
+existing safeguarding rule. See `SECURITY.md` for the route inventory and
+overlapping unmerged work.
 
 ## 57. `[PRODUCT]` Approved local model and runtime versions, verified before use
 

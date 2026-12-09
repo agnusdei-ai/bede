@@ -221,7 +221,7 @@ async def demo_chat(
                 AuditEvent.SAFEGUARDING,
                 role="demo_code",
                 success=True,
-                detail=f"trigger:{req.message[:80]} (sandbox demo preview)",
+                detail="trigger=pattern source=sandbox_demo",
                 **audit_from_request(request),
             )
             yield json.dumps({'type': 'text', 'content': SAFEGUARDING_RESPONSE})

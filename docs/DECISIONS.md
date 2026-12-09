@@ -3315,6 +3315,14 @@ merge to `main` impossible (entry 41), so a test could only check that this
 text exists, not that the freeze held. The exception line in each pull request
 is what a reviewer checks.
 
+**Contextual safeguarding (#1035).** The issue branch is not accepted or
+authorized to merge or deploy. Its privacy-only change does not implement the
+requested contextual decisions. Owner direction is needed on safe alert
+recipients when a household disclosure implicates the parent, and on
+recipient and response policy for adult planning chats without a bound
+learner. This note does not change the freeze or any existing safeguarding
+rule. See `SECURITY.md` for the route inventory and overlapping unmerged work.
+
 ## 57. `[PRODUCT]` Approved local model and runtime versions, verified before use
 
 **Status:** closed

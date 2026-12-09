@@ -514,6 +514,27 @@ invented here.
 regression tests remain. This packet does not claim that it changes or closes
 the separate physical-browser acceptance requirement.
 
+## Contextual safeguarding issue #1035
+
+Separate from the historical candidate above, the issue branch's privacy
+commit `8798d41` removed excerpts from affected safety audit details and
+exception logs; it did not implement contextual safeguarding. Its reported
+focused run from `homeschool-api/` was:
+
+```
+TMPDIR="$PWD/../.privacy-test-tmp" ../.privacy-test-env/bin/python -m pytest -q -p no:cacheprovider --basetemp=../.privacy-test-tmp/pytest tests/test_safety_audit_privacy.py tests/test_moderation.py tests/test_moderation_router.py tests/test_safeguarding_alerts.py tests/test_sandbox_stream_resilience.py
+```
+
+Result: 65 passed, one Pydantic deprecation warning. The temporary environment
+was removed. CodeQL reported zero Python alerts on that commit. These checks
+do not establish contextual discrimination, safe classifier unavailability,
+or the complete alert contract. Actual-model evaluation, browser and physical
+device checks are **NOT RUN**; the required shared implementation, evaluation
+harness and multi-turn acceptance tests remain outstanding. PRs #1015 and
+#1019 overlap and remain unmerged; they were not incorporated. Recipient
+decisions and the route inventory are recorded in `SECURITY.md`. This evidence
+does not change the candidate above, the HOLD, or deployment authorization.
+
 ## Readiness decision
 
 The evidence supports **HOLD**, not `PRODUCTION PILOT RC READY`. No final

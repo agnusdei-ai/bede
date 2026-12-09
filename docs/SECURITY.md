@@ -454,6 +454,45 @@ list as items are closed.
   nothing claims otherwise. `tests/test_file_safety.py`, each guard verified
   by breaking it.
 
+- **Contextual safeguarding remains open (#1035).** The household tutor's
+  deterministic check runs before its current-message-only moderation
+  classifier; a matching educational or historical discussion can therefore
+  reach the crisis response and alert without a contextual decision. A
+  local probe matched both sample educational wording and a direct disclosure;
+  that demonstrates the limitation, not the cause of the reported Ask Bede
+  exchange. Signed-in parent `/sandbox/chat` calls neither check, so its
+  reported response has not been reproduced or explained.
+
+  Current route inventory: `/tutor/chat` uses that check and classifier;
+  `/sandbox/educator-chat` and `/sandbox/demo-chat` use the deterministic
+  check; parent `/sandbox/chat` uses neither. Essay Studio coaching and
+  proposal generation and Orator's Studio own-passage submission use the
+  deterministic check. Orator's Studio comparisons and Shakespeare recitation
+  attempts compare text directly without that check. The sample campus tutor
+  has its own deterministic check and local-only classifier, which fails
+  closed. These paths do not yet share a contextual decision; actual-model
+  discrimination, cross-route transitions and alert side effects remain
+  unverified. In particular, the household classifier currently fails open
+  on errors or malformed output, contrary to the requested availability
+  behavior.
+
+  On the issue branch, safeguarding audit details in the household tutor
+  and demo sandbox no longer include message excerpts. Classifier exception
+  logs omit exception payloads, and moderation audit categories are
+  allowlisted. Role, learner, request metadata and non-content trigger
+  information remain. This does **not** remove excerpts from the existing
+  safeguarding alert delivery: its inputs, routing and deduplication are
+  unchanged. The privacy change can be reverted independently; doing so
+  restores the prior audit-log exposure and does not resolve contextual
+  safeguarding.
+
+  PRs #1015 and #1019 remain unmerged, overlapping work; neither was
+  incorporated. An alert about a child implicating their parent currently
+  routes to that parent in household mode. A safe alternative and its
+  unavailable case require owner direction. Adult planning routes do not
+  establish a learner or an alert recipient, which also needs a decision
+  before recipient-dependent acceptance tests can be completed.
+
 - **A picture safety alert could repeat, go to the wrong place, or fail
   unseen — closed 2026-11-14 (owner direction).** The chat's crisis email
   was sent fire-and-forget straight to `PARENT_EMAIL`: a retried turn (the
@@ -497,7 +536,7 @@ animation, self-harm or suicide, sexual content or nudity, graphic violence,
   moderated when the text is sent rather than at upload. A lesson picture
   showing self-harm or sexual content takes the chat's crisis path
   (`safeguarding_response`, `AuditEvent.SAFEGUARDING` with detail
-  `trigger(picture):[picture: <label>]`, and an immediate
+  `trigger=picture category=<label>`, and an immediate
   `send_distress_alert` whose email says a picture was sent, what it was
   flagged as possibly showing, and that it was not kept; routing, duplicate
   suppression and delivery are now the entry above), owner rulings 2026-11-11. A child

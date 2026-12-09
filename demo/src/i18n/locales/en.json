@@ -1178,7 +1178,8 @@
     "thisLesson": "This lesson",
     "lookAndSound": "Look and sound",
     "grownUps": "Grown-ups",
-    "close": "Close"
+    "close": "Close",
+    "locuto": "Locuto preview"
   },
   "voiceSpeed": {
     "label": "Bede's speed",
@@ -1302,5 +1303,113 @@
     "artQuote": "“Speak the speech, I pray you … trippingly on the tongue.”",
     "artQuoteSource": "Hamlet, Act 3, Scene 2",
     "artDates": "1564–1616"
+  },
+  "locutoPreview": {
+    "title": "Locuto preview",
+    "badge": "Preview",
+    "close": "Close Locuto preview",
+    "intro": "Locuto is the private messenger for your family and co-op. Here is how Bede could help you write to people, with you in charge of every word.",
+    "notLive": "This is a scripted preview. This demo is not connected to Locuto and sends nothing. Bede only ever proposes a draft; you read it, change it, and send it yourself.",
+    "journeysLabel": "Journeys",
+    "stepOf": "Step {{n}} of {{total}}",
+    "loopsBack": "then it starts again",
+    "back": "Back",
+    "next": "Next",
+    "again": "Start again",
+    "journeys": {
+      "coopUpdate": {
+        "title": "Update the co-op teacher",
+        "goal": "Keep the teacher current without retyping what Bede already saw.",
+        "steps": [
+          {
+            "title": "You pick what Bede may see",
+            "body": "In Locuto you select the few messages you want help with and type a short instruction. Bede sees only what you selected, nothing else in the conversation.",
+            "sample": "Instruction: \"Tell Ms. Reyes how Lucy did with poetry this week.\""
+          },
+          {
+            "title": "Bede proposes a draft",
+            "body": "Bede writes one suggested message and nothing more: no scores, no alternatives, no hidden notes. A word limit you set keeps it short.",
+            "sample": "\"Hi Ms. Reyes, Lucy said four lines of the poem from memory this week and described the image of the lamb in her own words. Thank you for the encouragement!\""
+          },
+          {
+            "title": "You review and edit",
+            "body": "The draft appears in your message box, marked as proposed. Change anything, or discard it. Nothing leaves your device yet.",
+            "sample": "Edit: you add a line about Friday's schedule."
+          },
+          {
+            "title": "You send it from Locuto",
+            "body": "Sending is a button only you can press, inside Locuto, end to end encrypted. Bede has no way to send.",
+            "sample": "Sent by you, from your Locuto."
+          },
+          {
+            "title": "Next time, one step easier",
+            "body": "Next week you open the same conversation and pick your next few messages. The rhythm repeats: choose, draft, review, send.",
+            "sample": "You open the conversation again."
+          }
+        ]
+      },
+      "familyReply": {
+        "title": "Reply to another family",
+        "goal": "Answer a co-op family kindly when you are short on time.",
+        "steps": [
+          {
+            "title": "Select the message",
+            "body": "You select the family's question and type: \"Say yes to Saturday and ask what to bring.\"",
+            "sample": "Their message: \"Can the kids meet Saturday for nature study?\""
+          },
+          {
+            "title": "Bede proposes a reply",
+            "body": "A short, warm draft in your voice, within your word limit.",
+            "sample": "\"Yes, Saturday works for us! What should we bring?\""
+          },
+          {
+            "title": "You decide",
+            "body": "Edit, send, or throw it away. If Bede is unavailable, Locuto says so plainly and you simply write it yourself.",
+            "sample": "Edit, send, or discard: your choice."
+          },
+          {
+            "title": "You send it",
+            "body": "Only you send it. Bede never replies on its own, and never reads a conversation you did not select.",
+            "sample": "Your reply, sent by you."
+          },
+          {
+            "title": "Back to the inbox",
+            "body": "The loop begins again with the next message you want help with.",
+            "sample": "Next message, same steps."
+          }
+        ]
+      },
+      "celebrate": {
+        "title": "Share a win with grandparents",
+        "goal": "Turn a good morning into a message worth sending.",
+        "steps": [
+          {
+            "title": "Bede notes a moment",
+            "body": "After Morning Time, your parent summary says what your child actually did, such as saying a stanza by heart.",
+            "sample": "Summary: \"Said the first stanza by heart; described the lamb.\""
+          },
+          {
+            "title": "You ask for a note",
+            "body": "In Locuto you select a message from Grandma and instruct: \"Thank her and tell her about the poem.\"",
+            "sample": "Instruction: \"Thank her and tell her about the poem.\""
+          },
+          {
+            "title": "Bede proposes a draft",
+            "body": "One gentle paragraph that says what happened. It does not score or compare your child.",
+            "sample": "\"Thank you for the book! This morning Lucy said her first poem by heart for us.\""
+          },
+          {
+            "title": "You review, then send",
+            "body": "You keep what feels true and send from Locuto.",
+            "sample": "You keep what is true and send it."
+          },
+          {
+            "title": "The loop continues",
+            "body": "Tomorrow's morning brings another moment worth sharing, and you decide each time whether to.",
+            "sample": "Another morning, another choice."
+          }
+        ]
+      }
+    }
   }
 }

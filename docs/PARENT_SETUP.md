@@ -2267,11 +2267,14 @@ Bede tutors. Setup instructions and the full reasoning are in
   auditory profile changes how Bede teaches (favoring oral narration and discussion)
   but has no equivalent counter. There's no single tool call that cleanly signals
   it the way the other three have. Alongside the math mastery snapshot, a
-  **Composition Mastery Snapshot** tracks how your child's narrations: oral or
-  written, across every subject. Are coming along on five dimensions (covering the
+  **Composition Mastery Snapshot** tracks how your child's narrations, oral or
+  written, are coming along. It counts narrations from every subject except
+  Morning Time, Scripture & Bible Study, and Saints & Catechism: Bede welcomes a
+  child telling back a Bible story or a saint's life, but never scores it. It
+  looks at five dimensions (covering the
   main ideas, logical order, richness of detail, their own words and voice, and
   connecting to prior learning). It builds from Bede's own silent scoring after
-  every narration, so it can show a first, tentative read after as few as 2
+  each of those narrations, so it can show a first, tentative read after as few as 2
   narrations rather than waiting on a larger sample the way math's snapshot does.
   For students in grades K-2, a third **Phonics Mastery Snapshot** appears too,
   built from the light check-ins described in §5 above, six reading-foundations

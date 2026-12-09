@@ -325,7 +325,7 @@ async def test_the_recorder_is_gated_to_its_own_subject(e, db_session):
 async def test_a_demo_session_reaches_the_ledger_and_never_the_mastery_profile(e, monkeypatch):
     recorded = []
 
-    async def _fake(code, area, skill, outcome, ev=None):
+    async def _fake(code, area, skill, outcome, ev=None, input_mode=None):
         recorded.append((code, area, skill, outcome))
 
     monkeypatch.setattr(ai_service, "_record_work_done_demo", _fake)

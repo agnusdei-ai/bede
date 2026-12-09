@@ -276,7 +276,7 @@ async def test_a_demo_session_reaches_the_ledger_and_never_the_mastery_profile(m
     recorded = []
     monkeypatch.setattr(
         ai_service, "_record_work_done_demo",
-        lambda code, area, skill, outcome, ev=None: recorded.append((code, area, skill, outcome))
+        lambda code, area, skill, outcome, ev=None, input_mode=None: recorded.append((code, area, skill, outcome))
         or _noop(),
     )
     await ai_service._record_music_evidence(

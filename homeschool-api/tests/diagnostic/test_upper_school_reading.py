@@ -414,7 +414,7 @@ async def test_the_demo_still_declines_grades_9_12(monkeypatch):
 async def test_the_k8_demo_ledger_still_records(monkeypatch):
     seen = []
 
-    async def _demo(code, area, domain, outcome, ev):
+    async def _demo(code, area, domain, outcome, ev, input_mode=None):
         seen.append((area, domain))
 
     monkeypatch.setattr(ai_service, "_record_work_done_demo", _demo)

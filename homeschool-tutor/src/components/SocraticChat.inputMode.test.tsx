@@ -122,7 +122,7 @@ describe('each turn says how the child answered', () => {
     const sendButton = screen.getByTitle(en.chat.sendMessage) as HTMLButtonElement
     await waitFor(() => expect(sendButton.disabled).toBe(false))
     fireEvent.click(sendButton)
-    await waitFor(() => expect(turns().some(([msg, mode]) => msg.includes('[✏️ Drawing]') && mode === 'drawn')).toBe(true))
+    await waitFor(() => expect(turns().some(([msg, mode]) => (msg ?? '').includes('[✏️ Drawing]') && mode === 'drawn')).toBe(true))
   })
 
   it('text read out of an uploaded narration file is none of the three', async () => {

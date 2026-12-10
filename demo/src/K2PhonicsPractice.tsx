@@ -86,7 +86,7 @@ export default function K2PhonicsPractice({
   transport: PhonicsPracticeTransport
   /** Opens the spelling step (grades 1 and 2). Offered at the end of a round
    * only when given, for those grades, when the round could be spoken (every
-   * spelling word is heard), and when the server says the step is on
+   * spelling word is heard), and when the server offers it
    * (`spelling_offered`). */
   onSpell?: () => void
 }) {

@@ -11,7 +11,7 @@ import { getApiMessages, previousSubjectOf, useSessionStore } from '../store/ses
 import { useHybridVoiceInput } from '../hooks/useHybridVoiceInput'
 import { useTranscriptWords } from '../hooks/useTranscriptWords'
 import { useTextToSpeech, voiceSpeaks, type SpeechStream } from '../hooks/useTextToSpeech'
-import { handwritingTransport, logicTransport, mapTransport, phonicsTransport } from '../services/practiceTransports'
+import { handwritingTransport, logicTransport, mapTransport, phonicsTransport, spellingTransport } from '../services/practiceTransports'
 import { useChatTheme } from '../hooks/useChatTheme'
 import { useVoiceModePreference } from '../hooks/useVoiceModePreference'
 import { isDuplicateUtterance } from '../utils/dedupe'
@@ -37,6 +37,7 @@ import { householdOratorTransport } from '../services/oratorsStudioApi'
 const MapPractice = lazy(() => import('./MapPractice'))
 const LogicPractice = lazy(() => import('./LogicPractice'))
 const K2PhonicsPractice = lazy(() => import('./K2PhonicsPractice'))
+const K2SpellingPractice = lazy(() => import('./K2SpellingPractice'))
 const K2MathPractice = lazy(() => import('./K2MathPractice'))
 const K2HandwritingPractice = lazy(() => import('./K2HandwritingPractice'))
 const HandwritingCanvas = lazy(() => import('./HandwritingCanvas'))
@@ -130,6 +131,9 @@ export default function SocraticChat({
   const [showMapPractice, setShowMapPractice] = useState(false)
   // K-2 phonics practice, opened by Bede's invite_practice card (area "phonics").
   const [showPhonics, setShowPhonics] = useState(false)
+  // Sound Time's spelling step (grades 1 and 2), opened from the end of a
+  // Sound Time round when Bede's voice can speak.
+  const [showSpelling, setShowSpelling] = useState(false)
   const [showRecitation, setShowRecitation] = useState(false)
   // K-2 practical math, opened by the same card with area "math".
   const [showMath, setShowMath] = useState(false)
@@ -157,7 +161,7 @@ export default function SocraticChat({
   // A K-2 round or Essay Studio is open: the chat waits (no auto-continue,
   // no mic prewarm or auto-start, no idle [CONTINUE]) and Bede's voice stays
   // quiet.
-  const practiceOpen = showPhonics || showMath || showHandwriting || showLogic || showRecitation || essayDraftId !== null || oratorsStudioOpen
+  const practiceOpen = showPhonics || showSpelling || showMath || showHandwriting || showLogic || showRecitation || essayDraftId !== null || oratorsStudioOpen
   // Read at fire time by the idle [CONTINUE] timer, whose callback was armed
   // when the turn ended and so holds that moment's sendContinue: Essay Studio
   // is opened by a press AFTER the turn ends, so the closure alone would
@@ -1608,6 +1612,21 @@ export default function SocraticChat({
             onClose={() => { stopSpeech(); setShowPhonics(false) }}
             onSpeak={roundsSpeak ? speakInBedesVoice : undefined}
             canSpeak={roundCanSpeak}
+            onSpell={roundsSpeak ? () => { stopSpeech(); setShowPhonics(false); setShowSpelling(true) } : undefined}
+          />
+        </Suspense>
+      )}
+
+      {/* Sound Time's spelling step (grades 1 and 2): the child hears a word
+          and taps letter tiles into order. Built and checked by the server;
+          only tile positions are sent. Offered only when Bede's voice can
+          speak, since every word is heard, and spoken in that voice only. */}
+      {showSpelling && token && sessionConfig?.student_name && (
+        <Suspense fallback={<StudioLoading />}>
+          <K2SpellingPractice
+            transport={spellingTransport(token, sessionConfig.student_name)}
+            onClose={() => { stopSpeech(); setShowSpelling(false) }}
+            onSpeak={roundsSpeak ? speakInBedesVoice : undefined}
           />
         </Suspense>
       )}

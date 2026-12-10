@@ -112,3 +112,44 @@ describe('Progress and Letter Time', () => {
     expect(screen.queryByTestId('letter-time-record-note')).toBeNull()
   })
 })
+
+describe('Progress and the K-2 stories and spelling row', () => {
+  it('shows a K-2 child a stories and spelling row beside reading foundations', async () => {
+    const api = await import('../services/api')
+    const fetchSummary = vi.mocked(api.fetchMasteryProfileSummary)
+    fetchSummary.mockClear()
+    await show([student('Ada', 'K', 'K-2')])
+    const areas = fetchSummary.mock.calls.map((c) => c[2])
+    expect(areas).toContain('phonics')
+    expect(areas).toContain('literacy')
+    expect(screen.getByText(en.mastery.areaLiteracyEarly)).toBeTruthy()
+    expect(screen.getByText(en.mastery.areaPhonics)).toBeTruthy()
+    expect(screen.queryByText(en.mastery.areaLiteracy)).toBeNull()
+  })
+
+  it('names the older rows as before', async () => {
+    await show([student('Cal', '4', '3-5')])
+    expect(screen.getByText(en.mastery.areaLiteracy)).toBeTruthy()
+    expect(screen.queryByText(en.mastery.areaLiteracyEarly)).toBeNull()
+  })
+
+  it('says the spelling step keeps one round, for grades 1 and 2 only', async () => {
+    await show([student('Ada', '1', 'K-2')])
+    expect(screen.getByTestId('spelling-record-note').textContent).toBe(en.progress.spellingRecordNote)
+    expect(es.progress.spellingRecordNote).toMatch(/solo práctica/)
+    cleanup()
+    await show([student('Kay', 'K', 'K-2')])
+    expect(screen.queryByTestId('spelling-record-note')).toBeNull()
+    cleanup()
+    await show([student('Ada', '1', 'K-2', 'off')])
+    expect(screen.queryByTestId('spelling-record-note')).toBeNull()
+  })
+
+  it('never names enjoyment, effort or faith in the row copy', () => {
+    for (const lang of [en, es]) {
+      const copy = [lang.mastery.areaLiteracyEarly, lang.progress.noEarlyLiteracyMasteryData,
+        lang.progress.earlyLiteracyMasteryCalibration].join(' ').toLowerCase()
+      expect(copy).not.toMatch(/enjoy|effort|faith|disfrut|esfuerzo|\bfe\b/)
+    }
+  })
+})

@@ -3,18 +3,27 @@
 // progress. The public demo supplies its own temporary, unrecorded transports
 // instead.
 import {
-  answerLogicTask, answerMapTask, answerPhonicsTask, fetchHandwritingLesson, fetchLogicLesson, fetchMapLesson,
-  fetchPhonicsLesson, finishHandwritingRound,
+  answerLogicTask, answerMapTask, answerPhonicsTask, answerSpellingTask, fetchHandwritingLesson,
+  fetchLogicLesson, fetchMapLesson, fetchPhonicsLesson, fetchSpellingLesson, finishHandwritingRound,
 } from './api'
 import type { LogicPracticeTransport } from './logicPracticeTypes'
 import type { HandwritingPracticeTransport } from './k2HandwritingTypes'
 import type { PhonicsPracticeTransport } from './k2PhonicsTypes'
+import type { SpellingPracticeTransport } from './k2SpellingTypes'
 import type { MapPracticeTransport } from './mapPracticeTypes'
 
 export function phonicsTransport(token: string, studentName: string): PhonicsPracticeTransport {
   return {
     load: (audio) => fetchPhonicsLesson(token, studentName, audio),
     answer: (lessonId, phase, index, choice) => answerPhonicsTask(token, studentName, lessonId, phase, index, { choice }),
+  }
+}
+
+/** Sound Time's spelling step: tile positions out, never letters or speech. */
+export function spellingTransport(token: string, studentName: string): SpellingPracticeTransport {
+  return {
+    load: () => fetchSpellingLesson(token, studentName),
+    answer: (lessonId, phase, index, tiles) => answerSpellingTask(token, studentName, lessonId, phase, index, tiles),
   }
 }
 

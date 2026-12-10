@@ -14,6 +14,7 @@ import inspect
 import re
 import sys
 from pathlib import Path
+import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "homeschool-api"))
@@ -174,3 +175,38 @@ def test_the_site_links_resolve_to_the_new_detail():
     assert 'id="early-years-practice"' in FAQ
     for page in ("site/index.html", "site/homeschool/index.html"):
         assert "/faq/#early-years-practice" in (ROOT / page).read_text(), page
+
+
+#: Site lines held for the owner's batched site sign-off, in the same form as
+#: tests/test_site_mastery_claims.py's SITE_LINE_PENDING (that dict is keyed
+#: by mastery area, and the K-2 spelling step adds no new area: it records to
+#: "literacy", which the site already names, so its pending line lives here,
+#: beside the early-years practice copy it belongs to). Each entry carries a
+#: date and must go in the same change as the site line that names it.
+SITE_LINE_PENDING = {
+    "k2_spelling_step": "2026-12-10: Sound Time's spelling step (grades 1-2); "
+                        "early-years copy held for owner sign-off",
+}
+
+
+def test_the_spelling_step_is_a_step_of_sound_time_not_a_new_area():
+    from routers import k2_practice as routes
+    from services.k2_practice import phonics as k2_phonics
+
+    assert "spelling" not in ENABLED_AREAS
+    assert routes._spelling_open("1") and routes._spelling_open("2") and not routes._spelling_open("K")
+    assert k2_phonics.SPELLING_SUBJECT_AREA == "literacy"
+
+
+@pytest.mark.parametrize("key", sorted(SITE_LINE_PENDING))
+def test_a_pending_site_line_is_removed_once_a_page_names_it(key):
+    """An exemption is temporary: it carries a date, and once a page names
+    the spelling step this fails until the entry is deleted and the copy
+    guards above cover it."""
+    assert SITE_LINE_PENDING[key][:10].count("-") == 2, "the exemption carries no date"
+    pages = [ROOT / "site" / "faq" / "index.html", ROOT / "site" / "homeschool" / "index.html",
+             ROOT / "site" / "index.html", ROOT / "site" / "llms.txt"]
+    for page in pages:
+        text = page.read_text().lower()
+        assert "spell some words" not in text and "spelling step" not in text, (
+            f"{page} now names the spelling step; delete SITE_LINE_PENDING[{key!r}].")

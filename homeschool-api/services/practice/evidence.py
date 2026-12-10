@@ -16,10 +16,16 @@ toward both. How it counts follows the rules those two records already keep:
 * **Only where the skill is clear.** A math problem maps to one skill in
   ``services/diagnostic/skill_map.py`` when the pack can read it
   (``packs.math.skill_for``); a word problem or anything unclear records
-  nothing. Spelling and reading map to the reading-and-spelling engine, which
-  covers grades 3-12: a K-2 spelling or reading quiz records nothing, since
-  the phonics engine measures decoding, which a marked quiz does not show.
-  Grades 3-8 map to the K-8 domains as before. Grades 9-12 (read from the
+  nothing. Spelling and reading map to the reading-and-spelling engine.
+  Grades 3-8 map to the K-8 domains as before. Kindergarten to grade 2 map
+  to its K-2 band (literacy.EARLY_DOMAINS), never to the phonics engine,
+  which measures decoding and which a marked quiz does not show: a spelling
+  question is ``k2_spelling`` (grades 1 and 2 only; a kindergarten spelling
+  quiz records nothing), a reading question about a word's meaning is
+  ``k2_story_vocabulary``, and a question about who, what or where is
+  ``k2_story_details``. A question asking for a judgement or a reason ("why
+  do you think") records nothing at K-2: the band has no domain for it, and
+  stretching one to fit would be a guess. Grades 9-12 (read from the
   GRADE, never the stage, which files them under 6-8) map a reading question
   to the high-school reading domains: ``hs_literary_analysis`` when it asks
   for a judgement about the work, ``hs_academic_vocabulary`` when it asks
@@ -68,6 +74,10 @@ _MARK_TO_OUTCOME = {"correct": "correct", "incorrect": "incorrect", "partial": "
 # _LITERACY_STAGES, by value, so this module does not import ai_service).
 _LITERACY_STAGES = ("3-5", "6-8")
 
+# The K-2 stage, by value. Its quizzes map to the engine's K-2 band, and only
+# when the learner's own grade is known to be kindergarten to grade 2.
+_EARLY_STAGE = "K-2"
+
 
 @dataclass(frozen=True)
 class QuizEvidence:
@@ -112,17 +122,33 @@ def _upper_reading_domain(prompt: str) -> str:
     return "hs_close_reading"
 
 
+def _early_reading_domain(prompt: str) -> Optional[str]:
+    """A K-2 reading question's domain, or None for a judgement question,
+    which the K-2 band has no domain for."""
+    from services.practice.packs import reading
+
+    if reading._JUDGEMENT.search(prompt):
+        return None
+    if reading._VOCABULARY.search(prompt):
+        return "k2_story_vocabulary"
+    return "k2_story_details"
+
+
 def evidence_from(
     assessment: GradedAssessment, grade_stage: str, grade: Optional[str] = None,
 ) -> list[QuizEvidence]:
     """Every observation a confirmed quiz supports. Pure: no I/O (the
     per-grade gate reads the scope file loaded at import).
 
-    `grade` picks the literacy band for grades 9-12; omitted, a quiz is read
-    by its stage exactly as before grades 9-12 were measured."""
+    `grade` picks the literacy band for kindergarten to grade 2 and for
+    grades 9-12; omitted, a quiz is read by its stage exactly as before
+    either band was measured, and a K-2 quiz records no reading or
+    spelling, since its band cannot be chosen safely."""
     from core.grades import is_upper_school_grade
     from services.diagnostic import literacy
     from services.practice.packs import get_pack
+
+    early = literacy.early_domains(grade) if grade_stage == _EARLY_STAGE else ()
 
     pack = get_pack(assessment.subject)
     if pack is None:
@@ -152,6 +178,12 @@ def evidence_from(
                 out.append(QuizEvidence("literacy", _spelling_domain(assessment, section, item), outcome))
             elif pack.id == "reading" and grade_stage in _LITERACY_STAGES:
                 out.append(QuizEvidence("literacy", _reading_domain(item.prompt), outcome))
+            elif pack.id == "spelling" and literacy.EARLY_SPELLING_DOMAIN in early:
+                out.append(QuizEvidence("literacy", literacy.EARLY_SPELLING_DOMAIN, outcome))
+            elif pack.id == "reading" and early:
+                domain = _early_reading_domain(item.prompt)
+                if domain in early:
+                    out.append(QuizEvidence("literacy", domain, outcome))
     return out
 
 

@@ -29,6 +29,20 @@ stored: the routes rebuild it to check an answer.
 The words are English, because the phonics domains are English phonics. In a
 Spanish session the instructions and Bede's card are Spanish and the words
 being read stay English; Spanish decoding practice is not built.
+
+SPELLING, the last step of Sound Time for grades 1 and 2 (`build_spelling_*`
+below). The child hears a word and sees its picture, then taps letter tiles
+into order to spell it. It keeps every rule above: the words are the authored
+decodable lists (grade 1 the simple words, grade 2 the blends and digraphs),
+the tiles are that word's own letters plus a few authored distractor letters,
+the answer is checked in code (the tapped tiles must spell exactly the
+word), and no free text is accepted: an answer is a list of tile positions.
+It records to the reading-and-spelling record's K-2 spelling domain
+(services/diagnostic/literacy.py's ``k2_spelling``), never to the phonics
+record, since spelling a word is a different skill from reading it.
+Kindergarten has no spelling step. The word is spoken, because hearing it is
+the question; without a voice there is no spelling step, since a picture
+alone can name more than one word (a cap or a hat).
 """
 from __future__ import annotations
 
@@ -39,6 +53,7 @@ from typing import Optional
 
 from models.practice import ICONS
 from services.diagnostic.mastery import classify_level
+from services.diagnostic import literacy as literacy_record
 from services.diagnostic.phonics import DOMAIN_LABELS, DOMAINS
 
 LEVELS = ("K", "1", "2")
@@ -461,6 +476,125 @@ def match_spoken(task: Task, text: str) -> Optional[str]:
     words = set("".join(ch.lower() if ch.isalnum() else " " for ch in _plain((text or "")[:200])).split())
     hits = [c for c in task.choices if any(w in words for w in spoken_forms(task, c))]
     return hits[0] if len(hits) == 1 else None
+
+
+# ── Spelling (grades 1 and 2) ────────────────────────────────────────────────
+
+#: The levels with a spelling step. Kindergarten has none (see the module
+#: docstring).
+SPELLING_LEVELS = ("1", "2")
+
+#: Where each level's spelling words come from: the authored decodable lists.
+SPELLING_WORDS = {"1": "cvc_blending", "2": "blends_digraphs"}
+
+#: How many letters that are not in the word are added to the tiles.
+SPELLING_DISTRACTORS = {"1": 2, "2": 3}
+
+#: The letters a distractor tile may be. Plain single letters with one sound
+#: each, so a distractor is never a second way to spell the same word.
+SPELLING_DISTRACTOR_LETTERS: tuple[str, ...] = (
+    "a", "e", "i", "o", "u", "b", "d", "f", "g", "m", "n", "p", "r", "s", "t",
+)
+
+#: The record and ledger the spelling step writes to.
+SPELLING_SUBJECT_AREA = literacy_record.SUBJECT_AREA
+SPELLING_DOMAIN = literacy_record.EARLY_SPELLING_DOMAIN
+SPELLING_LABEL = literacy_record.DOMAIN_LABELS[SPELLING_DOMAIN]
+
+
+@dataclass(frozen=True)
+class SpellingTask:
+    word: str
+    #: The tiles, shuffled. A digraph (sh, ck, ll) is one tile.
+    tiles: tuple[str, ...]
+    #: The tile positions that spell the word, in order.
+    answer: tuple[int, ...]
+    #: A spoken cue for each tile, sent only outside "Your turn".
+    tile_sounds: tuple[str, ...]
+
+    def is_right(self, tiles: Optional[list[int]]) -> bool:
+        """Right when the tapped tiles, each used at most once, spell
+        exactly the word. Positions, never letters, are compared, and the
+        letters they name are joined: two tiles that spell the same thing
+        (two t's in "tent") are both fine."""
+        if not tiles or len(set(tiles)) != len(tiles):
+            return False
+        if any(not isinstance(i, int) or isinstance(i, bool) or not 0 <= i < len(self.tiles) for i in tiles):
+            return False
+        return "".join(self.tiles[i] for i in tiles) == self.word
+
+    def reveal(self) -> dict:
+        return {"tiles": list(self.answer)}
+
+    def public(self, phase: str, index: int) -> dict:
+        out = {
+            "phase": phase, "index": index,
+            "prompt": {"key": "spell_word", "args": {"word": self.word}},
+            # The picture's name is the word to spell, so the screen never
+            # prints it; it is only ever spoken.
+            "display": {"kind": "picture", "icon": self.word, "slots": len(self.answer)},
+            "tiles": list(self.tiles),
+        }
+        if phase != "your_turn":
+            out["tile_sounds"] = list(self.tile_sounds)
+        return out
+
+
+def spelling_level_for_grade(grade: str) -> Optional[str]:
+    """The spelling level for a SAVED grade: grades 1 and 2, else None."""
+    level = level_for_grade(grade)
+    return level if level in SPELLING_LEVELS else None
+
+
+def _build_spelling(level: str, seed: int, phase: str, index: int) -> SpellingTask:
+    words = DECODABLE[SPELLING_WORDS[level]]
+    order = list(range(len(words)))
+    random.Random(f"spelling:{level}:{seed}:order").shuffle(order)
+    word, gs = words[order[_position(phase, index) % len(words)]]
+    rng = random.Random(f"spelling:{level}:{seed}:{phase}:{index}")
+    letters_in_word = set(word)
+    pool = [c for c in SPELLING_DISTRACTOR_LETTERS if c not in letters_in_word]
+    rng.shuffle(pool)
+    extra = pool[: SPELLING_DISTRACTORS[level]]
+    tiles = [(text, sound) for text, sound in gs] + [(c, LETTER_SOUNDS.get(c, "")) for c in extra]
+    positions = list(range(len(tiles)))
+    rng.shuffle(positions)
+    shuffled = [tiles[i] for i in positions]
+    answer = tuple(positions.index(i) for i in range(len(gs)))
+    return SpellingTask(
+        word=word,
+        tiles=tuple(t for t, _ in shuffled),
+        answer=answer,
+        tile_sounds=tuple(snd for _, snd in shuffled),
+    )
+
+
+def build_spelling_task(level: str, seed: int, phase: str, index: int) -> SpellingTask:
+    """One spelling question, the same every time for the same arguments."""
+    if level not in SPELLING_LEVELS:
+        raise ValueError("unknown level")
+    if phase not in PHASES or not 0 <= index < _PHASE_COUNT[phase]:
+        raise ValueError("unknown task")
+    return _build_spelling(level, seed, phase, index)
+
+
+def build_spelling_lesson(level: str, seed: int) -> dict:
+    """The spelling step as sent to the child's screen. The answer is sent
+    for Watch only; Together and Your turn are checked on the server."""
+    if level not in SPELLING_LEVELS:
+        raise ValueError("unknown level")
+    watch = _build_spelling(level, seed, "watch", 0)
+    watch_out = watch.public("watch", 0)
+    watch_out.pop("phase"); watch_out.pop("index")
+    watch_out["answer"] = watch.reveal()
+    return {
+        "area": "spelling", "level": level, "domain": SPELLING_DOMAIN, "label": SPELLING_LABEL,
+        "watch": watch_out,
+        "together": [build_spelling_task(level, seed, "together", i).public("together", i)
+                     for i in range(TOGETHER_TASKS)],
+        "your_turn": [build_spelling_task(level, seed, "your_turn", i).public("your_turn", i)
+                      for i in range(YOUR_TURN_TASKS)],
+    }
 
 
 def _check_vocabulary() -> None:

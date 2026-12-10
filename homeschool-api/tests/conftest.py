@@ -183,6 +183,10 @@ def pytest_configure(config):
         "markers",
         "real_content_screen: run the real upload content check (services/content_screen.py) instead of the test stub",
     )
+    config.addinivalue_line(
+        "markers",
+        "engines_off: run with NEW_EVIDENCE_ENGINES_ENABLED off in a file whose other tests turn it on",
+    )
 
 
 @pytest.fixture(autouse=True)

@@ -619,7 +619,10 @@
     "cycleWindowDays_other": "{{count}} days",
     "cycleMoved": "moved",
     "cycleQuiet_one": "{{count}} had no notes in the last {{window}} — check it is scheduled often enough",
-    "cycleQuiet_other": "{{count}} had no notes in the last {{window}} — check they are scheduled often enough"
+    "cycleQuiet_other": "{{count}} had no notes in the last {{window}} — check they are scheduled often enough",
+    "noEarlyLiteracyMasteryData": "Nothing recorded yet about how {{name}} follows a story or spells short words. Bede notices what {{name}}'s own retelling and answers show after a story is read aloud. There's no test. Check back after a lesson or two of Language Arts or Living Books.",
+    "earlyLiteracyMasteryCalibration": "Still getting to know how {{name}} follows a story and spells — {{count}} observation(s) so far. Spelling short words starts in grade 1. These areas are listed in the order they build on each other, so the earliest unfinished one is the honest place to work next.",
+    "spellingRecordNote": "Spelling in Sound Time (grades 1 and 2) keeps one round per sign-in too: the first round your child answers. Any extra rounds were practice only: they are not in the work record or the stories and spelling picture."
   },
   "breakActivities": [
     "Look at something at least 20 feet away for 20 seconds — it gives your eyes a real rest.",
@@ -746,7 +749,8 @@
     "practiceAnswers_one": "{{count}} practice answer",
     "practiceAnswers_other": "{{count}} practice answers",
     "secureOf": "{{secure}} of {{total}} secure",
-    "nothingYet": "Nothing assessed yet for {{name}}. Until then, see Work Completed below."
+    "nothingYet": "Nothing assessed yet for {{name}}. Until then, see Work Completed below.",
+    "areaLiteracyEarly": "Stories & spelling"
   },
   "subjects": {
     "morning_time": "Morning Time",
@@ -1607,7 +1611,8 @@
       "first_sound_choice": "{{word}} starts with the sound {{sound}}. We write that sound {{letter}}.",
       "read_word_choice": "Listen: {{sounds}}. Put the sounds together: {{word}}!",
       "sight_word_choice": "This word is {{word}}. We know it by sight."
-    }
+    },
+    "spellWords": "Spell some words"
   },
   "k2Math": {
     "watchAgain": "Watch again",
@@ -2203,5 +2208,35 @@
     "remove": "Remove {{name}}",
     "clear": "Remove all pages",
     "tooMany": "You can add up to {{max}} pages at a time. Bede kept the first {{max}}."
+  },
+  "k2Spelling": {
+    "title": "Spelling words",
+    "loading": "Getting the words ready…",
+    "loadTrouble": "The spelling could not be loaded.",
+    "tryAgain": "Try again",
+    "finished": "You spelled all the words!",
+    "backToBede": "Back to Bede",
+    "another": "Spell more words",
+    "letsTry": "Let’s try one",
+    "next": "Next",
+    "hearAgain": "Hear the word again",
+    "thePicture": "A picture of the word",
+    "yourWord": "Your word",
+    "letters": "Letters to choose from",
+    "takeOut": "Take out {{letter}}",
+    "clear": "Start again",
+    "check": "Check",
+    "right": "Yes, you spelled it!",
+    "again": "Not quite. Listen again and try once more.",
+    "shown": "Here is how it is spelled. Tap Next when you are ready.",
+    "checkTrouble": "That spelling could not be checked. Try again.",
+    "promptShown": "Listen, then spell the word you hear.",
+    "prompt": "Spell the word {{word}}.",
+    "watch": "Watch me spell {{word}}: {{letters}}. That spells {{word}}.",
+    "lead": {
+      "watch": "Watch and listen.",
+      "together": "Now we do it together. Tap a letter to hear its sound.",
+      "your_turn": "Your turn."
+    }
   }
 }

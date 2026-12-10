@@ -144,12 +144,12 @@ describe("Bede's voice is the only voice", () => {
     // `howLine` is the stroke-by-stroke description built from the server's
     // stroke data, and it has nothing of the child's to speak at all.
     const allowed = new Set(['line', 'sound', "g.sound ?? ''", "display.word ?? ''", 'howLine'])
-    for (const name of ['K2PhonicsPractice.tsx', 'K2MathPractice.tsx', 'K2HandwritingPractice.tsx']) {
+    for (const name of ['K2PhonicsPractice.tsx', 'K2SpellingPractice.tsx', 'K2MathPractice.tsx', 'K2HandwritingPractice.tsx']) {
       const src = readFileSync(resolve(__dirname, 'components', name), 'utf8')
       const args = [...src.matchAll(/speakRef\.current\?\.\(([^)]*\)?)\)/g)].map((m) => m[1].trim())
       expect(args.length, name).toBeGreaterThan(2)
       for (const arg of args) {
-        expect(allowed.has(arg) || /^t\('k2(Phonics|Math|Handwriting)\.[a-zA-Z]+'\)$/.test(arg), `${name} speaks ${arg}`).toBe(true)
+        expect(allowed.has(arg) || /^t\('k2(Phonics|Spelling|Math|Handwriting)\.[a-zA-Z]+'\)$/.test(arg), `${name} speaks ${arg}`).toBe(true)
       }
     }
   })

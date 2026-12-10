@@ -843,7 +843,8 @@
       "first_sound_choice": "{{word}} starts with the sound {{sound}}. We write that sound {{letter}}.",
       "read_word_choice": "Listen: {{sounds}}. Put the sounds together: {{word}}!",
       "sight_word_choice": "This word is {{word}}. We know it by sight."
-    }
+    },
+    "spellWords": "Spell some words"
   },
   "mapPractice": {
     "watchAgain": "Watch again",

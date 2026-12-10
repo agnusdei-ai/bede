@@ -843,7 +843,8 @@
       "first_sound_choice": "{{word}} empieza con el sonido {{sound}}. Ese sonido se escribe {{letter}}.",
       "read_word_choice": "Escucha: {{sounds}}. Junta los sonidos: ¡{{word}}!",
       "sight_word_choice": "Esta palabra es {{word}}. La conocemos de vista."
-    }
+    },
+    "spellWords": "Deletrear palabras"
   },
   "mapPractice": {
     "watchAgain": "Ver otra vez",

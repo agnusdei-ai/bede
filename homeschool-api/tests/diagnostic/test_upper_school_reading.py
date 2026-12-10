@@ -184,7 +184,8 @@ def test_an_unreadable_scope_records_nothing_rather_than_everything(monkeypatch,
 def test_ids_are_namespaced_and_never_collide():
     assert all(d.startswith("hs_") for d in literacy.UPPER_DOMAINS)
     assert not any(d.startswith("hs_") for d in literacy.DOMAINS)
-    assert literacy.ALL_DOMAINS == literacy.DOMAINS + literacy.UPPER_DOMAINS
+    # The K-2 band (2026-12-08) comes after; K-8 and 9-12 keep their places.
+    assert literacy.ALL_DOMAINS == literacy.DOMAINS + literacy.UPPER_DOMAINS + literacy.EARLY_DOMAINS
     assert not set(literacy.UPPER_DOMAINS) & set(phonics.DOMAINS)
     from services.essay_studio import ARGUMENT_DOMAINS
     assert not set(literacy.UPPER_DOMAINS) & set(ARGUMENT_DOMAINS)

@@ -209,6 +209,7 @@ def test_phonics():
 def test_literacy():
     from services.diagnostic import literacy
     _check(ROUTE_SECTIONS["literacy"], {
+        "Kindergarten to grade 2 domains": len(literacy.EARLY_DOMAINS),
         "Grades 3-8 domains": len(literacy.DOMAINS),
         "Grades 9-12 domains": len(literacy.UPPER_DOMAINS),
         "Calibration threshold": literacy.CALIBRATION_THRESHOLD,

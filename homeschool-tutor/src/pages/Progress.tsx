@@ -663,11 +663,14 @@ export default function Progress() {
   // an older student rather than showing a card that can never have data.
   const activeStudentIsFoundations =
     podStudents.find((s) => s.student_name === activeStudent)?.grade_stage === 'K-2'
-  // Reading & spelling is the other half of that gate: phonics owns K-2
-  // decoding, services/diagnostic/literacy.py owns grades 3-8, and the two
-  // never overlap. Skip the fetch for a K-2 student rather than showing a
-  // card that can never have data — same reasoning as phonics above.
+  // Reading & spelling (services/diagnostic/literacy.py) now records for
+  // every grade: a K-2 child's own band is how they follow a story read
+  // aloud and, from grade 1, spelling short words (its K-2 domains), beside
+  // phonics' decoding, with which it shares nothing. The row is named for
+  // what it holds at each age.
+  const activeStudentGrade = podStudents.find((s) => s.student_name === activeStudent)?.grade ?? ''
   const activeStudentIsBeyondFoundations = !activeStudentIsFoundations
+  const activeStudentSpells =activeStudentIsFoundations && ['1', '2'].includes(activeStudentGrade.trim())
   // Grades 9-12: the math skill map has a 9-12 band (owner ruling
   // 2026-11-29), so the Mathematics row shows as for any other grade, and
   // Science, Nature Study and reading record against their own 9-12
@@ -685,10 +688,10 @@ export default function Progress() {
   // foundational first, never sorted by how well the child is doing. A list
   // that reshuffles as a child improves is a ranking of their own subjects.
   //
-  // Phonics and literacy are the two halves of one gate (phonics owns K-2
-  // decoding, literacy owns 3-8) and never both appear; an area that can
-  // never have data for this student is left out entirely rather than shown
-  // permanently empty.
+  // Phonics appears only for K-2 (an area that can never have data for this
+  // student is left out rather than shown permanently empty). Reading &
+  // spelling appears for every grade: at K-2 it holds the story and spelling
+  // band, never decoding, so the two rows never describe the same skill.
   const masteryAreas: MasteryArea[] = [
     {
       key: 'mathematics',
@@ -704,13 +707,17 @@ export default function Progress() {
       noDataText: t('progress.noPhonicsMasteryData', { name: activeStudent }),
       calibrationText: t('progress.phonicsMasteryCalibration', { name: activeStudent, count: phonicsSummary?.evidence_count ?? 0 }),
     }] : []),
-    ...(activeStudentIsBeyondFoundations ? [{
+    {
       key: 'literacy',
-      label: t(activeStudentIsUpperSchool ? 'mastery.areaReadingUpper' : 'mastery.areaLiteracy'),
+      label: t(activeStudentIsUpperSchool ? 'mastery.areaReadingUpper'
+        : activeStudentIsFoundations ? 'mastery.areaLiteracyEarly' : 'mastery.areaLiteracy'),
       summary: literacySummary,
-      noDataText: t(activeStudentIsUpperSchool ? 'progress.noUpperReadingMasteryData' : 'progress.noLiteracyMasteryData', { name: activeStudent }),
-      calibrationText: t(activeStudentIsUpperSchool ? 'progress.upperReadingMasteryCalibration' : 'progress.literacyMasteryCalibration', { name: activeStudent, count: literacySummary?.evidence_count ?? 0 }),
-    }] : []),
+      noDataText: t(activeStudentIsUpperSchool ? 'progress.noUpperReadingMasteryData'
+        : activeStudentIsFoundations ? 'progress.noEarlyLiteracyMasteryData' : 'progress.noLiteracyMasteryData', { name: activeStudent }),
+      calibrationText: t(activeStudentIsUpperSchool ? 'progress.upperReadingMasteryCalibration'
+        : activeStudentIsFoundations ? 'progress.earlyLiteracyMasteryCalibration' : 'progress.literacyMasteryCalibration',
+      { name: activeStudent, count: literacySummary?.evidence_count ?? 0 }),
+    },
     {
       key: 'composition',
       label: t('mastery.areaComposition'),
@@ -805,9 +812,7 @@ export default function Progress() {
         ? fetchMasteryProfileSummary(token, activeStudent, 'phonics')
         : Promise.resolve(null),
       fetchMasteryProfileSummary(token, activeStudent, 'language_exposure'),
-      activeStudentIsBeyondFoundations
-        ? fetchMasteryProfileSummary(token, activeStudent, 'literacy')
-        : Promise.resolve(null),
+      fetchMasteryProfileSummary(token, activeStudent, 'literacy'),
       fetchMasteryProfileSummary(token, activeStudent, 'music_knowledge'),
       fetchMasteryProfileSummary(token, activeStudent, 'science'),
       fetchMasteryProfileSummary(token, activeStudent, 'nature_study'),
@@ -846,7 +851,7 @@ export default function Progress() {
         setLoadError(e instanceof Error ? e.message : t('progress.failedToLoadProgress'))
       })
       .finally(() => setLoading(false))
-  }, [token, activeStudent, activeStudentIsFoundations, activeStudentIsBeyondFoundations, activeStudentIsUpperSchool])
+  }, [token, activeStudent, activeStudentIsFoundations, activeStudentIsUpperSchool])
 
   // ── The beta survey prompt ────────────────────────────────────────────
   // Asked here rather than mid-session for two reasons: a parent on this
@@ -1016,6 +1021,12 @@ export default function Progress() {
             {activeStudentHasPractice && (
               <p className="text-xs text-gray-500 px-1" data-testid="number-time-record-note">
                 {t('progress.numberTimeRecordNote')}
+              </p>
+            )}
+            {/* Sound Time's spelling step (grades 1 and 2) keeps the same rule. */}
+            {activeStudentHasPractice && activeStudentSpells && (
+              <p className="text-xs text-gray-500 px-1" data-testid="spelling-record-note">
+                {t('progress.spellingRecordNote')}
               </p>
             )}
             {/* Letter Time (K-2 handwriting) keeps the same one-round rule, and

@@ -2808,6 +2808,33 @@ What is kept:
 The words are English phonics. In a Spanish session the instructions are in
 Spanish and the words stay English.
 
+**Turning the newer check-ins off.** Bede's quiet notes about how your child follows a story are on by default. An installation can turn them off with `NEW_EVIDENCE_ENGINES_ENABLED=false` in `.env`; the spelling step and quizzes you confirm still count, and nothing already recorded is deleted. To stop the spelling step for one child, set **Practice Bede may offer** to **Off**, as for every Sound Time round.
+
+**Spelling (grades 1 and 2).** At the end of a Sound Time round, your child
+can choose **Spell some words**. Bede says a word and shows its picture, and
+your child taps letter tiles into order to spell it: one together first, then
+on their own, with the same two tries and the same "here is how it is
+spelled" as the rest of Sound Time. Grade 1 spells simple words like *cat*;
+grade 2 adds blends and digraphs like *ship* and *frog*. The words and letters
+come from Bede's own lists and the answer is checked by Bede's code, never the
+AI. Spelling is only offered when Bede's voice is on, since every word is
+heard. It keeps one recorded round per sign-in of its own, at the same
+weights as Sound Time, and it counts toward the **Stories & spelling** row on
+the Progress page, not the reading foundations row. Kindergarten has no
+spelling step.
+
+**Stories & spelling on the Progress page (kindergarten to grade 2).** Beside
+the reading foundations row, a K-2 child now has a **Stories & spelling** row.
+It shows how your child follows a story read aloud (who, what and where;
+retelling it in order; words from the story; connecting it to other things)
+and, from grade 1, spelling short words. Bede notices these in ordinary
+Language Arts and Living Books lessons, after a story is read or told, and
+never quizzes your child for them. It never records whether your child liked
+a story, how hard they tried, or anything about their faith. A reading or
+spelling quiz you upload and confirm in Practice Coach counts here too, at
+half the weight of a live check; a "why do you think" question on a K-2 quiz
+records nothing.
+
 ## Number Time: practical math (kindergarten to grade 2)
 
 During Mathematics, on a day it is in your child's plan, Bede may offer a few

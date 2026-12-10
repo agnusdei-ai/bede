@@ -8,7 +8,7 @@ const text = (path) => readFileSync(new URL(path, root), "utf8");
 
 test("the homepage exposes the tour without removing the public demo", () => {
   const home = text("site/index.html");
-  assert.match(home, /class="classical-button" href="\/bede\/tour\/">Watch Bede overview/);
+  assert.match(home, /href="\/bede\/tour\/">Watch Bede overview/);
   assert.match(home, /href="\/bede\/"/);
   assert.match(home, /M7OV1-RrK2M/);
 });

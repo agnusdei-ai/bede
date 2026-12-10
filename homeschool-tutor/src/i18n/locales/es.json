@@ -968,7 +968,6 @@
     "focusPlaceholder": "p. ej. fracciones, capítulo 4, el ciclo del agua",
     "source": "Pegue un examen para tomarlo como base (opcional)",
     "pages": "O agregue fotos o un PDF",
-    "pagesChosen": "{{count}} archivo(s) agregado(s)",
     "cloud": "Acepto enviar esto a {{provider}} para preparar el examen.",
     "noReader": "No hay un modelo de IA configurado para preparar exámenes en esta instalación.",
     "draft": "Preparar examen",
@@ -1290,7 +1289,6 @@
     "readHeading": "Traer un examen que ya tienes",
     "paste": "Pega el texto del examen",
     "quizPages": "O añada fotos o un PDF de la prueba, con todas sus páginas",
-    "filesChosen": "{{count}} archivo(s) agregado(s)",
     "uploadConsent": "Acepto que estas páginas se lean con el modelo de IA propio de la escuela para esta carga, y que no se guarden.",
     "read": "Leer el examen",
     "reading": "Leyendo…",
@@ -2168,5 +2166,11 @@
     "slowHint": "Bede habla más despacio",
     "normalHint": "Bede habla a su ritmo de siempre",
     "fasterHint": "Bede habla un poco más rápido"
+  },
+  "uploadFiles": {
+    "count": "{{count}} de {{max}} páginas agregadas",
+    "remove": "Quitar {{name}}",
+    "clear": "Quitar todas las páginas",
+    "tooMany": "Puedes agregar hasta {{max}} páginas a la vez. Bede conservó las primeras {{max}}."
   }
 }

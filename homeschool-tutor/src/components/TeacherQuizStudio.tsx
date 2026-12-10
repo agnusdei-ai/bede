@@ -31,7 +31,8 @@ import {
   removeQuestion,
   settleQuestion,
 } from '../utils/teacherQuiz'
-import { FILE_MAX_BYTES, PART_MAX_BYTES } from '../utils/uploadParts'
+import { FILE_MAX_BYTES, MAX_UPLOAD_FILES, mergePickedFiles, PART_MAX_BYTES } from '../utils/uploadParts'
+import PickedFiles from './PickedFiles'
 import { readFileAsBase64 } from '../utils/fileBase64'
 
 /** A teacher upload goes in one request, so it is bounded by bytes, never by
@@ -386,12 +387,12 @@ export default function TeacherQuizStudio({ token, incoming }: {
                 </label>
                 <label className={label}>{t('teacherQuiz.quizPages')}
                   <input type="file" accept={ACCEPT} multiple aria-label={t('teacherQuiz.quizPages')}
-                    onChange={(e) => { const picked = Array.from(e.target.files ?? []); const problem = teacherUploadProblem(picked); setMessage(problem ? t(problem === 'file' ? 'teacherQuiz.fileTooLarge' : 'teacherQuiz.uploadTooLarge') : ''); setQuizFiles(problem ? [] : picked); e.target.value = '' }}
+                    onChange={(e) => { const merged = mergePickedFiles(quizFiles, Array.from(e.target.files ?? []), teacherUploadProblem); setMessage(merged.problem ? t(merged.problem === 'file' ? 'teacherQuiz.fileTooLarge' : 'teacherQuiz.uploadTooLarge') : merged.capped ? t('uploadFiles.tooMany', { max: MAX_UPLOAD_FILES }) : ''); setQuizFiles(merged.files); e.target.value = '' }}
                     className="mt-1 block w-full text-xs" />
                 </label>
                 {quizFiles.length > 0 && (
                   <>
-                    <p className="text-xs text-gray-500">{t('teacherQuiz.filesChosen', { count: quizFiles.length })}</p>
+                    <PickedFiles files={quizFiles} onRemove={(i) => setQuizFiles(quizFiles.filter((_, j) => j !== i))} onClear={() => setQuizFiles([])} />
                     <label className="flex items-start gap-2 rounded-lg bg-gold-50 px-3 py-2 text-xs">
                       <input type="checkbox" checked={quizConsent} onChange={(e) => setQuizConsent(e.target.checked)} className="mt-0.5" />
                       <span>{t('teacherQuiz.uploadConsent')}</span>
@@ -519,12 +520,12 @@ export default function TeacherQuizStudio({ token, incoming }: {
                   <label className={label}>{t('teacherQuiz.workPages')}
                     <input type="file" accept={ACCEPT} multiple aria-label={t('teacherQuiz.workPages')}
                       disabled={noLocal}
-                      onChange={(e) => { const picked = Array.from(e.target.files ?? []); const problem = teacherUploadProblem(picked); setMessage(problem ? t(problem === 'file' ? 'teacherQuiz.fileTooLarge' : 'teacherQuiz.uploadTooLarge') : ''); setWorkFiles(problem ? [] : picked); e.target.value = '' }}
+                      onChange={(e) => { const merged = mergePickedFiles(workFiles, Array.from(e.target.files ?? []), teacherUploadProblem); setMessage(merged.problem ? t(merged.problem === 'file' ? 'teacherQuiz.fileTooLarge' : 'teacherQuiz.uploadTooLarge') : merged.capped ? t('uploadFiles.tooMany', { max: MAX_UPLOAD_FILES }) : ''); setWorkFiles(merged.files); e.target.value = '' }}
                       className="mt-1 block w-full text-xs" />
                   </label>
                   {workFiles.length > 0 ? (
                     <>
-                      <p className="text-xs text-gray-500">{t('teacherQuiz.filesChosen', { count: workFiles.length })}</p>
+                      <PickedFiles files={workFiles} onRemove={(i) => setWorkFiles(workFiles.filter((_, j) => j !== i))} onClear={() => setWorkFiles([])} />
                       <label className="flex items-start gap-2 rounded-lg bg-gold-50 px-3 py-2 text-xs">
                         <input type="checkbox" checked={workConsent} onChange={(e) => setWorkConsent(e.target.checked)} className="mt-0.5" />
                         <span>{t('teacherQuiz.workConsent')}</span>

@@ -1699,7 +1699,7 @@ answer, and Bede treats it as one.
 
 **What you can upload.** Photos (JPEG, including the multi-picture files some
 Android cameras save, PNG, WebP or AVIF) or a PDF of scanned pages, as many
-pages as the quiz has, up to 1 GB in all and 25 MB a file. iPhone photos are sent as JPEG automatically. Bede checks each file, draws
+pages as the quiz has, up to 1 GB in all and 25 MB a file. Photos you pick one at a time add up, up to 20 files in one go (a PDF counts as one file), and you can take one out or start over. iPhone photos are sent as JPEG automatically. Bede checks each file, draws
 every PDF page the way you would see it (so scanned layers, typed text and a
 teacher's marks or comments are all kept), and rebuilds every page as a plain
 image before anything reads it. It refuses PDFs that carry scripts,

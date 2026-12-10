@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { providerName } from '../utils/providerName'
 import { useTranslation } from 'react-i18next'
-import { splitIntoParts, uploadProblem } from '../utils/uploadParts'
+import { MAX_UPLOAD_FILES, mergePickedFiles, splitIntoParts } from '../utils/uploadParts'
+import PickedFiles from './PickedFiles'
 import { withProgress, type ProgressState } from '../utils/readingProgress'
 import ReadingProgressBar from './ReadingProgressBar'
 import Diagram, { pictureWords, diagramMarkup } from './Diagram'
@@ -252,14 +253,16 @@ export default function PracticeCoach({ token, studentName }: { token: string; s
                 <input ref={fileInputRef} type="file" accept={PRACTICE_ACCEPT} multiple
                   aria-label={t('practiceCoach.photos')}
                   onChange={(e) => {
-                    const picked = Array.from(e.target.files ?? [])
-                    const problem = uploadProblem(picked)
-                    setMessage(problem ? t(problem === 'file' ? 'practiceCoach.fileTooLarge' : 'practiceCoach.uploadTooLarge') : '')
-                    if (problem) clearFiles()
-                    else setFiles(picked)
+                    const merged = mergePickedFiles(files, Array.from(e.target.files ?? []))
+                    setMessage(merged.problem ? t(merged.problem === 'file' ? 'practiceCoach.fileTooLarge' : 'practiceCoach.uploadTooLarge')
+                      : merged.capped ? t('uploadFiles.tooMany', { max: MAX_UPLOAD_FILES }) : '')
+                    setFiles(merged.files)
+                    // The same file can be picked again after it is removed.
+                    e.target.value = ''
                   }}
                   className="mt-1 block w-full text-xs" />
               </label>
+              <PickedFiles files={files} onRemove={(i) => setFiles(files.filter((_, j) => j !== i))} onClear={clearFiles} />
               <p className="text-xs text-gray-500">{t('practiceCoach.photosHint')}</p>
               <p className="text-xs text-gray-500 max-w-prose">{t('practiceCoach.privacy')}</p>
 

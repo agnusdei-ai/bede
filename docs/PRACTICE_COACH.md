@@ -30,7 +30,7 @@ is the **teacher's** count, read off the page and labelled as such.
 ## How it works
 
 1. **Read.** The parent uploads as many pages as the quiz has, as JPEG or
-   PNG photos or as a PDF of scanned pages. There is no page limit: pages are
+   PNG photos or as a PDF of scanned pages. The server has no page limit: pages are
    rebuilt and read six at a time, one model call per group, and the groups'
    readings are joined into one worksheet (a section that runs across a group
    boundary is joined back into one). Each group's images are released before
@@ -321,10 +321,24 @@ settled, before anything reaches a model.
   half-read. `test_every_upload_refusal_in_the_source_names_a_way_forward`
   reads every refusal in `upload_safety.py` and fails on one without a way
   forward.
+- **Choosing files:** every screen with a file picker (Practice Coach, Quiz
+  Builder, Teacher Quiz Studio, and the public demo's Practice Coach and quiz
+  builder) adds to what is already chosen instead of replacing it, so photos
+  can be picked one at a time (an iPhone often hands back one picture per
+  pick). The same file picked twice (same name, size and date) is kept once,
+  and one selection holds at most `MAX_UPLOAD_FILES` (20) files; past that the
+  first 20 are kept and the screen says so. This is a limit of the screen,
+  not of the server (`utils/uploadParts.ts`'s `mergePickedFiles`, mirrored in
+  `demo/src/uploadParts.ts`), and a PDF counts as one file however many pages
+  it holds. The list shows "3 of 20 pages added", with a button to remove one
+  file and one to remove all. A selection that would break a byte limit below
+  is refused with the usual message and the earlier selection stays. Note that
+  with 20 files of at most 25 MB each, a selection cannot reach the 1 GB
+  total, which is still checked.
 - **Limits:** up to 1 GB for a whole upload (checked in the browser, which
   sends it in parts; owner ruling 2026-11-05), 25 MB a file and 30 MB a
   request (`/api/practice/` accepts 42 MB in nginx, since base64 adds a
-  third), no limit on pages. A single file stays at 25 MB because the server
+  third), no limit on pages on the server. A single file stays at 25 MB because the server
   holds one file in memory to render it, and the demo server has 512 MB. A
   long quiz source is copied out as text part by part
   (`POST .../quiz/source`), and the draft reads the first 60,000 characters

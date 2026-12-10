@@ -1629,6 +1629,17 @@ class RecordMusicEvidenceInput(WorkScoreFields):
     outcome: Literal["correct", "partial", "incorrect", "hint_dependent"]
 
 
+class RecordLogicEvidenceInput(WorkScoreFields):
+    """Server-side validation of the silent record_logic_evidence tool's
+    input, see services/diagnostic/logic.py: what a student knows and can do
+    in reasoning, never whether they agree with any conclusion or anything
+    about their faith or character. `domain` is checked against the grade's
+    band by the recorder (logic.is_recordable), not here, for the same
+    reason as its siblings."""
+    domain:  str = Field(..., max_length=40)
+    outcome: Literal["correct", "partial", "incorrect", "hint_dependent"]
+
+
 class RecordScienceEvidenceInput(WorkScoreFields):
     """Server-side validation of the silent record_science_evidence tool's
     input, see services/diagnostic/science.py: what a child knows and can do

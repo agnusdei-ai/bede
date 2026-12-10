@@ -649,6 +649,7 @@ export default function Progress() {
   const [musicSummary, setMusicSummary] = useState<MasteryProfileSummary | null>(null)
   const [scienceSummary, setScienceSummary] = useState<MasteryProfileSummary | null>(null)
   const [natureStudySummary, setNatureStudySummary] = useState<MasteryProfileSummary | null>(null)
+  const [logicSummary, setLogicSummary] = useState<MasteryProfileSummary | null>(null)
   const [workLedger, setWorkLedger] = useState<WorkLedgerData | null>(null)
   const [coverage, setCoverage] = useState<SubjectCoverageData | null>(null)
   const [podRoster, setPodRoster] = useState<PodWorkRosterData | null>(null)
@@ -737,6 +738,18 @@ export default function Progress() {
       noDataText: t('progress.noNatureStudyMasteryData', { name: activeStudent }),
       calibrationText: t('progress.natureStudyMasteryCalibration', { name: activeStudent, count: natureStudySummary?.evidence_count ?? 0 }),
     },
+    // Logic is grades 3-12 only (the subject is never offered for K-2, and
+    // the backend's services/diagnostic/logic.py records nothing for K-2),
+    // so the row is left out entirely for a K-2 child rather than shown
+    // permanently empty. It reports reasoning knowledge and skill, never
+    // whether a student agrees with a conclusion, faith, or character.
+    ...(activeStudentIsBeyondFoundations ? [{
+      key: 'logic',
+      label: t('mastery.areaLogic'),
+      summary: logicSummary,
+      noDataText: t('progress.noLogicMasteryData', { name: activeStudent }),
+      calibrationText: t('progress.logicMasteryCalibration', { name: activeStudent, count: logicSummary?.evidence_count ?? 0 }),
+    }] : []),
     {
       key: 'language_exposure',
       label: t('mastery.areaLanguage'),
@@ -776,6 +789,7 @@ export default function Progress() {
     setMusicSummary(null)
     setScienceSummary(null)
     setNatureStudySummary(null)
+    setLogicSummary(null)
     setWorkLedger(null)
     setCoverage(null)
     setPodRoster(null)
@@ -797,6 +811,9 @@ export default function Progress() {
       fetchMasteryProfileSummary(token, activeStudent, 'music_knowledge'),
       fetchMasteryProfileSummary(token, activeStudent, 'science'),
       fetchMasteryProfileSummary(token, activeStudent, 'nature_study'),
+      activeStudentIsBeyondFoundations
+        ? fetchMasteryProfileSummary(token, activeStudent, 'logic')
+        : Promise.resolve(null),
       fetchStudentActivity(token, activeStudent),
       fetchSubjectCoverage(token, activeStudent),
       // The pod roster is about the whole pod, not the active student —
@@ -807,7 +824,7 @@ export default function Progress() {
         : Promise.resolve(null),
       fetchStudentUsage(token, activeStudent),
     ])
-      .then(([a, p, bc, m, c, ph, lang, lit, mus, sci, nat, act, cov, pod, u]) => {
+      .then(([a, p, bc, m, c, ph, lang, lit, mus, sci, nat, lg, act, cov, pod, u]) => {
         setAssessments(a)
         setProfile(p)
         setBehaviorCheck(bc)
@@ -819,6 +836,7 @@ export default function Progress() {
         setMusicSummary(mus)
         setScienceSummary(sci)
         setNatureStudySummary(nat)
+        setLogicSummary(lg)
         setWorkLedger(act)
         setCoverage(cov)
         setPodRoster(pod)

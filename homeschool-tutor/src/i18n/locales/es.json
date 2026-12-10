@@ -557,6 +557,9 @@
     "noNatureStudyMasteryData": "Aún no hay datos del estudio de la naturaleza. En Estudio de la naturaleza, Bede observa lo que {{name}} sabe y sabe hacer como joven naturalista: mirar con atención, nombrar seres vivos, llevar un registro, comparar, y notar las estaciones y los hábitats. Nunca qué tan bonito es un dibujo. Revisa tras algunas lecciones de naturaleza.",
     "natureStudyMasteryCalibration_one": "Bede aún está formando una primera idea de lo que {{name}} sabe y sabe hacer en el estudio de la naturaleza, basada en {{count}} observación hasta ahora — trata esto como una señal temprana, no una lectura definitiva. Es un hábito semanal, así que esta fila tarda en completarse.",
     "natureStudyMasteryCalibration_other": "Bede aún está formando una primera idea de lo que {{name}} sabe y sabe hacer en el estudio de la naturaleza, basada en {{count}} observaciones hasta ahora — trata esto como una señal temprana, no una lectura definitiva. Es un hábito semanal, así que esta fila tarda en completarse.",
+    "noLogicMasteryData": "Aún no hay datos de lógica. En Lógica, Bede observa lo que {{name}} sabe y sabe hacer al razonar: distinguir una razón de una afirmación, juzgar si un argumento se sostiene, distinguir lo válido de lo verdadero. Nunca si {{name}} está de acuerdo con una conclusión, y nada sobre la fe o el carácter. Revisa tras algunas lecciones de Lógica.",
+    "logicMasteryCalibration_one": "Bede aún está formando una primera idea de lo que {{name}} sabe y sabe hacer en lógica, basada en {{count}} observación hasta ahora — trata esto como una señal temprana, no una lectura definitiva.",
+    "logicMasteryCalibration_other": "Bede aún está formando una primera idea de lo que {{name}} sabe y sabe hacer en lógica, basada en {{count}} observaciones hasta ahora — trata esto como una señal temprana, no una lectura definitiva.",
     "languageMasteryCalibration_one": "Bede aún está formando una primera idea de cómo {{name}} responde a breves momentos en otros idiomas, basada en {{count}} observación hasta ahora — trata esto como una señal temprana, no una lectura definitiva. Se afinará mientras más trabaje {{name}} con Bede.",
     "musicMasteryCalibration_one": "Bede aún está formando una primera idea de lo que {{name}} sabe sobre la música que ha escuchado, basada en {{count}} observación hasta ahora — trata esto como una señal temprana, no una lectura definitiva. Música es una lección de escucha por semana, así que esta fila tarda más en completarse que las demás.",
     "languageMasteryCalibration_other": "Bede aún está formando una primera idea de cómo {{name}} responde a breves momentos en otros idiomas, basada en {{count}} observaciones hasta ahora — trata esto como una señal temprana, no una lectura definitiva. Se afinará mientras más trabaje {{name}} con Bede.",
@@ -734,6 +737,7 @@
     "areaMusic": "Conocimiento musical",
     "areaScience": "Ciencias",
     "areaNatureStudy": "Estudio de la naturaleza",
+    "areaLogic": "Lógica",
     "notStartedYet": "aún sin empezar",
     "stillGettingToKnow": "aún conociéndole — {{count}} hasta ahora",
     "stillGettingToKnowWithPractice": "aún conociéndole: {{checkIns}} hasta ahora, más {{practice}}",
@@ -1423,6 +1427,30 @@
       "watch": "Mira",
       "together": "Juntos",
       "your_turn": "Tu turno"
+    }
+  },
+  "logicPractice": {
+    "title": "Práctica de Razonamiento",
+    "open": "Empezar la Práctica de Razonamiento",
+    "loading": "Preparando las preguntas…",
+    "loadTrouble": "No se pudo cargar la práctica.",
+    "tryAgain": "Intentar de nuevo",
+    "finished": "¡Terminaste la Práctica de Razonamiento!",
+    "backToBede": "Volver con Bede",
+    "another": "Otra ronda",
+    "letsTry": "Probemos una",
+    "next": "Siguiente",
+    "hearAgain": "Escuchar otra vez",
+    "pickAnAnswer": "Elige una respuesta",
+    "thisOne": "Esta",
+    "right": "¡Sí, esa es!",
+    "again": "Miremos otra vez. Inténtalo una vez más.",
+    "shown": "Aquí está, y aquí está el porqué.",
+    "checkTrouble": "No se pudo revisar esa respuesta. Inténtalo de nuevo.",
+    "lead": {
+      "watch": "Mira cómo Bede resuelve una.",
+      "together": "Ahora hagamos una juntos.",
+      "your_turn": "Tu turno."
     }
   },
   "mapPractice": {

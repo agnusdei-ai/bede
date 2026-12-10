@@ -730,6 +730,12 @@ class Settings(BaseSettings):
     #: this process's memory for the sign-in that wrote them, never in the
     #: database, and the studio says so before writing begins.
     essay_studio_save_drafts: bool = True
+    #: The one off-switch for Bede-judged lesson check-ins in evidence engines
+    #: added by the learning-evidence coverage work (first: Logic's
+    #: record_logic_evidence). On by default (owner ruling 2026-12-10); off,
+    #: the check-in note never reaches the prompt and the tool is refused at
+    #: dispatch. Code-checked practice rounds record either way.
+    new_evidence_engines_enabled: bool = True
 
     # Curriculum Intelligence (services/curriculum/). Off by default; the
     # installers write CURRICULUM_ENGINE_ENABLED=true only on an explicit

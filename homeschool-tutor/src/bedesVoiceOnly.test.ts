@@ -153,4 +153,20 @@ describe("Bede's voice is the only voice", () => {
       }
     }
   })
+
+  it('Reasoning Practice speaks only its own server-written lines, never the choice tapped', () => {
+    // `line` is the question's own lines and question (spokenText), and
+    // `revealLine` the fixed "here it is" plus the server's reason.
+    const src = readFileSync(resolve(__dirname, 'components', 'LogicPractice.tsx'), 'utf8')
+    const args = [...src.matchAll(/speakRef\.current\?\.\(([^)]*\)?)\)/g)].map((m) => m[1].trim())
+    expect(args.length).toBeGreaterThan(2)
+    for (const arg of args) {
+      expect(['line', 'revealLine'].includes(arg) || /^t\('logicPractice\.[a-zA-Z]+'\)$/.test(arg), `speaks ${arg}`).toBe(true)
+    }
+    expect(src).toMatch(/const revealLine = `\$\{t\('logicPractice\.shown'\)\} \$\{result\.reveal\.why\}`/)
+    expect(src).toMatch(/return \[\.\.\.task\.lines, task\.question\]\.join\(' '\)/)
+    expect(src).not.toMatch(/speechSynthesis|\/tutor\/speak/)
+    const chat = readFileSync(resolve(__dirname, 'components/SocraticChat.tsx'), 'utf8')
+    expect(chat).toMatch(/<LogicPractice[\s\S]*?onSpeak=\{roundsSpeak \? speakInBedesVoice : undefined\}/)
+  })
 })

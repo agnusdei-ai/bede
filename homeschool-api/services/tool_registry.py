@@ -136,6 +136,9 @@ _SPECS: Tuple[ToolSpec, ...] = (
     # Opens a K-2 practice round (services/k2_practice/). The model sends only
     # a closed `area`; the card, the words and the checking are the server's.
     ToolSpec("invite_practice"),
+    # Opens the grades 3-12 logic practice round (services/logic_practice.py).
+    # Wholly server-composed; the model sends no input with the call.
+    ToolSpec("invite_logic_practice"),
     # Puts an Essay Studio card in the lesson (docs/ESSAY_STUDIO.md). The
     # student opens it; the card frame is the server's.
     ToolSpec("invite_essay_studio"),
@@ -167,6 +170,7 @@ _SPECS: Tuple[ToolSpec, ...] = (
     ToolSpec("record_music_evidence", silent=True),
     ToolSpec("record_science_evidence", silent=True),
     ToolSpec("record_nature_study_evidence", silent=True),
+    ToolSpec("record_logic_evidence", silent=True),
 )
 
 TUTOR_TOOL_SPECS: Dict[str, ToolSpec] = {spec.name: spec for spec in _SPECS}

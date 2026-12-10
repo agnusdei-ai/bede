@@ -275,6 +275,67 @@ watches the child answer during a lesson.
   Progress.
 - **Status:** Provisional, not an established standard; not reviewed by an educator.
 
+## Logic
+
+- **Route key:** `logic`
+- **Recorded as:** `logic`
+- **What it measures:** What a student knows and can do in reasoning, in the
+  Logic catalog's own two bands. Grades 3-5: telling a reason from a claim,
+  always or sometimes, after versus because, spotting a contradiction, how to
+  check a claim, stating the other side fairly. Grades 6-12: all-and-some
+  arguments, if-then arguments, valid versus true, the named fallacies, and
+  the parts of a disputed question. Never whether the student agrees with a
+  conclusion, anything about faith or belief, or how charitable they are.
+- **Domains tracked:** 11
+- **Grades 3-5 domains:** 6
+- **Grades 6-12 domains:** 5
+- **Scale:** An estimate per domain from 0 to 1, with the shared cut points.
+  Only the student's own band is held and shown.
+- **Calibration threshold:** 3 check-ins
+- **One correct answer on a fresh domain reads as:** 1.0
+- **Where these rules come from:** `services/diagnostic/logic.py`, domains
+  drawn from `services/logic_catalog.py`. Product defaults.
+- **Partial credit:** The shared outcomes.
+- **Help and hints:** The shared outcomes.
+- **What makes a result not count:** Any lesson but Logic; grades K-2 (no
+  band); a domain outside the student's own band; and everything while
+  `NEW_EVIDENCE_ENGINES_ENABLED` is set to false (it is on by default, owner
+  ruling 2026-12-10). Reasoning Practice records either way.
+- **What an adult reviews:** Nothing before it counts. A parent sees it on
+  Progress for grades 3-12.
+- **Status:** Provisional, not an established standard; not reviewed by an educator.
+
+## Reasoning Practice (Logic, grades 3-12)
+
+- **Route key:** `logic_practice`
+- **What it measures:** Feeds the Logic estimate. Every question is from the
+  Logic catalog, and every answer is worked out in code: whether an argument
+  is valid is computed from its form (a truth table for if-then arguments,
+  every model of the terms for all-and-some arguments), a fallacy answer is
+  the example's own fallacy, and a Summa question's answer is the next part
+  in order. Questions ask only how an argument is built, never what the
+  student believes.
+- **Right on the first try counts as:** 0.5 of a lesson check-in
+- **Right on the second try counts as:** 0.25 of a lesson check-in
+- **Tries before the answer is shown:** 2
+- **Recorded answers per sign-in:** 3
+- **Right first tries needed to reach secure from a fresh domain:** 2
+- **Scale:** The same estimate as Logic. A practice answer moves it by its
+  weight alone, with no early-answer boost.
+- **Where these rules come from:** `routers/logic_practice.py`, which shares
+  the K-2 rounds' answer rules and the owner's 2026-11-16 weights. Product
+  defaults, not research values.
+- **Partial credit:** Right on the second try is the partial credit.
+- **Help and hints:** A second-try answer is recorded as `with_a_hint`.
+- **What makes a result not count:** An answer that was shown, anything after
+  the first recorded round in a sign-in, anything in Watch or Together, and a
+  plan without Logic or a K-2 grade. Practice answers don't count toward the
+  calibration threshold.
+- **What an adult reviews:** Nothing before it counts. A parent sees practice
+  answers counted apart on Progress. In the public demo the same round writes
+  only the demo session's work record, never a mastery estimate.
+- **Status:** Provisional, not an established standard; not reviewed by an educator.
+
 ## Language exposure
 
 - **Route key:** `language_exposure`

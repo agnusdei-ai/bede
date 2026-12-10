@@ -1,4 +1,5 @@
 import type { DiagramSpec } from './Diagram'
+import type { LogicAnswerResult, LogicLesson, LogicPracticeTransport } from './logicPracticeTypes'
 // Client for the demo — talks to a real homeschool-api backend instead of
 // Anthropic directly, so the operator's key never reaches the browser. This
 // is the ONLY safe way to do it: a purely static site cannot hide a secret
@@ -250,6 +251,27 @@ async function demoRoundFetch<T>(token: string, area: 'phonics' | 'maps', path: 
     throw new Error(typeof detail === 'string' ? detail : 'That practice step could not finish.')
   }
   return res.json()
+}
+
+// Reasoning Practice (Logic, grades 3-12) in the public demo: the household
+// round, built and checked by the server. Each right "Your turn" answer goes to
+// this demo session's work record only, never a mastery estimate.
+async function demoLogicFetch<T>(token: string, path: string, body?: unknown): Promise<T> {
+  const res = await fetch(`${apiBase()}/logic-practice/demo${path}`, {
+    method: body === undefined ? 'GET' : 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  })
+  if (!res.ok) throw new Error('That practice step could not finish.')
+  return res.json()
+}
+
+export function demoLogicTransport(token: string): LogicPracticeTransport {
+  return {
+    load: () => demoLogicFetch<LogicLesson>(token, '/lesson'),
+    answer: (lessonId, phase, index, choice) =>
+      demoLogicFetch<LogicAnswerResult>(token, `/lessons/${encodeURIComponent(lessonId)}/answers`, { phase, index, choice }),
+  }
 }
 
 export function demoPhonicsTransport(token: string): PhonicsPracticeTransport {

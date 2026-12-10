@@ -665,6 +665,30 @@
     "date": "Fecha",
     "failed": "No se pudo imprimir. Inténtalo de nuevo."
   },
+  "logicPractice": {
+    "title": "Práctica de Razonamiento",
+    "open": "Empezar la Práctica de Razonamiento",
+    "loading": "Preparando las preguntas…",
+    "loadTrouble": "No se pudo cargar la práctica.",
+    "tryAgain": "Intentar de nuevo",
+    "finished": "¡Terminaste la Práctica de Razonamiento!",
+    "backToBede": "Volver con Bede",
+    "another": "Otra ronda",
+    "letsTry": "Probemos una",
+    "next": "Siguiente",
+    "hearAgain": "Escuchar otra vez",
+    "pickAnAnswer": "Elige una respuesta",
+    "thisOne": "Esta",
+    "right": "¡Sí, esa es!",
+    "again": "Miremos otra vez. Inténtalo una vez más.",
+    "shown": "Aquí está, y aquí está el porqué.",
+    "checkTrouble": "No se pudo revisar esa respuesta. Inténtalo de nuevo.",
+    "lead": {
+      "watch": "Mira cómo Bede resuelve una.",
+      "together": "Ahora hagamos una juntos.",
+      "your_turn": "Tu turno."
+    }
+  },
   "routine": {
     "steps": "Pasos de la práctica",
     "step": {

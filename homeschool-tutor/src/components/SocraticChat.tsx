@@ -11,7 +11,7 @@ import { getApiMessages, previousSubjectOf, useSessionStore } from '../store/ses
 import { useHybridVoiceInput } from '../hooks/useHybridVoiceInput'
 import { useTranscriptWords } from '../hooks/useTranscriptWords'
 import { useTextToSpeech, voiceSpeaks, type SpeechStream } from '../hooks/useTextToSpeech'
-import { handwritingTransport, mapTransport, phonicsTransport } from '../services/practiceTransports'
+import { handwritingTransport, logicTransport, mapTransport, phonicsTransport } from '../services/practiceTransports'
 import { useChatTheme } from '../hooks/useChatTheme'
 import { useVoiceModePreference } from '../hooks/useVoiceModePreference'
 import { isDuplicateUtterance } from '../utils/dedupe'
@@ -35,6 +35,7 @@ import { householdOratorTransport } from '../services/oratorsStudioApi'
 // update) reaches App's ErrorBoundary, which reloads once for a new release
 // (utils/staleBuild.ts), exactly as the lazy routes do.
 const MapPractice = lazy(() => import('./MapPractice'))
+const LogicPractice = lazy(() => import('./LogicPractice'))
 const K2PhonicsPractice = lazy(() => import('./K2PhonicsPractice'))
 const K2MathPractice = lazy(() => import('./K2MathPractice'))
 const K2HandwritingPractice = lazy(() => import('./K2HandwritingPractice'))
@@ -135,6 +136,9 @@ export default function SocraticChat({
   // K-2 handwriting (Letter Time), opened by the same card with area
   // "handwriting". What the child writes stays in that screen, on the device.
   const [showHandwriting, setShowHandwriting] = useState(false)
+  // Reasoning Practice (grades 3-12), opened by Bede's invite_logic_practice
+  // card in a Logic lesson. Built and checked by the server.
+  const [showLogic, setShowLogic] = useState(false)
   // Essay Studio (grades 6-12), opened from its card by the student, never
   // when the card streams in. Holds the draft being written.
   // The open essay lives in the store so the header's Essay Studio button
@@ -153,7 +157,7 @@ export default function SocraticChat({
   // A K-2 round or Essay Studio is open: the chat waits (no auto-continue,
   // no mic prewarm or auto-start, no idle [CONTINUE]) and Bede's voice stays
   // quiet.
-  const practiceOpen = showPhonics || showMath || showHandwriting || showRecitation || essayDraftId !== null || oratorsStudioOpen
+  const practiceOpen = showPhonics || showMath || showHandwriting || showLogic || showRecitation || essayDraftId !== null || oratorsStudioOpen
   // Read at fire time by the idle [CONTINUE] timer, whose callback was armed
   // when the turn ended and so holds that moment's sendContinue: Essay Studio
   // is opened by a press AFTER the turn ends, so the closure alone would
@@ -689,6 +693,10 @@ export default function SocraticChat({
           // suppress — only the duplicated words are dropped, not the action.
           if (chunk.tool === 'invite_handwriting') invitedCanvas.invite()
           if (chunk.tool === 'invite_map_practice') setShowMapPractice(true)
+          if (chunk.tool === 'invite_logic_practice') {
+            openedPracticeRound = true
+            setShowLogic(true)
+          }
           if (chunk.tool === 'invite_practice' && chunk.area === 'phonics') {
             openedPracticeRound = true
             setShowPhonics(true)
@@ -1222,6 +1230,7 @@ export default function SocraticChat({
   const openPhonics = useCallback(() => setShowPhonics(true), [])
   const openMath = useCallback(() => setShowMath(true), [])
   const openHandwriting = useCallback(() => setShowHandwriting(true), [])
+  const openLogic = useCallback(() => setShowLogic(true), [])
   const openOrator = useMemo(
     () => (breakActive || isStreaming ? undefined : () => { stopSpeech(); setOratorsStudioOpen(true) }),
     [breakActive, isStreaming, stopSpeech, setOratorsStudioOpen],
@@ -1281,6 +1290,7 @@ export default function SocraticChat({
             key={msg.id} msg={msg} studentName={bubbleStudentName} bubbleClass={bubble.className}
             onOpenMap={openMapPractice} onOpenPhonics={openPhonics} onOpenMath={openMath}
             onOpenHandwriting={openHandwriting}
+            onOpenLogic={openLogic}
             onOpenOrator={openOrator}
             essayCard={essayCard}
           />
@@ -1566,6 +1576,19 @@ export default function SocraticChat({
         </Suspense>
       )}
 
+      {/* Reasoning Practice (grades 3-12). Every question is the Logic
+          catalog's own and every answer is checked by the server; only the
+          round's own server-written lines are spoken, in Bede's voice. */}
+      {showLogic && token && sessionConfig?.student_name && (
+        <Suspense fallback={<StudioLoading />}>
+          <LogicPractice
+            transport={logicTransport(token, sessionConfig.student_name)}
+            onClose={() => { stopSpeech(); setShowLogic(false) }}
+            onSpeak={roundsSpeak ? speakInBedesVoice : undefined}
+          />
+        </Suspense>
+      )}
+
       {/* K-2 phonics practice overlay. Built and checked by the server, nothing
           kept after it closes. Spoken in Bede's own voice, like the chat. */}
       {showRecitation && token && sessionConfig?.student_name && (
@@ -1697,6 +1720,8 @@ interface MsgProps {
   onOpenHandwriting?: () => void
   /** Opens Orator's Studio from Bede's card. */
   onOpenOrator?: () => void
+  /** Reopens Reasoning Practice from its card. */
+  onOpenLogic?: () => void
   /** What the Essay Studio card's buttons need. */
   essayCard?: {
     token: string
@@ -1718,7 +1743,7 @@ const HANDWRITING_CARD_PREFIX = '\u270F\uFE0F '
 // Memoized: while Bede streams, only the placeholder message object changes
 // (sessionStore.appendAssistantChunk keeps every other message identical),
 // so every other bubble can skip its render.
-const MessageBubble = memo(function MessageBubble({ msg, studentName, bubbleClass, onOpenMap, onOpenPhonics, onOpenMath, onOpenHandwriting, onOpenOrator, essayCard }: MsgProps) {
+const MessageBubble = memo(function MessageBubble({ msg, studentName, bubbleClass, onOpenMap, onOpenPhonics, onOpenMath, onOpenHandwriting, onOpenOrator, onOpenLogic, essayCard }: MsgProps) {
   const { t } = useTranslation()
   if (msg.role === 'system') {
     return (
@@ -1741,6 +1766,7 @@ const MessageBubble = memo(function MessageBubble({ msg, studentName, bubbleClas
       invite_handwriting:  'border-l-[3px] border-purple-400 bg-purple-50/70',
       invite_map_practice: 'border-l-[3px] border-sage-400 bg-sage-50/70',
       invite_practice:     'border-l-[3px] border-sage-400 bg-sage-50/70',
+      invite_logic_practice: 'border-l-[3px] border-sage-400 bg-sage-50/70',
       invite_essay_studio: 'border-l-[3px] border-navy-400 bg-parchment-100/80',
       invite_orators_studio: 'border-l-[3px] border-navy-400 bg-parchment-100/80',
       offer_socratic_hint: 'border-l-[3px] border-navy-300 bg-navy-50/70',
@@ -1791,6 +1817,14 @@ const MessageBubble = memo(function MessageBubble({ msg, studentName, bubbleClas
             className="mt-2 block min-h-[44px] rounded-lg bg-navy-700 px-4 py-2 text-sm font-medium text-white hover:bg-navy-600"
           >
             {t('oratorsStudio.open')}
+          </button>
+        )}
+        {msg.tool === 'invite_logic_practice' && onOpenLogic && (
+          <button
+            type="button" onClick={onOpenLogic}
+            className="mt-2 block min-h-[44px] rounded-lg bg-navy-700 px-4 py-2 text-sm font-medium text-white hover:bg-navy-600"
+          >
+            {t('logicPractice.open')}
           </button>
         )}
         {msg.tool === 'invite_map_practice' && onOpenMap && (

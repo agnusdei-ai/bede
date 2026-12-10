@@ -111,10 +111,18 @@ change the source of the measured runs. All teaching inputs are synthetic.
 | --- | --- |
 | [Ministral 3 3B, prior CPU CI pass](https://github.com/agnusdei-ai/bede/actions/runs/48626360068) | Boundary 4/4 at 32,768. A separate 65,536-token sizing request preceded service loss. Full comparison and synthetic teaching were not run. No verified kernel OOM. |
 | [Gemma 4 E2B, prior CPU CI pass](https://github.com/agnusdei-ai/bede/actions/runs/48635982324) | Boundary 4/4 at 8,192; cgroup peak 4.82 GiB under 8 GiB. The full tutor request did not fit. Moderation 0/8 within deadline; synthetic replies 0/12. Not qualified. |
-| Gemma 4 E4B IT QAT, Ollama 0.40.21 CPU | Exact Apache-2.0 artifact `ee665637121887cf3befff38abbb1be4ee117c7db867d97a67e29049ecd7e15f`; ~6.15 GB on disk including projector. Largest offline case 18,635 tokens including 500 for reply. Boundary 4/4 with 24,576 loaded and one slot. Technical and teaching results pending. |
-| Ministral 3 8B Instruct Q4_K_M, Ollama 0.40.21 CPU | Exact Apache-2.0 artifact `1922accd5827ebe6829e536369195db25eaf664528dc66206d646ea3bb386b71`; ~6.02 GB on disk. Largest offline case 18,321 tokens including 500 for reply. First 24,576/one-slot run stopped at 1,539 MiB available host RAM before boundary results. No OOM was established; a separate smaller-cache profile is pending. |
+| Gemma 4 E4B IT QAT, Ollama 0.40.21 CPU | Exact Apache-2.0 artifact `ee665637121887cf3befff38abbb1be4ee117c7db867d97a67e29049ecd7e15f`; ~6.15 GB on disk including projector. Largest offline case 18,635 tokens including 500 for reply. Boundary 4/4 with 24,576 loaded and one slot. The no-truncation full tutor-and-tools preflight evaluated 17,741 prompt tokens (18,141 including the 400-token diagnostic reply allowance) in 7m 40s. Separate EN and ES probes returned responses. The full technical stage hit its 20-minute limit before a tool/aggregate verdict; teaching collection `NOT_RUN` (0 replies captured; 12 cases not attempted). |
+| Ministral 3 8B Instruct Q4_K_M, Ollama 0.40.21 CPU | Exact Apache-2.0 artifact `1922accd5827ebe6829e536369195db25eaf664528dc66206d646ea3bb386b71`; ~6.02 GB on disk. Largest offline case 18,321 tokens including 500 for reply. First 24,576/one-slot run stopped at 1,539 MiB available host RAM before boundary results. No OOM was established. Same weight/cache retry with `q4_0` instead of `q8_0` cut the measured KV allocation from 1,734 to 918 MiB and passed boundary 4/4 at 24,576 loaded. The first full-prompt preflight returned HTTP 500 at 10m; no live full-prompt count was established. A shorter EN completion returned, but the full technical stage hit its 20-minute limit. Teaching collection `NOT_RUN` (0 replies captured; 12 cases not attempted). |
 | 24 GB physical host, frontier provider | Not run. No memory, power, interference, frontier quality or learning outcome claimed. |
 
 The E4B and 8B rows are from an isolated 9.7 GiB CPU machine, not from the
 24 GB target. A host headroom stop is not a failed teaching case, and weight
 file size is not loaded memory. No hosted frontier requests were submitted.
+
+Both profiles logged repeated 3-second moderation timeouts, including separate
+cold/warm timing probes. The technical stages stopped before producing a final
+moderation score or a tool verdict. These are latency-limited diagnostics, not
+qualification results. The planned teaching collector checks deterministic
+safeguarding and calls the tutor adapter directly; even a captured response
+would not prove that an ordinary routed lesson passed the live moderation gate.
+No 24 GB host, wall power, or end-to-end learner availability result exists.

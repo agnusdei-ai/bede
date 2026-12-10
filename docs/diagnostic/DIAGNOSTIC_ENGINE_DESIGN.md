@@ -1352,6 +1352,25 @@ demo gets the same paths with the work record only (no mastery estimate).
 was verified by breaking it.
 ### 13.8 Kindergarten to grade 2 — stories heard and short words spelled (implemented)
 
+**2026-12-10 amendment: spelling from kindergarten (owner requirement: "an
+early spelling foundation is key there as well for 5 yr olds").** `k2_spelling`
+is now recorded for grades K, 1 and 2 (`core/grades.EARLY_SPELLING_GRADES`),
+one id for all three on purpose: kindergarten's tasks (the letter for a sound
+heard; the letter a pictured word starts or ends with; sound boxes, one box per
+sound of a three-sound word) are encoding, the first step of the same line
+whose next step is spelling a whole short word, so a child who moves up keeps
+one row rather than two a parent must reconcile, and a skill id is permanent
+once stored, so no second id was minted. Kindergarten's measure is only the
+code-checked, tap-only tasks and Bede's plain check-in observation of a sound
+given its letter: an invented spelling is never held against a child and early
+writing is never scored. Grade 2's spelling words widened to include the common
+long-vowel patterns. Marked kindergarten spelling quizzes now record here too.
+Spelling across the grades: K and 1-2 by Sound Time's code-checked step, Bede's
+check-in and marked quizzes; 3-8 by Bede's check-in (each grade's own level
+line, `ai_service._SPELLING_LEVEL_LINES`) and marked quizzes, with no round of
+their own; 9-12 intentionally not assessed. `scripts/evidence_coverage.py`'s
+`spelling_coverage()` computes it per grade.
+
 **What the setting switches.** Only the model-judged check-in is behind `NEW_EVIDENCE_ENGINES_ENABLED` (`core/config.py`, on by default by owner ruling 2026-12-10, passed through compose, in both `.env.example` files, shared with every engine from the learning-evidence coverage work). Off: `ai_service._literacy_band_open` closes K-2, so no K-2 check-in note reaches the prompt and `_record_literacy_evidence` refuses before any write. Sound Time's code-checked spelling step and a teacher's marked K-2 quiz record either way, and the Progress row stays. A parent stops the spelling step for one child with the per-child practice setting, as for any Sound Time round. Both states are tested.
 
 **The gap.** `phonics.py` (§13.2) measures decoding, and the literacy engine

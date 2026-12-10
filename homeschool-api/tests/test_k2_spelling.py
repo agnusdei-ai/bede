@@ -1,4 +1,4 @@
-"""Sound Time's spelling step for grades 1 and 2: the builder
+"""Sound Time's spelling step for kindergarten to grade 2: the builder
 (services/k2_practice/phonics.py's build_spelling_*) and its routes over real
 HTTP (routers/k2_practice.py).
 
@@ -10,6 +10,11 @@ record's K-2 spelling domain at the same weights as phonics practice (0.5 on
 the first try, 0.25 on the second, nothing when the answer was shown),
 without the early boost and without counting toward calibration, once per
 question and only in the sign-in's first recorded round.
+
+Kindergarten (owner requirement 2026-12-10) is sound-to-letter encoding: one
+of four kinds per lesson (the letter for a sound, the letter a pictured word
+starts or ends with, sound boxes), every letter and sound one the phonics
+domains already teach, answered by tile positions alone.
 """
 import asyncio
 import inspect
@@ -34,8 +39,8 @@ from services.k2_practice import phonics
 from services.practice.evidence import QUIZ_EVIDENCE_WEIGHT
 
 
-def _every_task():
-    for level in phonics.SPELLING_LEVELS:
+def _every_task(levels=None):
+    for level in levels or phonics.SPELLING_WORD_LEVELS:
         for seed in range(60):
             for phase in phonics.PHASES:
                 for index in range(phonics._PHASE_COUNT[phase]):
@@ -44,18 +49,20 @@ def _every_task():
 
 # ── The builder ──────────────────────────────────────────────────────────────
 
-def test_only_grades_1_and_2_have_a_spelling_step():
+def test_only_kindergarten_to_grade_2_have_a_spelling_step():
+    assert phonics.spelling_level_for_grade("K") == "K"
+    assert phonics.spelling_level_for_grade("k") == "K"
     assert phonics.spelling_level_for_grade("1") == "1"
     assert phonics.spelling_level_for_grade("2") == "2"
-    for grade in ("K", "k", "0", "3", "", "Pre-K"):
+    for grade in ("0", "3", "8", "9", "12", "", "Pre-K"):
         assert phonics.spelling_level_for_grade(grade) is None
     with pytest.raises(ValueError):
-        phonics.build_spelling_lesson("K", 1)
+        phonics.build_spelling_lesson("3", 1)
 
 
 def test_every_word_comes_from_the_authored_lists_and_has_a_picture():
-    authored = {level: {w for w, _ in phonics.DECODABLE[phonics.SPELLING_WORDS[level]]}
-                for level in phonics.SPELLING_LEVELS}
+    authored = {level: {w for w, _ in phonics.spelling_words(level)}
+                for level in phonics.SPELLING_WORD_LEVELS}
     for level, _seed, _phase, _index, task in _every_task():
         assert task.word in authored[level]
         assert task.word in ICONS
@@ -112,8 +119,15 @@ def test_a_lesson_is_the_same_every_time_and_never_repeats_a_word():
     for level in phonics.SPELLING_LEVELS:
         for seed in range(30):
             lesson = phonics.build_spelling_lesson(level, seed)
-            words = [i["prompt"]["args"]["word"] for i in [lesson["watch"]] + lesson["together"] + lesson["your_turn"]]
-            assert len(set(words)) == len(words)
+            items = [lesson["watch"]] + lesson["together"] + lesson["your_turn"]
+            if level == "K":
+                # One kind per lesson, and no item repeats inside it.
+                keys = {i["prompt"]["key"] for i in items}
+                assert len(keys) == 1 and keys <= set(phonics.K_SPELLING_KINDS)
+                asked = [tuple(sorted(i["prompt"]["args"].items())) for i in items]
+            else:
+                asked = [i["prompt"]["args"]["word"] for i in items]
+            assert len(set(asked)) == len(asked), (level, seed)
 
 
 def test_it_records_to_the_reading_and_spelling_record_never_phonics():
@@ -238,8 +252,9 @@ def test_the_level_comes_from_the_saved_grade_and_nothing_in_the_request_chooses
     c, parent, _ledger, _record = ctx
     assert _lesson(c, parent, ADA).json()["level"] == "1"
     assert _lesson(c, parent, BEN, "?level=1&grade=1").json()["level"] == "2"
-    # Kindergarten, grade 3, practice switched off, and no learner: no step.
-    for name in (KAY, CAL, DOT, "Nobody"):
+    assert _lesson(c, parent, KAY, "?level=2&grade=2").json()["level"] == "K"
+    # Grade 3, practice switched off, and no learner: no step.
+    for name in (CAL, DOT, "Nobody"):
         assert _lesson(c, parent, name).status_code == 404, name
     # Every question is spoken, so a device that cannot speak gets no step.
     assert _lesson(c, parent, ADA, "?audio=false").status_code == 404
@@ -401,9 +416,181 @@ def test_the_code_checked_step_works_with_the_judged_check_ins_off(ctx, monkeypa
     assert _lesson(c, parent, DOT).status_code == 404
 
 
-def test_sound_time_offers_spelling_only_for_grades_1_2_with_a_voice(ctx):
+def test_sound_time_offers_spelling_for_kindergarten_to_grade_2_with_a_voice(ctx):
     c, parent, _ledger, _record = ctx
     get = lambda name, q="": c.get(f"/k2-practice/{name}/phonics/lesson{q}", headers=parent).json()
     assert get(ADA)["spelling_offered"] is True and get(BEN)["spelling_offered"] is True
-    assert get(KAY)["spelling_offered"] is False
+    assert get(KAY)["spelling_offered"] is True
     assert get(ADA, "?audio=false")["spelling_offered"] is False
+
+
+# ── Kindergarten: sounds to letters ──────────────────────────────────────────
+
+def _k_tasks():
+    for seed in range(80):
+        for phase in phonics.PHASES:
+            for index in range(phonics._PHASE_COUNT[phase]):
+                yield seed, phase, index, phonics.build_spelling_task("K", seed, phase, index)
+        yield seed, "watch", 0, phonics._build_spelling("K", seed, "watch", 0)
+
+
+def test_kindergarten_asks_one_of_four_kinds_per_lesson_and_all_four_come_up():
+    seen = set()
+    for seed in range(80):
+        lesson = phonics.build_spelling_lesson("K", seed)
+        assert lesson["level"] == "K" and lesson["domain"] == "k2_spelling" and lesson["kind"] in phonics.K_SPELLING_KINDS
+        assert {i["prompt"]["key"] for i in [lesson["watch"]] + lesson["together"] + lesson["your_turn"]} == {lesson["kind"]}
+        seen.add(lesson["kind"])
+    four = {"letter_for_sound", "beginning_letter", "ending_letter", "sound_boxes"}
+    assert seen == set(phonics.K_SPELLING_KINDS) == four == set(phonics.K_CHOICES)
+
+
+def test_every_kindergarten_letter_and_sound_is_one_the_phonics_domains_already_teach():
+    taught = {}
+    for _word, graphemes in phonics.DECODABLE["cvc_blending"]:
+        for letters, sound in graphemes:
+            if len(letters) == 1 and sound != "ks":
+                taught.setdefault(letters, sound)
+    taught.update(phonics.LETTER_SOUNDS)
+    assert phonics.K_LETTER_SOUNDS == taught
+    for _seed, _phase, _index, task in _k_tasks():
+        for letter, sound in zip(task.tiles, task.tile_sounds):
+            assert phonics.K_LETTER_SOUNDS[letter] == sound
+        if task.box_sounds:
+            assert len(task.box_sounds) == 3 == len(task.answer)
+    # No digraph or blend tile ever reaches a five-year-old's step.
+    assert all(len(t) == 1 for _s, _p, _i, task in _k_tasks() for t in task.tiles)
+
+
+def test_a_kindergarten_question_has_exactly_one_right_letter_and_no_look_alike_sounds():
+    for seed, phase, index, task in _k_tasks():
+        where = (seed, phase, index, task.kind)
+        assert task.is_right(list(task.answer)), where
+        assert "".join(task.tiles[i] for i in task.answer) == task.word, where
+        assert not task.is_right([]) and not task.is_right(list(task.answer) + list(task.answer))
+        assert len(task.tiles) == phonics.K_CHOICES[task.kind], where
+        assert len(set(task.tiles)) == len(task.tiles), where
+        # No other tile says the same sound as a right one, so a tapped
+        # alternative that sounds right is impossible ("c" and "k").
+        right = [task.tile_sounds[i] for i in task.answer]
+        others = [task.tile_sounds[i] for i in range(len(task.tiles)) if i not in task.answer]
+        assert not set(right) & set(others), where
+        if task.kind in ("beginning_letter", "ending_letter", "sound_boxes"):
+            assert task.icon in ICONS, where
+        if task.kind == "beginning_letter":
+            from services.k2_practice.phonics import FIRST_SOUNDS
+            assert (task.prompt_args["word"], task.word) in FIRST_SOUNDS
+        if task.kind == "ending_letter":
+            assert task.prompt_args["word"].endswith(task.word), where
+        if task.kind == "sound_boxes":
+            assert "".join(task.tiles[i] for i in task.answer) == task.prompt_args["word"]
+
+
+def test_kindergarten_your_turn_sends_no_sounds_and_the_lesson_is_stable():
+    a = phonics.build_spelling_lesson("K", 11)
+    assert a == phonics.build_spelling_lesson("K", 11) and a != phonics.build_spelling_lesson("K", 12)
+    for seed in range(40):
+        lesson = phonics.build_spelling_lesson("K", seed)
+        for item in lesson["your_turn"]:
+            assert "tile_sounds" not in item and "answer" not in item
+            assert "box_sounds" not in item["display"]
+        for item in [lesson["watch"]] + lesson["together"]:
+            if lesson["kind"] == "sound_boxes":
+                assert len(item["display"]["box_sounds"]) == 3
+        for item in [lesson["watch"]] + lesson["together"] + lesson["your_turn"]:
+            assert "word" not in item["display"]
+            if lesson["kind"] == "letter_for_sound":
+                assert item["display"]["kind"] == "sound" and "icon" not in item["display"]
+
+
+def test_kindergarten_is_recorded_to_the_same_spelling_domain_as_grades_1_and_2():
+    assert literacy.EARLY_SPELLING_DOMAIN in literacy.early_domains("K")
+    assert literacy.EARLY_SPELLING_DOMAIN in literacy.recordable_domains("K")
+    assert literacy.EARLY_SPELLING_DOMAIN not in literacy.recordable_domains("3")
+    assert literacy.EARLY_SPELLING_DOMAIN not in literacy.recordable_domains("9")
+    # Additive: the stored ids are unchanged.
+    assert literacy.EARLY_DOMAINS[0] == "k2_spelling" and literacy.EARLY_SPELLING_DOMAIN == "k2_spelling"
+
+
+def test_a_kindergarten_right_first_try_records_a_half_weight_spelling_observation_in_the_literacy_record(ctx):
+    c, parent, ledger, record = ctx
+    lesson = _lesson(c, parent, KAY).json()
+    assert lesson["level"] == "K"
+    task = _task(KAY, lesson, "your_turn", 0)
+    r = _answer(c, parent, KAY, lesson["lesson_id"], "your_turn", 0, list(task.answer))
+    assert r.json() == {"understood": True, "correct": True, "recorded": True}
+    assert [(x["subject_area"], x["skill_id"], x["assistance"], x["source"]) for x in ledger(KAY)] == [
+        ("literacy", "k2_spelling", "unaided", "practice_round")]
+    count, vector = record(KAY)
+    assert count == 0 and vector["k2_spelling"] == pytest.approx(0.5 + QUIZ_EVIDENCE_WEIGHT * 0.5)
+    assert record(KAY, "phonics") is None
+
+
+def test_kindergarten_second_try_quarter_weight_shown_answer_nothing_once_and_first_round_only(ctx):
+    c, parent, ledger, record = ctx
+    lesson = _lesson(c, parent, KAY).json()
+    t0, t1, t2 = (_task(KAY, lesson, "your_turn", i) for i in range(3))
+    wrong0 = [i for i in range(len(t0.tiles)) if i not in t0.answer][:len(t0.answer)]
+    assert _answer(c, parent, KAY, lesson["lesson_id"], "your_turn", 0, wrong0).json() == {
+        "understood": True, "correct": False, "tries_left": 1}
+    assert _answer(c, parent, KAY, lesson["lesson_id"], "your_turn", 0, list(t0.answer)).json()["recorded"]
+    assert record(KAY)[1]["k2_spelling"] == pytest.approx(0.5 + QUIZ_EVIDENCE_WEIGHT / 2 * 0.5)
+    again = _answer(c, parent, KAY, lesson["lesson_id"], "your_turn", 0, list(t0.answer)).json()
+    assert again["recorded"] is False
+    # A question missed twice shows the letter and records nothing.
+    wrong1 = [i for i in range(len(t1.tiles)) if i not in t1.answer][:len(t1.answer)]
+    _answer(c, parent, KAY, lesson["lesson_id"], "your_turn", 1, wrong1)
+    shown = _answer(c, parent, KAY, lesson["lesson_id"], "your_turn", 1, wrong1).json()
+    assert shown["reveal"] == {"tiles": list(t1.answer)}
+    assert len(ledger(KAY)) == 1
+    # "Another one": practice only.
+    other = _lesson(c, parent, KAY).json()
+    to = _task(KAY, other, "your_turn", 0)
+    assert _answer(c, parent, KAY, other["lesson_id"], "your_turn", 0, list(to.answer)).json() == {
+        "understood": True, "correct": True, "recorded": False, "practice_only": True}
+    assert len(ledger(KAY)) == 1
+
+
+def test_kindergarten_together_records_nothing_and_a_wrong_tile_is_never_right(ctx):
+    c, parent, ledger, record = ctx
+    lesson = _lesson(c, parent, KAY).json()
+    task = _task(KAY, lesson, "together", 0)
+    bad = [i for i in range(len(task.tiles)) if i not in task.answer][:len(task.answer)]
+    miss = _answer(c, parent, KAY, lesson["lesson_id"], "together", 0, bad).json()
+    assert miss["correct"] is False and miss["reveal"] == {"tiles": list(task.answer)}
+    assert ledger(KAY) == [] and record(KAY) is None
+
+
+def test_a_kindergarten_lesson_id_is_a_forgery_to_another_learner_and_to_the_phonics_route(ctx):
+    c, parent, ledger, _record = ctx
+    lesson = _lesson(c, parent, KAY).json()
+    assert _answer(c, parent, ADA, lesson["lesson_id"], "your_turn", 0, [0]).status_code == 404
+    r = c.post(f"/k2-practice/{KAY}/phonics/lessons/{lesson['lesson_id']}/answers", headers=parent,
+               json={"phase": "your_turn", "index": 0, "choice": "a"})
+    assert r.status_code == 404
+    assert ledger(KAY) == [] and ledger(ADA) == []
+
+
+def test_a_kindergarten_spelling_step_needs_a_voice_and_a_saved_kindergarten_grade(ctx):
+    c, parent, _ledger, _record = ctx
+    assert _lesson(c, parent, KAY, "?audio=false").status_code == 404
+    # The level is the saved grade's: nothing in the request moves it.
+    assert _lesson(c, parent, KAY, "?level=1&grade=1").json()["level"] == "K"
+
+
+def test_grade_1_spells_short_vowel_words_and_grade_2_adds_blends_digraphs_and_long_vowels():
+    one = {w for w, _ in phonics.spelling_words("1")}
+    two = {w for w, _ in phonics.spelling_words("2")}
+    assert one == {w for w, _ in phonics.DECODABLE["cvc_blending"]}
+    assert {w for w, _ in phonics.DECODABLE["blends_digraphs"]} <= two
+    assert {w for w, _ in phonics.DECODABLE["long_vowel_patterns"]} <= two
+    assert not one & two, "grade 2 must not repeat grade 1's simple words"
+    # Grade 2 really does ask each pattern across lessons.
+    asked = {t.word for _l, _s, _p, _i, t in _every_task(("2",))}
+    assert {"ship", "frog", "cake", "rain", "boat", "tree", "leaf"} <= asked
+    # A silent e is its own tile with no sound, and a vowel team one tile.
+    task = next(t for _l, _s, _p, _i, t in _every_task(("2",)) if t.word == "cake")
+    assert [task.tiles[i] for i in task.answer] == ["c", "a", "k", "e"]
+    assert task.tile_sounds[task.answer[3]] == ""
+    team = next(t for _l, _s, _p, _i, t in _every_task(("2",)) if t.word == "rain")
+    assert [team.tiles[i] for i in team.answer] == ["r", "ai", "n"]

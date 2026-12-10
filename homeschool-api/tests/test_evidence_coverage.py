@@ -301,6 +301,28 @@ def test_grid_reflects_per_subject_grades(cov):
         assert all(not cell for cell in grid[subject.value].values())
 
 
+def test_spelling_is_covered_at_every_grade_k_to_8_and_intentionally_not_at_9_to_12(cov, monkeypatch):
+    from core.config import settings
+    from services.diagnostic import literacy
+    monkeypatch.setattr(settings, "new_evidence_engines_enabled", True)
+    spelling = cov.spelling_coverage()
+    assert list(spelling) == list(VALID_GRADES)
+    for grade in ("K", "1", "2"):
+        # A code-checked round, Bede's judged check-in and marked quizzes.
+        assert spelling[grade]["routes"] == ["round", "check_in", "marked_quiz"], grade
+        assert literacy.EARLY_SPELLING_DOMAIN in literacy.recordable_domains(grade)
+    for grade in ("3", "4", "5", "6", "7", "8"):
+        # Evidence through lessons (and a teacher's marks) only: no round.
+        assert spelling[grade]["routes"] == ["check_in", "marked_quiz"], grade
+        assert {"spelling_patterns", "spelling_homophones"} <= set(literacy.recordable_domains(grade))
+    for grade in ("9", "10", "11", "12"):
+        assert spelling[grade]["routes"] == [] and spelling[grade]["status"] == "intentionally not assessed"
+        assert "teach no spelling" in spelling[grade]["reason"]
+    assert all(row["status"] != "NOT COVERED" for row in spelling.values())
+    text = cov.render_text(cov.compute())
+    assert "Spelling by grade" in text and "K: round, check_in, marked_quiz" in text
+
+
 def test_only_math_music_and_picture_study_reach_the_prompt_today(cov):
     data = cov.compute()
     assert sorted(data["engines_reaching_prompt"]) == ["mathematics", "music_knowledge", "picture_study"]

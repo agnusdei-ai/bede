@@ -73,13 +73,12 @@ def test_ids_are_namespaced_and_collide_with_nothing():
     assert list(literacy.ALL_DOMAINS[-len(EARLY):]) == list(EARLY)
 
 
-@pytest.mark.parametrize("grade,expected", [
-    ("K", COMPREHENSION), ("k", COMPREHENSION), ("0", COMPREHENSION),
-    ("1", EARLY), ("2", EARLY),
-])
-def test_kindergarten_records_comprehension_and_grades_1_2_add_spelling(grade, expected):
-    assert literacy.recordable_domains(grade) == expected
-    assert set(literacy.new_vector(grade)) == set(expected)
+@pytest.mark.parametrize("grade", ["K", "k", "0", "1", "2"])
+def test_kindergarten_to_grade_2_record_comprehension_and_spelling(grade):
+    # Spelling from kindergarten (owner requirement 2026-12-10): sounds to
+    # letters there, short words from grade 1, one id for all three.
+    assert literacy.recordable_domains(grade) == EARLY
+    assert set(literacy.new_vector(grade)) == set(EARLY)
 
 
 @pytest.mark.parametrize("grade", ["3", "5", "8", None, ""])
@@ -109,9 +108,9 @@ def test_the_summary_shows_the_k2_rows_in_developmental_order():
     vector["k2_spelling"] = 0.95
     view = literacy.build_summary_view(vector, "Wren", 10, "x")
     assert view["next_steps"][0]["skill_id"] == "literacy.k2_story_details"
-    # Kindergarten shows no spelling row.
+    # Kindergarten shows the same spelling row, first, as grades 1 and 2.
     k_view = literacy.build_summary_view(literacy.new_vector("K"), "Wren", 1, "x")
-    assert "literacy.k2_spelling" not in {d["skills"][0]["skill_id"] for d in k_view["domains"]}
+    assert [d["skills"][0]["skill_id"] for d in k_view["domains"]] == [f"literacy.{d}" for d in EARLY]
 
 
 def test_a_k8_summary_is_unchanged():
@@ -228,7 +227,8 @@ async def test_a_k2_observation_reaches_the_engine_the_ledger_and_the_summary(db
 @pytest.mark.parametrize("grade,subject,domain", [
     ("1", Subject.living_books, "inference"),             # a 3-8 domain at K-2
     ("2", Subject.language_arts, "spelling_patterns"),
-    ("K", Subject.language_arts, "k2_spelling"),          # no spelling in kindergarten
+    ("3", Subject.language_arts, "k2_spelling"),          # a K-2 spelling domain at 3-8
+    ("9", Subject.language_arts, "spelling_patterns"),    # 9-12 spelling is intentionally not assessed
     ("1", Subject.language_arts, "letter_sound"),         # decoding is phonics'
     ("1", Subject.language_arts, "hs_close_reading"),
     ("1", Subject.mathematics, "k2_story_details"),       # not a reading subject
@@ -276,7 +276,7 @@ async def test_an_unrecognised_grade_filed_under_k2_records_nothing(db_session):
 async def test_moving_up_keeps_the_k2_record(db_session):
     await literacy.process_evidence(db_session, "Wren", "k2_story_details", "correct", grade="K")
     _, k = await _stored(db_session)
-    assert set(k) == set(COMPREHENSION)
+    assert set(k) == set(EARLY)
     await literacy.process_evidence(db_session, "Wren", "k2_spelling", "correct", grade="1")
     _, one = await _stored(db_session)
     assert one["k2_story_details"] == k["k2_story_details"] and set(one) == set(EARLY)

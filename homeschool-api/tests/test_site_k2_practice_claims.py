@@ -184,7 +184,7 @@ def test_the_site_links_resolve_to_the_new_detail():
 #: beside the early-years practice copy it belongs to). Each entry carries a
 #: date and must go in the same change as the site line that names it.
 SITE_LINE_PENDING = {
-    "k2_spelling_step": "2026-12-10: Sound Time's spelling step (grades 1-2); "
+    "k2_spelling_step": "2026-12-10: Sound Time's spelling step (kindergarten to grade 2); "
                         "early-years copy held for owner sign-off",
 }
 
@@ -194,7 +194,8 @@ def test_the_spelling_step_is_a_step_of_sound_time_not_a_new_area():
     from services.k2_practice import phonics as k2_phonics
 
     assert "spelling" not in ENABLED_AREAS
-    assert routes._spelling_open("1") and routes._spelling_open("2") and not routes._spelling_open("K")
+    assert all(routes._spelling_open(level) for level in ("K", "1", "2"))
+    assert not routes._spelling_open("3") and not routes._spelling_open(None)
     assert k2_phonics.SPELLING_SUBJECT_AREA == "literacy"
 
 

@@ -687,12 +687,13 @@ export default function Progress() {
     podStudents.find((s) => s.student_name === activeStudent)?.grade_stage === 'K-2'
   // Reading & spelling (services/diagnostic/literacy.py) now records for
   // every grade: a K-2 child's own band is how they follow a story read
-  // aloud and, from grade 1, spelling short words (its K-2 domains), beside
+  // aloud and spelling (sounds and their letters in kindergarten, short words
+  // from grade 1; its K-2 domains), beside
   // phonics' decoding, with which it shares nothing. The row is named for
   // what it holds at each age.
   const activeStudentGrade = podStudents.find((s) => s.student_name === activeStudent)?.grade ?? ''
   const activeStudentIsBeyondFoundations = !activeStudentIsFoundations
-  const activeStudentSpells =activeStudentIsFoundations && ['1', '2'].includes(activeStudentGrade.trim())
+  const activeStudentSpells = activeStudentIsFoundations && ['K', '0', '1', '2'].includes(activeStudentGrade.trim().toUpperCase())
   // Grades 9-12: the math skill map has a 9-12 band (owner ruling
   // 2026-11-29), so the Mathematics row shows as for any other grade, and
   // Science, Nature Study and reading record against their own 9-12
@@ -1179,7 +1180,7 @@ export default function Progress() {
                 {t('progress.numberTimeRecordNote')}
               </p>
             )}
-            {/* Sound Time's spelling step (grades 1 and 2) keeps the same rule. */}
+            {/* Sound Time's spelling step (kindergarten to grade 2) keeps the same rule. */}
             {activeStudentHasPractice && activeStudentSpells && (
               <p className="text-xs text-gray-500 px-1" data-testid="spelling-record-note">
                 {t('progress.spellingRecordNote')}

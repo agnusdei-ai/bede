@@ -163,11 +163,13 @@ def test_spelling_and_reading_count_only_for_grades_three_to_eight(monkeypatch):
     assert evidence.evidence_from(spelling, "K-2") == []
     assert evidence.evidence_from(reading, "K-2") == []
     # With it (2026-12-08), K-2 maps to the engine's K-2 band, never to a
-    # K-8 domain and never to phonics. Kindergarten records no spelling, and
-    # a judgement question ("why") records nothing at K-2.
+    # K-8 domain and never to phonics. Kindergarten spells too (owner
+    # requirement 2026-12-10), and a judgement question ("why") records
+    # nothing at K-2.
     assert [(e.subject_area, e.skill_id) for e in evidence.evidence_from(spelling, "K-2", "1")] == [
         ("literacy", "k2_spelling")]
-    assert evidence.evidence_from(spelling, "K-2", "K") == []
+    assert [(e.subject_area, e.skill_id) for e in evidence.evidence_from(spelling, "K-2", "K")] == [
+        ("literacy", "k2_spelling")]
     for grade in ("K", "1", "2"):
         assert [e.skill_id for e in evidence.evidence_from(reading, "K-2", grade)] == [
             "k2_story_vocabulary", "k2_story_details"]

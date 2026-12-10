@@ -669,7 +669,8 @@ export default function Progress() {
   // phonics' decoding, with which it shares nothing. The row is named for
   // what it holds at each age.
   const activeStudentGrade = podStudents.find((s) => s.student_name === activeStudent)?.grade ?? ''
-  const activeStudentSpells = activeStudentIsFoundations && ['1', '2'].includes(activeStudentGrade.trim())
+  const activeStudentIsBeyondFoundations = !activeStudentIsFoundations
+  const activeStudentSpells =activeStudentIsFoundations && ['1', '2'].includes(activeStudentGrade.trim())
   // Grades 9-12: the math skill map has a 9-12 band (owner ruling
   // 2026-11-29), so the Mathematics row shows as for any other grade, and
   // Science, Nature Study and reading record against their own 9-12

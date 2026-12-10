@@ -6251,7 +6251,7 @@ def _course_checkin_note(
     """The Grade 8 course check-in: lists exactly the domains the grade 8
     course scope cites (the recorder accepts exactly these), and nothing at
     all for any other subject or grade, or while NEW_EVIDENCE_ENGINES_ENABLED
-    is off (the pilot default)."""
+    has been turned off (it is on by default)."""
     if subject not in subjects or not _new_evidence_engines_enabled():
         return ""
     domains = engine.recordable_domains(config.grade)

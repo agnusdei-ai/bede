@@ -1381,10 +1381,11 @@ how well, and it never asks about or records your child's own body, weight,
 fitness, eating, sleep or exercise. These rows appear only for a grade 8
 learner; no other grade records evidence in these subjects.
 
-During the pilot these three records are switched off. Bede records nothing in
-these subjects and Progress shows no row for them until whoever runs your Bede
-sets `NEW_EVIDENCE_ENGINES_ENABLED=true`. Your child's lessons in these
-subjects are the same either way.
+These three records are on by default. Each row appears on Progress once Bede
+has noticed something in that subject. To turn Bede's in-lesson notes off, set
+`NEW_EVIDENCE_ENGINES_ENABLED=false` in your `.env` (the same setting that turns
+off Bede's Logic notes): Bede then records nothing in these subjects and
+Progress shows no row for them. Your child's lessons are the same either way.
 
 **Art & Music is always part of the plan.** Its card in the subject list is
 ticked and cannot be unticked, every starting preset (Book Companion, A Bit More

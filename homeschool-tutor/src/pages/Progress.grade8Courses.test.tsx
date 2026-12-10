@@ -61,8 +61,8 @@ const areasAsked = () => fetchSummary.mock.calls.map((c) => c[2])
 
 describe('Progress for the Grade 8 course subjects', () => {
   it('asks for all three for a grade 8 learner and shows a row only where a summary came back', async () => {
-    // The engines ship off (NEW_EVIDENCE_ENGINES_ENABLED); off, the server
-    // serves no summary, and Progress shows no row.
+    // No evidence yet, or the engines turned off (NEW_EVIDENCE_ENGINES_ENABLED): the server
+    // serves no summary, and Progress shows no row rather than an empty one.
     await show([student('Cal', '8', '6-8')])
     for (const area of COURSE_AREAS) expect(areasAsked()).toContain(area)
     for (const label of COURSE_LABELS) expect(screen.queryByText(label)).toBeNull()

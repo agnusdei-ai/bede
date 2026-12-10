@@ -74,9 +74,9 @@ engines = pytest.mark.parametrize("e", ENGINES, ids=repr)
 
 @pytest.fixture(autouse=True)
 def _engines_on(monkeypatch):
-    """The engines ship OFF (NEW_EVIDENCE_ENGINES_ENABLED, release decision
-    2026-12-08). Every test below exercises the switched-on path; the
-    switched-off path has its own section, which turns it back off."""
+    """The engines ship ON (NEW_EVIDENCE_ENGINES_ENABLED, owner ruling
+    2026-12-10). Pinned on here so no test depends on an environment that
+    turned it off; the switched-off path has its own section below."""
     monkeypatch.setattr(settings, "new_evidence_engines_enabled", True)
 
 
@@ -476,7 +476,7 @@ def _tool_use_events(block_id, tool_name, tool_input):
     yield RawContentBlockStopEvent.model_validate({"type": "content_block_stop", "index": 0})
 
 
-async def _run_turn(e, config, db):
+async def _run_turn(e, config, db, demo_code=None):
     captured = {}
     events = list(_tool_use_events("t0", e.tool, {"domain": e.m.DOMAINS[0], "outcome": "correct"}))
 
@@ -507,7 +507,7 @@ async def _run_turn(e, config, db):
     with patch.object(ai_service._client.messages, "stream", side_effect=_fake):
         async for _ in ai_service.stream_tutor_response(
             config=config, subject=e.subject, history=[],
-            child_message="ready", db=db,
+            child_message="ready", db=db, demo_code=demo_code,
         ):
             pass
     return captured
@@ -536,15 +536,28 @@ async def test_the_real_grade_7_turn_has_no_note_and_records_nothing(e, db_sessi
     assert await _ledger(db_session, e.m.SUBJECT_AREA) == []
 
 
-# ── Switched off: the pilot default (NEW_EVIDENCE_ENGINES_ENABLED) ───────
+# ── The switch (NEW_EVIDENCE_ENGINES_ENABLED): on by default, can be turned off
 
-def test_the_engines_ship_off_by_default_and_compose_passes_the_flag():
+def test_the_engines_ship_on_by_default_and_read_the_shared_switch(monkeypatch):
     from core.config import Settings
-    assert Settings.model_fields["new_evidence_engines_enabled"].default is False
-    compose = (API.parent / "docker-compose.yml").read_text(encoding="utf-8")
-    assert "NEW_EVIDENCE_ENGINES_ENABLED=${NEW_EVIDENCE_ENGINES_ENABLED:-false}" in compose
-    for example in (API.parent / ".env.example", API / ".env.example"):
-        assert "NEW_EVIDENCE_ENGINES_ENABLED=false" in example.read_text(encoding="utf-8"), example
+    from services.diagnostic import course_engine
+    assert Settings.model_fields["new_evidence_engines_enabled"].default is True
+    monkeypatch.setattr(settings, "new_evidence_engines_enabled", False)
+    assert course_engine.engines_enabled() is False
+    monkeypatch.setattr(settings, "new_evidence_engines_enabled", True)
+    assert course_engine.engines_enabled() is True
+
+
+@engines
+@pytest.mark.asyncio
+async def test_on_by_default_a_real_grade_8_turn_records_without_any_override(e, db_session, monkeypatch):
+    """No fixture forcing it: the shipped default alone records."""
+    from core.config import Settings
+    monkeypatch.setattr(settings, "new_evidence_engines_enabled",
+                        Settings.model_fields["new_evidence_engines_enabled"].default)
+    captured = await _run_turn(e, _config(e.subject), db_session)
+    assert e.tag in _json.dumps(captured.get("system", []))
+    assert await _profile(db_session, e.m.SUBJECT_AREA) is not None
 
 
 @engines
@@ -583,3 +596,25 @@ async def test_switched_off_no_summary_is_served_even_for_stored_evidence(e, db_
     assert await e.summary(db_session, "Sam") is not None
     monkeypatch.setattr(settings, "new_evidence_engines_enabled", False)
     assert await e.summary(db_session, "Sam") is None
+
+
+# ── The public demo: the same scoring path, through the shared recorders ──
+
+@engines
+@pytest.mark.asyncio
+async def test_a_real_demo_turn_reaches_the_demo_ledger_and_never_mastery(e, monkeypatch):
+    """The demo has no demo-side code for these engines: a demo lesson turn
+    reaches the same recorder through the real dispatch loop, which writes
+    the demo work ledger (shown on the demo's ledger card) and never a
+    mastery estimate, exactly as for the other observational engines."""
+    recorded = []
+
+    async def _fake(code, area, skill, outcome, ev=None):
+        recorded.append((code, area, skill, outcome))
+
+    monkeypatch.setattr(ai_service, "_record_work_done_demo", _fake)
+    monkeypatch.setattr(e.m.ENGINE.__class__, "process_evidence",
+                        lambda *a, **k: pytest.fail("demo reached mastery"))
+    captured = await _run_turn(e, _config(e.subject), None, demo_code="ABC123")
+    assert e.tag in _json.dumps(captured.get("system", []))
+    assert recorded == [("ABC123", e.m.SUBJECT_AREA, e.m.DOMAINS[0], "correct")]

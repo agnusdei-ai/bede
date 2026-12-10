@@ -1693,8 +1693,8 @@ notes in the subject prompt, recorders through `_record_observational_evidence`
 `_SUMMARY_BUILDERS`, `content_curation.known_skill_ids()`,
 `outcomes_evidence.CALIBRATION_THRESHOLDS`, and grade 8 Progress rows.
 
-**Off by default for the pilot** (release decision 2026-12-08), behind
-`NEW_EVIDENCE_ENGINES_ENABLED` (`core/config.py`, default False): off, there is
+**On by default, with one off switch** (owner ruling 2026-12-10):
+`NEW_EVIDENCE_ENGINES_ENABLED` (`core/config.py`, default true, shared with Logic). Turned off, there is
 no check-in note, the recorder refuses before any write, `process_evidence`
 writes nothing and no summary is served (`course_engine.engines_enabled()`).
 Grades 9-12 also offer these course subjects through the upper release; they

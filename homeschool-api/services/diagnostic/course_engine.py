@@ -45,13 +45,13 @@ MasteryVector = dict[str, float]
 
 
 def engines_enabled() -> bool:
-    """Release decision 2026-12-08: these engines ship off for the pilot
-    behind `NEW_EVIDENCE_ENGINES_ENABLED` (core/config.py, default False).
-    Off means no check-in note, the tool refused at dispatch, nothing
-    written, and no summary served. Read live, so a test or an operator
-    change takes effect without re-importing anything."""
+    """`NEW_EVIDENCE_ENGINES_ENABLED` (core/config.py), the one switch for
+    Bede-judged evidence engines, on by default (owner ruling 2026-12-10).
+    Turned off, these engines give no check-in note, the tool is refused at
+    dispatch, nothing is written, and no summary is served. Read live, so a
+    test or an operator change takes effect without re-importing anything."""
     from core.config import settings
-    return bool(getattr(settings, "new_evidence_engines_enabled", False))
+    return bool(settings.new_evidence_engines_enabled)
 
 
 _OUTCOME_SCORES: dict[str, float] = {

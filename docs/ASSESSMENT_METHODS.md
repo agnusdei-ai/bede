@@ -283,8 +283,8 @@ watches the child answer during a lesson.
   cited in `data/curriculum/grade8-course-scope.json`. Product defaults.
 - **Partial credit:** The shared outcomes.
 - **Help and hints:** The shared outcomes. No speed is ever recorded.
-- **What makes a result not count:** Off by default for the pilot: nothing
-  counts unless `NEW_EVIDENCE_ENGINES_ENABLED` is on. Any grade but 8, or a domain the course
+- **What makes a result not count:** Nothing counts while
+  `NEW_EVIDENCE_ENGINES_ENABLED` is turned off (it is on by default). Any grade but 8, or a domain the course
   doesn't teach, is refused. Where a learner or their family is from, an
   accent, and how fast they speak are never recorded.
 - **What an adult reviews:** Nothing before it counts. A parent sees it on
@@ -308,8 +308,8 @@ watches the child answer during a lesson.
   cited in `data/curriculum/grade8-course-scope.json`. Product defaults.
 - **Partial credit:** The shared outcomes.
 - **Help and hints:** The shared outcomes. No speed is ever recorded.
-- **What makes a result not count:** Off by default for the pilot: nothing
-  counts unless `NEW_EVIDENCE_ENGINES_ENABLED` is on. Any grade but 8, or a domain the course
+- **What makes a result not count:** Nothing counts while
+  `NEW_EVIDENCE_ENGINES_ENABLED` is turned off (it is on by default). Any grade but 8, or a domain the course
   doesn't teach, is refused. Nothing about the learner's own accounts,
   devices or habits is ever recorded.
 - **What an adult reviews:** Nothing before it counts. A parent sees it on
@@ -335,8 +335,8 @@ watches the child answer during a lesson.
 - **Partial credit:** The shared outcomes.
 - **Help and hints:** The shared outcomes. No speed or effort is ever
   recorded.
-- **What makes a result not count:** Off by default for the pilot: nothing
-  counts unless `NEW_EVIDENCE_ENGINES_ENABLED` is on. Any grade but 8, or a domain the course
+- **What makes a result not count:** Nothing counts while
+  `NEW_EVIDENCE_ENGINES_ENABLED` is turned off (it is on by default). Any grade but 8, or a domain the course
   doesn't teach, is refused. Fitness, the body, weight, appearance, effort,
   physical performance, and the learner's own eating, sleep or exercise are
   never asked about or recorded.

@@ -375,7 +375,7 @@ source, not yet on a running server.
 cannot report a pass on a cut prompt (PR #1017). The first round is
 `.github/workflows/local-model-compare.yml`, with no inputs: Ollama v0.40.21
 (SHA-256 `cd138f8e33433ad7d5c227859e7dc04f6333e69fb1ad1729da5d972602064d7b`),
-`ministral-3:3b-instruct-2512-q4_K_M` (`f04aa1c738f6`) then `gemma4:e2b-it-qat`
+`ministral-3:3b-instruct-2512-q4_K_M` (`1814c22fd82a`) then `gemma4:e2b-it-qat`
 (`07ea59a47401`), each pinned by layer ids too, one at a time on a no-GPU
 `ubuntu-24.04` runner. Stage 1 is a real-Ollama boundary check (fitting text,
 tool-round and picture turns whose counted tokens must equal the

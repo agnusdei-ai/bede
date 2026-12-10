@@ -98,7 +98,7 @@ SOURCE = "ollama.com/library/<name>/tags, read 2026-12-05"
 #: opt-in (docs/DECISIONS.md entry 43) whatever it measures here.
 CANDIDATES: tuple[dict, ...] = (
     # small: no GPU, or a small one
-    {"family": "Ministral 3", "tag": "ministral-3:3b-instruct-2512-q4_K_M", "digest": "f04aa1c738f6",
+    {"family": "Ministral 3", "tag": "ministral-3:3b-instruct-2512-q4_K_M", "digest": "1814c22fd82a",
      "size_gb": 3.0, "tier": "small", "role": "baseline", "inputs": "text, image"},
     {"family": "Granite 3.3", "tag": "granite3.3:2b", "digest": "07bd1f170855",
      "size_gb": 1.5, "tier": "small", "role": "baseline", "inputs": "text"},

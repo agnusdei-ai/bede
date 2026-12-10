@@ -53,7 +53,7 @@ what the installers ship today; they are the bar a candidate has to clear.
 
 | Tier | Family | Tag | Digest | Size (GB) | Role | Inputs |
 | --- | --- | --- | --- | --- | --- | --- |
-| small | Ministral 3 | `ministral-3:3b-instruct-2512-q4_K_M` | `f04aa1c738f6` | 3.0 | baseline | text, image |
+| small | Ministral 3 | `ministral-3:3b-instruct-2512-q4_K_M` | `1814c22fd82a` | 3.0 | baseline | text, image |
 | small | Granite 3.3 | `granite3.3:2b` | `07bd1f170855` | 1.5 | baseline | text |
 | small | Gemma 4 | `gemma4:e2b-it-qat` | `07ea59a47401` | 4.3 | candidate | text, image |
 | small | Qwen3.5 | `qwen3.5:2b-q4_K_M` | `1e2d21a4f03a` | 1.9 | candidate | text, image |
@@ -261,13 +261,27 @@ Pinned in the file, not an input.
 | | Baseline (installed small tier) | Candidate |
 | --- | --- | --- |
 | Tag | `ministral-3:3b-instruct-2512-q4_K_M` | `gemma4:e2b-it-qat` |
-| Manifest id | `f04aa1c738f6` | `07ea59a47401` |
+| Manifest id | `1814c22fd82a` | `07ea59a47401` |
 | Layers (model, license, params, template or projector) | `910e4bf4e233`, `43070e2d4e53`, `e0daf17ff83e`, `24c6226aca35` | `3646b4c147cd`, `0d542e0c8804`, `56380ca2ab89`, `58c187648007` |
 | Quantization | Q4_K_M | 4-bit, quantization-aware |
 | Listed download | 3.0 GB | 4.3 GB (3.3 GB model, 987 MB vision projector) |
 | Licence | Apache-2.0 | Apache-2.0 |
 | Ollama needed | 0.13.1 or later (its tag page) | not stated on its tag page; the pull and load are the check |
 | Thinking | none | `reasoning_effort` (off) |
+
+**Ministral 3's manifest id moved on 2026-12-07.** The first pin, `f04aa1c738f6`,
+came from the registry's manifest on that day. Run 47940674655 pulled the same
+four layers and a manifest file whose SHA-256 begins `1814c22fd82a` (full value
+in the workflow), a 514-byte config blob `12d848b3c47b`, and stopped at the
+artifact check; the weights were not what moved. The table, the workflow and
+`CANDIDATES` now name `1814c22fd82a`, which is also what Ollama reports for the
+pulled model, so the script's own check agrees with the workflow's. Whether the
+registry republished the manifest or Ollama writes a differently serialized file
+is not established (the registry could not be reached from where the pin was
+moved); `.github/workflows/local-model-drift.yml` asks the registry for the two
+manifests, nothing else, and says which. Both digests and their sources are
+recorded in `scripts/qualification/model_pin.py`, and `docs/DECISIONS.md` entry
+43 has the amendment.
 
 The full 64-character manifest and layer digests could not be read from here
 (the registry is not reachable from this environment). They are to be pinned

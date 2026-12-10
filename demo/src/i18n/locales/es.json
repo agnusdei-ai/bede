@@ -161,7 +161,6 @@
     "focusPlaceholder": "p. ej. fracciones, capítulo 4, el ciclo del agua",
     "source": "Pega un examen para tomarlo como base (opcional)",
     "pages": "O agrega fotos o un PDF",
-    "pagesChosen": "{{count}} archivo(s) agregado(s)",
     "cloud": "Acepto enviar esto a {{provider}} para preparar el examen.",
     "noReader": "Ahora mismo no hay un modelo de IA disponible para preparar exámenes.",
     "draft": "Preparar examen",
@@ -1302,5 +1301,11 @@
     "artQuote": "“Speak the speech, I pray you … trippingly on the tongue.”",
     "artQuoteSource": "Hamlet, acto 3, escena 2 (“Di el parlamento con soltura”)",
     "artDates": "1564–1616"
+  },
+  "uploadFiles": {
+    "count": "{{count}} de {{max}} páginas agregadas",
+    "remove": "Quitar {{name}}",
+    "clear": "Quitar todas las páginas",
+    "tooMany": "Puedes agregar hasta {{max}} páginas a la vez. Bede conservó las primeras {{max}}."
   }
 }

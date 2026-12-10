@@ -161,7 +161,6 @@
     "focusPlaceholder": "e.g. fractions, chapter 4, the water cycle",
     "source": "Paste a quiz or exam to learn from (optional)",
     "pages": "Or add photos or a PDF",
-    "pagesChosen": "{{count}} file(s) added",
     "cloud": "I agree to send this to {{provider}} to draft the quiz.",
     "noReader": "No AI model is available to draft quizzes right now.",
     "draft": "Draft quiz",
@@ -1302,5 +1301,11 @@
     "artQuote": "“Speak the speech, I pray you … trippingly on the tongue.”",
     "artQuoteSource": "Hamlet, Act 3, Scene 2",
     "artDates": "1564–1616"
+  },
+  "uploadFiles": {
+    "count": "{{count}} of {{max}} pages added",
+    "remove": "Remove {{name}}",
+    "clear": "Remove all pages",
+    "tooMany": "You can add up to {{max}} pages at a time. Bede kept the first {{max}}."
   }
 }

@@ -69,9 +69,17 @@ jobs:
       OLLAMA_TARBALL_SHA256: "cd138f8e33433ad7d5c227859e7dc04f6333e69fb1ad1729da5d972602064d7b"
       # tag|thinking switch|manifest sha256|layer sha256s (model,license,params,template or projector)|GB
       # Full 64-character pins, from scripts/qualification/ollama_model_metadata.py (2026-12-07).
+      # Check the canonical v2 manifests Ollama v0.40.21 resolves at runtime.
+      # The legacy downgrade anchor adds a descriptor for the original
+      # manifest, but that anchor is not the model artifact being tested.
+      # The metadata-only registry drift check uses the same canonical pins.
       MODELS: |
         ministral-3:3b-instruct-2512-q4_K_M||f04aa1c738f64e13c625b82ae92504fc0260fa6723b509ed1ece0fa188179b1d|910e4bf4e2338f181e99796d7452404e85c1b6bbbf8cd0bb094672cf9b6f2f22,43070e2d4e532684de521b885f385d0841030efa2b1a20bafb76133a5e1379c1,e0daf17ff83eace4813f9e8554b262f6cc33ad880ff8df41a156ff9ef5522ddb,24c6226aca35b16350187fb9125e7cb4e746795c78edd3cb1de45654c7e77181|3.0
         gemma4:e2b-it-qat|reasoning_effort|07ea59a474013479c8b6b802bef095c40e964a1d776ba02f264c0e30e1aede0c|3646b4c147cd235a44d91df1546d3b7d8e29b547dbe4e1f80856419aa455e6fd,0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594,56380ca2ab89f1f68c283f4d50863c0bcab52ae3f1b9a88e4ab5617b176f71a3,58c187648007cab392bd5678b87e862c3e8794017deb945feea2cf256195e96a|4.3
+      # tag|full SHA-256 of the config blob in the canonical manifest
+      MODEL_CONFIG_PINS: |
+        ministral-3:3b-instruct-2512-q4_K_M|12d848b3c47b6e7f93897fb9f8ba7d2d6d9417e6794e029f8450669cfa430793
+        gemma4:e2b-it-qat|e382105d2ac3bee2c4f45647365e2feb906eddac1b6ff44cbaeb28e4c7629286
     steps:
       - name: Stop unless this run is the approved commit (before checkout or any download)
         env:
@@ -214,21 +222,32 @@ jobs:
             egress_open
             if ! timeout 1800 ollama pull "$tag" </dev/null; then egress_close; echo "$tag PULL_FAILED" | tee -a "$ev/summary.txt"; touch "$ev/STOP"; continue; fi
             egress_close
-            mf="$QA_HOME/models/manifests/registry.ollama.ai/library/${tag%%:*}/${tag#*:}"
-            sudo cat "$mf" > "$ev/manifest-${slug}.json"
+            # Public model names resolve at this v2 path in the pinned release.
+            # Do not fall back to the differently hashed legacy anchor.
+            mf="$QA_HOME/models/manifests-v2/ollama.com/library/${tag%%:*}/${tag#*:}"
+            if ! sudo cat "$mf" > "$ev/manifest-${slug}.json"; then
+              echo "$tag ARTIFACT_MISMATCH reason=canonical_manifest_unreadable" | tee -a "$ev/summary.txt"
+              touch "$ev/STOP"
+              ollama rm "$tag"
+              continue
+            fi
             full="$(sha256sum "$ev/manifest-${slug}.json" | cut -d' ' -f1)"
             echo "$tag manifest_sha256=$full" | tee -a "$ev/digests.txt"
             ok=yes
-            # A full 64-character pin is compared whole; a 12-character one by prefix.
-            [ "${full:0:${#manifest_id}}" = "$manifest_id" ] || { echo "$tag manifest is not $manifest_id"; ok=no; }
-            for layer in ${layers//,/ }; do
-              grep -q "sha256:${layer}" "$ev/manifest-${slug}.json" || { echo "$tag has no layer $layer"; ok=no; }
-            done
+            # Exact artifact, checked content first: the layer set (every pinned layer, and
+            # no other), the config blob, then the full manifest SHA-256.
+            # Any difference stops the run; the
+            # reason names which kind it was (layer_set_changed, config_changed, or
+            # manifest_only: the same layers and config in a differently written manifest).
+            cfgpin="$(printf '%s\n' "$MODEL_CONFIG_PINS" | awk -F'|' -v t="$tag" '$1==t{print $2}')"
+            pin_reason="$(python3 -I ../scripts/qualification/model_pin.py --manifest "$ev/manifest-${slug}.json" \
+              --manifest-pin "$manifest_id" --layers "$layers" --config-pin "$cfgpin")" || ok=no
+            echo "$tag pin check: $pin_reason" | tee -a "$ev/digests.txt"
+            if [ "$ok" != yes ]; then echo "$tag ARTIFACT_MISMATCH reason=${pin_reason%%:*}" | tee -a "$ev/summary.txt"; touch "$ev/STOP"; ollama rm "$tag"; continue; fi
             # The licence text is kept as evidence; it is identified by its pinned
             # layer digest, and read by a person, never checked by a word match.
             lic="$(python3 -c 'import json,sys;print(next(l["digest"] for l in json.load(open(sys.argv[1]))["layers"] if l["mediaType"].endswith("license")))' "$ev/manifest-${slug}.json")"
             sudo cat "$QA_HOME/models/blobs/${lic/:/-}" > "$ev/license-${slug}.txt"
-            if [ "$ok" != yes ]; then echo "$tag ARTIFACT_MISMATCH" | tee -a "$ev/summary.txt"; touch "$ev/STOP"; ollama rm "$tag"; continue; fi
             oom_before="$(awk '/oom_kill /{print $2}' /sys/fs/cgroup/system.slice/bede-ollama.service/memory.events)"
 
             # Stage 1: the real-Ollama boundary check. A failure stops every later stage.

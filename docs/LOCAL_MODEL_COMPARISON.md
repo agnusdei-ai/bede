@@ -269,18 +269,21 @@ Pinned in the file, not an input.
 | Ollama needed | 0.13.1 or later (its tag page) | not stated on its tag page; the pull and load are the check |
 | Thinking | none | `reasoning_effort` (off) |
 
-The full 64-character manifest and layer digests could not be read from here
-(the registry is not reachable from this environment). They are to be pinned
-**before** a download is approved, from one metadata-only request,
-`scripts/qualification/ollama_model_metadata.py`: it fetches the two manifests
-and only their licence, parameter and template layers (never weights or the
-vision projector), verifies each against its digest, checks the 12-character
-ids above, and writes the full digests and the licence texts for review. The
-workflow compares a full 64-character pin whole and a 12-character one by
-prefix, so pinning the full digests is a one-line change per model, and a new
-commit (and a new approval). It no longer tests the licence by a word match;
-the licence is identified by its pinned layer digest and read by a person.
-Ollama itself checks every downloaded blob against its SHA-256 as it pulls.
+**Canonical manifest and reusable qualification pin.** Ollama v0.40.21
+writes the original registry bytes at its canonical v2 reference. Its separate
+legacy downgrade anchor adds a descriptor pointing to that original manifest.
+The Dec 7 run hashed the legacy file (`1814c22fd82a`) for Ministral; its four
+model-related layers and config matched the canonical artifact (`f04aa1c738f6`).
+The comparison checks the canonical v2 file, without an alternate-path fallback.
+The metadata-only drift check and this run pin the same complete manifest,
+layer set and config digests.
+
+Keep `gemma4:e2b-it-qat` (manifest prefix `07ea59a47401`) as the current
+Gemma baseline for SLM qualification tasks. Its full manifest, projector,
+weights, license, parameters and config are pinned in the comparison workflow.
+A later task should reuse that exact artifact and record its result separately.
+This does not select Gemma for Bede installations, add a model to the round, or
+claim a successful run. An exact-commit run is separately authorized.
 
 **Bound to one commit.** The workflow takes one input, `expected_sha`, the
 full commit the owner approved. Its first step, before checkout, any action,

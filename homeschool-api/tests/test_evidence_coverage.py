@@ -175,7 +175,8 @@ def test_tracked_counts_read_the_engines(cov):
     tracked = cov.tracked_counts()
     assert tracked["mathematics"] == len(skill_map.all_skill_ids())
     assert tracked["phonics"] == len(phonics.DOMAINS)
-    assert tracked["literacy"] == len(literacy.DOMAINS) + len(literacy.UPPER_DOMAINS)
+    assert tracked["literacy"] == (
+        len(literacy.DOMAINS) + len(literacy.UPPER_DOMAINS) + len(literacy.EARLY_DOMAINS))
     assert tracked["composition"] == len(composition.DOMAINS)
     assert tracked["argument"] == len(essay_studio.ARGUMENT_DOMAINS)
     assert tracked["science"] == len(science.DOMAINS) + len(science.UPPER_DOMAINS)
@@ -227,14 +228,25 @@ def test_the_two_inline_gates_are_still_where_the_registry_says(cov):
     assert "GradeStage.foundations" in phonics_gate
 
 
-def test_grades_follow_the_engines(cov):
+def test_grades_follow_the_engines(cov, monkeypatch):
+    from core.config import settings
     routes = {r.key: r for r in cov.ROUTES}
     k8 = [g for g in VALID_GRADES if g not in ("9", "10", "11", "12")]
     assert cov.route_grades(routes["phonics"]) == ("K", "1", "2")
     assert cov.route_grades(routes["mathematics"]) == tuple(VALID_GRADES)
     assert cov.route_grades(routes["music_knowledge"]) == tuple(k8)
     assert cov.route_grades(routes["language_exposure"]) == tuple(k8)
+    # K-2 has its own band since 2026-12-08 (stories heard, spelling from
+    # grade 1). Bede's judged check-in follows NEW_EVIDENCE_ENGINES_ENABLED;
+    # marked quizzes are a teacher's marks and count either way.
+    monkeypatch.setattr(settings, "new_evidence_engines_enabled", False)
     assert cov.route_grades(routes["literacy"])[0] == "3"
+    assert "literacy" not in cov.grid()["living_books"]["K-2"]
+    assert "marked_quiz" in cov.grid()["language_arts"]["K-2"]
+    monkeypatch.setattr(settings, "new_evidence_engines_enabled", True)
+    assert cov.route_grades(routes["literacy"])[0] == "K"
+    assert "literacy" in cov.grid()["living_books"]["K-2"]
+    assert "literacy" not in cov.grid()["morning_time"]["K-2"]
     assert cov.route_grades(routes["argument"])[0] == "6"
     assert cov.route_grades(routes["dibels"]) == tuple(k8)
 

@@ -1351,6 +1351,73 @@ demo gets the same paths with the work record only (no mastery estimate).
 `tests/diagnostic/test_logic.py` and `tests/test_logic_practice.py`; each guard
 was verified by breaking it.
 
+### 13.8 Kindergarten to grade 2 — stories heard and short words spelled (implemented)
+
+**What the setting switches.** Only the model-judged check-in is behind `NEW_EVIDENCE_ENGINES_ENABLED` (`core/config.py`, on by default by owner ruling 2026-12-10, passed through compose, in both `.env.example` files, shared with every engine from the learning-evidence coverage work). Off: `ai_service._literacy_band_open` closes K-2, so no K-2 check-in note reaches the prompt and `_record_literacy_evidence` refuses before any write. Sound Time's code-checked spelling step and a teacher's marked K-2 quiz record either way, and the Progress row stays. A parent stops the spelling step for one child with the per-child practice setting, as for any Sound Time round. Both states are tested.
+
+**The gap.** `phonics.py` (§13.2) measures decoding, and the literacy engine
+began at grade 3. Nothing recorded whether a K-2 child understood a story read
+aloud, and nothing recorded a young child's spelling. A marked K-2 reading or
+spelling quiz also recorded nothing.
+
+**A band of the literacy engine, not a new engine.** It is the same thing
+measured younger (the Simple View of Reading's comprehension strand plus
+encoding), so it reuses the engine's blend, calibration threshold, ledger
+and parent row. A separate engine would have put two reading rows on a K-2
+child's Progress page and a second copy of the load/blend/store code. The
+band is `literacy.EARLY_DOMAINS`, every id prefixed `k2_`; none collides with
+a K-8, 9-12 or phonics id, so decoding stays phonics' alone. The band is read
+from the GRADE (`core/grades.py`'s `is_early_grade`), never `grade_stage`,
+which files an unrecognised grade under K-2: such a learner gets no note and
+records nothing.
+
+**Domains, in the order `next_steps` walks them:** `k2_spelling` (spelling
+short words, grades 1 and 2 only) → `k2_story_details` (who, what and where)
+→ `k2_retelling_sequence` (retelling in order) → `k2_story_vocabulary` (words
+from the story) → `k2_story_connections` (linking the story to something
+outside it in a way that fits what it said). The comprehension order is from
+one fact held, to many facts held in order (narration at this age), to a
+word's meaning, to integrating the story with what lies outside it. Spelling
+comes first, as the word strand does in the K-8 domains. Kindergarten
+records the four comprehension domains only: a kindergartner's letter-sound
+work is the phonics record's, and a five-year-old's invented spelling is not
+scored.
+
+**Three routes in.** (1) Bede's check-in: in Language Arts and Living Books
+for K-2, the subject prompt carries a `<literacy_checkin>` note listing
+exactly the grade's K-2 domains, observational (never a string of questions),
+at most one domain a session, and refusing enjoyment, effort and faith in the
+words the model reads; `_record_literacy_evidence` refuses any other domain
+before either write. The demo writes the ledger only. (2) Sound Time's
+spelling step (grades 1 and 2, `services/k2_practice/phonics.py`'s
+`build_spelling_*`, `routers/k2_practice.py`'s `/spelling/` routes): the
+child hears a word from the authored decodable lists and taps letter tiles
+(the word's own graphemes plus authored distractor letters that share no
+letter with it) into order; the answer is a list of tile positions checked
+in code, never typed or spoken text. It follows Sound Time's rules exactly:
+Watch and Together record nothing, two tries, 0.5 on the first try and 0.25
+on the second (`skip_calibration_boost`, `count_toward_calibration=False`,
+now accepted by `literacy.process_evidence`), nothing when the answer was
+shown, its own one recorded round per sign-in, no model call, Bede's voice
+only, and no step without a voice, since a picture alone can name two words.
+(3) Marked quizzes (`services/practice/evidence.py`): at K-2 a spelling
+question is `k2_spelling` (grades 1 and 2), a word-meaning question
+`k2_story_vocabulary`, a who/what/where question `k2_story_details`, and a
+judgement ("why do you think") question records nothing, since no K-2
+domain fits it. Grades 3-8 are unchanged.
+
+**Behavior.** A K-2 vector holds only `k2_` ids; moving up keeps them and
+adds the next band's domains, and the summary shows the band the child is in
+now. A summary with K-2 rows carries `grade_band` "K-2" and `practice_answers`
+(the spelling step's rows). Progress shows the row as "Stories & spelling"
+beside "Reading foundations". `FORBIDDEN_DOMAIN_SUBSTRINGS` is scanned against
+every K-2 id, label, hint and summary. `tests/diagnostic/test_k2_literacy.py`
+(including a real `stream_tutor_response` turn that records a K-2
+observation and one that drops a 3-8 domain for a kindergartner),
+`tests/test_k2_spelling.py` (the builder, and the routes over real HTTP) and
+`tests/test_practice_quiz_evidence.py`; each guard was verified by breaking
+it.
+
 ## 14. Open-Standards Appendix
 
 Standards implemented from scratch (proprietary implementation of open, published algorithms):

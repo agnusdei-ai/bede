@@ -148,7 +148,7 @@ def test_only_teacher_marked_included_questions_with_a_clear_skill_count():
     ]
 
 
-def test_spelling_and_reading_count_only_for_grades_three_to_eight():
+def test_spelling_and_reading_count_only_for_grades_three_to_eight(monkeypatch):
     spelling = quiz("spelling", [{"prompt": "Spell: because", "student_response": "because", "teacher_mark": "correct"}])
     reading = quiz("reading", [
         {"prompt": "What does 'ravenous' mean?", "student_response": "very hungry", "teacher_mark": "correct"},
@@ -159,8 +159,21 @@ def test_spelling_and_reading_count_only_for_grades_three_to_eight():
         ("literacy", "spelling_patterns")]
     assert [e.skill_id for e in evidence.evidence_from(reading, "3-5")] == [
         "vocabulary", "inference", "literal_comprehension"]
+    # Without the learner's grade, a K-2 quiz cannot choose its band.
     assert evidence.evidence_from(spelling, "K-2") == []
     assert evidence.evidence_from(reading, "K-2") == []
+    # With it (2026-12-08), K-2 maps to the engine's K-2 band, never to a
+    # K-8 domain and never to phonics. Kindergarten records no spelling, and
+    # a judgement question ("why") records nothing at K-2.
+    assert [(e.subject_area, e.skill_id) for e in evidence.evidence_from(spelling, "K-2", "1")] == [
+        ("literacy", "k2_spelling")]
+    assert evidence.evidence_from(spelling, "K-2", "K") == []
+    for grade in ("K", "1", "2"):
+        assert [e.skill_id for e in evidence.evidence_from(reading, "K-2", grade)] == [
+            "k2_story_vocabulary", "k2_story_details"]
+    # Grades 3-8 are unchanged whatever grade is passed.
+    assert [e.skill_id for e in evidence.evidence_from(reading, "3-5", "4")] == [
+        "vocabulary", "inference", "literal_comprehension"]
 
 
 def test_subjects_with_no_engine_record_nothing():
@@ -266,12 +279,35 @@ async def test_a_malformed_literacy_weight_records_nothing(db):
 
 
 @pytest.mark.asyncio
-async def test_a_k2_reading_quiz_writes_nothing(db):
+async def test_a_k2_reading_quiz_writes_the_k2_band(db, monkeypatch):
+    """Changed 2026-12-08: a K-2 reading quiz used to write nothing. It now
+    counts toward the reading-and-spelling record's K-2 band, through the
+    real confirmation route, and never toward a K-8 domain."""
+    from services.diagnostic import literacy
+
     view = await confirm(db, "Kit", quiz("reading", [
-        {"prompt": "Where did the hen live?", "student_response": "on a farm", "teacher_mark": "correct"}]))
-    assert view["counted"] == 0
-    assert await mastery(db, "Kit", "literacy") == {}
-    assert await ledger(db, "Kit") == []
+        {"prompt": "Where did the hen live?", "student_response": "on a farm", "teacher_mark": "correct"},
+        {"prompt": "Why do you think the hen left?", "student_response": "scared", "teacher_mark": "correct"}]))
+    assert view["counted"] == 1
+    record = await mastery(db, "Kit", "literacy")
+    assert record["count"] == 1
+    assert set(record["vector"]) == set(literacy.early_domains("1"))
+    # Half a live observation, with the early boost a 3-8 quiz also gets.
+    assert record["vector"]["k2_story_details"] == pytest.approx(1.0)
+    assert [(r["subject_area"], r["skill_id"], r["source"]) for r in await ledger(db, "Kit")] == [
+        ("literacy", "k2_story_details", "marked_quiz")]
+
+
+@pytest.mark.asyncio
+async def test_a_k2_spelling_quiz_writes_k2_spelling(db, monkeypatch):
+    await confirm(db, "Kit", quiz("spelling", [
+        {"prompt": "Spell: ship", "student_response": "ship", "teacher_mark": "correct"},
+        {"prompt": "Spell: frog", "student_response": "frg", "teacher_mark": "incorrect",
+         "teacher_correction": "frog"}]))
+    record = await mastery(db, "Kit", "literacy")
+    assert record["count"] == 2
+    assert not any(d in record["vector"] for d in ("spelling_patterns", "spelling_homophones"))
+    assert [r["skill_id"] for r in await ledger(db, "Kit")] == ["k2_spelling"]
 
 
 @pytest.mark.asyncio
@@ -294,3 +330,14 @@ async def test_deleting_the_student_removes_the_counted_mark(db):
 
 def test_weight_is_below_a_live_observation():
     assert 0 < evidence.QUIZ_EVIDENCE_WEIGHT < 1
+
+
+@pytest.mark.asyncio
+async def test_a_k2_quiz_counts_with_the_judged_check_ins_off(db, monkeypatch):
+    """A teacher's marks are not a model's judgement, so the setting that
+    switches Bede's model-judged check-ins does not gate a marked quiz."""
+    monkeypatch.setattr(settings, "new_evidence_engines_enabled", False)
+    view = await confirm(db, "Kit", quiz("reading", [
+        {"prompt": "Where did the hen live?", "student_response": "on a farm", "teacher_mark": "correct"}]))
+    assert view["counted"] == 1
+    assert [r["skill_id"] for r in await ledger(db, "Kit")] == ["k2_story_details"]

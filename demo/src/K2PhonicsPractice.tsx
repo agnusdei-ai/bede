@@ -74,7 +74,7 @@ type Feedback =
   | { kind: 'trouble' }
 
 export default function K2PhonicsPractice({
-  onClose, onSpeak, canSpeak, transport,
+  onClose, onSpeak, canSpeak, transport, onSpell,
 }: {
   onClose: () => void
   /** Reads a line aloud. Every instruction is spoken as well as shown. */
@@ -84,6 +84,11 @@ export default function K2PhonicsPractice({
   canSpeak?: boolean | null
   /** The caller supplies its authenticated transport and data boundary. */
   transport: PhonicsPracticeTransport
+  /** Opens the spelling step (grades 1 and 2). Offered at the end of a round
+   * only when given, for those grades, when the round could be spoken (every
+   * spelling word is heard), and when the server says the step is on
+   * (`spelling_offered`). */
+  onSpell?: () => void
 }) {
   const { t } = useTranslation()
   const [lesson, setLesson] = useState<PhonicsLesson | null>(null)
@@ -206,6 +211,11 @@ export default function K2PhonicsPractice({
         <div className="flex flex-wrap justify-center gap-2">
           <button type="button" onClick={onClose} className={PRIMARY}>{t('k2Phonics.backToBede')}</button>
           <button type="button" onClick={load} className={SECONDARY}>{t('k2Phonics.another')}</button>
+          {onSpell && audio && lesson.level !== 'K' && lesson.spelling_offered === true && (
+            <button type="button" onClick={onSpell} className={SECONDARY} data-testid="phonics-spell">
+              {t('k2Phonics.spellWords')}
+            </button>
+          )}
           <PrintPracticeButton t={t} className={SECONDARY} onPrint={() => {
             setPrintTrouble(false)
             void printPractice(t, title, phonicsPrintItems(t, lesson)).then((ok) => setPrintTrouble(!ok))

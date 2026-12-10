@@ -82,8 +82,16 @@ def _below_upper(grade: str, subject: Optional[Subject] = None) -> bool:
 
 
 def _literacy_grades(grade: str, subject: Optional[Subject] = None) -> bool:
+    """Grades 3-12 by stage, and K-2 by its own band while Bede's
+    model-judged check-ins are on (the same test as
+    ai_service._literacy_band_open)."""
+    from core.config import settings
     from services.diagnostic import literacy
-    return grade_to_stage(grade) in _ai()._LITERACY_STAGES and bool(literacy.recordable_domains(grade))
+    stage = grade_to_stage(grade)
+    band_open = stage in _ai()._LITERACY_STAGES or (
+        stage == GradeStage.foundations and bool(literacy.early_domains(grade))
+        and bool(settings.new_evidence_engines_enabled))
+    return band_open and bool(literacy.recordable_domains(grade))
 
 
 def _science_grades(grade: str, subject: Optional[Subject] = None) -> bool:
@@ -138,10 +146,13 @@ def _recitation_passages() -> Sequence[str]:
 def _marked_quiz_grades(grade: str, subject: Optional[Subject] = None) -> bool:
     """Math quizzes count at every grade; reading and spelling quizzes only
     where services/practice/evidence.py lets them: grade stages 3-5 and 6-8,
-    and never 9-12."""
+    the K-2 band (literacy.early_domains), and never 9-12."""
+    from services.diagnostic import literacy
     from services.practice import evidence
     if subject == Subject.mathematics:
         return True
+    if grade_to_stage(grade).value == evidence._EARLY_STAGE:
+        return bool(literacy.early_domains(grade))
     return grade_to_stage(grade).value in evidence._LITERACY_STAGES and grade not in DEMO_UPPER_GRADES
 
 
@@ -234,7 +245,7 @@ ROUTES: tuple[Route, ...] = (
           lambda: (Subject.language_arts,), _k2,
           _domains("services.diagnostic.phonics", "DOMAINS"),
           recorders=("_record_phonics_evidence",), call_sites=(_SESSION,)),
-    Route("literacy", "Reading and spelling (3-12)", "estimate", ("literacy",),
+    Route("literacy", "Reading and spelling (K-12)", "estimate", ("literacy",),
           _const(_AI, "_LITERACY_CHECKIN_SUBJECTS"), _literacy_grades,
           _domains("services.diagnostic.literacy", "ALL_DOMAINS"),
           recorders=("_record_literacy_evidence",), call_sites=(_SESSION,)),
@@ -274,9 +285,10 @@ ROUTES: tuple[Route, ...] = (
     Route("logic_practice", "Reasoning Practice (Logic, grades 3-12)", "estimate", ("logic",),
           lambda: (Subject.logic,), _logic_grades,
           feeds=("logic",), call_sites=("routers/logic_practice.py",)),
-    Route("k2_rounds", "K-2 practice rounds (Sound Time, Number Time, Letter Time)", "estimate",
-          ("phonics", "mathematics", "handwriting"), _k2_round_subjects, _k2,
-          feeds=("phonics", "mathematics"), call_sites=("routers/k2_practice.py",)),
+    # Sound Time's spelling step (grades 1-2) feeds literacy's k2_spelling.
+    Route("k2_rounds", "K-2 practice rounds (Sound Time and its spelling step, Number Time, Letter Time)",
+          "estimate", ("phonics", "literacy", "mathematics", "handwriting"), _k2_round_subjects, _k2,
+          feeds=("phonics", "literacy", "mathematics"), call_sites=("routers/k2_practice.py",)),
     Route("map_practice", "Map Practice", "ledger", ("map_skills",),
           _const(_AI, "_MAP_PRACTICE_SUBJECTS"), _map_grades, _map_skills,
           call_sites=("routers/map_practice.py",)),

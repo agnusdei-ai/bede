@@ -5,6 +5,7 @@ import type { MathLesson } from './k2MathTypes'
 import type { MapCell, MapLesson, MapAnswerResult } from './mapPracticeTypes'
 import type { PhonicsLesson, PhonicsAnswerResult } from './k2PhonicsTypes'
 import type { LogicLesson, LogicAnswerResult } from './logicPracticeTypes'
+import type { SpellingLesson, SpellingAnswerResult } from './k2SpellingTypes'
 import type { HandwritingDoneResult, HandwritingLesson } from './k2HandwritingTypes'
 import type { JsonCreationOptions, JsonRequestOptions } from './webauthn'
 export type {
@@ -2643,6 +2644,21 @@ export const answerPhonicsTask = (
 ) => phonicsFetch<PhonicsAnswerResult>(
   token, `/${encodeURIComponent(studentName)}/phonics/lessons/${encodeURIComponent(lessonId)}/answers`,
   { method: 'POST', body: JSON.stringify({ phase, index, ...answer }) },
+)
+
+/** Sound Time's spelling step (grades 1 and 2). The level comes from the
+ * child's saved grade; every word is spoken, so it is only asked for when
+ * Bede's voice can speak. */
+export const fetchSpellingLesson = (token: string, studentName: string) =>
+  phonicsFetch<SpellingLesson>(token, `/${encodeURIComponent(studentName)}/spelling/lesson`)
+
+/** One spelling: the tile positions tapped, in order. */
+export const answerSpellingTask = (
+  token: string, studentName: string, lessonId: string,
+  phase: 'together' | 'your_turn', index: number, tiles: number[],
+) => phonicsFetch<SpellingAnswerResult>(
+  token, `/${encodeURIComponent(studentName)}/spelling/lessons/${encodeURIComponent(lessonId)}/answers`,
+  { method: 'POST', body: JSON.stringify({ phase, index, tiles }) },
 )
 
 /** A Letter Time lesson (docs/K2_PRACTICE.md §5.2). The level and the letter

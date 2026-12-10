@@ -90,6 +90,54 @@ same developmental spirit as DOMAINS: reading the words accurately and in
 their precise sense comes first, then how a single work is built and what
 its figures do, then judging its argument and placing it in context, and
 only then reading several works, and finally many sources, together.
+
+KINDERGARTEN TO GRADE 2. Until this band existed, nothing recorded whether a
+K-2 child understood a story read to them: phonics.py measures decoding (can
+the child turn letters into sounds), and this module began at grade 3. A
+young child's comprehension is LISTENING comprehension, so the K-2 band
+(`EARLY_DOMAINS`, every id prefixed ``k2_`` so it never collides with, or is
+read as, a K-8 or 9-12 id) is about a story heard, never one the child had to
+decode. It is a band of this module rather than a new engine because it is
+the same thing measured younger: the same Simple View of Reading, the same
+blend, the same calibration and ledger, the same parent row. A separate
+engine would have put two reading rows on a K-2 child's Progress page that a
+parent would have to reconcile, and a second copy of the load/blend/store
+code to drift. It shares nothing with phonics.py's six decoding domains, so
+the two never write two pictures of the same skill.
+
+The comprehension domains are the four things a young child can show about a
+story in an ordinary lesson, in the order they build on each other:
+
+1. ``k2_story_details`` (who, what and where): naming single facts the
+   story gave. It asks the least: one fact at a time, held in mind.
+2. ``k2_retelling_sequence`` (retelling in order): many facts, held and put
+   in the order they happened. Narration, the centre of this pedagogy, is
+   exactly this act at this age.
+3. ``k2_story_vocabulary`` (words from the story): a word the story used
+   that the child did not know, understood or used in their own words.
+4. ``k2_story_connections`` (connecting a story): the story linked to
+   something outside it (their own life, another story, the world) in a way
+   that fits what the story said. It needs the first three.
+
+Spelling has one domain, ``k2_spelling`` (spelling short words): whether each
+sound in a short word got its letter or letters, in order. It is recorded for
+grades 1 and 2 only. A kindergartner's letter-sound work is the phonics
+record's (letter sounds, blending), and recording a five-year-old's invented
+spelling as a mastery estimate would score something that is meant to be
+messy. Kindergarten records the four comprehension domains and nothing else.
+Spelling is listed first, as the word strand comes first in the K-8 domains,
+since a child still working out how to write ``ship`` is helped first there.
+
+The band is read from the GRADE (``is_early_grade``), never from grade_stage,
+which files an unrecognised grade under K-2. A K-2 vector holds only ``k2_``
+ids. When a child moves up, the K-2 values are kept and the next band's
+domains are added; the summary then shows the band the child is in now.
+
+Never the child, their faith, or their enjoyment. Evidence is about what the
+child understood of the story or how a word was spelled, never whether they
+liked the story, agreed with it, how hard they tried, or anything about
+their faith; ``FORBIDDEN_DOMAIN_SUBSTRINGS`` is checked against every K-2 id,
+label and hint by test.
 """
 from __future__ import annotations
 
@@ -100,7 +148,7 @@ from datetime import datetime, timezone
 from typing import Optional
 
 from services.diagnostic.mastery import _blend, calibration_weight_for, classify_level
-from core.grades import is_upper_school_grade
+from core.grades import EARLY_SPELLING_GRADES, is_early_grade, is_upper_school_grade
 
 log = logging.getLogger(__name__)
 
@@ -151,8 +199,37 @@ UPPER_DOMAINS: tuple[str, ...] = (
     "hs_research_and_synthesis",
 )
 
-#: Every domain the tool may name. Each grade accepts only its own.
-ALL_DOMAINS: tuple[str, ...] = DOMAINS + UPPER_DOMAINS
+#: Kindergarten to grade 2, in developmental order (see the module
+#: docstring). Every id is prefixed ``k2_`` and none is a K-8 or 9-12 id.
+EARLY_DOMAINS: tuple[str, ...] = (
+    "k2_spelling",
+    "k2_story_details",
+    "k2_retelling_sequence",
+    "k2_story_vocabulary",
+    "k2_story_connections",
+)
+
+#: The K-2 spelling domain, recorded for grades 1 and 2 only.
+EARLY_SPELLING_DOMAIN = "k2_spelling"
+
+#: The K-2 listening-comprehension domains, recorded from kindergarten.
+EARLY_COMPREHENSION_DOMAINS: tuple[str, ...] = tuple(
+    d for d in EARLY_DOMAINS if d != EARLY_SPELLING_DOMAIN
+)
+
+#: Every domain the tool may name. Each grade accepts only its own. The K-8
+#: ids come first, then 9-12, then K-2, so adding a band never reorders one
+#: that came before it.
+ALL_DOMAINS: tuple[str, ...] = DOMAINS + UPPER_DOMAINS + EARLY_DOMAINS
+
+#: Words no K-2 domain id, label or hint may contain: the band records what
+#: a child understood or spelled, never their enjoyment, effort, character
+#: or faith.
+FORBIDDEN_DOMAIN_SUBSTRINGS: tuple[str, ...] = (
+    "enjoy", "liked", "favorite", "favourite", "love", "effort", "tries hard",
+    "attitude", "behavio", "character trait", "faith", "prayer", "devotion",
+    "spiritual", "piety", "obedien", "good child", "talent", "smart", "clever",
+)
 
 DOMAIN_LABELS: dict[str, str] = {
     "decoding_multisyllable": "Reading Longer Words",
@@ -173,6 +250,11 @@ DOMAIN_LABELS: dict[str, str] = {
     "hs_purpose_and_context": "Author's purpose and context",
     "hs_comparative_reading": "Comparative reading",
     "hs_research_and_synthesis": "Research and synthesis",
+    "k2_spelling": "Spelling short words",
+    "k2_story_details": "Who, what and where in a story",
+    "k2_retelling_sequence": "Retelling a story in order",
+    "k2_story_vocabulary": "Words from the story",
+    "k2_story_connections": "Connecting a story to other things",
 }
 
 # Bede-facing description of what a genuine observation in each domain
@@ -226,6 +308,22 @@ DOMAIN_CHECKIN_HINTS: dict[str, str] = {
     "hs_research_and_synthesis":
         "sources found, judged for credibility and purpose, and drawn together into one picture "
         "of what several voices say",
+    "k2_spelling":
+        "the child spells a short word aloud or on the writing pad (`hat`, `ship`, `frog`): whether "
+        "each sound got its letter or letters, in order. Help warmly, and never let a correction stop "
+        "the child's telling",
+    "k2_story_details":
+        "after a story was read aloud, the child names who was in it, what happened, or where it "
+        "happened, and gets it right",
+    "k2_retelling_sequence":
+        "the child tells the story back and the events come in the order they happened: beginning, "
+        "middle and end",
+    "k2_story_vocabulary":
+        "a word from the story the child did not know before, understood from the story or used in "
+        "their own words",
+    "k2_story_connections":
+        "the child links the story to something outside it (their own day, another story, something "
+        "in the world) and the link fits what the story said",
 }
 
 
@@ -243,11 +341,27 @@ def taught_domains(grade: Optional[str]) -> Optional[frozenset[str]]:
     return frozenset(get_upper_school_scope(SUBJECT_AREA, grade) or ())
 
 
+def early_domains(grade: Optional[str]) -> tuple[str, ...]:
+    """The K-2 domains a kindergarten-to-grade-2 learner records, in order:
+    the four comprehension domains from kindergarten, and spelling in grades
+    1 and 2 only. Empty for any other grade. Only Bede's model-judged
+    lesson check-in is switched by NEW_EVIDENCE_ENGINES_ENABLED
+    (ai_service._literacy_band_open); code-checked spelling and a teacher's
+    marks record either way."""
+    if not is_early_grade(grade):
+        return ()
+    spelling = (grade or "").strip().upper() in EARLY_SPELLING_GRADES
+    return tuple(d for d in EARLY_DOMAINS if spelling or d != EARLY_SPELLING_DOMAIN)
+
+
 def recordable_domains(grade: Optional[str]) -> tuple[str, ...]:
     """The domains evidence may be recorded for at this grade, in order:
-    every K-8 domain for any grade outside 9-12, a 9-12 grade's taught
-    high-school domains. The check-in note lists exactly these and the
-    recorder accepts exactly these."""
+    a K-2 grade's own K-2 domains, a 9-12 grade's taught high-school
+    domains, and every K-8 domain for any other grade (or none). The
+    check-in note lists exactly these and the recorder accepts exactly
+    these."""
+    if is_early_grade(grade):
+        return early_domains(grade)
     taught = taught_domains(grade)
     if taught is None:
         return DOMAINS
@@ -265,8 +379,9 @@ def new_vector(grade: Optional[str] = None) -> MasteryVector:
     toward any one domain — that would presume something about a child
     before observing anything. K-8 (or no grade): all ten K-8 domains,
     exactly as before grades 9-12 were measured. Grades 9-12: the
-    high-school domains that grade's courses teach, never a K-8 domain."""
-    if is_upper_school_grade(grade):
+    high-school domains that grade's courses teach, never a K-8 domain.
+    K-2: that grade's own K-2 domains, never a K-8 or 9-12 domain."""
+    if is_upper_school_grade(grade) or is_early_grade(grade):
         return {domain: 0.5 for domain in recordable_domains(grade)}
     return {domain: 0.5 for domain in DOMAINS}
 
@@ -277,9 +392,17 @@ def _restored(stored: dict) -> MasteryVector:
     vector stored before a domain was added would otherwise never report or
     offer it. A vector holding any high-school domain keeps exactly what it
     holds (its K-8 values from an earlier grade included). Ids from neither
-    list are dropped either way."""
+    list are dropped either way. A vector holding K-2 domains keeps them;
+    if it also holds K-8 values (a child who has moved up), the K-8 domains
+    are backfilled as for any K-8 vector."""
     if any(d in stored for d in UPPER_DOMAINS):
         return {d: p for d, p in stored.items() if d in ALL_DOMAINS}
+    if any(d in stored for d in EARLY_DOMAINS):
+        kept = {d: p for d, p in stored.items() if d in ALL_DOMAINS}
+        if any(d in stored for d in DOMAINS):
+            for domain in DOMAINS:
+                kept.setdefault(domain, 0.5)
+        return kept
     vector = new_vector()
     for domain_id, probability in stored.items():
         if domain_id in vector:
@@ -346,6 +469,11 @@ def build_summary_view(
         # their vector holds, in the same developmental order; any other
         # vector renders exactly as it did before 9-12 were measured.
         shown = tuple(d for d in UPPER_DOMAINS if d in vector)
+    elif any(d in vector for d in EARLY_DOMAINS) and not any(d in vector for d in DOMAINS):
+        # A K-2 learner sees the K-2 domains their vector holds (spelling
+        # only from grade 1), in developmental order. Once K-8 values exist
+        # the child has moved up, and the K-8 rows are shown as before.
+        shown = tuple(d for d in EARLY_DOMAINS if d in vector)
     else:
         shown = DOMAINS
     domains = []
@@ -358,7 +486,9 @@ def build_summary_view(
             "skill_id": f"literacy.{domain}",
             "label": label,
             "domain": label,
-            "grade_band": "9-12" if domain in UPPER_DOMAINS else "",
+            "grade_band": (
+                "9-12" if domain in UPPER_DOMAINS else "K-2" if domain in EARLY_DOMAINS else ""
+            ),
             "probability": probability,
             "level": level,
         }
@@ -390,8 +520,19 @@ def build_summary_view(
 async def process_evidence(
     db, student_name: str, domain: str, outcome: str, weight: float = 1.0,
     grade: Optional[str] = None,
+    skip_calibration_boost: bool = False,
+    count_toward_calibration: bool = True,
 ) -> Optional[MasteryVector]:
     """
+    K-2 grades accept only that grade's K-2 domains (spelling from grade 1),
+    and a K-2 write adds them to whatever is stored, keeping every value.
+
+    `skip_calibration_boost` and `count_toward_calibration` mean exactly what
+    they mean in phonics.process_evidence, and only K-2 practice (Sound
+    Time's spelling step, routers/k2_practice.py) passes them: a practice
+    answer moves the estimate by its weight alone and does not count toward
+    calibration. Every other caller passes nothing and behaves as before.
+
     `grade` picks the band. Omitted or K-8, only the K-8 domains are
     accepted, exactly as before grades 9-12 were measured. Grades 9-12
     accept only the high-school domains that grade's courses teach, and a
@@ -418,8 +559,7 @@ async def process_evidence(
     from core import student_keys
     from core.encryption import decrypt_json, encrypt_json, student_aad
 
-    upper = is_upper_school_grade(grade)
-    allowed = recordable_domains(grade) if upper else DOMAINS
+    allowed = recordable_domains(grade)
     row = None
     vector_is_cold_start = False
 
@@ -441,9 +581,11 @@ async def process_evidence(
                 await student_keys.get_existing(db, student_name),
             )
             vector = _restored(stored)
-            if upper:
-                for d in allowed:
-                    vector.setdefault(d, 0.5)
+            # A learner who has moved into a new band keeps every value
+            # already stored and gains this band's domains (a no-op for a
+            # K-8 vector, which _restored already completes).
+            for d in allowed:
+                vector.setdefault(d, 0.5)
     except Exception as exc:
         log.warning("Literacy mastery load failed for %s, treating as cold-start: %s", learner_ref(student_name), exc_text(exc, student_name))
         vector = new_vector(grade)
@@ -455,7 +597,10 @@ async def process_evidence(
     evidence_count_before = 0 if vector_is_cold_start else row.evidence_count
     updated_vector, updates = apply_evidence(
         vector, domain, outcome,
-        calibration_weight=weight * calibration_weight_for(evidence_count_before, CALIBRATION_THRESHOLD),
+        calibration_weight=weight * (
+            1.0 if skip_calibration_boost
+            else calibration_weight_for(evidence_count_before, CALIBRATION_THRESHOLD)
+        ),
         allowed=allowed,
     )
 
@@ -473,12 +618,13 @@ async def process_evidence(
             db.add(MasteryProfile(
                 student_name=student_name,
                 subject_area=SUBJECT_AREA,
-                evidence_count=1,
+                evidence_count=1 if count_toward_calibration else 0,
                 profile_enc=profile_enc,
             ))
         else:
             row.profile_enc = profile_enc
-            row.evidence_count += 1
+            if count_toward_calibration:
+                row.evidence_count += 1
         await db.commit()
     except Exception as exc:
         await db.rollback()
@@ -517,7 +663,15 @@ async def get_literacy_summary(db, student_name: str) -> Optional[dict]:
         log.warning("Literacy mastery summary load failed for %s: %s", learner_ref(student_name), exc_text(exc, student_name))
         return None
 
-    return build_summary_view(
+    view = build_summary_view(
         vector, student_name, row.evidence_count,
         row.updated_at.replace(microsecond=0).isoformat(),
     )
+    if any(d["skills"][0]["skill_id"].split(".", 1)[1] in EARLY_DOMAINS for d in view["domains"]):
+        # Sound Time's spelling answers move a K-2 picture but are not Bede's
+        # check-ins and do not count toward calibration, the same rule as
+        # phonics practice; reported so a "still getting to know" line never
+        # reads as though nothing had been recorded.
+        from services.diagnostic.activity import count_from_source
+        view["practice_answers"] = await count_from_source(db, student_name, SUBJECT_AREA, "practice_round")
+    return view

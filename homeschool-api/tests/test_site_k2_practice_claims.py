@@ -174,3 +174,33 @@ def test_the_site_links_resolve_to_the_new_detail():
     assert 'id="early-years-practice"' in FAQ
     for page in ("site/index.html", "site/homeschool/index.html"):
         assert "/faq/#early-years-practice" in (ROOT / page).read_text(), page
+
+
+#: Sound Time's spelling step (grades 1-2, a step inside the phonics area,
+#: not a new practice area) is built and on. The site's early-years copy does
+#: not yet name it: that line is held for the owner's batched site sign-off.
+#: Dated so it cannot be forgotten; delete it in the same change as the site
+#: line, which the next test then requires.
+SPELLING_STEP_SITE_LINE_PENDING = "2026-12-10"
+
+
+def test_the_spelling_step_is_a_step_of_sound_time_not_a_new_area():
+    from routers import k2_practice as routes
+    from services.k2_practice import phonics as k2_phonics
+
+    assert "spelling" not in ENABLED_AREAS
+    assert routes._spelling_open("1") and routes._spelling_open("2") and not routes._spelling_open("K")
+    assert k2_phonics.SPELLING_SUBJECT_AREA == "literacy"
+
+
+def test_the_pending_spelling_site_line_does_not_outlive_its_exemption():
+    """While the exemption stands, no page names the spelling step (so no
+    page claims what the copy guards above do not check); once a page names
+    it, this fails until the exemption is deleted and those guards cover it."""
+    if SPELLING_STEP_SITE_LINE_PENDING is None:
+        return
+    pages = [ROOT / "site" / "faq" / "index.html", ROOT / "site" / "homeschool" / "index.html",
+             ROOT / "site" / "index.html", ROOT / "site" / "llms.txt"]
+    for page in pages:
+        text = page.read_text().lower()
+        assert "spell some words" not in text and "spelling step" not in text, page

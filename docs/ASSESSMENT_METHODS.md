@@ -115,17 +115,21 @@ watches the child answer during a lesson.
   Progress.
 - **Status:** Provisional, not an established standard; not reviewed by an educator.
 
-## Reading and spelling (grades 3-12)
+## Reading and spelling (K-12)
 
 - **Route key:** `literacy`
 - **Recorded as:** `literacy`
-- **What it measures:** Grades 3-8: decoding longer words, spelling
+- **What it measures:** Kindergarten to grade 2: following a story read
+  aloud (who, what and where; retelling it in order; words from the story;
+  connecting it to something else), and from grade 1 spelling short words.
+  Grades 3-8: decoding longer words, spelling
   patterns, word parts, homophones, fluency, vocabulary, understanding what
   was said, inference, how a text is built, and the author's craft. Grades
   9-12: close reading, academic vocabulary, literary analysis, devices,
   analysing an argument in the reading, purpose and context, comparing
   texts, and research. Only the domains that grade's courses teach are
   recorded.
+- **Kindergarten to grade 2 domains:** 5
 - **Grades 3-8 domains:** 10
 - **Grades 9-12 domains:** 8
 - **Scale:** An estimate per domain from 0 to 1, with the shared cut points.
@@ -137,9 +141,15 @@ watches the child answer during a lesson.
 - **Partial credit:** The shared outcomes.
 - **Help and hints:** The shared outcomes.
 - **What makes a result not count:** A domain the child's grade doesn't
-  teach is refused before anything is written. The public demo records
-  nothing for grades 9-12. It measures how well a text was read, never
-  whether the student agrees with it.
+  teach is refused before anything is written: a K-2 child records only the
+  K-2 domains (no spelling in kindergarten, and never decoding, which is
+  Reading foundations), and only in Language Arts and Living Books, never in
+  Morning Time, Scripture or Saints. The public demo records nothing for
+  grades 9-12 and only the work record for K-8. It measures how well a text
+  was read or a word was spelled, never whether the child enjoyed it,
+  agreed with it, or how hard they tried. Bede's K-2 check-in records only
+  while `NEW_EVIDENCE_ENGINES_ENABLED` is on (the default); the spelling step
+  and marked quizzes record either way.
 - **What an adult reviews:** Nothing before it counts. A parent sees it on
   Progress.
 - **Status:** Provisional, not an established standard; not reviewed by an educator.
@@ -357,11 +367,13 @@ watches the child answer during a lesson.
   Progress.
 - **Status:** Provisional, not an established standard; not reviewed by an educator.
 
-## K-2 practice rounds (Sound Time, Number Time, Letter Time)
+## K-2 practice rounds (Sound Time and its spelling step, Number Time, Letter Time)
 
 - **Route key:** `k2_rounds`
 - **What it measures:** Sound Time feeds the reading-foundations estimate,
-  Number Time the math estimate. Letter Time writes only to the work record:
+  and its spelling step (grades 1 and 2: tap letter tiles to spell a word
+  Bede says) feeds the Reading and spelling estimate's spelling domain.
+  Number Time feeds the math estimate. Letter Time writes only to the work record:
   Bede never checks, scores or judges handwriting.
 - **Right on the first try counts as:** 0.5 of a lesson check-in
 - **Right on the second try counts as:** 0.25 of a lesson check-in
@@ -379,7 +391,10 @@ watches the child answer during a lesson.
   framed in.
 - **What makes a result not count:** An answer that was shown, a spoken
   answer that only repeats the question, anything after the first recorded
-  round in a sign-in, and anything in Watch or Together. Practice answers
+  round in a sign-in (the spelling step has its own round), and anything in
+  Watch or Together. A spelling answer is only the tiles tapped, and there is
+  no spelling step without Bede's voice or while the child's practice
+  setting is off. Practice answers
   don't count toward the calibration threshold.
 - **What an adult reviews:** Nothing before it counts. A parent sees practice
   answers counted apart on Progress, and can turn offers off in Parent Setup.
@@ -411,7 +426,10 @@ watches the child answer during a lesson.
 - **What it measures:** A teacher's own marks on a quiz the parent uploads.
   Math questions feed the math estimate when Bede can tell the skill.
   Reading and spelling questions feed the reading-and-spelling estimate for
-  grades 3-8 only.
+  kindergarten to grade 8: at K-2, a spelling question counts toward
+  spelling short words (grades 1 and 2), a word-meaning question toward
+  words from the story, and a who, what or where question toward story
+  details.
 - **Each marked question counts as:** 0.5 of a lesson check-in
 - **Scale:** The same estimates as Mathematics and Reading and spelling.
 - **Where these rules come from:** `services/practice/evidence.py`, owner
@@ -422,8 +440,8 @@ watches the child answer during a lesson.
 - **Help and hints:** Unknown on paper, which is why it counts for half.
 - **What makes a result not count:** An unmarked question, a question the
   parent left out, a word problem or anything whose skill is unclear, a
-  K-2 or grade 9-12 reading or spelling quiz, and a quiz already counted
-  once.
+  grade 9-12 reading or spelling quiz, a kindergarten spelling quiz, a K-2
+  "why do you think" question, and a quiz already counted once.
 - **What an adult reviews:** The parent confirms Bede's reading of the quiz
   before any of it counts, and settles every question Bede flagged.
 - **Status:** Provisional, not an established standard; not reviewed by an educator.

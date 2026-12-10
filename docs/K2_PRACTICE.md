@@ -517,10 +517,23 @@ The existing look-say-cover-write-check, turned into something the child does:
 parent uploaded (Practice Coach), or the pattern bank. Approval is decision
 40(d).
 
-**Records:** a ledger row as in §3. Bede has no K-2 spelling estimate today;
-whether to add one is decision 40(e). The recommendation is the ledger only for
-now, with a measured K-2 spelling skill added later as its own reviewed change,
-since a skill id is permanent once stored.
+**Records:** a ledger row as in §3, and (built 2026-12-08, decision 40(e)) an
+observation in the reading-and-spelling record's K-2 spelling domain,
+`literacy`/`k2_spelling`, for grades 1 and 2, at the weights in 40(b).
+
+**What is built (2026-12-08), and what is not yet.** Sound Time's last step for
+grades 1 and 2, **Spell some words** (`services/k2_practice/phonics.py`'s
+`build_spelling_*`, `routers/k2_practice.py`'s `/spelling/` routes,
+`components/K2SpellingPractice.tsx`): Bede says a word from the authored
+decodable lists (grade 1 simple words, grade 2 blends and digraphs) and shows
+its picture; the child taps letter tiles (the word's own graphemes plus
+distractor letters that share none of its letters) into order. Watch shows it
+spelled, Together speaks each tile's sound, Your turn has two tries; the answer
+is tile positions checked in code. It is offered only when Bede's voice can
+speak, since a picture alone can name two words. Not built yet: the
+look-say-cover-write-check order with the word visible first, the canvas
+option, parent-approved word lists (40(d)), Practice Coach misses as rounds,
+the K-2 pattern bank, and the public demo.
 
 ### 5.5 Copying a sentence (early composition)
 

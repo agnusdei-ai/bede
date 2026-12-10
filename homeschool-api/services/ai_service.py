@@ -34,6 +34,7 @@ from services.diagnostic.literacy import (
     is_taught as _literacy_is_taught,
     recordable_domains as _literacy_recordable_domains,
 )
+from core.grades import is_early_grade as _is_early_grade
 from services.diagnostic.language_exposure import (
     LANGUAGES as _EXPOSURE_LANGUAGES,
     LANGUAGE_CHECKIN_HINTS as _EXPOSURE_LANGUAGE_HINTS,
@@ -820,10 +821,13 @@ TUTOR_TOOLS = [
         "name": "record_literacy_evidence",
         "description": (
             "SILENTLY record evidence about READING or SPELLING from something that genuinely came "
-            "up in a grades 3-12 Language Arts or Living Books session — a word misread, a spelling "
+            "up in a Language Arts or Living Books session — a word misread, a spelling "
             "pattern that held or didn't, a retelling that missed the order, an inference the child "
-            "made or couldn't, or in grades 9-12 how closely and well the student read a text. Never a "
-            "test, never announced, and never more than one per session. Only call this when the "
+            "made or couldn't, in grades K-2 what a child understood of a story read aloud or how a "
+            "short word was spelled, or in grades 9-12 how closely and well the student read a text. "
+            "Never a test, never announced, and never more than one per session. Never record whether "
+            "the child enjoyed the story, how hard they tried, or anything about their faith. Only "
+            "call this when the "
             "learner's own reading, spelling, or narration actually showed you something, and only "
             "with a domain id the session's reading check-in block lists. The learner never sees this."
         ),
@@ -5262,15 +5266,33 @@ async def _record_skill_evidence(
 
 # Reading and spelling live where a child actually reads and writes:
 # Language Arts (copywork, narration, grammar) and Living Books
-# (literature). Deliberately grades 3-12 only — K-2 reading is
-# services/diagnostic/phonics.py's job, and two engines competing for the
-# same child's decoding evidence would produce two disagreeing pictures.
+# (literature). Grades 3-12 record reading and spelling; K-2 records only
+# its own band (services/diagnostic/literacy.py's EARLY_DOMAINS: listening
+# comprehension of a story heard, and from grade 1 spelling short words),
+# never decoding, which is services/diagnostic/phonics.py's job: two engines
+# competing for the same child's decoding evidence would produce two
+# disagreeing pictures, and the two domain sets share no id.
 # Grades 9-12 (which grade_to_stage files under the independent stage)
 # record against their own high-school domains, chosen by the GRADE and
 # never by grade_stage, and only the domains their courses teach; the
 # public demo declines them.
 _LITERACY_CHECKIN_SUBJECTS = (Subject.language_arts, Subject.living_books)
 _LITERACY_STAGES = (GradeStage.core_mastery, GradeStage.independent)
+
+
+def _literacy_band_open(config: SessionConfig) -> bool:
+    """Whether Bede's lesson check-in records reading for this learner:
+    grades 3-12 by stage, and K-2 only when the GRADE is really kindergarten
+    to grade 2 (grade_to_stage files an unrecognised grade under K-2, and
+    such a learner must never be offered the K-8 domains) and the newer
+    model-judged check-ins are on (NEW_EVIDENCE_ENGINES_ENABLED, shared with
+    every evidence engine from the learning-evidence coverage work; the
+    parent or operator can turn it off). Sound Time's code-checked spelling
+    and a teacher's marked quiz record either way."""
+    if config.grade_stage in _LITERACY_STAGES:
+        return True
+    return (config.grade_stage == GradeStage.foundations and _is_early_grade(config.grade)
+            and bool(settings.new_evidence_engines_enabled))
 
 
 _WORK_SCORING_NOTE = """
@@ -5550,8 +5572,28 @@ def _literacy_checkin_note(
     accepts) and get no note at all in the public demo, whose recorder
     declines them; K-8 renders byte for byte as before.
     """
-    if subject not in _LITERACY_CHECKIN_SUBJECTS or config.grade_stage not in _LITERACY_STAGES:
+    if subject not in _LITERACY_CHECKIN_SUBJECTS or not _literacy_band_open(config):
         return ""
+    if config.grade_stage == GradeStage.foundations:
+        early_domains = _literacy_recordable_domains(config.grade)
+        early_lines = "\n".join(
+            f"  - {domain} ({_LITERACY_DOMAIN_LABELS[domain]}): {_LITERACY_DOMAIN_HINTS[domain]}"
+            for domain in early_domains
+        )
+        return f"""
+
+<literacy_checkin>
+A young child's understanding of a story is measured by NOTICING, not by testing. When you have read
+or told a story together and the child's own telling, answers or words genuinely show you something
+about one of these, call `record_literacy_evidence` with that domain id and an honest outcome:
+{early_lines}
+Record what actually happened. Do NOT quiz the child with a string of questions to produce evidence,
+do not announce that you are noting anything, and never record more than one domain per session.
+This is about what the child understood of the story or how a word was spelled. Never record whether
+they enjoyed the story or liked a character, how hard they tried, or anything about their faith. Help
+warmly when they stumble; the observation is for their parent's picture of them over time, never a
+verdict delivered to the child.
+</literacy_checkin>"""
     if config.grade.strip() in DEMO_UPPER_GRADES:
         domains = _literacy_recordable_domains(config.grade)
         if demo_code is not None or not domains:
@@ -5601,10 +5643,13 @@ async def _record_literacy_evidence(
     _record_phonics_evidence's no-demo-backend wiring.
 
     Gated at the code level to exactly where the prompt guidance is gated
-    (Language Arts and Living Books, grades 3-12) as a second, defensive
-    backstop — the same belt-and-braces match _record_phonics_evidence uses
-    for its own K-2 gate. The stage gate matters especially here: a K-2
-    session must fall through to phonics.py, never to this engine.
+    (Language Arts and Living Books, kindergarten to grade 12) as a second,
+    defensive backstop — the same belt-and-braces match
+    _record_phonics_evidence uses for its own K-2 gate. A K-2 learner
+    records only the K-2 band (literacy.EARLY_DOMAINS: comprehension of a
+    story heard, spelling from grade 1), never a K-8 domain, so decoding
+    stays phonics.py's alone. A K-2 demo visitor gets the ledger only, as a
+    K-8 one does.
 
     The domain must be one the learner's grade records
     (literacy.recordable_domains: the K-8 domains for grades 3-8, the
@@ -5615,7 +5660,7 @@ async def _record_literacy_evidence(
     """
     if db is None and demo_code is None:
         return False
-    if subject not in _LITERACY_CHECKIN_SUBJECTS or config.grade_stage not in _LITERACY_STAGES:
+    if subject not in _LITERACY_CHECKIN_SUBJECTS or not _literacy_band_open(config):
         return False
     if demo_code is not None and config.grade.strip() in DEMO_UPPER_GRADES:
         return False

@@ -27,6 +27,9 @@ export interface PhonicsLesson {
   /** The child's practice works only by ear and the device cannot speak, so
    * the lesson has no questions (sight words). Nothing can be recorded. */
   needs_audio?: boolean
+  /** Whether the finish screen may offer the spelling step: grades 1-2 and
+   * a device that can speak. */
+  spelling_offered?: boolean
   watch: (PhonicsTask & { answer: { choice: string } }) | null
   together: PhonicsTask[]
   your_turn: PhonicsTask[]

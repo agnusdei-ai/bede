@@ -84,11 +84,20 @@ def test_no_domain_overlaps_phonics():
 
 # ── The grade handoff, enforced in code as well as prompt ────────────────
 
-def test_the_checkin_note_is_silent_for_k2():
-    """K-2 must fall through to phonics, never to this engine."""
+def test_the_k2_checkin_note_never_offers_decoding_or_a_k8_domain(monkeypatch):
+    from core.config import settings
+    monkeypatch.setattr(settings, "new_evidence_engines_enabled", True)
+    """Changed 2026-12-08: K-2 now records its own band (listening
+    comprehension and, from grade 1, spelling; see
+    tests/diagnostic/test_k2_literacy.py). Decoding still falls through to
+    phonics: no K-8 domain and no phonics domain is ever listed for K-2."""
     from services.ai_service import _literacy_checkin_note
+    from services.diagnostic.phonics import DOMAINS as PHONICS_DOMAINS
 
-    assert _literacy_checkin_note(_config("1", GradeStage.foundations), Subject.language_arts) == ""
+    note = _literacy_checkin_note(_config("1", GradeStage.foundations), Subject.language_arts)
+    assert "<literacy_checkin>" in note
+    for domain in DOMAINS + tuple(PHONICS_DOMAINS):
+        assert f"  - {domain} (" not in note
 
 
 @pytest.mark.parametrize("stage", [GradeStage.core_mastery, GradeStage.independent])

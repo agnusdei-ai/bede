@@ -144,6 +144,8 @@ GUARDS = {
     # K-2 phonics practice: the same guards as map practice, for the same reason.
     ('GET', '/k2-practice/{student_name}/phonics/lesson'): 'require_real_user',
     ('POST', '/k2-practice/{student_name}/phonics/lessons/{lesson_id}/answers'): 'require_family_data_write',
+    ('GET', '/k2-practice/{student_name}/spelling/lesson'): 'require_real_user',
+    ('POST', '/k2-practice/{student_name}/spelling/lessons/{lesson_id}/answers'): 'require_family_data_write',
     # K-2 practical math: the same boundary as phonics, chosen deliberately.
     # Any real (non-demo) learner session may load a lesson; recording an
     # answer writes family data, so it needs the family-data write guard.

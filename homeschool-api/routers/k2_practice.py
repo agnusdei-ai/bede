@@ -5,6 +5,8 @@ Modelled on routers/map_practice.py.
 
     GET  /k2-practice/{student}/phonics/lesson                 a new lesson
     POST /k2-practice/{student}/phonics/lessons/{id}/answers   check one answer
+    GET  /k2-practice/{student}/spelling/lesson                Sound Time's spelling step
+    POST /k2-practice/{student}/spelling/lessons/{id}/answers  check one spelling
     GET  /k2-practice/{student}/handwriting/lesson             a new lesson
     POST /k2-practice/{student}/handwriting/lessons/{id}/done  the round was finished
     GET  /k2-practice/{student}/math/lesson                    a new lesson
@@ -45,6 +47,12 @@ fresh record no single practice answer can make a domain secure.
 
 Each question records once, however often it is retried. Watching and
 Together record nothing. No call here reaches an AI provider.
+
+Sound Time's spelling step (grades 1 and 2, services/k2_practice/phonics.py's
+``build_spelling_*``) keeps the same rules and weights, with its own round
+per sign-in, and writes to the reading-and-spelling record's K-2 spelling
+domain (``literacy``/``k2_spelling``) instead of the phonics record. Its
+answer is a list of tile positions, never typed or spoken text.
 """
 from __future__ import annotations
 
@@ -75,6 +83,7 @@ from core.encryption import decrypt_json
 from core.log_redaction import learner_ref
 from models.schemas import GradeStage, SessionConfig
 from services import diagnostic as math_record
+from services.diagnostic import literacy as literacy_record
 from services.diagnostic import phonics as phonics_record
 from services.diagnostic.activity import record_activity
 from services.k2_practice import handwriting, phonics, practical_math
@@ -120,7 +129,10 @@ _progress: dict[tuple[str, str], dict] = {}
 #: What a lesson id's middle number indexes, per area: phonics domains, math
 #: topics, handwriting styles (so the style a lesson was built in is signed
 #: into its id).
-_AREA_ITEMS = {"phonics": phonics.DOMAINS, "math": practical_math.TOPICS, "handwriting": handwriting.SCRIPTS}
+_AREA_ITEMS = {
+    "phonics": phonics.DOMAINS, "math": practical_math.TOPICS, "handwriting": handwriting.SCRIPTS,
+    "spelling": (phonics.SPELLING_DOMAIN,),
+}
 
 
 def _mac(student_name: str, body: str, area: str = "phonics") -> str:
@@ -315,6 +327,9 @@ async def new_lesson(
     lesson = phonics.build_lesson(level, seed, domain, audio=audio)
     lesson["lesson_id"] = mint_lesson_id(student_name, level, domain, seed, audio)
     lesson["your_turn_tries"] = YOUR_TURN_TRIES
+    # Whether the finish screen may offer the spelling step: grades 1-2, a
+    # device that can speak.
+    lesson["spelling_offered"] = _spelling_open(level) and audio
     return lesson
 
 
@@ -396,28 +411,36 @@ async def _settle(db, student_name: str, lesson_id: str, body: "PhonicsAnswer", 
             return {"understood": False, "correct": False}
     if choice not in task.choices:
         raise HTTPException(status_code=422, detail="That is not one of the choices.")
+    return await _settle_checked(student_name, lesson_id, body.phase, body.index, auth,
+                                 task.is_right(choice), task.reveal(), area, record)
 
-    right = task.is_right(choice)
-    if body.phase == "together":
+
+async def _settle_checked(student_name: str, lesson_id: str, phase: str, index: int, auth: dict,
+                          right: bool, reveal: dict, area: str, record) -> dict:
+    """The rules every area's checked answer follows once it is known to be
+    right or not: Together records nothing, "Your turn" allows two tries,
+    each question records once, and only the sign-in's first recorded round
+    records at all. Shared by phonics, spelling and math."""
+    if phase == "together":
         # Guided: a miss shows the answer straight away. Nothing is recorded.
-        return {"understood": True, "correct": right, **({} if right else {"reveal": task.reveal()})}
+        return {"understood": True, "correct": right, **({} if right else {"reveal": reveal})}
 
     state = _state(student_name, lesson_id)
-    misses = state["misses"].get(body.index, 0)
-    if body.index in state["done"]:
+    misses = state["misses"].get(index, 0)
+    if index in state["done"]:
         # Already settled: a retry never records a second time.
         return {"understood": True, "correct": right, "recorded": False}
     if not right:
         misses += 1
-        state["misses"][body.index] = misses
+        state["misses"][index] = misses
         if misses >= YOUR_TURN_TRIES:
             # The answer is shown and the question is over. Nothing is recorded.
-            state["done"].add(body.index)
-            return {"understood": True, "correct": False, "tries_left": 0, "reveal": task.reveal()}
+            state["done"].add(index)
+            return {"understood": True, "correct": False, "tries_left": 0, "reveal": reveal}
         return {"understood": True, "correct": False, "tries_left": YOUR_TURN_TRIES - misses}
 
     # Claimed before the first await, so two overlapping retries cannot both record.
-    state["done"].add(body.index)
+    state["done"].add(index)
     # The round is claimed by its first RECORDED answer, never by serving a
     # lesson: opening a round and leaving, a lost response and "Try again", or
     # a no-sound lesson with nothing to answer leave the round unused. The
@@ -434,6 +457,105 @@ async def _settle(db, student_name: str, lesson_id: str, body: "PhonicsAnswer", 
     if not recorded:
         log.info("K-2 %s practice answer not recorded for %s", area, learner_ref(student_name))
     return {"understood": True, "correct": True, "recorded": recorded}
+
+
+# ── Spelling, Sound Time's last step for grades 1 and 2 ──────────────────────
+
+SPELLING_AREA = "spelling"
+
+
+def _spelling_open(level: Optional[str]) -> bool:
+    """The spelling step exists only for grades 1 and 2. It is code-checked,
+    so NEW_EVIDENCE_ENGINES_ENABLED (which switches model-judged check-ins)
+    does not gate it; the per-child practice setting does, as for every
+    Sound Time round."""
+    return level in phonics.SPELLING_LEVELS
+
+
+@router.get("/{student_name}/spelling/lesson")
+async def new_spelling_lesson(
+    student_name: str,
+    audio: bool = True,
+    auth: dict = Depends(require_real_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """Sound Time's spelling step: the level from the saved grade (grades 1
+    and 2 only), the words from the authored lists, nothing from the request.
+    Every question works by ear (the word is spoken), so a device that cannot
+    speak gets no spelling step at all."""
+    await require_learner_access(auth, student_name, db)
+    await consent.require_collection(db, student_name)
+    config = await _saved_config(db, student_name)
+    _level_from(config)
+    level = phonics.spelling_level_for_grade(config.grade)
+    if not _spelling_open(level) or not audio:
+        raise HTTPException(status_code=404, detail=NOT_FOUND)
+    seed = secrets.randbelow(1_000_000)
+    lesson = phonics.build_spelling_lesson(level, seed)
+    lesson["lesson_id"] = mint_lesson_id(student_name, level, phonics.SPELLING_DOMAIN, seed, True,
+                                         area=SPELLING_AREA)
+    lesson["your_turn_tries"] = YOUR_TURN_TRIES
+    return lesson
+
+
+class SpellingAnswer(BaseModel):
+    """One spelling: the tile positions the child tapped, in order. Never
+    letters, typed text or speech, so nothing a child writes is kept."""
+    model_config = ConfigDict(extra="forbid")
+
+    phase: Literal["together", "your_turn"]
+    index: int = Field(ge=0, le=9)
+    tiles: list[int] = Field(min_length=1, max_length=12)
+
+
+async def _record_spelling(db: AsyncSession, student_name: str, grade: str, first_try: bool) -> bool:
+    """One spelled word: a ledger row, then the weighted observation in the
+    reading-and-spelling record's K-2 spelling domain. Practice moves the
+    estimate by its weight alone and does not count toward calibration,
+    exactly as phonics practice does (owner rulings 2026-11-16). Both
+    best-effort."""
+    recorded = await record_activity(
+        db, student_name, phonics.SPELLING_SUBJECT_AREA, phonics.SPELLING_DOMAIN, phonics.SPELLING_LABEL,
+        "correct" if first_try else "partial",
+        source="practice_round",
+    )
+    if settings.retain_mastery_profiles:
+        await literacy_record.process_evidence(
+            db, student_name, phonics.SPELLING_DOMAIN, "correct",
+            weight=FIRST_TRY_WEIGHT if first_try else SECOND_TRY_WEIGHT,
+            grade=grade,
+            skip_calibration_boost=True,
+            count_toward_calibration=False,
+        )
+    return recorded
+
+
+@router.post("/{student_name}/spelling/lessons/{lesson_id}/answers")
+async def answer_spelling(
+    student_name: str,
+    lesson_id: str,
+    body: SpellingAnswer,
+    auth: dict = Depends(require_family_data_write),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    await require_learner_access(auth, student_name, db)
+    await consent.require_collection(db, student_name)
+    config = await _saved_config(db, student_name)
+    _level_from(config)
+    if not _spelling_open(phonics.spelling_level_for_grade(config.grade)):
+        raise HTTPException(status_code=404, detail=NOT_FOUND)
+    level, _domain, seed, _audio = read_lesson_id(student_name, lesson_id, area=SPELLING_AREA)
+    try:
+        task = phonics.build_spelling_task(level, seed, body.phase, body.index)
+    except ValueError:
+        raise HTTPException(status_code=404, detail=NOT_FOUND) from None
+    if any(not 0 <= i < len(task.tiles) for i in body.tiles):
+        raise HTTPException(status_code=422, detail="That is not one of the tiles.")
+    return await _settle_checked(
+        student_name, lesson_id, body.phase, body.index, auth,
+        task.is_right(body.tiles), task.reveal(), SPELLING_AREA,
+        lambda first_try: _record_spelling(db, student_name, config.grade.strip(), first_try=first_try),
+    )
 
 
 # ── Handwriting (docs/K2_PRACTICE.md §5.2) ───────────────────────────────────

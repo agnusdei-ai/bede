@@ -4,6 +4,7 @@ import type { TimeOfDay } from '../store/sessionStore'
 import type { MathLesson } from './k2MathTypes'
 import type { MapCell, MapLesson, MapAnswerResult } from './mapPracticeTypes'
 import type { PhonicsLesson, PhonicsAnswerResult } from './k2PhonicsTypes'
+import type { LogicLesson, LogicAnswerResult } from './logicPracticeTypes'
 import type { HandwritingDoneResult, HandwritingLesson } from './k2HandwritingTypes'
 import type { JsonCreationOptions, JsonRequestOptions } from './webauthn'
 export type {
@@ -1357,7 +1358,7 @@ export async function fetchLearnerBehaviorCheck(
 export async function fetchMasteryProfileSummary(
   token: string,
   studentName: string,
-  subjectArea: 'mathematics' | 'composition' | 'phonics' | 'language_exposure' | 'literacy' | 'music_knowledge' | 'science' | 'nature_study' = 'mathematics'
+  subjectArea: 'mathematics' | 'composition' | 'phonics' | 'language_exposure' | 'literacy' | 'music_knowledge' | 'science' | 'nature_study' | 'logic' = 'mathematics'
 ): Promise<MasteryProfileSummary | null> {
   const res = await fetch(
     `${BASE}/diagnostic/${encodeURIComponent(studentName)}/summary?subject_area=${subjectArea}`,
@@ -2673,4 +2674,29 @@ export const answerMathTask = (
 ) => phonicsFetch<PhonicsAnswerResult>(
   token, `/${encodeURIComponent(studentName)}/math/lessons/${encodeURIComponent(lessonId)}/answers`,
   { method: 'POST', body: JSON.stringify({ phase, index, ...answer }) },
+)
+
+// ── Logic practice, grades 3-12 (homeschool-api/routers/logic_practice.py) ──
+
+async function logicFetch<T>(token: string, path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`${BASE}/logic-practice${path}`, {
+    ...init,
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, ...(init?.headers || {}) },
+  })
+  if (!res.ok) throw new Error(`logic practice ${res.status}`)
+  return res.json()
+}
+
+/** A logic practice lesson. The level (3-5 or 6-12) and the focus come from
+ * the student's saved grade and saved logic record, never from this call. */
+export const fetchLogicLesson = (token: string, studentName: string) =>
+  logicFetch<LogicLesson>(token, `/${encodeURIComponent(studentName)}/lesson`)
+
+/** One tapped choice. Nothing else is ever sent. */
+export const answerLogicTask = (
+  token: string, studentName: string, lessonId: string,
+  phase: 'together' | 'your_turn', index: number, choice: string,
+) => logicFetch<LogicAnswerResult>(
+  token, `/${encodeURIComponent(studentName)}/lessons/${encodeURIComponent(lessonId)}/answers`,
+  { method: 'POST', body: JSON.stringify({ phase, index, choice }) },
 )

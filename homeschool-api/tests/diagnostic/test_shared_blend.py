@@ -10,10 +10,10 @@ from pathlib import Path
 import pytest
 
 from services.diagnostic import (
-    composition, language_exposure, literacy, mastery, music, nature_study, phonics, science,
+    composition, language_exposure, literacy, logic, mastery, music, nature_study, phonics, science,
 )
 
-ENGINES = (composition, language_exposure, literacy, music, nature_study, phonics, science)
+ENGINES = (composition, language_exposure, literacy, logic, music, nature_study, phonics, science)
 
 
 @pytest.mark.parametrize("prior", [0.0, 0.1, 0.5, 0.73, 1.0])

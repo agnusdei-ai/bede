@@ -53,6 +53,17 @@ AREA_LABEL_KEY = {
     "music_knowledge": "areaMusic",
     "science": "areaScience",
     "nature_study": "areaNatureStudy",
+    "logic": "areaLogic",
+}
+
+
+#: Areas recorded by the product whose site line is held for the owner's
+#: batched sign-off (site/ changes need it, CLAUDE.md's carve-out), with the
+#: date the exemption was added. Each entry must be removed in the same change
+#: that adds the area to the site's record sentence:
+#: test_a_pending_site_line_is_removed_once_the_page_names_it fails otherwise.
+SITE_LINE_PENDING = {
+    "logic": "2026-12-09: Logic mastery (services/diagnostic/logic.py); site line held for owner sign-off",
 }
 
 
@@ -106,6 +117,8 @@ def test_the_site_names_this_area_in_the_words_the_app_uses(area):
     ampersand resolved: the label is Title Case in a card heading and runs
     lower-case mid-sentence in prose, which is ordinary English, not drift.
     """
+    if area in SITE_LINE_PENDING:
+        return  # held for the owner's sign-off; see the guard below
     label = _parent_facing_label(area)
     claim = _record_claim().replace("&amp;", "&")
     assert label.lower() in claim.lower(), (
@@ -113,6 +126,20 @@ def test_the_site_names_this_area_in_the_words_the_app_uses(area):
         f"{area!r} as the app does ({label!r}). A family reading that sentence "
         "is being told less than Bede records, or told it under a name the "
         "Progress page never shows them."
+    )
+
+
+@pytest.mark.parametrize("area", sorted(SITE_LINE_PENDING))
+def test_a_pending_site_line_is_removed_once_the_page_names_it(area):
+    """An exemption is temporary: it must name a real area, carry a date,
+    and go the moment the page names the area, so it cannot outlive the
+    sign-off it waits for."""
+    assert area in _SUMMARY_BUILDERS, f"{area!r} is exempted but no longer recorded"
+    assert SITE_LINE_PENDING[area][:10].count("-") == 2, "the exemption carries no date"
+    label = _parent_facing_label(area)
+    claim = _record_claim().replace("&amp;", "&")
+    assert label.lower() not in claim.lower(), (
+        f"site/faq/index.html now names {area!r}; delete its SITE_LINE_PENDING entry."
     )
 
 

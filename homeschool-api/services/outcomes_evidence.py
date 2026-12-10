@@ -46,6 +46,7 @@ from services.diagnostic import (
     composition,
     language_exposure,
     literacy,
+    logic,
     mastery,
     music,
     nature_study,
@@ -85,6 +86,7 @@ CALIBRATION_THRESHOLDS: dict[str, int] = {
     "music_knowledge": music.CALIBRATION_THRESHOLD,
     "science": science.CALIBRATION_THRESHOLD,
     "nature_study": nature_study.CALIBRATION_THRESHOLD,
+    "logic": logic.CALIBRATION_THRESHOLD,
     "argument": ARGUMENT_CALIBRATION_THRESHOLD,
 }
 

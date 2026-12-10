@@ -96,6 +96,11 @@ def _nature_grades(grade: str, subject: Optional[Subject] = None) -> bool:
     return bool(nature_study.recordable_domains(grade))
 
 
+def _logic_grades(grade: str, subject: Optional[Subject] = None) -> bool:
+    from services.diagnostic import logic
+    return bool(logic.recordable_domains(grade))
+
+
 def _argument_grades(grade: str, subject: Optional[Subject] = None) -> bool:
     from services import essay_studio
     return essay_studio.stage_band(SimpleNamespace(grade=grade, essay_rhetoric_from_grade=None)) is not None
@@ -260,6 +265,15 @@ ROUTES: tuple[Route, ...] = (
           _language_subjects, _below_upper,
           _domains("services.diagnostic.language_exposure", "LANGUAGES"),
           recorders=("_record_language_evidence",), call_sites=(_SESSION,)),
+    # Gate: _record_logic_evidence returns early unless a Logic lesson and a
+    # domain of the grade's band (3-5 informal, 6-12 formal; K-2 has none).
+    Route("logic", "Logic", "estimate", ("logic",),
+          lambda: (Subject.logic,), _logic_grades,
+          _domains("services.diagnostic.logic", "ALL_DOMAINS"),
+          recorders=("_record_logic_evidence",), call_sites=(_SESSION,)),
+    Route("logic_practice", "Reasoning Practice (Logic, grades 3-12)", "estimate", ("logic",),
+          lambda: (Subject.logic,), _logic_grades,
+          feeds=("logic",), call_sites=("routers/logic_practice.py",)),
     Route("k2_rounds", "K-2 practice rounds (Sound Time, Number Time, Letter Time)", "estimate",
           ("phonics", "mathematics", "handwriting"), _k2_round_subjects, _k2,
           feeds=("phonics", "mathematics"), call_sites=("routers/k2_practice.py",)),
@@ -298,7 +312,6 @@ INTENTIONALLY_NOT_ASSESSED: dict[Subject, str] = {
 #: Subjects with no evidence route of their own yet. Delete a line when a
 #: route covering the subject is added to ROUTES; the test fails if you don't.
 NOT_YET_ASSESSED: dict[Subject, str] = {
-    Subject.logic: "No logic engine yet.",
     Subject.spanish: "No modern-language engine yet.",
     Subject.computing: "No computing engine yet.",
     Subject.movement_health: "No movement and health engine yet.",

@@ -310,6 +310,35 @@ def test_k2_rounds():
     }, "k2_rounds")
 
 
+def test_logic():
+    from services.diagnostic import logic
+    _check(ROUTE_SECTIONS["logic"], {
+        "Domains tracked": len(logic.ALL_DOMAINS),
+        "Grades 3-5 domains": len(logic.INFORMAL_DOMAINS),
+        "Grades 6-12 domains": len(logic.FORMAL_DOMAINS),
+        "Calibration threshold": logic.CALIBRATION_THRESHOLD,
+        "One correct answer on a fresh domain reads as": _fresh_correct(logic, logic.CALIBRATION_THRESHOLD),
+    }, "logic")
+
+
+def test_logic_practice():
+    from routers import k2_practice, logic_practice
+    from services.diagnostic import logic
+    from services.diagnostic.mastery import _blend, classify_level
+    p, answers = 0.5, 0
+    while classify_level(p) != "secure":
+        p = _blend(p, 1.0, logic_practice.FIRST_TRY_WEIGHT)
+        answers += 1
+    _check(ROUTE_SECTIONS["logic_practice"], {
+        "Right on the first try counts as": logic_practice.FIRST_TRY_WEIGHT,
+        "Right on the second try counts as": logic_practice.SECOND_TRY_WEIGHT,
+        "Tries before the answer is shown": k2_practice.YOUR_TURN_TRIES,
+        "Recorded answers per sign-in": k2_practice.MAX_RECORDED_ANSWERS,
+        "Right first tries needed to reach secure from a fresh domain": answers,
+    }, "logic_practice")
+    assert logic.new_vector("4")[logic.INFORMAL_DOMAINS[0]] == 0.5
+
+
 def test_map_practice():
     from routers import map_practice as router
     from services import map_practice

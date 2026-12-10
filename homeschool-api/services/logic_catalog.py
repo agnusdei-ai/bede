@@ -213,11 +213,32 @@ _FALLACIES = [
 
 def _syllogism(
     syllogism_id: str, premises: list, conclusion: str, verdict: str, why: str,
+    *, form: dict, premises_true: bool,
 ) -> dict:
+    """`form` is the argument's shape written so code can check it
+    (services/logic_practice.py's checker decides validity from the form
+    alone, and tests/test_logic_practice.py holds every stated `verdict` to
+    what the checker computes). `premises_true` is the one fact about the
+    world the checker cannot know: whether every premise is actually true.
+    Neither key is read by the prompt renderer, so adding them changed no
+    prompt."""
     return {
         "syllogism_id": syllogism_id, "premises": premises, "conclusion": conclusion,
         "verdict": verdict, "why": why, "stages": _FROM_6,
+        "form": form, "premises_true": premises_true,
     }
+
+
+def _conditional(minor: str, conclusion: str) -> dict:
+    """"If P then Q", then a second premise and a conclusion, each one of
+    "p", "not_p", "q", "not_q"."""
+    return {"kind": "conditional", "minor": minor, "conclusion": conclusion}
+
+
+def _categorical(premises: list, conclusion: tuple) -> dict:
+    """Statements are ("all", A, B), ("no", A, B), ("is", thing, A) or
+    ("is_not", thing, A): one-place terms and named things only."""
+    return {"kind": "categorical", "premises": [tuple(p) for p in premises], "conclusion": tuple(conclusion)}
 
 
 # Fixed and worked out — never generated at runtime. See the docstring on
@@ -232,6 +253,8 @@ _SYLLOGISMS = [
         "valid",
         "The classic. If both premises are true, the conclusion cannot be false — that is exactly "
         "what validity means.",
+        form=_categorical([("all", "man", "mortal"), ("is", "socrates", "man")], ("is", "socrates", "mortal")),
+        premises_true=True,
     ),
     _syllogism(
         "modus_ponens",
@@ -239,6 +262,7 @@ _SYLLOGISMS = [
         "Therefore the ground is wet.",
         "valid",
         "Affirming the 'if' part lets you affirm the 'then' part. One of the two safe moves.",
+        form=_conditional("p", "q"), premises_true=True,
     ),
     _syllogism(
         "modus_tollens",
@@ -247,6 +271,7 @@ _SYLLOGISMS = [
         "valid",
         "Denying the 'then' part lets you deny the 'if' part. The other safe move — and the "
         "harder one to see, which is why it is worth practising.",
+        form=_conditional("not_q", "not_p"), premises_true=True,
     ),
     _syllogism(
         "affirming_consequent",
@@ -256,6 +281,7 @@ _SYLLOGISMS = [
         "INVALID, and the most common mistake there is. The ground could be wet from a sprinkler, "
         "a hose, or a spilled bucket. The first premise never said rain was the ONLY thing that "
         "wets the ground.",
+        form=_conditional("q", "p"), premises_true=True,
     ),
     _syllogism(
         "denying_antecedent",
@@ -264,6 +290,7 @@ _SYLLOGISMS = [
         "invalid",
         "INVALID, and the mirror image of the mistake above. Again: rain is not the only way for "
         "the ground to get wet.",
+        form=_conditional("not_p", "not_q"), premises_true=True,
     ),
     _syllogism(
         "valid_but_false",
@@ -275,6 +302,8 @@ _SYLLOGISMS = [
         "is false too. Valid does not mean true. An argument can be built correctly out of bad "
         "materials, and a student who cannot see that will be fooled by every well-dressed "
         "falsehood they ever meet.",
+        form=_categorical([("all", "bird", "flier"), ("is", "penguin", "bird")], ("is", "penguin", "flier")),
+        premises_true=False,
     ),
 ]
 
@@ -314,6 +343,187 @@ _SUMMA_ARTICLES = [
         ],
         "stages": _FROM_6,
     },
+]
+
+
+# ── Practice-round content (services/logic_practice.py) ─────────────────────
+#
+# Fixed, worked out and reviewed exactly like everything above, and used ONLY
+# by the short practice round a Logic lesson can open; none of it reaches the
+# weekly prompt block (`_items_for` never returns it), so the rotation above is
+# unchanged. Same rules as the rest of the module: dull examples (animals,
+# weather, chores, games), nothing about a child's parents or family authority,
+# nothing political, and nothing religious. The round never asks whether a
+# student agrees with any conclusion; it asks only about the form of an
+# argument or about what a reasoning move does.
+
+# Arguments added for practice at 6-12, the same shape as _SYLLOGISMS.
+_PRACTICE_ARGUMENTS = [
+    _syllogism(
+        "undistributed_middle",
+        ["All cats are animals.", "Rex is an animal."],
+        "Therefore Rex is a cat.",
+        "invalid",
+        "INVALID. Being an animal does not make something a cat: Rex could be a dog, a horse, "
+        "or a goldfish. The premises never connect Rex to cats at all.",
+        form=_categorical([("all", "cat", "animal"), ("is", "rex", "animal")], ("is", "rex", "cat")),
+        premises_true=True,
+    ),
+    _syllogism(
+        "celarent",
+        ["No fish are birds.", "A trout is a fish."],
+        "Therefore a trout is not a bird.",
+        "valid",
+        "Valid. If nothing that is a fish is a bird, and a trout is a fish, then a trout cannot "
+        "be a bird.",
+        form=_categorical([("no", "fish", "bird"), ("is", "trout", "fish")], ("is_not", "trout", "bird")),
+        premises_true=True,
+    ),
+    _syllogism(
+        "whale_fish",
+        ["If an animal is a fish, it lives in water.", "A whale lives in water."],
+        "Therefore a whale is a fish.",
+        "invalid",
+        "INVALID, even though both premises are true: this is affirming the consequent again. "
+        "Living in water is not only for fish, and a whale is a mammal.",
+        form=_conditional("q", "p"), premises_true=True,
+    ),
+]
+
+
+def _check(check_id: str, move_id: str, statement: str, choices: list, answer: str, why: str) -> dict:
+    """One 3-5 practice question about one move. `choices` is a list of
+    (choice_id, words) pairs; `answer` is the choice_id that is right."""
+    return {
+        "check_id": check_id, "move_id": move_id, "statement": statement,
+        "choices": choices, "answer": answer, "why": why, "stages": _FROM_3,
+    }
+
+
+_REASON_CHOICES = [
+    ("gives_a_reason", "It gives a reason."),
+    ("says_it_again", "It just says the same thing again."),
+]
+_HOW_OFTEN_CHOICES = [
+    ("every_time", "It is true every time."),
+    ("only_a_few", "Someone saw it only a few times."),
+]
+_CAUSE_CHOICES = [
+    ("caused_it", "One thing really made the other happen."),
+    ("only_after", "It only happened after."),
+]
+_BOTH_CHOICES = [
+    ("both_can", "Both can be true."),
+    ("both_cannot", "Both cannot be true."),
+]
+
+# The 3-5 practice questions, two for each kind of move.
+_MOVE_CHECKS = [
+    _check(
+        "broccoli", "reason_or_restatement",
+        "\"Broccoli is gross because it's disgusting.\"",
+        _REASON_CHOICES, "says_it_again",
+        "\"Gross\" and \"disgusting\" mean the same thing, so the sentence says it twice and never "
+        "says why.",
+    ),
+    _check(
+        "dark_clouds", "how_do_you_know",
+        "\"It's going to rain, because the sky is full of dark clouds.\"",
+        _REASON_CHOICES, "gives_a_reason",
+        "Dark clouds are something you can see and check. That is a real reason, even if it does "
+        "not make rain certain.",
+    ),
+    _check(
+        "two_robins", "always_or_sometimes",
+        "\"I saw two robins on the grass, so robins never sit in trees.\"",
+        _HOW_OFTEN_CHOICES, "only_a_few",
+        "Two robins on one day is not every robin. We would have to look at many more robins "
+        "before saying \"never\".",
+    ),
+    _check(
+        "dropped_pencil", "always_or_sometimes",
+        "\"When I let go of my pencil, it falls down.\"",
+        _HOW_OFTEN_CHOICES, "every_time",
+        "Things you let go of fall every single time, everywhere you try it. That is a rule, not a "
+        "coincidence.",
+    ),
+    _check(
+        "red_socks", "after_is_not_because",
+        "\"I wore my red socks and then we won the game.\"",
+        _CAUSE_CHOICES, "only_after",
+        "The win came after the socks, but nothing shows the socks did anything. The players won "
+        "the game.",
+    ),
+    _check(
+        "melted_ice", "after_is_not_because",
+        "\"I left my ice cream in the hot sun, and it melted.\"",
+        _CAUSE_CHOICES, "caused_it",
+        "Heat really does melt ice cream. Here the first thing is the cause, not just something "
+        "that happened first.",
+    ),
+    _check(
+        "sam_and_math", "both_cant_be_true",
+        "\"Nobody in my class likes math. Sam is in my class, and Sam loves math.\"",
+        _BOTH_CHOICES, "both_cannot",
+        "If Sam is in the class and loves math, then \"nobody in my class likes math\" cannot be "
+        "right. One of the two has to go.",
+    ),
+    _check(
+        "cat_and_dog", "both_cant_be_true",
+        "\"Our cat is asleep on the chair, and our dog is barking at the door.\"",
+        _BOTH_CHOICES, "both_can",
+        "A cat can sleep while a dog barks. Nothing in one sentence goes against the other.",
+    ),
+    _check(
+        "music_plant", "what_would_change",
+        "\"My plant grows faster when it hears music.\" Which would help us check?",
+        [
+            ("two_plants", "Grow two plants the same way, one with music and one without."),
+            ("say_it_again", "Say it again, more firmly."),
+            ("count_friends", "Count how many friends agree."),
+        ],
+        "two_plants",
+        "Only the two plants could show us anything. Saying it louder or counting votes tells us "
+        "about people, not about plants.",
+    ),
+    _check(
+        "blue_ball", "what_would_change",
+        "\"Our dog likes the blue ball best.\" Which would help us check?",
+        [
+            ("offer_both", "Put both balls down many times and see which one he picks."),
+            ("say_it_again", "Say it again, more firmly."),
+            ("count_friends", "Count how many friends agree."),
+        ],
+        "offer_both",
+        "Watching what the dog actually picks, many times, is a real check. The other two are only "
+        "about what people say.",
+    ),
+    _check(
+        "walk_or_bike", "best_reason_against",
+        "\"We should walk to the park instead of riding bikes.\" Which is a fair reason someone "
+        "might give for bikes?",
+        [
+            ("faster", "Bikes get us there faster."),
+            ("silly", "People who like bikes are silly."),
+            ("better", "Bikes are better because they are better."),
+        ],
+        "faster",
+        "\"Faster\" is a real reason you could check. Calling people silly attacks the person, and "
+        "\"better because better\" says the same thing twice.",
+    ),
+    _check(
+        "read_or_draw", "best_reason_against",
+        "\"We should read a story after lunch instead of drawing.\" Which is a fair reason someone "
+        "might give for drawing?",
+        [
+            ("rest_eyes", "Drawing gives our eyes a rest from small print."),
+            ("silly", "People who like reading are silly."),
+            ("better", "Drawing is better because it is better."),
+        ],
+        "rest_eyes",
+        "Resting your eyes is a real reason you could weigh. The other two attack people or repeat "
+        "themselves.",
+    ),
 ]
 
 

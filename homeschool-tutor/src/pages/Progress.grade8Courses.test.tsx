@@ -85,6 +85,31 @@ describe('Progress for the Grade 8 course subjects', () => {
     }
   })
 
+  // #1045's lesson: a gate decided by a second, later fetch flipped state
+  // after the first load, sat in the load effect's dependencies, and
+  // reloaded the page mid-use. These rows are decided from the saved grade
+  // and fetched inside the one load, so the page loads exactly once,
+  // whether or not the summaries come back.
+  for (const served of [false, true]) {
+    it(`loads the page exactly once (summaries ${served ? 'served' : 'absent'})`, async () => {
+      fetchSummary.mockImplementation((_t: unknown, _s: unknown, area: string) =>
+        Promise.resolve(served && COURSE_AREAS.includes(area)
+          ? { student_name: 'Cal', subject_area: area, evidence_count: 1, calibration: true,
+              domains: [], gaps: [], next_steps: [], updated_at: '2026-12-08T00:00:00' }
+          : null))
+      try {
+        await show([student('Cal', '8', '6-8')])
+        await act(async () => { await new Promise((r) => setTimeout(r, 120)) })
+        const counts = new Map<string, number>()
+        for (const area of areasAsked()) counts.set(area, (counts.get(area) ?? 0) + 1)
+        for (const area of ['mathematics', ...COURSE_AREAS]) expect(counts.get(area)).toBe(1)
+      } finally {
+        fetchSummary.mockReset()
+        fetchSummary.mockResolvedValue(null)
+      }
+    })
+  }
+
   for (const grade of ['7', '9', '4']) {
     it(`neither asks for nor shows them for grade ${grade}`, async () => {
       await show([student('Ada', grade, grade === '4' ? '3-5' : '6-8')])

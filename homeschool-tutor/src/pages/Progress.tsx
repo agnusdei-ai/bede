@@ -32,6 +32,7 @@ import {
   fetchLearnerBehaviorCheck,
   fetchMasteryProfileSummary,
   fetchEvidenceAreas,
+  fetchSwitchableMasterySummary,
   fetchStudentUsage,
   fetchStudentActivity,
   fetchSubjectCoverage,
@@ -648,6 +649,12 @@ export default function Progress() {
   const [languageSummary, setLanguageSummary] = useState<MasteryProfileSummary | null>(null)
   const [literacySummary, setLiteracySummary] = useState<MasteryProfileSummary | null>(null)
   const [musicSummary, setMusicSummary] = useState<MasteryProfileSummary | null>(null)
+  const [pictureStudySummary, setPictureStudySummary] = useState<MasteryProfileSummary | null>(null)
+  // The newer evidence engines (picture study, music for grades 9-12) sit
+  // behind NEW_EVIDENCE_ENGINES_ENABLED, on by default; a family can switch
+  // them off. The server says so by answering the picture-study summary with
+  // "switched off"; until it answers, the row is shown as for any area.
+  const [newEnginesOn, setNewEnginesOn] = useState(true)
   const [scienceSummary, setScienceSummary] = useState<MasteryProfileSummary | null>(null)
   const [natureStudySummary, setNatureStudySummary] = useState<MasteryProfileSummary | null>(null)
   const [logicSummary, setLogicSummary] = useState<MasteryProfileSummary | null>(null)
@@ -834,6 +841,19 @@ export default function Progress() {
       noDataText: t('progress.noMusicMasteryData', { name: activeStudent }),
       calibrationText: t('progress.musicMasteryCalibration', { name: activeStudent, count: musicSummary?.evidence_count ?? 0 }),
     },
+    // Picture study is Art & Music's other half and sits beside music for
+    // the same reasons: every grade, one lesson a week, and it reports what
+    // the child knows about a picture or sculpture, never whether they liked
+    // it, their taste or their own drawing; see the backend's
+    // services/diagnostic/picture_study.py. Left out entirely while the
+    // newer evidence engines are switched off on this deployment.
+    ...(newEnginesOn ? [{
+      key: 'picture_study',
+      label: t('mastery.areaPictureStudy'),
+      summary: pictureStudySummary,
+      noDataText: t('progress.noPictureStudyMasteryData', { name: activeStudent }),
+      calibrationText: t('progress.pictureStudyMasteryCalibration', { name: activeStudent, count: pictureStudySummary?.evidence_count ?? 0 }),
+    }] : []),
   ]
 
   useEffect(() => {
@@ -849,6 +869,7 @@ export default function Progress() {
     setLanguageSummary(null)
     setLiteracySummary(null)
     setMusicSummary(null)
+    setPictureStudySummary(null)
     setScienceSummary(null)
     setNatureStudySummary(null)
     setLogicSummary(null)
@@ -873,6 +894,7 @@ export default function Progress() {
       fetchMasteryProfileSummary(token, activeStudent, 'language_exposure'),
       fetchMasteryProfileSummary(token, activeStudent, 'literacy'),
       fetchMasteryProfileSummary(token, activeStudent, 'music_knowledge'),
+      fetchSwitchableMasterySummary(token, activeStudent, 'picture_study'),
       fetchMasteryProfileSummary(token, activeStudent, 'science'),
       fetchMasteryProfileSummary(token, activeStudent, 'nature_study'),
       activeStudentIsBeyondFoundations
@@ -902,7 +924,7 @@ export default function Progress() {
         : Promise.resolve(null),
       fetchStudentUsage(token, activeStudent),
     ])
-      .then(([a, p, bc, m, c, ph, lang, lit, mus, sci, nat, lg, hist, geo, lat, grk, act, cov, pod, u]) => {
+      .then(([a, p, bc, m, c, ph, lang, lit, mus, pic, sci, nat, lg, hist, geo, lat, grk, act, cov, pod, u]) => {
         setAssessments(a)
         setProfile(p)
         setBehaviorCheck(bc)
@@ -912,6 +934,8 @@ export default function Progress() {
         setLanguageSummary(lang)
         setLiteracySummary(lit)
         setMusicSummary(mus)
+        setNewEnginesOn(pic !== 'off')
+        setPictureStudySummary(pic === 'off' ? null : pic)
         setScienceSummary(sci)
         setNatureStudySummary(nat)
         setLogicSummary(lg)
@@ -1052,6 +1076,7 @@ export default function Progress() {
             {activeStudentIsUpperSchool && (
               <p className="mb-3 rounded-lg border border-gray-200 bg-parchment-100 p-3 text-sm text-gray-700" data-testid="upper-school-note">
                 {t('progress.upperSchoolNote', { name: activeStudent })}
+                {newEnginesOn && ` ${t('progress.upperSchoolNoteArtMusic')}`}
               </p>
             )}
             <MasteryOverview areas={masteryAreas} loading={loading} studentName={activeStudent} />

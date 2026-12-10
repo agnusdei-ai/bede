@@ -174,6 +174,7 @@ def test_tracked_counts_read_the_engines(cov):
     from services import assessment_interop, essay_studio, map_practice
     from services.diagnostic import (
         composition, geography, history, language_exposure, literacy, music, nature_study, phonics,
+        picture_study,
         science, skill_map,
     )
     tracked = cov.tracked_counts()
@@ -185,7 +186,8 @@ def test_tracked_counts_read_the_engines(cov):
     assert tracked["argument"] == len(essay_studio.ARGUMENT_DOMAINS)
     assert tracked["science"] == len(science.DOMAINS) + len(science.UPPER_DOMAINS)
     assert tracked["nature_study"] == len(nature_study.DOMAINS) + len(nature_study.UPPER_DOMAINS)
-    assert tracked["music_knowledge"] == len(music.DOMAINS)
+    assert tracked["music_knowledge"] == len(music.DOMAINS) + len(music.UPPER_DOMAINS)
+    assert tracked["picture_study"] == len(picture_study.DOMAINS) + len(picture_study.UPPER_DOMAINS)
     assert tracked["language_exposure"] == len(language_exposure.LANGUAGES)
     # Map Practice's route is the K-2 work-record levels; grades 3-12 are geography's.
     assert tracked["map_practice"] == len({s for lv in map_practice.K2_LEVELS for s in map_practice.SKILLS[lv]})
@@ -202,6 +204,7 @@ def test_subject_gates_are_the_real_gates(cov):
     assert set(cov.route_subjects(routes["science"])) == set(ai_service._SCIENCE_CHECKIN_SUBJECTS)
     assert set(cov.route_subjects(routes["nature_study"])) == set(ai_service._NATURE_CHECKIN_SUBJECTS)
     assert set(cov.route_subjects(routes["music_knowledge"])) == set(ai_service._MUSIC_CHECKIN_SUBJECTS)
+    assert set(cov.route_subjects(routes["picture_study"])) == set(ai_service._PICTURE_STUDY_CHECKIN_SUBJECTS)
     assert set(cov.route_subjects(routes["language_exposure"])) == (
         set(ai_service._LANGUAGE_CHECKIN_SUBJECTS) | set(ai_service._CLASSICAL_LANGUAGE_SUBJECTS)
     )
@@ -258,7 +261,17 @@ def test_grades_follow_the_engines(cov, monkeypatch):
     k8 = [g for g in VALID_GRADES if g not in ("9", "10", "11", "12")]
     assert cov.route_grades(routes["phonics"]) == ("K", "1", "2")
     assert cov.route_grades(routes["mathematics"]) == tuple(VALID_GRADES)
+    # Picture study and music's 9-12 band sit behind
+    # NEW_EVIDENCE_ENGINES_ENABLED (on by default; a family can switch it
+    # off), and coverage reports what actually records: off, music is K-8 and picture study nothing;
+    # on, both record K-12 (each 9-12 grade's fine arts course teaches at
+    # least one high-school domain).
+    monkeypatch.setattr(settings, "new_evidence_engines_enabled", False)
     assert cov.route_grades(routes["music_knowledge"]) == tuple(k8)
+    assert cov.route_grades(routes["picture_study"]) == ()
+    monkeypatch.setattr(settings, "new_evidence_engines_enabled", True)
+    assert cov.route_grades(routes["music_knowledge"]) == tuple(VALID_GRADES)
+    assert cov.route_grades(routes["picture_study"]) == tuple(VALID_GRADES)
     assert cov.route_grades(routes["language_exposure"]) == tuple(k8)
     # K-2 has its own band since 2026-12-08 (stories heard, spelling from
     # grade 1). Bede's judged check-in follows NEW_EVIDENCE_ENGINES_ENABLED;
@@ -288,9 +301,9 @@ def test_grid_reflects_per_subject_grades(cov):
         assert all(not cell for cell in grid[subject.value].values())
 
 
-def test_only_math_and_music_reach_the_prompt_today(cov):
+def test_only_math_music_and_picture_study_reach_the_prompt_today(cov):
     data = cov.compute()
-    assert sorted(data["engines_reaching_prompt"]) == ["mathematics", "music_knowledge"]
+    assert sorted(data["engines_reaching_prompt"]) == ["mathematics", "music_knowledge", "picture_study"]
     assert data["engines_reaching_prompt_count"] <= data["engines_total"]
 
 

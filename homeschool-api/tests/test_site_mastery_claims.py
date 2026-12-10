@@ -51,6 +51,7 @@ AREA_LABEL_KEY = {
     "literacy": "areaLiteracy",
     "language_exposure": "areaLanguage",
     "music_knowledge": "areaMusic",
+    "picture_study": "areaPictureStudy",
     "science": "areaScience",
     "nature_study": "areaNatureStudy",
     "logic": "areaLogic",
@@ -77,6 +78,11 @@ SITE_LINE_PENDING = {
     "geography": "2026-12-09: Geography mastery (Map Practice, grades 3-12); site line held for owner sign-off",
     "latin": "2026-12-10: Latin mastery (services/diagnostic/classical_languages.py); site line held for owner sign-off",
     "greek": "2026-12-10: Greek mastery (services/diagnostic/classical_languages.py); site line held for owner sign-off",
+    "picture_study": (
+        "2026-12-09: picture study (services/diagnostic/picture_study.py), recorded by "
+        "default like every Bede-estimated engine (NEW_EVIDENCE_ENGINES_ENABLED); site "
+        "line held for owner sign-off"
+    ),
 }
 
 

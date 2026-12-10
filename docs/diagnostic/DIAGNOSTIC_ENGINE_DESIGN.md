@@ -1546,6 +1546,99 @@ Tests: `tests/diagnostic/test_classical_languages.py` and
 `tests/test_classical_practice.py`; each of 19 guards was verified by
 breaking it.
 
+### 13.11 Picture study, and music for grades 9-12 — Art & Music measured in full (implemented, on by default)
+
+**On by default; a family can switch them off (owner ruling 2026-12-10).**
+Both are newer, Bede-estimated engines, so they sit behind one shared
+setting, `NEW_EVIDENCE_ENGINES_ENABLED` (`core/config.py`'s
+`new_evidence_engines_enabled`, default true, passed through compose,
+documented in both `.env.example` files). Switched off: `picture_study.recordable_domains`
+and music's 9-12 band answer nothing, so no check-in note renders and
+nothing is written; the tutor loop refuses `record_picture_study_evidence`
+at dispatch before the recorder; the picture-study read-back is not loaded;
+the 9-12 static guidance does not name Art & Music; and the summary route
+answers 404 `area_switched_off`, which the Progress page reads to leave the
+row (and the upper-school Art & Music sentence) out. Music for K-8 is not
+behind the flag. `tests/diagnostic/test_new_evidence_engines_flag.py`
+drives a real turn each way.
+
+**Picture study** (`services/diagnostic/picture_study.py`,
+`subject_area="picture_study"`) is music's sibling and is built the same way:
+a new `MasteryProfile` row, the shared blend, `CALIBRATION_THRESHOLD` 3, a
+silent `record_picture_study_evidence` tool gated to Art & Music (ungated by
+stage), a check-in note in the subject block, `_work_label`, a
+`_SUMMARY_BUILDERS` entry, `content_curation.known_skill_ids()`, the outcomes
+report's thresholds and a Progress row. Before it, composer study had an
+engine and picture study, the other half of the same subject, had none.
+
+K-8 domains, walked in this order by `next_steps`:
+`what_the_picture_shows` → `artist_and_life` → `medium_and_technique` →
+`period_and_place` → `comparing_works`. Looking comes first (a child who
+cannot yet tell back what is in the picture is not helped by being pointed at
+its period); the artist's story is told from the first lessons; how a work
+was made (paint, fresco, a print, bronze or marble, since the rotation
+reaches Rodin) is seen before it can be placed in time; and comparing works
+needs several held in memory.
+
+**The refusals are music's, widened.** Knowledge is measured; a child's
+response is not, and neither is their taste, their own drawing, or anything
+about faith, though much of this art is sacred.
+`FORBIDDEN_DOMAIN_SUBSTRINGS` (liking, preference, taste, beauty, aesthetic,
+opinion, being moved, wonder, delight, talent, drawing, sketching, faith and
+devotion words) is scanned against the domains, the labels, the tool's input
+schema and the summary payload, and a breadth test checks it catches the
+synonyms someone would reach for. The tool description and the note say the
+same to the model, and still tell Bede to delight in the picture with the
+child.
+
+**It reads back, as music does.** Picture study revisits one artist a term
+and features one work a week on purpose ("compare it with last week's" is the
+method), which is the exact reason `_music_calibration_note` exists, so
+`_load_picture_study_vector_readonly` and `_picture_study_calibration_note`
+mirror it: silent below the threshold, phrased as what to build on, never
+said to the child. The two loaders and notes share one body
+(`_read_area_vector_for_prompt`, `_knowledge_so_far_note`), and the new cache
+is in `_PROMPT_CACHES`, so `evict_learner` reaches it.
+
+**Demo and production split as music does**: mastery only with a database,
+the work ledger in the demo too. Music's recorder now uses the shared
+`_record_observational_evidence` body, so the four observational engines
+share one gate and one demo/production split.
+
+**Grades 9-12, for both engines.** Each gains an additive `hs_` band read
+from the grade, never `grade_stage`, with one source of truth per grade: the
+`music_knowledge` and `picture_study` sections of
+`data/curriculum/upper-observational-scope.json`, citing the weeks of the
+reviewed fine arts courses (`g9..g12-fine_arts.json`: theory and design with
+world art in grade 9, medieval to Baroque in 10, Neoclassical to American
+traditions and early photography in 11, modernism to the present in 12).
+
+- Music: `hs_notation_and_theory` → `hs_analytical_listening` →
+  `hs_musical_form` → `hs_styles_and_periods` → `hs_music_in_its_time`.
+  Grade 9 teaches all but styles and periods; 10 all five; 11 all but
+  analytical listening; 12 listening, styles and context.
+- Picture study: `hs_visual_analysis` → `hs_media_and_technique` →
+  `hs_movements_and_periods` → `hs_art_in_context` → `hs_comparing_works`.
+  Grade 9 teaches all but movements; 10 and 12 all five; 11 all but visual
+  analysis.
+
+**Every fine arts week is accounted for.** A week is either cited by a domain
+or listed in the scope file's `fine_arts_not_recorded` section as a review
+week, the student's own studio work (songwriting, drawing studies, portfolio,
+exhibition, curation), or literature (grade 12's *Waste Land* weeks). The
+studio weeks are excluded on principle: what a student makes is their own
+creative work, and judging it would be judging taste and talent; the
+knowledge those weeks use (meter, form, light) is recorded where it is
+taught. A K-8 vector never gains an `hs_` id, a promoted learner keeps every
+K-8 value, the read-back notes read only the domains of the learner's band,
+the 9-12 static guidance names music knowledge and picture study, and the
+public demo still declines grades 9-12 for both.
+
+`tests/diagnostic/test_picture_study.py` and
+`tests/diagnostic/test_upper_school_art_music.py` pin all of it, including
+real `stream_tutor_response` turns (picture study at kindergarten and grade
+10, music at grades 10 and 12); each guard was verified by breaking it.
+
 ## 14. Open-Standards Appendix
 
 Standards implemented from scratch (proprietary implementation of open, published algorithms):

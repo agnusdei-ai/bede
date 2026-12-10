@@ -302,7 +302,7 @@ def test_the_static_guidance_names_math_science_and_nature_study():
     # Changed again 2026-11-29: reading in Language Arts and Living Books has
     # 9-12 domains as well (tests/diagnostic/test_upper_school_reading.py).
     # The K-8 reading domain below is still refused for these grades.
-    assert "Mathematics, Science, Nature Study, History and reading (in Language Arts and Living Books) have high-school evidence areas" in static
+    assert "Mathematics, Science, Nature Study, History, reading (in Language Arts and Living Books), and music knowledge and picture study (in Art & Music) have high-school evidence areas" in static
     assert "Do not call any other diagnostic evidence tool" in static
 
 

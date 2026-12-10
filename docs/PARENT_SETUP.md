@@ -1285,6 +1285,30 @@ not Bede's place. Bede still delights in the music with your child; it simply
 never writes that part down. If you want to know whether they love Bach, ask
 them.
 
+**Picture study and music for grades 9-12 are on unless you turn them off.**
+They are newer areas where Bede estimates what your child knows, and they record
+by default. To turn them off, set `NEW_EVIDENCE_ENGINES_ENABLED=false` in your
+`.env` and restart Bede: it then stops recording them and the Progress page no
+longer shows a Picture study row. Set it back to `true` (or remove the line) to
+turn them on again. Every other area records as usual either way.
+
+**Beside the Music row is a Picture study row, built the same way.** As your child looks
+at the term's paintings and sculptures, Bede notices what they have come to
+*know* about them: what the picture actually shows, who made it and something
+of the artist's life, how it was made (paint, fresco, bronze or marble), when
+and where it was made, and how one work compares with another. Like music, it
+is one lesson a week, so it fills in slowly. It never records whether your
+child liked a picture, whether they have "good taste," how well they draw, or
+anything about their faith, even though much of this art is sacred. Bede
+still enjoys the picture with your child; it simply never writes that down.
+
+**For grades 9-12, both rows follow the year's fine arts course.** Music
+records notation and harmony, listening analysis, form, styles and periods,
+and music in its time, and picture study records visual analysis, media and
+technique, movements and periods, art in its context, and comparing works,
+each only where that grade's course teaches it. Your teenager's own
+songwriting, drawing and portfolio work is never scored here.
+
 **The Progress page also has a Science row and a Nature study row.** In
 Science, Bede notices what your child knows and can do: whether they say what
 they saw before what it means, can measure and read a simple chart, can explain

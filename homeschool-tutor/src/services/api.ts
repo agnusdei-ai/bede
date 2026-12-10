@@ -1376,13 +1376,40 @@ export async function fetchEvidenceAreas(token: string): Promise<{ history: bool
 export async function fetchMasteryProfileSummary(
   token: string,
   studentName: string,
-  subjectArea: 'mathematics' | 'composition' | 'phonics' | 'language_exposure' | 'literacy' | 'music_knowledge' | 'science' | 'nature_study' | 'logic' | 'history' | 'geography' | 'latin' | 'greek' = 'mathematics'
+  subjectArea: 'mathematics' | 'composition' | 'phonics' | 'language_exposure' | 'literacy' | 'music_knowledge' | 'picture_study' | 'science' | 'nature_study' | 'logic' | 'history' | 'geography' | 'latin' | 'greek' = 'mathematics'
 ): Promise<MasteryProfileSummary | null> {
   const res = await fetch(
     `${BASE}/diagnostic/${encodeURIComponent(studentName)}/summary?subject_area=${subjectArea}`,
     { headers: { Authorization: `Bearer ${token}` } }
   )
   if (res.status === 404) return null
+  if (!res.ok) throw new Error(`Failed to load the ${subjectArea} mastery summary for ${studentName}`)
+  return res.json()
+}
+
+/** The detail the server sends for an area switched off on this deployment
+ * (routers/diagnostic.py's AREA_SWITCHED_OFF). */
+export const AREA_SWITCHED_OFF = 'area_switched_off'
+
+/**
+ * A mastery area that a deployment may switch off (the newer evidence
+ * engines, behind NEW_EVIDENCE_ENGINES_ENABLED, on by default). Returns
+ * 'off' when the server says the area is switched off, so the Progress page
+ * can leave the row out instead of saying nothing has been recorded yet.
+ */
+export async function fetchSwitchableMasterySummary(
+  token: string,
+  studentName: string,
+  subjectArea: 'picture_study',
+): Promise<MasteryProfileSummary | null | 'off'> {
+  const res = await fetch(
+    `${BASE}/diagnostic/${encodeURIComponent(studentName)}/summary?subject_area=${subjectArea}`,
+    { headers: { Authorization: `Bearer ${token}` } }
+  )
+  if (res.status === 404) {
+    const body = await res.json().catch(() => null)
+    return body && body.detail === AREA_SWITCHED_OFF ? 'off' : null
+  }
   if (!res.ok) throw new Error(`Failed to load the ${subjectArea} mastery summary for ${studentName}`)
   return res.json()
 }

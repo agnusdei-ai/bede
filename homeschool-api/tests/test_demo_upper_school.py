@@ -55,15 +55,21 @@ async def test_exact_grade_reaches_actual_tutor_prompts_without_k8_catalog(grade
     # subject context lists; the demo's subject context lists none (below).
     # Changed again 2026-11-29: reading has 9-12 domains, so the guidance
     # names it as well; the demo still lists no reading check-in (below).
-    assert "Mathematics, Science, Nature Study, History and reading (in Language Arts and Living Books) have high-school evidence areas" in static
+    # Changed 2026-12-10: History, music knowledge and picture study, on by
+    # default (NEW_EVIDENCE_ENGINES_ENABLED); the demo lists no Art & Music
+    # check-in for these grades either (below).
+    assert "Mathematics, Science, Nature Study, History, reading (in Language Arts and Living Books), and music knowledge and picture study (in Art & Music) have high-school evidence areas" in static
     assert "if no such block is present, record nothing" in static
     assert "Do not call any other diagnostic evidence tool" in static
     if locale == "es":
         assert "Spanish" in static
-    for subject in (Subject.mathematics, Subject.living_books, Subject.science, Subject.nature_study, Subject.history):
+    for subject in (Subject.mathematics, Subject.living_books, Subject.science, Subject.nature_study,
+                    Subject.history, Subject.art_music):
         prompt = await ai_service._build_subject_prompt(config, subject, demo_code=response.code, locale=locale)
         assert "<science_checkin>" not in prompt
         assert "<nature_study_checkin>" not in prompt
+        assert "<music_checkin>" not in prompt
+        assert "<picture_study_checkin>" not in prompt
         assert f"INTERACTIVE GRADE {grade} — upper-school" in prompt
         assert "Our own unit" in prompt
         assert "Never complete active assignments" in prompt

@@ -732,9 +732,13 @@ class Settings(BaseSettings):
     essay_studio_save_drafts: bool = True
     #: The one off-switch for Bede-judged lesson check-ins in evidence engines
     #: added by the learning-evidence coverage work (first: Logic's
-    #: record_logic_evidence; History's record_history_evidence, whose Progress row also hides when off). On by default (owner ruling 2026-12-10); off,
-    #: the check-in note never reaches the prompt and the tool is refused at
-    #: dispatch. Code-checked practice rounds record either way.
+    #: record_logic_evidence; History's record_history_evidence, whose Progress
+    #: row also hides when off; also picture study, and music's grades 9-12
+    #: band). On by default (owner ruling 2026-12-10); off, the check-in note
+    #: never reaches the prompt and the tool is refused at dispatch, and
+    #: picture study writes nothing and shows no Progress row (its summary
+    #: answers area_switched_off). Music for K-8 is not behind it.
+    #: Code-checked practice rounds record either way.
     new_evidence_engines_enabled: bool = True
 
     # Curriculum Intelligence (services/curriculum/). Off by default; the

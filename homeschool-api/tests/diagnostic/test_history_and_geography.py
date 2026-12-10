@@ -473,7 +473,7 @@ async def test_off_the_parent_sees_no_history_row(db_session):
 
 @pytest.mark.asyncio
 async def test_on_the_guidance_and_the_areas_name_history():
-    assert "Mathematics, Science, Nature Study, History and reading" in ai_service._diagnostic_guidance(_config("10"))
+    assert "Mathematics, Science, Nature Study, History, reading" in ai_service._diagnostic_guidance(_config("10"))
     from routers.diagnostic import get_evidence_areas
     assert await get_evidence_areas(auth={"role": "parent"}) == {"history": True, "geography": True}
 

@@ -48,9 +48,18 @@ from services.diagnostic.logic import (
     recordable_domains as _logic_recordable_domains,
 )
 from services.diagnostic.music import (
-    DOMAINS as _MUSIC_DOMAINS,
+    ALL_DOMAINS as _MUSIC_ALL_DOMAINS,
     DOMAIN_CHECKIN_HINTS as _MUSIC_DOMAIN_HINTS,
     DOMAIN_LABELS as _MUSIC_DOMAIN_LABELS,
+    is_taught as _music_is_taught,
+    recordable_domains as _music_recordable_domains,
+)
+from services.diagnostic.picture_study import (
+    ALL_DOMAINS as _PICTURE_ALL_DOMAINS,
+    DOMAIN_CHECKIN_HINTS as _PICTURE_DOMAIN_HINTS,
+    DOMAIN_LABELS as _PICTURE_DOMAIN_LABELS,
+    is_taught as _picture_is_taught,
+    recordable_domains as _picture_recordable_domains,
 )
 from services.diagnostic.science import (
     ALL_DOMAINS as _SCIENCE_ALL_DOMAINS,
@@ -960,7 +969,7 @@ TUTOR_TOOLS = [
             "properties": {
                 "domain": {
                     "type": "string",
-                    "enum": list(_MUSIC_DOMAINS),
+                    "enum": list(_MUSIC_ALL_DOMAINS),
                     "description": "Which kind of musical knowledge this observation is evidence about",
                 },
                 "outcome": {
@@ -1004,6 +1013,42 @@ TUTOR_TOOLS = [
                     "enum": ["correct", "partial", "incorrect", "hint_dependent"],
                     "description": (
                         "How it went: correct=did it unaided, partial=some grasp, "
+                        "incorrect=didn't have it, hint_dependent=only after you helped"
+                    ),
+                },
+                **_WORK_SCORE_TOOL_FIELDS,
+            },
+            "required": ["domain", "outcome"],
+        },
+    },
+    {
+        "name": "record_picture_study_evidence",
+        "description": (
+            "SILENTLY record what an Art & Music picture-study lesson showed about what this child "
+            "KNOWS about the picture or sculpture: what it shows, who made it and something of "
+            "their life, how it was made, when and where it was made, or how it compares with "
+            "another work. Call this at most once per session, only when the child's own looking "
+            "and telling back genuinely showed you something, and never after inventing a quiz to "
+            "produce it. "
+            "Record only knowledge. NEVER record, score, or infer whether the child liked the "
+            "picture, found it beautiful, preferred one work to another, was moved by it, or has "
+            "good taste, how well the child draws, or anything about their faith. A child's "
+            "response to a work of art is theirs, it is not something to measure, and there is "
+            "deliberately no field here to put it in. The child never sees this."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "domain": {
+                    "type": "string",
+                    "enum": list(_PICTURE_ALL_DOMAINS),
+                    "description": "Which kind of picture-study knowledge this observation is evidence about",
+                },
+                "outcome": {
+                    "type": "string",
+                    "enum": ["correct", "partial", "incorrect", "hint_dependent"],
+                    "description": (
+                        "How it went: correct=knew it unaided, partial=some grasp, "
                         "incorrect=didn't have it, hint_dependent=only after you helped"
                     ),
                 },
@@ -2728,17 +2773,26 @@ def _diagnostic_guidance(config: SessionConfig) -> str:
         # grades, so the guidance names exactly these, and each only with an
         # id copied from the block its own subject context lists (the public
         # demo lists none for these grades).
-        # History joins them only while its engine is on (NEW_EVIDENCE_ENGINES_ENABLED).
-        history_area = ", History" if history_evidence_enabled() else ""
-        history_lesson = "History, " if history_evidence_enabled() else ""
+        # History, music knowledge and picture study (Art & Music) join only
+        # while NEW_EVIDENCE_ENGINES_ENABLED is on; off, this is the guidance
+        # as it was before they had a 9-12 band.
+        if history_evidence_enabled():
+            areas = ("Mathematics, Science, Nature Study, History, reading (in Language Arts and "
+                     "Living Books), and music knowledge and picture study (in Art & Music) have")
+            lessons = ("Science, Nature Study, History, Language Arts, Living Books or Art & Music "
+                       "lesson")
+        else:
+            areas = ("Mathematics, Science, Nature Study and reading (in Language Arts and Living "
+                     "Books) have")
+            lessons = "Science, Nature Study, Language Arts or Living Books lesson"
         return (
-            f"\n<diagnostic_guidance>Mathematics, Science, Nature Study{history_area} and reading (in Language "
-            "Arts and Living Books) have high-school evidence areas. In a mathematics lesson, when "
+            f"\n<diagnostic_guidance>{areas} "
+            "high-school evidence areas. In a mathematics lesson, when "
             f"an exchange genuinely reveals how well {config.display_name} grasps a listed "
             "high-school skill, call `record_skill_evidence` silently with a probe_id copied exactly "
-            f"from the math skill diagnostic block in the subject context. In a Science, Nature Study, {history_lesson}"
-            "Language Arts or Living Books lesson, call that subject's evidence tool only with a "
-            "domain id its check-in block in the subject context lists. In any subject, if no such "
+            f"from the math skill diagnostic block in the subject context. In a {lessons}, "
+            "call that subject's evidence tool only "
+            "with a domain id its check-in block in the subject context lists. In any subject, if no such "
             "block is present, record nothing. Never turn the lesson into a test to generate "
             "evidence. Do not "
             "call any other diagnostic evidence tool, issue mastery scores to the learner, or "
@@ -3851,6 +3905,12 @@ _LANGUAGE_CHECKIN_SUBJECTS = (Subject.history, Subject.saints, Subject.art_music
 # already carries.
 _MUSIC_CHECKIN_SUBJECTS = (Subject.art_music,)
 
+# Picture study is Art & Music's other half: the same one subject, the same
+# reasoning, ungated by stage (every grade looks; what changes is the depth of
+# the question). Grades 9-12 record against their own high-school domains,
+# chosen by the GRADE, and the public demo declines them.
+_PICTURE_STUDY_CHECKIN_SUBJECTS = (Subject.art_music,)
+
 # Science and Nature Study evidence is gated to its own subject, ungated by
 # GradeStage: every grade observes and reasons, and what changes with age is
 # the depth of the question. Grades 9-12 record against their own
@@ -4313,6 +4373,8 @@ async def _build_subject_prompt(
     time_remaining_seconds: Optional[int] = None,
     music_vector: Optional[dict] = None,
     music_evidence_count: int = 0,
+    picture_study_vector: Optional[dict] = None,
+    picture_study_evidence_count: int = 0,
     adaptive_instruction_note: str = "",
     previous_subject: Optional[Subject] = None,
     session_id: Optional[str] = None,
@@ -4364,6 +4426,10 @@ async def _build_subject_prompt(
             f"{_map_practice_note(config, subject, demo_code, history)}"
             f"{_classical_checkin_note(config, subject, demo_code)}"
             f"{_classical_practice_note(config, subject, demo_code, history, time_remaining_seconds=time_remaining_seconds, session_id=session_id)}"
+            f"{_music_calibration_note(subject, music_vector, music_evidence_count, config.grade)}"
+            f"{_music_checkin_note(config, subject, demo_code)}"
+            f"{_picture_study_calibration_note(subject, picture_study_vector, picture_study_evidence_count, config.grade)}"
+            f"{_picture_study_checkin_note(config, subject, demo_code)}"
         )
     resume_note = _lesson_resume_note(config, subject, locale)
     # A parent's explicit lesson_resume note is a strictly more authoritative
@@ -4477,11 +4543,14 @@ async def _build_subject_prompt(
     work_scoring_note = _WORK_SCORING_NOTE
     literacy_note = _literacy_checkin_note(config, subject)
     language_note = _language_checkin_note(config, subject)
-    music_note = _music_checkin_note(config, subject)
+    music_note = _music_checkin_note(config, subject, demo_code)
+    picture_study_note = _picture_study_checkin_note(config, subject, demo_code)
     science_note = _science_checkin_note(config, subject)
     nature_study_note = _nature_study_checkin_note(config, subject)
     history_note = _history_checkin_note(config, subject, demo_code)
     music_so_far_note = _music_calibration_note(subject, music_vector, music_evidence_count)
+    picture_so_far_note = _picture_study_calibration_note(
+        subject, picture_study_vector, picture_study_evidence_count)
     guadalupe_note = _guadalupe_note(subject, locale)
     faith_tradition_note = _faith_tradition_note(config, subject)
     bible_translation_note = _bible_translation_note(config, subject)
@@ -4493,7 +4562,7 @@ async def _build_subject_prompt(
     time_note = _time_remaining_note(time_remaining_seconds)
 
     return f"""CURRENT SUBJECT: {subject_label(subject, locale)}
-{_SUBJECT_CONTEXT[subject]}{faith_note}{lesson_note}{unit_note}{resume_note}{bookmark_note}{catalog_note}{fable_note}{visual_aids_note}{composer_note}{poetry_note}{prayer_recitation_note}{subject_catalog_note}{term_note}{session_position_note}{time_of_day_note}{transition_note}{processing_style_note}{composition_note}{phonics_note}{map_practice_note}{practice_note}{essay_studio_note}{orators_studio_note}{logic_practice_note}{literacy_note}{language_note}{music_so_far_note}{music_note}{science_note}{nature_study_note}{logic_note}{history_note}{work_scoring_note}{diagnostic_note}{guadalupe_note}{faith_tradition_note}{bible_translation_note}{companion_note}{pacing_note}{time_note}{adaptive_instruction_note}"""
+{_SUBJECT_CONTEXT[subject]}{faith_note}{lesson_note}{unit_note}{resume_note}{bookmark_note}{catalog_note}{fable_note}{visual_aids_note}{composer_note}{poetry_note}{prayer_recitation_note}{subject_catalog_note}{term_note}{session_position_note}{time_of_day_note}{transition_note}{processing_style_note}{composition_note}{phonics_note}{map_practice_note}{practice_note}{essay_studio_note}{orators_studio_note}{logic_practice_note}{literacy_note}{language_note}{music_so_far_note}{music_note}{picture_so_far_note}{picture_study_note}{science_note}{nature_study_note}{logic_note}{history_note}{work_scoring_note}{diagnostic_note}{guadalupe_note}{faith_tradition_note}{bible_translation_note}{companion_note}{pacing_note}{time_note}{adaptive_instruction_note}"""
 
 
 def _processing_style_note(processing_style: Optional[str]) -> str:
@@ -4957,6 +5026,9 @@ _READONLY_PROMPT_CACHE_TTL_SECONDS = 300
 # there is exactly one music profile per child. Keyed by core/learner_scope.py's
 # five-part key, never by display name — see _prompt_scope below.
 _music_vector_cache: dict[tuple, tuple[tuple[Optional[dict], int], float]] = {}
+# Picture study's read-back, the same shape and for the same reason: one
+# artist a term and one featured work a week, revisited on purpose.
+_picture_study_vector_cache: dict[tuple, tuple[tuple[Optional[dict], int], float]] = {}
 
 
 async def _load_music_vector_readonly(
@@ -4983,11 +5055,47 @@ async def _load_music_vector_readonly(
     the same defensive convention as _load_mastery_vector_readonly, which
     this mirrors.
     """
+    from services.diagnostic.music import SUBJECT_AREA as _MUSIC_AREA
+    return await _read_area_vector_for_prompt(
+        db, student_name, scope, area=_MUSIC_AREA, cache=_music_vector_cache,
+        resource_type="prompt_music_vector", label="Music",
+    )
+
+
+async def _load_picture_study_vector_readonly(
+    db: "AsyncSession", student_name: str, scope: Optional["LearnerScope"] = None,
+) -> tuple[Optional[dict], int]:
+    """Read-only load of a child's picture-study vector for prompt injection,
+    the CALIBRATE step for picture study. The reason is music's: picture
+    study revisits one artist a term, one featured work a week, and "compare
+    it with last week's" is the method, so a second look should start from
+    what the child already showed rather than from their grade. Never
+    writes; (None, 0) on a cold start or any failure."""
+    from services.diagnostic.picture_study import SUBJECT_AREA as _PICTURE_AREA
+    return await _read_area_vector_for_prompt(
+        db, student_name, scope, area=_PICTURE_AREA, cache=_picture_study_vector_cache,
+        resource_type="prompt_picture_study_vector", label="Picture study",
+    )
+
+
+async def _read_area_vector_for_prompt(
+    db: "AsyncSession",
+    student_name: str,
+    scope: Optional["LearnerScope"],
+    *,
+    area: str,
+    cache: dict,
+    resource_type: str,
+    label: str,
+) -> tuple[Optional[dict], int]:
+    """The shared body of the music and picture-study read-back loaders:
+    one MasteryProfile row by (storage subject, area), cached per learner
+    under the learner scope's key with the shared TTL, never written."""
     scope = _prompt_scope(student_name, scope)
     subject_key = scope.storage_subject
-    cache_key = scope.cache_key("prompt_music_vector", _PROMPT_CACHE_VERSION)
+    cache_key = scope.cache_key(resource_type, _PROMPT_CACHE_VERSION)
     now = time.monotonic()
-    cached = _music_vector_cache.get(cache_key)
+    cached = cache.get(cache_key)
     if cached is not None and cached[1] > now:
         return cached[0]
 
@@ -4996,28 +5104,27 @@ async def _load_music_vector_readonly(
 
         from core.database import MasteryProfile
         from core.encryption import decrypt_json, student_aad
-        from services.diagnostic.music import SUBJECT_AREA as _MUSIC_AREA
 
         result = await db.execute(
             select(MasteryProfile).where(
                 MasteryProfile.student_name == subject_key,
-                MasteryProfile.subject_area == _MUSIC_AREA,
+                MasteryProfile.subject_area == area,
             )
         )
         row = result.scalar_one_or_none()
         value = (None, 0) if row is None else (
             decrypt_json(
                 row.profile_enc,
-                student_aad("mastery_profiles", "profile_enc", subject_key, _MUSIC_AREA),
+                student_aad("mastery_profiles", "profile_enc", subject_key, area),
                 await _student_keys_mod().get_existing(db, scope),
             ),
             row.evidence_count,
         )
     except Exception as exc:
-        log.warning("Music vector prompt-load failed: %s", exc)
+        log.warning("%s vector prompt-load failed: %s", label, exc)
         value = (None, 0)
 
-    _music_vector_cache[cache_key] = (value, now + _READONLY_PROMPT_CACHE_TTL_SECONDS)
+    cache[cache_key] = (value, now + _READONLY_PROMPT_CACHE_TTL_SECONDS)
     return value
 
 
@@ -5025,6 +5132,7 @@ def _music_calibration_note(
     subject: Subject,
     vector: Optional[dict],
     evidence_count: int,
+    grade: Optional[str] = None,
 ) -> str:
     """
     Tell Bede where this child already stands, so a listening lesson starts
@@ -5048,20 +5156,68 @@ def _music_calibration_note(
 
     **Bede-facing only.** Nothing here is ever said to the child, which the
     note states outright rather than leaving to inference.
+
+    `grade` picks the band: grades 9-12 read the high-school domains their
+    course teaches, every other grade (or none) the K-8 domains, so a note
+    never names a domain the learner's band does not record.
     """
     if subject not in _MUSIC_CHECKIN_SUBJECTS or not vector:
         return ""
     from services.diagnostic.music import (
         CALIBRATION_THRESHOLD as _MUSIC_CALIBRATION,
-        DOMAINS as _DOMAINS,
         DOMAIN_LABELS as _LABELS,
     )
-    if evidence_count < _MUSIC_CALIBRATION:
-        return ""
+    return _knowledge_so_far_note(
+        "music_so_far", vector, evidence_count, _MUSIC_CALIBRATION,
+        _music_recordable_domains(grade), _LABELS,
+        opening="the music itself", lessons="listening lessons",
+    )
 
-    secure = [_LABELS[d] for d in _DOMAINS if vector.get(d, 0.5) >= 0.75]
+
+def _picture_study_calibration_note(
+    subject: Subject,
+    vector: Optional[dict],
+    evidence_count: int,
+    grade: Optional[str] = None,
+) -> str:
+    """Picture study's read-back note: the same three properties as
+    _music_calibration_note (silent below the calibration threshold, phrased
+    as what to build on, Bede-facing only), against the picture-study
+    domains of the learner's band."""
+    if subject not in _PICTURE_STUDY_CHECKIN_SUBJECTS or not vector:
+        return ""
+    from services.diagnostic.picture_study import (
+        CALIBRATION_THRESHOLD as _PICTURE_CALIBRATION,
+        DOMAIN_LABELS as _LABELS,
+    )
+    return _knowledge_so_far_note(
+        "picture_study_so_far", vector, evidence_count, _PICTURE_CALIBRATION,
+        _picture_recordable_domains(grade), _LABELS,
+        opening="the picture itself", lessons="picture-study lessons",
+    )
+
+
+def _knowledge_so_far_note(
+    tag: str,
+    vector: dict,
+    evidence_count: int,
+    threshold: int,
+    domains: tuple,
+    labels: dict,
+    *,
+    opening: str,
+    lessons: str,
+) -> str:
+    """The shared body of the music and picture-study read-back notes. Only
+    domains the stored vector actually holds are read, so a vector from the
+    other band (a learner whose grade moved) names nothing it never saw."""
+    if evidence_count < threshold:
+        return ""
+    domains = tuple(d for d in domains if d in vector)
+
+    secure = [labels[d] for d in domains if vector.get(d, 0.5) >= 0.75]
     reaching = next(
-        (_LABELS[d] for d in _DOMAINS if vector.get(d, 0.5) < 0.75),
+        (labels[d] for d in domains if vector.get(d, 0.5) < 0.75),
         None,
     )
     if not reaching and not secure:
@@ -5075,15 +5231,15 @@ def _music_calibration_note(
         )
     if reaching:
         lines.append(
-            f"The next thing worth reaching for, when the music itself gives you a natural opening: {reaching}."
+            f"The next thing worth reaching for, when {opening} gives you a natural opening: {reaching}."
         )
     return (
-        "\n\n<music_so_far>\n"
+        f"\n\n<{tag}>\n"
         + " ".join(lines)
-        + " This comes from what this child has actually shown you in earlier listening lessons, so "
+        + f" This comes from what this child has actually shown you in earlier {lessons}, so "
         "open where they got to rather than starting over from their grade. It is a note about what "
         "to teach next and not a judgement of the child, and none of it is ever said to them.\n"
-        "</music_so_far>"
+        f"</{tag}>"
     )
 
 
@@ -5105,7 +5261,7 @@ _processing_style_cache: dict[tuple, tuple[Optional[str], float]] = {}
 _lesson_bookmark_cache: dict[tuple, tuple[Optional[dict], float]] = {}
 
 _PROMPT_CACHES = (
-    _music_vector_cache, _mastery_vector_cache,
+    _music_vector_cache, _picture_study_vector_cache, _mastery_vector_cache,
     _processing_style_cache, _lesson_bookmark_cache,
 )
 
@@ -5350,6 +5506,8 @@ def _work_label(subject_area: str, skill_id: str) -> str:
         return _EXPOSURE_LANGUAGE_LABELS.get(skill_id, skill_id)
     if subject_area == "music_knowledge":
         return _MUSIC_DOMAIN_LABELS.get(skill_id, skill_id)
+    if subject_area == "picture_study":
+        return _PICTURE_DOMAIN_LABELS.get(skill_id, skill_id)
     if subject_area == "science":
         return _SCIENCE_DOMAIN_LABELS.get(skill_id, skill_id)
     if subject_area == "nature_study":
@@ -5614,7 +5772,9 @@ Rules, and they matter more than the three fields:
 </what_you_noticed_about_the_work>"""
 
 
-def _music_checkin_note(config: SessionConfig, subject: Subject) -> str:
+def _music_checkin_note(
+    config: SessionConfig, subject: Subject, demo_code: Optional[str] = None,
+) -> str:
     """
     Art & Music: a nudge to record what the listening lesson revealed about
     what the child KNOWS, and a hard refusal to record anything about how
@@ -5634,18 +5794,28 @@ def _music_checkin_note(config: SessionConfig, subject: Subject) -> str:
     prompt-only limit the phonics and language check-ins carry, since
     `record_music_evidence` is fully silent and leaves nothing in the
     transcript to scan for.
+
+    Grades 9-12 (read from the grade, never grade_stage) list the
+    high-school domains their fine arts course teaches
+    (music.recordable_domains, the same set `_record_music_evidence`
+    accepts) and get no note at all in the public demo, whose recorder
+    declines them; K-8 renders exactly as before.
     """
     if subject not in _MUSIC_CHECKIN_SUBJECTS:
         return ""
+    upper = config.grade.strip() in DEMO_UPPER_GRADES
+    domains = _music_recordable_domains(config.grade)
+    if upper and (demo_code is not None or not domains):
+        return ""
     domain_lines = "\n".join(
         f"  - {domain} ({_MUSIC_DOMAIN_LABELS[domain]}): {_MUSIC_DOMAIN_HINTS[domain]}"
-        for domain in _MUSIC_DOMAINS
+        for domain in domains
     )
     return f"""
 
 <music_checkin>
 If this listening lesson genuinely showed you something about what this child KNOWS about the
-music, call `record_music_evidence` once with that domain id and an honest outcome:
+music, call `record_music_evidence` once with that domain id and an honest outcome:{_UPPER_DEPTH_LINE if upper else ""}
 {domain_lines}
 Record only what the child actually demonstrated, in the ordinary course of listening and telling
 back. Do NOT invent a quiz, do not announce that you are noting anything, and never record more
@@ -5656,6 +5826,52 @@ beautiful, preferred it to last week's, or were moved by it. There is deliberate
 that, because a child's response to something beautiful is theirs and is not a thing to be scored.
 You may and should still delight in it with them; you simply never write it down.
 </music_checkin>"""
+
+
+def _picture_study_checkin_note(
+    config: SessionConfig, subject: Subject, demo_code: Optional[str] = None,
+) -> str:
+    """
+    Art & Music picture study: the sibling of _music_checkin_note. A nudge to
+    record what the lesson showed about what the child KNOWS about a picture
+    or sculpture, and a hard refusal to record how they responded to it,
+    their taste, their own drawing, or their faith. See
+    services/diagnostic/picture_study.py.
+
+    Observational, never probing, at most once per session (a prompt-only
+    limit, since `record_picture_study_evidence` is fully silent). Grades
+    9-12 list the high-school domains their fine arts course teaches and get
+    no note in the public demo, exactly as the music note does.
+    """
+    if subject not in _PICTURE_STUDY_CHECKIN_SUBJECTS:
+        return ""
+    upper = config.grade.strip() in DEMO_UPPER_GRADES
+    domains = _picture_recordable_domains(config.grade)
+    # Empty when NEW_EVIDENCE_ENGINES_ENABLED is off (every grade), or when
+    # a 9-12 grade's course teaches none; the demo never gets 9-12 notes.
+    if not domains or (upper and demo_code is not None):
+        return ""
+    domain_lines = "\n".join(
+        f"  - {domain} ({_PICTURE_DOMAIN_LABELS[domain]}): {_PICTURE_DOMAIN_HINTS[domain]}"
+        for domain in domains
+    )
+    return f"""
+
+<picture_study_checkin>
+If this picture-study lesson genuinely showed you something about what this child KNOWS about the
+picture or sculpture, call `record_picture_study_evidence` once with that domain id and an honest
+outcome:{_UPPER_DEPTH_LINE if upper else ""}
+{domain_lines}
+Record only what the child actually demonstrated, in the ordinary course of looking and telling
+back. Do NOT invent a quiz, do not announce that you are noting anything, and never record more
+than one domain in a session.
+
+Never record anything about how the child RESPONDED to the work — whether they liked it, found it
+beautiful, preferred it to last week's, or were moved by it — nor how well they draw, nor anything
+about their faith, though many of these works are sacred art. There is deliberately no field for
+any of that: a child's response to something beautiful is theirs and is not a thing to be scored.
+You may and should still delight in the picture with them; you simply never write it down.
+</picture_study_checkin>"""
 
 
 # The two notes below share one paragraph on what is never recorded and how
@@ -6032,25 +6248,47 @@ async def _record_music_evidence(
     estimate, and its first entry is as true as its two-hundredth — so a
     demo visitor's listening lesson lands in the real ledger and shows on
     the real card.
-    """
-    if db is None and demo_code is None:
-        return False
-    if subject not in _MUSIC_CHECKIN_SUBJECTS or config.grade.strip() in DEMO_UPPER_GRADES:
-        return False
-    try:
-        from models.schemas import RecordMusicEvidenceInput
-        from services.diagnostic.music import process_evidence as _process_music
 
-        ev = RecordMusicEvidenceInput(**tool_input)  # validate/clamp
-        if db is not None:
-            await _process_music(db, config.student_name, ev.domain, ev.outcome)
-            await _record_work_done(db, config.student_name, "music_knowledge", ev.domain, ev.outcome, ev)
-        else:
-            await _record_work_done_demo(demo_code, "music_knowledge", ev.domain, ev.outcome, ev)
-        return True
-    except Exception as exc:
-        log.warning("Music-evidence record failed for %s: %s", learner_ref(config.student_name), exc_text(exc, config.student_name))
-        return False
+    Grades 9-12 record against the high-school domains their fine arts
+    course teaches (music.is_taught, the same set the check-in note lists);
+    a domain from the other band, or one the grade's course does not teach,
+    is refused before either write, and the public demo declines 9-12. The
+    body is shared with Science, Nature Study and picture study
+    (`_record_observational_evidence`), so the gate, validation and
+    demo/production split cannot drift between them.
+    """
+    from models.schemas import RecordMusicEvidenceInput
+    from services.diagnostic.music import process_evidence as _process_music
+    return await _record_observational_evidence(
+        db, demo_code, config, subject, tool_input,
+        allowed_subjects=_MUSIC_CHECKIN_SUBJECTS, subject_area="music_knowledge",
+        input_model=RecordMusicEvidenceInput, process=_process_music, label="Music",
+        domain_allowed=lambda domain: _music_is_taught(config.grade, domain),
+    )
+
+
+async def _record_picture_study_evidence(
+    db: Optional["AsyncSession"],
+    demo_code: Optional[str],
+    config: SessionConfig,
+    subject: Subject,
+    tool_input: dict,
+) -> bool:
+    """Silently record picture-study evidence, see
+    services/diagnostic/picture_study.py: what the child knows about a work,
+    never how they responded to it. Gated at the code level to Art & Music,
+    matching where the prompt guidance is gated, and to the domains the
+    learner's grade records (every K-8 domain for K-8, the domains a grade
+    9-12 learner's fine arts course teaches). Mastery only with a database;
+    the work ledger in the demo too, exactly as music."""
+    from models.schemas import RecordPictureStudyEvidenceInput
+    from services.diagnostic.picture_study import process_evidence as _process_picture
+    return await _record_observational_evidence(
+        db, demo_code, config, subject, tool_input,
+        allowed_subjects=_PICTURE_STUDY_CHECKIN_SUBJECTS, subject_area="picture_study",
+        input_model=RecordPictureStudyEvidenceInput, process=_process_picture, label="Picture-study",
+        domain_allowed=lambda domain: _picture_is_taught(config.grade, domain),
+    )
 
 
 async def _record_logic_evidence(
@@ -6494,6 +6732,12 @@ async def stream_tutor_response(
     music_vector, music_evidence_count = None, 0
     if db is not None and subject in _MUSIC_CHECKIN_SUBJECTS:
         music_vector, music_evidence_count = await _load_music_vector_readonly(db, config.student_name, learner_scope)
+    # Picture study, Art & Music's other half, reads back for the same reason.
+    picture_study_vector, picture_study_evidence_count = None, 0
+    if (db is not None and subject in _PICTURE_STUDY_CHECKIN_SUBJECTS
+            and settings.new_evidence_engines_enabled):
+        picture_study_vector, picture_study_evidence_count = await _load_picture_study_vector_readonly(
+            db, config.student_name, learner_scope)
 
     # Bounded, evidence-derived instructional strategy: read ONLY the existing
     # encrypted math work ledger, and never issue a new curriculum decision.
@@ -6525,6 +6769,8 @@ async def stream_tutor_response(
         locale=locale, bookmark=bookmark, previous_subject=previous_subject,
         time_remaining_seconds=time_remaining_seconds,
         music_vector=music_vector, music_evidence_count=music_evidence_count,
+        picture_study_vector=picture_study_vector,
+        picture_study_evidence_count=picture_study_evidence_count,
         adaptive_instruction_note=adaptive_instruction_note,
         session_id=session_id,
     )
@@ -6905,6 +7151,18 @@ async def stream_tutor_response(
                                     await _gated_save(
                                         record_gate, _effect_name(tc["name"], tool_input),
                                         lambda: _record_music_evidence(db, demo_code, config, subject, tool_input),
+                                    )
+                                elif tc["name"] == "record_picture_study_evidence" and not settings.new_evidence_engines_enabled:
+                                    # NEW_EVIDENCE_ENGINES_ENABLED is switched off by the family:
+                                    # refused at dispatch, nothing is written.
+                                    log.info("Picture-study evidence refused: new evidence engines are off")
+                                elif tc["name"] == "record_picture_study_evidence":
+                                    # Fully silent — see _record_picture_study_evidence and
+                                    # services/diagnostic/picture_study.py for why this records
+                                    # what the child knows and never how they responded.
+                                    await _gated_save(
+                                        record_gate, _effect_name(tc["name"], tool_input),
+                                        lambda: _record_picture_study_evidence(db, demo_code, config, subject, tool_input),
                                     )
                                 elif tc["name"] == "record_science_evidence":
                                     # Fully silent — see _record_science_evidence and

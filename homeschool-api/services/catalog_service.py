@@ -392,8 +392,9 @@ _UPPER_SCHOOL_SCOPE: dict = _load_upper_school_scope()
 def get_upper_school_scope(area: str, grade: str | None) -> dict[str, list[dict]] | None:
     """
     The Science (`area="science"`), Nature Study (`area="nature_study"`),
-    reading (`area="literacy"`) or History (`area="history"`) domains a
-    grade 9-12 learner's courses
+    reading (`area="literacy"`), History (`area="history"`), music
+    knowledge (`area="music_knowledge"`) or picture study
+    (`area="picture_study"`) domains a grade 9-12 learner's courses
     teach, read from data/curriculum/upper-observational-scope.json: {domain_id: [{"strand":
     ..., "week": ...}, ...]}, the course weeks that teach each domain. Only
     domains with at least one cited week for this grade appear. None for a
@@ -402,10 +403,11 @@ def get_upper_school_scope(area: str, grade: str | None) -> dict[str, list[dict]
     This is the one copy of the grade-to-domains map for grades 9-12, the
     counterpart of `get_science_scope` for K-8: the engines' record gates
     (science.taught_domains, nature_study.taught_domains,
-    literacy.taught_domains, history.taught_domains) read it, and
-    tests/diagnostic/test_upper_school_science_nature.py and
-    test_upper_school_reading.py check every cited week against the
-    hash-pinned course files.
+    literacy.taught_domains, history.taught_domains, music.taught_domains,
+    picture_study.taught_domains) read it, and
+    tests/diagnostic/test_upper_school_science_nature.py,
+    test_upper_school_reading.py and test_upper_school_art_music.py check
+    every cited week against the hash-pinned course files.
     """
     grade = (grade or "").strip()
     section = _UPPER_SCHOOL_SCOPE.get(area)

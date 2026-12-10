@@ -249,22 +249,26 @@ async def voice_available(locale: str) -> bool:
     return (locale or "en").split("-", 1)[0].lower() in voices
 
 
-async def _synthesize_local(text: str, locale: str) -> Optional[SpokenAudio]:
+async def _synthesize_local(text: str, locale: str, names: Optional[list] = None) -> Optional[SpokenAudio]:
     """Bede's local voice: POST the line to voice-service/'s /synthesize and
     get audio back (WAV, or AAC on the public demo; see _local_audio_format).
     Never falls back to another voice. The text goes only to LOCAL_TTS_URL,
     which core/voice_url.py has already held to this machine or its private
-    network, and is never logged."""
+    network, and is never logged. `names` ([{"name", "say"}]) tells the voice
+    how to say a learner's name in this line; it keeps nothing."""
     from core.voice_url import parse_voice_url
     base = parse_voice_url(settings.local_tts_url)
     if not base:
         return None
     client = _get_http_client()
+    body = {"text": text, "locale": locale, "format": _local_audio_format()}
+    if names:
+        body["names"] = names
     for attempt in range(_MAX_ATTEMPTS):
         try:
             resp = await client.post(
                 f"{base}/synthesize",
-                json={"text": text, "locale": locale, "format": _local_audio_format()},
+                json=body,
                 timeout=_LOCAL_REQUEST_TIMEOUT_SECONDS,
             )
             resp.raise_for_status()
@@ -345,14 +349,20 @@ async def _synthesize_openai(text: str) -> Optional[bytes]:
     return None
 
 
-async def synthesize_speech(text: str, locale: str = "en") -> Optional[SpokenAudio]:
+async def synthesize_speech(text: str, locale: str = "en", name: str = "",
+                            name_pronunciation: str = "") -> Optional[SpokenAudio]:
     """Speak `text` in Bede's voice. None when no voice is configured or the
     configured one fails: the caller stays silent for that line rather than
     switching to another voice. A failed local line returns here, never
-    reaching the cloud branch below."""
+    reaching the cloud branch below.
+
+    `name` and `name_pronunciation` (a respelling a parent typed, "mah-TAY-oh")
+    go to the local voice only, which says that name that way in this line;
+    a cloud voice takes text alone and is given neither."""
     provider = active_provider()
     if provider == "local":
-        return await _synthesize_local(text, locale)
+        names = [{"name": name, "say": name_pronunciation}] if name and name_pronunciation else None
+        return await _synthesize_local(text, locale, names)
     if provider == "openai" and settings.cloud_audio_permitted:
         audio = await _synthesize_openai(text)
         return SpokenAudio(audio, AUDIO_MEDIA_TYPE) if audio else None

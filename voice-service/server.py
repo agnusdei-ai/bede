@@ -42,7 +42,7 @@ import re
 import threading
 import wave
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from typing import Callable, Dict, List, Optional, Tuple
+from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 log = logging.getLogger("bede.voice")
 
@@ -51,7 +51,8 @@ MAX_BODY_BYTES = 16 * 1024     # comfortably above 2000 characters of JSON
 LOCALES = ("en", "es")
 SAMPLE_RATE = 24000            # Kokoro's output rate
 
-# A synthesizer takes text and returns WAV bytes. The real ones wrap one
+# A synthesizer takes text (and, from the real ones, optional `names=`: a
+# learner's name and how to say it) and returns WAV bytes. The real ones wrap one
 # shared Kokoro model; tests pass fakes, so this module never needs Kokoro to
 # be tested.
 Synthesizer = Callable[[str], bytes]
@@ -234,6 +235,13 @@ VERB_READINGS = {
 # "r" before the next word ("zebra about" -> zˈɛbɹəɹ), which would be left
 # hanging on the reading put in its place.
 PLACEHOLDER = "zigzag"
+# Spanish softens a final g before a vowel ("zigzag apareció" -> siɣsˈaɣ), so
+# that marker would no longer be found; "zigzas" reads the same anywhere.
+PLACEHOLDERS = {"es": "zigzas"}
+
+
+def placeholder_for(lang: str) -> str:
+    return PLACEHOLDERS.get(lang.split("-", 1)[0].lower(), PLACEHOLDER)
 
 _WORD = re.compile(r"[A-Za-z]+(?:'[A-Za-z]+)?")
 
@@ -644,15 +652,31 @@ def _is_respelling(token: str) -> bool:
     return any(p.isupper() and len(p) >= 2 for p in parts) and any(p.islower() for p in parts)
 
 
-def respelling_phonemes(respelling: str, phonemize: Callable[[str], str]) -> str:
+def _ends_in_offglide(phonemes: str) -> bool:
+    """Ends in the ɪ or ʊ of a diphthong (eɪ, aɪ, ɔɪ, əʊ, aʊ): the sounds
+    Kokoro runs into a following vowel ("eɪ" + "ə" heard as "ear")."""
+    return phonemes.endswith(("ɪ", "ʊ"))
+
+
+def respelling_phonemes(respelling: str, phonemize: Callable[[str], str],
+                        separate_vowels: bool = False) -> str:
     """'ah-GAH-pay' as phonemes: each syllable as English reads it, the
     capitalized one (or a lone syllable) stressed, and a final "s" kept an
-    "s" (a respelling writes "z" when it means one)."""
+    "s" (a respelling writes "z" when it means one).
+
+    separate_vowels (names only): a syllable that starts with a vowel after
+    one that ends in a diphthong ("mah-TAY-oh") is marked as its own syllable
+    (a secondary stress), so the two are not run together: Kokoro reads the
+    bare "eɪəʊ" of "Mateo" as "tee-yo" with the "oh" swallowed. An unstressed
+    "uh" is the schwa of "sofa" ("sah-FEE-uh"), not the "uh" of "hum"."""
     parts = respelling.split("-")
     out = []
     for part in parts:
         # A respelling's g is hard ("ang-GEL"); a soft one is written "j".
         syllable = re.sub(r"g(?=[eiy])", "gh", part.lower())
+        if separate_vowels and syllable == "uh" and not part.isupper() and len(parts) > 1:
+            out.append("ə")
+            continue
         if syllable[:1] in "aeiou":
             # espeak spells a short vowel-first syllable ("os" -> "oh ess"); read it
             # after a "p" and drop the "p".
@@ -667,6 +691,8 @@ def respelling_phonemes(respelling: str, phonemize: Callable[[str], str]) -> str
         if (part.isupper() and len(part) >= 2) or len(parts) == 1:
             m = _IPA_VOWEL.search(p)
             p = p[:m.start()] + "ˈ" + p[m.start():] if m else "ˈ" + p
+        elif separate_vowels and out and p[:1] and _IPA_VOWEL.match(p[0]) and _ends_in_offglide(out[-1]):
+            p = "ˌ" + p
         out.append(p)
     return "".join(out)
 
@@ -1030,29 +1056,183 @@ GREEK_ENGLISH_TOO = frozenset([
 # endregion classical-words
 
 
+# ── The pronunciation lexicon and learners' names ──────────────────────────
+# Owner report 2026-12-10: "bullied" sounded like "bull-id" and "Mateo" like
+# "Ma-tee-yo". voice-service/lexicon.json holds words espeak-ng reads wrong,
+# found by scripts/voice/pronunciation_audit.py against a reference dictionary
+# and reviewed one by one: each entry is the reading Bede speaks, the reading
+# espeak gave when it was measured, and why. An entry applies to a whole word
+# only (case does not matter, a possessive "'s" is kept), never inside another
+# word, and only to what is spoken; the text on screen is untouched. A word a
+# context rule above settles (read, lead, wind...) keeps that rule.
+#
+# A learner's name can also be said the family's way: the API sends the name
+# and a plain respelling a parent typed ("mah-TAY-oh") with each line
+# (`names` in the request), and that name is said as the respelling. Nothing
+# is kept after the line.
+
+LEXICON_PATH = os.path.join(HERE, "lexicon.json")
+_LEX_WORD = re.compile(r"[^\W\d_]+(?:['’][^\W\d_]+)?", re.UNICODE)
+#: A respelling a parent may type, and a name it applies to: letters, with
+#: syllables split by hyphens and words by spaces (or an apostrophe in a name).
+_NAME_TEXT = re.compile(r"^[^\W\d_]+(?:[- '’][^\W\d_]+)*$", re.UNICODE)
+MAX_NAMES = 4
+MAX_NAME_CHARS = 50
+MAX_SAY_CHARS = 60
+
+
+def read_lexicon(path: str = LEXICON_PATH) -> Dict[str, Dict[str, str]]:
+    """locale ("en", "es") -> lowercased word -> phonemes. Missing or broken:
+    an empty lexicon, never a voice that will not start."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, ValueError):
+        log.warning("the pronunciation lexicon could not be read; espeak's readings are used")
+        return {}
+    out: Dict[str, Dict[str, str]] = {}
+    for locale in LOCALES:
+        entries = data.get(locale) if isinstance(data, dict) else None
+        if not isinstance(entries, dict):
+            continue
+        out[locale] = {word.lower(): entry["phonemes"] for word, entry in entries.items()
+                       if isinstance(entry, dict) and isinstance(entry.get("phonemes"), str)
+                       and entry["phonemes"].strip()}
+    return out
+
+
+LEXICON = read_lexicon()
+
+
+def _with_possessive(phonemes: str) -> str:
+    """The reading of "X's" from the reading of X."""
+    core = phonemes.rstrip("ˈˌː")
+    if core.endswith(("s", "z", "ʃ", "ʒ", "tʃ", "dʒ")):
+        return phonemes + "ɪz"
+    if core.endswith(("p", "t", "k", "f", "θ")):
+        return phonemes + "s"
+    return phonemes + "z"
+
+
+def lexicon_spans(sentence: str, lang: str,
+                  lexicon: Optional[Dict[str, Dict[str, str]]] = None) -> List[Tuple[int, int, str]]:
+    """(start, end, phonemes) for every whole word the lexicon corrects."""
+    table = (LEXICON if lexicon is None else lexicon).get(lang.split("-", 1)[0].lower(), {})
+    if not table:
+        return []
+    out = []
+    for m in _LEX_WORD.finditer(sentence):
+        word = m.group(0).lower().replace("’", "'")
+        if word in table:
+            out.append((m.start(), m.end(), table[word]))
+        elif word.endswith("'s") and word[:-2] in table:
+            out.append((m.start(), m.end(), _with_possessive(table[word[:-2]])))
+    return out
+
+
+def clean_names(value) -> List[Tuple[str, str]]:
+    """(name, respelling) pairs from a request's `names`; anything malformed
+    is left out (the line is still spoken, the name as espeak reads it)."""
+    if not isinstance(value, list):
+        return []
+    out = []
+    for item in value[:MAX_NAMES]:
+        if not isinstance(item, dict):
+            continue
+        name, say = item.get("name"), item.get("say")
+        if not isinstance(name, str) or not isinstance(say, str):
+            continue
+        name, say = " ".join(name.split()), " ".join(say.split())
+        if not (0 < len(name) <= MAX_NAME_CHARS and 0 < len(say) <= MAX_SAY_CHARS):
+            continue
+        if _NAME_TEXT.match(name) and _NAME_TEXT.match(say):
+            out.append((name, say))
+    return out
+
+
+def name_phonemes(say: str, phonemize: Callable[[str], str], lang: str) -> str:
+    """A parent's respelling of a name as phonemes. English: each syllable as
+    English reads it, the capitalized one stressed (respelling_phonemes).
+    Spanish, whose spelling already says how a word sounds: the syllables
+    read in Spanish, the capitalized one stressed, or the whole word read as
+    written when none is capitalized."""
+    words = []
+    for word in say.split():
+        parts = [p for p in re.split(r"[-'’]", word) if p]
+        if lang.startswith("en"):
+            words.append(respelling_phonemes("-".join(parts), phonemize, separate_vowels=True))
+            continue
+        if not any(p.isupper() and len(p) >= 2 for p in parts):
+            words.append(phonemize("".join(parts).lower()).strip(" .,;:"))
+            continue
+        syllables = []
+        for part in parts:
+            p = phonemize(part.lower()).strip(" .,;:").replace("ˈ", "").replace("ˌ", "")
+            if part.isupper() and len(part) >= 2:
+                m = _IPA_VOWEL.search(p)
+                p = p[:m.start()] + "ˈ" + p[m.start():] if m else "ˈ" + p
+            syllables.append(p)
+        words.append("".join(syllables))
+    return " ".join(w for w in words if w)
+
+
+def name_spans(sentence: str, names: Sequence[Tuple[str, str]], phonemize: Callable[[str], str],
+               lang: str) -> List[Tuple[int, int, str]]:
+    """(start, end, phonemes) for every place a learner's name is said."""
+    out: List[Tuple[int, int, str]] = []
+    for name, say in names:
+        words = normalize(name, lang).split()
+        pattern = re.compile(r"(?<![^\W_])" + r"\s+".join(re.escape(w) for w in words)
+                             + r"(?:['’]s)?(?![^\W_])", re.IGNORECASE | re.UNICODE)
+        reading = None
+        for m in pattern.finditer(sentence):
+            if any(a < m.end() and m.start() < b for a, b, _ in out):
+                continue
+            if reading is None:
+                reading = name_phonemes(say, phonemize, lang)
+            if not reading:
+                break
+            said = reading
+            if m.group(0).lower().endswith(("'s", "’s")):
+                said = _with_possessive(reading)
+            out.append((m.start(), m.end(), said))
+    return out
+
+
 def phonemes_with_overrides(sentence: str, phonemize: Callable[[str], str],
-                            lang: str = "en-gb") -> Optional[str]:
+                            lang: str = "en-gb", names: Sequence[Tuple[str, str]] = (),
+                            lexicon: Optional[Dict[str, Dict[str, str]]] = None) -> Optional[str]:
     """The phonemes to give Kokoro for `sentence` when a rule changes one of
     its words, or None to give Kokoro the text unchanged (no rule matched, or
-    the placeholder could not be matched one for one). The English word rules
-    apply to English only; the Latin and Greek ones (classical_spans) to both."""
-    classical = []
-    for start, end, reading in classical_spans(sentence, lang):
-        if isinstance(reading, tuple):
-            reading = respelling_phonemes(reading[1], phonemize)
-        classical.append((start, end, reading))
-    english = overrides(sentence) if lang.startswith("en") else []
-    found = sorted(classical + [f for f in english
-                                if not any(a < f[1] and f[0] < b for a, b, _ in classical)])
-    if not found or PLACEHOLDER in sentence.lower():
+    the placeholder could not be matched one for one). In order, the first to
+    claim a word keeps it: a learner's name said the family's way (`names`),
+    the Latin and Greek (classical_spans, both languages), the English context
+    rules (English only), then the lexicon (lexicon.json, per language)."""
+    found: List[Tuple[int, int, str]] = []
+
+    def claim(spans) -> None:
+        for start, end, reading in spans:
+            if not any(a < end and start < b for a, b, _ in found):
+                found.append((start, end, reading))
+
+    if names:
+        claim(name_spans(sentence, names, phonemize, lang))
+    claim((start, end, respelling_phonemes(r[1], phonemize) if isinstance(r, tuple) else r)
+          for start, end, r in classical_spans(sentence, lang))
+    if lang.startswith("en"):
+        claim(overrides(sentence))
+    claim(lexicon_spans(sentence, lang, lexicon))
+    found.sort()
+    placeholder = placeholder_for(lang)
+    if not found or placeholder in sentence.lower():
         return None
     swapped, at = [], 0
     for start, end, _ in found:
         swapped.append(sentence[at:start])
-        swapped.append(PLACEHOLDER)
+        swapped.append(placeholder)
         at = end
     swapped.append(sentence[at:])
-    marker = phonemize(PLACEHOLDER).strip(" .")
+    marker = phonemize(placeholder).strip(" .")
     phonemes = phonemize("".join(swapped))
     if not marker or phonemes.count(marker) != len(found):
         return None
@@ -1061,18 +1241,19 @@ def phonemes_with_overrides(sentence: str, phonemize: Callable[[str], str],
     return phonemes
 
 
-
-def synthesize_piece(model, piece: str, voice: str, speed: float, lang: str):
-    """One piece through Kokoro: as text, or, when a pronunciation rule
-    settles one of its words, as the phonemes of the whole piece with that
-    word's reading put in. Same model, voice, speed and output either way."""
+def synthesize_piece(model, piece: str, voice: str, speed: float, lang: str,
+                     names: Sequence[Tuple[str, str]] = ()):
+    """One piece through Kokoro: as text, or, when a pronunciation rule,
+    the lexicon or a learner's name settles one of its words, as the phonemes
+    of the whole piece with that word's reading put in. Same model, voice,
+    speed and output either way."""
     if lang.startswith("en"):
-        phonemes = phonemes_with_overrides(piece, lambda s: model.tokenizer.phonemize(s, lang), lang)
+        phonemes = phonemes_with_overrides(piece, lambda s: model.tokenizer.phonemize(s, lang), lang, names)
         if phonemes:
             return model.create(phonemes, voice=voice, speed=speed, lang=lang, is_phonemes=True)
     if lang == "es-419":
         phonemize = lambda s: model.tokenizer.phonemize(s, lang)
-        changed = phonemes_with_overrides(piece, phonemize, lang)
+        changed = phonemes_with_overrides(piece, phonemize, lang, names)
         phonemes = changed or phonemize(piece)
         # espeak's Latin American Spanish doubles the "ll" between vowels
         # ("calle" -> kˈajje) where it reads "llena" as ʝˈena: one sound.
@@ -1334,13 +1515,13 @@ def kokoro_voices(files: Dict[str, str], manifest: dict) -> Dict[str, Synthesize
     lock = threading.Lock()  # one line at a time: memory, and espeak-ng is process-global
 
     def make(lang: str) -> Synthesizer:
-        def speak(text: str) -> bytes:
+        def speak(text: str, names: Sequence[Tuple[str, str]] = ()) -> bytes:
             import numpy as np
 
             parts, rate = [], SAMPLE_RATE
             with lock:
                 for piece in pieces(normalize(text, lang)):
-                    samples, rate = synthesize_piece(model, piece, voice, speed, lang)
+                    samples, rate = synthesize_piece(model, piece, voice, speed, lang, names)
                     if parts:
                         parts.append(np.zeros(int(PAUSE_SECONDS * rate), dtype=np.float32))
                     parts.append(np.asarray(samples, dtype=np.float32))
@@ -1407,6 +1588,7 @@ def make_handler(voices: Dict[str, Synthesizer]) -> type:
                 text = data.get("text") if isinstance(data, dict) else None
                 locale = data.get("locale", "en") if isinstance(data, dict) else None
                 fmt = data.get("format", "wav") if isinstance(data, dict) else None
+                names = clean_names(data.get("names")) if isinstance(data, dict) else []
             except (ValueError, UnicodeDecodeError):
                 self._error(400, "bad_json")
                 return
@@ -1430,7 +1612,8 @@ def make_handler(voices: Dict[str, Synthesizer]) -> type:
                 self._error(422, "nothing_to_speak")
                 return
             try:
-                audio = speak(line)
+                # A learner's name said the family's way, for this line only.
+                audio = speak(line, names=names) if names else speak(line)
             except Exception as exc:  # noqa: BLE001 - report the type, never the text
                 log.error("synthesis failed: %s", type(exc).__name__)
                 self._error(500, "synthesis_failed")

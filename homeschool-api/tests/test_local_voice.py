@@ -188,7 +188,7 @@ def test_a_long_line_is_spoken_a_sentence_at_a_time():
     assert len(parts) > 10 and max(map(len, parts)) <= mod.PIECE_CHARS
     assert " ".join(parts).split() == line[:2000].split()
     assert all(len(p) <= mod.PIECE_CHARS for p in mod.pieces("x" * 1000 + " " + "word " * 200))
-    speak = SERVER_PY.read_text().split("def speak(text: str) -> bytes:", 1)[1].split("return to_wav", 1)[0]
+    speak = SERVER_PY.read_text().split("def speak(text: str", 1)[1].split("return to_wav", 1)[0]
     assert "for piece in pieces(normalize(text, lang)):" in speak and "synthesize_piece(model, piece," in speak
 
 

@@ -1,5 +1,5 @@
 {
-  "_note": "Words spelled alike and said differently: Bede's voice regression set (owner direction 2026-12-02; widened to every heteronym a lesson is likely to meet, owner direction 2026-12-06). Each case is one sentence, the word whose reading depends on its context, the reading Bede must speak (`reading`, the espeak-ng en-gb phonemes of that word, which is what Kokoro is fed), what espeak-ng itself produced for that word in the whole sentence when this was measured (`espeak_whole_sentence`, kokoro-onnx 0.6.1, espeakng-loader 0.2.4; the first 11 cases on 2026-12-02, the rest on 2026-12-06), and where the sentence came from (`source`): written with the rules, written after them to check them (8 rules were corrected from what that set found), or Bede's own prayer, poetry and Shakespeare texts. Every case must come out with `reading`: where espeak already reads it right a rule may leave the word alone or settle it to the same reading, and where espeak reads it wrong a rule must settle it. Read by homeschool-api/tests/test_voice_pronunciation.py and by the real-audio check scripts/voice/check_pronunciation.py.",
+  "_note": "Words spelled alike and said differently: Bede's voice regression set (owner direction 2026-12-02; widened to every heteronym a lesson is likely to meet, owner direction 2026-12-06). Each case is one sentence, the word whose reading depends on its context, the reading Bede must speak (`reading`, the espeak-ng en-gb phonemes of that word, which is what Kokoro is fed), what espeak-ng itself produced for that word in the whole sentence when this was measured (`espeak_whole_sentence`, kokoro-onnx 0.6.1, espeakng-loader 0.2.4; the first 11 cases on 2026-12-02, the rest on 2026-12-06), and where the sentence came from (`source`): written with the rules, written after them to check them (8 rules were corrected from what that set found), or Bede's own prayer, poetry and Shakespeare texts; the cases whose source is `lexicon (owner report 2026-12-10)` were measured on 2026-12-10 for words voice-service/lexicon.json corrects (bully, bullied, Mateo...), and one, bulled, that espeak already reads right, so the two stay distinct. Every case must come out with `reading`: where espeak already reads it right a rule may leave the word alone or settle it to the same reading, and where espeak reads it wrong a rule must settle it. Read by homeschool-api/tests/test_voice_pronunciation.py and by the real-audio check scripts/voice/check_pronunciation.py.",
   "cases": [
     {
       "id": "live-show",
@@ -2248,6 +2248,166 @@
       "reading": "lˈaʊəd",
       "espeak_whole_sentence": "lˈɜːd",
       "source": "Bede's own prayer, poetry and Shakespeare texts"
+    },
+    {
+      "id": "bully-the-bully-pushed-in-line",
+      "text": "The bully pushed in line.",
+      "word": "bully",
+      "reading": "bˈʊli",
+      "espeak_whole_sentence": "bˈʊlɪ",
+      "source": "lexicon (owner report 2026-12-10)"
+    },
+    {
+      "id": "bullied-he-was-bullied-at-school",
+      "text": "He was bullied at school.",
+      "word": "bullied",
+      "reading": "bˈʊlid",
+      "espeak_whole_sentence": "bˈʊlɪd",
+      "source": "lexicon (owner report 2026-12-10)"
+    },
+    {
+      "id": "bullied-nobody-likes-being-bullied",
+      "text": "Nobody likes being bullied.",
+      "word": "bullied",
+      "reading": "bˈʊlid",
+      "espeak_whole_sentence": "bˈʊlɪd",
+      "source": "lexicon (owner report 2026-12-10)"
+    },
+    {
+      "id": "bullies-bullies-want-to-feel-big",
+      "text": "Bullies want to feel big.",
+      "word": "Bullies",
+      "reading": "bˈʊliz",
+      "espeak_whole_sentence": "bˈʊlɪz",
+      "source": "lexicon (owner report 2026-12-10)"
+    },
+    {
+      "id": "bullying-bullying-is-never-kind",
+      "text": "Bullying is never kind.",
+      "word": "Bullying",
+      "reading": "bˈʊliɪŋ",
+      "espeak_whole_sentence": "bˈʊlɪɪŋ",
+      "source": "lexicon (owner report 2026-12-10)"
+    },
+    {
+      "id": "bulled-the-bull-bulled-through-the",
+      "text": "The bull bulled through the gate.",
+      "word": "bulled",
+      "reading": "bˈʊld",
+      "espeak_whole_sentence": "bˈʊld",
+      "source": "lexicon (owner report 2026-12-10)"
+    },
+    {
+      "id": "mateo-good-morning-mateo",
+      "text": "Good morning, Mateo!",
+      "word": "Mateo",
+      "reading": "matˈeɪˌəʊ",
+      "espeak_whole_sentence": "mɐtˈeɪəʊ",
+      "source": "lexicon (owner report 2026-12-10)"
+    },
+    {
+      "id": "mateo-mateo-what-did-you-notice",
+      "text": "Mateo, what did you notice?",
+      "word": "Mateo",
+      "reading": "matˈeɪˌəʊ",
+      "espeak_whole_sentence": "mɐtˈeɪəʊ",
+      "source": "lexicon (owner report 2026-12-10)"
+    },
+    {
+      "id": "catechism-let-us-learn-the-catechism",
+      "text": "Let us learn the catechism together.",
+      "word": "catechism",
+      "reading": "kˈatɪkɪzəm",
+      "espeak_whole_sentence": "kˈatɪtʃˌɪzəm",
+      "source": "lexicon (owner report 2026-12-10)"
+    },
+    {
+      "id": "archangel-saint-michael-the-archangel-defend",
+      "text": "Saint Michael the Archangel, defend us in battle.",
+      "word": "Archangel",
+      "reading": "ˈɑːkeɪndʒəl",
+      "espeak_whole_sentence": "ˌɑːtʃˈeɪndʒəl",
+      "source": "lexicon (owner report 2026-12-10)"
+    },
+    {
+      "id": "hast-thou-hast-made-us-for",
+      "text": "Thou hast made us for thyself.",
+      "word": "hast",
+      "reading": "hˈast",
+      "espeak_whole_sentence": "hˈeɪst",
+      "source": "lexicon (owner report 2026-12-10)"
+    },
+    {
+      "id": "aquinas-saint-thomas-aquinas-loved-to",
+      "text": "Saint Thomas Aquinas loved to ask questions.",
+      "word": "Aquinas",
+      "reading": "əkwˈaɪnəs",
+      "espeak_whole_sentence": "ˈakwɪnəz",
+      "source": "lexicon (owner report 2026-12-10)"
+    },
+    {
+      "id": "plato-plato-taught-in-athens",
+      "text": "Plato taught in Athens.",
+      "word": "Plato",
+      "reading": "plˈeɪtəʊ",
+      "espeak_whole_sentence": "plˈɑːtəʊ",
+      "source": "lexicon (owner report 2026-12-10)"
+    },
+    {
+      "id": "gabriel-the-angel-gabriel-was-sent",
+      "text": "The angel Gabriel was sent from God.",
+      "word": "Gabriel",
+      "reading": "ɡˈeɪbɹiəl",
+      "espeak_whole_sentence": "ɡˈabɹiːəl",
+      "source": "lexicon (owner report 2026-12-10)"
+    },
+    {
+      "id": "rembrandt-rembrandt-painted-with-light-and",
+      "text": "Rembrandt painted with light and shadow.",
+      "word": "Rembrandt",
+      "reading": "ɹˈɛmbɹant",
+      "espeak_whole_sentence": "ɹɪmbɹˈant",
+      "source": "lexicon (owner report 2026-12-10)"
+    },
+    {
+      "id": "valley-the-valley-was-green-and",
+      "text": "The valley was green and quiet.",
+      "word": "valley",
+      "reading": "vˈali",
+      "espeak_whole_sentence": "vˈalɪ",
+      "source": "lexicon (owner report 2026-12-10)"
+    },
+    {
+      "id": "copied-we-copied-the-poem-into",
+      "text": "We copied the poem into our notebooks.",
+      "word": "copied",
+      "reading": "kˈɒpid",
+      "espeak_whole_sentence": "kˈɒpɪd",
+      "source": "lexicon (owner report 2026-12-10)"
+    },
+    {
+      "id": "early-early-mornings-are-quiet",
+      "text": "Early mornings are quiet.",
+      "word": "Early",
+      "reading": "ˈɜːli",
+      "espeak_whole_sentence": "ˈɜːlɪ",
+      "source": "lexicon (owner report 2026-12-10)"
+    },
+    {
+      "id": "really-that-was-really-kind",
+      "text": "That was really kind.",
+      "word": "really",
+      "reading": "ɹˈiəli",
+      "espeak_whole_sentence": "ɹˈiəlɪ",
+      "source": "lexicon (owner report 2026-12-10)"
+    },
+    {
+      "id": "every-every-day-is-a-gift",
+      "text": "Every day is a gift.",
+      "word": "Every",
+      "reading": "ˈɛvɹi",
+      "espeak_whole_sentence": "ˈɛvɹɪ",
+      "source": "lexicon (owner report 2026-12-10)"
     }
   ]
 }

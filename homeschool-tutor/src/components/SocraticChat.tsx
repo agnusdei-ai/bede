@@ -29,6 +29,7 @@ import { draftOwnerFor, loadDraft, saveDraft } from '../utils/chatDraft'
 import { useCanvasAfterSpeech } from '../hooks/useCanvasAfterSpeech'
 import { PAUSE_CHUNK_TYPE, pausedNoticeClass, pauseToggleClass } from '../utils/lessonPause'
 import { householdOratorTransport } from '../services/oratorsStudioApi'
+import { classicalTransport, type ClassicalLanguage } from '../services/classicalPracticeApi'
 
 // The on-demand screens load only when first opened, so the chat's own
 // bundle stays small. A chunk that fails to load (a tab left open across an
@@ -44,6 +45,7 @@ const HandwritingCanvas = lazy(() => import('./HandwritingCanvas'))
 const EssayStudio = lazy(() => import('./EssayStudio'))
 const RecitationPractice = lazy(() => import('./RecitationPractice'))
 const OratorsStudio = lazy(() => import('./OratorsStudio'))
+const ClassicalPractice = lazy(() => import('./ClassicalPractice'))
 
 /** Shown for the moment an on-demand screen's code is loading. */
 function StudioLoading() {
@@ -143,6 +145,9 @@ export default function SocraticChat({
   // Reasoning Practice (grades 3-12), opened by Bede's invite_logic_practice
   // card in a Logic lesson. Built and checked by the server.
   const [showLogic, setShowLogic] = useState(false)
+  // A Latin or Greek practice round (any grade), opened by Bede's
+  // invite_classical_practice card. Built and checked by the server.
+  const [classicalLanguage, setClassicalLanguage] = useState<ClassicalLanguage | null>(null)
   // Essay Studio (grades 6-12), opened from its card by the student, never
   // when the card streams in. Holds the draft being written.
   // The open essay lives in the store so the header's Essay Studio button
@@ -162,6 +167,7 @@ export default function SocraticChat({
   // no mic prewarm or auto-start, no idle [CONTINUE]) and Bede's voice stays
   // quiet.
   const practiceOpen = showPhonics || showSpelling || showMath || showHandwriting || showLogic || showRecitation || essayDraftId !== null || oratorsStudioOpen
+    || classicalLanguage !== null
   // Read at fire time by the idle [CONTINUE] timer, whose callback was armed
   // when the turn ended and so holds that moment's sendContinue: Essay Studio
   // is opened by a press AFTER the turn ends, so the closure alone would
@@ -713,6 +719,10 @@ export default function SocraticChat({
             openedPracticeRound = true
             setShowHandwriting(true)
           }
+          if (chunk.tool === 'invite_classical_practice' && (chunk.language === 'latin' || chunk.language === 'greek')) {
+            openedPracticeRound = true
+            setClassicalLanguage(chunk.language)
+          }
           if (openedPracticeRound && voice) {
             // The round speaks on its own, and Bede's voice must not talk
             // over it: this turn stops speaking now and says nothing more.
@@ -1235,6 +1245,7 @@ export default function SocraticChat({
   const openMath = useCallback(() => setShowMath(true), [])
   const openHandwriting = useCallback(() => setShowHandwriting(true), [])
   const openLogic = useCallback(() => setShowLogic(true), [])
+  const openClassical = useCallback((language: ClassicalLanguage) => setClassicalLanguage(language), [])
   const openOrator = useMemo(
     () => (breakActive || isStreaming ? undefined : () => { stopSpeech(); setOratorsStudioOpen(true) }),
     [breakActive, isStreaming, stopSpeech, setOratorsStudioOpen],
@@ -1295,6 +1306,7 @@ export default function SocraticChat({
             onOpenMap={openMapPractice} onOpenPhonics={openPhonics} onOpenMath={openMath}
             onOpenHandwriting={openHandwriting}
             onOpenLogic={openLogic}
+            onOpenClassical={openClassical}
             onOpenOrator={openOrator}
             essayCard={essayCard}
           />
@@ -1665,6 +1677,21 @@ export default function SocraticChat({
         </Suspense>
       )}
 
+      {/* Latin or Greek practice (any grade). Built and checked by the server
+          from the fixed texts. Spoken in Bede's own voice, like the chat: only
+          the round's fixed lines, never Greek letters and never anything the
+          student taps. */}
+      {classicalLanguage && token && sessionConfig?.student_name && (
+        <Suspense fallback={<StudioLoading />}>
+          <ClassicalPractice
+            language={classicalLanguage}
+            transport={classicalTransport(token, sessionConfig.student_name, classicalLanguage)}
+            onClose={() => { stopSpeech(); setClassicalLanguage(null) }}
+            onSpeak={roundsSpeak ? speakInBedesVoice : undefined}
+          />
+        </Suspense>
+      )}
+
       {/* Orator's Studio (grades 3-12). Bede reads the other parts of a scene
           in Bede's own voice, like the chat: only the passage's own lines are
           spoken, never anything the child says or types. Nothing in it is
@@ -1737,6 +1764,8 @@ interface MsgProps {
   onOpenMath?: () => void
   /** Reopens handwriting practice (Letter Time) from its card. */
   onOpenHandwriting?: () => void
+  /** Reopens a Latin or Greek practice round from its card. */
+  onOpenClassical?: (language: ClassicalLanguage) => void
   /** Opens Orator's Studio from Bede's card. */
   onOpenOrator?: () => void
   /** Reopens Reasoning Practice from its card. */
@@ -1758,11 +1787,16 @@ interface MsgProps {
 const MATH_CARD_PREFIX = '\u{1F522} '
 /** Letter Time's card prefix (CARD_PREFIX["handwriting"], a pencil), likewise. */
 const HANDWRITING_CARD_PREFIX = '\u270F\uFE0F '
+/** The Greek round's card prefix (ai_service's
+ * CLASSICAL_PRACTICE_CARD_PREFIX["greek"], an amphora); the Latin card's is a
+ * classical building. Same in every locale, so a stored card reopens the
+ * right language. */
+export const GREEK_PRACTICE_CARD_PREFIX = '\u{1F3FA} '
 
 // Memoized: while Bede streams, only the placeholder message object changes
 // (sessionStore.appendAssistantChunk keeps every other message identical),
 // so every other bubble can skip its render.
-const MessageBubble = memo(function MessageBubble({ msg, studentName, bubbleClass, onOpenMap, onOpenPhonics, onOpenMath, onOpenHandwriting, onOpenOrator, onOpenLogic, essayCard }: MsgProps) {
+const MessageBubble = memo(function MessageBubble({ msg, studentName, bubbleClass, onOpenMap, onOpenPhonics, onOpenMath, onOpenHandwriting, onOpenOrator, onOpenLogic, onOpenClassical, essayCard }: MsgProps) {
   const { t } = useTranslation()
   if (msg.role === 'system') {
     return (
@@ -1788,6 +1822,7 @@ const MessageBubble = memo(function MessageBubble({ msg, studentName, bubbleClas
       invite_logic_practice: 'border-l-[3px] border-sage-400 bg-sage-50/70',
       invite_essay_studio: 'border-l-[3px] border-navy-400 bg-parchment-100/80',
       invite_orators_studio: 'border-l-[3px] border-navy-400 bg-parchment-100/80',
+      invite_classical_practice: 'border-l-[3px] border-sage-400 bg-sage-50/70',
       offer_socratic_hint: 'border-l-[3px] border-navy-300 bg-navy-50/70',
       celebrate_discovery: 'border-l-[3px] border-emerald-400 bg-gradient-to-r from-emerald-50 to-emerald-50/40 shadow-sm shadow-emerald-100',
       connect_to_faith:    'border-l-[3px] border-gold-400 bg-gold-50/70',
@@ -1829,6 +1864,15 @@ const MessageBubble = memo(function MessageBubble({ msg, studentName, bubbleClas
             prompt={msg.essay?.prompt ?? ''}
             suggestedExercise={msg.essay?.exercise ?? null}
           />
+        )}
+        {msg.tool === 'invite_classical_practice' && onOpenClassical && (
+          <button
+            type="button"
+            onClick={() => onOpenClassical(msg.content.startsWith(GREEK_PRACTICE_CARD_PREFIX) ? 'greek' : 'latin')}
+            className="mt-2 block min-h-14 rounded-lg bg-navy-700 px-4 py-2 text-sm font-medium text-white hover:bg-navy-600"
+          >
+            {t('classicalPractice.open')}
+          </button>
         )}
         {msg.tool === 'invite_orators_studio' && onOpenOrator && (
           <button

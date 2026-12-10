@@ -584,9 +584,22 @@ days a week:
   assessment, and the fastest to calibrate of anything Bede measures.
 - **Phonics** (K–2 only): real but opportunistic; it accumulates slowly
   because it is woven into Language Arts rather than drilled.
-- **Latin, Greek, and other language exposure**: a *readiness* signal,
-  deliberately coarse. It tells you whether a child picks up and retains a
-  phrase, not whether they are proficient.
+- **Latin and Greek** (when your child takes them, any grade): a real
+  record of the language itself, shown as its own row on the Progress page.
+  What is recorded grows with the grade: saying the words, what they mean
+  and (in Greek) the letters from kindergarten; English words from the
+  roots, the endings and (in Greek) writing words in our letters from
+  grade 3; translating a known line from grade 6; parsing a sentence and
+  comparing translations from grade 9. Never anything about faith. The record
+  fills from Bede's own in-lesson check-ins and from the practice rounds
+  below. To stop the check-ins (the rounds still count), set
+  `NEW_EVIDENCE_ENGINES_ENABLED=false` in your `.env` and restart. In those lessons Bede may also offer a short **Latin Practice** or **Greek
+  Practice** round (Watch, Together, Your turn) built only from the fixed
+  Latin and Greek texts; the same practice setting that governs Sound Time
+  governs it, and a round records at most three answers per sign-in.
+- **Other language exposure**: a *readiness* signal, deliberately coarse.
+  It tells you whether a child picks up and retains a word met in History,
+  Saints or Art & Music, not whether they are proficient.
 - **Everything else**: history, science, nature study, art & music,
   saints, scripture, living books, and logic. Is measured the Charlotte
   Mason way: by whether your child can narrate back what they met. That is

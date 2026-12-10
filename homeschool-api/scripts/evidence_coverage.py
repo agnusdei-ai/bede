@@ -179,6 +179,20 @@ def _language_subjects() -> Iterable[Subject]:
     return (*ai._LANGUAGE_CHECKIN_SUBJECTS, *ai._CLASSICAL_LANGUAGE_SUBJECTS)
 
 
+def _classical_grades(language: str) -> Callable[..., bool]:
+    def records_at(grade: str, subject: Optional[Subject] = None) -> bool:
+        from services.diagnostic import classical_languages
+        return bool(classical_languages.recordable_domains(language, grade))
+    return records_at
+
+
+def _classical_domains(language: str) -> Callable[[], Sequence[str]]:
+    def get() -> Sequence[str]:
+        from services.diagnostic import classical_languages
+        return tuple(classical_languages.DOMAINS[language])
+    return get
+
+
 def _map_skills() -> Sequence[str]:
     from services import map_practice
     seen: list[str] = []
@@ -297,6 +311,16 @@ ROUTES: tuple[Route, ...] = (
     Route("logic_practice", "Reasoning Practice (Logic, grades 3-12)", "estimate", ("logic",),
           lambda: (Subject.logic,), _logic_grades,
           feeds=("logic",), call_sites=("routers/logic_practice.py",)),
+    # The two classical languages: one engine module, one MasteryProfile row
+    # each. The lesson check-in and the Latin/Greek practice round write both.
+    Route("latin", "Latin", "estimate", ("latin",),
+          lambda: (Subject.latin,), _classical_grades("latin"), _classical_domains("latin"),
+          recorders=("_record_classical_language_evidence",),
+          call_sites=(_SESSION, "routers/classical_practice.py")),
+    Route("greek", "Greek", "estimate", ("greek",),
+          lambda: (Subject.greek,), _classical_grades("greek"), _classical_domains("greek"),
+          recorders=("_record_classical_language_evidence",),
+          call_sites=(_SESSION, "routers/classical_practice.py")),
     # Sound Time's spelling step (grades 1-2) feeds literacy's k2_spelling.
     Route("k2_rounds", "K-2 practice rounds (Sound Time and its spelling step, Number Time, Letter Time)",
           "estimate", ("phonics", "literacy", "mathematics", "handwriting"), _k2_round_subjects, _k2,

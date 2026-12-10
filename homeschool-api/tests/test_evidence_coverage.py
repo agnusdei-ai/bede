@@ -73,9 +73,12 @@ def test_every_engine_module_has_a_route(cov):
             area = "mathematics"
         else:
             m = re.search(r'^SUBJECT_AREA\s*=\s*"([^"]+)"', source, re.M)
+            # An engine serving several rows names them all (classical_languages).
+            many = re.search(r'^SUBJECT_AREAS\s*=\s*\(([^)]*)\)', source, re.M)
             area = m.group(1) if m else path.stem
-        if area not in areas:
-            unregistered.append(f"{path.name} (subject_area {area!r})")
+        for one in (re.findall(r'"([^"]+)"', many.group(1)) if many and not m else [area]):
+            if one not in areas:
+                unregistered.append(f"{path.name} (subject_area {one!r})")
     assert not unregistered, f"Engines with no Route: {unregistered}. {HOW_TO_ADD}"
 
 
@@ -215,6 +218,16 @@ def test_subject_gates_are_the_real_gates(cov):
     assert set(cov.route_subjects(routes["k2_rounds"])) == {
         s for a in k2_practice.ENABLED_AREAS for s in k2_practice.AREA_SUBJECTS[a]
     }
+
+
+def test_latin_and_greek_routes_read_the_classical_engine(cov):
+    from services.diagnostic import classical_languages
+    routes = {r.key: r for r in cov.ROUTES}
+    tracked = cov.tracked_counts()
+    for language, subject in (("latin", Subject.latin), ("greek", Subject.greek)):
+        assert cov.route_subjects(routes[language]) == (subject,)
+        assert tracked[language] == len(classical_languages.DOMAINS[language])
+        assert cov.route_grades(routes[language]) == tuple(VALID_GRADES)
 
 
 def test_narration_is_counted_only_outside_the_faith_subjects(cov):

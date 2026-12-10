@@ -1669,6 +1669,17 @@ class RecordHistoryEvidenceInput(WorkScoreFields):
     outcome: Literal["correct", "partial", "incorrect", "hint_dependent"]
 
 
+class RecordClassicalLanguageEvidenceInput(WorkScoreFields):
+    """Server-side validation of the silent record_classical_language_evidence
+    tool's input, see services/diagnostic/classical_languages.py: what a
+    student knows and can do in Latin or Greek, never anything about their
+    faith. The language must be the lesson's own and the domain one the
+    grade's band records; ai_service's recorder checks both before any write."""
+    language: Literal["latin", "greek"]
+    domain:   str = Field(..., max_length=40)
+    outcome:  Literal["correct", "partial", "incorrect", "hint_dependent"]
+
+
 class RecordLanguageEvidenceInput(WorkScoreFields):
     """Server-side validation of the silent record_language_evidence tool's
     input — see services/diagnostic/language_exposure.py. Never leaves the

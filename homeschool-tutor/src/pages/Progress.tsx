@@ -660,6 +660,8 @@ export default function Progress() {
   // which unmounts the page body and threw away whatever the parent was doing
   // (the browser journeys' Essay Studio archive step).
   const [historyOn, setHistoryOn] = useState(false)
+  const [latinSummary, setLatinSummary] = useState<MasteryProfileSummary | null>(null)
+  const [greekSummary, setGreekSummary] = useState<MasteryProfileSummary | null>(null)
   const [workLedger, setWorkLedger] = useState<WorkLedgerData | null>(null)
   const [coverage, setCoverage] = useState<SubjectCoverageData | null>(null)
   const [podRoster, setPodRoster] = useState<PodWorkRosterData | null>(null)
@@ -691,6 +693,12 @@ export default function Progress() {
     podStudents.find((s) => s.student_name === activeStudent)?.grade ?? '')
   // The Sound Time note is for a K-2 child whose practice is not switched
   // off. An absent setting is the server's default, todays_subjects.
+  // Latin and Greek are electives a family adds on purpose, so their rows
+  // (services/diagnostic/classical_languages.py) show only for a student whose
+  // saved plan has the subject; a row that can never have data is left out.
+  const activeSubjects = podStudents.find((s) => s.student_name === activeStudent)?.subjects ?? []
+  const activeStudentTakesLatin = activeSubjects.includes('latin')
+  const activeStudentTakesGreek = activeSubjects.includes('greek')
   const activeStudentHasPractice = activeStudentIsFoundations
     && (podStudents.find((s) => s.student_name === activeStudent)?.practice_offers ?? 'todays_subjects') !== 'off'
 
@@ -787,6 +795,23 @@ export default function Progress() {
       noDataText: t('progress.noGeographyMasteryData', { name: activeStudent }),
       calibrationText: t('progress.geographyMasteryCalibration', { name: activeStudent, count: geographySummary?.evidence_count ?? 0 }),
     }] : []),
+    // Latin and Greek: what the student knows and can do in each language,
+    // never anything about their faith. After the core subjects and before
+    // language exposure, the lighter instrument for a word met in passing.
+    ...(activeStudentTakesLatin ? [{
+      key: 'latin',
+      label: t('mastery.areaLatin'),
+      summary: latinSummary,
+      noDataText: t('progress.noLatinMasteryData', { name: activeStudent }),
+      calibrationText: t('progress.latinMasteryCalibration', { name: activeStudent, count: latinSummary?.evidence_count ?? 0 }),
+    }] : []),
+    ...(activeStudentTakesGreek ? [{
+      key: 'greek',
+      label: t('mastery.areaGreek'),
+      summary: greekSummary,
+      noDataText: t('progress.noGreekMasteryData', { name: activeStudent }),
+      calibrationText: t('progress.greekMasteryCalibration', { name: activeStudent, count: greekSummary?.evidence_count ?? 0 }),
+    }] : []),
     {
       key: 'language_exposure',
       label: t('mastery.areaLanguage'),
@@ -829,6 +854,8 @@ export default function Progress() {
     setLogicSummary(null)
     setHistorySummary(null)
     setGeographySummary(null)
+    setLatinSummary(null)
+    setGreekSummary(null)
     setWorkLedger(null)
     setCoverage(null)
     setPodRoster(null)
@@ -859,6 +886,12 @@ export default function Progress() {
       activeStudentIsBeyondFoundations
         ? fetchMasteryProfileSummary(token, activeStudent, 'geography')
         : Promise.resolve(null),
+      // Fetched for every student and shown only when the plan has the
+      // subject: gating the fetch would put the plan in this effect's
+      // dependencies, and a dependency that changes after the first load
+      // reloads the whole page (and remounts what a parent is using).
+      fetchMasteryProfileSummary(token, activeStudent, 'latin'),
+      fetchMasteryProfileSummary(token, activeStudent, 'greek'),
       fetchStudentActivity(token, activeStudent),
       fetchSubjectCoverage(token, activeStudent),
       // The pod roster is about the whole pod, not the active student —
@@ -869,7 +902,7 @@ export default function Progress() {
         : Promise.resolve(null),
       fetchStudentUsage(token, activeStudent),
     ])
-      .then(([a, p, bc, m, c, ph, lang, lit, mus, sci, nat, lg, hist, geo, act, cov, pod, u]) => {
+      .then(([a, p, bc, m, c, ph, lang, lit, mus, sci, nat, lg, hist, geo, lat, grk, act, cov, pod, u]) => {
         setAssessments(a)
         setProfile(p)
         setBehaviorCheck(bc)
@@ -885,6 +918,8 @@ export default function Progress() {
         setHistoryOn(hist.on)
         setHistorySummary(hist.summary)
         setGeographySummary(geo)
+        setLatinSummary(lat)
+        setGreekSummary(grk)
         setWorkLedger(act)
         setCoverage(cov)
         setPodRoster(pod)

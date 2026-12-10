@@ -628,7 +628,13 @@
     "cycleQuiet_other": "{{count}} sin registros en {{window}} — revise que estén programados con suficiente frecuencia",
     "noEarlyLiteracyMasteryData": "Aún no hay nada registrado sobre cómo {{name}} sigue un cuento o deletrea palabras cortas. Bede observa lo que muestran la narración y las respuestas de {{name}} después de leer un cuento en voz alta. No hay examen. Revisa tras una o dos lecciones de Lengua o Libros Vivos.",
     "earlyLiteracyMasteryCalibration": "Todavía conociendo cómo {{name}} sigue un cuento y deletrea: {{count}} observación(es) hasta ahora. Deletrear palabras cortas empieza en primer grado. Estas áreas aparecen en el orden en que se construyen, así que la primera sin terminar es el lugar honesto para seguir.",
-    "spellingRecordNote": "El deletreo de la Hora de los Sonidos (primer y segundo grado) también guarda una ronda por inicio de sesión: la primera ronda que responde tu hijo. Las rondas extra fueron solo práctica: no aparecen en el registro de trabajo ni en el panorama de cuentos y ortografía."
+    "spellingRecordNote": "El deletreo de la Hora de los Sonidos (primer y segundo grado) también guarda una ronda por inicio de sesión: la primera ronda que responde tu hijo. Las rondas extra fueron solo práctica: no aparecen en el registro de trabajo ni en el panorama de cuentos y ortografía.",
+    "noLatinMasteryData": "Aún no hay datos de latín. En Latín, Bede observa lo que {{name}} sabe y sabe hacer en el idioma: decir las palabras, lo que significan, las palabras que vienen de ellas, las terminaciones y (desde 6.º grado) traducir una línea conocida. Nunca nada sobre la fe. Revisa tras algunas lecciones de latín.",
+    "latinMasteryCalibration_one": "Bede aún está formando una primera idea de lo que {{name}} sabe en latín, basada en {{count}} observación hasta ahora — trata esto como una señal temprana, no una lectura definitiva.",
+    "latinMasteryCalibration_other": "Bede aún está formando una primera idea de lo que {{name}} sabe en latín, basada en {{count}} observaciones hasta ahora — trata esto como una señal temprana, no una lectura definitiva.",
+    "noGreekMasteryData": "Aún no hay datos de griego. En Griego, Bede observa lo que {{name}} sabe y sabe hacer en el idioma: las letras, decir las palabras, lo que significan, escribirlas con nuestras letras y (desde 6.º grado) las terminaciones y traducir una línea conocida. Nunca nada sobre la fe. Revisa tras algunas lecciones de griego.",
+    "greekMasteryCalibration_one": "Bede aún está formando una primera idea de lo que {{name}} sabe en griego, basada en {{count}} observación hasta ahora — trata esto como una señal temprana, no una lectura definitiva.",
+    "greekMasteryCalibration_other": "Bede aún está formando una primera idea de lo que {{name}} sabe en griego, basada en {{count}} observaciones hasta ahora — trata esto como una señal temprana, no una lectura definitiva."
   },
   "breakActivities": [
     "Mira algo a al menos 6 metros de distancia durante 20 segundos — les da a tus ojos un verdadero descanso.",
@@ -758,7 +764,9 @@
     "practiceAnswers_other": "{{count}} respuestas de práctica",
     "secureOf": "{{secure}} de {{total}} dominadas",
     "nothingYet": "Aún no se ha evaluado nada de {{name}}. Mientras tanto, vea Trabajo completado abajo.",
-    "areaLiteracyEarly": "Cuentos y ortografía"
+    "areaLiteracyEarly": "Cuentos y ortografía",
+    "areaLatin": "Latín",
+    "areaGreek": "Griego"
   },
   "subjects": {
     "morning_time": "Tiempo Matutino",
@@ -2272,5 +2280,51 @@
       "together": "Ahora lo hacemos juntos. Toca una letra para oír su sonido.",
       "your_turn": "Tu turno."
     }
+  },
+  "classicalPractice": {
+    "title": {
+      "latin": "Práctica de Latín",
+      "greek": "Práctica de Griego"
+    },
+    "loading": "Preparando las palabras…",
+    "loadTrouble": "Bede no pudo preparar esta ronda. Inténtalo de nuevo en un momento.",
+    "tryAgain": "Intentar de nuevo",
+    "backToBede": "Volver con Bede",
+    "another": "Otra más",
+    "finished": "¡Terminado! Buen trabajo.",
+    "right": "¡Eso es!",
+    "again": "Casi. Míralo otra vez.",
+    "shown": "Aquí está la respuesta. Mírala.",
+    "checkTrouble": "Bede no pudo revisarlo ahora. Toca tu respuesta otra vez.",
+    "letsTry": "Vamos a intentarlo",
+    "next": "Siguiente",
+    "hearAgain": "Escuchar otra vez",
+    "pickAnAnswer": "Elige una respuesta",
+    "thisOne": "Esta",
+    "sayIt": "Con nuestras letras: {{translit}}",
+    "lead": {
+      "watch": "Primero mira.",
+      "together": "Ahora hagamos una juntos.",
+      "your_turn": "Te toca a ti."
+    },
+    "prompt": {
+      "letter_name": "¿Cómo se llama esta letra griega?",
+      "letter_sound": "Esta letra es {{name}}. ¿Qué sonido hace?",
+      "meaning_latin": "¿Qué significa {{word}}?",
+      "meaning_greek": "¿Qué significa esta palabra griega, {{word}}?",
+      "transliteration_greek": "¿Cómo se escribe esta palabra griega con nuestras letras?",
+      "line_latin": "¿Qué traducción corresponde a esta línea de {{ref}}?",
+      "line_greek": "¿Qué traducción corresponde a esta línea de {{ref}}?"
+    },
+    "watch": {
+      "letter_name": "Esta letra se llama {{answer}}.",
+      "letter_sound": "Esta letra es {{name}}. Suena como {{answer}}.",
+      "meaning_latin": "{{word}} significa {{answer}}.",
+      "meaning_greek": "Esta palabra griega, {{word}}, significa {{answer}}.",
+      "transliteration_greek": "Con nuestras letras, esta palabra griega se escribe {{answer}}.",
+      "line_latin": "Esta línea de {{ref}} significa: {{answer}}",
+      "line_greek": "Esta línea de {{ref}} significa: {{answer}}"
+    },
+    "open": "Empezar la práctica"
   }
 }

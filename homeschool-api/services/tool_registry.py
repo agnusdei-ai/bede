@@ -145,6 +145,10 @@ _SPECS: Tuple[ToolSpec, ...] = (
     # Puts an Orator's Studio card in the lesson (services/orators_studio.py).
     # Wholly server-composed; the model sends no input with the call.
     ToolSpec("invite_orators_studio"),
+    # Opens a Latin or Greek practice round (services/classical_practice.py).
+    # Wholly server-composed; the model sends no input, and the language is
+    # the lesson's own.
+    ToolSpec("invite_classical_practice"),
     ToolSpec("offer_socratic_hint"),
     # celebrate_discovery/connect_to_faith render a card and may legitimately
     # carry no question, hence questionless. They are NOT reactable: nothing
@@ -172,6 +176,7 @@ _SPECS: Tuple[ToolSpec, ...] = (
     ToolSpec("record_nature_study_evidence", silent=True),
     ToolSpec("record_logic_evidence", silent=True),
     ToolSpec("record_history_evidence", silent=True),
+    ToolSpec("record_classical_language_evidence", silent=True),
 )
 
 TUTOR_TOOL_SPECS: Dict[str, ToolSpec] = {spec.name: spec for spec in _SPECS}

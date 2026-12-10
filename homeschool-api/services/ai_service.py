@@ -59,6 +59,13 @@ from services.diagnostic.science import (
     is_taught as _science_is_taught,
     recordable_domains as _science_recordable_domains,
 )
+from services.diagnostic.classical_languages import (
+    ALL_DOMAINS as _CLASSICAL_ALL_DOMAINS,
+    DOMAIN_CHECKIN_HINTS as _CLASSICAL_DOMAIN_HINTS,
+    DOMAIN_LABELS as _CLASSICAL_DOMAIN_LABELS,
+    is_recordable as _classical_is_recordable,
+    recordable_domains as _classical_recordable_domains,
+)
 from services.diagnostic.nature_study import (
     ALL_DOMAINS as _NATURE_ALL_DOMAINS,
     DOMAIN_CHECKIN_HINTS as _NATURE_DOMAIN_HINTS,
@@ -486,6 +493,18 @@ TUTOR_TOOLS = [
             "natural pause after the student has worked through this week's argument or move "
             "with you. The questions are only about how an argument is built or what a reasoning "
             "move does; never present it as a test of what the student believes."
+        ),
+        "input_schema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "invite_classical_practice",
+        "description": (
+            "Latin and Greek lessons only, any grade. Put a short practice round on the student's "
+            "screen: Watch, then Together, then Your turn, with words, letters and lines taken "
+            "from this subject's own fixed texts. The app builds every question and checks every "
+            "answer itself, so you send nothing with this call. Use it at most once in a session, "
+            "only when the <classical_practice> note offers it, at a natural pause, as an "
+            "invitation the student may decline. Never mention that anything is recorded."
         ),
         "input_schema": {"type": "object", "properties": {}},
     },
@@ -1098,6 +1117,47 @@ TUTOR_TOOLS = [
                 **_WORK_SCORE_TOOL_FIELDS,
             },
             "required": ["domain", "outcome"],
+        },
+    },
+    {
+        "name": "record_classical_language_evidence",
+        "description": (
+            "SILENTLY record what a Latin or Greek lesson showed about what this student KNOWS or "
+            "CAN DO in the language: letters, saying words aloud, word meanings, the foundational "
+            "words, writing Greek in our letters, words that grew from the roots, forms and "
+            "endings, translating a known line, and at grades 9-12 parsing a known "
+            "sentence or comparing translations. Only in a Latin or Greek lesson, only for that "
+            "lesson's own language, only for a domain the <classical_language_record> note lists, "
+            "at most once per session, and only when the student's own answer genuinely showed "
+            "you something. Never invent a quiz to produce it. "
+            "Record only the language. NEVER record, score, or infer anything about the student's "
+            "faith, belief, prayer, reverence, or how they feel about the Scripture they read. "
+            "There is deliberately no field here to put any of that in. The student never sees this."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "language": {
+                    "type": "string",
+                    "enum": ["latin", "greek"],
+                    "description": "The language of THIS lesson (latin in Latin, greek in Greek).",
+                },
+                "domain": {
+                    "type": "string",
+                    "enum": list(_CLASSICAL_ALL_DOMAINS),
+                    "description": "Which kind of language knowledge or skill this observation is evidence about",
+                },
+                "outcome": {
+                    "type": "string",
+                    "enum": ["correct", "partial", "incorrect", "hint_dependent"],
+                    "description": (
+                        "How it went: correct=knew or did it unaided, partial=some grasp, "
+                        "incorrect=didn't have it, hint_dependent=only after you helped"
+                    ),
+                },
+                **_WORK_SCORE_TOOL_FIELDS,
+            },
+            "required": ["language", "domain", "outcome"],
         },
     },
 ]
@@ -3643,6 +3703,103 @@ anything is recorded.
 </orators_studio>"""
 
 
+# Latin and Greek practice rounds (services/classical_practice.py,
+# routers/classical_practice.py), K-12. A classical building for Latin and an
+# amphora for Greek, the same in every locale, so the once-a-session scan keys
+# on it rather than on translated words, and a Latin card never counts as the
+# Greek round's offer.
+CLASSICAL_PRACTICE_CARD_PREFIX = {"latin": "\U0001F3DB\uFE0F ", "greek": "\U0001F3FA "}
+
+
+def _classical_practice_allowed(
+    config: SessionConfig, subject: Subject, demo_code: Optional[str],
+    history: Optional[List[ChatMessage]], *,
+    time_remaining_seconds: Optional[int] = None, session_id: Optional[str] = None,
+) -> bool:
+    """Whether Bede may offer a Latin or Greek practice round on this turn.
+    Checked when the note is built AND when the tool is dispatched.
+
+    Refused: a lesson other than Latin or Greek, or one not in today's plan;
+    any practice setting
+    but "todays_subjects" (the K-2 rounds' rule); a grade with no band; too
+    little time left to finish a round; and a second offer of the same
+    language in one session.
+    """
+    from services import k2_practice
+    from services.action_governance import MIN_SECONDS_FOR_LONG_FORM_TASK
+    from services.diagnostic.classical_languages import band_for_grade
+
+    language = _CLASSICAL_LANGUAGE_SUBJECTS.get(subject)
+    # The public demo is offered it too (owner ruling 2026-12-10): its routes
+    # are routers/classical_practice.py's /demo/..., work record only.
+    if language is None or subject not in config.subjects:
+        return False
+    if config.practice_offers != "todays_subjects" or band_for_grade(config.grade) is None:
+        return False
+    if time_remaining_seconds is not None and time_remaining_seconds < MIN_SECONDS_FOR_LONG_FORM_TASK:
+        return False
+    if k2_practice.was_offered(config.student_name, session_id, f"classical_{language}"):
+        return False
+    prefix = CLASSICAL_PRACTICE_CARD_PREFIX[language]
+    return not any(m.role == "assistant" and prefix in (m.content or "")
+                   for m in (history or []))
+
+
+def _classical_practice_note(
+    config: SessionConfig, subject: Subject, demo_code: Optional[str],
+    history: Optional[List[ChatMessage]], *,
+    time_remaining_seconds: Optional[int] = None, session_id: Optional[str] = None,
+) -> str:
+    if not _classical_practice_allowed(config, subject, demo_code, history,
+                                       time_remaining_seconds=time_remaining_seconds, session_id=session_id):
+        return ""
+    return """
+
+<classical_practice>
+This student may be offered one short practice round in this language today. The app takes every
+word, letter and line from this subject's own fixed texts, says each instruction, and checks every
+answer itself; you send nothing with the call. The parent's own plan comes first: if today's lesson
+focus or the note on where this subject left off points somewhere else, do not offer it. Otherwise,
+at a natural pause after words have come up, you may call `invite_classical_practice` once. It is
+an invitation: if the student would rather not, carry on with the lesson. Do not use it to fill
+time, and do not mention that anything is recorded.
+</classical_practice>"""
+
+
+def _classical_checkin_note(config: SessionConfig, subject: Subject, demo_code: Optional[str] = None) -> str:
+    """Latin and Greek lessons, every grade: what this student may be
+    recorded on (services/diagnostic/classical_languages.py), listing only
+    the domains the grade's band reaches, so the recorder's gate and the
+    prompt cannot disagree. The public demo declines grades 9-12, as every
+    observational engine does."""
+    language = _CLASSICAL_LANGUAGE_SUBJECTS.get(subject)
+    if language is None or not settings.new_evidence_engines_enabled:
+        return ""
+    if demo_code is not None and config.grade.strip() in DEMO_UPPER_GRADES:
+        return ""
+    domains = _classical_recordable_domains(language, config.grade)
+    if not domains:
+        return ""
+    lines = "\n".join(
+        f"- {d} ({_CLASSICAL_DOMAIN_LABELS[d]}): {_CLASSICAL_DOMAIN_HINTS[d]}" for d in domains
+    )
+    name = language.capitalize()
+    return f"""
+
+<classical_language_record>
+Later in the SAME conversation, never as a test and never immediately, it is natural to come back
+to something taught earlier and see whether it stayed. When the student's own answer genuinely
+shows you one of the things below, call `record_classical_language_evidence` once, with language
+`{language}`, the matching domain and an honest outcome. Only these domains, for this grade:
+{lines}
+Never invent a quiz or a drill to produce it, never compose {name} of your own to check it (use
+only the text this lesson gave you, or what the student brought from their own course), and never
+mention the recording. If a word has slipped, say it again warmly and move on. Record only the
+language: never anything about the student's faith, belief, prayer, or how they feel about the
+Scripture they read.
+</classical_language_record>"""
+
+
 def _phonics_checkin_note(config: SessionConfig, subject: Subject) -> str:
     """
     K-2 Language Arts only: a light nudge to occasionally weave in ONE
@@ -4205,6 +4362,8 @@ async def _build_subject_prompt(
             f"{_logic_checkin_note(config, subject)}"
             f"{_history_checkin_note(config, subject, demo_code)}"
             f"{_map_practice_note(config, subject, demo_code, history)}"
+            f"{_classical_checkin_note(config, subject, demo_code)}"
+            f"{_classical_practice_note(config, subject, demo_code, history, time_remaining_seconds=time_remaining_seconds, session_id=session_id)}"
         )
     resume_note = _lesson_resume_note(config, subject, locale)
     # A parent's explicit lesson_resume note is a strictly more authoritative
@@ -4310,6 +4469,11 @@ async def _build_subject_prompt(
         time_remaining_seconds=time_remaining_seconds, session_id=session_id,
     )
     logic_note = _logic_checkin_note(config, subject)
+    orators_studio_note += _classical_practice_note(
+        config, subject, demo_code, history,
+        time_remaining_seconds=time_remaining_seconds, session_id=session_id,
+    )
+    orators_studio_note += _classical_checkin_note(config, subject, demo_code)
     work_scoring_note = _WORK_SCORING_NOTE
     literacy_note = _literacy_checkin_note(config, subject)
     language_note = _language_checkin_note(config, subject)
@@ -4418,6 +4582,10 @@ _CARD_PHRASES = {
         "logic_body": "A few short questions about how arguments work. Watch one, try one together, then three on your own.",
         "orator_title": "Orator's Studio",
         "orator_body": "Choose a passage, learn it by heart, and say it aloud. You can take a part in a scene, and Bede reads the others.",
+        "classical_latin_title": "Latin Practice",
+        "classical_latin_body": "Let's practice some Latin words. Watch first, then we'll do two together, then it's your turn.",
+        "classical_greek_title": "Greek Practice",
+        "classical_greek_body": "Let's practice some Greek letters and words. Watch first, then we'll do two together, then it's your turn.",
         "hint_with_analogy": "Here's a thought to try: {analogy} ... so with that in mind — {hint}",
         "hint_plain": "Let me ask it this way: {hint}",
     },
@@ -4438,6 +4606,10 @@ _CARD_PHRASES = {
         "logic_body": "Unas preguntas cortas sobre cómo funcionan los argumentos. Mira una, prueba otra juntos y luego tres tú solo.",
         "orator_title": "Estudio del Orador",
         "orator_body": "Elige un pasaje, apréndelo de memoria y dilo en voz alta. Puedes hacer un papel en una escena y Bede lee los demás.",
+        "classical_latin_title": "Práctica de Latín",
+        "classical_latin_body": "Vamos a practicar unas palabras en latín. Primero mira, luego hacemos dos juntos y después te toca a ti.",
+        "classical_greek_title": "Práctica de Griego",
+        "classical_greek_body": "Vamos a practicar unas letras y palabras en griego. Primero mira, luego hacemos dos juntos y después te toca a ti.",
         "hint_with_analogy": "Aquí va una idea para probar: {analogy} ... y con eso en mente — {hint}",
         "hint_plain": "Déjame preguntarlo de otra manera: {hint}",
     },
@@ -4511,6 +4683,15 @@ def _process_tool_use(tool_name: str, tool_input: dict, locale: str = "en") -> s
         # Wholly server-composed: the model sends nothing with this call.
         from services.orators_studio import CARD_PREFIX as orator_prefix
         return f"{orator_prefix}*{phrases['orator_title']}* — {phrases['orator_body']}"
+
+    if tool_name == "invite_classical_practice":
+        # Wholly server-composed: the model sends nothing, and the language is
+        # the lesson's own, set by the dispatch loop, never by the model.
+        language = tool_input.get("_language")
+        if language not in CLASSICAL_PRACTICE_CARD_PREFIX:
+            return ""
+        return (f"{CLASSICAL_PRACTICE_CARD_PREFIX[language]}*{phrases[f'classical_{language}_title']}* — "
+                f"{phrases[f'classical_{language}_body']}")
 
     if tool_name == "offer_socratic_hint":
         hint = tool_input["hint_question"]
@@ -5177,6 +5358,8 @@ def _work_label(subject_area: str, skill_id: str) -> str:
         return _LOGIC_DOMAIN_LABELS.get(skill_id, skill_id)
     if subject_area == "history":
         return _HISTORY_DOMAIN_LABELS.get(skill_id, skill_id)
+    if subject_area in ("latin", "greek"):
+        return _CLASSICAL_DOMAIN_LABELS.get(skill_id, skill_id)
     if subject_area in ("map_skills", "geography"):
         from services.map_practice import SKILL_LABELS
         return SKILL_LABELS.get(skill_id, skill_id)
@@ -6132,6 +6315,50 @@ async def _record_language_evidence(
         return False
 
 
+async def _record_classical_language_evidence(
+    db: Optional["AsyncSession"],
+    demo_code: Optional[str],
+    config: SessionConfig,
+    subject: Subject,
+    tool_input: dict,
+) -> bool:
+    """Silently record Latin or Greek evidence, see
+    services/diagnostic/classical_languages.py. Three gates, each a code-level
+    backstop for the prompt's own: the lesson must be Latin or Greek; the
+    language named must be THAT lesson's (a Latin lesson never records Greek,
+    nor a Greek lesson Latin); and the domain must be one the learner's grade
+    band may record (a kindergartner is never recorded on translation).
+    Mastery only with a database, the work ledger either way (the demo
+    records the ledger only, as science does); the public demo declines
+    grades 9-12."""
+    if not settings.new_evidence_engines_enabled:
+        # An installation can turn the judged check-ins off (on by default).
+        return False
+    if db is None and demo_code is None:
+        return False
+    own_language = _CLASSICAL_LANGUAGE_SUBJECTS.get(subject)
+    if own_language is None:
+        return False
+    if demo_code is not None and config.grade.strip() in DEMO_UPPER_GRADES:
+        return False
+    try:
+        from models.schemas import RecordClassicalLanguageEvidenceInput
+        from services.diagnostic.classical_languages import process_evidence as _process_classical
+
+        ev = RecordClassicalLanguageEvidenceInput(**tool_input)  # validate/clamp
+        if ev.language != own_language or not _classical_is_recordable(own_language, config.grade, ev.domain):
+            return False
+        if db is not None:
+            await _process_classical(db, config.student_name, own_language, ev.domain, ev.outcome, config.grade)
+            await _record_work_done(db, config.student_name, own_language, ev.domain, ev.outcome, ev)
+        else:
+            await _record_work_done_demo(demo_code, own_language, ev.domain, ev.outcome, ev)
+        return True
+    except Exception as exc:
+        log.warning("Classical-language evidence record failed for %s: %s", learner_ref(config.student_name), exc_text(exc, config.student_name))
+        return False
+
+
 async def stream_tutor_response(
     config: SessionConfig,
     subject: Subject,
@@ -6396,6 +6623,7 @@ async def stream_tutor_response(
     essay_studio_offered_this_turn = False
     orators_studio_offered_this_turn = False
     logic_practice_offered_this_turn = False
+    classical_practice_offered_this_turn = False
     final_message = None
 
     # Bounded tool_result loop (see _MAX_TOOL_LOOP_ROUNDS's own comment for
@@ -6720,6 +6948,23 @@ async def stream_tutor_response(
                                         record_gate, _effect_name(tc["name"], tool_input),
                                         lambda: _record_history_evidence(db, demo_code, config, subject, tool_input),
                                     )
+                                elif tc["name"] == "record_classical_language_evidence":
+                                    # Fully silent — see _record_classical_language_evidence
+                                    # and services/diagnostic/classical_languages.py.
+                                    await _gated_save(
+                                        record_gate, _effect_name(tc["name"], tool_input),
+                                        lambda: _record_classical_language_evidence(db, demo_code, config, subject, tool_input),
+                                    )
+                                elif tc["name"] == "invite_classical_practice" and (
+                                    classical_practice_offered_this_turn
+                                    or not _classical_practice_allowed(
+                                        config, subject, demo_code, history,
+                                        time_remaining_seconds=time_remaining_seconds, session_id=session_id,
+                                    )
+                                ):
+                                    # Not a Latin or Greek lesson, the setting, too little
+                                    # time, the demo, or a second offer: dropped, never shown.
+                                    log.info("Classical practice invitation dropped for %s", learner_ref(config.student_name))
                                 elif tc["name"] == "invite_map_practice" and not _map_practice_allowed(
                                     config, subject, demo_code, history
                                 ):
@@ -6776,6 +7021,9 @@ async def stream_tutor_response(
                                                 record_gate, "behavior_check",
                                                 lambda: _increment_behavior_check(db, config.student_name),
                                             )
+                                    if tc["name"] == "invite_classical_practice":
+                                        # The language is the lesson's, never the model's.
+                                        tool_input = {"_language": _CLASSICAL_LANGUAGE_SUBJECTS[subject]}
                                     tool_response = _process_tool_use(tc["name"], tool_input, locale)
                                     if tool_response:
                                         if tc["name"] == "invite_practice":
@@ -6803,6 +7051,13 @@ async def stream_tutor_response(
                                             mark_offered(config.student_name, session_id, "orators_studio")
                                             orators_studio_offered_this_turn = True
                                             yield json.dumps({'type': 'tool', 'tool': tc['name'], 'content': tool_response})
+                                        elif tc["name"] == "invite_classical_practice":
+                                            from services.k2_practice import mark_offered
+                                            language = _CLASSICAL_LANGUAGE_SUBJECTS[subject]
+                                            mark_offered(config.student_name, session_id, f"classical_{language}")
+                                            classical_practice_offered_this_turn = True
+                                            yield json.dumps({'type': 'tool', 'tool': tc['name'], 'content': tool_response,
+                                                              'language': language})
                                         else:
                                             yield json.dumps({'type': 'tool', 'tool': tc['name'], 'content': tool_response})
                                         # Which field means "this card asked

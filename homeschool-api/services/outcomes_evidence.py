@@ -43,6 +43,7 @@ from typing import Any, Iterable, Optional
 from services.adaptive_evidence import first_later_work
 from services.adaptive_learning import WorkObservation
 from services.diagnostic import (
+    classical_languages,
     composition,
     language_exposure,
     literacy,
@@ -91,6 +92,8 @@ CALIBRATION_THRESHOLDS: dict[str, int] = {
     "logic": logic.CALIBRATION_THRESHOLD,
     "history": history.CALIBRATION_THRESHOLD,
     "geography": geography.CALIBRATION_THRESHOLD,
+    "latin": classical_languages.CALIBRATION_THRESHOLD,
+    "greek": classical_languages.CALIBRATION_THRESHOLD,
     "argument": ARGUMENT_CALIBRATION_THRESHOLD,
 }
 

@@ -1358,5 +1358,51 @@
     "remove": "Remove {{name}}",
     "clear": "Remove all pages",
     "tooMany": "You can add up to {{max}} pages at a time. Bede kept the first {{max}}."
+  },
+  "classicalPractice": {
+    "title": {
+      "latin": "Latin Practice",
+      "greek": "Greek Practice"
+    },
+    "loading": "Getting the words ready…",
+    "loadTrouble": "Bede couldn't get this round ready. Try again in a moment.",
+    "tryAgain": "Try again",
+    "backToBede": "Back to Bede",
+    "another": "Another one",
+    "finished": "All done. Well worked!",
+    "right": "That's it!",
+    "again": "Not quite. Have another look.",
+    "shown": "Here's the answer. Have a look at it.",
+    "checkTrouble": "Bede couldn't check that just now. Tap your answer again.",
+    "letsTry": "Let's try",
+    "next": "Next",
+    "hearAgain": "Hear it again",
+    "pickAnAnswer": "Pick an answer",
+    "thisOne": "This one",
+    "sayIt": "In our letters: {{translit}}",
+    "lead": {
+      "watch": "Watch first.",
+      "together": "Now let's do one together.",
+      "your_turn": "Your turn."
+    },
+    "prompt": {
+      "letter_name": "What is this Greek letter called?",
+      "letter_sound": "This letter is {{name}}. What sound does it make?",
+      "meaning_latin": "What does {{word}} mean?",
+      "meaning_greek": "What does this Greek word, {{word}}, mean?",
+      "transliteration_greek": "How do we write this Greek word in our letters?",
+      "line_latin": "Which English matches this line from {{ref}}?",
+      "line_greek": "Which English matches this line from {{ref}}?"
+    },
+    "watch": {
+      "letter_name": "This letter is called {{answer}}.",
+      "letter_sound": "This letter is {{name}}. It sounds like {{answer}}.",
+      "meaning_latin": "{{word}} means {{answer}}.",
+      "meaning_greek": "This Greek word, {{word}}, means {{answer}}.",
+      "transliteration_greek": "In our letters, this Greek word is written {{answer}}.",
+      "line_latin": "This line from {{ref}} means: {{answer}}",
+      "line_greek": "This line from {{ref}} means: {{answer}}"
+    },
+    "open": "Start practice"
   }
 }

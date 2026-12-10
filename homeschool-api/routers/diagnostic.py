@@ -20,6 +20,7 @@ from services.diagnostic.logic import get_logic_summary
 from services.diagnostic.nature_study import get_nature_study_summary
 from services.diagnostic.history import get_history_summary
 from services.diagnostic.geography import get_geography_summary
+from services.diagnostic.classical_languages import get_greek_summary, get_latin_summary
 from services.diagnostic.science import get_science_summary
 from services.diagnostic_demo import get_mastery_summary_demo
 from services.assessment_interop import EducatorAssessmentSubmission
@@ -183,6 +184,8 @@ _SUMMARY_BUILDERS = {
     "logic": get_logic_summary,
     "history": get_history_summary,
     "geography": get_geography_summary,
+    "latin": get_latin_summary,
+    "greek": get_greek_summary,
 }
 
 
@@ -522,6 +525,9 @@ async def get_student_mastery_summary(
       patriotism or faith; see services/diagnostic/history.py.
     * "geography" — the map skills a grades 3-12 child has shown in Map
       Practice, checked by code; see services/diagnostic/geography.py.
+    * "latin" and "greek" — what a student knows and can do in each
+      classical language, K-12, by grade band, and never anything about
+      their faith; see services/diagnostic/classical_languages.py.
 
     Every one reads the same mastery_profiles table keyed by (student_name,
     subject_area), so this one endpoint covers all of them without a

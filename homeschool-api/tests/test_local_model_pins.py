@@ -180,23 +180,21 @@ def test_the_command_line_the_workflow_uses_reads_every_argument(tmp_path):
 
 
 def test_the_run_calls_the_check_with_the_pinned_values_and_reports_the_reason():
-    step = next(s for s in _wf()["jobs"]["compare"]["steps"] if "ollama pull" in s.get("run", ""))["run"]
+    step = (ROOT / "scripts/qualification/gemma_capacity_segment.sh").read_text()
     assert "scripts/qualification/model_pin.py" in step
     for arg in ('--manifest-pin "$manifest_id"', '--layers "$layers"', '--config-pin "$cfgpin"'):
         assert arg in step
-    assert "ARTIFACT_MISMATCH reason=" in step
-    # The old presence-only test (a layer anywhere in the file, nothing else checked) is gone.
+    assert "status=ARTIFACT_MISMATCH" in step
     assert 'grep -q "sha256:${layer}"' not in step
-    # A failed check still stops everything that follows.
-    assert re.search(r'if \[ "\$ok" != yes \]; then echo "\$tag ARTIFACT_MISMATCH[^;]*;[^;]*touch "\$ev/STOP"', step)
+    assert "pins COMPLETE exit=0" in step
 
 
 def test_the_workflow_reads_the_canonical_manifest_without_falling_back():
-    step = next(s for s in _wf()["jobs"]["compare"]["steps"] if "ollama pull" in s.get("run", ""))["run"]
-    assert '/models/manifests-v2/ollama.com/library/' in step
-    assert '/models/manifests/registry.ollama.ai/library/' not in step
-    assert 'reason=canonical_manifest_unreadable' in step
-    assert step.index("ARTIFACT_MISMATCH reason=") < step.index("license-${slug}.txt")
+    step = (ROOT / "scripts/qualification/gemma_capacity_segment.sh").read_text()
+    assert "/models/manifests-v2/ollama.com/library/" in step
+    assert "/models/manifests/registry.ollama.ai/library/" not in step
+    assert "canonical_manifest_unreadable" in step
+    assert step.index("ARTIFACT_MISMATCH") < step.index("license.txt")
 
 
 def test_the_comparison_is_still_dispatch_only_on_a_pinned_runner():

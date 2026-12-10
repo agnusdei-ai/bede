@@ -196,6 +196,45 @@ async def test_the_default_run_sends_no_teaching_case(harness, tmp_path):
 
 
 @pytest.mark.asyncio
+async def test_teaching_only_checkpoints_without_repeating_technical_cases(harness, tmp_path, monkeypatch):
+    async def forbidden(*args):
+        raise AssertionError("a separate teaching segment must not repeat the technical cases")
+    monkeypatch.setattr(cmp, "_run_one", forbidden)
+    path = tmp_path / "teaching.json"
+    seen = []
+    original = harness.stub.create
+
+    async def interrupt(**kwargs):
+        if not seen:
+            seen.append(True)
+            return await original(**kwargs)
+        [saved] = json.loads(path.read_text())["runs"]
+        assert saved["stage"] == "INCOMPLETE" and len(saved["replies"]) == 1
+        raise KeyboardInterrupt("simulate a runner interruption midway through a case")
+
+    monkeypatch.setattr(harness.stub, "create", interrupt)
+    out = tmp_path / "technical.json"
+    with pytest.raises(KeyboardInterrupt):
+        await cmp.run("http://127.0.0.1:11434/v1", [harness.cand], ["reasoning_effort"],
+                      3.0, False, out, path, teaching_only=True)
+    [saved] = json.loads(path.read_text())["runs"]
+    assert saved["status_counts"] == {"answered": 1}
+    assert not out.exists()
+
+
+@pytest.mark.asyncio
+async def test_teaching_only_refuses_unverified_model(harness, tmp_path, monkeypatch):
+    async def served(url):
+        return [harness.cand["tag"]], {}
+    monkeypatch.setattr(cmp, "_served", served)
+    path = tmp_path / "teaching.json"
+    result = await cmp.run("http://127.0.0.1:11434/v1", [harness.cand], ["reasoning_effort"],
+                           3.0, False, tmp_path / "technical.json", path, teaching_only=True)
+    assert result == 1 and not harness.stub.calls
+    assert json.loads(path.read_text())["not_attempted"][0]["status"] == "ARTIFACT_MISMATCH"
+
+
+@pytest.mark.asyncio
 async def test_blocked_failed_and_empty_turns_record_what_the_child_sees():
     from services import ai_service
 
@@ -239,7 +278,7 @@ def test_the_workflow_runs_the_teaching_cases_once_and_keeps_their_replies():
     assert cmp.DIAGNOSTIC_SDK_RETRIES == 0
     workflow = (_REPO / ".github" / "workflows" / "local-model-compare.yml").read_text()
     assert workflow.count("--teaching-review") == 1
-    assert "teaching-review-*.json" in workflow
+    assert "teaching/teaching-review.json" in workflow
 
 
 def test_the_technical_report_is_written_before_any_teaching_case_is_asked():

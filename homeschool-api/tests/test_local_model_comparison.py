@@ -140,7 +140,7 @@ def test_the_diagnostic_round_has_a_frozen_request_count():
     assert totals(cmp.planned_requests(vision=True, teaching_review=True)) == (38, 32)
     assert totals(cmp.planned_requests(vision=False, teaching_review=True)) == (36, 31)
     wf = (cmp.REPO_ROOT / ".github" / "workflows" / "local-model-compare.yml").read_text()
-    assert wf.count("--teaching-review") == 1 and "teaching-review-*.json" in wf
+    assert wf.count("--teaching-review") == 1 and "teaching/teaching-review.json" in wf
     doc = " ".join((cmp.REPO_ROOT / "docs" / "LOCAL_MODEL_COMPARISON.md").read_text().replace("*", "").split())
     assert "26 context checks and 20 answers" in doc and "24 context checks and 19 answers" in doc
     assert "38 context checks and 32 answers" in doc and "36 context checks and 31 answers" in doc
@@ -463,10 +463,13 @@ def test_the_run_stops_unless_it_is_the_approved_commit_before_anything_else():
         assert "${{ inputs." not in step.get("run", "")
 
 
-def test_the_proposed_round_downloads_exactly_the_two_listed_artifacts():
+def test_the_capacity_run_downloads_only_the_pinned_gemma_artifact():
     wf, text = _compare_workflow()
-    models = _models(wf)
-    assert [m["tag"] for m in models] == ["ministral-3:3b-instruct-2512-q4_K_M", "gemma4:e2b-it-qat"]
+    script = _segment_script()
+    assert "only_tag='gemma4:e2b-it-qat'" in script and "ministral" not in script
+    assert '$1==t' in script
+    models = [m for m in _models(wf) if m["tag"] == "gemma4:e2b-it-qat"]
+    assert len(models) == 1
     listed = {c["tag"]: c for c in cmp.CANDIDATES}
     doc = (cmp.REPO_ROOT / "docs" / "LOCAL_MODEL_COMPARISON.md").read_text()
     section = doc[doc.index("## Proposed first round"):doc.index("## Results")]
@@ -478,7 +481,7 @@ def test_the_proposed_round_downloads_exactly_the_two_listed_artifacts():
         assert len(m["layers"]) == 4 and all(len(x) == 64 for x in m["layers"])
         for layer in m["layers"]:
             assert layer[:12] in section
-    assert text.count("ollama pull") == 1  # one loop over the fixed list
+    assert _segment_script().count("ollama pull") == 1
 
 
 def test_the_runtime_is_one_pinned_release_checked_against_its_checksum():
@@ -490,33 +493,42 @@ def test_the_runtime_is_one_pinned_release_checked_against_its_checksum():
     assert "releases/latest" not in text
 
 
-def test_the_boundary_check_runs_first_and_a_failure_stops_the_rest():
-    _, text = _compare_workflow()
-    loop = text[text.index("Each model in turn"):]
-    assert loop.index("local_context_boundary_check.py") < loop.index("count_sizing_request.py") \
-        < loop.index("local_model_comparison.py")
-    assert 'touch "$ev/STOP"' in loop and 'if [ -f "$ev/STOP" ]' in loop
-    # One model at a time: unloaded and checked unloaded before the next.
-    assert '"keep_alive\\":0' in loop and "/api/ps" in loop and 'ollama rm "$tag"' in loop
+def _segment_script():
+    return (cmp.REPO_ROOT / "scripts/qualification/gemma_capacity_segment.sh").read_text()
 
 
-def test_the_proposed_round_is_bounded_and_keeps_no_model():
+def test_each_segment_has_its_own_unit_and_requires_the_previous_grounding():
+    wf, _ = _compare_workflow()
+    steps = wf["jobs"]["compare"]["steps"]
+    cmds = [s.get("run", "") for s in steps
+            if s.get("run", "").startswith("bash scripts/qualification/gemma_capacity_segment.sh")]
+    assert [c.split()[2:] for c in cmds] == [
+        ["pins"], ["boundary"], ["technical"], ["teaching", "--teaching-review"]]
+    script = _segment_script()
+    assert 'name="bede-gemma-$stage.service"' in script
+    assert 'sudo systemctl stop "$name"' in script and "trap finish EXIT" in script
+    assert "pins COMPLETE exit=0" in script and "boundary COMPLETE exit=0" in script
+    assert "count_sizing_request" not in script, "never override the cap with the installer's long sizing request"
+    assert 'd["loaded_context"] == 8192' in script
+
+
+def test_gemma_run_time_and_memory_are_bounded_and_evidence_is_always_uploaded():
     wf, text = _compare_workflow()
     job = wf["jobs"]["compare"]
-    assert job["timeout-minutes"] == 180
-    loop_step = next(s for s in job["steps"] if s.get("name", "").startswith("Each model in turn"))
-    assert loop_step["timeout-minutes"] < 180
-    assert "timeout 1800 ollama pull" in text  # 30 minutes per pull
-    # 10 + 15 + 55 (comparison, then the teaching cases) = 80 per model; the
-    # whole loop is still held under the step's limit, and evidence uploads always.
-    assert "timeout 600 " in text and "timeout 900 " in text and "timeout 3300 " in text
-    assert job["env"]["OLLAMA_CONTEXT_LENGTH"] == "32768"
+    segments = [s for s in job["steps"] if s.get("run", "").startswith("bash scripts/qualification/gemma_capacity_segment.sh")]
+    assert sum(s["timeout-minutes"] for s in segments) < job["timeout-minutes"] == 100
+    script = _segment_script()
+    assert "timeout -k 10 1800 ollama pull" in script
+    assert all(f"run_local {seconds} " in script for seconds in (600, 1320, 900))
+    assert job["env"]["OLLAMA_CONTEXT_LENGTH"] == "8192"
+    assert job["env"]["OLLAMA_MEMORY_STOP_MB"] == "7680"
     for key in cmp.PAID_KEYS:
         assert job["env"].get(key) == ""
-    assert "-lt 20 ]" in text  # 20 GB free before any download
+    assert "-lt 20 ]" in text
     upload = [s for s in job["steps"] if "upload-artifact" in str(s.get("uses", ""))]
     assert len(upload) == 1 and upload[0]["with"]["retention-days"] == 14
     assert upload[0]["with"]["path"] == "evidence/" and upload[0]["if"] == "always()"
+    assert 'rm -rf "$QA_HOME/models"' in job["steps"][-1]["run"]
 
 
 class _OllamaForTiming:
@@ -645,46 +657,31 @@ def test_the_memory_budget_is_enforced_before_any_model_download():
     machine = next(s for s in steps if s.get("name", "").startswith("Record the machine"))["run"]
     assert "sudo swapoff -a" in machine and 'MemAvailable' in machine
     assert '"$avail_mb" -lt "$MEM_START_MIN_MB"' in machine and '"$swap_kb" != 0' in machine
-    server = next(s for s in steps if s.get("name", "").startswith("Start the model server"))["run"]
-    assert '-p MemoryMax="$OLLAMA_MEMORY_MAX"' in server and "-p MemorySwapMax=0" in server
-    assert 'memory.swap.max)" = 0' in server
-    assert "MEM_FLOOR_MB" in server and "systemctl stop bede-ollama" in server and "STOP" in server
-    names = [s.get("name", "") for s in steps]
-    assert names.index(next(n for n in names if n.startswith("Record the machine"))) < \
-        names.index(next(n for n in names if n.startswith("Install the pinned Ollama")))
-    loop = text[text.index("Each model in turn"):]
-    assert "oom_kill" in loop and "MEMORY_BUDGET_EXCEEDED" in loop
+    script = _segment_script()
+    assert '-p MemoryMax="$OLLAMA_MEMORY_MAX"' in script and "-p MemorySwapMax=0" in script
+    assert 'memory.swap.max")" = 0' in script and 'memory.max")" = 8589934592' in script
+    assert "MEM_FLOOR_MB" in script and "OLLAMA_MEMORY_STOP_MB" in script and "CAPACITY_STOP" in script
+    assert "memory.events" in script and "systemctl show" in script and 'ExecMainStatus' in script
 
 
 def test_the_model_server_reaches_the_network_only_while_it_pulls():
-    wf, text = _compare_workflow()
-    server = next(s for s in wf["jobs"]["compare"]["steps"] if s.get("name", "").startswith("Start the model server"))["run"]
-    assert "--uid-owner" in server and "! -o lo -j REJECT" in server
-    assert server.index("egress_close") < server.index("systemd-run"), "closed before the server starts"
-    loop = text[text.index("Each model in turn"):]
-    pull = loop.index("ollama pull")
-    assert loop.rfind("egress_open", 0, pull) > loop.rfind("egress_close", 0, pull)
-    # After a successful pull, egress is closed again on a line of its own
-    # before anything is measured (the failure branch's close does not count).
-    between = loop[loop.index("\n", pull):loop.index("local_context_boundary_check.py")]
-    assert any(ln.strip() == "egress_close" for ln in between.splitlines()), between[:400]
-    # Each measurement script runs under the loopback-only launcher.
-    for script in ("local_context_boundary_check.py", "count_sizing_request.py", "local_model_comparison.py"):
-        line = next(ln for ln in loop.splitlines() if script in ln)
-        assert "/tmp/bede-lo" in line, line
-    assert "loopback_only.py" in loop
-    # The record says what is not isolated, rather than claiming an offline run.
-    assert "Not isolated: the runner agent, the system resolver" in text
-    assert "not\n# an offline run" in text
+    script = _segment_script()
+    assert "--uid-owner" in script and "! -o lo -j REJECT" in script
+    boot = script[script.index("trap finish EXIT"):]
+    assert boot.index("egress_close") < boot.index("systemd-run")
+    pull = boot.index("ollama pull")
+    assert boot.rfind("egress_open", 0, pull) > boot.rfind("egress_close", 0, pull)
+    assert "egress_close" in boot[pull:boot.index("manifest=")]
+    assert "loopback_only.py" in script and "Not isolated: GitHub runner agent, system resolver" in script
 
 
 def test_the_licence_is_never_checked_by_a_word_match():
-    _, text = _compare_workflow()
-    assert "grep -q \"Apache License\"" not in text
-    assert "license-${slug}.txt" in text  # kept as evidence for a person to read
+    script = _segment_script()
+    assert 'grep -q "Apache License"' not in script
+    assert "license.txt" in script
 
 
-def test_the_metadata_request_names_exactly_the_workflow_models():
+def test_the_shared_pin_catalogue_matches_registry_metadata():
     import importlib.util
     spec = importlib.util.spec_from_file_location(
         "ollama_model_metadata", cmp.REPO_ROOT / "scripts" / "qualification" / "ollama_model_metadata.py")

@@ -407,6 +407,29 @@ native audio, no cache quantization, no other runtime, and no change to the
 speech pipeline. One focused repair and retest at most, and a passing round
 does not start another.
 
+## Segmented Gemma retry (December 10)
+
+The comparison branch's next manual dispatch runs only
+`gemma4:e2b-it-qat` with its existing exact pins and pinned Ollama release.
+It does not repeat the two-model round, change an installer default, or qualify
+Gemma for production. The previous two-model baseline remains in Git history.
+
+The run uses four ordered segments: artifact verification, real-Ollama
+boundary checks, the fixed technical probes, and the approved synthetic
+teaching cases. Each starts a fresh CPU-only Ollama service, uses one loaded
+model and one request at a time, and saves its status, memory samples and service
+diagnostics before teardown. The service has an 8 GiB hard cap, a 7.5 GiB sampled
+stop, no swap, and an 8,192-token context. A failed boundary or an unhealthy
+service stops later segments. A valid technical failure is reported separately
+and does not by itself discard an otherwise safe teaching capture. Synthetic
+replies are checkpointed after each case and are not graded.
+
+The 65,536-token installer-sizing probe is deliberately skipped: it overrides
+the diagnostic context and cannot answer a bounded 8,192-token question.
+The technical probe still counts Bede's real tutor/tool request with truncation
+disabled. Evidence is uploaded even when the job fails, without any weights
+or learner data. Only one exact-commit dispatch is in scope.
+
 ## Results
 
 Nothing has been measured. The machine, date and Ollama version go in the first

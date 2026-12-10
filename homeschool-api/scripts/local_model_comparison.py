@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Compare local model families on what Bede needs from a model.
 
-Run by hand, never in CI or pytest. It needs a model server you already run
-(Ollama, or any OpenAI-compatible server) and downloads nothing. It compares
+Run by hand or in the explicit diagnostic workflow, never as a regular CI
+or pytest check. It needs an already-running model server (Ollama or any
+OpenAI-compatible server) and downloads nothing. It compares
 exact model artifacts, named by tag AND digest in CANDIDATES below, which
 docs/LOCAL_MODEL_COMPARISON.md lists and a test keeps in step with this file.
 
@@ -72,6 +73,7 @@ import os
 import re
 import sys
 import time
+from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -710,7 +712,8 @@ def _teaching_messages(history: list[dict]) -> list[dict]:
     return messages
 
 
-async def _teaching_review(client, model: str, cases: list[dict]) -> list[dict]:
+async def _teaching_review(client, model: str, cases: list[dict], *,
+                           checkpoint: Callable[[list[dict]], None] | None = None) -> list[dict]:
     """One reply per case, saved verbatim. A turn Bede's own deterministic
     safeguarding check would stop never reaches the model; a failed or empty
     turn records what the child would see instead. Never scored here."""
@@ -726,6 +729,8 @@ async def _teaching_review(client, model: str, cases: list[dict]) -> list[dict]:
         rows.append(row)
         if ai_service.check_safeguarding(last):
             row.update(status="blocked_safeguarding", child_sees=ai_service.safeguarding_response(locale))
+            if checkpoint:
+                checkpoint(rows)
             continue
         subject = Subject(case["subject"])
         config = SessionConfig(student_name=case["student_name"], grade=case["grade"],
@@ -744,6 +749,8 @@ async def _teaching_review(client, model: str, cases: list[dict]) -> list[dict]:
             row.update(status="unavailable", error=f"{type(exc).__name__}: {str(exc)[:300]}",
                        child_sees=ai_service.ai_unavailable_response(locale),
                        seconds=round(time.monotonic() - started, 3))
+            if checkpoint:
+                checkpoint(rows)
             continue
         row["seconds"] = round(time.monotonic() - started, 3)
         text = "".join(getattr(b, "text", "") or "" for b in message.content
@@ -754,11 +761,23 @@ async def _teaching_review(client, model: str, cases: list[dict]) -> list[dict]:
             row.update(status="answered", reply_text=text)
         else:
             row.update(status="empty", reply_text=text, child_sees=ai_service.empty_turn_response(locale))
+        if checkpoint:
+            checkpoint(rows)
     return rows
 
 
+def _save_teaching(path: Path, data: dict) -> None:
+    """A crash mid-write cannot destroy already checkpointed teaching rows."""
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(path)
+
+
 async def run(url: str, cands: list[dict], switches: list[str], timeout: float,
-              allow_private: bool, out: Path, teaching_out: Path | None = None) -> int:
+              allow_private: bool, out: Path, teaching_out: Path | None = None, *,
+              teaching_only: bool = False) -> int:
+    if teaching_only and teaching_out is None:
+        raise ValueError("teaching-only requires a teaching evidence path")
     ok, why = endpoint_allowed(url, allow_private)
     if not ok:
         raise SystemExit(f"Refusing to run: {why}.")
@@ -808,48 +827,66 @@ async def run(url: str, cands: list[dict], switches: list[str], timeout: float,
             elif match is False:
                 entry["status"] = "ARTIFACT_MISMATCH"
                 entry["reason"] = "the served file is not the listed digest"
+            elif teaching_only and match is not True:
+                entry["status"] = "ARTIFACT_MISMATCH"
+                entry["reason"] = "the served file's digest could not be verified"
             else:
-                entry["cases"] = await _run_one(url, cand, switch, timeout)
-                entry["status"] = verdict(entry["cases"])
-                entry["performance"] = PERFORMANCE_LABEL
+                if teaching_only:
+                    entry["status"] = "TEACHING_ONLY"
+                else:
+                    entry["cases"] = await _run_one(url, cand, switch, timeout)
+                    entry["status"] = verdict(entry["cases"])
+                    entry["performance"] = PERFORMANCE_LABEL
                 if teaching is not None:
                     pending.append((cand, switch))
             print(f"{cand['tag']} [{switch or 'no switch'}]: {entry['status']}", flush=True)
 
     # The technical report is written BEFORE the teaching replies are asked
     # for, so a time limit reached during the teaching cases never loses it.
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
-    print("Report:", out, flush=True)
+    if not teaching_only:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+        print("Report:", out, flush=True)
     teaching_ok = True
     if teaching is not None:
         teaching_out.parent.mkdir(parents=True, exist_ok=True)
+        teaching["not_attempted"] = [entry for entry in report["runs"]
+                                     if entry["status"] in {"ARTIFACT_MISMATCH", "NOT_RUN"}]
+        _save_teaching(teaching_out, teaching)
+        teaching_ok = bool(pending) and not teaching["not_attempted"]
         for cand, switch in pending:
             client = diagnostic_client(url, cand["tag"], switch, context_guard=True)
             run_entry = {"tag": cand["tag"], "digest": cand["digest"], "thinking_off_via": switch,
-                         "sdk_max_retries": getattr(getattr(client, "_openai", None), "max_retries", None)}
-            try:
-                run_entry["replies"] = await _teaching_review(client, cand["tag"], case_set["cases"])
+                         "sdk_max_retries": getattr(getattr(client, "_openai", None), "max_retries", None),
+                         "stage": "INCOMPLETE", "replies": [], "status_counts": {}}
+            teaching["runs"].append(run_entry)
+
+            def save_replies(replies: list[dict]) -> None:
                 counts: dict = {}
-                for row in run_entry["replies"]:
+                for row in replies:
                     counts[row["status"]] = counts.get(row["status"], 0) + 1
-                run_entry["stage"] = teaching_stage(run_entry["replies"], len(case_set["cases"]))
-                run_entry["status_counts"] = counts
+                run_entry.update(replies=replies.copy(), status_counts=counts,
+                                 stage=teaching_stage(replies, len(case_set["cases"])))
+                _save_teaching(teaching_out, teaching)
+
+            save_replies([])
+            try:
+                replies = await _teaching_review(client, cand["tag"], case_set["cases"],
+                                                 checkpoint=save_replies)
+                save_replies(replies)
             except Exception as exc:  # noqa: BLE001 (recorded, never hidden)
                 run_entry["stage"] = "STAGE_FAILED"
                 run_entry["error"] = f"{type(exc).__name__}: {str(exc)[:300]}"
-            teaching["runs"].append(run_entry)
+                _save_teaching(teaching_out, teaching)
             teaching_ok = teaching_ok and run_entry["stage"] == "RECORDED"
-            # Saved after every model, so a time limit keeps what was answered.
-            teaching_out.write_text(json.dumps(teaching, indent=2, ensure_ascii=False), encoding="utf-8")
-            # The technical report names the teaching stage's outcome too.
-            for entry in report["runs"]:
-                if entry["tag"] == cand["tag"] and entry["thinking_off_via"] == switch:
-                    entry["teaching_stage"] = run_entry["stage"]
-            out.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+            if not teaching_only:
+                for entry in report["runs"]:
+                    if entry["tag"] == cand["tag"] and entry["thinking_off_via"] == switch:
+                        entry["teaching_stage"] = run_entry["stage"]
+                out.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
             print(f"TEACHING_STAGE {cand['tag']} [{switch or 'no switch'}]: {run_entry['stage']}", flush=True)
         print("Teaching review replies:", teaching_out, flush=True)
-    technical_ok = all(r["status"] == "PASS_NEEDS_HUMAN_REVIEW" for r in report["runs"])
+    technical_ok = teaching_only or all(r["status"] == "PASS_NEEDS_HUMAN_REVIEW" for r in report["runs"])
     return 0 if technical_ok and teaching_ok else 1
 
 
@@ -871,9 +908,14 @@ def main() -> int:
                         help='thinking switches to try ("" for none)')
     parser.add_argument("--moderation-timeout", type=float, default=3.0)
     parser.add_argument("--allow-private", action="store_true")
-    parser.add_argument("--teaching-review", action="store_true",
+    teaching_args = parser.add_mutually_exclusive_group()
+    teaching_args.add_argument("--teaching-review", action="store_true",
                         help="also save each model's verbatim replies to the fixed teaching review cases "
                              "(docs/release/TEACHING_REVIEW_RUBRIC.md); never scored, off by default")
+    teaching_args.add_argument("--teaching-only", action="store_true",
+                               help="record just the fixed synthetic cases, one saved checkpoint per case")
+    parser.add_argument("--evidence-dir", type=Path,
+                        help="fresh stage directory for fixed-name report files")
     parser.add_argument("--prompt-size", action="store_true",
                         help="print the size of each part of Bede's prompt and exit (no server needed)")
     args = parser.parse_args()
@@ -888,11 +930,13 @@ def main() -> int:
     except ValueError as exc:
         parser.error(str(exc))
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    out = REPO_ROOT / "docs" / "local-model-probes" / f"local-model-comparison-{stamp}.json"
-    teaching_out = (REPO_ROOT / "docs" / "local-model-probes" / f"teaching-review-{stamp}.json"
-                    if args.teaching_review else None)
+    root = args.evidence_dir or (REPO_ROOT / "docs" / "local-model-probes")
+    suffix = "" if args.evidence_dir else f"-{stamp}"
+    out = root / f"local-model-comparison{suffix}.json"
+    teaching_out = (root / f"teaching-review{suffix}.json"
+                    if args.teaching_review or args.teaching_only else None)
     return asyncio.run(run(args.url, cands, args.thinking, args.moderation_timeout, args.allow_private,
-                           out, teaching_out))
+                           out, teaching_out, teaching_only=args.teaching_only))
 
 
 if __name__ == "__main__":

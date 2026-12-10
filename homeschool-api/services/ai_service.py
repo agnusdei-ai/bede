@@ -3302,15 +3302,15 @@ def _logic_practice_allowed(
     """Whether Bede may open the logic practice round on this turn.
 
     Refused: any lesson but Logic, or Logic not in today's plan; K-2 (by
-    grade or by stage); the public demo (its screen has no round to open);
-    too little time left in the block to finish one; and a second offer in
-    one session.
+    grade or by stage); too little time left in the block to finish one; and
+    a second offer in one session. The public demo is offered it too (owner
+    ruling 2026-12-10): its round records to the demo's work record only.
     """
     from services import k2_practice
     from services.action_governance import MIN_SECONDS_FOR_LONG_FORM_TASK
     from services.logic_practice import level_for_grade
 
-    if demo_code is not None or subject != Subject.logic or subject not in config.subjects:
+    if subject != Subject.logic or subject not in config.subjects:
         return False
     if config.grade_stage == GradeStage.foundations or level_for_grade(config.grade) is None:
         return False
@@ -5702,7 +5702,7 @@ async def _record_logic_evidence(
     if db is None and demo_code is None:
         return False
     if not settings.new_evidence_engines_enabled:
-        # Release decision 2026-12-08: the model-judged check-in ships off.
+        # The one off-switch (on by default, owner ruling 2026-12-10).
         return False
     if subject != Subject.logic or config.grade_stage == GradeStage.foundations:
         return False

@@ -30,9 +30,9 @@ from tests.diagnostic.test_science_and_nature_study import _tool_use_events
 
 @pytest.fixture(autouse=True)
 def _check_ins_on(monkeypatch):
-    """The model-judged check-in ships off (NEW_EVIDENCE_ENGINES_ENABLED,
-    release decision 2026-12-08). Every test here exercises it switched on;
-    the off state has its own tests at the end of this file."""
+    """The check-in is on by default (NEW_EVIDENCE_ENGINES_ENABLED, owner
+    ruling 2026-12-10); pinned on here so a test environment cannot change
+    it. The off state has its own tests at the end of this file."""
     monkeypatch.setattr(settings, "new_evidence_engines_enabled", True)
 
 
@@ -346,17 +346,17 @@ async def test_a_real_turn_never_records_a_domain_outside_the_grades_band(db_ses
     assert (await db_session.execute(select(SkillActivityLog))).scalars().all() == []
 
 
-# ── The release flag: the model-judged check-in ships off ────────────────
+# ── The off-switch: on by default (owner ruling 2026-12-10) ──────────────
 
-def test_the_flag_ships_off_and_compose_and_both_env_examples_carry_it():
+def test_the_flag_ships_on_and_compose_and_both_env_examples_carry_it():
     from pathlib import Path
     from core.config import Settings
-    assert Settings.model_fields["new_evidence_engines_enabled"].default is False
+    assert Settings.model_fields["new_evidence_engines_enabled"].default is True
     repo = Path(__file__).resolve().parents[3]
-    assert "NEW_EVIDENCE_ENGINES_ENABLED=${NEW_EVIDENCE_ENGINES_ENABLED:-false}" in (
+    assert "NEW_EVIDENCE_ENGINES_ENABLED=${NEW_EVIDENCE_ENGINES_ENABLED:-true}" in (
         repo / "docker-compose.yml").read_text()
     for env in (repo / ".env.example", repo / "homeschool-api" / ".env.example"):
-        assert "NEW_EVIDENCE_ENGINES_ENABLED=false" in env.read_text(), env
+        assert "NEW_EVIDENCE_ENGINES_ENABLED=true" in env.read_text(), env
 
 
 @pytest.mark.asyncio

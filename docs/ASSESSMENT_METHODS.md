@@ -299,9 +299,8 @@ watches the child answer during a lesson.
 - **Help and hints:** The shared outcomes.
 - **What makes a result not count:** Any lesson but Logic; grades K-2 (no
   band); a domain outside the student's own band; and everything while
-  `NEW_EVIDENCE_ENGINES_ENABLED` is off, its default (release decision
-  2026-12-08: this model-judged check-in ships off). Reasoning Practice
-  records either way.
+  `NEW_EVIDENCE_ENGINES_ENABLED` is set to false (it is on by default, owner
+  ruling 2026-12-10). Reasoning Practice records either way.
 - **What an adult reviews:** Nothing before it counts. A parent sees it on
   Progress for grades 3-12.
 - **Status:** Provisional, not an established standard; not reviewed by an educator.
@@ -333,7 +332,8 @@ watches the child answer during a lesson.
   plan without Logic or a K-2 grade. Practice answers don't count toward the
   calibration threshold.
 - **What an adult reviews:** Nothing before it counts. A parent sees practice
-  answers counted apart on Progress.
+  answers counted apart on Progress. In the public demo the same round writes
+  only the demo session's work record, never a mastery estimate.
 - **Status:** Provisional, not an established standard; not reviewed by an educator.
 
 ## Language exposure

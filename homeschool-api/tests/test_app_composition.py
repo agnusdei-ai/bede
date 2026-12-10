@@ -155,6 +155,9 @@ GUARDS = {
     # route also checks require_learner_access and consent itself.
     ('GET', '/logic-practice/{student_name}/lesson'): 'require_real_user',
     ('POST', '/logic-practice/{student_name}/lessons/{lesson_id}/answers'): 'require_family_data_write',
+    # The public demo's round: demo identity only, the demo's work record only.
+    ('GET', '/logic-practice/demo/lesson'): 'require_demo_practice_preview',
+    ('POST', '/logic-practice/demo/lessons/{lesson_id}/answers'): 'require_demo_practice_preview',
     # The public demo's Essay Studio: demo identity only, memory only (owner
     # direction 2026-11-29). Never a family token, never a family's data.
     # English Drama recitation: the passage list is the parent's; a child

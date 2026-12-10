@@ -399,8 +399,8 @@ def test_when_the_answer_is_shown_nothing_is_recorded(ctx):
 
 @pytest.mark.parametrize("flag", [False, True])
 def test_the_round_records_whatever_the_check_in_flag_says(ctx, monkeypatch, flag):
-    """Release decision 2026-12-08: the code-checked round ships on; only the
-    model-judged check-in waits behind NEW_EVIDENCE_ENGINES_ENABLED."""
+    """The code-checked round records whatever the check-in's off-switch
+    (NEW_EVIDENCE_ENGINES_ENABLED) says."""
     c, parent, query = ctx
     monkeypatch.setattr(settings, "new_evidence_engines_enabled", flag)
     lesson = _lesson(c, parent, BEN).json()
@@ -539,7 +539,7 @@ async def test_offered_in_a_logic_lesson_for_grades_3_to_12(grade, stage):
 
 
 @pytest.mark.asyncio
-async def test_refused_at_both_gates_for_k2_other_subjects_the_demo_and_too_little_time():
+async def test_refused_at_both_gates_for_k2_other_subjects_and_too_little_time():
     k2 = SessionConfig(student_name="Ava", grade="2", grade_stage=GradeStage.foundations,
                        subjects=[Subject.logic, Subject.mathematics])
     forced_k2 = _config("2", GradeStage.foundations)  # validator drops Logic; forced back below
@@ -549,13 +549,21 @@ async def test_refused_at_both_gates_for_k2_other_subjects_the_demo_and_too_litt
         (forced_k2, Subject.logic, {}),
         (_config(), Subject.mathematics, {}),
         (_config(subjects=[Subject.mathematics]), Subject.logic, {}),
-        (_config(), Subject.logic, {"demo_code": "ABC123"}),
         (_config(), Subject.logic, {"time_remaining_seconds": MIN_SECONDS_FOR_LONG_FORM_TASK - 1}),
     ]
     for config, subject, kw in cases:
         tools, system = await _dispatch(config, subject, **kw)
         assert "<logic_practice>" not in system, (config.grade, subject, kw)
         assert not any(t["tool"] == "invite_logic_practice" for t in tools), (config.grade, subject, kw)
+
+
+@pytest.mark.asyncio
+async def test_offered_in_the_public_demo_too():
+    """Owner ruling 2026-12-10: the demo has the round, recording to its own
+    work record only (tests/test_logic_practice_demo.py)."""
+    tools, system = await _dispatch(_config(), Subject.logic, demo_code="ABC123")
+    assert "<logic_practice>" in system
+    assert [t["tool"] for t in tools] == ["invite_logic_practice"]
 
 
 @pytest.mark.asyncio

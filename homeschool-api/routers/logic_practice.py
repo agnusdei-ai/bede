@@ -41,12 +41,19 @@ from core import consent
 from core import lesson_id as lesson_signing
 from core.config import settings
 from core.database import get_db
-from core.deps import require_family_data_write, require_learner_access, require_real_user
+from core.demo_code_session import get_personalization
+from core.deps import (
+    require_demo_practice_preview,
+    require_family_data_write,
+    require_learner_access,
+    require_real_user,
+)
 from models.schemas import GradeStage, SessionConfig, Subject
 from routers import k2_practice
 from services import logic_practice as practice
 from services.diagnostic import logic as logic_record
 from services.diagnostic.activity import record_activity
+from services.diagnostic_demo import record_work_done_demo
 from services.practice.evidence import QUIZ_EVIDENCE_WEIGHT
 
 router = APIRouter(prefix="/logic-practice", tags=["logic-practice"])
@@ -97,6 +104,90 @@ async def _saved_level(db: AsyncSession, student_name: str) -> tuple[str, Sessio
     return level, config
 
 
+class LogicAnswer(BaseModel):
+    """One tapped choice. No other field and no free text is accepted, so
+    nothing a student types is kept."""
+    model_config = ConfigDict(extra="forbid")
+
+    phase: Literal["together", "your_turn"]
+    index: int = Field(ge=0, le=9)
+    choice: str = Field(min_length=1, max_length=40)
+
+    @property
+    def spoken(self) -> None:
+        """The shared answer rules read `spoken`; a logic answer is never spoken."""
+        return None
+
+
+# ── The public demo (owner ruling 2026-12-10) ────────────────────────────────
+#
+# The same round, built and checked the same way, with the demo's own work
+# record and never a mastery estimate (the demo has no learner database). The
+# grade comes from the live demo session, never the request; the focus is the
+# band's first domain, since the demo keeps no logic record to walk. Fixed
+# /demo/... paths come before the household /{student_name}/... paths, which
+# would otherwise catch them.
+
+def _demo_key(auth: dict) -> str:
+    code = auth.get("code")
+    if not isinstance(code, str) or not code:
+        raise HTTPException(status_code=404, detail=NOT_FOUND)
+    return f"demo:{code}"
+
+
+async def _demo_level(auth: dict) -> str:
+    _demo_key(auth)
+    _name, grade = await get_personalization(auth["code"])
+    level = practice.level_for_grade(grade or settings.demo_grade)
+    if level is None:
+        raise HTTPException(status_code=404, detail=NOT_FOUND)
+    return level
+
+
+@router.get("/demo/lesson")
+async def new_demo_lesson(auth: dict = Depends(require_demo_practice_preview)) -> dict:
+    key = _demo_key(auth)
+    level = await _demo_level(auth)
+    focus = practice.domains_for(level)[0]
+    seed = secrets.randbelow(1_000_000)
+    lesson = practice.build_lesson(level, focus, seed, _locale(auth))
+    lesson["lesson_id"] = mint_lesson_id(key, level, focus, seed)
+    lesson["your_turn_tries"] = k2_practice.YOUR_TURN_TRIES
+    return lesson
+
+
+async def _record_demo(code: str, domain: str, first_try: bool) -> bool:
+    """The demo's work record only: the household's ledger row, kept for the
+    demo session (services/diagnostic_demo.py), never a mastery estimate."""
+    await record_work_done_demo(
+        code, logic_record.SUBJECT_AREA, domain, logic_record.DOMAIN_LABELS[domain],
+        "correct" if first_try else "partial",
+    )
+    return True
+
+
+@router.post("/demo/lessons/{lesson_id}/answers")
+async def answer_demo(
+    lesson_id: str,
+    body: LogicAnswer,
+    auth: dict = Depends(require_demo_practice_preview),
+) -> dict:
+    key = _demo_key(auth)
+    current = await _demo_level(auth)
+    level, focus, seed = read_lesson_id(key, lesson_id)
+    if level != current:
+        raise HTTPException(status_code=404, detail=NOT_FOUND)
+    try:
+        task = practice.build_task(level, focus, seed, body.phase, body.index, _locale(auth))
+    except ValueError:
+        raise HTTPException(status_code=404, detail=NOT_FOUND) from None
+    return await k2_practice._settle(
+        None, key, lesson_id, body, auth, task, AREA,
+        lambda _text: None,
+        lambda first_try: _record_demo(auth["code"], task.item.domain, first_try),
+    )
+
+
 @router.get("/{student_name}/lesson")
 async def new_lesson(
     student_name: str,
@@ -112,21 +203,6 @@ async def new_lesson(
     lesson["lesson_id"] = mint_lesson_id(student_name, level, focus, seed)
     lesson["your_turn_tries"] = k2_practice.YOUR_TURN_TRIES
     return lesson
-
-
-class LogicAnswer(BaseModel):
-    """One tapped choice. No other field and no free text is accepted, so
-    nothing a student types is kept."""
-    model_config = ConfigDict(extra="forbid")
-
-    phase: Literal["together", "your_turn"]
-    index: int = Field(ge=0, le=9)
-    choice: str = Field(min_length=1, max_length=40)
-
-    @property
-    def spoken(self) -> None:
-        """The shared answer rules read `spoken`; a logic answer is never spoken."""
-        return None
 
 
 async def _record(db: AsyncSession, student_name: str, grade: str, domain: str, first_try: bool) -> bool:

@@ -170,7 +170,8 @@ def test_subject_denominator_is_the_enum(cov):
 def test_tracked_counts_read_the_engines(cov):
     from services import assessment_interop, essay_studio, map_practice
     from services.diagnostic import (
-        composition, language_exposure, literacy, music, nature_study, phonics, science, skill_map,
+        composition, geography, history, language_exposure, literacy, music, nature_study, phonics,
+        science, skill_map,
     )
     tracked = cov.tracked_counts()
     assert tracked["mathematics"] == len(skill_map.all_skill_ids())
@@ -183,7 +184,10 @@ def test_tracked_counts_read_the_engines(cov):
     assert tracked["nature_study"] == len(nature_study.DOMAINS) + len(nature_study.UPPER_DOMAINS)
     assert tracked["music_knowledge"] == len(music.DOMAINS)
     assert tracked["language_exposure"] == len(language_exposure.LANGUAGES)
-    assert tracked["map_practice"] == len({s for v in map_practice.SKILLS.values() for s in v})
+    # Map Practice's route is the K-2 work-record levels; grades 3-12 are geography's.
+    assert tracked["map_practice"] == len({s for lv in map_practice.K2_LEVELS for s in map_practice.SKILLS[lv]})
+    assert tracked["geography"] == len(geography.DOMAINS) == len(map_practice.UPPER_SKILLS)
+    assert tracked["history"] == len(history.DOMAINS) + len(history.UPPER_DOMAINS)
     assert tracked["dibels"] == len(assessment_interop.DIBELS_MEASURES)
     assert tracked["k2_rounds"] is None and tracked["marked_quiz"] is None
 
@@ -199,6 +203,13 @@ def test_subject_gates_are_the_real_gates(cov):
         set(ai_service._LANGUAGE_CHECKIN_SUBJECTS) | set(ai_service._CLASSICAL_LANGUAGE_SUBJECTS)
     )
     assert set(cov.route_subjects(routes["map_practice"])) == set(ai_service._MAP_PRACTICE_SUBJECTS)
+    assert set(cov.route_subjects(routes["geography"])) == set(ai_service._UPPER_MAP_PRACTICE_SUBJECTS)
+    assert set(cov.route_subjects(routes["history"])) == set(ai_service._HISTORY_CHECKIN_SUBJECTS)
+    # Grades: Map Practice's work-record route is K-2; geography and history are 3-12.
+    assert cov.route_grades(routes["map_practice"]) == ("K", "1", "2")
+    upper = tuple(g for g in cov.VALID_GRADES if g not in ("K", "1", "2"))
+    assert cov.route_grades(routes["geography"]) == upper
+    assert cov.route_grades(routes["history"]) == upper
     assert set(cov.route_subjects(routes["argument"])) == set(essay_studio.ESSAY_SUBJECTS)
     assert set(cov.route_subjects(routes["orators_studio"])) == set(orators_studio.STUDIO_SUBJECTS)
     assert set(cov.route_subjects(routes["k2_rounds"])) == {

@@ -31,6 +31,7 @@ import {
   fetchLearnerProfile,
   fetchLearnerBehaviorCheck,
   fetchMasteryProfileSummary,
+  fetchEvidenceAreas,
   fetchStudentUsage,
   fetchStudentActivity,
   fetchSubjectCoverage,
@@ -650,6 +651,15 @@ export default function Progress() {
   const [scienceSummary, setScienceSummary] = useState<MasteryProfileSummary | null>(null)
   const [natureStudySummary, setNatureStudySummary] = useState<MasteryProfileSummary | null>(null)
   const [logicSummary, setLogicSummary] = useState<MasteryProfileSummary | null>(null)
+  const [historySummary, setHistorySummary] = useState<MasteryProfileSummary | null>(null)
+  const [geographySummary, setGeographySummary] = useState<MasteryProfileSummary | null>(null)
+  // History is a judged engine the server can turn off
+  // (NEW_EVIDENCE_ENGINES_ENABLED): no row, and nothing asked for, unless the
+  // deployment says it is on. Asked inside the one load below, never by an
+  // effect of its own: a separate answer arriving later re-ran the whole load,
+  // which unmounts the page body and threw away whatever the parent was doing
+  // (the browser journeys' Essay Studio archive step).
+  const [historyOn, setHistoryOn] = useState(false)
   const [workLedger, setWorkLedger] = useState<WorkLedgerData | null>(null)
   const [coverage, setCoverage] = useState<SubjectCoverageData | null>(null)
   const [podRoster, setPodRoster] = useState<PodWorkRosterData | null>(null)
@@ -757,6 +767,26 @@ export default function Progress() {
       noDataText: t('progress.noLogicMasteryData', { name: activeStudent }),
       calibrationText: t('progress.logicMasteryCalibration', { name: activeStudent, count: logicSummary?.evidence_count ?? 0 }),
     }] : []),
+    // History and geography are recorded from grade 3 (owner direction
+    // 2026-12-08): history from Bede's lesson check-in, never the child's
+    // opinions, sympathies, patriotism or faith (services/diagnostic/
+    // history.py), and geography from Map Practice, where the app draws every
+    // map and checks every answer (services/diagnostic/geography.py). K-2 has
+    // neither row: its map practice stays in the work notes, as before.
+    ...(activeStudentIsBeyondFoundations && historyOn ? [{
+      key: 'history',
+      label: t('mastery.areaHistory'),
+      summary: historySummary,
+      noDataText: t('progress.noHistoryMasteryData', { name: activeStudent }),
+      calibrationText: t('progress.historyMasteryCalibration', { name: activeStudent, count: historySummary?.evidence_count ?? 0 }),
+    }] : []),
+    ...(activeStudentIsBeyondFoundations ? [{
+      key: 'geography',
+      label: t('mastery.areaGeography'),
+      summary: geographySummary,
+      noDataText: t('progress.noGeographyMasteryData', { name: activeStudent }),
+      calibrationText: t('progress.geographyMasteryCalibration', { name: activeStudent, count: geographySummary?.evidence_count ?? 0 }),
+    }] : []),
     {
       key: 'language_exposure',
       label: t('mastery.areaLanguage'),
@@ -797,6 +827,8 @@ export default function Progress() {
     setScienceSummary(null)
     setNatureStudySummary(null)
     setLogicSummary(null)
+    setHistorySummary(null)
+    setGeographySummary(null)
     setWorkLedger(null)
     setCoverage(null)
     setPodRoster(null)
@@ -819,6 +851,14 @@ export default function Progress() {
       activeStudentIsBeyondFoundations
         ? fetchMasteryProfileSummary(token, activeStudent, 'logic')
         : Promise.resolve(null),
+      activeStudentIsBeyondFoundations
+        ? fetchEvidenceAreas(token).then((areas) => (areas.history
+          ? fetchMasteryProfileSummary(token, activeStudent, 'history').then((summary) => ({ on: true, summary }))
+          : { on: false, summary: null }))
+        : Promise.resolve({ on: false, summary: null }),
+      activeStudentIsBeyondFoundations
+        ? fetchMasteryProfileSummary(token, activeStudent, 'geography')
+        : Promise.resolve(null),
       fetchStudentActivity(token, activeStudent),
       fetchSubjectCoverage(token, activeStudent),
       // The pod roster is about the whole pod, not the active student —
@@ -829,7 +869,7 @@ export default function Progress() {
         : Promise.resolve(null),
       fetchStudentUsage(token, activeStudent),
     ])
-      .then(([a, p, bc, m, c, ph, lang, lit, mus, sci, nat, lg, act, cov, pod, u]) => {
+      .then(([a, p, bc, m, c, ph, lang, lit, mus, sci, nat, lg, hist, geo, act, cov, pod, u]) => {
         setAssessments(a)
         setProfile(p)
         setBehaviorCheck(bc)
@@ -842,6 +882,9 @@ export default function Progress() {
         setScienceSummary(sci)
         setNatureStudySummary(nat)
         setLogicSummary(lg)
+        setHistoryOn(hist.on)
+        setHistorySummary(hist.summary)
+        setGeographySummary(geo)
         setWorkLedger(act)
         setCoverage(cov)
         setPodRoster(pod)
@@ -851,7 +894,7 @@ export default function Progress() {
         setLoadError(e instanceof Error ? e.message : t('progress.failedToLoadProgress'))
       })
       .finally(() => setLoading(false))
-  }, [token, activeStudent, activeStudentIsFoundations, activeStudentIsUpperSchool])
+  }, [token, activeStudent, activeStudentIsFoundations, activeStudentIsBeyondFoundations, activeStudentIsUpperSchool])
 
   // ── The beta survey prompt ────────────────────────────────────────────
   // Asked here rather than mid-session for two reasons: a parent on this

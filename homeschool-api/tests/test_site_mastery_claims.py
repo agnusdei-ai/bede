@@ -54,6 +54,8 @@ AREA_LABEL_KEY = {
     "science": "areaScience",
     "nature_study": "areaNatureStudy",
     "logic": "areaLogic",
+    "history": "areaHistory",
+    "geography": "areaGeography",
 }
 
 
@@ -64,7 +66,24 @@ AREA_LABEL_KEY = {
 #: test_a_pending_site_line_is_removed_once_the_page_names_it fails otherwise.
 SITE_LINE_PENDING = {
     "logic": "2026-12-09: Logic mastery (services/diagnostic/logic.py); site line held for owner sign-off",
+    # History's engine is on by default (owner ruling 2026-12-10; a parent or
+    # operator can turn it off), so the site may name it once the owner signs
+    # off the batched copy. test_the_history_exemption_matches_how_the_engine_ships
+    # fails if it stops shipping on.
+    "history": "2026-12-10: History mastery, engine on by default; site line held for owner sign-off",
+    # Geography (code-checked Map Practice, grades 3-12) ships on.
+    "geography": "2026-12-09: Geography mastery (Map Practice, grades 3-12); site line held for owner sign-off",
 }
+
+
+def test_the_history_exemption_matches_how_the_engine_ships():
+    """The reason above says the engine is on by default. If that changes,
+    the reason (and whether the site should name it at all) needs rethinking."""
+    from core.config import Settings
+    assert Settings.model_fields["new_evidence_engines_enabled"].default is True, (
+        "History no longer ships on: re-reason its SITE_LINE_PENDING entry."
+    )
+    assert "engine on by default" in SITE_LINE_PENDING["history"]
 
 
 def _parent_facing_label(area: str) -> str:
@@ -73,6 +92,18 @@ def _parent_facing_label(area: str) -> str:
     key = AREA_LABEL_KEY[area]
     assert key in labels, f"en.json has no mastery.{key} for {area!r}"
     return labels[key]
+
+
+def _named_mastery_areas() -> set:
+    """The areas listed after "mastery in" in the record sentence, lower-cased.
+
+    Only that list counts: "Narration history" elsewhere in the sentence is
+    not the History area, so a plain substring check would call History
+    already named.
+    """
+    claim = _record_claim().replace("&amp;", "&").lower()
+    areas = claim.split("mastery in", 1)[-1].split(";", 1)[0]
+    return {a.strip() for a in areas.replace(" and ", ", ").split(",")}
 
 
 def _record_claim() -> str:
@@ -136,9 +167,7 @@ def test_a_pending_site_line_is_removed_once_the_page_names_it(area):
     sign-off it waits for."""
     assert area in _SUMMARY_BUILDERS, f"{area!r} is exempted but no longer recorded"
     assert SITE_LINE_PENDING[area][:10].count("-") == 2, "the exemption carries no date"
-    label = _parent_facing_label(area)
-    claim = _record_claim().replace("&amp;", "&")
-    assert label.lower() not in claim.lower(), (
+    assert _parent_facing_label(area).lower() not in _named_mastery_areas(), (
         f"site/faq/index.html now names {area!r}; delete its SITE_LINE_PENDING entry."
     )
 

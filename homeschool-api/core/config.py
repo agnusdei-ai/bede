@@ -732,7 +732,7 @@ class Settings(BaseSettings):
     essay_studio_save_drafts: bool = True
     #: The one off-switch for Bede-judged lesson check-ins in evidence engines
     #: added by the learning-evidence coverage work (first: Logic's
-    #: record_logic_evidence). On by default (owner ruling 2026-12-10); off,
+    #: record_logic_evidence; History's record_history_evidence, whose Progress row also hides when off). On by default (owner ruling 2026-12-10); off,
     #: the check-in note never reaches the prompt and the tool is refused at
     #: dispatch. Code-checked practice rounds record either way.
     new_evidence_engines_enabled: bool = True

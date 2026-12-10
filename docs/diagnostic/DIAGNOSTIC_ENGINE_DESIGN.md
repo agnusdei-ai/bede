@@ -1418,6 +1418,66 @@ observation and one that drops a 3-8 domain for a kindergartner),
 `tests/test_practice_quiz_evidence.py`; each guard was verified by breaking
 it.
 
+### 13.9 History and Geography, grades 3-12 (implemented)
+
+Owner direction 2026-12-08: History & Geography recorded nothing after
+grade 2 (only K-2 Map Practice wrote ledger rows). Two more lighter-weight
+extensions on `MasteryProfile`, each its own `subject_area`, each with its
+own instrument.
+
+**History (`services/diagnostic/history.py`, `subject_area="history"`).** **Ships on** behind
+`NEW_EVIDENCE_ENGINES_ENABLED` (owner ruling 2026-12-10: judged engines are on by default, and can be turned off); when it is off, no note, the tool is
+refused at dispatch before any write, no summary and no Progress row.
+Recorded by the silent `record_history_evidence` tool in History lessons,
+grades 3-12, through `_record_observational_evidence` (the science and
+nature study recorder body), with a `<history_checkin>` note listing exactly
+the grade's domains. Observational, never probing: at most one domain a
+session, no invented quiz. Grades 3-8 record five K-8 domains, walked in
+order by `next_steps` (people and places of the period, chronology, cause
+and consequence, change and continuity, reading an old account as a
+source). Every one is taught in every catalog year 3-8, and the test holds
+each of `data/catalog/year3..8.json` to the evidence: a narrative history
+book (the story of people and places in time) and Plutarch's Lives (an
+ancient account read as a source). K-2 records nothing here. Grades 9-12
+record seven `hs_` domains (chronology and context, geography and exchange,
+causation, change and continuity, how institutions and economies work,
+sourcing and corroboration, interpretation and historiography), gated per
+grade by the `history` section of
+`data/curriculum/upper-observational-scope.json`, which cites the weeks of
+each grade's pinned history course whose teaching text names the domain;
+fail closed as the science gate is. `CALIBRATION_THRESHOLD` 3; demo ledger
+only for 3-8, declined for 9-12.
+
+**What history never measures.** A history lesson invites the child's own
+view ("why do you think they chose that?", "what would you have done?"), and
+those answers are the child's. No domain, tool field or summary measures
+which side, ruler, party or cause they favour, whether they agree with a
+source or admire a person, a moral verdict, patriotism or love of country,
+or faith. `FORBIDDEN_DOMAIN_SUBSTRINGS` states it, the tool description and
+the check-in note tell the model, and
+`tests/diagnostic/test_history_and_geography.py` scans the domains, labels,
+tool schema and summary, with a breadth test for the synonyms someone would
+reach for. `hs_institutions_and_economies` is knowing how a government, law
+or market works, never which policy is right.
+
+**Geography (`services/diagnostic/geography.py`, `subject_area="geography"`).**
+No model tool at all: the only instrument is Map Practice at grades 3-12
+(`services/map_practice.py` levels 3, 6 and 9, see `docs/MAP_PRACTICE.md`),
+where code draws each map and checks each answer. The domains are those
+levels' map skills, and a grade records only its own band's. Weights and
+round rules are the K-2 practice rounds' (decision 40(b)): 0.5 first try,
+0.25 second, nothing when shown, no early boost, one recorded round of at
+most three answers per sign-in. One deliberate difference: geography has no
+check-in to protect, so its practice answers DO count toward
+`evidence_count`, and `CALIBRATION_THRESHOLD` is 6 (two rounds). K-2 Map
+Practice is unchanged: ledger rows under `map_skills`, no estimate.
+
+Both are in `routers/diagnostic.py`'s `_SUMMARY_BUILDERS`, `_work_label`,
+`content_curation.known_skill_ids()`, `outcomes_evidence.CALIBRATION_THRESHOLDS`
+and the Progress page (rows "History" and "Geography" for grades 3-12, after
+Nature Study). The 9-12 `_diagnostic_guidance` names History beside
+Mathematics, Science, Nature Study and reading.
+
 ## 14. Open-Standards Appendix
 
 Standards implemented from scratch (proprietary implementation of open, published algorithms):

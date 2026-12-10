@@ -18,6 +18,8 @@ from services.diagnostic.literacy import get_literacy_summary
 from services.diagnostic.music import get_music_summary
 from services.diagnostic.logic import get_logic_summary
 from services.diagnostic.nature_study import get_nature_study_summary
+from services.diagnostic.history import get_history_summary
+from services.diagnostic.geography import get_geography_summary
 from services.diagnostic.science import get_science_summary
 from services.diagnostic_demo import get_mastery_summary_demo
 from services.assessment_interop import EducatorAssessmentSubmission
@@ -179,6 +181,8 @@ _SUMMARY_BUILDERS = {
     "science": get_science_summary,
     "nature_study": get_nature_study_summary,
     "logic": get_logic_summary,
+    "history": get_history_summary,
+    "geography": get_geography_summary,
 }
 
 
@@ -300,6 +304,16 @@ async def get_adaptive_recommendation_history(
     return await parent_recommendation_history(
         db, student_name, days=since_days, limit=limit,
     )
+
+
+@router.get("/evidence-areas")
+async def get_evidence_areas(auth: dict = Depends(require_parent)) -> dict:
+    """Which switchable mastery areas this deployment records, so the
+    Progress page shows a row only for an area that can have data. History
+    is a model-judged check-in and ships off behind
+    NEW_EVIDENCE_ENGINES_ENABLED; geography is checked by code and always on."""
+    from core.config import settings
+    return {"history": bool(settings.new_evidence_engines_enabled), "geography": True}
 
 
 @router.get("/assessment-frameworks")
@@ -503,6 +517,11 @@ async def get_student_mastery_summary(
     * "logic" — what a student knows and can do in reasoning (grades 3-12),
       and never whether they agree with a conclusion or anything about
       their faith or character; see services/diagnostic/logic.py.
+    * "history" — how well a child thinks historically and what they know
+      of the period (grades 3-12), never their opinions, sympathies,
+      patriotism or faith; see services/diagnostic/history.py.
+    * "geography" — the map skills a grades 3-12 child has shown in Map
+      Practice, checked by code; see services/diagnostic/geography.py.
 
     Every one reads the same mastery_profiles table keyed by (student_name,
     subject_area), so this one endpoint covers all of them without a

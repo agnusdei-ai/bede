@@ -130,7 +130,7 @@ class ToolSpec:
 _SPECS: Tuple[ToolSpec, ...] = (
     ToolSpec("request_narration"),
     ToolSpec("invite_handwriting"),
-    # Opens the K-2 map practice screen (services/map_practice.py). The card
+    # Opens the map practice screen (services/map_practice.py), K-12. The card
     # is wholly server-composed and the model sends no input with the call.
     ToolSpec("invite_map_practice"),
     # Opens a K-2 practice round (services/k2_practice/). The model sends only
@@ -171,6 +171,7 @@ _SPECS: Tuple[ToolSpec, ...] = (
     ToolSpec("record_science_evidence", silent=True),
     ToolSpec("record_nature_study_evidence", silent=True),
     ToolSpec("record_logic_evidence", silent=True),
+    ToolSpec("record_history_evidence", silent=True),
 )
 
 TUTOR_TOOL_SPECS: Dict[str, ToolSpec] = {spec.name: spec for spec in _SPECS}

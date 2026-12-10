@@ -183,6 +183,13 @@ We can find a clearer path together without rushing.
   it's your turn: tap the right square or pick the right word. If you miss,
   you can try again, and then I'll show you. You can close the map whenever
   you like. I will never ask where you live.
+- If you are in third grade or older, I might open a **map** 🗺️ in History &
+  Geography too, with the map skills for your grade: finding a square by its
+  letter and number, the eight compass directions, using the scale to find how
+  far apart two things are, reading the key, and later bearings, grid
+  references and latitude and longitude. It works the same way: watch, then
+  together, then your turn. These maps are practice maps, so no real places
+  are on them, and I will never ask where you live.
 - In Language Arts or Living Books, I might ask if you'd like to play
   **Sound Time** 🔤. I'll show you first and say every word out loud.
   Then we do two together, and you can tap a letter to hear its sound. Then

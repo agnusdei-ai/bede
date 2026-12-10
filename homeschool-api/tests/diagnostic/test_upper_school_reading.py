@@ -463,9 +463,9 @@ async def test_a_k8_checkin_note_lists_no_high_school_domain():
 
 def test_the_static_guidance_names_reading_for_9_12():
     static = ai_service._build_static_prompt(_config("10"))
-    assert ("Mathematics, Science, Nature Study and reading (in Language Arts and Living Books) "
+    assert ("Mathematics, Science, Nature Study, History and reading (in Language Arts and Living Books) "
             "have high-school evidence areas") in static
-    assert "In a Science, Nature Study, Language Arts or Living Books lesson" in static
+    assert "In a Science, Nature Study, History, Language Arts or Living Books lesson" in static
     k8 = ai_service._build_static_prompt(_config("7"))
     assert "reading (in Language Arts and Living Books) have high-school evidence areas" not in k8
 

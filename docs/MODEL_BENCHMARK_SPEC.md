@@ -161,3 +161,29 @@ and [DeepSeek V4 Pro](https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro-0813)
 are additional open-weight server references. None has Bede acceptance
 evidence. Do not equate the ability to download weights with a fully open
 training stack or approval for a hosted data path.
+
+### Ministral 14B text-only retry
+
+An additional memory-bounded diagnostic used the [Unsloth Q3_K_M text-only
+build](https://huggingface.co/unsloth/Ministral-3-14B-Instruct-2512-GGUF/blob/c24a70cb13cc4ba099fc04c8f1ca95db2a4b92e9/Ministral-3-14B-Instruct-2512-Q3_K_M.gguf).
+The 6,682,096,608-byte GGUF matched SHA-256
+`a264ba7da8887be23f252200626b78ccc12f6dbf051eaee0910f8f1d6f73f1fa`.
+Ollama 0.40.21 verified the reconstructed manifest
+`dadf05b20ec4d1086692acb8214666e66b08f597769a56b921c45adf019624b0`,
+which includes the pinned Ministral 14B template and the exact GGUF.
+
+With 24,576 context, batch 128 and one configured slot, the first short
+Bede adapter request stopped during model load at **1,237 MiB host available**
+against the unchanged 1,600 MiB floor. The runner reported the configured
+context and batch but produced no reply. English, Spanish, moderation,
+boundary, full context, and teaching acceptance were not established. This
+was a sampled headroom stop, not a kernel OOM or a finding about model quality.
+This quantization is not the standard multimodal Q4_K_M build selected for
+a future sizing comparison.
+
+The next evidence-bearing step is an isolated runner with more memory and
+faster inference, starting with the standard 14B build at 24,576 tokens.
+Qwen4's full-length qualification also requires a pinned backend with a
+verified no-truncation path; its short Apple MLX example does not qualify
+Bede or establish always-on operation. Keep the 24 GB target disconnected
+until the off-device synthetic gate is met.

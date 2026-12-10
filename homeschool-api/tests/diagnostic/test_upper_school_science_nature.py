@@ -418,7 +418,7 @@ def test_the_static_guidance_names_science_and_nature_study_for_9_12():
     static = ai_service._build_static_prompt(_config("11"))
     # Changed 2026-11-29: reading gained grades 9-12 domains too
     # (tests/diagnostic/test_upper_school_reading.py), so the guidance names it.
-    assert "Mathematics, Science, Nature Study and reading (in Language Arts and Living Books) have high-school evidence areas" in static
+    assert "Mathematics, Science, Nature Study, History and reading (in Language Arts and Living Books) have high-school evidence areas" in static
     assert "only with a domain id its check-in block in the subject context lists" in static
     assert "Do not call any other diagnostic evidence tool" in static
     k8 = ai_service._build_static_prompt(_config("7"))

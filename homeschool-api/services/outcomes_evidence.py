@@ -49,6 +49,8 @@ from services.diagnostic import (
     logic,
     mastery,
     music,
+    geography,
+    history,
     nature_study,
     phonics,
     science,
@@ -87,6 +89,8 @@ CALIBRATION_THRESHOLDS: dict[str, int] = {
     "science": science.CALIBRATION_THRESHOLD,
     "nature_study": nature_study.CALIBRATION_THRESHOLD,
     "logic": logic.CALIBRATION_THRESHOLD,
+    "history": history.CALIBRATION_THRESHOLD,
+    "geography": geography.CALIBRATION_THRESHOLD,
     "argument": ARGUMENT_CALIBRATION_THRESHOLD,
 }
 

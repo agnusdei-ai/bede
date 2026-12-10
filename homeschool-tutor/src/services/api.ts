@@ -1356,10 +1356,27 @@ export async function fetchLearnerBehaviorCheck(
   return res.json() // null body when not currently profiled kinesthetic
 }
 
+/**
+ * Which switchable mastery areas this deployment records. History is a
+ * judged engine behind NEW_EVIDENCE_ENGINES_ENABLED (on by default, can be turned off); geography is always
+ * on. Any failure reads as "history off", so a row is never shown for an area
+ * that cannot have data.
+ */
+export async function fetchEvidenceAreas(token: string): Promise<{ history: boolean; geography: boolean }> {
+  try {
+    const res = await fetch(`${BASE}/diagnostic/evidence-areas`, { headers: { Authorization: `Bearer ${token}` } })
+    if (!res.ok) return { history: false, geography: true }
+    const body = await res.json()
+    return { history: body?.history === true, geography: body?.geography !== false }
+  } catch {
+    return { history: false, geography: true }
+  }
+}
+
 export async function fetchMasteryProfileSummary(
   token: string,
   studentName: string,
-  subjectArea: 'mathematics' | 'composition' | 'phonics' | 'language_exposure' | 'literacy' | 'music_knowledge' | 'science' | 'nature_study' | 'logic' = 'mathematics'
+  subjectArea: 'mathematics' | 'composition' | 'phonics' | 'language_exposure' | 'literacy' | 'music_knowledge' | 'science' | 'nature_study' | 'logic' | 'history' | 'geography' = 'mathematics'
 ): Promise<MasteryProfileSummary | null> {
   const res = await fetch(
     `${BASE}/diagnostic/${encodeURIComponent(studentName)}/summary?subject_area=${subjectArea}`,

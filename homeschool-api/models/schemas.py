@@ -1659,6 +1659,16 @@ class RecordNatureStudyEvidenceInput(WorkScoreFields):
     outcome: Literal["correct", "partial", "incorrect", "hint_dependent"]
 
 
+class RecordHistoryEvidenceInput(WorkScoreFields):
+    """Server-side validation of the silent record_history_evidence tool's
+    input, see services/diagnostic/history.py: how well a child thinks
+    historically and what they know of the period, never their opinions,
+    sympathies, patriotism or faith. Same unvalidated-domain reasoning as
+    its siblings; the recorder refuses a domain the grade does not record."""
+    domain:  str = Field(..., max_length=40)
+    outcome: Literal["correct", "partial", "incorrect", "hint_dependent"]
+
+
 class RecordLanguageEvidenceInput(WorkScoreFields):
     """Server-side validation of the silent record_language_evidence tool's
     input — see services/diagnostic/language_exposure.py. Never leaves the

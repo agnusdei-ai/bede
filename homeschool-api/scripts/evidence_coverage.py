@@ -125,8 +125,20 @@ def _orator_grades(grade: str, subject: Optional[Subject] = None) -> bool:
 
 
 def _map_grades(grade: str, subject: Optional[Subject] = None) -> bool:
+    """K-2 Map Practice, the work-record-only levels. Grades 3-12 Map
+    Practice is the geography route."""
     from services import map_practice
-    return grade in map_practice.LEVELS
+    return map_practice.level_for_grade(grade) in map_practice.K2_LEVELS
+
+
+def _history_grades(grade: str, subject: Optional[Subject] = None) -> bool:
+    from services.diagnostic import history
+    return bool(history.recordable_domains(grade))
+
+
+def _geography_grades(grade: str, subject: Optional[Subject] = None) -> bool:
+    from services.diagnostic import geography
+    return bool(geography.recordable_domains(grade))
 
 
 def _dibels_grades(grade: str, subject: Optional[Subject] = None) -> bool:
@@ -170,8 +182,8 @@ def _language_subjects() -> Iterable[Subject]:
 def _map_skills() -> Sequence[str]:
     from services import map_practice
     seen: list[str] = []
-    for skills in map_practice.SKILLS.values():
-        seen.extend(s for s in skills if s not in seen)
+    for level in map_practice.K2_LEVELS:
+        seen.extend(s for s in map_practice.SKILLS[level] if s not in seen)
     return tuple(seen)
 
 
@@ -292,6 +304,17 @@ ROUTES: tuple[Route, ...] = (
     Route("map_practice", "Map Practice", "ledger", ("map_skills",),
           _const(_AI, "_MAP_PRACTICE_SUBJECTS"), _map_grades, _map_skills,
           call_sites=("routers/map_practice.py",)),
+    # Grades 3-12 Map Practice: code-checked rounds feed the geography
+    # estimate (services/diagnostic/geography.py); no model tool.
+    Route("geography", "Geography (Map Practice, grades 3-12)", "estimate", ("geography",),
+          _const(_AI, "_UPPER_MAP_PRACTICE_SUBJECTS"), _geography_grades,
+          _domains("services.diagnostic.geography", "DOMAINS"),
+          call_sites=("routers/map_practice.py",)),
+    # Gate: _record_history_evidence returns early unless History, grades 3-12.
+    Route("history", "History", "estimate", ("history",),
+          _const(_AI, "_HISTORY_CHECKIN_SUBJECTS"), _history_grades,
+          _domains("services.diagnostic.history", "ALL_DOMAINS"),
+          recorders=("_record_history_evidence",), call_sites=(_SESSION,)),
     # Practice Coach packs are not lesson subjects; math and the reading and
     # spelling packs land in these two.
     Route("marked_quiz", "Marked quizzes (Practice Coach)", "estimate", ("mathematics", "literacy"),

@@ -312,6 +312,7 @@ GUARDS = {
     ('GET', '/diagnostic/{student_name}/adaptive-learning'): 'require_parent',
     # Assessment results are confidential even when supplied by a parent:
     # never widen these to a child or demo role.
+    ('GET', '/diagnostic/evidence-areas'): 'require_parent',
     ('GET', '/diagnostic/assessment-frameworks'): 'require_parent',
     ('GET', '/diagnostic/{student_name}/assessment-records'): 'require_parent',
     ('POST', '/diagnostic/{student_name}/assessment-records'): 'require_parent',

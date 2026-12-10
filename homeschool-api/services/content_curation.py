@@ -74,6 +74,8 @@ def known_skill_ids() -> Set[str]:
     from services.diagnostic.logic import ALL_DOMAINS as LOGIC_DOMAINS
     from services.diagnostic.music import DOMAINS as MUSIC_DOMAINS
     from services.diagnostic.nature_study import ALL_DOMAINS as NATURE_STUDY_DOMAINS
+    from services.diagnostic.history import ALL_DOMAINS as HISTORY_DOMAINS
+    from services.diagnostic.geography import DOMAINS as GEOGRAPHY_DOMAINS
     from services.diagnostic.phonics import DOMAINS as PHONICS_DOMAINS
     from services.diagnostic.science import ALL_DOMAINS as SCIENCE_DOMAINS
     from services.diagnostic.skill_map import SKILL_MAP
@@ -82,6 +84,7 @@ def known_skill_ids() -> Set[str]:
     for vocabulary in (
         PHONICS_DOMAINS, LITERACY_DOMAINS, COMPOSITION_DOMAINS, LANGUAGES,
         MUSIC_DOMAINS, SCIENCE_DOMAINS, NATURE_STUDY_DOMAINS, LOGIC_DOMAINS,
+        HISTORY_DOMAINS, GEOGRAPHY_DOMAINS,
     ):
         ids.update(vocabulary)
     return ids

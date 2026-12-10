@@ -350,6 +350,36 @@ def test_map_practice():
     }, "map_practice")
 
 
+def test_geography():
+    from routers import k2_practice
+    from routers import map_practice as router
+    from services.diagnostic import geography
+    from services.diagnostic.mastery import _blend, classify_level
+    p, answers = 0.5, 0
+    while classify_level(p) != "secure":
+        p = _blend(p, 1.0, k2_practice.FIRST_TRY_WEIGHT)
+        answers += 1
+    _check(ROUTE_SECTIONS["geography"], {
+        "Skills tracked": len(geography.DOMAINS),
+        "Right on the first try counts as": k2_practice.FIRST_TRY_WEIGHT,
+        "Right on the second try counts as": k2_practice.SECOND_TRY_WEIGHT,
+        "Tries before the answer is shown": router.YOUR_TURN_TRIES,
+        "Recorded answers per sign-in": k2_practice.MAX_RECORDED_ANSWERS,
+        "Right first tries needed to reach secure from a fresh skill": answers,
+        "Calibration threshold": geography.CALIBRATION_THRESHOLD,
+    }, "geography")
+
+
+def test_history():
+    from services.diagnostic import history
+    _check(ROUTE_SECTIONS["history"], {
+        "Grades K-8 domains": len(history.DOMAINS),
+        "Grades 9-12 domains": len(history.UPPER_DOMAINS),
+        "Calibration threshold": history.CALIBRATION_THRESHOLD,
+        "One correct answer on a fresh domain reads as": _fresh_correct(history, history.CALIBRATION_THRESHOLD),
+    }, "history")
+
+
 def test_marked_quiz():
     from services.practice import evidence
     _check(ROUTE_SECTIONS["marked_quiz"], {

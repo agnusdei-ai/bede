@@ -1,5 +1,5 @@
 {
-  "about": "What the reviewed Grades 9-12 courses teach for Science, Nature Study and reading, domain by domain, cited by course week. services/diagnostic/science.py, nature_study.py and literacy.py read it to decide which high-school domains a grade may record, and tests/diagnostic/test_upper_school_science_nature.py and test_upper_school_reading.py check every cited week against the hash-pinned course files. Edit this file, never the course files.",
+  "about": "What the reviewed Grades 9-12 courses teach for Science, Nature Study, reading and History, domain by domain, cited by course week. services/diagnostic/science.py, nature_study.py, literacy.py and history.py read it to decide which high-school domains a grade may record, and tests/diagnostic/test_upper_school_science_nature.py, test_upper_school_reading.py and test_history_and_geography.py check every cited week against the hash-pinned course files. Edit this file, never the course files.",
   "release_id": "bede-upper-2026-reviewed",
   "science": {
     "courses": {
@@ -1307,6 +1307,476 @@
               3,
               13,
               21
+            ]
+          }
+        }
+      }
+    }
+  },
+  "history": {
+    "courses": {
+      "9": "Ancient world history",
+      "10": "Medieval and early modern world history",
+      "11": "United States history",
+      "12": "Government, economics and the modern world"
+    },
+    "not_recorded_here": "Which side, party, policy or person a student favours, whether they agree with a source, their patriotism, and anything about their faith are never recorded. Only how well they think historically.",
+    "domains": {
+      "hs_chronology_and_context": {
+        "evidence_terms": [
+          "chronolog",
+          "timeline",
+          "periodiz",
+          "century",
+          "centuries",
+          "context"
+        ],
+        "weeks": {
+          "9": {
+            "history": [
+              4,
+              8,
+              9,
+              12,
+              18,
+              21,
+              25,
+              27,
+              31,
+              32,
+              34,
+              35,
+              36
+            ]
+          },
+          "10": {
+            "history": [
+              10,
+              15,
+              21,
+              22,
+              23,
+              24,
+              26,
+              35,
+              36
+            ]
+          },
+          "11": {
+            "history": [
+              2,
+              12,
+              19,
+              20,
+              21,
+              23,
+              24,
+              27,
+              30,
+              33,
+              34,
+              35,
+              36
+            ]
+          },
+          "12": {
+            "history": [
+              1,
+              14,
+              16,
+              18,
+              22,
+              35
+            ]
+          }
+        }
+      },
+      "hs_geography_and_exchange": {
+        "evidence_terms": [
+          "geograph",
+          "trade route",
+          "network",
+          "environment",
+          "climate"
+        ],
+        "weeks": {
+          "9": {
+            "history": [
+              2,
+              4,
+              5,
+              10,
+              12,
+              17,
+              19,
+              20,
+              21,
+              23,
+              24,
+              27,
+              29,
+              30,
+              34
+            ]
+          },
+          "10": {
+            "history": [
+              1,
+              2,
+              3,
+              4,
+              6,
+              7,
+              8,
+              9,
+              19,
+              21,
+              23,
+              29,
+              31,
+              34,
+              36
+            ]
+          },
+          "11": {
+            "history": [
+              1,
+              4,
+              12,
+              34
+            ]
+          },
+          "12": {
+            "history": [
+              13,
+              14
+            ]
+          }
+        }
+      },
+      "hs_cause_and_consequence": {
+        "evidence_terms": [
+          "consequence",
+          "causes",
+          "caused",
+          "causal",
+          "causation",
+          "cause of"
+        ],
+        "weeks": {
+          "9": {
+            "history": [
+              9,
+              14,
+              17,
+              31,
+              36
+            ]
+          },
+          "10": {
+            "history": [
+              13,
+              19,
+              24,
+              31,
+              34,
+              36
+            ]
+          },
+          "11": {
+            "history": [
+              3,
+              33
+            ]
+          },
+          "12": {
+            "history": [
+              3,
+              8,
+              14,
+              28
+            ]
+          }
+        }
+      },
+      "hs_change_and_continuity": {
+        "evidence_terms": [
+          "continuity",
+          "change over",
+          "transformation",
+          "persist"
+        ],
+        "weeks": {
+          "9": {
+            "history": [
+              8,
+              12,
+              16,
+              28,
+              31,
+              34
+            ]
+          },
+          "10": {
+            "history": [
+              1,
+              2,
+              9,
+              19
+            ]
+          },
+          "11": {
+            "history": [
+              16,
+              20,
+              27,
+              33,
+              35,
+              36
+            ]
+          },
+          "12": {
+            "history": [
+              10,
+              18
+            ]
+          }
+        }
+      },
+      "hs_institutions_and_economies": {
+        "evidence_terms": [
+          "institution",
+          "constitution",
+          "federalism",
+          "market",
+          "econom",
+          "government"
+        ],
+        "weeks": {
+          "9": {
+            "history": [
+              3,
+              4,
+              5,
+              6,
+              11,
+              12,
+              17,
+              18,
+              19,
+              20,
+              26,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32,
+              34,
+              35,
+              36
+            ]
+          },
+          "10": {
+            "history": [
+              1,
+              2,
+              4,
+              6,
+              7,
+              8,
+              9,
+              11,
+              13,
+              15,
+              16,
+              18,
+              20,
+              21,
+              22,
+              27,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34,
+              35
+            ]
+          },
+          "11": {
+            "history": [
+              1,
+              2,
+              3,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              12,
+              13,
+              14,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              31,
+              32,
+              33,
+              34,
+              35,
+              36
+            ]
+          },
+          "12": {
+            "history": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              25,
+              26,
+              27,
+              28,
+              30,
+              31,
+              32,
+              33,
+              34,
+              35,
+              36
+            ]
+          }
+        }
+      },
+      "hs_sourcing_and_corroboration": {
+        "evidence_terms": [
+          "primary source",
+          "secondary source",
+          "corroborat",
+          "bias",
+          "limitation",
+          "provenance",
+          "reliab"
+        ],
+        "weeks": {
+          "9": {
+            "history": [
+              1,
+              2,
+              4,
+              10,
+              14,
+              15,
+              19,
+              22,
+              26,
+              29,
+              32,
+              35,
+              36
+            ]
+          },
+          "10": {
+            "history": [
+              11,
+              14,
+              22,
+              23,
+              24,
+              25,
+              29,
+              35
+            ]
+          },
+          "11": {
+            "history": [
+              7,
+              20,
+              24
+            ]
+          },
+          "12": {
+            "history": [
+              2,
+              23
+            ]
+          }
+        }
+      },
+      "hs_interpretation": {
+        "evidence_terms": [
+          "interpretation",
+          "historiograph",
+          "historian"
+        ],
+        "weeks": {
+          "9": {
+            "history": [
+              1,
+              4,
+              7,
+              8,
+              9,
+              10,
+              14,
+              19,
+              20,
+              22,
+              29,
+              32,
+              35,
+              36
+            ]
+          },
+          "10": {
+            "history": [
+              15,
+              23,
+              24,
+              34,
+              35
+            ]
+          },
+          "11": {
+            "history": [
+              10
+            ]
+          },
+          "12": {
+            "history": [
+              4,
+              35
             ]
           }
         }

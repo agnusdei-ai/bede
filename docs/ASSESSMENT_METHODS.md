@@ -405,7 +405,8 @@ watches the child answer during a lesson.
 - **Route key:** `map_practice`
 - **What it measures:** Early map reading: position words, a map as a view
   from above, paths, symbols and keys, directions, grid squares, land and
-  water. Work record only; no estimate.
+  water. Work record only; no estimate. Grades 3-12 Map Practice is the
+  Geography route below.
 - **Questions in Your turn:** 3
 - **Questions in Together:** 2
 - **Tries before the answer is shown:** 2
@@ -418,6 +419,71 @@ watches the child answer during a lesson.
   recorded in that lesson.
 - **What an adult reviews:** Nothing before it counts. A parent sees it in
   the work record.
+- **Status:** Provisional, not an established standard; not reviewed by an educator.
+
+## Geography (Map Practice, grades 3-12)
+
+- **Route key:** `geography`
+- **Recorded as:** `geography`
+- **What it measures:** Map skills, checked by code on maps code draws:
+  grades 3-5 letter-number grid references, the eight directions, distance
+  with a scale bar, and reading a key; grades 6-8 four-figure grid
+  references, compass bearings, distance along a route, and latitude and
+  longitude in one hemisphere; grades 9-12 back bearings, ratio scales, and
+  latitude and longitude across the equator and prime meridian. A grade
+  records only its own band's skills.
+- **Skills tracked:** 11
+- **Right on the first try counts as:** 0.5
+- **Right on the second try counts as:** 0.25
+- **Tries before the answer is shown:** 2
+- **Recorded answers per sign-in:** 3
+- **Right first tries needed to reach secure from a fresh skill:** 2
+- **Calibration threshold:** 6 recorded answers
+- **Scale:** An estimate per skill from 0 to 1, with the shared cut points,
+  moved by each answer's weight alone (no early-evidence boost).
+- **Where these rules come from:** `services/map_practice.py`,
+  `routers/map_practice.py` and `services/diagnostic/geography.py`. The
+  weights and the round limit are the K-2 practice rounds' (decision 40(b)),
+  product defaults. Unlike the K-2 rounds, each recorded answer counts
+  toward the calibration threshold, since geography has no in-lesson
+  check-in.
+- **Partial credit:** Right on the second try is recorded `with_a_hint` at
+  half the weight.
+- **Help and hints:** Together shows hints and records nothing; Your turn
+  shows none.
+- **What makes a result not count:** A shown answer, a question already
+  settled, a second round in the same sign-in, a skill outside the grade's
+  band, or a K-2 grade (whose Map Practice is work record only).
+- **What an adult reviews:** Nothing before it counts. A parent sees it on
+  Progress.
+- **Status:** Provisional, not an established standard; not reviewed by an educator.
+
+## History
+
+- **Route key:** `history`
+- **Recorded as:** `history`
+- **What it measures:** How well a child thinks historically and what they
+  know of the period they are studying. Grades 3-8: people and places,
+  chronology, cause and consequence, change and continuity, reading an old
+  account as a source. Grades 9-12: the high-school domains each grade's
+  history course teaches. Never a child's opinions, sympathies, patriotism or
+  faith.
+- **Grades K-8 domains:** 5
+- **Grades 9-12 domains:** 7
+- **Scale:** An estimate per domain from 0 to 1, with the shared cut points.
+- **Calibration threshold:** 3 check-ins
+- **One correct answer on a fresh domain reads as:** 1.0
+- **Where these rules come from:** `services/diagnostic/history.py` and
+  `data/curriculum/upper-observational-scope.json`. Product defaults.
+- **Partial credit:** The shared outcomes.
+- **Help and hints:** The shared outcomes.
+- **What makes a result not count:** Nothing is recorded unless
+  `NEW_EVIDENCE_ENGINES_ENABLED` is on (it ships on; turning it off stops recording). Grades K-2 record nothing; a domain the
+  grade doesn't record is refused; the public demo records no grades 9-12
+  history. Which side a child favours, a moral verdict, patriotism and faith
+  are never recorded.
+- **What an adult reviews:** Nothing before it counts. A parent sees it on
+  Progress.
 - **Status:** Provisional, not an established standard; not reviewed by an educator.
 
 ## Marked quizzes (Practice Coach)

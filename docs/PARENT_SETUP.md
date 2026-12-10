@@ -357,7 +357,7 @@ said there is ever saved: no transcript, no student record. Leave
    (K–2 / 3–5 / 6–12), which sets Bede's tone; you can still change the stage by
    hand. The grade itself determines which curriculum content (books, composer
    and artist study) Bede draws from. Grades 9–12 are accepted everywhere.
-   Math, reading, Science and Nature Study are measured for grades 9–12
+   Math, reading, Science, Nature Study and Geography are measured for grades 9–12 (History too, unless it has been turned off)
    against their own high-school areas, taken from the year's courses (see
    [Grades 9-12 on the Progress page](#grades-9-12-on-the-progress-page)).
 3. Choose **how you'd like to start with Bede**. This is a starting point, not
@@ -1301,6 +1301,34 @@ is, how much they love being outdoors, or how good their nature-notebook drawing
 look. Bede still wonders and delights with them, and never corrects a drawing;
 it simply does not score any of that. Nothing about your child's faith, or how
 they think about God's creation, is recorded either.
+
+**From grade 3 the Progress page also has History and Geography rows.**
+The History row is on by default. Whoever runs your Bede can turn it off by
+setting `NEW_EVIDENCE_ENGINES_ENABLED=false`, which stops Bede recording History
+and hides the row. While it is on, in History & Geography lessons Bede notices how well your child thinks
+about the past and what they know of the period they're reading: who did what
+and where, putting events in order, why things happened and what followed,
+what changed and what stayed the same, and reading an old account (Plutarch, a
+letter, a chronicle) as a source. Grades 9–12 are measured against what their
+year's history course teaches. Like Science, the row fills in slowly, at most
+one observation a lesson, and Bede never invents a quiz to produce one.
+
+The History row never shows your child's opinions. History lessons ask "why do
+you think they chose that?" and "what would you have done?", and those answers
+are your child's: Bede never records which side, ruler or cause they favour,
+whether they agree with a source or admire a person, their patriotism or love of
+country, or anything about their faith or your family's.
+
+The Geography row comes only from **map practice**, which Bede may open once in
+a History & Geography lesson from grade 3 (as it already did for kindergarten to
+grade 2). The app draws every map and checks every answer: grid references, the
+eight directions and bearings, distances using a scale, reading a map key, and
+latitude and longitude, at the level for your child's grade (3–5, 6–8 or 9–12).
+A right answer on the first try counts for more than one on the second try, one
+practice round counts each time your child signs in, and the row says "still
+getting to know" until two rounds have been answered. No practice map names a
+real place, and Bede never asks where your child lives. Kindergarten to grade 2
+map practice still shows only in the work notes, with no score.
 
 **Art & Music is always part of the plan.** Its card in the subject list is
 ticked and cannot be unticked, every starting preset (Book Companion, A Bit More
@@ -3039,7 +3067,21 @@ word means toward academic vocabulary, a "why" or judgement question toward
 literary analysis, and a question about what the passage says toward close
 reading). Spelling isn't measured for grades 9-12: the year's courses don't
 teach it, so Bede won't show you a record for something the year never covers,
-and a marked spelling quiz at these grades doesn't change the row. Everything else on the
+and a marked spelling quiz at these grades doesn't change the row.
+
+**History and Geography are measured for grades 9-12 too** (History unless it has
+been turned off, as above). History follows
+the year's history course (the ancient world in grade 9, the medieval and
+early modern world in grade 10, United States history in grade 11, and
+government, economics and the modern world in grade 12): chronology and
+context, geography and exchange, causes and consequences, change and
+continuity, how governments, laws and economies work, sourcing and
+corroborating evidence, and how historians' interpretations differ. Bede
+records how well your learner reasons about the past, never which side,
+party or policy they favour, and never anything about faith. Geography comes
+from map practice at the grades 9-12 level: bearings and back bearings,
+ratio scales, and latitude and longitude across the equator and the prime
+meridian. Everything else on the
 page works as it does for any grade: narration history, the writing row, subject coverage, the work you can
 see Bede noticed, and the pod view. On the educator's assessment
 screen, DIBELS 8 also covers only kindergarten through grade 8, so for a

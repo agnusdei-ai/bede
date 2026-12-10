@@ -878,11 +878,17 @@
     "keyLabel": "Key",
     "sideViewLabel": "The same things seen from the side",
     "square": "Square {{label}}",
+    "scaleBar": "Scale: 1 square = {{amount}} {{unit}}",
+    "scaleRatio": "Scale 1:{{ratio}}. Each square is {{cm}} cm on the map.",
     "compass": {
       "n": "N",
       "s": "S",
       "e": "E",
-      "w": "W"
+      "w": "W",
+      "ne": "NE",
+      "se": "SE",
+      "sw": "SW",
+      "nw": "NW"
     },
     "ground": {
       "water": "water"
@@ -897,7 +903,11 @@
       "east": "east",
       "west": "west",
       "land": "land",
-      "water": "water"
+      "water": "water",
+      "northeast": "northeast",
+      "southeast": "southeast",
+      "southwest": "southwest",
+      "northwest": "northwest"
     },
     "symbol": {
       "house": "house",
@@ -949,7 +959,23 @@
       "square_tap": "Tap square {{square}}.",
       "square_choice": "Which square is {{thingThe}} in?",
       "ground_tap": "Tap a square that is {{ground}}.",
-      "ground_choice": "Is square {{square}} land or water?"
+      "ground_choice": "Is square {{square}} land or water?",
+      "square_contents_choice": "What is in square {{square}}?",
+      "direction8_tap": "Tap what is {{direction}} of {{referenceOf}}.",
+      "direction8_choice": "Which direction is {{thingThe}} from {{referenceThe}}?",
+      "scale_distance_choice": "Use the scale. How far is it from {{thingThe}} to {{referenceThe}} in a straight line?",
+      "key_count_choice": "Use the key. Count the symbols for {{thingOf}}. How many are on this map?",
+      "grid_ref_tap": "Tap the square at grid reference {{ref}}. The first two numbers go across, the last two go up.",
+      "grid_ref_choice": "What is the four-figure grid reference of the square with {{thingThe}}?",
+      "bearing_tap": "Tap what is on a bearing of {{bearing}} from {{referenceThe}}.",
+      "bearing_choice": "What is the bearing of {{thingThe}} from {{referenceThe}}?",
+      "route_distance_choice": "Use the scale. How far is it from {{startThe}} to {{thingThe}} along the path?",
+      "latlong_tap": "Tap the place at {{lat}}, {{lon}}.",
+      "latlong_choice": "What are the latitude and longitude of {{thingOf}}?",
+      "back_bearing_tap": "From which thing is {{referenceThe}} on a bearing of {{bearing}}? Tap it.",
+      "back_bearing_choice": "From {{referenceThe}}, {{thingThe}} is on a bearing of {{bearing}}. What is the bearing from {{thingThe}} back to {{referenceThe}}?",
+      "ratio_distance_choice": "Use the scale. How far apart are {{thingThe}} and {{referenceThe}} on the ground?",
+      "latitude_difference_choice": "How many degrees of latitude apart are {{thingThe}} and {{referenceThe}}?"
     },
     "open": "Open the map"
   },

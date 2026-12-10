@@ -560,6 +560,12 @@
     "noLogicMasteryData": "No logic data yet. In Logic, Bede notices what {{name}} knows and can do in reasoning: telling a reason from a claim, judging whether an argument holds, telling valid from true. Never whether {{name}} agrees with a conclusion, and nothing about faith or character. Check back after a few Logic lessons.",
     "logicMasteryCalibration_one": "Bede is still forming a first picture of what {{name}} knows and can do in logic, based on {{count}} observation so far — treat this as an early signal, not a settled read.",
     "logicMasteryCalibration_other": "Bede is still forming a first picture of what {{name}} knows and can do in logic, based on {{count}} observations so far — treat this as an early signal, not a settled read.",
+    "noHistoryMasteryData": "No history data yet. In History, Bede notices how well {{name}} thinks about the past and what they know of the period they are reading: who did what and where, the order of events, causes and consequences, what changed, and reading an old account as a source. Never their opinions, which side they favour, their patriotism or their faith. History is recorded from grade 3. Check back after a few history lessons.",
+    "historyMasteryCalibration_one": "Bede is still forming a first picture of how {{name}} thinks about history, based on {{count}} observation so far — treat this as an early signal, not a settled read.",
+    "historyMasteryCalibration_other": "Bede is still forming a first picture of how {{name}} thinks about history, based on {{count}} observations so far — treat this as an early signal, not a settled read.",
+    "noGeographyMasteryData": "No geography data yet. From grade 3, the map practice Bede offers in History checks {{name}}'s answers about grid references, directions and bearings, scale and distance, a map key, and latitude and longitude. The app draws every map and checks every answer. Check back after a map practice.",
+    "geographyMasteryCalibration_one": "Bede is still forming a first picture of {{name}}'s map skills, based on {{count}} practice answer so far — treat this as an early signal, not a settled read.",
+    "geographyMasteryCalibration_other": "Bede is still forming a first picture of {{name}}'s map skills, based on {{count}} practice answers so far — treat this as an early signal, not a settled read.",
     "languageMasteryCalibration_one": "Bede is still forming a first picture of how {{name}} responds to brief foreign-language moments, based on {{count}} observation so far — treat this as an early signal, not a settled read. It will sharpen the more {{name}} works with Bede.",
     "musicMasteryCalibration_one": "Bede is still forming a first picture of what {{name}} knows about the music they have listened to, based on {{count}} observation so far — treat this as an early signal, not a settled read. Music is one listening lesson a week, so this row takes longer than the others to fill in.",
     "languageMasteryCalibration_other": "Bede is still forming a first picture of how {{name}} responds to brief foreign-language moments, based on {{count}} observations so far — treat this as an early signal, not a settled read. It will sharpen the more {{name}} works with Bede.",
@@ -741,6 +747,8 @@
     "areaScience": "Science",
     "areaNatureStudy": "Nature study",
     "areaLogic": "Logic",
+    "areaHistory": "History",
+    "areaGeography": "Geography",
     "notStartedYet": "not started yet",
     "stillGettingToKnow": "still getting to know — {{count}} so far",
     "stillGettingToKnowWithPractice": "still getting to know: {{checkIns}} so far, plus {{practice}}",
@@ -1489,11 +1497,17 @@
     "keyLabel": "Key",
     "sideViewLabel": "The same things seen from the side",
     "square": "Square {{label}}",
+    "scaleBar": "Scale: 1 square = {{amount}} {{unit}}",
+    "scaleRatio": "Scale 1:{{ratio}}. Each square is {{cm}} cm on the map.",
     "compass": {
       "n": "N",
       "s": "S",
       "e": "E",
-      "w": "W"
+      "w": "W",
+      "ne": "NE",
+      "se": "SE",
+      "sw": "SW",
+      "nw": "NW"
     },
     "ground": {
       "water": "water"
@@ -1508,7 +1522,11 @@
       "east": "east",
       "west": "west",
       "land": "land",
-      "water": "water"
+      "water": "water",
+      "northeast": "northeast",
+      "southeast": "southeast",
+      "southwest": "southwest",
+      "northwest": "northwest"
     },
     "symbol": {
       "house": "house",
@@ -1560,7 +1578,23 @@
       "square_tap": "Tap square {{square}}.",
       "square_choice": "Which square is {{thingThe}} in?",
       "ground_tap": "Tap a square that is {{ground}}.",
-      "ground_choice": "Is square {{square}} land or water?"
+      "ground_choice": "Is square {{square}} land or water?",
+      "square_contents_choice": "What is in square {{square}}?",
+      "direction8_tap": "Tap what is {{direction}} of {{referenceOf}}.",
+      "direction8_choice": "Which direction is {{thingThe}} from {{referenceThe}}?",
+      "scale_distance_choice": "Use the scale. How far is it from {{thingThe}} to {{referenceThe}} in a straight line?",
+      "key_count_choice": "Use the key. Count the symbols for {{thingOf}}. How many are on this map?",
+      "grid_ref_tap": "Tap the square at grid reference {{ref}}. The first two numbers go across, the last two go up.",
+      "grid_ref_choice": "What is the four-figure grid reference of the square with {{thingThe}}?",
+      "bearing_tap": "Tap what is on a bearing of {{bearing}} from {{referenceThe}}.",
+      "bearing_choice": "What is the bearing of {{thingThe}} from {{referenceThe}}?",
+      "route_distance_choice": "Use the scale. How far is it from {{startThe}} to {{thingThe}} along the path?",
+      "latlong_tap": "Tap the place at {{lat}}, {{lon}}.",
+      "latlong_choice": "What are the latitude and longitude of {{thingOf}}?",
+      "back_bearing_tap": "From which thing is {{referenceThe}} on a bearing of {{bearing}}? Tap it.",
+      "back_bearing_choice": "From {{referenceThe}}, {{thingThe}} is on a bearing of {{bearing}}. What is the bearing from {{thingThe}} back to {{referenceThe}}?",
+      "ratio_distance_choice": "Use the scale. How far apart are {{thingThe}} and {{referenceThe}} on the ground?",
+      "latitude_difference_choice": "How many degrees of latitude apart are {{thingThe}} and {{referenceThe}}?"
     },
     "open": "Open the map"
   },

@@ -560,6 +560,12 @@
     "noLogicMasteryData": "Aún no hay datos de lógica. En Lógica, Bede observa lo que {{name}} sabe y sabe hacer al razonar: distinguir una razón de una afirmación, juzgar si un argumento se sostiene, distinguir lo válido de lo verdadero. Nunca si {{name}} está de acuerdo con una conclusión, y nada sobre la fe o el carácter. Revisa tras algunas lecciones de Lógica.",
     "logicMasteryCalibration_one": "Bede aún está formando una primera idea de lo que {{name}} sabe y sabe hacer en lógica, basada en {{count}} observación hasta ahora — trata esto como una señal temprana, no una lectura definitiva.",
     "logicMasteryCalibration_other": "Bede aún está formando una primera idea de lo que {{name}} sabe y sabe hacer en lógica, basada en {{count}} observaciones hasta ahora — trata esto como una señal temprana, no una lectura definitiva.",
+    "noHistoryMasteryData": "Aún no hay datos de historia. En Historia, Bede observa qué tan bien {{name}} piensa sobre el pasado y lo que sabe del periodo que está leyendo: quién hizo qué y dónde, el orden de los hechos, causas y consecuencias, lo que cambió, y leer un relato antiguo como fuente. Nunca sus opiniones, qué lado prefiere, su patriotismo ni su fe. La historia se registra desde tercer grado. Revisa tras algunas lecciones de historia.",
+    "historyMasteryCalibration_one": "Bede aún está formando una primera idea de cómo {{name}} piensa sobre la historia, basada en {{count}} observación hasta ahora — trata esto como una señal temprana, no una lectura definitiva.",
+    "historyMasteryCalibration_other": "Bede aún está formando una primera idea de cómo {{name}} piensa sobre la historia, basada en {{count}} observaciones hasta ahora — trata esto como una señal temprana, no una lectura definitiva.",
+    "noGeographyMasteryData": "Aún no hay datos de geografía. Desde tercer grado, la práctica de mapas que Bede ofrece en Historia revisa las respuestas de {{name}} sobre referencias de cuadrícula, direcciones y rumbos, escala y distancia, la clave de un mapa, y latitud y longitud. La aplicación dibuja cada mapa y revisa cada respuesta. Revisa tras una práctica de mapas.",
+    "geographyMasteryCalibration_one": "Bede aún está formando una primera idea de las habilidades con mapas de {{name}}, basada en {{count}} respuesta de práctica hasta ahora — trata esto como una señal temprana, no una lectura definitiva.",
+    "geographyMasteryCalibration_other": "Bede aún está formando una primera idea de las habilidades con mapas de {{name}}, basada en {{count}} respuestas de práctica hasta ahora — trata esto como una señal temprana, no una lectura definitiva.",
     "languageMasteryCalibration_one": "Bede aún está formando una primera idea de cómo {{name}} responde a breves momentos en otros idiomas, basada en {{count}} observación hasta ahora — trata esto como una señal temprana, no una lectura definitiva. Se afinará mientras más trabaje {{name}} con Bede.",
     "musicMasteryCalibration_one": "Bede aún está formando una primera idea de lo que {{name}} sabe sobre la música que ha escuchado, basada en {{count}} observación hasta ahora — trata esto como una señal temprana, no una lectura definitiva. Música es una lección de escucha por semana, así que esta fila tarda más en completarse que las demás.",
     "languageMasteryCalibration_other": "Bede aún está formando una primera idea de cómo {{name}} responde a breves momentos en otros idiomas, basada en {{count}} observaciones hasta ahora — trata esto como una señal temprana, no una lectura definitiva. Se afinará mientras más trabaje {{name}} con Bede.",
@@ -741,6 +747,8 @@
     "areaScience": "Ciencias",
     "areaNatureStudy": "Estudio de la naturaleza",
     "areaLogic": "Lógica",
+    "areaHistory": "Historia",
+    "areaGeography": "Geografía",
     "notStartedYet": "aún sin empezar",
     "stillGettingToKnow": "aún conociéndole — {{count}} hasta ahora",
     "stillGettingToKnowWithPractice": "aún conociéndole: {{checkIns}} hasta ahora, más {{practice}}",
@@ -1489,11 +1497,17 @@
     "keyLabel": "Clave",
     "sideViewLabel": "Las mismas cosas vistas de lado",
     "square": "Cuadro {{label}}",
+    "scaleBar": "Escala: 1 cuadro = {{amount}} {{unit}}",
+    "scaleRatio": "Escala 1:{{ratio}}. Cada cuadro mide {{cm}} cm en el mapa.",
     "compass": {
       "n": "N",
       "s": "S",
       "e": "E",
-      "w": "O"
+      "w": "O",
+      "ne": "NE",
+      "se": "SE",
+      "sw": "SO",
+      "nw": "NO"
     },
     "ground": {
       "water": "agua"
@@ -1508,7 +1522,11 @@
       "east": "este",
       "west": "oeste",
       "land": "tierra",
-      "water": "agua"
+      "water": "agua",
+      "northeast": "noreste",
+      "southeast": "sureste",
+      "southwest": "suroeste",
+      "northwest": "noroeste"
     },
     "symbol": {
       "house": "casa",
@@ -1560,7 +1578,23 @@
       "square_tap": "Toca el cuadro {{square}}.",
       "square_choice": "¿En qué cuadro está {{thingThe}}?",
       "ground_tap": "Toca un cuadro que sea {{ground}}.",
-      "ground_choice": "¿El cuadro {{square}} es tierra o agua?"
+      "ground_choice": "¿El cuadro {{square}} es tierra o agua?",
+      "square_contents_choice": "¿Qué hay en el cuadro {{square}}?",
+      "direction8_tap": "Toca lo que está al {{direction}} {{referenceOf}}.",
+      "direction8_choice": "¿Hacia qué dirección queda {{thingThe}} desde {{referenceThe}}?",
+      "scale_distance_choice": "Usa la escala. ¿Qué distancia hay en línea recta desde {{thingThe}} hasta {{referenceThe}}?",
+      "key_count_choice": "Usa la clave. Cuenta los símbolos {{thingOf}}. ¿Cuántos hay en este mapa?",
+      "grid_ref_tap": "Toca el cuadro con la referencia {{ref}}. Los dos primeros números van de lado a lado y los dos últimos hacia arriba.",
+      "grid_ref_choice": "¿Cuál es la referencia de cuatro cifras del cuadro con {{thingThe}}?",
+      "bearing_tap": "Toca lo que está con un rumbo de {{bearing}} desde {{referenceThe}}.",
+      "bearing_choice": "¿Cuál es el rumbo de {{thingThe}} desde {{referenceThe}}?",
+      "route_distance_choice": "Usa la escala. ¿Qué distancia hay desde {{startThe}} hasta {{thingThe}} siguiendo el camino?",
+      "latlong_tap": "Toca el lugar en {{lat}}, {{lon}}.",
+      "latlong_choice": "¿Cuáles son la latitud y la longitud {{thingOf}}?",
+      "back_bearing_tap": "¿Desde qué cosa queda {{referenceThe}} con un rumbo de {{bearing}}? Tócala.",
+      "back_bearing_choice": "Desde {{referenceThe}}, {{thingThe}} queda con un rumbo de {{bearing}}. ¿Cuál es el rumbo desde {{thingThe}} de vuelta a {{referenceThe}}?",
+      "ratio_distance_choice": "Usa la escala. ¿Qué distancia real hay entre {{thingThe}} y {{referenceThe}}?",
+      "latitude_difference_choice": "¿Cuántos grados de latitud separan {{thingThe}} y {{referenceThe}}?"
     },
     "open": "Abrir el mapa"
   },

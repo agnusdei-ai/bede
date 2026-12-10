@@ -878,11 +878,17 @@
     "keyLabel": "Clave",
     "sideViewLabel": "Las mismas cosas vistas de lado",
     "square": "Cuadro {{label}}",
+    "scaleBar": "Escala: 1 cuadro = {{amount}} {{unit}}",
+    "scaleRatio": "Escala 1:{{ratio}}. Cada cuadro mide {{cm}} cm en el mapa.",
     "compass": {
       "n": "N",
       "s": "S",
       "e": "E",
-      "w": "O"
+      "w": "O",
+      "ne": "NE",
+      "se": "SE",
+      "sw": "SO",
+      "nw": "NO"
     },
     "ground": {
       "water": "agua"
@@ -897,7 +903,11 @@
       "east": "este",
       "west": "oeste",
       "land": "tierra",
-      "water": "agua"
+      "water": "agua",
+      "northeast": "noreste",
+      "southeast": "sureste",
+      "southwest": "suroeste",
+      "northwest": "noroeste"
     },
     "symbol": {
       "house": "casa",
@@ -949,7 +959,23 @@
       "square_tap": "Toca el cuadro {{square}}.",
       "square_choice": "¿En qué cuadro está {{thingThe}}?",
       "ground_tap": "Toca un cuadro que sea {{ground}}.",
-      "ground_choice": "¿El cuadro {{square}} es tierra o agua?"
+      "ground_choice": "¿El cuadro {{square}} es tierra o agua?",
+      "square_contents_choice": "¿Qué hay en el cuadro {{square}}?",
+      "direction8_tap": "Toca lo que está al {{direction}} {{referenceOf}}.",
+      "direction8_choice": "¿Hacia qué dirección queda {{thingThe}} desde {{referenceThe}}?",
+      "scale_distance_choice": "Usa la escala. ¿Qué distancia hay en línea recta desde {{thingThe}} hasta {{referenceThe}}?",
+      "key_count_choice": "Usa la clave. Cuenta los símbolos {{thingOf}}. ¿Cuántos hay en este mapa?",
+      "grid_ref_tap": "Toca el cuadro con la referencia {{ref}}. Los dos primeros números van de lado a lado y los dos últimos hacia arriba.",
+      "grid_ref_choice": "¿Cuál es la referencia de cuatro cifras del cuadro con {{thingThe}}?",
+      "bearing_tap": "Toca lo que está con un rumbo de {{bearing}} desde {{referenceThe}}.",
+      "bearing_choice": "¿Cuál es el rumbo de {{thingThe}} desde {{referenceThe}}?",
+      "route_distance_choice": "Usa la escala. ¿Qué distancia hay desde {{startThe}} hasta {{thingThe}} siguiendo el camino?",
+      "latlong_tap": "Toca el lugar en {{lat}}, {{lon}}.",
+      "latlong_choice": "¿Cuáles son la latitud y la longitud {{thingOf}}?",
+      "back_bearing_tap": "¿Desde qué cosa queda {{referenceThe}} con un rumbo de {{bearing}}? Tócala.",
+      "back_bearing_choice": "Desde {{referenceThe}}, {{thingThe}} queda con un rumbo de {{bearing}}. ¿Cuál es el rumbo desde {{thingThe}} de vuelta a {{referenceThe}}?",
+      "ratio_distance_choice": "Usa la escala. ¿Qué distancia real hay entre {{thingThe}} y {{referenceThe}}?",
+      "latitude_difference_choice": "¿Cuántos grados de latitud separan {{thingThe}} y {{referenceThe}}?"
     },
     "open": "Abrir el mapa"
   },

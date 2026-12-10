@@ -15,8 +15,8 @@ import en from '../i18n/locales/en.json'
 import es from '../i18n/locales/es.json'
 import type { MapLesson, MapScene as Scene } from '../services/api'
 import { mapTransport } from '../services/practiceTransports'
-import MapPractice, { promptText } from './MapPractice'
-import { KNOWN_SYMBOLS } from './MapScene'
+import MapPractice, { choiceText, promptText } from './MapPractice'
+import MapScene, { KNOWN_SYMBOLS, squareLabel } from './MapScene'
 
 const fetchMapLesson = vi.hoisted(() => vi.fn())
 const answerMapTask = vi.hoisted(() => vi.fn())
@@ -167,9 +167,10 @@ describe('map practice wording', () => {
   const server = readFileSync(join(__dirname, '../../../homeschool-api/services/map_practice.py'), 'utf8')
 
   it('has a sentence in both languages for every question the server can ask', () => {
-    const keys = new Set([...server.matchAll(/"([a-z_]+_(?:tap|choice|match))"/g)].map((m) => m[1]))
+    const keys = new Set([...server.matchAll(/"([a-z0-9_]+_(?:tap|choice|match))"/g)].map((m) => m[1]))
     keys.delete('scene_choice') // an answer kind, not a question
-    expect(keys.size).toBeGreaterThanOrEqual(14)
+    expect(keys.size).toBeGreaterThanOrEqual(28)
+    expect(keys).toContain('direction8_tap')
     for (const key of keys) {
       expect(en.mapPractice.prompt, key).toHaveProperty(key)
       expect(es.mapPractice.prompt, key).toHaveProperty(key)
@@ -222,5 +223,107 @@ describe('map practice wording', () => {
     await i18n.changeLanguage('es')
     expect(promptText(i18n.t.bind(i18n), { key: 'direction_tap', args: { direction: 'east', reference: 'house' } }))
       .toBe('Toca lo que está al este de la casa.')
+  })
+
+  it('fills every grades 3-12 sentence with no gap, latitude and longitude in the child’s language', async () => {
+    const prompts: [string, Record<string, string | number>][] = [
+      ['square_contents_choice', { square: 'D5' }],
+      ['direction8_tap', { direction: 'northeast', reference: 'house' }],
+      ['direction8_choice', { thing: 'well', reference: 'house' }],
+      ['scale_distance_choice', { thing: 'barn', reference: 'well' }],
+      ['key_count_choice', { thing: 'tree' }],
+      ['grid_ref_tap', { ref: '2315' }],
+      ['grid_ref_choice', { thing: 'pond' }],
+      ['bearing_tap', { bearing: '135°', reference: 'house' }],
+      ['bearing_choice', { thing: 'rock', reference: 'house' }],
+      ['route_distance_choice', { start: 'gate', thing: 'barn' }],
+      ['latlong_tap', { lat: 20, lon: -30 }],
+      ['latlong_choice', { thing: 'well' }],
+      ['back_bearing_tap', { bearing: '315°', reference: 'house' }],
+      ['back_bearing_choice', { thing: 'well', reference: 'house', bearing: '045°' }],
+      ['ratio_distance_choice', { thing: 'bench', reference: 'rock' }],
+      ['latitude_difference_choice', { thing: 'tree', reference: 'pond' }],
+    ]
+    for (const lng of ['en', 'es']) {
+      await i18n.changeLanguage(lng)
+      for (const [key, args] of prompts) {
+        const text = promptText(i18n.t.bind(i18n), { key, args })
+        expect(text, `${lng} ${key}`).not.toMatch(/\{\{|mapPractice\.|undefined/)
+      }
+    }
+    await i18n.changeLanguage('en')
+    expect(promptText(i18n.t.bind(i18n), { key: 'latlong_tap', args: { lat: 20, lon: -30 } }))
+      .toBe('Tap the place at 20°N, 30°W.')
+    await i18n.changeLanguage('es')
+    expect(promptText(i18n.t.bind(i18n), { key: 'latlong_tap', args: { lat: -15, lon: 0 } }))
+      .toBe('Toca el lugar en 15°S, 0°.')
+    expect(promptText(i18n.t.bind(i18n), { key: 'direction8_tap', args: { direction: 'southwest', reference: 'barn' } }))
+      .toBe('Toca lo que está al suroeste del granero.')
+  })
+})
+
+describe('grades 3-12 maps', () => {
+  const t = () => i18n.t.bind(i18n)
+
+  it('writes a latitude and longitude choice out in words, in each language', async () => {
+    expect(choiceText(t(), 'll:20:-30')).toBe('20°N, 30°W')
+    expect(choiceText(t(), 'northeast')).toBe('northeast')
+    expect(choiceText(t(), '045°')).toBe('045°')
+    await i18n.changeLanguage('es')
+    expect(choiceText(t(), 'll:-15:45')).toBe('15°S, 45°E')
+    expect(choiceText(t(), 'll:0:-45')).toBe('0°, 45°O')
+    expect(choiceText(t(), 'northwest')).toBe('noroeste')
+  })
+
+  it('labels a latitude and longitude grid and names each square by its coordinates', () => {
+    const grid = scene({ cols: 2, rows: 2, lat_lines: [15, 0], lon_lines: [-15, 0], compass: 'north_only',
+      items: [{ symbol: 'well', col: 0, row: 1 }] })
+    const { container } = render(<MapScene scene={grid} onTap={() => {}} />)
+    const cols = [...container.querySelectorAll('[data-axis="col"]')].map((n) => n.textContent)
+    const rows = [...container.querySelectorAll('[data-axis="row"]')].map((n) => n.textContent)
+    expect(cols).toEqual(['15°W', '0°'])
+    expect(rows).toEqual(['15°N', '0°'])
+    expect(screen.getByRole('button', { name: 'Square 0°, 15°W: well' })).toBeTruthy()
+    expect(squareLabel(t(), grid, [1, 0])).toBe('15°N, 0°')
+  })
+
+  it('labels a numbered grid with eastings and northings and names squares by grid reference', () => {
+    const grid = scene({ cols: 2, rows: 2, grid_labels: true, col_labels: ['23', '24'], row_labels: ['16', '15'] })
+    const { container } = render(<MapScene scene={grid} onTap={() => {}} />)
+    expect([...container.querySelectorAll('[data-axis="col"]')].map((n) => n.textContent)).toEqual(['23', '24'])
+    expect([...container.querySelectorAll('[data-axis="row"]')].map((n) => n.textContent)).toEqual(['16', '15'])
+    expect(container.querySelector('[data-cell="B2"]')?.getAttribute('aria-label')).toBe('Square 2415: house')
+  })
+
+  it('shows a scale bar, a ratio scale, the eight-point compass, and each key symbol once', () => {
+    const { container, rerender } = render(<MapScene scene={scene({ scale: { per_square: 100, unit: 'm' } })} />)
+    expect(container.querySelector('[data-scale]')?.textContent).toBe('Scale: 1 square = 100 m')
+    rerender(<MapScene scene={scene({ scale: { ratio: 50000, square_cm: 2 } })} />)
+    expect(container.querySelector('[data-scale]')?.textContent).toBe('Scale 1:50,000. Each square is 2 cm on the map.')
+    rerender(<MapScene scene={scene({ compass: 'eight' })} />)
+    expect(container.querySelector('[data-compass="eight"]')?.textContent).toContain('NE')
+    rerender(<MapScene scene={scene({ key: true, items: [
+      { symbol: 'tree', col: 0, row: 0 }, { symbol: 'tree', col: 1, row: 0 }, { symbol: 'pond', col: 2, row: 2 },
+    ] })} />)
+    expect(screen.getByRole('list', { name: 'Key' }).querySelectorAll('li')).toHaveLength(2)
+  })
+
+  it('sends the choice id, not the words on the button', async () => {
+    const upper = lesson()
+    upper.level = '6'
+    upper.your_turn = [{
+      phase: 'your_turn', index: 0, scene: scene({ lat_lines: [20, 10, 0], lon_lines: [0, 10, 20], compass: 'north_only' }),
+      prompt: { key: 'latlong_choice', args: { thing: 'tree' } },
+      answer_kind: 'choice', choices: ['ll:0:10', 'll:10:20', 'll:20:10', 'll:10:0'],
+    }]
+    fetchMapLesson.mockResolvedValue(upper)
+    answerMapTask.mockResolvedValue({ understood: true, correct: true, recorded: true })
+    await open()
+    fireEvent.click(screen.getByRole('button', { name: 'Let’s try one' }))
+    answerMapTask.mockResolvedValueOnce({ understood: true, correct: true })
+    fireEvent.click(await screen.findByRole('button', { name: 'Square B1: tree' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Next' }))
+    fireEvent.click(await screen.findByRole('button', { name: '20°N, 10°E' }))
+    await waitFor(() => expect(answerMapTask).toHaveBeenLastCalledWith('tok', 'Sam', 'L1', 'your_turn', 0, { choice: 'll:20:10' }))
   })
 })

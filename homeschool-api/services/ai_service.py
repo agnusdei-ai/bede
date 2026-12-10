@@ -66,6 +66,13 @@ from services.diagnostic.nature_study import (
     is_taught as _nature_is_taught,
     recordable_domains as _nature_recordable_domains,
 )
+from services.diagnostic.history import (
+    ALL_DOMAINS as _HISTORY_ALL_DOMAINS,
+    DOMAIN_CHECKIN_HINTS as _HISTORY_DOMAIN_HINTS,
+    DOMAIN_LABELS as _HISTORY_DOMAIN_LABELS,
+    is_taught as _history_is_taught,
+    recordable_domains as _history_recordable_domains,
+)
 from models.schemas import (
     SessionConfig,
     Subject,
@@ -457,13 +464,15 @@ TUTOR_TOOLS = [
     {
         "name": "invite_map_practice",
         "description": (
-            "K-2 only. Open a short map-reading practice on the child's screen: Watch, then "
-            "Together, then Your turn. The maps are drawn by the app and the answers are checked "
-            "by the app, so you send nothing with this call: no place, no map, no question. Use it "
-            "at most once in a session, as the applied step after you have talked about where "
-            "things are (in a story's setting, on a nature walk, or on a map in the history "
-            "lesson). Never ask the child where they live, their street, town or school, and "
-            "never describe a real place as if it were on the practice map."
+            "Open a short map-reading practice on the child's screen: Watch, then Together, then "
+            "Your turn. K-2 in History, Nature Study or Living Books; grades 3-12 in History. The "
+            "maps are drawn by the app and the answers are checked by the app, at the level the "
+            "child's grade is ready for (grid references, directions and bearings, scale and "
+            "distance, a map key, latitude and longitude), so you send nothing with this call: no "
+            "place, no map, no question. Use it at most once in a session, as the applied step "
+            "after you have talked about where things are (in a story's setting, on a nature walk, "
+            "or on a map in the history lesson). Never ask the child where they live, their street, "
+            "town or school, and never describe a real place as if it were on the practice map."
         ),
         "input_schema": {"type": "object", "properties": {}},
     },
@@ -1041,6 +1050,42 @@ TUTOR_TOOLS = [
                     "type": "string",
                     "enum": list(_NATURE_ALL_DOMAINS),
                     "description": "Which kind of naturalist knowledge or skill this observation is evidence about",
+                },
+                "outcome": {
+                    "type": "string",
+                    "enum": ["correct", "partial", "incorrect", "hint_dependent"],
+                    "description": (
+                        "How it went: correct=knew or did it unaided, partial=some grasp, "
+                        "incorrect=didn't have it, hint_dependent=only after you helped"
+                    ),
+                },
+                **_WORK_SCORE_TOOL_FIELDS,
+            },
+            "required": ["domain", "outcome"],
+        },
+    },
+    {
+        "name": "record_history_evidence",
+        "description": (
+            "SILENTLY record what a History lesson (grades 3-12) showed about how well this child "
+            "THINKS historically and what they KNOW of the period they are studying: who did what "
+            "and where, putting events in order in time, causes and consequences, what changed and "
+            "what stayed the same, and reading an old account as a source. Call this at most once "
+            "per session, only when the child's own narration or answers genuinely showed you "
+            "something, and never after inventing a quiz to produce it. "
+            "Record only historical knowledge and reasoning. NEVER record, score, or infer which "
+            "side, ruler, party or cause the child favours, whether they agree with a source or "
+            "admire a person, their answer to 'what would you have done?', their patriotism or love "
+            "of country, or anything about their faith or their family's. There is deliberately no "
+            "field here to put any of that in. The child never sees this."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "domain": {
+                    "type": "string",
+                    "enum": list(_HISTORY_ALL_DOMAINS),
+                    "description": "Which kind of historical knowledge or thinking this observation is evidence about",
                 },
                 "outcome": {
                     "type": "string",
@@ -2623,12 +2668,15 @@ def _diagnostic_guidance(config: SessionConfig) -> str:
         # grades, so the guidance names exactly these, and each only with an
         # id copied from the block its own subject context lists (the public
         # demo lists none for these grades).
+        # History joins them only while its engine is on (NEW_EVIDENCE_ENGINES_ENABLED).
+        history_area = ", History" if history_evidence_enabled() else ""
+        history_lesson = "History, " if history_evidence_enabled() else ""
         return (
-            "\n<diagnostic_guidance>Mathematics, Science, Nature Study and reading (in Language "
+            f"\n<diagnostic_guidance>Mathematics, Science, Nature Study{history_area} and reading (in Language "
             "Arts and Living Books) have high-school evidence areas. In a mathematics lesson, when "
             f"an exchange genuinely reveals how well {config.display_name} grasps a listed "
             "high-school skill, call `record_skill_evidence` silently with a probe_id copied exactly "
-            "from the math skill diagnostic block in the subject context. In a Science, Nature Study, "
+            f"from the math skill diagnostic block in the subject context. In a Science, Nature Study, {history_lesson}"
             "Language Arts or Living Books lesson, call that subject's evidence tool only with a "
             "domain id its check-in block in the subject context lists. In any subject, if no such "
             "block is present, record nothing. Never turn the lesson into a test to generate "
@@ -3242,12 +3290,13 @@ def _composition_note(history: Optional[List[ChatMessage]]) -> str:
     )
 
 
-# Map-reading practice (services/map_practice.py): K-2 only, and only in the
-# subjects where "where is it?" comes up on its own. The card's emoji prefix
-# is the same in every locale, so the once-a-session scan keys on it rather
-# than on translated words.
+# Map-reading practice (services/map_practice.py): K-2 in the subjects where
+# "where is it?" comes up on its own, and grades 3-12 in History & Geography
+# (owner direction 2026-12-08). The card's emoji prefix is the same in every
+# locale, so the once-a-session scan keys on it rather than on translated words.
 _MAP_CARD_PREFIX = "\U0001F5FA\uFE0F "
 _MAP_PRACTICE_SUBJECTS = (Subject.history, Subject.nature_study, Subject.living_books)
+_UPPER_MAP_PRACTICE_SUBJECTS = (Subject.history,)
 
 
 def _map_practice_allowed(
@@ -3258,14 +3307,22 @@ def _map_practice_allowed(
     is built AND again when the tool is dispatched, so a call the prompt did
     not invite is dropped rather than shown.
 
-    Not in the public demo: its screen has no map practice to open, and a
-    card inviting something that does not exist is worse than no card.
-    """
-    from services.map_practice import level_for_grade
+    K-2 (foundations stage): History, Nature Study or Living Books, exactly
+    as before. Grades 3-12: History only, the subject the map skills belong
+    to. The level is read from the GRADE (map_practice.level_for_grade).
 
-    if demo_code is not None or subject not in _MAP_PRACTICE_SUBJECTS:
+    Not in the public demo: its screen opens K-2 rounds only, and a card
+    inviting something that does not exist is worse than no card.
+    """
+    from services.map_practice import is_upper_level, level_for_grade
+
+    level = level_for_grade(config.grade)
+    if demo_code is not None or level is None:
         return False
-    if config.grade_stage != GradeStage.foundations or level_for_grade(config.grade) is None:
+    if is_upper_level(level):
+        if subject not in _UPPER_MAP_PRACTICE_SUBJECTS:
+            return False
+    elif subject not in _MAP_PRACTICE_SUBJECTS or config.grade_stage != GradeStage.foundations:
         return False
     return not any(
         m.role == "assistant" and _MAP_CARD_PREFIX in (m.content or "") for m in (history or [])
@@ -3276,8 +3333,22 @@ def _map_practice_note(
     config: SessionConfig, subject: Subject, demo_code: Optional[str],
     history: Optional[List[ChatMessage]],
 ) -> str:
+    from services.map_practice import is_upper_level, level_for_grade
+
     if not _map_practice_allowed(config, subject, demo_code, history):
         return ""
+    if is_upper_level(level_for_grade(config.grade)):
+        return """
+
+<map_practice>
+When this history lesson has talked about where things happened (a route, a border, a coast or
+a river, a map in the book), you may call `invite_map_practice` once, as the applied step after
+that talk. The app draws a practice map at this learner's level (grid references, directions
+and bearings, scale and distance, a map key, latitude and longitude) and checks the answers; you
+send nothing with the call. Never ask where the learner lives, their street, town or school, and
+never say a real place is on the practice map. Do not use it to fill time, and do not mention
+that anything is recorded.
+</map_practice>"""
     return """
 
 <map_practice>
@@ -3630,6 +3701,11 @@ _MUSIC_CHECKIN_SUBJECTS = (Subject.art_music,)
 # only the domains their courses teach; the public demo declines them.
 _SCIENCE_CHECKIN_SUBJECTS = (Subject.science,)
 _NATURE_CHECKIN_SUBJECTS = (Subject.nature_study,)
+# History evidence (services/diagnostic/history.py) is gated to History and
+# to grades 3-12 by the engine's own recordable_domains: K-2 records nothing
+# here (its geography is Map Practice), grades 3-8 the K-8 domains, grades
+# 9-12 the high-school domains their course teaches.
+_HISTORY_CHECKIN_SUBJECTS = (Subject.history,)
 
 # Subjects that carry their own weekly, stage-filtered catalog block, each
 # mapped to the function that renders it. All three share the signature
@@ -4127,6 +4203,8 @@ async def _build_subject_prompt(
             # the practice round reach a 9-12 Logic lesson too.
             f"{_logic_practice_note(config, subject, demo_code, history, time_remaining_seconds=time_remaining_seconds, session_id=session_id)}"
             f"{_logic_checkin_note(config, subject)}"
+            f"{_history_checkin_note(config, subject, demo_code)}"
+            f"{_map_practice_note(config, subject, demo_code, history)}"
         )
     resume_note = _lesson_resume_note(config, subject, locale)
     # A parent's explicit lesson_resume note is a strictly more authoritative
@@ -4238,6 +4316,7 @@ async def _build_subject_prompt(
     music_note = _music_checkin_note(config, subject)
     science_note = _science_checkin_note(config, subject)
     nature_study_note = _nature_study_checkin_note(config, subject)
+    history_note = _history_checkin_note(config, subject, demo_code)
     music_so_far_note = _music_calibration_note(subject, music_vector, music_evidence_count)
     guadalupe_note = _guadalupe_note(subject, locale)
     faith_tradition_note = _faith_tradition_note(config, subject)
@@ -4250,7 +4329,7 @@ async def _build_subject_prompt(
     time_note = _time_remaining_note(time_remaining_seconds)
 
     return f"""CURRENT SUBJECT: {subject_label(subject, locale)}
-{_SUBJECT_CONTEXT[subject]}{faith_note}{lesson_note}{unit_note}{resume_note}{bookmark_note}{catalog_note}{fable_note}{visual_aids_note}{composer_note}{poetry_note}{prayer_recitation_note}{subject_catalog_note}{term_note}{session_position_note}{time_of_day_note}{transition_note}{processing_style_note}{composition_note}{phonics_note}{map_practice_note}{practice_note}{essay_studio_note}{orators_studio_note}{logic_practice_note}{literacy_note}{language_note}{music_so_far_note}{music_note}{science_note}{nature_study_note}{logic_note}{work_scoring_note}{diagnostic_note}{guadalupe_note}{faith_tradition_note}{bible_translation_note}{companion_note}{pacing_note}{time_note}{adaptive_instruction_note}"""
+{_SUBJECT_CONTEXT[subject]}{faith_note}{lesson_note}{unit_note}{resume_note}{bookmark_note}{catalog_note}{fable_note}{visual_aids_note}{composer_note}{poetry_note}{prayer_recitation_note}{subject_catalog_note}{term_note}{session_position_note}{time_of_day_note}{transition_note}{processing_style_note}{composition_note}{phonics_note}{map_practice_note}{practice_note}{essay_studio_note}{orators_studio_note}{logic_practice_note}{literacy_note}{language_note}{music_so_far_note}{music_note}{science_note}{nature_study_note}{logic_note}{history_note}{work_scoring_note}{diagnostic_note}{guadalupe_note}{faith_tradition_note}{bible_translation_note}{companion_note}{pacing_note}{time_note}{adaptive_instruction_note}"""
 
 
 def _processing_style_note(processing_style: Optional[str]) -> str:
@@ -5096,7 +5175,9 @@ def _work_label(subject_area: str, skill_id: str) -> str:
         return _NATURE_DOMAIN_LABELS.get(skill_id, skill_id)
     if subject_area == "logic":
         return _LOGIC_DOMAIN_LABELS.get(skill_id, skill_id)
-    if subject_area == "map_skills":
+    if subject_area == "history":
+        return _HISTORY_DOMAIN_LABELS.get(skill_id, skill_id)
+    if subject_area in ("map_skills", "geography"):
         from services.map_practice import SKILL_LABELS
         return SKILL_LABELS.get(skill_id, skill_id)
     if subject_area == "handwriting":
@@ -5531,6 +5612,66 @@ student.
 </logic_checkin>"""
 
 
+# History's own paragraph on what is never recorded. Not the science and
+# nature study one: what a history lesson most invites, and what must never
+# be scored, is the child's own view of people, sides and causes.
+_HISTORY_EVIDENCE_RULES = """Record only what the child actually showed in the ordinary course of the lesson: their own
+narration, answers and questions. Do NOT invent a quiz or a test to produce evidence, do not
+announce that you are noting anything, and never record more than one domain in a session.
+
+Record how well the child reasons about the past and what they know of it, never what they
+conclude about it. Never record which side, ruler, party or cause they favour, whether they agree
+with a source or admire a person, their answer to "what would you have done?", whether they think
+a choice was right or wrong, their patriotism or love of country, or anything about their faith or
+their family's. There is deliberately no field for any of that: those answers belong to the child
+and are not things to be scored. Keep asking those questions freely; you simply never write the
+answers down."""
+
+
+def history_evidence_enabled() -> bool:
+    """The History check-in is a model-judged engine behind
+    NEW_EVIDENCE_ENGINES_ENABLED, on by default (owner ruling 2026-12-10; a parent or operator can turn it off). Read live, so
+    a test or a restart with the flag changed takes effect at once."""
+    return bool(settings.new_evidence_engines_enabled)
+
+
+def _history_checkin_note(
+    config: SessionConfig, subject: Subject, demo_code: Optional[str] = None,
+) -> str:
+    """
+    History: a nudge to record what the lesson showed about how well the
+    child thinks historically and what they know of the period, and a hard
+    refusal to record their opinions, sympathies, patriotism or faith. See
+    services/diagnostic/history.py.
+
+    Lists exactly the domains the learner's grade records
+    (history.recordable_domains), the same set `_record_history_evidence`
+    accepts: nothing for K-2, the K-8 domains for grades 3-8, and for grades
+    9-12 the high-school domains their course teaches (read from the grade,
+    never grade_stage), with no note at all in the public demo for 9-12,
+    whose recorder declines them.
+    """
+    if subject not in _HISTORY_CHECKIN_SUBJECTS or not history_evidence_enabled():
+        return ""
+    upper = config.grade.strip() in DEMO_UPPER_GRADES
+    domains = _history_recordable_domains(config.grade)
+    if not domains or (upper and demo_code is not None):
+        return ""
+    domain_lines = "\n".join(
+        f"  - {domain} ({_HISTORY_DOMAIN_LABELS[domain]}): {_HISTORY_DOMAIN_HINTS[domain]}"
+        for domain in domains
+    )
+    return f"""
+
+<history_checkin>
+If this lesson genuinely showed you something about how well this child thinks historically or what
+they know of the period, call `record_history_evidence` once with that domain id and an honest
+outcome:{_UPPER_DEPTH_LINE if upper else ""}
+{domain_lines}
+{_HISTORY_EVIDENCE_RULES}
+</history_checkin>"""
+
+
 _UPPER_READING_RULES = """Record only what the student actually showed in the ordinary course of the lesson: their own
 reading of the text, their answers, and what they noticed. Do NOT invent an exercise or a quiz to
 produce evidence, do not announce that you are noting anything, and never record more than one
@@ -5857,6 +5998,31 @@ async def _record_nature_study_evidence(
         allowed_subjects=_NATURE_CHECKIN_SUBJECTS, subject_area="nature_study",
         input_model=RecordNatureStudyEvidenceInput, process=_process_nature, label="Nature-study",
         domain_allowed=lambda domain: _nature_is_taught(config.grade, domain),
+    )
+
+
+async def _record_history_evidence(
+    db: Optional["AsyncSession"],
+    demo_code: Optional[str],
+    config: SessionConfig,
+    subject: Subject,
+    tool_input: dict,
+) -> bool:
+    """Silently record history evidence, see services/diagnostic/history.py.
+    Gated at the code level to History, matching where the prompt guidance
+    is gated, and to the domains the learner's grade records (nothing for
+    K-2, the K-8 domains for grades 3-8, the taught high-school domains for
+    9-12), matching the check-in note. Refused before either write, so
+    neither the estimate nor the ledger holds untaught evidence."""
+    if not history_evidence_enabled():
+        return False
+    from models.schemas import RecordHistoryEvidenceInput
+    from services.diagnostic.history import process_evidence as _process_history
+    return await _record_observational_evidence(
+        db, demo_code, config, subject, tool_input,
+        allowed_subjects=_HISTORY_CHECKIN_SUBJECTS, subject_area="history",
+        input_model=RecordHistoryEvidenceInput, process=_process_history, label="History",
+        domain_allowed=lambda domain: _history_is_taught(config.grade, domain),
     )
 
 
@@ -6543,6 +6709,17 @@ async def stream_tutor_response(
                                     # Not Logic, K-2, the demo, too little time, or a
                                     # second offer: dropped, never shown.
                                     log.info("Logic practice invitation dropped for %s", learner_ref(config.student_name))
+                                elif tc["name"] == "record_history_evidence" and not history_evidence_enabled():
+                                    # Engine turned off (NEW_EVIDENCE_ENGINES_ENABLED false):
+                                    # refused here, before any save is attempted.
+                                    log.info("History evidence refused: engine off")
+                                elif tc["name"] == "record_history_evidence":
+                                    # Fully silent — see _record_history_evidence and
+                                    # services/diagnostic/history.py.
+                                    await _gated_save(
+                                        record_gate, _effect_name(tc["name"], tool_input),
+                                        lambda: _record_history_evidence(db, demo_code, config, subject, tool_input),
+                                    )
                                 elif tc["name"] == "invite_map_practice" and not _map_practice_allowed(
                                     config, subject, demo_code, history
                                 ):

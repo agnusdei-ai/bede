@@ -55,7 +55,7 @@ async def test_exact_grade_reaches_actual_tutor_prompts_without_k8_catalog(grade
     # subject context lists; the demo's subject context lists none (below).
     # Changed again 2026-11-29: reading has 9-12 domains, so the guidance
     # names it as well; the demo still lists no reading check-in (below).
-    assert "Mathematics, Science, Nature Study and reading (in Language Arts and Living Books) have high-school evidence areas" in static
+    assert "Mathematics, Science, Nature Study, History and reading (in Language Arts and Living Books) have high-school evidence areas" in static
     assert "if no such block is present, record nothing" in static
     assert "Do not call any other diagnostic evidence tool" in static
     if locale == "es":

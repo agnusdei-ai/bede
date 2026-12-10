@@ -464,6 +464,99 @@ handed to the voice only. A speech recognizer was not run (its model could
 not be downloaded from the sandbox), and would spell both readings the same
 anyway.
 
+### The pronunciation harness
+
+A child heard "bullied" said like "bull-id", so it was hard to tell from
+"bulled", and a learner named Mateo heard his name as "Ma-tee-yo" (owner
+report, 2026-12-10). Rules for words people happened to hear catch only those
+words, so Bede now checks every word it is likely to say.
+
+What was wrong, measured with the voice's own phonemizer (kokoro-onnx 0.6.1,
+espeak-ng from espeakng-loader 0.2.4, British English):
+
+| Word | espeak-ng said | Bede now says |
+|---|---|---|
+| bully | bˈʊlɪ | bˈʊli |
+| bullied | bˈʊlɪd | bˈʊlid |
+| bullies | bˈʊlɪz | bˈʊliz |
+| bullying | bˈʊlɪɪŋ | bˈʊliɪŋ |
+| bulled | bˈʊld | bˈʊld (unchanged: already right, and now clearly different from bullied) |
+| Mateo | mɐtˈeɪəʊ | matˈeɪˌəʊ |
+
+espeak-ng ends some "-y" words with the short vowel of "bit" instead of the
+"ee" of "carried" (kˈaɹid), so "bullied" came out as "bull" plus "-id". For
+Mateo it reduced the first vowel to "muh" and ran "ay" straight into "oh";
+the voice heard the middle of that as the vowel of "ear" and swallowed the
+"oh". The new reading keeps "mah", stresses "TAY" and gives "oh" its own
+syllable.
+
+**How it works.** `scripts/voice/pronunciation_audit.py` (run by hand, in the
+voice service's own environment) reads every word in Bede's catalogs, year
+plans, picture and composer study, the K-2 word lists and the app's English
+strings, adds every "-s", "-ed", "-ing", "-ies", "-ied", "-er" and "-est" form
+of them, and reads each through exactly the phonemizer `server.py` uses. It
+compares each reading with the CMU Pronouncing Dictionary (from the PyPI
+`cmudict` package's data file; the dictionary data is under CMU's BSD-style
+licence, the package's Python code, which the script does not call, is
+GPL-3.0-or-later). The dictionary is American and the voice British, so
+accent differences (no "r" after a vowel, "dahnce" for "dance", "ri-move")
+are not counted. What is left is a word espeak-ng reads as a different word.
+The "bit" vowel at the end of a "-y" word is reported on its own, as
+`happy_vowel`.
+
+```
+pip install cmudict          # in the voice service's environment, with kokoro-onnx
+python scripts/voice/pronunciation_audit.py                      # Bede's words
+python scripts/voice/pronunciation_audit.py --everything         # every dictionary word
+python scripts/voice/pronunciation_audit.py --words bully,Mateo  # just these
+python scripts/voice/pronunciation_audit.py --markdown report.md --suggest proposals.json
+python scripts/voice/pronunciation_audit.py --check-lexicon      # every correction, checked
+```
+
+On 2026-12-10 it read 11,470 words (10,422 in the dictionary): 574 read
+differently, 62 of them now corrected. Every happy-vowel word in Bede's own
+material is corrected; most of the rest are accent differences the comparison
+cannot settle, words from other languages, or words that change with their
+sentence (those are the rules above).
+
+**Corrections live in `voice-service/lexicon.json`,** never as a blanket
+replacement. Each entry is one word (or name) with the reading Bede speaks
+(`phonemes`), what espeak-ng said when it was measured (`espeak`), its `kind`
+(`word`, `proper_name` or `given_name`) and `why`. There are English and
+Spanish sections. An entry applies to the whole word only, in any case, with
+a possessive "'s" kept ("Mateo's"), never inside another word, and only to
+what is spoken; the words on screen do not change. A word one of the rules
+above settles keeps that rule. Today it holds 251 English entries (the bully
+family and other "-y" words, catechism, archangel, hast, Aquinas, Plato,
+Rembrandt and other names from the catalogs, and 67 children's given
+names, many Spanish and Latin American) and 9 Spanish ones (English and
+Mexican names the Spanish voice misreads).
+
+**To add a correction:**
+
+1. Run the audit (or `--words` for the word you heard) and note what
+   espeak-ng says.
+2. Add the word to `voice-service/lexicon.json` with the reading you want,
+   espeak-ng's reading, the kind and why. Use only symbols Kokoro knows; a
+   test checks.
+3. Add a sentence with the word to `voice-service/pronunciation_cases.json`
+   (the measured case set), with espeak-ng's reading of the word in that
+   sentence.
+4. Run `python scripts/voice/pronunciation_audit.py --check-lexicon`: it
+   fails unless espeak-ng still says what you recorded, Bede now says your
+   reading on its own and inside a sentence, and an English word matches the
+   dictionary. Then run `homeschool-api/tests/test_voice_lexicon.py` and
+   `test_voice_pronunciation.py`.
+
+**A learner's own name.** A parent can write how a name sounds in Parent
+Setup, next to the preferred name ("How to say this name", for example
+`mah-TAY-oh`, with a hyphen between syllables and the stressed one in
+capitals; in Spanish, `ma-TE-o`). The app sends that name and its respelling
+with each line Bede's voice speaks, and the voice says the name that way in
+that line only; it keeps nothing. The respelling wins over the lexicon. It is
+never put in anything Bede is told (a test checks that only the voice path
+reads it), and a cloud voice (the public demo's revert) is never sent it.
+
 ## Bede's voice during installation
 
 Every installer (`setup.sh`, the browser wizard and the native installers that

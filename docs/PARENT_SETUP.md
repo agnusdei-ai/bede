@@ -427,6 +427,20 @@ Bede only asks for a first name. It never needs a surname or full legal name, an
 
 Bede sends a child's name to its AI provider only where the lesson or your notes need it. The summary Bede writes for you is addressed by name. The learner profile it builds from past work is not, because it does not need one. Email subject lines never contain a child's name, so it does not appear in a lock-screen preview.
 
+### How Bede's voice says each child's name (optional)
+
+Bede's voice already knows how to say many names, including common Spanish and Latin American names such as Mateo, Joaquín, Ximena and Guadalupe. If it still says your child's name wrong, fill in **How to say this name** under the preferred name.
+
+Write the name the way it sounds, with a hyphen between syllables and the loud syllable in capitals:
+
+- Mateo: `mah-TAY-oh`
+- Sofía: `soh-FEE-uh`
+- Ximena: `hee-MAY-nah`
+
+If you use Bede in Spanish, write it the Spanish way, for example `ma-TE-o`. Leave the box empty if the voice already says the name right.
+
+Bede uses this only when its voice says your child's name aloud. It is saved with your child's plan, it is not shown to your child, and it is never sent to the AI that writes Bede's lessons. If you change the preferred name, check that the spelling here still matches.
+
 ### What Bede calls you (optional)
 
 Near the top of Parent Setup there is a small card, **What should Bede call you?**. Type a first name, or just a nickname, and your screens will say "Welcome back, Kristian." Leave it empty and nothing changes: Bede never needs it.

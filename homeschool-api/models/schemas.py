@@ -1,3 +1,4 @@
+import re
 from pydantic import model_validator, field_validator, BaseModel, EmailStr, Field
 from typing import Dict, List, Optional, Literal
 from enum import Enum
@@ -428,6 +429,21 @@ def clean_display_name(value: str) -> str:
     return " ".join(kept.split())[:50]
 
 
+#: The longest name respelling kept (voice-service/server.py's MAX_SAY_CHARS).
+NAME_PRONUNCIATION_MAX_CHARS = 60
+
+
+def clean_name_pronunciation(value) -> str:
+    """How to say a name, as a plain respelling ("mah-TAY-oh"). Clean, never
+    reject: only letters, hyphens between syllables, spaces between words and
+    an apostrophe are kept; anything else is dropped, runs of hyphens or
+    spaces are joined, and anything past the cap is cut."""
+    kept = "".join(ch if (ch.isalpha() or ch in "-'’") else " " if ch.isspace() else ""
+                   for ch in str(value or ""))
+    words = [re.sub(r"-{2,}", "-", w).strip("-'’") for w in kept.split()]
+    return " ".join(w for w in words if w)[:NAME_PRONUNCIATION_MAX_CHARS].strip(" -'’")
+
+
 #: The learning sprint lengths an adult can pick (mirrored in gradeTimer.ts).
 SPRINT_MINUTES_OPTIONS = (20, 30, 60)
 
@@ -492,6 +508,18 @@ class SessionConfig(BaseModel):
         """How the learner is addressed in greetings, lessons, feedback and
         summaries: the preferred name when an adult set one, else student_name."""
         return self.preferred_name or self.student_name
+
+    # How Bede's VOICE should say the learner's name, as a plain respelling an
+    # adult types ("mah-TAY-oh"). Optional, cleaned never rejected. Used only
+    # by the voice when it speaks that name (the app sends it with each
+    # /tutor/speak line); it never reaches a prompt or anything stored about
+    # the child beyond this saved plan. See docs/VOICE_SETUP.md.
+    name_pronunciation: str = Field(default="", max_length=NAME_PRONUNCIATION_MAX_CHARS)
+
+    @field_validator("name_pronunciation", mode="before")
+    @classmethod
+    def _clean_name_pronunciation(cls, v):
+        return clean_name_pronunciation(v)
     grade: str = Field(..., description="e.g. '3' or 'K'")
     grade_stage: GradeStage
     # Biological sex, not a separate "gender identity" concept — consistent
@@ -1108,6 +1136,21 @@ class NarrationUploadRequest(BaseModel):
 
 class SpeakRequest(BaseModel):
     text: str = Field(..., min_length=1, max_length=2000)
+    # The learner's name and how the voice should say it (the saved plan's
+    # display name and name_pronunciation). Optional; both are cleaned, never
+    # rejected, and passed only to the local voice for this one line.
+    name: str = Field(default="", max_length=200)
+    name_pronunciation: str = Field(default="", max_length=200)
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def _clean_name(cls, v):
+        return clean_display_name(v)
+
+    @field_validator("name_pronunciation", mode="before")
+    @classmethod
+    def _clean_say(cls, v):
+        return clean_name_pronunciation(v)
 
 
 class SandboxChatRequest(BaseModel):

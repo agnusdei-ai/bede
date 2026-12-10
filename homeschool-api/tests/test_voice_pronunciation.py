@@ -124,6 +124,8 @@ def test_every_reading_a_rule_can_give_has_a_measured_sentence():
 def test_every_case_comes_out_with_its_reading(case):
     start, end = _span(case)
     settled = {(s, e): r for s, e, r in mod.overrides(case["text"])}
+    # A word voice-service/lexicon.json corrects (bully, Mateo) is settled there.
+    settled.update({(s, e): r for s, e, r in mod.lexicon_spans(case["text"], "en") if (s, e) not in settled})
     if (start, end) in settled:
         assert settled[(start, end)] == case["reading"], f"{case['id']}: the rule gives the wrong reading"
     else:
@@ -135,7 +137,8 @@ def test_every_case_comes_out_with_its_reading(case):
 def test_the_phonemes_fed_to_kokoro_carry_the_fixture_s_reading_and_nothing_else_moves(case):
     fake = fake_for(case)
     text = case["text"]
-    found = mod.overrides(text)
+    # A word the lexicon (voice-service/lexicon.json) corrects may move too: "every".
+    found = mod.overrides(text) + mod.lexicon_spans(text, "en")
     fed = mod.phonemes_with_overrides(text, fake)
     if not found:
         assert fed is None  # Kokoro is given the text, exactly as before

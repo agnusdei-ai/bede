@@ -35,6 +35,9 @@ export interface SessionConfig {
   // Optional display name (a corrected spelling or nickname). Never a key:
   // student_name stays the stable handle. See utils/displayName.ts.
   preferred_name?: string
+  // How Bede's voice says the name, as a plain respelling ("mah-TAY-oh").
+  // Voice only; never a prompt. See models/schemas.py's clean_name_pronunciation.
+  name_pronunciation?: string
   grade: string
   grade_stage: GradeStage
   // Biological sex, not "gender identity" — see models/schemas.py's

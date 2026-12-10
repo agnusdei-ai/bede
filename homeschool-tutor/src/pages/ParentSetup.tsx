@@ -160,6 +160,7 @@ const COMPANION_MODES: Array<{
 interface StudentForm {
   student_name: string
   preferred_name: string
+  name_pronunciation: string
   grade: string
   grade_stage: GradeStage
   // Biological sex, not "gender identity" — see types/index.ts's
@@ -233,6 +234,7 @@ interface StudentForm {
 const blankStudent = (): StudentForm => ({
   student_name: '',
   preferred_name: '',
+  name_pronunciation: '',
   grade: '',
   grade_stage: '3-5',
   sex: '',
@@ -289,6 +291,7 @@ const formFromConfig = (c: SessionConfig): StudentForm => {
     ...blank,
     student_name: c.student_name,
     preferred_name: c.preferred_name ?? '',
+    name_pronunciation: c.name_pronunciation ?? '',
     grade: c.grade,
     grade_stage: c.grade_stage,
     sex: c.sex ?? '',
@@ -454,6 +457,7 @@ export default function ParentSetup() {
     const configs: SessionConfig[] = students.map((s) => ({
       student_name: s.student_name.trim(),
       preferred_name: s.preferred_name.trim() || undefined,
+      name_pronunciation: s.name_pronunciation.trim() || undefined,
       grade: s.grade.trim(),
       grade_stage: s.grade_stage,
       sex: s.sex || undefined,
@@ -905,6 +909,19 @@ function StudentCard({
               className="input"
             />
             <p className="text-xs text-gray-500 mt-1">{t('parentSetup.preferredNameHint')}</p>
+            <label className="label mt-3" htmlFor={`name-pronunciation-${index}`}>{t('parentSetup.namePronunciation')}</label>
+            <input
+              id={`name-pronunciation-${index}`}
+              type="text"
+              value={student.name_pronunciation}
+              onChange={(e) => onUpdate({ name_pronunciation: e.target.value })}
+              maxLength={60}
+              placeholder={t('parentSetup.namePronunciationPlaceholder')}
+              className="input"
+              autoComplete="off"
+              spellCheck={false}
+            />
+            <p className="text-xs text-gray-500 mt-1">{t('parentSetup.namePronunciationHint')}</p>
           </div>
           <div>
             <label className="label">{t('parentSetup.grade')}</label>

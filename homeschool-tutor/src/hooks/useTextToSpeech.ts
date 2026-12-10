@@ -2,6 +2,8 @@ import { useState, useRef, useCallback, useEffect } from 'react'
 import { logDebug } from './debugBus'
 import { currentVoiceRate, VOICE_SPEED_CHANGE_EVENT } from './useVoiceSpeed'
 import { PREFETCH_AHEAD, createSpeechChunker, splitForSpeech } from '../utils/speechPieces'
+import { useSessionStore } from '../store/sessionStore'
+import { displayNameOf } from '../utils/displayName'
 
 /**
  * Bede's spoken voice, and the only voice anything in this app speaks with:
@@ -250,6 +252,19 @@ export function stripSpokenMarkers(text: string): string {
   return text.replace(/(?:📖|🔍|✨|🌿|⚠\uFE0F?)\s*/gu, '').replace(/\*[^*]+\*/g, '')
 }
 
+/** The /tutor/speak body for one piece. When the learner's plan says how the
+ *  voice should say their name (`name_pronunciation`, "mah-TAY-oh"), the name
+ *  Bede calls them and that respelling go with the line, so the local voice
+ *  says it the family's way. Nothing else about the learner is sent. */
+export function speakRequestBody(
+  text: string,
+  config: { student_name?: string | null; preferred_name?: string | null; name_pronunciation?: string | null } | null | undefined,
+): { text: string; name?: string; name_pronunciation?: string } {
+  const say = config?.name_pronunciation?.trim()
+  const name = displayNameOf(config)
+  return say && name ? { text, name, name_pronunciation: say } : { text }
+}
+
 export function useTextToSpeech(token: string | null = null, initialEnabled: boolean = true) {
   const [isSpeaking, setIsSpeaking] = useState(false)
   const [enabled, setEnabled] = useState(initialEnabled)
@@ -296,7 +311,7 @@ export function useTextToSpeech(token: string | null = null, initialEnabled: boo
       const res = await fetch('/api/tutor/speak', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ text }),
+        body: JSON.stringify(speakRequestBody(text, useSessionStore.getState().sessionConfig)),
         signal: controller.signal,
       })
       const configured = res.headers.get('X-TTS-Configured') === 'True'

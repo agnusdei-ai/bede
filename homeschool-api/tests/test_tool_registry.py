@@ -70,6 +70,7 @@ def test_silent_tools_are_the_diagnostic_writes():
         "record_nature_study_evidence",
         "record_logic_evidence",
         "record_history_evidence",
+        "record_classical_language_evidence",
     }
 
 

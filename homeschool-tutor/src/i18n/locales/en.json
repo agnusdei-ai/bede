@@ -628,7 +628,13 @@
     "cycleQuiet_other": "{{count}} had no notes in the last {{window}} — check they are scheduled often enough",
     "noEarlyLiteracyMasteryData": "Nothing recorded yet about how {{name}} follows a story or spells short words. Bede notices what {{name}}'s own retelling and answers show after a story is read aloud. There's no test. Check back after a lesson or two of Language Arts or Living Books.",
     "earlyLiteracyMasteryCalibration": "Still getting to know how {{name}} follows a story and spells — {{count}} observation(s) so far. Spelling short words starts in grade 1. These areas are listed in the order they build on each other, so the earliest unfinished one is the honest place to work next.",
-    "spellingRecordNote": "Spelling in Sound Time (grades 1 and 2) keeps one round per sign-in too: the first round your child answers. Any extra rounds were practice only: they are not in the work record or the stories and spelling picture."
+    "spellingRecordNote": "Spelling in Sound Time (grades 1 and 2) keeps one round per sign-in too: the first round your child answers. Any extra rounds were practice only: they are not in the work record or the stories and spelling picture.",
+    "noLatinMasteryData": "No Latin data yet. In Latin, Bede notices what {{name}} knows and can do in the language: saying the words, what they mean, the English words that grew from them, the endings, and (from grade 6) translating a known line. Never anything about faith. Check back after a few Latin lessons.",
+    "latinMasteryCalibration_one": "Bede is still forming a first picture of what {{name}} knows in Latin, based on {{count}} observation so far — treat this as an early signal, not a settled read.",
+    "latinMasteryCalibration_other": "Bede is still forming a first picture of what {{name}} knows in Latin, based on {{count}} observations so far — treat this as an early signal, not a settled read.",
+    "noGreekMasteryData": "No Greek data yet. In Greek, Bede notices what {{name}} knows and can do in the language: the letters, saying the words, what they mean, writing them in our letters, and (from grade 6) the endings and translating a known line. Never anything about faith. Check back after a few Greek lessons.",
+    "greekMasteryCalibration_one": "Bede is still forming a first picture of what {{name}} knows in Greek, based on {{count}} observation so far — treat this as an early signal, not a settled read.",
+    "greekMasteryCalibration_other": "Bede is still forming a first picture of what {{name}} knows in Greek, based on {{count}} observations so far — treat this as an early signal, not a settled read."
   },
   "breakActivities": [
     "Look at something at least 20 feet away for 20 seconds — it gives your eyes a real rest.",
@@ -758,7 +764,9 @@
     "practiceAnswers_other": "{{count}} practice answers",
     "secureOf": "{{secure}} of {{total}} secure",
     "nothingYet": "Nothing assessed yet for {{name}}. Until then, see Work Completed below.",
-    "areaLiteracyEarly": "Stories & spelling"
+    "areaLiteracyEarly": "Stories & spelling",
+    "areaLatin": "Latin",
+    "areaGreek": "Greek"
   },
   "subjects": {
     "morning_time": "Morning Time",
@@ -2272,5 +2280,51 @@
       "together": "Now we do it together. Tap a letter to hear its sound.",
       "your_turn": "Your turn."
     }
+  },
+  "classicalPractice": {
+    "title": {
+      "latin": "Latin Practice",
+      "greek": "Greek Practice"
+    },
+    "loading": "Getting the words ready…",
+    "loadTrouble": "Bede couldn't get this round ready. Try again in a moment.",
+    "tryAgain": "Try again",
+    "backToBede": "Back to Bede",
+    "another": "Another one",
+    "finished": "All done. Well worked!",
+    "right": "That's it!",
+    "again": "Not quite. Have another look.",
+    "shown": "Here's the answer. Have a look at it.",
+    "checkTrouble": "Bede couldn't check that just now. Tap your answer again.",
+    "letsTry": "Let's try",
+    "next": "Next",
+    "hearAgain": "Hear it again",
+    "pickAnAnswer": "Pick an answer",
+    "thisOne": "This one",
+    "sayIt": "In our letters: {{translit}}",
+    "lead": {
+      "watch": "Watch first.",
+      "together": "Now let's do one together.",
+      "your_turn": "Your turn."
+    },
+    "prompt": {
+      "letter_name": "What is this Greek letter called?",
+      "letter_sound": "This letter is {{name}}. What sound does it make?",
+      "meaning_latin": "What does {{word}} mean?",
+      "meaning_greek": "What does this Greek word, {{word}}, mean?",
+      "transliteration_greek": "How do we write this Greek word in our letters?",
+      "line_latin": "Which English matches this line from {{ref}}?",
+      "line_greek": "Which English matches this line from {{ref}}?"
+    },
+    "watch": {
+      "letter_name": "This letter is called {{answer}}.",
+      "letter_sound": "This letter is {{name}}. It sounds like {{answer}}.",
+      "meaning_latin": "{{word}} means {{answer}}.",
+      "meaning_greek": "This Greek word, {{word}}, means {{answer}}.",
+      "transliteration_greek": "In our letters, this Greek word is written {{answer}}.",
+      "line_latin": "This line from {{ref}} means: {{answer}}",
+      "line_greek": "This line from {{ref}} means: {{answer}}"
+    },
+    "open": "Start practice"
   }
 }

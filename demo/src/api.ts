@@ -1,4 +1,5 @@
 import type { DiagramSpec } from './Diagram'
+import type { ClassicalAnswerResult, ClassicalLanguage, ClassicalLesson, ClassicalPracticeTransport } from './classicalPracticeTypes'
 import type { LogicAnswerResult, LogicLesson, LogicPracticeTransport } from './logicPracticeTypes'
 // Client for the demo — talks to a real homeschool-api backend instead of
 // Anthropic directly, so the operator's key never reaches the browser. This
@@ -54,7 +55,7 @@ export interface VisualAidData {
 
 export type StreamChunk =
   | { type: 'text'; content: string }
-  | { type: 'tool'; tool: string; content: string }
+  | { type: 'tool'; tool: string; content: string; language?: 'latin' | 'greek' }
   | { type: 'visual_aid'; visualAid: VisualAidData }
   | { type: 'subject_complete'; reason: 'mastery' | 'frustration' | 'child_asked'; content: string; next_subject?: Subject }
   | { type: 'pause' }
@@ -271,6 +272,26 @@ export function demoLogicTransport(token: string): LogicPracticeTransport {
     load: () => demoLogicFetch<LogicLesson>(token, '/lesson'),
     answer: (lessonId, phase, index, choice) =>
       demoLogicFetch<LogicAnswerResult>(token, `/lessons/${encodeURIComponent(lessonId)}/answers`, { phase, index, choice }),
+  }
+}
+
+// Latin and Greek practice in the public demo: the household round, built
+// from the fixed Latin and Greek texts and checked by the server. Each right
+// "Your turn" answer goes to this demo session's work record only.
+export function demoClassicalTransport(token: string, language: ClassicalLanguage): ClassicalPracticeTransport {
+  const go = async <T,>(path: string, body?: unknown): Promise<T> => {
+    const res = await fetch(`${apiBase()}/classical-practice/demo/${language}${path}`, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    })
+    if (!res.ok) throw new Error('That practice step could not finish.')
+    return res.json()
+  }
+  return {
+    load: () => go<ClassicalLesson>('/lesson'),
+    answer: (lessonId, phase, index, choice) =>
+      go<ClassicalAnswerResult>(`/lessons/${encodeURIComponent(lessonId)}/answers`, { phase, index, choice }),
   }
 }
 

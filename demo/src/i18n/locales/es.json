@@ -1358,5 +1358,51 @@
     "remove": "Quitar {{name}}",
     "clear": "Quitar todas las páginas",
     "tooMany": "Puedes agregar hasta {{max}} páginas a la vez. Bede conservó las primeras {{max}}."
+  },
+  "classicalPractice": {
+    "title": {
+      "latin": "Práctica de Latín",
+      "greek": "Práctica de Griego"
+    },
+    "loading": "Preparando las palabras…",
+    "loadTrouble": "Bede no pudo preparar esta ronda. Inténtalo de nuevo en un momento.",
+    "tryAgain": "Intentar de nuevo",
+    "backToBede": "Volver con Bede",
+    "another": "Otra más",
+    "finished": "¡Terminado! Buen trabajo.",
+    "right": "¡Eso es!",
+    "again": "Casi. Míralo otra vez.",
+    "shown": "Aquí está la respuesta. Mírala.",
+    "checkTrouble": "Bede no pudo revisarlo ahora. Toca tu respuesta otra vez.",
+    "letsTry": "Vamos a intentarlo",
+    "next": "Siguiente",
+    "hearAgain": "Escuchar otra vez",
+    "pickAnAnswer": "Elige una respuesta",
+    "thisOne": "Esta",
+    "sayIt": "Con nuestras letras: {{translit}}",
+    "lead": {
+      "watch": "Primero mira.",
+      "together": "Ahora hagamos una juntos.",
+      "your_turn": "Te toca a ti."
+    },
+    "prompt": {
+      "letter_name": "¿Cómo se llama esta letra griega?",
+      "letter_sound": "Esta letra es {{name}}. ¿Qué sonido hace?",
+      "meaning_latin": "¿Qué significa {{word}}?",
+      "meaning_greek": "¿Qué significa esta palabra griega, {{word}}?",
+      "transliteration_greek": "¿Cómo se escribe esta palabra griega con nuestras letras?",
+      "line_latin": "¿Qué traducción corresponde a esta línea de {{ref}}?",
+      "line_greek": "¿Qué traducción corresponde a esta línea de {{ref}}?"
+    },
+    "watch": {
+      "letter_name": "Esta letra se llama {{answer}}.",
+      "letter_sound": "Esta letra es {{name}}. Suena como {{answer}}.",
+      "meaning_latin": "{{word}} significa {{answer}}.",
+      "meaning_greek": "Esta palabra griega, {{word}}, significa {{answer}}.",
+      "transliteration_greek": "Con nuestras letras, esta palabra griega se escribe {{answer}}.",
+      "line_latin": "Esta línea de {{ref}} significa: {{answer}}",
+      "line_greek": "Esta línea de {{ref}} significa: {{answer}}"
+    },
+    "open": "Empezar la práctica"
   }
 }

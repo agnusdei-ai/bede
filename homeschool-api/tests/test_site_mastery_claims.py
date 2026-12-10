@@ -56,6 +56,8 @@ AREA_LABEL_KEY = {
     "logic": "areaLogic",
     "history": "areaHistory",
     "geography": "areaGeography",
+    "latin": "areaLatin",
+    "greek": "areaGreek",
 }
 
 
@@ -73,6 +75,8 @@ SITE_LINE_PENDING = {
     "history": "2026-12-10: History mastery, engine on by default; site line held for owner sign-off",
     # Geography (code-checked Map Practice, grades 3-12) ships on.
     "geography": "2026-12-09: Geography mastery (Map Practice, grades 3-12); site line held for owner sign-off",
+    "latin": "2026-12-10: Latin mastery (services/diagnostic/classical_languages.py); site line held for owner sign-off",
+    "greek": "2026-12-10: Greek mastery (services/diagnostic/classical_languages.py); site line held for owner sign-off",
 }
 
 

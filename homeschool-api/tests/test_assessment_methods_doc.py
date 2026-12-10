@@ -163,9 +163,9 @@ def test_every_engine_uses_the_shared_outcomes():
     """The doc states one outcome scale; an engine with its own would need
     its own lines."""
     from services.diagnostic import (
-        language_exposure, literacy, music, nature_study, phonics, qmatrix, science,
+        classical_languages, language_exposure, literacy, music, nature_study, phonics, qmatrix, science,
     )
-    for module in (phonics, literacy, science, nature_study, music, language_exposure):
+    for module in (phonics, literacy, science, nature_study, music, language_exposure, classical_languages):
         assert module._OUTCOME_SCORES == qmatrix._OUTCOME_SCORES, module.__name__
 
 
@@ -291,6 +291,21 @@ def test_language_exposure():
         "Calibration threshold": le.CALIBRATION_THRESHOLD,
         "One correct answer on a fresh domain reads as": _fresh_correct(le, le.CALIBRATION_THRESHOLD),
     }, "language_exposure")
+
+
+@pytest.mark.parametrize("language", ["latin", "greek"])
+def test_latin_and_greek(language):
+    from routers import k2_practice
+    from services.diagnostic import classical_languages as cl
+    _check(ROUTE_SECTIONS[language], {
+        "Domains tracked": len(cl.DOMAINS[language]),
+        "Calibration threshold": cl.CALIBRATION_THRESHOLD,
+        "One correct answer on a fresh domain reads as": _fresh_correct(cl, cl.CALIBRATION_THRESHOLD),
+        "Practice round, right on the first try counts as": k2_practice.FIRST_TRY_WEIGHT,
+        "Practice round, right on the second try counts as": k2_practice.SECOND_TRY_WEIGHT,
+        "Recorded practice answers per sign-in": k2_practice.MAX_RECORDED_ANSWERS,
+    }, language)
+    assert ROUTE_SECTIONS[language]["Recorded as"] == f"`{language}`"
 
 
 def test_k2_rounds():

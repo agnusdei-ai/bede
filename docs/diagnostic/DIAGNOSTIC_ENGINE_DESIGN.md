@@ -1350,7 +1350,6 @@ paths and refuses the tool before any write; the round records either way. The
 demo gets the same paths with the work record only (no mastery estimate).
 `tests/diagnostic/test_logic.py` and `tests/test_logic_practice.py`; each guard
 was verified by breaking it.
-
 ### 13.8 Kindergarten to grade 2 — stories heard and short words spelled (implemented)
 
 **What the setting switches.** Only the model-judged check-in is behind `NEW_EVIDENCE_ENGINES_ENABLED` (`core/config.py`, on by default by owner ruling 2026-12-10, passed through compose, in both `.env.example` files, shared with every engine from the learning-evidence coverage work). Off: `ai_service._literacy_band_open` closes K-2, so no K-2 check-in note reaches the prompt and `_record_literacy_evidence` refuses before any write. Sound Time's code-checked spelling step and a teacher's marked K-2 quiz record either way, and the Progress row stays. A parent stops the spelling step for one child with the per-child practice setting, as for any Sound Time round. Both states are tested.
@@ -1477,6 +1476,75 @@ Both are in `routers/diagnostic.py`'s `_SUMMARY_BUILDERS`, `_work_label`,
 and the Progress page (rows "History" and "Geography" for grades 3-12, after
 Nature Study). The 9-12 `_diagnostic_guidance` names History beside
 Mathematics, Science, Nature Study and reading.
+
+### 13.10 Latin and Greek — the two classical-language subjects, K-12 (implemented)
+
+**Gap closed.** Latin & Christian Foundations and Greek & New Testament
+Foundations recorded one number each, the `latin` and `greek` rows of
+language exposure (§13.3), an instrument built for a word met in passing in
+History. A child could study Greek every week from kindergarten and the
+parent learned nothing about whether they read the alphabet.
+
+**Shape.** `services/diagnostic/classical_languages.py`, one module serving
+two `MasteryProfile` rows (`subject_area="latin"` and `"greek"`). Two rows,
+because families choose the subjects independently and a child taking both
+should see two pictures; one module, because the domain order, band gating,
+refusals, blend and practice weights are one set of rules. Same calibrated
+blend as every light engine (`mastery._blend`), `CALIBRATION_THRESHOLD` 3.
+
+**Domains, in developmental order, gated by band** (`DOMAIN_MIN_BAND`, read
+from each catalog's own `_STAGE_METHOD`):
+
+| Domain | Latin from | Greek from |
+| --- | --- | --- |
+| `alphabet` (letter names and sounds) | — | K-2 |
+| `pronunciation` | K-2 | K-2 |
+| `vocabulary` | K-2 | K-2 |
+| `foundational_terms` (the six catalog terms) | K-2 | K-2 |
+| `transliteration` | — | 3-5 |
+| `derivatives` | 3-5 | 3-5 |
+| `grammar_forms` | 3-5 (noticing endings) | 6-8 (the article and cases) |
+| `translation` (a known line) | 6-8 | 6-8 |
+| `hs_parsing` | 9-12 | 9-12 |
+| `hs_translation_comparison` | 9-12 | 9-12 |
+
+The band comes from the GRADE (`band_for_grade`), so grades 9-12 are their
+own band though `grade_to_stage` files them under 6-8. `next_steps` walks
+the order (phonics' rule). A stored vector gains a newly reached band's
+domains at 0.5 and keeps every value already there.
+
+**Recorded by** `record_classical_language_evidence` (silent), only in a
+Latin or Greek lesson, only for that lesson's own language, only for a
+domain the grade's band reaches; the `<classical_language_record>` note
+lists exactly those domains (K-8 prompt and the 9-12 prompt alike). The
+demo writes the ledger only and declines grades 9-12. Language exposure
+keeps its History, Saints and Art & Music moments unchanged.
+
+**Ships on, can be turned off.** The lesson check-in (note and recorder)
+is behind `NEW_EVIDENCE_ENGINES_ENABLED`, default true (owner ruling
+2026-12-10); set false, it is off, and the practice round below records
+either way.
+
+**Never faith.** `FORBIDDEN_DOMAIN_SUBSTRINGS` is scanned against the
+domains, labels, hints, the tool schema and the rendered summary, with a
+breadth test for synonyms; the tool description and the note say the same.
+
+**Practice round** (`services/classical_practice.py`,
+`routers/classical_practice.py`, any grade): Watch, Together, Your turn,
+built only from the verbatim catalogs (letter to name or sound at K-2 Greek,
+word or term to meaning, Greek word to transliteration, and from grade 6 in
+English a Vulgate or Greek New Testament line to its catalog English). The
+K-2 practice rules apply as they are: two tries, one recorded round per
+language per sign-in of at most three answers, 0.5 and 0.25 weights with
+no early boost and no `evidence_count`. The voice is never handed Greek.
+Offered by `invite_classical_practice` only in Latin or Greek, when the
+subject is in today's plan and the practice setting is "todays_subjects".
+The public demo gets the same round (owner ruling 2026-12-10), recording
+right answers to the demo session's work record only, never an estimate.
+
+Tests: `tests/diagnostic/test_classical_languages.py` and
+`tests/test_classical_practice.py`; each of 19 guards was verified by
+breaking it.
 
 ## 14. Open-Standards Appendix
 

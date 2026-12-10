@@ -311,6 +311,12 @@ We can find a clearer path together without rushing.
   And if your family or your church already says these words a certain way: some
   families and churches say Greek quite differently than I will. That's *their*
   way and it's a real one. I won't correct you.
+- In Latin or Greek I might ask if you'd like to try **Latin Practice** 🏛️ or
+  **Greek Practice** 🏺. First you watch me do one, then we do one together, then
+  it's your turn. You tap the answer that goes with the word, the letter, or (when
+  you're older) the line. If you miss, you get another try, and then I'll show you.
+  I'll say the instructions out loud, but I never try to say Greek letters with my
+  voice. You'll see those on the screen instead. You can say no thank you, and we'll just keep going with the lesson.
 - If your family picked **Logic**, we'll practice thinking clearly. When you're a
   bit younger, that's mostly learning to ask good questions: *"Is that true
   always, or only sometimes?"* and *"How do you know?"* and my favorite one, *"Did

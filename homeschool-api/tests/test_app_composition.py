@@ -143,6 +143,8 @@ GUARDS = {
     ('POST', '/map-practice/{student_name}/lessons/{lesson_id}/answers'): 'require_family_data_write',
     # K-2 phonics practice: the same guards as map practice, for the same reason.
     ('GET', '/k2-practice/{student_name}/phonics/lesson'): 'require_real_user',
+    ('GET', '/classical-practice/{student_name}/{language}/lesson'): 'require_real_user',
+    ('POST', '/classical-practice/{student_name}/{language}/lessons/{lesson_id}/answers'): 'require_family_data_write',
     ('POST', '/k2-practice/{student_name}/phonics/lessons/{lesson_id}/answers'): 'require_family_data_write',
     ('GET', '/k2-practice/{student_name}/spelling/lesson'): 'require_real_user',
     ('POST', '/k2-practice/{student_name}/spelling/lessons/{lesson_id}/answers'): 'require_family_data_write',
@@ -160,6 +162,8 @@ GUARDS = {
     # The public demo's round: demo identity only, the demo's work record only.
     ('GET', '/logic-practice/demo/lesson'): 'require_demo_practice_preview',
     ('POST', '/logic-practice/demo/lessons/{lesson_id}/answers'): 'require_demo_practice_preview',
+    ('GET', '/classical-practice/demo/{language}/lesson'): 'require_demo_practice_preview',
+    ('POST', '/classical-practice/demo/{language}/lessons/{lesson_id}/answers'): 'require_demo_practice_preview',
     # The public demo's Essay Studio: demo identity only, memory only (owner
     # direction 2026-11-29). Never a family token, never a family's data.
     # English Drama recitation: the passage list is the parent's; a child

@@ -367,6 +367,85 @@ watches the child answer during a lesson.
   Progress.
 - **Status:** Provisional, not an established standard; not reviewed by an educator.
 
+## Latin
+
+- **Route key:** `latin`
+- **Recorded as:** `latin`
+- **What it measures:** What a child knows and can do in Latin, growing with
+  the grade: saying the words, what they mean and the six foundational words
+  from kindergarten; English words from the roots and noticing endings from
+  grade 3; translating a known line from grade 6; parsing a sentence and
+  comparing translations from grade 9. Never anything about faith.
+- **Domains tracked:** 8
+- **Scale:** An estimate per domain from 0 to 1, with the shared cut points.
+  Only the domains the child's grade reaches are kept.
+- **Calibration threshold:** 3 check-ins
+- **One correct answer on a fresh domain reads as:** 1.0
+- **Practice round, right on the first try counts as:** 0.5 of a lesson check-in
+- **Practice round, right on the second try counts as:** 0.25 of a lesson check-in
+- **Recorded practice answers per sign-in:** 3
+- **Where these rules come from:** `services/diagnostic/classical_languages.py`;
+  the grade a domain starts at follows the Latin catalog's own teaching
+  stages (`services/latin_catalog.py`). The practice round uses the K-2
+  practice rules (`routers/k2_practice.py`, owner rulings of 2026-11-16).
+  Product defaults.
+- **Partial credit:** The shared outcomes; in a practice round, right on the
+  second try.
+- **Help and hints:** The shared outcomes. A second-try practice answer is
+  recorded as `with_a_hint`.
+- **What makes a result not count:** A domain the child's grade has not
+  reached, a lesson that is not Latin, a check-in naming another language,
+  a practice answer that was shown or came after the first recorded round
+  in a sign-in, and anything in Watch or Together. Practice answers don't
+  count toward the calibration threshold. The public demo records the work
+  record only: a lesson check-in nothing for grades 9-12, a practice round
+  at every grade.
+- **What an adult reviews:** Nothing before it counts. A parent sees it on
+  Progress when Latin is in the child's plan, and can turn practice offers
+  off in Parent Setup. Bede's own lesson check-ins are on unless
+  `NEW_EVIDENCE_ENGINES_ENABLED` is set false; the practice round records either way.
+- **Status:** Provisional, not an established standard; not reviewed by an educator.
+
+## Greek
+
+- **Route key:** `greek`
+- **Recorded as:** `greek`
+- **What it measures:** What a child knows and can do in Greek, growing with
+  the grade: the letters, saying the words, what they mean and the six
+  foundational words from kindergarten; writing Greek in our letters and
+  English words from the roots from grade 3; the forms and translating a
+  known line from grade 6; parsing a sentence and comparing translations
+  from grade 9. Never anything about faith.
+- **Domains tracked:** 10
+- **Scale:** An estimate per domain from 0 to 1, with the shared cut points.
+  Only the domains the child's grade reaches are kept.
+- **Calibration threshold:** 3 check-ins
+- **One correct answer on a fresh domain reads as:** 1.0
+- **Practice round, right on the first try counts as:** 0.5 of a lesson check-in
+- **Practice round, right on the second try counts as:** 0.25 of a lesson check-in
+- **Recorded practice answers per sign-in:** 3
+- **Where these rules come from:** `services/diagnostic/classical_languages.py`;
+  the grade a domain starts at follows the Greek catalog's own teaching
+  stages (`services/greek_catalog.py`). The practice round uses the K-2
+  practice rules (`routers/k2_practice.py`, owner rulings of 2026-11-16).
+  Product defaults.
+- **Partial credit:** The shared outcomes; in a practice round, right on the
+  second try.
+- **Help and hints:** The shared outcomes. A second-try practice answer is
+  recorded as `with_a_hint`.
+- **What makes a result not count:** A domain the child's grade has not
+  reached, a lesson that is not Greek, a check-in naming another language,
+  a practice answer that was shown or came after the first recorded round
+  in a sign-in, and anything in Watch or Together. Practice answers don't
+  count toward the calibration threshold. The public demo records the work
+  record only: a lesson check-in nothing for grades 9-12, a practice round
+  at every grade.
+- **What an adult reviews:** Nothing before it counts. A parent sees it on
+  Progress when Greek is in the child's plan, and can turn practice offers
+  off in Parent Setup. Bede's own lesson check-ins are on unless
+  `NEW_EVIDENCE_ENGINES_ENABLED` is set false; the practice round records either way.
+- **Status:** Provisional, not an established standard; not reviewed by an educator.
+
 ## K-2 practice rounds (Sound Time and its spelling step, Number Time, Letter Time)
 
 - **Route key:** `k2_rounds`

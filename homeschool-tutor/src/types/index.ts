@@ -319,6 +319,8 @@ export interface StreamChunk {
   tool?: string
   /** invite_practice only: which K-2 practice area the card opens. */
   area?: string
+  /** invite_classical_practice only: the lesson's own language. */
+  language?: 'latin' | 'greek'
   /** invite_essay_studio only: the question Bede set (may be empty). */
   essay_prompt?: string
   /** invite_essay_studio only: the exercise Bede suggested, or null. */

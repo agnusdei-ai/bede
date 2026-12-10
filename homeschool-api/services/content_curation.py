@@ -87,6 +87,11 @@ def known_skill_ids() -> Set[str]:
         HISTORY_DOMAINS, GEOGRAPHY_DOMAINS,
     ):
         ids.update(vocabulary)
+    # Latin and Greek share domain names ("vocabulary", "translation"), so
+    # their ids are the qualified skill ids their summaries carry.
+    from services.diagnostic.classical_languages import DOMAINS as CLASSICAL_DOMAINS
+    for language, domains in CLASSICAL_DOMAINS.items():
+        ids.update(f"{language}.{domain}" for domain in domains)
     return ids
 
 

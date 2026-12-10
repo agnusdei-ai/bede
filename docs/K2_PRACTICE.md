@@ -73,8 +73,12 @@ which is deliberate: the same rhythm everywhere.
 
 **What a round records.** Watching and Together record nothing. A Your turn item
 answered correctly writes one work-ledger row: unaided on the first try, "after a
-nudge" on the second. An item that ended with the answer shown writes nothing,
-the same rule the ledger already keeps for a miss. Whether a Your turn item also
+nudge" on the second. An item that ended with the answer shown writes one
+"answer shown" row (source `answer_shown`, no assistance level): it is not
+finished work and not a mark against the child, it never feeds a mastery estimate, and the
+parent's work ledger shows it apart as "answer shown, not assessed", so being
+shown the answer no longer looks the same as never trying. A miss on its own
+still writes nothing, the ledger's standing rule. Whether a Your turn item also
 feeds a mastery estimate is set per area in §5. A question claims its row once,
 so a retried submission cannot record twice. This is the same idea as the turn
 id in `docs/RELIABILITY.md`.
@@ -161,7 +165,8 @@ values:
 | --- | --- | --- |
 | Right on the first try | one, unaided | 0.5 (`QUIZ_EVIDENCE_WEIGHT`) |
 | Right on the second try | one, with a hint | 0.25 |
-| Answer shown, or the round left | none | none |
+| Answer shown | one, "answer shown" (no assistance level, not finished work) | none |
+| The round left | none | none |
 
 A missed try is never an observation of its own, so the estimate moves only on
 a right answer. Practice answers move the estimate by their weight alone, without the early-evidence boost Bede's in-lesson check-ins get, by owner ruling 2026-11-16: from a fresh start one right first try takes a domain from 0.5 to 0.75, a second to 0.875 (secure), and one right second try to 0.625. Only right answers count, so guessing can still raise the estimate, but from a fresh record, no single practice answer can make a skill secure; two right first tries can. With `RETAIN_MASTERY_PROFILES` off, only the ledger row is
@@ -193,7 +198,20 @@ reads as though nothing had been recorded.
 
 In Bede as built, a wrongly tapped choice stays tappable on the second try (the screen re-enables every choice and the server accepts the same choice again as the second miss), so the "repeats possible" column is what the code does; the owner treats "no repeats" as the realistic case either way. Kindergarten and grade 1 get three choices, grade 2 four. The one-recorded-round cap bounds this to three recorded answers per area per sign-in, and the record only picks the next practice domain, never a placement or a label.
 
-Negative evidence for an item that ended with the answer shown is decision 40(h), open.
+**Answer shown (owner, 2026-12-08, learning-evidence coverage).** An item that ends with
+the answer shown writes one ledger row with source `answer_shown`
+(`activity.record_answer_shown`): no assistance level, no score, and never a mastery
+write. It belongs to the sign-in's recorded round like a right answer: it can claim the
+round, it counts toward the three recorded answers, a retry or an overlapping second miss
+writes it once, and in a practice-only round it writes nothing. `summarize()` counts it in
+`answers_shown`, never in `completed` or `total`; the pod roster lists nobody for shown
+answers alone; and the "practice answers" count on the calibration line counts only
+`practice_round` rows. The parent's ledger card says "answer shown, not assessed". The
+public demo writes nothing. `tests/test_evidence_exposure_and_mode.py`.
+
+Negative evidence (moving the estimate down) for an item that ended with the answer shown
+is still decision 40(h), open: the row above is an event in the ledger, not evidence in
+the estimate.
 
 **Built (step 1).** `services/k2_practice/phonics.py` builds a lesson from
 (level, domain, seed) with an authored word list per domain; the level comes
@@ -451,7 +469,8 @@ skill recorded (`practical_math.recorded_skill`).
 What a Your turn answer records follows phonics exactly (decision 40(b) and
 the two later rulings): right first try, a ledger row (unaided) and an
 observation for the recorded skill at `confidence` 0.5; right second try, a
-ledger row (with a hint) at 0.25; answer shown, nothing. The observation goes
+ledger row (with a hint) at 0.25; answer shown, one "answer shown" ledger row for the
+skill a right answer would have recorded and no observation. The observation goes
 through `process_evidence` with `skip_calibration_boost=True` and
 `count_toward_calibration=False`, two keyword arguments only this route passes,
 so it never gets the early-evidence boost and never advances `evidence_count`;

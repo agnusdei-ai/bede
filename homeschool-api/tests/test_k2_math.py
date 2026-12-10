@@ -494,7 +494,8 @@ async def test_without_the_boost_a_practice_answer_moves_less_than_a_boosted_one
 
 
 @pytest.mark.asyncio
-async def test_when_the_answer_is_shown_nothing_is_recorded_at_all(db):
+async def test_when_the_answer_is_shown_only_an_answer_shown_row_is_written(db):
+    from services.diagnostic.activity import count_from_source
     lesson = await _lesson(db, "Ben")
     task = _task("Ben", lesson, "your_turn", 2)
     called = []
@@ -505,7 +506,9 @@ async def test_when_the_answer_is_shown_nothing_is_recorded_at_all(db):
         after = await _send(db, "Ben", lesson, "your_turn", 2, choice=task.accept_choice)
     assert after == {"understood": True, "correct": True, "recorded": False}
     assert called == []
-    assert await _ledger_rows(db, "Ben") == 0 and await _profile(db, "Ben") is None
+    assert await _ledger_rows(db, "Ben") == 1 and await _profile(db, "Ben") is None
+    assert await count_from_source(db, "Ben", "mathematics", "answer_shown") == 1
+    assert await count_from_source(db, "Ben", "mathematics", "practice_round") == 0
 
 
 @pytest.mark.asyncio
@@ -902,7 +905,10 @@ async def test_a_guided_or_answer_shown_build_records_no_evidence(db):
     assert revealed["tries_left"] == 0 and "reveal" in revealed
     after = await _send(db, "Ben", lesson, "your_turn", 1, choice=shown.accept_choice)
     assert after["recorded"] is False
-    assert await _ledger_rows(db, "Ben") == 0 and await _profile(db, "Ben") is None
+    # The shown answer leaves one "answer shown" row and no evidence at all.
+    from services.diagnostic.activity import count_from_source
+    assert await _ledger_rows(db, "Ben") == 1 and await _profile(db, "Ben") is None
+    assert await count_from_source(db, "Ben", "mathematics", "answer_shown") == 1
 
 
 @pytest.mark.asyncio

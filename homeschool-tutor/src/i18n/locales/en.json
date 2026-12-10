@@ -675,7 +675,25 @@
         "term": "Came easily",
         "means": "the work has stopped costing them much. Not about speed — Bede never times a child or hurries one."
       },
-      "blank": "Bede leaves all of this blank when it didn't see enough to say, which is why the card tells you how much it noted and how much it didn't. A blank is not a low mark."
+      "blank": "Bede leaves all of this blank when it didn't see enough to say, which is why the card tells you how much it noted and how much it didn't. A blank is not a low mark.",
+      "answerShown": {
+        "term": "Answer shown, not assessed",
+        "means": "in a practice round, the child had two tries, then Bede showed the answer. It is not counted as finished work and is not a mark; it only tells you they met the question."
+      },
+      "answeredBy": {
+        "term": "How they answered",
+        "means": "whether the work came in typed, said aloud, or as a drawing or picture, where the app could tell. Work with nothing here simply was not labelled."
+      }
+    },
+    "answersShown_one": "{{count}} answer shown, not assessed",
+    "answersShown_other": "{{count}} answers shown, not assessed",
+    "totalAnswersShown_one": "{{count}} answer shown",
+    "totalAnswersShown_other": "{{count}} answers shown",
+    "answeredBy": "How they answered:",
+    "inputMode": {
+      "typed": "typed",
+      "spoken": "said aloud",
+      "drawn": "drawn or shown in a picture"
     }
   },
   "podRoster": {

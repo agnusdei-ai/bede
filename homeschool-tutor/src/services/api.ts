@@ -1,3 +1,4 @@
+import type { InputMode } from '../utils/inputMode'
 import type { DiagramSpec } from '../components/Diagram'
 import type { SessionConfig, Subject, ChatMessage, StreamChunk, NarrationAssessmentData, LearnerProfileData, LearnerBehaviorCheck, MasteryProfileSummary, UsageSummary, AgenticLoopStats, LicenseStatus, AIProviderStatus, AIProviderName, AIProviderCheckResult, WorkLedger, PodWorkRoster } from '../types'
 import type { TimeOfDay } from '../store/sessionStore'
@@ -637,7 +638,8 @@ export async function* streamTutorChat(
   localDate?: string | null,
   sessionId?: string | null,
   timeRemainingSeconds?: number | null,
-  previousSubject?: Subject | null
+  previousSubject?: Subject | null,
+  inputMode?: InputMode | null
 ): AsyncGenerator<StreamChunk> {
   // The debug panel is the only way a report like "greeting doesn't match
   // the time of day" or "wrong week's poem" can actually be diagnosed
@@ -689,6 +691,10 @@ export async function* streamTutorChat(
           // during a break, and null here disables both rules rather than
           // assuming the worst.
           time_remaining_seconds: timeRemainingSeconds ?? null,
+          // How the child answered on this turn (utils/inputMode.ts): kept on
+          // the work-ledger rows this turn writes, never put in a prompt.
+          // Null (Bede's opener, the quiet-time nudge) stores nothing.
+          input_mode: inputMode ?? null,
         }),
         signal: requestSignal,
       }), signal, SSE_STALL_TIMEOUT_MS)

@@ -678,6 +678,13 @@ export interface WorkLedgerSkill {
   with_help: number
   /** How many of `completed` carried at least one score. */
   scored: number
+  /** Questions where the child was shown the answer after their tries ran
+   *  out. Never part of `completed`: "answer shown, not assessed". Optional
+   *  so an older server's ledger still renders. */
+  answers_shown?: number
+  /** How the child answered on the lesson turns behind `completed`, where
+   *  the app said. Rows without it are simply not counted here. */
+  input_modes?: Record<'typed' | 'spoken' | 'drawn', number>
   quality: Record<WorkQuality, number>
   distinction: Record<WorkDistinction, number>
   speed: Record<WorkSpeed, number>
@@ -707,6 +714,8 @@ export interface WorkLedger {
   student_name: string
   since_days: number
   total: number
+  /** Shown answers across every skill, kept apart from `total`. */
+  answers_shown?: number
   skills: WorkLedgerSkill[]
   initiative: InitiativeSignal
 }

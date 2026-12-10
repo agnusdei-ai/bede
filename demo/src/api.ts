@@ -1,3 +1,4 @@
+import type { InputMode } from './inputMode'
 import type { DiagramSpec } from './Diagram'
 // Client for the demo — talks to a real homeschool-api backend instead of
 // Anthropic directly, so the operator's key never reaches the browser. This
@@ -1165,6 +1166,7 @@ export async function* streamTutorChat(
   signal?: AbortSignal,
   timeOfDay?: TimeOfDay | null,
   previousSubject?: Subject | null,
+  inputMode?: InputMode | null,
 ): AsyncGenerator<StreamChunk> {
   const localDate = deriveLocalDate()
   // The debug panel is the only way a report like "greeting doesn't match
@@ -1199,6 +1201,9 @@ export async function* streamTutorChat(
           // The subject the visitor just came from, so Bede marks the change
           // instead of greeting them again (TutorRequest.previous_subject).
           previous_subject: previousSubject ?? null,
+          // How the visitor answered on this turn (inputMode.ts): kept only
+          // on this session's own ledger entries, never put in a prompt.
+          input_mode: inputMode ?? null,
         }),
         signal: requestSignal,
       }), signal, SSE_STALL_TIMEOUT_MS)

@@ -43,7 +43,7 @@ years and nothing here assumes otherwise.
 | `lesson_bookmarks` | One short, internal, Bede-authored resume-point note per subject — where that subject left off, for continuity into the next session (see `CLAUDE.md`'s "Lesson continuity (bookmarks)" note). Never shown in the app; not a tracked metric |
 | `mastery_profiles` | The math skill-mastery vector (IRT/CDM/KST — see `docs/diagnostic/`) |
 | `diagnostic_evidence_log` | Derived probe deltas (skill_id, prior→posterior, probe_id, model_used, timestamp — never a transcript or probe text) feeding both the vector above and the end-of-session Math Skill Growth report; on by default (`DIAGNOSTIC_EVIDENCE_LOG_ENABLED`) |
-| `skill_activity_log` | Encrypted events describing completed academic work, including the support needed; never child answers |
+| `skill_activity_log` | Encrypted events describing completed academic work, including the support needed; a K-2 practice or Map Practice question where the child was shown the answer (marked "answer shown, not assessed", never as work); and, where the app could tell, whether a lesson answer was typed, spoken or drawn. Never child answers |
 | `adaptive_instruction_traces` | Encrypted, deduplicated teaching-method recommendations and references to source work events, for parent review; not proof that the model delivered the method or caused learning |
 | `educator_assessment_evidence` | Educator-entered external assessment scores and classical work observations, with provenance; scores do not feed Bede's diagnostic mastery model |
 | `session_transcripts` | Saved lesson conversations (the child's words and Bede's replies), for the parent's own review. **Written only for a child whose parent turned on "Keep this child's lesson conversations"** (off by default), and **deleted 90 days after each was saved**, the one exception to "retained until you delete the student". See "Saved lesson conversations" below |
@@ -341,6 +341,22 @@ evidence log.
 K-2 map practice (`docs/MAP_PRACTICE.md`) writes here too, under subject
 area `map_skills`, and stores nothing else: no new table, no map, no answer
 text, and no place.
+
+**Shown answers.** When a K-2 practice round (Sound Time, Number Time) or Map
+Practice shows the child the answer after both tries, one row is written with
+`source="answer_shown"` and no assistance level: the skill, its label and the
+date, nothing else. It is not finished work, not a mark and never reaches a
+mastery estimate; the parent's ledger shows it as "answer shown, not
+assessed". The public demo writes none. Kept and deleted exactly like every
+other ledger row, and included in the parent export.
+
+**How a lesson answer came in.** A row written during a lesson turn may carry
+`input_mode`: `typed`, `spoken` or `drawn`, set by the app from what it
+already knew (a voice turn, an attached drawing or photo, the chat box). A
+single word inside the row's encrypted detail, never the answer itself; it is
+never sent to a model or shown to the child, and a row written by an older
+app, or outside a lesson turn, has none. Kept and deleted exactly like every
+other ledger row, and included in the parent export.
 
 Shakespeare recitation in Art & Music (`routers/recitation.py`) writes one row
 per "from memory" attempt, under subject area `shakespeare_recitation`, holding

@@ -538,6 +538,8 @@ async def chat(
                     role=role,
                     session_id=req.session_id,
                     time_remaining_seconds=req.time_remaining_seconds,
+                    # Stored on this turn's ledger rows only, never prompted.
+                    input_mode=req.input_mode,
                     # One attempt of a retried turn records the child's work;
                     # the others answer and record nothing (turn_replay.py).
                     evidence_gate=turn_replay.gate_for(

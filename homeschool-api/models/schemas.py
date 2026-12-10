@@ -1096,6 +1096,16 @@ class TutorRequest(BaseModel):
     # the first subject of the sitting, or an older client that does not
     # send it; both keep today's behaviour of greeting the child.
     previous_subject: Optional[Subject] = None
+    # How the child answered on this turn: "spoken" (a voice turn), "drawn"
+    # (a drawing or photo was attached) or "typed". Set by the app from what
+    # it already knows; never asked of the child. Stored only in the detail
+    # of each work-ledger row written during this turn
+    # (services/diagnostic/activity.py), so a parent can see whether work was
+    # said, typed or drawn. None (an older client) stores nothing: missing
+    # stays missing, never guessed. It must never reach a prompt
+    # (tests/test_evidence_exposure_and_mode.py scans for it): Bede has no
+    # business treating a child differently for having spoken or typed.
+    input_mode: Optional[Literal["typed", "spoken", "drawn"]] = None
 
 
 class NarrationUploadRequest(BaseModel):

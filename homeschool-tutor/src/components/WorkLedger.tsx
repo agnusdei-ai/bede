@@ -25,11 +25,19 @@
  *     is not rendered at all — the floors (adequate, expected, deliberate)
  *     are real outcomes, not deficiencies, and a row of zeros beside them
  *     would be a verdict this card has no standing to deliver.
+ *
+ * Two further facts sit beside the counts, both in plain words. A practice
+ * question where the child was SHOWN the answer is "answer shown, not
+ * assessed": never part of the finished count and never a mark, so "was
+ * shown the answer" stays different from "never tried". And where the app
+ * said how a piece of work came in (typed, said aloud, drawn), the row says
+ * so; work without that simply carries no label.
  */
 import { useTranslation } from 'react-i18next'
 import { CheckCircle2, Sparkles } from 'lucide-react'
 
 import type { WorkLedger as WorkLedgerData, WorkLedgerSkill } from '../types'
+import { INPUT_MODES } from '../utils/inputMode'
 
 /** A small count chip. Muted when zero, so a zero reads as "none of this"
  *  rather than as a result worth looking at. */
@@ -63,20 +71,45 @@ function SkillRow({ skill }: { skill: WorkLedgerSkill }) {
     skill.distinction.original +
     skill.speed.brisk
 
+  const answersShown = skill.answers_shown ?? 0
+  // Only the modes that occurred, in a fixed order. Nothing here is a mark.
+  const modes = INPUT_MODES.filter((mode) => (skill.input_modes?.[mode] ?? 0) > 0)
+
   return (
     <li className="border-t border-gray-100 py-3 first:border-t-0">
       <div className="flex items-baseline justify-between gap-3">
         <p className="text-xs font-semibold text-navy-700">{skill.label}</p>
-        <span className="flex-shrink-0 text-xs text-gray-400 tabular-nums">
-          {t('workLedger.completedCount', { count: skill.completed })}
-        </span>
+        {skill.completed > 0 && (
+          <span className="flex-shrink-0 text-xs text-gray-400 tabular-nums">
+            {t('workLedger.completedCount', { count: skill.completed })}
+          </span>
+        )}
       </div>
 
-      <div className="mt-1.5 flex flex-wrap gap-1.5">
-        <Count n={skill.unaided} label={t('workLedger.unaided')} />
-        <Count n={skill.with_a_hint} label={t('workLedger.withAHint')} />
-        <Count n={skill.with_help} label={t('workLedger.withHelp')} />
-      </div>
+      {/* A skill met only through shown answers has no finished work, so it
+          gets no assistance chips: three zeros would read as a verdict. */}
+      {skill.completed > 0 && (
+        <div className="mt-1.5 flex flex-wrap gap-1.5">
+          <Count n={skill.unaided} label={t('workLedger.unaided')} />
+          <Count n={skill.with_a_hint} label={t('workLedger.withAHint')} />
+          <Count n={skill.with_help} label={t('workLedger.withHelp')} />
+        </div>
+      )}
+
+      {modes.length > 0 && (
+        <p className="mt-1.5 text-xs text-gray-500">
+          {t('workLedger.answeredBy')}{' '}
+          {modes
+            .map((mode) => `${t(`workLedger.inputMode.${mode}`)} ${skill.input_modes?.[mode] ?? 0}`)
+            .join(' · ')}
+        </p>
+      )}
+
+      {answersShown > 0 && (
+        <p className="mt-1.5 text-xs text-gray-500">
+          {t('workLedger.answersShown', { count: answersShown })}
+        </p>
+      )}
 
       {standouts > 0 && (
         <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -171,7 +204,7 @@ export default function WorkLedger({
   const { t } = useTranslation()
   if (loading) return null
 
-  if (!ledger || ledger.total === 0) {
+  if (!ledger || (ledger.total === 0 && !(ledger.answers_shown ?? 0))) {
     return (
       <div className="bg-white rounded-2xl border border-sage-100 shadow-sm p-6">
         <h2 className="text-sm font-semibold text-gray-700 mb-1.5">{t('workLedger.title')}</h2>
@@ -189,6 +222,8 @@ export default function WorkLedger({
         </h2>
         <span className="flex-shrink-0 text-xs text-gray-400 tabular-nums">
           {t('workLedger.totalCompleted', { count: ledger.total })}
+          {(ledger.answers_shown ?? 0) > 0 &&
+            ` · ${t('workLedger.totalAnswersShown', { count: ledger.answers_shown ?? 0 })}`}
         </span>
       </div>
       <p className="mb-2 text-xs text-gray-500">
@@ -205,7 +240,7 @@ export default function WorkLedger({
           {t('workLedger.legendToggle')}
         </summary>
         <dl className="mt-2 space-y-1.5 rounded-xl bg-gray-50 px-3 py-2.5 text-xs">
-          {(['onTheirOwn', 'oneToShow', 'tookItFurther', 'theirOwnIdea', 'cameEasily'] as const).map(
+          {(['onTheirOwn', 'oneToShow', 'tookItFurther', 'theirOwnIdea', 'cameEasily', 'answerShown', 'answeredBy'] as const).map(
             (key) => (
               <div key={key} className="flex flex-wrap gap-x-1.5">
                 <dt className="font-semibold text-gray-700">{t(`workLedger.legend.${key}.term`)}</dt>

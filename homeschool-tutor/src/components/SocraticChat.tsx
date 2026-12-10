@@ -1,3 +1,4 @@
+import { turnInputMode } from '../utils/inputMode'
 import { MIC_GETTING_READY, micStatusClass, micStatusFor } from '../utils/micStatus'
 import { CHAT_AVATAR_HIDE, CHAT_BAR, CHAT_HINT_HIDE, CHAT_ROW, CHAT_TARGET, TEXT_BOX_WIDTH, TEXT_GROUP } from '../utils/chatBarLayout'
 import { useState, useRef, useEffect, useCallback, useMemo, memo, lazy, Suspense } from 'react'
@@ -170,6 +171,10 @@ export default function SocraticChat({
   const photoInputRef = useRef<HTMLInputElement>(null)
   const [photoError, setPhotoError] = useState('')
   const [pendingPdfName, setPendingPdfName] = useState<string | null>(null)
+  // Whether the chat box holds text read out of an uploaded file (narration
+  // or PDF): such a turn is not "typed" (utils/inputMode.ts). Cleared on send
+  // and when the box is emptied.
+  const inputFromFileRef = useRef(false)
   const bottomRef = useRef<HTMLDivElement>(null)
   const abortRef = useRef<AbortController | null>(null)
   // A turn still in flight ends with the chat. Without this, a turn (and its
@@ -260,7 +265,7 @@ export default function SocraticChat({
   // onFinal above it) — this ref lets continuous mode's onFinal call the
   // CURRENT send() without a forward-reference error. Same pattern
   // useHybridVoiceInput.ts itself uses for releaseRef.
-  const sendRef = useRef<(overrideMsg?: string) => void>(() => {})
+  const sendRef = useRef<(overrideMsg?: string, via?: 'voice') => void>(() => {})
 
   const {
     token,
@@ -403,7 +408,7 @@ export default function SocraticChat({
         // The child is demonstrably here — a run of silent turns before this
         // was pauses, not absence.
         consecutiveSilentTurnsRef.current = 0
-        sendRef.current(transcript)
+        sendRef.current(transcript, 'voice')
       } else {
         setPendingVoiceTranscript(transcript)
       }
@@ -927,6 +932,9 @@ export default function SocraticChat({
         reader.readAsDataURL(file)
       })
       const text = await extractNarrationText(token, file.name, dataUrl.slice(dataUrl.indexOf(',') + 1))
+      // Text read out of a file is none of typed, spoken or drawn, so the
+      // turn that sends it stores no input_mode (utils/inputMode.ts).
+      inputFromFileRef.current = true
       setInput((prev) => (prev.trim() ? prev + '\n' + text : text))
     } finally {
       setUploadingNarration(false)
@@ -962,9 +970,11 @@ export default function SocraticChat({
     reader.readAsDataURL(file)
   }
 
-  const send = useCallback(async (overrideMsg?: string) => {
+  const send = useCallback(async (overrideMsg?: string, via?: 'voice') => {
     // overrideMsg lets voice mode's onFinal send a transcript directly,
     // without a setInput()-then-read round trip through React state.
+    // `via: 'voice'` marks words that came from the microphone, for
+    // TutorRequest.input_mode (utils/inputMode.ts).
     const msg = (overrideMsg ?? input).trim()
     if ((!msg && !pendingDrawing) || isStreaming || !token || !sessionConfig) return
 
@@ -978,6 +988,16 @@ export default function SocraticChat({
       addToolMessage('error', `⚠️ ${t('chat.messageTooLong', { max: MAX_CHILD_MESSAGE_CHARS })}`)
       return
     }
+
+    // How the child answered, for the work ledger only (utils/inputMode.ts).
+    // Text read out of an uploaded file, or a practice answer passed in as
+    // overrideMsg, is none of the three, so it stores nothing.
+    const inputMode = turnInputMode({
+      picture: Boolean(pendingDrawing),
+      voice: via === 'voice',
+      typed: overrideMsg === undefined && !inputFromFileRef.current,
+    })
+    inputFromFileRef.current = false
 
     stopSpeech()      // stop any ongoing speech when child replies
     stopListening()
@@ -1013,6 +1033,7 @@ export default function SocraticChat({
       sessionId,
       remainingSecsRef.current,
       previousSubjectOf(useSessionStore.getState()),
+      inputMode,
     )
     await consumeTurnStream(stream)
   }, [
@@ -1036,7 +1057,7 @@ export default function SocraticChat({
     logDebug(`voice review CONFIRMED chars=${pendingVoiceTranscript.length}`)
     const text = pendingVoiceTranscript
     setPendingVoiceTranscript(null)
-    send(text)
+    send(text, 'voice')
   }, [pendingVoiceTranscript, send])
 
   const cancelVoiceTranscript = useCallback(() => {
@@ -1522,7 +1543,10 @@ export default function SocraticChat({
           <div className={TEXT_GROUP}>
           <textarea
             value={input}
-            onChange={(e) => setInput(e.target.value)}
+            onChange={(e) => {
+              if (!e.target.value) inputFromFileRef.current = false
+              setInput(e.target.value)
+            }}
             onKeyDown={onKey}
             disabled={isStreaming || breakActive}
             placeholder={

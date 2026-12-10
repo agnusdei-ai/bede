@@ -675,7 +675,25 @@
         "term": "Le salió con soltura",
         "means": "el trabajo ya casi no les cuesta. No se trata de rapidez: Bede nunca cronometra ni apura a un niño."
       },
-      "blank": "Bede deja todo esto en blanco cuando no vio lo suficiente para opinar, por eso la tarjeta le dice cuánto observó y cuánto no. Un espacio en blanco no es una mala nota."
+      "blank": "Bede deja todo esto en blanco cuando no vio lo suficiente para opinar, por eso la tarjeta le dice cuánto observó y cuánto no. Un espacio en blanco no es una mala nota.",
+      "answerShown": {
+        "term": "Respuesta mostrada, sin evaluar",
+        "means": "en una ronda de práctica, tuvo dos intentos y luego Bede le mostró la respuesta. No cuenta como trabajo terminado ni como nota; solo le dice que vio la pregunta."
+      },
+      "answeredBy": {
+        "term": "Cómo respondió",
+        "means": "si el trabajo llegó escrito con el teclado, dicho en voz alta, o como dibujo o imagen, cuando la aplicación pudo saberlo. El trabajo sin esta indicación simplemente no se marcó."
+      }
+    },
+    "answersShown_one": "{{count}} respuesta mostrada, sin evaluar",
+    "answersShown_other": "{{count}} respuestas mostradas, sin evaluar",
+    "totalAnswersShown_one": "{{count}} respuesta mostrada",
+    "totalAnswersShown_other": "{{count}} respuestas mostradas",
+    "answeredBy": "Cómo respondió:",
+    "inputMode": {
+      "typed": "escrito con el teclado",
+      "spoken": "dicho en voz alta",
+      "drawn": "dibujado o mostrado en una imagen"
     }
   },
   "podRoster": {

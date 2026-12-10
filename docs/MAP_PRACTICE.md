@@ -58,7 +58,10 @@ turned off, nothing is read aloud. See `docs/K2_PRACTICE.md` §7.
    every answer. No model draws a map or decides whether an answer is right.
 3. **No map score.** A "Your turn" question answered correctly adds one row
    to the work ledger (subject area `map_skills`), once. A question that
-   ended with the answer shown adds nothing. There is no mastery estimate
+   ended with the answer shown adds one "answer shown" row instead (source
+   `answer_shown`, no assistance level), also once: not finished work and not a
+   mark against the child, shown to the parent as "answer shown, not assessed", so it
+   no longer looks the same as never trying. There is no mastery estimate
    for maps and nothing is added to the mathematics skills.
 
 ## What is stored

@@ -9,6 +9,9 @@ Nothing about a lesson is stored. A lesson id names the level, skill, seed
 and day and is signed for one learner, so the server rebuilds the same
 lesson to check an answer and a made-up id is refused. A task finished in
 "Your turn" adds one row to the work ledger, once; there is no map score.
+A task whose answer is shown after the last try adds one "answer shown" row
+(source "answer_shown", no assistance level), also once: not completed work
+and not a mark against the child, so the parent can tell it apart from never trying.
 """
 from __future__ import annotations
 
@@ -30,7 +33,7 @@ from core.deps import require_family_data_write, require_learner_access, require
 from core.encryption import decrypt_json
 from models.schemas import SessionConfig
 from services import map_practice as maps
-from services.diagnostic.activity import record_activity
+from services.diagnostic.activity import record_activity, record_answer_shown
 
 log = logging.getLogger("sage.map_practice")
 
@@ -38,7 +41,8 @@ router = APIRouter(prefix="/map-practice", tags=["map-practice"])
 
 NOT_FOUND = "Map practice is not available."
 #: Misses allowed on a "Your turn" task before the answer is shown and the
-#: child moves on. A task ended that way is not recorded as completed work.
+#: child moves on. A task ended that way is not recorded as completed work;
+#: it writes one "answer shown, not assessed" row instead.
 YOUR_TURN_TRIES = 2
 _PROGRESS_TTL_SECONDS = 6 * 60 * 60
 _MAX_PROGRESS = 4096
@@ -178,9 +182,17 @@ async def answer(
     state = _state(student_name, lesson_id)
     misses = state["misses"].get(body.index, 0)
     if not right:
+        if body.index in state["done"]:
+            # Already settled (shown or recorded): a retry writes nothing.
+            return {"understood": True, "correct": False, "tries_left": 0, "reveal": task.reveal()}
         misses += 1
         state["misses"][body.index] = misses
         if misses >= YOUR_TURN_TRIES:
+            # Claimed before the first await, so a retry cannot write twice.
+            state["done"].add(body.index)
+            await record_answer_shown(
+                db, student_name, maps.LEDGER_SUBJECT_AREA, skill, maps.SKILL_LABELS[skill],
+            )
             return {"understood": True, "correct": False, "tries_left": 0, "reveal": task.reveal()}
         return {"understood": True, "correct": False, "tries_left": YOUR_TURN_TRIES - misses}
 

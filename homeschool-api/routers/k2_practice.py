@@ -40,8 +40,16 @@ What a "Your turn" question records (decision 40(b), owner ruling
 Each observation moves the estimate by its weight alone, without the
 early-evidence boost other check-ins get (owner ruling 2026-11-16), so from a
 fresh record no single practice answer can make a domain secure.
-    answer shown              nothing at all, the ledger's standing rule
-                              for work that was not completed
+    answer shown              one ledger row with source "answer_shown"
+                              and no assistance level: not completed work,
+                              not a mark against the child, never a mastery write.
+                              The parent sees it as "answer shown, not
+                              assessed", so being shown the answer no
+                              longer looks the same as never trying. It
+                              belongs to the sign-in's recorded round and
+                              counts toward MAX_RECORDED_ANSWERS like a
+                              right answer, so a round still writes at
+                              most that many rows.
 
 Each question records once, however often it is retried. Watching and
 Together record nothing. No call here reaches an AI provider.
@@ -76,7 +84,7 @@ from core.log_redaction import learner_ref
 from models.schemas import GradeStage, SessionConfig
 from services import diagnostic as math_record
 from services.diagnostic import phonics as phonics_record
-from services.diagnostic.activity import record_activity
+from services.diagnostic.activity import record_activity, record_answer_shown
 from services.k2_practice import handwriting, phonics, practical_math
 from services.k2_practice import demo_math, demo_rounds
 from services.practice.evidence import QUIZ_EVIDENCE_WEIGHT
@@ -380,13 +388,32 @@ async def answer(
 
     return await _settle(db, student_name, lesson_id, body, auth, task, AREA,
                          lambda text: phonics.match_spoken(task, text),
-                         lambda first_try: _record(db, student_name, domain, first_try=first_try))
+                         lambda first_try: _record(db, student_name, domain, first_try=first_try),
+                         lambda: record_answer_shown(db, student_name, phonics.LEDGER_SUBJECT_AREA,
+                                                     domain, phonics.DOMAIN_LABELS[domain]))
+
+
+def _claim_round_slot(student_name: str, auth: dict, area: str, lesson_id: str) -> bool:
+    """Whether this "Your turn" outcome may be written: the sign-in's round is
+    claimed by its first RECORDED outcome (a right answer or a shown one),
+    never by serving a lesson, and holds at most MAX_RECORDED_ANSWERS. The
+    check and the claim run with no await between them, so two lessons
+    answered at once in one sign-in cannot both become the recorded round."""
+    entry = _round(student_name, auth, area)
+    if entry["lesson_id"] is None:
+        entry["lesson_id"] = lesson_id
+    if entry["lesson_id"] != lesson_id or entry["count"] >= MAX_RECORDED_ANSWERS:
+        return False
+    entry["count"] += 1
+    return True
 
 
 async def _settle(db, student_name: str, lesson_id: str, body: "PhonicsAnswer", auth: dict, task,
-                  area: str, match, record) -> dict:
+                  area: str, match, record, record_shown) -> dict:
     """Check one answer to an area's task and, for a right "Your turn"
-    answer in the sign-in's recorded round, write it once through `record`.
+    answer in the sign-in's recorded round, write it once through `record`;
+    for a question whose answer is shown, write it once through
+    `record_shown` (a ledger row only, never a mastery write).
     Shared by phonics and math, so the two keep one set of rules."""
     choice = body.choice
     if body.spoken is not None:
@@ -411,25 +438,24 @@ async def _settle(db, student_name: str, lesson_id: str, body: "PhonicsAnswer", 
         misses += 1
         state["misses"][body.index] = misses
         if misses >= YOUR_TURN_TRIES:
-            # The answer is shown and the question is over. Nothing is recorded.
+            # The answer is shown and the question is over. Claimed before the
+            # first await, so a retry cannot write a second row. In the
+            # recorded round it writes one "answer shown" ledger row, never a
+            # mastery estimate and never completed work.
             state["done"].add(body.index)
+            if _claim_round_slot(student_name, auth, area, lesson_id):
+                if not await record_shown():
+                    log.info("K-2 %s shown answer not recorded for %s", area, learner_ref(student_name))
             return {"understood": True, "correct": False, "tries_left": 0, "reveal": task.reveal()}
         return {"understood": True, "correct": False, "tries_left": YOUR_TURN_TRIES - misses}
 
     # Claimed before the first await, so two overlapping retries cannot both record.
     state["done"].add(body.index)
-    # The round is claimed by its first RECORDED answer, never by serving a
-    # lesson: opening a round and leaving, a lost response and "Try again", or
-    # a no-sound lesson with nothing to answer leave the round unused. The
-    # check and the claim run with no await between them, so two lessons
-    # answered at once in one sign-in cannot both become the recorded round.
-    entry = _round(student_name, auth, area)
-    if entry["lesson_id"] is None:
-        entry["lesson_id"] = lesson_id
-    if entry["lesson_id"] != lesson_id or entry["count"] >= MAX_RECORDED_ANSWERS:
+    # Opening a round and leaving, a lost response and "Try again", or a
+    # no-sound lesson with nothing to answer leave the round unused.
+    if not _claim_round_slot(student_name, auth, area, lesson_id):
         # "Another one": practice only. Nothing is written anywhere.
         return {"understood": True, "correct": True, "recorded": False, "practice_only": True}
-    entry["count"] += 1
     recorded = await record(misses == 0)
     if not recorded:
         log.info("K-2 %s practice answer not recorded for %s", area, learner_ref(student_name))
@@ -649,6 +675,15 @@ async def _record_math(db: AsyncSession, student_name: str, skill: str, first_tr
     return recorded
 
 
+async def _record_math_shown(db: AsyncSession, student_name: str, skill: str) -> bool:
+    """A question whose answer was shown: one "answer shown" ledger row for
+    the skill a right answer would have recorded, and nothing else."""
+    from services.diagnostic.skill_map import get_skill
+
+    return await record_answer_shown(db, student_name, practical_math.LEDGER_SUBJECT_AREA,
+                                     skill, get_skill(skill).label)
+
+
 @router.post("/{student_name}/math/lessons/{lesson_id}/answers")
 async def answer_math(
     student_name: str,
@@ -668,4 +703,5 @@ async def answer_math(
     return await _settle(db, student_name, lesson_id, body, auth, task, MATH_AREA,
                          lambda text: practical_math.match_spoken(task, text),
                          lambda first_try: _record_math(db, student_name, practical_math.recorded_skill(task),
-                                                        first_try=first_try))
+                                                        first_try=first_try),
+                         lambda: _record_math_shown(db, student_name, practical_math.recorded_skill(task)))

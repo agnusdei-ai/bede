@@ -43,6 +43,6 @@ describe('previous_subject in the demo', () => {
     const calls = source.split('runChat(subject,').slice(1)
     expect(calls.length).toBeGreaterThanOrEqual(1)
     for (const call of calls) expect(call.split('\n')[0]).toContain('previousSubjectRef.current')
-    expect(source).toContain('streamTutorChat(token, config!, subject, history, childMessage, drawingImage, signal, timeOfDay, previousSubject)')
+    expect(source).toContain('streamTutorChat(token, config!, subject, history, childMessage, drawingImage, signal, timeOfDay, previousSubject, inputMode)')
   })
 })

@@ -2661,6 +2661,19 @@ otherwise. A row of zeros under a heading about initiative would be a
 verdict on your child dressed up as a count, which is precisely what this
 card exists not to do.
 
+**"Answer shown, not assessed."** In Sound Time, Number Time and Map
+Practice your child gets two tries at each question, and then Bede shows
+the answer. That question now appears on the card as "answer shown, not
+assessed". It isn't counted as finished work and it isn't a mark: it only
+tells you your child met that question, so it no longer looks the same as a
+question they never tried.
+
+**How they answered.** Where the app could tell, a skill's row also says
+how the work came in during lessons: typed, said aloud, or drawn or shown
+in a picture. Your child is never asked, and Bede is never told; it is only
+here for you. Work from before this was added, or from an older app, simply
+has no label.
+
 Each skill also says how much of its work Bede **noted** and how much went
 by **without notes**. That difference matters in both directions: Bede
 leaves things blank when it didn't see enough to say, so "without notes"
@@ -2752,8 +2765,12 @@ What is kept:
   about half the time or more (56% with three choices, 44% with four). That is
   why only one round a sign-in is recorded, and why the record only picks the
   next practice step, never a placement or a label.
-- A question that ended with the answer shown records nothing. Saying "not
-  now" records nothing.
+- A question that ended with the answer shown counts nothing toward the
+  reading picture. It appears on the work ledger as "answer shown, not
+  assessed", so you can tell it apart from a question your child never
+  tried; it is not finished work and not a mark. It is part of the one
+  recorded round, and the public demo keeps none of it. Saying "not now"
+  records nothing.
 - The words, pictures and answers come from Bede's own code, never the AI.
   To speak in Bede's voice, the round's fixed lines (the instruction, the
   example, a letter's sound, and "That's it" or "Let's look again") go to
@@ -2803,7 +2820,8 @@ The setting is the same one as Sound Time (**Practice Bede may offer**, in
 each K-2 student's card), and so are the rules for what is kept: a question
 right alone adds one row to the work ledger and counts toward the math picture
 at half the weight of a live check, right on the second try at a quarter, and
-an answer that was shown counts nothing. These are product choices, not
+an answer that was shown counts nothing toward the picture (it appears on the
+work ledger as "answer shown, not assessed"). These are product choices, not
 research findings. Putting counters on the frame counts only as counting,
 even when the question was about adding, taking away or a number bond: the
 frame does the sum for anyone who counts the boxes, so only picking the

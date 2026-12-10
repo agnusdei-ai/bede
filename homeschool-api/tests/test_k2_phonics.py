@@ -359,7 +359,11 @@ async def test_an_in_lesson_caller_without_the_flag_keeps_the_boost(db):
 
 
 @pytest.mark.asyncio
-async def test_when_the_answer_is_shown_nothing_is_recorded_at_all(db):
+async def test_when_the_answer_is_shown_only_an_answer_shown_row_is_written(db):
+    """Not completed work, not a wrong answer, never a mastery write: one
+    ledger row with source "answer_shown" (tests/test_evidence_exposure_and_mode.py
+    covers the row's contents and the summary)."""
+    from services.diagnostic.activity import count_from_source
     lesson = await routes.new_lesson("Ben", auth=PARENT, db=db)
     task = _task("Ben", lesson, "your_turn", 1)
     called = []
@@ -372,7 +376,9 @@ async def test_when_the_answer_is_shown_nothing_is_recorded_at_all(db):
         after = await _send(db, "Ben", lesson, "your_turn", 1, choice=task.accept_choice)
     assert after == {"understood": True, "correct": True, "recorded": False}
     assert called == []
-    assert await _ledger_rows(db, "Ben") == 0 and await _profile(db, "Ben") is None
+    assert await _ledger_rows(db, "Ben") == 1 and await _profile(db, "Ben") is None
+    assert await count_from_source(db, "Ben", "phonics", "answer_shown") == 1
+    assert await count_from_source(db, "Ben", "phonics", "practice_round") == 0
 
 
 @pytest.mark.asyncio

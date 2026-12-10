@@ -1,3 +1,4 @@
+import { turnInputMode, type InputMode } from './inputMode'
 import { useState, useRef, useCallback, useEffect, useMemo, lazy, Suspense } from 'react'
 import { MIC_GETTING_READY, micStatusClass, micStatusFor } from './micStatus'
 import { useTranslation, Trans } from 'react-i18next'
@@ -707,7 +708,7 @@ interface ChatScreenProps {
   // so a visitor sees Bede is actually aware of the material they typed in.
   currentUnit?: string | null
   initialParentConfig?: DemoParentConfig
-  runChat: (subject: Subject, history: ChatMessage[], childMessage: string, drawingImage: string | null, signal: AbortSignal, previousSubject: Subject | null) => AsyncGenerator<StreamChunk>
+  runChat: (subject: Subject, history: ChatMessage[], childMessage: string, drawingImage: string | null, signal: AbortSignal, previousSubject: Subject | null, inputMode?: InputMode | null) => AsyncGenerator<StreamChunk>
   // Only used for POST /tutor/extract-narration (see handleNarrationFile
   // below) — runChat already has its own token baked in via closure.
   token: string
@@ -1228,7 +1229,7 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
   // onFinal above it) — this ref lets continuous mode's onFinal call the
   // CURRENT send() without a forward-reference error. Same pattern
   // useHybridVoiceInput.ts itself uses for releaseRef.
-  const sendRef = useRef<(overrideMsg?: string) => void>(() => {})
+  const sendRef = useRef<(overrideMsg?: string, via?: 'voice') => void>(() => {})
 
   const { isListening, isMicLive, isTranscribing, interim, isSupported: sttSupported, start, startHold, release, stop: stopListening, micError, clearMicError, prewarm, cancelPrewarm } =
     useHybridVoiceInput({
@@ -1266,7 +1267,7 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
           // They are demonstrably here — a run of silent turns before this
           // was pauses, not absence.
           consecutiveSilentTurnsRef.current = 0
-          sendRef.current(transcript)
+          sendRef.current(transcript, 'voice')
         } else {
           setPendingVoiceTranscript(transcript)
         }
@@ -1513,7 +1514,7 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
 
   const historyForApi = useCallback((): ChatMessage[] => historyFor(messages, subject), [messages, subject])
 
-  const runStream = useCallback(async (childMessage: string, drawingImage: string | null) => {
+  const runStream = useCallback(async (childMessage: string, drawingImage: string | null, inputMode: InputMode | null = null) => {
     // Cuts off any speech still playing from a PREVIOUS turn before this one
     // starts. abortRef.abort() below only cancels an in-flight fetch — it
     // does nothing for a previous turn whose stream already finished and is
@@ -1560,7 +1561,7 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
     // silently break that, which is worse than the bug it prevents.
     const shownAidIds = new Set<string>()
     try {
-      for await (const chunk of runChat(subject, historyForApi(), childMessage, drawingImage, abortRef.current.signal, previousSubjectRef.current)) {
+      for await (const chunk of runChat(subject, historyForApi(), childMessage, drawingImage, abortRef.current.signal, previousSubjectRef.current, inputMode)) {
         if (chunk.type === 'text') {
           fullText += chunk.content
           pendingSpeech += chunk.content
@@ -1779,11 +1780,20 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
     consecutiveAutoContinues.current = 0
   }
 
-  const send = (overrideMsg?: string) => {
+  const send = (overrideMsg?: string, via?: 'voice') => {
     // overrideMsg lets dictation mode send a transcript directly, without a
-    // setInput()-then-read round trip through React state.
+    // setInput()-then-read round trip through React state. `via: 'voice'`
+    // marks words that came from the microphone (inputMode.ts).
     const msg = (overrideMsg ?? input).trim()
     if ((!msg && !pendingDrawing) || isStreaming || sessionPaused || practiceOpen) return
+    // How the visitor answered, for the session's own ledger only. A quiz
+    // result or practice answer passed in as overrideMsg is none of the
+    // three, so it stores nothing.
+    const inputMode = turnInputMode({
+      picture: Boolean(pendingDrawing),
+      voice: via === 'voice',
+      typed: overrideMsg === undefined,
+    })
     stopSpeech()
     stopListening()
     setInput('')
@@ -1795,7 +1805,7 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
     const drawing = pendingDrawing
     setPendingDrawing(null)
     setMessages((prev) => [...prev, { id: `user-${Date.now()}`, role: 'user', content: fullMsg, subject }])
-    runStream(fullMsg, drawing ? drawing.slice(drawing.indexOf(',') + 1) : null)
+    runStream(fullMsg, drawing ? drawing.slice(drawing.indexOf(',') + 1) : null, inputMode)
   }
 
   // Keep continuous mode's onFinal pointing at the CURRENT send().
@@ -1818,7 +1828,7 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
     logDebug(`voice review CONFIRMED chars=${pendingVoiceTranscript.length}`)
     const text = pendingVoiceTranscript
     setPendingVoiceTranscript(null)
-    send(text)
+    send(text, 'voice')
   }
 
   const cancelVoiceTranscript = () => {
@@ -3433,8 +3443,8 @@ function DemoFlow({ token, code, onSessionEnded, onLogout, onOpenSandbox, onOpen
   }, [token])
 
   const runChat = useCallback(
-    (subject: Subject, history: ChatMessage[], childMessage: string, drawingImage: string | null, signal: AbortSignal, previousSubject: Subject | null) =>
-      streamTutorChat(token, config!, subject, history, childMessage, drawingImage, signal, timeOfDay, previousSubject),
+    (subject: Subject, history: ChatMessage[], childMessage: string, drawingImage: string | null, signal: AbortSignal, previousSubject: Subject | null, inputMode?: InputMode | null) =>
+      streamTutorChat(token, config!, subject, history, childMessage, drawingImage, signal, timeOfDay, previousSubject, inputMode),
     [token, config, timeOfDay],
   )
 

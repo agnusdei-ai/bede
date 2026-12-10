@@ -2635,6 +2635,31 @@ network while it runs, and only the download step may reach the model
 library. `docs/SECURITY.md`'s "Local model files and network" section says
 which of these Bede enforces and which it only recommends.
 
+**Amendment 2026-12-10: the comparison round's Ministral 3 pin was moved
+(owner instruction, after a dependency match).** Run 47940674655 (2026-12-07)
+stopped at `ministral-3:3b-instruct-2512-q4_K_M` with `ARTIFACT_MISMATCH` after
+the pull: the four layers (weights, licence, parameters, template) were the
+pinned ones, and the manifest file's SHA-256 was `1814c22fd82a...`, not the
+`f04aa1c738f6...` pinned on 2026-12-07 from the registry. Gemma 4 was not run.
+The workflow's manifest pin for Ministral 3 is now the received
+`1814c22fd82af275b2aa88073a99ba71c9030a11b7449571d407a4594d68034e`; its four
+layer pins are unchanged and still checked as an exact set (every pinned layer,
+and no other), and the 514-byte config blob the run pulled
+(`12d848b3c47b...`) is pinned by its first 12 characters. Both manifest digests
+and where each came from are kept in `scripts/qualification/model_pin.py`
+(`PIN_HISTORY`). Exact artifacts stay the rule: any difference still stops the
+run, now with a named reason (`layer_set_changed`, `config_changed`, or
+`manifest_only`, which means every layer and the config match and only the
+manifest file differs). The weights were not what moved. Whether the registry
+republished the manifest or Ollama v0.40.21 writes a file that differs from the
+registry's bytes is not known: the registry could not be reached from where this
+was done. `.github/workflows/local-model-drift.yml` (weekly and on demand) asks
+the registry for the two pinned manifests, a few kilobytes each and nothing
+else, and says which of those it is, so the next change is seen before a run.
+The Gemma 4 pin has the same exposure and is unchanged. This moves a pin; it
+does not widen the comparison (same two models, same layers, same runner) and
+does not authorize a run, which still needs the owner's approved commit.
+
 **Related:** entry 20 (whether any local model is good enough to be Bede,
 still open), `docs/UNIX_INSTALLER.md`, `docs/WINDOWS_INSTALLER.md`,
 `docs/PROVIDER_ADAPTERS.md`, `docs/PARENT_SETUP.md`.

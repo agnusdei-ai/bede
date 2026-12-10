@@ -1,0 +1,43 @@
+name: Local model manifest drift check (reads two small manifests, downloads no model)
+
+# Read-only. Once a week, and on demand, it asks registry.ollama.ai for the
+# manifest of each model pinned in local-model-compare.yml (a few kilobytes of
+# JSON, one request each) and says whether it is still the pinned one. It
+# requests no model file, licence, template or other layer, uses no credential
+# and no paid service, handles no learner data, and runs no model. It does not
+# touch the comparison, which stays dispatch-only and needs the owner's
+# approved commit.
+#
+# Why: the comparison run was the first thing to notice that the registry had
+# republished a manifest (run 47940674655 stopped at Ministral 3 after the
+# pull). A drift is now seen here first, as a plain line naming what moved
+# (a layer, the config, or only the manifest file), and a re-pin is a planned,
+# reviewed commit. A red result here means "look and decide", never "delete
+# this check". Exit 2 means the registry could not be asked, which is never
+# reported as "no drift".
+on:
+  schedule:
+    - cron: '43 17 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  drift:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      ANTHROPIC_API_KEY: ""
+      OPENAI_API_KEY: ""
+      MISTRAL_API_KEY: ""
+      DO_NOT_TRACK: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7
+        with:
+          python-version: '3.12'
+
+      - name: Compare each registry manifest with its pin
+        run: python3 -I scripts/qualification/check_model_manifest_drift.py

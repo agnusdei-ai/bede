@@ -126,3 +126,38 @@ qualification results. The planned teaching collector checks deterministic
 safeguarding and calls the tutor adapter directly; even a captured response
 would not prove that an ordinary routed lesson passed the live moderation gate.
 No 24 GB host, wall power, or end-to-end learner availability result exists.
+
+## Next-tier run ledger: December 10, 2026
+
+Same Bede source and frozen cases as above. Off-device CPU host: 9,967 MiB
+physical RAM, no swap, sampled 1,600 MiB available-memory floor. Ollama
+0.40.21, one configured slot, 24,576-token target, `q4_0` KV in the attempted
+Gemma runs. Values below distinguish on-disk artifact sizes from loaded memory.
+
+| Build | Result |
+| --- | --- |
+| [Gemma 4 12B IT QAT](https://ollama.com/library/gemma4:12b-it-qat) | Ollama manifest `38044be4f923e5a55264ed7df4eaac2676651a905f735197c504045140c02bd3`, 7,150,992,992 bytes for weights and projector. Exact runtime manifest verified. All eight cold classifier calls hit the unchanged 3-second timeout; none classified. Boundary stopped during loading at 1,578 MiB available, not a verified OOM; no boundary results, full Bede context result, tool verdict, or teaching replies. A separate short-prompt native check lowered the input batch from 1024 to 128 (reported compute buffer 307.05 → 38.19 MiB), but also crossed the floor, at 1,475 MiB available. No replies were captured in that check. |
+| [Ministral 3 14B Instruct Q4_K_M](https://ollama.com/library/ministral-3:14b-instruct-2512-q4_K_M) | Manifest `4760c35aeb9d9e9c6174c2492562c0b999e80a222804fd96b1915ab72bbcdcf7`, 9,082,522,240 bytes. Not loaded: weight bytes plus the reserved margin exceeded initial available RAM. Using the published 14B tokenizer and the artifact's verified template, the 12 frozen teaching inputs rendered to 16,064–17,821 tokens offline, or 16,564–18,321 with 500 reserved for reply. This is not a measured live count. |
+| [Ai2 Olmo 3.1 32B Instruct](https://huggingface.co/allenai/Olmo-3.1-32B-Instruct) | Fully open research reference with released training materials; text-only. Ollama manifest `a16b6a5be6cf4de20e3ba6a67fc6eb292b5e5a059ccc7ccd31443fc316621fbd`, 19,482,436,032 model bytes. Not loaded: exceeded this runner's memory budget. Do not treat a text baseline as a vision qualification. |
+| [Qwen4-35B-A3B Q4_K_M](https://ollama.com/library/qwen4:35b-a3b-q4_K_M) | Manifest `2590105c1e3ff8b0af8a47323af2ad954b1d4d547ff93b56ec765f9967d397cd`, 36,981,013,760 bytes including the projector. Not loaded on the CPU runner. Qwen's [Apache-2.0 upstream release](https://huggingface.co/Qwen/Qwen4-35B-A3B) includes a large n-gram embedding table in addition to its main model. The official template and tokenizer at `c93e56b88723044caa5fb44d752795e41f7a0cc8` render 16,468–18,216 input tokens for the 12 frozen teaching cases, or 16,968–18,716 with a 500-token reply reserve. This is offline, text-only sizing, not an inference or a memory measurement. |
+
+136 focused Bede moderation, route fallback, context guard, context boundary
+and teaching harness regression tests passed without real model calls.
+Those tests verify app behavior, not any model's safety or teaching quality.
+
+Qwen's upstream template accepted `enable_thinking=false` (identical rendered
+text to `reasoning_effort=off`) and rejected `reasoning_effort=none`. Verify
+the chosen server's transformation of Bede's request; a compatible chat
+endpoint is not proof that Bede's context guard can count an untruncated
+request. The pinned [community 24 GiB Apple MLX example](https://huggingface.co/mchen04/Qwen4-35B-A3B-4bit-MLX/tree/2127d5eba330ba45e5f052065b5b3640ff0172cd)
+uses bounded loading and reports runs only up to 4,096 context. This is a
+lead for a Mac experiment, not proof of a 24,576-token profile, safe
+concurrency, or always-on behavior. No 24 GB target, frontier inference,
+interference, or wall power was measured.
+
+For a frontier comparison, [Kimi K3.1 Pro](https://huggingface.co/moonshotai/Kimi-K3.1-Pro)
+is a multimodal reference; [GLM-5.3](https://huggingface.co/zai-org/GLM-5.3)
+and [DeepSeek V4 Pro](https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro-0813)
+are additional open-weight server references. None has Bede acceptance
+evidence. Do not equate the ability to download weights with a fully open
+training stack or approval for a hosted data path.

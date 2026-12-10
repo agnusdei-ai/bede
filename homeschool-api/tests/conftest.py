@@ -186,6 +186,9 @@ def pytest_configure(config):
     config.addinivalue_line(
         "markers",
         "engines_off: run with NEW_EVIDENCE_ENGINES_ENABLED off in a file whose other tests turn it on",
+    )
+    config.addinivalue_line(
+        "markers",
         "history_off: run with NEW_EVIDENCE_ENGINES_ENABLED turned off (it ships on)",
     )
 

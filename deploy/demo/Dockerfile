@@ -28,7 +28,7 @@ COPY voice-service/bede-voice.json voice-service/fetch_voice.py /opt/voice/
 # The same hash gate: the voice files are kept only if every pinned SHA-256
 # matches, otherwise none and the demo is text-first. Never fails the build.
 RUN /opt/voice-venv/bin/python -I /opt/voice/fetch_voice.py /opt/voice/bede-voice.json /opt/voice/voices
-COPY voice-service/server.py voice-service/COPYING voice-service/README.md /opt/voice/
+COPY voice-service/server.py voice-service/lexicon.json voice-service/COPYING voice-service/README.md /opt/voice/
 
 # ── Stage 2: the API, the same steps as homeschool-api/Dockerfile ──────────
 # (test_demo_voice_image.py checks every instruction of that file appears here)

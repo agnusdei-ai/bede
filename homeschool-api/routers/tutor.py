@@ -697,7 +697,8 @@ async def speak(req: SpeakRequest, auth: dict = Depends(require_auth)):
     endpoint reads no student data and writes nothing; it's the same
     ephemeral speak-this-line trade the demo already makes for /chat.
     """
-    spoken = await synthesize_speech(req.text, locale=auth.get("locale") or settings.locale)
+    spoken = await synthesize_speech(req.text, locale=auth.get("locale") or settings.locale,
+                                     name=req.name, name_pronunciation=req.name_pronunciation)
     headers = {"X-TTS-Configured": str(synthesis_configured())}
     if spoken is None:
         return Response(status_code=204, headers=headers)

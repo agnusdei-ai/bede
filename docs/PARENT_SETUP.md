@@ -2565,6 +2565,14 @@ points you to: even if a later area scores lower. A child still sounding
 out *disappointment* has no attention left over for the author's purpose,
 and pointing you at the latter first would be advice you couldn't use.
 
+**Spelling at every grade, kindergarten to 8.** Kindergarten and grades 1-2
+practise spelling in Sound Time (above) and Bede also notices it in lessons.
+Grades 3-8 have no practice round: Bede notices spelling in ordinary Language
+Arts and Living Books lessons (patterns and rules, word parts, and homophones,
+with a different example of what that looks like for each grade) and counts a
+spelling quiz you confirm in Practice Coach. Grades 9-12 are not assessed for
+spelling on purpose, since the upper courses teach none.
+
 **Why spelling gets its own explicit attention.** Three of the ten areas
 touch spelling directly, which is deliberate for English specifically.
 Languages with regular spelling: Finnish is the standard example, with
@@ -2895,24 +2903,32 @@ Spanish and the words stay English.
 
 **Turning the newer check-ins off.** Bede's quiet notes about how your child follows a story are on by default. An installation can turn them off with `NEW_EVIDENCE_ENGINES_ENABLED=false` in `.env`; the spelling step and quizzes you confirm still count, and nothing already recorded is deleted. To stop the spelling step for one child, set **Practice Bede may offer** to **Off**, as for every Sound Time round.
 
-**Spelling (grades 1 and 2).** At the end of a Sound Time round, your child
-can choose **Spell some words**. Bede says a word and shows its picture, and
-your child taps letter tiles into order to spell it: one together first, then
-on their own, with the same two tries and the same "here is how it is
-spelled" as the rest of Sound Time. Grade 1 spells simple words like *cat*;
-grade 2 adds blends and digraphs like *ship* and *frog*. The words and letters
+**Spelling (kindergarten to grade 2).** At the end of a Sound Time round,
+your child can choose **Spell some words** (kindergarten: **Spell some
+sounds**). Spelling starts early, at the level a five-year-old can do.
+*Kindergarten* is sounds and their letters, never conventional spelling: one
+round asks one thing, such as which letter says a sound Bede makes, which
+letter a pictured word starts with or ends with, or "sound boxes" where your
+child taps a box to hear one sound of a short word like *hat* and then picks
+that sound's letter. *Grade 1* spells simple words like *cat* by tapping
+letter tiles into order. *Grade 2* adds blends and digraphs like *ship* and
+*frog* and the common long-vowel patterns like *cake*, *rain* and *tree*.
+Every step starts with one together first, then your child's turn, with the
+same two tries and the same "here is how it is spelled" as the rest of Sound
+Time, and every step can be finished by tapping alone. The words and letters
 come from Bede's own lists and the answer is checked by Bede's code, never the
-AI. Spelling is only offered when Bede's voice is on, since every word is
-heard. It keeps one recorded round per sign-in of its own, at the same
+AI. Spelling is only offered when Bede's voice is on, since every word or
+sound is heard. It keeps one recorded round per sign-in of its own, at the same
 weights as Sound Time, and it counts toward the **Stories & spelling** row on
-the Progress page, not the reading foundations row. Kindergarten has no
-spelling step.
+the Progress page, not the reading foundations row. Bede never says an answer
+is wrong or gives a score.
 
 **Stories & spelling on the Progress page (kindergarten to grade 2).** Beside
 the reading foundations row, a K-2 child now has a **Stories & spelling** row.
 It shows how your child follows a story read aloud (who, what and where;
 retelling it in order; words from the story; connecting it to other things)
-and, from grade 1, spelling short words. Bede notices these in ordinary
+and spelling (sounds and their letters in kindergarten, short words from
+grade 1). Bede notices these in ordinary
 Language Arts and Living Books lessons, after a story is read or told, and
 never quizzes your child for them. It never records whether your child liked
 a story, how hard they tried, or anything about their faith. A reading or

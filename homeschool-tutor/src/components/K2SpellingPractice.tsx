@@ -7,11 +7,14 @@ import RoutineShell, { type RoutineStep } from './routine/RoutineShell'
 import { PRACTICE_PRIMARY, PRACTICE_TARGET } from './practiceStyles'
 
 /**
- * Sound Time's spelling step for grades 1 and 2: Watch, Together, Your turn
+ * Sound Time's spelling step for kindergarten to grade 2: Watch, Together, Your turn
  * (homeschool-api/services/k2_practice/phonics.py's build_spelling_*).
  *
- * Bede says a word and shows its picture; the child taps letter tiles into
- * order to spell it. The server builds every word and tile and checks every
+ * Grades 1 and 2: Bede says a word and shows its picture; the child taps
+ * letter tiles into order to spell it. Kindergarten is sounds to letters,
+ * never conventional spelling: one lesson asks one of four kinds (the letter
+ * for a sound heard; the letter a pictured word starts with, or ends with;
+ * or sound boxes: tap a box to hear a sound, then choose its letter). The server builds every word and tile and checks every
  * answer, which is only ever the tile positions tapped: nothing typed or
  * said. The word is spoken and never printed, since printing it would spell
  * it for the child. No score, timer or streak, and never "wrong": a miss
@@ -64,9 +67,20 @@ export default function K2SpellingPractice({
       : step === 'together' ? lesson.together[index] : lesson.your_turn[index]
   const watching = step === 'watch'
   const watchLetters = lesson && watching ? lesson.watch.answer.tiles.map((i) => lesson.watch.tiles[i]).join(', ') : ''
+  const kind = task?.prompt.key ?? 'spell_word'
+  const early = kind !== 'spell_word'
   const line = !task ? '' : watching
-    ? t('k2Spelling.watch', { word: task.prompt.args.word, letters: watchLetters })
-    : t('k2Spelling.prompt', { word: task.prompt.args.word })
+    ? (early
+      ? t(`k2Spelling.kinds.${kind}.watch`, { ...task.prompt.args, letters: watchLetters })
+      : t('k2Spelling.watch', { word: task.prompt.args.word, letters: watchLetters }))
+    : (early
+      ? t(`k2Spelling.kinds.${kind}.prompt`, task.prompt.args)
+      : t('k2Spelling.prompt', { word: task.prompt.args.word }))
+
+  // Fixed feedback lines (kindergarten's are about a letter, not a word).
+  const rightLine = t(early ? 'k2Spelling.rightK' : 'k2Spelling.right')
+  const shownLine = t(early ? 'k2Spelling.shownK' : 'k2Spelling.shown')
+  const againLine = t(early ? 'k2Spelling.againK' : 'k2Spelling.again')
 
   const speakRef = useRef(onSpeak)
   speakRef.current = onSpeak
@@ -104,10 +118,10 @@ export default function K2SpellingPractice({
     setBusy(true)
     try {
       const result = await transportRef.current.answer(lesson.lesson_id, step as 'together' | 'your_turn', index, picked)
-      if (result.correct) { setFeedback({ kind: 'right' }); speakRef.current?.(t('k2Spelling.right')) }
+      if (result.correct) { setFeedback({ kind: 'right' }); speakRef.current?.(rightLine) }
       else if (result.reveal) {
-        setPicked(result.reveal.tiles); setFeedback({ kind: 'shown' }); speakRef.current?.(t('k2Spelling.shown'))
-      } else { setPicked([]); setFeedback({ kind: 'again' }); speakRef.current?.(t('k2Spelling.again')) }
+        setPicked(result.reveal.tiles); setFeedback({ kind: 'shown' }); speakRef.current?.(shownLine)
+      } else { setPicked([]); setFeedback({ kind: 'again' }); speakRef.current?.(againLine) }
     } catch {
       // Not checked, so not counted; the child can try again.
       setFeedback({ kind: 'trouble' })
@@ -116,7 +130,7 @@ export default function K2SpellingPractice({
     }
   }
 
-  const title = t('k2Spelling.title')
+  const title = t(lesson?.level === 'K' ? 'k2Spelling.titleK' : 'k2Spelling.title')
 
   if (failed) {
     return (
@@ -136,10 +150,10 @@ export default function K2SpellingPractice({
   if (done || !task) {
     return (
       <RoutineShell title={title} step="your_turn" done onClose={onClose}>
-        <p className="text-xl font-semibold text-navy-700 text-center">{t('k2Spelling.finished')}</p>
+        <p className="text-xl font-semibold text-navy-700 text-center">{t(lesson.level === 'K' ? 'k2Spelling.finishedK' : 'k2Spelling.finished')}</p>
         <div className="flex flex-wrap justify-center gap-2">
           <button type="button" onClick={onClose} className={PRIMARY}>{t('k2Spelling.backToBede')}</button>
-          <button type="button" onClick={load} className={SECONDARY}>{t('k2Spelling.another')}</button>
+          <button type="button" onClick={load} className={SECONDARY}>{t(lesson.level === 'K' ? 'k2Spelling.anotherK' : 'k2Spelling.another')}</button>
         </div>
       </RoutineShell>
     )
@@ -151,7 +165,7 @@ export default function K2SpellingPractice({
       <div className="flex flex-wrap items-center justify-center gap-2">
         {/* The word is heard, never printed: printing it would spell it. */}
         <p className="text-xl font-medium text-navy-700 text-center" data-testid="spelling-line">
-          {t('k2Spelling.promptShown')}
+          {early ? t(`k2Spelling.kinds.${kind}.shown`) : t('k2Spelling.promptShown')}
         </p>
         <button
           type="button" onClick={() => speakRef.current?.(line)}
@@ -162,18 +176,29 @@ export default function K2SpellingPractice({
         </button>
       </div>
 
-      <Picture name={task.display.icon} label={t('k2Spelling.thePicture')} size="h-24 w-24" hideWord />
+      {task.display.icon && (
+        <Picture name={task.display.icon} label={t('k2Spelling.thePicture')} size="h-24 w-24" hideWord />
+      )}
 
-      <div className="flex flex-wrap justify-center gap-2" role="group" aria-label={t('k2Spelling.yourWord')}
+      <div className="flex flex-wrap justify-center gap-2" role="group"
+        aria-label={kind === 'spell_word' || kind === 'sound_boxes' ? t('k2Spelling.yourWord') : t('k2Spelling.yourLetter')}
         data-testid="spelling-slots">
         {Array.from({ length: slots }, (_, position) => {
           const tile = shownTiles[position]
+          const boxSound = task.display.box_sounds?.[position]
           const letter = tile === undefined ? '' : task.tiles[tile]
           return letter && !watching && !settled ? (
             <button key={position} type="button" onClick={() => takeOut(position)} disabled={busy}
               aria-label={t('k2Spelling.takeOut', { letter })}
               className={`${TARGET} rounded-xl border-2 border-navy-300 bg-white px-3 text-4xl font-semibold text-navy-800`}>
               {letter}
+            </button>
+          ) : boxSound && !letter ? (
+            // A sound box: tap it to hear its sound (never in "Your turn").
+            <button key={position} type="button" onClick={() => speakRef.current?.(boxSound)}
+              aria-label={t('k2Spelling.hearBox', { n: position + 1 })}
+              className={`${TARGET} rounded-xl border-2 border-dashed border-sage-500 bg-white px-3 text-2xl text-navy-600`}>
+              <Volume2 aria-hidden="true" className="h-6 w-6" />
             </button>
           ) : (
             <span key={position} data-filled={letter ? '' : undefined}
@@ -197,9 +222,9 @@ export default function K2SpellingPractice({
       </div>
 
       <div aria-live="polite" className="min-h-[2rem] text-center text-lg">
-        {feedback?.kind === 'right' && <span className="font-medium text-sage-800">{t('k2Spelling.right')}</span>}
-        {feedback?.kind === 'again' && <span className="text-navy-700">{t('k2Spelling.again')}</span>}
-        {feedback?.kind === 'shown' && <span className="text-navy-700">{t('k2Spelling.shown')}</span>}
+        {feedback?.kind === 'right' && <span className="font-medium text-sage-800">{rightLine}</span>}
+        {feedback?.kind === 'again' && <span className="text-navy-700">{againLine}</span>}
+        {feedback?.kind === 'shown' && <span className="text-navy-700">{shownLine}</span>}
         {feedback?.kind === 'trouble' && <span role="alert" className="text-navy-700">{t('k2Spelling.checkTrouble')}</span>}
       </div>
 

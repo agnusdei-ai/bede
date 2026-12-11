@@ -143,7 +143,10 @@ describe("Bede's voice is the only voice", () => {
     // `choice` the child tapped or anything they said. Letter Time's
     // `howLine` is the stroke-by-stroke description built from the server's
     // stroke data, and it has nothing of the child's to speak at all.
-    const allowed = new Set(['line', 'sound', "g.sound ?? ''", "display.word ?? ''", 'howLine'])
+    // The spelling step's feedback lines are fixed translations chosen once per
+    // render (`rightLine`, `shownLine`, `againLine`), never the child's tiles.
+    const allowed = new Set(['line', 'sound', "g.sound ?? ''", "display.word ?? ''", 'howLine',
+      'rightLine', 'shownLine', 'againLine', 'boxSound'])
     for (const name of ['K2PhonicsPractice.tsx', 'K2SpellingPractice.tsx', 'K2MathPractice.tsx', 'K2HandwritingPractice.tsx']) {
       const src = readFileSync(resolve(__dirname, 'components', name), 'utf8')
       const args = [...src.matchAll(/speakRef\.current\?\.\(([^)]*\)?)\)/g)].map((m) => m[1].trim())

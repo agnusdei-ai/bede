@@ -364,7 +364,7 @@ ROUTES: tuple[Route, ...] = (
           lambda: (Subject.greek,), _classical_grades("greek"), _classical_domains("greek"),
           recorders=("_record_classical_language_evidence",),
           call_sites=(_SESSION, "routers/classical_practice.py")),
-    # Sound Time's spelling step (grades 1-2) feeds literacy's k2_spelling.
+    # Sound Time's spelling step (kindergarten to grade 2) feeds literacy's k2_spelling.
     Route("k2_rounds", "K-2 practice rounds (Sound Time and its spelling step, Number Time, Letter Time)",
           "estimate", ("phonics", "literacy", "mathematics", "handwriting"), _k2_round_subjects, _k2,
           feeds=("phonics", "literacy", "mathematics"), call_sites=("routers/k2_practice.py",)),
@@ -471,6 +471,43 @@ def estimate_engines() -> list[str]:
     return [r.key for r in ROUTES if r.kind == "estimate" and not r.feeds]
 
 
+#: Spelling is assessed at every grade from kindergarten to 8 and, by owner
+#: decision (2026-12-08), not at all for grades 9-12: the upper courses teach
+#: no spelling, so a parent would be shown a record for material the year
+#: never covers.
+SPELLING_NOT_ASSESSED_REASON = (
+    "Intentionally not assessed: the upper-school courses teach no spelling (owner decision 2026-12-08).")
+
+
+def spelling_coverage() -> dict[str, dict]:
+    """grade -> how spelling is taught and recorded there, computed from the
+    code. `round` is Sound Time's code-checked spelling step (kindergarten to
+    grade 2), `check_in` Bede's lesson check-in (a spelling domain the grade
+    records, in Language Arts or Living Books), `marked_quiz` a teacher's
+    marks on a Practice Coach spelling quiz. A grade 9-12 has no route and
+    says why."""
+    from services.diagnostic import literacy
+    from services.k2_practice import phonics
+
+    spelling_domains = {literacy.EARLY_SPELLING_DOMAIN, "spelling_patterns", "spelling_homophones"}
+    out: dict[str, dict] = {}
+    for grade in VALID_GRADES:
+        if grade in DEMO_UPPER_GRADES:
+            out[grade] = {"routes": [], "status": "intentionally not assessed",
+                          "reason": SPELLING_NOT_ASSESSED_REASON}
+            continue
+        routes = []
+        if phonics.spelling_level_for_grade(grade):
+            routes.append("round")
+        if _literacy_grades(grade) and spelling_domains & set(literacy.recordable_domains(grade)):
+            routes.append("check_in")
+        if _marked_quiz_grades(grade, Subject.language_arts) and \
+                spelling_domains & set(literacy.recordable_domains(grade)):
+            routes.append("marked_quiz")
+        out[grade] = {"routes": routes, "status": "covered" if routes else "NOT COVERED"}
+    return out
+
+
 def grid() -> dict[str, dict[str, list[str]]]:
     """subject value -> band name -> keys of the subject-gated routes that
     record for some grade in that band."""
@@ -510,6 +547,7 @@ def compute() -> dict:
         "engines_reaching_prompt": reaching,
         "engines_reaching_prompt_count": len(reaching),
         "grid": g,
+        "spelling_by_grade": spelling_coverage(),
         "band_subjects_with_route": band_cover,
         "routes": {
             r.key: {
@@ -564,6 +602,10 @@ def render_text(data: dict) -> str:
         lines.append("  " + subject.ljust(width) + " | " + " | ".join(cells))
     lines.append("  " + "with a route".ljust(width) + " | " + " | ".join(
         f"{data['band_subjects_with_route'][b]} of {n}" for b in bands))
+    lines += ["", "Spelling by grade (how it is taught and recorded):"]
+    for grade, row in data["spelling_by_grade"].items():
+        lines.append(f"  {grade}: " + (", ".join(row["routes"]) or row["status"]) +
+                     (f" ({row['reason']})" if row.get("reason") else ""))
     lines.append("")
     lines.append("Narration (composition) is scored in every subject except Morning Time, Scripture and "
                  "Saints & Catechism, and is not in the grid.")

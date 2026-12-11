@@ -5835,7 +5835,8 @@ async def _record_skill_evidence(
 # Language Arts (copywork, narration, grammar) and Living Books
 # (literature). Grades 3-12 record reading and spelling; K-2 records only
 # its own band (services/diagnostic/literacy.py's EARLY_DOMAINS: listening
-# comprehension of a story heard, and from grade 1 spelling short words),
+# comprehension of a story heard, and from kindergarten spelling: sounds to
+# letters, then short words),
 # never decoding, which is services/diagnostic/phonics.py's job: two engines
 # competing for the same child's decoding evidence would produce two
 # disagreeing pictures, and the two domain sets share no id.
@@ -6359,7 +6360,7 @@ A young child's understanding of a story is measured by NOTICING, not by testing
 or told a story together and the child's own telling, answers or words genuinely show you something
 about one of these, call `record_literacy_evidence` with that domain id and an honest outcome:
 {early_lines}
-Record what actually happened. Do NOT quiz the child with a string of questions to produce evidence,
+{_spelling_level_line(config.grade)}Record what actually happened. Do NOT quiz the child with a string of questions to produce evidence,
 do not announce that you are noting anything, and never record more than one domain per session.
 This is about what the child understood of the story or how a word was spelled. Never record whether
 they enjoyed the story or liked a character, how hard they tried, or anything about their faith. Help
@@ -6394,11 +6395,46 @@ Reading and spelling are measured by NOTICING, not by testing. During this sessi
 child's own reading, copywork, or narration genuinely shows you something about one of these,
 call `record_literacy_evidence` with that domain id and an honest outcome:
 {domain_lines}
-Record what actually happened — do NOT invent an exercise to generate evidence, do not announce
+{_spelling_level_line(config.grade)}Record what actually happened — do NOT invent an exercise to generate evidence, do not announce
 that you are noting anything, and never record more than one domain per session. If a child
 stumbles, help them warmly and move on; the observation is for their parent's picture of them
 over time, never a verdict delivered to the child.
 </literacy_checkin>"""
+
+
+#: What spelling evidence looks like at each grade, so a lesson's own
+#: copywork or writing is recognised at the child's level and never held to a
+#: later grade's. Only a hint to Bede's noticing (a prompt line, never a
+#: test); the domains it points at are the ones literacy.recordable_domains
+#: gives that grade.
+_SPELLING_LEVEL_LINES: dict[str, str] = {
+    "K": "At this age spelling is sounds and their letters, and an invented spelling is a good start: "
+         "record a sound that got its letter (`k2_spelling`), never a conventional spelling.",
+    "1": "At this age spelling is short words sounded out: simple words, a vowel sound, and a few "
+         "common words (`k2_spelling`).",
+    "2": "At this age spelling is words with blends and digraphs, common long-vowel patterns, plural "
+         "and -ed endings (`k2_spelling`).",
+    "3": "At this grade spelling evidence is the common patterns and rules (long vowels, doubling, "
+         "silent e) in their copywork or writing (`spelling_patterns`), and the first easy "
+         "homophones (`spelling_homophones`).",
+    "4": "At this grade spelling evidence is patterns and rules (`spelling_patterns`), the word parts "
+         "of simple prefixes and suffixes (`morphology`), and common homophones (`spelling_homophones`).",
+    "5": "At this grade spelling evidence is patterns such as dropping the e and doubling "
+         "(`spelling_patterns`), prefixes and suffixes (`morphology`), and homophones (`spelling_homophones`).",
+    "6": "At this grade spelling evidence is the rules and their exceptions (`spelling_patterns`), "
+         "spelling a word from its parts and roots (`morphology`), and tricky pairs (`spelling_homophones`).",
+    "7": "At this grade spelling evidence is the rules and exceptions (`spelling_patterns`), Latin and "
+         "Greek roots in longer words (`morphology`), and tricky pairs (`spelling_homophones`).",
+    "8": "At this grade spelling evidence is the rules and exceptions in longer words (`spelling_patterns`), "
+         "roots, prefixes and suffixes (`morphology`), and tricky pairs (`spelling_homophones`).",
+}
+
+
+def _spelling_level_line(grade: str) -> str:
+    """One line naming what spelling evidence looks like at this grade, or
+    empty for a grade with none (9-12 spelling is intentionally not assessed)."""
+    line = _SPELLING_LEVEL_LINES.get((grade or "").strip().upper())
+    return f"{line}\n" if line else ""
 
 
 async def _record_literacy_evidence(
@@ -6419,7 +6455,7 @@ async def _record_literacy_evidence(
     defensive backstop — the same belt-and-braces match
     _record_phonics_evidence uses for its own K-2 gate. A K-2 learner
     records only the K-2 band (literacy.EARLY_DOMAINS: comprehension of a
-    story heard, spelling from grade 1), never a K-8 domain, so decoding
+    story heard, spelling from kindergarten), never a K-8 domain, so decoding
     stays phonics.py's alone. A K-2 demo visitor gets the ledger only, as a
     K-8 one does.
 

@@ -84,7 +84,7 @@ export default function K2PhonicsPractice({
   canSpeak?: boolean | null
   /** The caller supplies its authenticated transport and data boundary. */
   transport: PhonicsPracticeTransport
-  /** Opens the spelling step (grades 1 and 2). Offered at the end of a round
+  /** Opens the spelling step (kindergarten to grade 2). Offered at the end of a round
    * only when given, for those grades, when the round could be spoken (every
    * spelling word is heard), and when the server offers it
    * (`spelling_offered`). */
@@ -211,7 +211,7 @@ export default function K2PhonicsPractice({
         <div className="flex flex-wrap justify-center gap-2">
           <button type="button" onClick={onClose} className={PRIMARY}>{t('k2Phonics.backToBede')}</button>
           <button type="button" onClick={load} className={SECONDARY}>{t('k2Phonics.another')}</button>
-          {onSpell && audio && lesson.level !== 'K' && lesson.spelling_offered === true && (
+          {onSpell && audio && lesson.spelling_offered === true && (
             <button type="button" onClick={onSpell} className={SECONDARY} data-testid="phonics-spell">
               {t('k2Phonics.spellWords')}
             </button>

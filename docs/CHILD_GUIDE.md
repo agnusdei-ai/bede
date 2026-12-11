@@ -196,11 +196,14 @@ We can find a clearer path together without rushing.
   it's your turn: tap the right picture, letter or word. If it isn't the one,
   we look again and you try once more, and then I'll show you. You can say
   "not now", and you can close it whenever you like.
-- If you are in first or second grade, when Sound Time is done you can tap
-  **Spell some words**. I say a word and show you its picture. You tap the
-  letters to spell it, one after another. If a letter is in the wrong place,
-  tap it to take it out. When it looks right, tap **Check**. We do one
-  together first, then it's your turn.
+- If you are in kindergarten, first or second grade, when Sound Time is done
+  you can tap **Spell some words**. In kindergarten we play with sounds and
+  letters. I make a sound, or say a word, and you tap the letter it goes with.
+  Sometimes there are little boxes, one for each sound, and you can tap a box
+  to hear its sound. In first and second grade I say a word and show you its
+  picture. You tap the letters to spell it, one after another. If a letter is
+  in the wrong place, tap it to take it out. When it looks right, tap
+  **Check**. We do one together first, then it's your turn.
 - In Mathematics, I might ask if you'd like to play **Number Time** 🔢. We
   count counters, fill a ten-frame, and find the missing part of a number
   bond. I'll show you first and say every word out loud. Then we do two

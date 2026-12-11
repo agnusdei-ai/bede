@@ -48,7 +48,7 @@ fresh record no single practice answer can make a domain secure.
 Each question records once, however often it is retried. Watching and
 Together record nothing. No call here reaches an AI provider.
 
-Sound Time's spelling step (grades 1 and 2, services/k2_practice/phonics.py's
+Sound Time's spelling step (kindergarten to grade 2, services/k2_practice/phonics.py's
 ``build_spelling_*``) keeps the same rules and weights, with its own round
 per sign-in, and writes to the reading-and-spelling record's K-2 spelling
 domain (``literacy``/``k2_spelling``) instead of the phonics record. Its
@@ -327,7 +327,7 @@ async def new_lesson(
     lesson = phonics.build_lesson(level, seed, domain, audio=audio)
     lesson["lesson_id"] = mint_lesson_id(student_name, level, domain, seed, audio)
     lesson["your_turn_tries"] = YOUR_TURN_TRIES
-    # Whether the finish screen may offer the spelling step: grades 1-2, a
+    # Whether the finish screen may offer the spelling step: grades K-2, a
     # device that can speak.
     lesson["spelling_offered"] = _spelling_open(level) and audio
     return lesson
@@ -459,13 +459,14 @@ async def _settle_checked(student_name: str, lesson_id: str, phase: str, index: 
     return {"understood": True, "correct": True, "recorded": recorded}
 
 
-# ── Spelling, Sound Time's last step for grades 1 and 2 ──────────────────────
+# ── Spelling, Sound Time's last step for kindergarten to grade 2 ──────────────────────
 
 SPELLING_AREA = "spelling"
 
 
 def _spelling_open(level: Optional[str]) -> bool:
-    """The spelling step exists only for grades 1 and 2. It is code-checked,
+    """The spelling step exists for kindergarten to grade 2 (kindergarten's is
+    sound-to-letter, never conventional spelling). It is code-checked,
     so NEW_EVIDENCE_ENGINES_ENABLED (which switches model-judged check-ins)
     does not gate it; the per-child practice setting does, as for every
     Sound Time round."""
@@ -479,8 +480,8 @@ async def new_spelling_lesson(
     auth: dict = Depends(require_real_user),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
-    """Sound Time's spelling step: the level from the saved grade (grades 1
-    and 2 only), the words from the authored lists, nothing from the request.
+    """Sound Time's spelling step: the level from the saved grade (K to 2
+    only), the words from the authored lists, nothing from the request.
     Every question works by ear (the word is spoken), so a device that cannot
     speak gets no spelling step at all."""
     await require_learner_access(auth, student_name, db)

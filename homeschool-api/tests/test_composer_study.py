@@ -91,3 +91,31 @@ async def test_the_subject_prompt_no_longer_names_two_different_composers():
 
 def test_other_subjects_get_no_composer_study():
     assert _get_composer_context(Subject.mathematics, _config("4")) == ""
+
+
+def _all_text(w):
+    return " ".join([w["listening_notes"], w["composer_bio"], *w["stage_notes"].values()])
+
+
+def test_no_note_depends_on_which_year_the_child_is_in():
+    # Grades 9-12 meet every composer, so a note that says "this year's history"
+    # is false for them (the 1812 Overture note once did).
+    for w in WORKS:
+        for phrase in ("this year's", "this year", "last year", "next year"):
+            assert phrase not in _all_text(w).lower(), (w["id"], phrase)
+
+
+def test_claims_no_opened_page_confirmed_stay_out():
+    # Removed or worded down on 2026-12-11 after the pages were opened
+    # (docs/DECISIONS.md entry 33); each would come back with a plausible edit.
+    banned = {
+        "tchaikovsky_sugar_plum": ["celesta"],
+        "beethoven_op27_2_i": ["lucerne"],
+        "chopin_op28_15": ["george sand", "longest"],
+        "bach_bwv1007_prelude": ["two hundred years"],
+    }
+    by_id = {w["id"]: w for w in WORKS}
+    for work_id, words in banned.items():
+        text = _all_text(by_id[work_id]).lower()
+        for word in words:
+            assert word not in text, (work_id, word)

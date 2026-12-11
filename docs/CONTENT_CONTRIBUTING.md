@@ -294,9 +294,13 @@ gating by grade the way, say, sensitive book content might.
 }
 ```
 
-To add a second composer, add entries with a new `composer` value and
-append their name to `_TERM_COMPOSERS` in `ai_service.py` — the rotation
-math is already generic over that list's length.
+To add a work, add an entry under an existing `composer` value. To add a
+composer, add entries with a new `composer` value and name them in the K-8
+year plan (`subject_plans.art_music`) and in `_YEAR_COMPOSERS` in
+`ai_service.py`; `tests/test_composer_study.py` fails until the map, the year
+plans and at least three works agree. Check each date, catalogue number,
+instrumentation and biographical sentence against an opened page, and leave out
+or word down any claim the page does not confirm.
 
 ### 5. Bible translation copyright permissions — `data/bible_translations/copyright_permissions.json`
 

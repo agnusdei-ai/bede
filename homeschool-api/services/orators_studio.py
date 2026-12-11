@@ -61,7 +61,7 @@ from typing import Iterable, Literal, Optional, Sequence
 
 from core.config import settings
 from models.schemas import VALID_GRADES, SessionConfig, Subject
-from services import recitation, shakespeare_catalog, shakespeare_guided, shakespeare_reading_order, shakespeare_scenes, shakespeare_sources
+from services import reading_map, recitation, shakespeare_catalog, shakespeare_guided, shakespeare_reading_order, shakespeare_scenes, shakespeare_sources
 
 #: The lessons Bede may invite the studio from, and the plan must include one.
 STUDIO_SUBJECTS = (Subject.art_music, Subject.language_arts)
@@ -146,6 +146,9 @@ class StudioPassage:
     # play is usually read around, and one plain sentence saying so.
     usually_read_around_grade: Optional[int] = None
     reading_order_note: str = ""
+    # One reading map per turn (services/reading_map.py): pauses from the
+    # punctuation, run-on lines, approximate syllables, a pace aid. Help only.
+    maps: tuple[dict, ...] = ()
 
     @property
     def parts(self) -> tuple[str, ...]:
@@ -212,6 +215,13 @@ def _labels(locale: str) -> dict:
     return _SOURCE_LABELS["es" if locale == "es" else "en"]
 
 
+def _maps(turns, grade: str, locale: str) -> tuple[dict, ...]:
+    """A reading map for each turn; prose is judged over the whole passage."""
+    everything = [l for lines, _ in turns for l in lines]
+    prose = reading_map.looks_like_prose(everything)
+    return tuple(reading_map.build(list(lines), prose, grade, locale) for lines, _ in turns)
+
+
 def _shakespeare(grade: str, locale: str) -> list[StudioPassage]:
     out = []
     for p in shakespeare_catalog.passages_for_grade(grade):
@@ -223,6 +233,7 @@ def _shakespeare(grade: str, locale: str) -> list[StudioPassage]:
             links=tuple((r["name"], r["url"]) for r in p.sources),
             usually_read_around_grade=shakespeare_reading_order.grade_for(p.play),
             reading_order_note=shakespeare_reading_order.note(p.play, locale),
+            maps=_maps(((p.lines, p.variants),), grade, locale),
         ))
     for s in shakespeare_scenes.scenes_for_grade(grade):
         out.append(StudioPassage(
@@ -235,6 +246,7 @@ def _shakespeare(grade: str, locale: str) -> list[StudioPassage]:
             guided=shakespeare_guided.steps(f"scene.{s.id}", locale),
             usually_read_around_grade=shakespeare_reading_order.grade_for(s.play),
             reading_order_note=shakespeare_reading_order.note(s.play, locale),
+            maps=_maps(tuple((t.lines, t.variants) for t in s.turns), grade, locale),
         ))
     return out
 
@@ -399,7 +411,9 @@ def full(p: StudioPassage) -> dict:
             "usually_read_around_grade": p.usually_read_around_grade,
             "reading_order_note": p.reading_order_note,
             "sources": [{"name": n, "url": u} for n, u in p.links],
-            "turns": [{"speaker": t.speaker, "lines": list(t.lines)} for t in p.turns]}
+            "turns": [{"speaker": t.speaker, "lines": list(t.lines),
+                       **({"map": p.maps[i]} if i < len(p.maps) else {})}
+                      for i, t in enumerate(p.turns)]}
 
 
 # ── A parent's own passage ──────────────────────────────────────────────────
@@ -608,8 +622,8 @@ def compare(turn: Turn, attempt: str) -> dict:
         said = _join_split(said_raw, {k for _, k in flat})
         cost, ops = _align([k for _, k in flat], [k for _, k in said])
         if best is None or cost < best[0]:
-            best = (cost, per_line, flat, said, ops)
-    _, per_line, flat, said, ops = best
+            best = (cost, per_line, flat, said, ops, reading)
+    _, per_line, flat, said, ops, chosen = best
     line_of = [li for li, line in enumerate(per_line) for _ in line]
     out: list[list[dict]] = [[] for _ in per_line] or [[]]
     pending: list[dict] = []
@@ -625,4 +639,13 @@ def compare(turn: Turn, attempt: str) -> dict:
             item["heard"] = said[s][0]
         line.append(item)
     out[-1].extend(pending)
-    return {"lines": out, "heard_nothing": not said_raw, "checked_all": checked_all}
+    # Where the text pauses against where the attempt did: help, never a mark.
+    flat_index, pos = {}, 0
+    for li, line in enumerate(per_line):
+        for wi in range(len(line)):
+            flat_index[(li, wi)] = pos
+            pos += 1
+    aligned = {t: sj for op, t, sj in ops if op in ("said", "swapped")}
+    return {"lines": out, "heard_nothing": not said_raw, "checked_all": checked_all,
+            "pause_help": reading_map.compare_help(
+                list(chosen[:len(per_line)]), flat_index, [w for w, _ in said], aligned)}

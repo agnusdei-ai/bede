@@ -272,12 +272,15 @@ def test_accents_case_spelling_and_split_words_are_the_same_word():
 def test_the_comparison_carries_no_count_score_or_percentage():
     t = studio.find(_cfg(), "shakespeare.mercy").turns[0]
     r = studio.compare(t, "The quality of mercy is not strained")
-    assert set(r) == {"lines", "heard_nothing", "checked_all"}
+    assert set(r) == {"lines", "heard_nothing", "checked_all", "pause_help"}
     assert r["checked_all"] is True
     keys = {k for line in r["lines"] for w in line for k in w}
     assert keys <= {"word", "status", "heard"}
     assert {w["status"] for w in _flat(r)} <= {"said", "missed", "swapped", "added"}
-    assert not any(isinstance(v, (int, float)) and not isinstance(v, bool) for v in _walk(r))
+    # pause_help carries places in the text (line and word positions), never a count or total.
+    assert not any(isinstance(v, (int, float)) and not isinstance(v, bool)
+                   for v in _walk({k: v for k, v in r.items() if k != "pause_help"}))
+    assert set(r["pause_help"]) == {"attempt_has_marks", "points"}
     assert studio.compare(t, "")["heard_nothing"] is True
 
 
@@ -564,8 +567,10 @@ def test_the_passages_come_from_the_saved_plan(ctx):
     assert "scene.casting" in ids and "scene.soothsayer" in ids
     assert all("turns" not in p for p in got["passages"])
     full = c.get(f"/orators-studio/{ADA}/passages/scene.witches", headers=parent).json()
-    assert full["turns"][0] == {"speaker": "First Witch", "lines": ["When shall we three meet again",
-                                                                    "In thunder, lightning, or in rain?"]}
+    first = dict(full["turns"][0])
+    assert first.pop("map")["kind"] == "verse"  # the reading map (tests/test_reading_map.py)
+    assert first == {"speaker": "First Witch", "lines": ["When shall we three meet again",
+                                                         "In thunder, lightning, or in rain?"]}
     assert c.get(f"/orators-studio/{ADA}/passages/nope", headers=parent).status_code == 404
 
 
@@ -575,7 +580,7 @@ def test_compare_checks_a_turn_and_writes_nothing(ctx):
                json={"passage_id": "scene.witches", "turn": 0, "text": "When shall we three meet in thunder"})
     assert r.status_code == 200
     body = r.json()
-    assert set(body) == {"lines", "heard_nothing", "checked_all"}
+    assert set(body) == {"lines", "heard_nothing", "checked_all", "pause_help"}
     assert [w["word"] for line in body["lines"] for w in line if w["status"] == "missed"] == [
         "again", "lightning,", "or", "in", "rain?"]
     prayer = next(p["id"] for p in c.get(f"/orators-studio/{ADA}/passages", headers=parent).json()["passages"]

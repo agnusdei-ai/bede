@@ -498,6 +498,24 @@ is the only gate, so a short Macbeth scene is still offered early), and it is
 worded as a guide, never a requirement. Provenance: a common reading order,
 owner-approved wording; not tied to any school or program. Name no source.
 
+**Reading map — `services/reading_map.py`.** For each turn of a Shakespeare
+passage or scene the studio sends `map`: the lines laid out as lines, where
+punctuation marks a pause (comma short; semicolon, colon or dash medium; full
+stop, question or exclamation long), a line that ends with no mark marked
+"run on, keep going", an approximate syllable count per line (one fixed rule,
+always labelled approximate), and for grades 6 and up lines whose last letters
+match (a spelling check, so it can miss a rhyme that sounds alike). Prose,
+told from verse by how it is printed, gets sentence and clause pauses only. A
+pace aid (`pace`) gives breath groups and a steady count the child sets; there
+is no timer, target speed or score. The compare route adds `pause_help`: where
+the text pauses next to where the attempt's own punctuation did, shown only
+when the attempt has punctuation, with no count or verdict. Everything is
+computed from the catalog's lines; nothing is typed in per passage, there is no
+stress or scansion claim, and no dependency. K-2 depth is breathing at the
+stops, grades 3-5 add run-on lines and approximate counts, grades 6 and up add
+the line-end letters; the studio itself opens in grade 3, so K-2 is for
+lesson screens that reuse the map.
+
 ### 8. Subject/stage guidance — `services/ai_service.py`
 
 Not a data file — plain Python dicts that are part of the system prompt:

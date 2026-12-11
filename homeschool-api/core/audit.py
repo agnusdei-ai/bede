@@ -86,6 +86,13 @@ class AuditEvent:
     PARENT_PROFILE_CHANGED   = "parent_profile.changed"
     ANOMALY_ALERT            = "security.anomaly_alert"
     MODERATION_FLAGGED       = "moderation.flagged"
+    #: The moderation check could not complete (timeout, provider error or a
+    #: reply that was not the documented shape), so the message was NOT
+    #: checked and did not reach the tutor (services/moderation.py fails
+    #: closed). Detail: ``reason=<timeout|error|malformed> streak=<n>``. Never
+    #: the message. Distinct from MODERATION_FLAGGED and from a clean check,
+    #: which records nothing.
+    MODERATION_UNAVAILABLE   = "moderation.unavailable"
     TOOL_INVOKED             = "tool.invoked"
     #: A parent accepted, edited or rejected Bede's proposed reading of an
     #: Essay Studio piece. Detail: draft and proposal ids, the decision, which

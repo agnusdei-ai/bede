@@ -2247,6 +2247,15 @@ Setting up a second provider in the first place is a one-time, technical
 step (see `docs/PROVIDER_ADAPTERS.md`). This card only lets you choose
 among providers that are already set up, it doesn't add a new one.
 
+### If lessons keep saying "try again in a moment" on a local model
+
+Bede checks every message your child sends before the tutor sees it. If that
+check takes longer than 3 seconds, the message is not sent on, and the child is
+asked to try again. A model running on your own computer can be slower than
+that. If it keeps happening, set `MODERATION_TIMEOUT_SECONDS` in `.env` to a
+larger number (up to 20) and restart Bede. `docs/PROVIDER_ADAPTERS.md` says how
+to measure it. This never turns the check off.
+
 ### Checking that each provider actually answers
 
 A backup only helps if it can answer. The **AI Provider** card has a

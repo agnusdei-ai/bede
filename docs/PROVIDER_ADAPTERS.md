@@ -284,6 +284,27 @@ BEDE_ADAPTER_ORDER=local,mistral
 — and when the local model's hardware can't keep up, open the AI Provider
 card and select Mistral. No SSH access to the server needed for that switch.
 
+### The safety check on each message, and how long it may take
+
+Before the tutor sees a child's message, Bede asks the model to check it
+(`services/moderation.py`, `docs/DECISIONS.md` entry 51). If that check can't
+finish in time, errors, or comes back in the wrong shape, the message is
+treated as unchecked and never reaches the tutor: the child is asked to try
+again, and after three in a row to let a grown-up know. The check is never
+skipped and never passes a message because it ran out of time.
+
+The time limit is `MODERATION_TIMEOUT_SECONDS`, 3 seconds unless you set it
+(allowed range 1 to 20). That suits a cloud model. A local model on a Mac mini
+or a home server can be slower, and with a limit that is too short every
+lesson would stop on "try again in a moment". **On a local-model install,
+measure how long the check takes on your model** (send a few ordinary
+messages and read the "Moderation classifier timed out" lines in the API log,
+or time a short chat call to the same model) **and raise the limit above the
+slowest time you see**, with some room for a busy moment. Set it in `.env`
+and restart. A slow check also adds that time before every reply, so if you
+need much more than 10 seconds, choose a faster or smaller model for the
+check instead.
+
 ## Infrastructure note — the local model needs a GPU, and Render has none
 
 The backend is deployed on **Render**, which has **no GPU instance types**. The

@@ -61,9 +61,13 @@ Before a pilot can be operated on a Mac mini:
    tool use across all tutoring subjects.
 2. Validate the *serial* moderation plus tutor steps and the
    failure-closed handling of any offline safety classifier.
-   The historical local-host guidance flags some moderation
-   paths as failing open. A shipping school configuration cannot
-   waive that risk.
+   The household moderation path failed open until
+   `docs/DECISIONS.md` entry 51 (2026-12-05) and now fails closed;
+   validate that behavior on the real hardware and model, and measure
+   the classifier's time on that model: the limit is
+   `MODERATION_TIMEOUT_SECONDS` (default 3, range 1 to 20), and a limit
+   shorter than the model's real time stops every lesson
+   (`docs/PROVIDER_ADAPTERS.md`).
 3. Benchmark warm and cold first-token latency, subject switching,
    context-cache correctness, token generation, peak unified
    memory, and all background tasks (voice input, diagnostics,

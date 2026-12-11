@@ -3329,21 +3329,41 @@ def _get_visual_aids_context(
         return ""
 
 
-# Composer study rotates the same way picture study does (see _TERM_ARTISTS
-# just above) — one composer per grade + term via _term_rotation_index, one
-# work per week via _this_weeks_pick. Currently a single-entry list: every
-# term resolves to Vivaldi until more composers are added to
-# data/composer_catalog.json, at which point this list (and the rotation
-# math in _get_composer_context, already generic over its length) simply
-# grows — no other code needs to change.
-_TERM_COMPOSERS = ["Antonio Vivaldi"]
+# Composer study follows the composer each K-8 year plan already names
+# (data/catalog/yearN.json's subject_plans.art_music, "Composer: <name> —").
+# Before 2026-12-04 this was a one-entry list, so every grade and term got
+# Vivaldi while the same prompt's year plan named Mozart, Bach or Beethoven
+# (docs/DECISIONS.md entry 33). tests/test_composer_study.py holds this map
+# to the year plans and to data/composer_catalog.json, so the two cannot
+# disagree again. Grades 9-12 have no catalog year; they walk the same
+# composers one per term through _term_rotation_index.
+_YEAR_COMPOSERS: dict[int, str] = {
+    1: "Wolfgang Amadeus Mozart",
+    2: "Joseph Haydn",
+    3: "Antonio Vivaldi",
+    4: "Johann Sebastian Bach",
+    5: "Franz Schubert",
+    6: "Frédéric Chopin",
+    7: "Pyotr Ilyich Tchaikovsky",
+    8: "Ludwig van Beethoven",
+}
+_TERM_COMPOSERS = list(_YEAR_COMPOSERS.values())
+
+
+def _composer_for(config: SessionConfig) -> tuple[str, str]:
+    """The composer this session studies, and whether that is for the
+    "year" (K-8, from the year plan) or the "term" (grades 9-12)."""
+    year = _infer_year(config)
+    if year in _YEAR_COMPOSERS:
+        return _YEAR_COMPOSERS[year], "year"
+    return _TERM_COMPOSERS[_term_rotation_index(config, len(_TERM_COMPOSERS))], "term"
 
 
 def _get_composer_context(subject: Subject, config: SessionConfig, today: "date | None" = None) -> str:
     """
     Composer/music-listening context for art_music — see data/composer_catalog.json.
-    Mirrors _get_visual_aids_context's "one artist per term" rotation: one
-    composer per term (_TERM_COMPOSERS), and within that composer's works,
+    One composer per school year, the one the K-8 year plan names
+    (_YEAR_COMPOSERS; grades 9-12 rotate per term), and within that composer's works,
     one per calendar week (same ISO-week mechanism as poetry_catalog/
     prayer_catalog, so it advances on its own with nothing for a parent to
     configure or forget).
@@ -3354,8 +3374,8 @@ def _get_composer_context(subject: Subject, config: SessionConfig, today: "date 
     child hearing "let's listen together" with no sound playing would be a
     real, confusing product bug.
 
-    Which WORK comes up doesn't vary by grade (all three current pieces are
-    equally suitable listening for any age) — but the DEPTH of discussion
+    Which WORK comes up doesn't vary by grade within a composer (each
+    composer's pieces are suitable listening for any age) — but the DEPTH of discussion
     does, via each entry's stage_notes (data/composer_catalog.json), keyed
     by GradeStage the same three-way split _STAGE_GUIDANCE already uses
     elsewhere (Grammar/foundations stays concrete and sensory; Logic/
@@ -3371,7 +3391,7 @@ def _get_composer_context(subject: Subject, config: SessionConfig, today: "date 
         if not works:
             return ""
 
-        composer = _TERM_COMPOSERS[_term_rotation_index(config, len(_TERM_COMPOSERS))]
+        composer, period = _composer_for(config)
         term_works = [w for w in works if w.get("composer") == composer]
         if not term_works:
             term_works = works
@@ -3381,7 +3401,10 @@ def _get_composer_context(subject: Subject, config: SessionConfig, today: "date 
         # are the stage_notes keys — not .value ("K-2"/"3-5"/"6-8").
         stage_note = work.get("stage_notes", {}).get(config.grade_stage.name) or work["listening_notes"]
 
-        term_word = "term" if config.term_schedule.value == "trimester" else "quarter"
+        if period == "year":
+            term_word = "year"
+        else:
+            term_word = "term" if config.term_schedule.value == "trimester" else "quarter"
         return f"""
 
 <composer_study>

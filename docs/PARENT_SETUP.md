@@ -1432,8 +1432,10 @@ where those editions differ (for example "Crispin's day" and "Crispian's day")
 either reading counts.
 
 **Art & Music also includes composer study — talked through, not played.**
-Alongside picture study, Bede introduces one composer at a time (currently
-Antonio Vivaldi, with more composers to be added over time) and, each week,
+Alongside picture study, Bede introduces one composer for the school year,
+the one your child's year plan names (Mozart for kindergarten and grade 1,
+then Haydn, Vivaldi, Bach, Schubert, Chopin, Tchaikovsky and Beethoven for
+grades 2 to 8; grades 9 to 12 meet the same composers one per term) and, each week,
 one specific piece of that composer's music: the piece's title, movement,
 what instruments play it, and a few sourced, true facts about the composer
 and what to listen for. Bede has no way to actually play audio in a
@@ -1443,8 +1445,8 @@ recording of the piece (from a streaming service, CD, or a source like
 recordings) playing in the room, especially nice as quiet background music
 during handwriting, composition, or drawing time. If you don't have a
 recording playing, Bede still teaches from the facts and won't pretend
-music is playing. Which composer is featured follows the same **Term**
-dropdown as picture study; which of that composer's pieces comes up
+music is playing. Which composer is featured follows your child's grade;
+which of that composer's pieces comes up
 rotates weekly on its own, same as the picture, poem, and prayer above.
 
 **Music Practice** 🎼. In an Art & Music lesson, from 3rd grade, Bede may
@@ -1468,7 +1470,7 @@ There is nothing to turn on: it comes with Art & Music. The music tables and
 the Spanish wording are standard but have not yet been checked by a music
 teacher.
 
-The same piece comes up regardless of your child's grade, but how Bede
+Each piece suits any age, and how Bede
 talks about it grows with them, the same way it already paces every other
 subject to your child's stage: a K-2 child gets simple, physical questions
 ("does it feel fast or slow? can you tap the beat?"), a 3rd-5th grader

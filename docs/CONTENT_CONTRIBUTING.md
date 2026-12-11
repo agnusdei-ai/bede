@@ -239,9 +239,11 @@ Amabilis's "one composer at a time" practice. Metadata and original
 descriptive listening notes only, **never audio itself**: Bede has no
 audio output, and `services/ai_service.py`'s `_get_composer_context()`
 (which renders this into the prompt) explicitly tells Bede never to claim
-it's playing music. Which composer is featured rotates by grade + term
-(`_TERM_COMPOSERS` in `ai_service.py`, through the same `_term_rotation_index`
-as picture study's `_TERM_ARTISTS`); which of that composer's works comes
+it's playing music. Which composer is featured is the one the K-8 year plan
+names (`_YEAR_COMPOSERS` in `ai_service.py`; grades 9-12 rotate per term
+through `_term_rotation_index`), so a new composer means a year-plan change
+too, and `tests/test_composer_study.py` fails until the map, the year plans
+and at least three sourced works agree; which of that composer's works comes
 up rotates weekly off the calendar (`_this_weeks_pick`, shared with picture
 study), same mechanism as poetry/prayer below.
 
@@ -292,9 +294,13 @@ gating by grade the way, say, sensitive book content might.
 }
 ```
 
-To add a second composer, add entries with a new `composer` value and
-append their name to `_TERM_COMPOSERS` in `ai_service.py` — the rotation
-math is already generic over that list's length.
+To add a work, add an entry under an existing `composer` value. To add a
+composer, add entries with a new `composer` value and name them in the K-8
+year plan (`subject_plans.art_music`) and in `_YEAR_COMPOSERS` in
+`ai_service.py`; `tests/test_composer_study.py` fails until the map, the year
+plans and at least three works agree. Check each date, catalogue number,
+instrumentation and biographical sentence against an opened page, and leave out
+or word down any claim the page does not confirm.
 
 ### 5. Bible translation copyright permissions — `data/bible_translations/copyright_permissions.json`
 

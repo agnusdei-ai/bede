@@ -1,5 +1,5 @@
 {
-  "_comment": "Composer / music-listening catalog for art_music — the Mater Amabilis practice of one composer studied at a time, alongside picture study (see data/visual_aids.json). Metadata and original descriptive listening notes only, never audio itself: Bede has no audio output and must never claim to be playing music (see services/ai_service.py's _get_composer_context, which says so explicitly in the prompt). Composer/work facts (dates, instrumentation, movement order, publication history) verified via Wikipedia and IMSLP entries for each RV-numbered work before being written here — see docs/CONTENT_CONTRIBUTING.md's sourcing standard. All three works are Baroque-era compositions by Antonio Vivaldi (public domain; he died in 1741), chosen for a calm, steady, plucked/bowed-string character well suited to quiet-focus listening alongside handwriting/composition work. `stage_notes` gives each work a genuinely different discussion depth per GradeStage (models/schemas.py) — foundations/K-2 stays purely concrete and sensory, core_mastery/3-5 adds structure and 'why' reasoning, independent/6-8 adds vocabulary, history, and cross-work comparison — mirroring services/ai_service.py's own _STAGE_GUIDANCE tiers (Grammar/Logic/Rhetoric) rather than presenting one fixed adult-level note to every grade.",
+  "_comment": "Composer / music-listening catalog for art_music — the Mater Amabilis practice of one composer studied at a time, alongside picture study (see data/visual_aids.json). Metadata and original descriptive listening notes only, never audio itself: Bede has no audio output and must never claim to be playing music (see services/ai_service.py's _get_composer_context, which says so explicitly in the prompt). Composer/work facts (dates, instrumentation, movement order, publication history) verified via Wikipedia and IMSLP entries for each RV-numbered work before being written here — see docs/CONTENT_CONTRIBUTING.md's sourcing standard. The three Vivaldi works are Baroque-era compositions (public domain; he died in 1741), chosen for a calm, steady, plucked/bowed-string character well suited to quiet-focus listening alongside handwriting/composition work. `stage_notes` gives each work a genuinely different discussion depth per GradeStage (models/schemas.py) — foundations/K-2 stays purely concrete and sensory, core_mastery/3-5 adds structure and 'why' reasoning, independent/6-8 adds vocabulary, history, and cross-work comparison — mirroring services/ai_service.py's own _STAGE_GUIDANCE tiers (Grammar/Logic/Rhetoric) rather than presenting one fixed adult-level note to every grade. 2026-12-04: added three works each for the other seven composers the year plans name (Mozart, Haydn, Bach, Schubert, Chopin, Tchaikovsky, Beethoven), with each date, catalogue number, instrumentation and biographical sentence checked against the opened Wikipedia page for that work and composer (docs/DECISIONS.md entry 33). 2026-12-11 pass: a claim an opened page did not confirm was removed or worded down to what the page says (for example, no claim that the celesta is the Sugar Plum Fairy's instrument, and no Lake Lucerne in the Moonlight name). The selection still needs the founder's read.",
   "composer_works": [
     {
       "id": "vivaldi_rv93_ii_largo",
@@ -50,6 +50,363 @@
         "foundations": "Ask: can the child hear two of the same instrument playing? Do they sound like they're taking turns, almost talking to each other? Is the music loud or soft?",
         "core_mastery": "Point out the two mandolins trade short, repeated phrases back and forth. Ask the child to listen for an 'echo' — one mandolin playing something, and the other answering with something similar.",
         "independent": "Discuss why the mandolin — a plucked instrument rarely featured as a soloist in the Baroque era — was an unusual choice for Vivaldi. Ask the child to compare how these two soloists trading phrases differs from the single lute soloist in RV 93, if that work came up earlier this term."
+      }
+    },
+    {
+      "id": "mozart_k525_ii_romance",
+      "subject": "art_music",
+      "composer": "Wolfgang Amadeus Mozart",
+      "composer_dates": "1756-1791",
+      "work_title": "Serenade No. 13 in G major, K. 525, 'Eine kleine Nachtmusik'",
+      "movement": "II. Romance: Andante",
+      "era": "Classical (composed 1787)",
+      "forces": "two violins, viola, cello and double bass (often played by a string orchestra)",
+      "composer_bio": "Wolfgang Amadeus Mozart was born in Salzburg in 1756 and died in Vienna in 1791, aged 35. By the age of five he could play the keyboard and violin, had begun to compose, and had performed before European royalty. He completed more than 800 works, including symphonies, concertos, chamber music and operas.",
+      "listening_notes": "The gentle second movement of a four-movement serenade for strings. Mozart wrote the serenade with five movements, but one has been lost. Listen for a smooth, singing tune passed among the strings.",
+      "stage_notes": {
+        "foundations": "Is this music walking, running, or resting? Can the child hum a little of the tune after it repeats?",
+        "core_mastery": "This piece is for strings only. Can the child hear the high violins and the low bass? Ask why a 'romance' might be played gently rather than loudly.",
+        "independent": "Introduce the serenade as music for evening entertainment, and note that it was written with five movements while only four survive. Ask how a missing movement might change the shape of the whole."
+      }
+    },
+    {
+      "id": "mozart_k545_i_allegro",
+      "subject": "art_music",
+      "composer": "Wolfgang Amadeus Mozart",
+      "composer_dates": "1756-1791",
+      "work_title": "Piano Sonata No. 16 in C major, K. 545",
+      "movement": "I. Allegro",
+      "era": "Classical (entered in Mozart's catalogue 26 June 1788; published 1805)",
+      "forces": "solo piano",
+      "composer_bio": "Wolfgang Amadeus Mozart was born in Salzburg in 1756 and died in Vienna in 1791, aged 35. By the age of five he could play the keyboard and violin, had begun to compose, and had performed before European royalty. He completed more than 800 works, including symphonies, concertos, chamber music and operas.",
+      "listening_notes": "Mozart called this 'a little piano sonata for beginners,' and it is often nicknamed 'Sonata facile' (easy sonata). The bright tune sits over a rippling left-hand pattern.",
+      "stage_notes": {
+        "foundations": "Is this one instrument or many? Notice how the right hand sings the tune while the left hand ripples underneath.",
+        "core_mastery": "Mozart wrote this for beginners. Ask what makes music sound simple, and whether simple music can still be beautiful.",
+        "independent": "Name the rippling left-hand pattern an Alberti bass, and the movement's plan sonata form (a tune, a journey away, and a return). Ask the student to listen for the moment the opening tune comes home."
+      }
+    },
+    {
+      "id": "mozart_k622_ii_adagio",
+      "subject": "art_music",
+      "composer": "Wolfgang Amadeus Mozart",
+      "composer_dates": "1756-1791",
+      "work_title": "Clarinet Concerto in A major, K. 622",
+      "movement": "II. Adagio",
+      "era": "Classical (completed October 1791)",
+      "forces": "solo clarinet with two flutes, two bassoons, two horns and strings",
+      "composer_bio": "Wolfgang Amadeus Mozart was born in Salzburg in 1756 and died in Vienna in 1791, aged 35. By the age of five he could play the keyboard and violin, had begun to compose, and had performed before European royalty. He completed more than 800 works, including symphonies, concertos, chamber music and operas.",
+      "listening_notes": "A slow, singing movement written for Mozart's friend, the clarinettist Anton Stadler, and completed only weeks before Mozart died. The clarinet holds long, warm notes over a soft orchestra.",
+      "stage_notes": {
+        "foundations": "Listen for the clarinet's warm voice. Does it sound happy, sleepy, or peaceful?",
+        "core_mastery": "A concerto puts one instrument in front of the orchestra. When does the clarinet play alone, and when does the orchestra answer?",
+        "independent": "This was among the last works Mozart finished, written for a particular player. Discuss how writing for one friend's playing might shape a piece, and compare its calm with the Romance from Eine kleine Nachtmusik."
+      }
+    },
+    {
+      "id": "haydn_94_ii_andante",
+      "subject": "art_music",
+      "composer": "Joseph Haydn",
+      "composer_dates": "1732-1809",
+      "work_title": "Symphony No. 94 in G major, Hob. I:94, 'Surprise'",
+      "movement": "II. Andante",
+      "era": "Classical (composed 1791 in London; first performed 23 March 1792)",
+      "forces": "full Classical orchestra with trumpets and timpani, and strings",
+      "composer_bio": "Joseph Haydn was born in Rohrau, Austria, in 1732 and died in Vienna in 1809. He sang as a choirboy at St. Stephen's Cathedral in Vienna and later spent much of his working life as music director for the Esterházy family. Working far from other composers, he said, made him 'forced to become original.' He is often called the 'father of the symphony' because he wrote 106 of them.",
+      "listening_notes": "A quiet theme played twice, the second time even softer, and then a sudden loud chord from the whole orchestra with a drum stroke. After that, the music carries on calmly as if nothing happened. The nickname 'Surprise' did not come from Haydn; in German it is the symphony 'with the drum stroke.'",
+      "stage_notes": {
+        "foundations": "Listen quietly. Did something make you jump? What do you think the composer wanted us to feel?",
+        "core_mastery": "The movement is a theme and variations: one tune, changed in several ways. How many different versions of the tune can the child notice?",
+        "independent": "Haydn wrote this for concerts in London. Discuss a composer's humor: why plant a surprise and then never repeat it? Note that the nickname was given by others, not Haydn."
+      }
+    },
+    {
+      "id": "haydn_op76_3_ii",
+      "subject": "art_music",
+      "composer": "Joseph Haydn",
+      "composer_dates": "1732-1809",
+      "work_title": "String Quartet in C major, Op. 76, No. 3, Hob. III:77, 'Emperor'",
+      "movement": "II. Poco adagio, cantabile",
+      "era": "Classical (composed 1797 or 1798; published 1799)",
+      "forces": "string quartet: two violins, viola and cello",
+      "composer_bio": "Joseph Haydn was born in Rohrau, Austria, in 1732 and died in Vienna in 1809. He sang as a choirboy at St. Stephen's Cathedral in Vienna and later spent much of his working life as music director for the Esterházy family. Working far from other composers, he said, made him 'forced to become original.' He is often called the 'father of the symphony' because he wrote 106 of them.",
+      "listening_notes": "A set of variations on a hymn Haydn wrote for Emperor Francis II. The tune passes from instrument to instrument, while the others weave around it.",
+      "stage_notes": {
+        "foundations": "Four instruments are playing. Can the child follow the same tune as it moves around?",
+        "core_mastery": "Haydn first wrote this tune as an anthem for an emperor. Ask what makes a melody sound grand and steady, like an anthem.",
+        "independent": "Follow the tune as it passes in turn to each instrument, and discuss how each player's turn changes its color. The same melody later became the national anthem of Austria-Hungary."
+      }
+    },
+    {
+      "id": "haydn_cello1_ii_adagio",
+      "subject": "art_music",
+      "composer": "Joseph Haydn",
+      "composer_dates": "1732-1809",
+      "work_title": "Cello Concerto No. 1 in C major, Hob. VIIb:1",
+      "movement": "II. Adagio",
+      "era": "Classical (composed c. 1761-1765)",
+      "forces": "solo cello with strings (the slow movement has no wind instruments)",
+      "composer_bio": "Joseph Haydn was born in Rohrau, Austria, in 1732 and died in Vienna in 1809. He sang as a choirboy at St. Stephen's Cathedral in Vienna and later spent much of his working life as music director for the Esterházy family. Working far from other composers, he said, made him 'forced to become original.' He is often called the 'father of the symphony' because he wrote 106 of them.",
+      "listening_notes": "Written for Haydn's friend Joseph Franz Weigl, the principal cellist of the Esterházy orchestra. The score was thought lost until 1961, when a copy was found in Prague. In this slow movement the cello often enters on one long, held note.",
+      "stage_notes": {
+        "foundations": "The cello is a large string instrument with a deep voice. Does it sound like singing or talking?",
+        "core_mastery": "Notice how the cello comes in on a long held note while the orchestra plays the tune, then copies the tune. Why might a composer do that?",
+        "independent": "Discuss the rediscovery: this music was presumed lost for about two centuries until a copy of the score was found in 1961, and it was performed again in 1962. Some doubts about authorship have been raised, though most experts believe Haydn wrote it. What does it mean for a piece to be lost and found?"
+      }
+    },
+    {
+      "id": "bach_bwv1048_i",
+      "subject": "art_music",
+      "composer": "Johann Sebastian Bach",
+      "composer_dates": "1685-1750",
+      "work_title": "Brandenburg Concerto No. 3 in G major, BWV 1048",
+      "movement": "I. (no tempo marked; usually played Allegro)",
+      "era": "Baroque (collection presented in 1721)",
+      "forces": "three violins, three violas, three cellos and harpsichord (basso continuo)",
+      "composer_bio": "Johann Sebastian Bach was born in Eisenach, Germany, in 1685 and died in Leipzig in 1750. He was music director at the court of Köthen from 1717 to 1723, and wrote the Brandenburg Concertos and the Cello Suites in that period.",
+      "listening_notes": "One of six concertos Bach copied out by hand and presented in 1721 to Christian Ludwig, Margrave of Brandenburg. The strings are grouped in threes, and short musical ideas bounce from group to group.",
+      "stage_notes": {
+        "foundations": "Tap the steady beat. Does it stay the same all the way through?",
+        "core_mastery": "There are three of each string instrument here. Can the child hear a short idea passed from high to middle to low?",
+        "independent": "Bach's title promised 'concertos for several instruments.' Discuss how dividing the strings into threes lets small ideas echo and overlap, and compare this busy texture with Bach's single-line cello prelude."
+      }
+    },
+    {
+      "id": "bach_bwv1068_air",
+      "subject": "art_music",
+      "composer": "Johann Sebastian Bach",
+      "composer_dates": "1685-1750",
+      "work_title": "Orchestral Suite No. 3 in D major, BWV 1068",
+      "movement": "II. Air",
+      "era": "Baroque (oldest parts date from around 1730)",
+      "forces": "strings and basso continuo (the trumpets, oboes and timpani rest in this movement)",
+      "composer_bio": "Johann Sebastian Bach was born in Eisenach, Germany, in 1685 and died in Leipzig in 1750. He was music director at the court of Köthen from 1717 to 1723, and wrote the Brandenburg Concertos and the Cello Suites in that period.",
+      "listening_notes": "A slow, singing movement with a long melody floating over a steady walking bass. A later arrangement by the violinist August Wilhelmj became famous as the 'Air on the G String.'",
+      "stage_notes": {
+        "foundations": "Is this music fast or slow? Can the child feel the steady steps in the low notes?",
+        "core_mastery": "Listen for two layers: a long tune high up and a walking line low down. Which one would you hum?",
+        "independent": "The trumpets and drums of the suite fall silent here. Discuss contrast within a suite, and how a nineteenth-century arrangement gave this movement a new name and a second life."
+      }
+    },
+    {
+      "id": "bach_bwv1007_prelude",
+      "subject": "art_music",
+      "composer": "Johann Sebastian Bach",
+      "composer_dates": "1685-1750",
+      "work_title": "Cello Suite No. 1 in G major, BWV 1007",
+      "movement": "I. Prelude",
+      "era": "Baroque (most likely composed 1717-1723, at Köthen)",
+      "forces": "solo cello, unaccompanied",
+      "composer_bio": "Johann Sebastian Bach was born in Eisenach, Germany, in 1685 and died in Leipzig in 1750. He was music director at the court of Köthen from 1717 to 1723, and wrote the Brandenburg Concertos and the Cello Suites in that period.",
+      "listening_notes": "A single cello plays alone, rolling through patterns of notes that outline its harmonies. The suites were little known until the cellist Pablo Casals recorded them in the twentieth century.",
+      "stage_notes": {
+        "foundations": "Only one instrument is playing. Does it sound like one voice, or like more than one?",
+        "core_mastery": "The cello plays one note at a time, yet you can hear chords. Ask how that might be possible.",
+        "independent": "Discuss how a single line can imply harmony, and why these suites stayed little known until Casals recorded them."
+      }
+    },
+    {
+      "id": "schubert_d667_iv",
+      "subject": "art_music",
+      "composer": "Franz Schubert",
+      "composer_dates": "1797-1828",
+      "work_title": "Piano Quintet in A major, D. 667, 'Trout'",
+      "movement": "IV. Theme and variations",
+      "era": "Classical to early Romantic (composed 1819; published 1829)",
+      "forces": "piano, violin, viola, cello and double bass",
+      "composer_bio": "Franz Schubert was born in 1797, the twelfth child in his family. At eleven he entered the Stadtkonvikt school, where he came to know the music of Haydn, Mozart and Beethoven. He died in 1828, aged 31.",
+      "listening_notes": "The fourth movement is a set of variations on Schubert's own song 'Die Forelle' ('The Trout'). The quintet was written for Sylvester Paumgartner, a music lover and amateur cellist from Steyr, who suggested the variations.",
+      "stage_notes": {
+        "foundations": "Can the child imagine a little fish darting in a stream? Which instrument sounds like the water?",
+        "core_mastery": "One tune is played several times, each time dressed differently. What changes each time, and what stays the same?",
+        "independent": "Note the unusual group of instruments, with a double bass instead of a second violin, and that this was published only after Schubert's death. Ask why a composer might build a large piece on one of his own songs."
+      }
+    },
+    {
+      "id": "schubert_d899_3",
+      "subject": "art_music",
+      "composer": "Franz Schubert",
+      "composer_dates": "1797-1828",
+      "work_title": "Impromptu in G-flat major, D. 899 (Op. 90), No. 3",
+      "movement": "complete piece",
+      "era": "Early Romantic (composed 1827)",
+      "forces": "solo piano",
+      "composer_bio": "Franz Schubert was born in 1797, the twelfth child in his family. At eleven he entered the Stadtkonvikt school, where he came to know the music of Haydn, Mozart and Beethoven. He died in 1828, aged 31.",
+      "listening_notes": "A calm, flowing piece for solo piano, one of a set of four impromptus Schubert wrote in 1827.",
+      "stage_notes": {
+        "foundations": "Does this music feel like a song without words? Can the child hum the tune?",
+        "core_mastery": "An 'impromptu' sounds as if it were made up on the spot. Ask whether this piece sounds planned or spontaneous, and why.",
+        "independent": "Only the first two impromptus of this set were published in Schubert's lifetime. Compare this singing piano line with the vocal melody of 'Die Forelle' in the Trout Quintet."
+      }
+    },
+    {
+      "id": "schubert_d780_3",
+      "subject": "art_music",
+      "composer": "Franz Schubert",
+      "composer_dates": "1797-1828",
+      "work_title": "Moment musical in F minor, D. 780 (Six moments musicaux), No. 3",
+      "movement": "III. Allegro moderato",
+      "era": "Early Romantic (the set of six published in Vienna in 1828)",
+      "forces": "solo piano",
+      "composer_bio": "Franz Schubert was born in 1797, the twelfth child in his family. At eleven he entered the Stadtkonvikt school, where he came to know the music of Haydn, Mozart and Beethoven. He died in 1828, aged 31.",
+      "listening_notes": "A short piece for solo piano from Schubert's six 'musical moments,' among the most often played of all his piano music.",
+      "stage_notes": {
+        "foundations": "Does this music march, skip, or tiptoe? Can the child step quietly in place with it?",
+        "core_mastery": "A 'musical moment' is a short piece for one instrument. Ask what a composer can say in a few minutes, and what has to be left out.",
+        "independent": "The first publisher printed the title wrongly ('Momens musicals'). Compare this piece with the singing Impromptu in G-flat, and discuss how short piano pieces suited music-making at home in Schubert's Vienna."
+      }
+    },
+    {
+      "id": "chopin_op9_2",
+      "subject": "art_music",
+      "composer": "Frédéric Chopin",
+      "composer_dates": "1810-1849",
+      "work_title": "Nocturne in E-flat major, Op. 9, No. 2",
+      "movement": "complete piece",
+      "era": "Romantic (written 1831-1832; published 1832)",
+      "forces": "solo piano",
+      "composer_bio": "Frédéric Chopin was born in Żelazowa Wola, Poland, in 1810 and wrote mostly for solo piano. He arrived in Paris in 1831 and never returned to Poland. He died in Paris in 1849, aged 39.",
+      "listening_notes": "One of Chopin's best-known pieces, written when he was about twenty. A quiet, singing melody returns several times.",
+      "stage_notes": {
+        "foundations": "A nocturne is 'night music.' Does it sound like evening? Is it loud or soft?",
+        "core_mastery": "The main tune comes back several times. Does it sound exactly the same each time?",
+        "independent": "Discuss how a returning melody can be played a little differently each time, and what rubato (stretching and giving back time) adds."
+      }
+    },
+    {
+      "id": "chopin_op28_15",
+      "subject": "art_music",
+      "composer": "Frédéric Chopin",
+      "composer_dates": "1810-1849",
+      "work_title": "Prelude in D-flat major, Op. 28, No. 15, 'Raindrop'",
+      "movement": "complete piece",
+      "era": "Romantic (finished in Mallorca in the winter of 1838-1839; published 1839)",
+      "forces": "solo piano",
+      "composer_bio": "Frédéric Chopin was born in Żelazowa Wola, Poland, in 1810 and wrote mostly for solo piano. He arrived in Paris in 1831 and never returned to Poland. He died in Paris in 1849, aged 39.",
+      "listening_notes": "Known as the 'Raindrop' prelude. A single note repeats through much of the piece, which many listeners hear as falling rain.",
+      "stage_notes": {
+        "foundations": "Can the child hear one note that keeps repeating? What does it remind them of?",
+        "core_mastery": "Does the repeating note ever stop? Ask what changes in the middle of the piece and what stays the same.",
+        "independent": "Chopin sent the Preludes to his publisher Pleyel in January 1839, saying he had finished them on a little piano in Mallorca. Discuss how a nickname like 'Raindrop' can attach itself to a piece of music."
+      }
+    },
+    {
+      "id": "chopin_op64_1",
+      "subject": "art_music",
+      "composer": "Frédéric Chopin",
+      "composer_dates": "1810-1849",
+      "work_title": "Waltz in D-flat major, Op. 64, No. 1, 'Minute Waltz'",
+      "movement": "complete piece",
+      "era": "Romantic (composed and published 1847)",
+      "forces": "solo piano",
+      "composer_bio": "Frédéric Chopin was born in Żelazowa Wola, Poland, in 1810 and wrote mostly for solo piano. He arrived in Paris in 1831 and never returned to Poland. He died in Paris in 1849, aged 39.",
+      "listening_notes": "A quick, light waltz, marked Molto vivace. The nickname 'Minute' means small, a miniature waltz; it was never meant to be played in one minute. It is also called the 'Waltz of the Little Dog.'",
+      "stage_notes": {
+        "foundations": "Is this music fast or slow? Can the child imagine a little dog chasing its tail?",
+        "core_mastery": "A waltz has three beats in each bar. Can the child count 'one-two-three' along with it?",
+        "independent": "Discuss how the word 'minute' was misread to mean sixty seconds, and what that teaches about checking where a name comes from."
+      }
+    },
+    {
+      "id": "tchaikovsky_sugar_plum",
+      "subject": "art_music",
+      "composer": "Pyotr Ilyich Tchaikovsky",
+      "composer_dates": "1840-1893",
+      "work_title": "The Nutcracker, Op. 71",
+      "movement": "Dance of the Sugar Plum Fairy (Act II)",
+      "era": "Romantic (ballet first performed 18 December 1892 in Saint Petersburg)",
+      "forces": "orchestra",
+      "composer_bio": "Pyotr Ilyich Tchaikovsky was born in Votkinsk, Russia, in 1840 and died in 1893. He wrote symphonies, concertos and operas, but many families know him best for his ballets, Swan Lake, The Sleeping Beauty and The Nutcracker.",
+      "listening_notes": "A delicate dance from Act II of the ballet, in the Land of Sweets, danced by the Sugar Plum Fairy.",
+      "stage_notes": {
+        "foundations": "Does this music sound light and sparkly? Can the child tiptoe to it quietly?",
+        "core_mastery": "Listen for which instruments play the tune and which play softly underneath. Ask why a composer might choose light, delicate sounds for a fairy.",
+        "independent": "Discuss how a ballet score tells a story without words, and how one instrument's color can define a character."
+      }
+    },
+    {
+      "id": "tchaikovsky_waltz_flowers",
+      "subject": "art_music",
+      "composer": "Pyotr Ilyich Tchaikovsky",
+      "composer_dates": "1840-1893",
+      "work_title": "The Nutcracker, Op. 71",
+      "movement": "Waltz of the Flowers (Act II)",
+      "era": "Romantic (ballet first performed 18 December 1892 in Saint Petersburg)",
+      "forces": "orchestra",
+      "composer_bio": "Pyotr Ilyich Tchaikovsky was born in Votkinsk, Russia, in 1840 and died in 1893. He wrote symphonies, concertos and operas, but many families know him best for his ballets, Swan Lake, The Sleeping Beauty and The Nutcracker.",
+      "listening_notes": "A sweeping waltz near the end of the ballet, one of the eight numbers Tchaikovsky also chose for his concert Nutcracker Suite, Op. 71a.",
+      "stage_notes": {
+        "foundations": "Can the child sway in three? Does the music feel like spinning or floating?",
+        "core_mastery": "Listen for the tune moving between different instrument families. Which instruments carry it first?",
+        "independent": "Tchaikovsky gathered eight numbers into a concert suite before the ballet's premiere. Discuss why music written for dancers can also stand on its own in a concert hall."
+      }
+    },
+    {
+      "id": "tchaikovsky_1812",
+      "subject": "art_music",
+      "composer": "Pyotr Ilyich Tchaikovsky",
+      "composer_dates": "1840-1893",
+      "work_title": "The Year 1812, Solemn Overture, Op. 49, '1812 Overture'",
+      "movement": "complete piece",
+      "era": "Romantic (composed 1880; first performed in Moscow, 20 August 1882)",
+      "forces": "orchestra with chimes and, in the finale, cannon fire",
+      "composer_bio": "Pyotr Ilyich Tchaikovsky was born in Votkinsk, Russia, in 1840 and died in 1893. He wrote symphonies, concertos and operas, but many families know him best for his ballets, Swan Lake, The Sleeping Beauty and The Nutcracker.",
+      "listening_notes": "It tells of Russia's defence against Napoleon's invasion in 1812. The French anthem 'La Marseillaise' stands for the invading army and competes with Russian tunes, and the piece ends with chimes, brass and cannon. Warning for a quiet room: the ending is very loud.",
+      "stage_notes": {
+        "foundations": "Some parts are soft and some are very loud. Where does the music get louder? (Turn the volume down before the end.)",
+        "core_mastery": "Two different tunes stand for two armies. Can the child tell when one seems to be winning?",
+        "independent": "Discuss music that tells history and how quoted national melodies work as symbols. 'La Marseillaise' was banned under Napoleon, so it would not have been played in 1812; Tchaikovsky used it because his audience knew it."
+      }
+    },
+    {
+      "id": "beethoven_6_i",
+      "subject": "art_music",
+      "composer": "Ludwig van Beethoven",
+      "composer_dates": "1770-1827",
+      "work_title": "Symphony No. 6 in F major, Op. 68, 'Pastoral'",
+      "movement": "I. Awakening of cheerful feelings on arrival in the countryside (Allegro ma non troppo)",
+      "era": "Classical to Romantic (sketched from 1802, completed 1808; first performed 22 December 1808)",
+      "forces": "full orchestra",
+      "composer_bio": "Ludwig van Beethoven was born in Bonn, Germany (baptized 17 December 1770) and died in Vienna on 26 March 1827. Around 1798 he began to lose his hearing, and it got worse over the years, yet he kept composing.",
+      "listening_notes": "Beethoven gave this movement its own title, 'Awakening of cheerful feelings on arrival in the countryside.' It is one of his few works with a stated picture or story behind it. (Movements three to five run on without a pause, so this first movement is a natural place to stop.)",
+      "stage_notes": {
+        "foundations": "What does the countryside sound like here? Is it busy or peaceful?",
+        "core_mastery": "Beethoven named this movement after a feeling, not a scene. Ask what 'cheerful feelings' might sound like in music.",
+        "independent": "This symphony was first performed in the same long concert as the Fifth. Compare the two moods, and discuss music that describes feelings rather than events."
+      }
+    },
+    {
+      "id": "beethoven_op27_2_i",
+      "subject": "art_music",
+      "composer": "Ludwig van Beethoven",
+      "composer_dates": "1770-1827",
+      "work_title": "Piano Sonata No. 14 in C-sharp minor, Op. 27, No. 2, 'Moonlight'",
+      "movement": "I. Adagio sostenuto",
+      "era": "Classical to Romantic (composed 1801; published 1802; dedicated to Countess Giulietta Guicciardi)",
+      "forces": "solo piano",
+      "composer_bio": "Ludwig van Beethoven was born in Bonn, Germany (baptized 17 December 1770) and died in Vienna on 26 March 1827. Around 1798 he began to lose his hearing, and it got worse over the years, yet he kept composing.",
+      "listening_notes": "Beethoven marked this sonata 'quasi una fantasia' (like a fantasy). The name 'Moonlight' was not his. Many sources trace it to the poet Ludwig Rellstab, who compared the first movement to moonlight, but where the name began is not certain.",
+      "stage_notes": {
+        "foundations": "Is this music bright or dark, quick or slow? What picture does it put in your mind?",
+        "core_mastery": "Beethoven did not call it 'Moonlight.' Someone else did, after hearing it. Does the name fit? What name would you give it?",
+        "independent": "Discuss nicknames given by others, and the difference between the composer's own marking ('quasi una fantasia') and a listener's image. Many sources credit the poet Ludwig Rellstab with the 'Moonlight' name, but where it began is not certain."
+      }
+    },
+    {
+      "id": "beethoven_woo59",
+      "subject": "art_music",
+      "composer": "Ludwig van Beethoven",
+      "composer_dates": "1770-1827",
+      "work_title": "Bagatelle No. 25 in A minor, WoO 59, 'Für Elise'",
+      "movement": "complete piece",
+      "era": "Classical to Romantic (dated 27 April 1810; published 1867)",
+      "forces": "solo piano",
+      "composer_bio": "Ludwig van Beethoven was born in Bonn, Germany (baptized 17 December 1770) and died in Vienna on 26 March 1827. Around 1798 he began to lose his hearing, and it got worse over the years, yet he kept composing.",
+      "listening_notes": "A short piano piece that was not published in Beethoven's lifetime; it was found by Ludwig Nohl about forty years after his death. No one knows for certain who 'Elise' was.",
+      "stage_notes": {
+        "foundations": "Can the child hum the opening tune? Does it come back again later?",
+        "core_mastery": "The opening tune returns between other sections. How many times does it come back?",
+        "independent": "Discuss how a piece unpublished in a composer's lifetime became one of his best known, and why historians still disagree about who 'Elise' was."
       }
     }
   ]

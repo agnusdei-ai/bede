@@ -1671,7 +1671,7 @@ enough is part of this question.
 
 ## 33. `[RESEARCH]` The music repertoire cannot be broadened until a page-level source check is possible
 
-**Status:** open · needs: a page-level source check for every composer date and catalogue number, from an environment that can actually open a reference page
+**Status:** closed
 
 **The defect this blocks is live today.** `data/catalog/yearN.json`'s
 `subject_plans.art_music` names a different composer per year — **Mozart**
@@ -1753,6 +1753,30 @@ unreachable and the entry is not stale for want of someone trying. Recorded so
 the next session does not spend the probe again; re-test only if the
 environment's network policy is known to have changed.
 
+**Decided (2026-12-04, reworded 2026-12-11).** The live defect is closed; the
+selection is **not yet approved by the founder**, and "closed" here does not
+mean it was. The fix is under entry 50's music enrichment exception. With
+`en.wikipedia.org` allowed in the session's network, each composer's dates and
+each work's catalogue number, date, movement and instrumentation were checked
+against the opened Wikipedia page for that work and composer, three works for
+each of the seven composers the year plans name besides Vivaldi (Mozart, Haydn,
+Bach, Schubert, Chopin, Tchaikovsky, Beethoven). A second pass on 2026-12-11
+checked the biographical and listening-note sentences the same way; a claim no
+opened page confirmed was removed or worded down to what the page says. The
+live defect is gone: `services/ai_service.py`'s `_YEAR_COMPOSERS` takes the
+composer from the K-8 year plan, so the prompt names one composer, and grades
+9-12 walk the same eight one per term. `tests/test_composer_study.py` holds the
+map to the year plans (both directions) and to the catalog, with a floor of
+three works per composer, and drives the real prompt builder; it was verified
+by breaking the map and the call site. Nicknames are stated as given by others
+where the page says so ("Surprise", "Moonlight", "Minute", "Air on the G
+String"). The Pastoral entry is the first movement only, since movements three
+to five run on without a pause.
+
+**Still open, and not decided by this entry:** the founder's read of the
+selection (`CurationVerdict.accepted` never replaces it), and a
+recording-rights field (Bede still points families at their own recording).
+Public-domain recording links are a separate piece of work.
 ---
 
 ## 34. `[COMMERCIAL]` A Guided Membership at a second household price point
@@ -3353,6 +3377,16 @@ entry 45.
 merge to `main` impossible (entry 41), so a test could only check that this
 text exists, not that the freeze held. The exception line in each pull request
 is what a reviewer checks.
+
+**Amendment (2026-12-11, owner): music enrichment.** The owner granted, in
+writing in the working session, a named exception for music enrichment: the
+composer rotation and catalogue, links to public-domain recordings, and a Music
+Practice round. Pull requests in this set say `Freeze exception: music
+enrichment (owner, 2026-12-11)` and may merge during the freeze once their
+checks pass. The freeze is not lifted, and no guardrail is relaxed. This
+replaces an earlier 2026-12-04 amendment that numbered a sixth exception on the
+strength of an owner message the repository could not confirm; that wording is
+withdrawn, and the other items it named stay as they were.
 
 **Amendment (2026-12-08, owner): the learning-evidence coverage items.** The
 owner lifted the freeze, in writing in the working session, for one named set

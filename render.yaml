@@ -276,8 +276,13 @@ services:
         value: http://127.0.0.1:5000
       # The voice's CPU threads, so it shares the instance's CPUs with the API
       # (start.sh also runs it at lower priority). docs/DEMO_HOSTING.md.
+      # 1 for a plan with one CPU (the dashboard's setting since 2026-12-09):
+      # measured on one pinned core, two threads made the same twelve lines
+      # about a quarter slower and used no less memory (docs/VOICE_SETUP.md,
+      # "A small server falls behind"). Raise it to 2 only if the plan again
+      # has two CPUs, and measure first (scripts/voice/bench_voice_load.py).
       - key: BEDE_VOICE_THREADS
-        value: "2"
+        value: "1"
       # A browser's CORS Origin header is always scheme://host[:port] with
       # NO path — even though the demo itself is served from
       # https://agnusdei-ai.github.io/bede/, the Origin it sends is just

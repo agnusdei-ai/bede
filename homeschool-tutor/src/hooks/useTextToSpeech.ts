@@ -1,7 +1,8 @@
 import { useState, useRef, useCallback, useEffect } from 'react'
 import { logDebug } from './debugBus'
 import { currentVoiceRate, VOICE_SPEED_CHANGE_EVENT } from './useVoiceSpeed'
-import { PREFETCH_AHEAD, createSpeechChunker, splitForSpeech } from '../utils/speechPieces'
+import { createSpeechChunker, splitForSpeech } from '../utils/speechPieces'
+import { clearSpeechCache, governor, speechCache, speechCacheKey } from '../utils/speechCache'
 import { useSessionStore } from '../store/sessionStore'
 import { displayNameOf } from '../utils/displayName'
 
@@ -207,8 +208,8 @@ let voiceGate: { token: string; at: number; speaks: Promise<boolean> } | null = 
 /** How long a "Bede's voice can't speak right now" answer is trusted. */
 export const VOICE_RECHECK_MS = 60_000
 
-/** Test seam: forget the remembered answer. */
-export function resetVoiceGateForTests() { voiceGate = null }
+/** Test seam: forget the remembered answer, and every kept line. */
+export function resetVoiceGateForTests() { voiceGate = null; clearSpeechCache() }
 
 async function askWhetherVoiceSpeaks(token: string): Promise<boolean> {
   try {
@@ -304,27 +305,43 @@ export function useTextToSpeech(token: string | null = null, initialEnabled: boo
     // A provider that never answers must not leave Bede "speaking" forever:
     // isSpeaking holds the mic back in continuous voice mode. The piece is
     // given up and stays silent; the lesson goes on.
+    const body = JSON.stringify(speakRequestBody(text, useSessionStore.getState().sessionConfig))
+    // A line already spoken this sign-in, at this speed, is in memory: say it
+    // again without asking the server (utils/speechCache.ts).
+    const key = speechCacheKey(token, currentVoiceRate(), body)
+    const kept = speechCache.get(key)
+    if (kept) {
+      timing('cached', kept.size)
+      return { blob: kept, configured: true }
+    }
     const controller = new AbortController()
     inFlightRef.current.add(controller)
-    const timer = setTimeout(() => controller.abort(), SPEAK_REQUEST_TIMEOUT_MS)
+    let timedOut = false
+    const timer = setTimeout(() => { timedOut = true; controller.abort() }, SPEAK_REQUEST_TIMEOUT_MS)
     try {
       const res = await fetch('/api/tutor/speak', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify(speakRequestBody(text, useSessionStore.getState().sessionConfig)),
+        body,
         signal: controller.signal,
       })
       const configured = res.headers.get('X-TTS-Configured') === 'True'
       lastKnownTtsConfigured = configured
       if (res.status !== 200) { // 204 = synthesis unavailable
         timing(`status=${res.status}`)
+        // A silent answer after a long wait is the voice falling behind.
+        governor.record(performance.now() - asked, false)
         return { blob: null, configured }
       }
       const blob = await res.blob()
       timing('ok', blob.size)
+      governor.record(performance.now() - asked, true)
+      speechCache.set(key, blob)
       return { blob, configured }
     } catch (err) {
-      timing(controller.signal.aborted ? 'dropped' : `failed=${err instanceof Error ? err.name : 'error'}`)
+      timing(controller.signal.aborted ? (timedOut ? 'timeout' : 'dropped') : `failed=${err instanceof Error ? err.name : 'error'}`)
+      // A piece the learner's own stop() dropped says nothing about the voice.
+      if (timedOut || !controller.signal.aborted) governor.record(performance.now() - asked, false)
       return { blob: null, configured: lastKnownTtsConfigured }
     } finally {
       clearTimeout(timer)
@@ -439,9 +456,10 @@ export function useTextToSpeech(token: string | null = null, initialEnabled: boo
   }, [fetchPiece, token])
 
   /** Starts the requests for the pieces after the one playing, never more
-   *  than PREFETCH_AHEAD of them. Returns how many are fetched or waiting. */
+   *  than PREFETCH_AHEAD of them (fewer while the voice is slow:
+   *  utils/speechCache.ts's governor). Returns how many are fetched or waiting. */
   const prefetchAhead = useCallback(() => {
-    const ahead = piecesRef.current.slice(0, PREFETCH_AHEAD)
+    const ahead = piecesRef.current.slice(0, governor.ahead())
     for (const piece of ahead) startFetch(piece)
     return ahead.length
   }, [startFetch])

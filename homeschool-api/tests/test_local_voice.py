@@ -188,8 +188,11 @@ def test_a_long_line_is_spoken_a_sentence_at_a_time():
     assert len(parts) > 10 and max(map(len, parts)) <= mod.PIECE_CHARS
     assert " ".join(parts).split() == line[:2000].split()
     assert all(len(p) <= mod.PIECE_CHARS for p in mod.pieces("x" * 1000 + " " + "word " * 200))
-    speak = SERVER_PY.read_text().split("def speak(text: str", 1)[1].split("return to_wav", 1)[0]
-    assert "for piece in pieces(normalize(text, lang)):" in speak and "synthesize_piece(model, piece," in speak
+    src = SERVER_PY.read_text()
+    speak = src.split("def speak(text: str", 1)[1].split("return {locale: make(lang)", 1)[0]
+    # The real synthesizer hands the normalized line to speak_line, which makes it a piece at a time.
+    assert "speak_line(normalize(text, lang)" in speak and "synthesize_piece(model, piece," in speak
+    assert "for piece in pieces(text):" in src.split("def speak_line(", 1)[1].split("def kokoro_voices", 1)[0]
 
 
 def test_the_engine_s_text_bearing_logs_are_kept_out():

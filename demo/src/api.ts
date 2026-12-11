@@ -11,6 +11,8 @@ import type { LogicAnswerResult, LogicLesson, LogicPracticeTransport } from './l
 // the self-service one-time code below is the sole entry point now.
 
 import { logDebug } from './debugBus'
+import { currentVoiceRate } from './useVoiceSpeed'
+import { governor, speechCache, speechCacheKey } from './speechCache'
 import { isNetworkFailure, StreamTruncatedError } from './networkFailure'
 import type { MathLesson, MathPracticeAnswer, MathPracticeTransport } from './k2MathTypes'
 import type { PhonicsAnswerResult, PhonicsLesson, PhonicsPracticeTransport } from './k2PhonicsTypes'
@@ -671,11 +673,19 @@ export async function speakViaBackend(
   // Aborted by the voice hook's stop(), so a barge-in drops the pieces of a
   // reply still being fetched.
   cancel?: AbortSignal,
-): Promise<{ audio: Blob | null; configured: boolean }> {
+): Promise<{ audio: Blob | null; configured: boolean; cached?: boolean }> {
+  const body = JSON.stringify({ text })
+  // A line already spoken in this session, at this speed, is in memory:
+  // said again without asking the server (speechCache.ts).
+  const key = speechCacheKey(token, currentVoiceRate(), body)
+  const kept = speechCache.get(key)
+  if (kept) return { audio: kept, configured: true, cached: true }
   // A speech service that never answers must not leave Bede "speaking":
   // the piece is given up and stays silent, and the visitor carries on.
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), SPEAK_REQUEST_TIMEOUT_MS)
+  let timedOut = false
+  const asked = performance.now()
+  const timer = setTimeout(() => { timedOut = true; controller.abort() }, SPEAK_REQUEST_TIMEOUT_MS)
   if (cancel) {
     if (cancel.aborted) controller.abort()
     else cancel.addEventListener('abort', () => controller.abort(), { once: true })
@@ -684,14 +694,22 @@ export async function speakViaBackend(
     const res = await fetch(`${apiBase()}/tutor/speak`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ text }),
+      body,
       signal: controller.signal,
     })
     const configured = res.headers.get('X-TTS-Configured') === 'True'
     lastKnownTtsConfigured = configured
-    if (res.status !== 200) return { audio: null, configured }
-    return { audio: await res.blob(), configured }
+    if (res.status !== 200) {
+      governor.record(performance.now() - asked, false)
+      return { audio: null, configured }
+    }
+    const audio = await res.blob()
+    governor.record(performance.now() - asked, true)
+    speechCache.set(key, audio)
+    return { audio, configured }
   } catch {
+    // A piece the visitor's own stop() dropped says nothing about the voice.
+    if (timedOut || !controller.signal.aborted) governor.record(performance.now() - asked, false)
     return { audio: null, configured: lastKnownTtsConfigured }
   } finally {
     clearTimeout(timer)

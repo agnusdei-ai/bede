@@ -21,6 +21,7 @@ import { usePublicDemoClosed } from './publicDemoBeta'
 import { useHybridVoiceInput } from './useHybridVoiceInput'
 import { useTranscriptWords } from './useTranscriptWords'
 import { useTextToSpeech, unlockSpeechForSession, type SpeechStream } from './useTextToSpeech'
+import { clearSpeechCache } from './speechCache'
 import { renderEmphasis } from './renderEmphasis'
 import DebugOverlay from './DebugOverlay'
 import { logDebug } from './debugBus'
@@ -236,6 +237,8 @@ function saveChatState(code: string, state: PersistedChatState): void {
 }
 
 function clearChatState(code: string): void {
+  // Spoken lines kept in memory for the session go with it (speechCache.ts).
+  clearSpeechCache()
   try {
     sessionStorage.removeItem(CHAT_STORAGE_PREFIX + code)
     // Essay Studio's safety copies of writing not yet saved (EssayStudio.tsx):

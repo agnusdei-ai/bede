@@ -39,6 +39,8 @@ import json
 import logging
 import os
 import re
+import select
+import socket
 import threading
 import wave
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -1483,6 +1485,45 @@ def voice_files(manifest: dict, directory: str) -> Optional[Dict[str, str]]:
     return paths if all(os.path.isfile(p) for p in paths.values()) else None
 
 
+class ClientGone(Exception):
+    """The caller hung up before its line was finished: stop, say nothing."""
+
+
+# The request being served on this thread, so a synthesizer can ask whether
+# its caller is still there without every stand-in voice needing a new
+# argument. Set by the handler around each synthesis.
+_request = threading.local()
+
+def caller_gone() -> bool:
+    """True when this request's client has hung up. Anything the voice
+    cannot tell (no request, no socket) is "still there": a line is never
+    dropped on a guess."""
+    check = getattr(_request, "gone", None)
+    return bool(check and check())
+
+
+def speak_line(text: str, lock, synth, pause, wrap) -> bytes:
+    """One line, one piece at a time, behind the voice's one lock.
+
+    The voice speaks one line at a time (memory, and espeak-ng is
+    process-global), so lines wait in a queue. A caller that gave up
+    (the browser aborted, the API's own timer ran out) must not still be
+    served: that work is wasted, and every later line waits behind it. So the
+    caller is looked at when the lock is won and again before every piece
+    (a long line is several). A line nobody is waiting for is never begun.
+    """
+    with lock:
+        parts = []
+        for piece in pieces(text):
+            if caller_gone():  # looked at again once the lock is ours, and between pieces
+                raise ClientGone()
+            samples = synth(piece)
+            if parts:
+                parts.append(pause())
+            parts.append(samples)
+        return wrap(parts)
+
+
 def kokoro_voices(files: Dict[str, str], manifest: dict) -> Dict[str, Synthesizer]:
     """One Kokoro model, loaded once, speaking every language in the
     manifest with the same voice and speed."""
@@ -1518,15 +1559,18 @@ def kokoro_voices(files: Dict[str, str], manifest: dict) -> Dict[str, Synthesize
         def speak(text: str, names: Sequence[Tuple[str, str]] = ()) -> bytes:
             import numpy as np
 
-            parts, rate = [], SAMPLE_RATE
-            with lock:
-                for piece in pieces(normalize(text, lang)):
-                    samples, rate = synthesize_piece(model, piece, voice, speed, lang, names)
-                    if parts:
-                        parts.append(np.zeros(int(PAUSE_SECONDS * rate), dtype=np.float32))
-                    parts.append(np.asarray(samples, dtype=np.float32))
-            # The whole line is levelled at once, after its parts are joined.
-            return to_wav(level(np.concatenate(parts), rate), rate)
+            state = {"rate": SAMPLE_RATE}
+
+            def synth(piece: str):
+                samples, state["rate"] = synthesize_piece(model, piece, voice, speed, lang, names)
+                return np.asarray(samples, dtype=np.float32)
+
+            def wrap(parts):
+                # The whole line is levelled at once, after its parts are joined.
+                return to_wav(level(np.concatenate(parts), state["rate"]), state["rate"])
+
+            return speak_line(normalize(text, lang), lock, synth,
+                              lambda: np.zeros(int(PAUSE_SECONDS * state["rate"]), dtype=np.float32), wrap)
         return speak
 
     return {locale: make(lang) for locale, lang in manifest["languages"].items() if locale in LOCALES}
@@ -1555,13 +1599,30 @@ def make_handler(voices: Dict[str, Synthesizer]) -> type:
         def log_message(self, fmt: str, *args) -> None:  # never the body
             log.info("%s %s", self.command, self.path.split("?", 1)[0])
 
+        def _caller_gone(self) -> bool:
+            """True once the client has closed its end. Each request is its
+            own connection (HTTP/1.0), so after the body is read, anything
+            readable on the socket is either a close or nothing we expect;
+            a close reads as an empty peek."""
+            try:
+                if not select.select([self.connection], [], [], 0)[0]:
+                    return False
+                return self.connection.recv(1, socket.MSG_PEEK) == b""
+            except (OSError, ValueError):
+                return True
+
         def _send(self, status: int, body: bytes, content_type: str) -> None:
-            self.send_response(status)
-            self.send_header("Content-Type", content_type)
-            self.send_header("Content-Length", str(len(body)))
-            self.send_header("Cache-Control", "no-store")
-            self.end_headers()
-            self.wfile.write(body)
+            try:
+                self.send_response(status)
+                self.send_header("Content-Type", content_type)
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(body)
+            except (BrokenPipeError, ConnectionResetError):
+                # The caller left before the answer: nothing to tell it, and
+                # nothing worth a traceback.
+                log.info("the caller hung up before its answer")
 
         def _error(self, status: int, reason: str) -> None:
             self._send(status, json.dumps({"error": reason}).encode(), "application/json")
@@ -1611,12 +1672,22 @@ def make_handler(voices: Dict[str, Synthesizer]) -> type:
                 # Only Greek (or only punctuation): nothing is read aloud.
                 self._error(422, "nothing_to_speak")
                 return
+            _request.gone = self._caller_gone
             try:
                 # A learner's name said the family's way, for this line only.
                 audio = speak(line, names=names) if names else speak(line)
+            except ClientGone:
+                # Nobody is waiting: the line was not (or not all) made.
+                log.info("the caller hung up; the line was not finished")
+                return
             except Exception as exc:  # noqa: BLE001 - report the type, never the text
                 log.error("synthesis failed: %s", type(exc).__name__)
                 self._error(500, "synthesis_failed")
+                return
+            finally:
+                _request.gone = None
+            if self._caller_gone():  # left while the last piece was made: nothing to encode or send
+                log.info("the caller hung up; the line was not sent")
                 return
             if fmt == "aac":
                 compressed = to_aac(audio)

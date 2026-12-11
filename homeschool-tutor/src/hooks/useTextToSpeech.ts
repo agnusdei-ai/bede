@@ -2,7 +2,7 @@ import { useState, useRef, useCallback, useEffect } from 'react'
 import { logDebug } from './debugBus'
 import { currentVoiceRate, VOICE_SPEED_CHANGE_EVENT } from './useVoiceSpeed'
 import { createSpeechChunker, splitForSpeech } from '../utils/speechPieces'
-import { clearSpeechCache, governor, speechCache, speechCacheKey } from '../utils/speechCache'
+import { audioSecondsOf, clearSpeechCache, governor, speechCache, speechCacheKey } from '../utils/speechCache'
 import { useSessionStore } from '../store/sessionStore'
 import { displayNameOf } from '../utils/displayName'
 
@@ -335,7 +335,7 @@ export function useTextToSpeech(token: string | null = null, initialEnabled: boo
       }
       const blob = await res.blob()
       timing('ok', blob.size)
-      governor.record(performance.now() - asked, true)
+      governor.record(performance.now() - asked, true, audioSecondsOf(blob))
       speechCache.set(key, blob)
       return { blob, configured }
     } catch (err) {

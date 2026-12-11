@@ -90,6 +90,9 @@ describe("the demo's voice keeps two pieces ahead", () => {
     await act(async () => { requests[1].fail() })
     await waitFor(() => expect(plays.length).toBe(2))
     expect(bytesPlayed(1)).toBe(requests[2].text.length)
+    // After a failed piece the voice asks for the rest one at a time; end the line
+    // here so nothing is left asking while the next test runs.
+    act(() => { result.current.stop() })
   })
 
   it('a new line while two pieces sit downloaded: neither plays, nor is its audio opened', async () => {

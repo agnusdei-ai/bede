@@ -430,8 +430,8 @@ class _StreamContext:
                 if raw is not None:
                     try:
                         await raw.close()
-                    except Exception:
-                        pass
+                    except Exception as close_exc:
+                        log.debug("Closing the model stream failed: %s", type(close_exc).__name__)
                 if not _is_model_failure(exc):
                     raise
                 tried.append(model)

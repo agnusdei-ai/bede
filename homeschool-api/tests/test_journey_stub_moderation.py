@@ -25,6 +25,7 @@ from pathlib import Path
 
 import pytest
 
+from core.config import settings
 from services import moderation
 
 STUB = Path(__file__).resolve().parents[2] / "scripts" / "qualification" / "browser_journeys" / "model_stub.py"
@@ -57,7 +58,7 @@ def stub(tmp_path, monkeypatch):
 
     client = OpenAICompatibleClient(base_url=f"http://127.0.0.1:{port}/v1", model="sample-stub")
     monkeypatch.setattr(ai_service, "_client", client)
-    monkeypatch.setattr(moderation, "_TIMEOUT_SECONDS", LIMIT)
+    monkeypatch.setattr(settings, "moderation_timeout_seconds", LIMIT)
 
     async def _no_usage(**_k):
         return None

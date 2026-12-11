@@ -85,7 +85,7 @@ def stand_in(monkeypatch):
         client = StandIn(verdict)
         monkeypatch.setattr(ai_service, "_client", client)
         return client
-    monkeypatch.setattr(moderation, "_TIMEOUT_SECONDS", 0.05)
+    monkeypatch.setattr(settings, "moderation_timeout_seconds", 0.05)
     moderation_fallback.reset()
     return install
 

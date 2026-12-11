@@ -381,6 +381,14 @@ class Settings(BaseSettings):
     # services/email_service.py and routers/tutor.py's /email-summary.
     # Leave RESEND_API_KEY unset to disable the feature entirely.
     resend_api_key: str = ""
+    # Whether a parent may email the end-of-session notes at all (owner
+    # ruling 2026-12-05, docs/DECISIONS.md entry 53). The notes describe a
+    # child's lesson and leave this computer for Resend, so they are off
+    # unless chosen: a new configuration writes no line and gets False, and
+    # a line already in .env is kept by the setup wizard on a re-run.
+    # Safety alerts are a separate path (core/audit.py, the safeguarding
+    # alert) and do not read this. Forced off under BEDE_OFFLINE_INSTALLATION.
+    session_notes_email_enabled: bool = False
     # Must be a verified sending address/domain in your Resend account.
     resend_from_address: str = DEFAULT_RESEND_FROM_ADDRESS
     # Sample qualification ONLY (docs/SAMPLE_QUALIFICATION.md): send the
@@ -1141,6 +1149,7 @@ class Settings(BaseSettings):
                 + ". Change them in .env, or run setup again and answer No, then restart."
             )
         self.practice_cloud_reading_enabled = False
+        self.session_notes_email_enabled = False
         return self
 
     @model_validator(mode="after")

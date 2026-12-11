@@ -1629,6 +1629,16 @@ class RecordMusicEvidenceInput(WorkScoreFields):
     outcome: Literal["correct", "partial", "incorrect", "hint_dependent"]
 
 
+class RecordPictureStudyEvidenceInput(WorkScoreFields):
+    """Server-side validation of the silent record_picture_study_evidence
+    tool's input, see services/diagnostic/picture_study.py: what a child
+    knows about a picture or sculpture, never how they responded to it, their
+    taste, or their own drawing. Same unvalidated-domain reasoning as its
+    siblings: apply_evidence degrades an unrecognized domain to a no-op."""
+    domain:  str = Field(..., max_length=40)
+    outcome: Literal["correct", "partial", "incorrect", "hint_dependent"]
+
+
 class RecordLogicEvidenceInput(WorkScoreFields):
     """Server-side validation of the silent record_logic_evidence tool's
     input, see services/diagnostic/logic.py: what a student knows and can do

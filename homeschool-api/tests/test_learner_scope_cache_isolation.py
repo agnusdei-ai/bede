@@ -1,7 +1,7 @@
 """G1 items 3, 7, 8: no per-learner cache is keyed by display name.
 
 Two sample campuses each hold a learner with the SAME display name. Every
-per-learner cache (the unwrapped data key and the four read-only prompt
+per-learner cache (the unwrapped data key and the five read-only prompt
 caches) must keep them apart, and revocation/deletion must evict through one
 entry point.
 
@@ -107,6 +107,10 @@ async def seed_learner_one(db, scope: LearnerScope):
         student_name=subj, subject_area=MUSIC_AREA, evidence_count=4,
         profile_enc=encrypt_json({"musical_elements": 0.8}, student_aad("mastery_profiles", "profile_enc", subj, MUSIC_AREA), key),
     ))
+    db.add(MasteryProfile(
+        student_name=subj, subject_area="picture_study", evidence_count=3,
+        profile_enc=encrypt_json({"artist_and_life": 0.7}, student_aad("mastery_profiles", "profile_enc", subj, "picture_study"), key),
+    ))
     db.add(LearnerProfile(
         student_name=subj, session_count=3,
         profile_enc=encrypt_json({"processing_style": "visual"}, student_aad("learner_profiles", "profile_enc", subj), key),
@@ -124,6 +128,7 @@ async def prime(db, scope: LearnerScope) -> dict:
         "style": await ai_service._load_processing_style_readonly(db, SAME_NAME, scope),
         "bookmark": await ai_service._load_lesson_bookmark_readonly(db, SAME_NAME, Subject.history, scope),
         "music": await ai_service._load_music_vector_readonly(db, SAME_NAME, scope),
+        "picture": await ai_service._load_picture_study_vector_readonly(db, SAME_NAME, scope),
     }
 
 
@@ -226,12 +231,15 @@ async def test_prompt_caches_primed_for_one_campus_miss_for_the_same_name_on_the
     assert primed["style"] == "visual"
     assert primed["bookmark"]["note"] == "Sample resume point one."
     assert primed["music"] == ({"musical_elements": 0.8}, 4)
+    assert primed["picture"] == ({"artist_and_life": 0.7}, 3)
 
     other = await prime(db, w["two"])
-    assert other == {"mastery": (None, 0), "style": None, "bookmark": None, "music": (None, 0)}
+    assert other == {"mastery": (None, 0), "style": None, "bookmark": None, "music": (None, 0),
+                     "picture": (None, 0)}
     # Nor does the legacy household scope for the same name see it.
     legacy = await prime(db, LearnerScope.legacy(SAME_NAME))
-    assert legacy == {"mastery": (None, 0), "style": None, "bookmark": None, "music": (None, 0)}
+    assert legacy == {"mastery": (None, 0), "style": None, "bookmark": None, "music": (None, 0),
+                     "picture": (None, 0)}
 
     for key in all_cache_keys():
         assert SAME_NAME not in key, key
@@ -298,7 +306,7 @@ async def test_evict_learner_removes_every_scoped_entry_and_the_unwrapped_key(db
     before_two = [k for k in all_cache_keys() if w["two"].owns(k)]
 
     removed = evict_learner(w["one"])
-    assert removed == 5  # data key + four prompt caches
+    assert removed == 6  # data key + five prompt caches
     assert not [k for k in all_cache_keys() if w["one"].owns(k)]
     assert [k for k in all_cache_keys() if w["two"].owns(k)] == before_two
     assert evict_learner(w["one"]) == 0
@@ -311,8 +319,8 @@ async def test_evict_learner_reaches_every_environment(db, monkeypatch):
     await prime(db, w["one"])
     monkeypatch.setattr(settings, "production", "true")
     await prime(db, w["one"])
-    assert len([k for k in all_cache_keys() if w["one"].owns(k)]) == 10
-    assert evict_learner(w["one"]) == 10
+    assert len([k for k in all_cache_keys() if w["one"].owns(k)]) == 12
+    assert evict_learner(w["one"]) == 12
 
 
 @pytest.mark.asyncio
@@ -326,7 +334,7 @@ async def test_grant_revocation_route_evicts_the_learner(db):
     await revoke_roster_grant(w["c1"], w["t1"]["id"], w["one"].learner_id, auth=ADMIN, db=db)
 
     assert not [k for k in all_cache_keys() if w["one"].owns(k)]
-    assert len([k for k in all_cache_keys() if w["two"].owns(k)]) == 5
+    assert len([k for k in all_cache_keys() if w["two"].owns(k)]) == 6
 
 
 @pytest.mark.asyncio
@@ -340,7 +348,7 @@ async def test_membership_disable_route_evicts_every_granted_learner(db):
     await disable_campus_membership(w["c1"], w["t1"]["id"], auth=ADMIN, db=db)
 
     assert not [k for k in all_cache_keys() if w["one"].owns(k)]
-    assert len([k for k in all_cache_keys() if w["two"].owns(k)]) == 5
+    assert len([k for k in all_cache_keys() if w["two"].owns(k)]) == 6
 
 
 @pytest.mark.asyncio

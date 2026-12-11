@@ -172,6 +172,7 @@ _SPECS: Tuple[ToolSpec, ...] = (
     ToolSpec("record_phonics_evidence", silent=True),
     ToolSpec("record_language_evidence", silent=True),
     ToolSpec("record_music_evidence", silent=True),
+    ToolSpec("record_picture_study_evidence", silent=True),
     ToolSpec("record_science_evidence", silent=True),
     ToolSpec("record_nature_study_evidence", silent=True),
     ToolSpec("record_logic_evidence", silent=True),

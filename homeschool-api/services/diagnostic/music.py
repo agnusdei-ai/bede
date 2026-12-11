@@ -50,6 +50,34 @@ period, which precedes connecting it to the history around it — and that is
 not an opinion here, it is the same progression each catalogue entry's own
 `stage_notes` already encodes for K-2, 3-5 and 6-8. So `next_steps` walks
 DOMAINS and reports the first unsecured ones.
+
+## Grades 9-12
+
+Grades 9-12 are measured against their own high-school domains
+(`UPPER_DOMAINS`, every id prefixed ``hs_`` so it can never collide with, or
+be read as, a K-8 id; MasteryProfile stores the ids with no migration path,
+so the K-8 ids are untouched). They come from the music half of the
+reviewed 36-week fine arts courses Bede teaches
+(data/curriculum/upper-student/g9..g12-fine_arts.json): theory and design in
+grade 9, medieval to Baroque in 10, Classical to American traditions in 11,
+and modernism to the present in 12. Five domains, walked in this order:
+notation and theory, analytical listening, form, styles and periods, and
+music in its time and place, the high-school depth of the K-8 walk.
+
+**Only what the grade's course teaches is recorded.**
+data/curriculum/upper-observational-scope.json cites, for every domain, the
+course weeks that teach it in each grade, and `taught_domains()` reads it.
+The student's own composing and songwriting weeks are deliberately cited by
+no domain: what a student makes is their creative work, judging it would be
+judging taste and talent, and the knowledge those weeks use (meter, form) is
+recorded where it is taught. If the scope cannot be read, a grade 9-12
+learner records nothing rather than everything.
+
+The band is read from the GRADE (`is_upper_school_grade`), never from
+grade_stage, which files grades 9-12 under "6-8". A K-8 vector never carries
+an ``hs_`` domain; a 9-12 vector holds the high-school domains its grades
+have taught, and any K-8 values stored at an earlier grade are kept. The
+public demo still declines grades 9-12.
 """
 from __future__ import annotations
 
@@ -59,6 +87,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Optional
 
+from core.grades import is_upper_school_grade
 from services.diagnostic.mastery import _blend, calibration_weight_for, classify_level
 
 log = logging.getLogger(__name__)
@@ -97,6 +126,18 @@ DOMAINS: tuple[str, ...] = (
     "historical_connection",
 )
 
+#: Grades 9-12, in developmental order (see the module docstring).
+UPPER_DOMAINS: tuple[str, ...] = (
+    "hs_notation_and_theory",
+    "hs_analytical_listening",
+    "hs_musical_form",
+    "hs_styles_and_periods",
+    "hs_music_in_its_time",
+)
+
+#: Every domain the tool may name. Each grade accepts only its own.
+ALL_DOMAINS: tuple[str, ...] = DOMAINS + UPPER_DOMAINS
+
 DOMAIN_LABELS: dict[str, str] = {
     "musical_elements": "Tempo, dynamics and texture",
     "instrumentation": "Hearing the instruments",
@@ -104,6 +145,11 @@ DOMAIN_LABELS: dict[str, str] = {
     "form": "How the piece is built",
     "period_placement": "Placing it in its period",
     "historical_connection": "Connecting it to its time",
+    "hs_notation_and_theory": "Notation, scales and harmony",
+    "hs_analytical_listening": "Listening analysis: texture, timbre and dynamics",
+    "hs_musical_form": "Musical form",
+    "hs_styles_and_periods": "Musical styles and periods",
+    "hs_music_in_its_time": "Music in its time and place",
 }
 
 #: Bede-facing description of what each domain actually looks like in a
@@ -132,6 +178,26 @@ DOMAIN_CHECKIN_HINTS: dict[str, str] = {
         "Connecting a work to what was happening around it, or to something already met in "
         "History, Saints, or Art."
     ),
+    "hs_notation_and_theory": (
+        "Reading and explaining notation, meter, intervals, scales and modes, chords, figured bass "
+        "and cadences, and saying what each is doing in a real passage."
+    ),
+    "hs_analytical_listening": (
+        "Naming the texture, timbre and dynamics of a real recording and giving a reason drawn "
+        "from the sound itself rather than a first impression."
+    ),
+    "hs_musical_form": (
+        "Explaining how a work is built: sonata form, fugue, concerto, suite and dance forms, "
+        "vocal forms, or the twelve-bar blues."
+    ),
+    "hs_styles_and_periods": (
+        "Placing a work in its style or period (chant, Renaissance polyphony, Baroque, Classical, "
+        "Romantic, jazz, modernism, minimalism) with a reason from features of the sound."
+    ),
+    "hs_music_in_its_time": (
+        "Connecting a work to the people, communities, worship and history it came from, such as "
+        "chant in the liturgy, the rise of polyphony, spirituals, folk song or the interwar years."
+    ),
 }
 
 #: A domain whose name contains any of these is refused, because it would
@@ -145,11 +211,49 @@ FORBIDDEN_DOMAIN_SUBSTRINGS: frozenset[str] = frozenset({
 })
 
 
-def new_vector() -> MasteryVector:
+def taught_domains(grade: Optional[str]) -> Optional[frozenset[str]]:
+    """The high-school domains a grade 9-12 learner's fine arts course
+    teaches, read from catalog_service.get_upper_school_scope (the empty
+    set, never None, if it cannot be read). None for K-8, where every K-8
+    domain is taught by the listening lesson itself."""
+    if not is_upper_school_grade(grade):
+        return None
+    from services.catalog_service import get_upper_school_scope
+
+    return frozenset(get_upper_school_scope(SUBJECT_AREA, grade) or ())
+
+
+def recordable_domains(grade: Optional[str]) -> tuple[str, ...]:
+    """The domains evidence may be recorded for at this grade, in order:
+    every K-8 domain for K-8 (or no grade), the taught high-school domains
+    for grades 9-12. The check-in note lists exactly these and the recorder
+    accepts exactly these.
+
+    The grades 9-12 band is one of the newer evidence engines and records
+    only while `NEW_EVIDENCE_ENGINES_ENABLED` is on (the default); with
+    it switched off a 9-12 grade records nothing, exactly as before the band existed.
+    K-8 is never behind the flag."""
+    taught = taught_domains(grade)
+    if taught is None:
+        return DOMAINS
+    from core.config import settings
+    if not settings.new_evidence_engines_enabled:
+        return ()
+    return tuple(d for d in UPPER_DOMAINS if d in taught)
+
+
+def is_taught(grade: Optional[str], domain: str) -> bool:
+    """Whether evidence for `domain` may be recorded at this grade."""
+    return domain in recordable_domains(grade)
+
+
+def new_vector(grade: Optional[str] = None) -> MasteryVector:
     """Cold start: flat 0.5 across every domain. Weighting toward any one of
     them would presume something about this child before a single lesson has
-    been observed."""
-    return {domain: 0.5 for domain in DOMAINS}
+    been observed. K-8 (or no grade): every K-8 domain, exactly as before
+    grades 9-12 were measured. Grades 9-12: the high-school domains that
+    grade's course teaches, never a K-8 domain."""
+    return {domain: 0.5 for domain in recordable_domains(grade)}
 
 
 @dataclass
@@ -165,16 +269,19 @@ def apply_evidence(
     domain: str,
     outcome: str,
     calibration_weight: float = 1.0,
+    allowed: tuple[str, ...] = DOMAINS,
 ) -> tuple[MasteryVector, list[MusicUpdate]]:
     """
     One check-in's worth of evidence for exactly one domain — the same
     single-domain-per-call shape as phonics/language_exposure, because one
     listening moment is evidence about one thing and not about all six.
     Same blend as every sibling engine: prior + weight*(observed-prior),
-    clamped to [0,1]. An unrecognised domain or outcome is a true no-op and
-    never raises, so hallucinated model output cannot corrupt a vector.
+    clamped to [0,1]. An unrecognised domain or outcome, or one outside
+    `allowed` (the K-8 domains unless the caller passes a 9-12 grade's), is a
+    true no-op and never raises, so hallucinated model output cannot corrupt
+    a vector or give a K-8 vector a high-school domain.
     """
-    if domain not in DOMAINS or outcome not in _OUTCOME_SCORES:
+    if domain not in allowed or outcome not in _OUTCOME_SCORES:
         return dict(vector), []
 
     observed = _OUTCOME_SCORES[outcome]
@@ -199,10 +306,18 @@ def build_summary_view(
     engine's build_summary_view. next_steps walks DOMAINS in developmental
     order (phonics' approach) rather than sorting by probability, so a child
     still learning to hear fast from slow is never pointed at historical
-    connection however low that number happens to be."""
+    connection however low that number happens to be.
+
+    A vector carrying any high-school domain shows, and walks, the
+    high-school domains it holds; any other vector renders exactly as it did
+    before grades 9-12 were measured."""
+    if any(d in vector for d in UPPER_DOMAINS):
+        shown = tuple(d for d in UPPER_DOMAINS if d in vector)
+    else:
+        shown = DOMAINS
     domains = []
     gaps = []
-    for domain in DOMAINS:
+    for domain in shown:
         probability = vector.get(domain, 0.5)
         level = classify_level(probability)
         label = DOMAIN_LABELS[domain]
@@ -210,7 +325,7 @@ def build_summary_view(
             "skill_id": f"{SUBJECT_AREA}.{domain}",
             "label": label,
             "domain": label,
-            "grade_band": "",
+            "grade_band": "9-12" if domain in UPPER_DOMAINS else "",
             "probability": probability,
             "level": level,
         }
@@ -239,7 +354,9 @@ def build_summary_view(
     }
 
 
-async def process_evidence(db, student_name: str, domain: str, outcome: str) -> Optional[MasteryVector]:
+async def process_evidence(
+    db, student_name: str, domain: str, outcome: str, grade: Optional[str] = None,
+) -> Optional[MasteryVector]:
     """
     Persistence-backed entry point — mirrors language_exposure/phonics
     process_evidence's load/update/store shape exactly, against
@@ -247,7 +364,15 @@ async def process_evidence(db, student_name: str, domain: str, outcome: str) -> 
     ai_service.py's _record_music_evidence. Best-effort: every exception is
     caught and logged, never raised, so a diagnostic hiccup never breaks the
     child's tutoring turn.
+
+    `grade` picks the band. Omitted or K-8, only the K-8 domains are
+    accepted, exactly as before grades 9-12 were measured. Grades 9-12
+    accept only the high-school domains that grade's course teaches, and a
+    9-12 write adds those domains to a vector stored at an earlier grade,
+    keeping every value already there.
     """
+    upper = is_upper_school_grade(grade)
+    allowed = recordable_domains(grade)
     from sqlalchemy import select
 
     from core import student_keys
@@ -267,21 +392,25 @@ async def process_evidence(db, student_name: str, domain: str, outcome: str) -> 
         )
         row = result.scalar_one_or_none()
         if row is None:
-            vector = new_vector()
+            vector = new_vector(grade)
             vector_is_cold_start = True
         else:
             vector = decrypt_json(
                 row.profile_enc, aad, await student_keys.get_existing(db, student_name),
             )
+            if upper:
+                for d in allowed:
+                    vector.setdefault(d, 0.5)
     except Exception as exc:
         log.warning("Music mastery load failed for %s, treating as cold-start: %s", learner_ref(student_name), exc_text(exc, student_name))
-        vector = new_vector()
+        vector = new_vector(grade)
         vector_is_cold_start = True
 
     evidence_count_before = 0 if vector_is_cold_start else row.evidence_count
     updated_vector, updates = apply_evidence(
         vector, domain, outcome,
         calibration_weight=calibration_weight_for(evidence_count_before, CALIBRATION_THRESHOLD),
+        allowed=allowed,
     )
 
     if not updates:

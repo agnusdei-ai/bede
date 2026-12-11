@@ -91,15 +91,13 @@ def _clear_readonly_prompt_caches():
     same name (several test files use "Sam"). Autouse so no test file needs
     to remember to ask for this."""
     import services.ai_service as ai_service_module
-    ai_service_module._mastery_vector_cache.clear()
-    ai_service_module._processing_style_cache.clear()
-    ai_service_module._lesson_bookmark_cache.clear()
-    ai_service_module._music_vector_cache.clear()
+    # Every read-only prompt cache, read from the module's own list so a new
+    # cache is reset here without anyone remembering to add it.
+    for cache in ai_service_module._PROMPT_CACHES:
+        cache.clear()
     yield
-    ai_service_module._mastery_vector_cache.clear()
-    ai_service_module._processing_style_cache.clear()
-    ai_service_module._lesson_bookmark_cache.clear()
-    ai_service_module._music_vector_cache.clear()
+    for cache in ai_service_module._PROMPT_CACHES:
+        cache.clear()
 
 
 @pytest.fixture(autouse=True)

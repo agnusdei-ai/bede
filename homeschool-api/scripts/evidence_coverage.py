@@ -109,6 +109,16 @@ def _logic_grades(grade: str, subject: Optional[Subject] = None) -> bool:
     return bool(logic.recordable_domains(grade))
 
 
+def _music_grades(grade: str, subject: Optional[Subject] = None) -> bool:
+    from services.diagnostic import music
+    return bool(music.recordable_domains(grade))
+
+
+def _picture_grades(grade: str, subject: Optional[Subject] = None) -> bool:
+    from services.diagnostic import picture_study
+    return bool(picture_study.recordable_domains(grade))
+
+
 def _argument_grades(grade: str, subject: Optional[Subject] = None) -> bool:
     from services import essay_studio
     return essay_studio.stage_band(SimpleNamespace(grade=grade, essay_rhetoric_from_grade=None)) is not None
@@ -294,10 +304,15 @@ ROUTES: tuple[Route, ...] = (
           _domains("services.diagnostic.nature_study", "ALL_DOMAINS"),
           recorders=("_record_nature_study_evidence",), call_sites=(_SESSION,)),
     Route("music_knowledge", "Music knowledge", "estimate", ("music_knowledge",),
-          _const(_AI, "_MUSIC_CHECKIN_SUBJECTS"), _below_upper,
-          _domains("services.diagnostic.music", "DOMAINS"),
+          _const(_AI, "_MUSIC_CHECKIN_SUBJECTS"), _music_grades,
+          _domains("services.diagnostic.music", "ALL_DOMAINS"),
           recorders=("_record_music_evidence",), call_sites=(_SESSION,),
           prompt_loader="_load_music_vector_readonly"),
+    Route("picture_study", "Picture study", "estimate", ("picture_study",),
+          _const(_AI, "_PICTURE_STUDY_CHECKIN_SUBJECTS"), _picture_grades,
+          _domains("services.diagnostic.picture_study", "ALL_DOMAINS"),
+          recorders=("_record_picture_study_evidence",), call_sites=(_SESSION,),
+          prompt_loader="_load_picture_study_vector_readonly"),
     Route("language_exposure", "Language exposure", "estimate", ("language_exposure",),
           _language_subjects, _below_upper,
           _domains("services.diagnostic.language_exposure", "LANGUAGES"),

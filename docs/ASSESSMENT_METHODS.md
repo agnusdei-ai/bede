@@ -270,17 +270,53 @@ watches the child answer during a lesson.
 - **Route key:** `music_knowledge`
 - **Recorded as:** `music_knowledge`
 - **What it measures:** What a child knows about the music they listen to in
-  Art & Music: musical elements, instruments, the composer, form, period,
-  and historical connection. Never whether they liked it.
-- **Domains tracked:** 6
+  Art & Music. Grades K-8: musical elements, instruments, the composer, form,
+  period, and historical connection. Grades 9-12: notation and harmony,
+  listening analysis, form, styles and periods, and music in its time, as
+  each grade's fine arts course teaches them. Never whether they liked it.
+- **Grades K-8 domains:** 6
+- **Grades 9-12 domains:** 5
 - **Scale:** An estimate per domain from 0 to 1, with the shared cut points.
 - **Calibration threshold:** 3 check-ins
 - **One correct answer on a fresh domain reads as:** 1.0
-- **Where these rules come from:** `services/diagnostic/music.py`. Product
-  defaults.
+- **Where these rules come from:** `services/diagnostic/music.py` and
+  `data/curriculum/upper-observational-scope.json`. Product defaults.
 - **Partial credit:** The shared outcomes.
 - **Help and hints:** The shared outcomes.
-- **What makes a result not count:** Grades 9-12 record nothing.
+- **What makes a result not count:** A domain the grade doesn't teach is
+  refused. A child's response to the music, and a student's own composing
+  or songwriting, are never recorded. Grades 9-12 record only while
+  `NEW_EVIDENCE_ENGINES_ENABLED` is on (the default; a family can switch it
+  off), and the public demo records nothing for grades 9-12.
+- **What an adult reviews:** Nothing before it counts. A parent sees it on
+  Progress.
+- **Status:** Provisional, not an established standard; not reviewed by an educator.
+
+## Picture study
+
+- **Route key:** `picture_study`
+- **Recorded as:** `picture_study`
+- **What it measures:** What a child knows about the pictures and sculptures
+  they look at in Art & Music. Grades K-8: what the picture shows, the
+  artist and their life, how it was made, when and where, and comparing
+  works. Grades 9-12: visual analysis, media and technique, movements and
+  periods, art in its context, and comparing works, as each grade's fine
+  arts course teaches them. Never whether they liked it.
+- **Grades K-8 domains:** 5
+- **Grades 9-12 domains:** 5
+- **Scale:** An estimate per domain from 0 to 1, with the shared cut points.
+- **Calibration threshold:** 3 check-ins
+- **One correct answer on a fresh domain reads as:** 1.0
+- **Where these rules come from:** `services/diagnostic/picture_study.py`
+  and `data/curriculum/upper-observational-scope.json`. Product defaults.
+- **Partial credit:** The shared outcomes.
+- **Help and hints:** The shared outcomes.
+- **What makes a result not count:** Nothing records, and no Progress row
+  shows, when a family has switched `NEW_EVIDENCE_ENGINES_ENABLED` off (it is
+  on by default). A domain the grade doesn't teach is refused. A child's response,
+  taste, own drawing and faith are never recorded, nor a student's own
+  studio, portfolio or exhibition work. The public demo records nothing for
+  grades 9-12.
 - **What an adult reviews:** Nothing before it counts. A parent sees it on
   Progress.
 - **Status:** Provisional, not an established standard; not reviewed by an educator.

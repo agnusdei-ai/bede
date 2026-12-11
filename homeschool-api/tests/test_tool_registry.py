@@ -66,6 +66,7 @@ def test_silent_tools_are_the_diagnostic_writes():
         "record_phonics_evidence",
         "record_language_evidence",
         "record_music_evidence",
+        "record_picture_study_evidence",
         "record_science_evidence",
         "record_nature_study_evidence",
         "record_logic_evidence",

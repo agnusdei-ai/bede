@@ -263,6 +263,9 @@ def test_argument():
 
 @pytest.mark.parametrize("key,module_name", [
     ("science", "science"), ("nature_study", "nature_study"),
+    # Music and picture study gained a grades 9-12 band (2026-12-08), so
+    # they are checked here with the K-8 and 9-12 counts.
+    ("music_knowledge", "music"), ("picture_study", "picture_study"),
 ])
 def test_observational_engines(key, module_name):
     import importlib
@@ -273,15 +276,6 @@ def test_observational_engines(key, module_name):
         "Calibration threshold": module.CALIBRATION_THRESHOLD,
         "One correct answer on a fresh domain reads as": _fresh_correct(module, module.CALIBRATION_THRESHOLD),
     }, key)
-
-
-def test_music():
-    from services.diagnostic import music
-    _check(ROUTE_SECTIONS["music_knowledge"], {
-        "Domains tracked": len(music.DOMAINS),
-        "Calibration threshold": music.CALIBRATION_THRESHOLD,
-        "One correct answer on a fresh domain reads as": _fresh_correct(music, music.CALIBRATION_THRESHOLD),
-    }, "music_knowledge")
 
 
 def test_language_exposure():

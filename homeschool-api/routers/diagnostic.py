@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sse_starlette.sse import EventSourceResponse
 
 from core.audit import AuditEvent, audit_from_request, log_event
+from core.config import settings
 from core.database import get_db
 from core.demo_code_session import get_personalization
 from core.deps import require_demo_preview, require_parent
@@ -21,6 +22,7 @@ from services.diagnostic.nature_study import get_nature_study_summary
 from services.diagnostic.history import get_history_summary
 from services.diagnostic.geography import get_geography_summary
 from services.diagnostic.classical_languages import get_greek_summary, get_latin_summary
+from services.diagnostic.picture_study import get_picture_study_summary
 from services.diagnostic.science import get_science_summary
 from services.diagnostic_demo import get_mastery_summary_demo
 from services.assessment_interop import EducatorAssessmentSubmission
@@ -172,6 +174,14 @@ async def get_math_summary(db: AsyncSession, student_name: str):
     return summary
 
 
+#: Areas behind core.config's `new_evidence_engines_enabled` setting (on by
+#: default, a family can switch it off). While it is off, asking for one answers 404 with
+#: AREA_SWITCHED_OFF as the detail, so the Progress page leaves the row out
+#: rather than showing "nothing recorded yet" for an area that is not
+#: recording at all.
+SWITCHABLE_AREAS = frozenset({"picture_study"})
+AREA_SWITCHED_OFF = "area_switched_off"
+
 _SUMMARY_BUILDERS = {
     "mathematics": get_math_summary,
     "composition": get_composition_summary,
@@ -179,6 +189,7 @@ _SUMMARY_BUILDERS = {
     "language_exposure": get_language_summary,
     "literacy": get_literacy_summary,
     "music_knowledge": get_music_summary,
+    "picture_study": get_picture_study_summary,
     "science": get_science_summary,
     "nature_study": get_nature_study_summary,
     "logic": get_logic_summary,
@@ -513,7 +524,11 @@ async def get_student_mastery_summary(
       History/Saints/Art & Music.
     * "music_knowledge" — what a child knows about the music they have
       listened to, and deliberately never how they responded to it; see
-      services/diagnostic/music.py's docstring for that line.
+      services/diagnostic/music.py's docstring for that line. Grades 9-12
+      record against the domains their fine arts course teaches.
+    * "picture_study" — what a child knows about the pictures and
+      sculptures they have looked at, never how they responded to them, their
+      taste or their own drawing; see services/diagnostic/picture_study.py.
     * "science" and "nature_study" — what a child knows and can do in
       those two subjects, and never their wonder, curiosity, delight or
       the quality of a drawing; see each module's docstring.
@@ -539,6 +554,8 @@ async def get_student_mastery_summary(
     — same no-data contract as the demo endpoint above, so the frontend
     can reuse one "nothing here yet" empty state for both.
     """
+    if subject_area in SWITCHABLE_AREAS and not settings.new_evidence_engines_enabled:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=AREA_SWITCHED_OFF)
     builder = _SUMMARY_BUILDERS.get(subject_area)
     summary = await builder(db, student_name) if builder else None
     if summary is None:

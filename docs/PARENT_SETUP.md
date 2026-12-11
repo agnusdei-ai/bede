@@ -232,7 +232,8 @@ Two things still go out with **Yes**, on purpose:
 - **Email alerts**, if you set them up (a safeguarding alert or a security
   alert). These go through the email service Resend, and nothing else does.
   If you never set up email, nothing goes out for it. Emailing session notes
-  is always off with **Yes**, because the notes describe your child's lesson.
+  is off unless you turn it on, and stays off if you chose to keep everything
+  on this computer.
 - **Lesson pictures.** Picture study and some quiz pictures are loaded by
   your child's tablet, straight from Wikimedia (the free picture library
   behind Wikipedia). That request comes from the tablet's browser, not from
@@ -2452,8 +2453,8 @@ Bede tutors. Setup instructions and the full reasoning are in
   This is an advanced diagnostic endpoint, not yet a new Progress-page card.
   A recommendation is *not* a guarantee that Bede used it or that it
   improved learning. These records are removed when you delete the student.
-- **End-of-session summary** (shown after a session ends, and optionally emailed to
-  you; in a session you opened as the parent, press **More** at the top, then
+- **End-of-session summary** (shown after a session ends; emailed to you only if you
+  turned that on; in a session you opened as the parent, press **More** at the top, then
   **End session & generate summary**): highlights, narrations, areas to revisit, tomorrow's suggestion, and a
   virtue observed. If your child worked on Mathematics that session, and the
   diagnostic engine recorded any skill movement, a **Math Skill Growth** section

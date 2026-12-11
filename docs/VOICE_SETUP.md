@@ -557,6 +557,85 @@ that line only; it keeps nothing. The respelling wins over the lexicon. It is
 never put in anything Bede is told (a test checks that only the voice path
 reads it), and a cloud voice (the public demo's revert) is never sent it.
 
+## A small server falls behind
+
+Reported 2026-12-11 on the public demo (Render logs, 04:18 to 04:24 UTC): each
+`/tutor/speak` piece took 3.3 to 12.2 s (about 2 to 4 s before the plan went
+down to one CPU on 2026-12-09), many requests ended with status 499 (the phone
+gave up after 1 to 20 s), and then the API logged "Local voice timed out after
+30.0s" and answered 204, silence, after exactly 30 s.
+
+**What was happening.** The voice makes one line at a time. A line the browser
+had already given up on was still made, so a backlog built, and every later
+line waited behind old work until the API's 30 s limit ended it in silence.
+Reading ahead (two pieces, so three requests in flight) and two onnxruntime
+threads on one CPU made it worse.
+
+**Measured** (`scripts/voice/bench_voice_load.py`, run by hand, the real Kokoro
+files, the voice process pinned to one core with `taskset -c 0` at `nice 10`;
+twelve fixed lines, three of each kind in English and Spanish; this sandbox's
+core is not Render's, so compare the rows, not the seconds):
+
+| Setting | Twelve lines, in order, wall time | Mean time per line | Peak memory |
+| --- | --- | --- | --- |
+| 1 thread, 1 request at a time | 66.3, 66.2, 66.7 s | 5.5 s | 1.25 GB |
+| 2 threads, 1 request at a time | 85.6, 83.6, 81.2 s | 7.0 s | 1.26 GB |
+| 1 thread, 3 requests at a time | 67.9, 64.8, 64.9 s | 13.8 s | 1.30 GB |
+| 2 threads, 3 requests at a time | 82.7, 83.1, 83.6 s | 17.6 s | 1.30 GB |
+
+Three at a time does the same work in the same time and makes every line wait
+about two and a half times longer: the voice has one lock, so extra requests
+only queue. Two threads on one core are about 25% slower and use no less memory.
+
+Three long lines are sent, their clients hang up, and a short line is sent:
+before the change it took **25.1, 26.1 and 25.8 s** with one thread (32.8, 33.8
+and 33.8 s with two). After the change, with one thread: **8.2, 9.4 and 9.3 s**. The two abandoned lines that had not begun are skipped; the short line still waits for the one that was already being made (about 8 s for a 200-character line on this core).
+
+**What changed** (each kept only because it measured or tested as helping):
+
+- `BEDE_VOICE_THREADS=1` in `render.yaml` for the one-CPU plan (KEEP: faster,
+  same memory). Go back to 2 only if the plan has two CPUs again, and measure.
+- The voice no longer begins a line whose caller has hung up, and a long line
+  stops between its pieces (`speak_line`, `caller_gone`). The audio it makes
+  for a caller who stays is byte for byte what it was (the same four real lines
+  hashed the same before and after).
+- `/tutor/speak` cancels its call to the voice the moment the browser hangs up
+  (`_synthesize_while_listening`), which is how the voice finds out. A line
+  that timed out is still never asked for again.
+- The apps read fewer pieces ahead while the voice is slow (`governor` in
+  `speechCache.ts`): 2, then 1, then 0 after a piece that took longer than
+  `SLOW_PIECE_MS` (6 s) or failed or timed out, and back up one step after
+  three quick pieces. A piece dropped by `stop()` does not count, and a cached
+  line does not count. The 6 s limit is above the 5.5 s mean here and below the
+  3.3 to 12 s seen in the logs when it fell behind.
+- Spoken lines are kept for the session (below).
+
+**The two time limits.** The browser gives each piece 20 s
+(`SPEAK_REQUEST_TIMEOUT_MS`); the API gives the voice 30 s. A browser that
+gives up at 20 s while the API keeps waiting to 30 s used to leave the voice
+working on a line nobody wanted for 10 more seconds. With the hang-up change
+that gap no longer costs anything, so the two numbers were left alone. If they
+are ever changed, keep the API's limit above the browser's, so a slow line is
+ended by the browser (which then hangs up and frees the voice) rather than by
+a silent 204.
+
+**Not measured here:** the demo's real Render CPU, the real phone network, and
+the effect of the adaptive read-ahead on a real phone (it is covered by tests
+that drive the real hook, not by a timing on a device).
+
+### Spoken lines are kept in memory for the session
+
+Owner ruling 2026-12-11. Bede's spoken lines are kept in the browser's memory
+(`homeschool-tutor/src/utils/speechCache.ts`, the demo's copy is byte for byte
+the same) so a line said again, such as Orator's Studio "hear it again" or a
+repeated prayer, plays at once and asks the server for nothing. They are
+never written to localStorage, sessionStorage, IndexedDB, the Cache API or a
+service worker, never sent anywhere, and gone at sign-out, session end, forced
+or idle sign-out, idle sleep, and when the page is hidden for good. The most
+recently used 200 lines or 24 MB are kept. A line is found again only under the
+same sign-in, at the same speed, with the same exact words. A silent, failed or
+dropped request is never kept. The server keeps nothing: it has no cache.
+
 ## Bede's voice during installation
 
 Every installer (`setup.sh`, the browser wizard and the native installers that

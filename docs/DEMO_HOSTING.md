@@ -658,14 +658,16 @@ service:
   API starts anyway and the demo is text-first (`GET /tutor/voice` reports the
   voice not available, and the app sends no line to it).
 - **Settings.** `TTS_PROVIDER=local`, `LOCAL_TTS_URL=http://127.0.0.1:5000`,
-  and `BEDE_VOICE_THREADS=2`.
+  and `BEDE_VOICE_THREADS=1` (2 when the plan had two CPUs; see "A small
+  server falls behind" in `docs/VOICE_SETUP.md`).
 - **Memory and threads.** Measured with the real voice files and the real
   `start.sh` against the demo's own settings: the voice process peaked at
   656 MiB through a 1,531-character reply spoken in ten pieces, and the API at
   232 MiB, well inside the Pro plan's 4 GB. The voice speaks a long line a
   sentence at a time, so its memory stays bounded however long a reply is.
-  `BEDE_VOICE_THREADS=2` keeps it to two of the plan's cores, leaving the rest
-  for the API; a short line takes a few seconds to make, and the app fetches
+  `BEDE_VOICE_THREADS` caps the voice's threads so the API keeps CPU (1 on the
+  one-CPU plan the dashboard has used since 2026-12-09; 2 was right on two
+  CPUs); a short line takes a few seconds to make, and the app fetches
   the next piece while the current one plays, so the gaps measured between
   pieces were 7 to 16 ms.
 - **Loudness and size on the wire** (2026-11-30, after a mobile test found

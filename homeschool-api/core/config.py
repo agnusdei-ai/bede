@@ -505,6 +505,15 @@ class Settings(BaseSettings):
     # RATE_LIMIT_SPEAK_PER_MINUTE env var.
     rate_limit_speak_per_minute: int = 240
 
+    # How long the household tutor's moderation check may take before the
+    # message counts as UNCHECKED (docs/DECISIONS.md entry 51). An unchecked
+    # message never reaches the tutor, so this limit is a limit on how slow the
+    # classifier may be before lessons stop. 3 seconds suits a cloud model. A
+    # slower local model (a Mac mini running a 14B-24B model) may need more:
+    # measure it (docs/PROVIDER_ADAPTERS.md) and raise this. Never a way to
+    # skip the check. MODERATION_TIMEOUT_SECONDS env var, 1.0 to 20.0.
+    moderation_timeout_seconds: float = Field(default=3.0, ge=1.0, le=20.0)
+
     # ── Sandbox mode (optional, parent-only) ──────────────────────────────────
     # An extra PIN — same "empty = disabled" pattern and strength rules as
     # DEMO_PIN — that unlocks a direct-answer chat with Bede for testing and

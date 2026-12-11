@@ -3409,6 +3409,11 @@ of shape now stops lessons rather than letting them through unchecked. That
 makes the classifier's latency and format compliance part of entry 20's model
 evaluation.
 
+The 3-second limit is the setting `MODERATION_TIMEOUT_SECONDS` (default 3.0,
+1.0 to 20.0, passed through compose). A local-model install measures the
+classifier's time and raises it if needed; it never switches the check off or
+passes a message that timed out (`docs/PROVIDER_ADAPTERS.md`).
+
 **Not changed here.** Picture checks (`services/content_screen.py`) and the
 campus route already failed closed. Essay Studio and the parent sandbox do not
 run this classifier; that is unchanged and recorded as open.

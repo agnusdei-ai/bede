@@ -373,3 +373,56 @@ async def test_a_malformed_classifier_reply_fails_closed_through_the_real_route(
     assert "couldn't check that message" in _text(chunks)
     details = [kw["detail"] for e, kw in audit_events if e == AuditEvent.MODERATION_UNAVAILABLE]
     assert details == ["reason=malformed streak=1"]
+
+
+@pytest.mark.real_moderation
+@pytest.mark.parametrize("limit, reaches_tutor", [(0.05, False), (2.0, True)])
+async def test_the_time_limit_setting_is_honored_through_the_real_route(
+    monkeypatch, audit_events, limit, reaches_tutor,
+):
+    """MODERATION_TIMEOUT_SECONDS decides how long the real classifier may
+    take on the real route. A classifier slower than the limit is unchecked and
+    the tutor is not called (fail closed); the same classifier within a raised
+    limit is checked and the turn goes on. The setting never skips the check."""
+    import asyncio
+    from unittest.mock import MagicMock
+    from core.config import settings
+    from services import ai_service
+
+    response = MagicMock()
+    response.content = [MagicMock(text=json.dumps(
+        {"flagged": False, "categories": [], "confidence": "low"}))]
+    response.usage = MagicMock(input_tokens=1, output_tokens=1)
+
+    async def slow(*args, **kwargs):
+        await asyncio.sleep(0.3)
+        return response
+
+    monkeypatch.setattr(ai_service._client.messages, "create", slow)
+    monkeypatch.setattr(settings, "moderation_timeout_seconds", limit)
+    stream_called = []
+
+    async def fake_stream(*args, **kwargs):
+        stream_called.append(True)
+        yield '{"type": "text", "content": "Let\'s think about that."}'
+        yield '{"type": "done"}'
+
+    monkeypatch.setattr("routers.tutor.stream_tutor_response", fake_stream)
+    response_obj = await tutor_chat(_req(), _fake_request(), auth={"role": "parent"}, db=None)
+    [c async for c in response_obj.body_iterator]
+
+    assert bool(stream_called) is reaches_tutor
+    details = [kw["detail"] for e, kw in audit_events if e == AuditEvent.MODERATION_UNAVAILABLE]
+    assert details == ([] if reaches_tutor else ["reason=timeout streak=1"])
+
+
+async def test_the_time_limit_setting_is_bounded():
+    from pydantic import ValidationError
+    from core.config import Settings
+
+    assert Settings.model_fields["moderation_timeout_seconds"].default == 3.0
+    for bad in (0.5, 0, -1, 20.5, 60):
+        with pytest.raises(ValidationError):
+            Settings(moderation_timeout_seconds=bad)
+    assert Settings(moderation_timeout_seconds=20.0).moderation_timeout_seconds == 20.0
+    assert Settings(moderation_timeout_seconds=1.0).moderation_timeout_seconds == 1.0

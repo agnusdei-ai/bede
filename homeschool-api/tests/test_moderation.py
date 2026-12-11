@@ -15,6 +15,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+from core.config import settings
 from services import ai_service
 from services.moderation import classify_child_message, is_unchecked, unavailable
 
@@ -111,7 +112,7 @@ async def test_a_timeout_is_an_unchecked_message_not_a_clean_one(monkeypatch):
         await asyncio.sleep(10)
 
     monkeypatch.setattr(ai_service._client.messages, "create", _hangs)
-    monkeypatch.setattr("services.moderation._TIMEOUT_SECONDS", 0.05)
+    monkeypatch.setattr(settings, "moderation_timeout_seconds", 0.05)
 
     _assert_unchecked(await classify_child_message("some message"), "timeout")
 
@@ -126,7 +127,7 @@ async def test_the_timeout_bounds_the_wait(monkeypatch):
         await asyncio.sleep(10)
 
     monkeypatch.setattr(ai_service._client.messages, "create", _hangs)
-    monkeypatch.setattr("services.moderation._TIMEOUT_SECONDS", 0.1)
+    monkeypatch.setattr(settings, "moderation_timeout_seconds", 0.1)
     started = time.monotonic()
     await classify_child_message("some message")
     assert time.monotonic() - started < 1.0

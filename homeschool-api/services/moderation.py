@@ -43,7 +43,6 @@ from core.config import settings
 
 log = logging.getLogger(__name__)
 
-_TIMEOUT_SECONDS = 3.0
 _MAX_TOKENS = 100
 
 # Categories a fixed phrase list can't reasonably enumerate. self_harm
@@ -211,11 +210,11 @@ async def classify_child_message(text: str, student_name: Optional[str] = None) 
                 system=_SYSTEM_PROMPT,
                 messages=[{"role": "user", "content": f"<message_to_classify>{text}</message_to_classify>"}],
             ),
-            timeout=_TIMEOUT_SECONDS,
+            timeout=settings.moderation_timeout_seconds,
         )
     except asyncio.TimeoutError:
         log.warning("Moderation classifier timed out after %.1fs — message not checked; "
-                    "the turn will not reach the tutor", _TIMEOUT_SECONDS)
+                    "the turn will not reach the tutor", settings.moderation_timeout_seconds)
         return unavailable(REASON_TIMEOUT)
     except Exception as exc:
         # Type only: a provider's error text can quote the request.

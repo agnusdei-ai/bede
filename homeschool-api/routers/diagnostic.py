@@ -24,6 +24,9 @@ from services.diagnostic.geography import get_geography_summary
 from services.diagnostic.classical_languages import get_greek_summary, get_latin_summary
 from services.diagnostic.picture_study import get_picture_study_summary
 from services.diagnostic.science import get_science_summary
+from services.diagnostic.spanish_course import get_spanish_course_summary
+from services.diagnostic.computing import get_computing_summary
+from services.diagnostic.health_literacy import get_health_literacy_summary
 from services.diagnostic_demo import get_mastery_summary_demo
 from services.assessment_interop import EducatorAssessmentSubmission
 
@@ -197,6 +200,10 @@ _SUMMARY_BUILDERS = {
     "geography": get_geography_summary,
     "latin": get_latin_summary,
     "greek": get_greek_summary,
+    # The three Grade 8 course subjects (services/diagnostic/course_engine.py).
+    "spanish_course": get_spanish_course_summary,
+    "computing": get_computing_summary,
+    "health_literacy": get_health_literacy_summary,
 }
 
 
@@ -543,6 +550,10 @@ async def get_student_mastery_summary(
     * "latin" and "greek" — what a student knows and can do in each
       classical language, K-12, by grade band, and never anything about
       their faith; see services/diagnostic/classical_languages.py.
+    * "spanish_course", "computing" and "health_literacy" — the three grade 8
+      course subjects (Spanish, Computing & Research, Movement & Health
+      Literacy), recorded only for grade 8; health_literacy is health
+      KNOWLEDGE only, never the learner's body or physical performance.
 
     Every one reads the same mastery_profiles table keyed by (student_name,
     subject_area), so this one endpoint covers all of them without a

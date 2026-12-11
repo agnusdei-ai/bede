@@ -178,6 +178,9 @@ _SPECS: Tuple[ToolSpec, ...] = (
     ToolSpec("record_logic_evidence", silent=True),
     ToolSpec("record_history_evidence", silent=True),
     ToolSpec("record_classical_language_evidence", silent=True),
+    ToolSpec("record_spanish_course_evidence", silent=True),
+    ToolSpec("record_computing_evidence", silent=True),
+    ToolSpec("record_health_literacy_evidence", silent=True),
 )
 
 TUTOR_TOOL_SPECS: Dict[str, ToolSpec] = {spec.name: spec for spec in _SPECS}

@@ -669,6 +669,9 @@ export default function Progress() {
   const [historyOn, setHistoryOn] = useState(false)
   const [latinSummary, setLatinSummary] = useState<MasteryProfileSummary | null>(null)
   const [greekSummary, setGreekSummary] = useState<MasteryProfileSummary | null>(null)
+  const [spanishCourseSummary, setSpanishCourseSummary] = useState<MasteryProfileSummary | null>(null)
+  const [computingSummary, setComputingSummary] = useState<MasteryProfileSummary | null>(null)
+  const [healthLiteracySummary, setHealthLiteracySummary] = useState<MasteryProfileSummary | null>(null)
   const [workLedger, setWorkLedger] = useState<WorkLedgerData | null>(null)
   const [coverage, setCoverage] = useState<SubjectCoverageData | null>(null)
   const [podRoster, setPodRoster] = useState<PodWorkRosterData | null>(null)
@@ -698,6 +701,12 @@ export default function Progress() {
   // Work notes, coverage, writing and the rest record as usual.
   const activeStudentIsUpperSchool = isUpperSchoolGrade(
     podStudents.find((s) => s.student_name === activeStudent)?.grade ?? '')
+  // The three Grade 8 course subjects (Spanish, Computing & Research,
+  // Movement & Health Literacy) record evidence for grade 8 only (the
+  // backend's services/diagnostic/course_engine.py), so their rows and
+  // fetches are skipped for every other grade rather than shown empty.
+  const activeStudentIsGrade8 =
+    (podStudents.find((s) => s.student_name === activeStudent)?.grade ?? '').trim() === '8'
   // The Sound Time note is for a K-2 child whose practice is not switched
   // off. An absent setting is the server's default, todays_subjects.
   // Latin and Greek are electives a family adds on purpose, so their rows
@@ -819,6 +828,35 @@ export default function Progress() {
       noDataText: t('progress.noGreekMasteryData', { name: activeStudent }),
       calibrationText: t('progress.greekMasteryCalibration', { name: activeStudent, count: greekSummary?.evidence_count ?? 0 }),
     }] : []),
+    // Grade 8 course subjects. Health knowledge is what the learner can
+    // explain about health and safe movement, never anything about their own
+    // body or physical performance (owner ruling 2026-12-08).
+    // They are on by default but can be turned off (NEW_EVIDENCE_ENGINES_ENABLED),
+    // and the server serves no summary while they are off, so a row is shown only
+    // once there is a summary: never an empty row for an engine that is off.
+    ...(activeStudentIsGrade8 ? [
+      {
+        key: 'spanish_course',
+        label: t('mastery.areaSpanishCourse'),
+        summary: spanishCourseSummary,
+        noDataText: t('progress.noSpanishCourseMasteryData', { name: activeStudent }),
+        calibrationText: t('progress.spanishCourseMasteryCalibration', { name: activeStudent, count: spanishCourseSummary?.evidence_count ?? 0 }),
+      },
+      {
+        key: 'computing',
+        label: t('mastery.areaComputing'),
+        summary: computingSummary,
+        noDataText: t('progress.noComputingMasteryData', { name: activeStudent }),
+        calibrationText: t('progress.computingMasteryCalibration', { name: activeStudent, count: computingSummary?.evidence_count ?? 0 }),
+      },
+      {
+        key: 'health_literacy',
+        label: t('mastery.areaHealthLiteracy'),
+        summary: healthLiteracySummary,
+        noDataText: t('progress.noHealthLiteracyMasteryData', { name: activeStudent }),
+        calibrationText: t('progress.healthLiteracyMasteryCalibration', { name: activeStudent, count: healthLiteracySummary?.evidence_count ?? 0 }),
+      },
+    ].filter((area) => area.summary !== null) : []),
     {
       key: 'language_exposure',
       label: t('mastery.areaLanguage'),
@@ -877,6 +915,9 @@ export default function Progress() {
     setGeographySummary(null)
     setLatinSummary(null)
     setGreekSummary(null)
+    setSpanishCourseSummary(null)
+    setComputingSummary(null)
+    setHealthLiteracySummary(null)
     setWorkLedger(null)
     setCoverage(null)
     setPodRoster(null)
@@ -914,6 +955,15 @@ export default function Progress() {
       // reloads the whole page (and remounts what a parent is using).
       fetchMasteryProfileSummary(token, activeStudent, 'latin'),
       fetchMasteryProfileSummary(token, activeStudent, 'greek'),
+      activeStudentIsGrade8
+        ? fetchMasteryProfileSummary(token, activeStudent, 'spanish_course')
+        : Promise.resolve(null),
+      activeStudentIsGrade8
+        ? fetchMasteryProfileSummary(token, activeStudent, 'computing')
+        : Promise.resolve(null),
+      activeStudentIsGrade8
+        ? fetchMasteryProfileSummary(token, activeStudent, 'health_literacy')
+        : Promise.resolve(null),
       fetchStudentActivity(token, activeStudent),
       fetchSubjectCoverage(token, activeStudent),
       // The pod roster is about the whole pod, not the active student —
@@ -924,7 +974,7 @@ export default function Progress() {
         : Promise.resolve(null),
       fetchStudentUsage(token, activeStudent),
     ])
-      .then(([a, p, bc, m, c, ph, lang, lit, mus, pic, sci, nat, lg, hist, geo, lat, grk, act, cov, pod, u]) => {
+      .then(([a, p, bc, m, c, ph, lang, lit, mus, pic, sci, nat, lg, hist, geo, lat, grk, spa, comp, health, act, cov, pod, u]) => {
         setAssessments(a)
         setProfile(p)
         setBehaviorCheck(bc)
@@ -944,6 +994,9 @@ export default function Progress() {
         setGeographySummary(geo)
         setLatinSummary(lat)
         setGreekSummary(grk)
+        setSpanishCourseSummary(spa)
+        setComputingSummary(comp)
+        setHealthLiteracySummary(health)
         setWorkLedger(act)
         setCoverage(cov)
         setPodRoster(pod)
@@ -953,7 +1006,7 @@ export default function Progress() {
         setLoadError(e instanceof Error ? e.message : t('progress.failedToLoadProgress'))
       })
       .finally(() => setLoading(false))
-  }, [token, activeStudent, activeStudentIsFoundations, activeStudentIsBeyondFoundations, activeStudentIsUpperSchool])
+  }, [token, activeStudent, activeStudentIsFoundations, activeStudentIsBeyondFoundations, activeStudentIsUpperSchool, activeStudentIsGrade8])
 
   // ── The beta survey prompt ────────────────────────────────────────────
   // Asked here rather than mid-session for two reasons: a parent on this

@@ -119,6 +119,15 @@ def _picture_grades(grade: str, subject: Optional[Subject] = None) -> bool:
     return bool(picture_study.recordable_domains(grade))
 
 
+def _grade8_course_grades(module: str) -> Callable[..., bool]:
+    """The Grade 8 course engines record only where their scope answers
+    domains: grade 8, and nowhere else."""
+    def records_at(grade: str, subject: Optional[Subject] = None) -> bool:
+        import importlib
+        return bool(importlib.import_module(module).recordable_domains(grade))
+    return records_at
+
+
 def _argument_grades(grade: str, subject: Optional[Subject] = None) -> bool:
     from services import essay_studio
     return essay_studio.stage_band(SimpleNamespace(grade=grade, essay_rhetoric_from_grade=None)) is not None
@@ -303,6 +312,25 @@ ROUTES: tuple[Route, ...] = (
           _const(_AI, "_NATURE_CHECKIN_SUBJECTS"), _nature_grades,
           _domains("services.diagnostic.nature_study", "ALL_DOMAINS"),
           recorders=("_record_nature_study_evidence",), call_sites=(_SESSION,)),
+    # The three Grade 8 course subjects share _record_course_evidence
+    # (services/diagnostic/course_engine.py); it is listed on Spanish's line.
+    Route("spanish_course", "Spanish (grade 8 course)", "estimate", ("spanish_course",),
+          _const(_AI, "_SPANISH_COURSE_CHECKIN_SUBJECTS"),
+          _grade8_course_grades("services.diagnostic.spanish_course"),
+          _domains("services.diagnostic.spanish_course", "DOMAINS"),
+          recorders=("_record_spanish_course_evidence", "_record_course_evidence"),
+          call_sites=(_SESSION,)),
+    Route("computing", "Computing & Research (grade 8 course)", "estimate", ("computing",),
+          _const(_AI, "_COMPUTING_CHECKIN_SUBJECTS"),
+          _grade8_course_grades("services.diagnostic.computing"),
+          _domains("services.diagnostic.computing", "DOMAINS"),
+          recorders=("_record_computing_evidence",), call_sites=(_SESSION,)),
+    Route("health_literacy", "Health knowledge (grade 8 Movement & Health Literacy)", "estimate",
+          ("health_literacy",),
+          _const(_AI, "_HEALTH_LITERACY_CHECKIN_SUBJECTS"),
+          _grade8_course_grades("services.diagnostic.health_literacy"),
+          _domains("services.diagnostic.health_literacy", "DOMAINS"),
+          recorders=("_record_health_literacy_evidence",), call_sites=(_SESSION,)),
     Route("music_knowledge", "Music knowledge", "estimate", ("music_knowledge",),
           _const(_AI, "_MUSIC_CHECKIN_SUBJECTS"), _music_grades,
           _domains("services.diagnostic.music", "ALL_DOMAINS"),
@@ -386,9 +414,6 @@ INTENTIONALLY_NOT_ASSESSED: dict[Subject, str] = {
 #: Subjects with no evidence route of their own yet. Delete a line when a
 #: route covering the subject is added to ROUTES; the test fails if you don't.
 NOT_YET_ASSESSED: dict[Subject, str] = {
-    Subject.spanish: "No modern-language engine yet.",
-    Subject.computing: "No computing engine yet.",
-    Subject.movement_health: "No movement and health engine yet.",
 }
 
 

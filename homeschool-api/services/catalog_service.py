@@ -28,6 +28,7 @@ _CATECHISM_FILE = Path(__file__).parent.parent / "data" / "catechism" / "faith_a
 _COMPOSER_CATALOG_FILE = Path(__file__).parent.parent / "data" / "composer_catalog.json"
 _BIBLE_PERMISSIONS_FILE = Path(__file__).parent.parent / "data" / "bible_translations" / "copyright_permissions.json"
 UPPER_SCHOOL_SCOPE_FILE = Path(__file__).parent.parent / "data" / "curriculum" / "upper-observational-scope.json"
+GRADE8_COURSE_SCOPE_FILE = Path(__file__).parent.parent / "data" / "curriculum" / "grade8-course-scope.json"
 
 # _CATALOG: year (int) -> {"year": int, "description": str, "books": list[dict]}
 _CATALOG: dict[int, dict] = {}
@@ -418,6 +419,54 @@ def get_upper_school_scope(area: str, grade: str | None) -> dict[str, list[dict]
         cited = [
             {"strand": strand, "week": week}
             for strand, weeks in spec["weeks"].get(grade, {}).items()
+            for week in weeks
+        ]
+        if cited:
+            taught[domain] = cited
+    return taught
+
+
+#: The three Grade 8 course areas get_grade8_course_scope answers for.
+GRADE8_COURSE_AREAS = ("spanish_course", "computing", "health_literacy")
+
+
+def _load_grade8_course_scope() -> dict:
+    try:
+        with GRADE8_COURSE_SCOPE_FILE.open("r", encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, json.JSONDecodeError) as exc:
+        log.warning("Grade 8 course scope (Spanish, Computing, Movement & Health) unavailable: %s", exc)
+        return {}
+
+
+_GRADE8_COURSE_SCOPE: dict = _load_grade8_course_scope()
+
+
+def get_grade8_course_scope(area: str, grade: str | None) -> dict[str, list[dict]] | None:
+    """
+    The domains the accepted Grade 8 release's Spanish (`area="spanish_course"`),
+    Computing & Research (`area="computing"`) or Movement & Health Literacy
+    (`area="health_literacy"`) course teaches, read from
+    data/curriculum/grade8-course-scope.json: {domain_id: [{"strand": ...,
+    "week": ...}, ...]}, the course weeks that teach each domain. Only domains
+    with at least one cited week appear.
+
+    None for any grade other than 8 (these engines record only the grade 8
+    courses) or an unknown area. An empty dict when the file cannot be read,
+    so the engines record nothing rather than everything.
+    tests/diagnostic/test_grade8_course_engines.py checks every cited week
+    against the hash-pinned course files.
+    """
+    if area not in GRADE8_COURSE_AREAS or (grade or "").strip() != "8":
+        return None
+    section = _GRADE8_COURSE_SCOPE.get(area)
+    if not isinstance(section, dict):
+        return {}
+    taught: dict[str, list[dict]] = {}
+    for domain, spec in section.get("domains", {}).items():
+        cited = [
+            {"strand": strand, "week": week}
+            for strand, weeks in spec.get("weeks", {}).items()
             for week in weeks
         ]
         if cited:

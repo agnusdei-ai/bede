@@ -89,6 +89,12 @@ from services.diagnostic.history import (
     is_taught as _history_is_taught,
     recordable_domains as _history_recordable_domains,
 )
+from services.diagnostic import (
+    computing as _computing_engine,
+    health_literacy as _health_literacy_engine,
+    spanish_course as _spanish_course_engine,
+)
+from services.diagnostic.course_engine import engines_enabled as _new_evidence_engines_enabled
 from models.schemas import (
     SessionConfig,
     Subject,
@@ -363,6 +369,23 @@ _WORK_SCORE_TOOL_FIELDS: dict = {
         ),
     },
 }
+
+# The three Grade 8 course tools take quality and distinction but not
+# `speed`: for Movement & Health Literacy an ease-or-effort note is exactly
+# the physical-effort judgment that owner ruling 2026-12-08 forbids, and the
+# Spanish and Computing courses both say outright that no speed is required.
+# RecordGrade8CourseEvidenceInput drops `speed` if a model sends it anyway.
+_COURSE_WORK_SCORE_TOOL_FIELDS: dict = {
+    k: v for k, v in _WORK_SCORE_TOOL_FIELDS.items() if k != "speed"
+}
+#: The recording tools that carry _COURSE_WORK_SCORE_TOOL_FIELDS, the one
+#: named exemption from "every recording tool offers all three dimensions"
+#: (tests/diagnostic/test_activity_ledger.py).
+_SPEEDLESS_RECORDING_TOOLS = frozenset({
+    "record_spanish_course_evidence",
+    "record_computing_evidence",
+    "record_health_literacy_evidence",
+})
 
 # Agentic tools the tutor can invoke during a session
 TUTOR_TOOLS = [
@@ -1203,6 +1226,113 @@ TUTOR_TOOLS = [
                 **_WORK_SCORE_TOOL_FIELDS,
             },
             "required": ["language", "domain", "outcome"],
+        },
+    },
+    # The three Grade 8 course subjects (services/diagnostic/course_engine.py).
+    # Each recorder accepts only grade 8 and only the domains
+    # data/curriculum/grade8-course-scope.json cites.
+    {
+        "name": "record_spanish_course_evidence",
+        "description": (
+            "SILENTLY record what a grade 8 Spanish course lesson showed about what this learner "
+            "KNOWS or CAN DO in Spanish: words and meaning, sounds and spelling, grammar and "
+            "agreement, verbs and tenses, listening, speaking and conversation, reading, or "
+            "writing. Keep the modes apart: a script they read is never listening, a written "
+            "exchange is never speaking. Call this at most once per session, only when the "
+            "learner's own answers genuinely showed you something, and never after inventing a "
+            "quiz to produce it. Record only knowledge and skill. NEVER record or infer where the "
+            "learner or their family is from, whether Spanish is spoken at home, an accent, how "
+            "fast they speak, or whether they like the language. There is deliberately no field "
+            "here to put any of that in. The learner never sees this."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "domain": {
+                    "type": "string",
+                    "enum": list(_spanish_course_engine.DOMAINS),
+                    "description": "Which part of the Spanish course this observation is evidence about",
+                },
+                "outcome": {
+                    "type": "string",
+                    "enum": ["correct", "partial", "incorrect", "hint_dependent"],
+                    "description": (
+                        "How it went: correct=knew or did it unaided, partial=some grasp, "
+                        "incorrect=didn't have it, hint_dependent=only after you helped"
+                    ),
+                },
+                **_COURSE_WORK_SCORE_TOOL_FIELDS,
+            },
+            "required": ["domain", "outcome"],
+        },
+    },
+    {
+        "name": "record_computing_evidence",
+        "description": (
+            "SILENTLY record what a grade 8 Computing & Research lesson showed about what this "
+            "learner KNOWS or CAN DO: algorithms and programs traced by hand, data and records, "
+            "testing and debugging, searching and ranking, evaluating sources, citing and "
+            "permissions, privacy and security, or explaining their work. Call this at most once "
+            "per session, only when the learner's own reasoning genuinely showed you something "
+            "with the lesson's fictional records, and never after inventing a quiz to produce "
+            "it. Record only knowledge and skill. NEVER record or infer anything about the "
+            "learner's own accounts, passwords, devices, screen time or online habits, or how "
+            "fast they work. There is deliberately no field here to put any of that in. The "
+            "learner never sees this."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "domain": {
+                    "type": "string",
+                    "enum": list(_computing_engine.DOMAINS),
+                    "description": "Which part of the Computing & Research course this observation is evidence about",
+                },
+                "outcome": {
+                    "type": "string",
+                    "enum": ["correct", "partial", "incorrect", "hint_dependent"],
+                    "description": (
+                        "How it went: correct=knew or did it unaided, partial=some grasp, "
+                        "incorrect=didn't have it, hint_dependent=only after you helped"
+                    ),
+                },
+                **_COURSE_WORK_SCORE_TOOL_FIELDS,
+            },
+            "required": ["domain", "outcome"],
+        },
+    },
+    {
+        "name": "record_health_literacy_evidence",
+        "description": (
+            "SILENTLY record what a grade 8 Movement & Health Literacy lesson showed about what "
+            "this learner KNOWS about health and safe movement: the stop and pause rules, that "
+            "rest is part of a plan, why an adult checks the space and support first, cues and "
+            "agreed signals, or how to ask a responsible adult. Only what they can EXPLAIN; you "
+            "never see any movement, and a conversation is not evidence of it. Call this at most "
+            "once per session, never after inventing an activity to produce it. NEVER record, "
+            "infer or ask about the learner's own body, fitness, weight, appearance, eating, "
+            "sleep, exercise, effort, physical performance, pain or health. There is "
+            "deliberately no field here to put any of that in. The learner never sees this."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "domain": {
+                    "type": "string",
+                    "enum": list(_health_literacy_engine.DOMAINS),
+                    "description": "Which piece of health and safe-movement knowledge this observation is evidence about",
+                },
+                "outcome": {
+                    "type": "string",
+                    "enum": ["correct", "partial", "incorrect", "hint_dependent"],
+                    "description": (
+                        "How it went: correct=knew it unaided, partial=some grasp, "
+                        "incorrect=didn't have it, hint_dependent=only after you helped"
+                    ),
+                },
+                **_COURSE_WORK_SCORE_TOOL_FIELDS,
+            },
+            "required": ["domain", "outcome"],
         },
     },
 ]
@@ -3924,6 +4054,13 @@ _NATURE_CHECKIN_SUBJECTS = (Subject.nature_study,)
 # 9-12 the high-school domains their course teaches.
 _HISTORY_CHECKIN_SUBJECTS = (Subject.history,)
 
+# The three Grade 8 course subjects record evidence only in their own
+# subject and only for grade 8 (the scope file answers no domains for any
+# other grade). See services/diagnostic/course_engine.py.
+_SPANISH_COURSE_CHECKIN_SUBJECTS = (Subject.spanish,)
+_COMPUTING_CHECKIN_SUBJECTS = (Subject.computing,)
+_HEALTH_LITERACY_CHECKIN_SUBJECTS = (Subject.movement_health,)
+
 # Subjects that carry their own weekly, stage-filtered catalog block, each
 # mapped to the function that renders it. All three share the signature
 # (grade, grade_stage, week_salt, today) -> str and the same VERBATIM
@@ -4547,6 +4684,11 @@ async def _build_subject_prompt(
     picture_study_note = _picture_study_checkin_note(config, subject, demo_code)
     science_note = _science_checkin_note(config, subject)
     nature_study_note = _nature_study_checkin_note(config, subject)
+    course_checkin_note = (
+        _spanish_course_checkin_note(config, subject)
+        + _computing_checkin_note(config, subject)
+        + _health_literacy_checkin_note(config, subject)
+    )
     history_note = _history_checkin_note(config, subject, demo_code)
     music_so_far_note = _music_calibration_note(subject, music_vector, music_evidence_count)
     picture_so_far_note = _picture_study_calibration_note(
@@ -4562,7 +4704,7 @@ async def _build_subject_prompt(
     time_note = _time_remaining_note(time_remaining_seconds)
 
     return f"""CURRENT SUBJECT: {subject_label(subject, locale)}
-{_SUBJECT_CONTEXT[subject]}{faith_note}{lesson_note}{unit_note}{resume_note}{bookmark_note}{catalog_note}{fable_note}{visual_aids_note}{composer_note}{poetry_note}{prayer_recitation_note}{subject_catalog_note}{term_note}{session_position_note}{time_of_day_note}{transition_note}{processing_style_note}{composition_note}{phonics_note}{map_practice_note}{practice_note}{essay_studio_note}{orators_studio_note}{logic_practice_note}{literacy_note}{language_note}{music_so_far_note}{music_note}{picture_so_far_note}{picture_study_note}{science_note}{nature_study_note}{logic_note}{history_note}{work_scoring_note}{diagnostic_note}{guadalupe_note}{faith_tradition_note}{bible_translation_note}{companion_note}{pacing_note}{time_note}{adaptive_instruction_note}"""
+{_SUBJECT_CONTEXT[subject]}{faith_note}{lesson_note}{unit_note}{resume_note}{bookmark_note}{catalog_note}{fable_note}{visual_aids_note}{composer_note}{poetry_note}{prayer_recitation_note}{subject_catalog_note}{term_note}{session_position_note}{time_of_day_note}{transition_note}{processing_style_note}{composition_note}{phonics_note}{map_practice_note}{practice_note}{essay_studio_note}{orators_studio_note}{logic_practice_note}{literacy_note}{language_note}{music_so_far_note}{music_note}{picture_so_far_note}{picture_study_note}{science_note}{nature_study_note}{logic_note}{history_note}{course_checkin_note}{work_scoring_note}{diagnostic_note}{guadalupe_note}{faith_tradition_note}{bible_translation_note}{companion_note}{pacing_note}{time_note}{adaptive_instruction_note}"""
 
 
 def _processing_style_note(processing_style: Optional[str]) -> str:
@@ -5518,6 +5660,9 @@ def _work_label(subject_area: str, skill_id: str) -> str:
         return _HISTORY_DOMAIN_LABELS.get(skill_id, skill_id)
     if subject_area in ("latin", "greek"):
         return _CLASSICAL_DOMAIN_LABELS.get(skill_id, skill_id)
+    for engine in (_spanish_course_engine, _computing_engine, _health_literacy_engine):
+        if subject_area == engine.SUBJECT_AREA:
+            return engine.DOMAIN_LABELS.get(skill_id, skill_id)
     if subject_area in ("map_skills", "geography"):
         from services.map_practice import SKILL_LABELS
         return SKILL_LABELS.get(skill_id, skill_id)
@@ -6071,6 +6216,93 @@ outcome:{_UPPER_DEPTH_LINE if upper else ""}
 </history_checkin>"""
 
 
+# Shared by the three Grade 8 course check-ins, so the way evidence is
+# gathered cannot drift between them. The course's own rule ("Do not infer
+# performance from conversation, speed or completing pages") is why a
+# finished page or a quick answer is named here as not evidence.
+_COURSE_EVIDENCE_RULES = """Record only what the learner actually showed in the ordinary course of the lesson: their own
+answers, explanations and work. Do NOT invent a quiz or an activity to produce evidence, do not
+announce that you are noting anything, and never record more than one domain in a session.
+Completing a page, answering quickly or copying a model is not evidence; an answer you gave
+them is hint_dependent at best."""
+
+_SPANISH_COURSE_RULES = """Keep the four modes apart, as the course does: a script the learner read is never listening, and
+a written exchange is never speaking. Never record anything about where the learner or their family
+is from, whether Spanish is spoken at home, an accent, how fast they speak, or whether they like
+the language; there is deliberately no field for any of that."""
+
+_COMPUTING_RULES = """Work only with the lesson's fictional records. Never ask about or record the learner's own
+accounts, passwords, devices, screen time or online habits, or how fast they work; there is
+deliberately no field for any of that."""
+
+_HEALTH_LITERACY_RULES = """Record only what the learner can EXPLAIN about health and safe movement. You never see any
+movement, and talking about it is not evidence that it happened, so never record whether they did
+anything or how well. Never ask about or record the learner's own body, weight, appearance, eating,
+sleep or exercise, their fitness, effort or physical performance, or any pain, condition or health
+history; if they mention any of it, do not record it, and suggest they tell their responsible adult
+if it is a worry. There is deliberately no field for any of that. Any movement still follows the
+adult-chosen route and your physical-safety rules exactly as it would without this note."""
+
+
+def _course_checkin_note(
+    config: SessionConfig, subject: Subject, *, subjects: tuple, engine, tool: str,
+    tag: str, what: str, rules: str,
+) -> str:
+    """The Grade 8 course check-in: lists exactly the domains the grade 8
+    course scope cites (the recorder accepts exactly these), and nothing at
+    all for any other subject or grade, or while NEW_EVIDENCE_ENGINES_ENABLED
+    has been turned off (it is on by default)."""
+    if subject not in subjects or not _new_evidence_engines_enabled():
+        return ""
+    domains = engine.recordable_domains(config.grade)
+    if not domains:
+        return ""
+    domain_lines = "\n".join(
+        f"  - {domain} ({engine.DOMAIN_LABELS[domain]}): {engine.DOMAIN_CHECKIN_HINTS[domain]}"
+        for domain in domains
+    )
+    return f"""
+
+<{tag}>
+If this lesson genuinely showed you something about what this learner {what}, call `{tool}`
+once with that domain id and an honest outcome:
+{domain_lines}
+{_COURSE_EVIDENCE_RULES}
+{rules}
+</{tag}>"""
+
+
+def _spanish_course_checkin_note(config: SessionConfig, subject: Subject) -> str:
+    """Spanish (grade 8 course): services/diagnostic/spanish_course.py."""
+    return _course_checkin_note(
+        config, subject, subjects=_SPANISH_COURSE_CHECKIN_SUBJECTS,
+        engine=_spanish_course_engine, tool="record_spanish_course_evidence",
+        tag="spanish_course_checkin", what="KNOWS or CAN DO in Spanish",
+        rules=_SPANISH_COURSE_RULES,
+    )
+
+
+def _computing_checkin_note(config: SessionConfig, subject: Subject) -> str:
+    """Computing & Research (grade 8 course): services/diagnostic/computing.py."""
+    return _course_checkin_note(
+        config, subject, subjects=_COMPUTING_CHECKIN_SUBJECTS,
+        engine=_computing_engine, tool="record_computing_evidence",
+        tag="computing_checkin", what="KNOWS or CAN DO in computing and research",
+        rules=_COMPUTING_RULES,
+    )
+
+
+def _health_literacy_checkin_note(config: SessionConfig, subject: Subject) -> str:
+    """Movement & Health Literacy (grade 8 course), health KNOWLEDGE only
+    (owner ruling 2026-12-08): services/diagnostic/health_literacy.py."""
+    return _course_checkin_note(
+        config, subject, subjects=_HEALTH_LITERACY_CHECKIN_SUBJECTS,
+        engine=_health_literacy_engine, tool="record_health_literacy_evidence",
+        tag="health_literacy_checkin", what="KNOWS about health and safe movement",
+        rules=_HEALTH_LITERACY_RULES,
+    )
+
+
 _UPPER_READING_RULES = """Record only what the student actually showed in the ordinary course of the lesson: their own
 reading of the text, their answers, and what they noticed. Do NOT invent an exercise or a quiz to
 produce evidence, do not announce that you are noting anything, and never record more than one
@@ -6444,6 +6676,59 @@ async def _record_history_evidence(
         allowed_subjects=_HISTORY_CHECKIN_SUBJECTS, subject_area="history",
         input_model=RecordHistoryEvidenceInput, process=_process_history, label="History",
         domain_allowed=lambda domain: _history_is_taught(config.grade, domain),
+    )
+
+
+async def _record_course_evidence(
+    db, demo_code, config: SessionConfig, subject: Subject, tool_input: dict,
+    *, subjects: tuple, engine, label: str,
+) -> bool:
+    """Shared body of the three Grade 8 course recorders: the observational
+    recorders' gate, validation and demo/production split, with the domain
+    refused before either write unless the grade 8 course scope cites it for
+    this learner's grade (so any grade but 8 records nothing at all).
+    Refused outright, before validation or any write (the demo ledger
+    included), while NEW_EVIDENCE_ENGINES_ENABLED is off."""
+    if not _new_evidence_engines_enabled():
+        return False
+    from models.schemas import RecordGrade8CourseEvidenceInput
+    return await _record_observational_evidence(
+        db, demo_code, config, subject, tool_input,
+        allowed_subjects=subjects, subject_area=engine.SUBJECT_AREA,
+        input_model=RecordGrade8CourseEvidenceInput, process=engine.process_evidence,
+        label=label,
+        domain_allowed=lambda domain: engine.is_taught(config.grade, domain),
+    )
+
+
+async def _record_spanish_course_evidence(db, demo_code, config, subject, tool_input) -> bool:
+    """Silently record grade 8 Spanish course evidence, see
+    services/diagnostic/spanish_course.py."""
+    return await _record_course_evidence(
+        db, demo_code, config, subject, tool_input,
+        subjects=_SPANISH_COURSE_CHECKIN_SUBJECTS, engine=_spanish_course_engine,
+        label="Spanish-course",
+    )
+
+
+async def _record_computing_evidence(db, demo_code, config, subject, tool_input) -> bool:
+    """Silently record grade 8 Computing & Research evidence, see
+    services/diagnostic/computing.py."""
+    return await _record_course_evidence(
+        db, demo_code, config, subject, tool_input,
+        subjects=_COMPUTING_CHECKIN_SUBJECTS, engine=_computing_engine,
+        label="Computing",
+    )
+
+
+async def _record_health_literacy_evidence(db, demo_code, config, subject, tool_input) -> bool:
+    """Silently record grade 8 health-knowledge evidence, see
+    services/diagnostic/health_literacy.py (owner ruling 2026-12-08:
+    knowledge only, never the learner's body or physical performance)."""
+    return await _record_course_evidence(
+        db, demo_code, config, subject, tool_input,
+        subjects=_HEALTH_LITERACY_CHECKIN_SUBJECTS, engine=_health_literacy_engine,
+        label="Health-literacy",
     )
 
 
@@ -7184,6 +7469,24 @@ async def stream_tutor_response(
                                     await _gated_save(
                                         record_gate, _effect_name(tc["name"], tool_input),
                                         lambda: _record_logic_evidence(db, demo_code, config, subject, tool_input),
+                                    )
+                                elif tc["name"] == "record_spanish_course_evidence":
+                                    # Fully silent — see services/diagnostic/spanish_course.py.
+                                    await _gated_save(
+                                        record_gate, _effect_name(tc["name"], tool_input),
+                                        lambda: _record_spanish_course_evidence(db, demo_code, config, subject, tool_input),
+                                    )
+                                elif tc["name"] == "record_computing_evidence":
+                                    # Fully silent — see services/diagnostic/computing.py.
+                                    await _gated_save(
+                                        record_gate, _effect_name(tc["name"], tool_input),
+                                        lambda: _record_computing_evidence(db, demo_code, config, subject, tool_input),
+                                    )
+                                elif tc["name"] == "record_health_literacy_evidence":
+                                    # Fully silent — see services/diagnostic/health_literacy.py.
+                                    await _gated_save(
+                                        record_gate, _effect_name(tc["name"], tool_input),
+                                        lambda: _record_health_literacy_evidence(db, demo_code, config, subject, tool_input),
                                     )
                                 elif tc["name"] == "invite_logic_practice" and (
                                     logic_practice_offered_this_turn

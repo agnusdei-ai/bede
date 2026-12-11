@@ -633,13 +633,45 @@ and 33.8 s with two). After the change, with one thread: **8.2, 9.4 and 9.3 s**.
 - `/tutor/speak` cancels its call to the voice the moment the browser hangs up
   (`_synthesize_while_listening`), which is how the voice finds out. A line
   that timed out is still never asked for again.
-- The apps read fewer pieces ahead while the voice is slow (`governor` in
-  `speechCache.ts`): 2, then 1, then 0 after a piece that took longer than
-  `SLOW_PIECE_MS` (6 s) or failed or timed out, and back up one step after
-  three quick pieces. A piece dropped by `stop()` does not count, and a cached
-  line does not count. The 6 s limit is above the 5.5 s mean here and below the
-  3.3 to 12 s seen in the logs when it fell behind.
+- The apps choose how many pieces to ask for ahead (`governor` in
+  `speechCache.ts`) by whether the voice keeps up with the audio it makes, not
+  by how long one piece took (corrected 2026-12-11, see "The owner's trace"
+  below): never fewer than one while pieces keep arriving, none only after a
+  failed, timed out or silent (204) piece, and two only while synthesis is
+  clearly faster than the speech. A piece dropped by `stop()` does not count,
+  and a cached line does not count.
 - Spoken lines are kept for the session (below).
+
+**The owner's trace, and what the first read-ahead got wrong (2026-12-11).** On
+the live demo (Safari, one CPU) the voice made four pieces in 6.7, 7.6, 10.4
+and 9.0 seconds, and each played for 8.0, 9.4, 14.5 and 9.4 seconds. That is
+slow, but the voice made speech about as fast as it was spoken, so asking for
+one piece ahead gives continuous speech. The first governor dropped to no
+read-ahead after any piece over 6 seconds, so the next piece was asked for only
+when the last one ended, and the child heard 9 to 10 seconds of silence
+between pieces (`gap_ms=10528` and `9090`, `ahead=0`). The rule now compares
+the time a piece took with the length of the audio it made (estimated from its
+size: AAC at 56 kbps is about 7,000 bytes a second, WAV 48,000; under one second
+of audio the estimate is not trusted and the old 6 second limit applies):
+
+| What happened to the piece | Read-ahead afterward |
+| --- | --- |
+| Made faster than 60% of its audio length, three times in a row | 2 |
+| Made in no more than its audio length | stays as it is |
+| Took longer than its audio length (a backlog is building) | 2 goes to 1, never below 1 |
+| Failed, timed out, or answered silent (204) | 0 |
+| Two ok pieces after 0 | 1 |
+
+`useTextToSpeech.trace.test.ts` (both apps) replays the owner's exact timings
+through the real hook with a stand-in voice that makes one piece at a time: each
+silence between pieces stays under 1.5 seconds, and each piece is asked for
+before the one before it ends. The old rule gives the 10.4 second gap again
+when put back (checked by breaking it). **The first piece is not made
+shorter:** it already stops at the first whole sentence of at most 120
+characters, and splitting a sentence to start sooner is exactly what the owner
+ruled out on 2026-12-02 (a cut sentence is heard with a pause mid-thought and
+read wrongly); first sound on a one-CPU server stays about 6 to 7 seconds for a
+103-character sentence.
 
 **The two time limits.** The browser gives each piece 20 s
 (`SPEAK_REQUEST_TIMEOUT_MS`); the API gives the voice 30 s. A browser that

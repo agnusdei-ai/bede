@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { PREFETCH_AHEAD } from './speechPieces'
-import { RECOVER_AFTER, MAX_AHEAD, ReadAheadGovernor, SLOW_PIECE_MS, SpeechCache } from './speechCache'
+import { RECOVER_AFTER, RECOVER_FROM_NONE, MAX_AHEAD, ReadAheadGovernor, SLOW_PIECE_MS, SpeechCache, audioSecondsOf } from './speechCache'
 
 const blob = (n: number) => new Blob([new Uint8Array(n)])
 
@@ -41,27 +41,51 @@ describe('the read-ahead governor', () => {
     expect(MAX_AHEAD).toBe(PREFETCH_AHEAD)
     expect(new ReadAheadGovernor().ahead()).toBe(PREFETCH_AHEAD)
   })
-  it('steps down 2, 1, 0 on slow or failed pieces and never below 0', () => {
+  it('a failed or silent piece drops it to none, and never below none', () => {
+    const g = new ReadAheadGovernor()
+    g.record(100, false); expect(g.ahead()).toBe(0)
+    g.record(100, false); expect(g.ahead()).toBe(0)
+  })
+  it('a slow piece alone never drops it below one while synthesis keeps up with playback', () => {
+    const g = new ReadAheadGovernor()
+    // Owner trace, 2026-12-11: 6.7 s to make 8 s of audio is slow and still keeps up.
+    g.record(6700, true, 8); expect(g.ahead()).toBe(2) // not slower than the audio: no change
+    g.record(10400, true, 7); expect(g.ahead()).toBe(1) // slower than the audio it made: one ahead
+    for (let i = 0; i < 20; i++) g.record(9000, true, 9.4) // slow but keeping up, again and again
+    expect(g.ahead()).toBe(1)
+  })
+  it('a piece slower than the audio it made steps two down to one', () => {
+    const g = new ReadAheadGovernor()
+    g.record(12000, true, 9); expect(g.ahead()).toBe(1)
+  })
+  it('comes back from none after RECOVER_FROM_NONE ok pieces, and to two only when clearly faster', () => {
+    const g = new ReadAheadGovernor()
+    g.record(50, false)
+    for (let i = 0; i < RECOVER_FROM_NONE - 1; i++) g.record(8000, true, 9)
+    expect(g.ahead()).toBe(0)
+    g.record(8000, true, 9); expect(g.ahead()).toBe(1)
+    for (let i = 0; i < 30; i++) g.record(8000, true, 9) // keeping up but not clearly faster
+    expect(g.ahead()).toBe(1)
+    for (let i = 0; i < RECOVER_AFTER - 1; i++) g.record(3000, true, 9) // clearly faster
+    expect(g.ahead()).toBe(1)
+    g.record(3000, true, 9); expect(g.ahead()).toBe(2)
+  })
+  it('a piece that is not clearly faster breaks the run toward two', () => {
+    const g = new ReadAheadGovernor()
+    g.record(12000, true, 9) // down to one
+    g.record(3000, true, 9); g.record(3000, true, 9)
+    g.record(8000, true, 9) // keeping up, not clearly faster: the run starts over
+    g.record(3000, true, 9); g.record(3000, true, 9)
+    expect(g.ahead()).toBe(1)
+    g.record(3000, true, 9); expect(g.ahead()).toBe(2)
+  })
+  it('with no audio length known, the old absolute limit decides', () => {
     const g = new ReadAheadGovernor()
     g.record(SLOW_PIECE_MS + 1, true); expect(g.ahead()).toBe(1)
-    g.record(100, false); expect(g.ahead()).toBe(0)
-    g.record(100, false); expect(g.ahead()).toBe(0)
+    g.record(SLOW_PIECE_MS + 1, true); expect(g.ahead()).toBe(1)
   })
-  it('a piece exactly at the limit is not slow', () => {
-    const g = new ReadAheadGovernor(); g.record(SLOW_PIECE_MS, true)
-    expect(g.ahead()).toBe(2)
-  })
-  it('steps back up one at a time after RECOVER_AFTER quick pieces in a row', () => {
-    const g = new ReadAheadGovernor()
-    g.record(9999, true); g.record(9999, true); expect(g.ahead()).toBe(0)
-    for (let i = 0; i < RECOVER_AFTER - 1; i++) g.record(50, true)
-    g.record(9999, true) // a slow one breaks the run
-    for (let i = 0; i < RECOVER_AFTER - 1; i++) g.record(50, true)
-    expect(g.ahead()).toBe(0)
-    g.record(50, true); expect(g.ahead()).toBe(1)
-    for (let i = 0; i < RECOVER_AFTER; i++) g.record(50, true)
-    expect(g.ahead()).toBe(2)
-    for (let i = 0; i < 10; i++) g.record(50, true)
-    expect(g.ahead()).toBe(2)
+  it('estimates audio length from bytes: AAC 7000 a second, WAV 48000', () => {
+    expect(audioSecondsOf({ size: 55850, type: 'audio/aac' })).toBeCloseTo(7.98, 1)
+    expect(audioSecondsOf({ size: 96000, type: 'audio/wav' })).toBe(2)
   })
 })

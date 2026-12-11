@@ -12,7 +12,7 @@ import type { LogicAnswerResult, LogicLesson, LogicPracticeTransport } from './l
 
 import { logDebug } from './debugBus'
 import { currentVoiceRate } from './useVoiceSpeed'
-import { governor, speechCache, speechCacheKey } from './speechCache'
+import { audioSecondsOf, governor, speechCache, speechCacheKey } from './speechCache'
 import { isNetworkFailure, StreamTruncatedError } from './networkFailure'
 import type { MathLesson, MathPracticeAnswer, MathPracticeTransport } from './k2MathTypes'
 import type { PhonicsAnswerResult, PhonicsLesson, PhonicsPracticeTransport } from './k2PhonicsTypes'
@@ -704,7 +704,7 @@ export async function speakViaBackend(
       return { audio: null, configured }
     }
     const audio = await res.blob()
-    governor.record(performance.now() - asked, true)
+    governor.record(performance.now() - asked, true, audioSecondsOf(audio))
     speechCache.set(key, audio)
     return { audio, configured }
   } catch {

@@ -3427,8 +3427,8 @@ classifier's time and raises it if needed; it never switches the check off or
 passes a message that timed out (`docs/PROVIDER_ADAPTERS.md`).
 
 **Not changed here.** Picture checks (`services/content_screen.py`) and the
-campus route already failed closed. Essay Studio and the parent sandbox do not
-run this classifier; that is unchanged and recorded as open.
+campus route already failed closed. Essay Studio and the parent sandbox did
+not run this classifier; entry 54 closes that.
 
 `tests/test_moderation.py`, `tests/test_moderation_router.py`; each guard was
 verified by breaking it.
@@ -3461,6 +3461,44 @@ default.
 
 `tests/test_session_notes_email.py`, `TutorSession.notesEmail.test.tsx`; each
 guard was verified by breaking it.
+
+## 54. `[PRODUCT]` Essay Studio and the test chats run the lesson's safety check
+
+**Status:** closed
+
+**Decided (2026-12-05, owner).** "Close the unreviewed safety-check bypass;
+trace who can use each route, what content reaches it, which safeguarding
+behavior applies; route-level tests including checker timeout/failure
+behavior; don't assume adult-facing surface needs the same response wording as
+a child lesson."
+
+| Route | Who | What reaches the model | Before | Now |
+| --- | --- | --- | --- | --- |
+| Essay Studio coaching | a child, the demo | the essay's own words | safeguarding regex | regex and classifier; unchecked is a 503 ("could not look at your essay just now"), a blocked draft gets the child's redirect, a self-harm flag the safeguarding path and alert |
+| Essay Studio reading for the parent (finish, ask again) | a child finishing, a parent | the finished essay | safeguarding regex | regex and classifier; unchecked or blocked makes no reading (the parent can ask again) |
+| `/sandbox/chat` | a parent with SANDBOX_PIN | the parent's message | nothing | regex and classifier, adult wording |
+| `/sandbox/educator-chat` | a teacher (passkey) | the teacher's message | safeguarding regex | regex and classifier, adult wording |
+| `/sandbox/demo-chat` | anyone with a demo code | the visitor's message | safeguarding regex | regex and classifier, the child's wording |
+
+- **One check, five routes** (`services/safety_gate.py`): the deterministic
+  check, then `classify_child_message`, failing closed as in entry 51, with the
+  same `MODERATION_UNAVAILABLE`, `MODERATION_FLAGGED` and `AI_BACKEND_FAILURE`
+  events (`surface=<route>`, never the text).
+- **Wording follows the reader.** A child (Essay Studio, the demo chat) gets
+  the lesson's own lines: the redirect, the safeguarding line, and the bounded
+  fallback that asks them to let a grown-up know after three unchecked
+  messages. A parent or teacher testing Bede is told what a child would have
+  seen in a lesson and why, the check's failure in plain words, and the 988
+  line in case the words are their own. No alert is sent for an adult's own
+  test message.
+- **Not added:** the adversarial policy engine, which the test chats exist
+  partly to probe, and which cannot steer Essay Studio's cleaned one-note
+  coaching.
+
+`tests/test_safety_gate_routes.py` drives every route through the real
+classifier with a timeout, a provider error and a damaged reply; each guard
+was verified by breaking it.
+
 
 ## 57. `[PRODUCT]` Approved local model and runtime versions, verified before use
 

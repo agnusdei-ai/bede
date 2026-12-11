@@ -2300,6 +2300,14 @@ cue to press **Check AI providers**. In **Ask Bede** you see the same reasons
 as the check, provider by provider. Bede's log and the backend-failure alert
 also record each provider's reason.
 
+**Ask Bede runs the same safety check as a lesson.** Each message you send in
+Ask Bede is checked the way your child's are before Bede answers. If the check
+would stop a lesson, Ask Bede tells you so and shows the words your child would
+have seen, which is useful when you are testing how Bede responds. If the check
+cannot run (the AI provider is slow or down), Ask Bede says so and does not send
+the message on. Essay Studio checks your child's writing the same way before
+Bede comments on it.
+
 ## 11. Managing devices
 
 Every tablet or computer that has ever logged in as a parent or a child

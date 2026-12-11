@@ -2661,7 +2661,7 @@ does not authorize a run, which still needs the owner's approved commit.
 
 **Correction 2026-12-11: the cause was the on-disk file, not a registry
 republish.** The registry still serves `f04aa1c7...` for the Ministral 3 tag
-(read again by the drift check, run 48710771077, with the same layers and
+(read again by the drift check, run 48711263719 on the corrected check, with the same layers and
 config). `1814c22f...` is the manifest file Ollama v0.40.21 wrote into its own
 store after the pull. The 2026-12-10 text above guessed otherwise and the drift
 check inherited the guess, so it compared the registry with the on-disk digest

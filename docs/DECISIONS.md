@@ -3607,6 +3607,8 @@ been read.
 **Open: qualified for release.**
 - **needs:** each model measured on the Mac mini at 24 GB and at 32 GB with the
   diagnostics (memory with a long lesson, time to first word, a model swap, the
-  Spanish probe, the moderation classifier's 3 s limit when a slower model is
-  answering). None measured yet. Nothing is qualified, and no screen or
+  Spanish probe, and the time the moderation check takes on each model, which
+  sets `MODERATION_TIMEOUT_SECONDS` (3 s by default, adjustable since entry 51;
+  the check now fails closed, so a slower fallback model that exceeds it stops
+  a lesson on "try again". Raise it on the Mac). None measured yet. Nothing is qualified, and no screen or
   document may say it is. The 1.0 release stays held until it is.

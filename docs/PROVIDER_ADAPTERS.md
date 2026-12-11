@@ -330,8 +330,13 @@ How the chain behaves (`services/adapters/openai_compatible_adapter.py`):
 - The parent's AI provider card (`GET /admin/ai-provider`, `local_model`) says
   which model is answering, in plain words.
 - The route's own 45-second stall limit still governs a whole turn, so a slow
-  swap may not fit in it. Moderation's 3-second limit is untouched; it fails
-  open as before.
+  swap may not fit in it. The safety check on each message (see "The safety
+  check on each message" above) is untouched. It now fails closed, so a
+  message whose check runs out of time is never passed on: the child is asked
+  to try again. A slower fallback model, or a swap while the main model is
+  failing, can exceed its 3-second default. **On the Mac mini, measure the
+  check on each of the three models and raise `MODERATION_TIMEOUT_SECONDS`
+  above the slowest time you see.**
 
 **Unqualified.** None of the three has been measured on Apple Silicon. Memory
 numbers are estimates. The installers do not write `LOCAL_LLM_FALLBACK_MODELS`.

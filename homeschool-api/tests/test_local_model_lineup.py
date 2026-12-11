@@ -425,7 +425,7 @@ def test_the_chain_lives_only_in_the_local_adapter_and_touches_no_gate():
     router = (ROOT / "homeschool-api/services/adapters/router.py").read_text()
     assert router.count("fallback_models=") == 1  # only the local build passes it
     moderation = (ROOT / "homeschool-api/services/moderation.py").read_text()
-    assert "_TIMEOUT_SECONDS" in moderation and "fallback" not in moderation.lower()
+    assert "moderation_timeout_seconds" in moderation and "fallback_models" not in moderation and "LOCAL_LLM_FALLBACK" not in moderation
     boundary = (ROOT / "homeschool-api/core/offline_boundary.py").read_text()
     assert "fallback_models" not in boundary and "LOCAL_LLM_FALLBACK" not in boundary
 

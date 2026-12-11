@@ -229,10 +229,11 @@ One more question comes after those: **"Keep everything on this computer?"**
 
 Two things still go out with **Yes**, on purpose:
 
-- **Email alerts**, if you set them up (a safeguarding alert, a security
-  alert, session notes you ask Bede to send). These go through the email
-  service Resend, and nothing else does. If you never set up email, nothing
-  goes out for it.
+- **Email alerts**, if you set them up (a safeguarding alert or a security
+  alert). These go through the email service Resend, and nothing else does.
+  If you never set up email, nothing goes out for it. Emailing session notes
+  is off unless you turn it on, and stays off if you chose to keep everything
+  on this computer.
 - **Lesson pictures.** Picture study and some quiz pictures are loaded by
   your child's tablet, straight from Wikimedia (the free picture library
   behind Wikipedia). That request comes from the tablet's browser, not from
@@ -271,6 +272,14 @@ The PIN alone does **not** grant access to a specific child's lesson plan or his
 voice verification does. If voice check fails, the only way through is the parent
 password (never a hidden bypass), so a child can't skip their own verification
 without you present.
+
+**Emailing session notes is off unless you turn it on.** At the end of a
+session Bede writes notes on what your child worked on. Bede can email those
+notes to you through Resend, but only if you add
+`SESSION_NOTES_EMAIL_ENABLED=true` to your `.env` (and set up Resend); a new
+installation leaves it off, because the notes describe your child's lesson and
+leave your computer to be sent. Running setup again keeps whatever you chose.
+The safeguarding and security alerts below do not depend on this setting.
 
 **If a child expresses distress or danger**, Bede stops tutoring immediately:
 regardless of subject or grade, and tells them to find a trusted adult right
@@ -2452,8 +2461,8 @@ Bede tutors. Setup instructions and the full reasoning are in
   This is an advanced diagnostic endpoint, not yet a new Progress-page card.
   A recommendation is *not* a guarantee that Bede used it or that it
   improved learning. These records are removed when you delete the student.
-- **End-of-session summary** (shown after a session ends, and optionally emailed to
-  you; in a session you opened as the parent, press **More** at the top, then
+- **End-of-session summary** (shown after a session ends; emailed to you only if you
+  turned that on; in a session you opened as the parent, press **More** at the top, then
   **End session & generate summary**): highlights, narrations, areas to revisit, tomorrow's suggestion, and a
   virtue observed. If your child worked on Mathematics that session, and the
   diagnostic engine recorded any skill movement, a **Math Skill Growth** section

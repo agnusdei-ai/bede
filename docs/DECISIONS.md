@@ -3421,6 +3421,35 @@ not run this classifier; entry 54 closes that.
 `tests/test_moderation.py`, `tests/test_moderation_router.py`; each guard was
 verified by breaking it.
 
+## 53. `[PRODUCT]` Emailing the session notes is off unless chosen
+
+**Status:** closed
+
+**Decided (2026-12-05, owner).** "Session-note emails: off by default for new
+configurations; safety-alert settings independent and unchanged; preserve
+explicit existing user choices." The end-of-session notes describe a child's
+lesson and leave the computer for Resend, so sending them is a choice, not a
+default.
+
+- `SESSION_NOTES_EMAIL_ENABLED` (default false, passed through compose).
+  `POST /tutor/email-summary` refuses with 403 `session_notes_email_off`
+  before any summary is written, and `GET /tutor/email-summary/enabled` tells
+  the summary screen whether to offer the form (on only with the setting and
+  Resend both configured).
+- **New configurations get it off.** The setup wizard and `setup.sh` write no
+  line for it; both keep every `.env` line they do not decide, so a family
+  that turned it on keeps it on a re-run. An installation that used the form
+  before this setting existed made no explicit choice and now has it off until
+  it adds the line.
+- **Safety alerts are unchanged.** The safeguarding alert, the security and
+  backend-failure alerts read `PARENT_EMAIL` and Resend as before and never
+  this setting.
+- **Keep everything on this computer** forces it off.
+- The public demo keeps its one notes email (`render.yaml` sets it true).
+
+`tests/test_session_notes_email.py`, `TutorSession.notesEmail.test.tsx`; each
+guard was verified by breaking it.
+
 ## 54. `[PRODUCT]` Essay Studio and the test chats run the lesson's safety check
 
 **Status:** closed
@@ -3457,6 +3486,7 @@ a child lesson."
 `tests/test_safety_gate_routes.py` drives every route through the real
 classifier with a timeout, a provider error and a damaged reply; each guard
 was verified by breaking it.
+
 
 ## 57. `[PRODUCT]` Approved local model and runtime versions, verified before use
 

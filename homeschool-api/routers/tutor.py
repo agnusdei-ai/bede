@@ -50,7 +50,7 @@ from services import (content_screen, file_safety, moderation_fallback, pilot_au
                       safeguarding_alerts, turn_replay)
 from services.adversarial_detection import build_signals
 from services.document_extraction import extract_narration_text, UnsupportedNarrationFileError
-from services.email_service import build_summary_email_html, send_email
+from services.email_service import build_summary_email_html, email_configured, send_email
 from services.adapters import router as adapter_router
 from services.moderation import classify_child_message, is_unchecked, unavailable as moderation_unavailable
 from services.policy_engine import decide as decide_policy
@@ -767,6 +767,14 @@ async def session_summary(
     return {"summary": summary}
 
 
+@router.get("/email-summary/enabled")
+async def email_summary_enabled(auth: dict = Depends(require_auth)) -> dict:
+    """Whether the end-of-session notes may be emailed on this installation
+    (SESSION_NOTES_EMAIL_ENABLED and Resend configured), so the summary
+    screen offers the form only where sending can work."""
+    return {"enabled": bool(settings.session_notes_email_enabled and email_configured())}
+
+
 @router.post("/email-summary")
 async def email_summary(
     req: EmailSummaryRequest,
@@ -793,6 +801,11 @@ async def email_summary(
     let one visitor spam an address or run up the operator's Resend usage.
     That cap is a quota, not an authorization decision, so it stays here.
     """
+    if not settings.session_notes_email_enabled:
+        # Off unless chosen (docs/DECISIONS.md entry 53): refused before any
+        # summary is written, so nothing about the lesson is generated for
+        # an email that will not be sent.
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="session_notes_email_off")
     role = auth.get("role")
     if role == "demo_code":
         # Never trust client-supplied session_config for the demo role —

@@ -23,7 +23,7 @@ import {
 } from '../utils/lessonHeaderLayout'
 import { useChatTheme } from '../hooks/useChatTheme'
 import { useMeetBede } from '../hooks/useMeetBede'
-import { emailSessionSummary, fetchSessionSummary, fetchStudentConfig, isFeedbackEnabled } from '../services/api'
+import { emailSessionSummary, fetchSessionSummary, fetchStudentConfig, isFeedbackEnabled, isSessionNotesEmailEnabled } from '../services/api'
 import { SUBJECT_MAP } from '../types'
 import {
   getTimerConfig, getPhase, fmtTime, effectiveEyeRestMinutes, effectiveSessionCap,
@@ -140,6 +140,12 @@ export default function TutorSession() {
     // deployment where FEEDBACK_EMAIL isn't set.
     isFeedbackEnabled().then(setFeedbackEnabled)
   }, [])
+
+  // Emailing the session notes is off unless the installation chose it.
+  const [notesEmailEnabled, setNotesEmailEnabled] = useState(false)
+  useEffect(() => {
+    if (token) isSessionNotesEmailEnabled(token).then(setNotesEmailEnabled)
+  }, [token])
 
   useEffect(() => {
     if (!token) { navigate('/'); return }
@@ -419,9 +425,9 @@ export default function TutorSession() {
       summary={summary}
       loading={summaryLoading}
       onDone={() => { logout(); navigate('/') }}
-      onEmail={(email) => emailSessionSummary(
+      onEmail={notesEmailEnabled ? (email) => emailSessionSummary(
         token!, email, sessionConfig, getApiMessages(useSessionStore.getState().displayMessages), subjectsCompleted, summaryDurationMin
-      )}
+      ) : undefined}
     />
   )
 
@@ -825,7 +831,8 @@ function SessionSummaryView({
   summary: string
   loading: boolean
   onDone: () => void
-  onEmail: (email: string) => Promise<void>
+  /** Absent when this installation does not email session notes; the form is then not shown. */
+  onEmail?: (email: string) => Promise<void>
 }) {
   const { t } = useTranslation()
   const [email, setEmail] = useState('')
@@ -836,6 +843,7 @@ function SessionSummaryView({
     e.preventDefault()
     setEmailStatus('sending')
     setEmailError('')
+    if (!onEmail) return
     try {
       await onEmail(email)
       setEmailStatus('sent')
@@ -864,7 +872,7 @@ function SessionSummaryView({
               {renderEmphasis(summary)}
             </div>
 
-            <div className="mt-6 pt-6 border-t border-navy-100">
+            {onEmail && <div className="mt-6 pt-6 border-t border-navy-100">
               {emailStatus === 'sent' ? (
                 <div className="flex items-center gap-2 text-sm text-green-700 bg-green-50 border border-green-200 rounded-xl px-4 py-3">
                   <Check size={18} className="shrink-0" />
@@ -902,7 +910,7 @@ function SessionSummaryView({
                   )}
                 </form>
               )}
-            </div>
+            </div>}
           </>
         )}
         <button

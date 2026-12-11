@@ -61,7 +61,7 @@ from typing import Iterable, Literal, Optional, Sequence
 
 from core.config import settings
 from models.schemas import VALID_GRADES, SessionConfig, Subject
-from services import recitation, shakespeare_catalog, shakespeare_guided, shakespeare_scenes, shakespeare_sources
+from services import recitation, shakespeare_catalog, shakespeare_guided, shakespeare_reading_order, shakespeare_scenes, shakespeare_sources
 
 #: The lessons Bede may invite the studio from, and the plan must include one.
 STUDIO_SUBJECTS = (Subject.art_music, Subject.language_arts)
@@ -142,6 +142,10 @@ class StudioPassage:
     # Three short weekly steps into the passage, in the session's language
     # (services/shakespeare_guided.py). Never scored or recorded.
     guided: tuple[str, ...] = ()
+    # Guidance only (services/shakespeare_reading_order.py): the grade the whole
+    # play is usually read around, and one plain sentence saying so.
+    usually_read_around_grade: Optional[int] = None
+    reading_order_note: str = ""
 
     @property
     def parts(self) -> tuple[str, ...]:
@@ -217,6 +221,8 @@ def _shakespeare(grade: str, locale: str) -> list[StudioPassage]:
             id=f"shakespeare.{p.id}", title=p.title, kind="shakespeare", lang="en", source=label,
             turns=(Turn(None, p.lines, dict(p.variants)),), checks=True, records=True, note=p.note,
             links=tuple((r["name"], r["url"]) for r in p.sources),
+            usually_read_around_grade=shakespeare_reading_order.grade_for(p.play),
+            reading_order_note=shakespeare_reading_order.note(p.play, locale),
         ))
     for s in shakespeare_scenes.scenes_for_grade(grade):
         out.append(StudioPassage(
@@ -227,6 +233,8 @@ def _shakespeare(grade: str, locale: str) -> list[StudioPassage]:
             links=tuple((r["name"], r["url"]) for r in shakespeare_sources.references(
                 s.play, s.act, s.scene, s.first_line)),
             guided=shakespeare_guided.steps(f"scene.{s.id}", locale),
+            usually_read_around_grade=shakespeare_reading_order.grade_for(s.play),
+            reading_order_note=shakespeare_reading_order.note(s.play, locale),
         ))
     return out
 
@@ -388,6 +396,8 @@ def summary(p: StudioPassage) -> dict:
 
 def full(p: StudioPassage) -> dict:
     return {**summary(p), "note": p.note, "guided": list(p.guided),
+            "usually_read_around_grade": p.usually_read_around_grade,
+            "reading_order_note": p.reading_order_note,
             "sources": [{"name": n, "url": u} for n, u in p.links],
             "turns": [{"speaker": t.speaker, "lines": list(t.lines)} for t in p.turns]}
 

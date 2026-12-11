@@ -487,10 +487,16 @@ declared. Steps never judge a character or a performer, never score or record
 anything, and never mention faith; speed and accent are not judged, and
 drawing, pointing, typing or a scribe may replace speaking. To add a route for
 another scene, add its three steps (both languages) under that scene's
-`scene.<id>`. There is deliberately no per-play "usually first read around
-grade N" table: the only sources for one named a particular school's or
-publisher's list, so a grade for a play is not published here until a neutral
-source is cited. A scene's `min_grade` stays the only grade gate.
+`scene.<id>`. 
+**Reading-order guidance — `services/shakespeare_reading_order.py`.** Six plays
+carry "the whole play is usually read around grade N" (Midsummer 5, Julius
+Caesar 6, The Merchant of Venice 8, Macbeth 10, The Tempest 10, Henry V 11),
+sent as `usually_read_around_grade` and a one-sentence `reading_order_note`
+(English and Spanish) on each passage and scene of those plays. It is guidance
+only: it never changes what is offered (a passage's or scene's own `min_grade`
+is the only gate, so a short Macbeth scene is still offered early), and it is
+worded as a guide, never a requirement. Provenance: a common reading order,
+owner-approved wording; not tied to any school or program. Name no source.
 
 ### 8. Subject/stage guidance — `services/ai_service.py`
 

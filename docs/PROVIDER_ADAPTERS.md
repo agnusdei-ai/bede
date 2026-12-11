@@ -88,6 +88,7 @@ All in `homeschool-api/core/config.py` (env vars via `.env`):
 | `BEDE_FORCE_ADAPTER` | *(empty)* | Pin to one adapter, skipping order/failover. |
 | `LOCAL_LLM_BASE_URL` | *(empty)* | vLLM/OpenAI-compatible `/v1` endpoint. Empty ⇒ local adapter skipped. |
 | `LOCAL_LLM_API_KEY` | `not-needed` | Placeholder; vLLM's OpenAI server has no built-in auth. |
+| `LOCAL_LLM_FALLBACK_MODELS` | *(empty)* | Optional, local models only. Models the same local server tries, in this order, when `LOCAL_LLM_MODEL` fails for a reason about the model (not found, out of memory, no answer in 20 seconds, an empty reply). Needs `LOCAL_LLM_MODEL`. Never a cloud provider, and never after the reply has begun. See "The local model lineup" below. |
 | `LOCAL_LLM_MODEL` | *(not set)* | Model name the local server serves. Written by every installer and by setup. Not set: the server's only model, or an error naming this setting (see "When `LOCAL_LLM_MODEL` is not set" below). Recommended for vLLM: `mistralai/Mistral-Small-3.2-24B-Instruct-2506`. |
 | `OPENAI_MODEL` | `gpt-4.1-mini` | Chat model for the OpenAI adapter (reuses `OPENAI_API_KEY`). |
 | `MISTRAL_API_KEY` / `MISTRAL_MODEL` | *(empty)* / `mistral-large-latest` | Mistral secondary. |
@@ -304,6 +305,36 @@ slowest time you see**, with some room for a busy moment. Set it in `.env`
 and restart. A slow check also adds that time before every reply, so if you
 need much more than 10 seconds, choose a faster or smaller model for the
 check instead.
+
+## The local model lineup and its failover chain (docs/DECISIONS.md entry 59)
+
+For a 24 or 32 GB Apple Silicon Mac mini the owner pinned: `gpt-oss:20b`
+first, `ministral-3:14b` second, `gemma4:26b-a4b-it-qat` as the failback
+(`homeschool-api/data/approved_local_models.json`, with every digest). Set it
+with `LOCAL_LLM_MODEL=gpt-oss:20b` and
+`LOCAL_LLM_FALLBACK_MODELS=ministral-3:14b,gemma4:26b-a4b-it-qat`.
+
+How the chain behaves (`services/adapters/openai_compatible_adapter.py`):
+
+- It tries the next model only when the failure is about the model: a 404, a
+  5xx (Ollama answers a load failure or out-of-memory that way), no first piece
+  of reply within 20 seconds (not applied to the last model), or an empty reply.
+  A refused connection, a bad key or a rejected request is not retried on
+  another model, because swapping loads gigabytes and cannot help.
+- It decides before the child sees a word. Once the first piece of a reply has
+  gone out, nothing restarts.
+- It stays on the one local server (the offline boundary is unchanged) and never
+  falls back to a cloud adapter. When all models fail, the lesson gets the same
+  "let a grown-up know" as any other unreachable backend, and the audit entry
+  says `cause=local_model_fallback models=<names>` (names only).
+- The parent's AI provider card (`GET /admin/ai-provider`, `local_model`) says
+  which model is answering, in plain words.
+- The route's own 45-second stall limit still governs a whole turn, so a slow
+  swap may not fit in it. Moderation's 3-second limit is untouched; it fails
+  open as before.
+
+**Unqualified.** None of the three has been measured on Apple Silicon. Memory
+numbers are estimates. The installers do not write `LOCAL_LLM_FALLBACK_MODELS`.
 
 ## Infrastructure note — the local model needs a GPU, and Render has none
 

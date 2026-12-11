@@ -42,7 +42,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from .base import (
     AdapterMessage,
@@ -97,6 +97,8 @@ def backend_failure_detail(exc: BaseException) -> str:
     alert a parent receives names the fix instead of a bare failure. Never
     the exception message, which on other paths can echo a child's words."""
     detail = f"error={type(exc).__name__}"
+    if isinstance(exc, LocalModelsAllFailedError):
+        return detail + " cause=local_model_fallback models=" + ",".join(exc.models_tried)
     fix = getattr(exc, "fix", None)
     if isinstance(exc, LocalModelNotConfiguredError) and fix:
         detail += f" fix={fix}"
@@ -108,6 +110,99 @@ def _log_problem_once(base_url: str, kind: str, message: str) -> None:
     if key not in _LOGGED_PROBLEMS:
         _LOGGED_PROBLEMS.add(key)
         log.error("%s", message)
+
+
+# ── The local model lineup: a chain of models on ONE local server ─────────────
+#
+# docs/DECISIONS.md entry 59 and homeschool-api/data/approved_local_models.json.
+# LOCAL_LLM_FALLBACK_MODELS names, in order, the models the local server tries
+# when the main one fails for a reason that is about the MODEL: not found,
+# failed to load or out of memory (a 5xx), no answer in time, or an empty
+# reply. Never a different provider (the chain lives inside the local adapter,
+# on the same host, so the offline boundary is untouched), and never after
+# the first piece of the reply has gone out (a child must not hear a sentence
+# restart). Empty (the default) is the old behaviour, byte for byte.
+
+#: How long a model that is NOT the last in the chain gets to produce its first
+#: piece of a reply before the next one is tried. The route's own stall limit
+#: (core/sse_utils.STREAM_STALL_TIMEOUT_SECONDS, 45 s) still governs the whole
+#: turn, which is why this is short.
+FALLBACK_MODEL_WAIT_SECONDS = 20.0
+
+
+class _EmptyReply(RuntimeError):
+    """The model answered with no text and no tool call."""
+
+
+class LocalModelsAllFailedError(ConnectionError):
+    """Every model in the local chain failed. A ConnectionError so failover
+    treats it as an unreachable local server, exactly as before. Carries the
+    model names only, never text."""
+
+    def __init__(self, models_tried: Sequence[str]) -> None:
+        self.models_tried = tuple(models_tried)
+        super().__init__("None of the local models answered: " + ", ".join(self.models_tried))
+
+
+# base_url -> (model that answered last, whether it was a fallback)
+_ANSWERED: Dict[str, Tuple[str, bool]] = {}
+_LOGGED_SWITCHES: set = set()
+
+
+def _is_model_failure(exc: BaseException) -> bool:
+    """True for a failure that is about one MODEL, so the next one may do
+    better: a timeout, an empty reply, a model not found, a load failure or
+    out-of-memory (Ollama answers those with a 5xx). A refused connection, a
+    bad key or a malformed request is not: swapping models cannot help, and
+    each swap loads gigabytes."""
+    if isinstance(exc, (asyncio.TimeoutError, TimeoutError, _EmptyReply)):
+        return True
+    try:
+        import openai
+    except ImportError:  # pragma: no cover
+        return False
+    if isinstance(exc, openai.APITimeoutError):
+        return True
+    if isinstance(exc, openai.APIConnectionError):
+        return False
+    status = getattr(exc, "status_code", None)
+    return isinstance(exc, openai.APIStatusError) and (status == 404 or (status or 0) >= 500)
+
+
+def _log_switch_once(base_url: str, failed: str, next_model: Optional[str]) -> None:
+    key = (base_url, failed, next_model)
+    if key not in _LOGGED_SWITCHES:
+        _LOGGED_SWITCHES.add(key)
+        if next_model:
+            log.warning("Local model %s did not answer; trying %s.", failed, next_model)
+        else:
+            log.error("Local model %s did not answer and no model is left to try.", failed)
+
+
+def _chunk_has_content(chunk: Any) -> bool:
+    choices = getattr(chunk, "choices", None)
+    if not choices:
+        return False
+    delta = getattr(choices[0], "delta", None)
+    return bool(delta and (getattr(delta, "content", None) or getattr(delta, "tool_calls", None)))
+
+
+def local_model_report(base_url: str, primary: str, fallbacks: Sequence[str]) -> Dict[str, Any]:
+    """What the parent is told about which local model is answering, in plain
+    words. Names only. `answering` is None until a reply has been served."""
+    chain = [m for m in (primary, *fallbacks) if m]
+    answered = _ANSWERED.get(base_url)
+    if not fallbacks:
+        message = ""
+    elif answered is None:
+        message = f"Bede will use {chain[0]} first. If it can't answer, it will try {', then '.join(chain[1:])}."
+    elif answered[1]:
+        message = (f"Bede's main model, {chain[0]}, didn't answer, so {answered[0]} is answering instead. "
+                   "Lessons keep working. Check the model server when you can.")
+    else:
+        message = f"Bede is using its main model, {answered[0]}."
+    return {"chain": chain, "answering": answered[0] if answered else None,
+            "using_fallback": bool(answered and answered[1]), "message": message}
 
 
 # ── request translation: Anthropic Messages shape → OpenAI chat shape ────────
@@ -248,6 +343,27 @@ _FINISH_REASON_MAP = {
 }
 
 
+class _Replay:
+    """The pieces of a stream already read while choosing a model, then the
+    rest of it. Looks like the SDK's stream to _StreamContext."""
+
+    def __init__(self, buffered: List[Any], rest: Any, raw: Any) -> None:
+        self._buffered = buffered
+        self._rest = rest
+        self._raw = raw
+
+    async def __aiter__(self):
+        for chunk in self._buffered:
+            yield chunk
+        async for chunk in self._rest:
+            yield chunk
+
+    async def close(self) -> None:
+        close = getattr(self._raw, "close", None)
+        if close is not None:
+            await close()
+
+
 class _StreamContext:
     """Async context manager mirroring the Anthropic SDK's stream object.
 
@@ -267,6 +383,9 @@ class _StreamContext:
         self._final: Optional[AdapterMessage] = None
 
     async def __aenter__(self) -> "_StreamContext":
+        if self._client._fallbacks:
+            await self._open_with_fallback()
+            return self
         self._request["model"] = await self._client._resolved_model()
         self._raw = await self._client._openai.chat.completions.create(
             stream=True,
@@ -274,6 +393,56 @@ class _StreamContext:
             **self._request,
         )
         return self
+
+    async def _open_with_fallback(self) -> None:
+        """Open the stream on the first model in the chain that produces a
+        first piece of reply, holding back nothing the child has seen: the
+        pieces read here are replayed, in order, to whoever iterates next, and
+        no model is swapped once one of them has been handed on."""
+        client = self._client
+        models = [await client._resolved_model(), *client._fallbacks]
+        tried: List[str] = []
+        last_exc: Optional[BaseException] = None
+        for i, model in enumerate(models):
+            last = i == len(models) - 1
+            wait = None if last else FALLBACK_MODEL_WAIT_SECONDS
+            raw = None
+            try:
+                # No SDK-level retries here: the chain is the retry, and a model
+                # that cannot load must not be asked three times before the
+                # next one is tried.
+                create = client._openai.with_options(max_retries=0).chat.completions.create(
+                    stream=True, stream_options={"include_usage": True},
+                    **{**self._request, "model": model})
+                raw = await (create if wait is None else asyncio.wait_for(create, wait))
+                it = raw.__aiter__()
+                buffered: List[Any] = []
+                while True:
+                    try:
+                        step = it.__anext__()
+                        chunk = await (step if wait is None else asyncio.wait_for(step, wait))
+                    except StopAsyncIteration:
+                        raise _EmptyReply(model) from None
+                    buffered.append(chunk)
+                    if _chunk_has_content(chunk):
+                        break
+            except Exception as exc:
+                if raw is not None:
+                    try:
+                        await raw.close()
+                    except Exception:
+                        pass
+                if not _is_model_failure(exc):
+                    raise
+                tried.append(model)
+                last_exc = exc
+                _log_switch_once(client._base_url, model, None if last else models[i + 1])
+                continue
+            self._request["model"] = model
+            self._raw = _Replay(buffered, it, raw)
+            _ANSWERED[client._base_url] = (model, i > 0)
+            return
+        raise LocalModelsAllFailedError(tried) from last_exc
 
     async def __aexit__(self, *exc: Any) -> None:
         close = getattr(self._raw, "close", None)
@@ -377,10 +546,46 @@ class _Messages:
         request = _build_request(self._client._model, kwargs)
         return _StreamContext(self._client, request)
 
+    async def _create_with_fallback(self, request: Dict[str, Any]) -> Any:
+        """One non-streaming call, tried on each model of the chain in order.
+        A reply with no choices, no text and no tool call counts as failed."""
+        client = self._client
+        models = [request["model"], *client._fallbacks]
+        tried: List[str] = []
+        last_exc: Optional[BaseException] = None
+        for i, model in enumerate(models):
+            last = i == len(models) - 1
+            call = client._openai.with_options(max_retries=0).chat.completions.create(
+                **{**request, "model": model})
+            try:
+                resp = await (call if last else asyncio.wait_for(call, FALLBACK_MODEL_WAIT_SECONDS))
+                msg = resp.choices[0].message
+                if not (getattr(msg, "content", None) or getattr(msg, "tool_calls", None)):
+                    raise _EmptyReply(model)
+            except (IndexError, AttributeError, TypeError) as exc:  # no choices, or a reply of the wrong shape
+                tried.append(model)
+                last_exc = exc
+                _log_switch_once(client._base_url, model, None if last else models[i + 1])
+                continue
+            except Exception as exc:
+                if not _is_model_failure(exc):
+                    raise
+                tried.append(model)
+                last_exc = exc
+                _log_switch_once(client._base_url, model, None if last else models[i + 1])
+                continue
+            request["model"] = model
+            _ANSWERED[client._base_url] = (model, i > 0)
+            return resp
+        raise LocalModelsAllFailedError(tried) from last_exc
+
     async def create(self, **kwargs: Any) -> AdapterMessage:
         request = _build_request(self._client._model, kwargs)
         request["model"] = await self._client._resolved_model()
-        resp = await self._client._openai.chat.completions.create(**request)
+        if self._client._fallbacks:
+            resp = await self._create_with_fallback(request)
+        else:
+            resp = await self._client._openai.chat.completions.create(**request)
         choice = resp.choices[0]
         msg = choice.message
 
@@ -425,6 +630,7 @@ class OpenAICompatibleClient:
     def __init__(
         self, *, base_url: str = "", api_key: str = "", model: str = "",
         strict_local_transport: bool = False, discover_model: bool = False,
+        fallback_models: Sequence[str] = (),
     ) -> None:
         # Enforce at the adapter construction boundary too, not just the
         # router. A direct caller must not bypass school-pilot egress policy
@@ -465,6 +671,9 @@ class OpenAICompatibleClient:
         # Only the local adapter discovers its model (router._build passes
         # it). Every other provider keeps sending exactly what it was given.
         self._discover_model = discover_model
+        # Only meaningful for the local adapter (router._build); empty is today's
+        # behaviour exactly.
+        self._fallbacks: Tuple[str, ...] = tuple(m for m in (str(f).strip() for f in fallback_models) if m)
         self.messages = _Messages(self)
 
     async def _resolved_model(self) -> str:

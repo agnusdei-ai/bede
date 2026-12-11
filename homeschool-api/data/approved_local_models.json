@@ -1,0 +1,154 @@
+{
+  "_note": "The reviewed local model lineup for a 24 or 32 GB Apple Silicon Mac mini (docs/DECISIONS.md entry 59). A digest match proves INTEGRITY only: these are the bytes that were approved. It does not show provenance, behaviour or privacy, and no model here is qualified yet. Order is the failover order.",
+  "failover_order": [
+    "primary",
+    "second",
+    "failback"
+  ],
+  "qualified": false,
+  "models": [
+    {
+      "role": "primary",
+      "ollama_tag": "gpt-oss:20b",
+      "licence": "Apache-2.0 plus OpenAI's gpt-oss usage policy",
+      "licence_note": "The usage policy (github.com/openai/gpt-oss, USAGE_POLICY, read 2026-12-11) is one sentence: use the models safely, responsibly and democratically, and comply with all applicable law. It lists no prohibited uses and says nothing about children or education. Whether that affects a children's tutoring product is for counsel.",
+      "manifest_sha256": "f38aa0c53da5f8c49d08c43a99df24ff53167fe68e24664a7777288e7656fdfe",
+      "manifest_bytes": 1051,
+      "registry_content_type": "application/vnd.docker.distribution.manifest.v2+json",
+      "layers": [
+        {
+          "kind": "model",
+          "digest": "8ecb5d4ad6172c63f9cbf1a07a04e525985a8a11a6e516da02b674c4010de716",
+          "size": 13793422816
+        },
+        {
+          "kind": "template",
+          "digest": "fa6710a93d78da62641e192361344be7a8c0a1c3737f139cf89f20ce1626b99c",
+          "size": 7240
+        },
+        {
+          "kind": "license",
+          "digest": "f60356777647e927149cbd4c0ec1314a90caba9400ad205ddc4ce47ed001c2d6",
+          "size": 11353
+        },
+        {
+          "kind": "params",
+          "digest": "d8ba2f9a17b3bbdeb5690efaa409b3fcb0b56296a777c7a69c78aa33bbddf182",
+          "size": 18
+        }
+      ],
+      "config": {
+        "digest": "e103573196b6deeff79ec124b4131b4fad700cee60b584a8f9d689ffed115038",
+        "size": 139
+      },
+      "weights_bytes": 13793422816,
+      "weights_gib": 12.8,
+      "approved_on": "2026-12-11",
+      "provenance": "Read from registry.ollama.ai on 2026-12-11 by local-model-drift.yml print mode, Actions run 48708764299 (manifest GET only; no weights). The registry publishes no signature, so this pins what it served when read (docs/DECISIONS.md entry 57 item 5).",
+      "memory_estimate": {
+        "status": "ESTIMATE, not measured on Apple Silicon",
+        "for_24_gb_mac": "ESTIMATE: weights 12.8 GiB. About 16 to 18 GiB of a 24 GB Mac is usable by the GPU, so it should fit with room for a long lesson, but this is not measured.",
+        "for_32_gb_mac": "ESTIMATE: weights 12.8 GiB of about 22 to 24 GiB usable. Comfortable."
+      },
+      "kind": "mixture of experts, about 21B parameters of which about 3.6B are active (MXFP4)"
+    },
+    {
+      "role": "second",
+      "ollama_tag": "ministral-3:14b",
+      "licence": "Apache-2.0",
+      "licence_note": "Mistral AI. The licence layer is byte for byte the same file (43070e2d...) as the Ministral 3 3b pin already in local-model-compare.yml.",
+      "manifest_sha256": "4760c35aeb9d9e9c6174c2492562c0b999e80a222804fd96b1915ab72bbcdcf7",
+      "manifest_bytes": 858,
+      "registry_content_type": "application/vnd.docker.distribution.manifest.v2+json",
+      "layers": [
+        {
+          "kind": "model",
+          "digest": "bfb40fc6bb9c3b2ed529b480e04f824c005ea8f86733d4ebbf0c204de484891e",
+          "size": 9082522240
+        },
+        {
+          "kind": "template",
+          "digest": "aa65b5aebf89e7dfb3aa05af9220299a7e1cebe3ab97daae3c2e259acbdf278c",
+          "size": 3414
+        },
+        {
+          "kind": "license",
+          "digest": "43070e2d4e532684de521b885f385d0841030efa2b1a20bafb76133a5e1379c1",
+          "size": 11356
+        },
+        {
+          "kind": "params",
+          "digest": "e0daf17ff83eace4813f9e8554b262f6cc33ad880ff8df41a156ff9ef5522ddb",
+          "size": 21
+        }
+      ],
+      "config": {
+        "digest": "f965ba2d2cd8878d3af546246c69cdf507e08c3083c8389da7986efd527f36a0",
+        "size": 515
+      },
+      "weights_bytes": 9082522240,
+      "weights_gib": 8.5,
+      "approved_on": "2026-12-11",
+      "provenance": "Read from registry.ollama.ai on 2026-12-11 by local-model-drift.yml print mode, Actions run 48708764299 (manifest GET only; no weights). The registry publishes no signature, so this pins what it served when read (docs/DECISIONS.md entry 57 item 5).",
+      "memory_estimate": {
+        "status": "ESTIMATE, not measured on Apple Silicon",
+        "for_24_gb_mac": "ESTIMATE: weights 8.5 GiB. Fits with a large margin for the operating system and a long lesson.",
+        "for_32_gb_mac": "ESTIMATE: weights 8.5 GiB. Fits easily."
+      },
+      "kind": "dense, 14B parameters"
+    },
+    {
+      "role": "failback",
+      "ollama_tag": "gemma4:26b-a4b-it-qat",
+      "licence": "Apache-2.0 (Google's model cards for Gemma 4 and its QAT builds)",
+      "licence_note": "Google publishes Gemma 4, including the QAT builds, under Apache-2.0 (huggingface.co/google/gemma-4-26B-A4B-it-qat-q4_0-gguf, read 2026-12-11). The registry's licence layer is 10174 bytes, not the 11358 bytes of the Apache text in gemma4:26b; that layer was not read here, so its text is unverified.",
+      "manifest_sha256": "2dd70431afed94dd3688d790443768c1487ed086b57147ff083851116ae4c4e4",
+      "manifest_bytes": 902,
+      "registry_content_type": "application/vnd.docker.distribution.manifest.v2+json",
+      "layers": [
+        {
+          "kind": "projector",
+          "digest": "d8e2de16e17515d9061b23c9a002715f996f9e0c87b93a9354264611bfab9239",
+          "size": 1194827744
+        },
+        {
+          "kind": "model",
+          "digest": "4c856523d61d77922dbc0b26753a6bf6208e5d69d80db0c04dcd776832d054c5",
+          "size": 14439361440
+        },
+        {
+          "kind": "license",
+          "digest": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594",
+          "size": 10174
+        },
+        {
+          "kind": "params",
+          "digest": "56380ca2ab89f1f68c283f4d50863c0bcab52ae3f1b9a88e4ab5617b176f71a3",
+          "size": 42
+        }
+      ],
+      "config": {
+        "digest": "bf53cc9c5c5831ed4af3d7ec18240425462e0bf8c58940c6921eaba0856949f1",
+        "size": 546
+      },
+      "weights_bytes": 15634189184,
+      "weights_gib": 14.6,
+      "approved_on": "2026-12-11",
+      "provenance": "Read from registry.ollama.ai on 2026-12-11 by local-model-drift.yml print mode, Actions run 48708764299 (manifest GET only; no weights). The registry publishes no signature, so this pins what it served when read (docs/DECISIONS.md entry 57 item 5).",
+      "memory_estimate": {
+        "status": "ESTIMATE, not measured on Apple Silicon",
+        "for_24_gb_mac": "ESTIMATE: weights 14.6 GiB including the 1.1 GiB image projector. Tight: close to the GPU-usable share of a 24 GB Mac, so a long lesson may not fit.",
+        "for_32_gb_mac": "ESTIMATE: weights 14.6 GiB of about 22 to 24 GiB usable. Fits."
+      },
+      "kind": "mixture of experts, 25.2B parameters of which 3.8B are active (quantization-aware 4-bit)"
+    }
+  ],
+  "noted_alternatives_not_pinned": [
+    {
+      "ollama_tag": "mistral-small3.2:24b",
+      "manifest_sha256": "5a408ab55df5c1b5cf46533c368813b30bf9e4d8fc39263bf2a3338cfa3b895b",
+      "weights_bytes": 15177369888,
+      "why_not_pinned": "The installer's existing top tier. 14.1 GiB of weights alone is too close to the GPU-usable share of a 24 GB Mac to leave room for a long lesson."
+    }
+  ]
+}

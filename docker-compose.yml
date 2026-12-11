@@ -118,6 +118,7 @@ services:
       - LOCAL_LLM_BASE_URL=${LOCAL_LLM_BASE_URL:-}
       - LOCAL_LLM_API_KEY=${LOCAL_LLM_API_KEY:-not-needed}
       - LOCAL_LLM_MODEL=${LOCAL_LLM_MODEL:-}
+      - LOCAL_LLM_FALLBACK_MODELS=${LOCAL_LLM_FALLBACK_MODELS:-}
       - BEDE_OFFLINE_INSTALLATION=${BEDE_OFFLINE_INSTALLATION:-false}
       # uvicorn reads this itself. BEDE_OFFLINE_INSTALLATION=true needs
       # asyncio (uvloop's network calls are invisible to the boundary), and

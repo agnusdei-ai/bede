@@ -559,9 +559,11 @@ def test_process_evidence_without_the_flags_behaves_exactly_as_before(ctx):
     from services.diagnostic.mastery import _blend, calibration_weight_for
 
     c, _parent, query = ctx
-    out = query(lambda s: music_record.process_evidence(s, "Zed", "musical_elements", "correct", "4"))
-    expected = _blend(0.5, 1.0, calibration_weight_for(0, music_record.CALIBRATION_THRESHOLD))
-    assert out["musical_elements"] == pytest.approx(expected)
+    # "partial" (0.65), not "correct": a correct answer on a fresh domain
+    # clamps to 1.0 with or without the early boost and could not tell them apart.
+    out = query(lambda s: music_record.process_evidence(s, "Zed", "musical_elements", "partial", "4"))
+    expected = _blend(0.5, 0.65, calibration_weight_for(0, music_record.CALIBRATION_THRESHOLD))
+    assert expected == pytest.approx(0.8) and out["musical_elements"] == pytest.approx(expected)
     assert query(lambda s: _vector(s, "Zed"))[1] == 1      # Bede's own check-in counts, as it always did
     # The flags change exactly what they say and nothing else.
     out = query(lambda s: music_record.process_evidence(
@@ -644,9 +646,20 @@ def test_a_forged_other_learners_or_other_practices_lesson_id_is_404(ctx):
     # A real id minted for a K-2 learner cannot be answered either.
     k2_id = routes.mint_lesson_id(CAL, "3", "musical_elements", 4)
     assert _answer(c, parent, CAL, k2_id, "your_turn", 0, "full").status_code == 404
-    # And a domain the grade's course does not teach is refused.
-    wrong_domain = routes.mint_lesson_id(EVE, "9", "hs_musical_form", 4)
-    assert _answer(c, parent, EVE, wrong_domain, "your_turn", 0, "binary").status_code in (200, 422)
+
+
+def test_a_lesson_id_for_a_domain_the_grades_course_does_not_teach_is_refused(ctx, monkeypatch):
+    """The course still teaches notation but not form: an id minted for form
+    is refused, while the grade keeps its notation round."""
+    c, parent, _q = ctx
+    form_id = routes.mint_lesson_id(EVE, "9", "hs_musical_form", 4)
+    task = practice.build_task("9", "hs_musical_form", 4, "your_turn", 0)
+    assert _answer(c, parent, EVE, form_id, "your_turn", 0, task.answer).status_code == 200
+    monkeypatch.setattr("services.catalog_service.get_upper_school_scope",
+                        lambda *a, **k: ("hs_notation_and_theory",))
+    assert practice.available_domains("10") == ("hs_notation_and_theory",)
+    assert _answer(c, parent, EVE, form_id, "your_turn", 1, task.answer).status_code == 404
+    assert _lesson(c, parent, EVE).json()["focus"] == "hs_notation_and_theory"
 
 
 def test_a_grade_9_to_12_lesson_id_stops_working_when_the_scope_stops_teaching_its_domain(ctx, monkeypatch):

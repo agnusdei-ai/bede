@@ -48,24 +48,25 @@ from pathlib import Path
 from . import capabilities, protocol
 from .framing import FrameError, decode_body, decode_header, encode_frame, HEADER_LEN
 from .peer_auth import PeerAuthError, check_peer, default_allowed_uids
-from .protocol import MsgType, Outcome, RequestBody, ResponseBody
+from .protocol import HelloAckBody, HelloBody, MsgType, Outcome, RequestBody, ResponseBody
 from core.config import settings
 from services.adapters.router import LocalAdapterUnavailableError, resolve_local_only
 from services.adapters.openai_compatible_adapter import LocalModelNotConfiguredError
 
 log = logging.getLogger(__name__)
 
-SERVER_IDENTITY = "bede-locuto-ipc"
+SERVER_IDENTITY = "bede"
+ADAPTER = "local"
 
 
-def _policy_hash() -> str:
+def _policy_hash() -> bytes:
     """A partial answer to LOCUTO_CONNECTOR_DECISIONS.md packet 2, not a
     resolution of it — see protocol.HelloAckBody's own docstring. Hashes
     the current (v1: empty) capability registry's names, sorted, so the
     hash changes the moment a real capability is registered and Locuto has
     something concrete to compare across sessions."""
     names = sorted(capabilities.CAPABILITIES.keys())
-    digest = hashlib.sha256(",".join(names).encode("utf-8")).hexdigest()
+    digest = hashlib.sha256(",".join(names).encode("utf-8")).digest()
     return digest
 
 
@@ -173,15 +174,24 @@ async def _handle_connection(reader: asyncio.StreamReader, writer: asyncio.Strea
             log.warning("Expected Hello from %s, got msg_type=%r — closing", peer_desc, msg_type)
             return
 
+        try:
+            hello = HelloBody.from_body(body)
+        except ValueError as exc:
+            log.warning("Refused Hello from %s: %s", peer_desc, exc)
+            return
+        if hello.version != 1:
+            log.warning("Unsupported protocol version %r from %s — closing", hello.version, peer_desc)
+            return
+        # The model behind the adapter is operator information, not wire
+        # information: log it, never send it (the handshake carries only "local").
+        log.info("Hello from %s client=%r adapter=%s", peer_desc, hello.client, await _adapter_identity())
+
         await _write_frame(
             writer,
             MsgType.HELLO_ACK,
-            {
-                "protocol_version": 1,
-                "server_identity": SERVER_IDENTITY,
-                "policy_hash": _policy_hash(),
-                "adapter_identity": await _adapter_identity(),
-            },
+            HelloAckBody(
+                server=SERVER_IDENTITY, adapter=ADAPTER, version=1, policy_hash=_policy_hash()
+            ).to_body(),
         )
 
         served_request = False

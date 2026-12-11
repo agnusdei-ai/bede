@@ -3371,6 +3371,12 @@ rows mid-pilot. `site/` and `demo/` lines for these items still need the
 owner's sign-off and are held as one batch. Nothing else in this entry
 changes.
 
+**Amendment (2026-12-11, owner): music enrichment.** The owner named one more
+exception, for Music Practice (a code-checked round for grades 3-12, the
+`musical_elements` and high-school notation and form domains, with its demo
+mirror). Its pull request says `Freeze exception: music enrichment (owner,
+2026-12-11)`. `site/` is not part of it.
+
 ## 51. `[PRODUCT]` The moderation check fails closed
 
 **Status:** closed

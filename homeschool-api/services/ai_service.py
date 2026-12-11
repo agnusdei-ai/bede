@@ -529,6 +529,20 @@ TUTOR_TOOLS = [
         "input_schema": {"type": "object", "properties": {}},
     },
     {
+        "name": "invite_music_practice",
+        "description": (
+            "Art & Music lessons, grades 3-12 only. Open a short music-reading practice on the "
+            "student's screen: Watch one worked question, try one Together, then three on their own. "
+            "The app builds every question from fixed tables (note values and rests, bars, time "
+            "signatures, tempo and dynamic words, note names on the staff, and for the high-school "
+            "grades intervals, key signatures and musical form) and checks every answer itself, so "
+            "you send nothing with this call. It plays no sound and asks nothing about how the "
+            "student feels about any music. Use it at most once in a session, at a natural pause, as "
+            "an invitation the student may decline."
+        ),
+        "input_schema": {"type": "object", "properties": {}},
+    },
+    {
         "name": "invite_classical_practice",
         "description": (
             "Latin and Greek lessons only, any grade. Put a short practice round on the student's "
@@ -3664,6 +3678,71 @@ recorded.
 </logic_practice>"""
 
 
+# Music Practice (services/music_practice.py, routers/music_practice.py):
+# grades 3-12, in an Art & Music lesson only, Logic practice's gate. The card's
+# emoji prefix is the same in every locale, so the once-a-session scan keys on
+# it rather than on translated words.
+_MUSIC_PRACTICE_CARD_PREFIX = "\U0001F3BC "
+
+
+def _music_practice_allowed(
+    config: SessionConfig, subject: Subject, demo_code: Optional[str],
+    history: Optional[List[ChatMessage]], *,
+    time_remaining_seconds: Optional[int] = None, session_id: Optional[str] = None,
+) -> bool:
+    """Whether Bede may open the Music Practice round on this turn.
+
+    Refused: any lesson but Art & Music, or Art & Music not in today's plan;
+    K-2 (by grade or by stage); a grade 9-12 whose course teaches none of the
+    domains the round asks about (read from the scope file, failing closed),
+    and every grade 9-12 in the public demo, which declines them; too little
+    time left in the block to finish one; and a second offer in one session.
+    Code-checked, so NEW_EVIDENCE_ENGINES_ENABLED (which switches the
+    model-judged check-ins) does not gate it for grades 3-8.
+    """
+    from services import k2_practice
+    from services.action_governance import MIN_SECONDS_FOR_LONG_FORM_TASK
+    from services.music_practice import available_domains, level_for_grade
+
+    if subject != Subject.art_music or subject not in config.subjects:
+        return False
+    level = level_for_grade(config.grade)
+    if config.grade_stage == GradeStage.foundations or level is None:
+        return False
+    if level == "9" and (demo_code is not None or not available_domains(config.grade)):
+        return False
+    if time_remaining_seconds is not None and time_remaining_seconds < MIN_SECONDS_FOR_LONG_FORM_TASK:
+        return False
+    if k2_practice.was_offered(config.student_name, session_id, "music"):
+        return False
+    return not any(
+        m.role == "assistant" and _MUSIC_PRACTICE_CARD_PREFIX in (m.content or "") for m in (history or [])
+    )
+
+
+def _music_practice_note(
+    config: SessionConfig, subject: Subject, demo_code: Optional[str],
+    history: Optional[List[ChatMessage]], *,
+    time_remaining_seconds: Optional[int] = None, session_id: Optional[str] = None,
+) -> str:
+    if not _music_practice_allowed(config, subject, demo_code, history,
+                                   time_remaining_seconds=time_remaining_seconds, session_id=session_id):
+        return ""
+    return """
+
+<music_practice>
+Once this lesson has covered some notation, a tempo or dynamic word, or how a piece is built, you
+may call `invite_music_practice` once, at a natural pause, as the applied step after that talk. The
+app builds every question from fixed tables and checks every answer itself; you send nothing with
+the call. The questions ask only what can be known about written music: reading notes and bars,
+what a word means, how a form is built. The round plays no sound, so never say it will play or
+sound like anything, and it never asks how the student felt about a piece. The parent's plan comes
+first: if today's lesson focus points somewhere else, follow it instead. It is an invitation: if
+the student would rather not, carry on with the lesson. Do not use it to fill time, and do not
+mention that anything is recorded.
+</music_practice>"""
+
+
 # K-2 practice (services/k2_practice/, docs/K2_PRACTICE.md §4). The same
 # shape as map practice's gate, checked when the note is built AND again when
 # the tool is dispatched, with the per-child setting, today's routine and the
@@ -4559,6 +4638,7 @@ async def _build_subject_prompt(
             # the practice round reach a 9-12 Logic lesson too.
             f"{_logic_practice_note(config, subject, demo_code, history, time_remaining_seconds=time_remaining_seconds, session_id=session_id)}"
             f"{_logic_checkin_note(config, subject)}"
+            f"{_music_practice_note(config, subject, demo_code, history, time_remaining_seconds=time_remaining_seconds, session_id=session_id)}"
             f"{_history_checkin_note(config, subject, demo_code)}"
             f"{_map_practice_note(config, subject, demo_code, history)}"
             f"{_classical_checkin_note(config, subject, demo_code)}"
@@ -4672,6 +4752,10 @@ async def _build_subject_prompt(
         time_remaining_seconds=time_remaining_seconds, session_id=session_id,
     )
     logic_note = _logic_checkin_note(config, subject)
+    logic_practice_note += _music_practice_note(
+        config, subject, demo_code, history,
+        time_remaining_seconds=time_remaining_seconds, session_id=session_id,
+    )
     orators_studio_note += _classical_practice_note(
         config, subject, demo_code, history,
         time_remaining_seconds=time_remaining_seconds, session_id=session_id,
@@ -4791,6 +4875,8 @@ _CARD_PHRASES = {
         "essay_body": "Your ideas. Your words. Bede helps you make them stronger.",
         "logic_title": "Reasoning Practice",
         "logic_body": "A few short questions about how arguments work. Watch one, try one together, then three on your own.",
+        "music_title": "Music Practice",
+        "music_body": "A few short questions about reading music. Watch one, try one together, then three on your own.",
         "orator_title": "Orator's Studio",
         "orator_body": "Choose a passage, learn it by heart, and say it aloud. You can take a part in a scene, and Bede reads the others.",
         "classical_latin_title": "Latin Practice",
@@ -4815,6 +4901,8 @@ _CARD_PHRASES = {
         "essay_body": "Tus ideas. Tus palabras. Bede te ayuda a hacerlas más fuertes.",
         "logic_title": "Práctica de Razonamiento",
         "logic_body": "Unas preguntas cortas sobre cómo funcionan los argumentos. Mira una, prueba otra juntos y luego tres tú solo.",
+        "music_title": "Práctica de Música",
+        "music_body": "Unas preguntas cortas sobre cómo se lee la música. Mira una, prueba otra juntos y luego tres tú solo.",
         "orator_title": "Estudio del Orador",
         "orator_body": "Elige un pasaje, apréndelo de memoria y dilo en voz alta. Puedes hacer un papel en una escena y Bede lee los demás.",
         "classical_latin_title": "Práctica de Latín",
@@ -4872,6 +4960,10 @@ def _process_tool_use(tool_name: str, tool_input: dict, locale: str = "en") -> s
     if tool_name == "invite_logic_practice":
         # Wholly server-composed: the model sends nothing with this call.
         return f"{_LOGIC_CARD_PREFIX}*{phrases['logic_title']}* — {phrases['logic_body']}"
+
+    if tool_name == "invite_music_practice":
+        # Wholly server-composed: the model sends nothing with this call.
+        return f"{_MUSIC_PRACTICE_CARD_PREFIX}*{phrases['music_title']}* — {phrases['music_body']}"
 
     if tool_name == "invite_practice":
         # Wholly server-composed: the model sends only the area, and an area
@@ -7190,6 +7282,7 @@ async def stream_tutor_response(
     essay_studio_offered_this_turn = False
     orators_studio_offered_this_turn = False
     logic_practice_offered_this_turn = False
+    music_practice_offered_this_turn = False
     classical_practice_offered_this_turn = False
     final_message = None
 
@@ -7534,6 +7627,17 @@ async def stream_tutor_response(
                                     # Not Logic, K-2, the demo, too little time, or a
                                     # second offer: dropped, never shown.
                                     log.info("Logic practice invitation dropped for %s", learner_ref(config.student_name))
+                                elif tc["name"] == "invite_music_practice" and (
+                                    music_practice_offered_this_turn
+                                    or not _music_practice_allowed(
+                                        config, subject, demo_code, history,
+                                        time_remaining_seconds=time_remaining_seconds, session_id=session_id,
+                                    )
+                                ):
+                                    # Not Art & Music, K-2, a grade the course gives nothing
+                                    # for, the demo at 9-12, too little time, or a second
+                                    # offer: dropped, never shown.
+                                    log.info("Music practice invitation dropped for %s", learner_ref(config.student_name))
                                 elif tc["name"] == "record_history_evidence" and not history_evidence_enabled():
                                     # Engine turned off (NEW_EVIDENCE_ENGINES_ENABLED false):
                                     # refused here, before any save is attempted.
@@ -7642,6 +7746,11 @@ async def stream_tutor_response(
                                             from services.k2_practice import mark_offered
                                             mark_offered(config.student_name, session_id, "logic")
                                             logic_practice_offered_this_turn = True
+                                            yield json.dumps({'type': 'tool', 'tool': tc['name'], 'content': tool_response})
+                                        elif tc["name"] == "invite_music_practice":
+                                            from services.k2_practice import mark_offered
+                                            mark_offered(config.student_name, session_id, "music")
+                                            music_practice_offered_this_turn = True
                                             yield json.dumps({'type': 'tool', 'tool': tc['name'], 'content': tool_response})
                                         elif tc["name"] == "invite_orators_studio":
                                             from services.k2_practice import mark_offered

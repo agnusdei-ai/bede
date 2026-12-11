@@ -114,6 +114,11 @@ def _music_grades(grade: str, subject: Optional[Subject] = None) -> bool:
     return bool(music.recordable_domains(grade))
 
 
+def _music_practice_grades(grade: str, subject: Optional[Subject] = None) -> bool:
+    from services import music_practice
+    return bool(music_practice.available_domains(grade))
+
+
 def _picture_grades(grade: str, subject: Optional[Subject] = None) -> bool:
     from services.diagnostic import picture_study
     return bool(picture_study.recordable_domains(grade))
@@ -354,6 +359,12 @@ ROUTES: tuple[Route, ...] = (
     Route("logic_practice", "Reasoning Practice (Logic, grades 3-12)", "estimate", ("logic",),
           lambda: (Subject.logic,), _logic_grades,
           feeds=("logic",), call_sites=("routers/logic_practice.py",)),
+    # Gate: `_music_practice_allowed` (an Art & Music lesson in today's plan,
+    # grades 3-12, and for 9-12 only the high-school domains the grade's
+    # course teaches). Code-checked; it feeds the music_knowledge estimate.
+    Route("music_practice", "Music Practice (Art & Music, grades 3-12)", "estimate", ("music_knowledge",),
+          _const(_AI, "_MUSIC_CHECKIN_SUBJECTS"), _music_practice_grades,
+          feeds=("music_knowledge",), call_sites=("routers/music_practice.py",)),
     # The two classical languages: one engine module, one MasteryProfile row
     # each. The lesson check-in and the Latin/Greek practice round write both.
     Route("latin", "Latin", "estimate", ("latin",),

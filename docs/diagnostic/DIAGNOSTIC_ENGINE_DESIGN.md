@@ -1090,6 +1090,26 @@ records an event rather than an estimate: its first entry is as true as its
 two-hundredth, so a demo visitor's listening lesson lands in the real
 ledger and shows on the real card. A test asserts both halves.
 
+**Music Practice, a code-checked way into this row (2026-12-11).** Alongside
+Bede's own listening check-in, an Art & Music lesson can open a short
+Watch, Together, Your turn round for grades 3-12
+(`services/music_practice.py`, `routers/music_practice.py`), Logic Practice's
+shape. Every question asks what can be known from the page (note and rest
+lengths, whether a bar adds up, a time signature, a tempo or dynamic word, a
+note's letter on the staff or a keyboard; for 9-12 intervals, key signatures
+and form), is filed under an existing domain id (`musical_elements` for 3-8,
+`hs_notation_and_theory` and `hs_musical_form` for 9-12, only those
+`recordable_domains(grade)` returns), and is answered in code. It plays no
+sound and asks for no tapped rhythm, because a timed tap measures a tablet's
+touch delay and a child's dexterity, which is talent by another name, the
+refusal this section is built on. `hs_analytical_listening` is never asked.
+A right answer records at the practice weights (0.5 first try, 0.25 second,
+nothing when shown) through `process_evidence`'s `weight`,
+`skip_calibration_boost` and `count_toward_calibration` arguments, which
+default to the check-in's behaviour, and the summary reports
+`practice_answers`. The music tables are standard theory not yet checked
+against a published source.
+
 ### 13.5 Science and Nature Study — the two subjects the guarantee named and nothing measured (implemented)
 
 Owner ruling 2026-11-29: the five subjects the site calls "tracked toward a

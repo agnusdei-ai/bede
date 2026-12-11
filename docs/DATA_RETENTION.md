@@ -197,6 +197,15 @@ The demo never persists a transcript, a narration, or a learner profile at
 all (`db=None` for demo-role sessions throughout the backend) — there's
 nothing beyond the three tables above to delete.
 
+## Spoken lines kept in the browser (session only)
+
+Lines Bede has spoken are kept in the browser's memory for the session so a
+repeated line plays at once (`speechCache.ts`). Nothing is written to the
+device (no localStorage, sessionStorage, IndexedDB, Cache API or service
+worker) and nothing is sent anywhere. They are gone when the session ends, at
+sign-out or idle sleep, or when the tab closes. The server, including the
+voice, keeps no audio.
+
 ## The license server's data (operator-run)
 
 The License Server (`license-server/`, deployed per

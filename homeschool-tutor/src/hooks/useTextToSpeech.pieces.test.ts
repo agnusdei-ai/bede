@@ -136,7 +136,10 @@ describe('a long reply is spoken a piece at a time', () => {
     await act(async () => { requests[2].resolve() })
     await waitFor(() => expect(plays.length).toBe(2))
     expect(plays[1].src).toBe('blob:piece-2')
-    await waitFor(() => expect(requests.length).toBe(5))
+    // After a failed piece the voice reads ONE piece ahead instead of two
+    // (utils/speechCache.ts's governor): three pieces asked for, then the
+    // fourth once the third plays.
+    await waitFor(() => expect(requests.length).toBe(4))
     expect(result.current.isSpeaking).toBe(true)
   })
 

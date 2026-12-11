@@ -8,5 +8,6 @@ export default defineConfig({
   base: './',
   test: {
     environment: 'jsdom',
+    setupFiles: ['./src/test/forgetSpokenLines.ts'],
   },
 })

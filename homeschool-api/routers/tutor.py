@@ -680,8 +680,40 @@ async def voice_status(auth: dict = Depends(require_auth)) -> dict:
             "available": await voice_available(auth.get("locale") or settings.locale)}
 
 
+_DISCONNECT_POLL_SECONDS = 0.2
+
+
+async def _synthesize_while_listening(request, text, **kwargs):
+    """synthesize_speech, given up the moment the browser hangs up.
+
+    The voice speaks one line at a time, so a line nobody is waiting for
+    still costs every later line its turn. A browser that aborts a piece (a
+    barge-in, a screen closed, its own timer) drops its connection to the API,
+    but nothing here noticed: the call to the voice went on, and the voice
+    went on speaking it. Cancelling the call closes the connection to the
+    voice, which is how the voice finds out (voice-service/server.py,
+    `caller_gone`). With no request to ask (a direct call) it just waits."""
+    task = asyncio.ensure_future(synthesize_speech(text, **kwargs))
+    try:
+        while True:
+            done, _ = await asyncio.wait({task}, timeout=_DISCONNECT_POLL_SECONDS)
+            if done:
+                return task.result()
+            if request is not None and await request.is_disconnected():
+                task.cancel()
+                try:
+                    await task
+                except asyncio.CancelledError:
+                    pass
+                log.info("speak: the browser hung up; the line was not finished")
+                return None
+    except asyncio.CancelledError:
+        task.cancel()  # this request itself was cancelled: leave nothing running
+        raise
+
+
 @router.post("/speak")
-async def speak(req: SpeakRequest, auth: dict = Depends(require_auth)):
+async def speak(req: SpeakRequest, request: Request = None, auth: dict = Depends(require_auth)):
     """
     Synthesize Bede's spoken voice: the local voice, or OpenAI's, whichever
     this deployment is set to (services/voice_synthesis.py). Returns 204 with
@@ -697,8 +729,9 @@ async def speak(req: SpeakRequest, auth: dict = Depends(require_auth)):
     endpoint reads no student data and writes nothing; it's the same
     ephemeral speak-this-line trade the demo already makes for /chat.
     """
-    spoken = await synthesize_speech(req.text, locale=auth.get("locale") or settings.locale,
-                                     name=req.name, name_pronunciation=req.name_pronunciation)
+    spoken = await _synthesize_while_listening(
+        request, req.text, locale=auth.get("locale") or settings.locale,
+        name=req.name, name_pronunciation=req.name_pronunciation)
     headers = {"X-TTS-Configured": str(synthesis_configured())}
     if spoken is None:
         return Response(status_code=204, headers=headers)

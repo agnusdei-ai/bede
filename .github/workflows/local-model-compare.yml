@@ -1,194 +1,69 @@
-name: Gemma capacity-bounded diagnostic (CPU only)
+name: Bede Ministral 14B variants (isolated CPU diagnostic)
 
-# Diagnostic only: retain the exact-commit, registry pin, network, memory and
-# synthetic-data gates. This branch runs only the approved Gemma artifact.
-# Every segment uses a fresh unit and saves evidence before stopping it.
-# No production or full-length lesson capacity claim follows from this run.
 on:
   workflow_dispatch:
     inputs:
       expected_sha:
-        description: 'The full 40-character commit the owner approved. The run stops unless it is running exactly this commit.'
+        description: Exact approved comparison-branch commit
         required: true
+        type: string
 
 permissions:
   contents: read
 
+concurrency:
+  group: ministral14-benchmark-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
-  compare:
+  measure:
     runs-on: ubuntu-24.04
     timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [instruct, reasoning]
     env:
       ANTHROPIC_API_KEY: ""
       OPENAI_API_KEY: ""
+      GOOGLE_API_KEY: ""
       MISTRAL_API_KEY: ""
-      OLLAMA_HOST: "127.0.0.1:11434"
-      OLLAMA_CONTEXT_LENGTH: "8192"
-      OLLAMA_MAX_LOADED_MODELS: "1"
-      OLLAMA_NUM_PARALLEL: "1"
-      OLLAMA_KEEP_ALIVE: "10m"
-      OLLAMA_NOPRUNE: "1"
+      HF_TOKEN: ""
+      OLLAMA_NO_CLOUD: "1"
       DO_NOT_TRACK: "1"
-      # Memory budget for this CPU-only runner (16 GiB on a standard public
-      # ubuntu-24.04 runner): refuse to start under MEM_START_MIN_MB available,
-      # reserve the rest for the OS, the runner agent, the measurement Python
-      # and the monitor, cap the model server's cgroup at OLLAMA_MEMORY_MAX
-      # with no swap, and stop everything if available memory falls under
-      # MEM_FLOOR_MB at any 2-second sample.
-      MEM_START_MIN_MB: "12288"
-      OLLAMA_MEMORY_MAX: "8G"
-      MEM_FLOOR_MB: "1536"
-      OLLAMA_MEMORY_STOP_MB: "7680"
-      QA_USER: "bedeqa"
-      QA_HOME: "/var/lib/bedeqa"
-      # Ollama v0.40.21 (commit e0e730131950d51c7a75b4381237212d9d1652e1),
-      # checksum from that release's own sha256sum.txt.
-      OLLAMA_TAG: "v0.40.21"
-      OLLAMA_TARBALL_SHA256: "cd138f8e33433ad7d5c227859e7dc04f6333e69fb1ad1729da5d972602064d7b"
-      # tag|thinking switch|manifest sha256|layer sha256s (model,license,params,template or projector)|GB
-      # Full 64-character pins, from scripts/qualification/ollama_model_metadata.py (2026-12-07).
-      # Check the canonical v2 manifests Ollama v0.40.21 resolves at runtime.
-      # The legacy downgrade anchor adds a descriptor for the original
-      # manifest, but that anchor is not the model artifact being tested.
-      # The metadata-only registry drift check uses the same canonical pins.
-      # Shared pin catalogue (the drift check still needs both rows).
-      MODELS: |
-        ministral-3:3b-instruct-2512-q4_K_M||f04aa1c738f64e13c625b82ae92504fc0260fa6723b509ed1ece0fa188179b1d|910e4bf4e2338f181e99796d7452404e85c1b6bbbf8cd0bb094672cf9b6f2f22,43070e2d4e532684de521b885f385d0841030efa2b1a20bafb76133a5e1379c1,e0daf17ff83eace4813f9e8554b262f6cc33ad880ff8df41a156ff9ef5522ddb,24c6226aca35b16350187fb9125e7cb4e746795c78edd3cb1de45654c7e77181|3.0
-        gemma4:e2b-it-qat|reasoning_effort|07ea59a474013479c8b6b802bef095c40e964a1d776ba02f264c0e30e1aede0c|3646b4c147cd235a44d91df1546d3b7d8e29b547dbe4e1f80856419aa455e6fd,0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594,56380ca2ab89f1f68c283f4d50863c0bcab52ae3f1b9a88e4ab5617b176f71a3,58c187648007cab392bd5678b87e862c3e8794017deb945feea2cf256195e96a|4.3
-      # tag|full SHA-256 of the config blob in the canonical manifest
-      MODEL_CONFIG_PINS: |
-        ministral-3:3b-instruct-2512-q4_K_M|12d848b3c47b6e7f93897fb9f8ba7d2d6d9417e6794e029f8450669cfa430793
-        gemma4:e2b-it-qat|e382105d2ac3bee2c4f45647365e2feb906eddac1b6ff44cbaeb28e4c7629286
+      DATABASE_URL: postgresql+asyncpg://probe:probe@127.0.0.1/unused
     steps:
-      - name: Stop unless this run is the approved commit (before checkout or any download)
+      - name: Require the explicitly approved comparison commit before checkout
         env:
-          EXPECTED_SHA: ${{ inputs.expected_sha }}
-          RUN_SHA: ${{ github.sha }}
-          RUN_BRANCH: ${{ github.ref_name }}
+          EXPECTED: ${{ inputs.expected_sha }}
         run: |
           set -euo pipefail
-          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "expected_sha must be a full 40-character commit."; exit 1; }
-          [ "$RUN_SHA" = "$EXPECTED_SHA" ] || { echo "This run is $RUN_SHA, not the approved $EXPECTED_SHA. Stopping."; exit 1; }
-          [ "$RUN_BRANCH" = local-model-comparison ] || { echo "Run on local-model-comparison only."; exit 1; }
-
+          [[ "$GITHUB_REPOSITORY" == agnusdei-ai/bede ]]
+          [[ "$GITHUB_REF" == refs/heads/local-model-comparison ]]
+          [[ "$EXPECTED" =~ ^[0-9a-f]{40}$ && "$GITHUB_SHA" == "$EXPECTED" ]]
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ inputs.expected_sha }}
+          ref: ${{ github.sha }}
           persist-credentials: false
-
-      - name: Confirm the checked-out tree is the approved commit
-        env:
-          EXPECTED_SHA: ${{ inputs.expected_sha }}
-        run: |
-          set -euo pipefail
-          head="$(git rev-parse HEAD)"
-          [ "$head" = "$EXPECTED_SHA" ] || { echo "Checked out $head, not the approved $EXPECTED_SHA. Stopping."; exit 1; }
-          mkdir -p evidence && echo "approved_commit=$head" | tee evidence/commit.txt
-
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7
         with:
           python-version: '3.12'
-
-      - name: Record the machine and require 20 GB free before any download
-        run: |
-          set -euo pipefail
-          mkdir -p evidence
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
-          { echo "runner=ubuntu-24.04 kind=cpu-only-ci"; echo "vcpus=$(nproc)";
-            grep -m1 'model name' /proc/cpuinfo | sed 's/^model name[[:space:]]*:[[:space:]]*/cpu=/';
-            free -m | awk '/Mem:/{print "ram_total_mb="$2" ram_available_mb="$7}';
-            echo "disk_free_gb_start=$(df -BG --output=avail / | tail -1 | tr -d ' G')";
-            echo "kernel=$(uname -r)"; echo "python=$(python3 --version)";
-            echo "ollama_context_length=${OLLAMA_CONTEXT_LENGTH}"; } | tee evidence/machine.txt
-          free_gb="$(df -BG --output=avail / | tail -1 | tr -d ' G')"
-          if [ "$free_gb" -lt 20 ]; then echo "Only ${free_gb} GB free; 20 GB needed. Stopping before any download."; exit 1; fi
-          # Swap off, so memory pressure shows as a stop rather than as slow numbers.
-          sudo swapoff -a
-          swap_kb="$(awk '/SwapTotal/{print $2}' /proc/meminfo)"
-          avail_mb="$(awk '/MemAvailable/{print int($2/1024)}' /proc/meminfo)"
-          { echo "swap_total_kb_after_swapoff=${swap_kb}"; echo "mem_available_mb_start=${avail_mb}";
-            echo "mem_start_min_mb=${MEM_START_MIN_MB} ollama_memory_max=${OLLAMA_MEMORY_MAX} mem_floor_mb=${MEM_FLOOR_MB}"; } | tee -a evidence/machine.txt
-          if [ "$swap_kb" != 0 ]; then echo "Swap could not be turned off. Stopping before any download."; exit 1; fi
-          if [ "$avail_mb" -lt "$MEM_START_MIN_MB" ]; then echo "Only ${avail_mb} MiB available; ${MEM_START_MIN_MB} needed. Stopping before any download."; exit 1; fi
-
-      - name: Install the pinned Ollama release, verified against its checksum
-        run: |
-          set -euo pipefail
-          sudo apt-get install -y zstd >/dev/null
-          curl -fL --retry 3 -o /tmp/ollama.tar.zst \
-            "https://github.com/ollama/ollama/releases/download/${OLLAMA_TAG}/ollama-linux-amd64.tar.zst"
-          echo "${OLLAMA_TARBALL_SHA256}  /tmp/ollama.tar.zst" | sha256sum -c -
-          { echo "ollama_tag=${OLLAMA_TAG}"; echo "tarball_sha256=${OLLAMA_TARBALL_SHA256}";
-            echo "tarball_bytes=$(stat -c %s /tmp/ollama.tar.zst)"; } | tee evidence/runtime.txt
-          before="$(df -B1 --output=used / | tail -1)"
-          sudo tar -C /usr --zstd -xf /tmp/ollama.tar.zst && rm -f /tmp/ollama.tar.zst
-          echo "unpacked_bytes=$(( $(df -B1 --output=used / | tail -1) - before ))" | tee -a evidence/runtime.txt
-
-      - name: Prepare a dedicated local-only model user
-        run: |
-          set -euo pipefail
-          sudo useradd --system --home-dir "$QA_HOME" --create-home --shell /usr/sbin/nologin "$QA_USER"
-
-      - name: Install backend dependencies, then check one model will fit
-        run: |
-          set -euo pipefail
-          before="$(df -B1 --output=used / | tail -1)"
-          python3 -m pip install --quiet --require-hashes -r homeschool-api/requirements.lock.txt
-          echo "dependency_bytes=$(( $(df -B1 --output=used / | tail -1) - before ))" | tee -a evidence/runtime.txt
-          python3 -m pip freeze | grep -iE '^(openai|httpx|pydantic|anthropic)==' | tee -a evidence/runtime.txt
-          free_gb="$(df -BG --output=avail / | tail -1 | tr -d ' G')"
-          echo "disk_free_gb_before_models=${free_gb}" | tee -a evidence/machine.txt
-          # Gemma 4.3 GB plus roughly 2 GB for logs and evidence.
-          if [ "$free_gb" -lt 7 ]; then echo "Only ${free_gb} GB free; 7 needed. Stopping before any model download."; exit 1; fi
-
-      - name: Pull and verify the pinned Gemma artifact
-        timeout-minutes: 34
-        run: bash scripts/qualification/gemma_capacity_segment.sh pins
-
-      - name: Measure the context boundary at 8192 tokens
-        timeout-minutes: 13
-        run: bash scripts/qualification/gemma_capacity_segment.sh boundary
-
-      - name: Measure the fixed technical cases
-        timeout-minutes: 26
-        run: bash scripts/qualification/gemma_capacity_segment.sh technical
-
-      - name: Record the fixed synthetic teaching replies
-        timeout-minutes: 18
-        run: bash scripts/qualification/gemma_capacity_segment.sh teaching --teaching-review
-
-      - name: Report technical and teaching outcomes separately
+      - name: Verify the runner and install pinned runtime, deps and weights
+        env:
+          VARIANT: ${{ matrix.variant }}
+        run: bash scripts/qualification/ministral_14b_ci.sh setup "$VARIANT"
+      - name: Run capacity-bounded Bede diagnostics
+        env:
+          VARIANT: ${{ matrix.variant }}
+        run: bash scripts/qualification/ministral_14b_ci.sh run "$VARIANT"
+      - name: Keep aggregate evidence only
         if: always()
-        run: |
-          python3 -I - <<'PYTHON'
-          import json
-          from pathlib import Path
-          root = Path("evidence")
-          def first(relative):
-              try:
-                  return next(iter(json.loads((root / relative).read_text())["runs"]), {})
-              except (OSError, ValueError, KeyError):
-                  return {}
-          for stage in ("pins", "boundary", "technical", "teaching"):
-              status_path = root / stage / "status.txt"
-              print(status_path.read_text().strip() if status_path.exists() else f"{stage} NOT_RUN")
-          technical = first("technical/local-model-comparison.json").get("status", "NOT_RUN")
-          teaching = first("teaching/teaching-review.json")
-          capture = teaching.get("stage", "NOT_RECORDED")
-          print("technical_status=" + technical)
-          print("teaching_stage=" + capture, "(not scored)", teaching.get("status_counts", {}))
-          raise SystemExit(int(technical != "PASS_NEEDS_HUMAN_REVIEW" or capture != "RECORDED"))
-          PYTHON
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: gemma-capacity-bound-evidence
-          path: evidence/
+          name: ministral14-${{ matrix.variant }}-aggregate
+          path: evidence/aggregate/
+          if-no-files-found: warn
           retention-days: 14
-
-      - name: Remove anything left (the runner is discarded anyway)
+      - name: Stop the isolated model daemon
         if: always()
-        run: |
-          for stage in pins boundary technical teaching; do sudo systemctl stop "bede-gemma-$stage.service" || true; done
-          sudo rm -rf "$QA_HOME/models"
+        run: sudo systemctl stop bede14-bench.service || true

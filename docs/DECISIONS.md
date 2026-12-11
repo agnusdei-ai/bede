@@ -2652,15 +2652,27 @@ and where each came from are kept in `scripts/qualification/model_pin.py`
 (`PIN_HISTORY`). Exact artifacts stay the rule: any difference still stops the
 run, now with a named reason (`layer_set_changed`, `config_changed`, or
 `manifest_only`, which means every layer and the config match and only the
-manifest file differs). The weights were not what moved. Whether the registry
-republished the manifest or Ollama v0.40.21 writes a file that differs from the
-registry's bytes is not known: the registry could not be reached from where this
-was done. `.github/workflows/local-model-drift.yml` (weekly and on demand) asks
+manifest file differs). The weights were not what moved. `.github/workflows/local-model-drift.yml` (weekly and on demand) asks
 the registry for the two pinned manifests, a few kilobytes each and nothing
 else, and says which of those it is, so the next change is seen before a run.
 The Gemma 4 pin has the same exposure and is unchanged. This moves a pin; it
 does not widen the comparison (same two models, same layers, same runner) and
 does not authorize a run, which still needs the owner's approved commit.
+
+**Correction 2026-12-11: the cause was the on-disk file, not a registry
+republish.** The registry still serves `f04aa1c7...` for the Ministral 3 tag
+(read again by the drift check, run 48710771077, with the same layers and
+config). `1814c22f...` is the manifest file Ollama v0.40.21 wrote into its own
+store after the pull. The 2026-12-10 text above guessed otherwise and the drift
+check inherited the guess, so it compared the registry with the on-disk digest
+and reported drift that was never there. The two facts are now kept apart in
+`scripts/qualification/model_pin.py`: `REGISTRY_MANIFEST` (what the read-only
+drift check compares) and `ON_DISK_MANIFEST` (what the run's gate, the
+workflow's `MODELS` pin, compares). The run's pin is unchanged. Gemma 4 e2b has
+only a registry digest (no run has pulled it, so no on-disk file has been
+observed). The three models of entry 59 likewise record the registry digest
+only; their on-disk digest is not known, is not invented here, and is recorded
+by the first pull.
 
 **Related:** entry 20 (whether any local model is good enough to be Bede,
 still open), `docs/UNIX_INSTALLER.md`, `docs/WINDOWS_INSTALLER.md`,

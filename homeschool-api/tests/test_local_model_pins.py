@@ -34,6 +34,7 @@ COMPARE = ROOT / ".github" / "workflows" / "local-model-compare.yml"
 DRIFT = ROOT / ".github" / "workflows" / "local-model-drift.yml"
 
 MINISTRAL = "ministral-3:3b-instruct-2512-q4_K_M"
+REGISTRY_MINISTRAL = "f04aa1c738f64e13c625b82ae92504fc0260fa6723b509ed1ece0fa188179b1d"
 MINISTRAL_MANIFEST = "1814c22fd82af275b2aa88073a99ba71c9030a11b7449571d407a4594d68034e"
 MINISTRAL_LAYERS = [
     "910e4bf4e2338f181e99796d7452404e85c1b6bbbf8cd0bb094672cf9b6f2f22",   # weights
@@ -70,7 +71,10 @@ def _manifest(layers=None, config=CONFIG12 + "0" * 52, indent=None, extra=None) 
 
 def test_the_ministral_manifest_pin_is_the_received_digest_and_the_layers_did_not_move():
     ministral = next(m for m in _models() if m["tag"] == MINISTRAL)
-    assert ministral["manifest"] == MINISTRAL_MANIFEST
+    # The run's gate pins the file Ollama wrote on disk; the drift check
+    # compares the registry's own bytes. Two facts, never one.
+    assert ministral["on_disk_manifest"] == MINISTRAL_MANIFEST
+    assert ministral["manifest"] == REGISTRY_MINISTRAL != MINISTRAL_MANIFEST
     assert ministral["layers"] == MINISTRAL_LAYERS
     assert ministral["config"] == CONFIG12
 
@@ -83,7 +87,9 @@ def test_gemma_is_untouched_by_the_ministral_repin():
 
 def test_the_history_ends_in_the_current_pin_and_keeps_the_old_one():
     for m in _models():
-        assert model_pin.PIN_HISTORY[m["tag"]][-1][0] == m["manifest"], m["tag"]
+        assert model_pin.PIN_HISTORY[m["tag"]][-1][0] == m["on_disk_manifest"] == model_pin.ON_DISK_MANIFEST.get(m["tag"], m["on_disk_manifest"]), m["tag"]
+        assert m["manifest"] == model_pin.REGISTRY_MANIFEST[m["tag"]]
+        assert m["manifest"] in [d for d, _ in model_pin.PIN_HISTORY[m["tag"]]]
     old = [d for d, _ in model_pin.PIN_HISTORY[MINISTRAL]]
     assert old[0].startswith("f04aa1c738f6") and old[-1] == MINISTRAL_MANIFEST
     assert all(len(d) == 64 and re.fullmatch(r"[0-9a-f]{64}", d) for t in model_pin.PIN_HISTORY.values() for d, _ in t)
@@ -182,7 +188,7 @@ def test_the_comparison_is_still_dispatch_only_on_a_pinned_runner():
 
 def test_the_drift_check_reads_the_same_pins_the_run_does():
     rows = [r.split("|") for r in _wf()["jobs"]["compare"]["env"]["MODELS"].strip().splitlines()]
-    assert [(m["tag"], m["manifest"], m["layers"]) for m in _models()] == [(r[0], r[2], r[3].split(",")) for r in rows]
+    assert [(m["tag"], m["on_disk_manifest"], m["layers"]) for m in _models()] == [(r[0], r[2], r[3].split(",")) for r in rows]
 
 
 def test_drift_is_none_for_the_pinned_manifest_and_named_otherwise():

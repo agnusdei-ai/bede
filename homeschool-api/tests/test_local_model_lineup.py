@@ -439,3 +439,15 @@ def test_a_failing_model_is_asked_once_not_retried_by_the_sdk(make_server):
     server2 = make_server({M1: "500"})
     assert _stream(_client(server2.url)) == f"answer from {M2}"
     assert server2.chats() == [M1, M2]
+
+
+def test_the_lineup_pins_the_registry_digest_and_does_not_invent_an_on_disk_one():
+    doc = _pins()
+    assert "REGISTRY" in doc["_manifest_note"] and "first pull records it" in doc["_manifest_note"]
+    for m in doc["models"]:
+        assert m["on_disk_manifest_sha256"] is None, m["ollama_tag"]
+    # The comparison's two pins keep both facts apart and recorded.
+    from model_pin import ON_DISK_MANIFEST, REGISTRY_MANIFEST  # noqa: E402
+    assert REGISTRY_MANIFEST["ministral-3:3b-instruct-2512-q4_K_M"].startswith("f04aa1c7")
+    assert ON_DISK_MANIFEST["ministral-3:3b-instruct-2512-q4_K_M"].startswith("1814c22f")
+    assert "gemma4:e2b-it-qat" not in ON_DISK_MANIFEST

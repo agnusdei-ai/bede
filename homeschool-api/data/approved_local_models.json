@@ -13,6 +13,7 @@
       "licence": "Apache-2.0 plus OpenAI's gpt-oss usage policy",
       "licence_note": "The usage policy (github.com/openai/gpt-oss, USAGE_POLICY, read 2026-12-11) is one sentence: use the models safely, responsibly and democratically, and comply with all applicable law. It lists no prohibited uses and says nothing about children or education. Whether that affects a children's tutoring product is for counsel.",
       "manifest_sha256": "f38aa0c53da5f8c49d08c43a99df24ff53167fe68e24664a7777288e7656fdfe",
+      "on_disk_manifest_sha256": null,
       "manifest_bytes": 1051,
       "registry_content_type": "application/vnd.docker.distribution.manifest.v2+json",
       "layers": [
@@ -58,6 +59,7 @@
       "licence": "Apache-2.0",
       "licence_note": "Mistral AI. The licence layer is byte for byte the same file (43070e2d...) as the Ministral 3 3b pin already in local-model-compare.yml.",
       "manifest_sha256": "4760c35aeb9d9e9c6174c2492562c0b999e80a222804fd96b1915ab72bbcdcf7",
+      "on_disk_manifest_sha256": null,
       "manifest_bytes": 858,
       "registry_content_type": "application/vnd.docker.distribution.manifest.v2+json",
       "layers": [
@@ -103,6 +105,7 @@
       "licence": "Apache-2.0 (Google's model cards for Gemma 4 and its QAT builds)",
       "licence_note": "Google publishes Gemma 4, including the QAT builds, under Apache-2.0 (huggingface.co/google/gemma-4-26B-A4B-it-qat-q4_0-gguf, read 2026-12-11). The registry's licence layer is 10174 bytes, not the 11358 bytes of the Apache text in gemma4:26b; that layer was not read here, so its text is unverified.",
       "manifest_sha256": "2dd70431afed94dd3688d790443768c1487ed086b57147ff083851116ae4c4e4",
+      "on_disk_manifest_sha256": null,
       "manifest_bytes": 902,
       "registry_content_type": "application/vnd.docker.distribution.manifest.v2+json",
       "layers": [
@@ -150,5 +153,6 @@
       "weights_bytes": 15177369888,
       "why_not_pinned": "The installer's existing top tier. 14.1 GiB of weights alone is too close to the GPU-usable share of a 24 GB Mac to leave room for a long lesson."
     }
-  ]
+  ],
+  "_manifest_note": "manifest_sha256 is the REGISTRY's manifest (what the drift check compares). on_disk_manifest_sha256 is the file Ollama writes into its own store after a pull, which can differ in bytes while the layers and config are identical (entry 43, amendment 2026-12-11). It has not been observed for these models and is not guessed: the first pull records it."
 }

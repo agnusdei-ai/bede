@@ -59,7 +59,10 @@ def pins(text: str) -> list[dict]:
     out = []
     for ln in read_block(text, "MODELS"):
         tag, _switch, manifest, layers, *_ = ln.split("|")
-        out.append({"tag": tag, "manifest": manifest, "layers": layers.split(","),
+        # The registry request is judged against the registry's own bytes, not
+        # the on-disk file the run's gate pins (model_pin.REGISTRY_MANIFEST).
+        out.append({"tag": tag, "manifest": model_pin.REGISTRY_MANIFEST.get(tag, manifest),
+                    "on_disk_manifest": manifest, "layers": layers.split(","),
                     "config": configs.get(tag, "")})
     return out
 

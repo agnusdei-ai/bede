@@ -61,7 +61,7 @@ from typing import Iterable, Literal, Optional, Sequence
 
 from core.config import settings
 from models.schemas import VALID_GRADES, SessionConfig, Subject
-from services import recitation, shakespeare_catalog, shakespeare_scenes, shakespeare_sources
+from services import recitation, shakespeare_catalog, shakespeare_guided, shakespeare_scenes, shakespeare_sources
 
 #: The lessons Bede may invite the studio from, and the plan must include one.
 STUDIO_SUBJECTS = (Subject.art_music, Subject.language_arts)
@@ -139,6 +139,9 @@ class StudioPassage:
     aids: bool = True               # memorization aids and the timer are offered
     # Open texts the passage can be read in full (Shakespeare only).
     links: tuple[tuple[str, str], ...] = ()
+    # Three short weekly steps into the passage, in the session's language
+    # (services/shakespeare_guided.py). Never scored or recorded.
+    guided: tuple[str, ...] = ()
 
     @property
     def parts(self) -> tuple[str, ...]:
@@ -223,6 +226,7 @@ def _shakespeare(grade: str, locale: str) -> list[StudioPassage]:
             checks=True, records=True, note=s.note,
             links=tuple((r["name"], r["url"]) for r in shakespeare_sources.references(
                 s.play, s.act, s.scene, s.first_line)),
+            guided=shakespeare_guided.steps(f"scene.{s.id}", locale),
         ))
     return out
 
@@ -383,7 +387,7 @@ def summary(p: StudioPassage) -> dict:
 
 
 def full(p: StudioPassage) -> dict:
-    return {**summary(p), "note": p.note,
+    return {**summary(p), "note": p.note, "guided": list(p.guided),
             "sources": [{"name": n, "url": u} for n, u in p.links],
             "turns": [{"speaker": t.speaker, "lines": list(t.lines)} for t in p.turns]}
 

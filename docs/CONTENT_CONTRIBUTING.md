@@ -475,6 +475,23 @@ himself"). The other passages Orator's Studio offers come from 7c, the poetry
 and prayer catalogs, and `latin_catalog.py`'s Great Commandment; nothing is
 written for the studio itself.
 
+**Guided weekly routes — `services/shakespeare_guided.py`.** Three short steps,
+one for each of three weeks, for the Midsummer casting scene and the Julius
+Caesar soothsayer scene, in English and Spanish, written for Bede and not taken
+from any study guide, question set or answer key. Keyed by the studio passage
+id and sent to the screen as `guided` in the passage's full payload (in the
+session's language). A step may quote only words that are in the scene's own
+turns, and must list each quotation in `quotes`; `tests/test_shakespeare_guided.py`
+checks each one against the scene and fails on a quotation mark that is not
+declared. Steps never judge a character or a performer, never score or record
+anything, and never mention faith; speed and accent are not judged, and
+drawing, pointing, typing or a scribe may replace speaking. To add a route for
+another scene, add its three steps (both languages) under that scene's
+`scene.<id>`. There is deliberately no per-play "usually first read around
+grade N" table: the only sources for one named a particular school's or
+publisher's list, so a grade for a play is not published here until a neutral
+source is cited. A scene's `min_grade` stays the only grade gate.
+
 ### 8. Subject/stage guidance — `services/ai_service.py`
 
 Not a data file — plain Python dicts that are part of the system prompt:

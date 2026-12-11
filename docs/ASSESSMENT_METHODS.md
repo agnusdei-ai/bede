@@ -121,7 +121,8 @@ watches the child answer during a lesson.
 - **Recorded as:** `literacy`
 - **What it measures:** Kindergarten to grade 2: following a story read
   aloud (who, what and where; retelling it in order; words from the story;
-  connecting it to something else), and from grade 1 spelling short words.
+  connecting it to something else), and spelling from kindergarten (sounds
+  and their letters there, short words from grade 1).
   Grades 3-8: decoding longer words, spelling
   patterns, word parts, homophones, fluency, vocabulary, understanding what
   was said, inference, how a text is built, and the author's craft. Grades
@@ -142,7 +143,7 @@ watches the child answer during a lesson.
 - **Help and hints:** The shared outcomes.
 - **What makes a result not count:** A domain the child's grade doesn't
   teach is refused before anything is written: a K-2 child records only the
-  K-2 domains (no spelling in kindergarten, and never decoding, which is
+  K-2 domains (spelling from kindergarten, and never decoding, which is
   Reading foundations), and only in Language Arts and Living Books, never in
   Morning Time, Scripture or Saints. The public demo records nothing for
   grades 9-12 and only the work record for K-8. It measures how well a text
@@ -565,8 +566,9 @@ watches the child answer during a lesson.
 
 - **Route key:** `k2_rounds`
 - **What it measures:** Sound Time feeds the reading-foundations estimate,
-  and its spelling step (grades 1 and 2: tap letter tiles to spell a word
-  Bede says) feeds the Reading and spelling estimate's spelling domain.
+  and its spelling step (kindergarten: pick the letter for a sound or a
+  pictured word's first or last sound, or fill sound boxes; grades 1 and 2: tap
+  letter tiles to spell a word Bede says) feeds the Reading and spelling estimate's spelling domain.
   Number Time feeds the math estimate. Letter Time writes only to the work record:
   Bede never checks, scores or judges handwriting.
 - **Right on the first try counts as:** 0.5 of a lesson check-in
@@ -687,7 +689,7 @@ watches the child answer during a lesson.
   Math questions feed the math estimate when Bede can tell the skill.
   Reading and spelling questions feed the reading-and-spelling estimate for
   kindergarten to grade 8: at K-2, a spelling question counts toward
-  spelling short words (grades 1 and 2), a word-meaning question toward
+  spelling short words (kindergarten to grade 2), a word-meaning question toward
   words from the story, and a who, what or where question toward story
   details.
 - **Each marked question counts as:** 0.5 of a lesson check-in
@@ -700,7 +702,8 @@ watches the child answer during a lesson.
 - **Help and hints:** Unknown on paper, which is why it counts for half.
 - **What makes a result not count:** An unmarked question, a question the
   parent left out, a word problem or anything whose skill is unclear, a
-  grade 9-12 reading or spelling quiz, a kindergarten spelling quiz, a K-2
+  grade 9-12 reading or spelling quiz (spelling is intentionally not assessed for
+  grades 9-12), a K-2
   "why do you think" question, and a quiz already counted once.
 - **What an adult reviews:** The parent confirms Bede's reading of the quiz
   before any of it counts, and settles every question Bede flagged.

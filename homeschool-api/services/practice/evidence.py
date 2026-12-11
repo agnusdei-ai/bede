@@ -20,8 +20,7 @@ toward both. How it counts follows the rules those two records already keep:
   Grades 3-8 map to the K-8 domains as before. Kindergarten to grade 2 map
   to its K-2 band (literacy.EARLY_DOMAINS), never to the phonics engine,
   which measures decoding and which a marked quiz does not show: a spelling
-  question is ``k2_spelling`` (grades 1 and 2 only; a kindergarten spelling
-  quiz records nothing), a reading question about a word's meaning is
+  question is ``k2_spelling`` (kindergarten to grade 2), a reading question about a word's meaning is
   ``k2_story_vocabulary``, and a question about who, what or where is
   ``k2_story_details``. A question asking for a judgement or a reason ("why
   do you think") records nothing at K-2: the band has no domain for it, and

@@ -120,11 +120,20 @@ story in an ordinary lesson, in the order they build on each other:
    that fits what the story said. It needs the first three.
 
 Spelling has one domain, ``k2_spelling`` (spelling short words): whether each
-sound in a short word got its letter or letters, in order. It is recorded for
-grades 1 and 2 only. A kindergartner's letter-sound work is the phonics
-record's (letter sounds, blending), and recording a five-year-old's invented
-spelling as a mastery estimate would score something that is meant to be
-messy. Kindergarten records the four comprehension domains and nothing else.
+sound in a short word got its letter or letters, in order. It is recorded from
+kindergarten (owner requirement 2026-12-10: "an early spelling foundation is
+key there as well for 5 yr olds"). At kindergarten the evidence is
+sound-to-letter ENCODING, never conventional spelling: choosing the letter for
+a sound heard, for the sound a pictured word starts or ends with, or for each
+sound of a three-sound word in sound boxes (Sound Time's kindergarten spelling
+step), and Bede's check-in noticing a child give a sound its letter. Nothing
+is held against an invented spelling: a kindergartner's measure is only the
+code-checked, tap-only tasks and the same plain observation as grades 1 and
+2, never the messiness of early writing. One id for K, 1 and 2 on purpose:
+the three grades' tasks are steps on one line (sound to letter, then sounds
+to a word), so a child who moves up keeps one spelling row rather than two
+for a parent to reconcile (decision 40(e)'s 2026-12-10 amendment). The
+kindergarten letter-sound work that is READING stays the phonics record's.
 Spelling is listed first, as the word strand comes first in the K-8 domains,
 since a child still working out how to write ``ship`` is helped first there.
 
@@ -209,7 +218,7 @@ EARLY_DOMAINS: tuple[str, ...] = (
     "k2_story_connections",
 )
 
-#: The K-2 spelling domain, recorded for grades 1 and 2 only.
+#: The K-2 spelling domain, recorded from kindergarten (grades K, 1 and 2).
 EARLY_SPELLING_DOMAIN = "k2_spelling"
 
 #: The K-2 listening-comprehension domains, recorded from kindergarten.
@@ -309,9 +318,10 @@ DOMAIN_CHECKIN_HINTS: dict[str, str] = {
         "sources found, judged for credibility and purpose, and drawn together into one picture "
         "of what several voices say",
     "k2_spelling":
-        "the child spells a short word aloud or on the writing pad (`hat`, `ship`, `frog`): whether "
-        "each sound got its letter or letters, in order. Help warmly, and never let a correction stop "
-        "the child's telling",
+        "the child gives a sound its letter or spells a short word aloud or on the writing pad "
+        "(`hat`, `ship`, `frog`): whether each sound got its letter or letters, in order. For a "
+        "kindergartner this is only a sound and its letter, never a conventional spelling. Help warmly, "
+        "and never let a correction stop the child's telling",
     "k2_story_details":
         "after a story was read aloud, the child names who was in it, what happened, or where it "
         "happened, and gets it right",
@@ -343,8 +353,8 @@ def taught_domains(grade: Optional[str]) -> Optional[frozenset[str]]:
 
 def early_domains(grade: Optional[str]) -> tuple[str, ...]:
     """The K-2 domains a kindergarten-to-grade-2 learner records, in order:
-    the four comprehension domains from kindergarten, and spelling in grades
-    1 and 2 only. Empty for any other grade. Only Bede's model-judged
+    spelling (sounds to letters at kindergarten, short words from grade 1)
+    and the four comprehension domains. Empty for any other grade. Only Bede's model-judged
     lesson check-in is switched by NEW_EVIDENCE_ENGINES_ENABLED
     (ai_service._literacy_band_open); code-checked spelling and a teacher's
     marks record either way."""
@@ -471,7 +481,7 @@ def build_summary_view(
         shown = tuple(d for d in UPPER_DOMAINS if d in vector)
     elif any(d in vector for d in EARLY_DOMAINS) and not any(d in vector for d in DOMAINS):
         # A K-2 learner sees the K-2 domains their vector holds (spelling
-        # only from grade 1), in developmental order. Once K-8 values exist
+        # from kindergarten), in developmental order. Once K-8 values exist
         # the child has moved up, and the K-8 rows are shown as before.
         shown = tuple(d for d in EARLY_DOMAINS if d in vector)
     else:
@@ -524,7 +534,7 @@ async def process_evidence(
     count_toward_calibration: bool = True,
 ) -> Optional[MasteryVector]:
     """
-    K-2 grades accept only that grade's K-2 domains (spelling from grade 1),
+    K-2 grades accept only that grade's K-2 domains (spelling from kindergarten),
     and a K-2 write adds them to whatever is stored, keeping every value.
 
     `skip_calibration_boost` and `count_toward_calibration` mean exactly what

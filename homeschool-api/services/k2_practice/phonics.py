@@ -30,8 +30,8 @@ The words are English, because the phonics domains are English phonics. In a
 Spanish session the instructions and Bede's card are Spanish and the words
 being read stay English; Spanish decoding practice is not built.
 
-SPELLING, the last step of Sound Time for grades 1 and 2 (`build_spelling_*`
-below). The child hears a word and sees its picture, then taps letter tiles
+SPELLING, the last step of Sound Time for kindergarten to grade 2
+(`build_spelling_*` below). The child hears a word and sees its picture, then taps letter tiles
 into order to spell it. It keeps every rule above: the words are the authored
 decodable lists (grade 1 the simple words, grade 2 the blends and digraphs),
 the tiles are that word's own letters plus a few authored distractor letters,
@@ -40,7 +40,17 @@ word), and no free text is accepted: an answer is a list of tile positions.
 It records to the reading-and-spelling record's K-2 spelling domain
 (services/diagnostic/literacy.py's ``k2_spelling``), never to the phonics
 record, since spelling a word is a different skill from reading it.
-Kindergarten has no spelling step. The word is spoken, because hearing it is
+Kindergarten has its own early spelling step (owner requirement 2026-12-10:
+"an early spelling foundation is key there as well for 5 yr olds"). It is
+sound-to-letter ENCODING, never conventional spelling: one lesson asks one of
+four kinds of question (hear a letter's sound and pick the letter; hear a
+pictured word and pick the letter it starts with, or the letter it ends
+with; or build a three-sound word in sound boxes, tapping a box to hear its
+sound and then choosing that sound's letter). Every letter and sound is one
+the phonics domains already teach (the consonants of letter sounds and the
+short-vowel sounds of the simple-word list). It records to the same
+``k2_spelling`` domain as grades 1 and 2, whose tasks are the next step on the
+same line. In every grade the word or sound is spoken, because hearing it is
 the question; without a voice there is no spelling step, since a picture
 alone can name more than one word (a cap or a hat).
 """
@@ -480,12 +490,19 @@ def match_spoken(task: Task, text: str) -> Optional[str]:
 
 # ── Spelling (grades 1 and 2) ────────────────────────────────────────────────
 
-#: The levels with a spelling step. Kindergarten has none (see the module
-#: docstring).
-SPELLING_LEVELS = ("1", "2")
+#: The levels with a spelling step: kindergarten's early encoding step and
+#: grades 1 and 2's word spelling.
+SPELLING_LEVELS = ("K", "1", "2")
 
-#: Where each level's spelling words come from: the authored decodable lists.
-SPELLING_WORDS = {"1": "cvc_blending", "2": "blends_digraphs"}
+#: The levels that spell whole words from letter tiles.
+SPELLING_WORD_LEVELS = ("1", "2")
+
+#: Where each word level's spelling words come from: the authored decodable
+#: lists. Grade 1 spells simple short-vowel words; grade 2 adds blends and
+#: digraphs and the common long-vowel patterns (silent e, ai, oa, ee, ea).
+#: Plural and -ed endings are not here: a picture cannot show them, and the
+#: step never prints the word, so they stay in lessons and marked quizzes.
+SPELLING_WORDS = {"1": ("cvc_blending",), "2": ("blends_digraphs", "long_vowel_patterns")}
 
 #: How many letters that are not in the word are added to the tiles.
 SPELLING_DISTRACTORS = {"1": 2, "2": 3}
@@ -504,6 +521,8 @@ SPELLING_LABEL = literacy_record.DOMAIN_LABELS[SPELLING_DOMAIN]
 
 @dataclass(frozen=True)
 class SpellingTask:
+    #: What the tapped tiles must spell: the word (grades 1 and 2, and
+    #: kindergarten's sound boxes) or one letter (kindergarten's other kinds).
     word: str
     #: The tiles, shuffled. A digraph (sh, ck, ll) is one tile.
     tiles: tuple[str, ...]
@@ -511,6 +530,16 @@ class SpellingTask:
     answer: tuple[int, ...]
     #: A spoken cue for each tile, sent only outside "Your turn".
     tile_sounds: tuple[str, ...]
+    #: The kindergarten question kind, or "spell_word" (grades 1 and 2).
+    kind: str = "spell_word"
+    #: The spoken instruction's own words (never printed): the pictured word,
+    #: or the letter sound to hear. Default: the word being spelled.
+    prompt_args: Optional[dict] = None
+    #: The picture, when there is one (a "letter for a sound" question has none).
+    icon: Optional[str] = None
+    #: Sound boxes only: the sound of each box, in order. Sent outside
+    #: "Your turn" so tapping a box can say it.
+    box_sounds: tuple[str, ...] = ()
 
     def is_right(self, tiles: Optional[list[int]]) -> bool:
         """Right when the tapped tiles, each used at most once, spell
@@ -527,12 +556,18 @@ class SpellingTask:
         return {"tiles": list(self.answer)}
 
     def public(self, phase: str, index: int) -> dict:
-        out = {
-            "phase": phase, "index": index,
-            "prompt": {"key": "spell_word", "args": {"word": self.word}},
+        display = {"kind": "picture" if self.icon else "sound", "slots": len(self.answer)}
+        if self.icon:
             # The picture's name is the word to spell, so the screen never
             # prints it; it is only ever spoken.
-            "display": {"kind": "picture", "icon": self.word, "slots": len(self.answer)},
+            display["icon"] = self.icon
+        if phase != "your_turn" and self.box_sounds:
+            display["box_sounds"] = list(self.box_sounds)
+        out = {
+            "phase": phase, "index": index,
+            "prompt": {"key": self.kind, "args": self.prompt_args if self.prompt_args is not None
+                       else {"word": self.word}},
+            "display": display,
             "tiles": list(self.tiles),
         }
         if phase != "your_turn":
@@ -540,14 +575,122 @@ class SpellingTask:
         return out
 
 
+# ── Kindergarten's early spelling: sounds to letters ─────────────────────────
+
+def _k_letter_sounds() -> dict[str, str]:
+    """Every letter kindergarten spelling uses, with the one sound it has
+    here: the consonants of letter sounds, and the short-vowel and "c" sounds
+    of the simple-word list. Read from those lists, never retyped, so a
+    sound is only ever one the phonics domains already teach."""
+    sounds = dict(LETTER_SOUNDS)
+    for _word, graphemes in DECODABLE["cvc_blending"]:
+        for letters, sound in graphemes:
+            if len(letters) == 1 and sound != "ks":
+                sounds.setdefault(letters, sound)
+    return sounds
+
+
+K_LETTER_SOUNDS: dict[str, str] = _k_letter_sounds()
+K_VOWELS = ("a", "e", "i", "o", "u")
+
+#: Three-sound words for the sound boxes: the simple-word list, one letter
+#: per sound, each letter with one sound ("fox" and "box" end in x, which
+#: says two sounds, so they are left out).
+K_BOX_WORDS: tuple[tuple[str, tuple[_G, ...]], ...] = tuple(
+    (word, gs) for word, gs in DECODABLE["cvc_blending"]
+    if len(gs) == 3 and all(len(l) == 1 and snd != "ks" for l, snd in gs)
+)
+
+#: Which kind of question a kindergarten lesson asks. One per lesson, chosen
+#: from the seed, so Watch shows exactly what the child is about to do.
+K_SPELLING_KINDS = ("letter_for_sound", "beginning_letter", "ending_letter", "sound_boxes")
+
+#: How many letters a kindergarten question offers: three to pick from, and
+#: two where the question is "which of these two letters".
+K_CHOICES = {"letter_for_sound": 3, "beginning_letter": 3, "ending_letter": 2, "sound_boxes": 4}
+
+#: Letters offered as the other choice for an ending sound: plain consonants.
+_K_CONSONANTS = tuple(c for c in LETTER_SOUNDS if c not in ("y", "j", "z", "v", "w"))
+
+
 def spelling_level_for_grade(grade: str) -> Optional[str]:
-    """The spelling level for a SAVED grade: grades 1 and 2, else None."""
+    """The spelling level for a SAVED grade: kindergarten to grade 2, else None."""
     level = level_for_grade(grade)
     return level if level in SPELLING_LEVELS else None
 
 
+def spelling_words(level: str) -> tuple[tuple[str, tuple[_G, ...]], ...]:
+    """Every word grade 1 or 2's spelling step may ask, from the authored lists."""
+    return tuple(entry for key in SPELLING_WORDS[level] for entry in DECODABLE[key])
+
+
+def _kind_for_k(seed: int) -> str:
+    return K_SPELLING_KINDS[random.Random(f"spelling:K:{seed}:kind").randrange(len(K_SPELLING_KINDS))]
+
+
+def _build_k_spelling(seed: int, phase: str, index: int) -> SpellingTask:
+    kind = _kind_for_k(seed)
+    pos = _position(phase, index)
+    rng = random.Random(f"spelling:K:{seed}:{kind}:{phase}:{index}")
+
+    def pick(size: int) -> int:
+        order = list(range(size))
+        random.Random(f"spelling:K:{seed}:{kind}:order").shuffle(order)
+        return order[pos % size]
+
+    def with_choices(answer: str, pool: list[str], n: int) -> tuple[tuple[str, ...], tuple[int, ...]]:
+        others = sorted(set(pool) - {answer})
+        rng.shuffle(others)
+        tiles = [answer] + others[: n - 1]
+        positions = list(range(len(tiles)))
+        rng.shuffle(positions)
+        return tuple(tiles[i] for i in positions), (positions.index(0),)
+
+    if kind == "letter_for_sound":
+        letters = sorted(K_LETTER_SOUNDS)
+        letter = letters[pick(len(letters))]
+        # Vowel against vowel, and consonant against consonant, so a choice is
+        # about telling sounds apart and never about what kind of letter it is.
+        pool = list(K_VOWELS) if letter in K_VOWELS else [c for c in letters if c not in K_VOWELS]
+        # "c" and "k" say the same sound here: never offered against each other.
+        pool = [c for c in pool if K_LETTER_SOUNDS[c] != K_LETTER_SOUNDS[letter] or c == letter]
+        tiles, answer = with_choices(letter, pool, K_CHOICES[kind])
+        return SpellingTask(letter, tiles, answer, tuple(K_LETTER_SOUNDS[t] for t in tiles), kind=kind,
+                            prompt_args={"sound": K_LETTER_SOUNDS[letter]})
+
+    if kind == "beginning_letter":
+        picture, letter = FIRST_SOUNDS[pick(len(FIRST_SOUNDS))]
+        tiles, answer = with_choices(letter, list(FIRST_LETTERS), K_CHOICES[kind])
+        return SpellingTask(letter, tiles, answer, tuple(LETTER_SOUNDS[t] for t in tiles), kind=kind,
+                            prompt_args={"word": picture}, icon=picture)
+
+    word, gs = K_BOX_WORDS[pick(len(K_BOX_WORDS))]
+    if kind == "ending_letter":
+        last = gs[-1][0]
+        tiles, answer = with_choices(
+            last, [c for c in _K_CONSONANTS if c not in word and K_LETTER_SOUNDS[c] != K_LETTER_SOUNDS[last]],
+            K_CHOICES[kind])
+        return SpellingTask(last, tiles, answer, tuple(K_LETTER_SOUNDS[t] for t in tiles), kind=kind,
+                            prompt_args={"word": word}, icon=word)
+
+    # sound_boxes: three boxes, a tile bank of the word's letters and one more.
+    heard = {K_LETTER_SOUNDS[l] for l in word}
+    extra = [c for c in sorted(K_LETTER_SOUNDS) if c not in K_VOWELS and K_LETTER_SOUNDS[c] not in heard]
+    rng.shuffle(extra)
+    tiles = [(l, snd) for l, snd in gs] + [(extra[0], K_LETTER_SOUNDS[extra[0]])]
+    positions = list(range(len(tiles)))
+    rng.shuffle(positions)
+    shuffled = [tiles[i] for i in positions]
+    answer = tuple(positions.index(i) for i in range(len(gs)))
+    return SpellingTask(word, tuple(t for t, _ in shuffled), answer, tuple(snd for _, snd in shuffled),
+                        kind=kind, prompt_args={"word": word}, icon=word,
+                        box_sounds=tuple(snd for _, snd in gs))
+
+
 def _build_spelling(level: str, seed: int, phase: str, index: int) -> SpellingTask:
-    words = DECODABLE[SPELLING_WORDS[level]]
+    if level == "K":
+        return _build_k_spelling(seed, phase, index)
+    words = spelling_words(level)
     order = list(range(len(words)))
     random.Random(f"spelling:{level}:{seed}:order").shuffle(order)
     word, gs = words[order[_position(phase, index) % len(words)]]
@@ -589,6 +732,7 @@ def build_spelling_lesson(level: str, seed: int) -> dict:
     watch_out["answer"] = watch.reveal()
     return {
         "area": "spelling", "level": level, "domain": SPELLING_DOMAIN, "label": SPELLING_LABEL,
+        **({"kind": _kind_for_k(seed)} if level == "K" else {}),
         "watch": watch_out,
         "together": [build_spelling_task(level, seed, "together", i).public("together", i)
                      for i in range(TOGETHER_TASKS)],

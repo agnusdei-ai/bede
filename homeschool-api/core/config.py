@@ -339,6 +339,14 @@ class Settings(BaseSettings):
     # services/email_service.py and routers/tutor.py's /email-summary.
     # Leave RESEND_API_KEY unset to disable the feature entirely.
     resend_api_key: str = ""
+    # Whether a parent may email the end-of-session notes at all (owner
+    # ruling 2026-12-05, docs/DECISIONS.md entry 53). The notes describe a
+    # child's lesson and leave this computer for Resend, so they are off
+    # unless chosen: a new configuration writes no line and gets False, and
+    # a line already in .env is kept by the setup wizard on a re-run.
+    # Safety alerts are a separate path (core/audit.py, the safeguarding
+    # alert) and do not read this. Forced off under BEDE_OFFLINE_INSTALLATION.
+    session_notes_email_enabled: bool = False
     # Must be a verified sending address/domain in your Resend account.
     resend_from_address: str = DEFAULT_RESEND_FROM_ADDRESS
     # Sample qualification ONLY (docs/SAMPLE_QUALIFICATION.md): send the
@@ -504,6 +512,15 @@ class Settings(BaseSettings):
     # lesson eat the budget its own next turn needed, and the reverse.
     # RATE_LIMIT_SPEAK_PER_MINUTE env var.
     rate_limit_speak_per_minute: int = 240
+
+    # How long the household tutor's moderation check may take before the
+    # message counts as UNCHECKED (docs/DECISIONS.md entry 51). An unchecked
+    # message never reaches the tutor, so this limit is a limit on how slow the
+    # classifier may be before lessons stop. 3 seconds suits a cloud model. A
+    # slower local model (a Mac mini running a 14B-24B model) may need more:
+    # measure it (docs/PROVIDER_ADAPTERS.md) and raise this. Never a way to
+    # skip the check. MODERATION_TIMEOUT_SECONDS env var, 1.0 to 20.0.
+    moderation_timeout_seconds: float = Field(default=3.0, ge=1.0, le=20.0)
 
     # ── Sandbox mode (optional, parent-only) ──────────────────────────────────
     # An extra PIN — same "empty = disabled" pattern and strength rules as
@@ -1090,6 +1107,7 @@ class Settings(BaseSettings):
                 + ". Change them in .env, or run setup again and answer No, then restart."
             )
         self.practice_cloud_reading_enabled = False
+        self.session_notes_email_enabled = False
         return self
 
     @model_validator(mode="after")

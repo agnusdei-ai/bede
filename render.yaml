@@ -151,6 +151,10 @@ services:
         sync: false
       - key: RESEND_FROM_ADDRESS
         sync: false
+      # The demo has always offered its one session-notes email; kept on
+      # here, since the product default is off (docs/DECISIONS.md entry 53).
+      - key: SESSION_NOTES_EMAIL_ENABLED
+        value: "true"
       # This demo instance's parent/child roles are never advertised or used
       # at all — CHILD_PIN still must satisfy pin_is_strong() (see
       # core/config.py), so pick a real compliant PIN rather than a placeholder.

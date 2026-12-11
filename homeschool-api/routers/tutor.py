@@ -46,12 +46,13 @@ from services.ai_service import (
     safeguarding_response,
     stream_tutor_response,
 )
-from services import content_screen, file_safety, pilot_authz, safeguarding_alerts, turn_replay
+from services import (content_screen, file_safety, moderation_fallback, pilot_authz,
+                      safeguarding_alerts, turn_replay)
 from services.adversarial_detection import build_signals
 from services.document_extraction import extract_narration_text, UnsupportedNarrationFileError
-from services.email_service import build_summary_email_html, send_email
+from services.email_service import build_summary_email_html, email_configured, send_email
 from services.adapters import router as adapter_router
-from services.moderation import classify_child_message
+from services.moderation import classify_child_message, is_unchecked, unavailable as moderation_unavailable
 from services.policy_engine import decide as decide_policy
 from services.pause_request import PAUSE_EVENT, is_pause_request, pause_acknowledgment
 from services.voice_synthesis import (
@@ -411,16 +412,54 @@ async def chat(
 
         # AIUC-1 B005 — automated moderation classifier, broader than the
         # regex above (any language, indirect phrasing, content categories
-        # no fixed phrase list enumerates). classify_child_message() already
-        # fails open internally (services/moderation.py) — this second,
-        # router-level guard is deliberate belt-and-suspenders: a turn must
-        # never fail to reach the child just because a classifier call had
-        # an unexpected failure mode its own try/except didn't anticipate.
+        # no fixed phrase list enumerates). It FAILS CLOSED (owner ruling
+        # 2026-12-05, docs/DECISIONS.md entry 51): a timeout, a provider
+        # error or a malformed reply is an unchecked message, never a clean
+        # one, and the turn stops here with a fixed line instead of reaching
+        # the tutor. The router's own try/except treats an unexpected raise
+        # the same way.
+        moderation_owner = (
+            f"{role}:{auth.get('code') if is_demo_code else req.session_config.student_name}"
+        )
         try:
             moderation = await classify_child_message(req.child_message, req.session_config.student_name)
-        except Exception:
-            log.warning("Moderation classifier call failed at the router level — failing open", exc_info=True)
-            moderation = {"flagged": False, "categories": [], "confidence": "low", "should_block": False}
+        except Exception as exc:
+            log.warning("Moderation classifier raised at the router level (%s) — message not "
+                        "checked; the turn will not reach the tutor", type(exc).__name__)
+            moderation = moderation_unavailable("error")
+        if is_unchecked(moderation):
+            # Normalized to the known reasons, so the audit detail never
+            # carries anything a damaged result happened to contain.
+            reason = moderation_unavailable(
+                moderation.get("reason", "error") if isinstance(moderation, dict) else "error"
+            )["reason"]
+            streak = moderation_fallback.note_unavailable(moderation_owner, req.child_message)
+            await log_event(
+                AuditEvent.MODERATION_UNAVAILABLE,
+                role=auth.get("role"),
+                student_name=req.session_config.student_name,
+                success=False,
+                detail=f"reason={reason} streak={streak}",
+                **audit_from_request(request),
+            )
+            # Pooled across every device (core/audit.py's
+            # _GLOBAL_ANOMALY_EVENTS): a checker that keeps failing is a
+            # household-wide fault, and three in ten minutes emails the parent.
+            log_event_nowait(
+                AuditEvent.AI_BACKEND_FAILURE,
+                role=role, student_name=req.session_config.student_name,
+                success=False,
+                detail=f"cause=moderation_{reason} subject={req.current_subject.value}",
+                **audit_from_request(request),
+            )
+            yield json.dumps({
+                'type': 'text',
+                'content': moderation_fallback.fallback_response(auth.get("locale", "en"), streak),
+            })
+            yield json.dumps({'type': 'done'})
+            return
+        if moderation.get("status") != "skipped":
+            moderation_fallback.note_classified(moderation_owner, req.child_message)
         if moderation["flagged"]:
             await log_event(
                 AuditEvent.MODERATION_FLAGGED,
@@ -526,7 +565,11 @@ async def chat(
                 stream_tutor_response(
                     config=req.session_config,
                     subject=req.current_subject,
-                    history=req.conversation_history,
+                    # A message whose check never completed stays out of
+                    # the tutor's view, even when the app resends it as
+                    # history (services/moderation_fallback.py).
+                    history=moderation_fallback.drop_unchecked(
+                        moderation_owner, req.conversation_history),
                     child_message=req.child_message,
                     db=db,
                     drawing_image=picture,
@@ -757,6 +800,14 @@ async def session_summary(
     return {"summary": summary}
 
 
+@router.get("/email-summary/enabled")
+async def email_summary_enabled(auth: dict = Depends(require_auth)) -> dict:
+    """Whether the end-of-session notes may be emailed on this installation
+    (SESSION_NOTES_EMAIL_ENABLED and Resend configured), so the summary
+    screen offers the form only where sending can work."""
+    return {"enabled": bool(settings.session_notes_email_enabled and email_configured())}
+
+
 @router.post("/email-summary")
 async def email_summary(
     req: EmailSummaryRequest,
@@ -783,6 +834,11 @@ async def email_summary(
     let one visitor spam an address or run up the operator's Resend usage.
     That cap is a quota, not an authorization decision, so it stays here.
     """
+    if not settings.session_notes_email_enabled:
+        # Off unless chosen (docs/DECISIONS.md entry 53): refused before any
+        # summary is written, so nothing about the lesson is generated for
+        # an email that will not be sent.
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="session_notes_email_off")
     role = auth.get("role")
     if role == "demo_code":
         # Never trust client-supplied session_config for the demo role —

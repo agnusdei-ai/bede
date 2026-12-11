@@ -399,6 +399,7 @@ GUARDS = {
     ('POST', '/tutor/chat'): 'require_auth',
     ('GET', '/tutor/demo-config'): 'require_auth',
     ('POST', '/tutor/email-summary'): 'require_email_summary',
+    ('GET', '/tutor/email-summary/enabled'): 'require_auth',
     ('POST', '/tutor/extract-narration'): 'require_auth',
     ('GET', '/tutor/voice'): 'require_auth',
     ('POST', '/tutor/speak'): 'require_auth',

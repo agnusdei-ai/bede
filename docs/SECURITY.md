@@ -1721,9 +1721,21 @@ animation, self-harm or suicide, sexual content or nudity, graphic violence,
   vendor or a second model to host — `docs/LOCALIZATION.md` had explicitly
   flagged that exact tradeoff as the reason a "parallel safety-classifier
   model" was out of scope for that work; this closes it without introducing
-  either objection. Fails open twice over (inside `classify_child_message`
-  itself, and again at the router call site) so a classifier outage never
-  blocks a legitimate tutoring turn. **Real cost/latency tradeoff, stated
+  either objection. **Fails closed** (owner ruling 2026-12-05,
+  `docs/DECISIONS.md` entry 51; it failed open until then): a timeout, a
+  provider error or a reply that is not exactly the documented shape is
+  `status="unavailable"` with `flagged=None` and `should_block=True`, never
+  a clean result. `routers/tutor.py` stops that turn before the tutor sees
+  the message, records `AuditEvent.MODERATION_UNAVAILABLE`
+  (`reason=<timeout|error|malformed> streak=<n>`, never the message) and
+  `AI_BACKEND_FAILURE` (`cause=moderation_<reason>`, so three in ten minutes
+  email the parent), and answers with a fixed line in the session's language.
+  After three unchecked messages in a row for one learner the line asks the
+  child to let a grown-up know instead of trying again; a classified message
+  ends that streak, a `[START]`/`[CONTINUE]` sentinel does not. The unchecked
+  message is also kept out of later turns' history, since the app resends it
+  and only the newest message is classified (`services/moderation_fallback.py`,
+  by SHA-256 digest, 30-minute TTL, in memory). **Real cost/latency tradeoff, stated
   plainly**: this adds one Haiku call (roughly 200–500ms, real API cost)
   to every tutoring turn except `[START]`/`[CONTINUE]` sentinels and turns
   the free regex already caught. Covered by `tests/test_moderation.py`

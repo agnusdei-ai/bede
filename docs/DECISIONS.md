@@ -972,9 +972,11 @@ fails:**
    across models, and the rules that would degrade first are the ones nothing
    else enforces.
 3. **The moderation classifier.** `services/moderation.py` runs on every turn
-   and **fails open**. On a local deployment it runs on the same model. A model
-   that classifies poorly there removes a safety layer without any signal that
-   it has.
+   on the same model. It failed open until entry 51 (2026-12-05); it now
+   fails closed, so a model that cannot answer in the documented shape within
+   the time budget no longer removes a safety layer silently: it stops lessons
+   instead. That makes format compliance and latency of the classifier call a
+   measured requirement of any local model, alongside its accuracy.
 4. **Non-English quality**, if a locale beyond `en` is ever offered here.
    Open-weight models degrade unevenly across languages.
 
@@ -3368,6 +3370,85 @@ educator and a family on `make update` would otherwise see new, uncalibrated
 rows mid-pilot. `site/` and `demo/` lines for these items still need the
 owner's sign-off and are held as one batch. Nothing else in this entry
 changes.
+
+## 51. `[PRODUCT]` The moderation check fails closed
+
+**Status:** closed
+
+**Decided (2026-12-05, owner).** "A moderation timeout, malformed result, or
+unavailable service must not be recorded as a clean safety result or release
+unchecked generated content. The system should enter a bounded,
+understandable fallback state." Until this ruling `services/moderation.py`
+failed open: any failure returned `flagged=False`, the turn reached the tutor,
+and the record could not tell an unchecked message from a clean one. The
+campus pilot route (`routers/pilot_tutor.py`'s `_classify_local`) already
+failed closed; the household tutor now matches it.
+
+- **Unchecked is its own result.** A timeout (the 3-second budget), a provider
+  error, or a reply that is not exactly `{"flagged": bool, "categories":
+  [str], "confidence": low|medium|high}` is `status="unavailable"` with a
+  `reason`, `flagged=None` and `should_block=True`. A damaged reply is no
+  longer coerced into a low-confidence pass.
+- **Nothing is generated from it.** `routers/tutor.py` stops the turn before
+  the tutor is called, so no reply is produced from a message that was not
+  checked. The app resends earlier messages as history and only the newest is
+  classified, so the unchecked message is also removed from later turns'
+  history (`services/moderation_fallback.py`, by digest, 30 minutes).
+- **Bounded, understandable fallback.** The child sees a fixed line in the
+  session's language asking them to try again in a moment. After three
+  unchecked messages in a row for the same learner (`STREAK_LIMIT`) the line
+  says checking is not working and asks them to let a grown-up know. A
+  classified message ends the streak.
+- **Recorded as unchecked.** `AuditEvent.MODERATION_UNAVAILABLE`
+  (`reason=<timeout|error|malformed> streak=<n>`, never the message) and
+  `AuditEvent.AI_BACKEND_FAILURE` (`cause=moderation_<reason>`), whose pooled
+  rule emails the parent after three in ten minutes.
+
+**What this costs.** A local model that answers the classifier slowly or out
+of shape now stops lessons rather than letting them through unchecked. That
+makes the classifier's latency and format compliance part of entry 20's model
+evaluation.
+
+The 3-second limit is the setting `MODERATION_TIMEOUT_SECONDS` (default 3.0,
+1.0 to 20.0, passed through compose). A local-model install measures the
+classifier's time and raises it if needed; it never switches the check off or
+passes a message that timed out (`docs/PROVIDER_ADAPTERS.md`).
+
+**Not changed here.** Picture checks (`services/content_screen.py`) and the
+campus route already failed closed. Essay Studio and the parent sandbox do not
+run this classifier; that is unchanged and recorded as open.
+
+`tests/test_moderation.py`, `tests/test_moderation_router.py`; each guard was
+verified by breaking it.
+
+## 53. `[PRODUCT]` Emailing the session notes is off unless chosen
+
+**Status:** closed
+
+**Decided (2026-12-05, owner).** "Session-note emails: off by default for new
+configurations; safety-alert settings independent and unchanged; preserve
+explicit existing user choices." The end-of-session notes describe a child's
+lesson and leave the computer for Resend, so sending them is a choice, not a
+default.
+
+- `SESSION_NOTES_EMAIL_ENABLED` (default false, passed through compose).
+  `POST /tutor/email-summary` refuses with 403 `session_notes_email_off`
+  before any summary is written, and `GET /tutor/email-summary/enabled` tells
+  the summary screen whether to offer the form (on only with the setting and
+  Resend both configured).
+- **New configurations get it off.** The setup wizard and `setup.sh` write no
+  line for it; both keep every `.env` line they do not decide, so a family
+  that turned it on keeps it on a re-run. An installation that used the form
+  before this setting existed made no explicit choice and now has it off until
+  it adds the line.
+- **Safety alerts are unchanged.** The safeguarding alert, the security and
+  backend-failure alerts read `PARENT_EMAIL` and Resend as before and never
+  this setting.
+- **Keep everything on this computer** forces it off.
+- The public demo keeps its one notes email (`render.yaml` sets it true).
+
+`tests/test_session_notes_email.py`, `TutorSession.notesEmail.test.tsx`; each
+guard was verified by breaking it.
 
 ## 57. `[PRODUCT]` Approved local model and runtime versions, verified before use
 

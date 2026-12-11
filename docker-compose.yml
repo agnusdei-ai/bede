@@ -162,6 +162,9 @@ services:
       # services/email_service.py, for what this powers.
       - RESEND_API_KEY=${RESEND_API_KEY:-}
       - RESEND_FROM_ADDRESS=${RESEND_FROM_ADDRESS:-Bede <bede@agnusdei.ai>}
+      # Emailing the session notes is off unless chosen (docs/DECISIONS.md
+      # entry 53); safety alerts do not read this.
+      - SESSION_NOTES_EMAIL_ENABLED=${SESSION_NOTES_EMAIL_ENABLED:-false}
       # Optional — urgent parent notification when Bede detects a child in
       # distress/danger and pauses the session. Reuses RESEND_API_KEY above.
       # Leave unset to disable this specific alert (the safeguarding event is
@@ -231,6 +234,9 @@ services:
       - RATE_LIMIT_VOICE_STREAM_SESSION_PER_MINUTE=${RATE_LIMIT_VOICE_STREAM_SESSION_PER_MINUTE:-120}
       - RATE_LIMIT_ACCOUNT_RECOVERY_PER_MINUTE=${RATE_LIMIT_ACCOUNT_RECOVERY_PER_MINUTE:-10}
       - RATE_LIMIT_SPEAK_PER_MINUTE=${RATE_LIMIT_SPEAK_PER_MINUTE:-240}
+      # Moderation check time limit (services/moderation.py). Raise it on a slow
+      # local model; a message the check cannot finish never reaches the tutor.
+      - MODERATION_TIMEOUT_SECONDS=${MODERATION_TIMEOUT_SECONDS:-3.0}
       # Database connection pool (core/database.py). Defaults are the values
       # the engine always used; docs/CAPACITY.md says how to measure before
       # raising them.

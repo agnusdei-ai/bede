@@ -5,6 +5,7 @@ import { SUBJECTS } from '../types'
 import i18n from '../i18n'
 import { displayNameOf } from '../utils/displayName'
 import { clearAllDrafts } from '../utils/chatDraft'
+import { clearSpeechCache } from '../utils/speechCache'
 
 interface DisplayMessage {
   id: string
@@ -244,6 +245,8 @@ export const useSessionStore = create<SessionState>()(
     // A child's unsent words must not wait in the box for whoever signs in
     // next on a shared tablet (utils/chatDraft.ts).
     clearAllDrafts()
+    // Lines Bede spoke are kept in memory for the session only (utils/speechCache.ts).
+    clearSpeechCache()
     set({
       token: null,
       role: null,

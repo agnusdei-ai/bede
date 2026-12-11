@@ -6,6 +6,7 @@ import {
   IDLE_CHECK_INTERVAL_MS, idleAction, idleStatus, isSessionBusy,
 } from '../utils/idleTimeout'
 import SleepScreen from '../components/SleepScreen'
+import { clearSpeechCache } from '../utils/speechCache'
 import { setLogoutNotice, type LogoutReason } from '../utils/logoutNotice'
 import TextSizeControl from '../components/TextSizeControl'
 import TouchTitles from '../components/TouchTitles'
@@ -141,6 +142,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         forceLogout('inactivity', 'Inactivity timeout')
       } else if (action === 'sleep') {
         setIdleWarning(false)
+        // The spoken lines kept for this session go when the screen sleeps.
+        clearSpeechCache()
         setAsleep(true)
       }
       else setIdleWarning(action === 'warn')

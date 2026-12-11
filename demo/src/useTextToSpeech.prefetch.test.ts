@@ -8,6 +8,7 @@
  */
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { clearSpeechCache } from './speechCache'
 import { clearDebugEntries, getDebugEntries } from './debugBus'
 import { PREFETCH_AHEAD, splitForSpeech } from './speechPieces'
 import { useTextToSpeech } from './useTextToSpeech'
@@ -126,6 +127,7 @@ describe("the demo's voice keeps two pieces ahead", () => {
     for (const end of ['stop', 'unmount'] as const) {
       requests = []
       plays = []
+      clearSpeechCache() // the first round's piece is kept; this round asks again
       const { result, unmount } = renderHook(() => useTextToSpeech('sample-token'))
       act(() => { void result.current.speak(REPLY) })
       await waitFor(() => expect(requests.length).toBe(1))

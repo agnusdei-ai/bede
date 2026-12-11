@@ -52,6 +52,7 @@ from core.database import EssayDraft, get_db
 from core.deps import require_family_data_write, require_learner_access, require_parent, require_real_user
 from core.encryption import decrypt_json, encrypt_json, student_aad
 from core.log_redaction import learner_ref
+from services import safety_gate
 from models.schemas import SessionConfig, Subject
 from services import essay_studio as es
 
@@ -125,6 +126,13 @@ async def _charge_demo_message(auth: dict) -> None:
     if not await has_message_quota(code):
         raise HTTPException(status_code=429, detail={"code": "demo_quota"})
     await record_message(code)
+
+
+def _gate_owner(auth: dict, student_name: str) -> str:
+    """Who the safety check's unchecked-message streak is counted for."""
+    if _is_demo(auth):
+        return f"demo_code:{auth.get('code', '')}"
+    return f"{auth.get('role')}:{student_name}"
 
 
 def _locale(auth: dict) -> str:
@@ -734,14 +742,32 @@ async def _coach_locked(db, student_name, auth, draft_id, record, config, band, 
         raise HTTPException(status_code=429, detail="That is all the coaching for today.")
     locale = _locale(auth)
     words = es.own_words(d)
-    if ai_service.check_safeguarding(words):
+    # The same two checks a lesson turn runs (services/safety_gate.py,
+    # docs/DECISIONS.md entry 54), before any coaching is asked for.
+    audit = audit_from_request(request) if request is not None else {}
+    gate = await safety_gate.check(
+        words, surface="essay_coaching", owner=_gate_owner(auth, student_name),
+        role=auth.get("role"), student_name=student_name, audit=audit,
+    )
+    if gate.outcome == safety_gate.SAFEGUARDING:
         await log_event(AuditEvent.SAFEGUARDING, role=auth.get("role"), student_name=student_name,
-                        success=True, detail="trigger:essay_studio", **audit_from_request(request))
+                        success=True,
+                        detail="trigger:essay_studio" if gate.by_regex else "trigger(moderation):essay_studio",
+                        **audit)
         run_in_background(safeguarding_alerts.deliver(
             role=auth.get("role"), student_name=student_name, display_name=config.display_name,
-            trigger_excerpt="(in an essay draft)", dedupe_source=words, audit=audit_from_request(request),
+            trigger_excerpt="(in an essay draft)", dedupe_source=words, audit=audit,
         ))
         return {"safeguarding": True, "message": ai_service.safeguarding_response(locale)}
+    if gate.outcome == safety_gate.BLOCKED:
+        # Shown in place of coaching, through the same field the screen
+        # already uses for a message instead of a note.
+        return {"safeguarding": True, "message": ai_service.moderation_redirect_response(locale)}
+    if gate.outcome == safety_gate.UNCHECKED:
+        # Nothing about this draft reaches the model unchecked. The screen
+        # reads 503 as "could not look at your essay just now; try again".
+        raise HTTPException(status_code=503, detail="Bede could not look at your essay just now. "
+                                                    "Your writing is saved; try again in a moment.")
     redacted = {**d, **{k: ai_service._redact_credentials(d.get(k)) or "" for k in (
         "prompt", "model_observation", "position", "opposing_view", "text")},
         "plan": [ai_service._redact_credentials(p) or "" for p in d.get("plan", [])]}
@@ -954,8 +980,16 @@ async def _make_proposal(db: AsyncSession, student_name: str, auth: dict, record
     d = record.detail
     band = d.get("band") or es.band_for(config)
     words = es.own_words(d)
-    if ai_service.check_safeguarding(words):
-        audit = audit_from_request(request) if request is not None else {}
+    audit = audit_from_request(request) if request is not None else {}
+    gate = await safety_gate.check(
+        words, surface="essay_proposal", owner=_gate_owner(auth, student_name),
+        role=auth.get("role"), student_name=student_name, audit=audit,
+    )
+    if gate.outcome in (safety_gate.BLOCKED, safety_gate.UNCHECKED):
+        # No reading of a piece the check stopped or could not check; the
+        # parent can ask again (POST .../proposal) once it can.
+        return None
+    if gate.outcome == safety_gate.SAFEGUARDING:
         await log_event(AuditEvent.SAFEGUARDING, role=auth.get("role"), student_name=student_name,
                         success=True, detail="trigger:essay_studio_proposal", **audit)
         run_in_background(safeguarding_alerts.deliver(

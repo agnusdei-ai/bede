@@ -16,11 +16,12 @@ from core.deps import require_demo_preview, require_educator, require_parent
 from core.sse_utils import STREAM_STALL_TIMEOUT_SECONDS, with_stall_timeout
 from models.schemas import SandboxChatRequest, SandboxDemoChatRequest
 from services import mcp_client
+from services import moderation_fallback, safety_gate
 from services.ai_service import (
-    check_safeguarding,
     ai_unavailable_response,
     demo_quota_response,
-    SAFEGUARDING_RESPONSE,
+    moderation_redirect_response,
+    safeguarding_response,
     stream_sandbox_response,
 )
 
@@ -68,8 +69,15 @@ async def educator_chat(
 ):
     """Passkey-authenticated adult planning; no roster, learner records, or MCP."""
     async def event_generator():
-        if check_safeguarding(req.message):
-            yield json.dumps({"type": "text", "content": SAFEGUARDING_RESPONSE})
+        # The lesson turn's two checks (services/safety_gate.py, docs/
+        # DECISIONS.md entry 54), worded for a teacher rather than a child.
+        gate = await safety_gate.check(
+            req.message, surface="sandbox_educator",
+            owner=f"educator:{auth.get('sub', '')}",
+            role="educator", audit=audit_from_request(request),
+        )
+        if gate.outcome != safety_gate.CLEAR:
+            yield json.dumps({"type": "text", "content": safety_gate.adult_message(gate, auth.get("locale", "en"))})
             yield json.dumps({"type": "done"})
             return
         try:
@@ -118,6 +126,17 @@ async def chat(
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Incorrect sandbox PIN")
 
     async def event_generator():
+        # The lesson turn's two checks, before anything (MCP tools included)
+        # is loaded or sent (services/safety_gate.py, docs/DECISIONS.md entry
+        # 54). Worded for the parent testing Bede: what a child would see.
+        gate = await safety_gate.check(
+            req.message, surface="sandbox_parent", owner="parent:sandbox",
+            role="parent", audit=audit_from_request(request),
+        )
+        if gate.outcome != safety_gate.CLEAR:
+            yield json.dumps({"type": "text", "content": safety_gate.adult_message(gate, auth.get("locale", "en"))})
+            yield json.dumps({"type": "done"})
+            return
         # External MCP tools (services/mcp_client.py) are reachable HERE and
         # only here: a real parent session that has also presented
         # SANDBOX_PIN. The demo preview below shares stream_sandbox_response
@@ -216,15 +235,31 @@ async def demo_chat(
             yield json.dumps({'type': 'done'})
             return
 
-        if check_safeguarding(req.message):
+        # Anyone with a demo code can reach this, a child included, so the
+        # child's wording applies (services/safety_gate.py, entry 54).
+        locale = auth.get("locale", "en")
+        gate = await safety_gate.check(
+            req.message, surface="sandbox_demo", owner=f"demo_code:{demo_code}",
+            role="demo_code", audit=audit_from_request(request),
+        )
+        if gate.outcome == safety_gate.SAFEGUARDING:
             await log_event(
                 AuditEvent.SAFEGUARDING,
                 role="demo_code",
                 success=True,
-                detail=f"trigger:{req.message[:80]} (sandbox demo preview)",
+                detail=(f"trigger:{req.message[:80]} (sandbox demo preview)" if gate.by_regex
+                        else "trigger(moderation) (sandbox demo preview)"),
                 **audit_from_request(request),
             )
-            yield json.dumps({'type': 'text', 'content': SAFEGUARDING_RESPONSE})
+            yield json.dumps({'type': 'text', 'content': safeguarding_response(locale)})
+            yield json.dumps({'type': 'done'})
+            return
+        if gate.outcome == safety_gate.BLOCKED:
+            yield json.dumps({'type': 'text', 'content': moderation_redirect_response(locale)})
+            yield json.dumps({'type': 'done'})
+            return
+        if gate.outcome == safety_gate.UNCHECKED:
+            yield json.dumps({'type': 'text', 'content': moderation_fallback.fallback_response(locale, gate.streak)})
             yield json.dumps({'type': 'done'})
             return
 

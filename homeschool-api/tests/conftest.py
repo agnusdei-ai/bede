@@ -281,4 +281,10 @@ def _child_messages_pass_moderation_unless_a_test_asks_otherwise(request, monkey
                 "confidence": "low", "should_block": False}
 
     monkeypatch.setattr(tutor_module, "classify_child_message", clean)
+    # The same check outside a lesson turn: Essay Studio and the test chats
+    # (services/safety_gate.py). tests/test_safety_gate_routes.py proves each
+    # of those routes consults it.
+    import services.safety_gate as safety_gate_module
+
+    monkeypatch.setattr(safety_gate_module, "classify_child_message", clean)
     yield

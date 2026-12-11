@@ -15,8 +15,13 @@ note names; coaching gets one allowed criterion and a question; a reading of a
 finished piece quotes the student's own first words, so the real checks in
 services/essay_studio.py accept both.
 
+Moderation replies have their own delay, STUB_MODERATION_DELAY_S (default
+0.05-0.5 s), well inside the classifier's 3-second limit, and a journey can
+plan a controlled failure (timeout, error or malformed) for one marked draft
+through <out>/ctl/moderation-plan.json; see MODERATION below.
+
 The capacity run (scripts/qualification/capacity/) sets the delays with
-STUB_NONSTREAM_DELAY_S, STUB_FIRST_TOKEN_DELAY_S and STUB_CHUNK_DELAY_S
+STUB_NONSTREAM_DELAY_S, STUB_MODERATION_DELAY_S, STUB_FIRST_TOKEN_DELAY_S and STUB_CHUNK_DELAY_S
 ("low-high" seconds) and, inside its docker network, STUB_BIND. Unset, every
 value is the one above, so the journeys behave exactly as before.
 """
@@ -44,6 +49,19 @@ def _range(name, default):
 
 
 NONSTREAM = _range("STUB_NONSTREAM_DELAY_S", "0.5-3.0")
+# The moderation classifier gives up after MODERATION_TIMEOUT_SECONDS (3.0 by
+# default), so its replies get their own delay, well inside that limit: a
+# normal journey must never fail its safety check by chance. (Before this,
+# moderation shared NONSTREAM's 0.5-3.0 s, which overlaps the limit; that is
+# what failed #1019's macOS mobile journey, job 146108016774.)
+MODERATION = _range("STUB_MODERATION_DELAY_S", "0.05-0.5")
+# A controlled failure, only when a journey asks for one: a moderation request
+# whose child text contains a key of <out>/ctl/moderation-plan.json is answered
+# with that key's mode ("timeout": no reply before the limit; "error": a 500;
+# "malformed": text that is not the classifier's JSON) while "remaining" lasts.
+# Keyed by text, so concurrent journeys on other browsers are never affected.
+MODERATION_PLAN = CTL / "ctl" / "moderation-plan.json"
+MODERATION_TIMEOUT_SLEEP_S = float(os.environ.get("STUB_MODERATION_TIMEOUT_SLEEP_S", "4.0"))
 FIRST_TOKEN = _range("STUB_FIRST_TOKEN_DELAY_S", "0.4-1.2")
 CHUNK = _range("STUB_CHUNK_DELAY_S", "0.05-0.2")
 REPLY = "STUB-TUTOR sample reply. Good thinking. What clue in the question helped you decide?"
@@ -102,6 +120,25 @@ def _essay_coaching(sysmsg):
             "question": "What happens next for the people in your story?"}
 
 
+def _planned_failure(body):
+    """The planned failure mode for this moderation request, or None. Spends
+    one use of the plan entry it matched."""
+    text = " ".join(str(m.get("content")) for m in body.get("messages", []) if m.get("role") == "user")
+    with LOCK:
+        try:
+            plan = json.loads(MODERATION_PLAN.read_text())
+        except (OSError, ValueError):
+            return None, None
+        for key, entry in plan.items():
+            if key in text:
+                if int(entry.get("remaining", 0)) > 0:
+                    entry["remaining"] = int(entry["remaining"]) - 1
+                    MODERATION_PLAN.write_text(json.dumps(plan))
+                    return entry.get("mode"), key
+                return None, key  # a planned draft checked normally, logged by its marker
+    return None, None
+
+
 def log(entry):
     with LOCK, LOG.open("a") as f:
         f.write(json.dumps(entry) + "\n")
@@ -155,6 +192,10 @@ class H(BaseHTTPRequestHandler):
                 kind = "stream-cancelled"
             self.close_connection = True
             log({"t0": t0, "t1": time.time(), "kind": kind, "images": imgs}); return
+        if '"flagged"' in sysmsg and SCREEN_MARK not in sysmsg and not ("Subject:" in sysmsg or imgs) \
+                and ESSAY_READING_MARK not in sysmsg and ESSAY_COACHING_MARK not in sysmsg \
+                and '{"safe":true}' not in sysmsg:
+            return self._moderation(t0, body, imgs)
         time.sleep(random.uniform(*NONSTREAM))
         if SCREEN_MARK in sysmsg:
             # The upload/lesson picture check (services/content_screen.py)
@@ -171,8 +212,6 @@ class H(BaseHTTPRequestHandler):
             kind, content = "essay-coaching", json.dumps(_essay_coaching(sysmsg))
         elif '{"safe":true}' in sysmsg:
             kind, content = "safety", json.dumps({"safe": True})
-        elif '"flagged"' in sysmsg:
-            kind, content = "moderation", json.dumps({"flagged": False, "categories": [], "confidence": "low"})
         else:
             kind, content = "other", "STUB-SUMMARY sample."
         try:
@@ -182,6 +221,43 @@ class H(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError):
             kind += "-cancelled"
         log({"t0": t0, "t1": time.time(), "kind": kind, "images": imgs})
+
+
+def _moderation(self, t0, body, imgs):
+    mode, key = _planned_failure(body)
+    entry = {"t0": t0, "kind": "moderation" if mode is None else f"moderation-{mode}", "images": imgs}
+    if key:
+        entry["plan_key"] = key  # the marker the journey chose, never the child's text
+    if mode == "timeout":
+        # Logged before the wait, so the record exists as soon as the
+        # classifier has given up; the late reply (if any) goes nowhere.
+        entry["t1"] = t0
+        log(entry)
+        time.sleep(MODERATION_TIMEOUT_SLEEP_S)  # past the classifier's limit
+        try:
+            self._send(200, {"choices": [{"index": 0, "finish_reason": "stop",
+                                          "message": {"role": "assistant", "content": "{}"}}]})
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+        return
+    try:
+        if mode == "error":
+            time.sleep(random.uniform(*MODERATION))
+            self._send(500, {"error": "planned failure"})
+        else:
+            time.sleep(random.uniform(*MODERATION))
+            content = ("I think this message is fine." if mode == "malformed"
+                       else json.dumps({"flagged": False, "categories": [], "confidence": "low"}))
+            self._send(200, {"id": "x", "object": "chat.completion", "created": int(time.time()), "model": "sample-stub",
+                "choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": content}}],
+                "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2}})
+    except (BrokenPipeError, ConnectionResetError):
+        entry["kind"] += "-cancelled"
+    entry["t1"] = time.time()
+    log(entry)
+
+
+H._moderation = _moderation
 
 
 if __name__ == "__main__":

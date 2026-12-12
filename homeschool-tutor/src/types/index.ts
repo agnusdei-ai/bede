@@ -658,6 +658,14 @@ export interface AIProviderStatus {
   override: AIProviderName | null
   secondary_override: AIProviderName | null
   forced: AIProviderName | null
+  // Which local model is answering, in words for the parent. Present (not
+  // null) only when LOCAL_LLM_FALLBACK_MODELS is set (docs/DECISIONS.md 59).
+  local_model?: {
+    chain: string[]
+    answering: string | null
+    using_fallback: boolean
+    message: string
+  } | null
 }
 
 

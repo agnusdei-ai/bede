@@ -22,7 +22,7 @@ bare `seats` count included — verification and pod seat caps are untouched.
 **It is not a Locuto IPC capability contract.** It does not register a
 capability, and it adds nothing to `services/locuto_ipc/capabilities.py`'s
 registry. That registry holds exactly one entry, `PrepareUserReviewableSendDraft`
-(`docs/DECISIONS.md` entry 59), specified in Locuto's `bede-ipc-spec.md` §5.1 and
+(`docs/DECISIONS.md` entry 60), specified in Locuto's `bede-ipc-spec.md` §5.1 and
 not here. This document may not be cited as the schema negotiation for it or for
 any other capability.
 

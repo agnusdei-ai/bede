@@ -23,7 +23,7 @@ Containment this module enforces, each with a test:
 
 Not authorized by this module: a pilot (locuto agents.md §6's compliance
 review is open) and the measurement requirement (packet 12). See
-docs/DECISIONS.md entry 59.
+docs/DECISIONS.md entry 60.
 """
 from __future__ import annotations
 

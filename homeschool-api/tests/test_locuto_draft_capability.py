@@ -1,5 +1,5 @@
 """PrepareUserReviewableSendDraft (bede-ipc-spec.md §5.1): the first Locuto
-capability. Every containment property the spec and docs/DECISIONS.md entry 59
+capability. Every containment property the spec and docs/DECISIONS.md entry 60
 claim is asserted here, driven through the real dispatcher."""
 import time
 from types import SimpleNamespace

@@ -206,7 +206,7 @@ def test_default_allowed_uids_is_just_this_process():
 # ── capabilities.py ─────────────────────────────────────────────────────
 
 def test_registry_holds_only_the_one_specified_capability():
-    """docs/DECISIONS.md entry 59: the registry holds exactly the capability
+    """docs/DECISIONS.md entry 60: the registry holds exactly the capability
     bede-ipc-spec.md §5.1 specifies. Adding another is a new spec on Locuto's
     side first, then a new decision entry; this test fails until both exist."""
     assert set(capabilities_module.CAPABILITIES) == {"PrepareUserReviewableSendDraft"}

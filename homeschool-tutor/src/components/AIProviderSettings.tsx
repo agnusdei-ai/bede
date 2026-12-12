@@ -46,6 +46,11 @@ export default function AIProviderSettings({ token }: { token: string }) {
             {LABELS[status.configured[0]]}
           </span>
         </p>
+        {status.local_model?.message && (
+          <p className="text-sm text-gray-700 mt-2" data-testid="local-model-note">
+            {status.local_model.message}
+          </p>
+        )}
         <p className="text-xs text-gray-500 mt-2">
           Only one AI provider is configured right now. If it goes down — a local model server
           crashing, a revoked cloud API key — Bede has nothing to automatically fail over to.
@@ -126,6 +131,18 @@ export default function AIProviderSettings({ token }: { token: string }) {
             <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
               This deployment is pinned to {LABELS[status.forced]} (BEDE_FORCE_ADAPTER) — that always
               wins over a choice made here.
+            </p>
+          )}
+          {status.local_model?.message && (
+            <p
+              className={`text-sm rounded-xl px-4 py-3 border ${
+                status.local_model.using_fallback
+                  ? 'text-amber-800 bg-amber-50 border-amber-200'
+                  : 'text-gray-700 bg-gray-50 border-gray-200'
+              }`}
+              data-testid="local-model-note"
+            >
+              {status.local_model.message}
             </p>
           )}
           <p className="text-xs text-gray-500">

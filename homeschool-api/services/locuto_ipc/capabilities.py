@@ -3,7 +3,7 @@ The capability registry — bede-connector.md §4's closed vocabulary,
 enforced here as an actual closed dict rather than a comment promising one.
 
 HOLDS ONE ENTRY: `PrepareUserReviewableSendDraft`, specified field for field in
-bede-ipc-spec.md §5.1 and registered under docs/DECISIONS.md entry 59. The note
+bede-ipc-spec.md §5.1 and registered under docs/DECISIONS.md entry 60. The note
 below records why the registry was empty before that, and why nothing else may
 join it without its own spec.
 

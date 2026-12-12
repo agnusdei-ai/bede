@@ -462,6 +462,50 @@ watches the child answer during a lesson.
   only the demo session's work record, never a mastery estimate.
 - **Status:** Provisional, not an established standard; not reviewed by an educator.
 
+## Music Practice (Art & Music, grades 3-12)
+
+- **Route key:** `music_practice`
+- **What it measures:** Feeds the Music knowledge estimate with what a student
+  can read in written music, never how they felt about any. Every question is
+  built from fixed tables in `services/music_practice.py`, and every answer is
+  worked out in code: beats are added with exact fractions, a note's letter
+  from its place on the staff, an interval from the letters it spans, a key
+  signature from the order of sharps and flats. Grades 3-8 are asked about
+  note and rest lengths, whether a bar adds up, time signatures, tempo and
+  dynamic words and note names, all filed under the existing "musical
+  elements" domain. Grades 9-12 are asked about notation (note names with
+  ledger lines, intervals, key signatures) and form (binary, ternary, rondo,
+  theme and variations, and the order of a sonata-form movement), and only
+  for the high-school domains that grade's fine arts course teaches. Nothing
+  is played, heard, tapped in time or sung, and nothing is timed.
+- **Right on the first try counts as:** 0.5 of a lesson check-in
+- **Right on the second try counts as:** 0.25 of a lesson check-in
+- **Tries before the answer is shown:** 2
+- **Recorded answers per sign-in:** 3
+- **Right first tries needed to reach secure from a fresh domain:** 2
+- **Scale:** The same estimate as Music knowledge. A practice answer moves it
+  by its weight alone, with no early-answer boost.
+- **Where these rules come from:** `routers/music_practice.py`, which shares
+  the K-2 rounds' answer rules and the owner's 2026-11-16 weights. The music
+  tables are standard textbook theory that has not been checked against a
+  published source or reviewed by a music teacher, and the Spanish wording
+  (including the do-re-mi names shown beside letter names) has not been
+  checked by a Spanish-speaking music teacher. Product defaults, not research
+  values.
+- **Partial credit:** Right on the second try is the partial credit.
+- **Help and hints:** A second-try answer is recorded as `with_a_hint`.
+- **What makes a result not count:** An answer that was shown, anything after
+  the first recorded round in a sign-in, anything in Watch or Together, a
+  plan without Art & Music, a K-2 grade, and a grade 9-12 whose course teaches
+  neither notation nor form. The listening domain (`hs_analytical_listening`)
+  is never asked, since listening cannot be tested without sound. Practice
+  answers don't count toward the calibration threshold. The public demo asks
+  grades 3-8 only.
+- **What an adult reviews:** Nothing before it counts. A parent sees practice
+  answers counted apart on Progress. In the public demo the same round writes
+  only the demo session's work record, never a mastery estimate.
+- **Status:** Provisional, not an established standard; not reviewed by an educator.
+
 ## Language exposure
 
 - **Route key:** `language_exposure`

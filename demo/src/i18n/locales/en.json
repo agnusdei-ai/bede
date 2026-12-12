@@ -846,6 +846,44 @@
     },
     "spellWords": "Spell some words"
   },
+  "musicPractice": {
+    "title": "Music Practice",
+    "open": "Start Music Practice",
+    "loading": "Getting the questions ready…",
+    "loadTrouble": "The practice could not be loaded.",
+    "tryAgain": "Try again",
+    "finished": "You finished Music Practice!",
+    "backToBede": "Back to Bede",
+    "another": "Another round",
+    "letsTry": "Let’s try one",
+    "next": "Next",
+    "hearAgain": "Hear it again",
+    "pickAnAnswer": "Pick an answer",
+    "thisOne": "This one",
+    "right": "Yes, that’s it!",
+    "again": "Let’s look again. Try once more.",
+    "shown": "Here it is, and here is why.",
+    "checkTrouble": "That answer could not be checked. Try again.",
+    "lead": {
+      "watch": "Watch Bede work one through.",
+      "together": "Now we do one together.",
+      "your_turn": "Your turn."
+    },
+    "clef": {
+      "treble": "Treble clef",
+      "bass": "Bass clef"
+    },
+    "figure": {
+      "rhythm_one": "A line of music with {{count}} symbol",
+      "rhythm_other": "A line of music with {{count}} symbols",
+      "rhythmBar_one": "A bar of {{time}} with {{count}} symbol",
+      "rhythmBar_other": "A bar of {{time}} with {{count}} symbols",
+      "rhythmGap": "and an empty space at the end",
+      "staff": "One note on the {{clef}} staff",
+      "keyboard": "A keyboard with one key marked",
+      "sections": "Sections in order: {{letters}}"
+    }
+  },
   "mapPractice": {
     "watchAgain": "Watch again",
     "watchLook": "Watch the way Bede goes.",

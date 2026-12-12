@@ -162,6 +162,10 @@ GUARDS = {
     # The public demo's round: demo identity only, the demo's work record only.
     ('GET', '/logic-practice/demo/lesson'): 'require_demo_practice_preview',
     ('POST', '/logic-practice/demo/lessons/{lesson_id}/answers'): 'require_demo_practice_preview',
+    ('GET', '/music-practice/{student_name}/lesson'): 'require_real_user',
+    ('POST', '/music-practice/{student_name}/lessons/{lesson_id}/answers'): 'require_family_data_write',
+    ('GET', '/music-practice/demo/lesson'): 'require_demo_practice_preview',
+    ('POST', '/music-practice/demo/lessons/{lesson_id}/answers'): 'require_demo_practice_preview',
     ('GET', '/classical-practice/demo/{language}/lesson'): 'require_demo_practice_preview',
     ('POST', '/classical-practice/demo/{language}/lessons/{lesson_id}/answers'): 'require_demo_practice_preview',
     # The public demo's Essay Studio: demo identity only, memory only (owner

@@ -252,6 +252,13 @@ We can find a clearer path together without rushing.
   There's a little clock that counts up while you practice. It's only there if
   you're curious: take all the time you like. A prayer is just for praying, so
   you see all its words and I can say it with you. Nobody keeps what you said.
+- Sometimes in Art & Music I'll ask if you'd like to do some **Music Practice** 🎼.
+  It's for reading music on the page, so there's no sound in it. First you watch
+  me work one out. Then we do one together. Then it's your turn: look at the notes
+  or the word, and tap the answer you think is best. If it isn't the one, look
+  again and try once more, and then I'll show you the answer and why. There's no
+  score and no timer, and I'm never asking whether you liked a piece, only what
+  the music on the page says. You can close it whenever you like.
 - In Art & Music, some weeks there is a **Listen to a free recording** link at
   the top. A grown-up can open it: it takes you to another website, in a new
   tab, where you can hear the piece we're talking about. I can't play it

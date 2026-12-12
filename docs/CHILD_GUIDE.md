@@ -259,6 +259,15 @@ We can find a clearer path together without rushing.
   again and try once more, and then I'll show you the answer and why. There's no
   score and no timer, and I'm never asking whether you liked a piece, only what
   the music on the page says. You can close it whenever you like.
+- Sometimes in Art & Music I'll ask if you'd like to do some **Ear Training** 👂.
+  Press **Listen** and your own tablet or computer makes a few little sounds,
+  not my voice. Then tap the answer you think fits: which sound was higher,
+  which one was longer, which way the tune went. Listen as many times as you
+  like. If you can't hear anything, or you'd rather look, tap **Show the notes
+  instead** and the same question is drawn out for you. Nobody is checking how
+  well you hear. There's no score and no timer, and if it isn't the one you
+  can listen again, and then I'll show you the answer and why. The sounds stop
+  when you close it or take a break.
 - In Art & Music, we learn a piece of Shakespeare by heart, a little at a
   time. When you're ready, press **Practice reciting**. First you read it and
   hear it. Then you say it with only the first letter of every other word to

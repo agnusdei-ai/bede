@@ -5,6 +5,7 @@ import { createSpeechChunker, splitForSpeech } from '../utils/speechPieces'
 import { audioSecondsOf, clearSpeechCache, governor, speechCache, speechCacheKey } from '../utils/speechCache'
 import { useSessionStore } from '../store/sessionStore'
 import { displayNameOf } from '../utils/displayName'
+import { stopAllTones } from '../utils/toneEngine'
 
 /**
  * Bede's spoken voice, and the only voice anything in this app speaks with:
@@ -594,6 +595,9 @@ export function useTextToSpeech(token: string | null = null, initialEnabled: boo
     // see silenceSharedAudio.
     silenceSharedAudio()
     audioRef.current = null
+    // The generated tones of Ear Training end on the same paths Bede's voice
+    // does: a pause, a mute, a break, a new turn (utils/toneEngine.ts).
+    stopAllTones()
   }, [])
 
   const toggle = useCallback(() => {

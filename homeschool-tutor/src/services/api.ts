@@ -6,6 +6,7 @@ import type { MapCell, MapLesson, MapAnswerResult } from './mapPracticeTypes'
 import type { PhonicsLesson, PhonicsAnswerResult } from './k2PhonicsTypes'
 import type { LogicLesson, LogicAnswerResult } from './logicPracticeTypes'
 import type { MusicLesson, MusicAnswerResult } from './musicPracticeTypes'
+import type { EarAnswerResult, EarLesson } from './earTrainingTypes'
 import type { SpellingLesson, SpellingAnswerResult } from './k2SpellingTypes'
 import type { HandwritingDoneResult, HandwritingLesson } from './k2HandwritingTypes'
 import type { JsonCreationOptions, JsonRequestOptions } from './webauthn'
@@ -2805,3 +2806,34 @@ export const answerLogicTask = (
   token, `/${encodeURIComponent(studentName)}/lessons/${encodeURIComponent(lessonId)}/answers`,
   { method: 'POST', body: JSON.stringify({ phase, index, choice }) },
 )
+
+// ── Ear Training, grades 3-12 (homeschool-api/routers/ear_training.py) ──
+
+async function earFetch<T>(token: string, path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`${BASE}/ear-training${path}`, {
+    ...init,
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, ...(init?.headers || {}) },
+  })
+  if (!res.ok) throw new Error(`ear training ${res.status}`)
+  return res.json()
+}
+
+/** An Ear Training lesson. The level comes from the student's saved grade, never from this call. */
+export const fetchEarLesson = (token: string, studentName: string) =>
+  earFetch<EarLesson>(token, `/${encodeURIComponent(studentName)}/lesson`)
+
+/** One tapped choice. Nothing else is ever sent, and nothing about it is kept. */
+export const answerEarTask = (
+  token: string, studentName: string, lessonId: string,
+  phase: 'together' | 'your_turn', index: number, choice: string,
+) => earFetch<EarAnswerResult>(
+  token, `/${encodeURIComponent(studentName)}/lessons/${encodeURIComponent(lessonId)}/answers`,
+  { method: 'POST', body: JSON.stringify({ phase, index, choice }) },
+)
+
+/** The round was finished: one "listening round" row in the work record, and no answers. */
+export const finishEarRound = (token: string, studentName: string, lessonId: string) =>
+  earFetch<{ recorded: boolean }>(
+    token, `/${encodeURIComponent(studentName)}/lessons/${encodeURIComponent(lessonId)}/done`,
+    { method: 'POST', body: JSON.stringify({}) },
+  )

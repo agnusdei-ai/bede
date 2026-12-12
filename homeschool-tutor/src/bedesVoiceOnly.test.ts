@@ -39,6 +39,43 @@ describe("Bede's voice is the only voice", () => {
     expect(offenders).toEqual([])
   })
 
+  it('only the tone engine makes sound of its own: no other shipped file builds a tone', () => {
+    // Ear Training plays short pure tones the browser generates itself
+    // (utils/toneEngine.ts, owner direction 2026-12-11). That is not a voice,
+    // and it is the ONE place an oscillator may be made. The two voice
+    // recorders use an AudioContext to CAPTURE the microphone, never to play.
+    const MAKES_SOUND = /createOscillator|new\s+OscillatorNode|createBufferSource|createConstantSource/
+    const CONTEXT = /new\s+(?:window\.)?(?:webkit)?AudioContext|new\s+Ctor\b|\.AudioContext\b|webkitAudioContext/
+    const TONES = new Set(['toneEngine.ts', join('utils', 'toneEngine.ts')])
+    const RECORDERS = new Set(['useVoiceRecorder.ts', 'useHybridVoiceInput.ts', join('hooks', 'useVoiceRecorder.ts'), join('hooks', 'useHybridVoiceInput.ts')])
+    const makers: string[] = []
+    const contexts: string[] = []
+    for (const root of ROOTS) {
+      for (const path of sourceFiles(root)) {
+        const rel = relative(root, path)
+        const text = readFileSync(path, 'utf8')
+        if (!TONES.has(rel) && MAKES_SOUND.test(text)) makers.push(relative(resolve(__dirname, '../..'), path))
+        if (!TONES.has(rel) && !RECORDERS.has(rel) && CONTEXT.test(text)) contexts.push(relative(resolve(__dirname, '../..'), path))
+      }
+    }
+    expect(makers).toEqual([])
+    expect(contexts).toEqual([])
+    // The engine really is where it is allowed, in both apps, and not vacuous.
+    for (const root of ROOTS) {
+      const engine = sourceFiles(root).find((p) => TONES.has(relative(root, p)))
+      expect(engine, `no toneEngine.ts under ${root}`).toBeTruthy()
+      expect(MAKES_SOUND.test(readFileSync(engine as string, 'utf8'))).toBe(true)
+    }
+    expect(MAKES_SOUND.test('ctx.createOscillator()')).toBe(true)
+    expect(CONTEXT.test('new AudioContext()')).toBe(true)
+    // The recorders never play: nothing in them makes a sound.
+    for (const root of ROOTS) {
+      for (const path of sourceFiles(root).filter((p) => RECORDERS.has(relative(root, p)))) {
+        expect(/createOscillator|createBufferSource/.test(readFileSync(path, 'utf8')), path).toBe(false)
+      }
+    }
+  })
+
   it('the scan reaches both apps and recognises browser speech, so it is not vacuous', () => {
     for (const root of ROOTS) {
       const files = sourceFiles(root)

@@ -2676,15 +2676,27 @@ and where each came from are kept in `scripts/qualification/model_pin.py`
 (`PIN_HISTORY`). Exact artifacts stay the rule: any difference still stops the
 run, now with a named reason (`layer_set_changed`, `config_changed`, or
 `manifest_only`, which means every layer and the config match and only the
-manifest file differs). The weights were not what moved. Whether the registry
-republished the manifest or Ollama v0.40.21 writes a file that differs from the
-registry's bytes is not known: the registry could not be reached from where this
-was done. `.github/workflows/local-model-drift.yml` (weekly and on demand) asks
+manifest file differs). The weights were not what moved. `.github/workflows/local-model-drift.yml` (weekly and on demand) asks
 the registry for the two pinned manifests, a few kilobytes each and nothing
 else, and says which of those it is, so the next change is seen before a run.
 The Gemma 4 pin has the same exposure and is unchanged. This moves a pin; it
 does not widen the comparison (same two models, same layers, same runner) and
 does not authorize a run, which still needs the owner's approved commit.
+
+**Correction 2026-12-11: the cause was the on-disk file, not a registry
+republish.** The registry still serves `f04aa1c7...` for the Ministral 3 tag
+(read again by the drift check, run 48711263719 on the corrected check, with the same layers and
+config). `1814c22f...` is the manifest file Ollama v0.40.21 wrote into its own
+store after the pull. The 2026-12-10 text above guessed otherwise and the drift
+check inherited the guess, so it compared the registry with the on-disk digest
+and reported drift that was never there. The two facts are now kept apart in
+`scripts/qualification/model_pin.py`: `REGISTRY_MANIFEST` (what the read-only
+drift check compares) and `ON_DISK_MANIFEST` (what the run's gate, the
+workflow's `MODELS` pin, compares). The run's pin is unchanged. Gemma 4 e2b has
+only a registry digest (no run has pulled it, so no on-disk file has been
+observed). The three models of entry 59 likewise record the registry digest
+only; their on-disk digest is not known, is not invented here, and is recorded
+by the first pull.
 
 **Related:** entry 20 (whether any local model is good enough to be Bede,
 still open), `docs/UNIX_INSTALLER.md`, `docs/WINDOWS_INSTALLER.md`,
@@ -3644,3 +3656,60 @@ There is no online version a family can keep its records in, and
 **What this entry does not change.** The family install stays local-only, entry
 46 stands until the owner rules otherwise, and the public demo still closes on
 its date. Nothing here is built, priced or published.
+
+## 59. `[PRODUCT]` The local model lineup for a 24 or 32 GB Mac mini, and the order it fails over in
+
+**Status:** closed for the lineup and the failover order; **open** for "qualified for release" (below)
+
+**Decided (2026-12-11, owner).** Bede's local model for a 24 or 32 GB Apple
+Silicon Mac mini is three pinned models, tried in this order, one at a time:
+
+| Model (role) | Weights | Licence |
+| --- | --- | --- |
+| `gpt-oss:20b` (primary) | 12.8 GiB | Apache-2.0, plus OpenAI's gpt-oss usage policy |
+| `ministral-3:14b` (second) | 8.5 GiB | Apache-2.0 |
+| `gemma4:26b-a4b-it-qat` (failback) | 14.6 GiB (with its image projector) | Apache-2.0 |
+
+If the primary fails for any reason that is about the model (not found, would
+not load or out of memory, no answer in time, an empty reply), the second is
+tried, then the third. `OLLAMA_MAX_LOADED_MODELS=1` stays, so a fallback swaps
+the loaded model.
+
+**Why Ministral 3 14B is the second.** The owner asked for "the Mistral
+comparable model". The closest in size, `mistral-small3.2:24b`, has 14.1 GiB of
+weights alone; a 24 GB Mac lets the GPU use roughly 16 to 18 GiB (an estimate,
+not measured), which leaves too little for a long lesson. `ministral-3:14b`
+(8.5 GiB) fits both sizes with room. `mistral-small3.2:24b` is recorded as a
+noted alternative, not pinned.
+
+**What is pinned.** Every digest and size is in
+`homeschool-api/data/approved_local_models.json`, copied from what the registry
+returned (Actions run 48708764299, `local-model-drift.yml` print mode, manifests
+only), never typed. `local-model-drift.yml` now also checks all three each week,
+read-only, beside the comparison's two. Entry 57's rules apply: a digest match
+proves integrity, not provenance (the registry publishes no signature), behaviour
+or privacy.
+
+**What is built.** `LOCAL_LLM_FALLBACK_MODELS` (ordered, comma separated; needs
+`LOCAL_LLM_MODEL`; empty is today's behaviour exactly) makes the local adapter
+try the next model before any of the reply has gone to the child. It never
+leaves the local server and never reaches a cloud provider. The parent's AI
+provider status says which model is answering. The installers do not write the
+setting yet: that needs a written exception under entry 50 and entry 57.
+
+**Not decided here (legal).** The gpt-oss usage policy, as read on 2026-12-11,
+is one sentence asking users to comply with applicable law; it lists no
+prohibited uses and says nothing about children. Whether it affects a
+children's tutoring product is for counsel. The registry's licence layer for the
+Gemma QAT tag is 10174 bytes, not the 11358 bytes of the Apache text in
+`gemma4:26b`; Google's own cards say Apache-2.0, and that layer's text has not
+been read.
+
+**Open: qualified for release.**
+- **needs:** each model measured on the Mac mini at 24 GB and at 32 GB with the
+  diagnostics (memory with a long lesson, time to first word, a model swap, the
+  Spanish probe, and the time the moderation check takes on each model, which
+  sets `MODERATION_TIMEOUT_SECONDS` (3 s by default, adjustable since entry 51;
+  the check now fails closed, so a slower fallback model that exceeds it stops
+  a lesson on "try again". Raise it on the Mac). None measured yet. Nothing is qualified, and no screen or
+  document may say it is. The 1.0 release stays held until it is.

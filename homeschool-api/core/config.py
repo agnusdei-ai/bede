@@ -107,6 +107,7 @@ def role_is_exempt_from_provider_requirement(role: str) -> bool:
     return role == PROCESS_ROLE_LOCUTO_IPC
 
 
+_MODEL_NAME_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,127}$")
 _WORKSPACE_ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
 
 # The recommended vLLM model and what it needs (docs/DECISIONS.md entry 43).
@@ -163,6 +164,39 @@ class Settings(BaseSettings):
                 "Copy the workspace ID from the Anthropic Console's workspace settings."
             )
         return text
+    @field_validator("local_llm_fallback_models", mode="before")
+    @classmethod
+    def _fallback_models_are_names(cls, value):
+        names = [n.strip() for n in str(value or "").split(",") if n.strip()]
+        for name in names:
+            if not _MODEL_NAME_PATTERN.match(name) or "//" in name:
+                raise ValueError(
+                    "LOCAL_LLM_FALLBACK_MODELS is a comma separated list of model names "
+                    "such as mistral-small3.2:24b,gemma4:26b-a4b-it-qat. "
+                    f"{name[:40]!r} is not a model name."
+                )
+        if len(names) != len(set(names)):
+            raise ValueError("LOCAL_LLM_FALLBACK_MODELS names the same model twice. Name each model once.")
+        if len(names) > 4:
+            raise ValueError("LOCAL_LLM_FALLBACK_MODELS may name at most 4 models.")
+        return ",".join(names)
+
+    @property
+    def local_llm_fallback_model_list(self) -> list:
+        return [n for n in self.local_llm_fallback_models.split(",") if n]
+
+    @model_validator(mode="after")
+    def _fallback_models_need_a_main_model(self):
+        names = self.local_llm_fallback_model_list
+        if names and not self.local_llm_model.strip():
+            raise ValueError(
+                "LOCAL_LLM_FALLBACK_MODELS needs LOCAL_LLM_MODEL too: the first model to try. "
+                "Add LOCAL_LLM_MODEL=<your main model> to .env."
+            )
+        if names and self.local_llm_model.strip() in names:
+            raise ValueError("LOCAL_LLM_FALLBACK_MODELS lists LOCAL_LLM_MODEL again. List only the others.")
+        return self
+
     tutor_model: str = "claude-sonnet-4-6"
     session_model: str = "claude-haiku-4-5-20251001"
 
@@ -224,6 +258,14 @@ class Settings(BaseSettings):
     # non-empty key, so this placeholder is fine for a private/tunnelled server.
     local_llm_api_key: str = "not-needed"
     local_llm_model: str = ""  # empty = not set; see the comment above
+    # Models the local server tries, in this order, when LOCAL_LLM_MODEL fails
+    # for a reason about the model (not found, would not load or out of
+    # memory, no answer in time, an empty reply). Comma separated names, e.g.
+    # "mistral-small3.2:24b,gemma4:26b-a4b-it-qat". Same server, same host,
+    # never a cloud provider, never after a reply has begun
+    # (services/adapters/openai_compatible_adapter.py, docs/DECISIONS.md
+    # entry 59). Empty = today's behaviour exactly. Needs LOCAL_LLM_MODEL.
+    local_llm_fallback_models: str = ""
 
     # ── OpenAI chat adapter (secondary; distinct from OpenAI TTS above) ────────
     # Reuses OPENAI_API_KEY (defined below for TTS) as the credential, plus this

@@ -3420,7 +3420,14 @@ changes.
 The same exception covers the demo mirror of Music Practice (grades 3-8, the
 demo's work record only). `site/` is not part of it.
 
-The music enrichment exception (owner, 2026-12-11) also covers Instrument
+The same exception, named "music enrichment" by the owner on 2026-12-11,
+covers Ear Training: short listening rounds on tones the browser generates
+itself, with the demo mirror (grades 3-8, work record only). It records no
+answer anywhere, because a listening question is not a measure of what a child
+knows and Bede never scores talent; only a finished round writes one
+work-record line. `site/` is not part of it.
+
+That exception also covers Instrument
 Practice (kindergarten to grade 12; the demo mirror for kindergarten to grade 8,
 work record only), played on a keyboard whose keys sound tones the app makes in
 the browser. It records the work ledger only: no mastery estimate, no accuracy

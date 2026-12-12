@@ -1490,6 +1490,46 @@
       "your_turn": "Tu turno."
     }
   },
+  "earTraining": {
+    "title": "Entrenamiento del Oído",
+    "open": "Empezar Entrenamiento del Oído",
+    "loading": "Preparando las preguntas…",
+    "loadTrouble": "No se pudo cargar la práctica de escucha.",
+    "tryAgain": "Intentar de nuevo",
+    "finished": "Eso es toda la ronda. ¡Gracias por escuchar!",
+    "backToBede": "Volver con Bede",
+    "another": "Otra ronda",
+    "letsTry": "Probemos una",
+    "next": "Siguiente",
+    "hearAgain": "Oír la pregunta otra vez",
+    "pickAnAnswer": "Elige una respuesta",
+    "thisOne": "Esta",
+    "right": "¡Sí, esa es!",
+    "again": "Escucha otra vez, las veces que quieras, y prueba de nuevo.",
+    "againWritten": "Mira otra vez y prueba de nuevo.",
+    "shown": "Aquí está, y aquí está el porqué.",
+    "checkTrouble": "No se pudo revisar esa respuesta. Intenta de nuevo.",
+    "listen": "Escuchar",
+    "listenAgain": "Escuchar otra vez",
+    "playing": "Sonando…",
+    "listenLabel": "Reproducir los sonidos",
+    "listenAgainLabel": "Reproducir los sonidos otra vez",
+    "soundHint": "Puedes escuchar las veces que quieras. Si no oyes nada, revisa que el sonido de este aparato esté encendido y no en silencio, o mejor muestra las notas.",
+    "showNotes": "Mostrar las notas",
+    "listenInstead": "Mejor escuchar",
+    "noSoundDevice": "Este aparato no puede hacer sonidos aquí, así que se muestran las notas para leer.",
+    "blocked": "No salió ningún sonido. Revisa que el sonido de este aparato esté encendido y no en silencio, y toca Escuchar. O muestra las notas.",
+    "writtenCaption": "Aquí está escrito",
+    "lead": {
+      "watch": "Mira cómo Bede resuelve una.",
+      "together": "Ahora hacemos una juntos.",
+      "your_turn": "Tu turno."
+    },
+    "figure": {
+      "notes_one": "{{count}} nota en el pentagrama de clave de sol",
+      "notes_other": "{{count}} notas en el pentagrama de clave de sol"
+    }
+  },
   "musicPractice": {
     "title": "Práctica de Música",
     "open": "Empezar la Práctica de Música",

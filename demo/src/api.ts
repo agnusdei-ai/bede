@@ -3,6 +3,7 @@ import type { ClassicalAnswerResult, ClassicalLanguage, ClassicalLesson, Classic
 import type { LogicAnswerResult, LogicLesson, LogicPracticeTransport } from './logicPracticeTypes'
 import type { MusicAnswerResult, MusicLesson, MusicPracticeTransport } from './musicPracticeTypes'
 import type { InstrumentAnswerResult, InstrumentLesson, InstrumentPracticeTransport } from './instrumentPracticeTypes'
+import type { EarAnswerResult, EarLesson, EarTrainingTransport } from './earTrainingTypes'
 // Client for the demo — talks to a real homeschool-api backend instead of
 // Anthropic directly, so the operator's key never reaches the browser. This
 // is the ONLY safe way to do it: a purely static site cannot hide a secret
@@ -316,11 +317,34 @@ async function demoInstrumentFetch<T>(token: string, path: string, body?: unknow
   return res.json()
 }
 
+// Ear Training (grades 3-8) in the public demo: the household round. The tones
+// are made by the visitor's own browser (toneEngine.ts); the server only sends
+// note names and checks the tapped choice. No answer is recorded anywhere, and a
+// finished round writes one line to this demo session's work record only.
+async function demoEarFetch<T>(token: string, path: string, body?: unknown): Promise<T> {
+  const res = await fetch(`${apiBase()}/ear-training/demo${path}`, {
+    method: body === undefined ? 'GET' : 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  })
+  if (!res.ok) throw new Error('That practice step could not finish.')
+  return res.json()
+}
+
 export function demoInstrumentTransport(token: string): InstrumentPracticeTransport {
   return {
     load: () => demoInstrumentFetch<InstrumentLesson>(token, '/lesson'),
     answer: (lessonId, phase, index, keys) =>
       demoInstrumentFetch<InstrumentAnswerResult>(token, `/lessons/${encodeURIComponent(lessonId)}/answers`, { phase, index, keys }),
+  }
+}
+
+export function demoEarTransport(token: string): EarTrainingTransport {
+  return {
+    load: () => demoEarFetch<EarLesson>(token, '/lesson'),
+    answer: (lessonId, phase, index, choice) =>
+      demoEarFetch<EarAnswerResult>(token, `/lessons/${encodeURIComponent(lessonId)}/answers`, { phase, index, choice }),
+    finish: async (lessonId) => { await demoEarFetch<{ recorded: boolean }>(token, `/lessons/${encodeURIComponent(lessonId)}/done`, {}) },
   }
 }
 

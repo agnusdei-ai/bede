@@ -1470,6 +1470,29 @@ There is nothing to turn on: it comes with Art & Music. The music tables and
 the Spanish wording are standard but have not yet been checked by a music
 teacher.
 
+**Ear Training** 👂. In an Art & Music lesson, from 3rd grade, Bede may also
+offer a short listening round at most once a session, in the same three steps:
+your child watches one worked question, does one together, then three on
+their own. They press **Listen** to hear a few short, plain tones that their
+own device makes (it is not Bede's voice, not a recording, and nothing is
+downloaded), and tap an answer: which of two sounds was higher or longer,
+whether two sounds were the same, which way a short tune went, a step or a
+leap, a pattern to match, and, from 6th grade, how far apart two sounds were.
+They can listen as many times as they like. Every question can also be read
+from a drawing of the notes, so a device with no sound, one that is muted, or
+a child who would rather look is never stuck: there is a **Show the notes
+instead** button on every question. **Bede never scores a child's ear.** A
+listening question is closer to a test of hearing than of what a child has
+learned, so no answer, right or wrong, is recorded anywhere: it never reaches
+the Music knowledge row or the work record. The one thing kept is a single
+line in the work record, "Listening round", with the date, when the round has
+been finished. The round plays only after your child taps, stops when they
+leave it, pause, mute or take a break, and never plays over Bede's voice. It
+never uses the microphone. There is nothing to turn on: it comes with Art &
+Music. The questions are standard introductory ear training and have not yet
+been reviewed by a music teacher, and the tones have not yet been listened to
+on a real device.
+
 **Instrument Practice** 🎹. In an Art & Music lesson, from kindergarten,
 Bede may offer a short keyboard round at most once a session. A keyboard
 appears on the screen and its keys make a soft tone of their own, made by the

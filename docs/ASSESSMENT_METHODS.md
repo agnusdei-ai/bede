@@ -506,6 +506,44 @@ watches the child answer during a lesson.
   only the demo session's work record, never a mastery estimate.
 - **Status:** Provisional, not an established standard; not reviewed by an educator.
 
+## Ear Training (Art & Music, grades 3-12)
+
+- **Route key:** `ear_training`
+- **What it measures:** That a student finished a short listening round.
+  Work record only: no answer, count, score or estimate, and nothing about how
+  well anyone hears. The tones are made by the student's own browser from note
+  names the server sends (`services/ear_training.py`): which of two sounds is
+  higher or longer, whether two sounds are the same, which way a short tune
+  goes, a step or a leap, a pattern to match and, from grade 6, how far apart
+  two sounds are. Every answer is worked out in code from those notes, and
+  every question can also be read from a drawing of the notes.
+- **Why nothing about the answers is recorded:** A listening question is
+  closer to a test of a child's ear than of what they know, and Bede never
+  scores talent, taste or response (the standing refusal in
+  `services/diagnostic/music.py`). So a right or wrong ear answer, on the
+  first try or the second, is never written to the Music knowledge estimate or
+  to the work record. Replays and the written version are free.
+- **Questions in Your turn:** 3
+- **Tries before the answer is shown:** 2
+- **Recorded rounds per sign-in:** 1
+- **Recorded answers per round:** 0
+- **Scale:** None. The one work-record row says only that a round was
+  finished; it is the same row whether every answer was right or none was.
+- **Where these rules come from:** `routers/ear_training.py`, which shares the
+  other rounds' answer rules. The questions are standard introductory ear
+  training (high and low, long and short, step and leap, contour, interval
+  size) and have not been reviewed by a music teacher; the tone sizes were not
+  heard on a real device. Product defaults, not research values.
+- **Partial credit:** None; a finished round is one row.
+- **Help and hints:** Replays and the written version are unlimited and change
+  nothing recorded. A second miss shows the answer and why.
+- **What makes a result not count:** A round that was not walked to its end,
+  anything after the first finished round in a sign-in, a plan without Art &
+  Music, and a K-2 grade. The public demo offers grades 3-8 only.
+- **What an adult reviews:** A parent sees "Listening round" and its date in
+  the work record, with no answers.
+- **Status:** Provisional, not an established standard; not reviewed by an educator.
+
 ## Instrument Practice (Art & Music, kindergarten to grade 12)
 
 - **Route key:** `instrument_practice`

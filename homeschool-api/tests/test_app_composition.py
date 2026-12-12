@@ -170,6 +170,12 @@ GUARDS = {
     ('POST', '/instrument-practice/demo/lessons/{lesson_id}/answers'): 'require_demo_practice_preview',
     ('GET', '/music-practice/demo/lesson'): 'require_demo_practice_preview',
     ('POST', '/music-practice/demo/lessons/{lesson_id}/answers'): 'require_demo_practice_preview',
+    ('GET', '/ear-training/{student_name}/lesson'): 'require_real_user',
+    ('POST', '/ear-training/{student_name}/lessons/{lesson_id}/answers'): 'require_family_data_write',
+    ('POST', '/ear-training/{student_name}/lessons/{lesson_id}/done'): 'require_family_data_write',
+    ('GET', '/ear-training/demo/lesson'): 'require_demo_practice_preview',
+    ('POST', '/ear-training/demo/lessons/{lesson_id}/answers'): 'require_demo_practice_preview',
+    ('POST', '/ear-training/demo/lessons/{lesson_id}/done'): 'require_demo_practice_preview',
     ('GET', '/classical-practice/demo/{language}/lesson'): 'require_demo_practice_preview',
     ('POST', '/classical-practice/demo/{language}/lessons/{lesson_id}/answers'): 'require_demo_practice_preview',
     # The public demo's Essay Studio: demo identity only, memory only (owner

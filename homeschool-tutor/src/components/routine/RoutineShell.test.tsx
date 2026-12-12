@@ -24,4 +24,11 @@ describe('RoutineShell', () => {
     fireEvent.click(back)
     expect(onClose).toHaveBeenCalledOnce()
   })
+  it('lets a long title wrap instead of cutting it off (375 px at 200% text)', async () => {
+    await i18n.changeLanguage('en')
+    render(<RoutineShell title="Ear Training" step="watch" onClose={() => {}}><p>x</p></RoutineShell>)
+    const heading = screen.getByRole('heading', { name: 'Ear Training' })
+    expect(heading.className).toContain('break-words')
+    expect(heading.className).not.toContain('truncate')
+  })
 })

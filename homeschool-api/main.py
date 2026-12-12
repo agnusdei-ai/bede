@@ -34,7 +34,7 @@ from core.middleware import (
     ExfiltrationGuard, InstanceIdHeaderMiddleware, LicenseGateMiddleware, LoggingCORSMiddleware,
     RateLimitMiddleware, SecurityHeadersMiddleware,
 )
-from routers import admin, auth, catalog, classical_practice, consent, diagnostic, educator_passkeys, essay_studio, educators, feedback, inquiries, k2_practice, instrument_practice, logic_practice, map_practice, mfa, music_practice, narration, orators_studio, pilot_assessments, pilot_campuses, pilot_diagnostic, pilot_journey, pilot_owner, pilot_tutor, pilot_tutor_history, pod, practice, recitation, recovery, sandbox, transcripts, tutor, voice
+from routers import admin, auth, catalog, classical_practice, consent, diagnostic, ear_training, educator_passkeys, essay_studio, educators, feedback, inquiries, k2_practice, instrument_practice, logic_practice, map_practice, mfa, music_practice, narration, orators_studio, pilot_assessments, pilot_campuses, pilot_diagnostic, pilot_journey, pilot_owner, pilot_tutor, pilot_tutor_history, pod, practice, recitation, recovery, sandbox, transcripts, tutor, voice
 
 logging.basicConfig(
     level=logging.INFO,
@@ -718,6 +718,7 @@ app.include_router(k2_practice.router)
 app.include_router(logic_practice.router)
 app.include_router(music_practice.router)
 app.include_router(instrument_practice.router)
+app.include_router(ear_training.router)
 app.include_router(classical_practice.router)
 app.include_router(essay_studio.demo_router)  # before `router`: /essay-studio/demo is not a student
 app.include_router(essay_studio.router)

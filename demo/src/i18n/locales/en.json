@@ -846,6 +846,46 @@
     },
     "spellWords": "Spell some words"
   },
+  "earTraining": {
+    "title": "Ear Training",
+    "open": "Start Ear Training",
+    "loading": "Getting the questions ready…",
+    "loadTrouble": "The listening practice could not be loaded.",
+    "tryAgain": "Try again",
+    "finished": "That is the round. Thank you for listening!",
+    "backToBede": "Back to Bede",
+    "another": "Another round",
+    "letsTry": "Let’s try one",
+    "next": "Next",
+    "hearAgain": "Hear the question again",
+    "pickAnAnswer": "Pick an answer",
+    "thisOne": "This one",
+    "right": "Yes, that’s it!",
+    "again": "Have another listen, as many times as you like, and try once more.",
+    "againWritten": "Have another look, and try once more.",
+    "shown": "Here it is, and here is why.",
+    "checkTrouble": "That answer could not be checked. Try again.",
+    "listen": "Listen",
+    "listenAgain": "Listen again",
+    "playing": "Playing…",
+    "listenLabel": "Play the sounds",
+    "listenAgainLabel": "Play the sounds again",
+    "soundHint": "You can listen as many times as you like. If you hear nothing, check that this device’s sound is on and not on silent, or show the notes instead.",
+    "showNotes": "Show the notes instead",
+    "listenInstead": "Listen instead",
+    "noSoundDevice": "This device can’t make sounds here, so the notes are shown to read instead.",
+    "blocked": "No sound came out. Check that this device’s sound is on and not on silent, then press Listen. Or show the notes instead.",
+    "writtenCaption": "Here it is written",
+    "lead": {
+      "watch": "Watch Bede work one through.",
+      "together": "Now we do one together.",
+      "your_turn": "Your turn."
+    },
+    "figure": {
+      "notes_one": "{{count}} note on the treble staff",
+      "notes_other": "{{count}} notes on the treble staff"
+    }
+  },
   "musicPractice": {
     "title": "Music Practice",
     "open": "Start Music Practice",

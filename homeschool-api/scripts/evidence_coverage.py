@@ -109,6 +109,11 @@ def _logic_grades(grade: str, subject: Optional[Subject] = None) -> bool:
     return bool(logic.recordable_domains(grade))
 
 
+def _ear_training_grades(grade: str, subject: Optional[Subject] = None) -> bool:
+    from services import ear_training
+    return ear_training.level_for_grade(grade) is not None
+
+
 def _music_grades(grade: str, subject: Optional[Subject] = None) -> bool:
     from services.diagnostic import music
     return bool(music.recordable_domains(grade))
@@ -370,6 +375,12 @@ ROUTES: tuple[Route, ...] = (
     Route("music_practice", "Music Practice (Art & Music, grades 3-12)", "estimate", ("music_knowledge",),
           _const(_AI, "_MUSIC_CHECKIN_SUBJECTS"), _music_practice_grades,
           feeds=("music_knowledge",), call_sites=("routers/music_practice.py",)),
+    # Ear Training writes the work record ONLY ("a listening round was
+    # finished"): never a mastery estimate and never an answer. A listening
+    # question is not a measure of a child's ear (the music refusal).
+    Route("ear_training", "Ear Training (Art & Music, grades 3-12)", "ledger", ("ear_training",),
+          _const(_AI, "_MUSIC_CHECKIN_SUBJECTS"), _ear_training_grades,
+          call_sites=("routers/ear_training.py",)),
     # The two classical languages: one engine module, one MasteryProfile row
     # each. The lesson check-in and the Latin/Greek practice round write both.
     Route("latin", "Latin", "estimate", ("latin",),

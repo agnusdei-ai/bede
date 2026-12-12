@@ -33,7 +33,7 @@ export default function RoutineShell({
           button (TextSizeControl, fixed top-right), which used to sit on top
           of the last step. */}
       <header className="flex flex-wrap items-center gap-x-2 gap-y-1 pl-3 pr-16 sm:pl-4 py-2 short:py-1 border-b border-sage-200 bg-white">
-        <h2 className="order-1 min-w-0 flex-1 truncate text-base font-semibold text-navy-700">{title}</h2>
+        <h2 className="order-1 min-w-0 flex-1 break-words text-base font-semibold leading-tight text-navy-700">{title}</h2>
         <ol className="order-3 flex w-full flex-wrap items-center gap-1.5 sm:order-2 sm:w-auto" aria-label={t('routine.steps')}>
           {ROUTINE_STEPS.map((s, i) => {
             const state = done || i < current ? 'past' : i === current ? 'now' : 'next'

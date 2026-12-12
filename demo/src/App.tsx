@@ -71,9 +71,11 @@ import K2PhonicsPractice from './K2PhonicsPractice'
 import MapPractice from './MapPractice'
 import LogicPractice from './LogicPractice'
 import MusicPractice from './MusicPractice'
+import EarTraining from './EarTraining'
+import { stopAllTones } from './toneEngine'
 import ClassicalPractice from './ClassicalPractice'
 import type { ClassicalLanguage } from './classicalPracticeTypes'
-import { demoClassicalTransport, demoLogicTransport, demoMapTransport, demoMusicTransport, demoMathTransport, demoOratorTransport, demoPhonicsTransport, fetchVoiceAvailable } from './api'
+import { demoClassicalTransport, demoLogicTransport, demoMapTransport, demoEarTransport, demoMusicTransport, demoMathTransport, demoOratorTransport, demoPhonicsTransport, fetchVoiceAvailable } from './api'
 import VoiceSpeedControl from './VoiceSpeedControl'
 import FaithTraditionSelect from './FaithTraditionSelect'
 
@@ -965,6 +967,7 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
   const [showLogic, setShowLogic] = useState(false)
   // Music Practice (grades 3-8 in the demo), opened by Bede's card in Art & Music.
   const [showMusic, setShowMusic] = useState(false)
+  const [showEar, setShowEar] = useState(false)
   // Latin or Greek practice, opened by Bede's card in that lesson.
   const [classicalLanguage, setClassicalLanguage] = useState<ClassicalLanguage | null>(null)
   // Any K-2 round open: chat, auto-continue and chat speech wait until it closes.
@@ -979,7 +982,7 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
   // rehearsal screen on its own sheet. The demo's routes compare an attempt
   // in memory and record nothing.
   const [showOratorsStudio, setShowOratorsStudio] = useState(false)
-  const practiceOpen = showNumberTime || showSoundTime || showMapPractice || showLogic || showMusic || classicalLanguage !== null || runningQuiz !== null || essayDraftId !== null
+  const practiceOpen = showNumberTime || showSoundTime || showMapPractice || showLogic || showMusic || showEar || classicalLanguage !== null || runningQuiz !== null || essayDraftId !== null
     || showOratorsStudio
   const [approvedPractice, setApprovedPractice] = useState<DemoPracticeDeliveryItem[]>([])
   const [practiceRun, setPracticeRun] = useState(0)
@@ -1210,6 +1213,12 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
   // replaces the one before it, so a tapped answer's reply is heard at once.
   const speakNumberTime = useCallback((text: string) => { stopSpeech(); speak(text) }, [stopSpeech, speak])
   const stopNumberTimeSpeech = stopSpeech
+  // Ear Training's tone engine: Bede's voice is stopped before a tone and a
+  // tone never starts over it. A break ends any tone and closes the round.
+  const speakingNow = useRef(isSpeaking)
+  speakingNow.current = isSpeaking
+  const earVoice = useMemo(() => ({ stop: stopSpeech, isSpeaking: () => speakingNow.current }), [stopSpeech])
+  useEffect(() => { if (isSessionBreak) { stopAllTones(); setShowEar(false) } }, [isSessionBreak])
 
   // ── Voice input: tap to speak ─────────────────────────────────────────────
   // One tap starts listening for a single utterance; a finished transcript
@@ -1587,6 +1596,7 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
           if (chunk.tool === 'invite_handwriting') invitedCanvas.invite()
           if (chunk.tool === 'invite_logic_practice') setShowLogic(true)
           if (chunk.tool === 'invite_music_practice') setShowMusic(true)
+          if (chunk.tool === 'invite_ear_training') setShowEar(true)
           if (chunk.tool === 'invite_classical_practice' && (chunk.language === 'latin' || chunk.language === 'greek')) {
             setClassicalLanguage(chunk.language)
           }
@@ -2157,6 +2167,22 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
           onSpeak={ttsEnabled ? speakNumberTime : undefined}
         />
       )}
+      {/* Ear Training: the household round. The tones are made by this browser
+          from the visitor's own tap (toneEngine.ts), never Bede's voice; right
+          "Your turn" answers are never recorded, and a finished round writes one
+          line to this demo session's work record only. */}
+      {showEar && (
+        <EarTraining
+          transport={demoEarTransport(token)}
+          voice={earVoice}
+          onClose={() => {
+            stopAllTones()
+            stopNumberTimeSpeech()
+            setShowEar(false)
+          }}
+          onSpeak={ttsEnabled ? speakNumberTime : undefined}
+        />
+      )}
       {/* Latin or Greek practice: the household round, built from the fixed
           texts and checked by the server; right "Your turn" answers go to this
           demo session's work record only. Spoken in Bede's own voice only,
@@ -2301,6 +2327,7 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
             onOpenOrator={isStreaming || sessionPaused ? undefined : () => { stopSpeech(); stopListening(); setShowOratorsStudio(true) }}
             onOpenLogic={isStreaming || sessionPaused ? undefined : () => { stopSpeech(); stopListening(); setShowLogic(true) }}
             onOpenMusic={isStreaming || sessionPaused ? undefined : () => { stopSpeech(); stopListening(); setShowMusic(true) }}
+            onOpenEar={isStreaming || sessionPaused ? undefined : () => { stopSpeech(); stopListening(); setShowEar(true) }}
             onOpenClassical={isStreaming || sessionPaused ? undefined : (language) => { stopSpeech(); stopListening(); setClassicalLanguage(language) }}
           />
         ))}
@@ -2529,7 +2556,7 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
  * building. Same in every locale, so a stored card reopens the right language. */
 const GREEK_PRACTICE_CARD_PREFIX = '\u{1F3FA} '
 
-function MessageBubble({ msg, studentName, bubbleClass, onOpenOrator, onOpenLogic, onOpenMusic, onOpenClassical }: {
+function MessageBubble({ msg, studentName, bubbleClass, onOpenOrator, onOpenLogic, onOpenMusic, onOpenEar, onOpenClassical }: {
   msg: DisplayMessage
   studentName: string
   bubbleClass: string
@@ -2539,6 +2566,8 @@ function MessageBubble({ msg, studentName, bubbleClass, onOpenOrator, onOpenLogi
   onOpenLogic?: () => void
   /** Reopens Music Practice from its card. */
   onOpenMusic?: () => void
+  /** Reopens Ear Training from its card. */
+  onOpenEar?: () => void
   /** Reopens Latin or Greek practice from its card. */
   onOpenClassical?: (language: ClassicalLanguage) => void
 }) {
@@ -2561,6 +2590,7 @@ function MessageBubble({ msg, studentName, bubbleClass, onOpenOrator, onOpenLogi
       invite_orators_studio: 'border-l-[3px] border-navy-400 bg-parchment-100/80',
       invite_logic_practice: 'border-l-[3px] border-sage-400 bg-sage-50/70',
       invite_music_practice: 'border-l-[3px] border-sage-400 bg-sage-50/70',
+      invite_ear_training: 'border-l-[3px] border-sage-400 bg-sage-50/70',
       invite_classical_practice: 'border-l-[3px] border-sage-400 bg-sage-50/70',
     }
     return (
@@ -2589,6 +2619,14 @@ function MessageBubble({ msg, studentName, bubbleClass, onOpenOrator, onOpenLogi
             className="mt-2 block min-h-[44px] rounded-lg bg-navy-700 px-4 py-2 text-sm font-medium text-white hover:bg-navy-600"
           >
             {t('musicPractice.open')}
+          </button>
+        )}
+        {msg.tool === 'invite_ear_training' && onOpenEar && (
+          <button
+            type="button" onClick={onOpenEar}
+            className="mt-2 block min-h-[44px] rounded-lg bg-navy-700 px-4 py-2 text-sm font-medium text-white hover:bg-navy-600"
+          >
+            {t('earTraining.open')}
           </button>
         )}
         {msg.tool === 'invite_classical_practice' && onOpenClassical && (

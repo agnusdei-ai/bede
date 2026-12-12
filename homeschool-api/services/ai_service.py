@@ -543,6 +543,23 @@ TUTOR_TOOLS = [
         "input_schema": {"type": "object", "properties": {}},
     },
     {
+        "name": "invite_ear_training",
+        "description": (
+            "Art & Music lessons, grades 3-12 only. Open a short listening practice on the "
+            "student's screen: Watch one worked question, try one Together, then three on their "
+            "own. The student presses Play to hear short tones that the student's own device "
+            "makes, and chooses an answer: which of two sounds was higher or longer, whether two "
+            "sounds were the same, which way a short tune went, a step or a leap, and for older "
+            "students how far apart two sounds were. Every question can also be read from a "
+            "drawing of the notes, so a device with no sound still works. The app builds every "
+            "question and checks every answer itself, so you send nothing with this call. It "
+            "never rates how well anyone hears and never asks how the student feels about any "
+            "music. Use it at most once in a session, at a natural pause, as an invitation the "
+            "student may decline."
+        ),
+        "input_schema": {"type": "object", "properties": {}},
+    },
+    {
         "name": "invite_classical_practice",
         "description": (
             "Latin and Greek lessons only, any grade. Put a short practice round on the student's "
@@ -3766,6 +3783,72 @@ mention that anything is recorded.
 </music_practice>"""
 
 
+# Ear Training (services/ear_training.py, routers/ear_training.py): grades 3-12,
+# in an Art & Music lesson only. The tones are made by the child's own browser;
+# nothing about how anyone hears is ever recorded. The card's emoji prefix is
+# the same in every locale, so the once-a-session scan keys on it.
+_EAR_TRAINING_CARD_PREFIX = "\U0001F442 "
+
+
+def _ear_training_allowed(
+    config: SessionConfig, subject: Subject, demo_code: Optional[str],
+    history: Optional[List[ChatMessage]], *,
+    time_remaining_seconds: Optional[int] = None, session_id: Optional[str] = None,
+) -> bool:
+    """Whether Bede may open the Ear Training round on this turn.
+
+    Refused: any lesson but Art & Music, or Art & Music not in today's plan;
+    K-2 (by grade or by stage); every grade 9-12 in the public demo, which
+    declines them; too little time left in the block to finish one; and a
+    second offer in one session. Code-checked and recording no estimate, so
+    NEW_EVIDENCE_ENGINES_ENABLED does not gate it.
+    """
+    from services import k2_practice
+    from services.action_governance import MIN_SECONDS_FOR_LONG_FORM_TASK
+    from services.ear_training import level_for_grade
+
+    if subject != Subject.art_music or subject not in config.subjects:
+        return False
+    level = level_for_grade(config.grade)
+    if config.grade_stage == GradeStage.foundations or level is None:
+        return False
+    if level == "9" and demo_code is not None:
+        return False
+    if time_remaining_seconds is not None and time_remaining_seconds < MIN_SECONDS_FOR_LONG_FORM_TASK:
+        return False
+    if k2_practice.was_offered(config.student_name, session_id, "ear"):
+        return False
+    return not any(
+        m.role == "assistant" and _EAR_TRAINING_CARD_PREFIX in (m.content or "") for m in (history or [])
+    )
+
+
+def _ear_training_note(
+    config: SessionConfig, subject: Subject, demo_code: Optional[str],
+    history: Optional[List[ChatMessage]], *,
+    time_remaining_seconds: Optional[int] = None, session_id: Optional[str] = None,
+) -> str:
+    if not _ear_training_allowed(config, subject, demo_code, history,
+                                 time_remaining_seconds=time_remaining_seconds, session_id=session_id):
+        return ""
+    return """
+
+<ear_training>
+When this lesson has been about listening (a composer, an instrument, a tune), you may call
+`invite_ear_training` once, at a natural pause, as a gentle applied step. The student presses Play
+to hear a few short tones that their own device makes, then picks an answer; every question can
+also be read from a drawing of the notes, so a device with no sound still works. The app builds
+every question and checks every answer itself; you send nothing with the call. The tones are plain
+generated tones, never a recording and never your voice, so never say you will play, sing or
+perform anything, and never say what the tones will sound like. It is practice in noticing, not a
+test of the student's ear: never say anyone has a good or poor ear, never praise or mark how well
+they hear, and never mention that anything is recorded. If the student cannot hear the tones, the
+drawings do the same job; say so kindly and carry on. The parent's plan comes first: if today's
+lesson focus points somewhere else, follow it instead. It is an invitation: if the student would
+rather not, carry on with the lesson.
+</ear_training>"""
+
+
 # K-2 practice (services/k2_practice/, docs/K2_PRACTICE.md §4). The same
 # shape as map practice's gate, checked when the note is built AND again when
 # the tool is dispatched, with the per-child setting, today's routine and the
@@ -4662,6 +4745,7 @@ async def _build_subject_prompt(
             f"{_logic_practice_note(config, subject, demo_code, history, time_remaining_seconds=time_remaining_seconds, session_id=session_id)}"
             f"{_logic_checkin_note(config, subject)}"
             f"{_music_practice_note(config, subject, demo_code, history, time_remaining_seconds=time_remaining_seconds, session_id=session_id)}"
+            f"{_ear_training_note(config, subject, demo_code, history, time_remaining_seconds=time_remaining_seconds, session_id=session_id)}"
             f"{_history_checkin_note(config, subject, demo_code)}"
             f"{_map_practice_note(config, subject, demo_code, history)}"
             f"{_classical_checkin_note(config, subject, demo_code)}"
@@ -4776,6 +4860,10 @@ async def _build_subject_prompt(
     )
     logic_note = _logic_checkin_note(config, subject)
     logic_practice_note += _music_practice_note(
+        config, subject, demo_code, history,
+        time_remaining_seconds=time_remaining_seconds, session_id=session_id,
+    )
+    logic_practice_note += _ear_training_note(
         config, subject, demo_code, history,
         time_remaining_seconds=time_remaining_seconds, session_id=session_id,
     )
@@ -4898,6 +4986,8 @@ _CARD_PHRASES = {
         "essay_body": "Your ideas. Your words. Bede helps you make them stronger.",
         "logic_title": "Reasoning Practice",
         "logic_body": "A few short questions about how arguments work. Watch one, try one together, then three on your own.",
+        "ear_title": "Ear Training",
+        "ear_body": "A few short listening questions with tones your own device makes. Listen to one, try one together, then three on your own. Turn your sound on, or read the notes instead.",
         "music_title": "Music Practice",
         "music_body": "A few short questions about reading music. Watch one, try one together, then three on your own.",
         "orator_title": "Orator's Studio",
@@ -4924,6 +5014,8 @@ _CARD_PHRASES = {
         "essay_body": "Tus ideas. Tus palabras. Bede te ayuda a hacerlas más fuertes.",
         "logic_title": "Práctica de Razonamiento",
         "logic_body": "Unas preguntas cortas sobre cómo funcionan los argumentos. Mira una, prueba otra juntos y luego tres tú solo.",
+        "ear_title": "Entrenamiento del Oído",
+        "ear_body": "Unas preguntas cortas de escucha con sonidos que hace tu propio aparato. Escucha una, prueba otra juntos y luego tres tú solo. Enciende el sonido, o lee las notas en su lugar.",
         "music_title": "Práctica de Música",
         "music_body": "Unas preguntas cortas sobre cómo se lee la música. Mira una, prueba otra juntos y luego tres tú solo.",
         "orator_title": "Estudio del Orador",
@@ -4983,6 +5075,10 @@ def _process_tool_use(tool_name: str, tool_input: dict, locale: str = "en") -> s
     if tool_name == "invite_logic_practice":
         # Wholly server-composed: the model sends nothing with this call.
         return f"{_LOGIC_CARD_PREFIX}*{phrases['logic_title']}* — {phrases['logic_body']}"
+
+    if tool_name == "invite_ear_training":
+        # Wholly server-composed: the model sends nothing with this call.
+        return f"{_EAR_TRAINING_CARD_PREFIX}*{phrases['ear_title']}* — {phrases['ear_body']}"
 
     if tool_name == "invite_music_practice":
         # Wholly server-composed: the model sends nothing with this call.
@@ -5781,6 +5877,9 @@ def _work_label(subject_area: str, skill_id: str) -> str:
     if subject_area in ("map_skills", "geography"):
         from services.map_practice import SKILL_LABELS
         return SKILL_LABELS.get(skill_id, skill_id)
+    if subject_area == "ear_training":
+        from services.ear_training import LEDGER_LABEL, LEDGER_SKILL
+        return LEDGER_LABEL if skill_id == LEDGER_SKILL else skill_id
     if subject_area == "handwriting":
         from services.k2_practice import handwriting
         return handwriting.LEDGER_LABEL if skill_id == handwriting.LEDGER_SKILL else skill_id
@@ -7306,6 +7405,7 @@ async def stream_tutor_response(
     orators_studio_offered_this_turn = False
     logic_practice_offered_this_turn = False
     music_practice_offered_this_turn = False
+    ear_training_offered_this_turn = False
     classical_practice_offered_this_turn = False
     final_message = None
 
@@ -7661,6 +7761,16 @@ async def stream_tutor_response(
                                     # for, the demo at 9-12, too little time, or a second
                                     # offer: dropped, never shown.
                                     log.info("Music practice invitation dropped for %s", learner_ref(config.student_name))
+                                elif tc["name"] == "invite_ear_training" and (
+                                    ear_training_offered_this_turn
+                                    or not _ear_training_allowed(
+                                        config, subject, demo_code, history,
+                                        time_remaining_seconds=time_remaining_seconds, session_id=session_id,
+                                    )
+                                ):
+                                    # Not Art & Music, K-2, the demo at 9-12, too little time,
+                                    # or a second offer: dropped, never shown.
+                                    log.info("Ear training invitation dropped for %s", learner_ref(config.student_name))
                                 elif tc["name"] == "record_history_evidence" and not history_evidence_enabled():
                                     # Engine turned off (NEW_EVIDENCE_ENGINES_ENABLED false):
                                     # refused here, before any save is attempted.
@@ -7774,6 +7884,11 @@ async def stream_tutor_response(
                                             from services.k2_practice import mark_offered
                                             mark_offered(config.student_name, session_id, "music")
                                             music_practice_offered_this_turn = True
+                                            yield json.dumps({'type': 'tool', 'tool': tc['name'], 'content': tool_response})
+                                        elif tc["name"] == "invite_ear_training":
+                                            from services.k2_practice import mark_offered
+                                            mark_offered(config.student_name, session_id, "ear")
+                                            ear_training_offered_this_turn = True
                                             yield json.dumps({'type': 'tool', 'tool': tc['name'], 'content': tool_response})
                                         elif tc["name"] == "invite_orators_studio":
                                             from services.k2_practice import mark_offered

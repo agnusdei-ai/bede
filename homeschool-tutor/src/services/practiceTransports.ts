@@ -3,11 +3,12 @@
 // progress. The public demo supplies its own temporary, unrecorded transports
 // instead.
 import {
-  answerLogicTask, answerMapTask, answerMusicTask, answerPhonicsTask, answerSpellingTask, fetchHandwritingLesson,
-  fetchLogicLesson, fetchMapLesson, fetchMusicLesson, fetchPhonicsLesson, fetchSpellingLesson, finishHandwritingRound,
+  answerEarTask, answerLogicTask, answerMapTask, answerMusicTask, answerPhonicsTask, answerSpellingTask, fetchHandwritingLesson,
+  fetchEarLesson, fetchLogicLesson, fetchMapLesson, fetchMusicLesson, fetchPhonicsLesson, fetchSpellingLesson, finishEarRound, finishHandwritingRound,
 } from './api'
 import type { LogicPracticeTransport } from './logicPracticeTypes'
 import type { MusicPracticeTransport } from './musicPracticeTypes'
+import type { EarTrainingTransport } from './earTrainingTypes'
 import type { HandwritingPracticeTransport } from './k2HandwritingTypes'
 import type { PhonicsPracticeTransport } from './k2PhonicsTypes'
 import type { SpellingPracticeTransport } from './k2SpellingTypes'
@@ -50,6 +51,15 @@ export function musicTransport(token: string, studentName: string): MusicPractic
   return {
     load: () => fetchMusicLesson(token, studentName),
     answer: (lessonId, phase, index, choice) => answerMusicTask(token, studentName, lessonId, phase, index, choice),
+  }
+}
+
+/** Ear Training, grades 3-12: a lesson in, one tapped choice out, and a finished-round note. */
+export function earTransport(token: string, studentName: string): EarTrainingTransport {
+  return {
+    load: () => fetchEarLesson(token, studentName),
+    answer: (lessonId, phase, index, choice) => answerEarTask(token, studentName, lessonId, phase, index, choice),
+    finish: async (lessonId) => { await finishEarRound(token, studentName, lessonId) },
   }
 }
 

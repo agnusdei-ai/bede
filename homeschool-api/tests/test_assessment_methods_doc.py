@@ -386,6 +386,20 @@ def test_music_practice():
     assert "hs_analytical_listening" in ROUTE_SECTIONS["music_practice"]["What makes a result not count"]
 
 
+def test_ear_training():
+    from routers import ear_training as router
+    from routers import k2_practice
+    from services import ear_training
+    _check(ROUTE_SECTIONS["ear_training"], {
+        "Questions in Your turn": ear_training.YOUR_TURN_TASKS,
+        "Tries before the answer is shown": k2_practice.YOUR_TURN_TRIES,
+        "Recorded rounds per sign-in": 1,
+        "Recorded answers per round": 0,
+    }, "ear_training")
+    # The refusal is in the code as well as the document: no estimate is read or written.
+    assert router.AREA != router.DONE_AREA
+
+
 def test_map_practice():
     from routers import map_practice as router
     from services import map_practice

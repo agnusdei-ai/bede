@@ -699,6 +699,40 @@ recently used 200 lines or 24 MB are kept. A line is found again only under the
 same sign-in, at the same speed, with the same exact words. A silent, failed or
 dropped request is never kept. The server keeps nothing: it has no cache.
 
+## Generated tones are not Bede's voice (Ear Training)
+
+Ear Training (`homeschool-tutor/src/utils/toneEngine.ts`, byte for byte in
+`demo/src/toneEngine.ts`) plays short pure tones that the browser makes itself
+with Web Audio: no audio file, no network request, no recording, never the
+microphone, and never a voice. It is the one place in either app allowed to
+make a sound of its own, and `bedesVoiceOnly.test.ts` fails if any other
+shipped file creates an oscillator. How it keeps out of Bede's way:
+
+- A tone starts only soon after the child's own tap (the engine listens for a
+  pointer, touch or key event and refuses to play more than 1.5 seconds
+  after one), never on load or from a timer. One shared `AudioContext` is
+  resumed from that tap, which is what iOS and Safari require.
+- Before a tone, Bede's voice is stopped (`setVoiceGuard`), and a tone does
+  not start while Bede is still speaking. Going the other way, the voice
+  hook's own `stop()` (pause, mute, a new turn, a break) also stops every
+  tone, and the screen stops them when it closes or the page is hidden.
+- A hard volume ceiling (`MAX_GAIN`, 0.2 of full scale) and a short fade in
+  and out on every tone, so there is no click and no loud blast; pitch and
+  length are clamped to a safe range.
+- On iOS 17 and later it pins the audio session to playback
+  (`utils/audioSession.ts`), the same call Bede's voice relies on, so the
+  ringer switch is the likeliest reason for silence. The browser cannot tell
+  whether a device is on silent, so every question carries a **Show the
+  notes instead** button, and a device with no Web Audio starts on the
+  written version.
+
+If a family reports "I hear Bede but not the tones": check the device is not
+on silent, tap Listen again (the tap is what lets the browser start sound),
+and use **Show the notes instead** meanwhile. The tones have been checked
+only against a fake AudioContext in tests and in a headless Chromium that
+confirmed exactly the planned frequencies were scheduled; **they have not
+been listened to on a real device.**
+
 ## Bede's voice during installation
 
 Every installer (`setup.sh`, the browser wizard and the native installers that

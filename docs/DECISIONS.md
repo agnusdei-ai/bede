@@ -3420,6 +3420,15 @@ changes.
 The same exception covers the demo mirror of Music Practice (grades 3-8, the
 demo's work record only). `site/` is not part of it.
 
+The music enrichment exception (owner, 2026-12-11) also covers Instrument
+Practice (kindergarten to grade 12; the demo mirror for kindergarten to grade 8,
+work record only), played on a keyboard whose keys sound tones the app makes in
+the browser. It records the work ledger only: no mastery estimate, no accuracy
+figure, and no judgment of timing, rhythm, speed or tempo, which the owner's
+talent refusal rules out. It never uses the microphone, records audio or
+detects the pitch of a real instrument (privacy and accuracy). `site/` is not
+part of it.
+
 ## 51. `[PRODUCT]` The moderation check fails closed
 
 **Status:** closed

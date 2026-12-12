@@ -11,7 +11,7 @@ import { getApiMessages, previousSubjectOf, useSessionStore } from '../store/ses
 import { useHybridVoiceInput } from '../hooks/useHybridVoiceInput'
 import { useTranscriptWords } from '../hooks/useTranscriptWords'
 import { useTextToSpeech, voiceSpeaks, type SpeechStream } from '../hooks/useTextToSpeech'
-import { handwritingTransport, logicTransport, mapTransport, musicTransport, phonicsTransport, spellingTransport } from '../services/practiceTransports'
+import { handwritingTransport, instrumentTransport, logicTransport, mapTransport, musicTransport, phonicsTransport, spellingTransport } from '../services/practiceTransports'
 import { useChatTheme } from '../hooks/useChatTheme'
 import { useVoiceModePreference } from '../hooks/useVoiceModePreference'
 import { isDuplicateUtterance } from '../utils/dedupe'
@@ -38,6 +38,7 @@ import { classicalTransport, type ClassicalLanguage } from '../services/classica
 const MapPractice = lazy(() => import('./MapPractice'))
 const LogicPractice = lazy(() => import('./LogicPractice'))
 const MusicPractice = lazy(() => import('./MusicPractice'))
+const InstrumentPractice = lazy(() => import('./InstrumentPractice'))
 const K2PhonicsPractice = lazy(() => import('./K2PhonicsPractice'))
 const K2SpellingPractice = lazy(() => import('./K2SpellingPractice'))
 const K2MathPractice = lazy(() => import('./K2MathPractice'))
@@ -149,6 +150,10 @@ export default function SocraticChat({
   // Music Practice (grades 3-12), opened by Bede's invite_music_practice card
   // in an Art & Music lesson. Built and checked by the server; no sound.
   const [showMusic, setShowMusic] = useState(false)
+  // Instrument Practice (kindergarten to grade 12), opened by Bede's
+  // invite_instrument_practice card in an Art & Music lesson. The keys sound
+  // tones the app makes itself; the server builds and checks every phrase.
+  const [showInstrument, setShowInstrument] = useState(false)
   // A Latin or Greek practice round (any grade), opened by Bede's
   // invite_classical_practice card. Built and checked by the server.
   const [classicalLanguage, setClassicalLanguage] = useState<ClassicalLanguage | null>(null)
@@ -170,7 +175,7 @@ export default function SocraticChat({
   // A K-2 round or Essay Studio is open: the chat waits (no auto-continue,
   // no mic prewarm or auto-start, no idle [CONTINUE]) and Bede's voice stays
   // quiet.
-  const practiceOpen = showPhonics || showSpelling || showMath || showHandwriting || showLogic || showMusic || showRecitation || essayDraftId !== null || oratorsStudioOpen
+  const practiceOpen = showPhonics || showSpelling || showMath || showHandwriting || showLogic || showMusic || showInstrument || showRecitation || essayDraftId !== null || oratorsStudioOpen
     || classicalLanguage !== null
   // Read at fire time by the idle [CONTINUE] timer, whose callback was armed
   // when the turn ended and so holds that moment's sendContinue: Essay Studio
@@ -321,6 +326,10 @@ export default function SocraticChat({
   // The writing pad Bede invites the child to opens once Bede has finished
   // saying what to draw or write, never under his voice (useCanvasAfterSpeech).
   const invitedCanvas = useCanvasAfterSpeech(isSpeaking, () => setShowCanvas(true))
+  // Bede's voice as the tone engine sees it: a tone stops it and never plays over it.
+  const isSpeakingRef = useRef(false)
+  isSpeakingRef.current = isSpeaking
+  const toneVoice = useMemo(() => ({ stop: stopSpeech, isSpeaking: () => isSpeakingRef.current }), [stopSpeech])
   // Bede's chat voice stops when a round opens, so two voices never talk
   // over each other.
   useEffect(() => { if (practiceOpen) stopSpeech() }, [practiceOpen, stopSpeech])
@@ -714,6 +723,10 @@ export default function SocraticChat({
           if (chunk.tool === 'invite_music_practice') {
             openedPracticeRound = true
             setShowMusic(true)
+          }
+          if (chunk.tool === 'invite_instrument_practice') {
+            openedPracticeRound = true
+            setShowInstrument(true)
           }
           if (chunk.tool === 'invite_practice' && chunk.area === 'phonics') {
             openedPracticeRound = true
@@ -1254,6 +1267,7 @@ export default function SocraticChat({
   const openHandwriting = useCallback(() => setShowHandwriting(true), [])
   const openLogic = useCallback(() => setShowLogic(true), [])
   const openMusic = useCallback(() => setShowMusic(true), [])
+  const openInstrument = useCallback(() => setShowInstrument(true), [])
   const openClassical = useCallback((language: ClassicalLanguage) => setClassicalLanguage(language), [])
   const openOrator = useMemo(
     () => (breakActive || isStreaming ? undefined : () => { stopSpeech(); setOratorsStudioOpen(true) }),
@@ -1316,6 +1330,7 @@ export default function SocraticChat({
             onOpenHandwriting={openHandwriting}
             onOpenLogic={openLogic}
             onOpenMusic={openMusic}
+            onOpenInstrument={openInstrument}
             onOpenClassical={openClassical}
             onOpenOrator={openOrator}
             essayCard={essayCard}
@@ -1629,6 +1644,20 @@ export default function SocraticChat({
         </Suspense>
       )}
 
+      {/* Instrument Practice (kindergarten to grade 12). Every phrase is built
+          and checked by the server; the keys sound tones the app makes itself,
+          and only the round's own server-written lines are spoken, in Bede's voice. */}
+      {showInstrument && token && sessionConfig?.student_name && (
+        <Suspense fallback={<StudioLoading />}>
+          <InstrumentPractice
+            transport={instrumentTransport(token, sessionConfig.student_name)}
+            onClose={() => { stopSpeech(); setShowInstrument(false) }}
+            onSpeak={roundsSpeak ? speakInBedesVoice : undefined}
+            voice={toneVoice}
+          />
+        </Suspense>
+      )}
+
       {/* K-2 phonics practice overlay. Built and checked by the server, nothing
           kept after it closes. Spoken in Bede's own voice, like the chat. */}
       {showRecitation && token && sessionConfig?.student_name && (
@@ -1796,6 +1825,8 @@ interface MsgProps {
   onOpenLogic?: () => void
   /** Reopens Music Practice from its card. */
   onOpenMusic?: () => void
+  /** Reopens Instrument Practice from its card. */
+  onOpenInstrument?: () => void
   /** What the Essay Studio card's buttons need. */
   essayCard?: {
     token: string
@@ -1822,7 +1853,7 @@ export const GREEK_PRACTICE_CARD_PREFIX = '\u{1F3FA} '
 // Memoized: while Bede streams, only the placeholder message object changes
 // (sessionStore.appendAssistantChunk keeps every other message identical),
 // so every other bubble can skip its render.
-const MessageBubble = memo(function MessageBubble({ msg, studentName, bubbleClass, onOpenMap, onOpenPhonics, onOpenMath, onOpenHandwriting, onOpenOrator, onOpenLogic, onOpenMusic, onOpenClassical, essayCard }: MsgProps) {
+const MessageBubble = memo(function MessageBubble({ msg, studentName, bubbleClass, onOpenMap, onOpenPhonics, onOpenMath, onOpenHandwriting, onOpenOrator, onOpenLogic, onOpenMusic, onOpenInstrument, onOpenClassical, essayCard }: MsgProps) {
   const { t } = useTranslation()
   if (msg.role === 'system') {
     return (
@@ -1847,6 +1878,7 @@ const MessageBubble = memo(function MessageBubble({ msg, studentName, bubbleClas
       invite_practice:     'border-l-[3px] border-sage-400 bg-sage-50/70',
       invite_logic_practice: 'border-l-[3px] border-sage-400 bg-sage-50/70',
       invite_music_practice: 'border-l-[3px] border-sage-400 bg-sage-50/70',
+      invite_instrument_practice: 'border-l-[3px] border-sage-400 bg-sage-50/70',
       invite_essay_studio: 'border-l-[3px] border-navy-400 bg-parchment-100/80',
       invite_orators_studio: 'border-l-[3px] border-navy-400 bg-parchment-100/80',
       invite_classical_practice: 'border-l-[3px] border-sage-400 bg-sage-50/70',
@@ -1923,6 +1955,14 @@ const MessageBubble = memo(function MessageBubble({ msg, studentName, bubbleClas
             className="mt-2 block min-h-[44px] rounded-lg bg-navy-700 px-4 py-2 text-sm font-medium text-white hover:bg-navy-600"
           >
             {t('musicPractice.open')}
+          </button>
+        )}
+        {msg.tool === 'invite_instrument_practice' && onOpenInstrument && (
+          <button
+            type="button" onClick={onOpenInstrument}
+            className="mt-2 block min-h-[44px] rounded-lg bg-navy-700 px-4 py-2 text-sm font-medium text-white hover:bg-navy-600"
+          >
+            {t('instrumentPractice.open')}
           </button>
         )}
         {msg.tool === 'invite_map_practice' && onOpenMap && (

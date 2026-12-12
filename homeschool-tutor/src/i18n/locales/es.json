@@ -2411,5 +2411,50 @@
       "line_greek": "Esta línea de {{ref}} significa: {{answer}}"
     },
     "open": "Empezar la práctica"
+  },
+  "instrumentPractice": {
+    "title": "Práctica de Instrumento",
+    "open": "Empezar la Práctica de Instrumento",
+    "loading": "Preparando las frases…",
+    "loadTrouble": "No se pudo cargar la práctica.",
+    "tryAgain": "Intentar de nuevo",
+    "finished": "¡Terminaste la Práctica de Instrumento!",
+    "backToBede": "Volver con Bede",
+    "another": "Otra ronda",
+    "letsTry": "Probemos una",
+    "next": "Siguiente",
+    "hearAgain": "Escuchar otra vez",
+    "right": "¡Sí, la tocaste!",
+    "again": "Mira las notas otra vez. Intenta una vez más.",
+    "shown": "Aquí están las teclas, en orden.",
+    "checkTrouble": "No se pudo revisar. Tócala otra vez.",
+    "lead": {
+      "watch": "Mira y escucha. Las teclas se iluminan una por una.",
+      "together": "Ahora tocamos una juntos. Toca la tecla iluminada.",
+      "your_turn": "Tu turno. Toca las teclas en orden."
+    },
+    "keyboard": "Teclado",
+    "nextKey": "toca esta tecla ahora",
+    "hearPhrase": "Escuchar la frase",
+    "soundOn": "Sonido activado",
+    "soundOff": "Sonido apagado",
+    "soundUnsupported": "Esta pantalla no puede hacer sonidos, así que las teclas estarán en silencio. Aún puedes tocar: toca las teclas, o los nombres de abajo, en orden.",
+    "soundOffNotice": "El sonido está apagado, así que las teclas estarán en silencio. Aún puedes tocar: toca las teclas, o los nombres de abajo, en orden.",
+    "soundBlocked": "El sonido no empezó aquí. Aún puedes tocar: toca las teclas, o los nombres de abajo, en orden.",
+    "namePad": "Nombra las teclas en orden",
+    "played": "Tocaste: {{names}}.",
+    "startOver": "Empezar de nuevo",
+    "togetherMiss": "Esa fue {{key}}. Toca la tecla con el punto.",
+    "figure": {
+      "names": "Teclas para tocar, en orden",
+      "phrase_one": "Una frase de {{count}} nota en la clave de {{clef}}",
+      "phrase_other": "Una frase de {{count}} notas en la clave de {{clef}}",
+      "phraseSigned_one": "Una frase de {{count}} nota en la clave de {{clef}}, {{signs}}",
+      "phraseSigned_other": "Una frase de {{count}} notas en la clave de {{clef}}, {{signs}}",
+      "sharps_one": "con {{count}} sostenido en la armadura",
+      "sharps_other": "con {{count}} sostenidos en la armadura",
+      "flats_one": "con {{count}} bemol en la armadura",
+      "flats_other": "con {{count}} bemoles en la armadura"
+    }
   }
 }

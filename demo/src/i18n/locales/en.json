@@ -1442,5 +1442,50 @@
       "line_greek": "This line from {{ref}} means: {{answer}}"
     },
     "open": "Start practice"
+  },
+  "instrumentPractice": {
+    "title": "Instrument Practice",
+    "open": "Start Instrument Practice",
+    "loading": "Getting the phrases ready…",
+    "loadTrouble": "The practice could not be loaded.",
+    "tryAgain": "Try again",
+    "finished": "You finished Instrument Practice!",
+    "backToBede": "Back to Bede",
+    "another": "Another round",
+    "letsTry": "Let’s try one",
+    "next": "Next",
+    "hearAgain": "Hear it again",
+    "right": "Yes, you played it!",
+    "again": "Look at the notes again. Try once more.",
+    "shown": "Here are the keys, in order.",
+    "checkTrouble": "That could not be checked. Play it again.",
+    "lead": {
+      "watch": "Watch and listen. The keys light up one at a time.",
+      "together": "Now we play one together. Play the key that is lit.",
+      "your_turn": "Your turn. Play the keys in order."
+    },
+    "keyboard": "Keyboard",
+    "nextKey": "play this key next",
+    "hearPhrase": "Hear the phrase",
+    "soundOn": "Sound on",
+    "soundOff": "Sound off",
+    "soundUnsupported": "This screen can’t make sounds, so the keys will be quiet. You can still play: tap the keys, or the key names below, in order.",
+    "soundOffNotice": "Sound is off, so the keys will be quiet. You can still play: tap the keys, or the key names below, in order.",
+    "soundBlocked": "The sound didn’t start here. You can still play: tap the keys, or the key names below, in order.",
+    "namePad": "Name the keys in order",
+    "played": "You played: {{names}}.",
+    "startOver": "Start over",
+    "togetherMiss": "That was {{key}}. Play the key with the dot.",
+    "figure": {
+      "names": "Keys to play, in order",
+      "phrase_one": "A phrase of {{count}} note on the {{clef}} staff",
+      "phrase_other": "A phrase of {{count}} notes on the {{clef}} staff",
+      "phraseSigned_one": "A phrase of {{count}} note on the {{clef}} staff, {{signs}}",
+      "phraseSigned_other": "A phrase of {{count}} notes on the {{clef}} staff, {{signs}}",
+      "sharps_one": "with {{count}} sharp in the key signature",
+      "sharps_other": "with {{count}} sharps in the key signature",
+      "flats_one": "with {{count}} flat in the key signature",
+      "flats_other": "with {{count}} flats in the key signature"
+    }
   }
 }

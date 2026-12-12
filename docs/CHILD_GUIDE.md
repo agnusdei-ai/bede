@@ -259,6 +259,15 @@ We can find a clearer path together without rushing.
   again and try once more, and then I'll show you the answer and why. There's no
   score and no timer, and I'm never asking whether you liked a piece, only what
   the music on the page says. You can close it whenever you like.
+- Sometimes in Art & Music I'll ask if you'd like to do some **Instrument
+  Practice** 🎹. A little keyboard comes up on your screen, and every key makes
+  a sound. First you watch and listen while the keys light up. Then we play one
+  together: just play the key with the dot. Then it's your turn to play the keys
+  in order. If you press a different key, it plays its own sound and I'll tell
+  you which one it was. You can try again. It doesn't matter how fast or slow
+  you play. There's no score and no timer, and nothing hears you or records
+  you. If there's no sound on your screen, you can tap the key names in order
+  instead.
 - In Art & Music, we learn a piece of Shakespeare by heart, a little at a
   time. When you're ready, press **Practice reciting**. First you read it and
   hear it. Then you say it with only the first letter of every other word to

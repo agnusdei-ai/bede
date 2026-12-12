@@ -682,21 +682,27 @@ def test_the_json_example_carries_no_child_data_field():
     )
 
 
-def test_the_locuto_ipc_capability_registry_is_still_literally_empty():
-    """The contract explicitly is not a capability contract, and the way that
-    stops being true is not a paragraph being edited — it is somebody adding
-    an entry to CAPABILITIES and citing this document as the schema
-    negotiation that authorized it. Read from source rather than by importing
-    the module, so this stays filesystem-only and cannot be satisfied by a
-    dict that is empty at import time and filled later."""
-    source = _CAPABILITIES.read_text()
-    assert "CAPABILITIES: dict[str, CapabilityHandler] = {}" in source, (
-        f"{_CAPABILITIES} no longer declares CAPABILITIES as a literally empty "
-        "dict. The entitlement contract's section A states the registry stays "
-        "empty and may not be cited as the schema negotiation that would fill "
-        "it; filling it requires that negotiation under bede-ipc-spec.md §4 "
-        "and §5, and a decision entry of its own."
+def test_the_locuto_ipc_capability_registry_holds_only_the_specified_capability():
+    """The contract is still not a capability contract. The registry now holds
+    exactly one entry, PrepareUserReviewableSendDraft, and it is authorized by
+    bede-ipc-spec.md §5.1 and docs/DECISIONS.md entry 51, never by this
+    document. Read from source with ast, so a dict emptied or filled at import
+    time by other code cannot satisfy it: the literal itself must name exactly
+    that one capability."""
+    import ast
+
+    tree = ast.parse(_CAPABILITIES.read_text())
+    literal = next(
+        n.value for n in ast.walk(tree)
+        if isinstance(n, ast.AnnAssign) and getattr(n.target, "id", "") == "CAPABILITIES"
     )
+    assert isinstance(literal, ast.Dict) and len(literal.keys) == 1, (
+        f"{_CAPABILITIES}: CAPABILITIES must be a literal with exactly one entry. Another capability "
+        "needs its own spec under bede-ipc-spec.md §4 and §5 and its own decision entry; this "
+        "contract may not be cited as that negotiation."
+    )
+    assert ast.unparse(literal.keys[0]) == "_DRAFT_NAME"
+    assert "PrepareUserReviewableSendDraft" in (_CAPABILITIES.parent / "draft_capability.py").read_text()
 
 
 def test_the_contract_document_registers_no_capability():

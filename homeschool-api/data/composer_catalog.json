@@ -1,5 +1,5 @@
 {
-  "_comment": "Composer / music-listening catalog for art_music — the Mater Amabilis practice of one composer studied at a time, alongside picture study (see data/visual_aids.json). Metadata and original descriptive listening notes only, never audio itself: Bede has no audio output and must never claim to be playing music (see services/ai_service.py's _get_composer_context, which says so explicitly in the prompt). Composer/work facts (dates, instrumentation, movement order, publication history) verified via Wikipedia and IMSLP entries for each RV-numbered work before being written here — see docs/CONTENT_CONTRIBUTING.md's sourcing standard. The three Vivaldi works are Baroque-era compositions (public domain; he died in 1741), chosen for a calm, steady, plucked/bowed-string character well suited to quiet-focus listening alongside handwriting/composition work. `stage_notes` gives each work a genuinely different discussion depth per GradeStage (models/schemas.py) — foundations/K-2 stays purely concrete and sensory, core_mastery/3-5 adds structure and 'why' reasoning, independent/6-8 adds vocabulary, history, and cross-work comparison — mirroring services/ai_service.py's own _STAGE_GUIDANCE tiers (Grammar/Logic/Rhetoric) rather than presenting one fixed adult-level note to every grade. 2026-12-04: added three works each for the other seven composers the year plans name (Mozart, Haydn, Bach, Schubert, Chopin, Tchaikovsky, Beethoven), with each date, catalogue number, instrumentation and biographical sentence checked against the opened Wikipedia page for that work and composer (docs/DECISIONS.md entry 33). 2026-12-11 pass: a claim an opened page did not confirm was removed or worded down to what the page says (for example, no claim that the celesta is the Sugar Plum Fairy's instrument, and no Lake Lucerne in the Moonlight name). The selection still needs the founder's read.",
+  "_comment": "Composer / music-listening catalog for art_music — the Mater Amabilis practice of one composer studied at a time, alongside picture study (see data/visual_aids.json). Metadata and original descriptive listening notes only, never audio itself (a work may carry `recordings`: LINKS to free recordings that the family's own device opens in a new tab, never bundled audio; see docs/CONTENT_CONTRIBUTING.md for the schema and the rule that a link is verified only after a person opened its page that day): Bede has no audio output and must never claim to be playing music (see services/ai_service.py's _get_composer_context, which says so explicitly in the prompt). Composer/work facts (dates, instrumentation, movement order, publication history) verified via Wikipedia and IMSLP entries for each RV-numbered work before being written here — see docs/CONTENT_CONTRIBUTING.md's sourcing standard. The three Vivaldi works are Baroque-era compositions (public domain; he died in 1741), chosen for a calm, steady, plucked/bowed-string character well suited to quiet-focus listening alongside handwriting/composition work. `stage_notes` gives each work a genuinely different discussion depth per GradeStage (models/schemas.py) — foundations/K-2 stays purely concrete and sensory, core_mastery/3-5 adds structure and 'why' reasoning, independent/6-8 adds vocabulary, history, and cross-work comparison — mirroring services/ai_service.py's own _STAGE_GUIDANCE tiers (Grammar/Logic/Rhetoric) rather than presenting one fixed adult-level note to every grade. 2026-12-04: added three works each for the other seven composers the year plans name (Mozart, Haydn, Bach, Schubert, Chopin, Tchaikovsky, Beethoven), with each date, catalogue number, instrumentation and biographical sentence checked against the opened Wikipedia page for that work and composer (docs/DECISIONS.md entry 33). 2026-12-11 pass: a claim an opened page did not confirm was removed or worded down to what the page says (for example, no claim that the celesta is the Sugar Plum Fairy's instrument, and no Lake Lucerne in the Moonlight name). The selection still needs the founder's read.",
   "composer_works": [
     {
       "id": "vivaldi_rv93_ii_largo",
@@ -16,7 +16,19 @@
         "foundations": "Keep it simple and physical: does the music feel fast or slow? Can the child tap the steady beat with a hand? Notice the soft, plucked sound of the lute — what does it remind them of?",
         "core_mastery": "Point out that a small group of instruments is playing together — see if the child can tell when the lute plays alone versus when the violins join in. Ask why the composer might have chosen a slow (Largo) tempo here instead of a fast one.",
         "independent": "Introduce basso continuo — the Baroque-era harmonic foundation (here, harpsichord-and-bass-style support) that underlies the whole piece — and ask the child to listen for the lute and violins trading short phrases back and forth (imitation). Discuss why Vivaldi, himself a violin virtuoso, might have chosen to feature the lute, an instrument he didn't play."
-      }
+      },
+      "recordings": [
+        {
+          "title": "Lute Concerto in D major, RV 93, II. Largo, played by an accordion orchestra",
+          "performer": "Paul De Bra (accordion orchestra)",
+          "year": "2020",
+          "url": "https://commons.wikimedia.org/wiki/File:Paul_De_Bra_-_Vivaldi's_Lute_Concerto_in_D_major,_RV_93_-_II._Largo_(Accordion_Orchestra).ogg",
+          "host": "commons.wikimedia.org",
+          "licence": "CC BY 4.0",
+          "verified": true,
+          "checked_on": "2026-12-12"
+        }
+      ]
     },
     {
       "id": "vivaldi_rv45_i_largo",
@@ -50,7 +62,19 @@
         "foundations": "Ask: can the child hear two of the same instrument playing? Do they sound like they're taking turns, almost talking to each other? Is the music loud or soft?",
         "core_mastery": "Point out the two mandolins trade short, repeated phrases back and forth. Ask the child to listen for an 'echo' — one mandolin playing something, and the other answering with something similar.",
         "independent": "Discuss why the mandolin — a plucked instrument rarely featured as a soloist in the Baroque era — was an unusual choice for Vivaldi. Ask the child to compare how these two soloists trading phrases differs from the single lute soloist in RV 93, if that work came up earlier this term."
-      }
+      },
+      "recordings": [
+        {
+          "title": "Concerto for 2 Mandolins in G major, RV 532, II. Andante",
+          "performer": "The Modena Chamber Orchestra",
+          "year": null,
+          "url": "https://commons.wikimedia.org/wiki/File:The_Modena_Chamber_Orchestra_-_Vivaldi's_Concerto_for_2_Mandolins_in_G_major,_RV_532_-_II._Andante.ogg",
+          "host": "commons.wikimedia.org",
+          "licence": "public domain (Public Domain Mark 1.0, as the page states)",
+          "verified": true,
+          "checked_on": "2026-12-12"
+        }
+      ]
     },
     {
       "id": "mozart_k525_ii_romance",
@@ -67,7 +91,19 @@
         "foundations": "Is this music walking, running, or resting? Can the child hum a little of the tune after it repeats?",
         "core_mastery": "This piece is for strings only. Can the child hear the high violins and the low bass? Ask why a 'romance' might be played gently rather than loudly.",
         "independent": "Introduce the serenade as music for evening entertainment, and note that it was written with five movements while only four survive. Ask how a missing movement might change the shape of the whole."
-      }
+      },
+      "recordings": [
+        {
+          "title": "Eine kleine Nachtmusik, K. 525, Romanze",
+          "performer": "not named on the page",
+          "year": "2014",
+          "url": "https://commons.wikimedia.org/wiki/File:Mozart_-_Serenade_No._13_for_strings_in_G_major,_K._525_-_Romanze.ogg",
+          "host": "commons.wikimedia.org",
+          "licence": "public domain in the United States (as the page states; from Musopen)",
+          "verified": true,
+          "checked_on": "2026-12-12"
+        }
+      ]
     },
     {
       "id": "mozart_k545_i_allegro",
@@ -101,7 +137,19 @@
         "foundations": "Listen for the clarinet's warm voice. Does it sound happy, sleepy, or peaceful?",
         "core_mastery": "A concerto puts one instrument in front of the orchestra. When does the clarinet play alone, and when does the orchestra answer?",
         "independent": "This was among the last works Mozart finished, written for a particular player. Discuss how writing for one friend's playing might shape a piece, and compare its calm with the Romance from Eine kleine Nachtmusik."
-      }
+      },
+      "recordings": [
+        {
+          "title": "Clarinet Concerto, Adagio",
+          "performer": "William McColl, clarinet, and the University of Washington Symphony Orchestra, Abraham Kaplan conducting",
+          "year": "1987",
+          "url": "https://commons.wikimedia.org/wiki/File:Wolfgang_Amadeus_Mozart_-_Clarinet_Concerto_-_2._Adagio.ogg",
+          "host": "commons.wikimedia.org",
+          "licence": "CC BY-SA 2.0",
+          "verified": true,
+          "checked_on": "2026-12-12"
+        }
+      ]
     },
     {
       "id": "haydn_94_ii_andante",
@@ -152,7 +200,19 @@
         "foundations": "The cello is a large string instrument with a deep voice. Does it sound like singing or talking?",
         "core_mastery": "Notice how the cello comes in on a long held note while the orchestra plays the tune, then copies the tune. Why might a composer do that?",
         "independent": "Discuss the rediscovery: this music was presumed lost for about two centuries until a copy of the score was found in 1961, and it was performed again in 1962. Some doubts about authorship have been raised, though most experts believe Haydn wrote it. What does it mean for a piece to be lost and found?"
-      }
+      },
+      "recordings": [
+        {
+          "title": "Cello Concerto No. 1 in C major, II. Adagio",
+          "performer": "The Metropolitan Chamber Orchestra",
+          "year": "2010",
+          "url": "https://commons.wikimedia.org/wiki/File:The_Metropolitan_Chamber_Orchestra_-_Haydn's_Cello_Concerto_No._1_in_C_major,_Hob.VIIb-1_-_II._Adagio.ogg",
+          "host": "commons.wikimedia.org",
+          "licence": "public domain (released by its author, as the page states)",
+          "verified": true,
+          "checked_on": "2026-12-12"
+        }
+      ]
     },
     {
       "id": "bach_bwv1048_i",
@@ -169,7 +229,19 @@
         "foundations": "Tap the steady beat. Does it stay the same all the way through?",
         "core_mastery": "There are three of each string instrument here. Can the child hear a short idea passed from high to middle to low?",
         "independent": "Bach's title promised 'concertos for several instruments.' Discuss how dividing the strings into threes lets small ideas echo and overlap, and compare this busy texture with Bach's single-line cello prelude."
-      }
+      },
+      "recordings": [
+        {
+          "title": "Brandenburg Concerto No. 3, first movement",
+          "performer": "Advent Chamber Orchestra",
+          "year": "2006",
+          "url": "https://commons.wikimedia.org/wiki/File:Bach_-_Brandenburg_Concerto_No._3_-_1._Allegro.ogg",
+          "host": "commons.wikimedia.org",
+          "licence": "CC BY-SA 2.0",
+          "verified": true,
+          "checked_on": "2026-12-12"
+        }
+      ]
     },
     {
       "id": "bach_bwv1068_air",
@@ -186,7 +258,19 @@
         "foundations": "Is this music fast or slow? Can the child feel the steady steps in the low notes?",
         "core_mastery": "Listen for two layers: a long tune high up and a walking line low down. Which one would you hum?",
         "independent": "The trumpets and drums of the suite fall silent here. Discuss contrast within a suite, and how a nineteenth-century arrangement gave this movement a new name and a second life."
-      }
+      },
+      "recordings": [
+        {
+          "title": "Orchestral Suite No. 3, Air",
+          "performer": "Air Force Strings, United States Air Force Band",
+          "year": "2000",
+          "url": "https://commons.wikimedia.org/wiki/File:Air_-_Air_Force_Strings_-_United_States_Air_Force_Band.mp3",
+          "host": "commons.wikimedia.org",
+          "licence": "public domain (United States Air Force work, as the page states)",
+          "verified": true,
+          "checked_on": "2026-12-12"
+        }
+      ]
     },
     {
       "id": "bach_bwv1007_prelude",
@@ -203,7 +287,19 @@
         "foundations": "Only one instrument is playing. Does it sound like one voice, or like more than one?",
         "core_mastery": "The cello plays one note at a time, yet you can hear chords. Ask how that might be possible.",
         "independent": "Discuss how a single line can imply harmony, and why these suites stayed little known until Casals recorded them."
-      }
+      },
+      "recordings": [
+        {
+          "title": "Cello Suite No. 1, Prelude",
+          "performer": "Chris (named in the file's title)",
+          "year": "2024",
+          "url": "https://commons.wikimedia.org/wiki/File:Bach_Cello_Suite_1_Prelude_(BWV_1007)_Played_by_Chris.ogg",
+          "host": "commons.wikimedia.org",
+          "licence": "CC0 1.0",
+          "verified": true,
+          "checked_on": "2026-12-12"
+        }
+      ]
     },
     {
       "id": "schubert_d667_iv",
@@ -237,7 +333,19 @@
         "foundations": "Does this music feel like a song without words? Can the child hum the tune?",
         "core_mastery": "An 'impromptu' sounds as if it were made up on the spot. Ask whether this piece sounds planned or spontaneous, and why.",
         "independent": "Only the first two impromptus of this set were published in Schubert's lifetime. Compare this singing piano line with the vocal melody of 'Die Forelle' in the Trout Quintet."
-      }
+      },
+      "recordings": [
+        {
+          "title": "Impromptu no. 3 in G-flat major, D. 899",
+          "performer": "Chiara Bertoglio",
+          "year": "2012",
+          "url": "https://commons.wikimedia.org/wiki/File:Schubert's_Impromptu_no._3_in_G-flat_major,_D.899_-_Chiara_Bertoglio.ogg",
+          "host": "commons.wikimedia.org",
+          "licence": "CC BY 3.0",
+          "verified": true,
+          "checked_on": "2026-12-12"
+        }
+      ]
     },
     {
       "id": "schubert_d780_3",
@@ -271,7 +379,19 @@
         "foundations": "A nocturne is 'night music.' Does it sound like evening? Is it loud or soft?",
         "core_mastery": "The main tune comes back several times. Does it sound exactly the same each time?",
         "independent": "Discuss how a returning melody can be played a little differently each time, and what rubato (stretching and giving back time) adds."
-      }
+      },
+      "recordings": [
+        {
+          "title": "Nocturne in E-flat major, Op. 9, No. 2",
+          "performer": "Peter Johnston (as the page credits)",
+          "year": null,
+          "url": "https://commons.wikimedia.org/wiki/File:Chopin_Nocturne_No._2_in_E_Flat_Major,_Op._9.ogg",
+          "host": "commons.wikimedia.org",
+          "licence": "CC0 1.0",
+          "verified": true,
+          "checked_on": "2026-12-12"
+        }
+      ]
     },
     {
       "id": "chopin_op28_15",
@@ -288,7 +408,19 @@
         "foundations": "Can the child hear one note that keeps repeating? What does it remind them of?",
         "core_mastery": "Does the repeating note ever stop? Ask what changes in the middle of the piece and what stays the same.",
         "independent": "Chopin sent the Preludes to his publisher Pleyel in January 1839, saying he had finished them on a little piano in Mallorca. Discuss how a nickname like 'Raindrop' can attach itself to a piece of music."
-      }
+      },
+      "recordings": [
+        {
+          "title": "Prelude in D-flat, Op. 28, No. 15, Raindrop",
+          "performer": "eldüendesüarez",
+          "year": "2023",
+          "url": "https://commons.wikimedia.org/wiki/File:Chopin_-_Prelude_in_D-flat_Op-28_No-15_(Raindrop)_(Piano_Performance_by_eld%C3%BCendes%C3%BCarez).wav",
+          "host": "commons.wikimedia.org",
+          "licence": "CC BY-SA 4.0",
+          "verified": true,
+          "checked_on": "2026-12-12"
+        }
+      ]
     },
     {
       "id": "chopin_op64_1",
@@ -305,7 +437,19 @@
         "foundations": "Is this music fast or slow? Can the child imagine a little dog chasing its tail?",
         "core_mastery": "A waltz has three beats in each bar. Can the child count 'one-two-three' along with it?",
         "independent": "Discuss how the word 'minute' was misread to mean sixty seconds, and what that teaches about checking where a name comes from."
-      }
+      },
+      "recordings": [
+        {
+          "title": "Waltz in D-flat major, Op. 64, No. 1",
+          "performer": "Muriel Nguyen Xuan, piano",
+          "year": "2007",
+          "url": "https://commons.wikimedia.org/wiki/File:Muriel-Nguyen-Xuan-Chopin-valse-opus64-1.ogg",
+          "host": "commons.wikimedia.org",
+          "licence": "CC BY-SA 4.0",
+          "verified": true,
+          "checked_on": "2026-12-12"
+        }
+      ]
     },
     {
       "id": "tchaikovsky_sugar_plum",
@@ -339,7 +483,19 @@
         "foundations": "Can the child sway in three? Does the music feel like spinning or floating?",
         "core_mastery": "Listen for the tune moving between different instrument families. Which instruments carry it first?",
         "independent": "Tchaikovsky gathered eight numbers into a concert suite before the ballet's premiere. Discuss why music written for dancers can also stand on its own in a concert hall."
-      }
+      },
+      "recordings": [
+        {
+          "title": "Waltz of the Flowers",
+          "performer": "United States Army Band",
+          "year": "2019",
+          "url": "https://commons.wikimedia.org/wiki/File:P.I._Tchaikovsky's_Waltz_of_the_Flowers_Performed_by_The_U.S._Army_Band,_c._2019.mp3",
+          "host": "commons.wikimedia.org",
+          "licence": "public domain (United States Army work, as the page states)",
+          "verified": true,
+          "checked_on": "2026-12-12"
+        }
+      ]
     },
     {
       "id": "tchaikovsky_1812",
@@ -356,7 +512,19 @@
         "foundations": "Some parts are soft and some are very loud. Where does the music get louder? (Turn the volume down before the end.)",
         "core_mastery": "Two different tunes stand for two armies. Can the child tell when one seems to be winning?",
         "independent": "Discuss music that tells history and how quoted national melodies work as symbols. 'La Marseillaise' was banned under Napoleon, so it would not have been played in 1812; Tchaikovsky used it because his audience knew it."
-      }
+      },
+      "recordings": [
+        {
+          "title": "1812 Overture",
+          "performer": "United States Army Band, Colonel Thomas Rotondi, Jr. conducting",
+          "year": "2005",
+          "url": "https://commons.wikimedia.org/wiki/File:1812_Overture.ogg",
+          "host": "commons.wikimedia.org",
+          "licence": "public domain (United States Army work, as the page states)",
+          "verified": true,
+          "checked_on": "2026-12-12"
+        }
+      ]
     },
     {
       "id": "beethoven_6_i",
@@ -373,7 +541,19 @@
         "foundations": "What does the countryside sound like here? Is it busy or peaceful?",
         "core_mastery": "Beethoven named this movement after a feeling, not a scene. Ask what 'cheerful feelings' might sound like in music.",
         "independent": "This symphony was first performed in the same long concert as the Fifth. Compare the two moods, and discuss music that describes feelings rather than events."
-      }
+      },
+      "recordings": [
+        {
+          "title": "Symphony No. 6, first movement",
+          "performer": "not named on the page (Musopen)",
+          "year": null,
+          "url": "https://commons.wikimedia.org/wiki/File:Ludwig_van_Beethoven_-_symphony_no._6_in_f_major_'pastoral',_op._68_-_i._allegro_non_troppo.ogg",
+          "host": "commons.wikimedia.org",
+          "licence": "public domain (released by Musopen, as the page states)",
+          "verified": true,
+          "checked_on": "2026-12-12"
+        }
+      ]
     },
     {
       "id": "beethoven_op27_2_i",
@@ -390,7 +570,19 @@
         "foundations": "Is this music bright or dark, quick or slow? What picture does it put in your mind?",
         "core_mastery": "Beethoven did not call it 'Moonlight.' Someone else did, after hearing it. Does the name fit? What name would you give it?",
         "independent": "Discuss nicknames given by others, and the difference between the composer's own marking ('quasi una fantasia') and a listener's image. Many sources credit the poet Ludwig Rellstab with the 'Moonlight' name, but where it began is not certain."
-      }
+      },
+      "recordings": [
+        {
+          "title": "Piano Sonata No. 14, Moonlight, first movement",
+          "performer": "Paul Pitman (for Musopen)",
+          "year": null,
+          "url": "https://commons.wikimedia.org/wiki/File:Ludwig_van_Beethoven_-_sonata_no._14_in_c_sharp_minor_'moonlight',_op._27_no._2_-_i._adagio_sostenuto.ogg",
+          "host": "commons.wikimedia.org",
+          "licence": "public domain (released by Musopen, as the page states)",
+          "verified": true,
+          "checked_on": "2026-12-12"
+        }
+      ]
     },
     {
       "id": "beethoven_woo59",
@@ -407,7 +599,19 @@
         "foundations": "Can the child hum the opening tune? Does it come back again later?",
         "core_mastery": "The opening tune returns between other sections. How many times does it come back?",
         "independent": "Discuss how a piece unpublished in a composer's lifetime became one of his best known, and why historians still disagree about who 'Elise' was."
-      }
+      },
+      "recordings": [
+        {
+          "title": "Für Elise",
+          "performer": "Jason M. C. Han",
+          "year": "2018",
+          "url": "https://commons.wikimedia.org/wiki/File:For_Elise_(F%C3%BCr_Elise)_Beethoven_JMC_Han.ogg",
+          "host": "commons.wikimedia.org",
+          "licence": "CC BY-SA 4.0",
+          "verified": true,
+          "checked_on": "2026-12-12"
+        }
+      ]
     }
   ]
 }

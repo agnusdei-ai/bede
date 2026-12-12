@@ -723,6 +723,52 @@ async def voice_status(auth: dict = Depends(require_auth)) -> dict:
             "available": await voice_available(auth.get("locale") or settings.locale)}
 
 
+@router.get("/composer-recording")
+async def composer_recording(
+    grade: str,
+    current_term: int = 1,
+    term_schedule: str = "trimester",
+    local_date: str | None = None,
+    auth: dict = Depends(require_auth),
+) -> dict:
+    """The free recording this week's Art & Music composer work carries, for
+    the lesson screen's "Listen to a free recording" link. The work is picked
+    by the same function the lesson prompt uses (services/ai_service.py's
+    _composer_work_for), so the link and Bede always name the same piece.
+
+    Returns {"recording": null} when there is nothing to offer: no verified
+    recording for this week's work, or an installation that keeps everything
+    on this computer. Only a recording a person opened and confirmed is ever
+    returned (services/catalog_service.recording_is_showable). Takes only a
+    grade and term (no name, no id), reads nothing about the child, stores
+    nothing, and sends nothing anywhere: the browser opens the link itself."""
+    from datetime import date as _date
+    from models.schemas import VALID_GRADES, TermSchedule, grade_to_stage
+    from services.ai_service import composer_recording_for
+
+    if grade not in VALID_GRADES:
+        raise HTTPException(status_code=422, detail="Unknown grade")
+    try:
+        schedule = TermSchedule(term_schedule)
+    except ValueError:
+        schedule = TermSchedule.trimester
+    try:
+        today = _date.fromisoformat(local_date) if local_date else None
+    except ValueError:
+        today = None
+    if auth.get("role") == "demo_code":
+        # The demo's lesson prompt is built from the server's own copy of the
+        # visitor's session, so the link follows that, not the query.
+        config = await _demo_session_config(auth.get("code"))
+    else:
+        config = SessionConfig(
+            student_name="Learner", grade=grade, grade_stage=grade_to_stage(grade),
+            subjects=[Subject.art_music], term_schedule=schedule,
+            current_term=max(1, min(4, current_term)),
+        )
+    return {"recording": composer_recording_for(config, today)}
+
+
 _DISCONNECT_POLL_SECONDS = 0.2
 
 

@@ -397,6 +397,7 @@ GUARDS = {
     ('DELETE', '/transcripts/{student_name}'): 'require_elevated_parent',
     ('DELETE', '/transcripts/{student_name}/{transcript_id}'): 'require_elevated_parent',
     ('POST', '/tutor/chat'): 'require_auth',
+    ('GET', '/tutor/composer-recording'): 'require_auth',
     ('GET', '/tutor/demo-config'): 'require_auth',
     ('POST', '/tutor/email-summary'): 'require_email_summary',
     ('GET', '/tutor/email-summary/enabled'): 'require_auth',

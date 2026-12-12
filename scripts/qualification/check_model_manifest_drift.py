@@ -28,6 +28,7 @@ tells you which recorded state it is.
 """
 from __future__ import annotations
 
+import json
 import re
 import sys
 import urllib.error
@@ -37,6 +38,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import model_pin  # noqa: E402
 
+LINEUP = Path(__file__).resolve().parents[2] / "homeschool-api" / "data" / "approved_local_models.json"
 WORKFLOW = Path(__file__).resolve().parents[2] / ".github" / "workflows" / "local-model-compare.yml"
 REGISTRY = "https://registry.ollama.ai"
 ACCEPT = "application/vnd.docker.distribution.manifest.v2+json, application/vnd.oci.image.manifest.v1+json"
@@ -57,7 +59,10 @@ def pins(text: str) -> list[dict]:
     out = []
     for ln in read_block(text, "MODELS"):
         tag, _switch, manifest, layers, *_ = ln.split("|")
-        out.append({"tag": tag, "manifest": manifest, "layers": layers.split(","),
+        # The registry request is judged against the registry's own bytes, not
+        # the on-disk file the run's gate pins (model_pin.REGISTRY_MANIFEST).
+        out.append({"tag": tag, "manifest": model_pin.REGISTRY_MANIFEST.get(tag, manifest),
+                    "on_disk_manifest": manifest, "layers": layers.split(","),
                     "config": configs.get(tag, "")})
     return out
 
@@ -87,9 +92,33 @@ def judge(pin: dict, data: bytes) -> tuple[bool, str]:
     return False, f"{pin['tag']} DRIFT {code}: {detail}.{seen}"
 
 
-def main() -> int:
+def lineup_pins(path: Path = LINEUP) -> list[dict]:
+    """The reviewed local model lineup (docs/DECISIONS.md entry 59), in failover
+    order, as the same pin dicts the comparison pins produce. Every layer, the
+    config and the manifest are pinned whole (64 hex characters)."""
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    return [{"tag": m["ollama_tag"], "manifest": m["manifest_sha256"],
+             "layers": [layer["digest"] for layer in m["layers"]],
+             "config": m["config"]["digest"]} for m in doc["models"]]
+
+
+def main(argv: list[str] = ()) -> int:
+    argv = list(argv)
+    if argv and argv[0] == "--lineup":
+        # The workflow names the tags it checks; they must be exactly the ones
+        # in the data file, in order, so the two lists cannot drift apart.
+        chosen = lineup_pins()
+        if argv[1:] != [p["tag"] for p in chosen]:
+            print(f"LINEUP_MISMATCH the workflow lists {argv[1:]} but approved_local_models.json lists "
+                  f"{[p['tag'] for p in chosen]}")
+            return 1
+        return run(chosen)
+    return run(pins(WORKFLOW.read_text()))
+
+
+def run(to_check: list[dict]) -> int:
     ok = True
-    for pin in pins(WORKFLOW.read_text()):
+    for pin in to_check:
         try:
             data = fetch_manifest(pin["tag"])
         except (urllib.error.URLError, OSError, TimeoutError) as err:
@@ -102,4 +131,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

@@ -4,6 +4,7 @@ import { createSpeechChunker, splitForSpeech } from './speechPieces'
 import { governor } from './speechCache'
 import { logDebug } from './debugBus'
 import { currentVoiceRate, VOICE_SPEED_CHANGE_EVENT } from './useVoiceSpeed'
+import { stopAllTones } from './toneEngine'
 
 // Bede's spoken voice in the demo, and the only voice the demo speaks with:
 // the chat and Number Time (docs/DECISIONS.md, the beta voice decision).
@@ -384,6 +385,8 @@ export function useTextToSpeech(speakToken: string | null = null) {
     fetchesRef.current = null
     logDebug(`TTS stop() gen=${generationRef.current}`)
     setIsSpeaking(false)
+    // Generated tones (Ear Training) end on the same paths Bede's voice does.
+    stopAllTones()
   }, [newGeneration])
 
   const speak = useCallback(async (text: string) => {

@@ -228,4 +228,23 @@ describe("Bede's voice is the only voice", () => {
     const chat = readFileSync(resolve(__dirname, 'components/SocraticChat.tsx'), 'utf8')
     expect(chat).toMatch(/<MusicPractice[\s\S]*?onSpeak=\{roundsSpeak \? speakInBedesVoice : undefined\}/)
   })
+  it('Instrument Practice speaks only its own server-written lines, never the keys played, and makes no audio of its own', () => {
+    const src = readFileSync(resolve(__dirname, 'components', 'InstrumentPractice.tsx'), 'utf8')
+    const args = [...src.matchAll(/speakRef\.current\?\.\(([^)]*\)?)\)/g)].map((m) => m[1].trim())
+    expect(args.length).toBeGreaterThan(2)
+    for (const arg of args) {
+      expect(['line', 'revealLine'].includes(arg) || /^t\('instrumentPractice\.[a-zA-Z]+'\)$/.test(arg), `speaks ${arg}`).toBe(true)
+    }
+    expect(src).toMatch(/const revealLine = `\$\{t\('instrumentPractice\.shown'\)\} \$\{result\.reveal\.why\}`/)
+    expect(src).toMatch(/return \[\.\.\.task\.lines, task\.question\]\.join\(' '\)/)
+    expect(src).not.toMatch(/speechSynthesis|\/tutor\/speak/)
+    // The tone engine is the only sound, through its one adapter: no Web Audio here.
+    for (const name of ['InstrumentPractice.tsx', 'MusicKeyboard.tsx', 'MusicStaff.tsx']) {
+      expect(readFileSync(resolve(__dirname, 'components', name), 'utf8'), name)
+        .not.toMatch(/AudioContext|createOscillator|new Audio\(|<audio|speechSynthesis|getUserMedia|MediaRecorder/)
+    }
+    const chat = readFileSync(resolve(__dirname, 'components/SocraticChat.tsx'), 'utf8')
+    expect(chat).toMatch(/<InstrumentPractice[\s\S]*?onSpeak=\{roundsSpeak \? speakInBedesVoice : undefined\}/)
+    expect(chat).toMatch(/<InstrumentPractice[\s\S]*?voice=\{toneVoice\}/)
+  })
 })

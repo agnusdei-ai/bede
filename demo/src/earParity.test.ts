@@ -38,7 +38,7 @@ describe('demo Ear Training mirrors the household app', () => {
     const block = demoApp.slice(demoApp.indexOf('<EarTraining'), demoApp.indexOf('/>', demoApp.indexOf('<EarTraining')))
     expect(block).toContain('transport={demoEarTransport(token)}')
     expect(block).toContain('onSpeak={ttsEnabled ? speakNumberTime : undefined}')
-    expect(block).toContain('voice={earVoice}')
+    expect(block).toContain('voice={toneVoice}')
     expect(source(demo, 'api.ts')).toMatch(/\/ear-training\/demo\$\{path\}/)
     // The screens make no sound themselves: only the tone engine does.
     for (const name of ['EarTraining.tsx', 'EarFigure.tsx']) {

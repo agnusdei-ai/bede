@@ -124,6 +124,11 @@ def _music_practice_grades(grade: str, subject: Optional[Subject] = None) -> boo
     return bool(music_practice.available_domains(grade))
 
 
+def _instrument_grades(grade: str, subject: Optional[Subject] = None) -> bool:
+    from services import instrument_practice
+    return instrument_practice.available(grade)
+
+
 def _picture_grades(grade: str, subject: Optional[Subject] = None) -> bool:
     from services.diagnostic import picture_study
     return bool(picture_study.recordable_domains(grade))
@@ -414,6 +419,12 @@ ROUTES: tuple[Route, ...] = (
           lambda: (Subject.art_music,), _recitation_grades,
           _recitation_passages,
           call_sites=("routers/recitation.py",)),
+    # Gate: `_instrument_practice_allowed` (an Art & Music lesson in today's
+    # plan, kindergarten to grade 12, and for 9-12 only a grade whose fine arts
+    # course teaches notation). Work record only: no estimate, no score.
+    Route("instrument_practice", "Instrument Practice (Art & Music, kindergarten to grade 12)", "ledger",
+          ("instrument_practice",), lambda: (Subject.art_music,), _instrument_grades,
+          call_sites=("routers/instrument_practice.py",)),
     Route("orators_studio", "Orator's Studio rehearsals", "ledger", ("orators_studio",),
           _const("services.orators_studio", "STUDIO_SUBJECTS"), _orator_grades,
           call_sites=("routers/orators_studio.py",)),

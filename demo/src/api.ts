@@ -1,6 +1,7 @@
 import type { DiagramSpec } from './Diagram'
 import type { ClassicalAnswerResult, ClassicalLanguage, ClassicalLesson, ClassicalPracticeTransport } from './classicalPracticeTypes'
 import type { LogicAnswerResult, LogicLesson, LogicPracticeTransport } from './logicPracticeTypes'
+import type { MusicAnswerResult, MusicLesson, MusicPracticeTransport } from './musicPracticeTypes'
 // Client for the demo — talks to a real homeschool-api backend instead of
 // Anthropic directly, so the operator's key never reaches the browser. This
 // is the ONLY safe way to do it: a purely static site cannot hide a secret
@@ -274,6 +275,28 @@ export function demoLogicTransport(token: string): LogicPracticeTransport {
     load: () => demoLogicFetch<LogicLesson>(token, '/lesson'),
     answer: (lessonId, phase, index, choice) =>
       demoLogicFetch<LogicAnswerResult>(token, `/lessons/${encodeURIComponent(lessonId)}/answers`, { phase, index, choice }),
+  }
+}
+
+// Music Practice (grades 3-8) in the public demo: the household round, built
+// from the server's fixed music tables and checked by the server. It plays no
+// sound. Each right "Your turn" answer goes to this demo session's work record
+// only, never a mastery estimate; grades 9-12 are declined, as every engine does.
+async function demoMusicFetch<T>(token: string, path: string, body?: unknown): Promise<T> {
+  const res = await fetch(`${apiBase()}/music-practice/demo${path}`, {
+    method: body === undefined ? 'GET' : 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  })
+  if (!res.ok) throw new Error('That practice step could not finish.')
+  return res.json()
+}
+
+export function demoMusicTransport(token: string): MusicPracticeTransport {
+  return {
+    load: () => demoMusicFetch<MusicLesson>(token, '/lesson'),
+    answer: (lessonId, phase, index, choice) =>
+      demoMusicFetch<MusicAnswerResult>(token, `/lessons/${encodeURIComponent(lessonId)}/answers`, { phase, index, choice }),
   }
 }
 

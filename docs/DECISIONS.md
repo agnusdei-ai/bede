@@ -3417,6 +3417,9 @@ rows mid-pilot. `site/` and `demo/` lines for these items still need the
 owner's sign-off and are held as one batch. Nothing else in this entry
 changes.
 
+The same exception covers the demo mirror of Music Practice (grades 3-8, the
+demo's work record only). `site/` is not part of it.
+
 ## 51. `[PRODUCT]` The moderation check fails closed
 
 **Status:** closed

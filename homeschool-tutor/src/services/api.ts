@@ -5,6 +5,7 @@ import type { MathLesson } from './k2MathTypes'
 import type { MapCell, MapLesson, MapAnswerResult } from './mapPracticeTypes'
 import type { PhonicsLesson, PhonicsAnswerResult } from './k2PhonicsTypes'
 import type { LogicLesson, LogicAnswerResult } from './logicPracticeTypes'
+import type { MusicLesson, MusicAnswerResult } from './musicPracticeTypes'
 import type { SpellingLesson, SpellingAnswerResult } from './k2SpellingTypes'
 import type { HandwritingDoneResult, HandwritingLesson } from './k2HandwritingTypes'
 import type { JsonCreationOptions, JsonRequestOptions } from './webauthn'
@@ -2753,6 +2754,31 @@ export const answerMathTask = (
 ) => phonicsFetch<PhonicsAnswerResult>(
   token, `/${encodeURIComponent(studentName)}/math/lessons/${encodeURIComponent(lessonId)}/answers`,
   { method: 'POST', body: JSON.stringify({ phase, index, ...answer }) },
+)
+
+// ── Music Practice, grades 3-12 (homeschool-api/routers/music_practice.py) ──
+
+async function musicFetch<T>(token: string, path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`${BASE}/music-practice${path}`, {
+    ...init,
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, ...(init?.headers || {}) },
+  })
+  if (!res.ok) throw new Error(`music practice ${res.status}`)
+  return res.json()
+}
+
+/** A Music Practice lesson. The level (3-5, 6-8 or 9-12) and the focus come
+ * from the student's saved grade and saved music record, never from this call. */
+export const fetchMusicLesson = (token: string, studentName: string) =>
+  musicFetch<MusicLesson>(token, `/${encodeURIComponent(studentName)}/lesson`)
+
+/** One tapped choice. Nothing else is ever sent. */
+export const answerMusicTask = (
+  token: string, studentName: string, lessonId: string,
+  phase: 'together' | 'your_turn', index: number, choice: string,
+) => musicFetch<MusicAnswerResult>(
+  token, `/${encodeURIComponent(studentName)}/lessons/${encodeURIComponent(lessonId)}/answers`,
+  { method: 'POST', body: JSON.stringify({ phase, index, choice }) },
 )
 
 // ── Logic practice, grades 3-12 (homeschool-api/routers/logic_practice.py) ──

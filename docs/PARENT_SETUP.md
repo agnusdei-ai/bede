@@ -1449,6 +1449,27 @@ music is playing. Which composer is featured follows your child's grade;
 which of that composer's pieces comes up
 rotates weekly on its own, same as the picture, poem, and prayer above.
 
+**Music Practice** 🎼. In an Art & Music lesson, from 3rd grade, Bede may
+offer a short round at most once a session: your child watches one worked
+question, does one together, then three on their own by tapping. Every
+question is about written music, never about how your child felt about a
+piece, and nothing is played or sung: it asks how many beats a note lasts,
+whether the notes in a bar add up, what a time signature or a word like
+*allegro* or *forte* means, and the letter name of a note on the staff or a
+key on a drawn keyboard. In the high-school grades it asks about notation
+(intervals, key signatures, ledger lines) and the shape of a form (binary,
+ternary, rondo, theme and variations, the order of a sonata-form movement),
+and only for the parts of music that grade's fine arts course teaches, so
+for some high-school grades there is no round. Every answer is worked out by
+Bede's own code, never by the AI. A question right on the first try counts a
+little toward the Music knowledge row, right on the second try half as much,
+and one where the answer had to be shown counts for nothing; only the first
+round each time your child signs in counts, and nothing they tap is kept
+beyond that. In Spanish, a note's letter name has its do-re-mi name beside it.
+There is nothing to turn on: it comes with Art & Music. The music tables and
+the Spanish wording are standard but have not yet been checked by a music
+teacher.
+
 Each piece suits any age, and how Bede
 talks about it grows with them, the same way it already paces every other
 subject to your child's stage: a K-2 child gets simple, physical questions

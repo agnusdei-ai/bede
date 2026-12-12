@@ -846,6 +846,44 @@
     },
     "spellWords": "Deletrear palabras"
   },
+  "musicPractice": {
+    "title": "Práctica de Música",
+    "open": "Empezar la Práctica de Música",
+    "loading": "Preparando las preguntas…",
+    "loadTrouble": "No se pudo cargar la práctica.",
+    "tryAgain": "Intentar de nuevo",
+    "finished": "¡Terminaste la Práctica de Música!",
+    "backToBede": "Volver con Bede",
+    "another": "Otra ronda",
+    "letsTry": "Probemos una",
+    "next": "Siguiente",
+    "hearAgain": "Escuchar otra vez",
+    "pickAnAnswer": "Elige una respuesta",
+    "thisOne": "Esta",
+    "right": "¡Sí, esa es!",
+    "again": "Miremos otra vez. Inténtalo una vez más.",
+    "shown": "Aquí está, y aquí está el porqué.",
+    "checkTrouble": "No se pudo revisar esa respuesta. Inténtalo de nuevo.",
+    "lead": {
+      "watch": "Mira cómo Bede resuelve una.",
+      "together": "Ahora hagamos una juntos.",
+      "your_turn": "Tu turno."
+    },
+    "clef": {
+      "treble": "Clave de sol",
+      "bass": "Clave de fa"
+    },
+    "figure": {
+      "rhythm_one": "Una línea de música con {{count}} símbolo",
+      "rhythm_other": "Una línea de música con {{count}} símbolos",
+      "rhythmBar_one": "Un compás de {{time}} con {{count}} símbolo",
+      "rhythmBar_other": "Un compás de {{time}} con {{count}} símbolos",
+      "rhythmGap": "y un espacio vacío al final",
+      "staff": "Una nota en el pentagrama de {{clef}}",
+      "keyboard": "Un teclado con una tecla marcada",
+      "sections": "Secciones en orden: {{letters}}"
+    }
+  },
   "mapPractice": {
     "watchAgain": "Ver otra vez",
     "watchLook": "Mira el camino que sigue Bede.",

@@ -3345,6 +3345,40 @@ def _composer_for(config: SessionConfig) -> tuple[str, str]:
     return _TERM_COMPOSERS[_term_rotation_index(config, len(_TERM_COMPOSERS))], "term"
 
 
+def _composer_work_for(
+    config: SessionConfig, today: "date | None" = None,
+) -> "tuple[dict, str, str] | None":
+    """This week's composer work for a session: (work, composer, "year"|"term"),
+    or None when the catalog has none. One place for the pick, so the prompt
+    and the screen's recording link can never name different works."""
+    from services.catalog_service import get_composer_works
+    works = get_composer_works(Subject.art_music.value)
+    if not works:
+        return None
+    composer, period = _composer_for(config)
+    term_works = [w for w in works if w.get("composer") == composer] or works
+    return term_works[_this_weeks_pick(term_works, config, today)], composer, period
+
+
+def composer_recording_for(config: SessionConfig, today: "date | None" = None) -> "dict | None":
+    """The free recording this week's work carries, as the screen needs it, or
+    None: no work, no verified recording, or an installation that keeps
+    everything on this computer (a link there would send the family away from
+    the one place nothing leaves)."""
+    if settings.bede_offline_installation:
+        return None
+    picked = _composer_work_for(config, today)
+    if not picked:
+        return None
+    from services.catalog_service import get_showable_recording
+    rec = get_showable_recording(picked[0])
+    if not rec:
+        return None
+    work = picked[0]
+    return {**rec, "composer": work["composer"], "work_title": work["work_title"],
+            "movement": work["movement"]}
+
+
 def _get_composer_context(subject: Subject, config: SessionConfig, today: "date | None" = None) -> str:
     """
     Composer/music-listening context for art_music — see data/composer_catalog.json.
@@ -3372,17 +3406,10 @@ def _get_composer_context(subject: Subject, config: SessionConfig, today: "date 
     if subject != Subject.art_music:
         return ""
     try:
-        from services.catalog_service import get_composer_works
-        works = get_composer_works(subject.value)
-        if not works:
+        picked = _composer_work_for(config, today)
+        if not picked:
             return ""
-
-        composer, period = _composer_for(config)
-        term_works = [w for w in works if w.get("composer") == composer]
-        if not term_works:
-            term_works = works
-
-        work = term_works[_this_weeks_pick(term_works, config, today)]
+        work, composer, period = picked
         # GradeStage member NAMES ("foundations"/"core_mastery"/"independent")
         # are the stage_notes keys — not .value ("K-2"/"3-5"/"6-8").
         stage_note = work.get("stage_notes", {}).get(config.grade_stage.name) or work["listening_notes"]
@@ -3391,6 +3418,16 @@ def _get_composer_context(subject: Subject, config: SessionConfig, today: "date 
             term_word = "year"
         else:
             term_word = "term" if config.term_schedule.value == "trimester" else "quarter"
+        recording_note = ""
+        if composer_recording_for(config, today):
+            recording_note = (
+                "\n\nThis week's work has a free recording the family can open: a "
+                "\"Listen to a free recording\" link sits on the child's screen. You may invite "
+                "the family to listen with it, if they like. It is their own recording, opened "
+                "on their own device: you never play it, never say you are listening to it, "
+                "and never read out or write a web address. If they have not opened it, carry "
+                "on from the listening notes above."
+            )
         return f"""
 
 <composer_study>
@@ -3411,7 +3448,7 @@ piece playing in the room (their own recording), invite the child to listen quie
 open questions like "How does this music make you feel?" or "What do you notice about the
 instruments?" — appreciation, never a quiz. If no recording is playing, teach FROM the facts and
 listening notes above instead (what the piece is, who wrote it, what to notice), and never pretend
-sound is happening.
+sound is happening.{recording_note}
 </composer_study>"""
     except Exception:
         return ""

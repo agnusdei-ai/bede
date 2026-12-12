@@ -2373,5 +2373,11 @@
       "line_greek": "This line from {{ref}} means: {{answer}}"
     },
     "open": "Start practice"
+  },
+  "composerRecording": {
+    "link": "Listen to a free recording",
+    "label": "Listen to a free recording of {{work}} on {{host}} (opens in a new tab)",
+    "by": " by {{performer}}",
+    "note": "Free recording{{by}}, on {{host}} ({{licence}}). It opens in a new tab and leaves Bede."
   }
 }

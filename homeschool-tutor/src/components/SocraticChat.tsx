@@ -43,6 +43,8 @@ const K2MathPractice = lazy(() => import('./K2MathPractice'))
 const K2HandwritingPractice = lazy(() => import('./K2HandwritingPractice'))
 const HandwritingCanvas = lazy(() => import('./HandwritingCanvas'))
 const EssayStudio = lazy(() => import('./EssayStudio'))
+import ComposerRecordingLink from './ComposerRecordingLink'
+import { useComposerRecording } from '../hooks/useComposerRecording'
 const RecitationPractice = lazy(() => import('./RecitationPractice'))
 const OratorsStudio = lazy(() => import('./OratorsStudio'))
 const ClassicalPractice = lazy(() => import('./ClassicalPractice'))
@@ -298,6 +300,9 @@ export default function SocraticChat({
     setSessionConfig,
   } = useSessionStore()
   const draftOwner = draftOwnerFor(role, token, sessionConfig?.student_name)
+  const composerRecording = useComposerRecording(
+    currentSubject === 'art_music', token, sessionConfig?.grade, sessionConfig?.current_term, sessionConfig?.term_schedule,
+  )
   if (draft.owner !== draftOwner) {
     // A different learner, or a different sign-in, with this chat still open:
     // switch to that owner's own draft before anything is shown or saved.
@@ -1287,6 +1292,7 @@ export default function SocraticChat({
               <Drama size={16} aria-hidden="true" /> {t('recitation.open')}
             </button>
           )}
+          {currentSubject === 'art_music' && <ComposerRecordingLink recording={composerRecording} />}
           {oratorGrade && (
             <button
               type="button" disabled={breakActive || isStreaming} data-testid="orator-lesson-entry"

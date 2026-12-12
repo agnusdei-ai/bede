@@ -252,6 +252,10 @@ We can find a clearer path together without rushing.
   There's a little clock that counts up while you practice. It's only there if
   you're curious: take all the time you like. A prayer is just for praying, so
   you see all its words and I can say it with you. Nobody keeps what you said.
+- In Art & Music, some weeks there is a **Listen to a free recording** link at
+  the top. A grown-up can open it: it takes you to another website, in a new
+  tab, where you can hear the piece we're talking about. I can't play it
+  myself, and nothing plays until you press it.
 - In Art & Music, we learn a piece of Shakespeare by heart, a little at a
   time. When you're ready, press **Practice reciting**. First you read it and
   hear it. Then you say it with only the first letter of every other word to

@@ -263,6 +263,15 @@ log". The technical behaviour an operator needs is:
   child-facing paths log exception types and locations, not messages. See
   `core/log_redaction.py` and `tests/test_log_redaction.py`.
 
+## Free recording links (nothing is kept)
+
+Art & Music's "Listen to a free recording" link (`GET /tutor/composer-recording`)
+stores nothing: the route takes a grade and term, reads no learner record,
+writes no row, no ledger entry and no log line about a click, and the link is
+opened by the browser in a new tab. What the host of a recording sees when a
+family follows it is the host's own matter, as with any link; Bede sends nothing.
+An installation that keeps everything on this computer shows no link.
+
 ## Not a compliance certification
 
 This describes what the code does. Whether that satisfies COPPA, GDPR, or

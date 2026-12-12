@@ -333,6 +333,50 @@ def get_composer_works(subject: str) -> list[dict]:
     return [w for w in _COMPOSER_WORKS.values() if w.get("subject") == subject]
 
 
+#: Hosts a recording link may point at: free, public-domain or openly licensed
+#: archives only. Never a commercial or streaming service. The child's device
+#: opens the link in a new tab on its own, so nothing here fetches from them.
+RECORDING_HOSTS = frozenset({
+    "commons.wikimedia.org",
+    "archive.org",
+    "musopen.org",
+    "imslp.org",
+    "www.loc.gov",
+})
+#: Words a free licence note may open with (data/composer_catalog.json).
+RECORDING_LICENCE_PREFIXES = ("public domain", "CC0", "CC BY")
+
+
+def recording_is_showable(rec: object) -> bool:
+    """True only for a recording a screen may offer: verified by a person who
+    opened it, https, an allowed host that the url really points at, and a free
+    licence stated. Anything else (verified false, a missing field, another
+    host) never reaches a child or a prompt."""
+    if not isinstance(rec, dict) or rec.get("verified") is not True:
+        return False
+    url = rec.get("url")
+    host = rec.get("host")
+    if not isinstance(url, str) or not isinstance(host, str):
+        return False
+    from urllib.parse import urlsplit
+    parts = urlsplit(url)
+    if parts.scheme != "https" or parts.hostname != host or host not in RECORDING_HOSTS:
+        return False
+    licence = rec.get("licence")
+    if not isinstance(licence, str) or not licence.startswith(RECORDING_LICENCE_PREFIXES):
+        return False
+    return bool(rec.get("checked_on")) and bool(rec.get("title"))
+
+
+def get_showable_recording(work: dict | None) -> dict | None:
+    """The first recording of a work that recording_is_showable accepts, as a
+    small copy with only the fields a screen needs, else None."""
+    for rec in (work or {}).get("recordings") or []:
+        if recording_is_showable(rec):
+            return {k: rec.get(k) for k in ("title", "performer", "year", "url", "host", "licence")}
+    return None
+
+
 def get_readings(book_id: str) -> list[dict]:
     """
     A book's ordered reading list, when its catalog entry carries one

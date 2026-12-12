@@ -3713,3 +3713,39 @@ been read.
   the check now fails closed, so a slower fallback model that exceeds it stops
   a lesson on "try again". Raise it on the Mac). None measured yet. Nothing is qualified, and no screen or
   document may say it is. The 1.0 release stays held until it is.
+
+## 60. `[PRODUCT]` The first Locuto capability: a proposal-only message draft
+
+**Status:** closed
+
+**Decided (2026-12-07, owner).** Register `PrepareUserReviewableSendDraft` as the
+first and only capability in `services/locuto_ipc/capabilities.py`, and add a
+static, clearly labeled "Locuto preview" to the public demo. The owner gave
+explicit sign-off for both, as entry 50 requires for `demo/` and for features
+while the release freeze stands. Entry 50 is not lifted by this entry.
+
+- **What it does.** A parent selects a few messages in Locuto and types an
+  instruction. Bede returns one proposed draft, in the parent's voice, for the
+  parent to read, edit, and send from Locuto. Nothing here can send, store, or
+  call another tool. The schema is exactly `bede-ipc-spec.md` §5.1 in the Locuto
+  repository: input `{conversation, instruction, excerpt, max_words}`, output
+  `{draft}` and nothing else.
+- **Containment, each with a test** (`tests/test_locuto_draft_capability.py`):
+  inference only through `resolve_local_only()`; a missing or unreachable local
+  model is `Unavailable`, never a fallback; the input schema is closed and
+  bounded and is checked before any model call; selected text is data inside
+  tags it cannot close; the word limit is enforced in code; an output over
+  `max_response_bytes` is an `Error` with no body.
+- **The listener stays off by default.** Entry 51 does not change the `locuto`
+  compose profile or `LOCUTO_IPC_ENABLED=false`. No paired Locuto exists to call
+  it, Locuto's own compliance review (its `agents.md` §6) is open, and the
+  socket-ownership fix stays deferred. Turning it on by default is a further
+  decision.
+- **Not authorized here.** A pilot; Locuto's measurement requirement (packet
+  12); any second capability, each of which needs its own spec on Locuto's side
+  and its own entry. Three guard tests that pinned the registry empty now pin it
+  to exactly this one capability.
+- **The demo preview** calls no server, model, or Locuto. It says so on screen.
+- **Rollback.** Remove the registry entry and `draft_capability.py`, and restore
+  the three guard tests to assert an empty registry. The listener being off
+  means nothing needs migrating.

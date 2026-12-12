@@ -300,15 +300,14 @@ def test_the_listener_defaults_off_in_both_places():
     )
 
 
-def test_the_registry_is_still_empty_or_this_gate_should_be_reconsidered():
-    """The whole justification for gating is that the connector can answer
-    nothing. If that stops being true, this gate deserves a fresh decision
-    rather than silently continuing to hide a working feature."""
+def test_the_gate_decision_is_revisited_now_that_the_registry_holds_a_capability():
+    """The gate was justified by the connector answering nothing. Entry 51
+    registers one proposal-only capability, so that justification no longer
+    holds and the decision was remade rather than left to drift: the listener
+    STAYS off by default, because no paired Locuto exists to call it, Locuto's
+    own compliance review (agents.md §6) is open, and the socket-ownership fix
+    is still deferred. Enabling it by default is a further decision."""
     import services.locuto_ipc.capabilities as capabilities_module
 
-    assert capabilities_module.CAPABILITIES == {}, (
-        "The capability registry is no longer empty. The `locuto` profile gate "
-        "was justified by the connector being inert — revisit that decision "
-        "(and the socket ownership fix it deferred) rather than leaving a real "
-        "capability switched off by default."
-    )
+    assert set(capabilities_module.CAPABILITIES) == {"PrepareUserReviewableSendDraft"}
+    assert Settings.model_fields["locuto_ipc_enabled"].default is False

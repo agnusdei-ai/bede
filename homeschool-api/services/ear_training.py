@@ -118,7 +118,7 @@ class Item:
     def tones(self) -> list[dict]:
         return [
             {"note": note_name(d), "ms": ms, "gap_ms": self.gap_ms if i < len(self.notes) - 1 else 0}
-            for i, (d, ms) in enumerate(zip(self.notes, self.ms))
+            for i, (d, ms) in enumerate(zip(self.notes, self.ms, strict=True))
         ]
 
 

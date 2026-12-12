@@ -506,6 +506,45 @@ watches the child answer during a lesson.
   only the demo session's work record, never a mastery estimate.
 - **Status:** Provisional, not an established standard; not reviewed by an educator.
 
+## Instrument Practice (Art & Music, kindergarten to grade 12)
+
+- **Route key:** `instrument_practice`
+- **What it measures:** That a phrase was played through on the screen's
+  keyboard: which keys, in which order, and nothing else. Work record only:
+  no mastery estimate, no score, no accuracy figure. Kindergarten to grade 2
+  play three keys from C D E F G shown as note names; grades 3-5 read four
+  notes on the treble staff; grades 6-8 read five notes on the treble or bass
+  staff; grades 9-12 read and play with a key signature and written accidentals,
+  only for a grade whose fine arts course teaches notation. Every phrase is
+  built from fixed tables and a few public-domain tune openings in
+  `services/instrument_practice.py`; every right answer is the list of keys
+  worked out from the notes in code.
+- **Tries before the answer is shown:** 2
+- **Recorded phrases per sign-in:** 3
+- **Scale:** None. A right phrase is one row in the work record, with no
+  number, percentage or level beside it.
+- **Where these rules come from:** `routers/instrument_practice.py`, which
+  shares the K-2 rounds' answer rules. The owner's talent refusal applies:
+  timing, rhythm, speed and tempo are never judged, because they would
+  measure fingers and tablet touch delay and not what a child knows. The app
+  never listens to a real instrument either (privacy and accuracy). The tune
+  openings were written note by note from memory and have not been checked
+  against a printed score; the Spanish wording has not been checked by a
+  Spanish-speaking music teacher. Product defaults, not research values.
+- **Partial credit:** Right on the second try is recorded as a row with a hint.
+- **Help and hints:** A second-try phrase is recorded as `with_a_hint`. The
+  lit key and the sounded phrase in Watch and Together change nothing recorded.
+- **What makes a result not count:** A phrase whose answer was shown, anything
+  after the first recorded round in a sign-in, anything in Watch or Together,
+  a plan without Art & Music, a kindergarten to grade 2 child whose practice
+  setting is off, and a grade 9-12 whose course teaches no notation. Sound is
+  never required: with sound off or unsupported the same phrase is answered by
+  naming the keys in order. The public demo asks kindergarten to grade 8 only.
+- **What an adult reviews:** Nothing before it counts. A parent sees the
+  work-record row on Progress. In the public demo the round writes only the
+  demo session's work record.
+- **Status:** Provisional, not an established standard; not reviewed by an educator.
+
 ## Language exposure
 
 - **Route key:** `language_exposure`

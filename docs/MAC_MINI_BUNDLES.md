@@ -25,6 +25,20 @@ Order the target factory configuration before sale. Independent
 hardware procurement, support and warranty terms must be disclosed;
 do not imply Apple endorses Bede.
 
+## The local model lineup (not yet qualified)
+
+The owner pinned three models for the 24 GB and 32 GB configurations, tried in
+this order, one loaded at a time (docs/DECISIONS.md entry 59,
+`homeschool-api/data/approved_local_models.json`):
+
+1. `gpt-oss:20b` (primary, 12.8 GiB of weights)
+2. `ministral-3:14b` (second, 8.5 GiB)
+3. `gemma4:26b-a4b-it-qat` (failback, 14.6 GiB)
+
+All three are **unqualified**: none has been run on Apple Silicon, and the
+memory figures are estimates. The failover is `LOCAL_LLM_FALLBACK_MODELS` in
+`.env`; the installers do not set it yet.
+
 ## Commercial packaging is NOT product entitlement
 
 - Hardware is sold as an **optional, separate purchase** from any Bede

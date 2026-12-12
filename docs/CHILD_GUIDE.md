@@ -259,6 +259,10 @@ We can find a clearer path together without rushing.
   again and try once more, and then I'll show you the answer and why. There's no
   score and no timer, and I'm never asking whether you liked a piece, only what
   the music on the page says. You can close it whenever you like.
+- In Art & Music, some weeks there is a **Listen to a free recording** link at
+  the top. A grown-up can open it: it takes you to another website, in a new
+  tab, where you can hear the piece we're talking about. I can't play it
+  myself, and nothing plays until you press it.
 - In Art & Music, we learn a piece of Shakespeare by heart, a little at a
   time. When you're ready, press **Practice reciting**. First you read it and
   hear it. Then you say it with only the first letter of every other word to

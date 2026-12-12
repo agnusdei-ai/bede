@@ -260,6 +260,41 @@ pointing families at whatever recording they already have — which the prompt
 block already does, and which is the safe default rather than a limitation.
 See `docs/DECISIONS.md` entry 33.
 
+**Recordings: a link, never audio (owner decision 2026-12-11).** A work may carry
+a `recordings` list, each entry a link to a free recording that the child's own
+device opens in a new tab, the way picture study's pictures come from
+Wikimedia: Bede hosts no audio, plays none and is not the voice. The Art & Music
+screen shows one plain "Listen to a free recording" link for the week's work;
+the prompt tells Bede it exists and never lets it read out an address.
+
+```json
+"recordings": [{
+  "title": "Brandenburg Concerto No. 3, first movement",   // what the page names
+  "performer": "Name as the page gives it",                  // optional
+  "year": "2019",                                            // optional, only if the page says
+  "url": "https://commons.wikimedia.org/wiki/File:...",      // the LANDING PAGE, https only
+  "host": "commons.wikimedia.org",                           // must equal the url's host
+  "licence": "CC BY 4.0",                                    // starts "public domain", "CC0" or "CC BY"
+  "verified": true,                                          // see the rule below
+  "checked_on": "2026-12-12"                                 // the day a person opened it
+}]
+```
+
+The rule: **`verified: true` only for a page someone opened that day and read
+three things on: it loads, it names this work (and movement), and it states a
+free licence for the recording itself, not only for the score.** A composition
+that is public domain says nothing about a performance (see the trap above),
+and a Commons file credited to the composer is not a licence for the
+performance either. Link the landing page, never a bare audio file. Hosts are
+free archives only (`RECORDING_HOSTS` in `services/catalog_service.py`:
+Wikimedia Commons, the Internet Archive, Musopen, IMSLP, the Library of
+Congress); never a commercial or streaming service, and never a copyrighted
+performance. If a host cannot be opened, or a page does not say what you need,
+leave the link out: no link is better than a guessed one. `verified: false`
+entries may be kept as notes, but no screen and no prompt ever sees them.
+`tests/test_composer_recordings.py` holds the schema, the host list and that
+rule.
+
 `listening_notes` is one general note shared by every grade; `stage_notes`
 is where grade-by-grade progression actually lives — three required keys,
 one per `GradeStage` **member name** (`foundations`/`core_mastery`/

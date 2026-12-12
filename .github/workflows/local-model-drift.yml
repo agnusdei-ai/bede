@@ -19,6 +19,11 @@ on:
   schedule:
     - cron: '43 17 * * 1'
   workflow_dispatch:
+    inputs:
+      print_tags:
+        description: 'Optional: space-separated model tags whose manifest facts are printed to the log (manifests only, no weights). Empty runs the normal drift check.'
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -39,5 +44,19 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Compare each registry manifest with its pin
+      - name: Print the registry facts for the requested tags (manifest only)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.print_tags != '' }}
+        env:
+          PRINT_TAGS: ${{ inputs.print_tags }}
+        run: python3 -I scripts/qualification/print_model_manifests.py $PRINT_TAGS
+
+      - name: Compare each registry manifest with its pin (the comparison's models)
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.print_tags != '') }}
         run: python3 -I scripts/qualification/check_model_manifest_drift.py
+
+      # The reviewed lineup for a 24 or 32 GB Mac mini, in failover order
+      # (homeschool-api/data/approved_local_models.json, docs/DECISIONS.md entry
+      # 59). The script refuses to run if this list and that file disagree.
+      - name: Compare the approved local model lineup with its pins (gpt-oss, Ministral 3 14b, Gemma 4 26B-A4B)
+        if: ${{ !cancelled() && !(github.event_name == 'workflow_dispatch' && inputs.print_tags != '') }}
+        run: python3 -I scripts/qualification/check_model_manifest_drift.py --lineup gpt-oss:20b ministral-3:14b gemma4:26b-a4b-it-qat

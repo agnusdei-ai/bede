@@ -45,6 +45,8 @@ import {
 import DemoParentSetup from './DemoParentSetup'
 import EssayStudio from './EssayStudio'
 import EssayStudioEntry from './EssayStudioEntry'
+import ComposerRecordingLink from './ComposerRecordingLink'
+import { useComposerRecording } from './useComposerRecording'
 import OratorsStudio from './OratorsStudio'
 import OratorsStudioEntry from './OratorsStudioEntry'
 import {
@@ -1092,6 +1094,8 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
     restored && subjects.includes(restored.subject) ? restored.subject : (subjects[0] ?? 'living_books')
   )
   const [subjectsCompleted, setSubjectsCompleted] = useState<Subject[]>(() => restored?.subjectsCompleted ?? [])
+  // This week's free recording link for Art & Music's composer (a plain link).
+  const composerRecording = useComposerRecording(subject === 'art_music', token ?? null, grade)
   // The subject the visitor was on before this one, sent as previous_subject
   // so Bede marks the change instead of greeting them again on every subject
   // (the backend's _subject_transition_note). Updated during render rather
@@ -2266,6 +2270,11 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
               </>
             )}
           </div>
+        </div>
+      )}
+      {subject === 'art_music' && composerRecording && (
+        <div className="border-b border-sage-200 bg-parchment-50 px-4 py-2">
+          <ComposerRecordingLink recording={composerRecording} />
         </div>
       )}
       <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3">

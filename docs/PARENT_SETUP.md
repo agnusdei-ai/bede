@@ -1449,6 +1449,16 @@ music is playing. Which composer is featured follows your child's grade;
 which of that composer's pieces comes up
 rotates weekly on its own, same as the picture, poem, and prayer above.
 
+When Bede has a **free recording** of that week's piece that a person has
+opened and checked (public domain or openly licensed, on Wikimedia Commons,
+the Internet Archive or a similar free archive), a plain **Listen to a free
+recording** link sits at the top of the Art & Music lesson. It opens in a new
+tab on your own device and leaves Bede, so that site can see your visit like
+any link you follow; Bede sends nothing, plays nothing and starts no sound by
+itself, and never reads a web address aloud. Some weeks have no link yet, and
+an installation that keeps everything on this computer never shows one. Your
+own recording works just as well.
+
 Each piece suits any age, and how Bede
 talks about it grows with them, the same way it already paces every other
 subject to your child's stage: a K-2 child gets simple, physical questions

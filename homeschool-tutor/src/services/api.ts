@@ -2370,6 +2370,46 @@ export type VoiceStatus = {
   available?: boolean
 }
 
+/** A free recording of this week's Art & Music composer work, from GET
+ *  /tutor/composer-recording. Only ever a recording a person opened and
+ *  confirmed; the browser opens `url` in a new tab itself. */
+export interface ComposerRecording {
+  title: string
+  performer?: string | null
+  year?: string | null
+  url: string
+  host: string
+  licence: string
+  composer: string
+  work_title: string
+  movement: string
+}
+
+/** This week's free recording link, or null: none for this work, an
+ *  installation that keeps everything on this computer, an older server, or any
+ *  failure. Sends only a grade and term; nothing about the child. */
+export async function fetchComposerRecording(
+  token: string,
+  grade: string,
+  currentTerm: number,
+  termSchedule: string,
+  localDate: string,
+): Promise<ComposerRecording | null> {
+  try {
+    const qs = new URLSearchParams({
+      grade, current_term: String(currentTerm), term_schedule: termSchedule, local_date: localDate,
+    })
+    const res = await fetch(`${BASE}/tutor/composer-recording?${qs}`, { headers: { Authorization: `Bearer ${token}` } })
+    if (!res.ok) return null
+    const data = await res.json()
+    const r = data?.recording
+    if (!r || typeof r.url !== 'string' || !r.url.startsWith('https://') || typeof r.host !== 'string') return null
+    return r as ComposerRecording
+  } catch {
+    return null
+  }
+}
+
 /** Whether Bede has a voice on this deployment, where it runs, and whether
  *  it can speak right now in this session's language (GET /tutor/voice). Null when it cannot be told, including an older server
  *  without the route, so the notice simply does not show. */

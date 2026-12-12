@@ -732,6 +732,41 @@ export async function fetchVoiceAvailable(token: string): Promise<boolean> {
   }
 }
 
+/** A free recording of this week's Art & Music composer work (GET
+ *  /tutor/composer-recording): only ever one a person opened and confirmed.
+ *  The browser opens `url` in a new tab itself; nothing is embedded. */
+export interface ComposerRecording {
+  title: string
+  performer?: string | null
+  year?: string | null
+  url: string
+  host: string
+  licence: string
+  composer: string
+  work_title: string
+  movement: string
+}
+
+/** This week's free recording link, or null (none for this work, an older
+ *  server, or any failure). Sends only the grade and the device's date; the
+ *  server picks the work from this demo session. */
+export async function fetchComposerRecording(
+  token: string, grade: string, localDate: string,
+): Promise<ComposerRecording | null> {
+  try {
+    const qs = new URLSearchParams({ grade, local_date: localDate })
+    const res = await fetch(`${apiBase()}/tutor/composer-recording?${qs}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    if (!res.ok) return null
+    const r = (await res.json())?.recording
+    if (!r || typeof r.url !== 'string' || !r.url.startsWith('https://') || typeof r.host !== 'string') return null
+    return r as ComposerRecording
+  } catch {
+    return null
+  }
+}
+
 export type FeedbackCategory = 'cx' | 'ux' | 'content_quality' | 'plans' | 'other' | 'beta_close'
 
 /** Wakes the demo backend the moment the page loads. The demo API sleeps

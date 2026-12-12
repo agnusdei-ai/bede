@@ -3386,7 +3386,8 @@ enrichment (owner, 2026-12-11)` and may merge during the freeze once their
 checks pass. The freeze is not lifted, and no guardrail is relaxed. This
 replaces an earlier 2026-12-04 amendment that numbered a sixth exception on the
 strength of an owner message the repository could not confirm; that wording is
-withdrawn, and the other items it named stay as they were.
+withdrawn, and the other items it named stay as they were. The recording links
+carry that line too: `demo/` mirroring is approved for them, `site/` is not.
 
 **Amendment (2026-12-08, owner): the learning-evidence coverage items.** The
 owner lifted the freeze, in writing in the working session, for one named set

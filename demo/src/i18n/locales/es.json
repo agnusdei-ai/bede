@@ -1404,5 +1404,11 @@
       "line_greek": "Esta línea de {{ref}} significa: {{answer}}"
     },
     "open": "Empezar la práctica"
+  },
+  "composerRecording": {
+    "link": "Escuchar una grabación gratuita",
+    "label": "Escuchar una grabación gratuita de {{work}} en {{host}} (se abre en una pestaña nueva)",
+    "by": " de {{performer}}",
+    "note": "Grabación gratuita{{by}}, en {{host}} ({{licence}}). Se abre en una pestaña nueva y sale de Bede."
   }
 }

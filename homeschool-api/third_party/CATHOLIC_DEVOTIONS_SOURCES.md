@@ -6,15 +6,17 @@ records are in `services/devotions_catalog.py` (`ATTRIBUTIONS`), which ships in
 the application image. A test fails if a bundled text has no record here or
 there.
 
-All eleven entries are in English. Nine are public domain in the United States by
-their date of publication (1844, 1899, 1904); the Divine Mercy Chaplet (last entry) is
+All twelve entries are in English. Ten are public domain in the United States by
+their date of publication (1844, 1887, 1899, 1904); the Divine Mercy Chaplet is
 treated as public domain on a documented but less certain basis, stated in its record.
 None needs a licence notice. No text here was used because of a permission: nothing
 was requested or granted.
 
 Not included, on purpose: the Diary's own nine daily novena prayers (the Marian wording has
-no established reuse basis), and any Spanish prayer text beyond the Hail Mary
-and the Memorare already in `prayer_catalog.py`. See `docs/CONTENT_CONTRIBUTING.md`
+no established reuse basis), the long meditations of the Holy Face novena (Bede
+gives each day's theme in its own words), and any Spanish prayer text beyond the
+Hail Mary and the Memorare already in `prayer_catalog.py` and the reviewed Spanish
+Divine Mercy texts recorded in `devotions_catalog.py`. See `docs/CONTENT_CONTRIBUTING.md`
 section 6b.
 
 ## Salve Regina (Hail, Holy Queen)
@@ -137,3 +139,14 @@ section 6b.
 - Section: Nine intentions: thedivinemercy.org/message/devotions/novena and saint-faustina.org/novena-to-the-divine-mercy/; calendar: usccb.org/prolife/divine-mercy-sunday; Chaplet: archive.org/details/jesus-christ-king-of-mercy-1958
 - Reuse basis: The intentions are the devotion's subject matter, stated plainly in Bede's own words and not copied from any edition; the Chaplet part rests on the 1958 edition's documented basis recorded for divine_mercy_chaplet. This is NOT the Diary's novena wording and must not be presented as it.
 - Notice required by a licence: none required; no wording of the Diary's translation is used
+
+## Novena to the Holy Face
+
+- Key: `holy_face_novena`
+- Author: Rev. Abbe P. Janvier, translated by Mrs. A.-R. Bennett
+- Edition: Manual of the Archconfraternity of the Holy Face, 1887 (approbation of the Archbishop of Tours, 15 April 1886)
+- Publisher: The Oratory of the Holy Face, Tours
+- Source: https://archive.org/details/manualofthe-archconfraternityofthe-holy-face
+- Section: Novena to the Holy Face (a series of meditations), pp. 108-142: opening words, each day's act, virtue and spiritual bouquet, the ejaculations and the prayer
+- Reuse basis: Public domain in the United States: published 1887, before 1931. OCR read in full and compared with a second, independent copy (martinians.org); 27 spelling and punctuation differences, each resolved to the book's reading. Not checked against the page images: three small points listed in `services/devotions_holy_face.py`.
+- Notice required by a licence: none required

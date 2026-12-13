@@ -35,21 +35,24 @@ os.environ.setdefault("DATABASE_URL", "postgresql+asyncpg://user:pass@localhost/
 sys.path.insert(0, str(API_ROOT))
 
 FIXED_DATE = date(2026, 12, 7)
-# (id, grade, subject, locale, the child's follow-up answer for the second turn)
+# (id, grade, subject, locale, the child's follow-up answer for the second turn, church tradition)
+# The Catholic Saints & Catechism case is the largest first turn (every verified prayer and
+# novena plus the Catholic invitation), so the Mac check measures the worst case.
 CASES = (
-    ("grade3-math-en", "3", "mathematics", "en", "I think it is 12 because 3 groups of 4 is 12."),
-    ("grade4-morning-es", "4", "morning_time", "es", "Creo que la oración nos ayuda a empezar el día con calma."),
-    ("gradeK-language-en", "K", "language_arts", "en", "Cat and hat rhyme!"),
+    ("grade3-math-en", "3", "mathematics", "en", "I think it is 12 because 3 groups of 4 is 12.", None),
+    ("grade4-morning-es", "4", "morning_time", "es", "Creo que la oración nos ayuda a empezar el día con calma.", None),
+    ("gradeK-language-en", "K", "language_arts", "en", "Cat and hat rhyme!", None),
+    ("grade4-saints-catholic-en", "4", "saints", "en", "Can we pray the Divine Mercy novena together?", "Catholic"),
 )
 SUBJECTS = ("morning_time", "mathematics", "language_arts", "living_books", "history",
-            "science", "nature_study", "art_music", "scripture")
+            "science", "nature_study", "art_music", "scripture", "saints")
 
 
 class _Captured(Exception):
     pass
 
 
-async def _capture(grade: str, subject: str, locale: str) -> dict:
+async def _capture(grade: str, subject: str, locale: str, tradition: "str | None" = None) -> dict:
     from unittest.mock import patch
 
     from models.schemas import SessionConfig, Subject, grade_to_stage
@@ -63,7 +66,7 @@ async def _capture(grade: str, subject: str, locale: str) -> dict:
         raise _Captured()
 
     config = SessionConfig(student_name="Sam", grade=grade, grade_stage=grade_to_stage(grade),
-                           subjects=[Subject(s) for s in SUBJECTS])
+                           subjects=[Subject(s) for s in SUBJECTS], faith_tradition=tradition)
     with patch.object(ai_service, "log_event_nowait", lambda *a, **k: None), \
          patch.object(ai_service._client.messages, "stream", side_effect=fake):
         try:
@@ -79,8 +82,8 @@ async def _capture(grade: str, subject: str, locale: str) -> dict:
 
 def build() -> dict:
     cases, tools = [], None
-    for case_id, grade, subject, locale, follow_up in CASES:
-        req = asyncio.run(_capture(grade, subject, locale))
+    for case_id, grade, subject, locale, follow_up, tradition in CASES:
+        req = asyncio.run(_capture(grade, subject, locale, tradition))
         tools = tools if tools is not None else req.get("tools", [])
         assert req.get("tools", []) == tools, "every case is expected to carry the same tool list"
         cases.append({

@@ -4773,7 +4773,7 @@ async def _build_subject_prompt(
     # met from Bede's own judgement under the constitution rather than from
     # memory or a refusal for lack of words (owner, 2026-12-13).
     prayers_on_request_note = (
-        _prayers_on_request_note(locale) if subject in _PRAYER_REQUEST_SUBJECTS else ""
+        _prayers_on_request_note(locale, already=devotions_note) if subject in _PRAYER_REQUEST_SUBJECTS else ""
     )
     transition_note = _subject_transition_note(previous_subject, subject, config.display_name, locale)
     # Poetry co-study belongs where Mater Amabilis puts poetry: the Morning

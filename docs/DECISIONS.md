@@ -4003,3 +4003,13 @@ The same session showed a second defect: asked about the novena in Scripture & B
 Study, Bede moved on to Living Books. The `suggest_next_subject` tool no longer invites
 leaving a subject because the conversation "belongs" elsewhere, and the Novena's nine
 intentions are among the verified words given there.
+
+**Amendment (2026-12-13, owner).** Two further defects from the public demo: a requested
+novena was turned into a lesson, and Bede announced a "Novena to the Holy Face of Jesus" it
+did not hold. Every bundled novena is now given on request on any day, with how a novena is
+prayed (the Sign of the Cross, the opening prayer, that day's part, waiting until the person
+is ready), and Bede is told never to name or begin a novena or prayer it does not hold. The
+Holy Face novena is added from the owner's sources: the 1887 *Manual of the Archconfraternity
+of the Holy Face* (public domain), on request only. The owner chose to include this in 1.0 on a
+new release candidate (option B).
+

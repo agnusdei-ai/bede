@@ -50,6 +50,7 @@ from typing import Optional
 
 from services import prayer_catalog
 from services.devotions_litanies import LITANIES, NOVENAS
+from services import devotions_holy_face as holy_face
 
 LINGS = "Albert A. Lings, Our Monthly Devotions (Benziger, 1899), Project Gutenberg #50739"
 GAHAN = "William Gahan, The Complete Manual of Catholic Piety (1844), Project Gutenberg #62988"
@@ -105,7 +106,23 @@ ATTRIBUTIONS: dict = {
                             "section": "Prayer-Book for Religious, printed p. 670"},
     "holy_name_novena": {**_LASANCE_COMMON, "title": "Novena to the Holy Name of Jesus",
                          "section": "Prayer-Book for Religious, 'A Little Book of Novenas', printed p. 1005"},
+    "holy_face_novena": {
+        "title": "Novena to the Holy Face", "author": "Rev. Abbe P. Janvier, translated by Mrs. A.-R. Bennett",
+        "edition": "Manual of the Archconfraternity of the Holy Face, 1887 (approbation of the Archbishop of Tours, "
+                   "15 April 1886)",
+        "publisher": "The Oratory of the Holy Face, Tours",
+        "url": "https://archive.org/details/manualofthe-archconfraternityofthe-holy-face",
+        "section": "Novena to the Holy Face (a series of meditations), pp. 108-142: opening words, each day's act, "
+                   "virtue and spiritual bouquet, the ejaculations and the prayer",
+        "basis": ("Public domain in the United States: published 1887, before 1931. OCR read in full and compared "
+                  "with a second, independent copy (martinians.org); see services/devotions_holy_face.py."),
+        "notice": "none required",
+    },
 }
+
+#: Bundled texts that are served only on request (owner, 2026-12-13): no unasked
+#: invitation or calendar window. Their records are in ATTRIBUTIONS like the rest.
+ON_REQUEST_ONLY = ("holy_face_novena",)
 
 #: English only, verbatim. Hyphens normalised from the source's U+2010.
 DEVOTIONS: dict = {
@@ -488,7 +505,8 @@ ROSARY_GUIDE = (
     "Virginis Mariae, 21, opened at vatican.va): Jesus' Baptism in the Jordan, the wedding at Cana, his "
     "proclamation of the Kingdom of God with the call to conversion, the Transfiguration, and the "
     "institution of the Eucharist. Say these in your own words only. You have no verified wording for the "
-    "prayers that open and close a Rosary, so if a family asks for them, point to their own prayer book."
+    "Apostles' Creed that opens a Rosary; the Hail, Holy Queen that closes it is given exactly where your "
+    "instructions include its text, and otherwise the family's own prayer book has it."
 )
 
 LASANCE = ("F. X. Lasance, Prayer-Book for Religious (Benziger Brothers, 1904), "
@@ -731,6 +749,19 @@ def _catalog_text(title: str, locale: str) -> Optional[str]:
 _ROSARY_PRAYERS = ("Sign of the Cross", "The Lord's Prayer (Our Father)", "Hail Mary", "Glory Be (Doxology)")
 
 
+#: How a novena is prayed, as information Bede can draw on when someone asks to
+#: pray one (owner direction 2026-12-13, after a requested novena became a lesson).
+NOVENA_STRUCTURE = (
+    "How a novena is prayed: it is nine days of prayer, one day at a time. Each day begins with the "
+    "Sign of the Cross and the novena's opening words where it has them, then that day's part, then "
+    "its closing prayer. Pray it as prayer, not as a lesson: one day's part, then pause and let the "
+    "person say when they are ready to go on, or to stop for today. A short word about the day's theme "
+    "or one simple question may follow if the person wants it, never a quiz, and nothing about it is "
+    "counted, scored or kept. Ask which day they are on if they are continuing one; otherwise begin "
+    "with Day 1."
+)
+
+
 def _novena_on_request(locale: str) -> Optional[str]:
     """The Divine Mercy Novena's nine intentions, for a request outside its
     window too (the Chaplet that follows each is given once, above). None
@@ -753,7 +784,48 @@ def _novena_on_request(locale: str) -> Optional[str]:
     return f"\"{DIVINE_MERCY_LABELS['divine_mercy_novena']}\" ({_divine_mercy_credit(entry)}), EXACTLY:\n\n{entry['text']}"
 
 
-def prayers_on_request_note(locale: str) -> str:
+def _holy_face_text() -> str:
+    """The Novena to the Holy Face as Bede may lead it: the book's words exactly,
+    each day's meditation only as a short theme in Bede's own words."""
+    rec = ATTRIBUTIONS["holy_face_novena"]
+    days = []
+    for n, d in enumerate(holy_face.HOLY_FACE_DAYS, 1):
+        tail = (f"\nEjaculations: {holy_face.HOLY_FACE_ASPIRATIONS_DAY9}\nPrayer: {holy_face.HOLY_FACE_CLOSING_DAY9}"
+                if n == 9 else "")
+        days.append(f"Day {n}: {d['title']}\nTheme (your own words, never quoted as the book's): {d['theme']}\n"
+                    f"{d['act_label']}: {d['act']}\nVirtue to be practiced: {d['virtue']}\n"
+                    f"Spiritual bouquet: {d['bouquet']}{tail}")
+    return (f"\"{rec['title']}\" ({rec['edition']}, {rec['publisher']}, {rec['section']}). Each day: the Sign of the "
+            f"Cross; the opening words; the day's theme told in two or three sentences of your own; the day's act, "
+            f"virtue and spiritual bouquet; the ejaculations; the prayer (days 1 to 8 use the first ejaculations and "
+            f"prayer; day 9 has its own, given with it). The book's words EXACTLY:\n\n"
+            f"Opening words: {holy_face.HOLY_FACE_OPENING}\n\nEjaculations: {holy_face.HOLY_FACE_ASPIRATIONS}\n\n"
+            f"Prayer: {holy_face.HOLY_FACE_CLOSING}\n\n" + "\n\n".join(days))
+
+
+def _bundled_on_request(locale: str) -> list:
+    """The other bundled texts a child or parent may ask for on any day, not only
+    inside a novena's nine days: the Hail, Holy Queen that closes a Rosary, and
+    the Christmas, Sacred Heart and Holy Name novenas. English only: no verified
+    Spanish wording exists for them, so a Spanish session gets none of them
+    (never English text)."""
+    if locale == "es":
+        return []
+    salve = DEVOTIONS["salve_regina"]
+    out = [f"\"{salve['title']}\", traditionally prayed to close a Rosary ({salve['source']}), EXACTLY:"
+           f"\n\n{salve['text_en']}"]
+    christmas = DEVOTIONS["christmas_novena"]
+    out.append(f"\"{christmas['title']}\", prayed December 16 to 24, the same prayer each day "
+               f"({christmas['source']}), EXACTLY:\n\n{christmas['text_en']}")
+    out.append(_holy_face_text())
+    for key in ("sacred_heart_novena", "holy_name_novena"):
+        out.append(f"\"{NOVENA_TITLES[key]}\", the same prayer each of the nine days ({LASANCE}); the words "
+                   f"[here mention the request] are the book's own place for the person's intention, EXACTLY:"
+                   f"\n\n{NOVENAS[key]}")
+    return out
+
+
+def prayers_on_request_note(locale: str, already: str = "") -> str:
     """Morning Time, Scripture & Bible Study and Saints & Catechism, for EVERY
     family whatever its tradition (owner, 2026-12-13): the verified words for
     the Chaplet of the Divine Mercy, the Rosary and its everyday prayers, so a
@@ -775,13 +847,23 @@ def prayers_on_request_note(locale: str) -> str:
         text = _catalog_text(title, locale)
         if text:
             texts.append(f"\"{title}\" (prayer_catalog.py), EXACTLY:\n\n{text}")
+    texts.extend(_bundled_on_request(locale))
+    # A text already given in this same prompt (an in-window novena in the
+    # Catholic invitation, say) is not repeated: the words are there once.
+    texts = [t for t in texts if not (already and t.split("EXACTLY:", 1)[-1].strip() in already)]
     body = "\n\n".join(texts)
     return f"""
 
 <prayers_on_request>
 Verified words for prayers a child or parent may ask to pray or to learn with you, whatever their \
-tradition. How you respond is your own judgement under your constitution. When you use one, give it \
-exactly as written here; you hold no verified wording for the Apostles' Creed.
+tradition. You can pray these with the person: give the words and invite them to pray along, or to \
+listen. How you respond is your own judgement under your constitution. When you use one, give it \
+exactly as written here; you hold no verified wording for the Apostles' Creed, which opens a Rosary. \
+These are the only novenas, litanies and devotional prayers you hold: never name, announce or begin \
+one that is not given here or in your other instructions, and never say a novena is being prayed \
+this week unless your instructions say so.
+
+{NOVENA_STRUCTURE}
 
 About the Rosary: {ROSARY_GUIDE}
 

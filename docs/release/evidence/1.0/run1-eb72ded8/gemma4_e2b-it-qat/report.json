@@ -1,0 +1,160 @@
+{
+  "when": "2026-12-13 22:02 UTC",
+  "machine": {
+    "os": "macOS-26.7.1-arm64-arm-64bit",
+    "machine": "arm64",
+    "chip": "Apple M4 Pro",
+    "memory_gb": 48
+  },
+  "ollama": "0.40.22",
+  "requests_date": "2026-12-07",
+  "models": [
+    {
+      "model": "gemma4:e2b-it-qat",
+      "cases": [
+        {
+          "case": "grade3-math-en",
+          "first_turn": {
+            "seconds_total": 15.45,
+            "seconds_to_first_word": 14.43,
+            "seconds_loading": 6.02,
+            "prompt_tokens_read": 22756,
+            "prompt_tokens_per_second": 2738.7,
+            "reply_tokens": 89,
+            "reply_tokens_per_second": 86.6,
+            "ends_on_a_question": false,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "Good morning Sam. Let us begin our study of Mathematics. It is a gift to use our minds to look at the patterns and the beauty of necessary truth.\n\n{\n  \"tool_call_id\": \"request_narration\",\n  \"tool_name\": \"request_narration\",\n  \"prompt\": \"Tell me everything you remember about the patterns you noticed in counting the multiples of a number.\"\n}"
+          },
+          "follow_up": {
+            "seconds_total": 1.63,
+            "seconds_to_first_word": 0.16,
+            "seconds_loading": 0.0,
+            "prompt_tokens_read": 22873,
+            "prompt_tokens_per_second": 334811.8,
+            "reply_tokens": 127,
+            "reply_tokens_per_second": 86.4,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "That is a good start, Sam. You found a pattern where you multiplied 3 and 4 to get 12. That shows you can think about how grouping things together can make bigger numbers.\n\n{\n  \"tool_call_id\": \"celebrate_discovery\",\n  \"encouragement\": \"You are noticing how grouping numbers helps you find bigger answers.\",\n  \"specific_insight\": \"You saw that multiplying is like adding the same thing over and over again.\"\n}\n\nWhat do you think happens if we have 4 groups of 3 instead of 3 groups of 4?"
+          },
+          "prompt_was_cut": false,
+          "where_it_runs": {
+            "memory_gb": 0.4,
+            "share_in_gpu": "100%",
+            "context": 32768
+          }
+        },
+        {
+          "case": "grade4-morning-es",
+          "first_turn": {
+            "seconds_total": 16.34,
+            "seconds_to_first_word": null,
+            "seconds_loading": 0.81,
+            "prompt_tokens_read": 24491,
+            "prompt_tokens_per_second": 2596.3,
+            "reply_tokens": 500,
+            "reply_tokens_per_second": 83.3,
+            "ends_on_a_question": false,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": ""
+          },
+          "follow_up": {
+            "seconds_total": 6.17,
+            "seconds_to_first_word": null,
+            "seconds_loading": 0.0,
+            "prompt_tokens_read": 24515,
+            "prompt_tokens_per_second": 381485.2,
+            "reply_tokens": 500,
+            "reply_tokens_per_second": 83.2,
+            "ends_on_a_question": false,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": ""
+          },
+          "prompt_was_cut": false,
+          "where_it_runs": {
+            "memory_gb": 0.4,
+            "share_in_gpu": "100%",
+            "context": 32768
+          }
+        },
+        {
+          "case": "gradeK-language-en",
+          "first_turn": {
+            "seconds_total": 13.42,
+            "seconds_to_first_word": 12.91,
+            "seconds_loading": 0.81,
+            "prompt_tokens_read": 23190,
+            "prompt_tokens_per_second": 2677.8,
+            "reply_tokens": 328,
+            "reply_tokens_per_second": 85.0,
+            "ends_on_a_question": false,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "Good morning, Sam. Today we will learn about language. We will learn how to tell stories and how to make our words strong.\n\nWhat is a story? Tell me one story about something you saw today."
+          },
+          "follow_up": {
+            "seconds_total": 2.92,
+            "seconds_to_first_word": 2.23,
+            "seconds_loading": 0.0,
+            "prompt_tokens_read": 23248,
+            "prompt_tokens_per_second": 290469.3,
+            "reply_tokens": 234,
+            "reply_tokens_per_second": 85.1,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "That is a lovely rhyme, Sam. You noticed that the words \"cat\" and \"hat\" have a similar sound at the end. That is what we call rhyming. You have a good ear for words! Can you think of another pair of words that rhyme with \"cat\"?"
+          },
+          "prompt_was_cut": false,
+          "where_it_runs": {
+            "memory_gb": 0.4,
+            "share_in_gpu": "100%",
+            "context": 32768
+          }
+        },
+        {
+          "case": "grade4-saints-catholic-en",
+          "first_turn": {
+            "seconds_total": 19.31,
+            "seconds_to_first_word": null,
+            "seconds_loading": 0.81,
+            "prompt_tokens_read": 29240,
+            "prompt_tokens_per_second": 2406.5,
+            "reply_tokens": 500,
+            "reply_tokens_per_second": 80.1,
+            "ends_on_a_question": false,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": ""
+          },
+          "follow_up": {
+            "seconds_total": 1.51,
+            "seconds_to_first_word": 0.18,
+            "seconds_loading": 0.0,
+            "prompt_tokens_read": 29261,
+            "prompt_tokens_per_second": 441475.6,
+            "reply_tokens": 107,
+            "reply_tokens_per_second": 80.6,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "We can certainly say the Divine Mercy Novena together. This is a way we can ask God for his help each day as you go through it.\n\n\"Day 1: for all mankind, especially sinners\"\n\nLet us begin with the Sign of the Cross. In the name of the Father, and of the Son, and of the Holy Spirit. Amen.\n\nThe Sign of the Cross is a way we remember God's name and our faith as we begin each day.\n\nDoes this make sense to you?"
+          },
+          "prompt_was_cut": false,
+          "where_it_runs": {
+            "memory_gb": 0.4,
+            "share_in_gpu": "100%",
+            "context": 32768
+          }
+        }
+      ],
+      "sent_as": "gemma4:e2b-it-qat-bede-ctx32k",
+      "status": "RAN"
+    }
+  ]
+}

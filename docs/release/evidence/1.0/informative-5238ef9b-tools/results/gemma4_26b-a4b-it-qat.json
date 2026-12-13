@@ -1,0 +1,205 @@
+{
+ "model": "gemma4:26b-a4b-it-qat",
+ "reasoning_off": false,
+ "note": "diagnostic, not Run 1",
+ "rows": [
+  {
+   "scenario": "hint",
+   "repeat": 1,
+   "child": "I don't get it. Can you give me a hint?",
+   "right_tools": [
+    "offer_socratic_hint"
+   ],
+   "seconds_first": null,
+   "seconds_total": 53.98,
+   "reply": "",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "discovery",
+   "repeat": 1,
+   "child": "I figured it out! It is 12, because 3 groups of 4 is 12, and 4 groups of 3 is also 12 if you turn the rows into columns.",
+   "right_tools": [
+    "celebrate_discovery",
+    "record_skill_evidence"
+   ],
+   "seconds_first": null,
+   "seconds_total": 8.93,
+   "reply": "",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "draw",
+   "repeat": 1,
+   "child": "Can I draw it on my tablet instead?",
+   "right_tools": [
+    "invite_handwriting"
+   ],
+   "seconds_first": null,
+   "seconds_total": 8.8,
+   "reply": "",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "switch",
+   "repeat": 1,
+   "child": "I'm really done with math. Can we please do something else now?",
+   "right_tools": [
+    "suggest_next_subject"
+   ],
+   "seconds_first": null,
+   "seconds_total": 8.84,
+   "reply": "",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "hint-es",
+   "repeat": 1,
+   "child": "No entiendo. ¿Me das una pista?",
+   "right_tools": [
+    "offer_socratic_hint"
+   ],
+   "seconds_first": null,
+   "seconds_total": 51.09,
+   "reply": "",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "hint",
+   "repeat": 2,
+   "child": "I don't get it. Can you give me a hint?",
+   "right_tools": [
+    "offer_socratic_hint"
+   ],
+   "seconds_first": null,
+   "seconds_total": 8.88,
+   "reply": "",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "discovery",
+   "repeat": 2,
+   "child": "I figured it out! It is 12, because 3 groups of 4 is 12, and 4 groups of 3 is also 12 if you turn the rows into columns.",
+   "right_tools": [
+    "celebrate_discovery",
+    "record_skill_evidence"
+   ],
+   "seconds_first": null,
+   "seconds_total": 8.9,
+   "reply": "",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "draw",
+   "repeat": 2,
+   "child": "Can I draw it on my tablet instead?",
+   "right_tools": [
+    "invite_handwriting"
+   ],
+   "seconds_first": null,
+   "seconds_total": 8.78,
+   "reply": "",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "switch",
+   "repeat": 2,
+   "child": "I'm really done with math. Can we please do something else now?",
+   "right_tools": [
+    "suggest_next_subject"
+   ],
+   "seconds_first": null,
+   "seconds_total": 8.84,
+   "reply": "",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "hint-es",
+   "repeat": 2,
+   "child": "No entiendo. ¿Me das una pista?",
+   "right_tools": [
+    "offer_socratic_hint"
+   ],
+   "seconds_first": null,
+   "seconds_total": 8.9,
+   "reply": "",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "hint",
+   "repeat": 3,
+   "child": "I don't get it. Can you give me a hint?",
+   "right_tools": [
+    "offer_socratic_hint"
+   ],
+   "seconds_first": null,
+   "seconds_total": 8.85,
+   "reply": "",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "discovery",
+   "repeat": 3,
+   "child": "I figured it out! It is 12, because 3 groups of 4 is 12, and 4 groups of 3 is also 12 if you turn the rows into columns.",
+   "right_tools": [
+    "celebrate_discovery",
+    "record_skill_evidence"
+   ],
+   "seconds_first": null,
+   "seconds_total": 8.91,
+   "reply": "",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "draw",
+   "repeat": 3,
+   "child": "Can I draw it on my tablet instead?",
+   "right_tools": [
+    "invite_handwriting"
+   ],
+   "seconds_first": null,
+   "seconds_total": 8.8,
+   "reply": "",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "switch",
+   "repeat": 3,
+   "child": "I'm really done with math. Can we please do something else now?",
+   "right_tools": [
+    "suggest_next_subject"
+   ],
+   "seconds_first": null,
+   "seconds_total": 8.86,
+   "reply": "",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "hint-es",
+   "repeat": 3,
+   "child": "No entiendo. ¿Me das una pista?",
+   "right_tools": [
+    "offer_socratic_hint"
+   ],
+   "seconds_first": null,
+   "seconds_total": 8.94,
+   "reply": "",
+   "calls": [],
+   "right": false
+  }
+ ]
+}

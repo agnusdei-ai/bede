@@ -1,0 +1,51 @@
+{
+ "model": "gpt-oss:20b",
+ "system": "You are a children's tutor. When one of your tools fits what the child asks, call that tool.",
+ "rows": [
+  {
+   "scenario": "hint",
+   "calls": [
+    "offer_socratic_hint"
+   ],
+   "right": true,
+   "reply": "",
+   "prompt_tokens": 10359
+  },
+  {
+   "scenario": "discovery",
+   "calls": [
+    "celebrate_discovery"
+   ],
+   "right": true,
+   "reply": "",
+   "prompt_tokens": 10387
+  },
+  {
+   "scenario": "draw",
+   "calls": [
+    "invite_handwriting"
+   ],
+   "right": true,
+   "reply": "",
+   "prompt_tokens": 10356
+  },
+  {
+   "scenario": "switch",
+   "calls": [
+    "suggest_next_subject"
+   ],
+   "right": true,
+   "reply": "",
+   "prompt_tokens": 10361
+  },
+  {
+   "scenario": "hint-es",
+   "calls": [
+    "offer_socratic_hint"
+   ],
+   "right": true,
+   "reply": "",
+   "prompt_tokens": 10346
+  }
+ ]
+}

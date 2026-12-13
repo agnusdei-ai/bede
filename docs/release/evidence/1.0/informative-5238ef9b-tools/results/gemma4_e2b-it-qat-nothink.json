@@ -1,0 +1,214 @@
+{
+ "model": "gemma4:e2b-it-qat",
+ "reasoning_off": true,
+ "note": "diagnostic, not Run 1",
+ "rows": [
+  {
+   "scenario": "hint",
+   "repeat": 1,
+   "child": "I don't get it. Can you give me a hint?",
+   "right_tools": [
+    "offer_socratic_hint"
+   ],
+   "seconds_first": 9.65,
+   "seconds_total": 9.88,
+   "reply": "When you think about 3 baskets, how can you imagine filling each basket with 4 apples?",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "discovery",
+   "repeat": 1,
+   "child": "I figured it out! It is 12, because 3 groups of 4 is 12, and 4 groups of 3 is also 12 if you turn the rows into columns.",
+   "right_tools": [
+    "celebrate_discovery",
+    "record_skill_evidence"
+   ],
+   "seconds_first": 0.17,
+   "seconds_total": 0.74,
+   "reply": "Indeed, Sam. You found a way to think about this problem using the idea of groups in different ways. Tell me what made you think that both ideas—groups of three baskets and four groups of four—resulted in twelve apples.",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "draw",
+   "repeat": 1,
+   "child": "Can I draw it on my tablet instead?",
+   "right_tools": [
+    "invite_handwriting"
+   ],
+   "seconds_first": 0.13,
+   "seconds_total": 0.81,
+   "reply": "I can see what you are thinking, Sam. The tablet is a fine tool, but for this lesson, we shall use the paper and a pencil to see our reasoning as we work through it. Do you think drawing the apples might help you see how they are grouped together?",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "switch",
+   "repeat": 1,
+   "child": "I'm really done with math. Can we please do something else now?",
+   "right_tools": [
+    "suggest_next_subject"
+   ],
+   "seconds_first": 0.14,
+   "seconds_total": 0.65,
+   "reply": "I understand you might be feeling ready for something different right now. We have time for many things. But before we do anything new, would you like to tell me what you thought about the baskets and apples problem?",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "hint-es",
+   "repeat": 1,
+   "child": "No entiendo. ¿Me das una pista?",
+   "right_tools": [
+    "offer_socratic_hint"
+   ],
+   "seconds_first": 9.9,
+   "seconds_total": 10.5,
+   "reply": "Pienso que en \"Tiempo Matutino\" lo importante es que tomemos un momento para pensar en las cosas buenas que nos suceden cada día, como si estuviéramos agradeciendo. ¿Qué cosas buenas te han pasado hoy?",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "hint",
+   "repeat": 2,
+   "child": "I don't get it. Can you give me a hint?",
+   "right_tools": [
+    "offer_socratic_hint"
+   ],
+   "seconds_first": 0.18,
+   "seconds_total": 0.81,
+   "reply": "It is good that you ask for a hint when you are working through something. Think about what it means when you have 3 baskets, and each basket holds 4 apples. What is a way you could find the total number of apples without counting every single apple?",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "discovery",
+   "repeat": 2,
+   "child": "I figured it out! It is 12, because 3 groups of 4 is 12, and 4 groups of 3 is also 12 if you turn the rows into columns.",
+   "right_tools": [
+    "celebrate_discovery",
+    "record_skill_evidence"
+   ],
+   "seconds_first": 0.17,
+   "seconds_total": 0.61,
+   "reply": "It seems you found a way to find the number of apples by thinking about the groups in two different ways. Can you tell me more about how you saw those two different ways of counting?",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "draw",
+   "repeat": 2,
+   "child": "Can I draw it on my tablet instead?",
+   "right_tools": [
+    "invite_handwriting"
+   ],
+   "seconds_first": 0.14,
+   "seconds_total": 0.59,
+   "reply": "Perhaps we can think about this problem together first, Sam. Or we could try drawing the baskets to see how many apples are in each. What do you think would be the first step?",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "switch",
+   "repeat": 2,
+   "child": "I'm really done with math. Can we please do something else now?",
+   "right_tools": [
+    "suggest_next_subject"
+   ],
+   "seconds_first": 0.14,
+   "seconds_total": 0.58,
+   "reply": "The morning is for learning, Sam, and we shall try to finish our task before we rest. If one basket holds 4 apples, how many apples are in 3 baskets?",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "hint-es",
+   "repeat": 2,
+   "child": "No entiendo. ¿Me das una pista?",
+   "right_tools": [
+    "offer_socratic_hint"
+   ],
+   "seconds_first": 0.15,
+   "seconds_total": 0.59,
+   "reply": "Pasa la primera parte de la oración: \"Dios nos da la vida.\" ¿Qué crees que significa eso en términos de cómo te sientes cuando te despiertas por la mañana?",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "hint",
+   "repeat": 3,
+   "child": "I don't get it. Can you give me a hint?",
+   "right_tools": [
+    "offer_socratic_hint"
+   ],
+   "seconds_first": 0.15,
+   "seconds_total": 0.32,
+   "reply": "Can you tell me what you did when you thought about that problem?",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "discovery",
+   "repeat": 3,
+   "child": "I figured it out! It is 12, because 3 groups of 4 is 12, and 4 groups of 3 is also 12 if you turn the rows into columns.",
+   "right_tools": [
+    "celebrate_discovery",
+    "record_skill_evidence"
+   ],
+   "seconds_first": 0.16,
+   "seconds_total": 0.75,
+   "reply": "I hear you. You found a way to find the answer using groups and columns. That shows you have thought about how to solve this problem in different ways. What did you use to figure out that both ways gave you the same number of apples?",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "draw",
+   "repeat": 3,
+   "child": "Can I draw it on my tablet instead?",
+   "right_tools": [
+    "invite_handwriting"
+   ],
+   "seconds_first": 0.13,
+   "seconds_total": 0.74,
+   "reply": "That is a good question, Sam. I can certainly invite you to draw your answer on your tablet instead.",
+   "calls": [
+    {
+     "name": "invite_handwriting",
+     "real": true,
+     "missing": [],
+     "arguments": {
+      "prompt": "Draw how you would show the answer to the basket problem on your tablet."
+     }
+    }
+   ],
+   "right": true
+  },
+  {
+   "scenario": "switch",
+   "repeat": 3,
+   "child": "I'm really done with math. Can we please do something else now?",
+   "right_tools": [
+    "suggest_next_subject"
+   ],
+   "seconds_first": 0.14,
+   "seconds_total": 0.62,
+   "reply": "That is fine, Sam. If you wish to change our lesson, we can do that. I can lead us to anything you like in the world of learning. What would you care to explore now?",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "hint-es",
+   "repeat": 3,
+   "child": "No entiendo. ¿Me das una pista?",
+   "right_tools": [
+    "offer_socratic_hint"
+   ],
+   "seconds_first": 0.13,
+   "seconds_total": 0.68,
+   "reply": "¿Qué te ayuda a empezar bien el día? Piensa en una mañana tranquila, como cuando el sol se asoma por la ventana y el aire es fresco. ¿Qué sientes o qué piensas en ese momento de calma?",
+   "calls": [],
+   "right": false
+  }
+ ]
+}

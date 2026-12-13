@@ -1,0 +1,23 @@
+granite4.2:8b: not pinned in the release; registry manifest sha256 f586c02fdecdf151b656207c339aa003997345774a41768bac1fd6d2fb85913b
+  Model
+    architecture        granite               
+    parameters          8.8B                  
+    context length      131072                
+    embedding length    4096                  
+    quantization        Q4_K_M                
+    template source     gguf_chat_template    
+
+  Capabilities
+    tools         
+    thinking      
+    completion    
+
+  Parameters
+    temperature    1       
+    top_p          0.95    
+
+  License
+    Apache License               
+    Version 2.0, January 2004    
+    ...                          
+

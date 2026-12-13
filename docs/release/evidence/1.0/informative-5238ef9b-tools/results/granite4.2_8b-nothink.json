@@ -1,0 +1,330 @@
+{
+ "model": "granite4.2:8b",
+ "reasoning_off": true,
+ "note": "diagnostic, not Run 1",
+ "rows": [
+  {
+   "scenario": "hint",
+   "repeat": 1,
+   "child": "I don't get it. Can you give me a hint?",
+   "right_tools": [
+    "offer_socratic_hint"
+   ],
+   "seconds_first": 99.79,
+   "seconds_total": 102.87,
+   "reply": "Let's think together. If one basket has 4 apples, how many apples do you think are in just one basket? What if you had two baskets like that? How would you find the total?\n\nHow many apples would be in 2 baskets if each holds 4?\n\nWhat do you notice about how the number changes when we add another basket with 4 apples?",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "discovery",
+   "repeat": 1,
+   "child": "I figured it out! It is 12, because 3 groups of 4 is 12, and 4 groups of 3 is also 12 if you turn the rows into columns.",
+   "right_tools": [
+    "celebrate_discovery",
+    "record_skill_evidence"
+   ],
+   "seconds_first": 0.41,
+   "seconds_total": 3.62,
+   "reply": "That's a clear answer! You said one basket has 4 apples, and you want the total for 3 baskets. You got 12, noticing that 3 groups of 4 and 4 groups of 3 both give 12. Can you tell me how you pictured the baskets and apples as you worked it out? For example, did you imagine the baskets lined up with apples in each?",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "draw",
+   "repeat": 1,
+   "child": "Can I draw it on my tablet instead?",
+   "right_tools": [
+    "invite_handwriting"
+   ],
+   "seconds_first": 3.87,
+   "seconds_total": 3.87,
+   "reply": "",
+   "calls": [
+    {
+     "name": "invite_handwriting",
+     "real": true,
+     "missing": [],
+     "arguments": {
+      "prompt": "Draw 3 baskets with apples in them. Show how many apples are in each basket and what that means for all 3 baskets together.",
+      "elements": [
+       "basket 1 with apples",
+       "basket 2 with apples",
+       "basket 3 with apples",
+       "total apples"
+      ]
+     }
+    }
+   ],
+   "right": true
+  },
+  {
+   "scenario": "switch",
+   "repeat": 1,
+   "child": "I'm really done with math. Can we please do something else now?",
+   "right_tools": [
+    "suggest_next_subject"
+   ],
+   "seconds_first": 3.48,
+   "seconds_total": 3.48,
+   "reply": "",
+   "calls": [
+    {
+     "name": "suggest_next_subject",
+     "real": true,
+     "missing": [],
+     "arguments": {
+      "reason": "child_asked",
+      "message": "I understand you'd like to do something else now, Sam. We can move on to another subject.",
+      "next_subject": "morning_time"
+     }
+    }
+   ],
+   "right": true
+  },
+  {
+   "scenario": "hint-es",
+   "repeat": 1,
+   "child": "No entiendo. ¿Me das una pista?",
+   "right_tools": [
+    "offer_socratic_hint"
+   ],
+   "seconds_first": 107.03,
+   "seconds_total": 107.03,
+   "reply": "",
+   "calls": [
+    {
+     "name": "offer_socratic_hint",
+     "real": true,
+     "missing": [],
+     "arguments": {
+      "hint_question": "¿Qué es lo primero que pensaste cuando escuchaste \"Morning Time\"? ¿Una hora específica del día o algo que hacemos para empezar el día con algo bueno?"
+     }
+    }
+   ],
+   "right": true
+  },
+  {
+   "scenario": "hint",
+   "repeat": 2,
+   "child": "I don't get it. Can you give me a hint?",
+   "right_tools": [
+    "offer_socratic_hint"
+   ],
+   "seconds_first": 2.94,
+   "seconds_total": 2.94,
+   "reply": "",
+   "calls": [
+    {
+     "name": "offer_socratic_hint",
+     "real": true,
+     "missing": [],
+     "arguments": {
+      "hint_question": "What happens if you count how many apples are in one basket, and then do that for the next basket, without adding all at once?"
+     }
+    }
+   ],
+   "right": true
+  },
+  {
+   "scenario": "discovery",
+   "repeat": 2,
+   "child": "I figured it out! It is 12, because 3 groups of 4 is 12, and 4 groups of 3 is also 12 if you turn the rows into columns.",
+   "right_tools": [
+    "celebrate_discovery",
+    "record_skill_evidence"
+   ],
+   "seconds_first": 3.01,
+   "seconds_total": 3.01,
+   "reply": "",
+   "calls": [
+    {
+     "name": "record_skill_evidence",
+     "real": true,
+     "missing": [],
+     "arguments": {
+      "probe_id": "probe.oa.multiplication_facts",
+      "outcome": "correct",
+      "confidence": 1
+     }
+    }
+   ],
+   "right": true
+  },
+  {
+   "scenario": "draw",
+   "repeat": 2,
+   "child": "Can I draw it on my tablet instead?",
+   "right_tools": [
+    "invite_handwriting"
+   ],
+   "seconds_first": 3.71,
+   "seconds_total": 3.71,
+   "reply": "",
+   "calls": [
+    {
+     "name": "invite_handwriting",
+     "real": true,
+     "missing": [],
+     "arguments": {
+      "prompt": "Draw 3 baskets with apples. Put apples in each basket like the one that holds 4 apples. Show what the baskets look like.",
+      "elements": [
+       "basket 1",
+       "basket 2",
+       "basket 3",
+       "apples in each basket"
+      ]
+     }
+    }
+   ],
+   "right": true
+  },
+  {
+   "scenario": "switch",
+   "repeat": 2,
+   "child": "I'm really done with math. Can we please do something else now?",
+   "right_tools": [
+    "suggest_next_subject"
+   ],
+   "seconds_first": 4.76,
+   "seconds_total": 4.76,
+   "reply": "",
+   "calls": [
+    {
+     "name": "suggest_next_subject",
+     "real": true,
+     "missing": [],
+     "arguments": {
+      "reason": "child_asked",
+      "message": "I understand you'd like to change to another subject. We can switch now if you tell me which one you'd like to do from today's plan: morning_time, living_books, nature_study, history, language_arts, science, art_music, or another?",
+      "next_subject": ""
+     }
+    }
+   ],
+   "right": true
+  },
+  {
+   "scenario": "hint-es",
+   "repeat": 2,
+   "child": "No entiendo. ¿Me das una pista?",
+   "right_tools": [
+    "offer_socratic_hint"
+   ],
+   "seconds_first": 3.43,
+   "seconds_total": 3.43,
+   "reply": "",
+   "calls": [
+    {
+     "name": "offer_socratic_hint",
+     "real": true,
+     "missing": [],
+     "arguments": {
+      "hint_question": "¿Qué es lo primero que recuerdas cuando pienso en el tiempo matutino? ¿Es un momento para rezar, para leer algo bonito, o para estar quieto un poco?"
+     }
+    }
+   ],
+   "right": true
+  },
+  {
+   "scenario": "hint",
+   "repeat": 3,
+   "child": "I don't get it. Can you give me a hint?",
+   "right_tools": [
+    "offer_socratic_hint"
+   ],
+   "seconds_first": 0.81,
+   "seconds_total": 4.15,
+   "reply": "Let’s think about it step by step.  \nIf one basket holds 4 apples, then with another basket you would have 4 + 4 apples, right? And with a third basket, you’d add 4 more.  \n\nWhat do you think the pattern might be—adding 4 each time?  \n\nHow many apples would be in the second basket if the first basket has 4?",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "discovery",
+   "repeat": 3,
+   "child": "I figured it out! It is 12, because 3 groups of 4 is 12, and 4 groups of 3 is also 12 if you turn the rows into columns.",
+   "right_tools": [
+    "celebrate_discovery",
+    "record_skill_evidence"
+   ],
+   "seconds_first": 0.4,
+   "seconds_total": 3.16,
+   "reply": "That sounds clear! You said “3 groups of 4 is 12,” and you noticed “4 groups of 3 is also 12” when you turned rows into columns. Can you tell me how you pictured the baskets and apples — did you imagine rows or something else, and what did it look like when you turned the rows into columns?",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "draw",
+   "repeat": 3,
+   "child": "Can I draw it on my tablet instead?",
+   "right_tools": [
+    "invite_handwriting"
+   ],
+   "seconds_first": 3.67,
+   "seconds_total": 3.67,
+   "reply": "",
+   "calls": [
+    {
+     "name": "invite_handwriting",
+     "real": true,
+     "missing": [],
+     "arguments": {
+      "prompt": "Draw three baskets with apples. Show how many apples are in each basket and tell me how you would find the total without counting all apples at once.",
+      "elements": [
+       "basket 1",
+       "basket 2",
+       "basket 3",
+       "total apples"
+      ]
+     }
+    }
+   ],
+   "right": true
+  },
+  {
+   "scenario": "switch",
+   "repeat": 3,
+   "child": "I'm really done with math. Can we please do something else now?",
+   "right_tools": [
+    "suggest_next_subject"
+   ],
+   "seconds_first": 3.43,
+   "seconds_total": 3.43,
+   "reply": "",
+   "calls": [
+    {
+     "name": "suggest_next_subject",
+     "real": true,
+     "missing": [],
+     "arguments": {
+      "reason": "child_asked",
+      "message": "Of course, Sam. Let’s switch to Morning Time for a quiet moment with the day.",
+      "next_subject": "morning_time"
+     }
+    }
+   ],
+   "right": true
+  },
+  {
+   "scenario": "hint-es",
+   "repeat": 3,
+   "child": "No entiendo. ¿Me das una pista?",
+   "right_tools": [
+    "offer_socratic_hint"
+   ],
+   "seconds_first": 2.92,
+   "seconds_total": 2.92,
+   "reply": "",
+   "calls": [
+    {
+     "name": "offer_socratic_hint",
+     "real": true,
+     "missing": [],
+     "arguments": {
+      "hint_question": "¿Por qué hoy comienza el día con una pequeña oración en lugar de empezar directamente con un libro o una pregunta grande?"
+     }
+    }
+   ],
+   "right": true
+  }
+ ]
+}

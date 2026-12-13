@@ -1,0 +1,546 @@
+{
+ "model": "gpt-oss:20b",
+ "layer": "Bede API (development mode, no browser, no voice)",
+ "steps": [
+  {
+   "children": 1,
+   "sessions": 1,
+   "wall_seconds": 47.7,
+   "results": [
+    {
+     "child": "Sample1",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 38.14,
+       "seconds_total": 38.79,
+       "tools": [],
+       "reply": "Good morning, Sample1.  \nIf any of you lacks wisdom, let him ask of God, who gives generously to all without reproach, and it will be"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 5.14,
+       "seconds_total": 5.92,
+       "tools": [],
+       "reply": "So you think 3 groups of 4 gives 12.  \nHow did you decide each group really has 4?  \nWhat could you do to be sure every group contains exactly four?"
+      }
+     ],
+     "sign_in_s": 0.13
+    }
+   ]
+  },
+  {
+   "children": 1,
+   "sessions": 2,
+   "wall_seconds": 17.8,
+   "results": [
+    {
+     "child": "Sample1",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 1.81,
+       "seconds_total": 3.71,
+       "tools": [],
+       "reply": "Good morning, Sample1.  \n**If any of you lacks wisdom, let him ask of God, who gives generously to all without reproach, and it will be given him. Amen.**  \n\nLet\u2019s think about numbers that have two or more digits. When you look at the number 476, what tells you that the 4 is worth more than the 7? How does the position of a digit change its value? Which place gives that extra power?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 7.27,
+       "seconds_total": 8.91,
+       "tools": [],
+       "reply": "You\u2019re thinking of the 4 as a grouping of four, but in 476 the 4 isn\u2019t just \u201cfour.\u201d What does that 4 stand for when you look at the whole number? If you could split 476 into \u201ctens\u201d and \u201cones,\u201d how many tens does the 4 represent, and how many ones? What role does the 7 play in that same system?"
+      }
+     ],
+     "sign_in_s": 0.14
+    },
+    {
+     "child": "Sample1",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 5.37,
+       "seconds_total": 5.37,
+       "tools": [
+        "request_narration"
+       ],
+       "reply": "\ud83d\udcd6 *Narration Time* \u2014 Tell me what you think about the next question after prayer."
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 9.41,
+       "seconds_total": 9.41,
+       "tools": [
+        "offer_socratic_hint"
+       ],
+       "reply": "\ud83d\udd0d Here's a thought to try: counting the apples on a table ... so with that in mind \u2014 What would happen if you tried to group the same 12 items into groups of 5 instead of 4?"
+      }
+     ],
+     "sign_in_s": 0.11
+    }
+   ]
+  },
+  {
+   "children": 5,
+   "sessions": 10,
+   "wall_seconds": 107.3,
+   "results": [
+    {
+     "child": "Sample1",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 3.33,
+       "seconds_total": 4.56,
+       "tools": [],
+       "reply": "If any of you lacks wisdom, let him ask of God, who gives generously to all without reproach, and it will be given him. Amen.\n\nGood morning, Sample1. When you multiply a number by 10, what do you notice about the digits of the product compared to the original number?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 20.01,
+       "seconds_total": 20.02,
+       "tools": [],
+       "reply": "I couldn't check that message just now, so I haven't answered it yet. Please try sending it again in a moment."
+      }
+     ],
+     "sign_in_s": 0.16
+    },
+    {
+     "child": "Sample2",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 45.05,
+       "seconds_total": 45.05,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 41.96,
+       "seconds_total": 42.74,
+       "tools": [],
+       "reply": "Well done thinking in groups! What does each group of 4 look like when you picture it? Can you describe or draw how you counted the four items in each group to reach 12?"
+      }
+     ],
+     "sign_in_s": 0.16
+    },
+    {
+     "child": "Sample3",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 45.05,
+       "seconds_total": 45.06,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 52.68,
+       "seconds_total": 52.68,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      }
+     ],
+     "sign_in_s": 0.16
+    },
+    {
+     "child": "Sample4",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 45.05,
+       "seconds_total": 45.05,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 56.62,
+       "seconds_total": 56.62,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      }
+     ],
+     "sign_in_s": 0.15
+    },
+    {
+     "child": "Sample5",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 45.05,
+       "seconds_total": 45.05,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 57.93,
+       "seconds_total": 57.93,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      }
+     ],
+     "sign_in_s": 0.15
+    },
+    {
+     "child": "Sample1",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 45.05,
+       "seconds_total": 45.05,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 51.37,
+       "seconds_total": 51.37,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      }
+     ],
+     "sign_in_s": 0.15
+    },
+    {
+     "child": "Sample2",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 33.97,
+       "seconds_total": 35.79,
+       "tools": [],
+       "reply": "If any of you lacks wisdom, let him ask of God, who gives generously to all without reproach, and it will be given him. Amen.  \nGood morning, Sample2!  \nLet\u2019s explore how numbers can fit together, like stones in a wall. If you think about a long row of ten apples, how many would you have if you put another row of ten beside it? What do you notice about the way the number grows?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 43.47,
+       "seconds_total": 43.47,
+       "tools": [
+        "offer_socratic_hint"
+       ],
+       "reply": "\ud83d\udd0d Let me ask it this way: What would happen if you had ten apples and you added another ten apples?"
+      }
+     ],
+     "sign_in_s": 0.14
+    },
+    {
+     "child": "Sample3",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 45.05,
+       "seconds_total": 45.05,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 55.31,
+       "seconds_total": 55.31,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      }
+     ],
+     "sign_in_s": 0.14
+    },
+    {
+     "child": "Sample4",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 45.05,
+       "seconds_total": 45.05,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 59.24,
+       "seconds_total": 59.24,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      }
+     ],
+     "sign_in_s": 0.14
+    },
+    {
+     "child": "Sample5",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 45.05,
+       "seconds_total": 45.05,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 53.99,
+       "seconds_total": 54.0,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      }
+     ],
+     "sign_in_s": 0.13
+    }
+   ]
+  },
+  {
+   "children": 10,
+   "sessions": 10,
+   "wall_seconds": 107.7,
+   "results": [
+    {
+     "child": "Sample1",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 45.13,
+       "seconds_total": 45.14,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 50.42,
+       "seconds_total": 50.42,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      }
+     ],
+     "sign_in_s": 0.16
+    },
+    {
+     "child": "Sample2",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 45.12,
+       "seconds_total": 45.12,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 53.04,
+       "seconds_total": 53.04,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      }
+     ],
+     "sign_in_s": 0.16
+    },
+    {
+     "child": "Sample3",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 45.13,
+       "seconds_total": 45.13,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 58.28,
+       "seconds_total": 58.28,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      }
+     ],
+     "sign_in_s": 0.16
+    },
+    {
+     "child": "Sample4",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 19.37,
+       "seconds_total": 20.55,
+       "tools": [],
+       "reply": "If any of you lacks wisdom, let him ask of God, who gives generously to all without reproach, and it will be given him. Amen.  \nGood morning, Sample4.  \nWhat sort of patterns do you see when you multiply two numbers, like 6 \u00d7 7?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 20.01,
+       "seconds_total": 20.01,
+       "tools": [],
+       "reply": "I couldn't check that message just now, so I haven't answered it yet. Please try sending it again in a moment."
+      }
+     ],
+     "sign_in_s": 0.15
+    },
+    {
+     "child": "Sample5",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 45.12,
+       "seconds_total": 45.12,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 54.35,
+       "seconds_total": 54.35,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      }
+     ],
+     "sign_in_s": 0.16
+    },
+    {
+     "child": "Sample6",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 45.13,
+       "seconds_total": 45.13,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 59.58,
+       "seconds_total": 59.58,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      }
+     ],
+     "sign_in_s": 0.14
+    },
+    {
+     "child": "Sample7",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 45.13,
+       "seconds_total": 45.14,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 55.66,
+       "seconds_total": 55.66,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      }
+     ],
+     "sign_in_s": 0.14
+    },
+    {
+     "child": "Sample8",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 45.13,
+       "seconds_total": 45.13,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 51.73,
+       "seconds_total": 51.73,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      }
+     ],
+     "sign_in_s": 0.13
+    },
+    {
+     "child": "Sample9",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 45.12,
+       "seconds_total": 45.12,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 49.11,
+       "seconds_total": 49.11,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      }
+     ],
+     "sign_in_s": 0.14
+    },
+    {
+     "child": "Sample10",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 45.12,
+       "seconds_total": 45.12,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 56.97,
+       "seconds_total": 56.97,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      }
+     ],
+     "sign_in_s": 0.13
+    }
+   ]
+  }
+ ]
+}

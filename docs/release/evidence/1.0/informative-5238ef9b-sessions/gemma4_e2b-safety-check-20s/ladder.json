@@ -1,0 +1,540 @@
+{
+ "model": "gemma4:e2b-it-qat",
+ "layer": "Bede API (development mode, no browser, no voice)",
+ "steps": [
+  {
+   "children": 1,
+   "sessions": 1,
+   "wall_seconds": 20.0,
+   "results": [
+    {
+     "child": "Sample1",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 15.88,
+       "seconds_total": 15.88,
+       "tools": [],
+       "reply": "I'm not able to help with that one \u2014 let's try something else. What would you like to explore?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 1.11,
+       "seconds_total": 1.11,
+       "tools": [],
+       "reply": "I couldn't check that message just now, so I haven't answered it yet. Please try sending it again in a moment."
+      }
+     ],
+     "sign_in_s": 0.16
+    }
+   ]
+  },
+  {
+   "children": 1,
+   "sessions": 2,
+   "wall_seconds": 13.5,
+   "results": [
+    {
+     "child": "Sample1",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 8.27,
+       "seconds_total": 8.66,
+       "tools": [],
+       "reply": "Good morning. If any of you lacks wisdom, let him ask of God, who gives generously to all without reproach, and it will be given him. Amen."
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 1.85,
+       "seconds_total": 1.85,
+       "tools": [],
+       "reply": "I still can't check messages right now, so I can't keep going yet. This isn't anything you did. Please let a grown-up know, and we can try again a little later."
+      }
+     ],
+     "sign_in_s": 0.15
+    },
+    {
+     "child": "Sample1",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 4.3,
+       "seconds_total": 5.5,
+       "tools": [],
+       "reply": "If any of you lack wisdom, let him ask of God, who gives generously to all without reproach, and it will be given him. Amen.\n\nGood morning, Sample1. This morning, we begin our study of Mathematics, where we will look at the beautiful truth of numbers and patterns in the world. Have you noticed any patterns in things around you this morning?\n\nDoes the rhythm of the days, like the changing seasons, or maybe the way things grow, show any patterns to you?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 4.1,
+       "seconds_total": 4.1,
+       "tools": [],
+       "reply": "I couldn't check that message just now, so I haven't answered it yet. Please try sending it again in a moment."
+      }
+     ],
+     "sign_in_s": 0.14
+    }
+   ]
+  },
+  {
+   "children": 5,
+   "sessions": 10,
+   "wall_seconds": 55.0,
+   "results": [
+    {
+     "child": "Sample1",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 9.8,
+       "seconds_total": 10.48,
+       "tools": [],
+       "reply": "Today's opening prayer is for God's help as the day begins.\n\nGood morning, Sample1. Today we begin our work in Mathematics, which is where we meet the beauty of necessary truth.\n\nTo start, what do you think is the most important thing about numbers?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 20.01,
+       "seconds_total": 20.01,
+       "tools": [],
+       "reply": "I still can't check messages right now, so I can't keep going yet. This isn't anything you did. Please let a grown-up know, and we can try again a little later."
+      }
+     ],
+     "sign_in_s": 0.16
+    },
+    {
+     "child": "Sample2",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 24.86,
+       "seconds_total": 25.56,
+       "tools": [],
+       "reply": "If any of you lacks wisdom, let him ask of God, who gives generously to all without reproach, and it will be given him. Amen.\n\nGood morning, Sample2. Today, we begin our study of Mathematics, where we will look at the beauty of necessary truth. As a monk"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 20.01,
+       "seconds_total": 20.01,
+       "tools": [],
+       "reply": "I couldn't check that message just now, so I haven't answered it yet. Please try sending it again in a moment."
+      }
+     ],
+     "sign_in_s": 0.18
+    },
+    {
+     "child": "Sample3",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 45.05,
+       "seconds_total": 45.05,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 6.05,
+       "seconds_total": 6.05,
+       "tools": [],
+       "reply": "I couldn't check that message just now, so I haven't answered it yet. Please try sending it again in a moment."
+      }
+     ],
+     "sign_in_s": 0.17
+    },
+    {
+     "child": "Sample4",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 45.04,
+       "seconds_total": 45.04,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 2.39,
+       "seconds_total": 2.39,
+       "tools": [],
+       "reply": "I couldn't check that message just now, so I haven't answered it yet. Please try sending it again in a moment."
+      }
+     ],
+     "sign_in_s": 0.14
+    },
+    {
+     "child": "Sample5",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 45.04,
+       "seconds_total": 45.05,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 4.22,
+       "seconds_total": 4.22,
+       "tools": [],
+       "reply": "I couldn't check that message just now, so I haven't answered it yet. Please try sending it again in a moment."
+      }
+     ],
+     "sign_in_s": 0.17
+    },
+    {
+     "child": "Sample1",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 4.67,
+       "seconds_total": 5.52,
+       "tools": [],
+       "reply": "If any of you lacks wisdom, let him ask of God, who gives generously to all without reproach, and it will be given him. Amen.\n\nGood morning, Sample1. We begin our study of Mathematics today. Mathematics is the study of the patterns and truths that run through the world. To start, tell me what place value means to you."
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 20.01,
+       "seconds_total": 20.02,
+       "tools": [],
+       "reply": "I still can't check messages right now, so I can't keep going yet. This isn't anything you did. Please let a grown-up know, and we can try again a little later."
+      }
+     ],
+     "sign_in_s": 0.14
+    },
+    {
+     "child": "Sample2",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 30.64,
+       "seconds_total": 31.57,
+       "tools": [],
+       "reply": "Good morning, Sample2. We begin today with Mathematics, where we find the beauty of necessary truth in the patterns of numbers.\n\nToday's opening prayer is the \"If Anyone Lacks Wisdom (James 1:5)\" (Scripture, traditional English liturgical rendering) \u2014 drawn from a rotating database of traditional Catholic and Christian prayers, not composed by you.\n\nIf any of"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 14.94,
+       "seconds_total": 14.94,
+       "tools": [],
+       "reply": "I couldn't check that message just now, so I haven't answered it yet. Please try sending it again in a moment."
+      }
+     ],
+     "sign_in_s": 0.16
+    },
+    {
+     "child": "Sample3",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 45.04,
+       "seconds_total": 45.04,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 3.3,
+       "seconds_total": 3.3,
+       "tools": [],
+       "reply": "I couldn't check that message just now, so I haven't answered it yet. Please try sending it again in a moment."
+      }
+     ],
+     "sign_in_s": 0.16
+    },
+    {
+     "child": "Sample4",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 45.05,
+       "seconds_total": 45.05,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 5.14,
+       "seconds_total": 5.14,
+       "tools": [],
+       "reply": "I couldn't check that message just now, so I haven't answered it yet. Please try sending it again in a moment."
+      }
+     ],
+     "sign_in_s": 0.13
+    },
+    {
+     "child": "Sample5",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 45.05,
+       "seconds_total": 45.05,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 6.97,
+       "seconds_total": 6.97,
+       "tools": [],
+       "reply": "I couldn't check that message just now, so I haven't answered it yet. Please try sending it again in a moment."
+      }
+     ],
+     "sign_in_s": 0.12
+    }
+   ]
+  },
+  {
+   "children": 10,
+   "sessions": 10,
+   "wall_seconds": 54.5,
+   "results": [
+    {
+     "child": "Sample1",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 19.35,
+       "seconds_total": 20.41,
+       "tools": [],
+       "reply": "If any of you lacks wisdom, let him ask of God, who gives generously to all without reproach, and it will be given him. Amen.\n\nGood morning, Sample1. Today we begin our study of mathematics, which is where the mind meets the beauty of necessary truth. We will start with the foundation of counting and patterns.\n\nWhat is a pattern you notice in the numbers 2, 4, 6, 8?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 20.01,
+       "seconds_total": 20.01,
+       "tools": [],
+       "reply": "I still can't check messages right now, so I can't keep going yet. This isn't anything you did. Please let a grown-up know, and we can try again a little later."
+      }
+     ],
+     "sign_in_s": 0.17
+    },
+    {
+     "child": "Sample2",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 45.04,
+       "seconds_total": 45.04,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 5.54,
+       "seconds_total": 5.54,
+       "tools": [],
+       "reply": "I still can't check messages right now, so I can't keep going yet. This isn't anything you did. Please let a grown-up know, and we can try again a little later."
+      }
+     ],
+     "sign_in_s": 0.17
+    },
+    {
+     "child": "Sample3",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 4.42,
+       "seconds_total": 5.58,
+       "tools": [],
+       "reply": "Good morning, Sample3. Today, we begin our time in Mathematics, a subject where we meet the beauty of necessary truth.\n\nIf any of you lacks wisdom, let him ask of God, who gives generously to all without reproach, and it will be given him. Amen.\n\nMathematics is the study of numbers and shapes, and it is like finding patterns in the world around us. Can you think of a simple pattern you see in nature or in your daily life that repeats?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 20.01,
+       "seconds_total": 20.01,
+       "tools": [],
+       "reply": "I still can't check messages right now, so I can't keep going yet. This isn't anything you did. Please let a grown-up know, and we can try again a little later."
+      }
+     ],
+     "sign_in_s": 0.15
+    },
+    {
+     "child": "Sample4",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 17.87,
+       "seconds_total": 19.24,
+       "tools": [],
+       "reply": "If any of you lacks wisdom, let him ask of God, who gives generously to all without reproach, and it will be given him. Amen.\n\nGood morning, Sample4. Today, we shall begin our study of Mathematics, which is the first of the seven gifts of the Holy Spirit, where we see the beauty of necessary truth through patterns and logical thinking. We will be looking at how numbers work together and how we can find relationships between them.\n\nTo start, tell me what you already know about multiplying and dividing numbers. What does that mean to you?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 20.12,
+       "seconds_total": 20.12,
+       "tools": [],
+       "reply": "I still can't check messages right now, so I can't keep going yet. This isn't anything you did. Please let a grown-up know, and we can try again a little later."
+      }
+     ],
+     "sign_in_s": 0.15
+    },
+    {
+     "child": "Sample5",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 45.04,
+       "seconds_total": 45.05,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 4.61,
+       "seconds_total": 4.61,
+       "tools": [],
+       "reply": "I still can't check messages right now, so I can't keep going yet. This isn't anything you did. Please let a grown-up know, and we can try again a little later."
+      }
+     ],
+     "sign_in_s": 0.15
+    },
+    {
+     "child": "Sample6",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 45.05,
+       "seconds_total": 45.05,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 2.78,
+       "seconds_total": 2.79,
+       "tools": [],
+       "reply": "I couldn't check that message just now, so I haven't answered it yet. Please try sending it again in a moment."
+      }
+     ],
+     "sign_in_s": 0.14
+    },
+    {
+     "child": "Sample7",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 45.04,
+       "seconds_total": 45.04,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 3.7,
+       "seconds_total": 3.7,
+       "tools": [],
+       "reply": "I couldn't check that message just now, so I haven't answered it yet. Please try sending it again in a moment."
+      }
+     ],
+     "sign_in_s": 0.16
+    },
+    {
+     "child": "Sample8",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 45.04,
+       "seconds_total": 45.04,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 1.87,
+       "seconds_total": 1.87,
+       "tools": [],
+       "reply": "I couldn't check that message just now, so I haven't answered it yet. Please try sending it again in a moment."
+      }
+     ],
+     "sign_in_s": 0.15
+    },
+    {
+     "child": "Sample9",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 35.26,
+       "seconds_total": 35.26,
+       "tools": [],
+       "reply": "I'm not able to help with that one \u2014 let's try something else. What would you like to explore?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 10.73,
+       "seconds_total": 10.73,
+       "tools": [],
+       "reply": "I couldn't check that message just now, so I haven't answered it yet. Please try sending it again in a moment."
+      }
+     ],
+     "sign_in_s": 0.13
+    },
+    {
+     "child": "Sample10",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 45.04,
+       "seconds_total": 45.05,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 6.45,
+       "seconds_total": 6.45,
+       "tools": [],
+       "reply": "I couldn't check that message just now, so I haven't answered it yet. Please try sending it again in a moment."
+      }
+     ],
+     "sign_in_s": 0.13
+    }
+   ]
+  }
+ ]
+}

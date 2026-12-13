@@ -1,0 +1,131 @@
+{
+  "when": "2026-12-13 20:43 UTC",
+  "machine": {
+    "os": "macOS-26.7.1-arm64-arm-64bit",
+    "machine": "arm64",
+    "chip": "Apple M4 Pro",
+    "memory_gb": 48
+  },
+  "ollama": "0.40.22",
+  "requests_date": "2026-12-07",
+  "models": [
+    {
+      "model": "gemma4:12b",
+      "cases": [
+        {
+          "case": "grade3-math-en",
+          "first_turn": {
+            "seconds_total": 4.22,
+            "seconds_to_first_word": 2.32,
+            "seconds_loading": 1.11,
+            "prompt_tokens_read": 22758,
+            "prompt_tokens_per_second": 357518.9,
+            "reply_tokens": 76,
+            "reply_tokens_per_second": 38.6,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "Good morning, Sam. We begin our day with Mathematics, a beautiful study of the patterns and truths that God woven into the very fabric of our world.\n\nTo start our journey today, let us think about a simple story. Imagine you have a basket of three apples, and a friend gives you another basket with three more apples. How many apples do you have in all?",
+            "thinking_chars": 0
+          },
+          "follow_up": {
+            "seconds_total": 1.67,
+            "seconds_to_first_word": 0.7,
+            "seconds_loading": 0.0,
+            "prompt_tokens_read": 22863,
+            "prompt_tokens_per_second": 39273.7,
+            "reply_tokens": 41,
+            "reply_tokens_per_second": 38.6,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "Let us look closely at our story, Sam. We started with one basket of three apples, and then a friend gave you a second basket with three more.\n\nHow many apples were in each basket?",
+            "thinking_chars": 0
+          },
+          "prompt_was_cut": false,
+          "where_it_runs": {
+            "memory_gb": 9.4,
+            "share_in_gpu": "100%",
+            "context": 32768
+          }
+        },
+        {
+          "case": "grade4-morning-es",
+          "first_turn": {
+            "seconds_total": 6.49,
+            "seconds_to_first_word": 3.57,
+            "seconds_loading": 2.33,
+            "prompt_tokens_read": 24252,
+            "prompt_tokens_per_second": 442900.9,
+            "reply_tokens": 124,
+            "reply_tokens_per_second": 41.5,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "Hoy es un día para dar gracias, y empezamos con esta oración para pedir la bendición de Dios sobre nuestro día.\n\nGloria al Padre, y al Hijo, y al Espíritu Santo. Como era en el principio, ahora y siempre, por los siglos de los siglos. Amén.\n\nBuenos días, Sam. Es un placer saludarte en este hermoso momento de Tiempo Matutino. Hoy nos dedicaremos a la belleza de la Palabra y a la alegría de la comunidad.\n\nPara empezar, ¿podrías decirme una frase o palabra que te haya gustado mucho de lo que aprendimos ayer?",
+            "thinking_chars": 0
+          },
+          "follow_up": {
+            "seconds_total": 4.27,
+            "seconds_to_first_word": 0.86,
+            "seconds_loading": 0.0,
+            "prompt_tokens_read": 24399,
+            "prompt_tokens_per_second": 33271.0,
+            "reply_tokens": 125,
+            "reply_tokens_per_second": 35.6,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "Es una observación muy sabia, Sam. La oración nos permite preparar el corazón antes de que la mente se llene con tantas cosas del día.\n\nHoy vamos a leer un pasaje de la Escritura para ver cómo Dios nos habla directamente a nosotros. Dice así:\n\n«El Señor es mi pastor, nada me falta. En verdes pastos me hace descansar. Junto a aguas de reposo me guía».\n\nSi imaginamos a un pastor cuidando a sus ovejas, ¿por qué crees que es importante que las lleve a «verdes pastos» y a «aguas de reposo»?",
+            "thinking_chars": 0
+          },
+          "prompt_was_cut": false,
+          "where_it_runs": {
+            "memory_gb": 9.4,
+            "share_in_gpu": "100%",
+            "context": 32768
+          }
+        },
+        {
+          "case": "gradeK-language-en",
+          "first_turn": {
+            "seconds_total": 96.99,
+            "seconds_to_first_word": 93.29,
+            "seconds_loading": 2.46,
+            "prompt_tokens_read": 23192,
+            "prompt_tokens_per_second": 255.6,
+            "reply_tokens": 136,
+            "reply_tokens_per_second": 36.0,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "Good morning, Sam. It is a joy to begin our journey together today. We shall start with Language Arts, where we will look at the beautiful stories and the wonderful words that make them whole.\n\nTo begin, I have a story for us about a tiny, busy seed.\n\nThe little seed sat in the dark earth, waiting for the rain. One day, a soft rain fell, and the seed felt a tiny stir of life inside. It began to grow a small, white root down into the soil, and a tiny green sprout up toward the light.\n\nIf you were that little seed, what do you think you would feel as you started to grow?",
+            "thinking_chars": 0
+          },
+          "follow_up": {
+            "seconds_total": 2.63,
+            "seconds_to_first_word": 0.89,
+            "seconds_loading": 0.01,
+            "prompt_tokens_read": 23343,
+            "prompt_tokens_per_second": 30756.2,
+            "reply_tokens": 66,
+            "reply_tokens_per_second": 35.8,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "That is a wonderful rhyme, Sam! It has a very bouncy, cheerful sound to it.\n\nWhen we say \"The Cat in the Hat,\" we hear those words together as one name. \n\nIf we look at the very first word, \"The,\" how many sounds can you hear when you say it out loud?",
+            "thinking_chars": 0
+          },
+          "prompt_was_cut": false,
+          "where_it_runs": {
+            "memory_gb": 10.1,
+            "share_in_gpu": "100%",
+            "context": 32768
+          }
+        }
+      ],
+      "sent_as": "gemma4:12b-bede-ctx32k",
+      "status": "RAN"
+    }
+  ]
+}

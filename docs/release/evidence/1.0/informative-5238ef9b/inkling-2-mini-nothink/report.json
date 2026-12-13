@@ -1,0 +1,131 @@
+{
+  "when": "2026-12-13 21:52 UTC",
+  "machine": {
+    "os": "macOS-26.7.1-arm64-arm-64bit",
+    "machine": "arm64",
+    "chip": "Apple M4 Pro",
+    "memory_gb": 48
+  },
+  "ollama": "0.40.22",
+  "requests_date": "2026-12-07",
+  "models": [
+    {
+      "model": "inkling-2-mini",
+      "cases": [
+        {
+          "case": "grade3-math-en",
+          "first_turn": {
+            "seconds_total": 62.41,
+            "seconds_to_first_word": 60.67,
+            "seconds_loading": 7.06,
+            "prompt_tokens_read": 25581,
+            "prompt_tokens_per_second": 525.6,
+            "reply_tokens": 275,
+            "reply_tokens_per_second": 41.3,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "Good morning, Sam! Mathematics is where the mind meets the beauty of necessary truth — today we'll look at how numbers work together. What do you notice about the multiplication tables — for example, what happens when you keep multiplying by the same number, like 3, 6, 9, 12...?",
+            "thinking_chars": 0
+          },
+          "follow_up": {
+            "seconds_total": 6.02,
+            "seconds_to_first_word": 4.66,
+            "seconds_loading": 0.01,
+            "prompt_tokens_read": 25670,
+            "prompt_tokens_per_second": 10451.4,
+            "reply_tokens": 136,
+            "reply_tokens_per_second": 38.5,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "Good thinking — you named a specific fact: 3 groups of 4 is 12. But tell me, what happens in that pattern I mentioned when you keep going — what is the next number after 12?",
+            "thinking_chars": 0
+          },
+          "prompt_was_cut": false,
+          "where_it_runs": {
+            "memory_gb": 24.4,
+            "share_in_gpu": "100%",
+            "context": 32768
+          }
+        },
+        {
+          "case": "grade4-morning-es",
+          "first_turn": {
+            "seconds_total": 68.69,
+            "seconds_to_first_word": 65.05,
+            "seconds_loading": 7.12,
+            "prompt_tokens_read": 27199,
+            "prompt_tokens_per_second": 524.0,
+            "reply_tokens": 354,
+            "reply_tokens_per_second": 36.7,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "Primero, un pequeño momento para pedirle a Dios su ayuda al comenzar el día.\n\nGloria al Padre, y al Hijo, y al Espíritu Santo. Como era en el principio, ahora y siempre, por los siglos de los siglos. Amén.\n\nBuenos días, Sam. Hoy volvemos a reunirnos para Tiempo Matutino, un momento para ordenar el día a Dios antes de empezar. ¿Qué es lo que sientes cuando despiertas por la mañana y piensas en todo lo que hoy te espera?",
+            "thinking_chars": 0
+          },
+          "follow_up": {
+            "seconds_total": 5.93,
+            "seconds_to_first_word": 3.27,
+            "seconds_loading": 0.02,
+            "prompt_tokens_read": 27339,
+            "prompt_tokens_per_second": 15991.2,
+            "reply_tokens": 118,
+            "reply_tokens_per_second": 28.2,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "Qué bueno, Sam. Tener calma al empezar es un regalo que vale la pena cuidar. ¿Sabes que cuando el día empieza con esa paz, todo lo demás tiene un buen comienzo? A veces también recordamos una frase de la memoria de la semana. ¿Hay alguna que te guste o que ya hayas aprendido juntos?",
+            "thinking_chars": 0
+          },
+          "prompt_was_cut": false,
+          "where_it_runs": {
+            "memory_gb": 24.6,
+            "share_in_gpu": "100%",
+            "context": 32768
+          }
+        },
+        {
+          "case": "gradeK-language-en",
+          "first_turn": {
+            "seconds_total": 61.8,
+            "seconds_to_first_word": 59.95,
+            "seconds_loading": 7.33,
+            "prompt_tokens_read": 26041,
+            "prompt_tokens_per_second": 527.0,
+            "reply_tokens": 177,
+            "reply_tokens_per_second": 35.2,
+            "ends_on_a_question": false,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "Good morning, Sam! Wonderful to be with you for Language Arts. Today we'll play with words and stories, like a little workshop of the heart. Shall we begin?\n\nTell me — what's one story you love to hear? Just a few words is fine.",
+            "thinking_chars": 0
+          },
+          "follow_up": {
+            "seconds_total": 7.01,
+            "seconds_to_first_word": 5.72,
+            "seconds_loading": 0.03,
+            "prompt_tokens_read": 26114,
+            "prompt_tokens_per_second": 7811.2,
+            "reply_tokens": 124,
+            "reply_tokens_per_second": 34.3,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "What a lovely find, Sam — Cat and hat! They sound just like each other. Do you hear the part that sounds the same at the end?",
+            "thinking_chars": 0
+          },
+          "prompt_was_cut": false,
+          "where_it_runs": {
+            "memory_gb": 24.4,
+            "share_in_gpu": "100%",
+            "context": 32768
+          }
+        }
+      ],
+      "sent_as": "inkling-2-mini:latest-bede-ctx32k",
+      "status": "RAN"
+    }
+  ]
+}

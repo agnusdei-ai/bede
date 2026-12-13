@@ -1,0 +1,2 @@
+NAME                         ID              SIZE     PROCESSOR    CONTEXT    RUNNER      UNTIL              
+granite4.2:8b-bede-ctx32k    4b1378f12e2f    10 GB    100% GPU     32768      llamacpp    4 minutes from now    

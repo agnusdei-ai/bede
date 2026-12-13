@@ -1,0 +1,43 @@
+{
+ "model": "gemma4:e2b-it-qat",
+ "system": "You are a children's tutor. When one of your tools fits what the child asks, call that tool.",
+ "rows": [
+  {
+   "scenario": "hint",
+   "calls": [],
+   "right": false,
+   "reply": "That is a good question! When we have a group of apples in one basket, and we want to find out how many are in three baskets, what is the first thing you should think about?",
+   "prompt_tokens": 13982
+  },
+  {
+   "scenario": "discovery",
+   "calls": [
+    "celebrate_discovery"
+   ],
+   "right": true,
+   "reply": "",
+   "prompt_tokens": 14011
+  },
+  {
+   "scenario": "draw",
+   "calls": [],
+   "right": false,
+   "reply": "I can certainly draw it on your tablet! That sounds like a fun way to help us solve this problem. Let's use the **Dots** paper.\n\nTo start, can you show me how you would draw 3 baskets with 4 apples in each basket? Think about how you can draw the groups of apples!",
+   "prompt_tokens": 13977
+  },
+  {
+   "scenario": "switch",
+   "calls": [],
+   "right": false,
+   "reply": "I understand. We can certainly switch gears! Since we have been talking about things, perhaps you would like to do something creative like drawing, or maybe we could hear a story or some music? What sounds like fun to you right now?",
+   "prompt_tokens": 13984
+  },
+  {
+   "scenario": "hint-es",
+   "calls": [],
+   "right": false,
+   "reply": "No te preocupes, es totalmente normal tener preguntas. ¿De qué libro o lección estamos hablando ahora? Cuéntame qué estabas haciendo o en qué estabas pensando.",
+   "prompt_tokens": 13968
+  }
+ ]
+}

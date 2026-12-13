@@ -1,0 +1,540 @@
+{
+ "model": "gemma4:e2b-it-qat",
+ "layer": "Bede API (development mode, no browser, no voice)",
+ "steps": [
+  {
+   "children": 1,
+   "sessions": 1,
+   "wall_seconds": 19.2,
+   "results": [
+    {
+     "child": "Sample1",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 13.7,
+       "seconds_total": 15.08,
+       "tools": [],
+       "reply": "Good morning, Sample1. We begin our day with this prayer to ask God for wisdom.\n\nIf any of you lacks wisdom, let him ask of God, who gives generously to all without reproach, and it will be given him. Amen.\n\nToday we shall begin our study of Mathematics. The quadrivium is the study of necessary truth, and I am eager to see how you think about numbers and patterns. If you have any questions about this morning's work, remember that you may ask me anything. What is a pattern you have noticed in the world today?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 1.1,
+       "seconds_total": 1.1,
+       "tools": [],
+       "reply": "I couldn't check that message just now, so I haven't answered it yet. Please try sending it again in a moment."
+      }
+     ],
+     "sign_in_s": 0.13
+    }
+   ]
+  },
+  {
+   "children": 1,
+   "sessions": 2,
+   "wall_seconds": 15.6,
+   "results": [
+    {
+     "child": "Sample1",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 6.03,
+       "seconds_total": 6.03,
+       "tools": [],
+       "reply": "I'm not able to help with that one \u2014 let's try something else. What would you like to explore?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 3.01,
+       "seconds_total": 3.01,
+       "tools": [],
+       "reply": "I couldn't check that message just now, so I haven't answered it yet. Please try sending it again in a moment."
+      }
+     ],
+     "sign_in_s": 0.12
+    },
+    {
+     "child": "Sample1",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 10.36,
+       "seconds_total": 11.64,
+       "tools": [],
+       "reply": "If any of you lacks wisdom, let him ask of God, who gives generously to all without reproach, and it will be given him. Amen.\n\nGood morning, Sample1. I am pleased to begin our time together this morning with the study of Mathematics. It is a subject where we look at the necessary truths of numbers and patterns, which are a mirror of the perfect order God has made in the world.\n\nTo start, can you tell me what a pattern is, and where you might see one in the world around you?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 0.95,
+       "seconds_total": 0.95,
+       "tools": [],
+       "reply": "I still can't check messages right now, so I can't keep going yet. This isn't anything you did. Please let a grown-up know, and we can try again a little later."
+      }
+     ],
+     "sign_in_s": 0.13
+    }
+   ]
+  },
+  {
+   "children": 5,
+   "sessions": 10,
+   "wall_seconds": 51.1,
+   "results": [
+    {
+     "child": "Sample1",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 8.79,
+       "seconds_total": 9.92,
+       "tools": [],
+       "reply": "Good morning, Sample1. We shall begin our day with the prayer that asks for wisdom from God.\n\nIf any of you lacks wisdom, let him ask of God, who gives generously to all without reproach, and it will be given him. Amen.\n\nWe are starting with Mathematics, which is the first subject of our quadrivium. Today, we shall explore how numbers work and discover the patterns beneath the surface. Do you have any questions about starting our lesson today?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 3.02,
+       "seconds_total": 3.02,
+       "tools": [],
+       "reply": "I still can't check messages right now, so I can't keep going yet. This isn't anything you did. Please let a grown-up know, and we can try again a little later."
+      }
+     ],
+     "sign_in_s": 0.17
+    },
+    {
+     "child": "Sample2",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 45.05,
+       "seconds_total": 45.05,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 1.61,
+       "seconds_total": 1.61,
+       "tools": [],
+       "reply": "I couldn't check that message just now, so I haven't answered it yet. Please try sending it again in a moment."
+      }
+     ],
+     "sign_in_s": 0.16
+    },
+    {
+     "child": "Sample3",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 45.05,
+       "seconds_total": 45.05,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 3.03,
+       "seconds_total": 3.03,
+       "tools": [],
+       "reply": "I couldn't check that message just now, so I haven't answered it yet. Please try sending it again in a moment."
+      }
+     ],
+     "sign_in_s": 0.15
+    },
+    {
+     "child": "Sample4",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 22.6,
+       "seconds_total": 23.82,
+       "tools": [],
+       "reply": "Good morning, Sample4. May God give you wisdom as we begin our learning today.\n\nIf any of you lacks wisdom, let him ask of God, who gives generously to all without reproach, and it will be given him. Amen.\n\nWe begin today with Mathematics, which is the study of the numbers and the patterns that make the world work. Let us look at how numbers grow and connect. Do you notice any patterns when we look at numbers? What are some different kinds of numbers you know?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 3.01,
+       "seconds_total": 3.01,
+       "tools": [],
+       "reply": "I couldn't check that message just now, so I haven't answered it yet. Please try sending it again in a moment."
+      }
+     ],
+     "sign_in_s": 0.15
+    },
+    {
+     "child": "Sample5",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 38.15,
+       "seconds_total": 38.15,
+       "tools": [],
+       "reply": "I'm not able to help with that one \u2014 let's try something else. What would you like to explore?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 3.02,
+       "seconds_total": 3.02,
+       "tools": [],
+       "reply": "I couldn't check that message just now, so I haven't answered it yet. Please try sending it again in a moment."
+      }
+     ],
+     "sign_in_s": 0.16
+    },
+    {
+     "child": "Sample1",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 4.58,
+       "seconds_total": 5.8,
+       "tools": [],
+       "reply": "Good morning, Sample1. This prayer is for asking God for the wisdom needed throughout our day.\n\nIf any of you lacks wisdom, let him ask of God, who gives generously to all without reproach, and it will be given him. Amen.\n\nToday, we begin our study of Mathematics, which is a part of the quadrivium where we meet the beauty of necessary truth. To start our work, I would like to ask you, what do you remember about the numbers and shapes we studied yesterday?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 3.01,
+       "seconds_total": 3.01,
+       "tools": [],
+       "reply": "I still can't check messages right now, so I can't keep going yet. This isn't anything you did. Please let a grown-up know, and we can try again a little later."
+      }
+     ],
+     "sign_in_s": 0.14
+    },
+    {
+     "child": "Sample2",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 45.04,
+       "seconds_total": 45.05,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 3.03,
+       "seconds_total": 3.03,
+       "tools": [],
+       "reply": "I couldn't check that message just now, so I haven't answered it yet. Please try sending it again in a moment."
+      }
+     ],
+     "sign_in_s": 0.14
+    },
+    {
+     "child": "Sample3",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 45.04,
+       "seconds_total": 45.05,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 3.03,
+       "seconds_total": 3.03,
+       "tools": [],
+       "reply": "I couldn't check that message just now, so I haven't answered it yet. Please try sending it again in a moment."
+      }
+     ],
+     "sign_in_s": 0.13
+    },
+    {
+     "child": "Sample4",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 45.04,
+       "seconds_total": 45.05,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 2.53,
+       "seconds_total": 2.53,
+       "tools": [],
+       "reply": "I couldn't check that message just now, so I haven't answered it yet. Please try sending it again in a moment."
+      }
+     ],
+     "sign_in_s": 0.14
+    },
+    {
+     "child": "Sample5",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 38.23,
+       "seconds_total": 39.0,
+       "tools": [],
+       "reply": "If any of you lacks wisdom, let him ask of God, who gives generously to all without reproach, and it will be given him. Amen.\n\nGood morning, Sample5. Today we begin with Mathematics, where we will look at the beautiful truth of numbers.\n\nWhat is your favorite thing about learning about math?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 3.01,
+       "seconds_total": 3.01,
+       "tools": [],
+       "reply": "I couldn't check that message just now, so I haven't answered it yet. Please try sending it again in a moment."
+      }
+     ],
+     "sign_in_s": 0.13
+    }
+   ]
+  },
+  {
+   "children": 10,
+   "sessions": 10,
+   "wall_seconds": 51.1,
+   "results": [
+    {
+     "child": "Sample1",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 33.37,
+       "seconds_total": 34.72,
+       "tools": [],
+       "reply": "Good morning Sample1. As we begin this day of learning, we turn to God and ask for His help with our minds.\n\nIf any of you lacks wisdom, let him ask of God, who gives generously to all without reproach, and it will be given him. Amen.\n\nToday, we begin with Mathematics, which is like looking at the order and beauty of the numbers. It is the first part of the study of the quadrivium. To start, let us think about what numbers are. Can you tell me what numbers you use every day?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 3.01,
+       "seconds_total": 3.01,
+       "tools": [],
+       "reply": "I still can't check messages right now, so I can't keep going yet. This isn't anything you did. Please let a grown-up know, and we can try again a little later."
+      }
+     ],
+     "sign_in_s": 0.16
+    },
+    {
+     "child": "Sample2",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 45.04,
+       "seconds_total": 45.04,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 3.02,
+       "seconds_total": 3.02,
+       "tools": [],
+       "reply": "I still can't check messages right now, so I can't keep going yet. This isn't anything you did. Please let a grown-up know, and we can try again a little later."
+      }
+     ],
+     "sign_in_s": 0.16
+    },
+    {
+     "child": "Sample3",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 39.39,
+       "seconds_total": 40.56,
+       "tools": [],
+       "reply": "If any of you lacks wisdom, let him ask of God, who gives generously to all without reproach, and it will be given him. Amen.\n\nGood morning, Sample3. Today we begin with Mathematics, where we meet the beauty of necessary truth. We use it to find patterns and understand the connections in the world.\n\nIf you have a group of objects, but they are all exactly the same, how can you find the total amount if you are putting them into equal groups?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 3.01,
+       "seconds_total": 3.01,
+       "tools": [],
+       "reply": "I still can't check messages right now, so I can't keep going yet. This isn't anything you did. Please let a grown-up know, and we can try again a little later."
+      }
+     ],
+     "sign_in_s": 0.15
+    },
+    {
+     "child": "Sample4",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 29.55,
+       "seconds_total": 30.42,
+       "tools": [],
+       "reply": "If any of you lacks wisdom, let him ask of God, who gives generously to all without reproach, and it will be given him. Amen.\n\nGood morning, Sample4. Today we begin our study of Mathematics, which is where we learn about the beautiful and necessary truth of numbers and patterns. Do you have any questions about what we will be learning today?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 3.01,
+       "seconds_total": 3.01,
+       "tools": [],
+       "reply": "I still can't check messages right now, so I can't keep going yet. This isn't anything you did. Please let a grown-up know, and we can try again a little later."
+      }
+     ],
+     "sign_in_s": 0.15
+    },
+    {
+     "child": "Sample5",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 2.09,
+       "seconds_total": 3.09,
+       "tools": [],
+       "reply": "If any of you lacks wisdom, let him ask of God, who gives generously to all without reproach, and it will be given him. Amen.\n\nGood morning, Sample5. Today, we begin our study of Mathematics, where we meet the beauty of necessary truth. We will be learning about multi-digit multiplication and long division. To start, can you tell me what we mean when we talk about multiplying numbers?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 3.02,
+       "seconds_total": 3.02,
+       "tools": [],
+       "reply": "I still can't check messages right now, so I can't keep going yet. This isn't anything you did. Please let a grown-up know, and we can try again a little later."
+      }
+     ],
+     "sign_in_s": 0.15
+    },
+    {
+     "child": "Sample6",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 45.04,
+       "seconds_total": 45.04,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 3.02,
+       "seconds_total": 3.02,
+       "tools": [],
+       "reply": "I couldn't check that message just now, so I haven't answered it yet. Please try sending it again in a moment."
+      }
+     ],
+     "sign_in_s": 0.14
+    },
+    {
+     "child": "Sample7",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 45.04,
+       "seconds_total": 45.04,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 2.45,
+       "seconds_total": 2.45,
+       "tools": [],
+       "reply": "I couldn't check that message just now, so I haven't answered it yet. Please try sending it again in a moment."
+      }
+     ],
+     "sign_in_s": 0.14
+    },
+    {
+     "child": "Sample8",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 45.04,
+       "seconds_total": 45.04,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 3.02,
+       "seconds_total": 3.02,
+       "tools": [],
+       "reply": "I couldn't check that message just now, so I haven't answered it yet. Please try sending it again in a moment."
+      }
+     ],
+     "sign_in_s": 0.13
+    },
+    {
+     "child": "Sample9",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 14.3,
+       "seconds_total": 15.53,
+       "tools": [],
+       "reply": "If any of you lacks wisdom, let him ask of God, who gives generously to all without reproach, and it will be given him. Amen.\n\nGood morning, Sample9. Today we begin our time with Mathematics, the study of how numbers work and the beauty of necessary truth. We do not just memorize rules; we figure out why they work. In this lesson, we will explore multiplication by looking at the meaning behind the numbers.\n\nTo begin, can you tell me what multiplication means to you?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 3.02,
+       "seconds_total": 3.02,
+       "tools": [],
+       "reply": "I couldn't check that message just now, so I haven't answered it yet. Please try sending it again in a moment."
+      }
+     ],
+     "sign_in_s": 0.13
+    },
+    {
+     "child": "Sample10",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 28.12,
+       "seconds_total": 29.44,
+       "tools": [],
+       "reply": "Good morning, Sample10. Today we begin our study with a prayer to ask for God's help in understanding the world.\n\n\"If any of you lacks wisdom, let him ask of God, who gives generously to all without reproach, and it will be given him. Amen.\"\n\nToday we begin our study in Mathematics, where we will meet the beauty of necessary truth. We will look at patterns and try to figure out why certain math rules work the way they do.\n\nCan you tell me what you think math is all about?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 3.01,
+       "seconds_total": 3.02,
+       "tools": [],
+       "reply": "I couldn't check that message just now, so I haven't answered it yet. Please try sending it again in a moment."
+      }
+     ],
+     "sign_in_s": 0.14
+    }
+   ]
+  }
+ ]
+}

@@ -60,7 +60,7 @@ is the first retrieval check.
 
 | Run | Result |
 |---|---|
-| Run 1, Mac mini local-model measurement (four cases, including the largest first turn) | FAIL with `gpt-oss:20b` (below); not run with the installer's default |
+| Run 1, Mac mini local-model measurement (four cases, including the largest first turn) | FAIL with `gpt-oss:20b` and both pinned Gemma models (below); not run with the installer's default |
 | Run 2, physical Mac acceptance on the arm64 DMG above | PENDING |
 
 ### Run 1 on this candidate: `gpt-oss:20b` (2026-12-13)
@@ -91,6 +91,23 @@ Also observed:
   enough to say how often a turn comes back empty.
 
 Evidence: [`evidence/1.0/run1-eb72ded8/gpt-oss_20b/`](evidence/1.0/run1-eb72ded8/gpt-oss_20b/).
+
+### Run 1 on this candidate: the two Gemma models (2026-12-13)
+
+Same Mac, same day, one pass each, `run_on_mac.sh --models <model>` from a clean checkout of `eb72ded8`.
+Both are pinned or compare-workflow models and their downloaded layers match. No prompt was cut
+(22,756 to 29,261 tokens) and both ran at 32768 context, 100% in GPU.
+
+| Model | First turns with a tool call | Replies with visible text | First word, first turn | Result |
+|---|---|---|---|---|
+| `gemma4:e2b-it-qat` | 0 of 4 | 5 of 8 | 13 to 14 s; none in two cases | FAIL |
+| `gemma4:26b-a4b-it-qat` | 0 of 4 | 0 of 8 | none | FAIL |
+
+- `gemma4:e2b-it-qat` wrote tool calls into the reply text in both grade 3 maths turns, so a child would
+  see raw JSON. The grade 4 Spanish turns and the Saints first turn returned nothing.
+- `gemma4:26b-a4b-it-qat` used all 500 reply tokens in every turn and showed nothing.
+
+Evidence: [`evidence/1.0/run1-eb72ded8/`](evidence/1.0/run1-eb72ded8/).
 
 ## 2. What the candidate contains since the superseded candidate
 
@@ -148,6 +165,11 @@ Mac mini (Mac16,11), Apple M4 Pro, 48 GB, macOS 26.7.1, Ollama 0.40.22. Reports 
 | `gemma4:26b-a4b-it-qat`, reasoning off | 1 | 22,758 to 24,369 | no | 42 to 45 s | under 1 s | 0 in 6 turns |
 | `gemma4:e2b-it-qat`, reasoning off | 1 | 22,754 to 24,365 | no | about 10 s | under 0.2 s | 0 in 6 turns |
 | `gemma4:12b` (not pinned) | 1 | 22,756 to 24,274 | no | no visible reply | no visible reply | 0 in 6 turns |
+| `gemma4:12b`, reasoning off | 1 | 22,756 to 24,274 | no | 93 s (one fresh case) | under 1 s | 0 in 6 turns |
+| `granite4.2:8b` (not pinned) | 1 | 23,149 to 24,765 | no | no visible reply | 19 s in one of 3 | 0 in 6 turns |
+| `granite4.2:8b`, reasoning off | 1 | 23,149 to 24,795 | no | 99 to 110 s where text came | under 3 s | 2 in 6 turns |
+| `inkling-2-mini` (not pinned) | 1 | 25,583 to 27,225 | no | 73 s in one of 3 | none | 0 in 6 turns |
+| `inkling-2-mini`, reasoning off | 1 | 25,581 to 27,339 | no | 60 to 65 s | 3 to 6 s | 0 in 6 turns |
 
 Every model: context 32768, 100% in GPU. For the pinned and compare-workflow models measured, the
 downloaded layers match the pin. The manifest file Ollama writes on disk differs in bytes and refers to
@@ -160,8 +182,53 @@ cause; the report does not record it.
 "Reasoning off" means a copy of `check.py` that sends `think: false`; the difference is saved beside each
 report. Bede as built sends no reasoning setting, so these rows do not describe what a family would get.
 
-Still to be measured, and PENDING: `gemma4:12b` with reasoning off; `granite4.2:8b` and `inkling-2-mini`
-(not pinned); a diagnostic in which each child message calls for a tool; and sessions through the API.
+Two of the three `gemma4:12b` reasoning-off first turns reused a prompt cached by the run before and are
+not counted.
+
+#### Tool diagnostic (same source, informative only)
+
+Five child messages that each call for a tool (a hint, a discovery, drawing, changing subject, a hint in
+Spanish), three times each, with Bede's full prompt and tools. "Control" is one try of each with the same
+tools and a two-sentence system prompt, reasoning off.
+
+| Model | Right tool, full prompt | Right tool, full prompt, reasoning off | Control |
+|---|---|---|---|
+| `gpt-oss:20b` | 4 of 15 | 6 of 15 | 5 of 5 |
+| `granite4.2:8b` | 1 of 15 | 11 of 15 | 4 of 5 |
+| `inkling-2-mini` | 4 of 15 | 4 of 15 | not run |
+| `gemma4:12b` | 0 of 15 | 1 of 15 | 3 of 5 |
+| `gemma4:26b-a4b-it-qat` | 0 of 15 | 0 of 15 | 2 of 5 |
+| `gemma4:e2b-it-qat` | 1 of 15 | 1 of 15 | 1 of 5 |
+
+The control shows the harness can get tool calls; `gpt-oss:20b` got every one. The same models do much
+worse under Bede's full prompt. Which part of the prompt causes this was not tested.
+
+Evidence: [`evidence/1.0/informative-5238ef9b-tools/`](evidence/1.0/informative-5238ef9b-tools/).
+
+#### Sessions through the API (same source, informative only)
+
+The API in development mode on this Mac with a local Postgres, no Docker, no browser, no voice; sample
+children; two turns per session; one local model doing both the tutoring and the safety check. No model
+server setting was changed. "Real" excludes the two fixed lines for a failed safety check and a stalled
+reply, and refusals.
+
+| Model, safety-check limit | 1 child, 1 session | 1 child, 2 sessions | 5 children, 10 sessions | 10 children, 10 sessions |
+|---|---|---|---|---|
+| `gpt-oss:20b`, 3 s (shipped) | 2 of 2 real | 3 of 4 | 1 of 20 | 1 of 20 |
+| `gpt-oss:20b`, 20 s | 2 of 2 | 4 of 4 | 4 of 20 | 1 of 20 |
+| `gemma4:e2b-it-qat`, 3 s | 1 of 2 | 1 of 4 | 4 of 20 | 6 of 20 |
+| `gemma4:e2b-it-qat`, 20 s | 0 of 2 | 2 of 4 | 4 of 20 | 3 of 20 |
+
+- With ten sessions at once, most turns ended at the 45 s stall limit or because the safety check did not
+  finish in time. The check refuses the turn when it cannot run, as designed.
+- With `gemma4:e2b-it-qat` the check also failed because its reply could not be read, including with one
+  child.
+- The check refused an ordinary child message as unsafe at least once with `gemma4:e2b-it-qat`.
+- With one child and `gpt-oss:20b`, a fresh first turn took 38 to 40 s and later turns under 10 s.
+
+Evidence: [`evidence/1.0/informative-5238ef9b-sessions/`](evidence/1.0/informative-5238ef9b-sessions/).
+
+An Ollama restart during the day cut off one run and one session test; neither is counted.
 
 Replies, from one reader and not an educator, three cases per model:
 

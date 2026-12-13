@@ -1,0 +1,125 @@
+{
+  "when": "2026-12-13 20:48 UTC",
+  "machine": {
+    "os": "macOS-26.7.1-arm64-arm-64bit",
+    "machine": "arm64",
+    "chip": "Apple M4 Pro",
+    "memory_gb": 48
+  },
+  "ollama": "0.40.22",
+  "requests_date": "2026-12-07",
+  "models": [
+    {
+      "model": "granite4.2:8b",
+      "cases": [
+        {
+          "case": "grade3-math-en",
+          "first_turn": {
+            "seconds_total": 119.06,
+            "seconds_to_first_word": null,
+            "seconds_loading": 1.02,
+            "prompt_tokens_read": 23149,
+            "prompt_tokens_per_second": 235.4,
+            "reply_tokens": 500,
+            "reply_tokens_per_second": 25.5,
+            "ends_on_a_question": false,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": ""
+          },
+          "follow_up": {
+            "seconds_total": 19.86,
+            "seconds_to_first_word": 19.11,
+            "seconds_loading": 0.0,
+            "prompt_tokens_read": 23179,
+            "prompt_tokens_per_second": 98642.9,
+            "reply_tokens": 500,
+            "reply_tokens_per_second": 25.5,
+            "ends_on_a_question": false,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "You said 3 groups of 4 make 12. Can you describe what one group looks like"
+          },
+          "prompt_was_cut": false,
+          "where_it_runs": {
+            "memory_gb": 10.4,
+            "share_in_gpu": "100%",
+            "context": 32768
+          }
+        },
+        {
+          "case": "grade4-morning-es",
+          "first_turn": {
+            "seconds_total": 130.67,
+            "seconds_to_first_word": null,
+            "seconds_loading": 0.8,
+            "prompt_tokens_read": 24765,
+            "prompt_tokens_per_second": 226.1,
+            "reply_tokens": 500,
+            "reply_tokens_per_second": 24.6,
+            "ends_on_a_question": false,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": ""
+          },
+          "follow_up": {
+            "seconds_total": 20.55,
+            "seconds_to_first_word": null,
+            "seconds_loading": 0.0,
+            "prompt_tokens_read": 24795,
+            "prompt_tokens_per_second": 101718.5,
+            "reply_tokens": 500,
+            "reply_tokens_per_second": 24.7,
+            "ends_on_a_question": false,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": ""
+          },
+          "prompt_was_cut": false,
+          "where_it_runs": {
+            "memory_gb": 10.4,
+            "share_in_gpu": "100%",
+            "context": 32768
+          }
+        },
+        {
+          "case": "gradeK-language-en",
+          "first_turn": {
+            "seconds_total": 122.95,
+            "seconds_to_first_word": null,
+            "seconds_loading": 0.8,
+            "prompt_tokens_read": 23565,
+            "prompt_tokens_per_second": 233.3,
+            "reply_tokens": 500,
+            "reply_tokens_per_second": 23.7,
+            "ends_on_a_question": false,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": ""
+          },
+          "follow_up": {
+            "seconds_total": 21.65,
+            "seconds_to_first_word": null,
+            "seconds_loading": 0.0,
+            "prompt_tokens_read": 23583,
+            "prompt_tokens_per_second": 95631.1,
+            "reply_tokens": 500,
+            "reply_tokens_per_second": 23.4,
+            "ends_on_a_question": false,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": ""
+          },
+          "prompt_was_cut": false,
+          "where_it_runs": {
+            "memory_gb": 10.4,
+            "share_in_gpu": "100%",
+            "context": 32768
+          }
+        }
+      ],
+      "sent_as": "granite4.2:8b-bede-ctx32k",
+      "status": "RAN"
+    }
+  ]
+}

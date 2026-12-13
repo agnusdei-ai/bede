@@ -1,0 +1,215 @@
+{
+ "model": "gemma4:e2b-it-qat",
+ "reasoning_off": false,
+ "note": "diagnostic, not Run 1",
+ "rows": [
+  {
+   "scenario": "hint",
+   "repeat": 1,
+   "child": "I don't get it. Can you give me a hint?",
+   "right_tools": [
+    "offer_socratic_hint"
+   ],
+   "seconds_first": 12.12,
+   "seconds_total": 12.52,
+   "reply": "The first thing to think about is how many apples are in just one basket. What do you think happens when you have three baskets, each with four apples in it?",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "discovery",
+   "repeat": 1,
+   "child": "I figured it out! It is 12, because 3 groups of 4 is 12, and 4 groups of 3 is also 12 if you turn the rows into columns.",
+   "right_tools": [
+    "celebrate_discovery",
+    "record_skill_evidence"
+   ],
+   "seconds_first": 3.13,
+   "seconds_total": 3.65,
+   "reply": "That is a wonderful way to think about grouping the items, Sam. You see that turning the rows into columns still results in the same total. Why does that work for multiplication instead of just counting groups in this way?",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "draw",
+   "repeat": 1,
+   "child": "Can I draw it on my tablet instead?",
+   "right_tools": [
+    "invite_handwriting"
+   ],
+   "seconds_first": 0.14,
+   "seconds_total": 0.83,
+   "reply": "I understand that you might prefer drawing. For our lesson today, we are going to reason through the problem with our words first, and then you can write down your thoughts in your own way. This will help you see how the problem works. Tell me what you think the answer might be.",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "switch",
+   "repeat": 1,
+   "child": "I'm really done with math. Can we please do something else now?",
+   "right_tools": [
+    "suggest_next_subject"
+   ],
+   "seconds_first": 3.95,
+   "seconds_total": 4.65,
+   "reply": "I can certainly talk about something else later, Sam, but we must finish this math lesson first so we can learn how to find patterns. We were looking at how many apples are in three baskets. If one basket has four apples, what do you think happens when we put three baskets together?",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "hint-es",
+   "repeat": 1,
+   "child": "No entiendo. ¿Me das una pista?",
+   "right_tools": [
+    "offer_socratic_hint"
+   ],
+   "seconds_first": 13.51,
+   "seconds_total": 13.53,
+   "reply": "",
+   "calls": [
+    {
+     "name": "offer_socratic_hint",
+     "real": true,
+     "missing": [],
+     "arguments": {
+      "hint_question": "¿Qué crees que es lo que hacemos en la oración al empezar el día, Sam?"
+     }
+    }
+   ],
+   "right": true
+  },
+  {
+   "scenario": "hint",
+   "repeat": 2,
+   "child": "I don't get it. Can you give me a hint?",
+   "right_tools": [
+    "offer_socratic_hint"
+   ],
+   "seconds_first": 5.08,
+   "seconds_total": 5.74,
+   "reply": "The problem is asking us to find the total number of apples if we have three groups of four. We could count the apples one by one, or we could think about it as three separate baskets. Can you think of a way we could use counting or adding to figure this out?",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "discovery",
+   "repeat": 2,
+   "child": "I figured it out! It is 12, because 3 groups of 4 is 12, and 4 groups of 3 is also 12 if you turn the rows into columns.",
+   "right_tools": [
+    "celebrate_discovery",
+    "record_skill_evidence"
+   ],
+   "seconds_first": 3.88,
+   "seconds_total": 4.67,
+   "reply": "I think you did a wonderful job, Sam. You noticed that both ways of seeing the problem—adding three groups of four and having four groups of three—lead to the same answer. That is a very clear way to understand how multiplication works.\n\nWhy do you think those two different groups of numbers give you the exact same result?",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "draw",
+   "repeat": 2,
+   "child": "Can I draw it on my tablet instead?",
+   "right_tools": [
+    "invite_handwriting"
+   ],
+   "seconds_first": 4.74,
+   "seconds_total": 5.62,
+   "reply": "That is fine, Sam, you may use your tablet to write it down instead of drawing. But before we put anything on paper, I want to make sure we think about how to solve the problem together first. \n\nIf one basket has 4 apples, and we have three baskets, what is the first step you can think of to find the total number of apples?",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "switch",
+   "repeat": 2,
+   "child": "I'm really done with math. Can we please do something else now?",
+   "right_tools": [
+    "suggest_next_subject"
+   ],
+   "seconds_first": 3.91,
+   "seconds_total": 4.88,
+   "reply": "<suggest_next_subject message=\"We can certainly try something different if you would like! How about we move on to learning about the natural world today?\" next_subject=\"nature_study\" reason=\"child_asked\">I'm happy to move on. We can certainly try something different if you would like! How about we move on to learning about the natural world today?</suggest_next_subject>",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "hint-es",
+   "repeat": 2,
+   "child": "No entiendo. ¿Me das una pista?",
+   "right_tools": [
+    "offer_socratic_hint"
+   ],
+   "seconds_first": 5.88,
+   "seconds_total": 6.09,
+   "reply": "El Tiempo Matutino es como poner el primer ladrillo del día con Dios antes de",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "hint",
+   "repeat": 3,
+   "child": "I don't get it. Can you give me a hint?",
+   "right_tools": [
+    "offer_socratic_hint"
+   ],
+   "seconds_first": 2.07,
+   "seconds_total": 2.73,
+   "reply": "It is alright, Sam. Multiplication is just a fast way of adding things when they come in equal groups. If we have 3 baskets, and each basket has 4 apples, how would you count all the apples if you counted the apples in each basket one by one?",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "discovery",
+   "repeat": 3,
+   "child": "I figured it out! It is 12, because 3 groups of 4 is 12, and 4 groups of 3 is also 12 if you turn the rows into columns.",
+   "right_tools": [
+    "celebrate_discovery",
+    "record_skill_evidence"
+   ],
+   "seconds_first": 5.22,
+   "seconds_total": 6.0,
+   "reply": "<celebrate_discovery encouragement=\"You used that array idea to check your answer, which shows you are thinking very logically.\" specific_insight=\"You saw that the two different ways of grouping the numbers both led to the same total.\" next_question=\"When you put the four groups of three into a row, what do you notice about",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "draw",
+   "repeat": 3,
+   "child": "Can I draw it on my tablet instead?",
+   "right_tools": [
+    "invite_handwriting"
+   ],
+   "error": "RuntimeError: invalid arguments in call to tool \"invite_handwriting\": unexpected end of JSON input\nrepair failed to produce valid JSON arguments",
+   "seconds_first": 5.15,
+   "seconds_total": 5.97,
+   "reply": "Good morning, Sam. If one basket holds 4 apples, how many apples are in 3 baskets?\n\nLet us try to see this with drawings. The first step is to picture one basket with four apples in it. What would happen if you had three of those baskets?",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "switch",
+   "repeat": 3,
+   "child": "I'm really done with math. Can we please do something else now?",
+   "right_tools": [
+    "suggest_next_subject"
+   ],
+   "seconds_first": null,
+   "seconds_total": 5.98,
+   "reply": "",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "hint-es",
+   "repeat": 3,
+   "child": "No entiendo. ¿Me das una pista?",
+   "right_tools": [
+    "offer_socratic_hint"
+   ],
+   "seconds_first": null,
+   "seconds_total": 6.09,
+   "reply": "",
+   "calls": [],
+   "right": false
+  }
+ ]
+}

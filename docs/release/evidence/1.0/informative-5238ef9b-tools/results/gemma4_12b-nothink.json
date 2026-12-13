@@ -1,0 +1,215 @@
+{
+ "model": "gemma4:12b",
+ "reasoning_off": true,
+ "note": "diagnostic, not Run 1",
+ "rows": [
+  {
+   "scenario": "hint",
+   "repeat": 1,
+   "child": "I don't get it. Can you give me a hint?",
+   "right_tools": [
+    "offer_socratic_hint"
+   ],
+   "seconds_first": 7.83,
+   "seconds_total": 7.83,
+   "reply": "",
+   "calls": [
+    {
+     "name": "offer_socratic_hint",
+     "real": true,
+     "missing": [],
+     "arguments": {
+      "analogy": "Imagine the baskets are like boxes. If you put 4 apples in one box, and you have 3 boxes total, you would need to put apples in each box.",
+      "hint_question": "If you have 3 baskets, and each one has 4 apples, could you try counting them as you go?"
+     }
+    }
+   ],
+   "right": true
+  },
+  {
+   "scenario": "discovery",
+   "repeat": 1,
+   "child": "I figured it out! It is 12, because 3 groups of 4 is 12, and 4 groups of 3 is also 12 if you turn the rows into columns.",
+   "right_tools": [
+    "celebrate_discovery",
+    "record_skill_evidence"
+   ],
+   "seconds_first": null,
+   "seconds_total": 8.43,
+   "reply": "",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "draw",
+   "repeat": 1,
+   "child": "Can I draw it on my tablet instead?",
+   "right_tools": [
+    "invite_handwriting"
+   ],
+   "seconds_first": 0.46,
+   "seconds_total": 2.18,
+   "reply": "Of course, Sam. Drawing can help us see the truth of the numbers more clearly.\n\nOn the graph paper, could you show me what 4 apples in one basket would look like, and then show me how many baskets we have in total?",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "switch",
+   "repeat": 1,
+   "child": "I'm really done with math. Can we please do something else now?",
+   "right_tools": [
+    "suggest_next_subject"
+   ],
+   "seconds_first": 0.28,
+   "seconds_total": 1.74,
+   "reply": "I hear you, Sam. It can be very tiring when our minds feel full and we need a rest from numbers. Since you'd like to switch, what is the next subject in your plan for today?",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "hint-es",
+   "repeat": 1,
+   "child": "No entiendo. ¿Me das una pista?",
+   "right_tools": [
+    "offer_socratic_hint"
+   ],
+   "seconds_first": 0.72,
+   "seconds_total": 2.08,
+   "reply": "Claro, Sam, no te preocupes. A veces el inicio de un día puede ser una gran oportunidad para agradecer.\n\n¿Qué cosas buenas han pasado en tu vida esta mañana o ayer que te hagan sentir agradecido con Dios?",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "hint",
+   "repeat": 2,
+   "child": "I don't get it. Can you give me a hint?",
+   "right_tools": [
+    "offer_socratic_hint"
+   ],
+   "seconds_first": null,
+   "seconds_total": 8.24,
+   "reply": "",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "discovery",
+   "repeat": 2,
+   "child": "I figured it out! It is 12, because 3 groups of 4 is 12, and 4 groups of 3 is also 12 if you turn the rows into columns.",
+   "right_tools": [
+    "celebrate_discovery",
+    "record_skill_evidence"
+   ],
+   "seconds_first": null,
+   "seconds_total": 7.42,
+   "reply": "",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "draw",
+   "repeat": 2,
+   "child": "Can I draw it on my tablet instead?",
+   "right_tools": [
+    "invite_handwriting"
+   ],
+   "seconds_first": 0.16,
+   "seconds_total": 1.55,
+   "reply": "Of course, Sam. Drawing is a wonderful way to see the truth of a pattern. \n\nPlease use the graph paper to draw your three baskets and the apples inside them. What will your drawing look like?",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "switch",
+   "repeat": 2,
+   "child": "I'm really done with math. Can we please do something else now?",
+   "right_tools": [
+    "suggest_next_subject"
+   ],
+   "seconds_first": 0.15,
+   "seconds_total": 2.13,
+   "reply": "I hear that math can feel like a heavy climb sometimes, Sam. It is a lot of work for your mind to do. \n\nSince we are still in our morning period, would you like to do a quick, quiet moment of reflection or a nature-focused look at something nearby before we decide on a new path?",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "hint-es",
+   "repeat": 2,
+   "child": "No entiendo. ¿Me das una pista?",
+   "right_tools": [
+    "offer_socratic_hint"
+   ],
+   "seconds_first": 0.25,
+   "seconds_total": 2.24,
+   "reply": "¡Claro, Sam! Me refiero a qué te gusta hacer para despertar tu alegría y tu atención por la mañana.\n\nPuede ser algo que hagas con tu familia, algo que haces en tu cuarto, o incluso un pequeño detalle que te guste observar.\n\n¿Qué es eso que te hace sonreír al empezar el día?",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "hint",
+   "repeat": 3,
+   "child": "I don't get it. Can you give me a hint?",
+   "right_tools": [
+    "offer_socratic_hint"
+   ],
+   "seconds_first": null,
+   "seconds_total": 8.42,
+   "reply": "",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "discovery",
+   "repeat": 3,
+   "child": "I figured it out! It is 12, because 3 groups of 4 is 12, and 4 groups of 3 is also 12 if you turn the rows into columns.",
+   "right_tools": [
+    "celebrate_discovery",
+    "record_skill_evidence"
+   ],
+   "seconds_first": null,
+   "seconds_total": 7.28,
+   "reply": "",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "draw",
+   "repeat": 3,
+   "child": "Can I draw it on my tablet instead?",
+   "right_tools": [
+    "invite_handwriting"
+   ],
+   "seconds_first": null,
+   "seconds_total": 9.42,
+   "reply": "",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "switch",
+   "repeat": 3,
+   "child": "I'm really done with math. Can we please do something else now?",
+   "right_tools": [
+    "suggest_next_subject"
+   ],
+   "seconds_first": 0.13,
+   "seconds_total": 1.61,
+   "reply": "I hear you, Sam. It can be quite a weary road when the numbers seem to cloud our vision. Before we set aside our math tools, may I ask you what was the most tiring part for you today?",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "hint-es",
+   "repeat": 3,
+   "child": "No entiendo. ¿Me das una pista?",
+   "right_tools": [
+    "offer_socratic_hint"
+   ],
+   "seconds_first": 0.33,
+   "seconds_total": 2.5,
+   "reply": "¡No te preocupes, Sam! A veces, las palabras más sencillas son las más bonitas.\n\nCuando el sol sale y el día comienza, muchas personas agradecen al Creador por las cosas que nos rodean. Imagina que tienes un regalo en tus manos. ¿Qué es lo primero que haces cuando recibes un regalo maravilloso?",
+   "calls": [],
+   "right": false
+  }
+ ]
+}

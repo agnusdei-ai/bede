@@ -1,0 +1,2 @@
+NAME                                 ID              SIZE     PROCESSOR    CONTEXT    RUNNER    UNTIL              
+inkling-2-mini:latest-bede-ctx32k    b0f12420478f    24 GB    100% GPU     32768      mlx       4 minutes from now    

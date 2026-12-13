@@ -1,0 +1,31 @@
+gemma4:12b: not pinned in the release; registry manifest sha256 6114515d63c17436a7c0417d82820ac65ad643e2806c5a3c89cb62846436ed0b
+  Model
+    architecture        gemma4_unified     
+    parameters          12.4B              
+    context length      262144             
+    embedding length    3840               
+    quantization        nvfp4              
+    requires            0.31.0             
+    renderer            gemma4-large       
+    parser              gemma4             
+    template source     renderer_parser    
+
+  Capabilities
+    completion     
+    vision         
+    audio          
+    tools          
+    thinking       
+        levels     false, true    
+        default    true           
+
+  Parameters
+    temperature    1       
+    top_k          64      
+    top_p          0.95    
+
+  License
+    Apache License               
+    Version 2.0, January 2004    
+    ...                          
+

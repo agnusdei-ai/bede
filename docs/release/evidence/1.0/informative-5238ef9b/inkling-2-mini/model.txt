@@ -1,0 +1,26 @@
+inkling-2-mini: not pinned in the release; registry manifest sha256 7a228e6f7e559f9de447e4b5b7d0127b64b5747e18034d64e46e5908027cb8ba
+  Model
+    architecture        inkling2_loop      
+    parameters          26.4B              
+    context length      1048576            
+    embedding length    2304               
+    quantization        nvfp4              
+    requires            0.40.17            
+    renderer            inkling2           
+    parser              inkling2           
+    template source     renderer_parser    
+
+  Capabilities
+    completion     
+    vision         
+    tools          
+    thinking       
+        levels     false, none, minimal, low,        
+                     medium, high, xhigh, max          
+        default    high                              
+
+  License
+    Apache License               
+    Version 2.0, January 2004    
+    ...                          
+

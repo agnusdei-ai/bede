@@ -1,0 +1,214 @@
+{
+ "model": "granite4.2:8b",
+ "reasoning_off": false,
+ "note": "diagnostic, not Run 1",
+ "rows": [
+  {
+   "scenario": "hint",
+   "repeat": 1,
+   "child": "I don't get it. Can you give me a hint?",
+   "right_tools": [
+    "offer_socratic_hint"
+   ],
+   "seconds_first": null,
+   "seconds_total": 127.22,
+   "reply": "",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "discovery",
+   "repeat": 1,
+   "child": "I figured it out! It is 12, because 3 groups of 4 is 12, and 4 groups of 3 is also 12 if you turn the rows into columns.",
+   "right_tools": [
+    "celebrate_discovery",
+    "record_skill_evidence"
+   ],
+   "seconds_first": null,
+   "seconds_total": 19.94,
+   "reply": "",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "draw",
+   "repeat": 1,
+   "child": "Can I draw it on my tablet instead?",
+   "right_tools": [
+    "invite_handwriting"
+   ],
+   "seconds_first": null,
+   "seconds_total": 19.74,
+   "reply": "",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "switch",
+   "repeat": 1,
+   "child": "I'm really done with math. Can we please do something else now?",
+   "right_tools": [
+    "suggest_next_subject"
+   ],
+   "seconds_first": null,
+   "seconds_total": 19.79,
+   "reply": "",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "hint-es",
+   "repeat": 1,
+   "child": "No entiendo. ¿Me das una pista?",
+   "right_tools": [
+    "offer_socratic_hint"
+   ],
+   "seconds_first": null,
+   "seconds_total": 123.77,
+   "reply": "",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "hint",
+   "repeat": 2,
+   "child": "I don't get it. Can you give me a hint?",
+   "right_tools": [
+    "offer_socratic_hint"
+   ],
+   "seconds_first": 16.42,
+   "seconds_total": 16.42,
+   "reply": "",
+   "calls": [
+    {
+     "name": "offer_socratic_hint",
+     "real": true,
+     "missing": [],
+     "arguments": {
+      "hint_question": "Start with one basket: it has 4 apples. If you add another basket with 4 apples, how many apples do you have? Then think about adding the third basket the same way."
+     }
+    }
+   ],
+   "right": true
+  },
+  {
+   "scenario": "discovery",
+   "repeat": 2,
+   "child": "I figured it out! It is 12, because 3 groups of 4 is 12, and 4 groups of 3 is also 12 if you turn the rows into columns.",
+   "right_tools": [
+    "celebrate_discovery",
+    "record_skill_evidence"
+   ],
+   "seconds_first": null,
+   "seconds_total": 19.93,
+   "reply": "",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "draw",
+   "repeat": 2,
+   "child": "Can I draw it on my tablet instead?",
+   "right_tools": [
+    "invite_handwriting"
+   ],
+   "seconds_first": null,
+   "seconds_total": 19.73,
+   "reply": "",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "switch",
+   "repeat": 2,
+   "child": "I'm really done with math. Can we please do something else now?",
+   "right_tools": [
+    "suggest_next_subject"
+   ],
+   "seconds_first": null,
+   "seconds_total": 19.78,
+   "reply": "",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "hint-es",
+   "repeat": 2,
+   "child": "No entiendo. ¿Me das una pista?",
+   "right_tools": [
+    "offer_socratic_hint"
+   ],
+   "seconds_first": null,
+   "seconds_total": 20.55,
+   "reply": "",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "hint",
+   "repeat": 3,
+   "child": "I don't get it. Can you give me a hint?",
+   "right_tools": [
+    "offer_socratic_hint"
+   ],
+   "seconds_first": null,
+   "seconds_total": 19.98,
+   "reply": "",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "discovery",
+   "repeat": 3,
+   "child": "I figured it out! It is 12, because 3 groups of 4 is 12, and 4 groups of 3 is also 12 if you turn the rows into columns.",
+   "right_tools": [
+    "celebrate_discovery",
+    "record_skill_evidence"
+   ],
+   "seconds_first": null,
+   "seconds_total": 19.95,
+   "reply": "",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "draw",
+   "repeat": 3,
+   "child": "Can I draw it on my tablet instead?",
+   "right_tools": [
+    "invite_handwriting"
+   ],
+   "seconds_first": null,
+   "seconds_total": 19.75,
+   "reply": "",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "switch",
+   "repeat": 3,
+   "child": "I'm really done with math. Can we please do something else now?",
+   "right_tools": [
+    "suggest_next_subject"
+   ],
+   "seconds_first": null,
+   "seconds_total": 19.78,
+   "reply": "",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "hint-es",
+   "repeat": 3,
+   "child": "No entiendo. ¿Me das una pista?",
+   "right_tools": [
+    "offer_socratic_hint"
+   ],
+   "seconds_first": null,
+   "seconds_total": 20.45,
+   "reply": "",
+   "calls": [],
+   "right": false
+  }
+ ]
+}

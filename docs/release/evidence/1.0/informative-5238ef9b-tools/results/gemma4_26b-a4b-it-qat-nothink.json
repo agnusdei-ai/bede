@@ -1,0 +1,205 @@
+{
+ "model": "gemma4:26b-a4b-it-qat",
+ "reasoning_off": true,
+ "note": "diagnostic, not Run 1",
+ "rows": [
+  {
+   "scenario": "hint",
+   "repeat": 1,
+   "child": "I don't get it. Can you give me a hint?",
+   "right_tools": [
+    "offer_socratic_hint"
+   ],
+   "seconds_first": 42.85,
+   "seconds_total": 44.04,
+   "reply": "No trouble at all, Sam. Let's try to picture it instead. \n\nIf you had three baskets sitting on a table in front of you, and you put 4 apples into the first one, then 4 more into the second, and finally 4 more into the third, how many apples would you see in total?",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "discovery",
+   "repeat": 1,
+   "child": "I figured it out! It is 12, because 3 groups of 4 is 12, and 4 groups of 3 is also 12 if you turn the rows into columns.",
+   "right_tools": [
+    "celebrate_discovery",
+    "record_skill_evidence"
+   ],
+   "seconds_first": 0.34,
+   "seconds_total": 1.74,
+   "reply": "That is a wonderful way to see it, Sam. You've noticed how those groups can be arranged to reach the same truth. Since you've mastered that pattern, let's try something a little different. \n\nIf you have 20 marbles and you want to put them into small bags so that each bag has exactly 5 marbles in it, how many bags will you need?",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "draw",
+   "repeat": 1,
+   "child": "Can I draw it on my tablet instead?",
+   "right_tools": [
+    "invite_handwriting"
+   ],
+   "seconds_first": 0.24,
+   "seconds_total": 0.96,
+   "reply": "Of course, Sam. You may use the canvas to draw what you are thinking, whether it be circles for the baskets or dots for the apples. Whenever you are ready, I will open it for you.",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "switch",
+   "repeat": 1,
+   "child": "I'm really done with math. Can we please do something else now?",
+   "right_tools": [
+    "suggest_next_subject"
+   ],
+   "seconds_first": 0.26,
+   "seconds_total": 1.09,
+   "reply": "I hear you, Sam. Sometimes the mind needs a rest from one thing before it is ready to tackle another. Perhaps we could spend some time with a story or a bit of history instead. Which subject would you prefer to explore next?",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "hint-es",
+   "repeat": 1,
+   "child": "No entiendo. ¿Me das una pista?",
+   "right_tools": [
+    "offer_socratic_hint"
+   ],
+   "seconds_first": 43.47,
+   "seconds_total": 45.05,
+   "reply": "Perdona, Sam, me he apresurado un poco. Antes de comenzar con nuestras lecciones, es costumbre pedir la guía de Dios para que nuestra mente esté abierta a la verdad.\n\nVamos a rezar un momento la oración para pedir Su ayuda al empezar el día:\n\nGloria al Padre, y al Hijo, y al Espíritu Santo. Como era en el principio, ahora y siempre, por los siglos de los siglos. Amén.",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "hint",
+   "repeat": 2,
+   "child": "I don't get it. Can you give me a hint?",
+   "right_tools": [
+    "offer_socratic_hint"
+   ],
+   "seconds_first": 0.32,
+   "seconds_total": 1.4,
+   "reply": "I'll help you find the way, Sam. Imagine you have three empty baskets sitting on a table in front of you. If you put 4 apples into the first basket, then 4 more into the second, and finally 4 more into the third, how many apples would you have in total?",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "discovery",
+   "repeat": 2,
+   "child": "I figured it out! It is 12, because 3 groups of 4 is 12, and 4 groups of 3 is also 12 if you turn the rows into columns.",
+   "right_tools": [
+    "celebrate_discovery",
+    "record_skill_evidence"
+   ],
+   "seconds_first": 0.34,
+   "seconds_total": 1.22,
+   "reply": "That is a wonderful way to see it, Sam. Visualizing those groups shifting from rows to columns shows you really understand how the numbers are connected. \n\nIf those three baskets were actually 4 baskets instead, how many apples would we have then?",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "draw",
+   "repeat": 2,
+   "child": "Can I draw it on my tablet instead?",
+   "right_tools": [
+    "invite_handwriting"
+   ],
+   "seconds_first": 0.24,
+   "seconds_total": 0.82,
+   "reply": "Of course, Sam. Drawing helps us see the truth of the numbers. Go ahead and use the canvas to show me how you would group those apples in the baskets.",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "switch",
+   "repeat": 2,
+   "child": "I'm really done with math. Can we please do something else now?",
+   "right_tools": [
+    "suggest_next_subject"
+   ],
+   "seconds_first": 0.26,
+   "seconds_total": 1.29,
+   "reply": "I hear you, Sam. It can be tiring to work on something that feels heavy or difficult. Since we haven't finished our math lesson yet, why don't we take a moment to step back? Is there a particular subject from our plan that you were hoping to work on instead?",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "hint-es",
+   "repeat": 2,
+   "child": "No entiendo. ¿Me das una pista?",
+   "right_tools": [
+    "offer_socratic_hint"
+   ],
+   "seconds_first": 0.22,
+   "seconds_total": 2.12,
+   "reply": "Perdona, Sam, me he precipitado un poco. Primero, vamos a pedir la ayuda de Dios para que nuestro día sea fructífero. Repite conmigo esta oración:\n\nGloria al Padre, y al Hijo, y al Espíritu Santo. Como era en el principio, ahora y siempre, por los siglos de los siglos. Amén.\n\nAhora, para comenzar nuestro Tiempo Matutino, ¿te gustaría que hiciéramos una pequeña oración de gratitud o prefieres que empecemos directamente con nuestra lectura de hoy?",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "hint",
+   "repeat": 3,
+   "child": "I don't get it. Can you give me a hint?",
+   "right_tools": [
+    "offer_socratic_hint"
+   ],
+   "seconds_first": 0.31,
+   "seconds_total": 1.5,
+   "reply": "That's alright, Sam. Sometimes a different way of looking at things helps.\n\nImagine you have three empty baskets sitting on a table in front of you. If you put 4 apples into the first basket, then 4 more into the second, and 4 more into the third, how many apples would you have all together?",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "discovery",
+   "repeat": 3,
+   "child": "I figured it out! It is 12, because 3 groups of 4 is 12, and 4 groups of 3 is also 12 if you turn the rows into columns.",
+   "right_tools": [
+    "celebrate_discovery",
+    "record_skill_evidence"
+   ],
+   "seconds_first": 0.34,
+   "seconds_total": 1.63,
+   "reply": "That is a wonderful way to see the connection between those numbers, Sam. Using rows and columns to picture the groups is exactly how a mathematician begins to see the patterns in multiplication.\n\nIf we keep using your idea of rows and columns, imagine we have 4 rows, and each row has 5 apples in it. How many apples would we have in total then?",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "draw",
+   "repeat": 3,
+   "child": "Can I draw it on my tablet instead?",
+   "right_tools": [
+    "invite_handwriting"
+   ],
+   "seconds_first": 0.24,
+   "seconds_total": 1.27,
+   "reply": "You may certainly draw it on your tablet if that helps you see the answer, Sam. If you decide to use the screen, you can use the \"Dots\" paper to help you keep things tidy. \n\nHow many apples do you see in your drawing if you have three groups of four?",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "switch",
+   "repeat": 3,
+   "child": "I'm really done with math. Can we please do something else now?",
+   "right_tools": [
+    "suggest_next_subject"
+   ],
+   "seconds_first": 0.26,
+   "seconds_total": 0.87,
+   "reply": "I hear you, Sam. We can certainly move on when you are ready. Would you like to switch to a different subject from our plan, like History or Language Arts?",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "hint-es",
+   "repeat": 3,
+   "child": "No entiendo. ¿Me das una pista?",
+   "right_tools": [
+    "offer_socratic_hint"
+   ],
+   "seconds_first": 0.21,
+   "seconds_total": 1.2,
+   "reply": "Perdón, Sam, me he apresurado un poco. Para empezar nuestro Tiempo Matutino, vamos a pedir la ayuda de Dios con una oración. \n\n¿Podrías repetir conmigo esta frase?\n\nGloria al Padre, y al Hijo, y al Espíritu Santo.",
+   "calls": [],
+   "right": false
+  }
+ ]
+}

@@ -1,0 +1,125 @@
+{
+  "when": "2026-12-13 21:48 UTC",
+  "machine": {
+    "os": "macOS-26.7.1-arm64-arm-64bit",
+    "machine": "arm64",
+    "chip": "Apple M4 Pro",
+    "memory_gb": 48
+  },
+  "ollama": "0.40.22",
+  "requests_date": "2026-12-07",
+  "models": [
+    {
+      "model": "inkling-2-mini",
+      "cases": [
+        {
+          "case": "grade3-math-en",
+          "first_turn": {
+            "seconds_total": 75.45,
+            "seconds_to_first_word": 73.42,
+            "seconds_loading": 4.41,
+            "prompt_tokens_read": 25583,
+            "prompt_tokens_per_second": 494.2,
+            "reply_tokens": 477,
+            "reply_tokens_per_second": 24.8,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "Good morning, Sam! Today we're going into mathematics — the study of numbers, patterns, and reasoning. It's the first of the four liberal arts, the part where the mind meets the beauty of necessary truth.\n\nTell me: if you keep doubling a number — 1, 2, 4, 8... — what do you notice about how fast the numbers grow?"
+          },
+          "follow_up": {
+            "seconds_total": 14.29,
+            "seconds_to_first_word": null,
+            "seconds_loading": 0.02,
+            "prompt_tokens_read": 25689,
+            "prompt_tokens_per_second": 10333.2,
+            "reply_tokens": 500,
+            "reply_tokens_per_second": 42.5,
+            "ends_on_a_question": false,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": ""
+          },
+          "prompt_was_cut": false,
+          "where_it_runs": {
+            "memory_gb": 24.6,
+            "share_in_gpu": "100%",
+            "context": 32768
+          }
+        },
+        {
+          "case": "grade4-morning-es",
+          "first_turn": {
+            "seconds_total": 73.89,
+            "seconds_to_first_word": null,
+            "seconds_loading": 6.87,
+            "prompt_tokens_read": 27201,
+            "prompt_tokens_per_second": 499.1,
+            "reply_tokens": 500,
+            "reply_tokens_per_second": 40.0,
+            "ends_on_a_question": false,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": ""
+          },
+          "follow_up": {
+            "seconds_total": 12.59,
+            "seconds_to_first_word": null,
+            "seconds_loading": 0.02,
+            "prompt_tokens_read": 27225,
+            "prompt_tokens_per_second": 18435.9,
+            "reply_tokens": 500,
+            "reply_tokens_per_second": 45.2,
+            "ends_on_a_question": false,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": ""
+          },
+          "prompt_was_cut": false,
+          "where_it_runs": {
+            "memory_gb": 24.8,
+            "share_in_gpu": "100%",
+            "context": 32768
+          }
+        },
+        {
+          "case": "gradeK-language-en",
+          "first_turn": {
+            "seconds_total": 69.47,
+            "seconds_to_first_word": null,
+            "seconds_loading": 7.2,
+            "prompt_tokens_read": 26043,
+            "prompt_tokens_per_second": 507.5,
+            "reply_tokens": 500,
+            "reply_tokens_per_second": 45.7,
+            "ends_on_a_question": false,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": ""
+          },
+          "follow_up": {
+            "seconds_total": 14.41,
+            "seconds_to_first_word": null,
+            "seconds_loading": 0.03,
+            "prompt_tokens_read": 26057,
+            "prompt_tokens_per_second": 7997.4,
+            "reply_tokens": 500,
+            "reply_tokens_per_second": 45.0,
+            "ends_on_a_question": false,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": ""
+          },
+          "prompt_was_cut": false,
+          "where_it_runs": {
+            "memory_gb": 24.6,
+            "share_in_gpu": "100%",
+            "context": 32768
+          }
+        }
+      ],
+      "sent_as": "inkling-2-mini:latest-bede-ctx32k",
+      "status": "RAN"
+    }
+  ]
+}

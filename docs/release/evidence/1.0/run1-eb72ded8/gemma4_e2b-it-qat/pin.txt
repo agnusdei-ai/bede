@@ -1,0 +1,1 @@
+gemma4:e2b-it-qat: layers MATCH; manifest DIFFERENT (on disk 528871a14d75baa3475d879b0b21217823cbe2c46d0d8115ed7e4ff008d73df2, pinned 07ea59a474013479c8b6b802bef095c40e964a1d776ba02f264c0e30e1aede0c, manifest referenced by the local copy 07ea59a474013479c8b6b802bef095c40e964a1d776ba02f264c0e30e1aede0c)

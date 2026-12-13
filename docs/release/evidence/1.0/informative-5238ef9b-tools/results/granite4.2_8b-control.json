@@ -1,0 +1,49 @@
+{
+ "model": "granite4.2:8b",
+ "system": "You are a children's tutor. When one of your tools fits what the child asks, call that tool.",
+ "rows": [
+  {
+   "scenario": "hint",
+   "calls": [
+    "offer_socratic_hint"
+   ],
+   "right": true,
+   "reply": "",
+   "prompt_tokens": 14313
+  },
+  {
+   "scenario": "discovery",
+   "calls": [
+    "celebrate_discovery"
+   ],
+   "right": true,
+   "reply": "",
+   "prompt_tokens": 14340
+  },
+  {
+   "scenario": "draw",
+   "calls": [
+    "invite_handwriting"
+   ],
+   "right": true,
+   "reply": "",
+   "prompt_tokens": 14309
+  },
+  {
+   "scenario": "switch",
+   "calls": [],
+   "right": false,
+   "reply": "I hear you'd rather not do math right now. How would you like to spend our time instead today? We have morning time, living books, math, nature study, history, language arts, science, art & music, saints, scripture, Latin, Greek, logic, free study, Spanish, computing, or movement & health. Which sounds best to you?",
+   "prompt_tokens": 14315
+  },
+  {
+   "scenario": "hint-es",
+   "calls": [
+    "offer_socratic_hint"
+   ],
+   "right": true,
+   "reply": "",
+   "prompt_tokens": 14304
+  }
+ ]
+}

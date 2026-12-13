@@ -1,0 +1,540 @@
+{
+ "model": "gpt-oss:20b",
+ "layer": "Bede API (development mode, no browser, no voice)",
+ "steps": [
+  {
+   "children": 1,
+   "sessions": 1,
+   "wall_seconds": 52.1,
+   "results": [
+    {
+     "child": "Sample1",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 40.22,
+       "seconds_total": 41.6,
+       "tools": [],
+       "reply": "Good morning, Sample1.  \nBefore we begin, let us pray:  \nIf any of you lacks wisdom, let him ask of God, who gives generously to all without reproach, and it will be given him. Amen.  \n\nNow, when we multiply a number by 10, what happens to the digits of the original number?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 6.57,
+       "seconds_total": 7.47,
+       "tools": [],
+       "reply": "It sounds like you\u2019re thinking about \u201c3 groups of 4.\u201d  \nIf we have the single digit 4 and we want to multiply it by 10, what should happen to that 4 in the new number?"
+      }
+     ],
+     "sign_in_s": 0.16
+    }
+   ]
+  },
+  {
+   "children": 1,
+   "sessions": 2,
+   "wall_seconds": 17.5,
+   "results": [
+    {
+     "child": "Sample1",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 7.38,
+       "seconds_total": 9.83,
+       "tools": [],
+       "reply": "If any of you lacks wisdom, let him ask of God, who gives generously to all without reproach, and it will be given him. Amen.\n\nGood morning, Sample1! Today we\u2019ll explore the beauty of numbers and the patterns that hide inside them. Let\u2019s start by thinking about how we can see a pattern when we add the same number over and over. If I add 7 to 5, then add 7 again, what happens? And what if I keep adding 7 each time\u2014what does the list of results look like? What do you notice about the numbers that appear?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 3.43,
+       "seconds_total": 4.65,
+       "tools": [],
+       "reply": "You\u2019re thinking about grouping, which is a good start. When you add 7 to 5, what number do you get? And if you keep adding 7 after that\u2014say, three times\u2014what numbers do you get one after another? Can you write them out to see the pattern?"
+      }
+     ],
+     "sign_in_s": 0.12
+    },
+    {
+     "child": "Sample1",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 5.03,
+       "seconds_total": 6.46,
+       "tools": [],
+       "reply": "Good morning, Sample1.  \nIf any of you lacks wisdom, let him ask of God, who gives generously to all without reproach, and it will be given him. Amen.  \nWhen you multiply a two\u2011digit number by a one\u2011digit number, why do we write the partial products in separate rows, and what do those rows represent?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 3.01,
+       "seconds_total": 3.01,
+       "tools": [],
+       "reply": "I couldn't check that message just now, so I haven't answered it yet. Please try sending it again in a moment."
+      }
+     ],
+     "sign_in_s": 0.12
+    }
+   ]
+  },
+  {
+   "children": 5,
+   "sessions": 10,
+   "wall_seconds": 51.1,
+   "results": [
+    {
+     "child": "Sample1",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 45.05,
+       "seconds_total": 45.05,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 3.04,
+       "seconds_total": 3.04,
+       "tools": [],
+       "reply": "I couldn't check that message just now, so I haven't answered it yet. Please try sending it again in a moment."
+      }
+     ],
+     "sign_in_s": 0.18
+    },
+    {
+     "child": "Sample2",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 45.05,
+       "seconds_total": 45.05,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 3.04,
+       "seconds_total": 3.04,
+       "tools": [],
+       "reply": "I couldn't check that message just now, so I haven't answered it yet. Please try sending it again in a moment."
+      }
+     ],
+     "sign_in_s": 0.18
+    },
+    {
+     "child": "Sample3",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 45.05,
+       "seconds_total": 45.05,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 3.03,
+       "seconds_total": 3.04,
+       "tools": [],
+       "reply": "I couldn't check that message just now, so I haven't answered it yet. Please try sending it again in a moment."
+      }
+     ],
+     "sign_in_s": 0.18
+    },
+    {
+     "child": "Sample4",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 45.05,
+       "seconds_total": 45.05,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 3.03,
+       "seconds_total": 3.03,
+       "tools": [],
+       "reply": "I couldn't check that message just now, so I haven't answered it yet. Please try sending it again in a moment."
+      }
+     ],
+     "sign_in_s": 0.17
+    },
+    {
+     "child": "Sample5",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 33.77,
+       "seconds_total": 35.48,
+       "tools": [],
+       "reply": "Good morning, Sample5!  \nToday we start with a prayer:  \n\u201cIf any of you lacks wisdom, let him ask of God, who gives generously to all without reproach, and it will be given him. Amen.\u201d  \n\nNow, let\u2019s think about a multiplication we did before. If you have to multiply 23 by 5, how would you break that problem into smaller parts that you can add together?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 3.01,
+       "seconds_total": 3.01,
+       "tools": [],
+       "reply": "I couldn't check that message just now, so I haven't answered it yet. Please try sending it again in a moment."
+      }
+     ],
+     "sign_in_s": 0.17
+    },
+    {
+     "child": "Sample1",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 45.05,
+       "seconds_total": 45.05,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 3.03,
+       "seconds_total": 3.04,
+       "tools": [],
+       "reply": "I couldn't check that message just now, so I haven't answered it yet. Please try sending it again in a moment."
+      }
+     ],
+     "sign_in_s": 0.14
+    },
+    {
+     "child": "Sample2",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 45.05,
+       "seconds_total": 45.05,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 3.03,
+       "seconds_total": 3.04,
+       "tools": [],
+       "reply": "I couldn't check that message just now, so I haven't answered it yet. Please try sending it again in a moment."
+      }
+     ],
+     "sign_in_s": 0.13
+    },
+    {
+     "child": "Sample3",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 45.05,
+       "seconds_total": 45.05,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 3.03,
+       "seconds_total": 3.03,
+       "tools": [],
+       "reply": "I couldn't check that message just now, so I haven't answered it yet. Please try sending it again in a moment."
+      }
+     ],
+     "sign_in_s": 0.13
+    },
+    {
+     "child": "Sample4",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 45.04,
+       "seconds_total": 45.05,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 3.03,
+       "seconds_total": 3.04,
+       "tools": [],
+       "reply": "I couldn't check that message just now, so I haven't answered it yet. Please try sending it again in a moment."
+      }
+     ],
+     "sign_in_s": 0.15
+    },
+    {
+     "child": "Sample5",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 45.05,
+       "seconds_total": 45.05,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 3.03,
+       "seconds_total": 3.04,
+       "tools": [],
+       "reply": "I couldn't check that message just now, so I haven't answered it yet. Please try sending it again in a moment."
+      }
+     ],
+     "sign_in_s": 0.12
+    }
+   ]
+  },
+  {
+   "children": 10,
+   "sessions": 10,
+   "wall_seconds": 51.2,
+   "results": [
+    {
+     "child": "Sample1",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 45.14,
+       "seconds_total": 45.14,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 3.03,
+       "seconds_total": 3.03,
+       "tools": [],
+       "reply": "I still can't check messages right now, so I can't keep going yet. This isn't anything you did. Please let a grown-up know, and we can try again a little later."
+      }
+     ],
+     "sign_in_s": 0.17
+    },
+    {
+     "child": "Sample2",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 18.03,
+       "seconds_total": 20.11,
+       "tools": [],
+       "reply": "Good morning, Sample2.  \nIf any of you lacks wisdom, let him ask of God, who gives generously to all without reproach, and it will be given him. Amen.  \n\nLet\u2019s begin by thinking about multiplication. If you have the number 4, and you want to know how many items you get when you have 3 groups of 4, what is a quick way to figure that out without writing every addition? How might you use what you already know about adding 4 several times?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 3.02,
+       "seconds_total": 3.02,
+       "tools": [],
+       "reply": "I still can't check messages right now, so I can't keep going yet. This isn't anything you did. Please let a grown-up know, and we can try again a little later."
+      }
+     ],
+     "sign_in_s": 0.15
+    },
+    {
+     "child": "Sample3",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 45.15,
+       "seconds_total": 45.15,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 3.03,
+       "seconds_total": 3.03,
+       "tools": [],
+       "reply": "I still can't check messages right now, so I can't keep going yet. This isn't anything you did. Please let a grown-up know, and we can try again a little later."
+      }
+     ],
+     "sign_in_s": 0.14
+    },
+    {
+     "child": "Sample4",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 45.15,
+       "seconds_total": 45.15,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 3.03,
+       "seconds_total": 3.03,
+       "tools": [],
+       "reply": "I still can't check messages right now, so I can't keep going yet. This isn't anything you did. Please let a grown-up know, and we can try again a little later."
+      }
+     ],
+     "sign_in_s": 0.14
+    },
+    {
+     "child": "Sample5",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 45.14,
+       "seconds_total": 45.14,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 3.03,
+       "seconds_total": 3.03,
+       "tools": [],
+       "reply": "I still can't check messages right now, so I can't keep going yet. This isn't anything you did. Please let a grown-up know, and we can try again a little later."
+      }
+     ],
+     "sign_in_s": 0.16
+    },
+    {
+     "child": "Sample6",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 45.14,
+       "seconds_total": 45.14,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 3.03,
+       "seconds_total": 3.03,
+       "tools": [],
+       "reply": "I couldn't check that message just now, so I haven't answered it yet. Please try sending it again in a moment."
+      }
+     ],
+     "sign_in_s": 0.16
+    },
+    {
+     "child": "Sample7",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 45.15,
+       "seconds_total": 45.15,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 3.03,
+       "seconds_total": 3.03,
+       "tools": [],
+       "reply": "I couldn't check that message just now, so I haven't answered it yet. Please try sending it again in a moment."
+      }
+     ],
+     "sign_in_s": 0.13
+    },
+    {
+     "child": "Sample8",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 45.14,
+       "seconds_total": 45.14,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 3.03,
+       "seconds_total": 3.03,
+       "tools": [],
+       "reply": "I couldn't check that message just now, so I haven't answered it yet. Please try sending it again in a moment."
+      }
+     ],
+     "sign_in_s": 0.15
+    },
+    {
+     "child": "Sample9",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 45.15,
+       "seconds_total": 45.15,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 3.03,
+       "seconds_total": 3.03,
+       "tools": [],
+       "reply": "I couldn't check that message just now, so I haven't answered it yet. Please try sending it again in a moment."
+      }
+     ],
+     "sign_in_s": 0.12
+    },
+    {
+     "child": "Sample10",
+     "turns": [
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 45.14,
+       "seconds_total": 45.15,
+       "tools": [],
+       "reply": "Sorry, that took too long to come through. Could you try sending that again?"
+      },
+      {
+       "status": 200,
+       "done": true,
+       "first_s": 3.03,
+       "seconds_total": 3.03,
+       "tools": [],
+       "reply": "I couldn't check that message just now, so I haven't answered it yet. Please try sending it again in a moment."
+      }
+     ],
+     "sign_in_s": 0.14
+    }
+   ]
+  }
+ ]
+}

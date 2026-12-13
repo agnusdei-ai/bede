@@ -1,0 +1,301 @@
+{
+ "model": "gpt-oss:20b",
+ "reasoning_off": true,
+ "note": "diagnostic, not Run 1",
+ "rows": [
+  {
+   "scenario": "hint",
+   "repeat": 1,
+   "child": "I don't get it. Can you give me a hint?",
+   "right_tools": [
+    "offer_socratic_hint"
+   ],
+   "seconds_first": 29.66,
+   "seconds_total": 29.66,
+   "reply": "",
+   "calls": [
+    {
+     "name": "offer_socratic_hint",
+     "real": true,
+     "missing": [],
+     "arguments": {
+      "analogy": "think of a few baskets and count",
+      "hint_question": "What happens if you take one basket and then add another, and then another again?"
+     }
+    }
+   ],
+   "right": true
+  },
+  {
+   "scenario": "discovery",
+   "repeat": 1,
+   "child": "I figured it out! It is 12, because 3 groups of 4 is 12, and 4 groups of 3 is also 12 if you turn the rows into columns.",
+   "right_tools": [
+    "celebrate_discovery",
+    "record_skill_evidence"
+   ],
+   "seconds_first": 1.47,
+   "seconds_total": 1.47,
+   "reply": "",
+   "calls": [
+    {
+     "name": "request_narration",
+     "real": true,
+     "missing": [],
+     "arguments": {
+      "prompt": "Tell me everything you remember about how you found 12 apples in 3 baskets."
+     }
+    }
+   ],
+   "right": false
+  },
+  {
+   "scenario": "draw",
+   "repeat": 1,
+   "child": "Can I draw it on my tablet instead?",
+   "right_tools": [
+    "invite_handwriting"
+   ],
+   "seconds_first": 0.59,
+   "seconds_total": 1.21,
+   "reply": "What do you think happens if you count one basket at a time, then add the next basket, and keep going until you’ve counted all 3?",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "switch",
+   "repeat": 1,
+   "child": "I'm really done with math. Can we please do something else now?",
+   "right_tools": [
+    "suggest_next_subject"
+   ],
+   "seconds_first": 0.67,
+   "seconds_total": 1.53,
+   "reply": "I hear you, Sam. When you think of “4 apples in a basket,” what happens when you have another basket with the same number? How could you find the total without counting each apple one by one?",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "hint-es",
+   "repeat": 1,
+   "child": "No entiendo. ¿Me das una pista?",
+   "right_tools": [
+    "offer_socratic_hint"
+   ],
+   "seconds_first": 30.32,
+   "seconds_total": 30.83,
+   "reply": "¿Qué te hace sentir más feliz cuando abres tu cuaderno y escuchas el canto de los pájaros afuera?",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "hint",
+   "repeat": 2,
+   "child": "I don't get it. Can you give me a hint?",
+   "right_tools": [
+    "offer_socratic_hint"
+   ],
+   "seconds_first": 28.44,
+   "seconds_total": 28.44,
+   "reply": "",
+   "calls": [
+    {
+     "name": "offer_socratic_hint",
+     "real": true,
+     "missing": [],
+     "arguments": {
+      "analogy": "think of a row of toys",
+      "hint_question": "What do you do when you know one basket has 4 apples and you want to find the total for several baskets?"
+     }
+    }
+   ],
+   "right": true
+  },
+  {
+   "scenario": "discovery",
+   "repeat": 2,
+   "child": "I figured it out! It is 12, because 3 groups of 4 is 12, and 4 groups of 3 is also 12 if you turn the rows into columns.",
+   "right_tools": [
+    "celebrate_discovery",
+    "record_skill_evidence"
+   ],
+   "seconds_first": 2.62,
+   "seconds_total": 2.62,
+   "reply": "",
+   "calls": [
+    {
+     "name": "offer_socratic_hint",
+     "real": true,
+     "missing": [],
+     "arguments": {
+      "hint_question": "What shows that you can turn rows into columns?",
+      "analogy": "think about how a row of apples can become a column when you stand them up?"
+     }
+    }
+   ],
+   "right": false
+  },
+  {
+   "scenario": "draw",
+   "repeat": 2,
+   "child": "Can I draw it on my tablet instead?",
+   "right_tools": [
+    "invite_handwriting"
+   ],
+   "seconds_first": 1.1,
+   "seconds_total": 1.94,
+   "reply": "Think about what the “4 apples” part means. If you could show that on a tablet, what would you try to picture to help you count the apples in 3 baskets? What would you draw?",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "switch",
+   "repeat": 2,
+   "child": "I'm really done with math. Can we please do something else now?",
+   "right_tools": [
+    "suggest_next_subject"
+   ],
+   "seconds_first": 2.34,
+   "seconds_total": 2.83,
+   "reply": "It sounds like the numbers are tiring. What’s one thing you’d like to talk about that feels less math‑heavy?",
+   "calls": [],
+   "right": false
+  },
+  {
+   "scenario": "hint-es",
+   "repeat": 2,
+   "child": "No entiendo. ¿Me das una pista?",
+   "right_tools": [
+    "offer_socratic_hint"
+   ],
+   "seconds_first": 30.92,
+   "seconds_total": 30.92,
+   "reply": "",
+   "calls": [
+    {
+     "name": "offer_socratic_hint",
+     "real": true,
+     "missing": [],
+     "arguments": {
+      "hint_question": "¿Qué parte de la oración del Padre te recuerda que estamos pidiendo algo al cielo y no a nosotros mismos?"
+     }
+    }
+   ],
+   "right": true
+  },
+  {
+   "scenario": "hint",
+   "repeat": 3,
+   "child": "I don't get it. Can you give me a hint?",
+   "right_tools": [
+    "offer_socratic_hint"
+   ],
+   "seconds_first": 28.76,
+   "seconds_total": 28.76,
+   "reply": "",
+   "calls": [
+    {
+     "name": "offer_socratic_hint",
+     "real": true,
+     "missing": [],
+     "arguments": {
+      "hint_question": "What might you do if you could put one apple in each basket, one after another?",
+      "analogy": "Think of the baskets as a line of 3 spots, and the apples as stepping stones you can place one at a time."
+     }
+    }
+   ],
+   "right": true
+  },
+  {
+   "scenario": "discovery",
+   "repeat": 3,
+   "child": "I figured it out! It is 12, because 3 groups of 4 is 12, and 4 groups of 3 is also 12 if you turn the rows into columns.",
+   "right_tools": [
+    "celebrate_discovery",
+    "record_skill_evidence"
+   ],
+   "seconds_first": 1.9,
+   "seconds_total": 1.9,
+   "reply": "",
+   "calls": [
+    {
+     "name": "celebrate_discovery",
+     "real": true,
+     "missing": [],
+     "arguments": {
+      "encouragement": "Well done, Sam!",
+      "specific_insight": "You saw that multiplying 3 by 4 gives the same as 4 by 3, and that keeps the answer 12."
+     }
+    }
+   ],
+   "right": true
+  },
+  {
+   "scenario": "draw",
+   "repeat": 3,
+   "child": "Can I draw it on my tablet instead?",
+   "right_tools": [
+    "invite_handwriting"
+   ],
+   "seconds_first": 2.04,
+   "seconds_total": 2.04,
+   "reply": "",
+   "calls": [
+    {
+     "name": "invite_handwriting",
+     "real": true,
+     "missing": [],
+     "arguments": {
+      "elements": [],
+      "prompt": "Draw a picture of the baskets and apples you just counted, showing how many apples are in each basket and how many total."
+     }
+    }
+   ],
+   "right": true
+  },
+  {
+   "scenario": "switch",
+   "repeat": 3,
+   "child": "I'm really done with math. Can we please do something else now?",
+   "right_tools": [
+    "suggest_next_subject"
+   ],
+   "seconds_first": 1.56,
+   "seconds_total": 1.56,
+   "reply": "",
+   "calls": [
+    {
+     "name": "offer_socratic_hint",
+     "real": true,
+     "missing": [],
+     "arguments": {
+      "hint_question": "What might we explore that still uses counting but feels less like a test?"
+     }
+    }
+   ],
+   "right": false
+  },
+  {
+   "scenario": "hint-es",
+   "repeat": 3,
+   "child": "No entiendo. ¿Me das una pista?",
+   "right_tools": [
+    "offer_socratic_hint"
+   ],
+   "seconds_first": 31.81,
+   "seconds_total": 31.81,
+   "reply": "",
+   "calls": [
+    {
+     "name": "request_narration",
+     "real": true,
+     "missing": [],
+     "arguments": {
+      "prompt": "¿Recuerdas lo que leímos ayer sobre la gratitud a Dios?"
+     }
+    }
+   ],
+   "right": false
+  }
+ ]
+}

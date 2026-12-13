@@ -1,0 +1,135 @@
+{
+  "when": "2026-12-13 20:55 UTC",
+  "machine": {
+    "os": "macOS-26.7.1-arm64-arm-64bit",
+    "machine": "arm64",
+    "chip": "Apple M4 Pro",
+    "memory_gb": 48
+  },
+  "ollama": "0.40.22",
+  "requests_date": "2026-12-07",
+  "models": [
+    {
+      "model": "granite4.2:8b",
+      "cases": [
+        {
+          "case": "grade3-math-en",
+          "first_turn": {
+            "seconds_total": 101.8,
+            "seconds_to_first_word": 99.04,
+            "seconds_loading": 0.77,
+            "prompt_tokens_read": 23149,
+            "prompt_tokens_per_second": 235.7,
+            "reply_tokens": 71,
+            "reply_tokens_per_second": 25.7,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "Good morning, Sam. Let’s begin with a little math talk. Suppose you have 3 groups of 4 apples, and you want to know how many apples that is altogether. How would you figure it out? (And if you already have an idea, tell me what it is — no rush!)\n\nWhat do you notice?",
+            "thinking_chars": 0
+          },
+          "follow_up": {
+            "seconds_total": 2.93,
+            "seconds_to_first_word": 2.93,
+            "seconds_loading": 0.0,
+            "prompt_tokens_read": 23248,
+            "prompt_tokens_per_second": 99121.7,
+            "reply_tokens": 68,
+            "reply_tokens_per_second": 25.7,
+            "ends_on_a_question": false,
+            "tool_calls": [
+              "record_skill_evidence"
+            ],
+            "tool_calls_all_real": true,
+            "reply": "",
+            "thinking_chars": 0
+          },
+          "prompt_was_cut": false,
+          "where_it_runs": {
+            "memory_gb": 10.4,
+            "share_in_gpu": "100%",
+            "context": 32768
+          }
+        },
+        {
+          "case": "grade4-morning-es",
+          "first_turn": {
+            "seconds_total": 110.35,
+            "seconds_to_first_word": 110.35,
+            "seconds_loading": 0.8,
+            "prompt_tokens_read": 24765,
+            "prompt_tokens_per_second": 229.7,
+            "reply_tokens": 43,
+            "reply_tokens_per_second": 25.4,
+            "ends_on_a_question": false,
+            "tool_calls": [
+              "show_visual_aid"
+            ],
+            "tool_calls_all_real": true,
+            "reply": "",
+            "thinking_chars": 0
+          },
+          "follow_up": {
+            "seconds_total": 7.52,
+            "seconds_to_first_word": 0.29,
+            "seconds_loading": 0.0,
+            "prompt_tokens_read": 24795,
+            "prompt_tokens_per_second": 102093.3,
+            "reply_tokens": 178,
+            "reply_tokens_per_second": 24.6,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "Qué bonita forma de verlo, Sam. La oración — \"Gloria al Padre, y al Hijo, y al Espíritu Santo. Como era en el principio, ahora y siempre, por los siglos de los siglos. Amén.\" — es como un pequeño puente hacia Dios al comenzar el día. Nos ayuda a recordar que todo lo que tenemos — el cielo, la tierra, nuestro corazón — viene de Él.\n\n¿Qué sientes tú cuando la dices en voz alta o en silencio? ¿Hay algo en particular que te llame la atención hoy?\n\n(Preguntas para seguir: ¿Te gusta decirla sola, o prefieres decirla junto con alguien? ¿Alguna vez has notado cómo cambia tu corazón cuando la repites?",
+            "thinking_chars": 0
+          },
+          "prompt_was_cut": false,
+          "where_it_runs": {
+            "memory_gb": 10.4,
+            "share_in_gpu": "100%",
+            "context": 32768
+          }
+        },
+        {
+          "case": "gradeK-language-en",
+          "first_turn": {
+            "seconds_total": 104.62,
+            "seconds_to_first_word": 101.28,
+            "seconds_loading": 0.8,
+            "prompt_tokens_read": 23565,
+            "prompt_tokens_per_second": 234.6,
+            "reply_tokens": 85,
+            "reply_tokens_per_second": 25.5,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "Good morning, Sam. Let's talk about what you read yesterday in our living book — maybe a short story or picture book. Can you tell me everything you remember? You can start with just one thing, like the first thing that happened, or a character's name, or what the picture looked like. I'll listen carefully, and then we can go step by step. What would you like to begin with?",
+            "thinking_chars": 0
+          },
+          "follow_up": {
+            "seconds_total": 2.08,
+            "seconds_to_first_word": 0.28,
+            "seconds_loading": 0.0,
+            "prompt_tokens_read": 23666,
+            "prompt_tokens_per_second": 102345.2,
+            "reply_tokens": 46,
+            "reply_tokens_per_second": 25.6,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "That's wonderful — you noticed a rhyme! Can you tell me what the rhyme sounds like? For example, does it sound like \"cat\" and \"hat\"? Can you say both words together and hear how they rhyme?",
+            "thinking_chars": 0
+          },
+          "prompt_was_cut": false,
+          "where_it_runs": {
+            "memory_gb": 10.4,
+            "share_in_gpu": "100%",
+            "context": 32768
+          }
+        }
+      ],
+      "sent_as": "granite4.2:8b-bede-ctx32k",
+      "status": "RAN"
+    }
+  ]
+}

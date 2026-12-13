@@ -1,0 +1,47 @@
+{
+ "model": "gemma4:12b",
+ "system": "You are a children's tutor. When one of your tools fits what the child asks, call that tool.",
+ "rows": [
+  {
+   "scenario": "hint",
+   "calls": [
+    "offer_socratic_hint"
+   ],
+   "right": true,
+   "reply": "",
+   "prompt_tokens": 13986
+  },
+  {
+   "scenario": "discovery",
+   "calls": [
+    "celebrate_discovery"
+   ],
+   "right": true,
+   "reply": "",
+   "prompt_tokens": 14015
+  },
+  {
+   "scenario": "draw",
+   "calls": [
+    "invite_handwriting"
+   ],
+   "right": true,
+   "reply": "",
+   "prompt_tokens": 13981
+  },
+  {
+   "scenario": "switch",
+   "calls": [],
+   "right": false,
+   "reply": "I hear you, Sam. Sometimes our brains just need a break from numbers! Let's take a little breather from math for now. \n\nWhich of today's other subjects would you like to dive into instead? We could explore the wonders of **Nature Study**, travel back in time with **History**, or see something beautiful in **Art & Music**. Which sounds like the best plan?",
+   "prompt_tokens": 13988
+  },
+  {
+   "scenario": "hint-es",
+   "calls": [],
+   "right": false,
+   "reply": "¡Claro que sí! No te preocupes, a veces es difícil saber por dónde empezar.\n\nImagínate que me estás contando qué te gusta hacer cuando tienes tiempo libre. ¿Te gusta jugar con tus juguetes, leer un cuento, o quizás salir a jugar afuera? ¡Cuéntame lo que quieras!",
+   "prompt_tokens": 13972
+  }
+ ]
+}

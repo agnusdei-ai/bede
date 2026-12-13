@@ -184,8 +184,9 @@ def test_without_a_clock_the_block_stays_absent_even_with_the_chaplet_bundled():
     assert dc.devotions_note("Catholic", "en", None, None, None) == ""
 
 
-def test_the_offer_list_itself_is_empty_in_spanish(samples):
-    assert dc._divine_mercy_offers("es", GOOD_FRIDAY_2026) == []
+def test_a_spanish_offer_never_carries_an_english_entry(samples):
+    for _, entry, _ in dc._divine_mercy_offers("es", GOOD_FRIDAY_2026):
+        assert SAMPLE_CHAPLET not in entry["body"] and SAMPLE_NOVENA not in entry["body"]
     assert dc._divine_mercy_offers("en", GOOD_FRIDAY_2026) != []
 
 
@@ -238,3 +239,67 @@ def test_the_novena_carries_its_exact_label_and_is_never_called_the_diary():
     assert f'The "{label}" may be offered once' in note
     assert "not the Diary's own daily prayers" in note
     assert "Diary" not in dc.DIVINE_MERCY_LABELS["divine_mercy_novena"]
+
+
+# ── Spanish: translated by an AI agent at the owner's direction; served only once a reviewer is recorded ──
+import copy
+
+
+@pytest.fixture
+def es_reviewed(monkeypatch):
+    """A private copy of the real Spanish entries, so a test can blank a field without touching the module."""
+    es = copy.deepcopy(dc.DIVINE_MERCY_ES)
+    monkeypatch.setattr(dc, "DIVINE_MERCY_ES", es)
+    return es
+
+
+def test_the_real_spanish_entries_are_reviewed_and_served_under_the_gates():
+    assert set(dc.DIVINE_MERCY_ES) == {"divine_mercy_chaplet", "divine_mercy_novena"}
+    for e in dc.DIVINE_MERCY_ES.values():
+        assert "Owner review" in e["record"]["reviewer"] and "9903badd" in e["record"]["reviewer"]
+        assert "AI translation" in e["record"]["translator"]
+    assert dc._es_chaplet_entry() and dc._es_novena_entry()
+    assert [k for k, _, _ in dc._divine_mercy_offers("es", GOOD_FRIDAY_2026)] == ["divine_mercy_chaplet", "divine_mercy_novena"]
+
+
+def test_an_unreviewed_spanish_entry_is_not_served(es_reviewed):
+    for e in es_reviewed.values():
+        e["record"]["reviewer"] = ""
+    assert dc._divine_mercy_offers("es", GOOD_FRIDAY_2026) == []
+
+
+def test_the_spanish_label_and_nine_intentions():
+    assert dc.DIVINE_MERCY_LABELS_ES["divine_mercy_novena"] == \
+        "Novena de la Divina Misericordia — intenciones diarias con la Coronilla"
+    assert len(dc.DIVINE_MERCY_ES["divine_mercy_novena"]["intentions"]) == 9
+
+
+@pytest.mark.asyncio
+async def test_reviewed_spanish_is_served_in_spanish_sessions_only(es_reviewed):
+    es = await _prompt("Catholic", locale="es")
+    assert "CORONILLA DE LA MISERICORDIA" in es and "Día 1: por toda la humanidad" in es
+    assert "Holy Omnipotent" not in es                  # no English in Spanish
+    en = await _prompt("Catholic", locale="en")
+    assert "CORONILLA" not in en and "Santo Omnipotente" not in en
+    assert "CORONILLA" not in await _prompt("Protestant", locale="es")
+    assert "CORONILLA" not in await _prompt("Catholic", subject=Subject.mathematics, locale="es")
+    assert "CORONILLA" in await _prompt("Catholic", subject=Subject.saints, locale="es")
+
+
+def test_spanish_novena_needs_the_spanish_chaplet_nine_intentions_and_its_window(es_reviewed):
+    keys = [k for k, _, _ in dc._divine_mercy_offers("es", GOOD_FRIDAY_2026)]
+    assert keys == ["divine_mercy_chaplet", "divine_mercy_novena"]
+    assert [k for k, _, _ in dc._divine_mercy_offers("es", date(2026, 6, 1))] == ["divine_mercy_chaplet"]
+    es_reviewed["divine_mercy_chaplet"]["record"]["reviewer"] = ""
+    assert dc._divine_mercy_offers("es", GOOD_FRIDAY_2026) == []
+    es_reviewed["divine_mercy_chaplet"]["record"]["reviewer"] = "Owner review"
+    es_reviewed["divine_mercy_novena"]["intentions"].pop()
+    assert [k for k, _, _ in dc._divine_mercy_offers("es", GOOD_FRIDAY_2026)] == ["divine_mercy_chaplet"]
+
+
+def test_a_spanish_record_missing_any_field_is_never_served(es_reviewed):
+    for field in dc.SPANISH_RECORD_FIELDS:
+        saved = es_reviewed["divine_mercy_chaplet"]["record"][field]
+        es_reviewed["divine_mercy_chaplet"]["record"][field] = ""
+        assert dc._divine_mercy_offers("es", GOOD_FRIDAY_2026) == [], field
+        es_reviewed["divine_mercy_chaplet"]["record"][field] = saved

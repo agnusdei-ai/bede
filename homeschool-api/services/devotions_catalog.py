@@ -305,13 +305,103 @@ def _cleared_divine_mercy() -> dict:
     return {k: v for k, v in DIVINE_MERCY.items() if k in DIVINE_MERCY_KEYS and (_permitted(v) or _has_basis(v))}
 
 
+#: Spanish for the two Divine Mercy deliverables: a translation into devotional Mexican
+#: Spanish of the 1958 English Chaplet text above (which has a documented basis) and of the
+#: nine intentions (Bede's own words), made by an AI agent at the owner's direction and NOT
+#: copied from, or checked against, any published Spanish Chaplet or the Marian Spanish
+#: Diary. Register: the second person singular to God ("te ofrezco", "tu amadisimo Hijo"),
+#: matching the catalog's Spanish Padre nuestro and daily prayers (the Memorare alone keeps
+#: its traditional "vuestra"). The leaflet only NAMES the Padre Nuestro, Ave Maria and Credo;
+#: their texts are the catalog's existing Spanish ones. An entry is served only when its
+#: record is complete. The owner reviewed the Spanish line by line and confirmed it with no
+#: wording changes (2026-12-13 UTC), recorded in `reviewer`; blank that field and the entry is
+#: not served. A Spanish session is never given English text.
+_CORONILLA_ES = (
+    "CORONILLA DE LA MISERICORDIA\n"
+    "(Se reza con las cuentas del Rosario)\n"
+    "Padre Nuestro . . . Ave Mar\u00eda . . . El Credo\n"
+    "En las cuentas grandes:\n"
+    "\u00abPadre Eterno, te ofrezco el Cuerpo y la Sangre, el Alma y la Divinidad de tu amad\u00edsimo Hijo, "
+    "nuestro Se\u00f1or y Salvador Jesucristo, en expiaci\u00f3n de nuestros pecados y de los pecados del mundo entero.\u00bb\n"
+    "En las cuentas peque\u00f1as: (10 veces)\n"
+    "\u00abPor su dolorosa\u00edsima pasi\u00f3n, ten misericordia de nosotros y del mundo entero.\u00bb\n"
+    "Se repite en cada decena del Rosario.\n"
+    "Para concluir, se dice: \u00abSanto Dios, Santo Omnipotente, Santo Inmortal, ten misericordia de nosotros y del mundo.\u00bb (3 veces)"
+)
+_NOVENA_INTENCIONES_ES = (
+    "toda la humanidad, en especial los pecadores",
+    "los sacerdotes y los religiosos",
+    "las almas devotas y fieles",
+    "quienes no creen en Dios y quienes a\u00fan no conocen a Jes\u00fas",
+    "quienes se han apartado de la Iglesia",
+    "los mansos y humildes, y los ni\u00f1os peque\u00f1os",
+    "quienes honran y conf\u00edan de manera especial en la misericordia de Dios",
+    "las almas del purgatorio",
+    "las almas que se han vuelto tibias",
+)
+_ES_RECORD = {
+    "translator": "Bede (AI translation, owner-directed, 2026-12-13 UTC)",
+    "credentials": "AI agent; no human credentials. Reviewed and confirmed by the owner.",
+    "reviewer": ("Owner review (Agnus Dei Technologies), confirmed 2026-12-13 UTC, of "
+                 "docs/translation/DIVINE_MERCY_ES_FOR_REVIEW.md at 9903badd"),  # blank means not served
+    "date": "2026-12-13",
+    "rights": ("Translation, made for Bede, of a text with an established basis (the 1958 English Chaplet recorded for "
+               "divine_mercy_chaplet); source: that English text; the intentions are Bede's own words; no third-party "
+               "Spanish text copied."),
+}
+DIVINE_MERCY_ES: dict = {
+    "divine_mercy_chaplet": {"text": _CORONILLA_ES, "record": dict(_ES_RECORD)},
+    "divine_mercy_novena": {"intentions": list(_NOVENA_INTENCIONES_ES), "record": dict(_ES_RECORD)},
+}
+DIVINE_MERCY_LABELS_ES = {
+    "divine_mercy_chaplet": "Coronilla de la Divina Misericordia",
+    "divine_mercy_novena": "Novena de la Divina Misericordia \u2014 intenciones diarias con la Coronilla",
+}
+
+
+def _es_complete(entry: dict) -> bool:
+    rec, basis = entry.get("record"), entry.get("basis")
+    return bool((isinstance(rec, dict) and all(str(rec.get(f) or "").strip() for f in SPANISH_RECORD_FIELDS))
+                or (isinstance(basis, dict) and all(str(basis.get(f) or "").strip() for f in ATTRIBUTION_FIELDS)))
+
+
+def _es_credit(entry: dict) -> str:
+    rec = entry.get("record")
+    if isinstance(rec, dict) and all(str(rec.get(f) or "").strip() for f in SPANISH_RECORD_FIELDS):
+        return f"traducci\u00f3n de {rec['translator']}, revisada por {rec['reviewer']}, {rec['date']}"
+    basis = entry["basis"]
+    return f"{basis['title']}, {basis['author']}, {basis['edition']}, {basis['url']}"
+
+
+def _es_chaplet_entry() -> Optional[dict]:
+    e = DIVINE_MERCY_ES.get("divine_mercy_chaplet")
+    return e if isinstance(e, dict) and (e.get("text") or "").strip() and _es_complete(e) else None
+
+
+def _es_novena_entry() -> Optional[dict]:
+    e = DIVINE_MERCY_ES.get("divine_mercy_novena")
+    ints = e.get("intentions") if isinstance(e, dict) else None
+    ok = isinstance(ints, (list, tuple)) and len(ints) == 9 and all(str(i).strip() for i in ints)
+    return e if ok and _es_complete(e) and _es_chaplet_entry() else None
+
+
 def _divine_mercy_offers(locale: str, today: Optional[date]) -> list:
-    """[(key, entry, day)] the cleared Divine Mercy entries that may be offered now: never
-    in a Spanish session (the text is English only), the Chaplet whenever the family is
-    offered devotions, the complete Novena only inside its nine days (day 1-9, else not at all)."""
-    if locale == "es":
-        return []
+    """[(key, entry, day)] the cleared Divine Mercy entries that may be offered now, in the
+    session's own language only: Spanish entries only in a Spanish session, English entries
+    never in one. The Chaplet whenever the family is offered devotions, the Novena only
+    inside its nine days (day 1-9, else not at all)."""
     out = []
+    if locale == "es":
+        chaplet, novena = _es_chaplet_entry(), _es_novena_entry()
+        if chaplet:
+            out.append(("divine_mercy_chaplet", {"label": DIVINE_MERCY_LABELS_ES["divine_mercy_chaplet"],
+                        "credit": _es_credit(chaplet), "body": chaplet["text"]}, None))
+        day = divine_mercy_novena_day(today)
+        if novena and day is not None:
+            body = f"D\u00eda {day}: por {novena['intentions'][day - 1]}\n\n{chaplet['text']}"
+            out.append(("divine_mercy_novena", {"label": DIVINE_MERCY_LABELS_ES["divine_mercy_novena"],
+                        "credit": _es_credit(novena), "body": body, "structured": True}, day))
+        return out
     for key, entry in _cleared_divine_mercy().items():
         if key == "divine_mercy_novena":
             day = divine_mercy_novena_day(today)
@@ -596,21 +686,20 @@ def devotions_note(
             f"comes: the book it comes from files it under this month. Give it EXACTLY ({LINGS}), and a "
             f"child may simply listen or say the responses with you:\n\n{LITANIES[litany]}"
         )
-    if locale != "es":
-        for dm_key, dm, dm_day in dm_offers:
-            title = DIVINE_MERCY_LABELS[dm_key]
-            structured = bool(dm.get("structured"))
-            if dm_day:
-                how = ("Give only today's part below. It names the day's intention and then the Chaplet; it is the "
-                       "devotion's structure, not the Diary's own daily prayers, so never call it that. " if structured
-                       else "Give the opening paragraph and the part for that day. ")
-                lead = (f"The calendar is inside the nine days of the {title}; it says day {dm_day} of nine, and that is "
-                        f"all you know. " + how)
-            else:
-                lead = ""
-            parts.append(f"The \"{title}\" may be offered once, as an invitation. {lead}Give it EXACTLY "
-                         f"({_divine_mercy_credit(dm)}). Never ask the child what they are praying for:"
-                         f"\n\n{_divine_mercy_novena_text(dm_day) if dm.get('structured') and dm_day else dm['text']}")
+    for dm_key, dm, dm_day in dm_offers:
+        title = dm.get("label") or DIVINE_MERCY_LABELS[dm_key]
+        structured = bool(dm.get("structured"))
+        if dm_day:
+            how = ("Give only today's part below. It names the day's intention and then the Chaplet; it is the "
+                   "devotion's structure, not the Diary's own daily prayers, so never call it that. " if structured
+                   else "Give the opening paragraph and the part for that day. ")
+            lead = (f"The calendar is inside the nine days of the {title}; it says day {dm_day} of nine, and that is "
+                    f"all you know. " + how)
+        else:
+            lead = ""
+        parts.append(f"The \"{title}\" may be offered once, as an invitation. {lead}Give it EXACTLY "
+                     f"({dm.get('credit') or _divine_mercy_credit(dm)}). Never ask the child what they are praying for:"
+                     f"\n\n{dm['body'] if 'body' in dm else (_divine_mercy_novena_text(dm_day) if dm.get('structured') and dm_day else dm['text'])}")
     parts.append("About the Rosary, only if the child or parent brings it up: " + ROSARY_GUIDE)
     body = "\n\n".join(parts)
     return f"""

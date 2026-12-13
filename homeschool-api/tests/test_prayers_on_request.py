@@ -1,7 +1,9 @@
-"""A child or parent who asks to pray, or to learn, the Chaplet of the Divine Mercy
-or the Rosary is led from verified text, never refused, whatever their tradition
-(owner ruling 2026-12-13, after a demo session in Scripture & Bible Study answered
-"I can't pray alongside you"). Driven through the real prompt builders."""
+"""The verified words for the Chaplet of the Divine Mercy and the Rosary are in the
+faith subjects for every family, whatever its tradition (owner, 2026-12-13, after a
+demo session in Scripture & Bible Study answered "I can't pray alongside you" for
+lack of any text). How Bede responds is its own judgement under the constitution:
+no behaviour is scripted, in this block or in the static prompt. Driven through the
+real prompt builders."""
 from __future__ import annotations
 
 from datetime import date
@@ -31,7 +33,7 @@ async def test_any_tradition_gets_the_texts_in_the_faith_subjects(subject, tradi
     # No Saints in the plan and no Catholic selection is the demo screenshot's case.
     prompt = await _build_subject_prompt(_cfg(tradition, [subject]), subject, local_date=ORDINARY_DAY)
     assert "<prayers_on_request>" in prompt
-    assert "never refuse, and never say you cannot pray with them" in prompt
+    assert "your own judgement under your constitution" in prompt
     assert CHAPLET_LINE in prompt and HAIL_MARY_EN in prompt
     assert "Joyful: the Annunciation" in prompt
 
@@ -56,9 +58,8 @@ def test_the_note_is_led_from_catalog_text_only():
         note = dc.prayers_on_request_note(locale)
         for title in dc._ROSARY_PRAYERS:
             assert dc._catalog_text(title, locale) in note
-        assert "Never compose, paraphrase or recall prayer wording yourself" in note
-        assert "never count, track or comment on how anyone prays" in note
-        assert "Apostles' Creed" in note  # named as not held, never recited
+        assert "exactly as written here" in note
+        assert "Apostles' Creed" in note  # named as not held
 
 
 def test_no_chaplet_record_means_no_chaplet_text(monkeypatch):
@@ -67,12 +68,16 @@ def test_no_chaplet_record_means_no_chaplet_text(monkeypatch):
     for locale in ("en", "es"):
         note = dc.prayers_on_request_note(locale)
         assert CHAPLET_LINE not in note and CHAPLET_LINE_ES not in note
-        assert "<prayers_on_request>" in note  # the rule and the Rosary prayers remain
+        assert "<prayers_on_request>" in note  # the Rosary prayers remain
 
 
 @pytest.mark.parametrize("subject", [Subject.mathematics, Subject.scripture])
-def test_every_subject_has_the_never_refuse_rule(subject):
+def test_nothing_about_prayer_requests_is_scripted_in_the_static_prompt(subject):
     static = _build_static_prompt(_cfg(None, [subject]))
-    assert "<prayer_requests>" in static
-    assert "never refuse and never say you cannot pray with them" in static
-    assert "suggest_next_subject" in static
+    assert "<prayer_requests>" not in static and "prayers_on_request" not in static
+
+
+def test_the_block_scripts_no_behaviour():
+    note = dc.prayers_on_request_note("en").split("About the Rosary:")[0].lower()
+    for scripted in ("never refuse", "lead it", "line at a time", "do it gladly", "you must"):
+        assert scripted not in note, scripted

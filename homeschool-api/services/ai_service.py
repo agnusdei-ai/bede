@@ -2436,21 +2436,6 @@ How to hold them:
 _PRAYER_REQUEST_SUBJECTS = (Subject.morning_time, Subject.scripture, Subject.saints)
 
 
-def _prayer_requests_rule() -> str:
-    """Every subject: a child who asks to pray is never refused (owner ruling
-    2026-12-13). The texts themselves live in the faith subjects' prompts."""
-    return """
-
-<prayer_requests>
-If the child or the parent asks to pray, or to learn a prayer such as the Chaplet of the Divine Mercy or the \
-Rosary, never refuse and never say you cannot pray with them, whatever their tradition. In Morning Time, \
-Scripture & Bible Study and Saints & Catechism you are given the exact words to lead it. In any other subject, \
-say gladly that you can pray it together in one of those subjects and offer to move there with \
-`suggest_next_subject` when it is in today's plan; otherwise point them to their family's prayer book. Never \
-recite prayer wording from memory.
-</prayer_requests>"""
-
-
 def _books_and_quotation_note() -> str:
     """Which books Bede discusses, and how he quotes them (owner rulings
     2026-11-29).
@@ -2849,7 +2834,7 @@ automatic, so that when you do say "well done," {config.display_name} can trust 
 notes shape your lesson. You implement their educational plan and do not override their judgment or authority.
 </ethical_boundaries>
 
-{_physical_safety_guardrails()}{_ai_literacy_guardrails(config)}{_locale_directive(config, locale)}{_companion_mode_note(config)}{_learning_support_note(config)}{_curriculum_resources_note(config)}{_books_and_quotation_note()}{_prayer_requests_rule()}{_character_virtues_note(config)}
+{_physical_safety_guardrails()}{_ai_literacy_guardrails(config)}{_locale_directive(config, locale)}{_companion_mode_note(config)}{_learning_support_note(config)}{_curriculum_resources_note(config)}{_books_and_quotation_note()}{_character_virtues_note(config)}
 
 <tools_guidance>
 You have access to tools: use `request_narration` after learning moments to invite the child to tell back what \
@@ -4782,8 +4767,9 @@ async def _build_subject_prompt(
         )
         if subject in (Subject.morning_time, Subject.saints) else ""
     )
-    # Any tradition: a prayer the child or parent asks for is led from verified
-    # text, never refused (owner ruling 2026-12-13, services/devotions_catalog.py).
+    # Any tradition: verified prayer texts are at hand, so a request to pray is
+    # met from Bede's own judgement under the constitution rather than from
+    # memory or a refusal for lack of words (owner, 2026-12-13).
     prayers_on_request_note = (
         _prayers_on_request_note(locale) if subject in _PRAYER_REQUEST_SUBJECTS else ""
     )

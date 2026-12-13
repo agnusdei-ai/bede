@@ -186,12 +186,15 @@ DEVOTIONS: dict = {
 #: (tests/test_catholic_devotions.py). Never fill this from model or self translation.
 SPANISH_DEVOTIONS: dict = {}
 
-#: Divine Mercy (Chaplet and Novena) text, and the written permission that must
-#: exist for each before it is served. Both are EMPTY: the Marian Fathers require
-#: written permission for any use in a digital application (marian.org/house/copyright),
-#: and the owner can decide release scope but cannot create rights the publisher
-#: has not granted. An entry is {"text": ..., "permission": {grantor, date, scope,
-#: reference}}; one without all four permission fields is never served.
+#: The two Divine Mercy deliverables, kept separate: the Chaplet and the complete
+#: nine-day Novena. Both are EMPTY until a reuse basis is recorded for the exact
+#: wording and edition (docs/DECISIONS.md entry 61). An entry is served only when
+#: its key is one of DIVINE_MERCY_KEYS, it has text, and it carries EITHER a
+#: complete permission record {grantor, date, scope, reference} (a grant that
+#: exists) OR a complete basis record with every ATTRIBUTION_FIELDS entry (a
+#: documented public-domain or licence basis). An incomplete record is never
+#: served, and nothing here says a permission was granted.
+DIVINE_MERCY_KEYS = ("divine_mercy_chaplet", "divine_mercy_novena")
 DIVINE_MERCY: dict = {}
 PERMISSION_FIELDS = ("grantor", "date", "scope", "reference")
 
@@ -200,6 +203,27 @@ def _permitted(entry: object) -> bool:
     perm = entry.get("permission") if isinstance(entry, dict) else None
     return bool(isinstance(entry, dict) and (entry.get("text") or "").strip() and isinstance(perm, dict)
                 and all(str(perm.get(f) or "").strip() for f in PERMISSION_FIELDS))
+
+
+def _has_basis(entry: object) -> bool:
+    rec = entry.get("basis") if isinstance(entry, dict) else None
+    return bool(isinstance(entry, dict) and (entry.get("text") or "").strip() and isinstance(rec, dict)
+                and all(str(rec.get(f) or "").strip() for f in ATTRIBUTION_FIELDS))
+
+
+def _cleared_divine_mercy() -> dict:
+    """The Divine Mercy entries that may be served: a known key and a complete record."""
+    return {k: v for k, v in DIVINE_MERCY.items() if k in DIVINE_MERCY_KEYS and (_permitted(v) or _has_basis(v))}
+
+
+def _divine_mercy_credit(entry: dict) -> str:
+    if _permitted(entry):
+        perm = entry["permission"]
+        return f"used with permission: {perm['grantor']}, {perm['reference']}"
+    rec = entry["basis"]
+    return f"{rec['title']}, {rec['author']}, {rec['edition']}, {rec['publisher']}, {rec['url']}"
+
+
 SPANISH_RECORD_FIELDS = ("translator", "credentials", "reviewer", "date", "rights")
 
 
@@ -409,7 +433,7 @@ def devotions_note(
     day = novena_day(today)
     litany = LITANY_MONTHS.get(today.month) if today is not None else None
     novenas = novenas_today(today)
-    if slot is None and day is None and litany is None and not novenas and not (locale != "es" and any(map(_permitted, DIVINE_MERCY.values()))):
+    if slot is None and day is None and litany is None and not novenas and not (locale != "es" and _cleared_divine_mercy()):
         return ""
     parts = []
     if slot is not None:
@@ -452,11 +476,10 @@ def devotions_note(
             f"child may simply listen or say the responses with you:\n\n{LITANIES[litany]}"
         )
     if locale != "es":
-        for dm_key, dm in DIVINE_MERCY.items():
-            if _permitted(dm):
-                parts.append(f"The {dm_key.replace('_', ' ')} may be offered once, as an invitation, given EXACTLY "
-                             f"(used with permission: {dm['permission']['grantor']}, {dm['permission']['reference']}):"
-                             f"\n\n{dm['text']}")
+        for dm_key, dm in _cleared_divine_mercy().items():
+            parts.append(f"The {dm_key.replace('_', ' ')} may be offered once, as an invitation, given EXACTLY "
+                         f"({_divine_mercy_credit(dm)}). Never ask the child what they are praying for:"
+                         f"\n\n{dm['text']}")
     parts.append("About the Rosary, only if the child or parent brings it up: " + ROSARY_GUIDE)
     body = "\n\n".join(parts)
     return f"""

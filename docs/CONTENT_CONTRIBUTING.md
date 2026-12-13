@@ -526,12 +526,7 @@ researched (opened 2026-12-13 and 2026-12-14):
 | 1944 leaflet "Corona of Mercy" (Chaplet only; 4 scanned leaves, 600 ppi) | archive.org/details/corona-of-mercy-1944 (metadata and `_djvu.txt` opened) | OCR: "Imp.*. Detroit. 6. IV. 1944 (*F) Edward Mooney / Mercy of God Apostolate / The Marian Fathers / Stockbridge, Massachusetts, U.S.A."; no "(c)" or "Copyright" line in the OCR; the item's metadata has no rights field | Unresolved (see below) |
 | 1944 leaflet "Jesus, I Trust in Thee!" (picture promises and one prayer; no Chaplet, no novena; 2 leaves) | archive.org/details/jesus-i-trust-in-thee-1944 | OCR: "Imp.: Detroit. 6. IV. 1944 (-) Edward Mooney / Congregation of Marian Fathers / Eden Hill Stockbridge, Mass."; no copyright line in the OCR | Unresolved; not the novena |
 
-Findings that matter. (1) The 1944 Chaplet wording is a different English text from
-the current one (it reads "Eternal Father, I offer Thee the Body and Blood, Soul and
-Divinity of Thy Most Beloved Son ..." and "Through the sorrowful passion of Jesus
-show mercy unto us and to all the world", with "Holy God, Holy Omnipotent, Holy
-Immortal, have mercy on us"), so it is a separate edition with its own basis, and
-it holds the Chaplet only. (2) The page images could not be viewed with the tools
+Findings that matter. (1) The 1944 Chaplet wording is a different English translation from the current Marian one (compared by eye in all three prayer lines of the Chaplet; the differences are in word choice and in the closing line), so it is a separate edition with its own basis, and it holds the Chaplet only. (2) The page images could not be viewed with the tools
 available, so a copyright line printed on a cover or fold would not show in the OCR;
 the scan data (`_scandata.xml`: 4 and 2 leaves) and the page-number file (a "1944"
 printing mark on leaf 3 of the Chaplet leaflet) show nothing more. A US work
@@ -577,7 +572,7 @@ Pastoral review is "not required (owner standing rule)" for every row.
 
 | Source and edition | Authenticity | Transcription | Reuse basis |
 |---|---|---|---|
-| (1) saint-faustina.org/novena-to-the-divine-mercy/ (Congregation of the Sisters of Our Lady of Mercy; page dated 19 Jan 2015, retrieved 2026-12-14, the full nine-day novena on one page) | The page cites "Diary 796" and "(1209-1229)"; no translator or edition credit anywhere on it; footer only "© Congregation of the Sisters of Our Lady of Mercy · ISMM New website". No terms or licence page was found; the footer links lead to a privacy policy and cookie policy only. | Compared by eye against the 1987 Marian wording (below): the same English translation with edits (it leaves out the verse stanzas between the prayers, reads "all who see us" where the Marian text has "all who see them", "come to adore" for "come to extol", "prison of Purgatory" for "detained in Purgatory", and ends Day 7 and Day 8 without the closing Amen). It is therefore a modified copy, not a distinct translation. Not diffed word for word. | Unresolved, leaning on the Marian rights claim: the page states the Congregation's copyright for the site, says nothing about reuse of text, and its wording derives from the Marian translation. Image permissions (the page's picture) are separate and not at issue. |
+| (1) saint-faustina.org/novena-to-the-divine-mercy/ (Congregation of the Sisters of Our Lady of Mercy; page dated 19 Jan 2015, retrieved 2026-12-14, the full nine-day novena on one page) | The page cites "Diary 796" and "(1209-1229)"; no translator or edition credit anywhere on it; footer only "© Congregation of the Sisters of Our Lady of Mercy · ISMM New website". No terms or licence page was found; the footer links lead to a privacy policy and cookie policy only. | Compared by eye against the 1987 Marian wording (below): the same English translation with edits (it leaves out the verse stanzas between the prayers and changes a few words and the closing of some days). It is therefore a modified copy, not a distinct translation. Not diffed word for word. | Unresolved, leaning on the Marian rights claim: the page states the Congregation's copyright for the site, says nothing about reuse of text, and its wording derives from the Marian translation. Image permissions (the page's picture) are separate and not at issue. |
 | (2) marian.org/house/copyright and thedivinemercy.org/house/copyright (retrieved 2026-12-13) | The rights holder's own statement | n/a | Unchanged from the table above. Added detail: "Written permission is required to use content from Marian print publications, prayer cards, pamphlets and books (including St. Faustina's Diary) greater than 10% of the total content of your print publication" and, above 50%, "we will NOT grant permission under any circumstances" (these are print rules; Bede's use falls under the digital-application rule quoted above). |
 | (3) catholicnovenaapp.com/novenas/divine-mercy-novena/ (retrieved 2026-12-14) | Cites "Diary, Saint Maria Faustina Kowalska, Divine Mercy in My Soul (c) 1987 Congregation of Marians of the Immaculate Conception, Stockbridge, MA 01263. All rights reserved." | Not compared | Its own statement: "I am grateful to the Marians of the Immaculate Conception who have given me permission to have this novena in the Pray Catholic Novena app." That is a grant to that app only. It shows the rights holder gives permission for this wording, and is provenance, not a licence for Bede. |
 | (4) usccb.org/prolife/divine-mercy-sunday (retrieved 2026-12-09 by the fetch tool) | USCCB page; links to thedivinemercy.org for the novena | Not compared | Structure facts only: "Jesus gave St. Faustina nine intentions for which to pray the Chaplet beginning on Good Friday and ending on the Saturday before Divine Mercy Sunday"; the Chaplet is Diary 474-476 and 687, the Novena of Chaplets Diary 796. The page carries no novena or Chaplet text of its own and no reuse statement was seen; not bundled and not needed. |
@@ -589,15 +584,7 @@ state they hold its copyright. The Diary's own preface says "the final translati
 thus becomes a personal choice of style and expression on the part of the
 translator". (ii) The 1944 leaflets are a different, earlier English text of the
 Chaplet and no more. Where they overlap with the 1987 Diary 476 the wording
-differs: 1944 "Eternal Father, I offer Thee the Body and Blood, Soul and Divinity of
-Thy Most Beloved Son and our Lord Jesus Christ in atonement for our sins and the
-sins of the whole world" against 1987 "Eternal Father, I offer You the Body and
-Blood, Soul and divinity of Your dearly beloved Son, Our Lord Jesus Christ, in
-atonement for our sins and those of the whole world"; 1944 "Through the sorrowful
-passion of Jesus show mercy unto us and to all the world" against 1987 "For the
-sake of His sorrowful Passion have mercy on us and on the whole world"; 1944 "Holy
-God, Holy Omnipotent, Holy Immortal, have mercy on us" against 1987 "Holy God, Holy
-Mighty One, Holy Immortal One, have mercy on us and on the whole world". The 1944
+differs in all three prayer lines. The 1944
 text holds no novena.
 
 Legal-basis questions, each kept separate. (a) The Polish original: St. Faustina
@@ -696,7 +683,7 @@ this edition, with what has been found:
 
 | Edition | Evidence | What it adds |
 |---|---|---|
-| "Jesus Christ King of Mercy", archive.org `jesus-christ-king-of-mercy-1958`, full OCR opened | Description "Divine Mercy Chaplet"; creator field "Diocese of Monterey-Fresno, CA", date 1958-09-24; OCR: "Imprimatur: (September 24, 1958) Aloysius J. Willinger, C.Ss.R., D.D., Bishop of Monterey-Fresno, California / For more free copies write to Apostolate of Christian Action, P. O. Box 24, Fresno 7, California." No copyright line in the OCR. Uploaded by the same user as the 1944 items. | A US edition from a non-Marian publisher (the Apostolate of Christian Action), 1958, a variant English Chaplet ("Through the most sorrowful passion of Jesus, have mercy on us and on the whole world"). Its basis is its own, independent of the Marians' claim over the 1987 translation. "For more free copies" is a distribution invitation, not a licence. Page images not viewed. |
+| "Jesus Christ King of Mercy", archive.org `jesus-christ-king-of-mercy-1958`, full OCR opened | Description "Divine Mercy Chaplet"; creator field "Diocese of Monterey-Fresno, CA", date 1958-09-24; OCR: "Imprimatur: (September 24, 1958) Aloysius J. Willinger, C.Ss.R., D.D., Bishop of Monterey-Fresno, California / For more free copies write to Apostolate of Christian Action, P. O. Box 24, Fresno 7, California." No copyright line in the OCR. Uploaded by the same user as the 1944 items. | A US edition from a non-Marian publisher (the Apostolate of Christian Action), 1958, with its own English wording of the Chaplet. Its basis is its own, independent of the Marians' claim over the 1987 translation. "For more free copies" is a distribution invitation, not a licence. Page images not viewed. |
 | The Grail (St. Meinrad, Indiana), August 1949, archive.org `sim_marriage-family_1949-08_31_8` | Named by a secondary page (1765sanctumco.com, a retail site) as the source of a small-bead line; the issue exists on archive.org but its text was not opened here | A lead only; the retail page's claim that its text is "word for word" the 1944 card, checked "against her Polish", is not a source and carries no licence |
 | Marian history, saint-faustina.org | "Even during the Second World War, the text of the Chaplet of Divine Mercy was published in large editions by the Felician Sisters and Marian Fathers in the USA in Polish and English" | Confirms US wartime publication by the Marians and the Felician Sisters; no statement about copyright |
 

@@ -1,6 +1,6 @@
 # Divine Mercy: completed permission request (ready for the owner to send)
 
-Nothing has been sent. Bede bundles no Divine Mercy text until the written
+This one request covers BOTH required deliverables: the Chaplet (Diary 474-476) and the complete nine-day Novena (Diary 1209-1229). Nothing has been sent. Bede bundles no Divine Mercy text until the written
 permission is recorded in `DIVINE_MERCY` (`services/devotions_catalog.py`) with
 grantor, date, scope and reference.
 
@@ -77,6 +77,6 @@ Permissions Request Form), by the owner. Allow ten business days or longer.
 **Rights holder(s) and what is wanted.**
 - Rights holder: Marian Fathers of the Immaculate Conception of the B.V.M. (Marian Press);
   copyright in the English and Spanish versions of the Diary.
-- Texts wanted: the Chaplet of the Divine Mercy and the Novena to the Divine Mercy, English
+- Texts wanted, as two separate items: (1) the Chaplet of the Divine Mercy (Diary 474-476) and (2) the complete nine-day Novena to the Divine Mercy (Diary 1209-1229), English
   (Spanish if they hold a text), with the translation/edition the Marians specify.
 - Permission needed: digital application use, commercial, with a public demo.

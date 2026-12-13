@@ -636,6 +636,59 @@ owner decides what to send and nothing has been sent), or, for the Chaplet alone
 reading the 1944 leaflets' page images for a notice. The nine-day novena has no older
 edition found, so the permission route is the only path to the complete novena.
 
+**Divine Mercy, third pass (2026-12-14): two separate requirements, separate rows.**
+Clearing the Chaplet never satisfies the complete nine-day novena, and the reverse.
+Findings below are research leads and are not bundled. Pastoral review is "not
+required (owner standing rule)" in every row.
+
+| Requirement | Wording and edition | Authenticity | Transcription | Reuse basis | Status |
+|---|---|---|---|---|---|
+| The Chaplet (Diary 474-476) | 1987 Marian Press wording (also on thedivinemercy.org and saint-faustina.org, same wording; the Congregation's page adds "Imprimatur: Franciszek Cardinal Macharski, Cracow, August 1, 1994") | Opened (Diary text, two websites) | Not diffed against anything bundled; nothing is bundled | Marian rights claim; written permission for digital applications | Requires written permission |
+| The Chaplet | 1944 leaflet "Corona of Mercy" (a different English translation) | Opened (see the edition record below) | OCR read, not diffed | Unresolved: see "what the basis needs" below | Unresolved |
+| The complete nine-day novena (Diary 1209-1229) | 1987 Marian Press wording, and copies of it (saint-faustina.org with edits) | Opened | Not diffed against anything bundled | Marian rights claim; the Congregation's site gives no reuse terms | Requires written permission, or an independent translation (not commissioned) |
+| The complete nine-day novena | any pre-1964 edition | Not found | n/a | n/a | No source found |
+
+**The 1944 leaflet, as a specific edition.** Title: "CORONA OF MERCY" (the Chaplet,
+"For private recitation upon the Rosary beads"). Imprimatur line as OCR'd: "Imp.:
+Detroit. 6. IV. 1944 (F) Edward Mooney" (6 April 1944, Archbishop Edward Mooney of
+Detroit). Imprint: "Mercy of God Apostolate / The Marian Fathers / Stockbridge,
+Massachusetts, U.S.A." Archive.org identifier `corona-of-mercy-1944`, metadata
+creator "The Marian Fathers", date 1944, uploaded 2020-07-24 by the user
+`Mr.Short94`, 4 scanned leaves at 600 ppi; a companion item `jesus-i-trust-in-thee-1944`
+(2 leaves, one prayer and the picture promises, no Chaplet or novena) has the same
+imprimatur and the imprint "Congregation of Marian Fathers, Eden Hill, Stockbridge,
+Mass." Neither item's metadata states any rights.
+
+What would establish a reuse basis for the 1944 Chaplet wording, and which of these
+facts are documented. It is **not** approved because a scan shows no copyright
+notice. A US publication in 1944 fell under the 1909 Act, under which publication
+without the required notice could forfeit US copyright in that edition. That only
+helps if each of these holds:
+
+| Fact needed | State |
+|---|---|
+| The leaflet was published in the United States in 1944 (place and date of actual distribution) | Not verified. The Stockbridge imprint and a Detroit imprimatur dated 6 April 1944 point that way; no distribution record was seen. |
+| Every authorised copy lacked a notice (not just this scan) | Not verified. One scan, OCR only; page images not viewed; other printings not seen. |
+| The scanned copy is the complete leaflet and the notice, if any, would have appeared on the pages scanned | Not verified. 4 leaves are scanned; the OCR starts mid-sentence on the first leaf (a drop capital), so a leaf may be a picture. |
+| No registration in the Catalog of Copyright Entries | Partly: Books and Pamphlets 1943-1945 OCR searched, no entry; OCR is imperfect. Not decisive by itself. |
+| No renewal | Partly: the NYPL renewal data for 1971 and 1972 holds no row for the Marian Fathers; the Stanford database was unreachable. |
+| Who made the 1944 translation, and whether the underlying Polish text (published in Poland in the 1930s) had US protection restored later | Not known. No translator is named in the OCR; restoration of foreign works is a separate question and was not examined. |
+
+State: unresolved. It becomes "established" only when every row above is documented.
+Even then it would cover only the 1944 Chaplet wording, never the nine-day novena.
+
+**Standing grants and licences searched (2026-12-14).** None found.
+
+| Where | Verbatim language | Reading |
+|---|---|---|
+| thedivinemercy.org/house/copyright | "E-books and digital applications for sale or for free distribution require permission and may require a license and royalty payment." | A permission and possible royalty is expected for exactly this use |
+| thedivinemercy.org/app (the official Divine Mercy App page) | "Copyright (c) 2026 Marian Fathers of the Immaculate Conception of the B.V.M. All rights reserved." | No open-use statement; the app offers the Chaplet and "Novena to Divine Mercy" to its own users |
+| thedivinemercy.org Chaplet PDF | "Reprinted from TheDivineMercy.org. (c) Marian Fathers of The Immaculate Conception." | A copyright line on a reprint sheet; no licence |
+| thedivinemercy.org/house/fair-use-policy | Could not be read (the site returned a verification wall) | Not assessed |
+| saint-faustina.org Chaplet and Novena pages, privacy policy | Footer "(c) Congregation of the Sisters of Our Lady of Mercy"; Chaplet page ends "Translated by Iwona Franceschini"; privacy policy opened, no reuse statement; no terms or legal page found | No licence; the Chaplet wording equals the 1987 Marian wording |
+| vatican.va, Apostolic Penitentiary decree of 29 June 2002 | Quotes only "Merciful Jesus, I trust in you!" | Does not print the Chaplet or Novena |
+| A Creative Commons or other open licence on a diocesan or other site | None found in the searches run | Not found |
+
 **Spanish.** Nothing Spanish is bundled for the new prayers. The package for a
 professional native-speaker translator is `docs/translation/SPANISH_DEVOTIONS_BRIEF.md`.
 A delivered, reviewed text is added to `SPANISH_DEVOTIONS` with its translator,

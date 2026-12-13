@@ -1,0 +1,76 @@
+# Divine Mercy novena: brief for an independent English translation
+
+**Status: a brief only.** Nothing is commissioned, no paid work is engaged, and no
+one has been contacted. A text produced from this brief is **not Bede-owned and not
+cleared** until two things are recorded: a signed agreement with the translator, and
+the Polish-source basis described in section 2. This brief exists so the owner can
+decide, with the facts in one place. It follows docs/DECISIONS.md entry 61: the
+complete nine-day novena is required for this release and has no established reuse
+basis in English (docs/CONTENT_CONTRIBUTING.md, 6b).
+
+## 1. Why an independent translation
+
+Every opened English text of the novena (Diary 1209-1229) is the 1987 Marian Press
+translation or a copy of it, and the Marian Fathers state they control copyright in
+it and require written permission for digital applications. A new English
+translation made from the Polish, without reference to that English, would be a
+separate work. It is only as clean as its Polish source and the translator's
+clean-room discipline.
+
+## 2. The Polish source, and what is known and unknown
+
+- **Work:** *Dzienniczek*, the diary of St. Maria Faustina Kowalska (died 5 October
+  1938). Passages: the Novena to the Divine Mercy, entries 1209-1229; the Chaplet,
+  entries 474-476 (with 476 giving the prayer's form); the Novena of Chaplets, entry
+  796.
+- **First Polish edition:** printed in Rome in 1981, the critical edition prepared
+  for the beatification process (faustyna.pl/zmbm/dzienniczek, "Po raz pierwszy
+  Dzienniczek w języku polskim ukazał się w druku w 1981 roku w Rzymie"); the 1987
+  English edition's preface says the Marians "published a critical Polish edition"
+  after bringing the typescript out of Poland in 1979. Later critical editions exist
+  and were not examined. A translator should work from one named edition, and the
+  edition must be identified exactly (publisher, year, printing) before work starts.
+- **Rights holder of the Polish text, and its stated reuse terms: not established.**
+  Candidates are the Congregation of the Sisters of Our Lady of Mercy (the manuscript
+  is kept at their convent in Kraków-Łagiewniki) and the Marian Fathers (publisher of
+  a critical edition). No rights statement accompanying the Polish text was found.
+  Whether the author's text, the 1981 editorial work, or both carry rights today is
+  a question for counsel and for the rights holders; it is not answered here.
+- **Does translating need permission for the Polish text, and from whom:** unknown.
+  A translation is a derivative of its source, so if the Polish text or the edition
+  is protected the translator's work needs that rights holder's licence. This has to
+  be settled before commissioning, and the answer recorded with its evidence.
+
+## 3. What the translator must do
+
+1. A professional native English translator with theological and liturgical
+   competence (credentials stated in the deliverable).
+2. Translate **from the Polish**, from the named edition, not from the Marian English
+   or any English text.
+3. **Clean room:** the translator does not consult the 1987 English or any copy of it
+   (including saint-faustina.org, thedivinemercy.org and apps) while drafting, and
+   signs a statement saying so, with the dates of work.
+4. Provide a citation to the Polish source for every passage (edition, page, entry
+   number).
+5. A second reviewer, also qualified, compares the English with the Polish (not with
+   the 1987 English) and signs a comparison note listing every difference found.
+6. Deliver: the English text, the clean-room statement, the translator's name,
+   credentials and dates, the reviewer's note, and a statement of any third-party
+   material used (there should be none).
+
+## 4. The rights Bede needs
+
+An assignment, or a licence at least exclusive enough to permit: bundling in the
+distributed application; showing it to children; inclusion in prompts to the model
+providers; distribution in a commercial self-hosted product and in a free public
+demo; and modification only for formatting. The translator warrants originality and
+that no third-party material is included. Attribution the translator wants is
+carried in `ATTRIBUTIONS` and `homeschool-api/third_party/CATHOLIC_DEVOTIONS_SOURCES.md`.
+
+## 5. What this does not do
+
+It does not commission anyone, set a fee, or contact the Marian Fathers or the
+Sisters. The prepared written request for the Marians' permission remains
+`docs/permissions/DIVINE_MERCY_PERMISSION_REQUEST.md`, unsent; the owner decides what
+to send. The Chaplet and the nine-day novena are separate requirements: a Chaplet
+translation would not satisfy the novena.

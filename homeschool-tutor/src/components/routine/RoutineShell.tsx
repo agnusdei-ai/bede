@@ -32,9 +32,9 @@ export default function RoutineShell({
           The right padding keeps everything clear of the floating text-size
           button (TextSizeControl, fixed top-right), which used to sit on top
           of the last step. */}
-      <header className="flex flex-wrap items-center gap-x-2 gap-y-1 pl-3 pr-16 sm:pl-4 py-2 short:py-1 border-b border-sage-200 bg-white">
-        <h2 className="order-1 min-w-0 flex-1 break-words text-base font-semibold leading-tight text-navy-700">{title}</h2>
-        <ol className="order-3 flex w-full flex-wrap items-center gap-1.5 sm:order-2 sm:w-auto" aria-label={t('routine.steps')}>
+      <header className="flex flex-wrap items-center gap-x-2 gap-y-1 pl-3 pr-[max(3.75rem,calc(1rem_+_44px))] sm:pl-4 py-2 short:py-1 border-b border-sage-200 bg-white [container-type:inline-size]">
+        <h2 className="order-1 min-w-0 grow shrink basis-full [@container(min-width:16rem)]:basis-0 break-words text-base font-semibold leading-tight text-navy-700">{title}</h2>
+        <ol className="order-3 flex flex-wrap items-center gap-1.5 [@container(min-width:16rem)]:w-full [@container(min-width:40rem)]:order-2 [@container(min-width:40rem)]:w-auto" aria-label={t('routine.steps')}>
           {ROUTINE_STEPS.map((s, i) => {
             const state = done || i < current ? 'past' : i === current ? 'now' : 'next'
             return (
@@ -45,7 +45,7 @@ export default function RoutineShell({
                   state === 'now' ? 'bg-navy-700 text-white'
                     : state === 'past' ? 'bg-sage-100 text-sage-700'
                       : 'bg-gray-100 text-gray-500'
-                }`}
+                } ${state === 'now' ? '' : '[@container(max-width:16rem)]:sr-only'}`}
               >
                 {t(`routine.step.${s}`)}
               </li>
@@ -54,7 +54,7 @@ export default function RoutineShell({
         </ol>
         <button
           type="button" onClick={onClose} aria-label={t('routine.back')} title={t('routine.back')}
-          className="order-2 min-h-14 min-w-14 flex items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 sm:order-3"
+          className="order-2 min-h-14 min-w-14 [@container(max-width:16rem)]:min-h-[56px] [@container(max-width:16rem)]:min-w-[56px] flex items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 [@container(min-width:40rem)]:order-3"
         >
           <X size={20} />
         </button>

@@ -111,8 +111,9 @@ It installs Ollama if the Mac has none (Ollama's own download, the way
 `install.sh` does), picks the model `install.sh` would pick for this Mac unless
 `--models` names others, downloads what is missing (several GB each), makes the
 same 32K-context copy Bede makes, and sends Bede's real first turn and a
-follow-up for three sample cases (grade 3 math, grade 4 Morning Time in
-Spanish, kindergarten language arts; the learner is the sample "Sam"). It needs
+follow-up for four sample cases (grade 3 math, grade 4 Morning Time in
+Spanish, kindergarten language arts, and grade 4 Saints & Catechism in English
+for a Catholic family, the largest first turn; the learner is the sample "Sam"). It needs
 only the Mac's own Python 3.9 or later (`xcode-select --install` if missing),
 and talks only to the Mac's own Ollama.
 

@@ -391,6 +391,17 @@ other family or subject, the existing daily prayer is used unchanged. English
 text only; a Spanish session is never given English wording (it gets the
 existing Spanish Hail Mary and Memorare, or the existing daily prayer).
 
+**Scope of this change, stated plainly.** The complete nine-day Divine Mercy novena is **not implemented here**. It is a separate outstanding release
+requirement (the Divine Mercy Chaplet is a second, separate required release item) (docs/DECISIONS.md entry 61); its research and its independent-translation
+brief live on the `claude/divine-mercy` branch. This change contains no text whose
+reuse basis is unresolved: every bundled text (the nine in `ATTRIBUTIONS`) is
+public domain in the United States by date of publication (1844, 1899, 1904) and was
+opened and compared. Borderline points, listed so nothing is hidden: the two Lasance
+novenas (1904) were transcribed from OCR of two scans with listed corrections and the
+page images were not read (a transcription limit, not a reuse one); one punctuation
+disagreement between the scans (`favors, O Jesus!`) was resolved by choosing scan 1;
+and the Hail Mary and Memorare are the repository's existing entries, unchanged.
+
 **What each text is** (every one opened 2026-12-13 at the URL shown, and the
 catalog string re-compared with a fresh download of that file, line by line
 after removing markup and whitespace: no differences).
@@ -435,7 +446,7 @@ for catecismo, devocionario, oraciones, rosario, novena, Ripalda, Astete returne
 nothing relevant). **Provisional:** this says what was found, not that nothing
 exists; a Spanish source with a clear basis would unblock it. The Sacred Heart and Holy
 Name *novenas* are bundled (see the table and the OCR corrections below).
-Divine Mercy is required for this release and is not yet bundled: see "Divine Mercy" below. Spanish: Project Gutenberg has no pre-1930 Spanish
+The complete nine-day Divine Mercy novena is required for this release and is not yet bundled (the Divine Mercy Chaplet is a second, separate required release item): see "Divine Mercy" below. Spanish: Project Gutenberg has no pre-1930 Spanish
 devotional; the one archive.org candidate opened (Ripalda, *Catecismo y breve
 exposición de la doctrina cristiana*, Guatemala 1826, archive.org/details/catecismo1826guat)
 has one noisy scan ("Dios te Salve Reyna", broken lines), archaic spelling and

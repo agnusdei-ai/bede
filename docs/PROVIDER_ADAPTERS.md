@@ -62,14 +62,25 @@ its next restart or `make update` with nothing to edit.
   downloaded, and `ollama list` shows it beside the original. `ollama rm` on
   the copy removes only the copy; Bede makes it again on the next start.
 - A model already set to 32K or more is used as it is. A model trained for less
-  gets what it was trained for, and Bede logs that lessons may be cut short.
+  gets what it was trained for, and Bede logs that lessons may be cut short. A
+  model trained for under 20,480 tokens cannot hold Bede's first turn at all,
+  so Bede refuses lessons on it.
 - A server that is not Ollama (vLLM, LM Studio) has no `/api/show`, so nothing
   is changed there. vLLM uses the model's full context unless told otherwise.
   No other provider is ever asked.
-- If the copy cannot be made, Bede logs the reason and the manual fix once
+- If the copy cannot be made, or Ollama still reports too little context for
+  it, Bede does **not** send the lesson: the server would silently drop the
+  start of the prompt, which holds the constitution. The child hears the usual
+  "let a grown-up know" line, `AI_BACKEND_FAILURE` is audited with the fix, and
+  after three in ten minutes a parent is emailed. Bede logs the manual fix once
   (a Modelfile with `FROM <model>` and `PARAMETER num_ctx 32768`, then
-  `LOCAL_LLM_MODEL=` the new name) and keeps using the model as it is, which is
-  no worse than before.
+  `LOCAL_LLM_MODEL=` the new name) and tries again on the next turn. Not
+  covered: a server that is not Ollama (it has no `/api/show`) and a server that
+  cannot be asked at all (the lesson request then fails on its own). A separate
+  check of every request against the loaded context is the runtime guard in
+  #1016 (`services/adapters/context_guard.py`, called from
+  `openai_compatible_adapter.py` line 521 on that branch); this change does not
+  depend on it and does not touch it.
 - With `LOCAL_LLM_MODEL` unset, a server serving one model plus Bede's copy of
   it still counts as serving one model.
 - **Memory**: 32K of context costs memory beside the model's files, roughly

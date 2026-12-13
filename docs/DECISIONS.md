@@ -2678,6 +2678,9 @@ checking the hardware-to-model match). Two defects, one cause each:
   `record-local-ai.sh` now size one by its shared memory: 48 GB and up as the
   20 GB GPU tier, 32 GB as 10 GB, 24 GB as 5 GB; 16 GB (the pilot Mac mini)
   and below are unchanged. The model table itself is unchanged.
+- **Refusal, not a silent cut (added before approval).** When the context cannot
+  be provided, the lesson is refused rather than sent to a 4,096-token model
+  that would drop the constitution. A server that is not Ollama is not covered.
 - **Not done.** NVIDIA thresholds still count only the model's files, so with
   32K of context a card at the bottom of its tier may run part of the model on
   the processor (slower, not broken); retuning them would change PC families'

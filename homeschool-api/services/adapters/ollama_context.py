@@ -22,8 +22,15 @@ removed with `ollama rm`. A server that is not Ollama (vLLM, LM Studio) has
 no /api/show, so nothing is changed there; vLLM uses the model's full
 context unless told otherwise.
 
-A failure never makes things worse than before this module: Bede logs what
-went wrong and the manual fix once, and keeps sending the base model.
+When Ollama has said the model runs with too little context and Bede cannot
+give it more (the copy cannot be made, or the copy still reports too little),
+the lesson is refused with ContextUnavailableError instead of being sent with
+the start of its prompt, which holds the constitution, cut off. The turn then
+takes the ordinary AI-backend-failure path: the child hears the fixed
+"let a grown-up know" line, AI_BACKEND_FAILURE is audited and a parent is
+alerted. Cases that are NOT protected here, because Bede cannot tell: a server
+that is not Ollama (vLLM and LM Studio use the model's own context) and a
+server that could not be asked at all (the chat request then fails too).
 """
 from __future__ import annotations
 
@@ -34,11 +41,15 @@ from typing import Any, Dict, Optional, Tuple
 
 import httpx
 
+from services.adapters.openai_compatible_adapter import LocalModelNotConfiguredError
+
 log = logging.getLogger(__name__)
 
 # 32K tokens: the first turn is about 19K, and a subject's conversation,
 # tool results and Bede's reply must fit beside it.
 CONTEXT_TOKENS = 32768
+# Below this the first turn (about 19,000 tokens) cannot fit at all.
+MIN_PROMPT_TOKENS = 20480
 SUFFIX = "-bede-ctx"
 
 _NAME_RULE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$")
@@ -56,6 +67,16 @@ def server_root(base_url: str) -> str:
     (http://host:11434/v1 -> http://host:11434)."""
     root = base_url.rstrip("/")
     return root[: -len("/v1")] if root.endswith("/v1") else root
+
+
+class ContextUnavailableError(LocalModelNotConfiguredError):
+    """The local Ollama model runs with too little context for Bede's prompt
+    and Bede could not raise it. Refusing is safer than sending a prompt whose
+    start (the constitution) the server would silently drop."""
+
+    fix = ("run `ollama create <model>-bede-ctx32k` from a Modelfile with "
+           "`FROM <model>` and `PARAMETER num_ctx 32768`, set LOCAL_LLM_MODEL to it, "
+           "and restart Bede")
 
 
 def derived_name(model: str, context: int) -> str:
@@ -141,7 +162,9 @@ async def ensure_context(base_url: str, model: str, *,
     """The model name to send for `model` on the server at `base_url`: the
     model itself when it already runs with enough context or the server is
     not Ollama, otherwise a derived model with CONTEXT_TOKENS of context.
-    Never raises; an unreachable server is retried on the next turn."""
+    Raises ContextUnavailableError when the model is known to have too little
+    context and cannot be given more; an unreachable server is retried on the
+    next turn with the base model."""
     if not model or not _NAME_RULE.match(model) or base_of(model):
         return model
     root = server_root(base_url)
@@ -159,6 +182,8 @@ async def ensure_context(base_url: str, model: str, *,
         )
         try:
             name = await _ensure(client, root, model)
+        except ContextUnavailableError:
+            raise                                # refuse the lesson; asked again next turn
         except Exception as exc:  # noqa: BLE001 — never worse than sending the base model
             _log_once((root, model, "unreachable"), logging.WARNING,
                       "Could not ask the local model server at %s what context %s runs "
@@ -183,10 +208,15 @@ async def _ensure(http: httpx.AsyncClient, root: str, model: str) -> str:
     if set_ctx and set_ctx >= target:
         return model
     if trained and trained < CONTEXT_TOKENS:
+        if trained < MIN_PROMPT_TOKENS:
+            _log_once((root, model, "short"), logging.ERROR,
+                      "The local model %s was trained for only %d tokens of context; Bede's "
+                      "first turn alone is about 19,000, so Bede will not run lessons on it. "
+                      "Choose a model with a longer context.", model, trained)
+            raise ContextUnavailableError(f"{model} context {trained} is too short")
         _log_once((root, model, "short"), logging.WARNING,
-                  "The local model %s was trained for only %d tokens of context; Bede's "
-                  "first turn alone is about 19,000, so lessons may be cut short. "
-                  "Choose a model with a longer context.", model, trained)
+                  "The local model %s was trained for only %d tokens of context; lessons "
+                  "may be cut short. Choose a model with a longer context.", model, trained)
     derived = derived_name(model, target)
     try:
         existing = await _show(http, root, derived)
@@ -197,7 +227,15 @@ async def _ensure(http: httpx.AsyncClient, root: str, model: str) -> str:
     resp = await http.post(f"{root}/api/create", json={
         "model": derived, "from": model, "parameters": {"num_ctx": target}, "stream": False,
     })
-    if resp.status_code == 200 and '"error"' not in resp.text:
+    created = resp.status_code == 200 and '"error"' not in resp.text
+    if created:
+        # Trust what the server reports now, not that the request returned 200.
+        try:
+            seen = _context_from_show(await _show(http, root, derived) or {})[0]
+        except _AskAgain:
+            seen = None
+        created = bool(seen and seen >= target)
+    if created:
         log.info("The local model %s ran with %s tokens of context; Bede created %s with %d "
                  "(same files, nothing downloaded) and uses it.", model,
                  set_ctx or "Ollama's default", derived, target)
@@ -208,7 +246,7 @@ async def _ensure(http: httpx.AsyncClient, root: str, model: str) -> str:
               "`ollama create %s` from a Modelfile with `FROM %s` and `PARAMETER num_ctx %d`, "
               "then set LOCAL_LLM_MODEL=%s.", model, set_ctx or "Ollama's default (4,096 "
               "below 24 GB of GPU memory)", derived, resp.status_code, derived, model, target, derived)
-    raise _AskAgain("create failed")
+    raise ContextUnavailableError(f"could not give {model} {target} tokens of context")
 
 
 def _reset_for_tests() -> None:

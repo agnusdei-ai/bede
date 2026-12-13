@@ -43,6 +43,9 @@ class FakeOllama:
     def __init__(self, models, *, trained=131072, create_status=200, ollama_api=True):
         self.models = dict(models)
         self.ollama_api = ollama_api
+        self.ignore_num_ctx = False
+        self.measure_prompts = False
+        self.prompts: list[dict] = []
         self.trained = trained
         self.create_status = create_status
         self.requests: list[tuple[str, str, dict]] = []
@@ -78,9 +81,17 @@ class FakeOllama:
                 if self.path == "/api/create":
                     if outer.create_status != 200:
                         return self._send(outer.create_status, {"error": "cannot create"})
-                    outer.models[body["model"]] = body["parameters"]["num_ctx"]
+                    outer.models[body["model"]] = None if outer.ignore_num_ctx else body["parameters"]["num_ctx"]
                     return self._send(200, {"status": "success"})
                 if self.path == "/v1/chat/completions":
+                    if outer.measure_prompts:
+                        # Ollama keeps the LAST num_ctx tokens and silently drops the start.
+                        text = json.dumps(body["messages"])
+                        tokens = len(text) // 4 + len(json.dumps(body.get("tools") or [])) // 4
+                        ctx = outer.models.get(body["model"]) or 4096
+                        cut = max(0, tokens - ctx)
+                        outer.prompts.append({"context": ctx, "tokens": tokens, "truncated": cut > 0,
+                                              "text": text[cut * 4:]})
                     return self._send(200, {
                         "id": "x", "object": "chat.completion", "created": 0, "model": body["model"],
                         "choices": [{"index": 0, "message": {"role": "assistant", "content": "Hola"},
@@ -160,25 +171,84 @@ def test_an_existing_copy_is_reused_not_recreated(ollama):
 
 
 def test_a_model_trained_for_less_gets_what_it_was_trained_for(ollama, caplog):
-    server = ollama({"small:1b": None}, trained=8192)
+    server = ollama({"small:1b": None}, trained=24576)
     with caplog.at_level(logging.WARNING, logger="services.adapters.ollama_context"):
         _turn(_local(server.url, "small:1b"))
-    assert server.creates()[0]["parameters"] == {"num_ctx": 8192}
-    assert server.chat_models() == ["small:1b-bede-ctx8k"]
-    assert any("trained for only 8192" in r.getMessage() for r in caplog.records)
+    assert server.creates()[0]["parameters"] == {"num_ctx": 24576}
+    assert server.chat_models() == ["small:1b-bede-ctx24k"]
+    assert any("trained for only 24576" in r.getMessage() for r in caplog.records)
 
 
-def test_a_failed_create_keeps_the_base_model_names_the_fix_and_retries(ollama, caplog):
+def test_a_model_too_short_for_the_first_turn_is_refused_not_sent(ollama):
+    server = ollama({"small:1b": None}, trained=8192)
+    with pytest.raises(ollama_context.ContextUnavailableError):
+        _turn(_local(server.url, "small:1b"))
+    assert server.chat_models() == []
+
+
+def test_a_failed_create_refuses_the_lesson_names_the_fix_and_retries(ollama, caplog):
+    """Before, this logged and sent the base model, whose 4,096 tokens cut the
+    start of the prompt (the constitution) off. Now nothing is sent."""
     server = ollama({"ministral-3:3b": None}, create_status=500)
     client = _local(server.url, "ministral-3:3b")
     with caplog.at_level(logging.ERROR, logger="services.adapters.ollama_context"):
-        _turn(client)
-        _turn(client)
-    assert server.chat_models() == ["ministral-3:3b", "ministral-3:3b"]
+        for _ in range(2):
+            with pytest.raises(ollama_context.ContextUnavailableError):
+                _turn(client)
+    assert server.chat_models() == []                      # no prompt was ever sent
     assert len(server.creates()) == 2                      # asked again on the next turn
     errors = [r.getMessage() for r in caplog.records if r.levelno >= logging.ERROR]
     assert len(errors) == 1                                # logged once
     assert "PARAMETER num_ctx 32768" in errors[0] and "LOCAL_LLM_MODEL=ministral-3:3b-bede-ctx32k" in errors[0]
+
+
+def test_a_create_that_says_ok_but_leaves_too_little_context_is_refused(ollama):
+    server = ollama({"ministral-3:3b": None})
+    server.ignore_num_ctx = True                           # creates the copy at the default
+    with pytest.raises(ollama_context.ContextUnavailableError):
+        _turn(_local(server.url, "ministral-3:3b"))
+    assert server.chat_models() == []
+
+
+def test_the_refusal_is_an_audited_backend_failure_with_the_fix():
+    from services.adapters.openai_compatible_adapter import backend_failure_detail
+    detail = backend_failure_detail(ollama_context.ContextUnavailableError("x"))
+    assert detail.startswith("error=ContextUnavailableError fix=") and "num_ctx 32768" in detail
+
+
+def test_the_real_tutor_prompt_reaches_the_server_whole_or_not_at_all(ollama):
+    """The constitution opens Bede's system prompt, so it is what a small
+    context drops first. The stand-in drops the start of an over-long prompt
+    exactly as Ollama does; the real adapter path, with the real first-turn
+    system prompt and tool list, must either land on a copy whose context
+    fits all of it, or refuse."""
+    from models.schemas import GradeStage, SessionConfig
+    from services import ai_service
+
+    system = ai_service._constitution_preamble() + "\n" + ai_service._build_static_prompt(
+        SessionConfig(student_name="Ada", grade="6", grade_stage=GradeStage.independent))
+    tools = ai_service.TUTOR_TOOLS
+    marker = json.dumps(system[:200])[1:-1]            # as it appears inside the JSON body
+
+    def send(client):
+        return asyncio.run(client.messages.create(
+            model="ignored", max_tokens=10, system=system, tools=tools,
+            messages=[{"role": "user", "content": "[START]"}]))
+
+    server = ollama({"ministral-3:3b": None})              # Ollama's 4,096 default
+    server.measure_prompts = True
+    send(_local(server.url, "ministral-3:3b"))
+    assert server.chat_models() == ["ministral-3:3b-bede-ctx32k"]
+    got = server.prompts[-1]
+    assert got["context"] == CONTEXT_TOKENS
+    assert got["truncated"] is False and got["tokens"] > 4096
+    assert marker in got["text"]                           # the constitution arrived
+
+    refused = ollama({"ministral-3:3b": None}, create_status=500)
+    refused.measure_prompts = True
+    with pytest.raises(ollama_context.ContextUnavailableError):
+        send(_local(refused.url, "ministral-3:3b"))
+    assert refused.prompts == []                           # nothing was cut and sent
 
 
 def test_a_server_that_is_not_ollama_is_left_alone_and_asked_once(ollama):

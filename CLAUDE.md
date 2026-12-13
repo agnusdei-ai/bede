@@ -1555,8 +1555,11 @@ adapter has its own model setting in `core/config.py`:
   The startup hook now runs with `LOCAL_LLM_MODEL` set too, so the copy exists
   before a child's first turn. A server without Ollama's `/api/show` (vLLM, LM
   Studio) is asked once and left alone; a reply only counts as Ollama's when
-  it carries Ollama's own fields; a failed create keeps the base model and
-  logs the manual fix once; discovery folds Bede's copy into its base, so one
+  it carries Ollama's own fields; a failed create (or a copy that still reports too
+  little context, or a model trained for under 20,480 tokens) refuses the lesson
+  with `ContextUnavailableError` (fixed child line, `AI_BACKEND_FAILURE` with the
+  fix, pooled alert) instead of sending a prompt with its start cut off, and logs
+  the manual fix once; discovery folds Bede's copy into its base, so one
   served model is still one. `tests/test_ollama_context.py` drives the real
   adapter and startup hook against a stand-in Ollama over HTTP (8 guards, each
   verified by breaking it); not yet run against a real Ollama. **To measure a

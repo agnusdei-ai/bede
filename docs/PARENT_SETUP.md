@@ -112,6 +112,17 @@ installer guide. If Bede already runs a local model on your computer,
 updating Bede or running the installer again keeps that model: nothing is
 re-downloaded, switched or deleted.
 
+On a Mac with Apple silicon, the installer now picks the model by how much
+memory the Mac has, because the Mac's memory is also its graphics memory:
+a 16 GB Mac still gets `ministral-3:3b`, and a 24, 32 or 48 GB Mac gets a
+larger model from the table above.
+
+You may notice a second entry such as `ministral-3:3b-bede-ctx32k` in
+`ollama list`. That is not a second download. Bede's instructions are longer
+than Ollama lets a model read by default, so Bede makes a copy of your model
+that reads more at once (it uses the same files) and uses that copy. If you
+remove it, Bede makes it again the next time it starts.
+
 A cloud AI provider (Anthropic, OpenAI, Mistral) skips this download and
 this RAM/VRAM cost entirely: the model runs on their servers, not yours.
 That's the real tradeoff behind the installer's one question: no account

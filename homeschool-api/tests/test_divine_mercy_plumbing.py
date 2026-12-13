@@ -184,8 +184,9 @@ def test_without_a_clock_the_block_stays_absent_even_with_the_chaplet_bundled():
     assert dc.devotions_note("Catholic", "en", None, None, None) == ""
 
 
-def test_the_offer_list_itself_is_empty_in_spanish(samples):
-    assert dc._divine_mercy_offers("es", GOOD_FRIDAY_2026) == []
+def test_a_spanish_offer_never_carries_an_english_entry(samples):
+    for _, entry, _ in dc._divine_mercy_offers("es", GOOD_FRIDAY_2026):
+        assert SAMPLE_CHAPLET not in entry["body"] and SAMPLE_NOVENA not in entry["body"]
     assert dc._divine_mercy_offers("en", GOOD_FRIDAY_2026) != []
 
 
@@ -246,20 +247,24 @@ import copy
 
 @pytest.fixture
 def es_reviewed(monkeypatch):
-    """The real Spanish entries with a SAMPLE reviewer filled in, to prove the gate opens only then."""
+    """A private copy of the real Spanish entries, so a test can blank a field without touching the module."""
     es = copy.deepcopy(dc.DIVINE_MERCY_ES)
-    for e in es.values():
-        e["record"]["reviewer"] = "Sample Reviewer"
     monkeypatch.setattr(dc, "DIVINE_MERCY_ES", es)
     return es
 
 
-def test_the_real_spanish_entries_exist_but_are_not_served_until_reviewed():
+def test_the_real_spanish_entries_are_reviewed_and_served_under_the_gates():
     assert set(dc.DIVINE_MERCY_ES) == {"divine_mercy_chaplet", "divine_mercy_novena"}
     for e in dc.DIVINE_MERCY_ES.values():
-        assert e["record"]["reviewer"] == ""            # the owner's confirmation records this, nobody else
+        assert "Owner review" in e["record"]["reviewer"] and "9903badd" in e["record"]["reviewer"]
         assert "AI translation" in e["record"]["translator"]
-    assert dc._es_chaplet_entry() is None and dc._es_novena_entry() is None
+    assert dc._es_chaplet_entry() and dc._es_novena_entry()
+    assert [k for k, _, _ in dc._divine_mercy_offers("es", GOOD_FRIDAY_2026)] == ["divine_mercy_chaplet", "divine_mercy_novena"]
+
+
+def test_an_unreviewed_spanish_entry_is_not_served(es_reviewed):
+    for e in es_reviewed.values():
+        e["record"]["reviewer"] = ""
     assert dc._divine_mercy_offers("es", GOOD_FRIDAY_2026) == []
 
 
@@ -287,7 +292,7 @@ def test_spanish_novena_needs_the_spanish_chaplet_nine_intentions_and_its_window
     assert [k for k, _, _ in dc._divine_mercy_offers("es", date(2026, 6, 1))] == ["divine_mercy_chaplet"]
     es_reviewed["divine_mercy_chaplet"]["record"]["reviewer"] = ""
     assert dc._divine_mercy_offers("es", GOOD_FRIDAY_2026) == []
-    es_reviewed["divine_mercy_chaplet"]["record"]["reviewer"] = "Sample Reviewer"
+    es_reviewed["divine_mercy_chaplet"]["record"]["reviewer"] = "Owner review"
     es_reviewed["divine_mercy_novena"]["intentions"].pop()
     assert [k for k, _, _ in dc._divine_mercy_offers("es", GOOD_FRIDAY_2026)] == ["divine_mercy_chaplet"]
 

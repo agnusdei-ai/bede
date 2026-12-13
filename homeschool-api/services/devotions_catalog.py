@@ -313,9 +313,9 @@ def _cleared_divine_mercy() -> dict:
 #: matching the catalog's Spanish Padre nuestro and daily prayers (the Memorare alone keeps
 #: its traditional "vuestra"). The leaflet only NAMES the Padre Nuestro, Ave Maria and Credo;
 #: their texts are the catalog's existing Spanish ones. An entry is served only when its
-#: record is complete, and the record's `reviewer` stays EMPTY until the independent
-#: native-language review is recorded, so nothing here is served yet. A Spanish session is
-#: never given English text.
+#: record is complete. The owner reviewed the Spanish line by line and confirmed it with no
+#: wording changes (2026-12-13 UTC), recorded in `reviewer`; blank that field and the entry is
+#: not served. A Spanish session is never given English text.
 _CORONILLA_ES = (
     "CORONILLA DE LA MISERICORDIA\n"
     "(Se reza con las cuentas del Rosario)\n"
@@ -341,8 +341,9 @@ _NOVENA_INTENCIONES_ES = (
 )
 _ES_RECORD = {
     "translator": "Bede (AI translation, owner-directed, 2026-12-13 UTC)",
-    "credentials": "AI agent; no human credentials. Independent native-language review pending.",
-    "reviewer": "",  # filled only after the independent review is recorded; empty means not served
+    "credentials": "AI agent; no human credentials. Reviewed and confirmed by the owner.",
+    "reviewer": ("Owner review (Agnus Dei Technologies), confirmed 2026-12-13 UTC, of "
+                 "docs/translation/DIVINE_MERCY_ES_FOR_REVIEW.md at 9903badd"),  # blank means not served
     "date": "2026-12-13",
     "rights": ("Translation, made for Bede, of a text with an established basis (the 1958 English Chaplet recorded for "
                "divine_mercy_chaplet); source: that English text; the intentions are Bede's own words; no third-party "

@@ -1,8 +1,9 @@
 # Divine Mercy in Spanish: text for the owner's line-by-line review
 
-Status: translated by an AI agent at the owner's direction (2026-12-13 UTC). **Not served.** The code serves
-this Spanish only after the `reviewer` field in `DIVINE_MERCY_ES` is filled, and that is filled only after
-the owner confirms the review. Until then a Spanish session is given nothing for the Chaplet or the Novena.
+Status: translated by an AI agent at the owner's direction (2026-12-13 UTC). **Reviewed and live.** The owner
+reviewed this file line by line and confirmed it with no wording changes on 2026-12-13 UTC; the `reviewer`
+field in `DIVINE_MERCY_ES` records that, and the Spanish is served under the existing gates (Spanish session,
+Catholic selected, Saints & Catechism in the plan, Morning Time or Saints & Catechism, novena window).
 
 Source for the Chaplet: the English text bundled from the 1958 leaflet (`divine_mercy_chaplet`). The nine
 intentions and the label are Bede's own words. The Spanish is a new translation made from those English
@@ -57,4 +58,4 @@ Each day Bede gives "Día N: por ..." and then the Chaplet above.
 
 translator: Bede (AI translation, owner-directed, 2026-12-13 UTC); source: the 1958 English text above;
 date: 2026-12-13; rights basis: translation, made for Bede, of a text with an established basis;
-reviewer: empty until the owner confirms the review.
+reviewer: Owner review (Agnus Dei Technologies), confirmed 2026-12-13 UTC, of this file at 9903badd.

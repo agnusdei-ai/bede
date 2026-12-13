@@ -1,89 +1,105 @@
 # Bede 1.0 release record
 
 Proposed tag: `bede-operator-v1.0.0`. **Not pushed.** The owner confirms the candidate before any push,
-and the release is not published until the tag-produced artifacts are verified (section 4).
+and the release is not published until the tag-produced artifacts are verified (section 5).
 
 This record lives on a later documentation commit; adding it does not change the release candidate.
-It holds no credential, token or licence key.
+It holds no credential, token or licence key. Every result is PASS (with its evidence), FAIL, or
+PENDING (not yet performed).
 
-Every result is one of: PASS (with its evidence), FAIL, or PENDING (not yet performed).
-
-## 1. Installer and image release candidate (pinned by the owner, 2026-12-13)
+## 1. Installer and image release candidate
 
 | Item | Value |
 |---|---|
-| Release-candidate commit | `5238ef9b020e4a0055d7a1123086266bf3c9651a` (main, #1068) |
-| Main CI on it | PASS except the site publication check: 36 of 38 checks succeeded, 1 skipped, 1 failed ("Workers Builds: bede", section 2) |
-| Pre-tag build of it | PASS: run [49122360812](https://github.com/agnusdei-ai/bede/actions/runs/49122360812), manual dispatch, targets `mac-arm64 mac-amd64 windows-amd64 linux-amd64 linux-arm64 bundles checks`, every job succeeded |
-| Public demo API | Render deploy `dep-dcfapinb9u1s73cg44m0` on `5238ef9b`, live 2026-12-13 14:34 UTC |
+| Release-candidate commit | `eb72ded8a19a47cfe676ac5bc57ae255076a82c4` (main, #1071) |
+| Why it replaced `5238ef9b` | Owner option B, 2026-12-13: the novena fixes and the Holy Face novena go into 1.0. They change the API image, so the earlier candidate's installers could not carry them (section 4). |
+| Main CI on it | PASS: 37 checks succeeded, 1 skipped, including "Workers Builds: bede" (build `6ee53b58-1a14-4261-a336-fa542762db00`) |
+| Pre-tag build of it | PASS: run [49138301295](https://github.com/agnusdei-ai/bede/actions/runs/49138301295), manual dispatch, targets `mac-arm64 mac-amd64 windows-amd64 linux-amd64 linux-arm64 bundles checks`, every job succeeded |
+| Public demo API | PENDING: Render deploy on this commit or a later docs-only one |
 
-### Artifacts supplied for Mac acceptance (pre-tag, from run 49122360812)
+### Artifacts supplied for Mac acceptance (pre-tag, from run 49138301295)
 
-| Artifact | ID | Bytes | Zip SHA-256 (from the upload log) |
+| Artifact | ID | Bytes | Zip SHA-256 (from the run) |
 |---|---|---|---|
-| `bede-mac-engineering-unnotarized-arm64-5238ef9b020e4a0055d7a1123086266bf3c9651a` | 16679509476 | 1,294,374 | `399a5b0db65df73eb11be9cb5f600b0d724c594365a1aa078d2d7c248063d604` |
-| `bede-mac-engineering-unnotarized-amd64-5238ef9b020e4a0055d7a1123086266bf3c9651a` | 16679604973 | 1,297,927 | `c011798e88cfbb6446e984731a108f16b86ff2cc3307ab51cd3dfc9b721695a3` |
-| `bede-windows-engineering-unsigned-amd64-5238ef9b020e4a0055d7a1123086266bf3c9651a` | | 2,125,506 | `ce24f988dbe7351be62792778421cb29af190357991e5f9349ede2187ad84d42` |
+| `bede-mac-engineering-unnotarized-arm64-eb72ded8a19a47cfe676ac5bc57ae255076a82c4` | 16686473536 | 1,294,329 | `4d63d834dc8362e2fc80eac8c5d5f40086e7528fe9a72025e588667a96fe5e81` |
+| `bede-mac-engineering-unnotarized-amd64-eb72ded8a19a47cfe676ac5bc57ae255076a82c4` | 16686702813 | 1,297,809 | `7c14e1a86c59a5c0690a8efe90cc00ed70752e05036101b078c482a7097b3fd3` |
+| `bede-windows-engineering-unsigned-amd64-eb72ded8a19a47cfe676ac5bc57ae255076a82c4` | 16687595225 | 2,125,501 | `7c3986ff2fa4f0c7131f23aaefecad1177bc9b2040f38f5054fc779963687e01` |
+| `bede-standard-linux-amd64-eb72ded8a19a47cfe676ac5bc57ae255076a82c4` | 16687321093 | 36,644 | `4ed9c092a3086d84580ff2d1818bd9c18b411c9c414ace0bb433d158a3e573fe` |
+| `bede-standard-linux-arm64-eb72ded8a19a47cfe676ac5bc57ae255076a82c4` | 16687000780 | 36,656 | `f9baf834377df4cafe00f3cd72a9b6021ddde44d93cd90ace310f8e7863b6005` |
+| `bede-offline-linux-amd64-eb72ded8a19a47cfe676ac5bc57ae255076a82c4` | 16687415938 | 1,161,280,320 | `24b822784826009714012e6b3342a68d2856f3347e544b8d7176cc60b2a1773f` |
+| `bede-offline-linux-arm64-eb72ded8a19a47cfe676ac5bc57ae255076a82c4` | 16686811270 | 1,093,749,320 | `830a166cb21ce2e7979eb13e0056cfc140f71598bdfd1b9e8033d84b3324ae5c` |
+| `bede-linux-native-standard-amd64-eb72ded8a19a47cfe676ac5bc57ae255076a82c4` | 16687301350 | 439,000 | `8b97a16777e534f1cc9a385080b413c454c88af0ece01eeeb7fbd9fe3a54db50` |
+| `bede-linux-native-standard-arm64-eb72ded8a19a47cfe676ac5bc57ae255076a82c4` | 16686294945 | 439,029 | `ef93309b62a74acb2f8110877b0127f03ec8a144748ca9123d4d9b405631ca79` |
 
 Source identity of the artifacts accepted on the Mac (read on the Mac, `MAC_ACCEPTANCE_1.0.md` step 1):
 
 | Field | Expected | Observed |
 |---|---|---|
-| Zip SHA-256 (arm64) | `399a5b0db65df73eb11be9cb5f600b0d724c594365a1aa078d2d7c248063d604` | PENDING |
+| Zip SHA-256 (arm64) | `4d63d834dc8362e2fc80eac8c5d5f40086e7528fe9a72025e588667a96fe5e81` | PENDING |
 | `Bede-Engineering-Mac-arm64.dmg` SHA-256 | as in the `.sha256` beside it (`shasum -c` OK) | PENDING |
-| `RELEASE_PROVENANCE.json` `source_sha` | `5238ef9b020e4a0055d7a1123086266bf3c9651a` | PENDING |
+| `RELEASE_PROVENANCE.json` `source_sha` | `eb72ded8a19a47cfe676ac5bc57ae255076a82c4` | PENDING |
 
 ### Container images
 
-Tag `ghcr.io/agnusdei-ai/bede-<image>:sha-5238ef9b020e4a0055d7a1123086266bf3c9651a-<arch>`. Digests
+Tag `ghcr.io/agnusdei-ai/bede-<image>:sha-eb72ded8a19a47cfe676ac5bc57ae255076a82c4-<arch>`. Digests
 were read back from the registry after the push (`docker buildx imagetools inspect`, in the build).
 
 | Image | amd64 | arm64 |
 |---|---|---|
-| bede-api | `sha256:bb520becad97cb0ac1bff142c0b14f5c1441081223d81acd424222e9389b9ea5` | `sha256:02c7ffebe06fceb65c4dc898a809a52b795d9b18786fb5bdb178e789952a327e` |
-| bede-ui | `sha256:f85917129a65bb54dbd35f0706dea5a558931b5c0507558b1efa20e6c17be253` | `sha256:7c9800f185f7f1366cbb6f33d7f9ea1cd0c8ba75ba28c46f53f54dfaab7ae44d` |
-| bede-trust | `sha256:f21ca5cc857bc0435c0ce6f027ae8993a9d01f42b4a3a767c62f4beeecb72442` | `sha256:3304ec8630235f523a6a58d25fa38f079f2d88dcf86cf1c2d2053066d20862ec` |
-| bede-voice | `sha256:267df461b4e02bee0cbccecfafc6ee28d9725e42a3fe9e1a8c280732cf6999fc` | `sha256:7d5b3cfbc8656c28bcff81f0a729493b53b6bc9c100ec81d004daee9201bd76c` |
-| bede-wizard | `sha256:c550813aabb0bbd312c19e4299ce60c9afb48aa33f9c78d0934a0154b837e542` | `sha256:ea028b2d0fe3a4f2b9d658c63afa954929ba3972a18ac4a7d54e9f714d8f3577` |
+| bede-api | `sha256:07f8f80b12543326890842dc647ca992da09ab7287bfc34897ad7473ad165190` | `sha256:d142e02f2a460b96c10f66d21b3206a4e98496310e3bc97b2f152dfdee151bcd` |
+| bede-ui | `sha256:3af7e1ffcc18805514057d6fad77726704e9dbe3373127ebb0f8dea341ea2720` | `sha256:ca5999684580114c4414fa4181eceb6b585e1f378d6f0e44e7044cf9b457352c` |
+| bede-trust | `sha256:e241bc7a82deb70e28488670203b8d1277b9fc88eb36ddd98848cdb502d022d1` | `sha256:d5281211d16a537280e4bab94d5fd95bdb06fe14471f912c6e059c17ba9efc8c` |
+| bede-voice | `sha256:5e3db4dcfe6df432394d9073d8e4cecdad4ccc82d0fdd5ce8ca51d1d2d63996c` | `sha256:6f5086d620d04e96e3abad8903d87635451396ee0cfc68f62641de7606178d78` |
+| bede-wizard | `sha256:aeb856b82065d9b991aa4402479366b9d901444dce2def7dcfba4307d1b53d5c` | `sha256:27d073d440ba478b1d5b9d743c81012e10afe1238fdc7dad8157927b40e2de29` |
 
 Not verified by the release engineer: an anonymous pull of these images, and the DMG's own hash
 (artifact and registry downloads were not reachable from that session). The Run 2 preflight on the Mac
 is the first retrieval check.
 
-### Hardware acceptance (owner)
+### Hardware acceptance (owner), on this candidate
 
 | Run | Result |
 |---|---|
-| Run 1, Mac mini local-model measurement | PENDING |
+| Run 1, Mac mini local-model measurement (four cases, including the largest first turn) | PENDING |
 | Run 2, physical Mac acceptance on the arm64 DMG above | PENDING |
 
-## 2. Site publication (tracked separately from the installers)
+## 2. What the candidate contains since the superseded candidate
 
-The site and the demo pages are published by Cloudflare Workers Builds from main, behind the FAQ
-publication gate (`scripts/faq-browser/publication-gate.mjs`). None of it is in the installers.
+`git diff 5238ef9b..eb72ded8` touches 24 files. In the installers and images, only #1071 changes:
+`homeschool-api/services/` (devotions, the Holy Face novena, prompt wiring), its tests, the shipped
+notices file, and the Mac check's request snapshot. The rest does not ship in the installers:
+
+| Merge | Commit | Files | Reaches people through |
+|---|---|---|---|
+| #1025 Static Locuto preview in the demo | merged at 15:15 UTC as `d17fc6c4` | `demo/` only | the public demo site |
+| #1070 First release record and Mac handoff | `998de943` | `docs/release/` | the repository |
+| #1069 FAQ publication gate | `96751e8e` | the gate script, its tests and CI notes | the site build |
+| #1027 Decision 56 | `04ba3fff` | docs | the repository |
+| #1071 Novenas on request, Holy Face novena | `eb72ded8` (the candidate) | API code, tests, docs | the installers, images and demo |
+
+Nothing has merged after the candidate at the time of writing.
+
+## 3. Site publication (tracked separately from the installers)
 
 | Commit | Change | "Workers Builds: bede" |
 |---|---|---|
 | `11c7ae9b` | #1065 | FAIL, build `587689ce-bac5-443f-a170-a6f79a938c24` |
-| `5238ef9b` | #1068 (the release candidate) | FAIL, build `c7c21bc1-2f03-4836-bbce-40ce5ad6e410`: "GitHub evidence lookup failed (HTTP 403)"; GitHub's unauthenticated rate limit |
-| `d17fc6c4` | #1025 | FAIL, build `46cd0728-07ce-47fd-b3da-79380dbcc70e` (log not read; before the gate fix) |
-| #1069's merge commit | gate waits out the rate limit; optional read-only `GITHUB_READ_TOKEN` build secret | PENDING |
+| `5238ef9b` | #1068 | FAIL, build `c7c21bc1-2f03-4836-bbce-40ce5ad6e410`: "GitHub evidence lookup failed (HTTP 403)"; GitHub's unauthenticated rate limit |
+| `d17fc6c4` | #1025 | FAIL, build `46cd0728-07ce-47fd-b3da-79380dbcc70e` (before the gate fix) |
+| `96751e8e` | #1069, the gate fix | PASS, build `772a9bc1-ee4d-4c91-8996-f9925caeba10` |
+| `eb72ded8` | #1071, the candidate | PASS, build `6ee53b58-1a14-4261-a336-fa542762db00` |
 
-## 3. Merged after the candidate, excluded from the tagged installers
+Whether the optional `GITHUB_READ_TOKEN` build secret is set: not recorded (owner's Cloudflare setting).
 
-These are on main but not in `5238ef9b020e4a0055d7a1123086266bf3c9651a`. They are **not** shipped in
-the `bede-operator-v1.0.0` installers or images.
+## 4. Superseded candidate `5238ef9b`
 
-| Change | Commit | Files | Reaches people through |
-|---|---|---|---|
-| #1025 Static Locuto preview in the demo | merged at 15:15 UTC as `d17fc6c4` | `demo/` only | the public demo site, once a site build publishes |
-| #1069 FAQ publication gate | PENDING | the gate script, its tests and CI notes | the site build only |
-| #1027 Decision 56 (docs) | PENDING; not a release dependency | docs | the repository only |
-| This record and the Mac handoff | PENDING | `docs/release/` | the repository only |
+`5238ef9b020e4a0055d7a1123086266bf3c9651a` (#1068) was the pinned candidate until the owner chose
+option B. Its pre-tag build was run 49122360812 (every job passed). No hardware acceptance was run
+on it, and it will not be tagged. Its artifacts are not release artifacts.
 
-## 4. After the approved tag is pushed: release-artifact verification
+## 5. After the approved tag is pushed: release-artifact verification
 
-The tag push builds the release artifacts from the same commit, separately from run 49122360812.
+The tag push builds the release artifacts from the same commit, separately from run 49138301295.
 
 1. Every job of the tag build passes.
 2. Record its zip checksums, `IMAGE_DIGESTS` and each `RELEASE_PROVENANCE.json` `source_sha`.

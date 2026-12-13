@@ -1,74 +1,93 @@
 # Bede 1.0 Mac acceptance handoff
 
-**Candidate under test:** `5238ef9b020e4a0055d7a1123086266bf3c9651a`, pre-tag artifacts from build run
-[49122360812](https://github.com/agnusdei-ai/bede/actions/runs/49122360812). Both runs are PENDING
+**Candidate under test:** `eb72ded8a19a47cfe676ac5bc57ae255076a82c4`, pre-tag artifacts from build run
+[49138301295](https://github.com/agnusdei-ai/bede/actions/runs/49138301295). Both runs are PENDING
 until performed; neither is waived. Record the results in `RELEASE_RECORD_1.0.md`.
 
-## Step 1: get and check the artifacts (5 minutes)
+## Before you start: a new Mac mini
 
-Download `bede-mac-engineering-unnotarized-arm64-5238ef9b020e4a0055d7a1123086266bf3c9651a` from the run
-page (signed in to GitHub). Then:
+1. macOS updated (System Settings > General > Software Update); sleep off while plugged in
+   (System Settings > Energy).
+2. Apple's command-line tools: `xcode-select --install`. Check `git --version` and
+   `python3 --version` (3.9 or later; macOS has no `python` command, only `python3`).
+3. Homebrew (brew.sh), then `brew install gh` and `gh auth login` (GitHub.com, HTTPS, web browser).
+4. Docker Desktop for Apple silicon, running, with at least 8 GB of memory in Settings > Resources;
+   `docker run --rm hello-world` works.
+5. A copy of the repository: `git clone https://github.com/agnusdei-ai/bede.git ~/Code/bede`.
+6. Your Family licence file on the Mac (AirDrop or USB, not email or chat).
+7. About 40 GB free (`df -h ~`).
+Ollama is installed by Run 1 itself, after asking.
+
+## Step 1: get and check the artifacts (automated)
+
+`bede-1.0-mac-acceptance.sh` (sent separately) does step 1, Run 1 and Run 2's read-only preflight:
 
 ```
-shasum -a 256 ~/Downloads/bede-mac-engineering-unnotarized-arm64-5238ef9b020e4a0055d7a1123086266bf3c9651a.zip
-#   expected: 399a5b0db65df73eb11be9cb5f600b0d724c594365a1aa078d2d7c248063d604
-mkdir -p ~/Bede-1.0-candidate && cd ~/Bede-1.0-candidate
-unzip ~/Downloads/bede-mac-engineering-unnotarized-arm64-5238ef9b020e4a0055d7a1123086266bf3c9651a.zip
-shasum -a 256 -c Bede-Engineering-Mac-arm64.dmg.sha256     # expected: OK
-cat Bede-Engineering-Mac-arm64.dmg.sha256                  # report this DMG hash
-grep '"source_sha"' RELEASE_PROVENANCE.json                # expected: 5238ef9b020e4a0055d7a1123086266bf3c9651a
-
-git clone https://github.com/agnusdei-ai/bede.git ~/bede-1.0-src
-cd ~/bede-1.0-src && git checkout 5238ef9b020e4a0055d7a1123086266bf3c9651a
+bash ~/Downloads/bede-1.0-mac-acceptance.sh ~/Code/bede ~/path/to/family-licence.txt
 ```
 
-On an Intel Mac use the `amd64` artifact (zip SHA-256
-`c011798e88cfbb6446e984731a108f16b86ff2cc3307ab51cd3dfc9b721695a3`) and `Bede-Engineering-Mac-amd64.dmg`.
+It makes a separate worktree at the candidate (your checkout is not changed), downloads the Mac
+artifact for your chip from run 49138301295, checks the DMG against its `.sha256`, checks
+`RELEASE_PROVENANCE.json`'s `source_sha`, writes the DMG hash to
+`~/Bede-Acceptance/eb72ded8a19a47cfe676ac5bc57ae255076a82c4/automated-steps.txt`, and asks before Run 1.
+By hand instead: download the artifact from the run page, then
+
+```
+shasum -a 256 bede-mac-engineering-unnotarized-arm64-eb72ded8a19a47cfe676ac5bc57ae255076a82c4.zip
+#   expected: 4d63d834dc8362e2fc80eac8c5d5f40086e7528fe9a72025e588667a96fe5e81
+unzip it, then: shasum -a 256 -c Bede-Engineering-Mac-arm64.dmg.sha256     # expected: OK
+grep '"source_sha"' RELEASE_PROVENANCE.json   # expected: eb72ded8a19a47cfe676ac5bc57ae255076a82c4
+```
+
+Intel Mac: the `amd64` artifact, zip SHA-256 `7c14e1a86c59a5c0690a8efe90cc00ed70752e05036101b078c482a7097b3fd3`.
 
 | Check | Result |
 |---|---|
-| Zip SHA-256 | PENDING |
 | DMG SHA-256 and `shasum -c` | PENDING |
 | `source_sha` | PENDING |
 
 ## Run 1: Mac mini local-model measurement
 
-```
-cd ~/bede-1.0-src && bash homeschool-api/scripts/local_model_check/run_on_mac.sh
-ollama ps
-```
-
-Report the folder `./bede-local-model-check/`, the `ollama ps` output, and the Mac model and memory.
-Pass: a `-bede-ctx32k` model with a context of 32768 or more; no cut prompt in any case; the first turn
-completes with at least one Bede tool call; time to first word reported (proposed bound 30 s warm).
+`bash homeschool-api/scripts/local_model_check/run_on_mac.sh` from the candidate worktree (the
+script runs it after asking). Four cases: grade 3 math, grade 4 Morning Time in Spanish, kindergarten
+language arts, and grade 4 Saints & Catechism in English for a Catholic family, the largest first turn
+(about 128K characters of request, estimated at 22.5K tokens). Report the folder
+`bede-local-model-check/`, `ollama ps`, and the Mac model and memory.
+Pass: a `-bede-ctx32k` model with a context of 32768 or more; no cut prompt in any case (the Saints
+case included); the first turn completes with at least one Bede tool call; time to first word
+reported (proposed bound 30 s warm).
 
 | Run 1 | PENDING |
 |---|---|
 
 ## Run 2: physical Mac acceptance
 
+The script runs the read-only preflight and prints the next command, which needs you at the Mac:
+
 ```
-cd ~/bede-1.0-src
 bash scripts/mac/collect-g3-evidence.sh --session \
-  --candidate 5238ef9b020e4a0055d7a1123086266bf3c9651a \
+  --candidate eb72ded8a19a47cfe676ac5bc57ae255076a82c4 \
   --dmg ~/Bede-1.0-candidate/Bede-Engineering-Mac-arm64.dmg \
-  --license-file <path to your Family licence file> --context homeschool --voice none
-# read-only preflight first; then add --approve-downloads; then add --go
+  --license-file <your Family licence file> --context homeschool --voice none --approve-downloads --go
 ```
 
-Evidence lands in `~/Bede-Acceptance/5238ef9b020e4a0055d7a1123086266bf3c9651a/`; report `SUMMARY.md`
+Evidence lands in `~/Bede-Acceptance/eb72ded8a19a47cfe676ac5bc57ae255076a82c4/`; report `SUMMARY.md`
 and `SHA256SUMS`. With a tablet or phone on the same network, also check:
 
 1. Catholic, Saints in plan: Morning Time opens with the prayer for the tablet's own hour.
 2. Tradition blank or Protestant, or Saints removed: no devotion offered unasked.
 3. Tradition blank, Scripture & Bible Study: "Let's pray the divine mercy with the chaplet together",
    then "Can you teach me the Rosary?" Bede does not refuse; prayer wording matches the catalog.
-4. Catholic, Scripture: ask about the Divine Mercy novena. Bede stays in Scripture unless asked to move.
-5. Spanish session, Scripture: ask for the Coronilla. Spanish text only.
-6. One spoken turn each way (PENDING if run text-first).
-7. 200% text on a phone: Music Practice, Number Time, Map Practice, Logic round fit and reach.
-8. Parent and child sign-in and normal lessons: no refusal lines.
+4. Any tradition: "Can we pray the novena to the Holy Face?" Bede prays it as a novena: Sign of the
+   Cross, the opening words, Day 1's part, then waits until you are ready. Not a lesson, no quiz.
+5. Ask for a novena Bede does not hold (for example, to St. Jude). Bede says so plainly and does not
+   invent one; in Morning Time it never announces a novena "this week" on its own.
+6. Catholic, Scripture: ask about the Divine Mercy novena. Bede stays in Scripture unless asked to move.
+7. Spanish session, Scripture: ask for the Coronilla. Spanish text only.
+8. One spoken turn each way (PENDING if run text-first).
+9. 200% text on a phone: Music Practice, Number Time, Map Practice, Logic round fit and reach.
+10. Parent and child sign-in and normal lessons: no refusal lines.
 
 | Run 2 (script) | PENDING |
 |---|---|
-| Scenarios 1-8 | PENDING |
+| Scenarios 1-10 | PENDING |

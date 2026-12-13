@@ -122,8 +122,8 @@ describe('RoutineShell header', () => {
     render(<RoutineShell title="Number Time" step="watch" onClose={vi.fn()}>x</RoutineShell>)
     const header = document.querySelector('header')!
     // TextSizeControl sits fixed at top-right (right-3, 44px wide): the header
-    // reserves 4rem on the right so no step or button sits underneath it.
-    expect(header.className).toContain('pr-16')
+    // reserves max(3.75rem, 1rem + 44px) on the right (as the lesson header does).
+    expect(header.className).toContain('pr-[max(3.75rem,calc(1rem_+_44px))]')
     const back = screen.getByRole('button', { name: 'Back to Bede' })
     expect(back.getAttribute('title')).toBe('Back to Bede')
     // On a phone the steps take their own row below the title and the way back.

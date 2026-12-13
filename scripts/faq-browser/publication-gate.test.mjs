@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
-import { publicationEvidence, isBranchBuild, SUPERSEDED, RateLimited, rateLimitWait } from "./publication-gate.mjs";
+import { publicationEvidence, isBranchBuild, SUPERSEDED, RateLimited, rateLimitWait, headersFor } from "./publication-gate.mjs";
 
 const sha = "a".repeat(40);
 const names = ["FAQ copy, PDF and native print cancellation", "FAQ export parity (firefox)", "FAQ export parity (webkit)"];
@@ -138,6 +138,14 @@ test("only a real rate limit is waited out; any other 403 still refuses at once"
   assert.equal(rateLimitWait(403, h({ "x-ratelimit-remaining": "0", "x-ratelimit-reset": "100" }), 90000), 11000);
   assert.equal(rateLimitWait(403, h({ "retry-after": "7" })), 7000);
   assert.equal(rateLimitWait(429, h({})), 60000);
+});
+
+test("a read-only token is sent only when set", () => {
+  assert.equal(headersFor("").Authorization, undefined);
+  assert.equal(headersFor("t0ken").Authorization, "Bearer t0ken");
+  const source = readFileSync(new URL("./publication-gate.mjs", import.meta.url), "utf8");
+  assert.match(source, /process\.env\.GITHUB_READ_TOKEN/);
+  assert.doesNotMatch(source, /console\.(log|warn|error)\([^)]*token\b(?!\s*was)/i);
 });
 
 test("main moving during evidence lookup blocks publication", async () => {

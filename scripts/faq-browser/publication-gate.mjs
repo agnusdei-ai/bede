@@ -37,13 +37,28 @@ export function rateLimitWait(status, headers, nowMs = Date.now()) {
   return 60000;
 }
 
-// Public repository: no deployment credential is used or forwarded to GitHub.
-async function github(path) {
+// Optional: a READ-ONLY GitHub token set as a Workers Builds build secret
+// (GITHUB_READ_TOKEN), so this build has its own allowance instead of the
+// shared one. It is sent only to api.github.com and only to read; no deployment
+// credential is used. Unset, the gate asks without one, as before. A token
+// GitHub rejects (expired or revoked, HTTP 401) is dropped for that request
+// with a warning, so an expired token never blocks publication by itself.
+export function headersFor(token) {
+  const headers = { Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  return headers;
+}
+
+async function github(path, token = (process.env.GITHUB_READ_TOKEN ?? "").trim()) {
   const response = await fetch(`https://api.github.com/repos/${repository}/${path}`, {
-    headers: { Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" },
+    headers: headersFor(token),
     signal: AbortSignal.timeout(15000),
     redirect: "error",
   });
+  if (response.status === 401 && token) {
+    console.warn("GITHUB_READ_TOKEN was rejected (expired or revoked?); asking without it.");
+    return github(path, "");
+  }
   const waitMs = rateLimitWait(response.status, response.headers);
   if (waitMs !== null) throw new RateLimited(response.status, waitMs);
   if (!response.ok) throw new Error(`GitHub evidence lookup failed (HTTP ${response.status}); publication refused.`);

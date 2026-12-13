@@ -163,3 +163,10 @@ own 12-minute deadline, then the full evidence check runs as before. If GitHub
 will not answer before the deadline, the gate still refuses and says to retry
 the build once the limit resets. Any other 403, and every other failure, still
 refuses at once.
+
+The build can also have its own allowance: set a read-only GitHub token as the
+Workers Builds **build** secret `GITHUB_READ_TOKEN` (a fine-grained token with
+read-only access to public repositories and no other permission). The gate sends
+it only to api.github.com. Without it the gate asks as before; a token GitHub
+rejects (expired or revoked) is dropped for that request with a warning, so an
+expired token cannot block publication by itself. Renew it before it expires.

@@ -34,6 +34,7 @@ from core.middleware import compute_fingerprint
 from core.parent_credential import current_credentials_version, verify_parent_password
 from core.security import create_access_token, decode_token, validate_fingerprint
 from core import public_demo_beta
+from core import constitution as _constitution
 from models.schemas import (
     DemoCodeRequest,
     DemoCodeResponse,
@@ -71,8 +72,24 @@ async def public_demo_status():
     }
 
 
+def require_constitution_intact(request: Optional[Request], role: str = "unknown") -> None:
+    """Session-start check: re-read the constitution file against its pinned
+    digest. A mismatch refuses the session with one fixed line and an audit
+    event that alerts the parent; nothing is served."""
+    try:
+        _constitution.verify_for_session(None)
+    except _constitution.ConstitutionIntegrityError:
+        log_event_nowait(
+            AuditEvent.CONSTITUTION_INTEGRITY, role=role, success=False,
+            detail="constitution failed its pinned-digest check at session start",
+            **(audit_from_request(request) if request is not None else {}),
+        )
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                            detail=_constitution.SESSION_REFUSED_LINE) from None
+
+
 @router.post("/demo-code", response_model=DemoCodeResponse)
-async def create_demo_code(req: Optional[DemoCodeRequest] = None):
+async def create_demo_code(req: Optional[DemoCodeRequest] = None, request: Request = None):
     """
     Mints a fresh, one-time 6-digit code with no credentials required — the
     sole way into the public demo. Gated on DEMO_PIN being set (the "is the
@@ -110,6 +127,7 @@ async def create_demo_code(req: Optional[DemoCodeRequest] = None):
     if not settings.demo_pin:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="The free demo is not enabled on this deployment")
     _require_public_demo_open()
+    require_constitution_intact(request, role="demo_code")
 
     student_name = _sanitize_parent_field(req.student_name if req else None, max_len=50)
     grade = req.grade.strip() if req and req.grade and req.grade.strip() in VALID_DEMO_GRADES else None
@@ -271,6 +289,7 @@ async def educator_login(
 async def login(req: LoginRequest, request: Request, db: AsyncSession = Depends(get_db)):
     if req.role == "demo_code":
         _require_public_demo_open()
+    require_constitution_intact(request, role=req.role)
     ctx = audit_from_request(request)
     fp = compute_fingerprint(ctx["ip"], ctx["user_agent"])
 

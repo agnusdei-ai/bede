@@ -61,6 +61,7 @@ from core.config import settings as _global_settings
 from core import provider_state
 from core.coppa_provider_policy import (approved_provider, enforcement_enabled,
                                         require_qualified_local_endpoint)
+from core.constitution_gate import exempt, gate_messages
 from .anthropic_adapter import build_anthropic_client
 from .provider_errors import classify
 from .openai_compatible_adapter import OpenAICompatibleClient
@@ -119,6 +120,10 @@ def _is_configured(name: str, settings: Any) -> bool:
 
 
 def _build(name: str, settings: Any) -> Any:
+    return gate_messages(_build_ungated(name, settings))
+
+
+def _build_ungated(name: str, settings: Any) -> Any:
     if getattr(settings, "bede_offline_installation", False):
         if name != "local":
             raise PermissionError("Offline installations cannot use a cloud model adapter")
@@ -279,9 +284,9 @@ def get_default_client(settings: Any = _global_settings) -> Any:
         # closed rather than constructing an unqualified cloud client.
         if not approved_provider("anthropic"):
             raise PermissionError("COPPA provider qualification required") from exc
-        return build_anthropic_client(
+        return gate_messages(build_anthropic_client(
             settings.anthropic_api_key, getattr(settings, "anthropic_workspace_id", "")
-        )
+        ))
 
 
 # ── Phase 6: failover router with a short in-memory circuit breaker ───────────
@@ -683,14 +688,15 @@ async def check_providers(settings: Any = _global_settings) -> List[Dict[str, An
     async def one(name: str) -> Dict[str, Any]:
         try:
             client = _build(name, settings)
-            await asyncio.wait_for(
-                client.messages.create(**_kwargs_for(name, {
-                    "model": settings.tutor_model,
-                    "max_tokens": 5,
-                    "messages": [{"role": "user", "content": _CHECK_PROMPT}],
-                })),
-                timeout=CHECK_TIMEOUT_SECONDS,
-            )
+            with exempt("provider_check"):
+                await asyncio.wait_for(
+                    client.messages.create(**_kwargs_for(name, {
+                        "model": settings.tutor_model,
+                        "max_tokens": 5,
+                        "messages": [{"role": "user", "content": _CHECK_PROMPT}],
+                    })),
+                    timeout=CHECK_TIMEOUT_SECONDS,
+                )
         except Exception as exc:  # every failure is reported, none is raised
             problem = classify(exc if not isinstance(exc, asyncio.TimeoutError) else TimeoutError())
             log.warning("Provider check: %r failed (%s)", name, problem.code)

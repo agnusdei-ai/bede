@@ -391,7 +391,7 @@ other family or subject, the existing daily prayer is used unchanged. English
 text only; a Spanish session is never given English wording (it gets the
 existing Spanish Hail Mary and Memorare, or the existing daily prayer).
 
-**Divine Mercy: implemented in #1065, with their bases.** Two separate deliverables, both required for 1.0 (owner, 2026-12-14). The **Divine Mercy Chaplet** is the 1958 edition's text (basis below). The **Divine Mercy Novena — daily intentions with the Chaplet** is the nine days' intentions named in Bede's own words, each followed by that Chaplet, Good Friday through the Saturday before Divine Mercy Sunday; the owner accepted this format as the complete novena deliverable (2026-12-14). It is never called a reproduction of the Diary's daily prayers or of Jesus' words to St. Faustina, and none of that wording is used.
+**Divine Mercy: current status (#1065).** Two separate deliverables, both required for 1.0 (owner). The **Divine Mercy Chaplet** is the 1958 edition's text (basis below). The **Divine Mercy Novena — daily intentions with the Chaplet** is the nine days' intentions named in Bede's own words, each followed by that Chaplet, Good Friday through the Saturday before Divine Mercy Sunday; the owner accepted this format as the complete novena deliverable (2026-12-13 UTC (December 12, 10:32 PM CST)). It is never called a reproduction of the Diary's daily prayers or of Jesus' words to St. Faustina, and none of that wording is used.
 
 **What each text is** (every one opened 2026-12-13 at the URL shown, and the
 catalog string re-compared with a fresh download of that file, line by line
@@ -503,11 +503,9 @@ catalog omits "aunque" and "humildes" (the Compendio has "y aunque gimiendo bajo
 el peso de mis pecados" and "No deseches mis humildes súplicas"). The owner decides,
 with the translator, which form the app should use.
 
-**Divine Mercy: research record (2026-12-13 and 2026-12-14). Superseded by the owner's acceptance of the nine-day format on 2026-12-14; kept as the record of what was searched.**
-Under the owner's policy (docs/DECISIONS.md entry 61) the complete nine-day novena
-is required, and no summary, link or newly composed prayer may stand in for it.
-Nothing has been sent to anyone, and nothing is marked granted. What has been
-researched (opened 2026-12-13 and 2026-12-14):
+**Divine Mercy: research record (historical; December 2026).** The owner's acceptance of the nine-day format (2026-12-13 UTC (December 12, 10:32 PM CST)) changed the required format; it did not establish rights in the excluded Diary translations. What follows records what was searched and is not a release blocker.
+This section is the historical record of the search for the Diary's own wording, made before the owner accepted the intentions-and-Chaplet format. Nothing was sent to anyone, and nothing is marked granted. What has been
+researched (opened during this research pass, December 2026):
 
 | Wording / edition | Where opened | Imprint or rights language (verbatim) | Reuse basis |
 |---|---|---|---|
@@ -545,17 +543,16 @@ Classification: the current English wording of the Chaplet and the nine-day Nove
 **requires written permission** for this use (the guidelines say so for digital
 applications). The 1944 Chaplet wording is **unresolved**. The nine-day Novena in any
 older edition is **not found**. Nothing is established, so nothing is bundled.
-Shortest lawful path: (a) read the 1944 leaflets' page images for a notice, then the
+Historical note, the shortest lawful path to the Diary wording (an unused alternative, not a release dependency): (a) read the 1944 leaflets' page images for a notice, then the
 1971-1972 renewal volumes and the Stanford database for the Marian Fathers; if a
 notice-free, unrenewed 1944 edition is confirmed it is a documented basis for that
 Chaplet wording only; (b) find an older printing that contains the complete nine-day
 Novena and run the same checks on it; (c) otherwise written permission from the
 Marian Fathers for the exact wording, using the completed form in
-`docs/permissions/DIVINE_MERCY_PERMISSION_REQUEST.md` (not sent; sending it needs the
-owner). The `DIVINE_MERCY` permission-record gate takes a text only with a complete
+`docs/permissions/DIVINE_MERCY_PERMISSION_REQUEST.md` (archived, unsent). The `DIVINE_MERCY` permission-record gate takes a text only with a complete
 grantor, date, scope and reference.
 
-**Divine Mercy, second pass (2026-12-14): the owner's five sources and three
+**Divine Mercy, second pass (historical research record): the owner's five sources and three
 legal-basis questions.** Facts only; nothing here is a legal conclusion, nothing is
 marked granted, nothing was sent, and nothing is bundled. Each source was
 retrieved with the research fetch tool in full and read from the saved file.
@@ -563,11 +560,11 @@ Pastoral review is "not required (owner standing rule)" for every row.
 
 | Source and edition | Authenticity | Transcription | Reuse basis |
 |---|---|---|---|
-| (1) saint-faustina.org/novena-to-the-divine-mercy/ (Congregation of the Sisters of Our Lady of Mercy; page dated 19 Jan 2015, retrieved 2026-12-14, the full nine-day novena on one page) | The page cites "Diary 796" and "(1209-1229)"; no translator or edition credit anywhere on it; footer only "© Congregation of the Sisters of Our Lady of Mercy · ISMM New website". No terms or licence page was found; the footer links lead to a privacy policy and cookie policy only. | Compared by eye against the 1987 Marian wording (below): the same English translation with edits (it leaves out the verse stanzas between the prayers and changes a few words and the closing of some days). It is therefore a modified copy, not a distinct translation. Not diffed word for word. | Unresolved, leaning on the Marian rights claim: the page states the Congregation's copyright for the site, says nothing about reuse of text, and its wording derives from the Marian translation. Image permissions (the page's picture) are separate and not at issue. |
+| (1) saint-faustina.org/novena-to-the-divine-mercy/ (Congregation of the Sisters of Our Lady of Mercy; page dated 19 Jan 2015, retrieved in this research pass, the full nine-day novena on one page) | The page cites "Diary 796" and "(1209-1229)"; no translator or edition credit anywhere on it; footer only "© Congregation of the Sisters of Our Lady of Mercy · ISMM New website". No terms or licence page was found; the footer links lead to a privacy policy and cookie policy only. | Compared by eye against the 1987 Marian wording (below): the same English translation with edits (it leaves out the verse stanzas between the prayers and changes a few words and the closing of some days). It is therefore a modified copy, not a distinct translation. Not diffed word for word. | Unresolved, leaning on the Marian rights claim: the page states the Congregation's copyright for the site, says nothing about reuse of text, and its wording derives from the Marian translation. Image permissions (the page's picture) are separate and not at issue. |
 | (2) marian.org/house/copyright and thedivinemercy.org/house/copyright (retrieved 2026-12-13) | The rights holder's own statement | n/a | Unchanged from the table above. Added detail: "Written permission is required to use content from Marian print publications, prayer cards, pamphlets and books (including St. Faustina's Diary) greater than 10% of the total content of your print publication" and, above 50%, "we will NOT grant permission under any circumstances" (these are print rules; Bede's use falls under the digital-application rule quoted above). |
-| (3) catholicnovenaapp.com/novenas/divine-mercy-novena/ (retrieved 2026-12-14) | Cites "Diary, Saint Maria Faustina Kowalska, Divine Mercy in My Soul (c) 1987 Congregation of Marians of the Immaculate Conception, Stockbridge, MA 01263. All rights reserved." | Not compared | Its own statement: "I am grateful to the Marians of the Immaculate Conception who have given me permission to have this novena in the Pray Catholic Novena app." That is a grant to that app only. It shows the rights holder gives permission for this wording, and is provenance, not a licence for Bede. |
+| (3) catholicnovenaapp.com/novenas/divine-mercy-novena/ (retrieved in this research pass) | Cites "Diary, Saint Maria Faustina Kowalska, Divine Mercy in My Soul (c) 1987 Congregation of Marians of the Immaculate Conception, Stockbridge, MA 01263. All rights reserved." | Not compared | Its own statement: "I am grateful to the Marians of the Immaculate Conception who have given me permission to have this novena in the Pray Catholic Novena app." That is a grant to that app only. It shows the rights holder gives permission for this wording, and is provenance, not a licence for Bede. |
 | (4) usccb.org/prolife/divine-mercy-sunday (retrieved 2026-12-09 by the fetch tool) | USCCB page; links to thedivinemercy.org for the novena | Not compared | Structure facts only: "Jesus gave St. Faustina nine intentions for which to pray the Chaplet beginning on Good Friday and ending on the Saturday before Divine Mercy Sunday"; the Chaplet is Diary 474-476 and 687, the Novena of Chaplets Diary 796. The page carries no novena or Chaplet text of its own and no reuse statement was seen; not bundled and not needed. |
-| (5) archive.org/details/St.FaustinaKowalskaDiary (retrieved 2026-12-14; metadata JSON, item page and `_djvu.txt` opened) | The scanned book is the Marian Press edition: title page "Diary of Saint Maria Faustina Kowalska, Divine Mercy in My Soul, Marian Press, Stockbridge, MA 01263, 2005". Its preface (Rev. Richard J. Drabik, M.I.C., Eden Hill, 19 March 1987) credits the translation: first, a literal translation by Adam and Danuta Pasicki; re-translated in part by Archbishop George Pearce, S.M.; reviewed by Fr. Seraphim Michalenko, M.I.C., and others; and finished in 1987. | The OCR text (about 1.3 million characters) was read for the Chaplet (Diary 476) and the whole Novena (1209-1229); used above as the 1987 wording | Unresolved as to the mark, and not approved from it. The item's metadata says `licenseurl: http://creativecommons.org/publicdomain/mark/1.0/` ("Public Domain Mark 1.0"), uploaded 2015-09-23 by the user `kerrysky2014`. No stated basis for the mark appears in the metadata, the description ("Diary of St Faustina Kowalska - Divine Mercy in My Soul") or the scanned copyright pages as OCR'd (no copyright line was found by searching the whole text for "copyright", "reserved" and "1987"). The Marians' own pages claim copyright in this translation. An uploader's mark does not settle that, so it is recorded as a conflict, not a basis. |
+| (5) archive.org/details/St.FaustinaKowalskaDiary (retrieved in this research pass; metadata JSON, item page and `_djvu.txt` opened) | The scanned book is the Marian Press edition: title page "Diary of Saint Maria Faustina Kowalska, Divine Mercy in My Soul, Marian Press, Stockbridge, MA 01263, 2005". Its preface (Rev. Richard J. Drabik, M.I.C., Eden Hill, 19 March 1987) credits the translation: first, a literal translation by Adam and Danuta Pasicki; re-translated in part by Archbishop George Pearce, S.M.; reviewed by Fr. Seraphim Michalenko, M.I.C., and others; and finished in 1987. | The OCR text (about 1.3 million characters) was read for the Chaplet (Diary 476) and the whole Novena (1209-1229); used above as the 1987 wording | Unresolved as to the mark, and not approved from it. The item's metadata says `licenseurl: http://creativecommons.org/publicdomain/mark/1.0/` ("Public Domain Mark 1.0"), uploaded 2015-09-23 by the user `kerrysky2014`. No stated basis for the mark appears in the metadata, the description ("Diary of St Faustina Kowalska - Divine Mercy in My Soul") or the scanned copyright pages as OCR'd (no copyright line was found by searching the whole text for "copyright", "reserved" and "1987"). The Marians' own pages claim copyright in this translation. An uploader's mark does not settle that, so it is recorded as a conflict, not a basis. |
 
 Findings that follow. (i) The three Marian-wording sources above (1, the 1987 Diary
 and catholicnovenaapp) are one translation, the 1987 Marian Press one; the Marians
@@ -581,7 +578,7 @@ text holds no novena.
 Legal-basis questions, each kept separate. (a) The Polish original: St. Faustina
 died on 5 October 1938. The first printed edition of the complete Polish Diary
 appeared in Rome in 1981, prepared as the critical edition for the beatification
-process (faustyna.pl/zmbm/dzienniczek, retrieved 2026-12-14: "Po raz pierwszy
+process (faustyna.pl/zmbm/dzienniczek, retrieved in this research pass: "Po raz pierwszy
 Dzienniczek w języku polskim ukazał się w druku w 1981 roku w Rzymie"; the 1987
 preface to the English edition says the Marians "published a critical Polish
 edition" after bringing the typescript out of Poland in 1979). Short extracts were
@@ -592,14 +589,14 @@ English translations all date from after 1943, and the only pre-1964 English
 publications found are the two 1944 leaflets (the Chaplet and one prayer). The
 nine-day novena in any pre-1964 edition, Polish or English, was not found.
 (b) The Holy See: the Apostolic Penitentiary's decree of 29 June 2002 on indulgences
-(vatican.va, retrieved 2026-12-14) attaches indulgences to devotions in honour of
+(vatican.va, retrieved in this research pass) attaches indulgences to devotions in honour of
 Divine Mercy and quotes only a short invocation ("Merciful Jesus, I trust in you!");
 it does not print the Chaplet or the Novena. No official publication or licensed
 liturgical book that carries the Chaplet or Novena wording with stated reuse terms was
 found, and vatican.va's own terms were already recorded above as restricting
 reproduction. (c) Catalog of Copyright Entries and renewals: the NYPL renewals data
 (github.com/NYPL/cce-renewals, `data/1971-1.tsv`, 7,065 rows, and `data/1972-1.tsv`,
-6,831 rows, full text read, retrieved 2026-12-14) holds no row for the Marian
+6,831 rows, full text read, retrieved in this research pass) holds no row for the Marian
 Fathers, Mercy of God Apostolate, Divine Mercy, Faustina, Stockbridge or Eden Hill;
 the only matches for "Marian" and "Mercy" are given names and an unrelated book. The
 registration volumes searched earlier (Books 1943-1945, Pamphlets 1943-1945) also
@@ -618,16 +615,15 @@ Result. No source above gives the complete nine-day Novena an established reuse
 basis for Bede's use. Every opened full text of it is the 1987 Marian translation or
 a copy of it, and the Marians' guidelines require written permission for a digital
 application. The only independent text found is the 1944 Chaplet, and its basis is
-unresolved pending the page images. The shortest lawful path is therefore written
-permission from the Marian Fathers for the exact 1987 wording, using the completed
-request already prepared (`docs/permissions/DIVINE_MERCY_PERMISSION_REQUEST.md`; the
-owner decides what to send and nothing has been sent), or, for the Chaplet alone,
+unresolved pending the page images. For the Diary's own 1987 wording the only route found is written
+permission from the Marian Fathers (the archived, unsent request in
+`docs/permissions/DIVINE_MERCY_PERMISSION_REQUEST.md`), or, for the Chaplet alone,
 reading the 1944 leaflets' page images for a notice. The nine-day novena has no older
-edition found, so the permission route is the only path to the complete novena.
+edition found, so permission is the only route to the Diary's own novena wording; the accepted format does not use it.
 
-**Divine Mercy, third pass (2026-12-14): two separate requirements, separate rows.**
-*Research record only. The owner's acceptance of the nine-day format on 2026-12-14 supersedes the "requires written permission" and "unresolved" statuses below for 1.0 (see "Implemented deliverables and their bases").*
-The Chaplet and the complete nine-day novena are two separate required 1.0 deliverables (owner, 2026-12-14); clearing one never satisfies the other.
+**Divine Mercy, third pass (historical research record): two separate requirements, separate rows.**
+*Research record only (historical). The owner's acceptance of the nine-day format (2026-12-13 UTC (December 12, 10:32 PM CST)) changed the required format; it did not establish rights in the excluded Diary translations, and the "requires written permission" and "unresolved" statuses below are not release blockers (see "Implemented deliverables and their bases").*
+The Chaplet and the complete nine-day novena are two separate required 1.0 deliverables (owner); clearing one never satisfies the other.
 Findings below are research leads and are not bundled. Pastoral review is "not
 required (owner standing rule)" in every row.
 
@@ -671,7 +667,7 @@ this edition, with what has been found:
   Apostolate, Stockbridge).
 - **Result.** Candidate for the Chaplet, edition-specific assessment still open (see the additions below). It does nothing for the nine-day novena.
 
-**More early English Chaplet editions found (2026-12-14), as separate editions.**
+**More early English Chaplet editions found (historical research record), as separate editions.**
 
 | Edition | Evidence | What it adds |
 |---|---|---|
@@ -690,11 +686,11 @@ Neither the 1944 nor the 1958 edition contains the nine-day novena.
 
 Product boundaries for both: Catholic selection AND Saints & Catechism in the saved plan; Morning Time or Saints & Catechism only; English text never in a Spanish session; an invitation, never pressure or a promised outcome; Bede never asks for private intentions; no tracking or scoring of prayer. `tests/test_divine_mercy_plumbing.py` holds them.
 
-**Chaplet: bundled from the 1958 edition (2026-12-14).** Edition: the leaflet "Jesus Christ King of Mercy" (imprimatur 24 September 1958, Aloysius J. Willinger, C.Ss.R., Bishop of Monterey-Fresno; free copies from the Apostolate of Christian Action, P. O. Box 24, Fresno 7, California; the archive item's metadata names the Diocese of Monterey-Fresno); Internet Archive `jesus-christ-king-of-mercy-1958`; 2 scanned leaves. Reused text: the "CHAPLET OF MERCY" section only (the "A PRAYER FOR SOULS" above it is not used). Checked: two OCR text layers of the scan (the DjVu text and the PDF's text layer; both derive from the same images, so they are not independent) agree except for "(10. times)" against "(10 times)" and spacing of ". . ."; both read "and" as "ond" (twice), corrected; curly quotes made straight; a line-end hyphen joined. No copyright line in either layer. The Catalog of Copyright Entries, Third Series, Books and Pamphlets July-December 1958 (`catalogofcopyrig3121libr`, full text, 6.4 million characters) has no entry for the title, "King of Mercy", "Christian Action" as a claimant, or "Mercy of God"; the 1986 renewal records were not reached, and a notice-free unregistered 1958 leaflet would need none. Page images were not viewable. Why it is a reasonable basis: a US leaflet of 1958 distributed as free copies, with no notice in the scanned text and no registration found. Underlying-work note: the prayer is a translation of text St. Faustina recorded in Polish in 1935, first printed in Krakow in 1937; this edition's translator is not named. Not a certainty, and it covers this edition's wording only. It does nothing for the Novena. The 1944 "Corona of Mercy" is not used: its wording is a different edition from a Marian publisher and the 1958 edition is the stronger basis (non-Marian publisher, free distribution).
+**Chaplet: bundled from the 1958 edition.** Edition: the leaflet "Jesus Christ King of Mercy" (imprimatur 24 September 1958, Aloysius J. Willinger, C.Ss.R., Bishop of Monterey-Fresno; free copies from the Apostolate of Christian Action, P. O. Box 24, Fresno 7, California; the archive item's metadata names the Diocese of Monterey-Fresno); Internet Archive `jesus-christ-king-of-mercy-1958`; 2 scanned leaves. Reused text: the "CHAPLET OF MERCY" section only (the "A PRAYER FOR SOULS" above it is not used). Checked: two OCR text layers of the scan (the DjVu text and the PDF's text layer; both derive from the same images, so they are not independent) agree except for "(10. times)" against "(10 times)" and spacing of ". . ."; both read "and" as "ond" (twice), corrected; curly quotes made straight; a line-end hyphen joined. No copyright line in either layer. The Catalog of Copyright Entries, Third Series, Books and Pamphlets July-December 1958 (`catalogofcopyrig3121libr`, full text, 6.4 million characters) has no entry for the title, "King of Mercy", "Christian Action" as a claimant, or "Mercy of God"; the 1986 renewal records were not reached, and a notice-free unregistered 1958 leaflet would need none. Page images were not viewable. Why it is a reasonable basis: a US leaflet of 1958 distributed as free copies, with no notice in the scanned text and no registration found. Underlying-work note: the prayer is a translation of text St. Faustina recorded in Polish in 1935, first printed in Krakow in 1937; this edition's translator is not named. Not a certainty, and it covers this edition's wording only. It does nothing for the Novena. The 1944 "Corona of Mercy" is not used: its wording is a different edition from a Marian publisher and the 1958 edition is the stronger basis (non-Marian publisher, free distribution).
 
-Status after this change: the **Divine Mercy Chaplet** is bundled (English only, with the existing devotions gates). The **Divine Mercy Novena — daily intentions with the Chaplet** is bundled as the devotion's structure: the nine intentions named in Bede's own words, each followed by the Chaplet, with the calendar computed from Easter. It is not the Diary's novena wording. The nine intentions were checked against two independent opened sources (thedivinemercy.org/message/devotions/novena and saint-faustina.org/novena-to-the-divine-mercy/, opened 2026-12-14); the USCCB page (usccb.org/prolife/divine-mercy-sunday) confirms there are nine and the Good Friday to Saturday calendar but does not list them. The novena is offered only when the Chaplet entry is also cleared. `docs/permissions/DIVINE_MERCY_PERMISSION_REQUEST.md` is an unused record, not needed for 1.0.
+Status after this change: the **Divine Mercy Chaplet** is bundled (English only, with the existing devotions gates). The **Divine Mercy Novena — daily intentions with the Chaplet** is bundled as the devotion's structure: the nine intentions named in Bede's own words, each followed by the Chaplet, with the calendar computed from Easter. It is not the Diary's novena wording. The nine intentions were checked against two independent opened sources (thedivinemercy.org/message/devotions/novena and saint-faustina.org/novena-to-the-divine-mercy/, opened in this research pass); the USCCB page (usccb.org/prolife/divine-mercy-sunday) confirms there are nine and the Good Friday to Saturday calendar but does not list them. The novena is offered only when the Chaplet entry is also cleared. `docs/permissions/DIVINE_MERCY_PERMISSION_REQUEST.md` is archived, unsent, not needed for the accepted 1.0 format.
 
-**Standing grants and licences searched (2026-12-14).** None found.
+**Standing grants and licences searched (historical research record).** None found.
 
 | Where | Verbatim language | Reading |
 |---|---|---|

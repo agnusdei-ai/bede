@@ -1,12 +1,6 @@
-# Divine Mercy: permission request to the Marian Fathers (unused record, not needed for 1.0)
+# Divine Mercy: permission request to the Marian Fathers (archived, unsent, not needed for the accepted 1.0 format)
 
-Not needed for 1.0 and never sent without the owner: the Chaplet and the novena format are implemented from other bases (docs/CONTENT_CONTRIBUTING.md 6b). Kept only as a record.
-
-Status: ready for the owner to approve and send. Nothing has been sent and no reply
-exists. This is the fallback route: the Chaplet is bundled from a 1958 edition on its own
-documented basis (docs/CONTENT_CONTRIBUTING.md 6b), and the complete nine-day Novena has
-no other basis found. If granted, the grant is recorded in `DIVINE_MERCY`
-(`services/devotions_catalog.py`) with grantor, date, scope and reference.
+Archived. The owner accepted the nine-day intentions-and-Chaplet format (2026-12-13 UTC; December 12, 10:32 PM CST), which uses the 1958 Chaplet and intentions in Bede's own words, so this request is not needed and nothing awaits an owner decision on it. It is kept only as an unused alternative should the Marian Fathers' English Diary wording ever be wanted; it has never been sent and would not be sent without the owner.
 
 **To:** copyrights@marian.org (the return address on their Permissions Request Form,
 https://images.marianweb.net/archives/downloads/CopyrightRequestForm.doc; policy at

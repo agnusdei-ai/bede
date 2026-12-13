@@ -3830,7 +3830,7 @@ while the release freeze stands. Entry 50 is not lifted by this entry.
 
 **Status:** closed
 
-**Decided (2026-12-13 and 2026-12-14, owner).** The owner's three messages,
+**Decided (December 2026, owner).** The owner's three messages,
 quoted exactly as written and in order. They replace the earlier paraphrase of
 this entry, which is removed; where anything else in the repository restates
 them differently, these words govern.
@@ -3853,9 +3853,9 @@ stay, so a text whose basis rests on a grant is added as data only with a
 complete record. The complete nine-day Divine Mercy novena is required for this release (the Divine Mercy Chaplet is a second, separate required release item) and its reuse basis
 is unresolved; what has been researched is in `docs/CONTENT_CONTRIBUTING.md` 6b.
 
-**Scope note and owner acceptance (2026-12-14; outside the quotation).** The Divine Mercy
+**Scope note and owner acceptance (2026-12-13 UTC (December 12, 10:32 PM CST); outside the quotation).** The Divine Mercy
 Chaplet and the Divine Mercy Novena — daily intentions with the Chaplet are two separate 1.0 deliverables, both implemented in #1065. The
-owner accepted the nine-day format on 2026-12-14 as the complete novena deliverable for 1.0:
+owner accepted the nine-day format on 2026-12-13 UTC (December 12, 10:32 PM CST) as the complete novena deliverable for 1.0:
 each day's intention in Bede's own words, checked against two independent sources, followed by
 the Chaplet using the 1958 text; Good Friday through the Saturday before Divine Mercy Sunday.
 This supersedes any earlier requirement to include the Diary's daily prayer wording. The
@@ -3865,5 +3865,5 @@ Catholic selection and Saints & Catechism in the saved plan; offered only within
 or Saints & Catechism; verified text in the session's language only, never an English fallback
 in a Spanish session; an invitation, never pressure or a promised outcome; Bede never asks for
 private intentions; no tracking or scoring of prayer. The request to the Marian Fathers
-(`docs/permissions/DIVINE_MERCY_PERMISSION_REQUEST.md`) is an unused record, not needed for 1.0.
+(`docs/permissions/DIVINE_MERCY_PERMISSION_REQUEST.md`) is archived, unsent, not needed for the accepted 1.0 format; the acceptance changed the required format and did not establish rights in the excluded Diary translations.
 

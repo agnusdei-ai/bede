@@ -1,7 +1,8 @@
 """Plumbing for the two Divine Mercy deliverables (the Chaplet and the complete
 nine-day Novena), kept apart. The Chaplet entry is the 1958 edition recorded in
-ATTRIBUTIONS; the Novena entry is EMPTY until a reuse basis is recorded. These tests use
-sample placeholder text, clearly not a prayer, to prove the gates for both."""
+ATTRIBUTIONS; the Novena entry is the "Divine Mercy Novena \u2014 daily intentions with the
+Chaplet" (nine intentions in Bede's words, then that Chaplet). These tests use sample
+placeholder text, clearly not a prayer, to prove the gates for both."""
 from __future__ import annotations
 
 import subprocess
@@ -160,7 +161,7 @@ def test_the_voice_path_is_the_existing_one():
 
 
 def test_the_marian_1987_wording_is_in_no_tracked_file():
-    """That edition is not cleared. Sources are cited, never quoted. Fragments are built from pieces so this
+    """That edition (the Diary's 1987 English wording) is not used. Sources are cited, never quoted. Fragments are built from pieces so this
     file does not contain them."""
     fragments = ["Holy " + "Mighty One", "dearly " + "beloved Son", "Most Compassionate " + "Heart",
                  "fount of " + "mercy for us", "the sake of His " + "sorrowful Passion", "ocean of My " + "mercy", "abode of Your " + "Most", "bring to " + "Me all mankind"]

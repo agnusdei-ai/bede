@@ -186,14 +186,14 @@ DEVOTIONS: dict = {
 #: (tests/test_catholic_devotions.py). Never fill this from model or self translation.
 SPANISH_DEVOTIONS: dict = {}
 
-#: The two Divine Mercy deliverables, kept separate: the Chaplet and the complete
-#: nine-day Novena. Both are EMPTY until a reuse basis is recorded for the exact
-#: wording and edition (docs/DECISIONS.md entry 61). An entry is served only when
-#: its key is one of DIVINE_MERCY_KEYS, it has text, and it carries EITHER a
-#: complete permission record {grantor, date, scope, reference} (a grant that
-#: exists) OR a complete basis record with every ATTRIBUTION_FIELDS entry (a
-#: documented public-domain or licence basis). An incomplete record is never
-#: served, and nothing here says a permission was granted.
+#: The two Divine Mercy deliverables, kept separate: the Chaplet and the "Divine Mercy
+#: Novena — daily intentions with the Chaplet". Both are populated below, each with its
+#: documented basis (docs/CONTENT_CONTRIBUTING.md 6b, docs/DECISIONS.md entry 61). An entry is
+#: served only when its key is one of DIVINE_MERCY_KEYS, it has text, and it carries EITHER a
+#: complete basis record with every ATTRIBUTION_FIELDS entry (a documented public-domain,
+#: licence or Bede's-own-words basis) OR a complete permission record {grantor, date, scope,
+#: reference} (a grant that exists). An incomplete record is never served, and nothing here
+#: says a permission was granted.
 DIVINE_MERCY_KEYS = ("divine_mercy_chaplet", "divine_mercy_novena")
 #: The exact labels shown or recorded for the two deliverables. The novena is never called a
 #: reproduction of the Diary's daily prayers or of Jesus' words to St. Faustina.
@@ -240,7 +240,7 @@ ATTRIBUTIONS["divine_mercy_chaplet"] = {
 #: The nine intentions of the Divine Mercy Novena, each named in Bede's own words as the
 #: devotion's subject matter. Checked against two independent opened sources that list
 #: them (thedivinemercy.org/message/devotions/novena and
-#: saint-faustina.org/novena-to-the-divine-mercy/, both opened 2026-12-14); the USCCB page
+#: saint-faustina.org/novena-to-the-divine-mercy/, both opened in this research pass); the USCCB page
 #: (usccb.org/prolife/divine-mercy-sunday) confirms there are nine and the calendar (Good
 #: Friday to the Saturday before Divine Mercy Sunday) but does not list them. None of the
 #: Diary's own daily prayers or the words given to St. Faustina is included or paraphrased.

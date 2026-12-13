@@ -481,7 +481,7 @@ def test_a_spanish_entry_is_served_only_with_all_record_fields(monkeypatch):
     assert dc._resolve("salve_regina", "en")[2] == dc.DEVOTIONS["salve_regina"]["text_en"]
 
 
-# ── Divine Mercy: bundled only with a written permission on record ──────────
+# ── Divine Mercy: bundled only with a complete basis or permission record ───
 
 def test_every_bundled_divine_mercy_entry_carries_a_complete_record():
     for entry in dc.DIVINE_MERCY.values():

@@ -1,14 +1,15 @@
 # Divine Mercy novena: brief for an independent English translation
 
-**Status: an unused brief, not needed for 1.0 (the owner accepted the nine-day intentions-and-Chaplet format on 2026-12-14).** Nothing is commissioned, no paid work is engaged, and no
+**Status: archived, uncommissioned, not a release dependency (the owner accepted the nine-day intentions-and-Chaplet format on 2026-12-13 UTC (December 12, 10:32 PM CST)).** Nothing is commissioned, no paid work is engaged, and no
 one has been contacted. A text produced from this brief is **not Bede-owned and not
 cleared** until two things are recorded: a signed agreement with the translator, and
-the Polish-source basis described in section 2. This brief exists so the owner can
-decide, with the facts in one place. It follows docs/DECISIONS.md entry 61: the
-complete nine-day novena is required for this release and has no established reuse
-basis in English (docs/CONTENT_CONTRIBUTING.md, 6b).
+the Polish-source basis described in section 2. This brief is kept only as an archived alternative: it describes how an independent English
+translation of the Diary's own novena prayers could be made if the owner ever wanted that
+wording instead of the accepted format (nine intentions in Bede's words, then the 1958 Chaplet).
+The unresolved-source statements below (rights in the Polish text, who holds them) apply only to
+that unused alternative.
 
-## 1. Why an independent translation
+## 1. Why an independent translation (for the unused Diary-wording alternative only)
 
 Every opened English text of the novena (Diary 1209-1229) is the 1987 Marian Press
 translation or a copy of it, and the Marian Fathers state they control copyright in
@@ -74,8 +75,9 @@ carried in `ATTRIBUTIONS` and `homeschool-api/third_party/CATHOLIC_DEVOTIONS_SOU
 
 ## 5. What this does not do
 
-It does not commission anyone, set a fee, or contact the Marian Fathers or the
-Sisters. The prepared written request for the Marians' permission remains
-`docs/permissions/DIVINE_MERCY_PERMISSION_REQUEST.md`, unsent; the owner decides what
-to send. The Chaplet and the nine-day novena are separate requirements: a Chaplet
+It does not commission anyone, set a fee, or contact the Marian Fathers or the Sisters. The
+brief is archived and uncommissioned and is not a release dependency: the accepted 1.0 format
+needs no translation of the Diary. The archived written request for the Marians' permission is
+`docs/permissions/DIVINE_MERCY_PERMISSION_REQUEST.md` (unsent). If anyone ever wanted the
+Diary's own wording, the Chaplet and the nine-day novena would remain separate texts: a Chaplet
 translation would not satisfy the novena.

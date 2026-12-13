@@ -89,14 +89,19 @@ async def test_the_chaplet_is_offered_only_for_catholic_selection_and_saints_in_
 
 @pytest.mark.asyncio
 async def test_a_cleared_sample_novena_is_offered_only_inside_its_window_and_the_same_gates(samples):
+    # The unasked invitation only; the words for a request are for every family
+    # (<prayers_on_request>, tests/test_prayers_on_request.py).
+    async def offered(*a, **k):
+        p = await _prompt(*a, **k)
+        return "<catholic_devotions>" in p and SAMPLE_NOVENA in p.split("<catholic_devotions>")[1].split("</catholic_devotions>")[0]
     for subject in (Subject.morning_time, Subject.saints):
-        assert SAMPLE_NOVENA in await _prompt("Catholic", subject), subject
-    assert SAMPLE_NOVENA not in await _prompt("Baptist")
-    assert SAMPLE_NOVENA not in await _prompt("Catholic", track=False)
+        assert await offered("Catholic", subject), subject
+    assert not await offered("Baptist")
+    assert not await offered("Catholic", track=False)
     assert SAMPLE_NOVENA not in await _prompt("Catholic", Subject.history)
     assert SAMPLE_NOVENA not in await _prompt("Catholic", locale="es")
-    assert SAMPLE_NOVENA not in await _prompt("Catholic", today=date(2026, 4, 12))
-    assert SAMPLE_NOVENA not in await _prompt("Catholic", today=date(2026, 4, 2))
+    assert not await offered("Catholic", today=date(2026, 4, 12))
+    assert not await offered("Catholic", today=date(2026, 4, 2))
 
 
 def test_the_novena_window_is_good_friday_through_the_saturday_before_divine_mercy_sunday():

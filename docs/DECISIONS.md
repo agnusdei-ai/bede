@@ -3876,3 +3876,7 @@ constitution." No fixed behaviour rule is added to the prompt. Only the unasked
 invitation stays limited to a Catholic selection with Saints & Catechism in the plan.
 Found on the public demo, where Bede answered "I can't pray alongside you" for lack of
 any text; implemented as `prayers_on_request_note` (`tests/test_prayers_on_request.py`).
+The same session showed a second defect: asked about the novena in Scripture & Bible
+Study, Bede moved on to Living Books. The `suggest_next_subject` tool no longer invites
+leaving a subject because the conversation "belongs" elsewhere, and the Novena's nine
+intentions are among the verified words given there.

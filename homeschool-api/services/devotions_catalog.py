@@ -731,6 +731,28 @@ def _catalog_text(title: str, locale: str) -> Optional[str]:
 _ROSARY_PRAYERS = ("Sign of the Cross", "The Lord's Prayer (Our Father)", "Hail Mary", "Glory Be (Doxology)")
 
 
+def _novena_on_request(locale: str) -> Optional[str]:
+    """The Divine Mercy Novena's nine intentions, for a request outside its
+    window too (the Chaplet that follows each is given once, above). None
+    without a complete record, as everywhere else."""
+    if locale == "es":
+        novena = _es_novena_entry()
+        if novena is None:
+            return None
+        days = "\n".join(f"D\u00eda {i}: por {t}" for i, t in enumerate(novena["intentions"], 1))
+        return (f"\"{DIVINE_MERCY_LABELS_ES['divine_mercy_novena']}\" ({_es_credit(novena)}): each day names "
+                f"its intention, then the Coronilla above, EXACTLY:\n\n{days}")
+    cleared = _cleared_divine_mercy()
+    entry = cleared.get("divine_mercy_novena")
+    if entry is None or (entry.get("structured") and "divine_mercy_chaplet" not in cleared):
+        return None
+    if entry.get("structured"):
+        days = "\n".join(f"Day {i}: for {t}" for i, t in enumerate(_NOVENA_INTENTIONS, 1))
+        return (f"\"{DIVINE_MERCY_LABELS['divine_mercy_novena']}\" ({_divine_mercy_credit(entry)}): each day "
+                f"names its intention, then the Chaplet above; not the Diary's own daily prayers. EXACTLY:\n\n{days}")
+    return f"\"{DIVINE_MERCY_LABELS['divine_mercy_novena']}\" ({_divine_mercy_credit(entry)}), EXACTLY:\n\n{entry['text']}"
+
+
 def prayers_on_request_note(locale: str) -> str:
     """Morning Time, Scripture & Bible Study and Saints & Catechism, for EVERY
     family whatever its tradition (owner, 2026-12-13): the verified words for
@@ -746,6 +768,9 @@ def prayers_on_request_note(locale: str) -> str:
         credit = chaplet.get("credit") or _divine_mercy_credit(chaplet)
         body = chaplet.get("body") or chaplet["text"]
         texts.append(f"The \"{label}\" ({credit}), EXACTLY:\n\n{body}")
+    novena = _novena_on_request(locale)
+    if novena:
+        texts.append(novena)
     for title in _ROSARY_PRAYERS:
         text = _catalog_text(title, locale)
         if text:

@@ -81,3 +81,23 @@ def test_the_block_scripts_no_behaviour():
     note = dc.prayers_on_request_note("en").split("About the Rosary:")[0].lower()
     for scripted in ("never refuse", "lead it", "line at a time", "do it gladly", "you must"):
         assert scripted not in note, scripted
+
+
+@pytest.mark.asyncio
+async def test_the_novena_intentions_are_there_outside_its_window_too():
+    en = await _build_subject_prompt(_cfg("Catholic", [Subject.scripture]), Subject.scripture, local_date=ORDINARY_DAY)
+    assert "Day 9: for " in en and en.count(CHAPLET_LINE) == 1  # the Chaplet once, not nine times
+    es = await _build_subject_prompt(_cfg(None, [Subject.scripture]), Subject.scripture,
+                                     locale="es", local_date=ORDINARY_DAY)
+    assert "Día 9: por " in es and "Day 9" not in es
+
+
+def test_a_childs_related_question_is_not_a_reason_to_leave_the_subject():
+    # Owner report 2026-12-13: asked about the novena in Scripture & Bible Study, Bede
+    # moved on to Living Books. The tool no longer invites leaving because the talk
+    # "belongs" elsewhere, and a requested subject is always named.
+    tool = next(t for t in ai_service.TUTOR_TOOLS if t["name"] == "suggest_next_subject")
+    text = tool["description"] + tool["input_schema"]["properties"]["next_subject"]["description"]
+    assert "plainly belongs" not in text
+    assert "is not a reason to leave" in tool["description"]
+    assert "always name it when the child asked" in text

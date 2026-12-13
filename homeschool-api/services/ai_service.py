@@ -830,7 +830,9 @@ TUTOR_TOOLS = [
             "End the CURRENT subject early and move to another of today's subjects — for clear "
             "mastery (continuing would add nothing), frustration that persists after you've already "
             "tried a gentler analogy, or the child asking to move to a particular subject in today's "
-            "plan (name it in next_subject). Never a shortcut around genuine Socratic engagement."
+            "plan (name it in next_subject). A question or interest of the child's that touches "
+            "another subject is not a reason to leave: lessons connect, and following the child "
+            "here is usually right. Never a shortcut around genuine Socratic engagement."
         ),
         "input_schema": {
             "type": "object",
@@ -847,9 +849,9 @@ TUTOR_TOOLS = [
                     "type": "string",
                     "enum": [s.value for s in Subject],
                     "description": (
-                        "The subject to move to, when the child asked for a particular one or the "
-                        "conversation plainly belongs to one. Only a subject in today's plan, never "
-                        "the current one. Leave it out to move to the next subject in today's order."
+                        "The subject to move to: always name it when the child asked for a "
+                        "particular one. Only a subject in today's plan, never the current one. "
+                        "Leave it out only to move to the next subject in today's order."
                     ),
                 },
                 "message": {

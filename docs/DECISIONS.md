@@ -3829,3 +3829,18 @@ while the release freeze stands. Entry 50 is not lifted by this entry.
 - **Rollback.** Remove the registry entry and `draft_capability.py`, and restore
   the three guard tests to assert an empty registry. The listener being off
   means nothing needs migrating.
+
+## 61. `[PRODUCT]` No release waits on a third-party permission
+
+**Status:** closed
+
+**Decided (2026-12-14, owner).** A release is never held for a permission,
+licence or reply from a rights holder. Content whose reuse basis is not
+established stays reference-only (a link, with no bundled text) and ships in
+the release after its basis is recorded. The permission-record gate in the
+catalog stays: an entry with a complete record (grantor, date, scope,
+reference; for Spanish, translator, reviewer, date and rights) is served, and
+an entry without one is not, so a later grant is added as data without another
+design change. Applies to `services/devotions_catalog.py` today
+(`DIVINE_MERCY`, `SPANISH_DEVOTIONS`, `REFERENCES`) and to any catalog added
+later.

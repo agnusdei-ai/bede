@@ -141,6 +141,9 @@ def _build(name: str, settings: Any) -> Any:
             # /models list when that names exactly one model, and is a
             # configuration error otherwise (openai_compatible_adapter.py).
             discover_model=True,
+            # LOCAL_LLM_FALLBACK_MODELS: same server, tried in order, empty
+            # for no change (openai_compatible_adapter.py).
+            fallback_models=getattr(settings, "local_llm_fallback_model_list", ()),
         )
     if name == "openai":
         return OpenAICompatibleClient(

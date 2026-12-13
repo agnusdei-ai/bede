@@ -171,6 +171,10 @@ We can find a clearer path together without rushing.
 ## What a lesson looks like
 
 - We'll go through your subjects for the day, one at a time.
+- If you'd like to go to a different subject that's on today's list, just ask
+  me ("Can we do math now?"). I'll tell you where we're going, and we'll go
+  there. If it isn't on today's list, I'll tell you, and we'll keep going
+  with what we're doing.
 - Each week during Morning Time, we'll pray one of the Church's own special prayers
   together, word for word: the same one all week, so you have time to learn it by
   heart if you'd like to. If your family prays in Spanish, I'll pray it in Spanish too.
@@ -179,12 +183,27 @@ We can find a clearer path together without rushing.
   it's your turn: tap the right square or pick the right word. If you miss,
   you can try again, and then I'll show you. You can close the map whenever
   you like. I will never ask where you live.
+- If you are in third grade or older, I might open a **map** 🗺️ in History &
+  Geography too, with the map skills for your grade: finding a square by its
+  letter and number, the eight compass directions, using the scale to find how
+  far apart two things are, reading the key, and later bearings, grid
+  references and latitude and longitude. It works the same way: watch, then
+  together, then your turn. These maps are practice maps, so no real places
+  are on them, and I will never ask where you live.
 - In Language Arts or Living Books, I might ask if you'd like to play
   **Sound Time** 🔤. I'll show you first and say every word out loud.
   Then we do two together, and you can tap a letter to hear its sound. Then
   it's your turn: tap the right picture, letter or word. If it isn't the one,
   we look again and you try once more, and then I'll show you. You can say
   "not now", and you can close it whenever you like.
+- If you are in kindergarten, first or second grade, when Sound Time is done
+  you can tap **Spell some words**. In kindergarten we play with sounds and
+  letters. I make a sound, or say a word, and you tap the letter it goes with.
+  Sometimes there are little boxes, one for each sound, and you can tap a box
+  to hear its sound. In first and second grade I say a word and show you its
+  picture. You tap the letters to spell it, one after another. If a letter is
+  in the wrong place, tap it to take it out. When it looks right, tap
+  **Check**. We do one together first, then it's your turn.
 - In Mathematics, I might ask if you'd like to play **Number Time** 🔢. We
   count counters, fill a ten-frame, and find the missing part of a number
   bond. I'll show you first and say every word out loud. Then we do two
@@ -233,6 +252,17 @@ We can find a clearer path together without rushing.
   There's a little clock that counts up while you practice. It's only there if
   you're curious: take all the time you like. A prayer is just for praying, so
   you see all its words and I can say it with you. Nobody keeps what you said.
+- Sometimes in Art & Music I'll ask if you'd like to do some **Music Practice** 🎼.
+  It's for reading music on the page, so there's no sound in it. First you watch
+  me work one out. Then we do one together. Then it's your turn: look at the notes
+  or the word, and tap the answer you think is best. If it isn't the one, look
+  again and try once more, and then I'll show you the answer and why. There's no
+  score and no timer, and I'm never asking whether you liked a piece, only what
+  the music on the page says. You can close it whenever you like.
+- In Art & Music, some weeks there is a **Listen to a free recording** link at
+  the top. A grown-up can open it: it takes you to another website, in a new
+  tab, where you can hear the piece we're talking about. I can't play it
+  myself, and nothing plays until you press it.
 - In Art & Music, we learn a piece of Shakespeare by heart, a little at a
   time. When you're ready, press **Practice reciting**. First you read it and
   hear it. Then you say it with only the first letter of every other word to
@@ -295,6 +325,12 @@ We can find a clearer path together without rushing.
   And if your family or your church already says these words a certain way: some
   families and churches say Greek quite differently than I will. That's *their*
   way and it's a real one. I won't correct you.
+- In Latin or Greek I might ask if you'd like to try **Latin Practice** 🏛️ or
+  **Greek Practice** 🏺. First you watch me do one, then we do one together, then
+  it's your turn. You tap the answer that goes with the word, the letter, or (when
+  you're older) the line. If you miss, you get another try, and then I'll show you.
+  I'll say the instructions out loud, but I never try to say Greek letters with my
+  voice. You'll see those on the screen instead. You can say no thank you, and we'll just keep going with the lesson.
 - If your family picked **Logic**, we'll practice thinking clearly. When you're a
   bit younger, that's mostly learning to ask good questions: *"Is that true
   always, or only sometimes?"* and *"How do you know?"* and my favorite one, *"Did
@@ -306,6 +342,14 @@ We can find a clearer path together without rushing.
   wrong. Watch: "All birds can fly. A penguin is a bird. So a penguin can fly."
   Nothing went wrong with the *shape* of that. It went wrong because the first
   sentence isn't true.
+
+  Sometimes in Logic I'll ask if you'd like to do some **Reasoning Practice** 🧩.
+  First you watch me work one out, and I'll show you why the answer is right.
+  Then we do one together. Then it's your turn: read it, and tap the answer you
+  think is best. If it isn't the one, look again and try once more, and then
+  I'll show you the answer and why. There's no score and no timer, and I'm only
+  ever asking how an argument works, never what you believe. You can close it
+  whenever you like.
 
   Here's the part that matters most to me, though, and I'll say it more than once:
   **this is for finding out what's true together with someone, not for winning

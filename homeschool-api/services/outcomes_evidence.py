@@ -43,14 +43,22 @@ from typing import Any, Iterable, Optional
 from services.adaptive_evidence import first_later_work
 from services.adaptive_learning import WorkObservation
 from services.diagnostic import (
+    classical_languages,
     composition,
+    computing,
+    health_literacy,
     language_exposure,
     literacy,
+    logic,
     mastery,
     music,
+    geography,
+    history,
     nature_study,
     phonics,
+    picture_study,
     science,
+    spanish_course,
 )
 from services.essay_studio import ARGUMENT_CALIBRATION_THRESHOLD, RATING_WORDS
 
@@ -83,8 +91,17 @@ CALIBRATION_THRESHOLDS: dict[str, int] = {
     "literacy": literacy.CALIBRATION_THRESHOLD,
     "language_exposure": language_exposure.CALIBRATION_THRESHOLD,
     "music_knowledge": music.CALIBRATION_THRESHOLD,
+    "picture_study": picture_study.CALIBRATION_THRESHOLD,
     "science": science.CALIBRATION_THRESHOLD,
     "nature_study": nature_study.CALIBRATION_THRESHOLD,
+    "logic": logic.CALIBRATION_THRESHOLD,
+    "history": history.CALIBRATION_THRESHOLD,
+    "geography": geography.CALIBRATION_THRESHOLD,
+    "latin": classical_languages.CALIBRATION_THRESHOLD,
+    "greek": classical_languages.CALIBRATION_THRESHOLD,
+    "spanish_course": spanish_course.CALIBRATION_THRESHOLD,
+    "computing": computing.CALIBRATION_THRESHOLD,
+    "health_literacy": health_literacy.CALIBRATION_THRESHOLD,
     "argument": ARGUMENT_CALIBRATION_THRESHOLD,
 }
 

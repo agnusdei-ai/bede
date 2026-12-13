@@ -161,7 +161,6 @@
     "focusPlaceholder": "p. ej. fracciones, capítulo 4, el ciclo del agua",
     "source": "Pega un examen para tomarlo como base (opcional)",
     "pages": "O agrega fotos o un PDF",
-    "pagesChosen": "{{count}} archivo(s) agregado(s)",
     "cloud": "Acepto enviar esto a {{provider}} para preparar el examen.",
     "noReader": "Ahora mismo no hay un modelo de IA disponible para preparar exámenes.",
     "draft": "Preparar examen",
@@ -264,7 +263,7 @@
     "feedbackTooltip": "Cuéntanos qué funciona y qué no",
     "finishDemoTooltip": "Finaliza la demo y, si quieres, recibe las notas de Bede por correo electrónico",
     "more": "Más",
-    "finishDemo": "Terminar la demostración"
+    "finishDemo": "Salir"
   },
   "continuingMastery": {
     "followingOwnLesson": "Siguiendo tu propia lección: {{unit}}",
@@ -666,6 +665,30 @@
     "date": "Fecha",
     "failed": "No se pudo imprimir. Inténtalo de nuevo."
   },
+  "logicPractice": {
+    "title": "Práctica de Razonamiento",
+    "open": "Empezar la Práctica de Razonamiento",
+    "loading": "Preparando las preguntas…",
+    "loadTrouble": "No se pudo cargar la práctica.",
+    "tryAgain": "Intentar de nuevo",
+    "finished": "¡Terminaste la Práctica de Razonamiento!",
+    "backToBede": "Volver con Bede",
+    "another": "Otra ronda",
+    "letsTry": "Probemos una",
+    "next": "Siguiente",
+    "hearAgain": "Escuchar otra vez",
+    "pickAnAnswer": "Elige una respuesta",
+    "thisOne": "Esta",
+    "right": "¡Sí, esa es!",
+    "again": "Miremos otra vez. Inténtalo una vez más.",
+    "shown": "Aquí está, y aquí está el porqué.",
+    "checkTrouble": "No se pudo revisar esa respuesta. Inténtalo de nuevo.",
+    "lead": {
+      "watch": "Mira cómo Bede resuelve una.",
+      "together": "Ahora hagamos una juntos.",
+      "your_turn": "Tu turno."
+    }
+  },
   "routine": {
     "steps": "Pasos de la práctica",
     "step": {
@@ -820,6 +843,45 @@
       "first_sound_choice": "{{word}} empieza con el sonido {{sound}}. Ese sonido se escribe {{letter}}.",
       "read_word_choice": "Escucha: {{sounds}}. Junta los sonidos: ¡{{word}}!",
       "sight_word_choice": "Esta palabra es {{word}}. La conocemos de vista."
+    },
+    "spellWords": "Deletrear palabras"
+  },
+  "musicPractice": {
+    "title": "Práctica de Música",
+    "open": "Empezar la Práctica de Música",
+    "loading": "Preparando las preguntas…",
+    "loadTrouble": "No se pudo cargar la práctica.",
+    "tryAgain": "Intentar de nuevo",
+    "finished": "¡Terminaste la Práctica de Música!",
+    "backToBede": "Volver con Bede",
+    "another": "Otra ronda",
+    "letsTry": "Probemos una",
+    "next": "Siguiente",
+    "hearAgain": "Escuchar otra vez",
+    "pickAnAnswer": "Elige una respuesta",
+    "thisOne": "Esta",
+    "right": "¡Sí, esa es!",
+    "again": "Miremos otra vez. Inténtalo una vez más.",
+    "shown": "Aquí está, y aquí está el porqué.",
+    "checkTrouble": "No se pudo revisar esa respuesta. Inténtalo de nuevo.",
+    "lead": {
+      "watch": "Mira cómo Bede resuelve una.",
+      "together": "Ahora hagamos una juntos.",
+      "your_turn": "Tu turno."
+    },
+    "clef": {
+      "treble": "Clave de sol",
+      "bass": "Clave de fa"
+    },
+    "figure": {
+      "rhythm_one": "Una línea de música con {{count}} símbolo",
+      "rhythm_other": "Una línea de música con {{count}} símbolos",
+      "rhythmBar_one": "Un compás de {{time}} con {{count}} símbolo",
+      "rhythmBar_other": "Un compás de {{time}} con {{count}} símbolos",
+      "rhythmGap": "y un espacio vacío al final",
+      "staff": "Una nota en el pentagrama de {{clef}}",
+      "keyboard": "Un teclado con una tecla marcada",
+      "sections": "Secciones en orden: {{letters}}"
     }
   },
   "mapPractice": {
@@ -854,11 +916,17 @@
     "keyLabel": "Clave",
     "sideViewLabel": "Las mismas cosas vistas de lado",
     "square": "Cuadro {{label}}",
+    "scaleBar": "Escala: 1 cuadro = {{amount}} {{unit}}",
+    "scaleRatio": "Escala 1:{{ratio}}. Cada cuadro mide {{cm}} cm en el mapa.",
     "compass": {
       "n": "N",
       "s": "S",
       "e": "E",
-      "w": "O"
+      "w": "O",
+      "ne": "NE",
+      "se": "SE",
+      "sw": "SO",
+      "nw": "NO"
     },
     "ground": {
       "water": "agua"
@@ -873,7 +941,11 @@
       "east": "este",
       "west": "oeste",
       "land": "tierra",
-      "water": "agua"
+      "water": "agua",
+      "northeast": "noreste",
+      "southeast": "sureste",
+      "southwest": "suroeste",
+      "northwest": "noroeste"
     },
     "symbol": {
       "house": "casa",
@@ -925,7 +997,23 @@
       "square_tap": "Toca el cuadro {{square}}.",
       "square_choice": "¿En qué cuadro está {{thingThe}}?",
       "ground_tap": "Toca un cuadro que sea {{ground}}.",
-      "ground_choice": "¿El cuadro {{square}} es tierra o agua?"
+      "ground_choice": "¿El cuadro {{square}} es tierra o agua?",
+      "square_contents_choice": "¿Qué hay en el cuadro {{square}}?",
+      "direction8_tap": "Toca lo que está al {{direction}} {{referenceOf}}.",
+      "direction8_choice": "¿Hacia qué dirección queda {{thingThe}} desde {{referenceThe}}?",
+      "scale_distance_choice": "Usa la escala. ¿Qué distancia hay en línea recta desde {{thingThe}} hasta {{referenceThe}}?",
+      "key_count_choice": "Usa la clave. Cuenta los símbolos {{thingOf}}. ¿Cuántos hay en este mapa?",
+      "grid_ref_tap": "Toca el cuadro con la referencia {{ref}}. Los dos primeros números van de lado a lado y los dos últimos hacia arriba.",
+      "grid_ref_choice": "¿Cuál es la referencia de cuatro cifras del cuadro con {{thingThe}}?",
+      "bearing_tap": "Toca lo que está con un rumbo de {{bearing}} desde {{referenceThe}}.",
+      "bearing_choice": "¿Cuál es el rumbo de {{thingThe}} desde {{referenceThe}}?",
+      "route_distance_choice": "Usa la escala. ¿Qué distancia hay desde {{startThe}} hasta {{thingThe}} siguiendo el camino?",
+      "latlong_tap": "Toca el lugar en {{lat}}, {{lon}}.",
+      "latlong_choice": "¿Cuáles son la latitud y la longitud {{thingOf}}?",
+      "back_bearing_tap": "¿Desde qué cosa queda {{referenceThe}} con un rumbo de {{bearing}}? Tócala.",
+      "back_bearing_choice": "Desde {{referenceThe}}, {{thingThe}} queda con un rumbo de {{bearing}}. ¿Cuál es el rumbo desde {{thingThe}} de vuelta a {{referenceThe}}?",
+      "ratio_distance_choice": "Usa la escala. ¿Qué distancia real hay entre {{thingThe}} y {{referenceThe}}?",
+      "latitude_difference_choice": "¿Cuántos grados de latitud separan {{thingThe}} y {{referenceThe}}?"
     },
     "open": "Abrir el mapa"
   },
@@ -1302,5 +1390,63 @@
     "artQuote": "“Speak the speech, I pray you … trippingly on the tongue.”",
     "artQuoteSource": "Hamlet, acto 3, escena 2 (“Di el parlamento con soltura”)",
     "artDates": "1564–1616"
+  },
+  "uploadFiles": {
+    "count": "{{count}} de {{max}} páginas agregadas",
+    "remove": "Quitar {{name}}",
+    "clear": "Quitar todas las páginas",
+    "tooMany": "Puedes agregar hasta {{max}} páginas a la vez. Bede conservó las primeras {{max}}."
+  },
+  "classicalPractice": {
+    "title": {
+      "latin": "Práctica de Latín",
+      "greek": "Práctica de Griego"
+    },
+    "loading": "Preparando las palabras…",
+    "loadTrouble": "Bede no pudo preparar esta ronda. Inténtalo de nuevo en un momento.",
+    "tryAgain": "Intentar de nuevo",
+    "backToBede": "Volver con Bede",
+    "another": "Otra más",
+    "finished": "¡Terminado! Buen trabajo.",
+    "right": "¡Eso es!",
+    "again": "Casi. Míralo otra vez.",
+    "shown": "Aquí está la respuesta. Mírala.",
+    "checkTrouble": "Bede no pudo revisarlo ahora. Toca tu respuesta otra vez.",
+    "letsTry": "Vamos a intentarlo",
+    "next": "Siguiente",
+    "hearAgain": "Escuchar otra vez",
+    "pickAnAnswer": "Elige una respuesta",
+    "thisOne": "Esta",
+    "sayIt": "Con nuestras letras: {{translit}}",
+    "lead": {
+      "watch": "Primero mira.",
+      "together": "Ahora hagamos una juntos.",
+      "your_turn": "Te toca a ti."
+    },
+    "prompt": {
+      "letter_name": "¿Cómo se llama esta letra griega?",
+      "letter_sound": "Esta letra es {{name}}. ¿Qué sonido hace?",
+      "meaning_latin": "¿Qué significa {{word}}?",
+      "meaning_greek": "¿Qué significa esta palabra griega, {{word}}?",
+      "transliteration_greek": "¿Cómo se escribe esta palabra griega con nuestras letras?",
+      "line_latin": "¿Qué traducción corresponde a esta línea de {{ref}}?",
+      "line_greek": "¿Qué traducción corresponde a esta línea de {{ref}}?"
+    },
+    "watch": {
+      "letter_name": "Esta letra se llama {{answer}}.",
+      "letter_sound": "Esta letra es {{name}}. Suena como {{answer}}.",
+      "meaning_latin": "{{word}} significa {{answer}}.",
+      "meaning_greek": "Esta palabra griega, {{word}}, significa {{answer}}.",
+      "transliteration_greek": "Con nuestras letras, esta palabra griega se escribe {{answer}}.",
+      "line_latin": "Esta línea de {{ref}} significa: {{answer}}",
+      "line_greek": "Esta línea de {{ref}} significa: {{answer}}"
+    },
+    "open": "Empezar la práctica"
+  },
+  "composerRecording": {
+    "link": "Escuchar una grabación gratuita",
+    "label": "Escuchar una grabación gratuita de {{work}} en {{host}} (se abre en una pestaña nueva)",
+    "by": " de {{performer}}",
+    "note": "Grabación gratuita{{by}}, en {{host}} ({{licence}}). Se abre en una pestaña nueva y sale de Bede."
   }
 }

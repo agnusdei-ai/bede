@@ -171,6 +171,7 @@ All in `homeschool-api/core/config.py` (env vars via `.env`):
 | `BEDE_FORCE_ADAPTER` | *(empty)* | Pin to one adapter, skipping order/failover. |
 | `LOCAL_LLM_BASE_URL` | *(empty)* | vLLM/OpenAI-compatible `/v1` endpoint. Empty ⇒ local adapter skipped. |
 | `LOCAL_LLM_API_KEY` | `not-needed` | Placeholder; vLLM's OpenAI server has no built-in auth. |
+| `LOCAL_LLM_FALLBACK_MODELS` | *(empty)* | Optional, local models only. Models the same local server tries, in this order, when `LOCAL_LLM_MODEL` fails for a reason about the model (not found, out of memory, no answer in 20 seconds, an empty reply). Needs `LOCAL_LLM_MODEL`. Never a cloud provider, and never after the reply has begun. See "The local model lineup" below. |
 | `LOCAL_LLM_MODEL` | *(not set)* | Model name the local server serves. Written by every installer and by setup. Not set: the server's only model, or an error naming this setting (see "When `LOCAL_LLM_MODEL` is not set" below). Recommended for vLLM: `mistralai/Mistral-Small-3.2-24B-Instruct-2506`. |
 | `OPENAI_MODEL` | `gpt-4.1-mini` | Chat model for the OpenAI adapter (reuses `OPENAI_API_KEY`). |
 | `MISTRAL_API_KEY` / `MISTRAL_MODEL` | *(empty)* / `mistral-large-latest` | Mistral secondary. |
@@ -366,6 +367,62 @@ BEDE_ADAPTER_ORDER=local,mistral
 
 — and when the local model's hardware can't keep up, open the AI Provider
 card and select Mistral. No SSH access to the server needed for that switch.
+
+### The safety check on each message, and how long it may take
+
+Before the tutor sees a child's message, Bede asks the model to check it
+(`services/moderation.py`, `docs/DECISIONS.md` entry 51). If that check can't
+finish in time, errors, or comes back in the wrong shape, the message is
+treated as unchecked and never reaches the tutor: the child is asked to try
+again, and after three in a row to let a grown-up know. The check is never
+skipped and never passes a message because it ran out of time.
+
+The time limit is `MODERATION_TIMEOUT_SECONDS`, 3 seconds unless you set it
+(allowed range 1 to 20). That suits a cloud model. A local model on a Mac mini
+or a home server can be slower, and with a limit that is too short every
+lesson would stop on "try again in a moment". **On a local-model install,
+measure how long the check takes on your model** (send a few ordinary
+messages and read the "Moderation classifier timed out" lines in the API log,
+or time a short chat call to the same model) **and raise the limit above the
+slowest time you see**, with some room for a busy moment. Set it in `.env`
+and restart. A slow check also adds that time before every reply, so if you
+need much more than 10 seconds, choose a faster or smaller model for the
+check instead.
+
+## The local model lineup and its failover chain (docs/DECISIONS.md entry 59)
+
+For a 24 or 32 GB Apple Silicon Mac mini the owner pinned: `gpt-oss:20b`
+first, `ministral-3:14b` second, `gemma4:26b-a4b-it-qat` as the failback
+(`homeschool-api/data/approved_local_models.json`, with every digest). Set it
+with `LOCAL_LLM_MODEL=gpt-oss:20b` and
+`LOCAL_LLM_FALLBACK_MODELS=ministral-3:14b,gemma4:26b-a4b-it-qat`.
+
+How the chain behaves (`services/adapters/openai_compatible_adapter.py`):
+
+- It tries the next model only when the failure is about the model: a 404, a
+  5xx (Ollama answers a load failure or out-of-memory that way), no first piece
+  of reply within 20 seconds (not applied to the last model), or an empty reply.
+  A refused connection, a bad key or a rejected request is not retried on
+  another model, because swapping loads gigabytes and cannot help.
+- It decides before the child sees a word. Once the first piece of a reply has
+  gone out, nothing restarts.
+- It stays on the one local server (the offline boundary is unchanged) and never
+  falls back to a cloud adapter. When all models fail, the lesson gets the same
+  "let a grown-up know" as any other unreachable backend, and the audit entry
+  says `cause=local_model_fallback models=<names>` (names only).
+- The parent's AI provider card (`GET /admin/ai-provider`, `local_model`) says
+  which model is answering, in plain words.
+- The route's own 45-second stall limit still governs a whole turn, so a slow
+  swap may not fit in it. The safety check on each message (see "The safety
+  check on each message" above) is untouched. It now fails closed, so a
+  message whose check runs out of time is never passed on: the child is asked
+  to try again. A slower fallback model, or a swap while the main model is
+  failing, can exceed its 3-second default. **On the Mac mini, measure the
+  check on each of the three models and raise `MODERATION_TIMEOUT_SECONDS`
+  above the slowest time you see.**
+
+**Unqualified.** None of the three has been measured on Apple Silicon. Memory
+numbers are estimates. The installers do not write `LOCAL_LLM_FALLBACK_MODELS`.
 
 ## Infrastructure note — the local model needs a GPU, and Render has none
 

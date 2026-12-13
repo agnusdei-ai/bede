@@ -21,6 +21,7 @@ import { usePublicDemoClosed } from './publicDemoBeta'
 import { useHybridVoiceInput } from './useHybridVoiceInput'
 import { useTranscriptWords } from './useTranscriptWords'
 import { useTextToSpeech, unlockSpeechForSession, type SpeechStream } from './useTextToSpeech'
+import { clearSpeechCache } from './speechCache'
 import { renderEmphasis } from './renderEmphasis'
 import DebugOverlay from './DebugOverlay'
 import { logDebug } from './debugBus'
@@ -44,6 +45,8 @@ import {
 import DemoParentSetup from './DemoParentSetup'
 import EssayStudio from './EssayStudio'
 import EssayStudioEntry from './EssayStudioEntry'
+import ComposerRecordingLink from './ComposerRecordingLink'
+import { useComposerRecording } from './useComposerRecording'
 import OratorsStudio from './OratorsStudio'
 import OratorsStudioEntry from './OratorsStudioEntry'
 import {
@@ -68,7 +71,11 @@ import { useCanvasAfterSpeech } from './useCanvasAfterSpeech'
 import K2MathPractice from './K2MathPractice'
 import K2PhonicsPractice from './K2PhonicsPractice'
 import MapPractice from './MapPractice'
-import { demoMapTransport, demoMathTransport, demoOratorTransport, demoPhonicsTransport, fetchVoiceAvailable } from './api'
+import LogicPractice from './LogicPractice'
+import MusicPractice from './MusicPractice'
+import ClassicalPractice from './ClassicalPractice'
+import type { ClassicalLanguage } from './classicalPracticeTypes'
+import { demoClassicalTransport, demoLogicTransport, demoMapTransport, demoMusicTransport, demoMathTransport, demoOratorTransport, demoPhonicsTransport, fetchVoiceAvailable } from './api'
 import VoiceSpeedControl from './VoiceSpeedControl'
 import FaithTraditionSelect from './FaithTraditionSelect'
 
@@ -233,6 +240,8 @@ function saveChatState(code: string, state: PersistedChatState): void {
 }
 
 function clearChatState(code: string): void {
+  // Spoken lines kept in memory for the session go with it (speechCache.ts).
+  clearSpeechCache()
   try {
     sessionStorage.removeItem(CHAT_STORAGE_PREFIX + code)
     // Essay Studio's safety copies of writing not yet saved (EssayStudio.tsx):
@@ -905,6 +914,17 @@ export function recordExchange(prev: SubjectExchanges, subject: Subject, childMe
  * something. Opening a subject and hearing Bede's greeting is not work in
  * progress. This replaced the Continuing Mastery card, which floated over
  * the conversation (owner choice 2026-11-29: mark it in the picker). */
+/**
+ * Where Bede's subject_complete moves the lesson. A subject Bede named (the
+ * visitor asked for it) wins when it is one of the session's subjects and not
+ * the current one; otherwise the next subject in order, as before.
+ */
+export function subjectAfter(subjects: readonly Subject[], current: Subject, target?: Subject): Subject | undefined {
+  if (target && target !== current && subjects.includes(target)) return target
+  const idx = subjects.indexOf(current)
+  return idx >= 0 ? subjects[idx + 1] : undefined
+}
+
 export function inProgressSubjects(subjects: readonly Subject[], exchanges: SubjectExchanges): Subject[] {
   return subjects.filter((s) => (MASTERY_SUBJECTS as readonly string[]).includes(s) && Boolean(exchanges[s]?.childSpoke))
 }
@@ -943,6 +963,12 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
   const [showNumberTime, setShowNumberTime] = useState(false)
   const [showSoundTime, setShowSoundTime] = useState(false)
   const [showMapPractice, setShowMapPractice] = useState(false)
+  // Reasoning Practice (Logic, grades 3-12), opened by Bede's card.
+  const [showLogic, setShowLogic] = useState(false)
+  // Music Practice (grades 3-8 in the demo), opened by Bede's card in Art & Music.
+  const [showMusic, setShowMusic] = useState(false)
+  // Latin or Greek practice, opened by Bede's card in that lesson.
+  const [classicalLanguage, setClassicalLanguage] = useState<ClassicalLanguage | null>(null)
   // Any K-2 round open: chat, auto-continue and chat speech wait until it closes.
   // A running quiz counts too: Bede waits while the visitor takes it.
   const [runningQuiz, setRunningQuiz] = useState<{ title: string; questions: QuizQuestion[] } | null>(null)
@@ -955,7 +981,7 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
   // rehearsal screen on its own sheet. The demo's routes compare an attempt
   // in memory and record nothing.
   const [showOratorsStudio, setShowOratorsStudio] = useState(false)
-  const practiceOpen = showNumberTime || showSoundTime || showMapPractice || runningQuiz !== null || essayDraftId !== null
+  const practiceOpen = showNumberTime || showSoundTime || showMapPractice || showLogic || showMusic || classicalLanguage !== null || runningQuiz !== null || essayDraftId !== null
     || showOratorsStudio
   const [approvedPractice, setApprovedPractice] = useState<DemoPracticeDeliveryItem[]>([])
   const [practiceRun, setPracticeRun] = useState(0)
@@ -1071,6 +1097,8 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
     restored && subjects.includes(restored.subject) ? restored.subject : (subjects[0] ?? 'living_books')
   )
   const [subjectsCompleted, setSubjectsCompleted] = useState<Subject[]>(() => restored?.subjectsCompleted ?? [])
+  // This week's free recording link for Art & Music's composer (a plain link).
+  const composerRecording = useComposerRecording(subject === 'art_music', token ?? null, grade)
   // The subject the visitor was on before this one, sent as previous_subject
   // so Bede marks the change instead of greeting them again on every subject
   // (the backend's _subject_transition_note). Updated during render rather
@@ -1137,6 +1165,7 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
     return () => { unmountAbortRef.current = setTimeout(() => abortRef.current?.abort(), 0) }
   }, [])
   const advanceSubjectRef = useRef(false)  // set when Bede signals mastery/frustration mid-stream
+  const advanceTargetRef = useRef<Subject | undefined>(undefined)  // the subject Bede named, if any
   // Only the restored subject is pre-marked as fired, not every subject
   // that may have been visited before an earlier reload — messages here
   // aren't tagged with which subject they belong to, so there's no
@@ -1560,6 +1589,11 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
           // Side effects still fire even for a suppressed duplicate card —
           // only the repeated words are dropped, not the action.
           if (chunk.tool === 'invite_handwriting') invitedCanvas.invite()
+          if (chunk.tool === 'invite_logic_practice') setShowLogic(true)
+          if (chunk.tool === 'invite_music_practice') setShowMusic(true)
+          if (chunk.tool === 'invite_classical_practice' && (chunk.language === 'latin' || chunk.language === 'greek')) {
+            setClassicalLanguage(chunk.language)
+          }
           // Orator's Studio's card is how the visitor opens the studio, so it
           // is always shown, even when the turn already said the same words.
           if (chunk.tool !== 'invite_orators_studio' && isDuplicateUtterance(chunk.content, turnText)) {
@@ -1589,6 +1623,7 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
           voice?.push(` ${chunk.content} `)
           setSubjectsCompleted((prev) => (prev.includes(subject) ? prev : [...prev, subject]))
           advanceSubjectRef.current = true
+          advanceTargetRef.current = chunk.next_subject
         } else if (chunk.type === PAUSE_CHUNK_TYPE) {
           // The visitor asked to pause. Bede's one-line acknowledgment (the
           // text just before this) is still spoken; after that, nothing
@@ -1666,11 +1701,12 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
       turnActiveRef.current = false
       if (advanceSubjectRef.current && !chatPausedRef.current) {
         advanceSubjectRef.current = false
+        const target = advanceTargetRef.current
+        advanceTargetRef.current = undefined
         // Brief pause so the child can read (and hear, if TTS is on)
         // Bede's transition line first.
         setTimeout(() => {
-          const idx = activeSubjects.indexOf(subject)
-          const next = idx >= 0 ? activeSubjects[idx + 1] : undefined
+          const next = subjectAfter(activeSubjects, subject, target)
           if (next) setSubject(next)
         }, 2500)
       }
@@ -1717,6 +1753,7 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
     logDebug('lesson paused by the Pause button')
     setChatPaused(true)
     advanceSubjectRef.current = false
+    advanceTargetRef.current = undefined
     stopSpeech()
     stopListening()
     cancelPrewarmRef.current()
@@ -2097,6 +2134,48 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
           canSpeak={ttsEnabled}
         />
       )}
+      {/* Reasoning Practice: the household round, built and checked by the
+          server; right "Your turn" answers go to this demo session's work
+          record only. Spoken in Bede's own voice only, like Number Time. */}
+      {showLogic && (
+        <LogicPractice
+          transport={demoLogicTransport(token)}
+          onClose={() => {
+            stopNumberTimeSpeech()
+            setShowLogic(false)
+          }}
+          onSpeak={ttsEnabled ? speakNumberTime : undefined}
+        />
+      )}
+      {/* Music Practice: the household round, built from the server's fixed
+          music tables and checked by the server; no sound is played. Right
+          "Your turn" answers go to this demo session's work record only.
+          Spoken in Bede's own voice only, like Number Time. */}
+      {showMusic && (
+        <MusicPractice
+          transport={demoMusicTransport(token)}
+          onClose={() => {
+            stopNumberTimeSpeech()
+            setShowMusic(false)
+          }}
+          onSpeak={ttsEnabled ? speakNumberTime : undefined}
+        />
+      )}
+      {/* Latin or Greek practice: the household round, built from the fixed
+          texts and checked by the server; right "Your turn" answers go to this
+          demo session's work record only. Spoken in Bede's own voice only,
+          never Greek letters. */}
+      {classicalLanguage && (
+        <ClassicalPractice
+          language={classicalLanguage}
+          transport={demoClassicalTransport(token, classicalLanguage)}
+          onClose={() => {
+            stopNumberTimeSpeech()
+            setClassicalLanguage(null)
+          }}
+          onSpeak={ttsEnabled ? speakNumberTime : undefined}
+        />
+      )}
       {showMapPractice && (
         <MapPractice
           transport={demoMapTransport(token)}
@@ -2211,6 +2290,11 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
           </div>
         </div>
       )}
+      {subject === 'art_music' && composerRecording && (
+        <div className="border-b border-sage-200 bg-parchment-50 px-4 py-2">
+          <ComposerRecordingLink recording={composerRecording} />
+        </div>
+      )}
       <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3">
         {approvedPractice.length > 0 && (
           <DemoPracticeDelivery
@@ -2224,6 +2308,9 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
           <MessageBubble
             key={msg.id} msg={msg} studentName={displayName} bubbleClass={bubble.className}
             onOpenOrator={isStreaming || sessionPaused ? undefined : () => { stopSpeech(); stopListening(); setShowOratorsStudio(true) }}
+            onOpenLogic={isStreaming || sessionPaused ? undefined : () => { stopSpeech(); stopListening(); setShowLogic(true) }}
+            onOpenMusic={isStreaming || sessionPaused ? undefined : () => { stopSpeech(); stopListening(); setShowMusic(true) }}
+            onOpenClassical={isStreaming || sessionPaused ? undefined : (language) => { stopSpeech(); stopListening(); setClassicalLanguage(language) }}
           />
         ))}
         {isStreaming && messages.at(-1)?.content === '' && !messages.at(-1)?.visualAid && (
@@ -2447,12 +2534,22 @@ export function ChatScreen({ displayName, grade, subjects, currentUnit, initialP
 
 // bubbleClass: the reader's chosen bubble color (useChatTheme) — passed down
 // from the one hook instance in ChatScreen rather than re-subscribing per bubble.
-function MessageBubble({ msg, studentName, bubbleClass, onOpenOrator }: {
+/** The Greek round's card prefix (an amphora); the Latin card's is a classical
+ * building. Same in every locale, so a stored card reopens the right language. */
+const GREEK_PRACTICE_CARD_PREFIX = '\u{1F3FA} '
+
+function MessageBubble({ msg, studentName, bubbleClass, onOpenOrator, onOpenLogic, onOpenMusic, onOpenClassical }: {
   msg: DisplayMessage
   studentName: string
   bubbleClass: string
   /** Opens Orator's Studio from Bede's invitation card. */
   onOpenOrator?: () => void
+  /** Reopens Reasoning Practice from its card. */
+  onOpenLogic?: () => void
+  /** Reopens Music Practice from its card. */
+  onOpenMusic?: () => void
+  /** Reopens Latin or Greek practice from its card. */
+  onOpenClassical?: (language: ClassicalLanguage) => void
 }) {
   const { t } = useTranslation()
   if (msg.role === 'system') {
@@ -2471,6 +2568,9 @@ function MessageBubble({ msg, studentName, bubbleClass, onOpenOrator }: {
       connect_to_faith: 'border-l-[3px] border-gold-400 bg-gold-50/70',
       subject_complete: 'border-l-[3px] border-navy-400 bg-navy-50/70 font-medium',
       invite_orators_studio: 'border-l-[3px] border-navy-400 bg-parchment-100/80',
+      invite_logic_practice: 'border-l-[3px] border-sage-400 bg-sage-50/70',
+      invite_music_practice: 'border-l-[3px] border-sage-400 bg-sage-50/70',
+      invite_classical_practice: 'border-l-[3px] border-sage-400 bg-sage-50/70',
     }
     return (
       <div className={`pl-3 pr-4 py-2.5 rounded-r-xl text-base leading-[var(--bede-line-height,1.625)] text-gray-700 ${isCelebration ? 'animate-celebrate' : 'animate-slide-up'} ${accent[msg.tool] ?? 'border-l-[3px] border-gray-300 bg-gray-50/70'}`}>
@@ -2482,6 +2582,31 @@ function MessageBubble({ msg, studentName, bubbleClass, onOpenOrator }: {
             className="mt-2 block min-h-[44px] rounded-lg bg-navy-700 px-4 py-2 text-sm font-medium text-white hover:bg-navy-600"
           >
             {t('oratorsStudio.open')}
+          </button>
+        )}
+        {msg.tool === 'invite_logic_practice' && onOpenLogic && (
+          <button
+            type="button" onClick={onOpenLogic}
+            className="mt-2 block min-h-[44px] rounded-lg bg-navy-700 px-4 py-2 text-sm font-medium text-white hover:bg-navy-600"
+          >
+            {t('logicPractice.open')}
+          </button>
+        )}
+        {msg.tool === 'invite_music_practice' && onOpenMusic && (
+          <button
+            type="button" onClick={onOpenMusic}
+            className="mt-2 block min-h-[44px] rounded-lg bg-navy-700 px-4 py-2 text-sm font-medium text-white hover:bg-navy-600"
+          >
+            {t('musicPractice.open')}
+          </button>
+        )}
+        {msg.tool === 'invite_classical_practice' && onOpenClassical && (
+          <button
+            type="button"
+            onClick={() => onOpenClassical(msg.content.startsWith(GREEK_PRACTICE_CARD_PREFIX) ? 'greek' : 'latin')}
+            className="mt-2 block min-h-[44px] rounded-lg bg-navy-700 px-4 py-2 text-sm font-medium text-white hover:bg-navy-600"
+          >
+            {t('classicalPractice.open')}
           </button>
         )}
       </div>

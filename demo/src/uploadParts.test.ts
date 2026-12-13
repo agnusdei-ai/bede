@@ -30,7 +30,37 @@ describe('splitting a long upload into parts', () => {
     expect(demo.UPLOAD_MAX_BYTES).toBe(1024 ** 3)
   })
 
+  it('adds picked files to the selection, once each, up to 20', () => {
+    const file = (name: string, size = 10, lastModified = 1) => ({ name, size, lastModified })
+    for (const m of [demo, app]) {
+      expect(m.MAX_UPLOAD_FILES).toBe(20)
+      const first = m.mergePickedFiles([], [file('a')])
+      const second = m.mergePickedFiles(first.files, [file('b'), file('a')])
+      expect(second.files.map((x) => x.name)).toEqual(['a', 'b'])
+      expect(m.mergePickedFiles(second.files, [file('a', 10, 2)]).files).toHaveLength(3)
+      const full = m.mergePickedFiles([], Array.from({ length: 25 }, (_, i) => file(`p${i}`)))
+      expect(full.files).toHaveLength(20)
+      expect(full.files[0].name).toBe('p0')
+      expect(full.capped).toBe(true)
+      expect(m.mergePickedFiles(full.files, [file('more')]).capped).toBe(true)
+      expect(m.mergePickedFiles(first.files, [file('b')]).capped).toBe(false)
+    }
+  })
+
+  it('keeps the earlier selection when a byte limit would break', () => {
+    const file = (name: string, size: number) => ({ name, size, lastModified: 1 })
+    for (const m of [demo, app]) {
+      const kept = [file('a', 10)]
+      const tooBig = m.mergePickedFiles(kept, [file('b', m.FILE_MAX_BYTES + 1)])
+      expect(tooBig.problem).toBe('file')
+      expect(tooBig.files).toBe(kept)
+      const total = m.mergePickedFiles(kept, [file('b', 20), file('c', 20)], () => 'total')
+      expect(total).toMatchObject({ problem: 'total', files: kept })
+    }
+  })
+
   it('matches the app copy exactly', () => {
+    expect(demo.MAX_UPLOAD_FILES).toBe(app.MAX_UPLOAD_FILES)
     expect(demo.PART_MAX_FILES).toBe(app.PART_MAX_FILES)
     expect(demo.PART_MAX_BYTES).toBe(app.PART_MAX_BYTES)
     expect(demo.FILE_MAX_BYTES).toBe(app.FILE_MAX_BYTES)
@@ -38,6 +68,14 @@ describe('splitting a long upload into parts', () => {
     expect(demo.SOURCE_TEXT_MAX_CHARS).toBe(app.SOURCE_TEXT_MAX_CHARS)
     const files = [f(3), f(3), f(3), f(0.1), f(0.1), f(0.1), f(0.1), f(0.1), f(0.1), f(6)]
     expect(demo.splitIntoParts(files)).toEqual(app.splitIntoParts(files))
+  })
+})
+
+describe('the chosen-pages list', () => {
+  it('is the app copy with only its import changed', () => {
+    const read = (path: string) => readFileSync(resolve(__dirname, path), 'utf8')
+    const appCopy = read('../../homeschool-tutor/src/components/PickedFiles.tsx').replace("'../utils/uploadParts'", "'./uploadParts'")
+    expect(read('./PickedFiles.tsx')).toBe(appCopy)
   })
 })
 

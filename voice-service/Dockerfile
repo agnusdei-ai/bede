@@ -20,7 +20,7 @@ RUN pip install --no-cache-dir --require-hashes -r requirements.lock.txt
 COPY bede-voice.json fetch_voice.py ./
 RUN python -I fetch_voice.py bede-voice.json /app/voices
 
-COPY server.py COPYING README.md ./
+COPY server.py lexicon.json COPYING README.md ./
 
 # onnxruntime telemetry off (server.py also turns it off in code).
 ENV ORT_DISABLE_TELEMETRY=1

@@ -82,7 +82,7 @@ def create_lesson(auth: dict, area: str, level: str, *, audio: bool = True) -> d
         focus = phonics.domain_for(level)
         lesson = phonics.build_lesson(level, seed, focus, audio=audio)
     else:
-        if level not in maps.LEVELS:
+        if level not in maps.K2_LEVELS:
             raise HTTPException(status_code=404, detail=NOT_FOUND)
         lesson = maps.build_lesson(level, seed, None)
         focus = lesson["skill"]

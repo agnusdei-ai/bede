@@ -45,7 +45,23 @@ classifiers, the campus turn's safety classifier, and the readers that only
 copy a page's text or answer a quiz blind for comparison), and on an entry
 whose call is gone; for the three prompts an audit found missing it calls
 the real route or function with a stub client and checks the constitution's
-own text in the `system` actually sent. No parent setting, custom instruction,
+own text in the `system` actually sent. **It is checked every session and on every model call, and cannot be turned
+off (household app and public demo alike).** `core/constitution.py`'s
+`verify_for_session()` re-reads the file against the pinned digest at every
+login, every `POST /auth/demo-code` and the first turn of each session id; a
+mismatch refuses the session with one fixed line plus
+`AuditEvent.CONSTITUTION_INTEGRITY` (alerts at once). `core/constitution_gate.py`
+sits on every adapter client `services/adapters/router.py` builds and refuses
+(never sends, never fails over, `AuditEvent.CONSTITUTION_REFUSED`) any call
+whose `system` lacks the full preamble, except the named classifiers and page
+readers in its `EXEMPT` (each call site wraps itself in `exempt(<name>)`).
+`tests/test_constitution_gate.py` drives the real tutor and demo paths and
+scans every config for a switch. Be plain about it: the repository is public,
+so this is tamper-evident and fail-closed, not secret. It covers what Bede
+sends, not what a local model server truncates: a too-small context window can
+silently drop the start of the prompt (PR #1011 fixes the Ollama default, PR
+#1016's context guard is the stricter check). See docs/SECURITY.md's closed
+gaps. No parent setting, custom instruction,
 retrieved content, or child prompt can override it. Changing the
 foundational substance requires the change-control process in
 `docs/CONSTITUTION.md`'s "Change control" section, not just an edit.

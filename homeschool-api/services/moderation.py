@@ -34,6 +34,7 @@ in the record from a message that had been checked and found fine.
 Still never raises: every failure is a return value, logged without the
 child's words.
 """
+from core.constitution_gate import exempt
 import asyncio
 import json
 import logging
@@ -202,16 +203,17 @@ async def classify_child_message(text: str, student_name: Optional[str] = None) 
 
     try:
         from services.ai_service import _client  # single shared client/connection pool, not a second one
-        response = await asyncio.wait_for(
-            _client.messages.create(
-                model=settings.session_model,
-                max_tokens=_MAX_TOKENS,
-                temperature=0,
-                system=_SYSTEM_PROMPT,
-                messages=[{"role": "user", "content": f"<message_to_classify>{text}</message_to_classify>"}],
-            ),
-            timeout=settings.moderation_timeout_seconds,
-        )
+        with exempt("moderation"):
+            response = await asyncio.wait_for(
+                _client.messages.create(
+                    model=settings.session_model,
+                    max_tokens=_MAX_TOKENS,
+                    temperature=0,
+                    system=_SYSTEM_PROMPT,
+                    messages=[{"role": "user", "content": f"<message_to_classify>{text}</message_to_classify>"}],
+                ),
+                timeout=settings.moderation_timeout_seconds,
+            )
     except asyncio.TimeoutError:
         log.warning("Moderation classifier timed out after %.1fs — message not checked; "
                     "the turn will not reach the tutor", settings.moderation_timeout_seconds)

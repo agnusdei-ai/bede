@@ -13,6 +13,7 @@ from services.adapters.openai_compatible_adapter import backend_failure_detail
 from core.audit import AuditEvent, audit_from_request, log_event, log_event_nowait, run_in_background
 from core.log_redaction import exc_summary, learner_ref
 from core.config import settings
+from core import constitution
 from core import consent
 from core.database import get_db, release_idle_connection
 from core.demo_code_session import (
@@ -231,6 +232,17 @@ async def chat(
     role. Passes db so Bede can persist narration assessments server-side
     mid-stream (skipped for the demo role — see below).
     """
+    # First turn of a session id re-checks the constitution file (every turn
+    # when the client sent no id); see core/constitution.py.
+    try:
+        constitution.verify_for_session(req.session_id)
+    except constitution.ConstitutionIntegrityError:
+        log_event_nowait(
+            AuditEvent.CONSTITUTION_INTEGRITY, role=auth.get("role", "unknown"), success=False,
+            detail="constitution failed its pinned-digest check at a session's first turn",
+            **audit_from_request(request),
+        )
+        raise HTTPException(status_code=503, detail=constitution.SESSION_REFUSED_LINE) from None
     if auth.get("role") == "child":
         await require_learner_access(auth, req.session_config.student_name, db)
     # AIUC-1 A008 — redact credential-shaped text (API keys, tokens,

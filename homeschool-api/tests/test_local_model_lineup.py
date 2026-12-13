@@ -37,6 +37,13 @@ from services.adapters.openai_compatible_adapter import (
 from services.adapters.router import _build, resolve_local_only
 from tests.test_locuto_ipc_boot import _settings_kwargs
 
+
+def _governed() -> str:
+    """A system prompt that carries the constitution, as every real turn does."""
+    from services.ai_service import _constitution_preamble
+    return _constitution_preamble()
+
+
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts" / "qualification"))
 import check_model_manifest_drift as drift  # noqa: E402
@@ -222,13 +229,13 @@ def _client(url, fallbacks=CHAIN, model=M1):
 
 
 def _create(client):
-    return asyncio.run(client.messages.create(max_tokens=8, messages=[{"role": "user", "content": "hola"}]))
+    return asyncio.run(client.messages.create(system=_governed(), max_tokens=8, messages=[{"role": "user", "content": "hola"}]))
 
 
 def _stream(client) -> str:
     async def go():
         text = ""
-        async with client.messages.stream(max_tokens=8, messages=[{"role": "user", "content": "hola"}]) as s:
+        async with client.messages.stream(system=_governed(), max_tokens=8, messages=[{"role": "user", "content": "hola"}]) as s:
             async for ev in s:
                 if getattr(ev, "delta", None) is not None and getattr(ev.delta, "text", None):
                     text += ev.delta.text

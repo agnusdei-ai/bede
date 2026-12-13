@@ -637,15 +637,15 @@ reading the 1944 leaflets' page images for a notice. The nine-day novena has no 
 edition found, so the permission route is the only path to the complete novena.
 
 **Divine Mercy, third pass (2026-12-14): two separate requirements, separate rows.**
-Clearing the Chaplet never satisfies the complete nine-day novena, and the reverse.
+Only the complete nine-day novena is a required release item; the Chaplet is optional unless the owner adds it. Clearing the Chaplet never satisfies the novena.
 Findings below are research leads and are not bundled. Pastoral review is "not
 required (owner standing rule)" in every row.
 
 | Requirement | Wording and edition | Authenticity | Transcription | Reuse basis | Status |
 |---|---|---|---|---|---|
-| The Chaplet (Diary 474-476) | 1987 Marian Press wording (also on thedivinemercy.org and saint-faustina.org, same wording; the Congregation's page adds "Imprimatur: Franciszek Cardinal Macharski, Cracow, August 1, 1994") | Opened (Diary text, two websites) | Not diffed against anything bundled; nothing is bundled | Marian rights claim; written permission for digital applications | Requires written permission |
-| The Chaplet | 1944 leaflet "Corona of Mercy" (a different English translation) | Opened (see the edition record below) | OCR read, not diffed | Unresolved: see "what the basis needs" below | Unresolved |
-| The complete nine-day novena (Diary 1209-1229) | 1987 Marian Press wording, and copies of it (saint-faustina.org with edits) | Opened | Not diffed against anything bundled | Marian rights claim; the Congregation's site gives no reuse terms | Requires written permission, or an independent translation (not commissioned) |
+| The Chaplet (Diary 474-476), optional, not a release requirement | 1987 Marian Press wording (also on thedivinemercy.org and saint-faustina.org, same wording; the Congregation's page adds "Imprimatur: Franciszek Cardinal Macharski, Cracow, August 1, 1994") | Opened (Diary text, two websites) | Not diffed against anything bundled; nothing is bundled | Marian rights claim; written permission for digital applications | Requires written permission |
+| The Chaplet, optional | 1944 leaflet "Corona of Mercy" (a different English translation) | Opened (see the edition record below) | OCR read, not diffed | Unresolved: see "what the basis needs" below | Unresolved |
+| The complete nine-day novena (Diary 1209-1229), the required release item | 1987 Marian Press wording, and copies of it (saint-faustina.org with edits) | Opened | Not diffed against anything bundled | Marian rights claim; the Congregation's site gives no reuse terms | Requires written permission, or an independent translation (not commissioned) |
 | The complete nine-day novena | any pre-1964 edition | Not found | n/a | n/a | No source found |
 
 **The 1944 leaflet, as a specific edition.** Title: "CORONA OF MERCY" (the Chaplet,
@@ -659,23 +659,29 @@ creator "The Marian Fathers", date 1944, uploaded 2020-07-24 by the user
 imprimatur and the imprint "Congregation of Marian Fathers, Eden Hill, Stockbridge,
 Mass." Neither item's metadata states any rights.
 
-What would establish a reuse basis for the 1944 Chaplet wording, and which of these
-facts are documented. It is **not** approved because a scan shows no copyright
-notice. A US publication in 1944 fell under the 1909 Act, under which publication
-without the required notice could forfeit US copyright in that edition. That only
-helps if each of these holds:
+**The 1944 leaflet: applicable basis, research questions and findings.** This is
+not a legal test and the leaflet is not approved. The basis that could apply to this
+particular edition is US public-domain status of a 1944 publication, which depends on
+the facts of that edition, not on a scan showing no notice. Research questions for
+this edition, with what has been found:
 
-| Fact needed | State |
-|---|---|
-| The leaflet was published in the United States in 1944 (place and date of actual distribution) | Not verified. The Stockbridge imprint and a Detroit imprimatur dated 6 April 1944 point that way; no distribution record was seen. |
-| Every authorised copy lacked a notice (not just this scan) | Not verified. One scan, OCR only; page images not viewed; other printings not seen. |
-| The scanned copy is the complete leaflet and the notice, if any, would have appeared on the pages scanned | Not verified. 4 leaves are scanned; the OCR starts mid-sentence on the first leaf (a drop capital), so a leaf may be a picture. |
-| No registration in the Catalog of Copyright Entries | Partly: Books and Pamphlets 1943-1945 OCR searched, no entry; OCR is imperfect. Not decisive by itself. |
-| No renewal | Partly: the NYPL renewal data for 1971 and 1972 holds no row for the Marian Fathers; the Stanford database was unreachable. |
-| Who made the 1944 translation, and whether the underlying Polish text (published in Poland in the 1930s) had US protection restored later | Not known. No translator is named in the OCR; restoration of foreign works is a separate question and was not examined. |
-
-State: unresolved. It becomes "established" only when every row above is documented.
-Even then it would cover only the 1944 Chaplet wording, never the nine-day novena.
+- **Publication and notice.** Was it published in the US in 1944, and did the
+  authorised copies carry a notice? Found: a Stockbridge imprint and a Detroit
+  imprimatur dated 6 April 1944; one scan, OCR only, no notice in the OCR; page
+  images not viewed; no other printing seen. Open.
+- **Registration and renewal records.** Found: no entry for the Marian Fathers in the
+  OCR of the Catalog of Copyright Entries book and pamphlet volumes for 1943-1945, and
+  no row in the NYPL renewal data for 1971 and 1972 (the Stanford database would not
+  load). These are findings, and OCR is imperfect.
+- **Underlying work.** The leaflet's text is an English translation of prayer text
+  that St. Faustina recorded in Polish (the Chaplet dated 13-14 September 1935,
+  Diary 474-476). What rights attach to the Polish text, and whether any attach to
+  this translation, is not established. Who made the 1944 translation is not known:
+  no translator is named; the publisher is the Marian Fathers (Mercy of God
+  Apostolate, Stockbridge).
+- **Result.** Unresolved. Even if all of the above were documented it would cover
+  the 1944 Chaplet wording only, and the Chaplet is **optional and not a release
+  requirement**. It does nothing for the nine-day novena.
 
 **Standing grants and licences searched (2026-12-14).** None found.
 

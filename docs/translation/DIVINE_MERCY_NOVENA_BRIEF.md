@@ -41,6 +41,11 @@ clean-room discipline.
   is protected the translator's work needs that rights holder's licence. This has to
   be settled before commissioning, and the answer recorded with its evidence.
 
+The clean-room process below keeps the new English independent of the 1987 English.
+It does **not** establish any rights in the Polish source; that is a separate question
+(section 2) and has to be answered on its own. This brief is preparation for a
+commissioning decision, not authorization to hire anyone.
+
 ## 3. What the translator must do
 
 1. A professional native English translator with theological and liturgical

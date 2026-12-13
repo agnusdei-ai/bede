@@ -3478,7 +3478,7 @@ Sub tuum, Angelus, the Christmas novena, the three litanies, and Rosary guidance
 sessions get only the existing verified Spanish Hail Mary and Memorare and a note
 to use the family's own prayer book; this is not a Spanish feature. The Sacred
 Heart and Holy Name novenas ship (Lasance 1904, cleaned from two scans; English
-only). The complete nine-day Divine Mercy Novena is required for this release (the Chaplet is optional and not a release requirement) and is not yet bundled: its reuse basis is unresolved (entry 61 and `docs/CONTENT_CONTRIBUTING.md` 6b record what was researched; the permission-record gate is built and empty). Further Spanish text waits on a professional native-speaker translation (`docs/translation/SPANISH_DEVOTIONS_BRIEF.md`; `SPANISH_DEVOTIONS`
+only). The complete nine-day Divine Mercy Novena is required for this release (the Divine Mercy Chaplet is a second, separate required release item) and is not yet bundled: its reuse basis is unresolved (entry 61 and `docs/CONTENT_CONTRIBUTING.md` 6b record what was researched; the permission-record gate is built and empty). Further Spanish text waits on a professional native-speaker translation (`docs/translation/SPANISH_DEVOTIONS_BRIEF.md`; `SPANISH_DEVOTIONS`
 stays empty until a text arrives with its translator, reviewer, date and rights
 record). Worth knowing: the 1844/1899 texts are in "thee/thy" wording, and the
 hour-to-prayer mapping, closing-prayer choice, litany-by-month choice and
@@ -3850,10 +3850,22 @@ pastoral review) and infers none from another. Pastoral review is recorded as
 "not required (owner standing rule)" and is never a gate. The permission-record
 gates in `services/devotions_catalog.py` (`DIVINE_MERCY`, `SPANISH_DEVOTIONS`)
 stay, so a text whose basis rests on a grant is added as data only with a
-complete record. The complete nine-day Divine Mercy novena is required for this release (the Chaplet is optional) and its reuse basis
+complete record. The complete nine-day Divine Mercy novena is required for this release (the Divine Mercy Chaplet is a second, separate required release item) and its reuse basis
 is unresolved; what has been researched is in `docs/CONTENT_CONTRIBUTING.md` 6b.
 
-**Scope note (factual).** The complete nine-day Divine Mercy novena is not implemented in the Catholic devotions
-change (#1064); it is a separate outstanding release requirement, with its research
+**Scope note (factual).** Neither the Divine Mercy Chaplet nor the complete nine-day Divine Mercy novena is implemented in the Catholic devotions
+change (#1064); each is a separate outstanding release requirement, with its research
 and translation brief on the `claude/divine-mercy` branch, and that change contains
 no text whose reuse basis is unresolved.
+
+**Scope update (owner, 2026-12-14; outside the quotation).** The Divine Mercy
+Chaplet and the complete nine-day Divine Mercy Novena are two separate required
+deliverables for 1.0, and neither substitutes for the other. Each gets its own
+follow-up pull request. Both are pursued through established-source, existing-licence
+or standing-permission routes first, without unnecessary permission requests and
+without treating an unresolved right as established. Product boundaries for both when
+text lands: Catholic selection and Saints & Catechism in the saved plan; offered only
+within Morning Time or Saints & Catechism; verified text in the session's language
+only, never an English fallback in a Spanish session; an invitation, never pressure or
+a promised outcome; Bede never asks for private intentions; no tracking or scoring of
+prayer.

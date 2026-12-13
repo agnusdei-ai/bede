@@ -1,0 +1,250 @@
+"""
+Catholic devotions: Marian prayers asked for intercession and a Christmas
+novena to Jesus, quoted VERBATIM from public-domain books that were opened
+and read, for a family that named a Catholic tradition and for no one else.
+
+Same architecture as services/prayer_catalog.py: fixed, reviewed text that
+Bede quotes and never composes. Every English text below was copied from one
+of two Project Gutenberg editions (the file lists which, per entry) and
+compared with it; nothing here was written from memory. The Hail Mary and the
+Memorare are NOT repeated: they already live in prayer_catalog.py (English and
+Spanish) and are looked up from there by title, so there is one copy of each.
+
+What is deliberately NOT here, so nobody assumes it was forgotten:
+  * Spanish text for the Salve Regina, the Sub tuum, the Angelus and the
+    Christmas novena. No public-domain Spanish source could be opened in this
+    build, and devotional wording is not written from model memory. A Spanish
+    session gets the verified Spanish Hail Mary and Memorare instead, and the
+    note says plainly that the other prayers are for the family's own book.
+  * A Sacred Heart novena, a Divine Mercy novena and the Holy Name: no
+    public-domain text for a novena of those could be opened. (The Divine
+    Mercy texts are in copyright.)
+  * The Litany of Loreto (the text is in the Lings book, line 7630) and the
+    Luminous Mysteries of the Rosary (not in either book): left out to keep
+    this change small and to avoid wording nobody opened.
+
+Never a measure of a child. There is no counter, no stored "day 3 of 9", no
+tool and no ledger row: a novena's day comes from the calendar date the
+child's own device sent, and Bede only ever invites. See CLAUDE.md's
+"Never measure, score, or quantify a child's spiritual engagement".
+
+Sources (both Project Gutenberg, public domain):
+  LINGS  Albert A. Lings, "Our Monthly Devotions" (Benziger Brothers, 1899),
+         eBook #50739 - Salve Regina, the anthem "We fly to thy patronage"
+         (the Sub tuum praesidium), and the Novena in Preparation for
+         Christmas, which the book says "is begun on the sixteenth day of the
+         month" (December).
+  GAHAN  William Gahan, "The Complete Manual of Catholic Piety" (Dublin,
+         1844), eBook #62988 - the Angelus Domini, and the Rosary's decade
+         structure and the titles of its fifteen mysteries.
+"""
+from datetime import date
+from typing import Optional
+
+from services import prayer_catalog
+
+LINGS = "Albert A. Lings, Our Monthly Devotions (Benziger, 1899), Project Gutenberg #50739"
+GAHAN = "William Gahan, The Complete Manual of Catholic Piety (1844), Project Gutenberg #62988"
+
+#: English only, verbatim. Hyphens normalised from the source's U+2010.
+DEVOTIONS: dict = {
+    "salve_regina": {
+        "title": "Salve Regina (Hail, Holy Queen)",
+        "source": LINGS,
+        "text_en": (
+            "Hail, holy Queen, Mother of mercy, our life, our sweetness, and our hope. To thee do we cry, "
+            "poor banished children of Eve; to thee do we send up our sighs, mourning and weeping in this "
+            "valley of tears. Turn, then, most gracious advocate, thine eye of mercy towards us, and after "
+            "this our exile, show unto us the blessed fruit of thy womb, Jesus; O clement, O pious, O sweet "
+            "Virgin Mary.\n"
+            "V. Pray for us, O holy Mother of God.\n"
+            "R. That we may be made worthy of the promises of Christ."
+        ),
+    },
+    "sub_tuum": {
+        "title": "We fly to thy patronage (Sub tuum praesidium)",
+        "source": LINGS,
+        "text_en": (
+            "We fly to thy patronage, O holy Mother of God! Despise not our petitions in our necessities, "
+            "but deliver us from all dangers, O ever glorious and Blessed Virgin."
+        ),
+    },
+    "angelus": {
+        "title": "The Angelus Domini",
+        "source": GAHAN,
+        "text_en": (
+            "1. The Angel of the Lord declared unto Mary: and she conceived of the Holy Ghost. "
+            "(Then the Hail Mary.)\n"
+            "2. Behold the handmaid of the Lord: May it be done unto me according to thy word. "
+            "(Then the Hail Mary.)\n"
+            "3. And the word was made Flesh: And dwelt among us. (Then the Hail Mary.)\n"
+            "Let us pray. Pour forth, we beseech thee, O Lord, thy grace into our hearts, that we, to whom "
+            "the incarnation of Christ thy Son was made known by the message of an angel, may, by his "
+            "passion and cross, be brought to the glory of his resurrection: through the same Christ our "
+            "Lord. Amen."
+        ),
+    },
+    "christmas_novena": {
+        "title": "Novena in Preparation for Christmas",
+        "source": LINGS,
+        "text_en": (
+            "1. Eternal Father, I offer to Thy honor and glory, and for my own salvation, and for the "
+            "salvation of all the world, the mystery of the birth of our divine Saviour. "
+            "Glory be to the Father, etc.\n"
+            "2. Eternal Father, I offer to Thy honor and glory, and for my eternal salvation, the sufferings "
+            "of the most holy Virgin and of St. Joseph in that long and weary journey from Nazareth to "
+            "Bethlehem; I offer Thee their anxiety of heart when they found no place wherein to shelter "
+            "themselves, when the Saviour of the world was to be born. Glory be to the Father, etc.\n"
+            "3. Eternal Father, I offer to Thy honor and glory, and for my eternal salvation, the stable "
+            "where Jesus was born, the hard straw which served Him for a bed, the cold He suffered, the "
+            "swaddling-clothes which bound Him, the tears He shed, and His tender infant cries. "
+            "Glory be to the Father, etc.\n"
+            "4. Eternal Father, I offer to Thy honor and glory, and for my eternal salvation, the pain which "
+            "the holy Child Jesus felt in His tender infant body when He submitted it to the keen knife of "
+            "circumcision; I offer Thee that precious blood which then first He shed for the salvation of "
+            "the whole race of man. Glory be to the Father, etc.\n"
+            "5. Eternal Father, I offer to Thy honor and glory, and for my eternal salvation, the humility, "
+            "mortification, patience, charity, all the virtues of the Child Jesus; and I thank Thee, and I "
+            "love Thee, and I bless Thee without end, for this ineffable mystery of the incarnation of the "
+            "divine Word. Glory be to the Father, etc.\n"
+            "V. The Word was made flesh.\n"
+            "R. And dwelt among us.\n"
+            "Let us pray. O God, Whose only-begotten Son was made manifest to us in the substance of our "
+            "flesh; grant, we beseech Thee, that through Him our souls may be inwardly renewed, Whom our "
+            "eyes have seen externally like unto ourselves; Who livest and reignest with Thee forever and "
+            "ever. Amen."
+        ),
+    },
+}
+
+#: The Christmas novena's fixed window, from LINGS: begun on the sixteenth of
+#: December, nine days, ending on the 24th.
+CHRISTMAS_NOVENA_FIRST = (12, 16)
+CHRISTMAS_NOVENA_LAST = (12, 24)
+
+#: Guidance in our own words (not quoted prayer text) about the Rosary. The
+#: structure and mystery titles are from GAHAN; that book calls the second set
+#: "Dolorous", the Church now says "Sorrowful".
+ROSARY_GUIDE = (
+    "The Rosary is prayed in decades: one Our Father, ten Hail Marys, then the Glory Be, while thinking "
+    "about one mystery from the life of Jesus and Mary. Five mysteries make one set. Joyful: the "
+    "Annunciation, the Visitation, the Birth of Jesus in Bethlehem, the Presentation in the Temple, the "
+    "Finding of the Child Jesus in the Temple. Sorrowful: the Agony in the Garden, the Scourging at the "
+    "Pillar, the Crowning with Thorns, the Carrying of the Cross, the Crucifixion. Glorious: the "
+    "Resurrection, the Ascension, the Coming of the Holy Spirit, the Assumption of Mary, the Coronation "
+    "of Mary in heaven. You have no verified wording for the Luminous Mysteries or for the prayers that "
+    "open and close a Rosary, so if a family asks for them, point to their own prayer book."
+)
+
+_UNCLEAR = ("non-catholic", "non catholic", "not catholic", "ex-catholic", "former", "lapsed", "orthodox")
+
+
+def is_catholic(tradition: Optional[str]) -> bool:
+    """True only for a tradition the family named as Catholic (the dropdown's
+    "Catholic", or free text such as "Roman Catholic"). Anything blank,
+    other or ambiguous is not."""
+    t = (tradition or "").strip().lower()
+    return "catholic" in t and not any(m in t for m in _UNCLEAR)
+
+
+def novena_day(today: Optional[date]) -> Optional[int]:
+    """1-9 inside the Christmas novena's window, from the calendar date alone."""
+    if today is None or (today.month, today.day) < CHRISTMAS_NOVENA_FIRST \
+            or (today.month, today.day) > CHRISTMAS_NOVENA_LAST:
+        return None
+    return today.day - CHRISTMAS_NOVENA_FIRST[1] + 1
+
+
+def slot_for(local_hour: Optional[int], time_of_day: Optional[str]) -> Optional[str]:
+    """The time-of-day slot, from the CHILD's device clock only. The Angelus
+    is traditionally prayed at about 6, 12 and 18 o'clock."""
+    if local_hour is not None:
+        if local_hour in (6, 12, 18):
+            return "angelus"
+        if 5 <= local_hour < 12:
+            return "morning"
+        if 12 < local_hour < 18:
+            return "afternoon"
+        return "evening"
+    return time_of_day if time_of_day in ("morning", "afternoon", "evening") else None
+
+
+_SLOT_CHOICES = {
+    "angelus": ["angelus", "hail_mary"],
+    "morning": ["sub_tuum", "hail_mary"],
+    "afternoon": ["memorare", "hail_mary"],
+    "evening": ["salve_regina", "hail_mary"],
+}
+
+
+def _existing(title: str) -> Optional[dict]:
+    return next((e for e in prayer_catalog._COLLECTION if e["title"] == title), None)
+
+
+def _resolve(key: str, locale: str) -> Optional[tuple]:
+    """(title, source, text) for a choice in this locale, or None when no
+    verified text exists in that language."""
+    if key in DEVOTIONS:
+        d = DEVOTIONS[key]
+        return (d["title"], d["source"], d["text_en"]) if locale != "es" else None
+    entry = _existing({"hail_mary": "Hail Mary", "memorare": "The Memorare"}[key])
+    if entry is None:
+        return None
+    text = entry["text_es"] if locale == "es" else entry["text_en"]
+    return (entry["title"], "prayer_catalog.py", text)
+
+
+def devotions_note(
+    tradition: Optional[str], locale: str, local_hour: Optional[int],
+    time_of_day: Optional[str], today: Optional[date],
+) -> str:
+    """The prompt block for Morning Time and Saints & Catechism. "" unless the
+    family named a Catholic tradition and the client sent a time or a date, so
+    every other prompt is byte for byte what it was."""
+    if not is_catholic(tradition):
+        return ""
+    slot = slot_for(local_hour, time_of_day)
+    day = novena_day(today)
+    if slot is None and day is None:
+        return ""
+    parts = []
+    if slot is not None:
+        pick = next((r for r in (_resolve(k, locale) for k in _SLOT_CHOICES[slot]) if r), None)
+        if pick:
+            title, source, text = pick
+            lead = ("It is about the hour of the Angelus where the child is. " if slot == "angelus"
+                    else f"It is {slot} where the child is. ")
+            parts.append(
+                f"{lead}One Marian prayer fits this time of day: the \"{title}\". Offer it once, as an "
+                f"invitation, in one short sentence, then give EXACTLY this text ({source}):\n\n{text}"
+            )
+        if locale == "es":
+            parts.append(
+                "You hold no verified Spanish wording for the Salve Regina, the Angelus or the Christmas "
+                "novena. Never translate or recall them yourself; if the child asks, say plainly that "
+                "their family's own prayer book has them."
+            )
+    if day is not None and locale != "es":
+        d = DEVOTIONS["christmas_novena"]
+        parts.append(
+            f"The calendar is inside the nine days before Christmas (December 16 to 24). The Church prays "
+            f"the Novena in Preparation for Christmas in these days; the calendar date says it is day {day} "
+            f"of nine, and that is all you know. You may mention the novena once and offer it. The same "
+            f"prayer is said each day ({d['source']}), given EXACTLY:\n\n{d['text_en']}"
+        )
+    parts.append("About the Rosary, only if the child or parent brings it up: " + ROSARY_GUIDE)
+    body = "\n\n".join(parts)
+    return f"""
+
+<catholic_devotions>
+This family named their tradition as Catholic. Teach these devotions the way the Catholic tradition prays \
+them: Catholics ask Mary to pray for us, and a novena is nine days of prayer for a good end, such as \
+preparing for a feast. Say that plainly; never promise that a prayer will bring any result. Invite, never \
+pressure: a child is never told they must pray, and one who declines is met with warmth and a change of \
+subject. You never ask whether they prayed before, never count prayers or days for them, and never \
+rate or comment on how devoutly they pray. A question about doctrine, or what to believe, goes to their \
+priest or deacon; you are not a spiritual advisor. This invitation sits beside the day's own prayer; it \
+never replaces the <daily_prayer> or <prayer_recitation> text when one is given.
+
+{body}
+</catholic_devotions>"""

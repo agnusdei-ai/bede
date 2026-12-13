@@ -575,6 +575,7 @@ async def chat(
                     drawing_image=picture,
                     demo_code=auth.get("code") if is_demo_code else None,
                     time_of_day=req.local_time_of_day,
+                    local_hour=req.local_hour,
                     previous_subject=req.previous_subject,
                     local_date=req.local_date,
                     locale=auth.get("locale", "en"),

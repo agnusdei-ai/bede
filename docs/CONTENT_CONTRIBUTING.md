@@ -377,6 +377,23 @@ derived automatically from that grade set (never hand-maintained
 separately) and used only as a fallback when a session has a stage but no
 specific grade.
 
+### 6b. Catholic devotions — `services/devotions_catalog.py`
+
+Marian prayers and a Christmas novena, shown only to a family whose
+`faith_tradition` is Catholic, in Morning Time and Saints & Catechism, picked
+by the child's own device hour (Angelus about 6, 12 and 18) and calendar date
+(the novena, December 16 to 24). English text only, copied from two Project
+Gutenberg books that were opened and read: Lings, *Our Monthly Devotions*
+(Benziger, 1899, #50739) for the Salve Regina, "We fly to thy patronage" and
+the Christmas novena, and Gahan, *The Complete Manual of Catholic Piety*
+(1844, #62988) for the Angelus and the Rosary's structure. Rules: add a prayer
+only from a source you opened, name it in the entry, add no Spanish text
+without an opened Spanish source, and never add a counter, tool or record of
+a child's prayer. `tests/test_catholic_devotions.py` holds all of it. Not
+included because no text could be opened: the Divine Mercy and Sacred Heart
+novenas, the Holy Name, the Luminous Mysteries. The Litany of Loreto is in
+the Lings book and was left out only to keep the change small.
+
 ### 7. Classical languages — `services/latin_catalog.py`, `services/greek_catalog.py`
 
 Verbatim Vulgate anchors and the six foundational terms behind

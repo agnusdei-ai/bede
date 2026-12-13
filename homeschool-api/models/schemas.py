@@ -1075,6 +1075,13 @@ class TutorRequest(BaseModel):
     # sandbox, in which case Bede just doesn't adjust its greeting/prayer
     # framing for time of day.
     local_time_of_day: Optional[Literal["morning", "afternoon", "evening"]] = None
+    # The device clock's hour (0-23) at the START of the session, read once
+    # alongside local_time_of_day (sessionStore.ts's deriveLocalHour). Only
+    # services/devotions_catalog.py reads it, to tell the traditional Angelus
+    # hours (about 6, 12 and 18) apart from the three coarse buckets above,
+    # and only for a family that named a Catholic tradition. Never the
+    # server's clock. None for older clients and the sandbox: nothing changes.
+    local_hour: Optional[int] = Field(default=None, ge=0, le=23)
     # The child's device calendar date at login (see sessionStore.ts's
     # deriveLocalDate) — used so the weekly poetry/prayer rotation
     # (services/poetry_catalog.py, services/prayer_catalog.py) picks the

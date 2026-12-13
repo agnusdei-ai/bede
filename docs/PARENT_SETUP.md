@@ -872,6 +872,20 @@ break every hour for every child, but it will not tell you that your
    Catechism). Choose "Prefer not to say" and Bede simply won't assume any particular
    tradition beyond what your subject choices already signal.
 
+   **If you choose Catholic**, Bede adds a few traditional devotions to Morning
+   Time and Saints & Catechism, and only there: a Marian prayer chosen for the
+   time of day on your child's own device (the Angelus around 6:00, 12:00 and
+   6:00 in the evening; the Hail Holy Queen in the evening), and, from December
+   16 to 24, the Novena in Preparation for Christmas. Catholics ask Mary to pray
+   for us, and Bede teaches it that way: it never says a prayer will bring a
+   result, never tells a child they must pray, never counts prayers or days, and
+   sends questions about belief to your priest or deacon. The prayers are
+   quoted word for word from old public-domain prayer books, in English. In
+   Spanish sessions Bede uses the Spanish Hail Mary and Memorare it already
+   has and says the other prayers are in your family's own prayer book,
+   because no Spanish wording could be checked. Choose anything else, or
+   "Prefer not to say", and nothing changes.
+
    One boundary on that field: Bede teaches Scripture, saints, and faith
    content from the historic Christian faith shared across the Catholic,
    Orthodox, and Protestant traditions. It won't adapt its own teaching to

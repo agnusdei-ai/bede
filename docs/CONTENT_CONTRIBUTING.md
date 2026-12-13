@@ -421,6 +421,58 @@ the Sacred Heart and Holy Name are included as litanies instead. Divine Mercy:
 **provisional**, nothing included, because no rights statement for any Divine Mercy
 text was opened, and the texts are believed to come from a 20th-century publisher.
 
+**Reference-only sources (not bundled).** Looked at 2026-12-13 through a
+research fetch tool that returns page excerpts (direct requests to vatican.va
+are blocked from the build sandbox), so **no complete text of any of these was
+compared programmatically**, and none was copied. They sit in
+`devotions_catalog.REFERENCES` as title, publisher and URL only. Four questions
+are kept apart for each: is the source what it says it is (authenticity),
+is a copy accurate (transcription), may we reuse it (reuse), has a priest or
+catechist read it (pastoral). Only "reuse" is recorded here, and only an
+"established basis" (public domain by date or author, or a licence the source
+states that covers this use) may be bundled. **All classifications are
+provisional and are for the owner to confirm; they are quotations and a reading,
+not legal advice.**
+
+| Prayer, language | Source, publisher | Opened | Complete text diffed | Reuse (the source's own words) | Reviewer questions |
+|---|---|---|---|---|---|
+| Sub tuum ("Bajo tu amparo"), Ángelus, Salve, Acordaos, Ave María (es) | Compendio del Catecismo de la Iglesia Católica, Apéndice "Oraciones comunes", vatican.va/archive/compendium_ccc/documents/archive_2005_compendium-ccc_sp.html (Libreria Editrice Vaticana) | Yes, excerpts; the page's own footer was not retrieved | No. Hail Mary and Memorare only were word-compared with the existing Spanish catalog entries (see below) | **Permission required.** Vatican Terms of Use (vatican.va/content/vatican/en/legal-notes.html) §7: "The User is not authorized to modify, publish, transmit, share, assign for use in any capacity, reproduce (beyond the limits specified below), reprocess, distribute, perform, give access to or commercially exploit in any way the Content or services ... of this Portal even in part, in the absence of express written authorization from the DPC." The "limits specified below" allow only social-media sharing and "no commercial exploitation". The catechism index page of the same site reads "Copyright © Libreria Editrice Vaticana". Reading: restricts commercial reuse without written authorization. | Is a written authorization from the Dicastery for Communication / LEV to be sought? |
+| Prayers of the Rosary; Rosary mysteries (en) | USCCB, usccb.org/prayer-and-worship/prayers-and-devotions/rosaries/prayers-of-the-rosary and /how-to-pray-the-rosary | Yes, excerpts | No | **Unresolved.** The pages carry only "©2026 United States Conference of Catholic Bishops" and no reuse statement. USCCB's separate liturgical-texts page says "Typically, permission is not granted to post the liturgical texts online"; that page is about liturgical texts and was not read as covering these. Its Hail Holy Queen is a modern wording unlike the 1899 text we hold. | Does USCCB state a rule for prayers (as opposed to liturgical texts)? |
+| Catholic Prayers collection (en) | Xavier University, Jesuit Resource, xavier.edu/jesuitresource/online-resources/prayer-index/catholic-prayers | Yes, excerpts | No | **Unresolved.** No rights or terms statement was seen in the excerpts. The page's contents (Sign of the Cross, Our Father, Hail Mary, Creeds, Guardian Angel) are mostly prayers we carry already. | Is there a site terms page, and who is the maintainer of the collection? |
+| Novena to the Sacred Heart (en) | My Catholic Life! Inc., mycatholic.life/catholic-prayers/novena-to-the-sacred-heart/ ("Attributed to St. Margaret Mary Alacoque") | Yes, excerpts | No | **Permission required.** mycatholic.life/copyright-permission: "Permission is granted to use content ... to Catholic organizations and to other Christian organizations ... up to 5,000 words ... If your organization/website is for profit or if you use ads on your website, please contact us before use for permission" and "Content may not be sold or distributed for profit in any way without written permission of My Catholic Life! Inc." and "This permission does not authorize ... public display of our works ... including through AI-generated outputs." Separately: "All prayers and quotes on this site are in the public domain, have been used with permission, or have been written by contributors to this site", which does not say which this one is. | Who wrote the text, and is the attribution to St. Margaret Mary reliable? |
+| Novena to the Holy Name (en) | Ascension Publishing, LLC, ascensionpress.com/pages/novena-to-the-holy-name | Yes, excerpts | No | **Permission required.** Terms of Service §3: "the content may only be used for personal, educational, or noncommercial purposes; ... none of the content may be altered or modified"; Permissions page: permission not required for "excerpts ... less than 300 words" of "our study programs or books", which this page is not shown to be. | Origin and approval of the text; is it Ascension's own composition? |
+| Divine Mercy Chaplet and Novena (en) | Marian Fathers of the Immaculate Conception, marian.org/house/copyright | Yes, excerpts | No | **Permission required.** "Written permission is required for all other digital uses other than one-time use by Parishes, for use of the Divine Mercy images, or any content from Marian publications in any digital application or platform." The route: a Permissions Request Form (CopyrightRequestForm.doc, linked from that page), "Allow ten (10) business days for a response." The USCCB's own chaplet page carries Diary excerpts, which the Marians say they control. | Which texts exactly (Chaplet, Novena), which edition of the Diary, and is an application use covered. |
+
+**Spanish Hail Mary and Memorare, cross-check (comparison only; the existing
+entries in `prayer_catalog.py` are unchanged).** Word-compared with the
+Compendio's wording as retrieved: the Hail Mary differs only in punctuation and
+capital ("gracia," / "gracia;", "contigo; bendita tú" / "contigo. Bendita Tú",
+final "Amén." / "Amén"). **The Memorare differs in wording**: the catalog is in
+the second person plural ("vuestra protección", "vuestro socorro", "desechéis",
+"escuchadlas", "acogedlas", "vos"), the Compendio in the singular ("tu
+protección", "tu socorro", "deseches", "escúchalas", "acógelas", "ti"), and the
+catalog omits "aunque" and "humildes" (the Compendio has "y aunque gimiendo bajo
+el peso de mis pecados" and "No deseches mis humildes súplicas"). The owner or a
+Spanish-speaking priest should decide which form the app should use.
+
+**Draft permission request (Divine Mercy), for the owner to send. Nothing has
+been sent, and no Divine Mercy text is bundled until permission is recorded
+here as granted.** To the Marian Fathers' permissions office, using their
+Permissions Request Form:
+
+> We are requesting written permission to quote, unaltered and with the
+> attribution your guidelines require, the Chaplet of Divine Mercy and the
+> Divine Mercy Novena (please state which edition and wording you require us to
+> use) inside a self-hosted Catholic homeschool tutoring application used by
+> families on their own computer. The text would appear in the tutor's
+> instructions, so that the tutor can offer the prayer to a family that has
+> chosen the Catholic tradition and shows it to the child word for word, in
+> English [and in Spanish, if you hold a Spanish text]. It would not be
+> altered, sold separately, or used outside that application. We understand
+> your guidelines require written permission for any digital application, and
+> we ask whether you grant it, on what terms, and with what attribution.
+> Contact: [owner to fill in].
+
 Rules for adding a prayer: only from a source you opened, record its edition,
 section, URL, date and reuse basis in the table above, add no Spanish text
 without an opened Spanish source, and never add a counter, tool or record of a

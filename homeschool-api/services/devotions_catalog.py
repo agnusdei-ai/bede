@@ -125,6 +125,44 @@ DEVOTIONS: dict = {
     },
 }
 
+#: Sources looked at for further prayers and NOT bundled: a reference list only
+#: (title, publisher, URL), with no prayer text and no wording from them used
+#: anywhere. Four things are kept apart for each: the source is what it says it
+#: is, the transcription is accurate, reuse is permitted, and a priest or
+#: catechist has reviewed it. Here only the third is recorded, as exactly one of
+#: "established basis", "permission required" or "unresolved"; the full table
+#: with each source's own rights wording quoted is docs/CONTENT_CONTRIBUTING.md
+#: 6b. Nothing below has "established basis", so nothing below is bundled.
+REFERENCE_STATUSES = ("established basis", "permission required", "unresolved")
+REFERENCES = (
+    {"prayer": "Sub tuum, Angelus, Salve Regina, Memorare, Hail Mary (Spanish)", "language": "es",
+     "title": "Compendio del Catecismo de la Iglesia Católica, Apéndice: Oraciones comunes",
+     "publisher": "Libreria Editrice Vaticana / Holy See",
+     "url": "https://www.vatican.va/archive/compendium_ccc/documents/archive_2005_compendium-ccc_sp.html",
+     "reuse": "permission required"},
+    {"prayer": "Prayers of the Rosary; Mysteries (English)", "language": "en",
+     "title": "Prayers of the Rosary; How to Pray the Rosary",
+     "publisher": "United States Conference of Catholic Bishops",
+     "url": "https://www.usccb.org/prayer-and-worship/prayers-and-devotions/rosaries/prayers-of-the-rosary",
+     "reuse": "unresolved"},
+    {"prayer": "Catholic Prayers (general collection, English)", "language": "en",
+     "title": "Catholic Prayers, Jesuit Resource", "publisher": "Xavier University",
+     "url": "https://www.xavier.edu/jesuitresource/online-resources/prayer-index/catholic-prayers",
+     "reuse": "unresolved"},
+    {"prayer": "Novena to the Sacred Heart (English)", "language": "en",
+     "title": "Novena to the Sacred Heart", "publisher": "My Catholic Life! Inc.",
+     "url": "https://mycatholic.life/catholic-prayers/novena-to-the-sacred-heart/",
+     "reuse": "permission required"},
+    {"prayer": "Novena to the Holy Name (English)", "language": "en",
+     "title": "Novena to the Holy Name", "publisher": "Ascension Publishing, LLC",
+     "url": "https://ascensionpress.com/pages/novena-to-the-holy-name",
+     "reuse": "permission required"},
+    {"prayer": "Divine Mercy Chaplet and Novena (English)", "language": "en",
+     "title": "Copyright & Permissions Guidelines", "publisher": "Marian Fathers of the Immaculate Conception",
+     "url": "https://marian.org/house/copyright",
+     "reuse": "permission required"},
+)
+
 #: The Christmas novena's fixed window, from LINGS: begun on the sixteenth of
 #: December, nine days, ending on the 24th.
 CHRISTMAS_NOVENA_FIRST = (12, 16)

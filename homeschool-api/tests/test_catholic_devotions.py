@@ -332,3 +332,28 @@ async def test_a_real_first_turn_opens_with_the_hours_prayer_for_a_catholic_only
     kw = dict(local_hour=12, time_of_day="afternoon", local_date=DEC_20)
     assert "Today's opening prayer is the \\\"The Angelus Domini" in await _system_for("Catholic", **kw)
     assert "The Angelus Domini" not in await _system_for("Baptist", **kw)
+
+
+# ── Reference-only sources: listed, never bundled ───────────────────────────
+
+def test_reference_sources_are_links_only_with_a_stated_reuse_status():
+    assert dc.REFERENCES and dc.REFERENCE_STATUSES == ("established basis", "permission required", "unresolved")
+    for r in dc.REFERENCES:
+        assert set(r) == {"prayer", "language", "title", "publisher", "url", "reuse"}
+        assert r["reuse"] in dc.REFERENCE_STATUSES and r["url"].startswith("https://")
+        assert r["language"] in ("en", "es")
+    # only an established basis may be bundled, and nothing here has one yet
+    assert not [r for r in dc.REFERENCES if r["reuse"] == "established basis"]
+
+
+@pytest.mark.parametrize("locale", ["en", "es"])
+def test_no_reference_source_wording_or_link_reaches_a_prompt(locale):
+    for month in (1, 5, 6, 12):
+        for hour in (6, 9, 12, 15, 18, 22):
+            note = dc.devotions_note("Catholic", locale, hour, None, date(2026, month, 18))
+            note += dc.daily_prayer_override("Catholic", locale, hour, "opening")
+            for r in dc.REFERENCES:
+                assert r["url"] not in note and r["publisher"] not in note
+            for phrase in ("Bajo tu amparo", "Dios te salve, Reina", "Sacred Heart of Jesus, I place all my trust",
+                           "Jesus most merciful, in early infancy"):
+                assert phrase not in note

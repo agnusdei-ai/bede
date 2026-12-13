@@ -459,3 +459,49 @@ def test_the_lineup_pins_the_registry_digest_and_does_not_invent_an_on_disk_one(
     assert REGISTRY_MANIFEST["ministral-3:3b-instruct-2512-q4_K_M"].startswith("f04aa1c7")
     assert ON_DISK_MANIFEST["ministral-3:3b-instruct-2512-q4_K_M"].startswith("1814c22f")
     assert "gemma4:e2b-it-qat" not in ON_DISK_MANIFEST
+
+
+# ── Pinned for testing only (docs/DECISIONS.md entry 62) ─────────────────────
+
+def test_a_testing_pin_is_never_in_the_lineup_and_says_so():
+    doc = _pins()
+    testing = doc["pinned_for_testing"]
+    assert [m["ollama_tag"] for m in testing] == ["ministral-3:8b"]
+    lineup = {m["ollama_tag"] for m in doc["models"]}
+    for m in testing:
+        assert m["ollama_tag"] not in lineup
+        assert m["status"].startswith("PINNED FOR TESTING ONLY")
+        assert "registry publishes no signature" in m["provenance"]
+        assert "role" not in m  # a role would read as a place in the failover order
+
+
+def test_every_testing_digest_is_64_hex_and_every_size_is_positive():
+    for m in _pins()["pinned_for_testing"]:
+        assert HEX64.match(m["manifest_sha256"]), m["ollama_tag"]
+        assert HEX64.match(m["config"]["digest"]) and m["config"]["size"] > 0
+        for layer in m["layers"]:
+            assert HEX64.match(layer["digest"]) and layer["size"] > 0
+        assert m["weights_bytes"] == sum(l["size"] for l in m["layers"] if l["kind"] == "model")
+
+
+def test_the_drift_workflow_checks_the_testing_pins_in_the_same_order():
+    wf = yaml.safe_load(DRIFT_WORKFLOW.read_text())
+    runs = [s["run"] for s in wf["jobs"]["drift"]["steps"] if "run" in s]
+    step = [r for r in runs if "--testing" in r]
+    assert len(step) == 1
+    assert step[0].split("--testing", 1)[1].split() == [m["ollama_tag"] for m in _pins()["pinned_for_testing"]]
+    assert [p["tag"] for p in drift.testing_pins()] == ["ministral-3:8b"]
+
+
+def test_the_testing_check_refuses_a_workflow_list_that_disagrees_with_the_file(capsys):
+    assert drift.main(["--testing"]) == 1
+    assert "TESTING_MISMATCH" in capsys.readouterr().out
+    assert drift.main(["--testing", "ministral-3:14b"]) == 1
+
+
+def test_no_install_path_reads_the_testing_pins():
+    # The adapter and the installers must not pick a testing pin up.
+    for rel in ("homeschool-api/services/adapters/openai_compatible_adapter.py",
+                "packaging/unix/install.sh", "packaging/windows/Setup-Bede.ps1"):
+        text = (ROOT / rel).read_text(encoding="utf-8")
+        assert "pinned_for_testing" not in text and "ministral-3:8b" not in text, rel

@@ -102,8 +102,24 @@ def lineup_pins(path: Path = LINEUP) -> list[dict]:
              "config": m["config"]["digest"]} for m in doc["models"]]
 
 
+def testing_pins(path: Path = LINEUP) -> list[dict]:
+    """Models pinned for testing only (``pinned_for_testing``): measured, never
+    in the failover lineup and never approved for an install. Same pin dicts."""
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    return [{"tag": m["ollama_tag"], "manifest": m["manifest_sha256"],
+             "layers": [layer["digest"] for layer in m["layers"]],
+             "config": m["config"]["digest"]} for m in doc.get("pinned_for_testing", [])]
+
+
 def main(argv: list[str] = ()) -> int:
     argv = list(argv)
+    if argv and argv[0] == "--testing":
+        chosen = testing_pins()
+        if argv[1:] != [p["tag"] for p in chosen]:
+            print(f"TESTING_MISMATCH the workflow lists {argv[1:]} but approved_local_models.json lists "
+                  f"{[p['tag'] for p in chosen]}")
+            return 1
+        return run(chosen)
     if argv and argv[0] == "--lineup":
         # The workflow names the tags it checks; they must be exactly the ones
         # in the data file, in order, so the two lists cannot drift apart.

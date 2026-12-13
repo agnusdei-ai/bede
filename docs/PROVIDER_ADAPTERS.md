@@ -409,6 +409,12 @@ first, `ministral-3:14b` second, `gemma4:26b-a4b-it-qat` as the failback
 with `LOCAL_LLM_MODEL=gpt-oss:20b` and
 `LOCAL_LLM_FALLBACK_MODELS=ministral-3:14b,gemma4:26b-a4b-it-qat`.
 
+`ministral-3:8b` is pinned in the same file for **testing only**
+(`pinned_for_testing`, docs/DECISIONS.md entry 62): the Mistral model measured
+beside `gpt-oss:20b` and the Gemma 4 model for a 32 GB machine with 20 GB of free
+disk. It is not in the failover lineup, no installer or adapter reads it, and the
+weekly drift check compares its manifest like the others.
+
 How the chain behaves (`services/adapters/openai_compatible_adapter.py`):
 
 - It tries the next model only when the failure is about the model: a 404, a

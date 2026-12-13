@@ -558,6 +558,84 @@ Marian Fathers for the exact wording, using the completed form in
 owner). The `DIVINE_MERCY` permission-record gate takes a text only with a complete
 grantor, date, scope and reference.
 
+**Divine Mercy, second pass (2026-12-14): the owner's five sources and three
+legal-basis questions.** Facts only; nothing here is a legal conclusion, nothing is
+marked granted, nothing was sent, and nothing is bundled. Each source was
+retrieved with the research fetch tool in full and read from the saved file.
+Pastoral review is "not required (owner standing rule)" for every row.
+
+| Source and edition | Authenticity | Transcription | Reuse basis |
+|---|---|---|---|
+| (1) saint-faustina.org/novena-to-the-divine-mercy/ (Congregation of the Sisters of Our Lady of Mercy; page dated 19 Jan 2015, retrieved 2026-12-14, the full nine-day novena on one page) | The page cites "Diary 796" and "(1209-1229)"; no translator or edition credit anywhere on it; footer only "© Congregation of the Sisters of Our Lady of Mercy · ISMM New website". No terms or licence page was found; the footer links lead to a privacy policy and cookie policy only. | Compared by eye against the 1987 Marian wording (below): the same English translation with edits (it leaves out the verse stanzas between the prayers, reads "all who see us" where the Marian text has "all who see them", "come to adore" for "come to extol", "prison of Purgatory" for "detained in Purgatory", and ends Day 7 and Day 8 without the closing Amen). It is therefore a modified copy, not a distinct translation. Not diffed word for word. | Unresolved, leaning on the Marian rights claim: the page states the Congregation's copyright for the site, says nothing about reuse of text, and its wording derives from the Marian translation. Image permissions (the page's picture) are separate and not at issue. |
+| (2) marian.org/house/copyright and thedivinemercy.org/house/copyright (retrieved 2026-12-13) | The rights holder's own statement | n/a | Unchanged from the table above. Added detail: "Written permission is required to use content from Marian print publications, prayer cards, pamphlets and books (including St. Faustina's Diary) greater than 10% of the total content of your print publication" and, above 50%, "we will NOT grant permission under any circumstances" (these are print rules; Bede's use falls under the digital-application rule quoted above). |
+| (3) catholicnovenaapp.com/novenas/divine-mercy-novena/ (retrieved 2026-12-14) | Cites "Diary, Saint Maria Faustina Kowalska, Divine Mercy in My Soul (c) 1987 Congregation of Marians of the Immaculate Conception, Stockbridge, MA 01263. All rights reserved." | Not compared | Its own statement: "I am grateful to the Marians of the Immaculate Conception who have given me permission to have this novena in the Pray Catholic Novena app." That is a grant to that app only. It shows the rights holder gives permission for this wording, and is provenance, not a licence for Bede. |
+| (4) usccb.org/prolife/divine-mercy-sunday (retrieved 2026-12-09 by the fetch tool) | USCCB page; links to thedivinemercy.org for the novena | Not compared | Structure facts only: "Jesus gave St. Faustina nine intentions for which to pray the Chaplet beginning on Good Friday and ending on the Saturday before Divine Mercy Sunday"; the Chaplet is Diary 474-476 and 687, the Novena of Chaplets Diary 796. The page carries no novena or Chaplet text of its own and no reuse statement was seen; not bundled and not needed. |
+| (5) archive.org/details/St.FaustinaKowalskaDiary (retrieved 2026-12-14; metadata JSON, item page and `_djvu.txt` opened) | The scanned book is the Marian Press edition: title page "Diary of Saint Maria Faustina Kowalska, Divine Mercy in My Soul, Marian Press, Stockbridge, MA 01263, 2005". Its preface (Rev. Richard J. Drabik, M.I.C., Eden Hill, 19 March 1987) credits the translation: first, a literal translation by Adam and Danuta Pasicki; re-translated in part by Archbishop George Pearce, S.M.; reviewed by Fr. Seraphim Michalenko, M.I.C., and others; and finished in 1987. | The OCR text (about 1.3 million characters) was read for the Chaplet (Diary 476) and the whole Novena (1209-1229); used above as the 1987 wording | Unresolved as to the mark, and not approved from it. The item's metadata says `licenseurl: http://creativecommons.org/publicdomain/mark/1.0/` ("Public Domain Mark 1.0"), uploaded 2015-09-23 by the user `kerrysky2014`. No stated basis for the mark appears in the metadata, the description ("Diary of St Faustina Kowalska - Divine Mercy in My Soul") or the scanned copyright pages as OCR'd (no copyright line was found by searching the whole text for "copyright", "reserved" and "1987"). The Marians' own pages claim copyright in this translation. An uploader's mark does not settle that, so it is recorded as a conflict, not a basis. |
+
+Findings that follow. (i) The three Marian-wording sources above (1, the 1987 Diary
+and catholicnovenaapp) are one translation, the 1987 Marian Press one; the Marians
+state they hold its copyright. The Diary's own preface says "the final translation
+thus becomes a personal choice of style and expression on the part of the
+translator". (ii) The 1944 leaflets are a different, earlier English text of the
+Chaplet and no more. Where they overlap with the 1987 Diary 476 the wording
+differs: 1944 "Eternal Father, I offer Thee the Body and Blood, Soul and Divinity of
+Thy Most Beloved Son and our Lord Jesus Christ in atonement for our sins and the
+sins of the whole world" against 1987 "Eternal Father, I offer You the Body and
+Blood, Soul and divinity of Your dearly beloved Son, Our Lord Jesus Christ, in
+atonement for our sins and those of the whole world"; 1944 "Through the sorrowful
+passion of Jesus show mercy unto us and to all the world" against 1987 "For the
+sake of His sorrowful Passion have mercy on us and on the whole world"; 1944 "Holy
+God, Holy Omnipotent, Holy Immortal, have mercy on us" against 1987 "Holy God, Holy
+Mighty One, Holy Immortal One, have mercy on us and on the whole world". The 1944
+text holds no novena.
+
+Legal-basis questions, each kept separate. (a) The Polish original: St. Faustina
+died on 5 October 1938. The first printed edition of the complete Polish Diary
+appeared in Rome in 1981, prepared as the critical edition for the beatification
+process (faustyna.pl/zmbm/dzienniczek, retrieved 2026-12-14: "Po raz pierwszy
+Dzienniczek w języku polskim ukazał się w druku w 1981 roku w Rzymie"; the 1987
+preface to the English edition says the Marians "published a critical Polish
+edition" after bringing the typescript out of Poland in 1979). Short extracts were
+published earlier in booklets: Fr. Sopoćko's 1936 pamphlet *Miłosierdzie Boże*
+(imprimatur 30 June 1936, per the Diary's own footnote 136) and the 1937 booklet
+with the Chaplet. A rights statement accompanying the Polish text was not found. The
+English translations all date from after 1943, and the only pre-1964 English
+publications found are the two 1944 leaflets (the Chaplet and one prayer). The
+nine-day novena in any pre-1964 edition, Polish or English, was not found.
+(b) The Holy See: the Apostolic Penitentiary's decree of 29 June 2002 on indulgences
+(vatican.va, retrieved 2026-12-14) attaches indulgences to devotions in honour of
+Divine Mercy and quotes only a short invocation ("Merciful Jesus, I trust in you!");
+it does not print the Chaplet or the Novena. No official publication or licensed
+liturgical book that carries the Chaplet or Novena wording with stated reuse terms was
+found, and vatican.va's own terms were already recorded above as restricting
+reproduction. (c) Catalog of Copyright Entries and renewals: the NYPL renewals data
+(github.com/NYPL/cce-renewals, `data/1971-1.tsv`, 7,065 rows, and `data/1972-1.tsv`,
+6,831 rows, full text read, retrieved 2026-12-14) holds no row for the Marian
+Fathers, Mercy of God Apostolate, Divine Mercy, Faustina, Stockbridge or Eden Hill;
+the only matches for "Marian" and "Mercy" are given names and an unrelated book. The
+registration volumes searched earlier (Books 1943-1945, Pamphlets 1943-1945) also
+hold no entry. The renewal files cover books and pamphlets; their completeness for
+pamphlets is stated by NYPL only as "essentially the same sources" as Stanford's
+database, which would not load here. A work published with no notice in 1944 needs
+no renewal search at all, so the open question for the 1944 leaflets is still the
+notice on the physical printing. The leaflets' page images could not be viewed with
+the tools available. What can be said from the metadata: the Chaplet leaflet is 4
+scanned leaves and the other 2 (scandata), the item metadata has no rights field,
+and the OCR of leaf 3 carries "Imp.*. Detroit. 6. IV. 1944 (*F) Edward Mooney /
+Mercy of God Apostolate / The Marian Fathers / Stockbridge, Massachusetts, U.S.A."
+with no "(c)" or "Copyright" line.
+
+Result. No source above gives the complete nine-day Novena an established reuse
+basis for Bede's use. Every opened full text of it is the 1987 Marian translation or
+a copy of it, and the Marians' guidelines require written permission for a digital
+application. The only independent text found is the 1944 Chaplet, and its basis is
+unresolved pending the page images. The shortest lawful path is therefore written
+permission from the Marian Fathers for the exact 1987 wording, using the completed
+request already prepared (`docs/permissions/DIVINE_MERCY_PERMISSION_REQUEST.md`; the
+owner decides what to send and nothing has been sent), or, for the Chaplet alone,
+reading the 1944 leaflets' page images for a notice. The nine-day novena has no older
+edition found, so the permission route is the only path to the complete novena.
+
 **Spanish.** Nothing Spanish is bundled for the new prayers. The package for a
 professional native-speaker translator is `docs/translation/SPANISH_DEVOTIONS_BRIEF.md`.
 A delivered, reviewed text is added to `SPANISH_DEVOTIONS` with its translator,

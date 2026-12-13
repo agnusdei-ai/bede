@@ -97,6 +97,36 @@ Whether the optional `GITHUB_READ_TOKEN` build secret is set: not recorded (owne
 option B. Its pre-tag build was run 49122360812 (every job passed). No hardware acceptance was run
 on it, and it will not be tagged. Its artifacts are not release artifacts.
 
+### Informative only: a Run 1 on `5238ef9b` (owner, 2026-12-13)
+
+The owner ran the Run 1 check from `5238ef9b`'s source before the candidate changed. The owner ruled
+it **informative only**: it is not Run 1 for `eb72ded8`, which stays PENDING in section 1. It had three
+cases (the Saints case was added in #1071). It is recorded because it decides which local model to
+measure next.
+
+Mac mini (Mac16,11), Apple M4 Pro, 48 GB, macOS 26.7.1, Ollama 0.40.22. Evidence on the Mac only:
+`~/Bede-Acceptance/run1-5238ef9b/`.
+
+| Model | Passes | Prompt tokens read | Cut? | First word, first turn | First word, follow-up | Tool calls |
+|---|---|---|---|---|---|---|
+| `mistral-small3.2:24b` (the installer's choice for a 48 GB Mac) | 2 | 22,228 to 23,785 | no | 191 to 210 s | 124 to 129 s | 0 in 12 turns |
+| `ministral-3:3b` | 1 | about the same | no | 47 to 51 s | 34 to 35 s | 0 in 6 turns |
+
+Both models: context 32768, 100% in GPU. Every first turn ended on a question.
+
+What this shows, and what it does not:
+
+- Against the handoff's proposed bound of 30 s to the first word of a warm turn, both models are over
+  it, `mistral-small3.2:24b` by about four times. The Mac reads the prompt at about 115 tokens a second
+  with that model.
+- A follow-up re-read about 14,000 tokens although the model was still loaded. Why Ollama did not
+  reuse the earlier turn is not established; the model's prompt template is the first thing to check.
+- The handoff requires a Bede tool call in the first turn; `check.py` accepts a first turn that ends on
+  a question or calls a tool. The criterion was applied as written. Whether a first turn that ends on a
+  question passes is the owner's decision.
+- Opening the Ollama app did not start its server; `ollama serve` was run by hand. A server started by
+  the app was not measured. Run 2 shows whether the installed app brings it up.
+
 ## 5. After the approved tag is pushed: release-artifact verification
 
 The tag push builds the release artifacts from the same commit, separately from run 49138301295.

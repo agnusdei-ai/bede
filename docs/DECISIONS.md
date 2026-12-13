@@ -3478,11 +3478,7 @@ Sub tuum, Angelus, the Christmas novena, the three litanies, and Rosary guidance
 sessions get only the existing verified Spanish Hail Mary and Memorare and a note
 to use the family's own prayer book; this is not a Spanish feature. The Sacred
 Heart and Holy Name novenas ship (Lasance 1904, cleaned from two scans; English
-only). The Divine Mercy Chaplet and Novena are not bundled: their published wording
-is Marian-copyrighted, no independent public-domain text exists for a devotion dating
-from 1935, and whether any short wording has a separate basis is unresolved (the
-permission-record gate is built and empty; the completed request is
-`docs/permissions/DIVINE_MERCY_PERMISSION_REQUEST.md`). Further Spanish text waits on a professional native-speaker translation (`docs/translation/SPANISH_DEVOTIONS_BRIEF.md`; `SPANISH_DEVOTIONS`
+only). Divine Mercy (the Chaplet and the complete nine-day Novena) is required for this release and is not yet bundled: its reuse basis is unresolved (entry 61 and `docs/CONTENT_CONTRIBUTING.md` 6b record what was researched; the permission-record gate is built and empty). Further Spanish text waits on a professional native-speaker translation (`docs/translation/SPANISH_DEVOTIONS_BRIEF.md`; `SPANISH_DEVOTIONS`
 stays empty until a text arrives with its translator, reviewer, date and rights
 record). Worth knowing: the 1844/1899 texts are in "thee/thy" wording, and the
 hour-to-prayer mapping, closing-prayer choice, litany-by-month choice and
@@ -3834,21 +3830,25 @@ while the release freeze stands. Entry 50 is not lifted by this entry.
 
 **Status:** closed
 
-**Decided (2026-12-14, owner).** Catholic source content does not need a
-separate permission request or owner sign-off merely because it is Catholic,
-devotional, or on a publisher's website. Public-domain texts, texts under an
-applicable licence, and texts with another documented lawful reuse basis may be
-bundled without written permission. What is evaluated is the specific wording,
-translation and edition, not the hosting site: a website copyright notice alone
-does not establish ownership of an underlying public-domain prayer, and a
-traditional prayer's age does not make a modern translation public domain.
-"Granted" is never recorded where no grant exists. Where the basis is unresolved
-the uncertainty is recorded and an established alternative (an older
-public-domain translation or edition that was opened and compared completely) is
-used. Source accuracy, attribution and licence terms stay in force. A release is
-not held for a reply from a rights holder; content whose basis is not
-established stays reference-only (a link, no bundled text) and ships after its
-basis is recorded. The permission-record gates in `services/devotions_catalog.py`
-(`DIVINE_MERCY`, `SPANISH_DEVOTIONS`) stay, for anything whose basis rests on a
-grant, so a later grant is added as data without another design change. Catholic
-track and selection gating and the release scope are unchanged.
+**Decided (2026-12-13 and 2026-12-14, owner).** The owner's three messages,
+quoted exactly as written and in order. They replace the earlier paraphrase of
+this entry, which is removed; where anything else in the repository restates
+them differently, these words govern.
+
+> Catholic source content does not require a separate permission request or owner sign-off merely because it is Catholic, devotional, or hosted on a publisher's website. Public-domain texts, texts covered by an applicable licence, and texts with another documented lawful reuse basis may be included without obtaining additional written permission. This supersedes any earlier blanket permission-request requirement for Catholic content in this or future releases. Evaluate the specific wording, translation, and edition—not merely the website hosting it. A website copyright notice does not, by itself, establish ownership of an underlying public-domain prayer. Equally, a traditional prayer's age does not establish that a modern translation is public domain. Do not label permission "granted" when no grant exists. If the reuse basis remains unresolved, record that uncertainty and use an established alternative rather than treating every prayer as requiring correspondence. Source accuracy, attribution and applicable licence terms remain in force. Catholic track/selection gating and release scope are unchanged.
+
+> Prefer public-domain Catholic texts and texts with an existing licence or standing permission covering Bede's actual use. Do not seek additional written permission when an established basis already covers that use. Attribute each bundled text by title, author or translator where known, edition/date, source URL, page or section, and reuse basis. Preserve any required notices and attribution in the distributed application or accompanying materials as well as the repository, where the applicable terms require them. Do not classify a text as restricted merely because the hosting website has a general copyright notice. Equally, do not classify it as freely reusable merely because it is publicly readable or lacks an express permission warning. Where the source explicitly requires written permission for the intended reuse, comply with that requirement or find another independently established source. Do not mark permission granted without evidence. For Divine Mercy, continue targeted research into the complete novena's specific wording, translation, publication history, and any applicable standing grant. Keep tag preparation moving in parallel, and resolve all open queries to prepare for the release edition.
+
+> Apply it per text, translation, and edition. Keep source authenticity, transcription accuracy, reuse basis, and pastoral review separate. Do not mark any of those verified solely because another has passed. Divine Mercy remains required for this release. Continue the targeted source and standing-permission research while preparing the tag and release packet in parallel. Do not substitute a summary, link, or newly composed prayer for the required complete novena. This policy does not alter the Catholic-selection-plus-Saints-in-plan gate, eligible-subject restrictions, language rules, or no-tracking requirement. It also does not authorize sending a permission request or claiming an unresolved reuse basis is established.
+
+**How the code and docs carry it (factual notes, not part of the quotation).**
+Each bundled text has an attribution record (`ATTRIBUTIONS` in
+`services/devotions_catalog.py`, and `homeschool-api/third_party/CATHOLIC_DEVOTIONS_SOURCES.md`,
+which ships in the image). `docs/CONTENT_CONTRIBUTING.md` 6b gives each text four
+separate statuses (source authenticity, transcription accuracy, reuse basis,
+pastoral review) and infers none from another. Pastoral review is recorded as
+"not required (owner standing rule)" and is never a gate. The permission-record
+gates in `services/devotions_catalog.py` (`DIVINE_MERCY`, `SPANISH_DEVOTIONS`)
+stay, so a text whose basis rests on a grant is added as data only with a
+complete record. Divine Mercy is required for this release and its reuse basis
+is unresolved; what has been researched is in `docs/CONTENT_CONTRIBUTING.md` 6b.

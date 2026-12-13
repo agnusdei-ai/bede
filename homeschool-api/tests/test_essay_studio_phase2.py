@@ -1095,8 +1095,12 @@ async def test_no_rating_number_reaches_a_screen_an_export_or_a_log(db, model, m
 
     for text in (views, essay_rows):
         ratings_are_words(json.loads(text))
+    import re
+    # A whole number 4.5, never the tail of a clock time such as "...:14.5xx"
+    # (a bare substring check failed #1019's api-tests when a timestamp's
+    # seconds happened to end in 4.5).
     for text in (views, essay_rows, caplog.text):
-        assert "4.5" not in text
+        assert not re.search(r"(?<![\w.])4\.5(?![\w])", text)
 
 
 # R3: every reader of mastery_profiles, with an "argument" row present.

@@ -161,7 +161,6 @@
     "focusPlaceholder": "e.g. fractions, chapter 4, the water cycle",
     "source": "Paste a quiz or exam to learn from (optional)",
     "pages": "Or add photos or a PDF",
-    "pagesChosen": "{{count}} file(s) added",
     "cloud": "I agree to send this to {{provider}} to draft the quiz.",
     "noReader": "No AI model is available to draft quizzes right now.",
     "draft": "Draft quiz",
@@ -666,6 +665,30 @@
     "date": "Date",
     "failed": "Printing did not start. Try again."
   },
+  "logicPractice": {
+    "title": "Reasoning Practice",
+    "open": "Start Reasoning Practice",
+    "loading": "Getting the questions ready…",
+    "loadTrouble": "The practice could not be loaded.",
+    "tryAgain": "Try again",
+    "finished": "You finished Reasoning Practice!",
+    "backToBede": "Back to Bede",
+    "another": "Another round",
+    "letsTry": "Let’s try one",
+    "next": "Next",
+    "hearAgain": "Hear it again",
+    "pickAnAnswer": "Pick an answer",
+    "thisOne": "This one",
+    "right": "Yes, that’s it!",
+    "again": "Let’s look again. Try once more.",
+    "shown": "Here it is, and here is why.",
+    "checkTrouble": "That answer could not be checked. Try again.",
+    "lead": {
+      "watch": "Watch Bede work one through.",
+      "together": "Now we do one together.",
+      "your_turn": "Your turn."
+    }
+  },
   "routine": {
     "steps": "Practice steps",
     "step": {
@@ -820,6 +843,45 @@
       "first_sound_choice": "{{word}} starts with the sound {{sound}}. We write that sound {{letter}}.",
       "read_word_choice": "Listen: {{sounds}}. Put the sounds together: {{word}}!",
       "sight_word_choice": "This word is {{word}}. We know it by sight."
+    },
+    "spellWords": "Spell some words"
+  },
+  "musicPractice": {
+    "title": "Music Practice",
+    "open": "Start Music Practice",
+    "loading": "Getting the questions ready…",
+    "loadTrouble": "The practice could not be loaded.",
+    "tryAgain": "Try again",
+    "finished": "You finished Music Practice!",
+    "backToBede": "Back to Bede",
+    "another": "Another round",
+    "letsTry": "Let’s try one",
+    "next": "Next",
+    "hearAgain": "Hear it again",
+    "pickAnAnswer": "Pick an answer",
+    "thisOne": "This one",
+    "right": "Yes, that’s it!",
+    "again": "Let’s look again. Try once more.",
+    "shown": "Here it is, and here is why.",
+    "checkTrouble": "That answer could not be checked. Try again.",
+    "lead": {
+      "watch": "Watch Bede work one through.",
+      "together": "Now we do one together.",
+      "your_turn": "Your turn."
+    },
+    "clef": {
+      "treble": "Treble clef",
+      "bass": "Bass clef"
+    },
+    "figure": {
+      "rhythm_one": "A line of music with {{count}} symbol",
+      "rhythm_other": "A line of music with {{count}} symbols",
+      "rhythmBar_one": "A bar of {{time}} with {{count}} symbol",
+      "rhythmBar_other": "A bar of {{time}} with {{count}} symbols",
+      "rhythmGap": "and an empty space at the end",
+      "staff": "One note on the {{clef}} staff",
+      "keyboard": "A keyboard with one key marked",
+      "sections": "Sections in order: {{letters}}"
     }
   },
   "mapPractice": {
@@ -854,11 +916,17 @@
     "keyLabel": "Key",
     "sideViewLabel": "The same things seen from the side",
     "square": "Square {{label}}",
+    "scaleBar": "Scale: 1 square = {{amount}} {{unit}}",
+    "scaleRatio": "Scale 1:{{ratio}}. Each square is {{cm}} cm on the map.",
     "compass": {
       "n": "N",
       "s": "S",
       "e": "E",
-      "w": "W"
+      "w": "W",
+      "ne": "NE",
+      "se": "SE",
+      "sw": "SW",
+      "nw": "NW"
     },
     "ground": {
       "water": "water"
@@ -873,7 +941,11 @@
       "east": "east",
       "west": "west",
       "land": "land",
-      "water": "water"
+      "water": "water",
+      "northeast": "northeast",
+      "southeast": "southeast",
+      "southwest": "southwest",
+      "northwest": "northwest"
     },
     "symbol": {
       "house": "house",
@@ -925,7 +997,23 @@
       "square_tap": "Tap square {{square}}.",
       "square_choice": "Which square is {{thingThe}} in?",
       "ground_tap": "Tap a square that is {{ground}}.",
-      "ground_choice": "Is square {{square}} land or water?"
+      "ground_choice": "Is square {{square}} land or water?",
+      "square_contents_choice": "What is in square {{square}}?",
+      "direction8_tap": "Tap what is {{direction}} of {{referenceOf}}.",
+      "direction8_choice": "Which direction is {{thingThe}} from {{referenceThe}}?",
+      "scale_distance_choice": "Use the scale. How far is it from {{thingThe}} to {{referenceThe}} in a straight line?",
+      "key_count_choice": "Use the key. Count the symbols for {{thingOf}}. How many are on this map?",
+      "grid_ref_tap": "Tap the square at grid reference {{ref}}. The first two numbers go across, the last two go up.",
+      "grid_ref_choice": "What is the four-figure grid reference of the square with {{thingThe}}?",
+      "bearing_tap": "Tap what is on a bearing of {{bearing}} from {{referenceThe}}.",
+      "bearing_choice": "What is the bearing of {{thingThe}} from {{referenceThe}}?",
+      "route_distance_choice": "Use the scale. How far is it from {{startThe}} to {{thingThe}} along the path?",
+      "latlong_tap": "Tap the place at {{lat}}, {{lon}}.",
+      "latlong_choice": "What are the latitude and longitude of {{thingOf}}?",
+      "back_bearing_tap": "From which thing is {{referenceThe}} on a bearing of {{bearing}}? Tap it.",
+      "back_bearing_choice": "From {{referenceThe}}, {{thingThe}} is on a bearing of {{bearing}}. What is the bearing from {{thingThe}} back to {{referenceThe}}?",
+      "ratio_distance_choice": "Use the scale. How far apart are {{thingThe}} and {{referenceThe}} on the ground?",
+      "latitude_difference_choice": "How many degrees of latitude apart are {{thingThe}} and {{referenceThe}}?"
     },
     "open": "Open the map"
   },
@@ -1302,5 +1390,63 @@
     "artQuote": "“Speak the speech, I pray you … trippingly on the tongue.”",
     "artQuoteSource": "Hamlet, Act 3, Scene 2",
     "artDates": "1564–1616"
+  },
+  "uploadFiles": {
+    "count": "{{count}} of {{max}} pages added",
+    "remove": "Remove {{name}}",
+    "clear": "Remove all pages",
+    "tooMany": "You can add up to {{max}} pages at a time. Bede kept the first {{max}}."
+  },
+  "classicalPractice": {
+    "title": {
+      "latin": "Latin Practice",
+      "greek": "Greek Practice"
+    },
+    "loading": "Getting the words ready…",
+    "loadTrouble": "Bede couldn't get this round ready. Try again in a moment.",
+    "tryAgain": "Try again",
+    "backToBede": "Back to Bede",
+    "another": "Another one",
+    "finished": "All done. Well worked!",
+    "right": "That's it!",
+    "again": "Not quite. Have another look.",
+    "shown": "Here's the answer. Have a look at it.",
+    "checkTrouble": "Bede couldn't check that just now. Tap your answer again.",
+    "letsTry": "Let's try",
+    "next": "Next",
+    "hearAgain": "Hear it again",
+    "pickAnAnswer": "Pick an answer",
+    "thisOne": "This one",
+    "sayIt": "In our letters: {{translit}}",
+    "lead": {
+      "watch": "Watch first.",
+      "together": "Now let's do one together.",
+      "your_turn": "Your turn."
+    },
+    "prompt": {
+      "letter_name": "What is this Greek letter called?",
+      "letter_sound": "This letter is {{name}}. What sound does it make?",
+      "meaning_latin": "What does {{word}} mean?",
+      "meaning_greek": "What does this Greek word, {{word}}, mean?",
+      "transliteration_greek": "How do we write this Greek word in our letters?",
+      "line_latin": "Which English matches this line from {{ref}}?",
+      "line_greek": "Which English matches this line from {{ref}}?"
+    },
+    "watch": {
+      "letter_name": "This letter is called {{answer}}.",
+      "letter_sound": "This letter is {{name}}. It sounds like {{answer}}.",
+      "meaning_latin": "{{word}} means {{answer}}.",
+      "meaning_greek": "This Greek word, {{word}}, means {{answer}}.",
+      "transliteration_greek": "In our letters, this Greek word is written {{answer}}.",
+      "line_latin": "This line from {{ref}} means: {{answer}}",
+      "line_greek": "This line from {{ref}} means: {{answer}}"
+    },
+    "open": "Start practice"
+  },
+  "composerRecording": {
+    "link": "Listen to a free recording",
+    "label": "Listen to a free recording of {{work}} on {{host}} (opens in a new tab)",
+    "by": " by {{performer}}",
+    "note": "Free recording{{by}}, on {{host}} ({{licence}}). It opens in a new tab and leaves Bede."
   }
 }

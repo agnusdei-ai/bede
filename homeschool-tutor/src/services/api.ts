@@ -4,6 +4,9 @@ import type { TimeOfDay } from '../store/sessionStore'
 import type { MathLesson } from './k2MathTypes'
 import type { MapCell, MapLesson, MapAnswerResult } from './mapPracticeTypes'
 import type { PhonicsLesson, PhonicsAnswerResult } from './k2PhonicsTypes'
+import type { LogicLesson, LogicAnswerResult } from './logicPracticeTypes'
+import type { MusicLesson, MusicAnswerResult } from './musicPracticeTypes'
+import type { SpellingLesson, SpellingAnswerResult } from './k2SpellingTypes'
 import type { HandwritingDoneResult, HandwritingLesson } from './k2HandwritingTypes'
 import type { JsonCreationOptions, JsonRequestOptions } from './webauthn'
 export type {
@@ -637,7 +640,8 @@ export async function* streamTutorChat(
   localDate?: string | null,
   sessionId?: string | null,
   timeRemainingSeconds?: number | null,
-  previousSubject?: Subject | null
+  previousSubject?: Subject | null,
+  localHour?: number | null
 ): AsyncGenerator<StreamChunk> {
   // The debug panel is the only way a report like "greeting doesn't match
   // the time of day" or "wrong week's poem" can actually be diagnosed
@@ -672,6 +676,8 @@ export async function* streamTutorChat(
           child_message: childMessage,
           drawing_image: drawingImageDataUrl ? stripDataUrlPrefix(drawingImageDataUrl) : null,
           local_time_of_day: timeOfDay ?? null,
+          // The device's hour at session start (TutorRequest.local_hour).
+          local_hour: localHour ?? null,
           local_date: localDate ?? null,
           // Keys this sitting's mastery estimate when the deployment is set to
           // keep no profile between sessions (see the backend's
@@ -1298,6 +1304,22 @@ export async function isFeedbackEnabled(): Promise<boolean> {
   }
 }
 
+/** Whether this installation lets a parent email the session notes (off
+ *  unless chosen, docs/DECISIONS.md entry 53). Any failure reads as off, so
+ *  the form never appears only to be refused. */
+export async function isSessionNotesEmailEnabled(token: string): Promise<boolean> {
+  try {
+    const res = await fetch(`${BASE}/tutor/email-summary/enabled`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    if (!res.ok) return false
+    const data = await res.json()
+    return data.enabled === true
+  } catch {
+    return false
+  }
+}
+
 export async function submitFeedback(
   token: string,
   category: FeedbackCategory,
@@ -1354,16 +1376,63 @@ export async function fetchLearnerBehaviorCheck(
   return res.json() // null body when not currently profiled kinesthetic
 }
 
+/**
+ * Which switchable mastery areas this deployment records. History is a
+ * judged engine behind NEW_EVIDENCE_ENGINES_ENABLED (on by default, can be turned off); geography is always
+ * on. Any failure reads as "history off", so a row is never shown for an area
+ * that cannot have data.
+ */
+export async function fetchEvidenceAreas(token: string): Promise<{ history: boolean; geography: boolean }> {
+  try {
+    const res = await fetch(`${BASE}/diagnostic/evidence-areas`, { headers: { Authorization: `Bearer ${token}` } })
+    if (!res.ok) return { history: false, geography: true }
+    const body = await res.json()
+    return { history: body?.history === true, geography: body?.geography !== false }
+  } catch {
+    return { history: false, geography: true }
+  }
+}
+
 export async function fetchMasteryProfileSummary(
   token: string,
   studentName: string,
-  subjectArea: 'mathematics' | 'composition' | 'phonics' | 'language_exposure' | 'literacy' | 'music_knowledge' | 'science' | 'nature_study' = 'mathematics'
+  subjectArea:
+    | 'mathematics' | 'composition' | 'phonics' | 'language_exposure' | 'literacy' | 'music_knowledge'
+    | 'picture_study' | 'science' | 'nature_study' | 'logic' | 'history' | 'geography' | 'latin' | 'greek'
+    | 'spanish_course' | 'computing' | 'health_literacy' = 'mathematics'
 ): Promise<MasteryProfileSummary | null> {
   const res = await fetch(
     `${BASE}/diagnostic/${encodeURIComponent(studentName)}/summary?subject_area=${subjectArea}`,
     { headers: { Authorization: `Bearer ${token}` } }
   )
   if (res.status === 404) return null
+  if (!res.ok) throw new Error(`Failed to load the ${subjectArea} mastery summary for ${studentName}`)
+  return res.json()
+}
+
+/** The detail the server sends for an area switched off on this deployment
+ * (routers/diagnostic.py's AREA_SWITCHED_OFF). */
+export const AREA_SWITCHED_OFF = 'area_switched_off'
+
+/**
+ * A mastery area that a deployment may switch off (the newer evidence
+ * engines, behind NEW_EVIDENCE_ENGINES_ENABLED, on by default). Returns
+ * 'off' when the server says the area is switched off, so the Progress page
+ * can leave the row out instead of saying nothing has been recorded yet.
+ */
+export async function fetchSwitchableMasterySummary(
+  token: string,
+  studentName: string,
+  subjectArea: 'picture_study',
+): Promise<MasteryProfileSummary | null | 'off'> {
+  const res = await fetch(
+    `${BASE}/diagnostic/${encodeURIComponent(studentName)}/summary?subject_area=${subjectArea}`,
+    { headers: { Authorization: `Bearer ${token}` } }
+  )
+  if (res.status === 404) {
+    const body = await res.json().catch(() => null)
+    return body && body.detail === AREA_SWITCHED_OFF ? 'off' : null
+  }
   if (!res.ok) throw new Error(`Failed to load the ${subjectArea} mastery summary for ${studentName}`)
   return res.json()
 }
@@ -2305,6 +2374,46 @@ export type VoiceStatus = {
   available?: boolean
 }
 
+/** A free recording of this week's Art & Music composer work, from GET
+ *  /tutor/composer-recording. Only ever a recording a person opened and
+ *  confirmed; the browser opens `url` in a new tab itself. */
+export interface ComposerRecording {
+  title: string
+  performer?: string | null
+  year?: string | null
+  url: string
+  host: string
+  licence: string
+  composer: string
+  work_title: string
+  movement: string
+}
+
+/** This week's free recording link, or null: none for this work, an
+ *  installation that keeps everything on this computer, an older server, or any
+ *  failure. Sends only a grade and term; nothing about the child. */
+export async function fetchComposerRecording(
+  token: string,
+  grade: string,
+  currentTerm: number,
+  termSchedule: string,
+  localDate: string,
+): Promise<ComposerRecording | null> {
+  try {
+    const qs = new URLSearchParams({
+      grade, current_term: String(currentTerm), term_schedule: termSchedule, local_date: localDate,
+    })
+    const res = await fetch(`${BASE}/tutor/composer-recording?${qs}`, { headers: { Authorization: `Bearer ${token}` } })
+    if (!res.ok) return null
+    const data = await res.json()
+    const r = data?.recording
+    if (!r || typeof r.url !== 'string' || !r.url.startsWith('https://') || typeof r.host !== 'string') return null
+    return r as ComposerRecording
+  } catch {
+    return null
+  }
+}
+
 /** Whether Bede has a voice on this deployment, where it runs, and whether
  *  it can speak right now in this session's language (GET /tutor/voice). Null when it cannot be told, including an older server
  *  without the route, so the notice simply does not show. */
@@ -2644,6 +2753,21 @@ export const answerPhonicsTask = (
   { method: 'POST', body: JSON.stringify({ phase, index, ...answer }) },
 )
 
+/** Sound Time's spelling step (grades 1 and 2). The level comes from the
+ * child's saved grade; every word is spoken, so it is only asked for when
+ * Bede's voice can speak. */
+export const fetchSpellingLesson = (token: string, studentName: string) =>
+  phonicsFetch<SpellingLesson>(token, `/${encodeURIComponent(studentName)}/spelling/lesson`)
+
+/** One spelling: the tile positions tapped, in order. */
+export const answerSpellingTask = (
+  token: string, studentName: string, lessonId: string,
+  phase: 'together' | 'your_turn', index: number, tiles: number[],
+) => phonicsFetch<SpellingAnswerResult>(
+  token, `/${encodeURIComponent(studentName)}/spelling/lessons/${encodeURIComponent(lessonId)}/answers`,
+  { method: 'POST', body: JSON.stringify({ phase, index, tiles }) },
+)
+
 /** A Letter Time lesson (docs/K2_PRACTICE.md §5.2). The level and the letter
  * shapes come from the child's saved grade and handwriting style. */
 export const fetchHandwritingLesson = (token: string, studentName: string, audio = true) =>
@@ -2673,4 +2797,54 @@ export const answerMathTask = (
 ) => phonicsFetch<PhonicsAnswerResult>(
   token, `/${encodeURIComponent(studentName)}/math/lessons/${encodeURIComponent(lessonId)}/answers`,
   { method: 'POST', body: JSON.stringify({ phase, index, ...answer }) },
+)
+
+// ── Music Practice, grades 3-12 (homeschool-api/routers/music_practice.py) ──
+
+async function musicFetch<T>(token: string, path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`${BASE}/music-practice${path}`, {
+    ...init,
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, ...(init?.headers || {}) },
+  })
+  if (!res.ok) throw new Error(`music practice ${res.status}`)
+  return res.json()
+}
+
+/** A Music Practice lesson. The level (3-5, 6-8 or 9-12) and the focus come
+ * from the student's saved grade and saved music record, never from this call. */
+export const fetchMusicLesson = (token: string, studentName: string) =>
+  musicFetch<MusicLesson>(token, `/${encodeURIComponent(studentName)}/lesson`)
+
+/** One tapped choice. Nothing else is ever sent. */
+export const answerMusicTask = (
+  token: string, studentName: string, lessonId: string,
+  phase: 'together' | 'your_turn', index: number, choice: string,
+) => musicFetch<MusicAnswerResult>(
+  token, `/${encodeURIComponent(studentName)}/lessons/${encodeURIComponent(lessonId)}/answers`,
+  { method: 'POST', body: JSON.stringify({ phase, index, choice }) },
+)
+
+// ── Logic practice, grades 3-12 (homeschool-api/routers/logic_practice.py) ──
+
+async function logicFetch<T>(token: string, path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`${BASE}/logic-practice${path}`, {
+    ...init,
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, ...(init?.headers || {}) },
+  })
+  if (!res.ok) throw new Error(`logic practice ${res.status}`)
+  return res.json()
+}
+
+/** A logic practice lesson. The level (3-5 or 6-12) and the focus come from
+ * the student's saved grade and saved logic record, never from this call. */
+export const fetchLogicLesson = (token: string, studentName: string) =>
+  logicFetch<LogicLesson>(token, `/${encodeURIComponent(studentName)}/lesson`)
+
+/** One tapped choice. Nothing else is ever sent. */
+export const answerLogicTask = (
+  token: string, studentName: string, lessonId: string,
+  phase: 'together' | 'your_turn', index: number, choice: string,
+) => logicFetch<LogicAnswerResult>(
+  token, `/${encodeURIComponent(studentName)}/lessons/${encodeURIComponent(lessonId)}/answers`,
+  { method: 'POST', body: JSON.stringify({ phase, index, choice }) },
 )

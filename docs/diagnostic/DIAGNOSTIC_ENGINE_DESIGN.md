@@ -1090,6 +1090,26 @@ records an event rather than an estimate: its first entry is as true as its
 two-hundredth, so a demo visitor's listening lesson lands in the real
 ledger and shows on the real card. A test asserts both halves.
 
+**Music Practice, a code-checked way into this row (2026-12-11).** Alongside
+Bede's own listening check-in, an Art & Music lesson can open a short
+Watch, Together, Your turn round for grades 3-12
+(`services/music_practice.py`, `routers/music_practice.py`), Logic Practice's
+shape. Every question asks what can be known from the page (note and rest
+lengths, whether a bar adds up, a time signature, a tempo or dynamic word, a
+note's letter on the staff or a keyboard; for 9-12 intervals, key signatures
+and form), is filed under an existing domain id (`musical_elements` for 3-8,
+`hs_notation_and_theory` and `hs_musical_form` for 9-12, only those
+`recordable_domains(grade)` returns), and is answered in code. It plays no
+sound and asks for no tapped rhythm, because a timed tap measures a tablet's
+touch delay and a child's dexterity, which is talent by another name, the
+refusal this section is built on. `hs_analytical_listening` is never asked.
+A right answer records at the practice weights (0.5 first try, 0.25 second,
+nothing when shown) through `process_evidence`'s `weight`,
+`skip_calibration_boost` and `count_toward_calibration` arguments, which
+default to the check-in's behaviour, and the summary reports
+`practice_answers`. The music tables are standard theory not yet checked
+against a published source.
+
 ### 13.5 Science and Nature Study — the two subjects the guarantee named and nothing measured (implemented)
 
 Owner ruling 2026-11-29: the five subjects the site calls "tracked toward a
@@ -1231,7 +1251,12 @@ The eight domains, in the order `next_steps` walks them:
 reading the words accurately and in their precise sense comes first, then
 how one work is built and what its figures do, then judging its argument and
 placing it in context, then reading works against each other, and finally
-drawing many sources together. Decoding, fluency and spelling stay K-8.
+drawing many sources together. Decoding and fluency stay K-8.
+
+**Spelling is intentionally not assessed for grades 9-12** (owner decision
+2026-12-08): the upper courses teach no spelling, so the per-grade scope gate has nothing to cite, and a parent would be shown a record for material the year never covers. There is no `hs_` spelling domain, no
+scope-file entry for one, and nothing in the check-in note, the summary or
+Progress asks for it. A marked 9-12 spelling quiz records nothing (below).
 
 **Derived from the courses, cited by week.** Each domain's entry lists, per
 grade, the literature, composition and logic and rhetoric weeks whose own
@@ -1265,14 +1290,454 @@ hallucinated domain from leaving a ledger row). The static
 `_diagnostic_guidance` names reading beside Mathematics, Science and Nature
 Study, and `GRADE_FOCI` gains a per-grade "Reading (...)" line held to the
 scope and a separate "Writing:" line. The public demo declines 9-12 reading
-(no note, no record). Marked reading and spelling quizzes for 9-12 still
-record nothing, since their packs map to K-8 domains.
+(no note, no record). **Marked quizzes (2026-12-08):**
+`services/practice/evidence.py`'s `evidence_from(assessment, grade_stage,
+grade)` reads the band from the GRADE. For 9-12 a reading question maps to
+`hs_literary_analysis` (a judgement about the work, checked first, so "what
+does Homer mean by" is analysis), `hs_academic_vocabulary` (what a word means)
+or `hs_close_reading` (what the passage says), each kept only when
+`literacy.is_taught` admits it for that grade; `count_quiz` (whose
+`_grade_stage` now also returns the grade) passes the grade to the engine and
+drops any literacy observation the grade does not record before either write.
+A 9-12 spelling question records nothing, by the decision above. K-8 quizzes
+map exactly as before.
 `tests/diagnostic/test_upper_school_reading.py` reads every cited week from
 the pinned courses and checks its teaching text names the domain, that no
 writing-only composition week is cited, the per-grade gate and fail-closed
 behavior, the band split, the real record path and a real
 `stream_tutor_response` turn, the prompt, the focus lines and the demo; each
 guard was verified by breaking it.
+
+### 13.7 Logic — reasoning, never belief (implemented)
+
+**Before this, Logic was taught at grades 3-12 and recorded nothing at any
+grade.** `services/diagnostic/logic.py` is the ninth `MasteryProfile` area
+(`subject_area="logic"`), music's shape end to end: the shared `_blend`,
+`CALIBRATION_THRESHOLD` 3, a silent tool (`record_logic_evidence`), a
+check-in note, `_work_label`, `_SUMMARY_BUILDERS`, `known_skill_ids`,
+`outcomes_evidence.CALIBRATION_THRESHOLDS`, and a Progress row for grades 3-12.
+
+**The domains are the catalog's own content** (`services/logic_catalog.py`),
+in two bands read from the grade (`grade_to_stage`), as the catalog reads it:
+
+  * grades 3-5, the informal moves (`_MOVES`; every move maps to exactly one
+    domain, `MOVE_DOMAIN`): `reasons_and_claims` → `generalizations` →
+    `cause_and_sequence` → `contradiction` → `testing_a_claim` →
+    `the_other_side`;
+  * grades 6-12, the formal material (`_SYLLOGISMS`, `_FALLACIES`,
+    `_SUMMA_ARTICLES`): `categorical_syllogisms` → `conditional_arguments` →
+    `validity_and_truth` → `informal_fallacies` → `disputed_question_form`.
+
+`next_steps` walks the band in that taught order (phonics' and music's rule),
+and K-2 has no band at all: `recordable_domains` is empty, so the engine, the
+recorder and the check-in note all refuse a K-2 learner, after the config
+validator, Parent Setup and the catalog. A 3-5 vector never carries a formal
+domain; a promoted learner keeps every 3-5 value and gains the formal band.
+
+**The refusal.** Logic is the one subject where a score could quietly become
+a score of what a student believes. The engine records reasoning knowledge
+and skill and never whether a student agrees with a conclusion, was
+convinced, holds any belief, or how charitable or humble they are; the Summa
+article (the subject's one religious item) is recorded only as knowledge of
+its five-part shape. `FORBIDDEN_DOMAIN_SUBSTRINGS` (agree, belief, convince,
+persuade, faith, prayer, church, charity, kindness, humility, virtue,
+character, moral, politics, parent, obedience, and others) is scanned against
+the domains, the tool's input schema and the summary payload, with a breadth
+test against the synonyms someone would reach for (it caught "belief" slipping
+past "believ" on its first run).
+
+**The practice round is the stronger evidence, and it is rule-checked.**
+`services/logic_practice.py` (`routers/logic_practice.py`) is a short round a
+Logic lesson can open with `invite_logic_practice`: Watch one worked question,
+one Together, three Your turn, every question drawn from the catalog (plus
+three practice-only arguments and twelve 3-5 move questions added to the
+catalog under its own rules) and every answer worked out in code. Validity is
+computed from each argument's structured `form`: a truth table over P and Q for
+if-then arguments, and every model of the terms for all/no/is arguments (with
+one-place terms a model is fixed by which combinations of terms are inhabited
+and each named thing's combination, so the check is a complete proof). Tests
+hold each catalog verdict to what the checker computes. A fallacy answer is
+the example's own fallacy, a Summa answer the next part in the catalog's order,
+a 3-5 answer its fixed reviewed key. Records follow the K-2 rounds exactly
+(shared `k2_practice._settle`): 0.5 first try, 0.25 after a hint, nothing when
+shown, without the early-evidence boost and outside `evidence_count`, ledger
+`source="practice_round"`, one recorded round per sign-in. The summary reports
+`practice_answers` apart from Bede's check-ins.
+**Release state (owner ruling 2026-12-10):** the round and the Bede-judged
+check-in both ship on. `NEW_EVIDENCE_ENGINES_ENABLED` (default true) is the one
+off-switch for the check-in: set false, it removes the note from both prompt
+paths and refuses the tool before any write; the round records either way. The
+demo gets the same paths with the work record only (no mastery estimate).
+`tests/diagnostic/test_logic.py` and `tests/test_logic_practice.py`; each guard
+was verified by breaking it.
+### 13.8 Kindergarten to grade 2 — stories heard and short words spelled (implemented)
+
+**2026-12-10 amendment: spelling from kindergarten (owner requirement: "an
+early spelling foundation is key there as well for 5 yr olds").** `k2_spelling`
+is now recorded for grades K, 1 and 2 (`core/grades.EARLY_SPELLING_GRADES`),
+one id for all three on purpose: kindergarten's tasks (the letter for a sound
+heard; the letter a pictured word starts or ends with; sound boxes, one box per
+sound of a three-sound word) are encoding, the first step of the same line
+whose next step is spelling a whole short word, so a child who moves up keeps
+one row rather than two a parent must reconcile, and a skill id is permanent
+once stored, so no second id was minted. Kindergarten's measure is only the
+code-checked, tap-only tasks and Bede's plain check-in observation of a sound
+given its letter: an invented spelling is never held against a child and early
+writing is never scored. Grade 2's spelling words widened to include the common
+long-vowel patterns. Marked kindergarten spelling quizzes now record here too.
+Spelling across the grades: K and 1-2 by Sound Time's code-checked step, Bede's
+check-in and marked quizzes; 3-8 by Bede's check-in (each grade's own level
+line, `ai_service._SPELLING_LEVEL_LINES`) and marked quizzes, with no round of
+their own; 9-12 intentionally not assessed. `scripts/evidence_coverage.py`'s
+`spelling_coverage()` computes it per grade.
+
+**What the setting switches.** Only the model-judged check-in is behind `NEW_EVIDENCE_ENGINES_ENABLED` (`core/config.py`, on by default by owner ruling 2026-12-10, passed through compose, in both `.env.example` files, shared with every engine from the learning-evidence coverage work). Off: `ai_service._literacy_band_open` closes K-2, so no K-2 check-in note reaches the prompt and `_record_literacy_evidence` refuses before any write. Sound Time's code-checked spelling step and a teacher's marked K-2 quiz record either way, and the Progress row stays. A parent stops the spelling step for one child with the per-child practice setting, as for any Sound Time round. Both states are tested.
+
+**The gap.** `phonics.py` (§13.2) measures decoding, and the literacy engine
+began at grade 3. Nothing recorded whether a K-2 child understood a story read
+aloud, and nothing recorded a young child's spelling. A marked K-2 reading or
+spelling quiz also recorded nothing.
+
+**A band of the literacy engine, not a new engine.** It is the same thing
+measured younger (the Simple View of Reading's comprehension strand plus
+encoding), so it reuses the engine's blend, calibration threshold, ledger
+and parent row. A separate engine would have put two reading rows on a K-2
+child's Progress page and a second copy of the load/blend/store code. The
+band is `literacy.EARLY_DOMAINS`, every id prefixed `k2_`; none collides with
+a K-8, 9-12 or phonics id, so decoding stays phonics' alone. The band is read
+from the GRADE (`core/grades.py`'s `is_early_grade`), never `grade_stage`,
+which files an unrecognised grade under K-2: such a learner gets no note and
+records nothing.
+
+**Domains, in the order `next_steps` walks them:** `k2_spelling` (spelling
+short words, grades 1 and 2 only) → `k2_story_details` (who, what and where)
+→ `k2_retelling_sequence` (retelling in order) → `k2_story_vocabulary` (words
+from the story) → `k2_story_connections` (linking the story to something
+outside it in a way that fits what it said). The comprehension order is from
+one fact held, to many facts held in order (narration at this age), to a
+word's meaning, to integrating the story with what lies outside it. Spelling
+comes first, as the word strand does in the K-8 domains. Kindergarten
+records the four comprehension domains only: a kindergartner's letter-sound
+work is the phonics record's, and a five-year-old's invented spelling is not
+scored.
+
+**Three routes in.** (1) Bede's check-in: in Language Arts and Living Books
+for K-2, the subject prompt carries a `<literacy_checkin>` note listing
+exactly the grade's K-2 domains, observational (never a string of questions),
+at most one domain a session, and refusing enjoyment, effort and faith in the
+words the model reads; `_record_literacy_evidence` refuses any other domain
+before either write. The demo writes the ledger only. (2) Sound Time's
+spelling step (grades 1 and 2, `services/k2_practice/phonics.py`'s
+`build_spelling_*`, `routers/k2_practice.py`'s `/spelling/` routes): the
+child hears a word from the authored decodable lists and taps letter tiles
+(the word's own graphemes plus authored distractor letters that share no
+letter with it) into order; the answer is a list of tile positions checked
+in code, never typed or spoken text. It follows Sound Time's rules exactly:
+Watch and Together record nothing, two tries, 0.5 on the first try and 0.25
+on the second (`skip_calibration_boost`, `count_toward_calibration=False`,
+now accepted by `literacy.process_evidence`), nothing when the answer was
+shown, its own one recorded round per sign-in, no model call, Bede's voice
+only, and no step without a voice, since a picture alone can name two words.
+(3) Marked quizzes (`services/practice/evidence.py`): at K-2 a spelling
+question is `k2_spelling` (grades 1 and 2), a word-meaning question
+`k2_story_vocabulary`, a who/what/where question `k2_story_details`, and a
+judgement ("why do you think") question records nothing, since no K-2
+domain fits it. Grades 3-8 are unchanged.
+
+**Behavior.** A K-2 vector holds only `k2_` ids; moving up keeps them and
+adds the next band's domains, and the summary shows the band the child is in
+now. A summary with K-2 rows carries `grade_band` "K-2" and `practice_answers`
+(the spelling step's rows). Progress shows the row as "Stories & spelling"
+beside "Reading foundations". `FORBIDDEN_DOMAIN_SUBSTRINGS` is scanned against
+every K-2 id, label, hint and summary. `tests/diagnostic/test_k2_literacy.py`
+(including a real `stream_tutor_response` turn that records a K-2
+observation and one that drops a 3-8 domain for a kindergartner),
+`tests/test_k2_spelling.py` (the builder, and the routes over real HTTP) and
+`tests/test_practice_quiz_evidence.py`; each guard was verified by breaking
+it.
+
+### 13.9 History and Geography, grades 3-12 (implemented)
+
+Owner direction 2026-12-08: History & Geography recorded nothing after
+grade 2 (only K-2 Map Practice wrote ledger rows). Two more lighter-weight
+extensions on `MasteryProfile`, each its own `subject_area`, each with its
+own instrument.
+
+**History (`services/diagnostic/history.py`, `subject_area="history"`).** **Ships on** behind
+`NEW_EVIDENCE_ENGINES_ENABLED` (owner ruling 2026-12-10: judged engines are on by default, and can be turned off); when it is off, no note, the tool is
+refused at dispatch before any write, no summary and no Progress row.
+Recorded by the silent `record_history_evidence` tool in History lessons,
+grades 3-12, through `_record_observational_evidence` (the science and
+nature study recorder body), with a `<history_checkin>` note listing exactly
+the grade's domains. Observational, never probing: at most one domain a
+session, no invented quiz. Grades 3-8 record five K-8 domains, walked in
+order by `next_steps` (people and places of the period, chronology, cause
+and consequence, change and continuity, reading an old account as a
+source). Every one is taught in every catalog year 3-8, and the test holds
+each of `data/catalog/year3..8.json` to the evidence: a narrative history
+book (the story of people and places in time) and Plutarch's Lives (an
+ancient account read as a source). K-2 records nothing here. Grades 9-12
+record seven `hs_` domains (chronology and context, geography and exchange,
+causation, change and continuity, how institutions and economies work,
+sourcing and corroboration, interpretation and historiography), gated per
+grade by the `history` section of
+`data/curriculum/upper-observational-scope.json`, which cites the weeks of
+each grade's pinned history course whose teaching text names the domain;
+fail closed as the science gate is. `CALIBRATION_THRESHOLD` 3; demo ledger
+only for 3-8, declined for 9-12.
+
+**What history never measures.** A history lesson invites the child's own
+view ("why do you think they chose that?", "what would you have done?"), and
+those answers are the child's. No domain, tool field or summary measures
+which side, ruler, party or cause they favour, whether they agree with a
+source or admire a person, a moral verdict, patriotism or love of country,
+or faith. `FORBIDDEN_DOMAIN_SUBSTRINGS` states it, the tool description and
+the check-in note tell the model, and
+`tests/diagnostic/test_history_and_geography.py` scans the domains, labels,
+tool schema and summary, with a breadth test for the synonyms someone would
+reach for. `hs_institutions_and_economies` is knowing how a government, law
+or market works, never which policy is right.
+
+**Geography (`services/diagnostic/geography.py`, `subject_area="geography"`).**
+No model tool at all: the only instrument is Map Practice at grades 3-12
+(`services/map_practice.py` levels 3, 6 and 9, see `docs/MAP_PRACTICE.md`),
+where code draws each map and checks each answer. The domains are those
+levels' map skills, and a grade records only its own band's. Weights and
+round rules are the K-2 practice rounds' (decision 40(b)): 0.5 first try,
+0.25 second, nothing when shown, no early boost, one recorded round of at
+most three answers per sign-in. One deliberate difference: geography has no
+check-in to protect, so its practice answers DO count toward
+`evidence_count`, and `CALIBRATION_THRESHOLD` is 6 (two rounds). K-2 Map
+Practice is unchanged: ledger rows under `map_skills`, no estimate.
+
+Both are in `routers/diagnostic.py`'s `_SUMMARY_BUILDERS`, `_work_label`,
+`content_curation.known_skill_ids()`, `outcomes_evidence.CALIBRATION_THRESHOLDS`
+and the Progress page (rows "History" and "Geography" for grades 3-12, after
+Nature Study). The 9-12 `_diagnostic_guidance` names History beside
+Mathematics, Science, Nature Study and reading.
+
+### 13.10 Latin and Greek — the two classical-language subjects, K-12 (implemented)
+
+**Gap closed.** Latin & Christian Foundations and Greek & New Testament
+Foundations recorded one number each, the `latin` and `greek` rows of
+language exposure (§13.3), an instrument built for a word met in passing in
+History. A child could study Greek every week from kindergarten and the
+parent learned nothing about whether they read the alphabet.
+
+**Shape.** `services/diagnostic/classical_languages.py`, one module serving
+two `MasteryProfile` rows (`subject_area="latin"` and `"greek"`). Two rows,
+because families choose the subjects independently and a child taking both
+should see two pictures; one module, because the domain order, band gating,
+refusals, blend and practice weights are one set of rules. Same calibrated
+blend as every light engine (`mastery._blend`), `CALIBRATION_THRESHOLD` 3.
+
+**Domains, in developmental order, gated by band** (`DOMAIN_MIN_BAND`, read
+from each catalog's own `_STAGE_METHOD`):
+
+| Domain | Latin from | Greek from |
+| --- | --- | --- |
+| `alphabet` (letter names and sounds) | — | K-2 |
+| `pronunciation` | K-2 | K-2 |
+| `vocabulary` | K-2 | K-2 |
+| `foundational_terms` (the six catalog terms) | K-2 | K-2 |
+| `transliteration` | — | 3-5 |
+| `derivatives` | 3-5 | 3-5 |
+| `grammar_forms` | 3-5 (noticing endings) | 6-8 (the article and cases) |
+| `translation` (a known line) | 6-8 | 6-8 |
+| `hs_parsing` | 9-12 | 9-12 |
+| `hs_translation_comparison` | 9-12 | 9-12 |
+
+The band comes from the GRADE (`band_for_grade`), so grades 9-12 are their
+own band though `grade_to_stage` files them under 6-8. `next_steps` walks
+the order (phonics' rule). A stored vector gains a newly reached band's
+domains at 0.5 and keeps every value already there.
+
+**Recorded by** `record_classical_language_evidence` (silent), only in a
+Latin or Greek lesson, only for that lesson's own language, only for a
+domain the grade's band reaches; the `<classical_language_record>` note
+lists exactly those domains (K-8 prompt and the 9-12 prompt alike). The
+demo writes the ledger only and declines grades 9-12. Language exposure
+keeps its History, Saints and Art & Music moments unchanged.
+
+**Ships on, can be turned off.** The lesson check-in (note and recorder)
+is behind `NEW_EVIDENCE_ENGINES_ENABLED`, default true (owner ruling
+2026-12-10); set false, it is off, and the practice round below records
+either way.
+
+**Never faith.** `FORBIDDEN_DOMAIN_SUBSTRINGS` is scanned against the
+domains, labels, hints, the tool schema and the rendered summary, with a
+breadth test for synonyms; the tool description and the note say the same.
+
+**Practice round** (`services/classical_practice.py`,
+`routers/classical_practice.py`, any grade): Watch, Together, Your turn,
+built only from the verbatim catalogs (letter to name or sound at K-2 Greek,
+word or term to meaning, Greek word to transliteration, and from grade 6 in
+English a Vulgate or Greek New Testament line to its catalog English). The
+K-2 practice rules apply as they are: two tries, one recorded round per
+language per sign-in of at most three answers, 0.5 and 0.25 weights with
+no early boost and no `evidence_count`. The voice is never handed Greek.
+Offered by `invite_classical_practice` only in Latin or Greek, when the
+subject is in today's plan and the practice setting is "todays_subjects".
+The public demo gets the same round (owner ruling 2026-12-10), recording
+right answers to the demo session's work record only, never an estimate.
+
+Tests: `tests/diagnostic/test_classical_languages.py` and
+`tests/test_classical_practice.py`; each of 19 guards was verified by
+breaking it.
+
+### 13.11 Picture study, and music for grades 9-12 — Art & Music measured in full (implemented, on by default)
+
+**On by default; a family can switch them off (owner ruling 2026-12-10).**
+Both are newer, Bede-estimated engines, so they sit behind one shared
+setting, `NEW_EVIDENCE_ENGINES_ENABLED` (`core/config.py`'s
+`new_evidence_engines_enabled`, default true, passed through compose,
+documented in both `.env.example` files). Switched off: `picture_study.recordable_domains`
+and music's 9-12 band answer nothing, so no check-in note renders and
+nothing is written; the tutor loop refuses `record_picture_study_evidence`
+at dispatch before the recorder; the picture-study read-back is not loaded;
+the 9-12 static guidance does not name Art & Music; and the summary route
+answers 404 `area_switched_off`, which the Progress page reads to leave the
+row (and the upper-school Art & Music sentence) out. Music for K-8 is not
+behind the flag. `tests/diagnostic/test_new_evidence_engines_flag.py`
+drives a real turn each way.
+
+**Picture study** (`services/diagnostic/picture_study.py`,
+`subject_area="picture_study"`) is music's sibling and is built the same way:
+a new `MasteryProfile` row, the shared blend, `CALIBRATION_THRESHOLD` 3, a
+silent `record_picture_study_evidence` tool gated to Art & Music (ungated by
+stage), a check-in note in the subject block, `_work_label`, a
+`_SUMMARY_BUILDERS` entry, `content_curation.known_skill_ids()`, the outcomes
+report's thresholds and a Progress row. Before it, composer study had an
+engine and picture study, the other half of the same subject, had none.
+
+K-8 domains, walked in this order by `next_steps`:
+`what_the_picture_shows` → `artist_and_life` → `medium_and_technique` →
+`period_and_place` → `comparing_works`. Looking comes first (a child who
+cannot yet tell back what is in the picture is not helped by being pointed at
+its period); the artist's story is told from the first lessons; how a work
+was made (paint, fresco, a print, bronze or marble, since the rotation
+reaches Rodin) is seen before it can be placed in time; and comparing works
+needs several held in memory.
+
+**The refusals are music's, widened.** Knowledge is measured; a child's
+response is not, and neither is their taste, their own drawing, or anything
+about faith, though much of this art is sacred.
+`FORBIDDEN_DOMAIN_SUBSTRINGS` (liking, preference, taste, beauty, aesthetic,
+opinion, being moved, wonder, delight, talent, drawing, sketching, faith and
+devotion words) is scanned against the domains, the labels, the tool's input
+schema and the summary payload, and a breadth test checks it catches the
+synonyms someone would reach for. The tool description and the note say the
+same to the model, and still tell Bede to delight in the picture with the
+child.
+
+**It reads back, as music does.** Picture study revisits one artist a term
+and features one work a week on purpose ("compare it with last week's" is the
+method), which is the exact reason `_music_calibration_note` exists, so
+`_load_picture_study_vector_readonly` and `_picture_study_calibration_note`
+mirror it: silent below the threshold, phrased as what to build on, never
+said to the child. The two loaders and notes share one body
+(`_read_area_vector_for_prompt`, `_knowledge_so_far_note`), and the new cache
+is in `_PROMPT_CACHES`, so `evict_learner` reaches it.
+
+**Demo and production split as music does**: mastery only with a database,
+the work ledger in the demo too. Music's recorder now uses the shared
+`_record_observational_evidence` body, so the four observational engines
+share one gate and one demo/production split.
+
+**Grades 9-12, for both engines.** Each gains an additive `hs_` band read
+from the grade, never `grade_stage`, with one source of truth per grade: the
+`music_knowledge` and `picture_study` sections of
+`data/curriculum/upper-observational-scope.json`, citing the weeks of the
+reviewed fine arts courses (`g9..g12-fine_arts.json`: theory and design with
+world art in grade 9, medieval to Baroque in 10, Neoclassical to American
+traditions and early photography in 11, modernism to the present in 12).
+
+- Music: `hs_notation_and_theory` → `hs_analytical_listening` →
+  `hs_musical_form` → `hs_styles_and_periods` → `hs_music_in_its_time`.
+  Grade 9 teaches all but styles and periods; 10 all five; 11 all but
+  analytical listening; 12 listening, styles and context.
+- Picture study: `hs_visual_analysis` → `hs_media_and_technique` →
+  `hs_movements_and_periods` → `hs_art_in_context` → `hs_comparing_works`.
+  Grade 9 teaches all but movements; 10 and 12 all five; 11 all but visual
+  analysis.
+
+**Every fine arts week is accounted for.** A week is either cited by a domain
+or listed in the scope file's `fine_arts_not_recorded` section as a review
+week, the student's own studio work (songwriting, drawing studies, portfolio,
+exhibition, curation), or literature (grade 12's *Waste Land* weeks). The
+studio weeks are excluded on principle: what a student makes is their own
+creative work, and judging it would be judging taste and talent; the
+knowledge those weeks use (meter, form, light) is recorded where it is
+taught. A K-8 vector never gains an `hs_` id, a promoted learner keeps every
+K-8 value, the read-back notes read only the domains of the learner's band,
+the 9-12 static guidance names music knowledge and picture study, and the
+public demo still declines grades 9-12 for both.
+
+`tests/diagnostic/test_picture_study.py` and
+`tests/diagnostic/test_upper_school_art_music.py` pin all of it, including
+real `stream_tutor_response` turns (picture study at kindergarten and grade
+10, music at grades 10 and 12); each guard was verified by breaking it.
+### 13.12 The Grade 8 course subjects — Spanish, Computing & Research, Movement & Health Literacy (implemented)
+
+The accepted Grade 8 release added three course subjects (`Subject.spanish`,
+`Subject.computing`, `Subject.movement_health`) that recorded no evidence at
+all. Three engines now do, as new `MasteryProfile` rows, not new tables:
+`subject_area="spanish_course"` (deliberately not `"spanish"`, which is a
+language id inside `language_exposure`), `"computing"` and
+`"health_literacy"`. They share one body, `services/diagnostic/course_engine.py`
+(the shared `mastery._blend`, `CALIBRATION_THRESHOLD` 3, the nature-study
+load/update/store and render-only summary contract), and each module
+(`spanish_course.py`, `computing.py`, `health_literacy.py`) holds only its
+words: domains, labels, hints and refusals.
+
+**Grade 8 only, and only what the course teaches.**
+`data/curriculum/grade8-course-scope.json` cites, per domain, the course weeks
+that teach it (read by `catalog_service.get_grade8_course_scope`, never the
+hash-pinned course files themselves, which are not edited). Any grade but 8
+gets no domains, so no note and no record; an unreadable scope records
+nothing rather than everything. `tests/diagnostic/test_grade8_course_engines.py`
+reads every cited week from the pinned course and checks its title or
+explicit teaching carries one of the domain's evidence terms.
+
+**Domains.** Spanish: words and meaning, sounds and spelling, grammar and
+agreement, verbs and tenses, listening, speaking and interaction, reading,
+writing, kept apart as the course keeps its modes apart (a read script is
+never listening). Computing & Research: algorithms and programs (the course's
+computational thinking), data and records, testing and debugging, searching
+and ranking, evaluating sources, citing and permissions, privacy and security,
+explaining the work. Movement & Health Literacy: stop and pause rules, rest
+as part of a plan, a clear space and usual support, cues and agreed signals,
+asking a responsible adult. None of the three courses is a ladder across
+these strands, so `next_steps` names the least secure unsecured domains
+(composition's rule), never an invented order.
+
+**Health KNOWLEDGE only (owner ruling 2026-12-08).** Bede never sees any
+movement, and the course itself forbids personal health metrics and inferring
+movement or fitness from conversation, so `health_literacy` records only what
+the learner can explain. Never fitness, the body, weight, appearance, effort,
+physical performance, or anything about the learner's own body or habits
+(eating, sleep, exercise, pain, conditions). `FORBIDDEN_DOMAIN_SUBSTRINGS`
+names those words and the tests scan the domains, labels, hints, tool fields
+and enum values, the note's domain lines and the summary payload, with a
+breadth test for synonyms. The check-in note tells Bede never to ask about or
+record the learner's own body, weight, appearance, eating, sleep or exercise.
+None of the three tools offers the `speed` work score (for health it would be
+an effort judgment, and neither other course sets a speed);
+`RecordGrade8CourseEvidenceInput` drops one sent anyway.
+
+Wiring: three silent tools (`record_spanish_course_evidence`,
+`record_computing_evidence`, `record_health_literacy_evidence`), check-in
+notes in the subject prompt, recorders through `_record_observational_evidence`
+(mastery with a database, ledger either way), `_work_label`,
+`_SUMMARY_BUILDERS`, `content_curation.known_skill_ids()`,
+`outcomes_evidence.CALIBRATION_THRESHOLDS`, and grade 8 Progress rows.
+
+**On by default, with one off switch** (owner ruling 2026-12-10):
+`NEW_EVIDENCE_ENGINES_ENABLED` (`core/config.py`, default true, shared with Logic). Turned off, there is
+no check-in note, the recorder refuses before any write, `process_evidence`
+writes nothing and no summary is served (`course_engine.engines_enabled()`).
+Grades 9-12 also offer these course subjects through the upper release; they
+record nothing here, since no 9-12 scope has been written for them.
 
 ## 14. Open-Standards Appendix
 
@@ -1464,6 +1929,7 @@ tutoring produces this evidence volume.
 
 **Still K-8, and declining for 9-12:** the K-8 reading and spelling domains
 (`literacy.py`'s `DOMAINS`, including marked reading and spelling quizzes;
-9-12 reading has its own band, §13.6), phonics, music,
+9-12 reading has its own band and marked 9-12 reading quizzes record against
+it, while 9-12 spelling is intentionally not assessed, §13.6), phonics, music,
 language exposure, DIBELS, the yearN catalog plans, and the public demo's
 diagnostic preview (opening the demo is the owner's call).

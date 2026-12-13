@@ -124,6 +124,8 @@ def test_every_reading_a_rule_can_give_has_a_measured_sentence():
 def test_every_case_comes_out_with_its_reading(case):
     start, end = _span(case)
     settled = {(s, e): r for s, e, r in mod.overrides(case["text"])}
+    # A word voice-service/lexicon.json corrects (bully, Mateo) is settled there.
+    settled.update({(s, e): r for s, e, r in mod.lexicon_spans(case["text"], "en") if (s, e) not in settled})
     if (start, end) in settled:
         assert settled[(start, end)] == case["reading"], f"{case['id']}: the rule gives the wrong reading"
     else:
@@ -135,7 +137,8 @@ def test_every_case_comes_out_with_its_reading(case):
 def test_the_phonemes_fed_to_kokoro_carry_the_fixture_s_reading_and_nothing_else_moves(case):
     fake = fake_for(case)
     text = case["text"]
-    found = mod.overrides(text)
+    # A word the lexicon (voice-service/lexicon.json) corrects may move too: "every".
+    found = mod.overrides(text) + mod.lexicon_spans(text, "en")
     fed = mod.phonemes_with_overrides(text, fake)
     if not found:
         assert fed is None  # Kokoro is given the text, exactly as before
@@ -173,6 +176,67 @@ def test_a_reading_espeak_already_gets_right_is_left_alone(text):
 ])
 def test_each_rule_reads_its_neighboring_words(text, word, reading):
     assert [(text[s:e].lower(), r) for s, e, r in mod.overrides(text)] == [(word, reading)]
+
+
+# ── 2b. "lead" the metal is said /led/, "lead" the verb /leed/ (owner report 2026-12-11) ─
+
+def _lead_readings(text):
+    return [(text[s:e].lower(), r) for s, e, r in mod.overrides(text) if text[s:e].lower() in ("lead", "leads")]
+
+
+@pytest.mark.parametrize("text", [
+    "The pencil lead is made of graphite.",
+    "The lead in a pencil is really graphite.",
+    "The lead in your pencil broke.",
+    "A lead sinker pulls the line down.",
+    "Lead pipes can poison water.",
+    "Old toys had lead in the paint.",
+    "Plumbers once used lead to join pipes.",
+    "The window was set in lead.",
+    "Graphite, not lead, is in a pencil.",
+    "Be careful, lead can make people sick.",
+    "Lead is a metal.",
+    "The lead in the soil harms plants.",
+    "A lead bar is heavy.",
+])
+def test_lead_the_metal_or_the_pencil_s_core_is_said_led(text):
+    assert _lead_readings(text) == [("lead", mod.LEAD_METAL)]
+
+
+@pytest.mark.parametrize("text", ["Pencil leads are thin.", "Mechanical pencils use thin leads."])
+def test_pencil_leads_are_said_ledz(text):
+    assert _lead_readings(text) == [("leads", mod.LEADS_METAL)]
+
+
+@pytest.mark.parametrize("text", [
+    "Lead us in prayer.",
+    "Let us lead the way.",
+    "She wants to lead the class.",
+    "He will lead them home.",
+    "You lead and we follow.",
+    "The lead actor bowed.",
+    "He took the lead in the race.",
+    "The lead singer began.",
+    "The lead is two points.",
+    "The runner in the lead is tired.",
+    "Lead the children to paint the pipes.",
+    "He used to lead the choir.",
+    "Lead a class on graphite and pencils.",
+    "The lead guitar in a heavy metal band was loud.",
+    "He will lead paint crews to the site.",
+    "The dog leads the sheep.",
+    "Which road leads to town?",
+])
+def test_the_lead_that_leads_is_left_said_leed(text):
+    assert _lead_readings(text) == []
+
+
+def test_lead_free_joined_by_a_hyphen_is_still_found():
+    """espeak runs "zigzag-free" into one word; the placeholder is still found in it."""
+    text = "The paint is lead-free."
+    merged = lambda s: fake_phonemize(s.replace("-", " ")).replace("zˈɪɡzaɡ ", "zˈɪɡzaɡ")
+    fed = mod.phonemes_with_overrides(text, merged)
+    assert fed and mod.LEAD_METAL + "<free>" in fed
 
 
 def test_only_the_occurrence_the_rule_matches_is_changed():

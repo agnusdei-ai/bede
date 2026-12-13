@@ -107,6 +107,7 @@ def role_is_exempt_from_provider_requirement(role: str) -> bool:
     return role == PROCESS_ROLE_LOCUTO_IPC
 
 
+_MODEL_NAME_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,127}$")
 _WORKSPACE_ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
 
 # The recommended vLLM model and what it needs (docs/DECISIONS.md entry 43).
@@ -163,6 +164,39 @@ class Settings(BaseSettings):
                 "Copy the workspace ID from the Anthropic Console's workspace settings."
             )
         return text
+    @field_validator("local_llm_fallback_models", mode="before")
+    @classmethod
+    def _fallback_models_are_names(cls, value):
+        names = [n.strip() for n in str(value or "").split(",") if n.strip()]
+        for name in names:
+            if not _MODEL_NAME_PATTERN.match(name) or "//" in name:
+                raise ValueError(
+                    "LOCAL_LLM_FALLBACK_MODELS is a comma separated list of model names "
+                    "such as mistral-small3.2:24b,gemma4:26b-a4b-it-qat. "
+                    f"{name[:40]!r} is not a model name."
+                )
+        if len(names) != len(set(names)):
+            raise ValueError("LOCAL_LLM_FALLBACK_MODELS names the same model twice. Name each model once.")
+        if len(names) > 4:
+            raise ValueError("LOCAL_LLM_FALLBACK_MODELS may name at most 4 models.")
+        return ",".join(names)
+
+    @property
+    def local_llm_fallback_model_list(self) -> list:
+        return [n for n in self.local_llm_fallback_models.split(",") if n]
+
+    @model_validator(mode="after")
+    def _fallback_models_need_a_main_model(self):
+        names = self.local_llm_fallback_model_list
+        if names and not self.local_llm_model.strip():
+            raise ValueError(
+                "LOCAL_LLM_FALLBACK_MODELS needs LOCAL_LLM_MODEL too: the first model to try. "
+                "Add LOCAL_LLM_MODEL=<your main model> to .env."
+            )
+        if names and self.local_llm_model.strip() in names:
+            raise ValueError("LOCAL_LLM_FALLBACK_MODELS lists LOCAL_LLM_MODEL again. List only the others.")
+        return self
+
     tutor_model: str = "claude-sonnet-4-6"
     session_model: str = "claude-haiku-4-5-20251001"
 
@@ -224,6 +258,14 @@ class Settings(BaseSettings):
     # non-empty key, so this placeholder is fine for a private/tunnelled server.
     local_llm_api_key: str = "not-needed"
     local_llm_model: str = ""  # empty = not set; see the comment above
+    # Models the local server tries, in this order, when LOCAL_LLM_MODEL fails
+    # for a reason about the model (not found, would not load or out of
+    # memory, no answer in time, an empty reply). Comma separated names, e.g.
+    # "mistral-small3.2:24b,gemma4:26b-a4b-it-qat". Same server, same host,
+    # never a cloud provider, never after a reply has begun
+    # (services/adapters/openai_compatible_adapter.py, docs/DECISIONS.md
+    # entry 59). Empty = today's behaviour exactly. Needs LOCAL_LLM_MODEL.
+    local_llm_fallback_models: str = ""
 
     # ── OpenAI chat adapter (secondary; distinct from OpenAI TTS above) ────────
     # Reuses OPENAI_API_KEY (defined below for TTS) as the credential, plus this
@@ -339,6 +381,14 @@ class Settings(BaseSettings):
     # services/email_service.py and routers/tutor.py's /email-summary.
     # Leave RESEND_API_KEY unset to disable the feature entirely.
     resend_api_key: str = ""
+    # Whether a parent may email the end-of-session notes at all (owner
+    # ruling 2026-12-05, docs/DECISIONS.md entry 53). The notes describe a
+    # child's lesson and leave this computer for Resend, so they are off
+    # unless chosen: a new configuration writes no line and gets False, and
+    # a line already in .env is kept by the setup wizard on a re-run.
+    # Safety alerts are a separate path (core/audit.py, the safeguarding
+    # alert) and do not read this. Forced off under BEDE_OFFLINE_INSTALLATION.
+    session_notes_email_enabled: bool = False
     # Must be a verified sending address/domain in your Resend account.
     resend_from_address: str = DEFAULT_RESEND_FROM_ADDRESS
     # Sample qualification ONLY (docs/SAMPLE_QUALIFICATION.md): send the
@@ -504,6 +554,15 @@ class Settings(BaseSettings):
     # lesson eat the budget its own next turn needed, and the reverse.
     # RATE_LIMIT_SPEAK_PER_MINUTE env var.
     rate_limit_speak_per_minute: int = 240
+
+    # How long the household tutor's moderation check may take before the
+    # message counts as UNCHECKED (docs/DECISIONS.md entry 51). An unchecked
+    # message never reaches the tutor, so this limit is a limit on how slow the
+    # classifier may be before lessons stop. 3 seconds suits a cloud model. A
+    # slower local model (a Mac mini running a 14B-24B model) may need more:
+    # measure it (docs/PROVIDER_ADAPTERS.md) and raise this. Never a way to
+    # skip the check. MODERATION_TIMEOUT_SECONDS env var, 1.0 to 20.0.
+    moderation_timeout_seconds: float = Field(default=3.0, ge=1.0, le=20.0)
 
     # ── Sandbox mode (optional, parent-only) ──────────────────────────────────
     # An extra PIN — same "empty = disabled" pattern and strength rules as
@@ -730,6 +789,16 @@ class Settings(BaseSettings):
     #: this process's memory for the sign-in that wrote them, never in the
     #: database, and the studio says so before writing begins.
     essay_studio_save_drafts: bool = True
+    #: The one off-switch for Bede-judged lesson check-ins in evidence engines
+    #: added by the learning-evidence coverage work (first: Logic's
+    #: record_logic_evidence; History's record_history_evidence, whose Progress
+    #: row also hides when off; also picture study, and music's grades 9-12
+    #: band). On by default (owner ruling 2026-12-10); off, the check-in note
+    #: never reaches the prompt and the tool is refused at dispatch, and
+    #: picture study writes nothing and shows no Progress row (its summary
+    #: answers area_switched_off). Music for K-8 is not behind it.
+    #: Code-checked practice rounds record either way.
+    new_evidence_engines_enabled: bool = True
 
     # Curriculum Intelligence (services/curriculum/). Off by default; the
     # installers write CURRICULUM_ENGINE_ENABLED=true only on an explicit
@@ -1080,6 +1149,7 @@ class Settings(BaseSettings):
                 + ". Change them in .env, or run setup again and answer No, then restart."
             )
         self.practice_cloud_reading_enabled = False
+        self.session_notes_email_enabled = False
         return self
 
     @model_validator(mode="after")

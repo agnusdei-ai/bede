@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { providerName } from './providerName'
 import { useTranslation } from 'react-i18next'
 import { Check, Loader2, Printer } from 'lucide-react'
-import { SOURCE_TEXT_MAX_CHARS, splitIntoParts, uploadProblem } from './uploadParts'
+import { MAX_UPLOAD_FILES, mergePickedFiles, SOURCE_TEXT_MAX_CHARS, splitIntoParts } from './uploadParts'
+import PickedFiles from './PickedFiles'
 import Diagram, { diagramMarkup } from './Diagram'
 import { printSheet } from './printDocument'
 import ReadingProgressBar from './ReadingProgressBar'
@@ -317,17 +318,17 @@ export default function DemoQuizBuilder({
           aria-label={t('demoQuiz.pages')}
           disabled={!photosReadable}
           onChange={(event) => {
-            const picked = Array.from(event.target.files ?? [])
-            const problem = uploadProblem(picked)
-            setError(problem ? t(problem === 'file' ? 'demoQuiz.fileTooLarge' : 'demoQuiz.uploadTooLarge') : '')
-            setFiles(problem ? [] : picked)
+            const merged = mergePickedFiles(files, Array.from(event.target.files ?? []))
+            setError(merged.problem ? t(merged.problem === 'file' ? 'demoQuiz.fileTooLarge' : 'demoQuiz.uploadTooLarge')
+              : merged.capped ? t('uploadFiles.tooMany', { max: MAX_UPLOAD_FILES }) : '')
+            setFiles(merged.files)
             event.target.value = ''
           }}
           className="mt-1 block w-full text-xs"
         />
       </label>
       {!photosReadable && !noReader && <p className="text-xs text-gray-600">{t('demoQuiz.noPhotos')}</p>}
-      {files.length > 0 && <p className="text-xs text-gray-500">{t('demoQuiz.pagesChosen', { count: files.length })}</p>}
+      <PickedFiles files={files} onRemove={(i) => setFiles(files.filter((_, j) => j !== i))} onClear={() => setFiles([])} />
       {usesCloud && (
         <label className="flex items-start gap-2 rounded-lg bg-gold-50 px-3 py-2 text-xs">
           <input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} className="mt-0.5" />

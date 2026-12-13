@@ -257,3 +257,57 @@ describe('demo practice delivery', () => {
     expect(within(screen.getByRole('status')).queryByText('water')).toBeNull()
   })
 })
+
+describe('adding pages one pick at a time', () => {
+  const pg = (name: string, bytes = 4) => new File([new Uint8Array(bytes)], name, { type: 'image/png' })
+  const sized = (name: string, size: number) => Object.defineProperty(pg(name), 'size', { value: size })
+  async function open() {
+    render(<DemoPracticeCoach token="sample-token" onClose={vi.fn()} onApproved={vi.fn()} onStartQuiz={vi.fn()} />)
+    await screen.findByRole('option', { name: 'Latin' })
+    return screen.getByLabelText(/Choose image files/i) as HTMLInputElement
+  }
+
+  it('keeps the first page when a second is picked separately', async () => {
+    const input = await open()
+    fireEvent.change(input, { target: { files: [pg('a.png')] } })
+    fireEvent.change(input, { target: { files: [pg('b.png')] } })
+    expect(screen.getByText('2 of 20 pages added')).toBeTruthy()
+    expect(screen.getByText('a.png')).toBeTruthy()
+    expect(screen.getByText('b.png')).toBeTruthy()
+    // The same page picked again is kept once.
+    const again = new File([new Uint8Array(4)], 'b.png', { type: 'image/png', lastModified: 5 })
+    fireEvent.change(input, { target: { files: [again] } })
+    fireEvent.change(input, { target: { files: [new File([new Uint8Array(4)], 'b.png', { type: 'image/png', lastModified: 5 })] } })
+    expect(screen.getByText('3 of 20 pages added')).toBeTruthy()
+  })
+
+  it('stops at 20 pages and says so in plain words', async () => {
+    const input = await open()
+    fireEvent.change(input, { target: { files: Array.from({ length: 20 }, (_, i) => pg(`p${i}.png`)) } })
+    expect(screen.getByText('20 of 20 pages added')).toBeTruthy()
+    fireEvent.change(input, { target: { files: [pg('extra.png')] } })
+    expect(screen.getByText('20 of 20 pages added')).toBeTruthy()
+    expect(screen.queryByText('extra.png')).toBeNull()
+    expect(screen.getByText(/You can add up to 20 pages at a time/)).toBeTruthy()
+  })
+
+  it('removes one page, or all of them', async () => {
+    const input = await open()
+    fireEvent.change(input, { target: { files: [pg('a.png'), pg('b.png')] } })
+    fireEvent.click(screen.getByRole('button', { name: 'Remove a.png' }))
+    expect(screen.getByText('1 of 20 pages added')).toBeTruthy()
+    expect(screen.queryByText('a.png')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Remove all pages' }))
+    expect(screen.queryByText(/of 20 pages added/)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Remove all pages' })).toBeNull()
+  })
+
+  it('keeps the earlier pages when a new one breaks a size limit', async () => {
+    const input = await open()
+    fireEvent.change(input, { target: { files: [pg('a.png')] } })
+    fireEvent.change(input, { target: { files: [sized('huge.png', 26 * 1024 * 1024)] } })
+    expect(screen.getByText(/larger than 25 MB/)).toBeTruthy()
+    expect(screen.getByText('1 of 20 pages added')).toBeTruthy()
+    expect(screen.getByText('a.png')).toBeTruthy()
+  })
+})

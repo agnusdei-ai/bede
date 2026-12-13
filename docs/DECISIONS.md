@@ -3472,7 +3472,10 @@ in Morning Time and Saints only, byte for byte unchanged for everyone else. One
 optional `TutorRequest.local_hour` (the device hour at session start) was added
 so the Angelus hours can be told from the three coarse buckets. Nothing is
 tracked: no counter, tool, table or ledger row, and a novena's day is the
-calendar date alone. The constitution is untouched. The opening and closing prayer also follow the device hour for a Catholic
+calendar date alone. The constitution is untouched. Gating (owner, 2026-12-13): the devotions need both conditions, Saints &
+Catechism in the saved plan AND a Catholic `faith_tradition`; either alone
+enables nothing (the demo has every subject, so there the selection decides).
+The opening and closing prayer also follow the device hour for a Catholic
 family in Morning Time and Saints. Three litanies from the same 1899 book were
 added (January, May, June). Not included: Sacred Heart, Holy Name and Divine
 Mercy novenas (no text with a reuse basis opened; Divine Mercy provisional),

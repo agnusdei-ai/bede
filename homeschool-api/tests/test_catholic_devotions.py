@@ -27,9 +27,11 @@ API = Path(__file__).resolve().parents[1]
 DEC_20 = date(2026, 12, 20)
 
 
-def _config(tradition, subject=Subject.morning_time, **kw):
+def _config(tradition, subject=Subject.morning_time, track=True, **kw):
+    """track=True puts Saints & Catechism in the saved plan (the Catholic track)."""
+    subjects = [subject] + ([Subject.saints] if track and subject != Subject.saints else [])
     return SessionConfig(student_name="Sam", grade="4", grade_stage=GradeStage.core_mastery,
-                         subjects=[subject], faith_tradition=tradition, **kw)
+                         subjects=subjects, faith_tradition=tradition, **kw)
 
 
 async def _prompt(tradition, subject=Subject.morning_time, locale="en", **kw):
@@ -200,7 +202,7 @@ def test_there_is_no_tool_table_ledger_or_evidence_area_for_devotions():
 
 # ── The real stream path ────────────────────────────────────────────────────
 
-async def _system_for(tradition, **kw) -> str:
+async def _system_for(tradition, track=True, **kw) -> str:
     captured: dict = {}
 
     @asynccontextmanager
@@ -226,7 +228,7 @@ async def _system_for(tradition, **kw) -> str:
 
     with patch.object(ai_service._client.messages, "stream", side_effect=_fake):
         async for _ in ai_service.stream_tutor_response(
-            config=_config(tradition), subject=Subject.morning_time, history=[], child_message="[START]", **kw,
+            config=_config(tradition, track=track), subject=Subject.morning_time, history=[], child_message="[START]", **kw,
         ):
             pass
     import json
@@ -300,8 +302,8 @@ def test_with_no_hour_a_catholic_family_keeps_exactly_the_existing_prayer():
 
 
 def test_no_other_subject_changes_even_for_a_catholic():
-    cfg_subjects = [Subject.mathematics, Subject.scripture, Subject.latin]
-    for subject in cfg_subjects:
+    cfg_subjects = [Subject.mathematics, Subject.scripture, Subject.latin, Subject.saints]
+    for subject in cfg_subjects[:3]:
         assert _pos("Catholic", subject, 12, subjects=cfg_subjects) == _pos("Baptist", subject, 12, subjects=cfg_subjects)
 
 
@@ -320,7 +322,7 @@ def test_a_spanish_session_never_receives_english_prayer_text():
 
 def test_when_the_prayer_is_already_the_opening_it_is_not_offered_twice():
     cfg = SessionConfig(student_name="Sam", grade="4", grade_stage=GradeStage.core_mastery,
-                        subjects=[Subject.morning_time, Subject.mathematics], faith_tradition="Catholic")
+                        subjects=[Subject.morning_time, Subject.mathematics, Subject.saints], faith_tradition="Catholic")
     import asyncio
     full = asyncio.run(_build_subject_prompt(cfg, Subject.morning_time, local_hour=12, local_date=DEC_20))
     assert full.count("Behold the handmaid of the Lord") == 1
@@ -357,3 +359,102 @@ def test_no_reference_source_wording_or_link_reaches_a_prompt(locale):
             for phrase in ("Bajo tu amparo", "Dios te salve, Reina", "Sacred Heart of Jesus, I place all my trust",
                            "Jesus most merciful, in early infancy"):
                 assert phrase not in note
+
+
+# ── Both conditions: the track is Catholic AND the selection is Catholic ────
+#
+# track = Saints & Catechism is in the saved plan; selection = faith_tradition.
+# Every case is compared with a baseline built with the devotions feature
+# absent (both entry points patched to return nothing), not just "no marker".
+
+ALL = [Subject.morning_time, Subject.mathematics, Subject.saints, Subject.scripture, Subject.latin, Subject.greek]
+NO_SAINTS = [s for s in ALL if s != Subject.saints]
+
+
+def _cfg(tradition, subjects):
+    return SessionConfig(student_name="Sam", grade="4", grade_stage=GradeStage.core_mastery,
+                         subjects=subjects, faith_tradition=tradition)
+
+
+async def _both(tradition, subjects, subject, locale="en"):
+    """(real prompt, baseline prompt with the feature absent), same inputs."""
+    kw = dict(local_hour=12, time_of_day="afternoon", local_date=DEC_20, locale=locale)
+    real = await _build_subject_prompt(_cfg(tradition, subjects), subject, **kw)
+    with patch.object(ai_service, "_devotions_note", lambda *a, **k: ""), \
+            patch.object(ai_service, "_daily_prayer_override", lambda *a, **k: ""):
+        base = await _build_subject_prompt(_cfg(tradition, subjects), subject, **kw)
+    return real, base
+
+
+@pytest.mark.parametrize("subject", [Subject.morning_time, Subject.saints])
+@pytest.mark.asyncio
+async def test_case_1_track_yes_selection_yes_devotions_appear(subject):
+    real, base = await _both("Catholic", ALL, subject)
+    assert real != base and "<catholic_devotions>" in real
+
+
+@pytest.mark.parametrize("tradition", ["Baptist", "Orthodox", "Protestant", "Non-denominational Christian",
+                                       "Non-Catholic", "former Catholic", "", None])
+@pytest.mark.parametrize("subject", [Subject.morning_time, Subject.saints])
+@pytest.mark.asyncio
+async def test_case_2_track_yes_selection_no_is_byte_for_byte_the_baseline(tradition, subject):
+    real, base = await _both(tradition, ALL, subject)
+    assert real == base
+
+
+@pytest.mark.parametrize("tradition", ["Catholic", "Roman Catholic"])
+@pytest.mark.parametrize("subject", [Subject.morning_time, Subject.mathematics, Subject.scripture])
+@pytest.mark.asyncio
+async def test_case_3_a_catholic_selection_alone_enables_nothing(tradition, subject):
+    real, base = await _both(tradition, NO_SAINTS, subject)
+    assert real == base and "catholic_devotions" not in real
+
+
+@pytest.mark.parametrize("subjects", [NO_SAINTS, [Subject.morning_time]])
+@pytest.mark.asyncio
+async def test_case_4_neither_is_byte_for_byte_the_baseline(subjects):
+    for tradition in (None, "Baptist"):
+        real, base = await _both(tradition, subjects, Subject.morning_time)
+        assert real == base
+
+
+@pytest.mark.asyncio
+async def test_the_opening_and_closing_prayer_need_both_too():
+    for tradition, subjects in (("Catholic", NO_SAINTS), ("Baptist", ALL), (None, NO_SAINTS)):
+        cfg = _cfg(tradition, subjects)
+        real = _session_position_note(cfg, Subject.morning_time, today=DEC_20, local_hour=12)
+        assert real == _session_position_note(cfg, Subject.morning_time, today=DEC_20, local_hour=None)
+        assert "handmaid of the Lord" not in real
+    on = _cfg("Catholic", [Subject.saints])  # saints first and last: both prayers by the hour
+    note = ai_service._time_of_day_prayer(on, Subject.saints, "en", 12, "opening")
+    assert "Behold the handmaid of the Lord" in note
+    assert ai_service._time_of_day_prayer(_cfg("Catholic", NO_SAINTS), Subject.morning_time, "en", 12, "opening") == ""
+
+
+@pytest.mark.asyncio
+async def test_a_real_turn_needs_both():
+    kw = dict(local_hour=12, time_of_day="afternoon", local_date=DEC_20)
+    assert "Behold the handmaid" in await _system_for("Catholic", **kw)
+    assert "Behold the handmaid" not in await _system_for("Catholic", track=False, **kw)
+    assert "Behold the handmaid" not in await _system_for("Baptist", **kw)
+
+
+@pytest.mark.asyncio
+async def test_the_demo_has_every_subject_so_the_selection_decides():
+    import routers.tutor as tutor_module
+    demo = await tutor_module._demo_session_config()  # the real demo plan
+    assert Subject.saints in demo.subjects
+    kw = dict(local_hour=12, time_of_day="afternoon", local_date=DEC_20)
+
+    async def both(tradition):
+        cfg = demo.model_copy(update={"faith_tradition": tradition})
+        real = await _build_subject_prompt(cfg, Subject.morning_time, **kw)
+        with patch.object(ai_service, "_devotions_note", lambda *a, **k: ""), \
+                patch.object(ai_service, "_daily_prayer_override", lambda *a, **k: ""):
+            return real, await _build_subject_prompt(cfg, Subject.morning_time, **kw)
+
+    cath, base = await both("Catholic")
+    assert cath != base and "<catholic_devotions>" in cath
+    for tradition in (None, "Baptist", "Non-Catholic", "Orthodox"):
+        real, base = await both(tradition)
+        assert real == base

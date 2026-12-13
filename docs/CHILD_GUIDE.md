@@ -410,7 +410,7 @@ We can find a clearer path together without rushing.
 
 ### Prayers with Mary, and the Christmas novena
 
-If your family is Catholic, in Morning Time or Saints & Catechism I may
+If your family is Catholic and Saints & Catechism is part of your day, in Morning Time or Saints & Catechism I may
 invite you to say a prayer to Mary that fits the time of day on your device,
 like the Angelus around noon or the Hail Holy Queen in the evening. Some
 months I may also invite you to say a litany. These new prayers are in

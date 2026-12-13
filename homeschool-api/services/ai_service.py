@@ -4275,6 +4275,14 @@ more than one such moment per session. Never mention this tracking to the child.
 </language_checkin>"""
 
 
+def _catholic_devotions_tradition(config: SessionConfig) -> Optional[str]:
+    """The family's tradition, but only when Catholic devotions are on: BOTH
+    the track is Catholic (Saints & Catechism is in the saved plan) AND the
+    selection is Catholic (faith_tradition). Either alone is not enough; None
+    otherwise, which every devotions function treats as "off"."""
+    return config.faith_tradition if Subject.saints in config.subjects else None
+
+
 def _time_of_day_prayer(
     config: SessionConfig, subject: Subject, locale: str, local_hour: Optional[int], moment: str,
 ) -> str:
@@ -4283,7 +4291,7 @@ def _time_of_day_prayer(
     "" for everyone else, so the existing daily prayer is used unchanged."""
     if subject not in (Subject.morning_time, Subject.saints):
         return ""
-    return _daily_prayer_override(config.faith_tradition, locale, local_hour, moment)
+    return _daily_prayer_override(_catholic_devotions_tradition(config), locale, local_hour, moment)
 
 
 def _session_position_note(
@@ -4746,7 +4754,7 @@ async def _build_subject_prompt(
     # (services/devotions_catalog.py). Time of day is the child's own clock.
     devotions_note = (
         _devotions_note(
-            config.faith_tradition, locale, local_hour, time_of_day, local_date,
+            _catholic_devotions_tradition(config), locale, local_hour, time_of_day, local_date,
             prayer_covered=bool(_time_of_day_prayer(
                 config, subject, locale, local_hour,
                 "opening" if config.subjects and subject == config.subjects[0] else

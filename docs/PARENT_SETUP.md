@@ -883,8 +883,10 @@ break every hour for every child, but it will not tell you that your
    Catechism). Choose "Prefer not to say" and Bede simply won't assume any particular
    tradition beyond what your subject choices already signal.
 
-   **If you choose Catholic**, Bede adds a few traditional devotions to Morning
-   Time and Saints & Catechism, and only there. Using your child's own device
+   **If you choose Catholic and Saints & Catechism is in the child's plan**
+   (both are needed; choosing Catholic alone does nothing, and neither does
+   having Saints & Catechism with another tradition), Bede adds a few
+   traditional devotions to Morning Time and Saints & Catechism, and only there. Using your child's own device
    clock, the day's opening prayer is a Marian prayer for that hour (the
    Angelus around 6:00, 12:00 and 6:00 in the evening, another in the morning
    and afternoon), and the closing prayer is the Hail Holy Queen. If the

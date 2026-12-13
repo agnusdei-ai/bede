@@ -379,8 +379,10 @@ specific grade.
 
 ### 6b. Catholic devotions — `services/devotions_catalog.py`, `services/devotions_litanies.py`
 
-Marian prayers, three litanies and a Christmas novena, shown only to a family
-whose `faith_tradition` is Catholic, in Morning Time and Saints & Catechism.
+Marian prayers, three litanies and a Christmas novena, shown only when BOTH
+are true: the track is Catholic (Saints & Catechism is in the child's saved
+plan) and the selection is Catholic (`faith_tradition`), in Morning Time and
+Saints & Catechism. Either alone enables nothing.
 The prayer is chosen by the child's own device hour (Angelus about 6, 12 and
 18) and calendar date (novena Dec 16 to 24; litanies by the month the source
 files them under). When the hour is sent, the day's opening prayer is the hour's

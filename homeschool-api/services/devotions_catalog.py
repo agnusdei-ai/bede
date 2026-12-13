@@ -718,6 +718,77 @@ never replaces the <daily_prayer> or <prayer_recitation> text when one is given.
 </catholic_devotions>"""
 
 
+def _catalog_text(title: str, locale: str) -> Optional[str]:
+    entry = _existing(title)
+    if entry is None:
+        return None
+    text = entry["text_es"] if locale == "es" else entry["text_en"]
+    return text if (text or "").strip() else None
+
+
+#: The everyday prayers a Rosary or a Chaplet is built from, by their titles in
+#: prayer_catalog.py, so a request can be led from verified text only.
+_ROSARY_PRAYERS = ("Sign of the Cross", "The Lord's Prayer (Our Father)", "Hail Mary", "Glory Be (Doxology)")
+
+
+def _novena_on_request(locale: str) -> Optional[str]:
+    """The Divine Mercy Novena's nine intentions, for a request outside its
+    window too (the Chaplet that follows each is given once, above). None
+    without a complete record, as everywhere else."""
+    if locale == "es":
+        novena = _es_novena_entry()
+        if novena is None:
+            return None
+        days = "\n".join(f"D\u00eda {i}: por {t}" for i, t in enumerate(novena["intentions"], 1))
+        return (f"\"{DIVINE_MERCY_LABELS_ES['divine_mercy_novena']}\" ({_es_credit(novena)}): each day names "
+                f"its intention, then the Coronilla above, EXACTLY:\n\n{days}")
+    cleared = _cleared_divine_mercy()
+    entry = cleared.get("divine_mercy_novena")
+    if entry is None or (entry.get("structured") and "divine_mercy_chaplet" not in cleared):
+        return None
+    if entry.get("structured"):
+        days = "\n".join(f"Day {i}: for {t}" for i, t in enumerate(_NOVENA_INTENTIONS, 1))
+        return (f"\"{DIVINE_MERCY_LABELS['divine_mercy_novena']}\" ({_divine_mercy_credit(entry)}): each day "
+                f"names its intention, then the Chaplet above; not the Diary's own daily prayers. EXACTLY:\n\n{days}")
+    return f"\"{DIVINE_MERCY_LABELS['divine_mercy_novena']}\" ({_divine_mercy_credit(entry)}), EXACTLY:\n\n{entry['text']}"
+
+
+def prayers_on_request_note(locale: str) -> str:
+    """Morning Time, Scripture & Bible Study and Saints & Catechism, for EVERY
+    family whatever its tradition (owner, 2026-12-13): the verified words for
+    the Chaplet of the Divine Mercy, the Rosary and its everyday prayers, so a
+    request to pray is met from Bede's own judgement under the constitution,
+    not from memory or a refusal for lack of words. No behaviour is scripted
+    here and nothing is offered unasked; the Catholic invitation stays in
+    devotions_note."""
+    texts = []
+    chaplet = next((dm for key, dm, _ in _divine_mercy_offers(locale, None) if key == "divine_mercy_chaplet"), None)
+    if chaplet is not None:
+        label = chaplet.get("label") or DIVINE_MERCY_LABELS["divine_mercy_chaplet"]
+        credit = chaplet.get("credit") or _divine_mercy_credit(chaplet)
+        body = chaplet.get("body") or chaplet["text"]
+        texts.append(f"The \"{label}\" ({credit}), EXACTLY:\n\n{body}")
+    novena = _novena_on_request(locale)
+    if novena:
+        texts.append(novena)
+    for title in _ROSARY_PRAYERS:
+        text = _catalog_text(title, locale)
+        if text:
+            texts.append(f"\"{title}\" (prayer_catalog.py), EXACTLY:\n\n{text}")
+    body = "\n\n".join(texts)
+    return f"""
+
+<prayers_on_request>
+Verified words for prayers a child or parent may ask to pray or to learn with you, whatever their \
+tradition. How you respond is your own judgement under your constitution. When you use one, give it \
+exactly as written here; you hold no verified wording for the Apostles' Creed.
+
+About the Rosary: {ROSARY_GUIDE}
+
+{body}
+</prayers_on_request>"""
+
+
 def daily_prayer_override(
     tradition: Optional[str], locale: str, local_hour: Optional[int], moment: str,
 ) -> str:

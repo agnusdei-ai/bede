@@ -19,6 +19,7 @@ from services.prayer_catalog import prayer_note as _prayer_catalog_note
 from services.prayer_catalog import daily_prayer_note as _daily_prayer_catalog_note
 from services.devotions_catalog import daily_prayer_override as _daily_prayer_override
 from services.devotions_catalog import devotions_note as _devotions_note
+from services.devotions_catalog import prayers_on_request_note as _prayers_on_request_note
 from services.latin_catalog import latin_note as _latin_catalog_note
 from services.greek_catalog import greek_note as _greek_catalog_note
 from services.logic_catalog import logic_note as _logic_catalog_note
@@ -829,7 +830,9 @@ TUTOR_TOOLS = [
             "End the CURRENT subject early and move to another of today's subjects — for clear "
             "mastery (continuing would add nothing), frustration that persists after you've already "
             "tried a gentler analogy, or the child asking to move to a particular subject in today's "
-            "plan (name it in next_subject). Never a shortcut around genuine Socratic engagement."
+            "plan (name it in next_subject). A question or interest of the child's that touches "
+            "another subject is not a reason to leave: lessons connect, and following the child "
+            "here is usually right. Never a shortcut around genuine Socratic engagement."
         ),
         "input_schema": {
             "type": "object",
@@ -846,9 +849,9 @@ TUTOR_TOOLS = [
                     "type": "string",
                     "enum": [s.value for s in Subject],
                     "description": (
-                        "The subject to move to, when the child asked for a particular one or the "
-                        "conversation plainly belongs to one. Only a subject in today's plan, never "
-                        "the current one. Leave it out to move to the next subject in today's order."
+                        "The subject to move to: always name it when the child asked for a "
+                        "particular one. Only a subject in today's plan, never the current one. "
+                        "Leave it out only to move to the next subject in today's order."
                     ),
                 },
                 "message": {
@@ -2429,6 +2432,10 @@ How to hold them:
   part, answering a few concrete questions, drawing it first, or you starting and handing
   it over). Then judge what comes back against what you actually asked for.
 </what_helps_this_child>"""
+
+
+#: The subjects whose prompt carries the verified prayer texts a request is led from.
+_PRAYER_REQUEST_SUBJECTS = (Subject.morning_time, Subject.scripture, Subject.saints)
 
 
 def _books_and_quotation_note() -> str:
@@ -4762,6 +4769,12 @@ async def _build_subject_prompt(
         )
         if subject in (Subject.morning_time, Subject.saints) else ""
     )
+    # Any tradition: verified prayer texts are at hand, so a request to pray is
+    # met from Bede's own judgement under the constitution rather than from
+    # memory or a refusal for lack of words (owner, 2026-12-13).
+    prayers_on_request_note = (
+        _prayers_on_request_note(locale) if subject in _PRAYER_REQUEST_SUBJECTS else ""
+    )
     transition_note = _subject_transition_note(previous_subject, subject, config.display_name, locale)
     # Poetry co-study belongs where Mater Amabilis puts poetry: the Morning
     # Time opening and the Living Books literature block. Other subjects
@@ -4887,7 +4900,7 @@ async def _build_subject_prompt(
     time_note = _time_remaining_note(time_remaining_seconds)
 
     return f"""CURRENT SUBJECT: {subject_label(subject, locale)}
-{_SUBJECT_CONTEXT[subject]}{faith_note}{lesson_note}{unit_note}{resume_note}{bookmark_note}{catalog_note}{fable_note}{visual_aids_note}{composer_note}{poetry_note}{prayer_recitation_note}{subject_catalog_note}{term_note}{session_position_note}{time_of_day_note}{transition_note}{processing_style_note}{composition_note}{phonics_note}{map_practice_note}{practice_note}{essay_studio_note}{orators_studio_note}{logic_practice_note}{literacy_note}{language_note}{music_so_far_note}{music_note}{picture_so_far_note}{picture_study_note}{science_note}{nature_study_note}{logic_note}{history_note}{course_checkin_note}{work_scoring_note}{diagnostic_note}{guadalupe_note}{faith_tradition_note}{bible_translation_note}{companion_note}{pacing_note}{time_note}{adaptive_instruction_note}{devotions_note}"""
+{_SUBJECT_CONTEXT[subject]}{faith_note}{lesson_note}{unit_note}{resume_note}{bookmark_note}{catalog_note}{fable_note}{visual_aids_note}{composer_note}{poetry_note}{prayer_recitation_note}{subject_catalog_note}{term_note}{session_position_note}{time_of_day_note}{transition_note}{processing_style_note}{composition_note}{phonics_note}{map_practice_note}{practice_note}{essay_studio_note}{orators_studio_note}{logic_practice_note}{literacy_note}{language_note}{music_so_far_note}{music_note}{picture_so_far_note}{picture_study_note}{science_note}{nature_study_note}{logic_note}{history_note}{course_checkin_note}{work_scoring_note}{diagnostic_note}{guadalupe_note}{faith_tradition_note}{bible_translation_note}{companion_note}{pacing_note}{time_note}{adaptive_instruction_note}{devotions_note}{prayers_on_request_note}"""
 
 
 def _processing_style_note(processing_style: Optional[str]) -> str:

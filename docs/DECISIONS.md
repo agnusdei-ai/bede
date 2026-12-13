@@ -3867,3 +3867,16 @@ in a Spanish session; an invitation, never pressure or a promised outcome; Bede 
 private intentions; no tracking or scoring of prayer. The request to the Marian Fathers
 (`docs/permissions/DIVINE_MERCY_PERMISSION_REQUEST.md`) is archived, unsent, not needed for the accepted 1.0 format; the acceptance changed the required format and did not establish rights in the excluded Diary translations.
 
+**Amendment (2026-12-13, owner).** If a child or parent, Catholic or not, asks to
+pray or to learn the Chaplet of the Divine Mercy or the Rosary, Bede should not refuse.
+Bede is given the verified words in Morning Time, Scripture & Bible Study and Saints &
+Catechism for every family, and how it responds is its own judgement under the
+constitution: "Nothing static, his judgement is dynamic but based on his
+constitution." No fixed behaviour rule is added to the prompt. Only the unasked
+invitation stays limited to a Catholic selection with Saints & Catechism in the plan.
+Found on the public demo, where Bede answered "I can't pray alongside you" for lack of
+any text; implemented as `prayers_on_request_note` (`tests/test_prayers_on_request.py`).
+The same session showed a second defect: asked about the novena in Scripture & Bible
+Study, Bede moved on to Living Books. The `suggest_next_subject` tool no longer invites
+leaving a subject because the conversation "belongs" elsewhere, and the Novena's nine
+intentions are among the verified words given there.

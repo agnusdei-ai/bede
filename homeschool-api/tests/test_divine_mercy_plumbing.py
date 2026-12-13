@@ -72,10 +72,16 @@ def test_both_empty_offers_nothing_selected_displayed_spoken_or_injected(empty):
 
 @pytest.mark.asyncio
 async def test_the_chaplet_is_offered_only_for_catholic_selection_and_saints_in_the_plan():
+    # The unasked INVITATION is gated. Leading it when asked is for every family
+    # (<prayers_on_request>, tests/test_prayers_on_request.py), so only the
+    # invitation block is read here.
+    def offered(prompt):
+        return "Holy Omnipotent" in prompt.split("<catholic_devotions>")[1].split("</catholic_devotions>")[0] \
+            if "<catholic_devotions>" in prompt else False
     for subject in (Subject.morning_time, Subject.saints):
-        assert "Holy Omnipotent" in await _prompt("Catholic", subject), subject
-    assert "Holy Omnipotent" not in await _prompt("Baptist")
-    assert "Holy Omnipotent" not in await _prompt("Catholic", track=False)
+        assert offered(await _prompt("Catholic", subject)), subject
+    assert not offered(await _prompt("Baptist"))
+    assert not offered(await _prompt("Catholic", track=False))
     assert "Holy Omnipotent" not in await _prompt("Catholic", Subject.history)
     assert "Holy Omnipotent" not in await _prompt("Catholic", Subject.mathematics)
     assert "Holy Omnipotent" not in await _prompt("Catholic", locale="es")        # no English in Spanish
@@ -83,14 +89,19 @@ async def test_the_chaplet_is_offered_only_for_catholic_selection_and_saints_in_
 
 @pytest.mark.asyncio
 async def test_a_cleared_sample_novena_is_offered_only_inside_its_window_and_the_same_gates(samples):
+    # The unasked invitation only; the words for a request are for every family
+    # (<prayers_on_request>, tests/test_prayers_on_request.py).
+    async def offered(*a, **k):
+        p = await _prompt(*a, **k)
+        return "<catholic_devotions>" in p and SAMPLE_NOVENA in p.split("<catholic_devotions>")[1].split("</catholic_devotions>")[0]
     for subject in (Subject.morning_time, Subject.saints):
-        assert SAMPLE_NOVENA in await _prompt("Catholic", subject), subject
-    assert SAMPLE_NOVENA not in await _prompt("Baptist")
-    assert SAMPLE_NOVENA not in await _prompt("Catholic", track=False)
+        assert await offered("Catholic", subject), subject
+    assert not await offered("Baptist")
+    assert not await offered("Catholic", track=False)
     assert SAMPLE_NOVENA not in await _prompt("Catholic", Subject.history)
     assert SAMPLE_NOVENA not in await _prompt("Catholic", locale="es")
-    assert SAMPLE_NOVENA not in await _prompt("Catholic", today=date(2026, 4, 12))
-    assert SAMPLE_NOVENA not in await _prompt("Catholic", today=date(2026, 4, 2))
+    assert not await offered("Catholic", today=date(2026, 4, 12))
+    assert not await offered("Catholic", today=date(2026, 4, 2))
 
 
 def test_the_novena_window_is_good_friday_through_the_saturday_before_divine_mercy_sunday():
@@ -281,7 +292,8 @@ async def test_reviewed_spanish_is_served_in_spanish_sessions_only(es_reviewed):
     assert "Holy Omnipotent" not in es                  # no English in Spanish
     en = await _prompt("Catholic", locale="en")
     assert "CORONILLA" not in en and "Santo Omnipotente" not in en
-    assert "CORONILLA" not in await _prompt("Protestant", locale="es")
+    # The unasked invitation stays Catholic; the on-request block serves every family.
+    assert "<catholic_devotions>" not in await _prompt("Protestant", locale="es")
     assert "CORONILLA" not in await _prompt("Catholic", subject=Subject.mathematics, locale="es")
     assert "CORONILLA" in await _prompt("Catholic", subject=Subject.saints, locale="es")
 

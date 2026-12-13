@@ -150,3 +150,23 @@ as a red "Workers Builds: bede" check although nothing was broken:
 A branch build now continues past the gate and may produce a preview. Whether
 previews exist is a dashboard setting (Settings, Build, Branch control); the gate
 no longer decides it.
+
+## GitHub's rate limit (2026-12-13)
+
+The gate reads the FAQ evidence from GitHub's public API without a credential,
+which GitHub allows 60 times an hour per address. Cloudflare's build machines
+share addresses, so the allowance can be spent before a build asks. On
+`5238ef9b` the gate got HTTP 403 within a second and refused publication, which
+read as a broken build. A rate limit (HTTP 429, or 403 with
+`x-ratelimit-remaining: 0` or `retry-after`) is now waited out inside the gate's
+own 12-minute deadline, then the full evidence check runs as before. If GitHub
+will not answer before the deadline, the gate still refuses and says to retry
+the build once the limit resets. Any other 403, and every other failure, still
+refuses at once.
+
+The build can also have its own allowance: set a read-only GitHub token as the
+Workers Builds **build** secret `GITHUB_READ_TOKEN` (a fine-grained token with
+read-only access to public repositories and no other permission). The gate sends
+it only to api.github.com. Without it the gate asks as before; a token GitHub
+rejects (expired or revoked) is dropped for that request with a warning, so an
+expired token cannot block publication by itself. Renew it before it expires.

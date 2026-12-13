@@ -3477,12 +3477,16 @@ Sub tuum, Angelus, the Christmas novena, the three litanies, and Rosary guidance
 (15 traditional mysteries plus the Luminous titles in our own words). Spanish
 sessions get only the existing verified Spanish Hail Mary and Memorare and a note
 to use the family's own prayer book; this is not a Spanish feature. Sacred
-Heart, Holy Name and Divine Mercy novenas and further Spanish text are NOT
-shipped: reference-only, pending permissions and a professional native-speaker
-translation (`docs/translation/SPANISH_DEVOTIONS_BRIEF.md`; `SPANISH_DEVOTIONS`
+Heart, Holy Name and Divine Mercy novenas are in the 1.0 scope (owner) but are NOT
+yet shipped: no complete public-domain novena text for the first two could be
+opened and compared (litanies are separate devotions, not a substitute), and
+Divine Mercy needs the Marian Fathers' written permission (support is built and
+empty; the completed request is `docs/permissions/DIVINE_MERCY_PERMISSION_REQUEST.md`).
+Further Spanish text waits on a professional native-speaker translation (`docs/translation/SPANISH_DEVOTIONS_BRIEF.md`; `SPANISH_DEVOTIONS`
 stays empty until a text arrives with its translator, reviewer, date and rights
-record). Not yet done: a priest or catechist read of the 1844/1899 wording, the
-hour-to-prayer mapping and the invitation wording.
+record). Worth knowing: the 1844/1899 texts are in "thee/thy" wording, and the
+hour-to-prayer mapping, closing-prayer choice, litany-by-month choice and
+invitation wording are Bede's own design choices.
 
 Gating (owner, 2026-12-13): the devotions need both conditions, Saints &
 Catechism in the saved plan AND a Catholic `faith_tradition`; either alone

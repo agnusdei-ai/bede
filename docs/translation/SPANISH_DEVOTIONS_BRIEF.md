@@ -8,7 +8,7 @@ translator who is a native Catholic Spanish speaker**.
 
 - The translation must be done by a professional human translator who is a
   native Spanish speaker, practising Catholic, and familiar with Mexican
-  devotional and liturgical Spanish. A priest or catechist reviews it afterwards
+  devotional and liturgical Spanish. A second native speaker reviews it afterwards
   (checklist below).
 - **No machine translation, and no translation by the people building the
   software, may be used or bundled.** A text produced that way will be rejected.
@@ -51,12 +51,12 @@ allows bundling the text in a commercial software product. Without all of these
 the text cannot be used: the catalog refuses an entry with any of them missing
 (`SPANISH_DEVOTIONS` in `homeschool-api/services/devotions_catalog.py`).
 
-## Review checklist (native speaker and priest/catechist)
+## Review checklist (native speaker)
 
 - [ ] Wording is the prayer as prayed in Mexican parishes, not a literal translation
 - [ ] Second-person form is decided and consistent across all prayers
-- [ ] Doctrine is accurate (intercession of Mary and the saints; the novena is
-      prayer for a good end, with no promised result)
+- [ ] The meaning matches the English (intercession of Mary and the saints; the
+      novena is prayer for a good end, with no promised result)
 - [ ] Versicles, responses and the closing prayers are complete
 - [ ] Spelling, accents and punctuation are correct and suitable to read aloud
 - [ ] The text can be read aloud by a child's voice without ambiguity (Bede's

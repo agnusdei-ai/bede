@@ -418,19 +418,35 @@ not accepted here; no Spanish prayer book was found on Project Gutenberg (search
 for catecismo, devocionario, oraciones, rosario, novena, Ripalda, Astete returned
 nothing relevant). **Provisional:** this says what was found, not that nothing
 exists; a Spanish source with a clear basis would unblock it. Sacred Heart, Holy
-Name and Divine Mercy *novenas*: no novena text with a reuse basis was opened;
-the Sacred Heart and Holy Name are included as litanies instead. Divine Mercy:
-**provisional**, nothing included, because no rights statement for any Divine Mercy
-text was opened, and the texts are believed to come from a 20th-century publisher.
+Name *novenas*: **not bundled; the novena requirement is not met.** The litanies
+for those devotions are separate devotions and are not a substitute. Searched:
+Project Gutenberg (queries for novena, Sacred Heart, Holy Name, Raccolta, Lasance,
+Liguori, Margaret Mary, prayer book, catholic piety); opened and read in full:
+Lings 1899 (#50739, novenas only to the Holy Ghost, the Immaculate Conception and
+Christmas), Gahan 1844 (#62988, none) and *General Catholic Devotions* (#33676,
+none). Public-domain candidates found on Internet Archive and Wikisource:
+Lasance, *My Prayer Book* (1908), "Novena in Honor of the Holy Name of Jesus"
+(p. 531, archive.org/details/MyPrayerBookHappinessInGoodness); Lasance, *Prayer-Book
+for Religious*, "A Favorite Novena to the Sacred Heart of Jesus" (p. 670,
+archive.org/details/prayerbookreligi00lasauoft); *The Fervent Adorer* (1867) and
+*Devotions to the Sacred Heart* (Dean, 1874), which contain Sacred Heart novenas;
+the *Raccolta* (1910, en.wikisource.org, marked incomplete). **Remaining blocker:**
+archive.org and Wikisource are blocked from the build sandbox's shell, and the
+research tool returns only noisy OCR fragments (it returned a closing prayer of the
+Holy Name novena, not the whole text), so no complete text could be opened and
+programmatically compared. Unblocking needs either the archive.org host allowed or
+the complete text supplied. Divine Mercy: see
+`docs/permissions/DIVINE_MERCY_PERMISSION_REQUEST.md`; its policy page was opened in
+full, and the permission needed is written permission for digital application use
+via copyrights@marian.org.
 
 **Reference-only sources (not bundled).** Looked at 2026-12-13 through a
 research fetch tool that returns page excerpts (direct requests to vatican.va
 are blocked from the build sandbox), so **no complete text of any of these was
 compared programmatically**, and none was copied. They sit in
-`devotions_catalog.REFERENCES` as title, publisher and URL only. Four questions
+`devotions_catalog.REFERENCES` as title, publisher and URL only. Three questions
 are kept apart for each: is the source what it says it is (authenticity),
-is a copy accurate (transcription), may we reuse it (reuse), has a priest or
-catechist read it (pastoral). Only "reuse" is recorded here, and only an
+is a copy accurate (transcription), may we reuse it (reuse). Only "reuse" is recorded here, and only an
 "established basis" (public domain by date or author, or a licence the source
 states that covers this use) may be bundled. **All classifications are
 provisional and are for the owner to confirm; they are quotations and a reading,
@@ -443,7 +459,7 @@ not legal advice.**
 | Catholic Prayers collection (en) | Xavier University, Jesuit Resource, xavier.edu/jesuitresource/online-resources/prayer-index/catholic-prayers | Yes, excerpts | No | **Unresolved.** No rights or terms statement was seen in the excerpts. The page's contents (Sign of the Cross, Our Father, Hail Mary, Creeds, Guardian Angel) are mostly prayers we carry already. | Is there a site terms page, and who is the maintainer of the collection? |
 | Novena to the Sacred Heart (en) | My Catholic Life! Inc., mycatholic.life/catholic-prayers/novena-to-the-sacred-heart/ ("Attributed to St. Margaret Mary Alacoque") | Yes, excerpts | No | **Permission required.** mycatholic.life/copyright-permission: "Permission is granted to use content ... to Catholic organizations and to other Christian organizations ... up to 5,000 words ... If your organization/website is for profit or if you use ads on your website, please contact us before use for permission" and "Content may not be sold or distributed for profit in any way without written permission of My Catholic Life! Inc." and "This permission does not authorize ... public display of our works ... including through AI-generated outputs." Separately: "All prayers and quotes on this site are in the public domain, have been used with permission, or have been written by contributors to this site", which does not say which this one is. | Who wrote the text, and is the attribution to St. Margaret Mary reliable? |
 | Novena to the Holy Name (en) | Ascension Publishing, LLC, ascensionpress.com/pages/novena-to-the-holy-name | Yes, excerpts | No | **Permission required.** Terms of Service §3: "the content may only be used for personal, educational, or noncommercial purposes; ... none of the content may be altered or modified"; Permissions page: permission not required for "excerpts ... less than 300 words" of "our study programs or books", which this page is not shown to be. | Origin and approval of the text; is it Ascension's own composition? |
-| Divine Mercy Chaplet and Novena (en) | Marian Fathers of the Immaculate Conception, marian.org/house/copyright | Yes, excerpts | No | **Permission required.** "Written permission is required for all other digital uses other than one-time use by Parishes, for use of the Divine Mercy images, or any content from Marian publications in any digital application or platform." The route: a Permissions Request Form (CopyrightRequestForm.doc, linked from that page), "Allow ten (10) business days for a response." The USCCB's own chaplet page carries Diary excerpts, which the Marians say they control. | Which texts exactly (Chaplet, Novena), which edition of the Diary, and is an application use covered. |
+| Divine Mercy Chaplet and Novena (en) | Marian Fathers of the Immaculate Conception, marian.org/house/copyright | Yes, full page | n/a, not bundled | **Permission required.** "Written permission is required for all other digital uses other than one-time use by Parishes, for use of the Divine Mercy images, or any content from Marian publications in any digital application or platform." The route: a Permissions Request Form (CopyrightRequestForm.doc, linked from that page), "Allow ten (10) business days for a response." The USCCB's own chaplet page carries Diary excerpts, which the Marians say they control. | Which texts exactly (Chaplet, Novena), which edition of the Diary, and is an application use covered. |
 
 **Spanish Hail Mary and Memorare, cross-check (comparison only; the existing
 entries in `prayer_catalog.py` are unchanged).** Word-compared with the
@@ -454,8 +470,8 @@ the second person plural ("vuestra protección", "vuestro socorro", "desechéis"
 "escuchadlas", "acogedlas", "vos"), the Compendio in the singular ("tu
 protección", "tu socorro", "deseches", "escúchalas", "acógelas", "ti"), and the
 catalog omits "aunque" and "humildes" (the Compendio has "y aunque gimiendo bajo
-el peso de mis pecados" and "No deseches mis humildes súplicas"). The owner or a
-Spanish-speaking priest should decide which form the app should use.
+el peso de mis pecados" and "No deseches mis humildes súplicas"). The owner decides,
+with the translator, which form the app should use.
 
 **Draft permission request (Divine Mercy), for the owner to send. Nothing has
 been sent, and no Divine Mercy text is bundled until permission is recorded
@@ -479,9 +495,10 @@ Permissions Request Form:
 professional native-speaker translator is `docs/translation/SPANISH_DEVOTIONS_BRIEF.md`.
 A delivered, reviewed text is added to `SPANISH_DEVOTIONS` with its translator,
 credentials, reviewer, date and rights record; an entry missing any of them is
-never served (tested). **Checks not yet performed:** a priest or catechist read
-of the 1844/1899 wording, of the hour-to-prayer mapping and of the invitation
-wording in the prompt.
+never served (tested). **Facts worth knowing, not gates:** the English texts are
+1844 and 1899 translations in "thee/thy" wording; the hour-to-prayer mapping,
+the closing-prayer choice, the litany-by-month choice and the invitation wording
+in the prompt are Bede's own design choices, not from a source.
 
 Rules for adding a prayer: only from a source you opened, record its edition,
 section, URL, date and reuse basis in the table above, add no Spanish text

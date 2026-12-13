@@ -132,6 +132,21 @@ DEVOTIONS: dict = {
 #: reviewer, date, rights}}}; an entry with an incomplete record is never served
 #: (tests/test_catholic_devotions.py). Never fill this from model or self translation.
 SPANISH_DEVOTIONS: dict = {}
+
+#: Divine Mercy (Chaplet and Novena) text, and the written permission that must
+#: exist for each before it is served. Both are EMPTY: the Marian Fathers require
+#: written permission for any use in a digital application (marian.org/house/copyright),
+#: and the owner can decide release scope but cannot create rights the publisher
+#: has not granted. An entry is {"text": ..., "permission": {grantor, date, scope,
+#: reference}}; one without all four permission fields is never served.
+DIVINE_MERCY: dict = {}
+PERMISSION_FIELDS = ("grantor", "date", "scope", "reference")
+
+
+def _permitted(entry: object) -> bool:
+    perm = entry.get("permission") if isinstance(entry, dict) else None
+    return bool(isinstance(entry, dict) and (entry.get("text") or "").strip() and isinstance(perm, dict)
+                and all(str(perm.get(f) or "").strip() for f in PERMISSION_FIELDS))
 SPANISH_RECORD_FIELDS = ("translator", "credentials", "reviewer", "date", "rights")
 
 
@@ -143,9 +158,8 @@ def _spanish_entry_complete(entry: object) -> bool:
 
 #: Sources looked at for further prayers and NOT bundled: a reference list only
 #: (title, publisher, URL), with no prayer text and no wording from them used
-#: anywhere. Four things are kept apart for each: the source is what it says it
-#: is, the transcription is accurate, reuse is permitted, and a priest or
-#: catechist has reviewed it. Here only the third is recorded, as exactly one of
+#: anywhere. Three things are kept apart for each: the source is what it says it
+#: is, the transcription is accurate, and reuse is permitted. Here only the third is recorded, as exactly one of
 #: "established basis", "permission required" or "unresolved"; the full table
 #: with each source's own rights wording quoted is docs/CONTENT_CONTRIBUTING.md
 #: 6b. Nothing below has "established basis", so nothing below is bundled.
@@ -177,6 +191,17 @@ REFERENCES = (
      "title": "Copyright & Permissions Guidelines", "publisher": "Marian Fathers of the Immaculate Conception",
      "url": "https://marian.org/house/copyright",
      "reuse": "permission required"},
+    # Public domain by date, but no COMPLETE text could be opened or compared
+    # here (archive.org is blocked from the build sandbox and the research tool
+    # returns noisy OCR fragments), so none is bundled; "blocker" says why.
+    {"prayer": "Novena in Honor of the Holy Name of Jesus (en)", "language": "en",
+     "title": "My Prayer Book (F. X. Lasance, 1908), p. 531", "publisher": "Benziger Brothers",
+     "url": "https://archive.org/details/MyPrayerBookHappinessInGoodness",
+     "reuse": "established basis", "blocker": "complete text not retrievable or diffable here"},
+    {"prayer": "A Favorite Novena to the Sacred Heart of Jesus (en)", "language": "en",
+     "title": "Prayer-Book for Religious (F. X. Lasance), p. 670", "publisher": "Benziger Brothers",
+     "url": "https://archive.org/details/prayerbookreligi00lasauoft",
+     "reuse": "established basis", "blocker": "complete text not retrievable or diffable here"},
 )
 
 #: The Christmas novena's fixed window, from LINGS: begun on the sixteenth of
@@ -286,7 +311,7 @@ def devotions_note(
     slot = slot_for(local_hour, time_of_day)
     day = novena_day(today)
     litany = LITANY_MONTHS.get(today.month) if today is not None else None
-    if slot is None and day is None and litany is None:
+    if slot is None and day is None and litany is None and not (locale != "es" and any(map(_permitted, DIVINE_MERCY.values()))):
         return ""
     parts = []
     if slot is not None:
@@ -319,6 +344,12 @@ def devotions_note(
             f"comes: the book it comes from files it under this month. Give it EXACTLY ({LINGS}), and a "
             f"child may simply listen or say the responses with you:\n\n{LITANIES[litany]}"
         )
+    if locale != "es":
+        for dm_key, dm in DIVINE_MERCY.items():
+            if _permitted(dm):
+                parts.append(f"The {dm_key.replace('_', ' ')} may be offered once, as an invitation, given EXACTLY "
+                             f"(used with permission: {dm['permission']['grantor']}, {dm['permission']['reference']}):"
+                             f"\n\n{dm['text']}")
     parts.append("About the Rosary, only if the child or parent brings it up: " + ROSARY_GUIDE)
     body = "\n\n".join(parts)
     return f"""

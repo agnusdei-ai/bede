@@ -341,11 +341,12 @@ async def test_a_real_first_turn_opens_with_the_hours_prayer_for_a_catholic_only
 def test_reference_sources_are_links_only_with_a_stated_reuse_status():
     assert dc.REFERENCES and dc.REFERENCE_STATUSES == ("established basis", "permission required", "unresolved")
     for r in dc.REFERENCES:
-        assert set(r) == {"prayer", "language", "title", "publisher", "url", "reuse"}
+        assert set(r) - {"blocker"} == {"prayer", "language", "title", "publisher", "url", "reuse"}
         assert r["reuse"] in dc.REFERENCE_STATUSES and r["url"].startswith("https://")
         assert r["language"] in ("en", "es")
-    # only an established basis may be bundled, and nothing here has one yet
-    assert not [r for r in dc.REFERENCES if r["reuse"] == "established basis"]
+    # a reference with an established basis that is still not bundled must say why
+    for r in dc.REFERENCES:
+        assert r["reuse"] != "established basis" or r.get("blocker")
 
 
 @pytest.mark.parametrize("locale", ["en", "es"])
@@ -478,3 +479,26 @@ def test_a_spanish_entry_is_served_only_with_all_record_fields(monkeypatch):
     monkeypatch.setitem(dc.SPANISH_DEVOTIONS, "salve_regina", {"text": "texto revisado", "record": rec})
     assert dc._resolve("salve_regina", "es")[2] == "texto revisado"
     assert dc._resolve("salve_regina", "en")[2] == dc.DEVOTIONS["salve_regina"]["text_en"]
+
+
+# ── Divine Mercy: bundled only with a written permission on record ──────────
+
+def test_no_divine_mercy_text_is_bundled_without_a_permission_record():
+    assert dc.DIVINE_MERCY == {}
+    for entry in dc.DIVINE_MERCY.values():
+        assert dc._permitted(entry)
+    note = dc.devotions_note("Catholic", "en", 12, None, date(2026, 4, 12))
+    assert "Divine Mercy" not in note and "divine mercy" not in note
+
+
+def test_a_divine_mercy_entry_is_served_only_with_all_four_permission_fields(monkeypatch):
+    perm = dict(grantor="Marian Fathers", date="2027-01-01", scope="app, English", reference="REQ-1")
+    args = ("Catholic", "en", 12, None, DEC_20)
+    monkeypatch.setitem(dc.DIVINE_MERCY, "divine_mercy_chaplet", {"text": "CHAPLET TEXT"})
+    assert "CHAPLET TEXT" not in dc.devotions_note(*args)
+    monkeypatch.setitem(dc.DIVINE_MERCY, "divine_mercy_chaplet", {"text": "CHAPLET TEXT", "permission": {**perm, "scope": ""}})
+    assert "CHAPLET TEXT" not in dc.devotions_note(*args)
+    monkeypatch.setitem(dc.DIVINE_MERCY, "divine_mercy_chaplet", {"text": "CHAPLET TEXT", "permission": perm})
+    assert "CHAPLET TEXT" in dc.devotions_note(*args)
+    assert "CHAPLET TEXT" not in dc.devotions_note("Catholic", "es", 12, None, DEC_20)
+    assert "CHAPLET TEXT" not in dc.devotions_note("Baptist", "en", 12, None, DEC_20)

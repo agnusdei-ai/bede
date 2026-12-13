@@ -3464,15 +3464,27 @@ demo's work record only). `site/` is not part of it.
 **Amendment (2026-12-13, owner): Catholic devotions.** The owner asked that
 Bede align with Marian prayers of intercession and novenas to Jesus when a
 parent or child selects Catholic, and that Morning Time follow the child's
-local time of day. A freeze exception, in 1.0 (owner, 2026-12-13); the last
-feature accepted for 1.0. `services/devotions_catalog.py`: verbatim public-domain
+local time of day. A freeze exception that ships in 1.0 (owner confirmed
+2026-12-13/14). `services/devotions_catalog.py`: verbatim public-domain
 prayers (Salve Regina, the Sub tuum, the Angelus, the Christmas novena), English
 only because no Spanish source could be opened, for a Catholic `faith_tradition`
 in Morning Time and Saints only, byte for byte unchanged for everyone else. One
 optional `TutorRequest.local_hour` (the device hour at session start) was added
 so the Angelus hours can be told from the three coarse buckets. Nothing is
 tracked: no counter, tool, table or ledger row, and a novena's day is the
-calendar date alone. The constitution is untouched. Gating (owner, 2026-12-13): the devotions need both conditions, Saints &
+calendar date alone. The constitution is untouched. **Shipped scope and limits.** English only for the new prayers: Salve Regina,
+Sub tuum, Angelus, the Christmas novena, the three litanies, and Rosary guidance
+(15 traditional mysteries plus the Luminous titles in our own words). Spanish
+sessions get only the existing verified Spanish Hail Mary and Memorare and a note
+to use the family's own prayer book; this is not a Spanish feature. Sacred
+Heart, Holy Name and Divine Mercy novenas and further Spanish text are NOT
+shipped: reference-only, pending permissions and a professional native-speaker
+translation (`docs/translation/SPANISH_DEVOTIONS_BRIEF.md`; `SPANISH_DEVOTIONS`
+stays empty until a text arrives with its translator, reviewer, date and rights
+record). Not yet done: a priest or catechist read of the 1844/1899 wording, the
+hour-to-prayer mapping and the invitation wording.
+
+Gating (owner, 2026-12-13): the devotions need both conditions, Saints &
 Catechism in the saved plan AND a Catholic `faith_tradition`; either alone
 enables nothing (the demo has every subject, so there the selection decides).
 The opening and closing prayer also follow the device hour for a Catholic

@@ -458,3 +458,23 @@ async def test_the_demo_has_every_subject_so_the_selection_decides():
     for tradition in (None, "Baptist", "Non-Catholic", "Orthodox"):
         real, base = await both(tradition)
         assert real == base
+
+
+# ── Spanish text only ever arrives with its record ──────────────────────────
+
+def test_no_spanish_text_is_bundled_without_a_complete_record():
+    assert dc.SPANISH_DEVOTIONS == {}, "nothing Spanish is bundled yet"
+    for key, entry in dc.SPANISH_DEVOTIONS.items():
+        assert key in dc.DEVOTIONS and dc._spanish_entry_complete(entry)
+    assert "text_es" not in {k for d in dc.DEVOTIONS.values() for k in d}
+
+
+def test_a_spanish_entry_is_served_only_with_all_record_fields(monkeypatch):
+    rec = dict(translator="T", credentials="C", reviewer="R", date="2027-01-01", rights="assignment")
+    monkeypatch.setitem(dc.SPANISH_DEVOTIONS, "salve_regina", {"text": "texto revisado"})
+    assert dc._resolve("salve_regina", "es") is None
+    monkeypatch.setitem(dc.SPANISH_DEVOTIONS, "salve_regina", {"text": "texto revisado", "record": {**rec, "rights": ""}})
+    assert dc._resolve("salve_regina", "es") is None
+    monkeypatch.setitem(dc.SPANISH_DEVOTIONS, "salve_regina", {"text": "texto revisado", "record": rec})
+    assert dc._resolve("salve_regina", "es")[2] == "texto revisado"
+    assert dc._resolve("salve_regina", "en")[2] == dc.DEVOTIONS["salve_regina"]["text_en"]

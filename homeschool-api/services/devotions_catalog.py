@@ -125,6 +125,22 @@ DEVOTIONS: dict = {
     },
 }
 
+#: Spanish texts that have been DELIVERED and REVIEWED, each with its record.
+#: Empty: nothing Spanish is bundled for these prayers. To add one, a professional
+#: native-speaker translator delivers it under docs/translation/SPANISH_DEVOTIONS_BRIEF.md
+#: and the entry is {key: {"text": ..., "record": {translator, credentials,
+#: reviewer, date, rights}}}; an entry with an incomplete record is never served
+#: (tests/test_catholic_devotions.py). Never fill this from model or self translation.
+SPANISH_DEVOTIONS: dict = {}
+SPANISH_RECORD_FIELDS = ("translator", "credentials", "reviewer", "date", "rights")
+
+
+def _spanish_entry_complete(entry: object) -> bool:
+    rec = entry.get("record") if isinstance(entry, dict) else None
+    return bool(isinstance(entry, dict) and (entry.get("text") or "").strip() and isinstance(rec, dict)
+                and all(str(rec.get(f) or "").strip() for f in SPANISH_RECORD_FIELDS))
+
+
 #: Sources looked at for further prayers and NOT bundled: a reference list only
 #: (title, publisher, URL), with no prayer text and no wording from them used
 #: anywhere. Four things are kept apart for each: the source is what it says it
@@ -245,7 +261,10 @@ def _resolve(key: str, locale: str) -> Optional[tuple]:
     verified text exists in that language."""
     if key in DEVOTIONS:
         d = DEVOTIONS[key]
-        return (d["title"], d["source"], d["text_en"]) if locale != "es" else None
+        if locale == "es":
+            sp = SPANISH_DEVOTIONS.get(key)
+            return (d["title"], "Spanish text, record on file", sp["text"]) if _spanish_entry_complete(sp) else None
+        return (d["title"], d["source"], d["text_en"])
     entry = _existing({"hail_mary": "Hail Mary", "memorare": "The Memorare"}[key])
     if entry is None:
         return None

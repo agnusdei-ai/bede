@@ -475,6 +475,14 @@ Permissions Request Form:
 > we ask whether you grant it, on what terms, and with what attribution.
 > Contact: [owner to fill in].
 
+**Spanish.** Nothing Spanish is bundled for the new prayers. The package for a
+professional native-speaker translator is `docs/translation/SPANISH_DEVOTIONS_BRIEF.md`.
+A delivered, reviewed text is added to `SPANISH_DEVOTIONS` with its translator,
+credentials, reviewer, date and rights record; an entry missing any of them is
+never served (tested). **Checks not yet performed:** a priest or catechist read
+of the 1844/1899 wording, of the hour-to-prayer mapping and of the invitation
+wording in the prompt.
+
 Rules for adding a prayer: only from a source you opened, record its edition,
 section, URL, date and reuse basis in the table above, add no Spanish text
 without an opened Spanish source, and never add a counter, tool or record of a

@@ -16,12 +16,16 @@ What is deliberately NOT here, so nobody assumes it was forgotten:
     build, and devotional wording is not written from model memory. A Spanish
     session gets the verified Spanish Hail Mary and Memorare instead, and the
     note says plainly that the other prayers are for the family's own book.
-  * A Sacred Heart novena, a Divine Mercy novena and the Holy Name: no
-    public-domain text for a novena of those could be opened. (The Divine
-    Mercy texts are in copyright.)
-  * The Litany of Loreto (the text is in the Lings book, line 7630) and the
-    Luminous Mysteries of the Rosary (not in either book): left out to keep
-    this change small and to avoid wording nobody opened.
+  * A Sacred Heart novena, a Holy Name novena and a Divine Mercy novena: no
+    novena text for any of them could be opened from a source with a reuse
+    basis. The Sacred Heart and Holy Name are included as litanies (below),
+    which is what the one source opened contains. Divine Mercy: provisional,
+    nothing included; the texts known to the author are from a 20th-century
+    publisher and no rights statement for them was opened.
+  * Spanish text for any of the new prayers or litanies (see above). The one
+    Spanish text found on a reachable site (es.wikisource, Salve Regina) is
+    offered under CC BY-SA 4.0 with no author or date given; whether that
+    licence suits this repository was not decided here, so it is not used.
 
 Never a measure of a child. There is no counter, no stored "day 3 of 9", no
 tool and no ledger row: a novena's day comes from the calendar date the
@@ -34,6 +38,9 @@ Sources (both Project Gutenberg, public domain):
          (the Sub tuum praesidium), and the Novena in Preparation for
          Christmas, which the book says "is begun on the sixteenth day of the
          month" (December).
+  The three litanies (Holy Name of Jesus, Blessed Virgin, Sacred Heart) are
+         from LINGS too, in services/devotions_litanies.py, each offered only
+         in the month the book itself files it under (January, May, June).
   GAHAN  William Gahan, "The Complete Manual of Catholic Piety" (Dublin,
          1844), eBook #62988 - the Angelus Domini, and the Rosary's decade
          structure and the titles of its fifteen mysteries.
@@ -42,6 +49,7 @@ from datetime import date
 from typing import Optional
 
 from services import prayer_catalog
+from services.devotions_litanies import LITANIES
 
 LINGS = "Albert A. Lings, Our Monthly Devotions (Benziger, 1899), Project Gutenberg #50739"
 GAHAN = "William Gahan, The Complete Manual of Catholic Piety (1844), Project Gutenberg #62988"
@@ -132,9 +140,22 @@ ROSARY_GUIDE = (
     "Finding of the Child Jesus in the Temple. Sorrowful: the Agony in the Garden, the Scourging at the "
     "Pillar, the Crowning with Thorns, the Carrying of the Cross, the Crucifixion. Glorious: the "
     "Resurrection, the Ascension, the Coming of the Holy Spirit, the Assumption of Mary, the Coronation "
-    "of Mary in heaven. You have no verified wording for the Luminous Mysteries or for the prayers that "
-    "open and close a Rosary, so if a family asks for them, point to their own prayer book."
+    "of Mary in heaven. Pope John Paul II added a fourth set in 2002, the Luminous Mysteries (Rosarium "
+    "Virginis Mariae, 21, opened at vatican.va): Jesus' Baptism in the Jordan, the wedding at Cana, his "
+    "proclamation of the Kingdom of God with the call to conversion, the Transfiguration, and the "
+    "institution of the Eucharist. Say these in your own words only. You have no verified wording for the "
+    "prayers that open and close a Rosary, so if a family asks for them, point to their own prayer book."
 )
+
+#: The month the Lings book files each litany under (its January "Holy
+#: Infancy", May "The Blessed Virgin Mary" and June "The Sacred Heart"
+#: chapters). The calendar date alone decides; nothing is tracked.
+LITANY_MONTHS = {1: "holy_name", 5: "loreto", 6: "sacred_heart"}
+LITANY_TITLES = {
+    "holy_name": "Litany of the Holy Name of Jesus",
+    "loreto": "Litany of the Blessed Virgin (the Litany of Loreto)",
+    "sacred_heart": "Litany of the Sacred Heart of Jesus",
+}
 
 _UNCLEAR = ("non-catholic", "non catholic", "not catholic", "ex-catholic", "former", "lapsed", "orthodox")
 
@@ -196,21 +217,24 @@ def _resolve(key: str, locale: str) -> Optional[tuple]:
 
 def devotions_note(
     tradition: Optional[str], locale: str, local_hour: Optional[int],
-    time_of_day: Optional[str], today: Optional[date],
+    time_of_day: Optional[str], today: Optional[date], prayer_covered: bool = False,
 ) -> str:
     """The prompt block for Morning Time and Saints & Catechism. "" unless the
     family named a Catholic tradition and the client sent a time or a date, so
-    every other prompt is byte for byte what it was."""
+    every other prompt is byte for byte what it was. prayer_covered is True when
+    the day's opening or closing prayer in this same prompt is already the
+    time-of-day Marian prayer (daily_prayer_override), so it is not offered twice."""
     if not is_catholic(tradition):
         return ""
     slot = slot_for(local_hour, time_of_day)
     day = novena_day(today)
-    if slot is None and day is None:
+    litany = LITANY_MONTHS.get(today.month) if today is not None else None
+    if slot is None and day is None and litany is None:
         return ""
     parts = []
     if slot is not None:
         pick = next((r for r in (_resolve(k, locale) for k in _SLOT_CHOICES[slot]) if r), None)
-        if pick:
+        if pick and not prayer_covered:
             title, source, text = pick
             lead = ("It is about the hour of the Angelus where the child is. " if slot == "angelus"
                     else f"It is {slot} where the child is. ")
@@ -232,6 +256,12 @@ def devotions_note(
             f"of nine, and that is all you know. You may mention the novena once and offer it. The same "
             f"prayer is said each day ({d['source']}), given EXACTLY:\n\n{d['text_en']}"
         )
+    if litany is not None and locale != "es":
+        parts.append(
+            f"This month the {LITANY_TITLES[litany]} may be offered once, as an invitation, if a good moment "
+            f"comes: the book it comes from files it under this month. Give it EXACTLY ({LINGS}), and a "
+            f"child may simply listen or say the responses with you:\n\n{LITANIES[litany]}"
+        )
     parts.append("About the Rosary, only if the child or parent brings it up: " + ROSARY_GUIDE)
     body = "\n\n".join(parts)
     return f"""
@@ -248,3 +278,32 @@ never replaces the <daily_prayer> or <prayer_recitation> text when one is given.
 
 {body}
 </catholic_devotions>"""
+
+
+def daily_prayer_override(
+    tradition: Optional[str], locale: str, local_hour: Optional[int], moment: str,
+) -> str:
+    """The day's opening or closing prayer, chosen by the child's own device
+    hour, for a Catholic family. "" (so the caller keeps the existing daily
+    prayer, byte for byte) when the family is not Catholic, no hour was sent, or
+    no verified text exists in the session's language: a Spanish session is
+    never handed English wording. Opening follows the hour's slot; closing is the
+    evening prayer, since the day is ending (the hour was read at session
+    start, so it cannot say when the day ends)."""
+    if not is_catholic(tradition) or local_hour is None or moment not in ("opening", "closing"):
+        return ""
+    slot = slot_for(local_hour, None) if moment == "opening" else "evening"
+    pick = next((r for r in (_resolve(k, locale) for k in _SLOT_CHOICES[slot]) if r), None)
+    if not pick:
+        return ""
+    title, source, text = pick
+    return f"""
+
+<daily_prayer moment="{moment}">
+Today's {moment} prayer is the "{title}" ({source}), chosen for the time of day on the child's own device. \
+The text below is given VERBATIM. Introduce it in one short, warm sentence, then give EXACTLY the text below \
+as the prayer itself, never composing, paraphrasing or blending it with lines of your own. Invite, never \
+pressure.
+
+{text}
+</daily_prayer>"""

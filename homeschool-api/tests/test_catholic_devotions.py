@@ -69,7 +69,9 @@ def test_hail_mary_and_memorare_come_from_the_existing_catalog_in_both_languages
 def test_rosary_guide_names_fifteen_mysteries_and_no_unsourced_set():
     for m in ("Annunciation", "Visitation", "Scourging", "Crowning with Thorns", "Assumption", "Coronation"):
         assert m in dc.ROSARY_GUIDE
-    assert "no verified wording for the Luminous" in dc.ROSARY_GUIDE
+    for m in ("Baptism in the Jordan", "wedding at Cana", "Transfiguration", "institution of the Eucharist"):
+        assert m in dc.ROSARY_GUIDE  # Luminous: guidance in our own words, Rosarium Virginis Mariae 21
+    assert "own words only" in dc.ROSARY_GUIDE
 
 
 # ── Catholic only, and everyone else sees no change ─────────────────────────
@@ -239,3 +241,94 @@ async def test_a_real_turn_carries_the_angelus_and_novena_for_a_catholic_and_not
     bap = await _system_for("Baptist", **kw)
     assert "handmaid of the Lord" not in bap and "catholic_devotions" not in bap
     assert "catholic_devotions" not in await _system_for("Catholic")  # no clock sent: as before
+
+
+# ── Litanies (Lings 1899, mechanically copied) ──────────────────────────────
+
+def test_the_litanies_are_the_books_text_and_filed_in_the_books_months():
+    from services.devotions_litanies import LITANIES
+    assert set(LITANIES) == set(dc.LITANY_MONTHS.values()) == set(dc.LITANY_TITLES)
+    assert dc.LITANY_MONTHS == {1: "holy_name", 5: "loreto", 6: "sacred_heart"}
+    for key, phrases in {
+        "loreto": ("Holy Virgin of virgins, Pray for us.", "Queen of the most holy Rosary, Pray for us.", "Through the same Christ Our Lord. Amen."),
+        "holy_name": ("Jesus, king of glory, Have mercy on us.", "Through Thy nativity, Deliver us, O Jesus.", "Christ, Our Lord. Amen."),
+        "sacred_heart": ("Heart of Jesus, hypostatically united with the Word of God", "Holy Ghost. Amen."),
+    }.items():
+        for p in phrases:
+            assert p in LITANIES[key], (key, p)
+        assert "_" not in LITANIES[key] and "\u2010" not in LITANIES[key]
+
+
+@pytest.mark.parametrize("month,key", [(1, "holy_name"), (5, "loreto"), (6, "sacred_heart")])
+def test_a_litany_appears_only_in_its_month_and_only_in_english(month, key):
+    from services.devotions_litanies import LITANIES
+    d = date(2026, month, 10)
+    assert LITANIES[key] in dc.devotions_note("Catholic", "en", None, None, d)
+    assert LITANIES[key].split("\n")[9] not in dc.devotions_note("Catholic", "es", None, None, d)
+    for other in (2, 3, 4, 7, 8, 9, 10, 11):
+        assert dc.devotions_note("Catholic", "en", None, None, date(2026, other, 10)) == ""
+    assert dc.devotions_note("Baptist", "en", 12, "afternoon", d) == ""
+
+
+# ── Opening and closing prayer follow the child's hour (Catholic only) ──────
+
+def _pos(tradition, subject, hour, locale="en", subjects=None):
+    cfg = SessionConfig(student_name="Sam", grade="4", grade_stage=GradeStage.core_mastery,
+                        subjects=subjects or [Subject.morning_time, Subject.mathematics, Subject.saints],
+                        faith_tradition=tradition)
+    return _session_position_note(cfg, subject, locale=locale, today=DEC_20, local_hour=hour)
+
+
+@pytest.mark.parametrize("tradition", [None, "", "Baptist", "Orthodox", "Non-Catholic"])
+def test_other_families_get_the_existing_prayer_byte_for_byte(tradition):
+    for subject in (Subject.morning_time, Subject.saints):
+        assert _pos(tradition, subject, 12) == _pos(tradition, subject, None)
+        assert "handmaid of the Lord" not in _pos(tradition, subject, 12)
+
+
+def test_a_catholic_morning_time_opening_follows_the_hour_and_the_closing_is_the_evening_prayer():
+    assert "Behold the handmaid of the Lord" in _pos("Catholic", Subject.morning_time, 12)
+    assert "We fly to thy patronage" in _pos("Catholic", Subject.morning_time, 8)
+    assert "Remember, O most gracious Virgin Mary" in _pos("Catholic", Subject.morning_time, 15)
+    last = _pos("Catholic", Subject.saints, 8)
+    assert "Hail, holy Queen" in last and "closing" in last and "Hail, holy Queen" not in _pos("Catholic", Subject.morning_time, 8)
+
+
+def test_with_no_hour_a_catholic_family_keeps_exactly_the_existing_prayer():
+    for subject in (Subject.morning_time, Subject.saints):
+        assert _pos("Catholic", subject, None) == _pos("Baptist", subject, None)
+
+
+def test_no_other_subject_changes_even_for_a_catholic():
+    cfg_subjects = [Subject.mathematics, Subject.scripture, Subject.latin]
+    for subject in cfg_subjects:
+        assert _pos("Catholic", subject, 12, subjects=cfg_subjects) == _pos("Baptist", subject, 12, subjects=cfg_subjects)
+
+
+def test_a_spanish_session_never_receives_english_prayer_text():
+    from services import prayer_catalog
+    english = [d["text_en"] for d in dc.DEVOTIONS.values()] + [
+        e["text_en"] for e in prayer_catalog._COLLECTION if e["title"] in ("Hail Mary", "The Memorare")]
+    for hour in (6, 8, 12, 15, 18, 22):
+        for subject in (Subject.morning_time, Subject.saints):
+            for note in (_pos("Catholic", subject, hour, "es"),
+                         dc.devotions_note("Catholic", "es", hour, None, DEC_20)):
+                for e in english:
+                    assert e[:60] not in note
+    assert "Dios te salve, María" in _pos("Catholic", Subject.morning_time, 12, "es")
+
+
+def test_when_the_prayer_is_already_the_opening_it_is_not_offered_twice():
+    cfg = SessionConfig(student_name="Sam", grade="4", grade_stage=GradeStage.core_mastery,
+                        subjects=[Subject.morning_time, Subject.mathematics], faith_tradition="Catholic")
+    import asyncio
+    full = asyncio.run(_build_subject_prompt(cfg, Subject.morning_time, local_hour=12, local_date=DEC_20))
+    assert full.count("Behold the handmaid of the Lord") == 1
+    assert "Novena in Preparation for Christmas" in full
+
+
+@pytest.mark.asyncio
+async def test_a_real_first_turn_opens_with_the_hours_prayer_for_a_catholic_only():
+    kw = dict(local_hour=12, time_of_day="afternoon", local_date=DEC_20)
+    assert "Today's opening prayer is the \\\"The Angelus Domini" in await _system_for("Catholic", **kw)
+    assert "The Angelus Domini" not in await _system_for("Baptist", **kw)

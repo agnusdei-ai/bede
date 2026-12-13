@@ -411,8 +411,11 @@ We can find a clearer path together without rushing.
 ### Prayers with Mary, and the Christmas novena
 
 If your family is Catholic, in Morning Time or Saints & Catechism I may
-invite you to say a prayer to Mary, like the Angelus around noon or the Hail
-Holy Queen in the evening. Catholics ask Mary to pray for us, the way you
+invite you to say a prayer to Mary that fits the time of day on your device,
+like the Angelus around noon or the Hail Holy Queen in the evening. Some
+months I may also invite you to say a litany. These new prayers are in
+English only for now; in Spanish I'll tell you your family's own prayer book
+has them. Catholics ask Mary to pray for us, the way you
 might ask a friend. And in the nine days before Christmas I may invite you to
 pray the Christmas novena. It is always an invitation. You can say "not
 today" and that's perfectly fine. I won't keep count of anything.

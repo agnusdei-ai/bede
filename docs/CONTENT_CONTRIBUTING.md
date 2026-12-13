@@ -377,22 +377,55 @@ derived automatically from that grade set (never hand-maintained
 separately) and used only as a fallback when a session has a stage but no
 specific grade.
 
-### 6b. Catholic devotions — `services/devotions_catalog.py`
+### 6b. Catholic devotions — `services/devotions_catalog.py`, `services/devotions_litanies.py`
 
-Marian prayers and a Christmas novena, shown only to a family whose
-`faith_tradition` is Catholic, in Morning Time and Saints & Catechism, picked
-by the child's own device hour (Angelus about 6, 12 and 18) and calendar date
-(the novena, December 16 to 24). English text only, copied from two Project
-Gutenberg books that were opened and read: Lings, *Our Monthly Devotions*
-(Benziger, 1899, #50739) for the Salve Regina, "We fly to thy patronage" and
-the Christmas novena, and Gahan, *The Complete Manual of Catholic Piety*
-(1844, #62988) for the Angelus and the Rosary's structure. Rules: add a prayer
-only from a source you opened, name it in the entry, add no Spanish text
-without an opened Spanish source, and never add a counter, tool or record of
-a child's prayer. `tests/test_catholic_devotions.py` holds all of it. Not
-included because no text could be opened: the Divine Mercy and Sacred Heart
-novenas, the Holy Name, the Luminous Mysteries. The Litany of Loreto is in
-the Lings book and was left out only to keep the change small.
+Marian prayers, three litanies and a Christmas novena, shown only to a family
+whose `faith_tradition` is Catholic, in Morning Time and Saints & Catechism.
+The prayer is chosen by the child's own device hour (Angelus about 6, 12 and
+18) and calendar date (novena Dec 16 to 24; litanies by the month the source
+files them under). When the hour is sent, the day's opening prayer is the hour's
+prayer and the closing prayer is the evening one; with no hour, or for any
+other family or subject, the existing daily prayer is used unchanged. English
+text only; a Spanish session is never given English wording (it gets the
+existing Spanish Hail Mary and Memorare, or the existing daily prayer).
+
+**What each text is** (every one opened 2026-12-13 at the URL shown, and the
+catalog string re-compared with a fresh download of that file, line by line
+after removing markup and whitespace: no differences).
+
+| Text | Edition | Section | URL opened | Reuse basis |
+|---|---|---|---|---|
+| Salve Regina; "We fly to thy patronage" (Sub tuum); Novena in Preparation for Christmas; Litany of the Holy Name of Jesus; Litany of the Blessed Virgin (Loreto); Litany of the Sacred Heart of Jesus | Albert A. Lings, *Our Monthly Devotions* (New York: Benziger Brothers, 1899; imprimatur and copyright line 1899), Project Gutenberg eBook #50739 | "The Salve Regina", the Anthem closing the Litany of the Blessed Virgin, "Novena in Preparation For Christmas", and the three litanies in their month chapters (January, May, June) | https://www.gutenberg.org/cache/epub/50739/pg50739.txt | Published 1899: public domain in the United States by date; the Project Gutenberg file states it is not protected by U.S. copyright |
+| The Angelus Domini; Rosary structure and the titles of the fifteen mysteries | William Gahan, *The Complete Manual of Catholic Piety* (Dublin: J. M. O'Toole, 1844), Project Gutenberg eBook #62988 | "The Angelus Domini"; "The Rosary Of The Blessed Virgin" | https://www.gutenberg.org/cache/epub/62988/pg62988.txt | Published 1844: public domain by date; Gutenberg file states the same |
+| Luminous Mysteries (titles and Gospel basis, in our own words, not quoted) | Pope John Paul II, *Rosarium Virginis Mariae* (2002), para. 21 | Chapter II | https://www.vatican.va/content/john-paul-ii/en/apost_letters/2002/documents/hf_jp-ii_apl_20021016_rosarium-virginis-mariae.html | Not reused: the page is Libreria Editrice Vaticana copyright, so only the five titles (facts) are stated in Bede's own words |
+
+The Hail Mary and Memorare are not copied: they are looked up from
+`prayer_catalog.py`. Only markup was changed in the copies (italics marks, line
+breaks, U+2010 hyphens, the book's bracketed indulgence notes); the Angelus's
+"Hail, Mary, &c." is written "(Then the Hail Mary.)".
+
+**Rosary guidance** covers the fifteen traditional mysteries plus the five
+Luminous Mysteries as guidance. It is not a complete Rosary: the opening and
+closing prayers are deliberately not included.
+
+**Not included, with evidence.** Spanish for the Salve Regina, Sub tuum, Angelus,
+Christmas novena and litanies: the only Spanish text found on a reachable host
+(es.wikisource.org, "Salve Regina") is offered under CC BY-SA 4.0 with no author
+or date, so a public-domain basis was not established and share-alike terms were
+not accepted here; no Spanish prayer book was found on Project Gutenberg (searches
+for catecismo, devocionario, oraciones, rosario, novena, Ripalda, Astete returned
+nothing relevant). **Provisional:** this says what was found, not that nothing
+exists; a Spanish source with a clear basis would unblock it. Sacred Heart, Holy
+Name and Divine Mercy *novenas*: no novena text with a reuse basis was opened;
+the Sacred Heart and Holy Name are included as litanies instead. Divine Mercy:
+**provisional**, nothing included, because no rights statement for any Divine Mercy
+text was opened, and the texts are believed to come from a 20th-century publisher.
+
+Rules for adding a prayer: only from a source you opened, record its edition,
+section, URL, date and reuse basis in the table above, add no Spanish text
+without an opened Spanish source, and never add a counter, tool or record of a
+child's prayer. `tests/test_catholic_devotions.py` holds the structure; it does
+not prove the transcription or that the selection is appropriate.
 
 ### 7. Classical languages — `services/latin_catalog.py`, `services/greek_catalog.py`
 

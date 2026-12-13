@@ -3472,9 +3472,11 @@ in Morning Time and Saints only, byte for byte unchanged for everyone else. One
 optional `TutorRequest.local_hour` (the device hour at session start) was added
 so the Angelus hours can be told from the three coarse buckets. Nothing is
 tracked: no counter, tool, table or ledger row, and a novena's day is the
-calendar date alone. The constitution is untouched. Not included: Sacred Heart
-and Divine Mercy novenas and the Holy Name (no text opened), Spanish text for
-the new prayers.
+calendar date alone. The constitution is untouched. The opening and closing prayer also follow the device hour for a Catholic
+family in Morning Time and Saints. Three litanies from the same 1899 book were
+added (January, May, June). Not included: Sacred Heart, Holy Name and Divine
+Mercy novenas (no text with a reuse basis opened; Divine Mercy provisional),
+Spanish text for the new prayers (provisional: none with a clear basis found).
 
 ## 51. `[PRODUCT]` The moderation check fails closed
 

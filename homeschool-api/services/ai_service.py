@@ -17,6 +17,7 @@ from services import action_governance, tool_registry
 from services.poetry_catalog import poetry_note as _poetry_catalog_note
 from services.prayer_catalog import prayer_note as _prayer_catalog_note
 from services.prayer_catalog import daily_prayer_note as _daily_prayer_catalog_note
+from services.devotions_catalog import daily_prayer_override as _daily_prayer_override
 from services.devotions_catalog import devotions_note as _devotions_note
 from services.latin_catalog import latin_note as _latin_catalog_note
 from services.greek_catalog import greek_note as _greek_catalog_note
@@ -4274,8 +4275,20 @@ more than one such moment per session. Never mention this tracking to the child.
 </language_checkin>"""
 
 
+def _time_of_day_prayer(
+    config: SessionConfig, subject: Subject, locale: str, local_hour: Optional[int], moment: str,
+) -> str:
+    """Catholic families only, Morning Time and Saints only: the opening or
+    closing prayer follows the child's own device hour (services/devotions_catalog.py).
+    "" for everyone else, so the existing daily prayer is used unchanged."""
+    if subject not in (Subject.morning_time, Subject.saints):
+        return ""
+    return _daily_prayer_override(config.faith_tradition, locale, local_hour, moment)
+
+
 def _session_position_note(
     config: SessionConfig, subject: Subject, locale: str = "en", today: Optional[date] = None,
+    local_hour: Optional[int] = None,
 ) -> str:
     """
     Tells Bede whether this is the day's first or last configured subject —
@@ -4295,10 +4308,12 @@ def _session_position_note(
     notes = []
     if subject == config.subjects[0]:
         notes.append("\nThis is the FIRST subject of today's session — open your very next reply (in response to \"[START]\") with today's opening prayer (see <daily_prayer> below), quoted verbatim, before your greeting.")
-        notes.append(_daily_prayer_catalog_note("opening", locale=locale, week_salt=config.current_term, today=today))
+        notes.append(_time_of_day_prayer(config, subject, locale, local_hour, "opening")
+                     or _daily_prayer_catalog_note("opening", locale=locale, week_salt=config.current_term, today=today))
     if subject == config.subjects[-1]:
         notes.append("\nThis is the LAST subject of today's session — close today with today's closing prayer (see <daily_prayer> below), quoted verbatim, once the lesson itself feels complete, not necessarily your very first reply here.")
-        notes.append(_daily_prayer_catalog_note("closing", locale=locale, week_salt=config.current_term, today=today))
+        notes.append(_time_of_day_prayer(config, subject, locale, local_hour, "closing")
+                     or _daily_prayer_catalog_note("closing", locale=locale, week_salt=config.current_term, today=today))
     return "".join(notes)
 
 
@@ -4723,12 +4738,20 @@ async def _build_subject_prompt(
     fable_note = _fable_of_the_week_note(config, subject, today=local_date)
     visual_aids_note = _get_visual_aids_context(subject, config, history, today=local_date)
     composer_note = _get_composer_context(subject, config, today=local_date)
-    session_position_note = _session_position_note(config, subject, locale=locale, today=local_date)
+    session_position_note = _session_position_note(
+        config, subject, locale=locale, today=local_date, local_hour=local_hour,
+    )
     time_of_day_note = _time_of_day_note(time_of_day, already_greeted=previous_subject is not None)
     # Catholic families only, Morning Time and Saints only; "" for everyone else
     # (services/devotions_catalog.py). Time of day is the child's own clock.
     devotions_note = (
-        _devotions_note(config.faith_tradition, locale, local_hour, time_of_day, local_date)
+        _devotions_note(
+            config.faith_tradition, locale, local_hour, time_of_day, local_date,
+            prayer_covered=bool(_time_of_day_prayer(
+                config, subject, locale, local_hour,
+                "opening" if config.subjects and subject == config.subjects[0] else
+                "closing" if config.subjects and subject == config.subjects[-1] else "")),
+        )
         if subject in (Subject.morning_time, Subject.saints) else ""
     )
     transition_note = _subject_transition_note(previous_subject, subject, config.display_name, locale)

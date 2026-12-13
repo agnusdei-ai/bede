@@ -884,18 +884,24 @@ break every hour for every child, but it will not tell you that your
    tradition beyond what your subject choices already signal.
 
    **If you choose Catholic**, Bede adds a few traditional devotions to Morning
-   Time and Saints & Catechism, and only there: a Marian prayer chosen for the
-   time of day on your child's own device (the Angelus around 6:00, 12:00 and
-   6:00 in the evening; the Hail Holy Queen in the evening), and, from December
-   16 to 24, the Novena in Preparation for Christmas. Catholics ask Mary to pray
-   for us, and Bede teaches it that way: it never says a prayer will bring a
-   result, never tells a child they must pray, never counts prayers or days, and
-   sends questions about belief to your priest or deacon. The prayers are
-   quoted word for word from old public-domain prayer books, in English. In
-   Spanish sessions Bede uses the Spanish Hail Mary and Memorare it already
-   has and says the other prayers are in your family's own prayer book,
-   because no Spanish wording could be checked. Choose anything else, or
-   "Prefer not to say", and nothing changes.
+   Time and Saints & Catechism, and only there. Using your child's own device
+   clock, the day's opening prayer is a Marian prayer for that hour (the
+   Angelus around 6:00, 12:00 and 6:00 in the evening, another in the morning
+   and afternoon), and the closing prayer is the Hail Holy Queen. If the
+   device sends no hour, Bede uses its usual daily prayer. In January, May and
+   June it may offer the Litany of the Holy Name, the Litany of Loreto or the
+   Litany of the Sacred Heart, and from December 16 to 24 the Novena in
+   Preparation for Christmas. Catholics ask Mary to pray for us, and Bede
+   teaches it that way: it never says a prayer will bring a result, never tells
+   a child they must pray, never counts prayers or days, and sends questions
+   about belief to your priest or deacon. The prayers are quoted word for word
+   from old public-domain prayer books.
+   **These new prayers are in English only.** In a Spanish session Bede uses
+   the Spanish Hail Mary and Memorare it already has, or its usual Spanish
+   daily prayer, and tells the child the other prayers are in your family's own
+   prayer book, because no Spanish wording could be checked. The novena, the
+   litanies and the Angelus are therefore not available in Spanish yet. Choose
+   anything else, or "Prefer not to say", and nothing changes.
 
    One boundary on that field: Bede teaches Scripture, saints, and faith
    content from the historic Christian faith shared across the Catholic,

@@ -3476,13 +3476,13 @@ calendar date alone. The constitution is untouched. **Shipped scope and limits.*
 Sub tuum, Angelus, the Christmas novena, the three litanies, and Rosary guidance
 (15 traditional mysteries plus the Luminous titles in our own words). Spanish
 sessions get only the existing verified Spanish Hail Mary and Memorare and a note
-to use the family's own prayer book; this is not a Spanish feature. Sacred
-Heart, Holy Name and Divine Mercy novenas are in the 1.0 scope (owner) but are NOT
-yet shipped: no complete public-domain novena text for the first two could be
-opened and compared (litanies are separate devotions, not a substitute), and
-Divine Mercy needs the Marian Fathers' written permission (support is built and
-empty; the completed request is `docs/permissions/DIVINE_MERCY_PERMISSION_REQUEST.md`).
-Further Spanish text waits on a professional native-speaker translation (`docs/translation/SPANISH_DEVOTIONS_BRIEF.md`; `SPANISH_DEVOTIONS`
+to use the family's own prayer book; this is not a Spanish feature. The Sacred
+Heart and Holy Name novenas ship (Lasance 1904, cleaned from two scans; English
+only). The Divine Mercy Chaplet and Novena are not bundled: their published wording
+is Marian-copyrighted, no independent public-domain text exists for a devotion dating
+from 1935, and whether any short wording has a separate basis is unresolved (the
+permission-record gate is built and empty; the completed request is
+`docs/permissions/DIVINE_MERCY_PERMISSION_REQUEST.md`). Further Spanish text waits on a professional native-speaker translation (`docs/translation/SPANISH_DEVOTIONS_BRIEF.md`; `SPANISH_DEVOTIONS`
 stays empty until a text arrives with its translator, reviewer, date and rights
 record). Worth knowing: the 1844/1899 texts are in "thee/thy" wording, and the
 hour-to-prayer mapping, closing-prayer choice, litany-by-month choice and
@@ -3830,17 +3830,25 @@ while the release freeze stands. Entry 50 is not lifted by this entry.
   the three guard tests to assert an empty registry. The listener being off
   means nothing needs migrating.
 
-## 61. `[PRODUCT]` No release waits on a third-party permission
+## 61. `[PRODUCT]` Catholic source content: reuse basis, not hosting site
 
 **Status:** closed
 
-**Decided (2026-12-14, owner).** A release is never held for a permission,
-licence or reply from a rights holder. Content whose reuse basis is not
-established stays reference-only (a link, with no bundled text) and ships in
-the release after its basis is recorded. The permission-record gate in the
-catalog stays: an entry with a complete record (grantor, date, scope,
-reference; for Spanish, translator, reviewer, date and rights) is served, and
-an entry without one is not, so a later grant is added as data without another
-design change. Applies to `services/devotions_catalog.py` today
-(`DIVINE_MERCY`, `SPANISH_DEVOTIONS`, `REFERENCES`) and to any catalog added
-later.
+**Decided (2026-12-14, owner).** Catholic source content does not need a
+separate permission request or owner sign-off merely because it is Catholic,
+devotional, or on a publisher's website. Public-domain texts, texts under an
+applicable licence, and texts with another documented lawful reuse basis may be
+bundled without written permission. What is evaluated is the specific wording,
+translation and edition, not the hosting site: a website copyright notice alone
+does not establish ownership of an underlying public-domain prayer, and a
+traditional prayer's age does not make a modern translation public domain.
+"Granted" is never recorded where no grant exists. Where the basis is unresolved
+the uncertainty is recorded and an established alternative (an older
+public-domain translation or edition that was opened and compared completely) is
+used. Source accuracy, attribution and licence terms stay in force. A release is
+not held for a reply from a rights holder; content whose basis is not
+established stays reference-only (a link, no bundled text) and ships after its
+basis is recorded. The permission-record gates in `services/devotions_catalog.py`
+(`DIVINE_MERCY`, `SPANISH_DEVOTIONS`) stay, for anything whose basis rests on a
+grant, so a later grant is added as data without another design change. Catholic
+track and selection gating and the release scope are unchanged.

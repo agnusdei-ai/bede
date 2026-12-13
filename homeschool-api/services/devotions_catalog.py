@@ -45,11 +45,11 @@ Sources (both Project Gutenberg, public domain):
          1844), eBook #62988 - the Angelus Domini, and the Rosary's decade
          structure and the titles of its fifteen mysteries.
 """
-from datetime import date
+from datetime import date, timedelta
 from typing import Optional
 
 from services import prayer_catalog
-from services.devotions_litanies import LITANIES
+from services.devotions_litanies import LITANIES, NOVENAS
 
 LINGS = "Albert A. Lings, Our Monthly Devotions (Benziger, 1899), Project Gutenberg #50739"
 GAHAN = "William Gahan, The Complete Manual of Catholic Piety (1844), Project Gutenberg #62988"
@@ -191,17 +191,6 @@ REFERENCES = (
      "title": "Copyright & Permissions Guidelines", "publisher": "Marian Fathers of the Immaculate Conception",
      "url": "https://marian.org/house/copyright",
      "reuse": "permission required"},
-    # Public domain by date, but no COMPLETE text could be opened or compared
-    # here (archive.org is blocked from the build sandbox and the research tool
-    # returns noisy OCR fragments), so none is bundled; "blocker" says why.
-    {"prayer": "Novena in Honor of the Holy Name of Jesus (en)", "language": "en",
-     "title": "My Prayer Book (F. X. Lasance, 1908), p. 531", "publisher": "Benziger Brothers",
-     "url": "https://archive.org/details/MyPrayerBookHappinessInGoodness",
-     "reuse": "established basis", "blocker": "complete text not retrievable or diffable here"},
-    {"prayer": "A Favorite Novena to the Sacred Heart of Jesus (en)", "language": "en",
-     "title": "Prayer-Book for Religious (F. X. Lasance), p. 670", "publisher": "Benziger Brothers",
-     "url": "https://archive.org/details/prayerbookreligi00lasauoft",
-     "reuse": "established basis", "blocker": "complete text not retrievable or diffable here"},
 )
 
 #: The Christmas novena's fixed window, from LINGS: begun on the sixteenth of
@@ -225,6 +214,61 @@ ROSARY_GUIDE = (
     "institution of the Eucharist. Say these in your own words only. You have no verified wording for the "
     "prayers that open and close a Rosary, so if a family asks for them, point to their own prayer book."
 )
+
+LASANCE = ("F. X. Lasance, Prayer-Book for Religious (Benziger Brothers, 1904), "
+           "Internet Archive prayerbookreligi00lasauoft")
+NOVENA_TITLES = {
+    "sacred_heart_novena": "Favorite Novena to the Sacred Heart of Jesus",
+    "holy_name_novena": "Novena to the Holy Name of Jesus",
+}
+
+
+def _easter(year: int) -> date:
+    """Western Easter (anonymous Gregorian algorithm), from the year alone."""
+    a, b, c = year % 19, year // 100, year % 100
+    d, e = divmod(b, 4)
+    f = (b + 8) // 25
+    g = (b - f + 1) // 3
+    h = (19 * a + b - d - g + 15) % 30
+    i, k = divmod(c, 4)
+    l = (32 + 2 * e + 2 * i - h - k) % 7
+    m = (a + 11 * h + 22 * l) // 451
+    month, day = divmod(h + l - 7 * m + 114, 31)
+    return date(year, month, day + 1)
+
+
+def sacred_heart_novena_day(today: Optional[date]) -> Optional[int]:
+    """1-9: the nine days ending the day before the Sacred Heart, which the book
+    gives as the Friday after the octave of Corpus Christi (Easter + 68 days)."""
+    if today is None:
+        return None
+    feast = _easter(today.year) + timedelta(days=68)
+    day = (today - (feast - timedelta(days=9))).days + 1
+    return day if 1 <= day <= 9 else None
+
+
+def holy_name_novena_day(today: Optional[date]) -> Optional[int]:
+    """1-9: December 25 to January 2, the nine days before January 3, the Holy
+    Name's date in today's calendar. (The 1904 book keeps the feast on the second
+    Sunday after Epiphany and names no window; this window is Bede's own choice.)"""
+    if today is None:
+        return None
+    if today.month == 12 and today.day >= 25:
+        return today.day - 24
+    if today.month == 1 and today.day <= 2:
+        return 7 + today.day
+    return None
+
+
+def novenas_today(today: Optional[date]) -> list:
+    """[(key, day)] for the novenas whose window includes today."""
+    out = []
+    for key, fn in (("sacred_heart_novena", sacred_heart_novena_day), ("holy_name_novena", holy_name_novena_day)):
+        day = fn(today)
+        if day is not None:
+            out.append((key, day))
+    return out
+
 
 #: The month the Lings book files each litany under (its January "Holy
 #: Infancy", May "The Blessed Virgin Mary" and June "The Sacred Heart"
@@ -311,7 +355,8 @@ def devotions_note(
     slot = slot_for(local_hour, time_of_day)
     day = novena_day(today)
     litany = LITANY_MONTHS.get(today.month) if today is not None else None
-    if slot is None and day is None and litany is None and not (locale != "es" and any(map(_permitted, DIVINE_MERCY.values()))):
+    novenas = novenas_today(today)
+    if slot is None and day is None and litany is None and not novenas and not (locale != "es" and any(map(_permitted, DIVINE_MERCY.values()))):
         return ""
     parts = []
     if slot is not None:
@@ -338,6 +383,15 @@ def devotions_note(
             f"of nine, and that is all you know. You may mention the novena once and offer it. The same "
             f"prayer is said each day ({d['source']}), given EXACTLY:\n\n{d['text_en']}"
         )
+    if locale != "es":
+        for key, nday in novenas:
+            parts.append(
+                f"The calendar is inside the nine days of the {NOVENA_TITLES[key]}; it says day {nday} of nine, and "
+                f"that is all you know. You may mention it once and offer it. The same prayer is said each day "
+                f"({LASANCE}), given EXACTLY. The words [here mention the request] are the book's own place for the "
+                f"person's intention: tell the child they may name their own intention silently, and never ask what "
+                f"it is:\n\n{NOVENAS[key]}"
+            )
     if litany is not None and locale != "es":
         parts.append(
             f"This month the {LITANY_TITLES[litany]} may be offered once, as an invitation, if a good moment "

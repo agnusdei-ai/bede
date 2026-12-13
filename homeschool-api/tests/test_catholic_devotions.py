@@ -502,3 +502,57 @@ def test_a_divine_mercy_entry_is_served_only_with_all_four_permission_fields(mon
     assert "CHAPLET TEXT" in dc.devotions_note(*args)
     assert "CHAPLET TEXT" not in dc.devotions_note("Catholic", "es", 12, None, DEC_20)
     assert "CHAPLET TEXT" not in dc.devotions_note("Baptist", "en", 12, None, DEC_20)
+
+
+# ── Sacred Heart and Holy Name novenas (Lasance 1904, two scans) ────────────
+
+def test_the_novenas_are_the_books_cleaned_text_and_carry_no_ocr_artefacts():
+    from services.devotions_litanies import NOVENAS
+    assert set(NOVENAS) == set(dc.NOVENA_TITLES)
+    sh, hn = NOVENAS["sacred_heart_novena"], NOVENAS["holy_name_novena"]
+    for p in ("Divine Jesus, Who hast said:", "an inexhaustible source of all graces and merits",
+              "through which God communicates Himself", "[here mention the request]", "a look of mercy",
+              "a pressing motive for granting my petition", "for ever and ever. Amen."):
+        assert p in sh, p
+    for p in ("O MERCIFUL Jesus! Who didst in Thy early infancy", "the joy of heaven, the terror of hell",
+              "mercifully grant us all the petitions of this novena.", "O Mary ever Virgin", "at the hour of death. Amen."):
+        assert p in hn, p
+    for text in (sh, hn):
+        for bad in ("loo)", "Hea;", "rnoti", "ani mated", "communi ", "wTith", " * ", "..", "fcr ", "mdy ", "Thoit", "-we"):
+            assert bad not in text, bad
+
+
+@pytest.mark.parametrize("d,day", [
+    (date(2026, 6, 2), None), (date(2026, 6, 3), 1), (date(2026, 6, 11), 9), (date(2026, 6, 12), None),
+    (date(2025, 6, 17), None), (date(2025, 6, 18), 1), (date(2025, 6, 26), 9), (date(2025, 6, 27), None),
+    (date(2026, 12, 20), None)])
+def test_the_sacred_heart_novena_is_the_nine_days_before_the_feast(d, day):
+    assert dc.sacred_heart_novena_day(d) == day  # feast = Friday after the octave of Corpus Christi = Easter + 68
+
+
+@pytest.mark.parametrize("d,day", [
+    (date(2026, 12, 24), None), (date(2026, 12, 25), 1), (date(2026, 12, 31), 7), (date(2027, 1, 1), 8),
+    (date(2027, 1, 2), 9), (date(2027, 1, 3), None), (date(2026, 6, 5), None)])
+def test_the_holy_name_novena_is_december_25_to_january_2(d, day):
+    assert dc.holy_name_novena_day(d) == day
+
+
+def test_the_novenas_follow_the_device_date_only_and_never_reach_spanish_or_other_families():
+    from services.devotions_litanies import NOVENAS
+    june, dec = date(2026, 6, 5), date(2026, 12, 28)
+    assert NOVENAS["sacred_heart_novena"] in dc.devotions_note("Catholic", "en", None, None, june)
+    assert NOVENAS["holy_name_novena"] in dc.devotions_note("Catholic", "en", None, None, dec)
+    assert dc.devotions_note("Catholic", "en", None, None, None) == ""
+    for tradition, locale in (("Catholic", "es"), ("Baptist", "en"), (None, "en")):
+        for d in (june, dec):
+            note = dc.devotions_note(tradition, locale, 12, None, d)
+            assert "Divine Jesus, Who hast said" not in note and "O MERCIFUL Jesus!" not in note
+    assert "name their own intention silently" in dc.devotions_note("Catholic", "en", None, None, june)
+
+
+@pytest.mark.asyncio
+async def test_a_real_turn_carries_a_novena_only_for_catholic_plus_saints():
+    kw = dict(local_hour=12, time_of_day="afternoon", local_date=date(2026, 6, 5))
+    assert "Divine Jesus, Who hast said" in await _system_for("Catholic", **kw)
+    assert "Divine Jesus, Who hast said" not in await _system_for("Catholic", track=False, **kw)
+    assert "Divine Jesus, Who hast said" not in await _system_for("Baptist", **kw)

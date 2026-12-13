@@ -399,6 +399,7 @@ after removing markup and whitespace: no differences).
 |---|---|---|---|---|
 | Salve Regina; "We fly to thy patronage" (Sub tuum); Novena in Preparation for Christmas; Litany of the Holy Name of Jesus; Litany of the Blessed Virgin (Loreto); Litany of the Sacred Heart of Jesus | Albert A. Lings, *Our Monthly Devotions* (New York: Benziger Brothers, 1899; imprimatur and copyright line 1899), Project Gutenberg eBook #50739 | "The Salve Regina", the Anthem closing the Litany of the Blessed Virgin, "Novena in Preparation For Christmas", and the three litanies in their month chapters (January, May, June) | https://www.gutenberg.org/cache/epub/50739/pg50739.txt | Published 1899: public domain in the United States by date; the Project Gutenberg file states it is not protected by U.S. copyright |
 | The Angelus Domini; Rosary structure and the titles of the fifteen mysteries | William Gahan, *The Complete Manual of Catholic Piety* (Dublin: J. M. O'Toole, 1844), Project Gutenberg eBook #62988 | "The Angelus Domini"; "The Rosary Of The Blessed Virgin" | https://www.gutenberg.org/cache/epub/62988/pg62988.txt | Published 1844: public domain by date; Gutenberg file states the same |
+| Favorite Novena to the Sacred Heart of Jesus (p. 670); Novena to the Holy Name of Jesus ("A Little Book of Novenas", p. 1005) | F. X. Lasance, *Prayer-Book for Religious* (New York: Benziger Brothers, 1904; imprimatur John M. Farley, May 16, 1904), Internet Archive prayerbookreligi00lasauoft; second independent scan: archive.org/details/prayerbookforrel00lasa (printing of 1904, 1914, 1921) | the two novenas named | https://archive.org/stream/prayerbookreligi00lasauoft/prayerbookreligi00lasauoft_djvu.txt (opened 2026-12-13 with a research fetch tool that returns the whole file) | Published 1904 to 1921: public domain in the United States by date |
 | Luminous Mysteries (titles and Gospel basis, in our own words, not quoted) | Pope John Paul II, *Rosarium Virginis Mariae* (2002), para. 21 | Chapter II | https://www.vatican.va/content/john-paul-ii/en/apost_letters/2002/documents/hf_jp-ii_apl_20021016_rosarium-virginis-mariae.html | Not reused: the page is Libreria Editrice Vaticana copyright, so only the five titles (facts) are stated in Bede's own words |
 
 The Hail Mary and Memorare are not copied: they are looked up from
@@ -417,28 +418,43 @@ or date, so a public-domain basis was not established and share-alike terms were
 not accepted here; no Spanish prayer book was found on Project Gutenberg (searches
 for catecismo, devocionario, oraciones, rosario, novena, Ripalda, Astete returned
 nothing relevant). **Provisional:** this says what was found, not that nothing
-exists; a Spanish source with a clear basis would unblock it. Sacred Heart, Holy
-Name *novenas*: **not bundled; the novena requirement is not met.** The litanies
-for those devotions are separate devotions and are not a substitute. Searched:
-Project Gutenberg (queries for novena, Sacred Heart, Holy Name, Raccolta, Lasance,
-Liguori, Margaret Mary, prayer book, catholic piety); opened and read in full:
-Lings 1899 (#50739, novenas only to the Holy Ghost, the Immaculate Conception and
-Christmas), Gahan 1844 (#62988, none) and *General Catholic Devotions* (#33676,
-none). Public-domain candidates found on Internet Archive and Wikisource:
-Lasance, *My Prayer Book* (1908), "Novena in Honor of the Holy Name of Jesus"
-(p. 531, archive.org/details/MyPrayerBookHappinessInGoodness); Lasance, *Prayer-Book
-for Religious*, "A Favorite Novena to the Sacred Heart of Jesus" (p. 670,
-archive.org/details/prayerbookreligi00lasauoft); *The Fervent Adorer* (1867) and
-*Devotions to the Sacred Heart* (Dean, 1874), which contain Sacred Heart novenas;
-the *Raccolta* (1910, en.wikisource.org, marked incomplete). **Remaining blocker:**
-archive.org and Wikisource are blocked from the build sandbox's shell, and the
-research tool returns only noisy OCR fragments (it returned a closing prayer of the
-Holy Name novena, not the whole text), so no complete text could be opened and
-programmatically compared. Unblocking needs either the archive.org host allowed or
-the complete text supplied. Divine Mercy: see
-`docs/permissions/DIVINE_MERCY_PERMISSION_REQUEST.md`; its policy page was opened in
-full, and the permission needed is written permission for digital application use
-via copyrights@marian.org.
+exists; a Spanish source with a clear basis would unblock it. The Sacred Heart and Holy
+Name *novenas* are bundled (see the table and the OCR corrections below).
+Divine Mercy: the Chaplet and Novena date from 1935 and later, so no pre-1930
+edition of them can exist; no independent public-domain text was found. Their
+wording as published by Marian Press is Marian-copyrighted per
+marian.org/house/copyright, whether any short prayer wording has a separate basis
+is **unresolved**, and nothing is bundled; the permission-record gate
+(`DIVINE_MERCY`) takes a text with a recorded grant, and
+`docs/permissions/DIVINE_MERCY_PERMISSION_REQUEST.md` is the completed form if the
+owner chooses to ask. Spanish: Project Gutenberg has no pre-1930 Spanish
+devotional; the one archive.org candidate opened (Ripalda, *Catecismo y breve
+exposición de la doctrina cristiana*, Guatemala 1826, archive.org/details/catecismo1826guat)
+has one noisy scan ("Dios te Salve Reyna", broken lines), archaic spelling and
+no second scan, so it could not be cleaned to a diff that can be defended, and
+nothing Spanish is bundled.
+
+**Novena texts: complete diff and OCR corrections.** Both scans were read in full
+as text. Sacred Heart: scan 1 (`prayerbookreligi00lasauoft`) and scan 2
+(`prayerbookforrel00lasa`) agree on every word except OCR noise. Holy Name: the
+same two scans agree except two OCR marks. Corrections made, all unambiguous:
+`ani mated`, `communi cates` (hyphenation lost in scan 1) joined to `animated`,
+`communicates`; `loo)` (both scans) to `look`; `Hea; t` / `Hea t` to `Heart`;
+`rnoti e` / `moti e` to `motive`; `mdy` to `may`; `Thoit` to `Thou`; `fcr` to
+`for`; `granted..` to `granted.`; `you/'` to `you,"`; `-we` to `we`; `wTith` to
+`with`; the trailing footnote asterisk and the page's running head `and the Sacred
+Heart. 671` dropped. The drop-capital opening word of the Sacred Heart prayer is
+garbled in scan 2 (`hpVlVINE`) and missing in scan 1, and is restored as `Divine`
+(the shape of the garble). One genuine disagreement: scan 1 `favors, O Jesus!`,
+scan 2 `favors. O Jesus!`; scan 1 (comma) is used. Not independent of OCR, so
+read against the page images if a defect is reported. Cross-check: *My Prayer
+Book* (Lasance, Benziger 1908, archive.org MyPrayerBookHappinessInGoodness, p. 531)
+has a Holy Name novena that is a later edited version (35 word-level
+differences from the 1904 text, genuine edition changes rather than OCR), so the
+1904 text is the one bundled. The Sacred Heart novena is not in that book. The
+windows are Bede's own choice: the Sacred Heart's nine days end the day before the
+feast (the book: Friday after the octave of Corpus Christi, Easter + 68 days),
+and the Holy Name's are December 25 to January 2.
 
 **Reference-only sources (not bundled).** Looked at 2026-12-13 through a
 research fetch tool that returns page excerpts (direct requests to vatican.va

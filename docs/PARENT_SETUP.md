@@ -890,7 +890,7 @@ break every hour for every child, but it will not tell you that your
    clock, the day's opening prayer is a Marian prayer for that hour (the
    Angelus around 6:00, 12:00 and 6:00 in the evening, another in the morning
    and afternoon), and the closing prayer is the Hail Holy Queen. If the
-   device sends no hour, Bede uses its usual daily prayer. In January, May and
+   device sends no hour, Bede uses its usual daily prayer. From June (the nine days before the Sacred Heart) it may offer the Favorite Novena to the Sacred Heart, and from December 25 to January 2 the Novena to the Holy Name of Jesus. In January, May and
    June it may offer the Litany of the Holy Name, the Litany of Loreto or the
    Litany of the Sacred Heart, and from December 16 to 24 the Novena in
    Preparation for Christmas. Catholics ask Mary to pray for us, and Bede

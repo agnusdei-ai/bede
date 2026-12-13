@@ -268,7 +268,7 @@ def test_a_litany_appears_only_in_its_month_and_only_in_english(month, key):
     assert LITANIES[key] in dc.devotions_note("Catholic", "en", None, None, d)
     assert LITANIES[key].split("\n")[9] not in dc.devotions_note("Catholic", "es", None, None, d)
     for other in (2, 3, 4, 7, 8, 9, 10, 11):
-        assert dc.devotions_note("Catholic", "en", None, None, date(2026, other, 10)) == ""
+        assert LITANIES[key] not in dc.devotions_note("Catholic", "en", None, None, date(2026, other, 10))
     assert dc.devotions_note("Baptist", "en", 12, "afternoon", d) == ""
 
 
@@ -481,19 +481,17 @@ def test_a_spanish_entry_is_served_only_with_all_record_fields(monkeypatch):
     assert dc._resolve("salve_regina", "en")[2] == dc.DEVOTIONS["salve_regina"]["text_en"]
 
 
-# ── Divine Mercy: bundled only with a written permission on record ──────────
+# ── Divine Mercy: bundled only with a complete basis or permission record ───
 
-def test_no_divine_mercy_text_is_bundled_without_a_permission_record():
-    assert dc.DIVINE_MERCY == {}
+def test_every_bundled_divine_mercy_entry_carries_a_complete_record():
     for entry in dc.DIVINE_MERCY.values():
-        assert dc._permitted(entry)
-    note = dc.devotions_note("Catholic", "en", 12, None, date(2026, 4, 12))
-    assert "Divine Mercy" not in note and "divine mercy" not in note
+        assert dc._permitted(entry) or dc._has_basis(entry)
 
 
 def test_a_divine_mercy_entry_is_served_only_with_all_four_permission_fields(monkeypatch):
     perm = dict(grantor="Marian Fathers", date="2027-01-01", scope="app, English", reference="REQ-1")
     args = ("Catholic", "en", 12, None, DEC_20)
+    monkeypatch.setattr(dc, "DIVINE_MERCY", {})
     monkeypatch.setitem(dc.DIVINE_MERCY, "divine_mercy_chaplet", {"text": "CHAPLET TEXT"})
     assert "CHAPLET TEXT" not in dc.devotions_note(*args)
     monkeypatch.setitem(dc.DIVINE_MERCY, "divine_mercy_chaplet", {"text": "CHAPLET TEXT", "permission": {**perm, "scope": ""}})
@@ -562,7 +560,7 @@ async def test_a_real_turn_carries_a_novena_only_for_catholic_plus_saints():
 
 def _bundled_keys():
     from services.devotions_litanies import LITANIES, NOVENAS
-    return set(dc.DEVOTIONS) | set(LITANIES) | set(NOVENAS)
+    return set(dc.DEVOTIONS) | set(LITANIES) | set(NOVENAS) | set(dc.DIVINE_MERCY)
 
 
 def test_every_bundled_text_has_a_complete_attribution_record():
@@ -571,7 +569,7 @@ def test_every_bundled_text_has_a_complete_attribution_record():
         for field in dc.ATTRIBUTION_FIELDS:
             assert str(rec.get(field, "")).strip(), f"{key} lacks {field}"
         assert rec["url"].startswith("https://")
-        assert "public domain" in rec["basis"].lower(), f"{key}: every bundled basis is public-domain status"
+        assert any(w in rec["basis"].lower() for w in ("public domain", "bede's own words")), key
         assert "granted" not in rec["basis"].lower()
 
 

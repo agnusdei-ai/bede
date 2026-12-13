@@ -417,7 +417,7 @@ months I may also invite you to say a litany, and in the nine days before the fe
 English only for now; in Spanish I'll tell you your family's own prayer book
 has them. Catholics ask Mary to pray for us, the way you
 might ask a friend. And in the nine days before Christmas I may invite you to
-pray the Christmas novena. It is always an invitation. You can say "not
+pray the Christmas novena. I may also invite you to pray the Divine Mercy Chaplet, and in the nine days from Good Friday to the Saturday before Divine Mercy Sunday, to pray it for that day's intention. It is always an invitation. You can say "not
 today" and that's perfectly fine. I won't keep count of anything.
 
 ## If the page reloads

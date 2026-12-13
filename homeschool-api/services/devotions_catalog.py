@@ -186,13 +186,105 @@ DEVOTIONS: dict = {
 #: (tests/test_catholic_devotions.py). Never fill this from model or self translation.
 SPANISH_DEVOTIONS: dict = {}
 
-#: Divine Mercy (Chaplet and Novena) text, and the written permission that must
-#: exist for each before it is served. Both are EMPTY: the Marian Fathers require
-#: written permission for any use in a digital application (marian.org/house/copyright),
-#: and the owner can decide release scope but cannot create rights the publisher
-#: has not granted. An entry is {"text": ..., "permission": {grantor, date, scope,
-#: reference}}; one without all four permission fields is never served.
-DIVINE_MERCY: dict = {}
+#: The two Divine Mercy deliverables, kept separate: the Chaplet and the "Divine Mercy
+#: Novena — daily intentions with the Chaplet". Both are populated below, each with its
+#: documented basis (docs/CONTENT_CONTRIBUTING.md 6b, docs/DECISIONS.md entry 61). An entry is
+#: served only when its key is one of DIVINE_MERCY_KEYS, it has text, and it carries EITHER a
+#: complete basis record with every ATTRIBUTION_FIELDS entry (a documented public-domain,
+#: licence or Bede's-own-words basis) OR a complete permission record {grantor, date, scope,
+#: reference} (a grant that exists). An incomplete record is never served, and nothing here
+#: says a permission was granted.
+DIVINE_MERCY_KEYS = ("divine_mercy_chaplet", "divine_mercy_novena")
+#: The exact labels shown or recorded for the two deliverables. The novena is never called a
+#: reproduction of the Diary's daily prayers or of Jesus' words to St. Faustina.
+DIVINE_MERCY_LABELS = {
+    "divine_mercy_chaplet": "Divine Mercy Chaplet",
+    "divine_mercy_novena": "Divine Mercy Novena \u2014 daily intentions with the Chaplet",
+}
+
+#: The Chaplet, from ONE edition: the leaflet "Jesus Christ King of Mercy" (imprimatur
+#: 24 September 1958, Aloysius J. Willinger, Bishop of Monterey-Fresno; distributed free
+#: from the Apostolate of Christian Action, Fresno), Internet Archive
+#: jesus-christ-king-of-mercy-1958. Copied from its two OCR text layers (the DjVu text and
+#: the PDF's text layer), which agree except where listed in docs/CONTENT_CONTRIBUTING.md
+#: 6b; page images were not viewable. Corrections: "ond" read "and" (both layers, twice);
+#: "(10. times)" read "(10 times)"; ". .." spacing normalised to ". . ."; curly quotes made
+#: straight; a line-end hyphen joined. Wording is the edition's own, including its
+#: "and on the world" closing.
+_CHAPLET_1958 = (
+    "CHAPLET OF MERCY\n"
+    "(To be said using the Rosary beads)\n"
+    "Our Father . . . Hail Mary . . . The Creed\n"
+    "On the large beads:\n"
+    '"Eternal Father, I offer Thee the Body and Blood, Soul and Divinity of Thy Most Beloved Son, '
+    'and Our Lord and Saviour, Jesus Christ, in atonement for our sins and the sins of the whole world."\n'
+    "On the small beads: (10 times)\n"
+    '"Through the most sorrowful passion of Jesus, have mercy on us and on the whole world."\n'
+    "Repeated for every decade of the Rosary.\n"
+    'In conclusion, say: "Holy God, Holy Omnipotent, Holy Immortal, have mercy on us and on the world." (3 times)'
+)
+ATTRIBUTIONS["divine_mercy_chaplet"] = {
+    "title": "Chaplet of Mercy (from the leaflet \"Jesus Christ King of Mercy\")",
+    "author": "Not named; issued for the Apostolate of Christian Action (translator not identified)",
+    "edition": "Leaflet, imprimatur 24 September 1958 (Aloysius J. Willinger, C.Ss.R., Bishop of Monterey-Fresno)",
+    "publisher": ("Apostolate of Christian Action, P. O. Box 24, Fresno 7, California (the address printed for "
+                  "free copies; the archive item's metadata names the Diocese of Monterey-Fresno)"),
+    "url": "https://archive.org/details/jesus-christ-king-of-mercy-1958",
+    "section": "The leaflet's \"CHAPLET OF MERCY\" text (the \"A PRAYER FOR SOULS\" above it is not used)",
+    "basis": ("Treated as public domain in the United States on a reasonable documented basis, not a certainty: a US leaflet of 1958 distributed as free copies, "
+              "with no copyright notice in either OCR text layer of the scan, and no entry in the Catalog of "
+              "Copyright Entries Books and Pamphlets for July-December 1958. Underlying work: a translation of "
+              "prayer text St. Faustina recorded in Polish in 1935 and first printed in Krakow in 1937."),
+    "notice": "none required; no copyright notice appears in the scanned text",
+}
+#: The nine intentions of the Divine Mercy Novena, each named in Bede's own words as the
+#: devotion's subject matter. Checked against two independent opened sources that list
+#: them (thedivinemercy.org/message/devotions/novena and
+#: saint-faustina.org/novena-to-the-divine-mercy/, both opened in this research pass); the USCCB page
+#: (usccb.org/prolife/divine-mercy-sunday) confirms there are nine and the calendar (Good
+#: Friday to the Saturday before Divine Mercy Sunday) but does not list them. None of the
+#: Diary's own daily prayers or the words given to St. Faustina is included or paraphrased.
+_NOVENA_INTENTIONS = (
+    "all mankind, especially sinners",
+    "priests and religious",
+    "devout and faithful souls",
+    "those who do not believe in God and those who do not yet know Jesus",
+    "those who have separated themselves from the Church",
+    "the meek and humble, and little children",
+    "those who especially honor and trust God's mercy",
+    "the souls in purgatory",
+    "souls who have grown lukewarm",
+)
+ATTRIBUTIONS["divine_mercy_novena"] = {
+    "title": DIVINE_MERCY_LABELS["divine_mercy_novena"],
+    "author": "Intentions in Bede's own words; Chaplet text from the 1958 leaflet (translator not identified)",
+    "edition": "Novena structure (intentions named in Bede's words) + 1958 Chaplet text; the Diary's own daily prayers are not included",
+    "publisher": ("Intentions checked against thedivinemercy.org (Marian Fathers) and saint-faustina.org (Congregation of "
+                  "the Sisters of Our Lady of Mercy), and the USCCB page for the count and calendar; Chaplet: Apostolate "
+                  "of Christian Action, Fresno, 1958"),
+    "url": "https://www.thedivinemercy.org/message/devotions/novena",
+    "section": ("Nine intentions: thedivinemercy.org/message/devotions/novena and saint-faustina.org/novena-to-the-divine-mercy/; "
+                "calendar: usccb.org/prolife/divine-mercy-sunday; Chaplet: archive.org/details/jesus-christ-king-of-mercy-1958"),
+    "basis": ("The intentions are the devotion's subject matter, stated plainly in Bede's own words and not copied from any "
+              "edition; the Chaplet part rests on the 1958 edition's documented basis recorded for divine_mercy_chaplet. "
+              "This is NOT the Diary's novena wording and must not be presented as it."),
+    "notice": "none required; no wording of the Diary's translation is used",
+}
+
+
+def _divine_mercy_novena_text(day: Optional[int]) -> str:
+    """One day's part: the intention in Bede's words, then the bundled Chaplet."""
+    if day is None:
+        return "\n\n".join(f"Day {i}: for {t}" for i, t in enumerate(_NOVENA_INTENTIONS, 1)) + "\n\n" + _CHAPLET_1958
+    return f"Day {day}: for {_NOVENA_INTENTIONS[day - 1]}\n\n{_CHAPLET_1958}"
+
+
+DIVINE_MERCY: dict = {
+    "divine_mercy_chaplet": {"text": _CHAPLET_1958, "basis": ATTRIBUTIONS["divine_mercy_chaplet"]},
+    "divine_mercy_novena": {"text": _divine_mercy_novena_text(None), "basis": ATTRIBUTIONS["divine_mercy_novena"],
+                            "structured": True},
+}
+
 PERMISSION_FIELDS = ("grantor", "date", "scope", "reference")
 
 
@@ -200,6 +292,47 @@ def _permitted(entry: object) -> bool:
     perm = entry.get("permission") if isinstance(entry, dict) else None
     return bool(isinstance(entry, dict) and (entry.get("text") or "").strip() and isinstance(perm, dict)
                 and all(str(perm.get(f) or "").strip() for f in PERMISSION_FIELDS))
+
+
+def _has_basis(entry: object) -> bool:
+    rec = entry.get("basis") if isinstance(entry, dict) else None
+    return bool(isinstance(entry, dict) and (entry.get("text") or "").strip() and isinstance(rec, dict)
+                and all(str(rec.get(f) or "").strip() for f in ATTRIBUTION_FIELDS))
+
+
+def _cleared_divine_mercy() -> dict:
+    """The Divine Mercy entries that may be served: a known key and a complete record."""
+    return {k: v for k, v in DIVINE_MERCY.items() if k in DIVINE_MERCY_KEYS and (_permitted(v) or _has_basis(v))}
+
+
+def _divine_mercy_offers(locale: str, today: Optional[date]) -> list:
+    """[(key, entry, day)] the cleared Divine Mercy entries that may be offered now: never
+    in a Spanish session (the text is English only), the Chaplet whenever the family is
+    offered devotions, the complete Novena only inside its nine days (day 1-9, else not at all)."""
+    if locale == "es":
+        return []
+    out = []
+    for key, entry in _cleared_divine_mercy().items():
+        if key == "divine_mercy_novena":
+            day = divine_mercy_novena_day(today)
+            if day is None:
+                continue
+            if entry.get("structured") and "divine_mercy_chaplet" not in _cleared_divine_mercy():
+                continue  # the structured novena is its intention plus the Chaplet; no Chaplet, no novena
+            out.append((key, entry, day))
+        else:
+            out.append((key, entry, None))
+    return out
+
+
+def _divine_mercy_credit(entry: dict) -> str:
+    if _permitted(entry):
+        perm = entry["permission"]
+        return f"used with permission: {perm['grantor']}, {perm['reference']}"
+    rec = entry["basis"]
+    return f"{rec['title']}, {rec['author']}, {rec['edition']}, {rec['publisher']}, {rec['url']}"
+
+
 SPANISH_RECORD_FIELDS = ("translator", "credentials", "reviewer", "date", "rights")
 
 
@@ -313,6 +446,16 @@ def holy_name_novena_day(today: Optional[date]) -> Optional[int]:
     return None
 
 
+def divine_mercy_novena_day(today: Optional[date]) -> Optional[int]:
+    """1-9: Good Friday (Easter - 2) through the Saturday before Divine Mercy Sunday
+    (Easter + 6), the nine days the Divine Mercy Novena is prayed before the Feast of
+    Mercy. Computed from the date the child's own device sent, like the Sacred Heart window."""
+    if today is None:
+        return None
+    day = (today - (_easter(today.year) - timedelta(days=2))).days + 1
+    return day if 1 <= day <= 9 else None
+
+
 def novenas_today(today: Optional[date]) -> list:
     """[(key, day)] for the novenas whose window includes today."""
     out = []
@@ -409,7 +552,9 @@ def devotions_note(
     day = novena_day(today)
     litany = LITANY_MONTHS.get(today.month) if today is not None else None
     novenas = novenas_today(today)
-    if slot is None and day is None and litany is None and not novenas and not (locale != "es" and any(map(_permitted, DIVINE_MERCY.values()))):
+    clocked = local_hour is not None or today is not None  # no clock sent: the block stays absent, as before
+    dm_offers = _divine_mercy_offers(locale, today) if clocked else []
+    if slot is None and day is None and litany is None and not novenas and not dm_offers:
         return ""
     parts = []
     if slot is not None:
@@ -452,11 +597,20 @@ def devotions_note(
             f"child may simply listen or say the responses with you:\n\n{LITANIES[litany]}"
         )
     if locale != "es":
-        for dm_key, dm in DIVINE_MERCY.items():
-            if _permitted(dm):
-                parts.append(f"The {dm_key.replace('_', ' ')} may be offered once, as an invitation, given EXACTLY "
-                             f"(used with permission: {dm['permission']['grantor']}, {dm['permission']['reference']}):"
-                             f"\n\n{dm['text']}")
+        for dm_key, dm, dm_day in dm_offers:
+            title = DIVINE_MERCY_LABELS[dm_key]
+            structured = bool(dm.get("structured"))
+            if dm_day:
+                how = ("Give only today's part below. It names the day's intention and then the Chaplet; it is the "
+                       "devotion's structure, not the Diary's own daily prayers, so never call it that. " if structured
+                       else "Give the opening paragraph and the part for that day. ")
+                lead = (f"The calendar is inside the nine days of the {title}; it says day {dm_day} of nine, and that is "
+                        f"all you know. " + how)
+            else:
+                lead = ""
+            parts.append(f"The \"{title}\" may be offered once, as an invitation. {lead}Give it EXACTLY "
+                         f"({_divine_mercy_credit(dm)}). Never ask the child what they are praying for:"
+                         f"\n\n{_divine_mercy_novena_text(dm_day) if dm.get('structured') and dm_day else dm['text']}")
     parts.append("About the Rosary, only if the child or parent brings it up: " + ROSARY_GUIDE)
     body = "\n\n".join(parts)
     return f"""

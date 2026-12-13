@@ -893,11 +893,14 @@ break every hour for every child, but it will not tell you that your
    device sends no hour, Bede uses its usual daily prayer. From June (the nine days before the Sacred Heart) it may offer the Favorite Novena to the Sacred Heart, and from December 25 to January 2 the Novena to the Holy Name of Jesus. In January, May and
    June it may offer the Litany of the Holy Name, the Litany of Loreto or the
    Litany of the Sacred Heart, and from December 16 to 24 the Novena in
-   Preparation for Christmas. Catholics ask Mary to pray for us, and Bede
+   Preparation for Christmas. It may also offer the Divine Mercy Chaplet, and from Good Friday
+   through the Saturday before Divine Mercy Sunday the "Divine Mercy Novena — daily intentions with the Chaplet": each day
+   names that day's intention in Bede's own words, then the Chaplet (it is not the
+   Diary's own daily prayers). Catholics ask Mary to pray for us, and Bede
    teaches it that way: it never says a prayer will bring a result, never tells
    a child they must pray, never counts prayers or days, and sends questions
    about belief to your priest or deacon. The prayers are quoted word for word
-   from old public-domain prayer books.
+   from the old prayer books and the 1958 leaflet named in docs/CONTENT_CONTRIBUTING.md.
    **These new prayers are in English only.** In a Spanish session Bede uses
    the Spanish Hail Mary and Memorare it already has, or its usual Spanish
    daily prayer, and tells the child the other prayers are in your family's own

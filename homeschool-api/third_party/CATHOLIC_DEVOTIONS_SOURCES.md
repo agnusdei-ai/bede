@@ -6,12 +6,14 @@ records are in `services/devotions_catalog.py` (`ATTRIBUTIONS`), which ships in
 the application image. A test fails if a bundled text has no record here or
 there.
 
-All nine texts are in English and are public domain in the United States by
-their date of publication. None needs a licence notice. No text here was used
-because of a permission: nothing was requested or granted.
+All eleven entries are in English. Nine are public domain in the United States by
+their date of publication (1844, 1899, 1904); the Divine Mercy Chaplet (last entry) is
+treated as public domain on a documented but less certain basis, stated in its record.
+None needs a licence notice. No text here was used because of a permission: nothing
+was requested or granted.
 
-Not included, on purpose: the Divine Mercy Chaplet and Novena (no independently
-established reuse basis yet), and any Spanish prayer text beyond the Hail Mary
+Not included, on purpose: the Diary's own nine daily novena prayers (the Marian wording has
+no established reuse basis), and any Spanish prayer text beyond the Hail Mary
 and the Memorare already in `prayer_catalog.py`. See `docs/CONTENT_CONTRIBUTING.md`
 section 6b.
 
@@ -113,3 +115,25 @@ section 6b.
 - Section: Prayer-Book for Religious, 'A Little Book of Novenas', printed p. 1005
 - Reuse basis: Public domain in the United States: published 1904, before 1931. Opened and compared against a second independent scan (archive.org prayerbookforrel00lasa).
 - Notice required by a licence: none required
+
+## Chaplet of Mercy (from the leaflet "Jesus Christ King of Mercy")
+
+- Key: `divine_mercy_chaplet`
+- Author: Not named; issued for the Apostolate of Christian Action (translator not identified)
+- Edition: Leaflet, imprimatur 24 September 1958 (Aloysius J. Willinger, C.Ss.R., Bishop of Monterey-Fresno)
+- Publisher: Apostolate of Christian Action, P. O. Box 24, Fresno 7, California (the address printed for free copies; the archive item's metadata names the Diocese of Monterey-Fresno)
+- Source: https://archive.org/details/jesus-christ-king-of-mercy-1958
+- Section: The leaflet's "CHAPLET OF MERCY" text (the "A PRAYER FOR SOULS" above it is not used)
+- Reuse basis: Treated as public domain in the United States on a reasonable documented basis, not a certainty: a US leaflet of 1958 distributed as free copies, with no copyright notice in either OCR text layer of the scan, and no entry in the Catalog of Copyright Entries Books and Pamphlets for July-December 1958. Underlying work: a translation of prayer text St. Faustina recorded in Polish in 1935 and first printed in Krakow in 1937.
+- Notice required by a licence: none required; no copyright notice appears in the scanned text
+
+## Divine Mercy Novena — daily intentions with the Chaplet
+
+- Key: `divine_mercy_novena`
+- Author: Intentions in Bede's own words; Chaplet text from the 1958 leaflet (translator not identified)
+- Edition: Novena structure (intentions named in Bede's words) + 1958 Chaplet text; the Diary's own daily prayers are not included
+- Publisher: Intentions checked against thedivinemercy.org (Marian Fathers) and saint-faustina.org (Congregation of the Sisters of Our Lady of Mercy), and the USCCB page for the count and calendar; Chaplet: Apostolate of Christian Action, Fresno, 1958
+- Source: https://www.thedivinemercy.org/message/devotions/novena
+- Section: Nine intentions: thedivinemercy.org/message/devotions/novena and saint-faustina.org/novena-to-the-divine-mercy/; calendar: usccb.org/prolife/divine-mercy-sunday; Chaplet: archive.org/details/jesus-christ-king-of-mercy-1958
+- Reuse basis: The intentions are the devotion's subject matter, stated plainly in Bede's own words and not copied from any edition; the Chaplet part rests on the 1958 edition's documented basis recorded for divine_mercy_chaplet. This is NOT the Diary's novena wording and must not be presented as it.
+- Notice required by a licence: none required; no wording of the Diary's translation is used

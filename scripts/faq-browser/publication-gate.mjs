@@ -14,6 +14,29 @@ const requiredJobs = [
   "FAQ export parity (webkit)",
 ];
 
+// GitHub's answer to "too many unauthenticated requests from this address".
+// Cloudflare's build machines share addresses, so the 60-an-hour limit can be
+// spent by others before this build asks (seen on 5238ef9b, 2026-12-13: HTTP
+// 403 within a second). It is a "not yet", never evidence: the gate waits for
+// it inside its own deadline and still refuses once the deadline passes.
+export class RateLimited extends Error {
+  constructor(status, waitMs) {
+    super(`GitHub rate limit (HTTP ${status})`);
+    this.waitMs = waitMs;
+  }
+}
+
+export function rateLimitWait(status, headers, nowMs = Date.now()) {
+  const retryAfter = Number(headers.get("retry-after"));
+  const reset = Number(headers.get("x-ratelimit-reset"));
+  const limited = status === 429
+    || (status === 403 && (headers.get("x-ratelimit-remaining") === "0" || headers.has("retry-after")));
+  if (!limited) return null;
+  if (Number.isFinite(retryAfter) && retryAfter > 0) return retryAfter * 1000;
+  if (Number.isFinite(reset) && reset > 0) return Math.max(reset * 1000 - nowMs, 0) + 1000;
+  return 60000;
+}
+
 // Public repository: no deployment credential is used or forwarded to GitHub.
 async function github(path) {
   const response = await fetch(`https://api.github.com/repos/${repository}/${path}`, {
@@ -21,6 +44,8 @@ async function github(path) {
     signal: AbortSignal.timeout(15000),
     redirect: "error",
   });
+  const waitMs = rateLimitWait(response.status, response.headers);
+  if (waitMs !== null) throw new RateLimited(response.status, waitMs);
   if (!response.ok) throw new Error(`GitHub evidence lookup failed (HTTP ${response.status}); publication refused.`);
   return response.json();
 }
@@ -40,6 +65,24 @@ export async function publicationEvidence(sha, {
 } = {}) {
   assert.match(sha, /^[a-f0-9]{40}$/, "A full checked-out commit SHA is required");
   const deadline = now() + timeoutMs;
+  const lookup = get;
+  // Only a rate limit is waited out, and only until the deadline. Every other
+  // failure still refuses publication at once.
+  get = async path => {
+    for (;;) {
+      try {
+        return await lookup(path);
+      } catch (error) {
+        if (!(error instanceof RateLimited)) throw error;
+        const wait = Math.max(error.waitMs ?? intervalMs, 1000);
+        if (now() + wait > deadline) {
+          throw new Error(`${error.message}: GitHub would not answer before the deadline; publication refused. Retry the build once the limit resets.`);
+        }
+        console.log(`${error.message}; waiting ${Math.ceil(wait / 1000)} s before asking again...`);
+        await sleep(wait);
+      }
+    }
+  };
   const workflow = await get(`actions/workflows/faq-reader.yml`);
   assert.equal(workflow.path, workflowPath);
   assert.equal(workflow.state, "active", "FAQ workflow is not active");

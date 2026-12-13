@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
-import { publicationEvidence, isBranchBuild, SUPERSEDED } from "./publication-gate.mjs";
+import { publicationEvidence, isBranchBuild, SUPERSEDED, RateLimited, rateLimitWait } from "./publication-gate.mjs";
 
 const sha = "a".repeat(40);
 const names = ["FAQ copy, PDF and native print cancellation", "FAQ export parity (firefox)", "FAQ export parity (webkit)"];
@@ -110,6 +110,34 @@ test("API failures and disabled workflow fail closed", async () => {
   await assert.rejects(publicationEvidence(sha, f.options));
   f.options.get = async () => { throw new Error("API unavailable"); };
   await assert.rejects(publicationEvidence(sha, f.options), /API unavailable/);
+});
+
+test("a GitHub rate limit is waited out inside the deadline, then evidence is still required", async () => {
+  const f = fixture();
+  const get = f.options.get;
+  let refusals = 2;
+  f.options.get = async path => {
+    if (refusals > 0) { refusals -= 1; throw new RateLimited(403, 500); }
+    return get(path);
+  };
+  const result = await publicationEvidence(sha, f.options);
+  assert.equal(result.runId, 123);
+  assert.equal(refusals, 0);
+});
+
+test("a rate limit that outlasts the deadline refuses publication", async () => {
+  const f = fixture();
+  f.options.get = async () => { throw new RateLimited(403, 60 * 60 * 1000); };
+  await assert.rejects(publicationEvidence(sha, f.options), /rate limit.*publication refused/);
+});
+
+test("only a real rate limit is waited out; any other 403 still refuses at once", () => {
+  const h = values => new Headers(values);
+  assert.equal(rateLimitWait(403, h({})), null);
+  assert.equal(rateLimitWait(404, h({ "x-ratelimit-remaining": "0" })), null);
+  assert.equal(rateLimitWait(403, h({ "x-ratelimit-remaining": "0", "x-ratelimit-reset": "100" }), 90000), 11000);
+  assert.equal(rateLimitWait(403, h({ "retry-after": "7" })), 7000);
+  assert.equal(rateLimitWait(429, h({})), 60000);
 });
 
 test("main moving during evidence lookup blocks publication", async () => {

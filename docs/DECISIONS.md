@@ -3877,3 +3877,7 @@ documented, reasonable basis recorded in `docs/CONTENT_CONTRIBUTING.md` 6b and
 no established basis and its entry is empty; the written request to the Marian Fathers
 (`docs/permissions/DIVINE_MERCY_PERMISSION_REQUEST.md`) is the fallback and has not been sent.
 
+**Update (2026-12-14, factual).** The Novena is prepared as the devotion's structure (nine
+intentions named in Bede's words, then the 1958 Chaplet), not as the Diary's wording, on branch
+`claude/divine-mercy-novena`, for the owner to accept or not. No Marian text is used.
+

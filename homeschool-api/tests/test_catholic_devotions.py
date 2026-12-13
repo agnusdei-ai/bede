@@ -569,7 +569,7 @@ def test_every_bundled_text_has_a_complete_attribution_record():
         for field in dc.ATTRIBUTION_FIELDS:
             assert str(rec.get(field, "")).strip(), f"{key} lacks {field}"
         assert rec["url"].startswith("https://")
-        assert "public domain" in rec["basis"].lower(), f"{key}: every bundled basis is public-domain status"
+        assert any(w in rec["basis"].lower() for w in ("public domain", "bede's own words")), key
         assert "granted" not in rec["basis"].lower()
 
 

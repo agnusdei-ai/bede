@@ -49,9 +49,9 @@ def empty(monkeypatch):
     monkeypatch.setattr(dc, "DIVINE_MERCY", {})
 
 
-def test_the_chaplet_is_the_recorded_1958_edition_and_the_novena_is_empty():
+def test_the_chaplet_is_the_recorded_1958_edition():
     assert dc.DIVINE_MERCY_KEYS == ("divine_mercy_chaplet", "divine_mercy_novena")
-    assert set(dc.DIVINE_MERCY) == {"divine_mercy_chaplet"}
+    assert set(dc.DIVINE_MERCY) == {"divine_mercy_chaplet", "divine_mercy_novena"}
     entry = dc.DIVINE_MERCY["divine_mercy_chaplet"]
     assert dc._has_basis(entry) and entry["basis"] is dc.ATTRIBUTIONS["divine_mercy_chaplet"]
     assert "jesus-christ-king-of-mercy-1958" in entry["basis"]["url"] and "1958" in entry["basis"]["edition"]
@@ -163,7 +163,7 @@ def test_the_marian_1987_wording_is_in_no_tracked_file():
     """That edition is not cleared. Sources are cited, never quoted. Fragments are built from pieces so this
     file does not contain them."""
     fragments = ["Holy " + "Mighty One", "dearly " + "beloved Son", "Most Compassionate " + "Heart",
-                 "fount of " + "mercy for us", "the sake of His " + "sorrowful Passion"]
+                 "fount of " + "mercy for us", "the sake of His " + "sorrowful Passion", "ocean of My " + "mercy", "abode of Your " + "Most", "bring to " + "Me all mankind"]
     files = subprocess.run(["git", "ls-files"], cwd=REPO, capture_output=True, text=True, check=True).stdout.split("\n")
     me = Path(__file__).relative_to(REPO).as_posix()
     hits = []
@@ -186,3 +186,44 @@ def test_without_a_clock_the_block_stays_absent_even_with_the_chaplet_bundled():
 def test_the_offer_list_itself_is_empty_in_spanish(samples):
     assert dc._divine_mercy_offers("es", GOOD_FRIDAY_2026) == []
     assert dc._divine_mercy_offers("en", GOOD_FRIDAY_2026) != []
+
+
+# ── The structured novena: nine intentions in Bede's words, then the 1958 Chaplet ──
+
+EXPECTED_INTENTIONS = (
+    "all mankind, especially sinners", "priests and religious", "devout and faithful souls",
+    "those who do not believe in God and those who do not yet know Jesus",
+    "those who have separated themselves from the Church", "the meek and humble, and little children",
+    "those who especially honor and trust God's mercy", "the souls in purgatory", "souls who have grown lukewarm",
+)
+
+
+def test_the_novena_is_nine_intentions_in_bedes_words_and_says_it_is_not_the_diary():
+    assert dc._NOVENA_INTENTIONS == EXPECTED_INTENTIONS
+    rec = dc.ATTRIBUTIONS["divine_mercy_novena"]
+    assert "the Diary's own daily prayers are not included" in rec["edition"]
+    assert "NOT the Diary's novena wording" in rec["basis"]
+    assert "thedivinemercy.org" in rec["section"] and "saint-faustina.org" in rec["section"] and "usccb.org" in rec["section"]
+    assert dc._has_basis(dc.DIVINE_MERCY["divine_mercy_novena"])
+
+
+def test_each_day_gives_that_days_intention_then_the_chaplet_and_only_that_day():
+    easter = date(2026, 4, 5)
+    for n in range(1, 10):
+        today = easter - timedelta(days=2) + timedelta(days=n - 1)
+        note = dc.devotions_note("Catholic", "en", None, None, today)
+        assert f"Day {n}: for {EXPECTED_INTENTIONS[n - 1]}" in note, n
+        assert note.count("Day ") == 1, n                                     # only today's part
+        assert "Through the most sorrowful passion of Jesus" in note          # the Chaplet follows
+        assert f"day {n} of nine" in note and "not the Diary's own daily prayers" in note
+
+
+def test_the_structured_novena_needs_the_chaplet_cleared_too(monkeypatch):
+    only_novena = {"divine_mercy_novena": dc.DIVINE_MERCY["divine_mercy_novena"]}
+    monkeypatch.setattr(dc, "DIVINE_MERCY", only_novena)
+    assert dc._divine_mercy_offers("en", date(2026, 4, 3)) == []
+
+
+def test_the_structured_novena_is_absent_in_spanish_and_outside_its_window():
+    assert "Day 1" not in dc.devotions_note("Catholic", "es", None, None, date(2026, 4, 3))
+    assert "Day " not in dc.devotions_note("Catholic", "en", None, None, date(2026, 4, 12))

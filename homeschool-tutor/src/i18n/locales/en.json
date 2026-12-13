@@ -351,6 +351,9 @@
     "preferredName": "Preferred name (optional)",
     "preferredNamePlaceholder": "e.g. a nickname",
     "preferredNameHint": "Only if you want Bede to use a different name or spelling. Bede still saves this child's records under the name above.",
+    "namePronunciation": "How to say this name (optional)",
+    "namePronunciationPlaceholder": "e.g. mah-TAY-oh",
+    "namePronunciationHint": "Only if Bede's voice says the name wrong. Write it the way it sounds, with a hyphen between syllables and the loud one in capitals. Bede uses it only when speaking the name aloud.",
     "grade": "Grade",
     "gradeChoose": "Choose a grade",
     "gradeKindergarten": "Kindergarten",
@@ -533,6 +536,7 @@
     "attentionSustained": "Sustained Focus",
     "attentionVariable": "Variable Attention",
     "upperSchoolNote": "{{name}} is in grades 9–12. Math is measured against the high-school skill map (Geometry, Algebra II, precalculus, and statistics and probability), reading against the year's literature, composition and logic courses, Science against the year's course (Biology, Chemistry, Physics, or Earth and environmental science), and Nature Study against the field work the year teaches. Work notes, writing, subject coverage and what {{name}} has completed record as usual.",
+    "upperSchoolNoteArtMusic": "Music knowledge and picture study are measured against the year's fine arts course.",
     "noMathMasteryData": "No math mastery data yet. This builds silently as {{name}} works through math sessions with Bede — check back after a session or two.",
     "mathMasteryCalibration_one": "Bede is still forming a first picture of how {{name}} approaches math, based on {{count}} observation so far — treat this as an early signal, not a settled read. It will sharpen the more {{name}} works with Bede.",
     "mathMasteryCalibration_other": "Bede is still forming a first picture of how {{name}} approaches math, based on {{count}} observations so far — treat this as an early signal, not a settled read. It will sharpen the more {{name}} works with Bede.",
@@ -548,16 +552,37 @@
     "upperReadingMasteryCalibration": "Still getting to know how {{name}} reads — {{count}} observation(s) so far. These areas run from reading one passage closely to working across many sources, so the earliest unfinished one is the honest place to work next.",
     "noLanguageMasteryData": "No language exposure data yet. Bede occasionally teaches a brief foreign word or phrase during History, Saints, or Art & Music, then checks back later in the conversation to see what stuck — check back after a lesson or two.",
     "noMusicMasteryData": "No music data yet. In Art & Music, Bede notices what {{name}} learns about each piece: the instruments, the composer, the period. Never whether they liked it. Check back after a few listening lessons.",
+    "noPictureStudyMasteryData": "No picture study data yet. In Art & Music, Bede notices what {{name}} learns about each picture or sculpture: what it shows, who made it and how, and when and where. Never whether they liked it or how well they draw. Check back after a few picture-study lessons.",
     "noScienceMasteryData": "No science data yet. In Science, Bede notices what {{name}} knows and can do: observing before explaining, measuring, testing fairly, using evidence, and what they know about living things, the earth and sky, and matter. Never how curious they are. Check back after a few science lessons.",
     "scienceMasteryCalibration_one": "Bede is still forming a first picture of what {{name}} knows and can do in science, based on {{count}} observation so far — treat this as an early signal, not a settled read. It will sharpen over the next few science lessons.",
     "scienceMasteryCalibration_other": "Bede is still forming a first picture of what {{name}} knows and can do in science, based on {{count}} observations so far — treat this as an early signal, not a settled read. It will sharpen over the next few science lessons.",
     "noNatureStudyMasteryData": "No nature study data yet. In Nature Study, Bede notices what {{name}} knows and can do as a young naturalist: looking closely, naming living things, keeping a nature record, comparing, and noticing seasons and habitats. Never how good a drawing looks. Check back after a few nature lessons.",
     "natureStudyMasteryCalibration_one": "Bede is still forming a first picture of what {{name}} knows and can do in nature study, based on {{count}} observation so far — treat this as an early signal, not a settled read. Nature study is a weekly habit, so this row fills in slowly.",
     "natureStudyMasteryCalibration_other": "Bede is still forming a first picture of what {{name}} knows and can do in nature study, based on {{count}} observations so far — treat this as an early signal, not a settled read. Nature study is a weekly habit, so this row fills in slowly.",
+    "noLogicMasteryData": "No logic data yet. In Logic, Bede notices what {{name}} knows and can do in reasoning: telling a reason from a claim, judging whether an argument holds, telling valid from true. Never whether {{name}} agrees with a conclusion, and nothing about faith or character. Check back after a few Logic lessons.",
+    "logicMasteryCalibration_one": "Bede is still forming a first picture of what {{name}} knows and can do in logic, based on {{count}} observation so far — treat this as an early signal, not a settled read.",
+    "logicMasteryCalibration_other": "Bede is still forming a first picture of what {{name}} knows and can do in logic, based on {{count}} observations so far — treat this as an early signal, not a settled read.",
+    "noHistoryMasteryData": "No history data yet. In History, Bede notices how well {{name}} thinks about the past and what they know of the period they are reading: who did what and where, the order of events, causes and consequences, what changed, and reading an old account as a source. Never their opinions, which side they favour, their patriotism or their faith. History is recorded from grade 3. Check back after a few history lessons.",
+    "historyMasteryCalibration_one": "Bede is still forming a first picture of how {{name}} thinks about history, based on {{count}} observation so far — treat this as an early signal, not a settled read.",
+    "historyMasteryCalibration_other": "Bede is still forming a first picture of how {{name}} thinks about history, based on {{count}} observations so far — treat this as an early signal, not a settled read.",
+    "noGeographyMasteryData": "No geography data yet. From grade 3, the map practice Bede offers in History checks {{name}}'s answers about grid references, directions and bearings, scale and distance, a map key, and latitude and longitude. The app draws every map and checks every answer. Check back after a map practice.",
+    "geographyMasteryCalibration_one": "Bede is still forming a first picture of {{name}}'s map skills, based on {{count}} practice answer so far — treat this as an early signal, not a settled read.",
+    "geographyMasteryCalibration_other": "Bede is still forming a first picture of {{name}}'s map skills, based on {{count}} practice answers so far — treat this as an early signal, not a settled read.",
+    "noSpanishCourseMasteryData": "No Spanish course data yet. In the grade 8 Spanish course, Bede notices what {{name}} knows and can do: words and meaning, sounds and spelling, grammar, verbs, listening, speaking, reading and writing, each kept apart. Check back after a few Spanish lessons.",
+    "spanishCourseMasteryCalibration_one": "Bede is still forming a first picture of what {{name}} knows and can do in Spanish, based on {{count}} observation so far. Treat this as an early signal, not a settled read.",
+    "spanishCourseMasteryCalibration_other": "Bede is still forming a first picture of what {{name}} knows and can do in Spanish, based on {{count}} observations so far. Treat this as an early signal, not a settled read.",
+    "noComputingMasteryData": "No computing data yet. In the grade 8 Computing & Research course, Bede notices what {{name}} knows and can do: algorithms, data, testing, searching, judging and citing sources, privacy, and explaining the work. Check back after a few computing lessons.",
+    "computingMasteryCalibration_one": "Bede is still forming a first picture of what {{name}} knows and can do in computing and research, based on {{count}} observation so far. Treat this as an early signal, not a settled read.",
+    "computingMasteryCalibration_other": "Bede is still forming a first picture of what {{name}} knows and can do in computing and research, based on {{count}} observations so far. Treat this as an early signal, not a settled read.",
+    "noHealthLiteracyMasteryData": "No health knowledge data yet. In the grade 8 Movement & Health Literacy course, Bede notices only what {{name}} can explain: the stop and pause rules, rest as part of a plan, a clear space, agreed signals, and asking a responsible adult. Never anything about your child's own body, fitness, eating or exercise. Check back after a few lessons.",
+    "healthLiteracyMasteryCalibration_one": "Bede is still forming a first picture of what {{name}} knows about health and safe movement, based on {{count}} observation so far. Treat this as an early signal, not a settled read.",
+    "healthLiteracyMasteryCalibration_other": "Bede is still forming a first picture of what {{name}} knows about health and safe movement, based on {{count}} observations so far. Treat this as an early signal, not a settled read.",
     "languageMasteryCalibration_one": "Bede is still forming a first picture of how {{name}} responds to brief foreign-language moments, based on {{count}} observation so far — treat this as an early signal, not a settled read. It will sharpen the more {{name}} works with Bede.",
-    "musicMasteryCalibration_one": "Bede is still forming a first picture of what {{name}} knows about the music they have listened to, based on {{count}} observation so far — treat this as an early signal, not a settled read. Music is one listening lesson a week, so this row takes longer than the others to fill in.",
+    "musicMasteryCalibration_one": "Bede is still forming a first picture of what {{name}} knows about the music they have listened to, based on {{count}} observation so far — treat this as an early signal, not a settled read. Music is one listening lesson a week, so this row takes longer than the others to fill in. Answers in Music Practice are counted apart, as practice answers.",
     "languageMasteryCalibration_other": "Bede is still forming a first picture of how {{name}} responds to brief foreign-language moments, based on {{count}} observations so far — treat this as an early signal, not a settled read. It will sharpen the more {{name}} works with Bede.",
-    "musicMasteryCalibration_other": "Bede is still forming a first picture of what {{name}} knows about the music they have listened to, based on {{count}} observations so far — treat this as an early signal, not a settled read. Music is one listening lesson a week, so this row takes longer than the others to fill in.",
+    "musicMasteryCalibration_other": "Bede is still forming a first picture of what {{name}} knows about the music they have listened to, based on {{count}} observations so far — treat this as an early signal, not a settled read. Music is one listening lesson a week, so this row takes longer than the others to fill in. Answers in Music Practice are counted apart, as practice answers.",
+    "pictureStudyMasteryCalibration_one": "Bede is still forming a first picture of what {{name}} knows about the works of art they have looked at, based on {{count}} observation so far — treat this as an early signal, not a settled read. Picture study is one lesson a week, so this row takes longer than the others to fill in.",
+    "pictureStudyMasteryCalibration_other": "Bede is still forming a first picture of what {{name}} knows about the works of art they have looked at, based on {{count}} observations so far — treat this as an early signal, not a settled read. Picture study is one lesson a week, so this row takes longer than the others to fill in.",
     "gapsToFocusOn": "Gaps to focus on",
     "suggestedNextSteps": "Suggested next steps",
     "aiUsageTitle": "AI Usage",
@@ -613,7 +638,16 @@
     "cycleWindowDays_other": "{{count}} days",
     "cycleMoved": "moved",
     "cycleQuiet_one": "{{count}} had no notes in the last {{window}} — check it is scheduled often enough",
-    "cycleQuiet_other": "{{count}} had no notes in the last {{window}} — check they are scheduled often enough"
+    "cycleQuiet_other": "{{count}} had no notes in the last {{window}} — check they are scheduled often enough",
+    "noEarlyLiteracyMasteryData": "Nothing recorded yet about how {{name}} follows a story or spells short words. Bede notices what {{name}}'s own retelling and answers show after a story is read aloud. There's no test. Check back after a lesson or two of Language Arts or Living Books.",
+    "earlyLiteracyMasteryCalibration": "Still getting to know how {{name}} follows a story and spells — {{count}} observation(s) so far. Spelling starts with sounds and their letters in kindergarten and moves to short words in grade 1. These areas are listed in the order they build on each other, so the earliest unfinished one is the honest place to work next.",
+    "spellingRecordNote": "Spelling in Sound Time (kindergarten to grade 2) keeps one round per sign-in too: the first round your child answers. Any extra rounds were practice only: they are not in the work record or the stories and spelling picture.",
+    "noLatinMasteryData": "No Latin data yet. In Latin, Bede notices what {{name}} knows and can do in the language: saying the words, what they mean, the English words that grew from them, the endings, and (from grade 6) translating a known line. Never anything about faith. Check back after a few Latin lessons.",
+    "latinMasteryCalibration_one": "Bede is still forming a first picture of what {{name}} knows in Latin, based on {{count}} observation so far — treat this as an early signal, not a settled read.",
+    "latinMasteryCalibration_other": "Bede is still forming a first picture of what {{name}} knows in Latin, based on {{count}} observations so far — treat this as an early signal, not a settled read.",
+    "noGreekMasteryData": "No Greek data yet. In Greek, Bede notices what {{name}} knows and can do in the language: the letters, saying the words, what they mean, writing them in our letters, and (from grade 6) the endings and translating a known line. Never anything about faith. Check back after a few Greek lessons.",
+    "greekMasteryCalibration_one": "Bede is still forming a first picture of what {{name}} knows in Greek, based on {{count}} observation so far — treat this as an early signal, not a settled read.",
+    "greekMasteryCalibration_other": "Bede is still forming a first picture of what {{name}} knows in Greek, based on {{count}} observations so far — treat this as an early signal, not a settled read."
   },
   "breakActivities": [
     "Look at something at least 20 feet away for 20 seconds — it gives your eyes a real rest.",
@@ -729,8 +763,15 @@
     "areaComposition": "Writing",
     "areaLanguage": "Language exposure",
     "areaMusic": "Music knowledge",
+    "areaPictureStudy": "Picture study",
     "areaScience": "Science",
     "areaNatureStudy": "Nature study",
+    "areaLogic": "Logic",
+    "areaHistory": "History",
+    "areaGeography": "Geography",
+    "areaSpanishCourse": "Spanish",
+    "areaComputing": "Computing & research",
+    "areaHealthLiteracy": "Health knowledge",
     "notStartedYet": "not started yet",
     "stillGettingToKnow": "still getting to know — {{count}} so far",
     "stillGettingToKnowWithPractice": "still getting to know: {{checkIns}} so far, plus {{practice}}",
@@ -739,7 +780,10 @@
     "practiceAnswers_one": "{{count}} practice answer",
     "practiceAnswers_other": "{{count}} practice answers",
     "secureOf": "{{secure}} of {{total}} secure",
-    "nothingYet": "Nothing assessed yet for {{name}}. Until then, see Work Completed below."
+    "nothingYet": "Nothing assessed yet for {{name}}. Until then, see Work Completed below.",
+    "areaLiteracyEarly": "Stories & spelling",
+    "areaLatin": "Latin",
+    "areaGreek": "Greek"
   },
   "subjects": {
     "morning_time": "Morning Time",
@@ -968,7 +1012,6 @@
     "focusPlaceholder": "e.g. fractions, chapter 4, the water cycle",
     "source": "Paste a quiz or exam to learn from (optional)",
     "pages": "Or add photos or a PDF",
-    "pagesChosen": "{{count}} file(s) added",
     "cloud": "I agree to send this to {{provider}} to draft the quiz.",
     "noReader": "No AI model is set up to draft quizzes on this install.",
     "draft": "Draft quiz",
@@ -1290,7 +1333,6 @@
     "readHeading": "Bring a quiz you already have",
     "paste": "Paste the quiz text",
     "quizPages": "Or add photos or a PDF of the quiz, as many pages as it has",
-    "filesChosen": "{{count}} file(s) added",
     "uploadConsent": "I agree that these pages are read on the school's own AI model for this upload, and not stored.",
     "read": "Read the quiz",
     "reading": "Reading…",
@@ -1424,6 +1466,68 @@
       "your_turn": "Your turn"
     }
   },
+  "logicPractice": {
+    "title": "Reasoning Practice",
+    "open": "Start Reasoning Practice",
+    "loading": "Getting the questions ready…",
+    "loadTrouble": "The practice could not be loaded.",
+    "tryAgain": "Try again",
+    "finished": "You finished Reasoning Practice!",
+    "backToBede": "Back to Bede",
+    "another": "Another round",
+    "letsTry": "Let’s try one",
+    "next": "Next",
+    "hearAgain": "Hear it again",
+    "pickAnAnswer": "Pick an answer",
+    "thisOne": "This one",
+    "right": "Yes, that’s it!",
+    "again": "Let’s look again. Try once more.",
+    "shown": "Here it is, and here is why.",
+    "checkTrouble": "That answer could not be checked. Try again.",
+    "lead": {
+      "watch": "Watch Bede work one through.",
+      "together": "Now we do one together.",
+      "your_turn": "Your turn."
+    }
+  },
+  "musicPractice": {
+    "title": "Music Practice",
+    "open": "Start Music Practice",
+    "loading": "Getting the questions ready…",
+    "loadTrouble": "The practice could not be loaded.",
+    "tryAgain": "Try again",
+    "finished": "You finished Music Practice!",
+    "backToBede": "Back to Bede",
+    "another": "Another round",
+    "letsTry": "Let’s try one",
+    "next": "Next",
+    "hearAgain": "Hear it again",
+    "pickAnAnswer": "Pick an answer",
+    "thisOne": "This one",
+    "right": "Yes, that’s it!",
+    "again": "Let’s look again. Try once more.",
+    "shown": "Here it is, and here is why.",
+    "checkTrouble": "That answer could not be checked. Try again.",
+    "lead": {
+      "watch": "Watch Bede work one through.",
+      "together": "Now we do one together.",
+      "your_turn": "Your turn."
+    },
+    "clef": {
+      "treble": "Treble clef",
+      "bass": "Bass clef"
+    },
+    "figure": {
+      "rhythm_one": "A line of music with {{count}} symbol",
+      "rhythm_other": "A line of music with {{count}} symbols",
+      "rhythmBar_one": "A bar of {{time}} with {{count}} symbol",
+      "rhythmBar_other": "A bar of {{time}} with {{count}} symbols",
+      "rhythmGap": "and an empty space at the end",
+      "staff": "One note on the {{clef}} staff",
+      "keyboard": "A keyboard with one key marked",
+      "sections": "Sections in order: {{letters}}"
+    }
+  },
   "mapPractice": {
     "watchAgain": "Watch again",
     "watchLook": "Watch the way Bede goes.",
@@ -1456,11 +1560,17 @@
     "keyLabel": "Key",
     "sideViewLabel": "The same things seen from the side",
     "square": "Square {{label}}",
+    "scaleBar": "Scale: 1 square = {{amount}} {{unit}}",
+    "scaleRatio": "Scale 1:{{ratio}}. Each square is {{cm}} cm on the map.",
     "compass": {
       "n": "N",
       "s": "S",
       "e": "E",
-      "w": "W"
+      "w": "W",
+      "ne": "NE",
+      "se": "SE",
+      "sw": "SW",
+      "nw": "NW"
     },
     "ground": {
       "water": "water"
@@ -1475,7 +1585,11 @@
       "east": "east",
       "west": "west",
       "land": "land",
-      "water": "water"
+      "water": "water",
+      "northeast": "northeast",
+      "southeast": "southeast",
+      "southwest": "southwest",
+      "northwest": "northwest"
     },
     "symbol": {
       "house": "house",
@@ -1527,7 +1641,23 @@
       "square_tap": "Tap square {{square}}.",
       "square_choice": "Which square is {{thingThe}} in?",
       "ground_tap": "Tap a square that is {{ground}}.",
-      "ground_choice": "Is square {{square}} land or water?"
+      "ground_choice": "Is square {{square}} land or water?",
+      "square_contents_choice": "What is in square {{square}}?",
+      "direction8_tap": "Tap what is {{direction}} of {{referenceOf}}.",
+      "direction8_choice": "Which direction is {{thingThe}} from {{referenceThe}}?",
+      "scale_distance_choice": "Use the scale. How far is it from {{thingThe}} to {{referenceThe}} in a straight line?",
+      "key_count_choice": "Use the key. Count the symbols for {{thingOf}}. How many are on this map?",
+      "grid_ref_tap": "Tap the square at grid reference {{ref}}. The first two numbers go across, the last two go up.",
+      "grid_ref_choice": "What is the four-figure grid reference of the square with {{thingThe}}?",
+      "bearing_tap": "Tap what is on a bearing of {{bearing}} from {{referenceThe}}.",
+      "bearing_choice": "What is the bearing of {{thingThe}} from {{referenceThe}}?",
+      "route_distance_choice": "Use the scale. How far is it from {{startThe}} to {{thingThe}} along the path?",
+      "latlong_tap": "Tap the place at {{lat}}, {{lon}}.",
+      "latlong_choice": "What are the latitude and longitude of {{thingOf}}?",
+      "back_bearing_tap": "From which thing is {{referenceThe}} on a bearing of {{bearing}}? Tap it.",
+      "back_bearing_choice": "From {{referenceThe}}, {{thingThe}} is on a bearing of {{bearing}}. What is the bearing from {{thingThe}} back to {{referenceThe}}?",
+      "ratio_distance_choice": "Use the scale. How far apart are {{thingThe}} and {{referenceThe}} on the ground?",
+      "latitude_difference_choice": "How many degrees of latitude apart are {{thingThe}} and {{referenceThe}}?"
     },
     "open": "Open the map"
   },
@@ -1578,7 +1708,8 @@
       "first_sound_choice": "{{word}} starts with the sound {{sound}}. We write that sound {{letter}}.",
       "read_word_choice": "Listen: {{sounds}}. Put the sounds together: {{word}}!",
       "sight_word_choice": "This word is {{word}}. We know it by sight."
-    }
+    },
+    "spellWords": "Spell some words"
   },
   "k2Math": {
     "watchAgain": "Watch again",
@@ -2168,5 +2299,123 @@
     "slowHint": "Bede talks more slowly",
     "normalHint": "Bede talks at his usual speed",
     "fasterHint": "Bede talks a little faster"
+  },
+  "uploadFiles": {
+    "count": "{{count}} of {{max}} pages added",
+    "remove": "Remove {{name}}",
+    "clear": "Remove all pages",
+    "tooMany": "You can add up to {{max}} pages at a time. Bede kept the first {{max}}."
+  },
+  "k2Spelling": {
+    "title": "Spelling words",
+    "loading": "Getting the words ready…",
+    "loadTrouble": "The spelling could not be loaded.",
+    "tryAgain": "Try again",
+    "finished": "You spelled all the words!",
+    "backToBede": "Back to Bede",
+    "another": "Spell more words",
+    "letsTry": "Let’s try one",
+    "next": "Next",
+    "hearAgain": "Hear the word again",
+    "thePicture": "A picture of the word",
+    "yourWord": "Your word",
+    "letters": "Letters to choose from",
+    "takeOut": "Take out {{letter}}",
+    "clear": "Start again",
+    "check": "Check",
+    "right": "Yes, you spelled it!",
+    "again": "Not quite. Listen again and try once more.",
+    "shown": "Here is how it is spelled. Tap Next when you are ready.",
+    "checkTrouble": "That spelling could not be checked. Try again.",
+    "promptShown": "Listen, then spell the word you hear.",
+    "prompt": "Spell the word {{word}}.",
+    "watch": "Watch me spell {{word}}: {{letters}}. That spells {{word}}.",
+    "lead": {
+      "watch": "Watch and listen.",
+      "together": "Now we do it together. Tap a letter to hear its sound.",
+      "your_turn": "Your turn."
+    },
+    "titleK": "Spelling sounds",
+    "finishedK": "You found the letters for the sounds!",
+    "anotherK": "More sounds",
+    "yourLetter": "Your letter",
+    "hearBox": "Hear sound {{n}}",
+    "rightK": "Yes, that’s the one!",
+    "againK": "Not quite. Listen again and try once more.",
+    "shownK": "Here is the letter. Tap Next when you are ready.",
+    "kinds": {
+      "letter_for_sound": {
+        "shown": "Listen to the sound, then tap its letter.",
+        "prompt": "Which letter says {{sound}}?",
+        "watch": "Watch me. The letter {{letters}} says {{sound}}."
+      },
+      "beginning_letter": {
+        "shown": "Listen, then tap the letter the word starts with.",
+        "prompt": "Which letter does {{word}} start with?",
+        "watch": "Watch me. {{word}} starts with the letter {{letters}}."
+      },
+      "ending_letter": {
+        "shown": "Listen, then tap the letter the word ends with.",
+        "prompt": "Which letter does {{word}} end with?",
+        "watch": "Watch me. {{word}} ends with the letter {{letters}}."
+      },
+      "sound_boxes": {
+        "shown": "Listen to the word. Tap each box to hear its sound, then pick its letter.",
+        "prompt": "Let’s spell {{word}}. One box for each sound. Pick the letter for each box.",
+        "watch": "Watch me. {{word}} has three sounds, one in each box: {{letters}}."
+      }
+    }
+  },
+  "classicalPractice": {
+    "title": {
+      "latin": "Latin Practice",
+      "greek": "Greek Practice"
+    },
+    "loading": "Getting the words ready…",
+    "loadTrouble": "Bede couldn't get this round ready. Try again in a moment.",
+    "tryAgain": "Try again",
+    "backToBede": "Back to Bede",
+    "another": "Another one",
+    "finished": "All done. Well worked!",
+    "right": "That's it!",
+    "again": "Not quite. Have another look.",
+    "shown": "Here's the answer. Have a look at it.",
+    "checkTrouble": "Bede couldn't check that just now. Tap your answer again.",
+    "letsTry": "Let's try",
+    "next": "Next",
+    "hearAgain": "Hear it again",
+    "pickAnAnswer": "Pick an answer",
+    "thisOne": "This one",
+    "sayIt": "In our letters: {{translit}}",
+    "lead": {
+      "watch": "Watch first.",
+      "together": "Now let's do one together.",
+      "your_turn": "Your turn."
+    },
+    "prompt": {
+      "letter_name": "What is this Greek letter called?",
+      "letter_sound": "This letter is {{name}}. What sound does it make?",
+      "meaning_latin": "What does {{word}} mean?",
+      "meaning_greek": "What does this Greek word, {{word}}, mean?",
+      "transliteration_greek": "How do we write this Greek word in our letters?",
+      "line_latin": "Which English matches this line from {{ref}}?",
+      "line_greek": "Which English matches this line from {{ref}}?"
+    },
+    "watch": {
+      "letter_name": "This letter is called {{answer}}.",
+      "letter_sound": "This letter is {{name}}. It sounds like {{answer}}.",
+      "meaning_latin": "{{word}} means {{answer}}.",
+      "meaning_greek": "This Greek word, {{word}}, means {{answer}}.",
+      "transliteration_greek": "In our letters, this Greek word is written {{answer}}.",
+      "line_latin": "This line from {{ref}} means: {{answer}}",
+      "line_greek": "This line from {{ref}} means: {{answer}}"
+    },
+    "open": "Start practice"
+  },
+  "composerRecording": {
+    "link": "Listen to a free recording",
+    "label": "Listen to a free recording of {{work}} on {{host}} (opens in a new tab)",
+    "by": " by {{performer}}",
+    "note": "Free recording{{by}}, on {{host}} ({{licence}}). It opens in a new tab and leaves Bede."
   }
 }

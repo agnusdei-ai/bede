@@ -51,9 +51,55 @@ AREA_LABEL_KEY = {
     "literacy": "areaLiteracy",
     "language_exposure": "areaLanguage",
     "music_knowledge": "areaMusic",
+    "picture_study": "areaPictureStudy",
     "science": "areaScience",
     "nature_study": "areaNatureStudy",
+    "logic": "areaLogic",
+    "history": "areaHistory",
+    "geography": "areaGeography",
+    "latin": "areaLatin",
+    "greek": "areaGreek",
+    "spanish_course": "areaSpanishCourse",
+    "computing": "areaComputing",
+    "health_literacy": "areaHealthLiteracy",
 }
+
+
+#: Areas recorded by the product whose site line is held for the owner's
+#: batched sign-off (site/ changes need it, CLAUDE.md's carve-out), with the
+#: date the exemption was added. Each entry must be removed in the same change
+#: that adds the area to the site's record sentence:
+#: test_a_pending_site_line_is_removed_once_the_page_names_it fails otherwise.
+SITE_LINE_PENDING = {
+    "logic": "2026-12-09: Logic mastery (services/diagnostic/logic.py); site line held for owner sign-off",
+    # History's engine is on by default (owner ruling 2026-12-10; a parent or
+    # operator can turn it off), so the site may name it once the owner signs
+    # off the batched copy. test_the_history_exemption_matches_how_the_engine_ships
+    # fails if it stops shipping on.
+    "history": "2026-12-10: History mastery, engine on by default; site line held for owner sign-off",
+    # Geography (code-checked Map Practice, grades 3-12) ships on.
+    "geography": "2026-12-09: Geography mastery (Map Practice, grades 3-12); site line held for owner sign-off",
+    "latin": "2026-12-10: Latin mastery (services/diagnostic/classical_languages.py); site line held for owner sign-off",
+    "greek": "2026-12-10: Greek mastery (services/diagnostic/classical_languages.py); site line held for owner sign-off",
+    "picture_study": (
+        "2026-12-09: picture study (services/diagnostic/picture_study.py), recorded by "
+        "default like every Bede-estimated engine (NEW_EVIDENCE_ENGINES_ENABLED); site "
+        "line held for owner sign-off"
+    ),
+    "spanish_course": "2026-12-10: grade 8 Spanish (services/diagnostic/spanish_course.py); site line held for owner sign-off",
+    "computing": "2026-12-10: grade 8 Computing & Research (services/diagnostic/computing.py); site line held for owner sign-off",
+    "health_literacy": "2026-12-10: grade 8 health knowledge (services/diagnostic/health_literacy.py); site line held for owner sign-off",
+}
+
+
+def test_the_history_exemption_matches_how_the_engine_ships():
+    """The reason above says the engine is on by default. If that changes,
+    the reason (and whether the site should name it at all) needs rethinking."""
+    from core.config import Settings
+    assert Settings.model_fields["new_evidence_engines_enabled"].default is True, (
+        "History no longer ships on: re-reason its SITE_LINE_PENDING entry."
+    )
+    assert "engine on by default" in SITE_LINE_PENDING["history"]
 
 
 def _parent_facing_label(area: str) -> str:
@@ -62,6 +108,18 @@ def _parent_facing_label(area: str) -> str:
     key = AREA_LABEL_KEY[area]
     assert key in labels, f"en.json has no mastery.{key} for {area!r}"
     return labels[key]
+
+
+def _named_mastery_areas() -> set:
+    """The areas listed after "mastery in" in the record sentence, lower-cased.
+
+    Only that list counts: "Narration history" elsewhere in the sentence is
+    not the History area, so a plain substring check would call History
+    already named.
+    """
+    claim = _record_claim().replace("&amp;", "&").lower()
+    areas = claim.split("mastery in", 1)[-1].split(";", 1)[0]
+    return {a.strip() for a in areas.replace(" and ", ", ").split(",")}
 
 
 def _record_claim() -> str:
@@ -106,6 +164,8 @@ def test_the_site_names_this_area_in_the_words_the_app_uses(area):
     ampersand resolved: the label is Title Case in a card heading and runs
     lower-case mid-sentence in prose, which is ordinary English, not drift.
     """
+    if area in SITE_LINE_PENDING:
+        return  # held for the owner's sign-off; see the guard below
     label = _parent_facing_label(area)
     claim = _record_claim().replace("&amp;", "&")
     assert label.lower() in claim.lower(), (
@@ -113,6 +173,18 @@ def test_the_site_names_this_area_in_the_words_the_app_uses(area):
         f"{area!r} as the app does ({label!r}). A family reading that sentence "
         "is being told less than Bede records, or told it under a name the "
         "Progress page never shows them."
+    )
+
+
+@pytest.mark.parametrize("area", sorted(SITE_LINE_PENDING))
+def test_a_pending_site_line_is_removed_once_the_page_names_it(area):
+    """An exemption is temporary: it must name a real area, carry a date,
+    and go the moment the page names the area, so it cannot outlive the
+    sign-off it waits for."""
+    assert area in _SUMMARY_BUILDERS, f"{area!r} is exempted but no longer recorded"
+    assert SITE_LINE_PENDING[area][:10].count("-") == 2, "the exemption carries no date"
+    assert _parent_facing_label(area).lower() not in _named_mastery_areas(), (
+        f"site/faq/index.html now names {area!r}; delete its SITE_LINE_PENDING entry."
     )
 
 

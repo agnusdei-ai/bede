@@ -112,6 +112,17 @@ installer guide. If Bede already runs a local model on your computer,
 updating Bede or running the installer again keeps that model: nothing is
 re-downloaded, switched or deleted.
 
+On a Mac with Apple silicon, the installer now picks the model by how much
+memory the Mac has, because the Mac's memory is also its graphics memory:
+a 16 GB Mac still gets `ministral-3:3b`, and a 24, 32 or 48 GB Mac gets a
+larger model from the table above.
+
+You may notice a second entry such as `ministral-3:3b-bede-ctx32k` in
+`ollama list`. That is not a second download. Bede's instructions are longer
+than Ollama lets a model read by default, so Bede makes a copy of your model
+that reads more at once (it uses the same files) and uses that copy. If you
+remove it, Bede makes it again the next time it starts.
+
 A cloud AI provider (Anthropic, OpenAI, Mistral) skips this download and
 this RAM/VRAM cost entirely: the model runs on their servers, not yours.
 That's the real tradeoff behind the installer's one question: no account
@@ -229,10 +240,11 @@ One more question comes after those: **"Keep everything on this computer?"**
 
 Two things still go out with **Yes**, on purpose:
 
-- **Email alerts**, if you set them up (a safeguarding alert, a security
-  alert, session notes you ask Bede to send). These go through the email
-  service Resend, and nothing else does. If you never set up email, nothing
-  goes out for it.
+- **Email alerts**, if you set them up (a safeguarding alert or a security
+  alert). These go through the email service Resend, and nothing else does.
+  If you never set up email, nothing goes out for it. Emailing session notes
+  is off unless you turn it on, and stays off if you chose to keep everything
+  on this computer.
 - **Lesson pictures.** Picture study and some quiz pictures are loaded by
   your child's tablet, straight from Wikimedia (the free picture library
   behind Wikipedia). That request comes from the tablet's browser, not from
@@ -271,6 +283,14 @@ The PIN alone does **not** grant access to a specific child's lesson plan or his
 voice verification does. If voice check fails, the only way through is the parent
 password (never a hidden bypass), so a child can't skip their own verification
 without you present.
+
+**Emailing session notes is off unless you turn it on.** At the end of a
+session Bede writes notes on what your child worked on. Bede can email those
+notes to you through Resend, but only if you add
+`SESSION_NOTES_EMAIL_ENABLED=true` to your `.env` (and set up Resend); a new
+installation leaves it off, because the notes describe your child's lesson and
+leave your computer to be sent. Running setup again keeps whatever you chose.
+The safeguarding and security alerts below do not depend on this setting.
 
 **If a child expresses distress or danger**, Bede stops tutoring immediately:
 regardless of subject or grade, and tells them to find a trusted adult right
@@ -357,7 +377,7 @@ said there is ever saved: no transcript, no student record. Leave
    (K–2 / 3–5 / 6–12), which sets Bede's tone; you can still change the stage by
    hand. The grade itself determines which curriculum content (books, composer
    and artist study) Bede draws from. Grades 9–12 are accepted everywhere.
-   Math, reading, Science and Nature Study are measured for grades 9–12
+   Math, reading, Science, Nature Study and Geography are measured for grades 9–12 (History too, unless it has been turned off)
    against their own high-school areas, taken from the year's courses (see
    [Grades 9-12 on the Progress page](#grades-9-12-on-the-progress-page)).
 3. Choose **how you'd like to start with Bede**. This is a starting point, not
@@ -426,6 +446,20 @@ It only changes what is *said and shown*. Bede still saves this child's records 
 Bede only asks for a first name. It never needs a surname or full legal name, and it does not read a name off a worksheet photo to decide whose work it is: you choose the child when you upload.
 
 Bede sends a child's name to its AI provider only where the lesson or your notes need it. The summary Bede writes for you is addressed by name. The learner profile it builds from past work is not, because it does not need one. Email subject lines never contain a child's name, so it does not appear in a lock-screen preview.
+
+### How Bede's voice says each child's name (optional)
+
+Bede's voice already knows how to say many names, including common Spanish and Latin American names such as Mateo, Joaquín, Ximena and Guadalupe. If it still says your child's name wrong, fill in **How to say this name** under the preferred name.
+
+Write the name the way it sounds, with a hyphen between syllables and the loud syllable in capitals:
+
+- Mateo: `mah-TAY-oh`
+- Sofía: `soh-FEE-uh`
+- Ximena: `hee-MAY-nah`
+
+If you use Bede in Spanish, write it the Spanish way, for example `ma-TE-o`. Leave the box empty if the voice already says the name right.
+
+Bede uses this only when its voice says your child's name aloud. It is saved with your child's plan, it is not shown to your child, and it is never sent to the AI that writes Bede's lessons. If you change the preferred name, check that the spelling here still matches.
 
 ### What Bede calls you (optional)
 
@@ -570,9 +604,22 @@ days a week:
   assessment, and the fastest to calibrate of anything Bede measures.
 - **Phonics** (K–2 only): real but opportunistic; it accumulates slowly
   because it is woven into Language Arts rather than drilled.
-- **Latin, Greek, and other language exposure**: a *readiness* signal,
-  deliberately coarse. It tells you whether a child picks up and retains a
-  phrase, not whether they are proficient.
+- **Latin and Greek** (when your child takes them, any grade): a real
+  record of the language itself, shown as its own row on the Progress page.
+  What is recorded grows with the grade: saying the words, what they mean
+  and (in Greek) the letters from kindergarten; English words from the
+  roots, the endings and (in Greek) writing words in our letters from
+  grade 3; translating a known line from grade 6; parsing a sentence and
+  comparing translations from grade 9. Never anything about faith. The record
+  fills from Bede's own in-lesson check-ins and from the practice rounds
+  below. To stop the check-ins (the rounds still count), set
+  `NEW_EVIDENCE_ENGINES_ENABLED=false` in your `.env` and restart. In those lessons Bede may also offer a short **Latin Practice** or **Greek
+  Practice** round (Watch, Together, Your turn) built only from the fixed
+  Latin and Greek texts; the same practice setting that governs Sound Time
+  governs it, and a round records at most three answers per sign-in.
+- **Other language exposure**: a *readiness* signal, deliberately coarse.
+  It tells you whether a child picks up and retains a word met in History,
+  Saints or Art & Music, not whether they are proficient.
 - **Everything else**: history, science, nature study, art & music,
   saints, scripture, living books, and logic. Is measured the Charlotte
   Mason way: by whether your child can narrate back what they met. That is
@@ -794,6 +841,35 @@ break every hour for every child, but it will not tell you that your
    can look perfectly sound, and catching that is precisely what your child
    is still learning to do.
 
+   **What Logic records.** The Progress page has a **Logic** row for
+   grades 3–12 (never K–2). It shows what your child knows and can do in
+   reasoning: at 3–5 the moves above (telling a reason from a claim said
+   again, always or just sometimes, after versus because, spotting a
+   contradiction, how we could check a claim, stating the other side
+   fairly); from 6th grade the formal material (all-and-some arguments,
+   if-then arguments, valid versus true, the named fallacies, and the parts
+   of a disputed question). It never records whether your child agrees with
+   any conclusion, whether an argument convinced them, anything about their
+   faith, or how kind or humble they are. The row fills in slowly, since
+   Logic is one short block, and says so while it is still forming. It
+   fills from two places: Bede's own notes during Logic lessons, and
+   Reasoning Practice below, whose answers are checked by code. To turn
+   Bede's in-lesson notes off, set `NEW_EVIDENCE_ENGINES_ENABLED=false` in
+   your `.env`; Reasoning Practice keeps recording either way.
+
+   **Reasoning Practice** 🧩. In a Logic lesson, Bede may offer a short
+   round at most once a session: your child watches one worked question,
+   does one together, then three on their own by tapping. Every question is
+   one of the fixed examples above, and every answer is checked by Bede's
+   own code, never by the AI (whether an argument holds is worked out from
+   its shape). The questions ask only how an argument is built or what a
+   reasoning move does, never what your child believes. A question right on
+   the first try counts a little toward the Logic row, right on the second
+   try half as much, and one where the answer had to be shown counts for
+   nothing; only the first round each time your child signs in counts, and
+   nothing they tap is kept beyond that. There is nothing to turn on: it
+   comes with Logic.
+
    Once you enable Scripture & Bible Study or Saints & Catechism, a
    **Church Tradition** field appears under that student's "session context"
    panel (the same collapsible section as Current Unit and Faith/Virtue
@@ -806,6 +882,36 @@ break every hour for every child, but it will not tell you that your
    catechism's structure for a family that hasn't enabled Saints &
    Catechism). Choose "Prefer not to say" and Bede simply won't assume any particular
    tradition beyond what your subject choices already signal.
+
+   **If you choose Catholic and Saints & Catechism is in the child's plan**
+   (both are needed; choosing Catholic alone does nothing, and neither does
+   having Saints & Catechism with another tradition), Bede adds a few
+   traditional devotions to Morning Time and Saints & Catechism, and only there. Using your child's own device
+   clock, the day's opening prayer is a Marian prayer for that hour (the
+   Angelus around 6:00, 12:00 and 6:00 in the evening, another in the morning
+   and afternoon), and the closing prayer is the Hail Holy Queen. If the
+   device sends no hour, Bede uses its usual daily prayer. From June (the nine days before the Sacred Heart) it may offer the Favorite Novena to the Sacred Heart, and from December 25 to January 2 the Novena to the Holy Name of Jesus. In January, May and
+   June it may offer the Litany of the Holy Name, the Litany of Loreto or the
+   Litany of the Sacred Heart, and from December 16 to 24 the Novena in
+   Preparation for Christmas. It may also offer the Divine Mercy Chaplet, and from Good Friday
+   through the Saturday before Divine Mercy Sunday the "Divine Mercy Novena — daily intentions with the Chaplet": each day
+   names that day's intention in Bede's own words, then the Chaplet (it is not the
+   Diary's own daily prayers). Catholics ask Mary to pray for us, and Bede
+   teaches it that way: it never says a prayer will bring a result, never tells
+   a child they must pray, never counts prayers or days, and sends questions
+   about belief to your priest or deacon. The prayers are quoted word for word
+   from the old prayer books and the 1958 leaflet named in docs/CONTENT_CONTRIBUTING.md.
+   **Asking is different from being invited.** Whatever church tradition you
+   chose, or none, Bede has the exact words of the Divine Mercy Chaplet, the Divine
+   Mercy Novena's daily intentions and the Rosary's prayers in Morning Time, Scripture & Bible Study and Saints &
+   Catechism, so if your child (or you) asks to pray or learn one, Bede answers
+   from its own judgement and its constitution, using those exact words.
+   **These new prayers are in English only.** In a Spanish session Bede uses
+   the Spanish Hail Mary and Memorare it already has, or its usual Spanish
+   daily prayer, and tells the child the other prayers are in your family's own
+   prayer book, because no Spanish wording could be checked. The novena, the
+   litanies and the Angelus are therefore not available in Spanish yet. Choose
+   anything else, or "Prefer not to say", and nothing changes.
 
    One boundary on that field: Bede teaches Scripture, saints, and faith
    content from the historic Christian faith shared across the Catholic,
@@ -1229,6 +1335,30 @@ not Bede's place. Bede still delights in the music with your child; it simply
 never writes that part down. If you want to know whether they love Bach, ask
 them.
 
+**Picture study and music for grades 9-12 are on unless you turn them off.**
+They are newer areas where Bede estimates what your child knows, and they record
+by default. To turn them off, set `NEW_EVIDENCE_ENGINES_ENABLED=false` in your
+`.env` and restart Bede: it then stops recording them and the Progress page no
+longer shows a Picture study row. Set it back to `true` (or remove the line) to
+turn them on again. Every other area records as usual either way.
+
+**Beside the Music row is a Picture study row, built the same way.** As your child looks
+at the term's paintings and sculptures, Bede notices what they have come to
+*know* about them: what the picture actually shows, who made it and something
+of the artist's life, how it was made (paint, fresco, bronze or marble), when
+and where it was made, and how one work compares with another. Like music, it
+is one lesson a week, so it fills in slowly. It never records whether your
+child liked a picture, whether they have "good taste," how well they draw, or
+anything about their faith, even though much of this art is sacred. Bede
+still enjoys the picture with your child; it simply never writes that down.
+
+**For grades 9-12, both rows follow the year's fine arts course.** Music
+records notation and harmony, listening analysis, form, styles and periods,
+and music in its time, and picture study records visual analysis, media and
+technique, movements and periods, art in its context, and comparing works,
+each only where that grade's course teaches it. Your teenager's own
+songwriting, drawing and portfolio work is never scored here.
+
 **The Progress page also has a Science row and a Nature study row.** In
 Science, Bede notices what your child knows and can do: whether they say what
 they saw before what it means, can measure and read a simple chart, can explain
@@ -1258,6 +1388,54 @@ is, how much they love being outdoors, or how good their nature-notebook drawing
 look. Bede still wonders and delights with them, and never corrects a drawing;
 it simply does not score any of that. Nothing about your child's faith, or how
 they think about God's creation, is recorded either.
+
+**From grade 3 the Progress page also has History and Geography rows.**
+The History row is on by default. Whoever runs your Bede can turn it off by
+setting `NEW_EVIDENCE_ENGINES_ENABLED=false`, which stops Bede recording History
+and hides the row. While it is on, in History & Geography lessons Bede notices how well your child thinks
+about the past and what they know of the period they're reading: who did what
+and where, putting events in order, why things happened and what followed,
+what changed and what stayed the same, and reading an old account (Plutarch, a
+letter, a chronicle) as a source. Grades 9–12 are measured against what their
+year's history course teaches. Like Science, the row fills in slowly, at most
+one observation a lesson, and Bede never invents a quiz to produce one.
+
+The History row never shows your child's opinions. History lessons ask "why do
+you think they chose that?" and "what would you have done?", and those answers
+are your child's: Bede never records which side, ruler or cause they favour,
+whether they agree with a source or admire a person, their patriotism or love of
+country, or anything about their faith or your family's.
+
+The Geography row comes only from **map practice**, which Bede may open once in
+a History & Geography lesson from grade 3 (as it already did for kindergarten to
+grade 2). The app draws every map and checks every answer: grid references, the
+eight directions and bearings, distances using a scale, reading a map key, and
+latitude and longitude, at the level for your child's grade (3–5, 6–8 or 9–12).
+A right answer on the first try counts for more than one on the second try, one
+practice round counts each time your child signs in, and the row says "still
+getting to know" until two rounds have been answered. No practice map names a
+real place, and Bede never asks where your child lives. Kindergarten to grade 2
+map practice still shows only in the work notes, with no score.
+**Grade 8 also has Spanish, Computing & research and Health knowledge rows.**
+These follow the three Grade 8 course subjects you can add to a grade 8 plan.
+In Spanish, Bede notices words and meaning, sounds and spelling, grammar,
+verbs, listening, speaking, reading and writing, and keeps them apart: a script
+your child read aloud never counts as listening. In Computing & research, Bede
+notices how your child works with the lesson's made-up records: algorithms,
+data, testing, searching, judging and citing sources, privacy, and explaining
+their work. In Health knowledge, Bede notices only what your child can
+explain: the stop and pause rules, that rest is part of the plan, why an adult
+checks the space first, agreed signals, and how to ask a responsible adult.
+Bede never sees any movement, so it never records whether your child did it or
+how well, and it never asks about or records your child's own body, weight,
+fitness, eating, sleep or exercise. These rows appear only for a grade 8
+learner; no other grade records evidence in these subjects.
+
+These three records are on by default. Each row appears on Progress once Bede
+has noticed something in that subject. To turn Bede's in-lesson notes off, set
+`NEW_EVIDENCE_ENGINES_ENABLED=false` in your `.env` (the same setting that turns
+off Bede's Logic notes): Bede then records nothing in these subjects and
+Progress shows no row for them. Your child's lessons are the same either way.
 
 **Art & Music is always part of the plan.** Its card in the subject list is
 ticked and cannot be unticked, every starting preset (Book Companion, A Bit More
@@ -1295,8 +1473,10 @@ where those editions differ (for example "Crispin's day" and "Crispian's day")
 either reading counts.
 
 **Art & Music also includes composer study — talked through, not played.**
-Alongside picture study, Bede introduces one composer at a time (currently
-Antonio Vivaldi, with more composers to be added over time) and, each week,
+Alongside picture study, Bede introduces one composer for the school year,
+the one your child's year plan names (Mozart for kindergarten and grade 1,
+then Haydn, Vivaldi, Bach, Schubert, Chopin, Tchaikovsky and Beethoven for
+grades 2 to 8; grades 9 to 12 meet the same composers one per term) and, each week,
 one specific piece of that composer's music: the piece's title, movement,
 what instruments play it, and a few sourced, true facts about the composer
 and what to listen for. Bede has no way to actually play audio in a
@@ -1306,11 +1486,42 @@ recording of the piece (from a streaming service, CD, or a source like
 recordings) playing in the room, especially nice as quiet background music
 during handwriting, composition, or drawing time. If you don't have a
 recording playing, Bede still teaches from the facts and won't pretend
-music is playing. Which composer is featured follows the same **Term**
-dropdown as picture study; which of that composer's pieces comes up
+music is playing. Which composer is featured follows your child's grade;
+which of that composer's pieces comes up
 rotates weekly on its own, same as the picture, poem, and prayer above.
 
-The same piece comes up regardless of your child's grade, but how Bede
+**Music Practice** 🎼. In an Art & Music lesson, from 3rd grade, Bede may
+offer a short round at most once a session: your child watches one worked
+question, does one together, then three on their own by tapping. Every
+question is about written music, never about how your child felt about a
+piece, and nothing is played or sung: it asks how many beats a note lasts,
+whether the notes in a bar add up, what a time signature or a word like
+*allegro* or *forte* means, and the letter name of a note on the staff or a
+key on a drawn keyboard. In the high-school grades it asks about notation
+(intervals, key signatures, ledger lines) and the shape of a form (binary,
+ternary, rondo, theme and variations, the order of a sonata-form movement),
+and only for the parts of music that grade's fine arts course teaches, so
+for some high-school grades there is no round. Every answer is worked out by
+Bede's own code, never by the AI. A question right on the first try counts a
+little toward the Music knowledge row, right on the second try half as much,
+and one where the answer had to be shown counts for nothing; only the first
+round each time your child signs in counts, and nothing they tap is kept
+beyond that. In Spanish, a note's letter name has its do-re-mi name beside it.
+There is nothing to turn on: it comes with Art & Music. The music tables and
+the Spanish wording are standard but have not yet been checked by a music
+teacher.
+
+When Bede has a **free recording** of that week's piece that a person has
+opened and checked (public domain or openly licensed, on Wikimedia Commons,
+the Internet Archive or a similar free archive), a plain **Listen to a free
+recording** link sits at the top of the Art & Music lesson. It opens in a new
+tab on your own device and leaves Bede, so that site can see your visit like
+any link you follow; Bede sends nothing, plays nothing and starts no sound by
+itself, and never reads a web address aloud. Some weeks have no link yet, and
+an installation that keeps everything on this computer never shows one. Your
+own recording works just as well.
+
+Each piece suits any age, and how Bede
 talks about it grows with them, the same way it already paces every other
 subject to your child's stage: a K-2 child gets simple, physical questions
 ("does it feel fast or slow? can you tap the beat?"), a 3rd-5th grader
@@ -1699,7 +1910,7 @@ answer, and Bede treats it as one.
 
 **What you can upload.** Photos (JPEG, including the multi-picture files some
 Android cameras save, PNG, WebP or AVIF) or a PDF of scanned pages, as many
-pages as the quiz has, up to 1 GB in all and 25 MB a file. iPhone photos are sent as JPEG automatically. Bede checks each file, draws
+pages as the quiz has, up to 1 GB in all and 25 MB a file. Photos you pick one at a time add up, up to 20 files in one go (a PDF counts as one file), and you can take one out or start over. iPhone photos are sent as JPEG automatically. Bede checks each file, draws
 every PDF page the way you would see it (so scanned layers, typed text and a
 teacher's marks or comments are all kept), and rebuilds every page as a plain
 image before anything reads it. It refuses PDFs that carry scripts,
@@ -2119,6 +2330,15 @@ Setting up a second provider in the first place is a one-time, technical
 step (see `docs/PROVIDER_ADAPTERS.md`). This card only lets you choose
 among providers that are already set up, it doesn't add a new one.
 
+### If lessons keep saying "try again in a moment" on a local model
+
+Bede checks every message your child sends before the tutor sees it. If that
+check takes longer than 3 seconds, the message is not sent on, and the child is
+asked to try again. A model running on your own computer can be slower than
+that. If it keeps happening, set `MODERATION_TIMEOUT_SECONDS` in `.env` to a
+larger number (up to 20) and restart Bede. `docs/PROVIDER_ADAPTERS.md` says how
+to measure it. This never turns the check off.
+
 ### Checking that each provider actually answers
 
 A backup only helps if it can answer. The **AI Provider** card has a
@@ -2153,6 +2373,14 @@ Please let a grown-up know, and we can try again a little later." That is your
 cue to press **Check AI providers**. In **Ask Bede** you see the same reasons
 as the check, provider by provider. Bede's log and the backend-failure alert
 also record each provider's reason.
+
+**Ask Bede runs the same safety check as a lesson.** Each message you send in
+Ask Bede is checked the way your child's are before Bede answers. If the check
+would stop a lesson, Ask Bede tells you so and shows the words your child would
+have seen, which is useful when you are testing how Bede responds. If the check
+cannot run (the AI provider is slow or down), Ask Bede says so and does not send
+the message on. Essay Studio checks your child's writing the same way before
+Bede comments on it.
 
 ## 11. Managing devices
 
@@ -2267,11 +2495,14 @@ Bede tutors. Setup instructions and the full reasoning are in
   auditory profile changes how Bede teaches (favoring oral narration and discussion)
   but has no equivalent counter. There's no single tool call that cleanly signals
   it the way the other three have. Alongside the math mastery snapshot, a
-  **Composition Mastery Snapshot** tracks how your child's narrations: oral or
-  written, across every subject. Are coming along on five dimensions (covering the
+  **Composition Mastery Snapshot** tracks how your child's narrations, oral or
+  written, are coming along. It counts narrations from every subject except
+  Morning Time, Scripture & Bible Study, and Saints & Catechism: Bede welcomes a
+  child telling back a Bible story or a saint's life, but never scores it. It
+  looks at five dimensions (covering the
   main ideas, logical order, richness of detail, their own words and voice, and
   connecting to prior learning). It builds from Bede's own silent scoring after
-  every narration, so it can show a first, tentative read after as few as 2
+  each of those narrations, so it can show a first, tentative read after as few as 2
   narrations rather than waiting on a larger sample the way math's snapshot does.
   For students in grades K-2, a third **Phonics Mastery Snapshot** appears too,
   built from the light check-ins described in §5 above, six reading-foundations
@@ -2304,8 +2535,8 @@ Bede tutors. Setup instructions and the full reasoning are in
   This is an advanced diagnostic endpoint, not yet a new Progress-page card.
   A recommendation is *not* a guarantee that Bede used it or that it
   improved learning. These records are removed when you delete the student.
-- **End-of-session summary** (shown after a session ends, and optionally emailed to
-  you; in a session you opened as the parent, press **More** at the top, then
+- **End-of-session summary** (shown after a session ends; emailed to you only if you
+  turned that on; in a session you opened as the parent, press **More** at the top, then
   **End session & generate summary**): highlights, narrations, areas to revisit, tomorrow's suggestion, and a
   virtue observed. If your child worked on Mathematics that session, and the
   diagnostic engine recorded any skill movement, a **Math Skill Growth** section
@@ -2433,6 +2664,14 @@ your child is still working at decoding longer words, that's what Bede
 points you to: even if a later area scores lower. A child still sounding
 out *disappointment* has no attention left over for the author's purpose,
 and pointing you at the latter first would be advice you couldn't use.
+
+**Spelling at every grade, kindergarten to 8.** Kindergarten and grades 1-2
+practise spelling in Sound Time (above) and Bede also notices it in lessons.
+Grades 3-8 have no practice round: Bede notices spelling in ordinary Language
+Arts and Living Books lessons (patterns and rules, word parts, and homophones,
+with a different example of what that looks like for each grade) and counts a
+spelling quiz you confirm in Practice Coach. Grades 9-12 are not assessed for
+spelling on purpose, since the upper courses teach none.
 
 **Why spelling gets its own explicit attention.** Three of the ten areas
 touch spelling directly, which is deliberate for English specifically.
@@ -2762,6 +3001,41 @@ What is kept:
 The words are English phonics. In a Spanish session the instructions are in
 Spanish and the words stay English.
 
+**Turning the newer check-ins off.** Bede's quiet notes about how your child follows a story are on by default. An installation can turn them off with `NEW_EVIDENCE_ENGINES_ENABLED=false` in `.env`; the spelling step and quizzes you confirm still count, and nothing already recorded is deleted. To stop the spelling step for one child, set **Practice Bede may offer** to **Off**, as for every Sound Time round.
+
+**Spelling (kindergarten to grade 2).** At the end of a Sound Time round,
+your child can choose **Spell some words** (kindergarten: **Spell some
+sounds**). Spelling starts early, at the level a five-year-old can do.
+*Kindergarten* is sounds and their letters, never conventional spelling: one
+round asks one thing, such as which letter says a sound Bede makes, which
+letter a pictured word starts with or ends with, or "sound boxes" where your
+child taps a box to hear one sound of a short word like *hat* and then picks
+that sound's letter. *Grade 1* spells simple words like *cat* by tapping
+letter tiles into order. *Grade 2* adds blends and digraphs like *ship* and
+*frog* and the common long-vowel patterns like *cake*, *rain* and *tree*.
+Every step starts with one together first, then your child's turn, with the
+same two tries and the same "here is how it is spelled" as the rest of Sound
+Time, and every step can be finished by tapping alone. The words and letters
+come from Bede's own lists and the answer is checked by Bede's code, never the
+AI. Spelling is only offered when Bede's voice is on, since every word or
+sound is heard. It keeps one recorded round per sign-in of its own, at the same
+weights as Sound Time, and it counts toward the **Stories & spelling** row on
+the Progress page, not the reading foundations row. Bede never says an answer
+is wrong or gives a score.
+
+**Stories & spelling on the Progress page (kindergarten to grade 2).** Beside
+the reading foundations row, a K-2 child now has a **Stories & spelling** row.
+It shows how your child follows a story read aloud (who, what and where;
+retelling it in order; words from the story; connecting it to other things)
+and spelling (sounds and their letters in kindergarten, short words from
+grade 1). Bede notices these in ordinary
+Language Arts and Living Books lessons, after a story is read or told, and
+never quizzes your child for them. It never records whether your child liked
+a story, how hard they tried, or anything about their faith. A reading or
+spelling quiz you upload and confirm in Practice Coach counts here too, at
+half the weight of a live check; a "why do you think" question on a K-2 quiz
+records nothing.
+
 ## Number Time: practical math (kindergarten to grade 2)
 
 During Mathematics, on a day it is in your child's plan, Bede may offer a few
@@ -2960,7 +3234,27 @@ with a book's moral or religious claims. Your learner's own essays are
 recorded by Essay Studio on the writing and argument rows, so nothing is
 counted twice. A learner moving up from grade 8 keeps everything already
 recorded, and the row then shows the high-school picture. A marked reading
-or spelling quiz counts toward reading for grades 3-8. Everything else on the
+or spelling quiz counts toward reading and spelling for grades 3-8. For grades
+9-12 a marked reading quiz counts toward this row too (a question about what a
+word means toward academic vocabulary, a "why" or judgement question toward
+literary analysis, and a question about what the passage says toward close
+reading). Spelling isn't measured for grades 9-12: the year's courses don't
+teach it, so Bede won't show you a record for something the year never covers,
+and a marked spelling quiz at these grades doesn't change the row.
+
+**History and Geography are measured for grades 9-12 too** (History unless it has
+been turned off, as above). History follows
+the year's history course (the ancient world in grade 9, the medieval and
+early modern world in grade 10, United States history in grade 11, and
+government, economics and the modern world in grade 12): chronology and
+context, geography and exchange, causes and consequences, change and
+continuity, how governments, laws and economies work, sourcing and
+corroborating evidence, and how historians' interpretations differ. Bede
+records how well your learner reasons about the past, never which side,
+party or policy they favour, and never anything about faith. Geography comes
+from map practice at the grades 9-12 level: bearings and back bearings,
+ratio scales, and latitude and longitude across the equator and the prime
+meridian. Everything else on the
 page works as it does for any grade: narration history, the writing row, subject coverage, the work you can
 see Bede noticed, and the pod view. On the educator's assessment
 screen, DIBELS 8 also covers only kindergarten through grade 8, so for a

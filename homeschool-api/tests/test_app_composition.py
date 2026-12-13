@@ -143,7 +143,11 @@ GUARDS = {
     ('POST', '/map-practice/{student_name}/lessons/{lesson_id}/answers'): 'require_family_data_write',
     # K-2 phonics practice: the same guards as map practice, for the same reason.
     ('GET', '/k2-practice/{student_name}/phonics/lesson'): 'require_real_user',
+    ('GET', '/classical-practice/{student_name}/{language}/lesson'): 'require_real_user',
+    ('POST', '/classical-practice/{student_name}/{language}/lessons/{lesson_id}/answers'): 'require_family_data_write',
     ('POST', '/k2-practice/{student_name}/phonics/lessons/{lesson_id}/answers'): 'require_family_data_write',
+    ('GET', '/k2-practice/{student_name}/spelling/lesson'): 'require_real_user',
+    ('POST', '/k2-practice/{student_name}/spelling/lessons/{lesson_id}/answers'): 'require_family_data_write',
     # K-2 practical math: the same boundary as phonics, chosen deliberately.
     # Any real (non-demo) learner session may load a lesson; recording an
     # answer writes family data, so it needs the family-data write guard.
@@ -151,6 +155,19 @@ GUARDS = {
     # Letter Time (handwriting): the same split. Finishing a round writes one
     # ledger row, so it needs the family-data write guard.
     ('GET', '/k2-practice/{student_name}/handwriting/lesson'): 'require_real_user',
+    # Logic practice (grades 3-12): the same split as the K-2 rounds. Each
+    # route also checks require_learner_access and consent itself.
+    ('GET', '/logic-practice/{student_name}/lesson'): 'require_real_user',
+    ('POST', '/logic-practice/{student_name}/lessons/{lesson_id}/answers'): 'require_family_data_write',
+    # The public demo's round: demo identity only, the demo's work record only.
+    ('GET', '/logic-practice/demo/lesson'): 'require_demo_practice_preview',
+    ('POST', '/logic-practice/demo/lessons/{lesson_id}/answers'): 'require_demo_practice_preview',
+    ('GET', '/music-practice/{student_name}/lesson'): 'require_real_user',
+    ('POST', '/music-practice/{student_name}/lessons/{lesson_id}/answers'): 'require_family_data_write',
+    ('GET', '/music-practice/demo/lesson'): 'require_demo_practice_preview',
+    ('POST', '/music-practice/demo/lessons/{lesson_id}/answers'): 'require_demo_practice_preview',
+    ('GET', '/classical-practice/demo/{language}/lesson'): 'require_demo_practice_preview',
+    ('POST', '/classical-practice/demo/{language}/lessons/{lesson_id}/answers'): 'require_demo_practice_preview',
     # The public demo's Essay Studio: demo identity only, memory only (owner
     # direction 2026-11-29). Never a family token, never a family's data.
     # English Drama recitation: the passage list is the parent's; a child
@@ -303,6 +320,7 @@ GUARDS = {
     ('GET', '/diagnostic/{student_name}/adaptive-learning'): 'require_parent',
     # Assessment results are confidential even when supplied by a parent:
     # never widen these to a child or demo role.
+    ('GET', '/diagnostic/evidence-areas'): 'require_parent',
     ('GET', '/diagnostic/assessment-frameworks'): 'require_parent',
     ('GET', '/diagnostic/{student_name}/assessment-records'): 'require_parent',
     ('POST', '/diagnostic/{student_name}/assessment-records'): 'require_parent',
@@ -383,8 +401,10 @@ GUARDS = {
     ('DELETE', '/transcripts/{student_name}'): 'require_elevated_parent',
     ('DELETE', '/transcripts/{student_name}/{transcript_id}'): 'require_elevated_parent',
     ('POST', '/tutor/chat'): 'require_auth',
+    ('GET', '/tutor/composer-recording'): 'require_auth',
     ('GET', '/tutor/demo-config'): 'require_auth',
     ('POST', '/tutor/email-summary'): 'require_email_summary',
+    ('GET', '/tutor/email-summary/enabled'): 'require_auth',
     ('POST', '/tutor/extract-narration'): 'require_auth',
     ('GET', '/tutor/voice'): 'require_auth',
     ('POST', '/tutor/speak'): 'require_auth',

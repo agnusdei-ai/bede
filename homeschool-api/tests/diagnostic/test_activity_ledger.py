@@ -446,8 +446,10 @@ def test_speed_is_defined_as_ease_rather_than_the_clock():
     assert "read this as ease, not as the clock" in note
     assert "a quick answer that skipped the thinking is not `brisk`" in note
 
+    from services.ai_service import _SPEEDLESS_RECORDING_TOOLS
+
     for tool in TUTOR_TOOLS:
-        if not tool["name"].startswith("record_"):
+        if not tool["name"].startswith("record_") or tool["name"] in _SPEEDLESS_RECORDING_TOOLS:
             continue
         described = tool["input_schema"]["properties"]["speed"]["description"].lower()
         assert "ease, not the clock" in described, tool["name"]
@@ -462,22 +464,30 @@ def test_the_score_criteria_are_declared_once_for_every_recording_tool():
     recorders exist rather than a hardcoded count, so adding one cannot
     quietly opt out of the shared spec.
     """
-    from services.ai_service import TUTOR_TOOLS, _WORK_SCORE_TOOL_FIELDS
+    from services.ai_service import TUTOR_TOOLS, _SPEEDLESS_RECORDING_TOOLS, _WORK_SCORE_TOOL_FIELDS
 
     recorders = [t for t in TUTOR_TOOLS if t["name"].startswith("record_")]
     assert len(recorders) >= 4, "the recording tools have gone missing, not been added to"
+    assert _SPEEDLESS_RECORDING_TOOLS <= {t["name"] for t in recorders}
     for tool in recorders:
         for field, spec in _WORK_SCORE_TOOL_FIELDS.items():
+            if field == "speed" and tool["name"] in _SPEEDLESS_RECORDING_TOOLS:
+                # The Grade 8 course tools' one named exemption: an ease or
+                # effort note on health knowledge is what owner ruling
+                # 2026-12-08 forbids, so speed is absent, never a copy.
+                assert field not in tool["input_schema"]["properties"], tool["name"]
+                continue
             assert tool["input_schema"]["properties"][field] is spec, f"{tool['name']}.{field}"
 
 
 def test_every_recording_tool_accepts_the_three_dimensions_as_optional():
-    from services.ai_service import TUTOR_TOOLS
+    from services.ai_service import TUTOR_TOOLS, _SPEEDLESS_RECORDING_TOOLS
 
-    need = {"quality", "distinction", "speed"}
     for tool in TUTOR_TOOLS:
         if not tool["name"].startswith("record_"):
             continue
+        need = {"quality", "distinction"} | (
+            set() if tool["name"] in _SPEEDLESS_RECORDING_TOOLS else {"speed"})
         schema = tool["input_schema"]
         assert need <= set(schema["properties"]), f"{tool['name']} is missing scoring fields"
         # Optional, never required — a missing score has to stay honest.

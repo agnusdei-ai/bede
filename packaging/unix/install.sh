@@ -62,6 +62,20 @@ hardware_tier() {  # <vram_mb, empty if no NVIDIA GPU> <ram_gb>
   if [ "$2" -ge 16 ]; then echo "ram16"; else echo "ram_small"; fi
 }
 
+apple_silicon_tier() {  # <ram_gb> — a Mac with Apple silicon, whose memory is shared with its GPU
+  # nvidia-smi finds nothing on a Mac, so hardware_tier alone put every one of
+  # them on the RAM tiers: a 64 GB Mac Studio got the same 3B model as a 16 GB
+  # Mac mini. Sized for each model's weights PLUS its 32K context (Bede's
+  # first turn is about 19,000 tokens, services/adapters/ollama_context.py),
+  # inside the share of memory macOS lets the GPU use (about two thirds up to
+  # 36 GB, three quarters above), with room left for macOS and Bede's own
+  # containers. Same tier names, so the model table below is unchanged.
+  if [ "$1" -ge 48 ]; then echo "gpu20"; return; fi
+  if [ "$1" -ge 32 ]; then echo "gpu10"; return; fi
+  if [ "$1" -ge 24 ]; then echo "gpu5";  return; fi
+  if [ "$1" -ge 16 ]; then echo "ram16"; else echo "ram_small"; fi
+}
+
 ollama_model_for_tier() {  # <family> <tier> — same table as Setup-Bede.ps1's $OllamaModelTiers
   case "$1:$2" in
     default:gpu20)     echo "mistral-small3.2:24b" ;;
@@ -305,6 +319,12 @@ recommended_ollama_model() {
     ram_bytes=$(( $(grep MemTotal /proc/meminfo | awk '{print $2}') * 1024 ))
   fi
   ram_gb=$(( (ram_bytes + 536870912) / 1073741824 ))
+  # Apple silicon, asked of the hardware rather than of `uname -m`, which
+  # says x86_64 in a terminal running under Rosetta.
+  if [ "$OS" = "macos" ] && [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" = "1" ]; then
+    ollama_model_for_tier "$MODEL_FAMILY" "$(apple_silicon_tier "$ram_gb")"
+    return
+  fi
   ollama_model_for_tier "$MODEL_FAMILY" "$(hardware_tier "$vram_mb" "$ram_gb")"
 }
 

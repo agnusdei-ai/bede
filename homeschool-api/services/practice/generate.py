@@ -35,6 +35,7 @@ draft exist only in the request and on the adult's screen.
 """
 from __future__ import annotations
 
+from core.constitution_gate import exempt
 import asyncio
 import json
 import logging
@@ -354,16 +355,17 @@ async def _check(client, quiz: GeneratedQuiz, req: GenerateQuizRequest) -> dict:
     if req.source_text:
         text += f"\n\nSource material:\n{req.source_text}"
     try:
-        response = await asyncio.wait_for(
-            client.messages.create(
-                model=settings.tutor_model,
-                max_tokens=min(8000, 300 + 120 * len(pending)),
-                temperature=0,
-                system=_CHECK_RULES,
-                messages=[{"role": "user", "content": [{"type": "text", "text": text}]}],
-            ),
-            timeout=GENERATE_TIMEOUT_SECONDS,
-        )
+        with exempt("quiz_answer_check"):
+            response = await asyncio.wait_for(
+                client.messages.create(
+                    model=settings.tutor_model,
+                    max_tokens=min(8000, 300 + 120 * len(pending)),
+                    temperature=0,
+                    system=_CHECK_RULES,
+                    messages=[{"role": "user", "content": [{"type": "text", "text": text}]}],
+                ),
+                timeout=GENERATE_TIMEOUT_SECONDS,
+            )
         data = _json_object(extract._text_of(response))
     except Exception as exc:  # never log the request
         log.warning("Quiz answer check failed: %s", type(exc).__name__)
@@ -393,18 +395,19 @@ async def _transcribe(client, group: list[tuple[str, str]], first_page: int, bef
         await before_call()
     last = first_page + len(group) - 1
     try:
-        response = await asyncio.wait_for(
-            client.messages.create(
-                model=settings.tutor_model,
-                max_tokens=3000,
-                temperature=0,
-                system=("Copy out the questions, answer choices and any marked answers on these quiz pages as "
-                        "plain text, in order. Leave out any person's name, school, teacher, class or date."),
-                messages=[{"role": "user", "content": [_image(m, d) for m, d in group] + [
-                    {"type": "text", "text": f"Pages {first_page} to {last} of the source."}]}],
-            ),
-            timeout=GENERATE_TIMEOUT_SECONDS,
-        )
+        with exempt("page_reader"):
+            response = await asyncio.wait_for(
+                client.messages.create(
+                    model=settings.tutor_model,
+                    max_tokens=3000,
+                    temperature=0,
+                    system=("Copy out the questions, answer choices and any marked answers on these quiz pages as "
+                            "plain text, in order. Leave out any person's name, school, teacher, class or date."),
+                    messages=[{"role": "user", "content": [_image(m, d) for m, d in group] + [
+                        {"type": "text", "text": f"Pages {first_page} to {last} of the source."}]}],
+                ),
+                timeout=GENERATE_TIMEOUT_SECONDS,
+            )
     except asyncio.TimeoutError as exc:
         raise QuizFailed("Reading the uploaded pages took too long; please try again.") from exc
     except Exception as exc:  # never log the request: it holds the photos

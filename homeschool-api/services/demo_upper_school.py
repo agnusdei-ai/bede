@@ -7,12 +7,14 @@ defined by curriculum_delivery, independently of account or delivery type.
 from models.schemas import DEMO_UPPER_GRADES, SessionConfig
 
 
-# The Reading, Science and Nature Study lines name what each grade's
+# The Reading, Science, Nature Study and Art & Music lines name what each grade's
 # reviewed courses teach (data/curriculum/upper-student/g9..g12-*.json), and
 # tests/diagnostic/test_upper_school_science_nature.py and
 # test_upper_school_reading.py hold them to
 # data/curriculum/upper-observational-scope.json, the same scope the
-# reading, Science and Nature Study engines record against. Writing is
+# reading, Science, Nature Study, music and picture-study engines record
+# against (tests/diagnostic/test_upper_school_art_music.py holds the Art &
+# Music line). Writing is
 # Essay Studio's to record and has its own line.
 # Every grade's courses teach all eight high-school reading areas
 # (services/diagnostic/literacy.py's UPPER_DOMAINS, in that order); the test
@@ -34,6 +36,10 @@ GRADE_FOCI = {
         "from what was inferred), identifying by diagnostic features with a key, change over time in growing "
         "seedlings, the ecology of a place through microhabitat and biodiversity surveys, and stewardship and "
         "conservation claims weighed against the learner's own fieldwork. "
+        "Art & Music (fine arts): music theory (notation, scales and harmony), listening analysis (texture, "
+        "timbre and dynamics), musical form, and music in its time and place; in visual art, visual "
+        "analysis (line, light, color and arrangement), media and technique, art in its time and place, and "
+        "comparing works. "
         "History: ancient civilizations and evaluating a primary source in context."
     ),
     "10": (
@@ -47,6 +53,10 @@ GRADE_FOCI = {
         "Nature Study: field observation and the field record of a garden site and its soil, change over time "
         "across the seasons, the ecology of a place (the garden as an ecosystem, soil as a living system), and "
         "stewardship and conservation of soil. "
+        "Art & Music (fine arts, medieval to Baroque): notation, scales and harmony, listening analysis "
+        "(texture, timbre and dynamics), musical form, musical styles and periods, and music in its time "
+        "and place; visual analysis (line, light, color and arrangement), media and technique, movements "
+        "and periods in art, art in its time and place, and comparing works. "
         "History: medieval and early modern societies, comparing sources and competing explanations."
     ),
     "11": (
@@ -60,6 +70,9 @@ GRADE_FOCI = {
         "and their limits. "
         "Nature Study: stewardship and conservation of land, water and soil, including composting and long-term "
         "goals for the care of a household's own place. "
+        "Art & Music (fine arts, Classical to American traditions): notation, scales and harmony, musical "
+        "form, musical styles and periods, and music in its time and place; media and technique (including "
+        "early photography), movements and periods in art, art in its time and place, and comparing works. "
         "History: American history and civic arguments, using primary-source evidence and context."
     ),
     "12": (
@@ -74,6 +87,10 @@ GRADE_FOCI = {
         "diagnostic features (minerals by hardness, streak and cleavage), change over time in the seasons and "
         "in long records of a place, the ecology of a place, and stewardship and conservation of resources "
         "and biodiversity. "
+        "Art & Music (fine arts, modernism to the present): listening analysis (texture, timbre and "
+        "dynamics), musical styles and periods, and music in its time and place; visual analysis (line, "
+        "light, color and arrangement), media and technique, movements and periods in art, art in its time "
+        "and place, and comparing works. "
         "History: modern history, government, and economics, weighing evidence and tradeoffs across perspectives."
     ),
 }

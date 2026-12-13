@@ -125,27 +125,46 @@ def error(request_id: bytes) -> ResponseBody:
 
 @dataclass(frozen=True)
 class HelloBody:
-    protocol_version: int
-    client_identity: str = ""
+    """bede-ipc-spec.md §4 Hello, as published in Locuto's
+    docs/bede-ipc-vectors.md: exactly {client, version}. Unknown or missing
+    fields are refused, the same closed-schema rule as every other body."""
+
+    client: str
+    version: int
+
+    @classmethod
+    def from_body(cls, body: dict[str, Any]) -> "HelloBody":
+        if set(body) != {"client", "version"}:
+            raise ValueError("Hello body must be exactly {client, version}")
+        client, version = body["client"], body["version"]
+        if not isinstance(client, str):
+            raise ValueError("client must be a string")
+        if not isinstance(version, int) or isinstance(version, bool):
+            raise ValueError("version must be an integer")
+        return cls(client=client, version=version)
 
 
 @dataclass(frozen=True)
 class HelloAckBody:
-    """`policy_hash` is a partial answer to decision-packets.md packet 12,
-    not a resolution of it — see LOCUTO_CONNECTOR_DECISIONS.md packet 2.
-    It gives Locuto something concrete to log and compare across sessions;
-    it is not `agents.md` §5's full measurement bar (publisher-signed
-    runtime, independently verified hash-pin)."""
+    """Exactly {server, adapter, version, policy_hash} per Locuto's
+    docs/bede-ipc-vectors.md. `policy_hash` is the raw 32-byte digest (a
+    CBOR byte string), not hex text. `adapter` is "local" because
+    resolve_local_only() is the only resolver this listener has; whether the
+    local model is reachable is answered per request (Unavailable), not by
+    putting a non-local value in the handshake.
 
-    protocol_version: int
-    server_identity: str
-    policy_hash: str
-    adapter_identity: str
+    `policy_hash` is a partial answer to decision-packets.md packet 12,
+    not a resolution of it — see LOCUTO_CONNECTOR_DECISIONS.md packet 2."""
+
+    server: str
+    adapter: str
+    version: int
+    policy_hash: bytes
 
     def to_body(self) -> dict[str, Any]:
         return {
-            "protocol_version": self.protocol_version,
-            "server_identity": self.server_identity,
+            "server": self.server,
+            "adapter": self.adapter,
+            "version": self.version,
             "policy_hash": self.policy_hash,
-            "adapter_identity": self.adapter_identity,
         }

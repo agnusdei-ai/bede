@@ -1,0 +1,1567 @@
+{
+ "_note": "Bede's pronunciation lexicon (owner report 2026-12-10). Words and names espeak-ng reads wrong for Bede's voice, each corrected per whole word: `phonemes` is what Bede speaks (espeak-ng IPA, the symbols Kokoro is fed: en-gb for `en`, es-419 for `es`), `espeak` is what espeak-ng itself said for the word when it was measured (kokoro-onnx 0.6.1, espeakng-loader 0.2.4, 2026-12-10), `kind` is word, proper_name or given_name, and `why` says what was wrong. Found by scripts/voice/pronunciation_audit.py (against the CMU Pronouncing Dictionary) and by measuring names, and reviewed one at a time; the happy-vowel words were proposed by its --suggest and kept only where a child could meet the word. voice-service/server.py applies an entry to a whole word only, case-insensitively, keeping a possessive 's, never inside another word, and only to what is spoken. Check every entry with `python scripts/voice/pronunciation_audit.py --check-lexicon`; see docs/VOICE_SETUP.md, 'The pronunciation harness'.",
+ "en": {
+  "ably": {
+   "phonemes": "ˈeɪbli",
+   "espeak": "ˈeɪblɪ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "abril": {
+   "phonemes": "ɑːbɹˈiːl",
+   "espeak": "ɐbɹəl",
+   "kind": "given_name",
+   "why": "espeak says 'uh-brul' with no stress; it is 'ah-BREEL'"
+  },
+  "acme": {
+   "phonemes": "ˈakmi",
+   "espeak": "ˈakmɪ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "acne": {
+   "phonemes": "ˈakni",
+   "espeak": "ˈaknɪ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "aisha": {
+   "phonemes": "aɪˈiːʃə",
+   "espeak": "ˈeɪʃə",
+   "kind": "given_name",
+   "why": "espeak says 'AY-shuh'; it is 'eye-EE-shuh'"
+  },
+  "alejandro": {
+   "phonemes": "alɛhˈandɹəʊ",
+   "espeak": "ɐlɪdʒˈandɹəʊ",
+   "kind": "given_name",
+   "why": "espeak says 'uh-lih-JAN-dro'; it is 'ah-leh-HAHN-dro'"
+  },
+  "algorithm": {
+   "phonemes": "ˈalɡəɹɪðəm",
+   "espeak": "ˈalɡəɹˌɪθəm",
+   "kind": "word",
+   "why": "espeak says the th of 'thin'; it is the th of 'this' (year plans)"
+  },
+  "algorithms": {
+   "phonemes": "ˈalɡəɹɪðəmz",
+   "espeak": "ˈalɡəɹˌɪθəmz",
+   "kind": "word",
+   "why": "espeak reads it ˈalɡəɹˌɪθəmz, the same mistake; corrected as 'algorithm'"
+  },
+  "alley": {
+   "phonemes": "ˈali",
+   "espeak": "ˈalɪ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "alleys": {
+   "phonemes": "ˈaliz",
+   "espeak": "ˈalɪz",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "alma": {
+   "phonemes": "ˈalmə",
+   "espeak": "ˈɒlmə",
+   "kind": "given_name",
+   "why": "espeak says 'OL-muh'; it is 'AL-mah'"
+  },
+  "amadeus": {
+   "phonemes": "ˌamədˈeɪjəs",
+   "espeak": "amˈadɪəs",
+   "kind": "proper_name",
+   "why": "espeak says 'a-MAD-ee-us'; Mozart's name is 'am-uh-DAY-us' (a glide keeps the 'ay' and 'us' apart, see Mateo)"
+  },
+  "amply": {
+   "phonemes": "ˈampli",
+   "espeak": "ˈamplɪ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "anais": {
+   "phonemes": "anaˈiːs",
+   "espeak": "ˈanaɪz",
+   "kind": "given_name",
+   "why": "espeak says 'AN-ize'; it is 'ah-nah-EES'"
+  },
+  "andres": {
+   "phonemes": "ɑːndɹˈɛs",
+   "espeak": "ˈɒndɹeɪz",
+   "kind": "given_name",
+   "why": "espeak says 'ON-drayz'; it is 'ahn-DRESS'"
+  },
+  "andrés": {
+   "phonemes": "ɑːndɹˈɛs",
+   "espeak": "andɹˈeɪz",
+   "kind": "given_name",
+   "why": "espeak says 'an-DRAYZ'; it is 'ahn-DRESS'"
+  },
+  "appendices": {
+   "phonemes": "ɐpˈɛndɪsiz",
+   "espeak": "ɐpˈɛndɪsɪz",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "aquinas": {
+   "phonemes": "əkwˈaɪnəs",
+   "espeak": "ˈakwɪnəz",
+   "kind": "proper_name",
+   "why": "espeak says 'AK-win-uz'; St Thomas Aquinas is 'uh-KWY-nuss'"
+  },
+  "archangel": {
+   "phonemes": "ˈɑːkeɪndʒəl",
+   "espeak": "ˌɑːtʃˈeɪndʒəl",
+   "kind": "word",
+   "why": "espeak reads 'arch-angel' with the ch of 'church'; it is a k (St Michael the Archangel)"
+  },
+  "aria": {
+   "phonemes": "ˈɑːɹiə",
+   "espeak": "ˈeəɹiə",
+   "kind": "word",
+   "why": "espeak says 'AIR-ee-uh'; the song (and the name) is 'AR-ee-uh' (composer study)"
+  },
+  "ariadne": {
+   "phonemes": "ˈaɹɪˌadni",
+   "espeak": "ˈaɹɪˌadnɪ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "aslan": {
+   "phonemes": "ˈaslan",
+   "espeak": "ɐslˈan",
+   "kind": "proper_name",
+   "why": "espeak stresses the second syllable; Aslan is 'AS-lan' (Narnia)"
+  },
+  "assemblies": {
+   "phonemes": "ɐsˈɛmbliz",
+   "espeak": "ɐsˈɛmblɪz",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "assembly": {
+   "phonemes": "ɐsˈɛmbli",
+   "espeak": "ɐsˈɛmblɪ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "balzac": {
+   "phonemes": "bˈalzak",
+   "espeak": "bˈaltsak",
+   "kind": "proper_name",
+   "why": "espeak says 'BALT-sack'; Balzac is 'BAL-zak'"
+  },
+  "bellied": {
+   "phonemes": "bˈɛlid",
+   "espeak": "bˈɛlɪd",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "bellies": {
+   "phonemes": "bˈɛliz",
+   "espeak": "bˈɛlɪz",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "bellini": {
+   "phonemes": "bɛlˈiːni",
+   "espeak": "bɛlˈiːnɪ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "belly": {
+   "phonemes": "bˈɛli",
+   "espeak": "bˈɛlɪ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "benjamín": {
+   "phonemes": "bɛnhamˈiːn",
+   "espeak": "bˈɛndʒɐmˌɪn",
+   "kind": "given_name",
+   "why": "espeak says 'BEN-juh-min'; Benjamín (accented) is 'ben-hah-MEEN'"
+  },
+  "bluesy": {
+   "phonemes": "blˈuːsi",
+   "espeak": "blˈuːsɪ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "buddier": {
+   "phonemes": "bˈʌdiə",
+   "espeak": "bˈʌdɪə",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "buddies": {
+   "phonemes": "bˈʌdiz",
+   "espeak": "bˈʌdɪz",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "buggies": {
+   "phonemes": "bˈʌɡiz",
+   "espeak": "bˈʌɡɪz",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "bullied": {
+   "phonemes": "bˈʊlid",
+   "espeak": "bˈʊlɪd",
+   "kind": "word",
+   "why": "owner report 2026-12-10: Bede had no distinct 'bully' and 'bulled'; espeak reads the final -y of bully with the lax ɪ of 'bit', so 'bullied' came out 'bull-id'. The i of 'bee', as in 'carried' (kˈaɹid)"
+  },
+  "bullies": {
+   "phonemes": "bˈʊliz",
+   "espeak": "bˈʊlɪz",
+   "kind": "word",
+   "why": "owner report 2026-12-10: Bede had no distinct 'bully' and 'bulled'; espeak reads the final -y of bully with the lax ɪ of 'bit', so 'bullied' came out 'bull-id'. The i of 'bee', as in 'carried' (kˈaɹid)"
+  },
+  "bully": {
+   "phonemes": "bˈʊli",
+   "espeak": "bˈʊlɪ",
+   "kind": "word",
+   "why": "owner report 2026-12-10: Bede had no distinct 'bully' and 'bulled'; espeak reads the final -y of bully with the lax ɪ of 'bit', so 'bullied' came out 'bull-id'. The i of 'bee', as in 'carried' (kˈaɹid)"
+  },
+  "bullying": {
+   "phonemes": "bˈʊliɪŋ",
+   "espeak": "bˈʊlɪɪŋ",
+   "kind": "word",
+   "why": "owner report 2026-12-10: Bede had no distinct 'bully' and 'bulled'; espeak reads the final -y of bully with the lax ɪ of 'bit', so 'bullied' came out 'bull-id'. The i of 'bee', as in 'carried' (kˈaɹid); espeak's 'bˈʊlɪɪŋ' runs the two vowels into one, 'bull-ing'"
+  },
+  "bumbly": {
+   "phonemes": "bˈʌmbli",
+   "espeak": "bˈʌmblɪ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "bunnies": {
+   "phonemes": "bˈʌniz",
+   "espeak": "bˈʌnɪz",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "busily": {
+   "phonemes": "bˈɪzɪlˌi",
+   "espeak": "bˈɪzɪlˌɪ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "cabbies": {
+   "phonemes": "kˈabiz",
+   "espeak": "kˈabɪz",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "caddied": {
+   "phonemes": "kˈadid",
+   "espeak": "kˈadɪd",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "caddies": {
+   "phonemes": "kˈadiz",
+   "espeak": "kˈadɪz",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "caddying": {
+   "phonemes": "kˈadiɪŋ",
+   "espeak": "kˈadɪɪŋ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "camila": {
+   "phonemes": "kamˈiːlə",
+   "espeak": "kamˈɪlə",
+   "kind": "given_name",
+   "why": "espeak says 'ka-MILL-uh'; it is 'ka-MEE-lah'"
+  },
+  "catechism": {
+   "phonemes": "kˈatɪkɪzəm",
+   "espeak": "kˈatɪtʃˌɪzəm",
+   "kind": "word",
+   "why": "espeak reads the 'ch' as in 'church' ('cat-eh-chism'); it is a k. The subject is Saints & Catechism"
+  },
+  "chopin": {
+   "phonemes": "ʃˈɒpan",
+   "espeak": "tʃˈɒpɪn",
+   "kind": "proper_name",
+   "why": "espeak says 'CHOP-in'; the composer is 'SHOP-an' (composer study)"
+  },
+  "chorale": {
+   "phonemes": "kəɹˈɑːl",
+   "espeak": "kˈɔːɹeɪl",
+   "kind": "word",
+   "why": "espeak says 'KOR-ail'; it is 'kuh-RAHL' (composer study)"
+  },
+  "classier": {
+   "phonemes": "klˈasiə",
+   "espeak": "klˈasɪə",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "colloquy": {
+   "phonemes": "kˈɒləkwˌi",
+   "espeak": "kˈɒləkwˌɪ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "comely": {
+   "phonemes": "kˈʌmli",
+   "espeak": "kˈʌmlɪ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "copied": {
+   "phonemes": "kˈɒpid",
+   "espeak": "kˈɒpɪd",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "copies": {
+   "phonemes": "kˈɒpiz",
+   "espeak": "kˈɒpɪz",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "copy": {
+   "phonemes": "kˈɒpi",
+   "espeak": "kˈɒpɪ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "copying": {
+   "phonemes": "kˈɒpiɪŋ",
+   "espeak": "kˈɒpɪɪŋ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "corgi": {
+   "phonemes": "kˈɔːɡi",
+   "espeak": "kˈɔːɡɪ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "crannies": {
+   "phonemes": "kɹˈaniz",
+   "espeak": "kɹˈanɪz",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "cubbies": {
+   "phonemes": "kˈʌbiz",
+   "espeak": "kˈʌbɪz",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "daddies": {
+   "phonemes": "dˈadiz",
+   "espeak": "dˈadɪz",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "damián": {
+   "phonemes": "dɑːmiˈɑːn",
+   "espeak": "dˌeɪmɪˈɑːn",
+   "kind": "given_name",
+   "why": "espeak says 'day-mee-AHN'; it is 'dah-mee-AHN'"
+  },
+  "darío": {
+   "phonemes": "dɑːɹˈiːəʊ",
+   "espeak": "dˈɑːɹɪˌəʊ",
+   "kind": "given_name",
+   "why": "espeak says 'DAR-ee-oh'; Darío (accented) is 'dah-REE-oh'"
+  },
+  "deli": {
+   "phonemes": "dˈɛli",
+   "espeak": "dˈɛlɪ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "diagnoses": {
+   "phonemes": "dˌaɪəɡnˈəʊziz",
+   "espeak": "dˌaɪəɡnˈəʊzɪz",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "dingy": {
+   "phonemes": "dˈɪndʒi",
+   "espeak": "dˈɪndʒɪ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "ditties": {
+   "phonemes": "dˈɪtiz",
+   "espeak": "dˈɪtɪz",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "dizzying": {
+   "phonemes": "dˈɪziɪŋ",
+   "espeak": "dˈɪzɪɪŋ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "doggies": {
+   "phonemes": "dˈɒɡiz",
+   "espeak": "dˈɒɡɪz",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "dressier": {
+   "phonemes": "dɹˈɛsiə",
+   "espeak": "dɹˈɛsɪə",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "dulce": {
+   "phonemes": "dˈuːlseɪ",
+   "espeak": "dˈʌls",
+   "kind": "given_name",
+   "why": "espeak says 'dulls'; it is 'DOOL-say'"
+  },
+  "dummies": {
+   "phonemes": "dˈʌmiz",
+   "espeak": "dˈʌmɪz",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "earlier": {
+   "phonemes": "ˈɜːliə",
+   "espeak": "ˈɜːlɪə",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "earliest": {
+   "phonemes": "ˈɜːliɪst",
+   "espeak": "ˈɜːlɪɪst",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "early": {
+   "phonemes": "ˈɜːli",
+   "espeak": "ˈɜːlɪ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "eddies": {
+   "phonemes": "ˈɛdiz",
+   "espeak": "ˈɛdɪz",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "eleanor": {
+   "phonemes": "ˈɛlɪnə",
+   "espeak": "ɪlˈiːnə",
+   "kind": "given_name",
+   "why": "espeak says 'ih-LEE-nuh'; it is 'ELL-in-uh'"
+  },
+  "elías": {
+   "phonemes": "ɛlˈiːəs",
+   "espeak": "ɪlˈɪəz",
+   "kind": "given_name",
+   "why": "espeak says 'ih-LEERZ'; Elías (accented) is 'eh-LEE-us'"
+  },
+  "embassies": {
+   "phonemes": "ˈɛmbəsˌiz",
+   "espeak": "ˈɛmbəsˌɪz",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "emilio": {
+   "phonemes": "ɛmˈiːliˌəʊ",
+   "espeak": "ɛmˈɪlɪˌəʊ",
+   "kind": "given_name",
+   "why": "espeak says 'eh-MILL-ee-oh'; it is 'eh-MEE-lee-oh'"
+  },
+  "epiphany": {
+   "phonemes": "ɪpˈɪfənˌi",
+   "espeak": "ɪpˈɪfənˌɪ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "epitome": {
+   "phonemes": "ɪpˈɪtəmˌi",
+   "espeak": "ɪpˈɪtəmˌɪ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "esau": {
+   "phonemes": "ˈiːsɔː",
+   "espeak": "ˈɛsaʊ",
+   "kind": "proper_name",
+   "why": "espeak says 'ESS-ow'; Esau is 'EE-saw' (Scripture)"
+  },
+  "every": {
+   "phonemes": "ˈɛvɹi",
+   "espeak": "ˈɛvɹɪ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "ezequiel": {
+   "phonemes": "ɛsɛkiˈɛl",
+   "espeak": "ˈɛzɪkwˌiːl",
+   "kind": "given_name",
+   "why": "espeak says 'EZ-ik-weel'; it is 'eh-seh-kee-ELL'"
+  },
+  "fabre": {
+   "phonemes": "fˈɑːbɹə",
+   "espeak": "fˈabə",
+   "kind": "proper_name",
+   "why": "espeak says 'FAB-uh'; Jean-Henri Fabre is 'FAH-bruh' (science books)"
+  },
+  "facsimile": {
+   "phonemes": "faksˈɪmɪlˌi",
+   "espeak": "faksˈɪmɪlˌɪ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "facsimiles": {
+   "phonemes": "faksˈɪmɪlˌiz",
+   "espeak": "faksˈɪmɪlˌɪz",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "foggiest": {
+   "phonemes": "fˈɒɡiɪst",
+   "espeak": "fˈɒɡɪɪst",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "funnier": {
+   "phonemes": "fˈʌniə",
+   "espeak": "fˈʌnɪə",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "funniest": {
+   "phonemes": "fˈʌniɪst",
+   "espeak": "fˈʌnɪɪst",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "fuzzier": {
+   "phonemes": "fˈʌziə",
+   "espeak": "fˈʌzɪə",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "gabriel": {
+   "phonemes": "ɡˈeɪbɹiəl",
+   "espeak": "ɡˈabɹiːəl",
+   "kind": "proper_name",
+   "why": "espeak says 'GAB-ree-el'; the archangel is 'GAY-bree-ul'"
+  },
+  "gael": {
+   "phonemes": "ɡɑːˈɛl",
+   "espeak": "ɡˈeɪl",
+   "kind": "given_name",
+   "why": "espeak says 'gale'; the boy's name is 'gah-ELL'"
+  },
+  "galley": {
+   "phonemes": "ɡˈali",
+   "espeak": "ɡˈalɪ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "galleys": {
+   "phonemes": "ɡˈaliz",
+   "espeak": "ɡˈalɪz",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "ganges": {
+   "phonemes": "ɡˈandʒiz",
+   "espeak": "ɡˈandʒɪz",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "gianna": {
+   "phonemes": "dʒiˈɑːnə",
+   "espeak": "dʒˈaɪənə",
+   "kind": "given_name",
+   "why": "espeak says 'JY-uh-nuh'; it is 'jee-AH-nuh'"
+  },
+  "giulia": {
+   "phonemes": "dʒˈuːliə",
+   "espeak": "dʒɪjˈuːliə",
+   "kind": "given_name",
+   "why": "espeak says 'jih-YOO-lee-uh'; it is 'JOO-lee-ah'"
+  },
+  "giuseppe": {
+   "phonemes": "dʒuːsˈɛpeɪ",
+   "espeak": "dʒˈɪjuːsˌɛp",
+   "kind": "given_name",
+   "why": "espeak says 'JIH-yoo-sep'; it is 'joo-SEP-pay'"
+  },
+  "giusto": {
+   "phonemes": "dʒˈuːstəʊ",
+   "espeak": "dʒɪˈʌstəʊ",
+   "kind": "proper_name",
+   "why": "espeak says 'jih-UST-oh'; the musical term is 'JOO-stoh' (composer study)"
+  },
+  "glossier": {
+   "phonemes": "ɡlˈɒsiə",
+   "espeak": "ɡlˈɒsɪə",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "grannies": {
+   "phonemes": "ɡɹˈaniz",
+   "espeak": "ɡɹˈanɪz",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "guadalupe": {
+   "phonemes": "ɡwˌɑːdəlˈuːpeɪ",
+   "espeak": "ɡwˈɑːdɐlˌuːp",
+   "kind": "given_name",
+   "why": "espeak drops the final e, 'GWAH-duh-loop'; it is 'gwah-duh-LOO-pay'"
+  },
+  "guppies": {
+   "phonemes": "ɡˈʌpiz",
+   "espeak": "ɡˈʌpɪz",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "happier": {
+   "phonemes": "hˈapiə",
+   "espeak": "hˈapɪə",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "happiest": {
+   "phonemes": "hˈapiɪst",
+   "espeak": "hˈapɪɪst",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "hast": {
+   "phonemes": "hˈast",
+   "espeak": "hˈeɪst",
+   "kind": "word",
+   "why": "espeak reads 'thou hast' as 'haste'; it rhymes with 'last' (prayers, Shakespeare)"
+  },
+  "hillyer": {
+   "phonemes": "hˈɪljə",
+   "espeak": "hˈɪlaɪə",
+   "kind": "proper_name",
+   "why": "espeak says 'HILL-eye-er'; V. M. Hillyer is 'HILL-yer' (history books)"
+  },
+  "hobbies": {
+   "phonemes": "hˈɒbiz",
+   "espeak": "hˈɒbɪz",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "humbly": {
+   "phonemes": "hˈʌmbli",
+   "espeak": "hˈʌmblɪ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "iago": {
+   "phonemes": "iˈɑːɡəʊ",
+   "espeak": "aɪˈeɪɡəʊ",
+   "kind": "proper_name",
+   "why": "espeak says 'eye-AY-go'; Shakespeare's Iago is 'ee-AH-go'"
+  },
+  "idly": {
+   "phonemes": "ˈaɪdli",
+   "espeak": "ˈaɪdlɪ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "ignatius": {
+   "phonemes": "ɪɡnˈeɪʃəs",
+   "espeak": "ɪɡnˈeɪtɪəs",
+   "kind": "proper_name",
+   "why": "espeak says 'ig-NAY-tee-us'; St Ignatius is 'ig-NAY-shus'"
+  },
+  "iker": {
+   "phonemes": "ˈiːkɛ",
+   "espeak": "ˈaɪkə",
+   "kind": "given_name",
+   "why": "espeak says 'EYE-ker'; it is 'EE-kair'"
+  },
+  "improprieties": {
+   "phonemes": "ɪmpɹəpɹˈaɪətiz",
+   "espeak": "ɪmpɹəpɹˈaɪətɪz",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "impropriety": {
+   "phonemes": "ɪmpɹəpɹˈaɪəti",
+   "espeak": "ɪmpɹəpɹˈaɪətɪ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "ines": {
+   "phonemes": "iːnˈɛs",
+   "espeak": "ɪnˈiːz",
+   "kind": "given_name",
+   "why": "espeak says 'in-EEZ'; it is 'ee-NESS'"
+  },
+  "inés": {
+   "phonemes": "iːnˈɛs",
+   "espeak": "ɪnˌiːɐkjˈuːtz",
+   "kind": "given_name",
+   "why": "espeak spells the é ('in-E-acute-z'); it is 'ee-NESS'"
+  },
+  "isabella": {
+   "phonemes": "ˌɪzəbˈɛlə",
+   "espeak": "ˌɪseɪbˈɛlə",
+   "kind": "given_name",
+   "why": "espeak says 'iss-ay-BELL-uh'; it is 'iz-uh-BELL-uh'"
+  },
+  "itzel": {
+   "phonemes": "iːtsˈɛl",
+   "espeak": "ˈɪtsəl",
+   "kind": "given_name",
+   "why": "espeak says 'IT-sul'; it is 'eet-SELL'"
+  },
+  "jellied": {
+   "phonemes": "dʒˈɛlid",
+   "espeak": "dʒˈɛlɪd",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "jellies": {
+   "phonemes": "dʒˈɛliz",
+   "espeak": "dʒˈɛlɪz",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "jelly": {
+   "phonemes": "dʒˈɛli",
+   "espeak": "dʒˈɛlɪ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "jesús": {
+   "phonemes": "heɪsˈuːs",
+   "espeak": "dʒˈɛsəs",
+   "kind": "given_name",
+   "why": "espeak says 'JESS-us'; the given name Jesús is 'hay-SOOS' (Jesus without the accent is unchanged)"
+  },
+  "joaquin": {
+   "phonemes": "wɑːkˈiːn",
+   "espeak": "dʒˈəʊkwɪn",
+   "kind": "given_name",
+   "why": "espeak reads it dʒˈəʊkwɪn, the same mistake; corrected as Joaquín"
+  },
+  "joaquín": {
+   "phonemes": "wɑːkˈiːn",
+   "espeak": "dʒˈəʊkwɪn",
+   "kind": "given_name",
+   "why": "espeak says 'JOH-kwin'; it is 'wah-KEEN'"
+  },
+  "josephine": {
+   "phonemes": "dʒˈəʊzəfiːn",
+   "espeak": "dʒˈəʊsfiːn",
+   "kind": "given_name",
+   "why": "espeak drops a syllable, 'JOHS-feen'; it is 'JOH-zuh-feen'"
+  },
+  "josué": {
+   "phonemes": "hɒswˈeɪ",
+   "espeak": "dʒˌɒsəɹˈeɪ",
+   "kind": "given_name",
+   "why": "espeak says 'joss-uh-RAY'; it is 'hoss-WAY'"
+  },
+  "julián": {
+   "phonemes": "huːliˈɑːn",
+   "espeak": "dʒˌuːlɪˈɑːn",
+   "kind": "given_name",
+   "why": "espeak says 'joo-lee-AHN'; Julián (accented) is 'hoo-lee-AHN'"
+  },
+  "kiddies": {
+   "phonemes": "kˈɪdiz",
+   "espeak": "kˈɪdɪz",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "kinesthetic": {
+   "phonemes": "kˌɪnɪsθˈɛtɪk",
+   "espeak": "kaɪnsθˈɛtɪk",
+   "kind": "word",
+   "why": "espeak says 'kine-STHET-ic'; it is 'kin-iss-THET-ic' (learner profile)"
+  },
+  "leah": {
+   "phonemes": "lˈiːə",
+   "espeak": "lˈiː",
+   "kind": "given_name",
+   "why": "espeak says 'lee', one syllable; it is 'LEE-uh'"
+  },
+  "libya": {
+   "phonemes": "lˈɪbiə",
+   "espeak": "lˈɪbɪə",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "livelier": {
+   "phonemes": "lˈaɪvliə",
+   "espeak": "lˈaɪvlɪə",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "liveliest": {
+   "phonemes": "lˈaɪvliɪst",
+   "espeak": "lˈaɪvlɪɪst",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "lively": {
+   "phonemes": "lˈaɪvli",
+   "espeak": "lˈaɪvlɪ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "lobbied": {
+   "phonemes": "lˈɒbid",
+   "espeak": "lˈɒbɪd",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "lobbies": {
+   "phonemes": "lˈɒbiz",
+   "espeak": "lˈɒbɪz",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "lobbying": {
+   "phonemes": "lˈɒbiɪŋ",
+   "espeak": "lˈɒbɪɪŋ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "louisa": {
+   "phonemes": "luːˈiːzə",
+   "espeak": "lˈuːɪsə",
+   "kind": "proper_name",
+   "why": "espeak says 'LOO-iss-uh'; Louisa May Alcott is 'loo-EE-zuh'"
+  },
+  "luciana": {
+   "phonemes": "luːsiˈɑːnə",
+   "espeak": "lˈuːʃiənə",
+   "kind": "given_name",
+   "why": "espeak says 'LOO-shee-uh-nuh'; it is 'loo-see-AH-nah'"
+  },
+  "lucía": {
+   "phonemes": "luːsˈiːə",
+   "espeak": "lˈuːʃə",
+   "kind": "given_name",
+   "why": "espeak says 'LOO-shuh'; Lucía is 'loo-SEE-ah'"
+  },
+  "machiavelli": {
+   "phonemes": "mˌakiəvˈɛli",
+   "espeak": "mˌakiəvˈɛlɪ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "manet": {
+   "phonemes": "manˈeɪ",
+   "espeak": "mˈanɪt",
+   "kind": "proper_name",
+   "why": "espeak says 'MAN-it'; the painter is 'ma-NAY' (picture study)"
+  },
+  "mariachi": {
+   "phonemes": "mˌaɹɪˈatʃi",
+   "espeak": "mˌaɹɪˈatʃɪ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "maría": {
+   "phonemes": "mɑːɹˈiːə",
+   "espeak": "mˈaɹiə",
+   "kind": "given_name",
+   "why": "espeak says 'MARR-ee-uh'; María is 'mah-REE-ah'"
+  },
+  "mateo": {
+   "phonemes": "matˈeɪˌəʊ",
+   "espeak": "mɐtˈeɪəʊ",
+   "kind": "given_name",
+   "why": "owner report 2026-12-10: Bede said 'Ma-tee-yo'. espeak gives mɐtˈeɪəʊ: a reduced 'muh' first and the 'ay' and 'oh' run together (Kokoro hears the ɪə inside eɪəʊ as the 'ear' vowel and drops the 'oh'); 'mah-TAY-oh' with the last syllable kept its own"
+  },
+  "matias": {
+   "phonemes": "matˈiːəs",
+   "espeak": "mˈeɪʃəz",
+   "kind": "given_name",
+   "why": "espeak reads it mˈeɪʃəz, the same mistake; corrected as Matías"
+  },
+  "matisse": {
+   "phonemes": "matˈiːs",
+   "espeak": "mˈatɪs",
+   "kind": "proper_name",
+   "why": "espeak says 'MAT-iss'; the painter is 'ma-TEESE' (picture study)"
+  },
+  "matteo": {
+   "phonemes": "matˈeɪˌəʊ",
+   "espeak": "mɐtˈeɪəʊ",
+   "kind": "given_name",
+   "why": "espeak reads it mɐtˈeɪəʊ, the same mistake; corrected as Mateo"
+  },
+  "matías": {
+   "phonemes": "matˈiːəs",
+   "espeak": "mˈeɪʃəz",
+   "kind": "given_name",
+   "why": "espeak says 'MAY-shuz'; it is 'mah-TEE-us'"
+  },
+  "messier": {
+   "phonemes": "mˈɛsiə",
+   "espeak": "mˈɛsɪə",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "meteor": {
+   "phonemes": "mˈiːtiə",
+   "espeak": "mˈiːtɪə",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "mia": {
+   "phonemes": "mˈiːə",
+   "espeak": "mˈiə",
+   "kind": "given_name",
+   "why": "espeak reads it mˈiə, the same mistake; corrected as Mía"
+  },
+  "milne": {
+   "phonemes": "mˈɪln",
+   "espeak": "mˈɪlnɪ",
+   "kind": "proper_name",
+   "why": "espeak says 'MIL-nee'; A. A. Milne is 'miln'"
+  },
+  "mini": {
+   "phonemes": "mˈɪni",
+   "espeak": "mˈɪnɪ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "minis": {
+   "phonemes": "mˈɪniz",
+   "espeak": "mˈɪnɪz",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "mommies": {
+   "phonemes": "mˈɒmiz",
+   "espeak": "mˈɒmɪz",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "movies": {
+   "phonemes": "mˈuːviz",
+   "espeak": "mˈuːvɪz",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "muddied": {
+   "phonemes": "mˈʌdid",
+   "espeak": "mˈʌdɪd",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "muddier": {
+   "phonemes": "mˈʌdiə",
+   "espeak": "mˈʌdɪə",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "muddying": {
+   "phonemes": "mˈʌdiɪŋ",
+   "espeak": "mˈʌdɪɪŋ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "mummies": {
+   "phonemes": "mˈʌmiz",
+   "espeak": "mˈʌmɪz",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "mía": {
+   "phonemes": "mˈiːə",
+   "espeak": "mˈiə",
+   "kind": "given_name",
+   "why": "espeak says 'meer' (the 'ear' vowel); it is 'MEE-ah'"
+  },
+  "nannies": {
+   "phonemes": "nˈaniz",
+   "espeak": "nˈanɪz",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "natalia": {
+   "phonemes": "natˈɑːliə",
+   "espeak": "neɪtˈeɪliə",
+   "kind": "given_name",
+   "why": "espeak says 'nay-TAY-lee-uh'; it is 'nah-TAH-lee-ah'"
+  },
+  "nausea": {
+   "phonemes": "nˈɔːsiə",
+   "espeak": "nˈɔːsɪə",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "nayeli": {
+   "phonemes": "najˈɛli",
+   "espeak": "nˈeɪɛli",
+   "kind": "given_name",
+   "why": "espeak says 'NAY-eh-lee'; it is 'nah-YEH-lee'"
+  },
+  "niamh": {
+   "phonemes": "nˈiːv",
+   "espeak": "nˈaɪəm",
+   "kind": "given_name",
+   "why": "espeak says 'NY-um'; it is 'neev'"
+  },
+  "nimbly": {
+   "phonemes": "nˈɪmbli",
+   "espeak": "nˈɪmblɪ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "nobly": {
+   "phonemes": "nˈəʊbli",
+   "espeak": "nˈəʊblɪ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "noemi": {
+   "phonemes": "nəʊɛmˈiː",
+   "espeak": "nˈəʊmi",
+   "kind": "given_name",
+   "why": "espeak reads it nˈəʊmi, the same mistake; corrected as Noemí"
+  },
+  "noemí": {
+   "phonemes": "nəʊɛmˈiː",
+   "espeak": "nˈəʊmi",
+   "kind": "given_name",
+   "why": "espeak says 'NOH-mee'; it is 'noh-eh-MEE'"
+  },
+  "obloquy": {
+   "phonemes": "ˈɒbləkwˌi",
+   "espeak": "ˈɒbləkwˌɪ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "overly": {
+   "phonemes": "ˈəʊvəlˌi",
+   "espeak": "ˈəʊvəlˌɪ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "overtly": {
+   "phonemes": "əʊvˈɜːtli",
+   "espeak": "əʊvˈɜːtlɪ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "paddies": {
+   "phonemes": "pˈadiz",
+   "espeak": "pˈadɪz",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "paganini": {
+   "phonemes": "pˌaɡɐnˈiːni",
+   "espeak": "pˌaɡɐnˈiːnɪ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "paola": {
+   "phonemes": "paˈəʊlə",
+   "espeak": "pˈaʊlə",
+   "kind": "given_name",
+   "why": "espeak says 'POW-luh'; it is 'pa-OH-lah'"
+  },
+  "patties": {
+   "phonemes": "pˈatiz",
+   "espeak": "pˈatɪz",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "pennies": {
+   "phonemes": "pˈɛniz",
+   "espeak": "pˈɛnɪz",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "phonemic": {
+   "phonemes": "fənˈiːmɪk",
+   "espeak": "fɒnˈɛmɪk",
+   "kind": "word",
+   "why": "espeak says 'fon-EM-ic'; it is 'fuh-NEE-mic' (phonics notes)"
+  },
+  "pieter": {
+   "phonemes": "pˈiːtə",
+   "espeak": "pˈaɪətə",
+   "kind": "proper_name",
+   "why": "espeak says 'PIE-uh-ter'; Pieter Bruegel is 'PEE-ter' (picture study)"
+  },
+  "plato": {
+   "phonemes": "plˈeɪtəʊ",
+   "espeak": "plˈɑːtəʊ",
+   "kind": "proper_name",
+   "why": "espeak says 'PLAH-toe'; in English it is 'PLAY-toe'"
+  },
+  "pliny": {
+   "phonemes": "plˈɪni",
+   "espeak": "plˈaɪni",
+   "kind": "proper_name",
+   "why": "espeak says 'PLY-nee'; Pliny is 'PLIN-ee'"
+  },
+  "poppies": {
+   "phonemes": "pˈɒpiz",
+   "espeak": "pˈɒpɪz",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "posthumous": {
+   "phonemes": "pˈɒstjʊməs",
+   "espeak": "pˈəʊsthjuːməs",
+   "kind": "word",
+   "why": "espeak says 'POST-hyoo-mus', sounding the h; it is 'POS-tyoo-mus' (composer study)"
+  },
+  "preferably": {
+   "phonemes": "pɹˈɛfɹəblˌi",
+   "espeak": "pɹˈɛfɹəblˌɪ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "priya": {
+   "phonemes": "pɹˈiːjə",
+   "espeak": "pɹˈɪjə",
+   "kind": "given_name",
+   "why": "espeak says 'PRIH-yuh'; it is 'PREE-yuh'"
+  },
+  "propriety": {
+   "phonemes": "pɹəpɹˈaɪəti",
+   "espeak": "pɹəpɹˈaɪətɪ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "puccini": {
+   "phonemes": "puːtʃˈiːni",
+   "espeak": "puːtʃˈiːnɪ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "puppies": {
+   "phonemes": "pˈʌpiz",
+   "espeak": "pˈʌpɪz",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "query": {
+   "phonemes": "kwˈiəɹi",
+   "espeak": "kwˈiəɹɪ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "ramses": {
+   "phonemes": "ɹˈamsiz",
+   "espeak": "ɹˈamsɪz",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "raphael": {
+   "phonemes": "ɹˈafeɪəl",
+   "espeak": "ɹˈafeɪl",
+   "kind": "proper_name",
+   "why": "espeak says 'RAF-ail', two syllables; the archangel and the painter are 'RAF-ay-ul'"
+  },
+  "really": {
+   "phonemes": "ɹˈiəli",
+   "espeak": "ɹˈiəlɪ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "reassembly": {
+   "phonemes": "ɹˌiːɐsˈɛmbli",
+   "espeak": "ɹˌiːɐsˈɛmblɪ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "rembrandt": {
+   "phonemes": "ɹˈɛmbɹant",
+   "espeak": "ɹɪmbɹˈant",
+   "kind": "proper_name",
+   "why": "espeak stresses the second syllable, 'rim-BRANT'; it is 'REM-brant' (picture study)"
+  },
+  "rijn": {
+   "phonemes": "ɹˈaɪn",
+   "espeak": "ɹˈeɪən",
+   "kind": "proper_name",
+   "why": "espeak says 'RAY-un'; Rembrandt van Rijn is 'rine'"
+  },
+  "rocío": {
+   "phonemes": "ɹəʊsˈiːəʊ",
+   "espeak": "ɹˈəʊsɪˌəʊ",
+   "kind": "given_name",
+   "why": "espeak says 'ROH-see-oh'; it is 'roh-SEE-oh'"
+  },
+  "rodrigo": {
+   "phonemes": "ɹɒdɹˈiːɡəʊ",
+   "espeak": "ɹˈɒdɹɪɡˌəʊ",
+   "kind": "given_name",
+   "why": "espeak stresses the first syllable, 'ROD-rig-oh'; it is 'rod-REE-go'"
+  },
+  "rossini": {
+   "phonemes": "ɹɒsˈiːni",
+   "espeak": "ɹɒsˈiːnɪ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "satiety": {
+   "phonemes": "satˈaɪəti",
+   "espeak": "satˈaɪətɪ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "savviest": {
+   "phonemes": "sˈaviɪst",
+   "espeak": "sˈavɪɪst",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "saúl": {
+   "phonemes": "saˈuːl",
+   "espeak": "sˈɔːl",
+   "kind": "given_name",
+   "why": "espeak says 'sawl'; Saúl (accented) is 'sah-OOL'"
+  },
+  "sergio": {
+   "phonemes": "sˈɛɹhiˌəʊ",
+   "espeak": "sˈɜːdʒɪˌəʊ",
+   "kind": "given_name",
+   "why": "espeak says 'SUR-jee-oh'; it is 'SAIR-hee-oh'"
+  },
+  "seton": {
+   "phonemes": "sˈiːtən",
+   "espeak": "sˈɛtən",
+   "kind": "proper_name",
+   "why": "espeak says 'SET-un'; St Elizabeth Ann Seton is 'SEE-tun'"
+  },
+  "singly": {
+   "phonemes": "sˈɪŋɡli",
+   "espeak": "sˈɪŋɡlɪ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "skinnier": {
+   "phonemes": "skˈɪniə",
+   "espeak": "skˈɪnɪə",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "skinniest": {
+   "phonemes": "skˈɪniɪst",
+   "espeak": "skˈɪnɪɪst",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "sloppier": {
+   "phonemes": "slˈɒpiə",
+   "espeak": "slˈɒpɪə",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "sloppiest": {
+   "phonemes": "slˈɒpiɪst",
+   "espeak": "slˈɒpɪɪst",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "smoggiest": {
+   "phonemes": "smˈɒɡiɪst",
+   "espeak": "smˈɒɡɪɪst",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "snazzier": {
+   "phonemes": "snˈaziə",
+   "espeak": "snˈazɪə",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "sobriety": {
+   "phonemes": "səbɹˈaɪəti",
+   "espeak": "səbɹˈaɪətɪ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "sofía": {
+   "phonemes": "səʊfˈiːə",
+   "espeak": "sˈəʊfiə",
+   "kind": "given_name",
+   "why": "espeak says 'SOH-fee-uh'; Sofía (accented) is 'so-FEE-ah'"
+  },
+  "soliloquy": {
+   "phonemes": "səlˈɪləkwˌi",
+   "espeak": "səlˈɪləkwˌɪ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "sonny": {
+   "phonemes": "sˈʌni",
+   "espeak": "sˈʌnɪ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "subtly": {
+   "phonemes": "sˈʌtəlˌi",
+   "espeak": "sˈʌtəlˌɪ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "tallied": {
+   "phonemes": "tˈalid",
+   "espeak": "tˈalɪd",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "tallies": {
+   "phonemes": "tˈaliz",
+   "espeak": "tˈalɪz",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "tally": {
+   "phonemes": "tˈali",
+   "espeak": "tˈalɪ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "tallying": {
+   "phonemes": "tˈaliɪŋ",
+   "espeak": "tˈalɪɪŋ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "tchaikovsky": {
+   "phonemes": "tʃaɪkˈɒfski",
+   "espeak": "tˈiːtʃeɪkˈɒvski",
+   "kind": "proper_name",
+   "why": "espeak says 'tee-chai-KOV-ski'; it is 'chai-KOFF-ski' (composer study)"
+  },
+  "thea": {
+   "phonemes": "θˈiːə",
+   "espeak": "θˈiə",
+   "kind": "given_name",
+   "why": "espeak says 'theer', one syllable; it is 'THEE-uh'"
+  },
+  "thiago": {
+   "phonemes": "tiˈɑːɡəʊ",
+   "espeak": "θˈaɪəɡˌəʊ",
+   "kind": "given_name",
+   "why": "espeak says 'THY-uh-go'; it is 'tee-AH-go'"
+  },
+  "timon": {
+   "phonemes": "tˈaɪmən",
+   "espeak": "tˈɪmən",
+   "kind": "proper_name",
+   "why": "espeak says 'TIM-un'; Timon of Athens is 'TY-mun'"
+  },
+  "tolkien": {
+   "phonemes": "tˈɒlkiːn",
+   "espeak": "tolkˈiːn",
+   "kind": "proper_name",
+   "why": "espeak stresses the second syllable, 'tol-KEEN'; it is 'TOL-keen'"
+  },
+  "toscanini": {
+   "phonemes": "tˌɒskɐnˈiːni",
+   "espeak": "tˌɒskɐnˈiːnɪ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "trembly": {
+   "phonemes": "tɹˈɛmbli",
+   "espeak": "tɹˈɛmblɪ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "tummies": {
+   "phonemes": "tˈʌmiz",
+   "espeak": "tˈʌmɪz",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "underbelly": {
+   "phonemes": "ˌʌndəbˈɛli",
+   "espeak": "ˌʌndəbˈɛlɪ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "valentín": {
+   "phonemes": "valɛntˈiːn",
+   "espeak": "vˈaləntˌɪn",
+   "kind": "given_name",
+   "why": "espeak says 'VAL-un-tin'; Valentín (accented) is 'vah-len-TEEN'"
+  },
+  "valley": {
+   "phonemes": "vˈali",
+   "espeak": "vˈalɪ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "valleys": {
+   "phonemes": "vˈaliz",
+   "espeak": "vˈalɪz",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "veggie": {
+   "phonemes": "vˈɛdʒi",
+   "espeak": "vˈɛdʒɪ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "veggies": {
+   "phonemes": "vˈɛdʒiz",
+   "espeak": "vˈɛdʒɪz",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "vinci": {
+   "phonemes": "vˈɪntʃi",
+   "espeak": "vˈɪnsaɪ",
+   "kind": "proper_name",
+   "why": "espeak says 'VIN-sigh'; da Vinci is 'VIN-chee' (picture study)"
+  },
+  "xerxes": {
+   "phonemes": "zˈɜːksiz",
+   "espeak": "zˈɜːksɪz",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "xiao": {
+   "phonemes": "ʃˈaʊ",
+   "espeak": "zˈaɪəɹˌəʊ",
+   "kind": "given_name",
+   "why": "espeak says 'ZY-uh-roh'; it is 'shyow'"
+  },
+  "ximena": {
+   "phonemes": "hɪmˈeɪnə",
+   "espeak": "zˈaɪmnə",
+   "kind": "given_name",
+   "why": "espeak says 'ZIME-nuh'; it is 'hee-MAY-nah'"
+  },
+  "xiomara": {
+   "phonemes": "sjəʊmˈɑːɹə",
+   "espeak": "zɪəmˈɑːɹə",
+   "kind": "given_name",
+   "why": "espeak says 'zee-uh-MAR-uh'; it is 'see-oh-MAH-rah'"
+  },
+  "xochitl": {
+   "phonemes": "sˈəʊtʃiːl",
+   "espeak": "zˈɒtʃɪtəl",
+   "kind": "given_name",
+   "why": "espeak reads it zˈɒtʃɪtəl, the same mistake; corrected as Xóchitl"
+  },
+  "xóchitl": {
+   "phonemes": "sˈəʊtʃiːl",
+   "espeak": "zˈɒtʃɪtəl",
+   "kind": "given_name",
+   "why": "espeak says 'ZOTCH-it-ul'; it is 'SOH-cheel'"
+  },
+  "yamileth": {
+   "phonemes": "jamiːlˈɛt",
+   "espeak": "jˈamaɪləθ",
+   "kind": "given_name",
+   "why": "espeak says 'YAM-eye-leth'; it is 'yah-mee-LET'"
+  },
+  "yaretzi": {
+   "phonemes": "jaɹˈɛtsi",
+   "espeak": "jˈaɹɛtsi",
+   "kind": "given_name",
+   "why": "espeak stresses the first syllable; it is 'yah-RET-see'"
+  },
+  "yogi": {
+   "phonemes": "jˈəʊɡi",
+   "espeak": "jˈəʊɡɪ",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "yummies": {
+   "phonemes": "jˈʌmiz",
+   "espeak": "jˈʌmɪz",
+   "kind": "word",
+   "why": "happy vowel: espeak reads the final -y (and -ied, -ies, -ying, -ier, -iest) with the lax ɪ of 'bit', so 'bullied' sounded like 'bull-id'; the reference has the i of 'bee'"
+  },
+  "zelie": {
+   "phonemes": "zeɪlˈiː",
+   "espeak": "zˈɛli",
+   "kind": "given_name",
+   "why": "espeak says 'ZEL-ee'; St Zélie is 'zay-LEE'"
+  },
+  "zélie": {
+   "phonemes": "zeɪlˈiː",
+   "espeak": "zˈeɪli",
+   "kind": "given_name",
+   "why": "espeak reads it zˈeɪli, the same mistake; corrected as Zelie"
+  },
+  "ángel": {
+   "phonemes": "ˈɑːnhɛl",
+   "espeak": "ˈeɪndʒəl",
+   "kind": "given_name",
+   "why": "espeak says 'AIN-jul'; Ángel (accented) is 'AHN-hel'"
+  }
+ },
+ "es": {
+  "allison": {
+   "phonemes": "ˈalison",
+   "espeak": "ajjˈison",
+   "kind": "given_name",
+   "why": "espeak es-419 says 'a-YI-son'; the English name is 'A-li-son'"
+  },
+  "ashley": {
+   "phonemes": "ˈaʃli",
+   "espeak": "aʃlˈeɪ",
+   "kind": "given_name",
+   "why": "espeak es-419 says 'ash-LEY'; the English name is 'ASH-li'"
+  },
+  "chloe": {
+   "phonemes": "klˈoi",
+   "espeak": "tʃlˈoe",
+   "kind": "given_name",
+   "why": "espeak es-419 says 'CHLO-e' with a ch; the English name is 'KLO-i'"
+  },
+  "iker": {
+   "phonemes": "ˈikeɾ",
+   "espeak": "ikˈeɾ",
+   "kind": "given_name",
+   "why": "espeak es-419 says 'i-KER'; it is 'I-ker'"
+  },
+  "mia": {
+   "phonemes": "mˈia",
+   "espeak": "mjˈa",
+   "kind": "given_name",
+   "why": "espeak es-419 says 'MYA'; it is 'MÍ-a'"
+  },
+  "noemi": {
+   "phonemes": "noemˈi",
+   "espeak": "noˈemi",
+   "kind": "given_name",
+   "why": "espeak es-419 says 'no-E-mi'; it is 'no-e-MÍ'"
+  },
+  "thiago": {
+   "phonemes": "tiˈaɣo",
+   "espeak": "tjˈaɣo",
+   "kind": "given_name",
+   "why": "espeak es-419 says 'TYA-go' in two syllables; it is 'ti-A-go'"
+  },
+  "ximena": {
+   "phonemes": "ximˈena",
+   "espeak": "simˈena",
+   "kind": "given_name",
+   "why": "espeak es-419 says 'see-MEH-na'; in Mexico the x is a j: 'hee-MEH-na'"
+  },
+  "xochitl": {
+   "phonemes": "sˈotʃitl",
+   "espeak": "sotʃˈitl",
+   "kind": "given_name",
+   "why": "espeak es-419 stresses 'so-CHITL'; it is 'SÓ-chitl' (as Xóchitl, which espeak reads right)"
+  }
+ }
+}

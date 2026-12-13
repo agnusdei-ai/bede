@@ -43,9 +43,11 @@ before the tutor sees the message, through the same adapter. Its prompt is
 short, but it is serialised ahead of the tutor call, so its latency is added to
 every turn. Budget for it.
 
-It also **fails open**. On a local deployment that matters more than on a
-cloud one: a model that classifies badly removes a safety layer and emits no
-signal that it has.
+It **fails closed** (`docs/DECISIONS.md` entry 51; it failed open before
+2026-12-05): a timeout, error or malformed reply stops the turn with a plain
+fallback line instead of letting the message through unchecked. On a local
+deployment that makes the classifier's latency and its reply format part of
+whether lessons run at all, so budget for both.
 
 ### Output is short and streamed
 
@@ -345,8 +347,8 @@ the first sentence of a lesson.
 
 The one configuration that clears the decode bar — a 1-3B model — is exactly
 the size at which `docs/DECISIONS.md` entry 20's risk is sharpest: eleven tools
-with required fields, a constitution-bearing prompt, and a fail-open moderation
-classifier. A model that fits comfortably on a Pi 5 is a model this project has
+with required fields, a constitution-bearing prompt, and a fail-closed moderation
+classifier that must answer in time and in shape. A model that fits comfortably on a Pi 5 is a model this project has
 the least confidence can be Bede.
 
 ### 9.3 The GPU add-on: it genuinely works, and still is not the answer
@@ -460,7 +462,7 @@ almost nothing for a second learner's own context.
 household box, not the 5-12 concurrent Tier B a school needs. And the model
 size it permits (≤3B) is exactly where `docs/DECISIONS.md` entry 20's
 tool-calling risk is sharpest: eleven tools with required fields, against a
-constitution-bearing prompt, with a fail-open moderation classifier on every
+constitution-bearing prompt, with a fail-closed moderation classifier on every
 turn.
 
 ### 10.2 What it is genuinely good at

@@ -197,6 +197,15 @@ The demo never persists a transcript, a narration, or a learner profile at
 all (`db=None` for demo-role sessions throughout the backend) — there's
 nothing beyond the three tables above to delete.
 
+## Spoken lines kept in the browser (session only)
+
+Lines Bede has spoken are kept in the browser's memory for the session so a
+repeated line plays at once (`speechCache.ts`). Nothing is written to the
+device (no localStorage, sessionStorage, IndexedDB, Cache API or service
+worker) and nothing is sent anywhere. They are gone when the session ends, at
+sign-out or idle sleep, or when the tab closes. The server, including the
+voice, keeps no audio.
+
 ## The license server's data (operator-run)
 
 The License Server (`license-server/`, deployed per
@@ -253,6 +262,15 @@ log". The technical behaviour an operator needs is:
 - A learner in a log line is a keyed reference (`learner:…`), not a name, and
   child-facing paths log exception types and locations, not messages. See
   `core/log_redaction.py` and `tests/test_log_redaction.py`.
+
+## Free recording links (nothing is kept)
+
+Art & Music's "Listen to a free recording" link (`GET /tutor/composer-recording`)
+stores nothing: the route takes a grade and term, reads no learner record,
+writes no row, no ledger entry and no log line about a click, and the link is
+opened by the browser in a new tab. What the host of a recording sees when a
+family follows it is the host's own matter, as with any link; Bede sends nothing.
+An installation that keeps everything on this computer shows no link.
 
 ## Not a compliance certification
 

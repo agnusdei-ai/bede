@@ -278,6 +278,17 @@ the freeze in writing. `site/` and `demo/` still need the owner's sign-off, and
 no exception relaxes a guardrail. The earlier v1.0 freeze (entry 45) was lifted
 on 2026-11-20.
 
+## 13. Words on screen sound like a person
+
+*Source: `CLAUDE.md` → Standing Workflow: Words On Screen Sound Like A Person*
+
+Everything shown to a parent, teacher or child, in English and Spanish, is
+written the way a helpful person would say it: what happened, then the one
+thing to do; short, ordinary words; the reader's own names for things; the
+outcome first; never more than was checked; no alarm and no blame; sentence
+case. Tests pin a message's meaning, not its exact sentence. `site/` and
+`demo/` wording still needs the owner's sign-off.
+
 ## The refusals
 
 Not loops, but the constraints every loop runs inside. These outrank

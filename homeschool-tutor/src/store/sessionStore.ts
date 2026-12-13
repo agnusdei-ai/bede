@@ -5,6 +5,7 @@ import { SUBJECTS } from '../types'
 import i18n from '../i18n'
 import { displayNameOf } from '../utils/displayName'
 import { clearAllDrafts } from '../utils/chatDraft'
+import { clearSpeechCache } from '../utils/speechCache'
 
 interface DisplayMessage {
   id: string
@@ -35,6 +36,14 @@ export function deriveTimeOfDay(date: Date): TimeOfDay {
   if (hour < 12) return 'morning'
   if (hour < 17) return 'afternoon'
   return 'evening'
+}
+
+// The device clock's hour (0-23), read once at session start beside
+// deriveTimeOfDay. Only a family that named a Catholic tradition has it
+// used, to tell the traditional Angelus hours (about 6, 12 and 18) from the
+// three coarse buckets (the backend's services/devotions_catalog.py).
+export function deriveLocalHour(date: Date): number {
+  return date.getHours()
 }
 
 // The subject the child was on immediately before the current one, sent with
@@ -128,6 +137,8 @@ interface SessionState {
   // greeting and opening/closing prayer match the child's actual local
   // time of day, not just subject order.
   timeOfDay: TimeOfDay | null
+  // The hour behind timeOfDay, derived once with it (see deriveLocalHour).
+  localHour: number | null
   // Derived once alongside timeOfDay (see deriveLocalDate) and sent to
   // the API so the weekly poetry/prayer rotation uses the child's own
   // calendar date, not the server's.
@@ -244,6 +255,8 @@ export const useSessionStore = create<SessionState>()(
     // A child's unsent words must not wait in the box for whoever signs in
     // next on a shared tablet (utils/chatDraft.ts).
     clearAllDrafts()
+    // Lines Bede spoke are kept in memory for the session only (utils/speechCache.ts).
+    clearSpeechCache()
     set({
       token: null,
       role: null,
@@ -261,6 +274,7 @@ export const useSessionStore = create<SessionState>()(
       currentSubjectIndex: 0,
       subjectsCompleted: [],
       timeOfDay: null,
+      localHour: null,
       localDate: null,
       essayDraftId: null,
       oratorsStudioOpen: false,
@@ -288,6 +302,7 @@ export const useSessionStore = create<SessionState>()(
   subjectStartedAt: null,
   subjectsCompleted: [],
   timeOfDay: null,
+  localHour: null,
   localDate: null,
 
   startSession: () => {
@@ -308,6 +323,7 @@ export const useSessionStore = create<SessionState>()(
       sessionStartedAt: now,
       subjectStartedAt: now,
       timeOfDay: deriveTimeOfDay(now),
+      localHour: deriveLocalHour(now),
       localDate: deriveLocalDate(now),
       currentSubjectIndex: 0,
       currentSubject: firstSubject,

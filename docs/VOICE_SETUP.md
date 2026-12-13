@@ -409,6 +409,37 @@ voice (2026-12-02, `voice-service/pronunciation_cases.json`):
   the rules to check them, and Bede's own prayer, poetry and Shakespeare
   texts were read through them too ("So long lives this", "Bow themselves",
   "Who doth permit"), which is how eight rules were corrected.
+  - **"lead" the metal (owner report 2026-12-11).** Bede read the lead of a
+    pencil as "leed", as in leading a prayer. espeak-ng says "leed" for every
+    "lead", so each metal "lead" needs a rule, and the first rule covered only
+    a few cases ("lead pipes", "made of lead", "lead is a soft metal"). It now
+    also settles "the lead in a pencil", "pencil lead", "a lead sinker",
+    "lead-free", "set in lead", "used lead to join pipes", "Graphite, not
+    lead, is in a pencil", "lead in the soil" and "pencil leads" (said
+    "ledz"). The lead that leads stays "leed" and is checked beside it: "Lead
+    us in prayer", "to lead", "will lead", "You lead", "the lead actor", "the
+    lead singer", "took the lead in the race", "The lead is two points".
+    A lead role, a lead singer or "lead on" is never the metal, whatever else
+    the sentence mentions. Still left to espeak-ng, because the words around
+    it do not say which: "The lead is heavy" with nothing else about metal.
+  - **The same check on the other pairs (2026-12-11).** About 230 more
+    sentences, a noun and a verb for each of read, wind, wound, close, bow,
+    tear, live, sow, bass, dove, minute, object, present, record, project,
+    desert, refuse, row and content, were run through the rules and espeak-ng.
+    Fixed: "The book I read was long" (past), "I wound it up", "the ship's
+    bow" and "a deep bow", "Long live the king", "The duck dove for fish" and
+    "She dove", "The bass swam under the dock" (more fishing words), "Did
+    anyone object?" and "Some people object to homework", "Garbage and
+    refuse" (the noun), "They had a loud row" (a quarrel), "I am content"
+    and "happy and content", and a command that begins "Tear it in half".
+    Already right and left alone: close, sow, minute, present, record,
+    project, desert, tear ("a tear on her cheek", "Don't tear it"), and the
+    rest of read, wind, bow, live and bass. Known limits, left to espeak-ng:
+    "Once I read it, I cried" (the tense depends on the sentence after it),
+    and "refuse" or "row" with nothing nearby to say which sense.
+    Measured with espeak-ng en-gb, the phonemizer Kokoro uses; Kokoro itself
+    (kokoro-onnx) could not be run in this sandbox, so no audio was listened
+    to, and the physical check on the pilot Mac is the owner's.
 - **Sound Time's letter sounds.** espeak-ng read the held sounds Sound Time
   uses as letter names ("sss" as "ess ess ess", "zzz" as "zed zed zed", "shh"
   as "ess aitch aitch", "ks" as "kay ess") and three vowel sounds as other
@@ -463,6 +494,210 @@ sentences that were never changed, so those are confirmed by the sounds
 handed to the voice only. A speech recognizer was not run (its model could
 not be downloaded from the sandbox), and would spell both readings the same
 anyway.
+
+### The pronunciation harness
+
+A child heard "bullied" said like "bull-id", so it was hard to tell from
+"bulled", and a learner named Mateo heard his name as "Ma-tee-yo" (owner
+report, 2026-12-10). Rules for words people happened to hear catch only those
+words, so Bede now checks every word it is likely to say.
+
+What was wrong, measured with the voice's own phonemizer (kokoro-onnx 0.6.1,
+espeak-ng from espeakng-loader 0.2.4, British English):
+
+| Word | espeak-ng said | Bede now says |
+|---|---|---|
+| bully | bˈʊlɪ | bˈʊli |
+| bullied | bˈʊlɪd | bˈʊlid |
+| bullies | bˈʊlɪz | bˈʊliz |
+| bullying | bˈʊlɪɪŋ | bˈʊliɪŋ |
+| bulled | bˈʊld | bˈʊld (unchanged: already right, and now clearly different from bullied) |
+| Mateo | mɐtˈeɪəʊ | matˈeɪˌəʊ |
+
+espeak-ng ends some "-y" words with the short vowel of "bit" instead of the
+"ee" of "carried" (kˈaɹid), so "bullied" came out as "bull" plus "-id". For
+Mateo it reduced the first vowel to "muh" and ran "ay" straight into "oh";
+the voice heard the middle of that as the vowel of "ear" and swallowed the
+"oh". The new reading keeps "mah", stresses "TAY" and gives "oh" its own
+syllable.
+
+**How it works.** `scripts/voice/pronunciation_audit.py` (run by hand, in the
+voice service's own environment) reads every word in Bede's catalogs, year
+plans, picture and composer study, the K-2 word lists and the app's English
+strings, adds every "-s", "-ed", "-ing", "-ies", "-ied", "-er" and "-est" form
+of them, and reads each through exactly the phonemizer `server.py` uses. It
+compares each reading with the CMU Pronouncing Dictionary (from the PyPI
+`cmudict` package's data file; the dictionary data is under CMU's BSD-style
+licence, the package's Python code, which the script does not call, is
+GPL-3.0-or-later). The dictionary is American and the voice British, so
+accent differences (no "r" after a vowel, "dahnce" for "dance", "ri-move")
+are not counted. What is left is a word espeak-ng reads as a different word.
+The "bit" vowel at the end of a "-y" word is reported on its own, as
+`happy_vowel`.
+
+```
+pip install cmudict          # in the voice service's environment, with kokoro-onnx
+python scripts/voice/pronunciation_audit.py                      # Bede's words
+python scripts/voice/pronunciation_audit.py --everything         # every dictionary word
+python scripts/voice/pronunciation_audit.py --words bully,Mateo  # just these
+python scripts/voice/pronunciation_audit.py --markdown report.md --suggest proposals.json
+python scripts/voice/pronunciation_audit.py --check-lexicon      # every correction, checked
+```
+
+On 2026-12-10 it read 11,470 words (10,422 in the dictionary): 574 read
+differently, 62 of them now corrected. Every happy-vowel word in Bede's own
+material is corrected; most of the rest are accent differences the comparison
+cannot settle, words from other languages, or words that change with their
+sentence (those are the rules above).
+
+**Corrections live in `voice-service/lexicon.json`,** never as a blanket
+replacement. Each entry is one word (or name) with the reading Bede speaks
+(`phonemes`), what espeak-ng said when it was measured (`espeak`), its `kind`
+(`word`, `proper_name` or `given_name`) and `why`. There are English and
+Spanish sections. An entry applies to the whole word only, in any case, with
+a possessive "'s" kept ("Mateo's"), never inside another word, and only to
+what is spoken; the words on screen do not change. A word one of the rules
+above settles keeps that rule. Today it holds 251 English entries (the bully
+family and other "-y" words, catechism, archangel, hast, Aquinas, Plato,
+Rembrandt and other names from the catalogs, and 67 children's given
+names, many Spanish and Latin American) and 9 Spanish ones (English and
+Mexican names the Spanish voice misreads).
+
+**To add a correction:**
+
+1. Run the audit (or `--words` for the word you heard) and note what
+   espeak-ng says.
+2. Add the word to `voice-service/lexicon.json` with the reading you want,
+   espeak-ng's reading, the kind and why. Use only symbols Kokoro knows; a
+   test checks.
+3. Add a sentence with the word to `voice-service/pronunciation_cases.json`
+   (the measured case set), with espeak-ng's reading of the word in that
+   sentence.
+4. Run `python scripts/voice/pronunciation_audit.py --check-lexicon`: it
+   fails unless espeak-ng still says what you recorded, Bede now says your
+   reading on its own and inside a sentence, and an English word matches the
+   dictionary. Then run `homeschool-api/tests/test_voice_lexicon.py` and
+   `test_voice_pronunciation.py`.
+
+**A learner's own name.** A parent can write how a name sounds in Parent
+Setup, next to the preferred name ("How to say this name", for example
+`mah-TAY-oh`, with a hyphen between syllables and the stressed one in
+capitals; in Spanish, `ma-TE-o`). The app sends that name and its respelling
+with each line Bede's voice speaks, and the voice says the name that way in
+that line only; it keeps nothing. The respelling wins over the lexicon. It is
+never put in anything Bede is told (a test checks that only the voice path
+reads it), and a cloud voice (the public demo's revert) is never sent it.
+
+## A small server falls behind
+
+Reported 2026-12-11 on the public demo (Render logs, 04:18 to 04:24 UTC): each
+`/tutor/speak` piece took 3.3 to 12.2 s (about 2 to 4 s before the plan went
+down to one CPU on 2026-12-09), many requests ended with status 499 (the phone
+gave up after 1 to 20 s), and then the API logged "Local voice timed out after
+30.0s" and answered 204, silence, after exactly 30 s.
+
+**What was happening.** The voice makes one line at a time. A line the browser
+had already given up on was still made, so a backlog built, and every later
+line waited behind old work until the API's 30 s limit ended it in silence.
+Reading ahead (two pieces, so three requests in flight) and two onnxruntime
+threads on one CPU made it worse.
+
+**Measured** (`scripts/voice/bench_voice_load.py`, run by hand, the real Kokoro
+files, the voice process pinned to one core with `taskset -c 0` at `nice 10`;
+twelve fixed lines, three of each kind in English and Spanish; this sandbox's
+core is not Render's, so compare the rows, not the seconds):
+
+| Setting | Twelve lines, in order, wall time | Mean time per line | Peak memory |
+| --- | --- | --- | --- |
+| 1 thread, 1 request at a time | 66.3, 66.2, 66.7 s | 5.5 s | 1.25 GB |
+| 2 threads, 1 request at a time | 85.6, 83.6, 81.2 s | 7.0 s | 1.26 GB |
+| 1 thread, 3 requests at a time | 67.9, 64.8, 64.9 s | 13.8 s | 1.30 GB |
+| 2 threads, 3 requests at a time | 82.7, 83.1, 83.6 s | 17.6 s | 1.30 GB |
+
+Three at a time does the same work in the same time and makes every line wait
+about two and a half times longer: the voice has one lock, so extra requests
+only queue. Two threads on one core are about 25% slower and use no less memory.
+
+Three long lines are sent, their clients hang up, and a short line is sent:
+before the change it took **25.1, 26.1 and 25.8 s** with one thread (32.8, 33.8
+and 33.8 s with two). After the change, with one thread: **8.2, 9.4 and 9.3 s**. The two abandoned lines that had not begun are skipped; the short line still waits for the one that was already being made (about 8 s for a 200-character line on this core).
+
+**What changed** (each kept only because it measured or tested as helping):
+
+- `BEDE_VOICE_THREADS=1` in `render.yaml` for the one-CPU plan (KEEP: faster,
+  same memory). Go back to 2 only if the plan has two CPUs again, and measure.
+- The voice no longer begins a line whose caller has hung up, and a long line
+  stops between its pieces (`speak_line`, `caller_gone`). The audio it makes
+  for a caller who stays is byte for byte what it was (the same four real lines
+  hashed the same before and after).
+- `/tutor/speak` cancels its call to the voice the moment the browser hangs up
+  (`_synthesize_while_listening`), which is how the voice finds out. A line
+  that timed out is still never asked for again.
+- The apps choose how many pieces to ask for ahead (`governor` in
+  `speechCache.ts`) by whether the voice keeps up with the audio it makes, not
+  by how long one piece took (corrected 2026-12-11, see "The owner's trace"
+  below): never fewer than one while pieces keep arriving, none only after a
+  failed, timed out or silent (204) piece, and two only while synthesis is
+  clearly faster than the speech. A piece dropped by `stop()` does not count,
+  and a cached line does not count.
+- Spoken lines are kept for the session (below).
+
+**The owner's trace, and what the first read-ahead got wrong (2026-12-11).** On
+the live demo (Safari, one CPU) the voice made four pieces in 6.7, 7.6, 10.4
+and 9.0 seconds, and each played for 8.0, 9.4, 14.5 and 9.4 seconds. That is
+slow, but the voice made speech about as fast as it was spoken, so asking for
+one piece ahead gives continuous speech. The first governor dropped to no
+read-ahead after any piece over 6 seconds, so the next piece was asked for only
+when the last one ended, and the child heard 9 to 10 seconds of silence
+between pieces (`gap_ms=10528` and `9090`, `ahead=0`). The rule now compares
+the time a piece took with the length of the audio it made (estimated from its
+size: AAC at 56 kbps is about 7,000 bytes a second, WAV 48,000; under one second
+of audio the estimate is not trusted and the old 6 second limit applies):
+
+| What happened to the piece | Read-ahead afterward |
+| --- | --- |
+| Made faster than 60% of its audio length, three times in a row | 2 |
+| Made in no more than its audio length | stays as it is |
+| Took longer than its audio length (a backlog is building) | 2 goes to 1, never below 1 |
+| Failed, timed out, or answered silent (204) | 0 |
+| Two ok pieces after 0 | 1 |
+
+`useTextToSpeech.trace.test.ts` (both apps) replays the owner's exact timings
+through the real hook with a stand-in voice that makes one piece at a time: each
+silence between pieces stays under 1.5 seconds, and each piece is asked for
+before the one before it ends. The old rule gives the 10.4 second gap again
+when put back (checked by breaking it). **The first piece is not made
+shorter:** it already stops at the first whole sentence of at most 120
+characters, and splitting a sentence to start sooner is exactly what the owner
+ruled out on 2026-12-02 (a cut sentence is heard with a pause mid-thought and
+read wrongly); first sound on a one-CPU server stays about 6 to 7 seconds for a
+103-character sentence.
+
+**The two time limits.** The browser gives each piece 20 s
+(`SPEAK_REQUEST_TIMEOUT_MS`); the API gives the voice 30 s. A browser that
+gives up at 20 s while the API keeps waiting to 30 s used to leave the voice
+working on a line nobody wanted for 10 more seconds. With the hang-up change
+that gap no longer costs anything, so the two numbers were left alone. If they
+are ever changed, keep the API's limit above the browser's, so a slow line is
+ended by the browser (which then hangs up and frees the voice) rather than by
+a silent 204.
+
+**Not measured here:** the demo's real Render CPU, the real phone network, and
+the effect of the adaptive read-ahead on a real phone (it is covered by tests
+that drive the real hook, not by a timing on a device).
+
+### Spoken lines are kept in memory for the session
+
+Owner ruling 2026-12-11. Bede's spoken lines are kept in the browser's memory
+(`homeschool-tutor/src/utils/speechCache.ts`, the demo's copy is byte for byte
+the same) so a line said again, such as Orator's Studio "hear it again" or a
+repeated prayer, plays at once and asks the server for nothing. They are
+never written to localStorage, sessionStorage, IndexedDB, the Cache API or a
+service worker, never sent anywhere, and gone at sign-out, session end, forced
+or idle sign-out, idle sleep, and when the page is hidden for good. The most
+recently used 200 lines or 24 MB are kept. A line is found again only under the
+same sign-in, at the same speed, with the same exact words. A silent, failed or
+dropped request is never kept. The server keeps nothing: it has no cache.
 
 ## Bede's voice during installation
 

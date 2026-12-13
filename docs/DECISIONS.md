@@ -3812,7 +3812,7 @@ while the release freeze stands. Entry 50 is not lifted by this entry.
   bounded and is checked before any model call; selected text is data inside
   tags it cannot close; the word limit is enforced in code; an output over
   `max_response_bytes` is an `Error` with no body.
-- **The listener stays off by default.** Entry 51 does not change the `locuto`
+- **The listener stays off by default.** Entry 60 does not change the `locuto`
   compose profile or `LOCUTO_IPC_ENABLED=false`. No paired Locuto exists to call
   it, Locuto's own compliance review (its `agents.md` §6) is open, and the
   socket-ownership fix stays deferred. Turning it on by default is a further

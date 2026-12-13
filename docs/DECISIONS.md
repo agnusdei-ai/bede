@@ -3461,6 +3461,38 @@ changes.
 The same exception covers the demo mirror of Music Practice (grades 3-8, the
 demo's work record only). `site/` is not part of it.
 
+**Amendment (2026-12-13, owner): Catholic devotions.** The owner asked that
+Bede align with Marian prayers of intercession and novenas to Jesus when a
+parent or child selects Catholic, and that Morning Time follow the child's
+local time of day. A freeze exception that ships in 1.0 (owner confirmed
+2026-12-13/14). `services/devotions_catalog.py`: verbatim public-domain
+prayers (Salve Regina, the Sub tuum, the Angelus, the Christmas novena), English
+only because no Spanish source could be opened, for a Catholic `faith_tradition`
+in Morning Time and Saints only, byte for byte unchanged for everyone else. One
+optional `TutorRequest.local_hour` (the device hour at session start) was added
+so the Angelus hours can be told from the three coarse buckets. Nothing is
+tracked: no counter, tool, table or ledger row, and a novena's day is the
+calendar date alone. The constitution is untouched. **Shipped scope and limits.** English only for the new prayers: Salve Regina,
+Sub tuum, Angelus, the Christmas novena, the three litanies, and Rosary guidance
+(15 traditional mysteries plus the Luminous titles in our own words). Spanish
+sessions get only the existing verified Spanish Hail Mary and Memorare and a note
+to use the family's own prayer book; this is not a Spanish feature. The Sacred
+Heart and Holy Name novenas ship (Lasance 1904, cleaned from two scans; English
+only). The complete nine-day Divine Mercy Novena is required for this release (the Divine Mercy Chaplet is a second, separate required release item) and is not yet bundled: its reuse basis is unresolved (entry 61 and `docs/CONTENT_CONTRIBUTING.md` 6b record what was researched; the permission-record gate is built and empty). Further Spanish text waits on a professional native-speaker translation (`docs/translation/SPANISH_DEVOTIONS_BRIEF.md`; `SPANISH_DEVOTIONS`
+stays empty until a text arrives with its translator, reviewer, date and rights
+record). Worth knowing: the 1844/1899 texts are in "thee/thy" wording, and the
+hour-to-prayer mapping, closing-prayer choice, litany-by-month choice and
+invitation wording are Bede's own design choices.
+
+Gating (owner, 2026-12-13): the devotions need both conditions, Saints &
+Catechism in the saved plan AND a Catholic `faith_tradition`; either alone
+enables nothing (the demo has every subject, so there the selection decides).
+The opening and closing prayer also follow the device hour for a Catholic
+family in Morning Time and Saints. Three litanies from the same 1899 book were
+added (January, May, June). Not included: Sacred Heart, Holy Name and Divine
+Mercy novenas (no text with a reuse basis opened; Divine Mercy provisional),
+Spanish text for the new prayers (provisional: none with a clear basis found).
+
 ## 51. `[PRODUCT]` The moderation check fails closed
 
 **Status:** closed
@@ -3793,3 +3825,47 @@ while the release freeze stands. Entry 50 is not lifted by this entry.
 - **Rollback.** Remove the registry entry and `draft_capability.py`, and restore
   the three guard tests to assert an empty registry. The listener being off
   means nothing needs migrating.
+
+## 61. `[PRODUCT]` Catholic source content: reuse basis, not hosting site
+
+**Status:** closed
+
+**Decided (2026-12-13 and 2026-12-14, owner).** The owner's three messages,
+quoted exactly as written and in order. They replace the earlier paraphrase of
+this entry, which is removed; where anything else in the repository restates
+them differently, these words govern.
+
+> Catholic source content does not require a separate permission request or owner sign-off merely because it is Catholic, devotional, or hosted on a publisher's website. Public-domain texts, texts covered by an applicable licence, and texts with another documented lawful reuse basis may be included without obtaining additional written permission. This supersedes any earlier blanket permission-request requirement for Catholic content in this or future releases. Evaluate the specific wording, translation, and edition—not merely the website hosting it. A website copyright notice does not, by itself, establish ownership of an underlying public-domain prayer. Equally, a traditional prayer's age does not establish that a modern translation is public domain. Do not label permission "granted" when no grant exists. If the reuse basis remains unresolved, record that uncertainty and use an established alternative rather than treating every prayer as requiring correspondence. Source accuracy, attribution and applicable licence terms remain in force. Catholic track/selection gating and release scope are unchanged.
+
+> Prefer public-domain Catholic texts and texts with an existing licence or standing permission covering Bede's actual use. Do not seek additional written permission when an established basis already covers that use. Attribute each bundled text by title, author or translator where known, edition/date, source URL, page or section, and reuse basis. Preserve any required notices and attribution in the distributed application or accompanying materials as well as the repository, where the applicable terms require them. Do not classify a text as restricted merely because the hosting website has a general copyright notice. Equally, do not classify it as freely reusable merely because it is publicly readable or lacks an express permission warning. Where the source explicitly requires written permission for the intended reuse, comply with that requirement or find another independently established source. Do not mark permission granted without evidence. For Divine Mercy, continue targeted research into the complete novena's specific wording, translation, publication history, and any applicable standing grant. Keep tag preparation moving in parallel, and resolve all open queries to prepare for the release edition.
+
+> Apply it per text, translation, and edition. Keep source authenticity, transcription accuracy, reuse basis, and pastoral review separate. Do not mark any of those verified solely because another has passed. Divine Mercy remains required for this release. Continue the targeted source and standing-permission research while preparing the tag and release packet in parallel. Do not substitute a summary, link, or newly composed prayer for the required complete novena. This policy does not alter the Catholic-selection-plus-Saints-in-plan gate, eligible-subject restrictions, language rules, or no-tracking requirement. It also does not authorize sending a permission request or claiming an unresolved reuse basis is established.
+
+**How the code and docs carry it (factual notes, not part of the quotation).**
+Each bundled text has an attribution record (`ATTRIBUTIONS` in
+`services/devotions_catalog.py`, and `homeschool-api/third_party/CATHOLIC_DEVOTIONS_SOURCES.md`,
+which ships in the image). `docs/CONTENT_CONTRIBUTING.md` 6b gives each text four
+separate statuses (source authenticity, transcription accuracy, reuse basis,
+pastoral review) and infers none from another. Pastoral review is recorded as
+"not required (owner standing rule)" and is never a gate. The permission-record
+gates in `services/devotions_catalog.py` (`DIVINE_MERCY`, `SPANISH_DEVOTIONS`)
+stay, so a text whose basis rests on a grant is added as data only with a
+complete record. The complete nine-day Divine Mercy novena is required for this release (the Divine Mercy Chaplet is a second, separate required release item) and its reuse basis
+is unresolved; what has been researched is in `docs/CONTENT_CONTRIBUTING.md` 6b.
+
+**Scope note (factual).** Neither the Divine Mercy Chaplet nor the complete nine-day Divine Mercy novena is implemented in the Catholic devotions
+change (#1064); each is a separate outstanding release requirement, with its research
+and translation brief on the `claude/divine-mercy` branch, and that change contains
+no text whose reuse basis is unresolved.
+
+**Scope update (owner, 2026-12-14; outside the quotation).** The Divine Mercy
+Chaplet and the complete nine-day Divine Mercy Novena are two separate required
+deliverables for 1.0, and neither substitutes for the other. Each gets its own
+follow-up pull request. Both are pursued through established-source, existing-licence
+or standing-permission routes first, without unnecessary permission requests and
+without treating an unresolved right as established. Product boundaries for both when
+text lands: Catholic selection and Saints & Catechism in the saved plan; offered only
+within Morning Time or Saints & Catechism; verified text in the session's language
+only, never an English fallback in a Spanish session; an invitation, never pressure or
+a promised outcome; Bede never asks for private intentions; no tracking or scoring of
+prayer.

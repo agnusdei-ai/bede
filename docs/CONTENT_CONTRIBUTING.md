@@ -377,6 +377,222 @@ derived automatically from that grade set (never hand-maintained
 separately) and used only as a fallback when a session has a stage but no
 specific grade.
 
+### 6b. Catholic devotions — `services/devotions_catalog.py`, `services/devotions_litanies.py`
+
+Marian prayers, three litanies and a Christmas novena, shown only when BOTH
+are true: the track is Catholic (Saints & Catechism is in the child's saved
+plan) and the selection is Catholic (`faith_tradition`), in Morning Time and
+Saints & Catechism. Either alone enables nothing.
+The prayer is chosen by the child's own device hour (Angelus about 6, 12 and
+18) and calendar date (novena Dec 16 to 24; litanies by the month the source
+files them under). When the hour is sent, the day's opening prayer is the hour's
+prayer and the closing prayer is the evening one; with no hour, or for any
+other family or subject, the existing daily prayer is used unchanged. English
+text only; a Spanish session is never given English wording (it gets the
+existing Spanish Hail Mary and Memorare, or the existing daily prayer).
+
+**Scope of this change, stated plainly.** The complete nine-day Divine Mercy novena is **not implemented here**. It is a separate outstanding release
+requirement (the Divine Mercy Chaplet is a second, separate required release item) (docs/DECISIONS.md entry 61); its research and its independent-translation
+brief live on the `claude/divine-mercy` branch. This change contains no text whose
+reuse basis is unresolved: every bundled text (the nine in `ATTRIBUTIONS`) is
+public domain in the United States by date of publication (1844, 1899, 1904) and was
+opened and compared. Borderline points, listed so nothing is hidden: the two Lasance
+novenas (1904) were transcribed from OCR of two scans with listed corrections and the
+page images were not read (a transcription limit, not a reuse one); one punctuation
+disagreement between the scans (`favors, O Jesus!`) was resolved by choosing scan 1;
+and the Hail Mary and Memorare are the repository's existing entries, unchanged.
+
+**What each text is** (every one opened 2026-12-13 at the URL shown, and the
+catalog string re-compared with a fresh download of that file, line by line
+after removing markup and whitespace: no differences).
+
+| Text | Edition | Section | URL opened | Reuse basis |
+|---|---|---|---|---|
+| Salve Regina; "We fly to thy patronage" (Sub tuum); Novena in Preparation for Christmas; Litany of the Holy Name of Jesus; Litany of the Blessed Virgin (Loreto); Litany of the Sacred Heart of Jesus | Albert A. Lings, *Our Monthly Devotions* (New York: Benziger Brothers, 1899; imprimatur and copyright line 1899), Project Gutenberg eBook #50739 | "The Salve Regina", the Anthem closing the Litany of the Blessed Virgin, "Novena in Preparation For Christmas", and the three litanies in their month chapters (January, May, June) | https://www.gutenberg.org/cache/epub/50739/pg50739.txt | Published 1899: public domain in the United States by date; the Project Gutenberg file states it is not protected by U.S. copyright |
+| The Angelus Domini; Rosary structure and the titles of the fifteen mysteries | William Gahan, *The Complete Manual of Catholic Piety* (Dublin: J. M. O'Toole, 1844), Project Gutenberg eBook #62988 | "The Angelus Domini"; "The Rosary Of The Blessed Virgin" | https://www.gutenberg.org/cache/epub/62988/pg62988.txt | Published 1844: public domain by date; Gutenberg file states the same |
+| Favorite Novena to the Sacred Heart of Jesus (p. 670); Novena to the Holy Name of Jesus ("A Little Book of Novenas", p. 1005) | F. X. Lasance, *Prayer-Book for Religious* (New York: Benziger Brothers, 1904; imprimatur John M. Farley, May 16, 1904), Internet Archive prayerbookreligi00lasauoft; second independent scan: archive.org/details/prayerbookforrel00lasa (printing of 1904, 1914, 1921) | the two novenas named | https://archive.org/stream/prayerbookreligi00lasauoft/prayerbookreligi00lasauoft_djvu.txt (opened 2026-12-13 with a research fetch tool that returns the whole file) | Published 1904 to 1921: public domain in the United States by date |
+| Luminous Mysteries (titles and Gospel basis, in our own words, not quoted) | Pope John Paul II, *Rosarium Virginis Mariae* (2002), para. 21 | Chapter II | https://www.vatican.va/content/john-paul-ii/en/apost_letters/2002/documents/hf_jp-ii_apl_20021016_rosarium-virginis-mariae.html | Not reused: the page is Libreria Editrice Vaticana copyright, so only the five titles (facts) are stated in Bede's own words |
+
+**Four separate statuses per text, translation and edition.** Authenticity of
+the source, accuracy of our copy, the basis for reusing it, and pastoral review
+are recorded apart, and none is inferred from another (the reuse basis does not
+vouch for the transcription, a clean transcription does not vouch for the reuse
+basis, and so on). Pastoral review is "not required (owner standing rule)" for
+every text and is never a gate.
+
+| Text (edition) | Source authenticity | Transcription accuracy | Reuse basis | Pastoral review |
+|---|---|---|---|---|
+| Salve Regina; Sub tuum; Christmas novena; three litanies (Lings, *Our Monthly Devotions*, Benziger 1899, Gutenberg #50739) | Opened at the Gutenberg file; title, author, publisher, imprimatur and copyright line 1899 read in the file | Catalog strings compared with a fresh download of the file, line by line, markup and whitespace removed: no differences | Public domain in the United States by date (published 1899); the Gutenberg file states the same | Not required (owner standing rule) |
+| The Angelus Domini; Rosary structure and mystery titles (Gahan, *Complete Manual of Catholic Piety*, Dublin 1844, Gutenberg #62988) | Opened at the Gutenberg file; title, author and imprint read in the file | Compared with a fresh download, same method: no differences | Public domain by date (published 1844); the Gutenberg file states the same | Not required (owner standing rule) |
+| Sacred Heart novena (p. 670) and Holy Name novena (p. 1005) (Lasance, *Prayer-Book for Religious*, Benziger 1904) | Opened on archive.org (two scans, `prayerbookreligi00lasauoft`, `prayerbookforrel00lasa`); title page, imprimatur (Farley, 16 May 1904) and 1904 copyright line read in the OCR | Two OCR texts compared word for word; corrections listed below; page images not read, so OCR noise in both scans at the same place is not excluded | Public domain in the United States by date (published 1904, before 1931) | Not required (owner standing rule) |
+| Hail Mary and Memorare, English and Spanish (existing `prayer_catalog.py` entries) | Unchanged by this work | Unchanged; Spanish cross-checked with the Vatican Compendio below, differences reported | Unchanged by this work | Not required (owner standing rule) |
+| Rosary guidance and Luminous Mysteries (our own words) | Not a quotation: facts from *Rosarium Virginis Mariae* 21 | Not applicable (no quoted text) | Not reused text: only facts are stated in our own words | Not required (owner standing rule) |
+
+The Hail Mary and Memorare are not copied: they are looked up from
+`prayer_catalog.py`. Only markup was changed in the copies (italics marks, line
+breaks, U+2010 hyphens, the book's bracketed indulgence notes); the Angelus's
+"Hail, Mary, &c." is written "(Then the Hail Mary.)".
+
+**Rosary guidance** covers the fifteen traditional mysteries plus the five
+Luminous Mysteries as guidance. It is not a complete Rosary: the opening and
+closing prayers are deliberately not included.
+
+**Not included, with evidence.** Spanish for the Salve Regina, Sub tuum, Angelus,
+Christmas novena and litanies: the only Spanish text found on a reachable host
+(es.wikisource.org, "Salve Regina") is offered under CC BY-SA 4.0 with no author
+or date, so a public-domain basis was not established and share-alike terms were
+not accepted here; no Spanish prayer book was found on Project Gutenberg (searches
+for catecismo, devocionario, oraciones, rosario, novena, Ripalda, Astete returned
+nothing relevant). **Provisional:** this says what was found, not that nothing
+exists; a Spanish source with a clear basis would unblock it. The Sacred Heart and Holy
+Name *novenas* are bundled (see the table and the OCR corrections below).
+The complete nine-day Divine Mercy novena is required for this release and is not yet bundled (the Divine Mercy Chaplet is a second, separate required release item): see "Divine Mercy" below. Spanish: Project Gutenberg has no pre-1930 Spanish
+devotional; the one archive.org candidate opened (Ripalda, *Catecismo y breve
+exposición de la doctrina cristiana*, Guatemala 1826, archive.org/details/catecismo1826guat)
+has one noisy scan ("Dios te Salve Reyna", broken lines), archaic spelling and
+no second scan, so it could not be cleaned to a diff that can be defended, and
+nothing Spanish is bundled.
+
+**Novena texts: complete diff and OCR corrections.** Both scans were read in full
+as text. Sacred Heart: scan 1 (`prayerbookreligi00lasauoft`) and scan 2
+(`prayerbookforrel00lasa`) agree on every word except OCR noise. Holy Name: the
+same two scans agree except two OCR marks. Corrections made, all unambiguous:
+`ani mated`, `communi cates` (hyphenation lost in scan 1) joined to `animated`,
+`communicates`; `loo)` (both scans) to `look`; `Hea; t` / `Hea t` to `Heart`;
+`rnoti e` / `moti e` to `motive`; `mdy` to `may`; `Thoit` to `Thou`; `fcr` to
+`for`; `granted..` to `granted.`; `you/'` to `you,"`; `-we` to `we`; `wTith` to
+`with`; the trailing footnote asterisk and the page's running head `and the Sacred
+Heart. 671` dropped. The drop-capital opening word of the Sacred Heart prayer is
+garbled in scan 2 (`hpVlVINE`) and missing in scan 1, and is restored as `Divine`
+(the shape of the garble). One genuine disagreement: scan 1 `favors, O Jesus!`,
+scan 2 `favors. O Jesus!`; scan 1 (comma) is used. Not independent of OCR, so
+read against the page images if a defect is reported. Cross-check: *My Prayer
+Book* (Lasance, Benziger 1908, archive.org MyPrayerBookHappinessInGoodness, p. 531)
+has a Holy Name novena that is a later edited version (35 word-level
+differences from the 1904 text, genuine edition changes rather than OCR), so the
+1904 text is the one bundled. The Sacred Heart novena is not in that book. The
+windows are Bede's own choice: the Sacred Heart's nine days end the day before the
+feast (the book: Friday after the octave of Corpus Christi, Easter + 68 days),
+and the Holy Name's are December 25 to January 2.
+
+**Reference-only sources (not bundled).** Looked at 2026-12-13 through a
+research fetch tool that returns page excerpts (direct requests to vatican.va
+are blocked from the build sandbox), so **no complete text of any of these was
+compared programmatically**, and none was copied. They sit in
+`devotions_catalog.REFERENCES` as title, publisher and URL only. The four
+statuses are kept apart for each: authenticity (is the source what it says it is:
+"Opened" below, and only that the page was identified), transcription (is a copy
+accurate: "Complete text diffed", all "No"), reuse (may we reuse this exact
+wording and edition: the rights column) and pastoral review (not required, owner
+standing rule, never a gate). Only "reuse" is judged in this table, per wording,
+translation and edition and never from the hosting site alone, and only an
+"established basis" (public domain by date or author, a licence that covers this
+use, or another documented lawful basis) may be bundled. Classifications are
+quotations and a reading, not legal advice, and none says a permission was
+granted.
+
+| Prayer, language | Source, publisher | Opened | Complete text diffed | Reuse (the source's own words) | Open questions |
+|---|---|---|---|---|---|
+| Sub tuum ("Bajo tu amparo"), Ángelus, Salve, Acordaos, Ave María (es) | Compendio del Catecismo de la Iglesia Católica, Apéndice "Oraciones comunes", vatican.va/archive/compendium_ccc/documents/archive_2005_compendium-ccc_sp.html (Libreria Editrice Vaticana) | Yes, excerpts; the page's own footer was not retrieved | No. Hail Mary and Memorare only were word-compared with the existing Spanish catalog entries (see below) | **Permission required.** Vatican Terms of Use (vatican.va/content/vatican/en/legal-notes.html) §7: "The User is not authorized to modify, publish, transmit, share, assign for use in any capacity, reproduce (beyond the limits specified below), reprocess, distribute, perform, give access to or commercially exploit in any way the Content or services ... of this Portal even in part, in the absence of express written authorization from the DPC." The "limits specified below" allow only social-media sharing and "no commercial exploitation". The catechism index page of the same site reads "Copyright © Libreria Editrice Vaticana". Reading: restricts commercial reuse without written authorization. | Is a written authorization from the Dicastery for Communication / LEV to be sought? |
+| Prayers of the Rosary; Rosary mysteries (en) | USCCB, usccb.org/prayer-and-worship/prayers-and-devotions/rosaries/prayers-of-the-rosary and /how-to-pray-the-rosary | Yes, excerpts | No | **Unresolved.** The pages carry only "©2026 United States Conference of Catholic Bishops" and no reuse statement. USCCB's separate liturgical-texts page says "Typically, permission is not granted to post the liturgical texts online"; that page is about liturgical texts and was not read as covering these. Its Hail Holy Queen is a modern wording unlike the 1899 text we hold. | Does USCCB state a rule for prayers (as opposed to liturgical texts)? |
+| Catholic Prayers collection (en) | Xavier University, Jesuit Resource, xavier.edu/jesuitresource/online-resources/prayer-index/catholic-prayers | Yes, excerpts | No | **Unresolved.** No rights or terms statement was seen in the excerpts. The page's contents (Sign of the Cross, Our Father, Hail Mary, Creeds, Guardian Angel) are mostly prayers we carry already. | Is there a site terms page, and who is the maintainer of the collection? |
+| Novena to the Sacred Heart (en) | My Catholic Life! Inc., mycatholic.life/catholic-prayers/novena-to-the-sacred-heart/ ("Attributed to St. Margaret Mary Alacoque") | Yes, excerpts | No | **Permission required.** mycatholic.life/copyright-permission: "Permission is granted to use content ... to Catholic organizations and to other Christian organizations ... up to 5,000 words ... If your organization/website is for profit or if you use ads on your website, please contact us before use for permission" and "Content may not be sold or distributed for profit in any way without written permission of My Catholic Life! Inc." and "This permission does not authorize ... public display of our works ... including through AI-generated outputs." Separately: "All prayers and quotes on this site are in the public domain, have been used with permission, or have been written by contributors to this site", which does not say which this one is. | Who wrote the text, and is the attribution to St. Margaret Mary reliable? |
+| Novena to the Holy Name (en) | Ascension Publishing, LLC, ascensionpress.com/pages/novena-to-the-holy-name | Yes, excerpts | No | **Permission required.** Terms of Service §3: "the content may only be used for personal, educational, or noncommercial purposes; ... none of the content may be altered or modified"; Permissions page: permission not required for "excerpts ... less than 300 words" of "our study programs or books", which this page is not shown to be. | Origin and approval of the text; is it Ascension's own composition? |
+| Divine Mercy Chaplet and Novena (en) | Marian Fathers of the Immaculate Conception, marian.org/house/copyright | Yes, full page | n/a, not bundled | **Permission required.** "Written permission is required for all other digital uses other than one-time use by Parishes, for use of the Divine Mercy images, or any content from Marian publications in any digital application or platform." The route: a Permissions Request Form (CopyrightRequestForm.doc, linked from that page), "Allow ten (10) business days for a response." The USCCB's own chaplet page carries Diary excerpts, which the Marians say they control. | Which texts exactly (Chaplet, Novena), which edition of the Diary, and is an application use covered. |
+
+**Spanish Hail Mary and Memorare, cross-check (comparison only; the existing
+entries in `prayer_catalog.py` are unchanged).** Word-compared with the
+Compendio's wording as retrieved: the Hail Mary differs only in punctuation and
+capital ("gracia," / "gracia;", "contigo; bendita tú" / "contigo. Bendita Tú",
+final "Amén." / "Amén"). **The Memorare differs in wording**: the catalog is in
+the second person plural ("vuestra protección", "vuestro socorro", "desechéis",
+"escuchadlas", "acogedlas", "vos"), the Compendio in the singular ("tu
+protección", "tu socorro", "deseches", "escúchalas", "acógelas", "ti"), and the
+catalog omits "aunque" and "humildes" (the Compendio has "y aunque gimiendo bajo
+el peso de mis pecados" and "No deseches mis humildes súplicas"). The owner decides,
+with the translator, which form the app should use.
+
+**Divine Mercy: required for this release; reuse basis unresolved; nothing bundled.**
+Under the owner's policy (docs/DECISIONS.md entry 61) the complete nine-day novena
+is required, and no summary, link or newly composed prayer may stand in for it.
+Nothing has been sent to anyone, and nothing is marked granted. What has been
+researched (opened 2026-12-13 and 2026-12-14):
+
+| Wording / edition | Where opened | Imprint or rights language (verbatim) | Reuse basis |
+|---|---|---|---|
+| The Chaplet (Diary 474-476), the Novena of Chaplets (Diary 796) and the nine-day Novena with a daily intention (Diary 1209-1229), numbers from thedivinemercy.org/articles/difference-between-chaplet-and-novena | thedivinemercy.org/message/devotions/novena; /articles/day-1-divine-mercy-novena | "The Marian Fathers of the Immaculate Conception of the B.V.M. control copyrights for: 1. The English and Spanish language versions of the Diary of Saint Maria Faustina Kowalska; ... 3. All titles published by Marian Press" | Not a basis: this is the rights holder's own statement for the current English Diary wording |
+| Current Marian guidelines for reuse | thedivinemercy.org/house/copyright; marian.org/house/copyright | "No written permission is required for one-time use of excerpts from the Diary ( under 1000 words ) for use in non-profit Parish-based bulletins, worship aids, or cenacle/prayer group handouts." and "Written permission is required for all other digital uses other than one-time use by Parishes, for use of the Divine Mercy images, or any content from Marian publications in any digital application or platform." | Requires written permission for this use (a self-hosted digital application is not a one-time parish handout) |
+| Third-party sites printing the Diary wording (divinemercyforamerica.org "Word for Word from the Diary", scosmu.org PDF, divinemercy.net.au) | the pages named | No licence statement seen; they reproduce the Diary wording | Not a basis: public readability is not a grant, and a copy cannot give more than the source has |
+| 1944 leaflet "Corona of Mercy" (Chaplet only; 4 scanned leaves, 600 ppi) | archive.org/details/corona-of-mercy-1944 (metadata and `_djvu.txt` opened) | OCR: "Imp.*. Detroit. 6. IV. 1944 (*F) Edward Mooney / Mercy of God Apostolate / The Marian Fathers / Stockbridge, Massachusetts, U.S.A."; no "(c)" or "Copyright" line in the OCR; the item's metadata has no rights field | Unresolved (see below) |
+| 1944 leaflet "Jesus, I Trust in Thee!" (picture promises and one prayer; no Chaplet, no novena; 2 leaves) | archive.org/details/jesus-i-trust-in-thee-1944 | OCR: "Imp.: Detroit. 6. IV. 1944 (-) Edward Mooney / Congregation of Marian Fathers / Eden Hill Stockbridge, Mass."; no copyright line in the OCR | Unresolved; not the novena |
+
+Findings that matter. (1) The 1944 Chaplet wording is a different English text from
+the current one (it reads "Eternal Father, I offer Thee the Body and Blood, Soul and
+Divinity of Thy Most Beloved Son ..." and "Through the sorrowful passion of Jesus
+show mercy unto us and to all the world", with "Holy God, Holy Omnipotent, Holy
+Immortal, have mercy on us"), so it is a separate edition with its own basis, and
+it holds the Chaplet only. (2) The page images could not be viewed with the tools
+available, so a copyright line printed on a cover or fold would not show in the OCR;
+the scan data (`_scandata.xml`: 4 and 2 leaves) and the page-number file (a "1944"
+printing mark on leaf 3 of the Chaplet leaflet) show nothing more. A US work
+published in 1944 without a notice would be public domain, but that is not
+established until the images are read. (3) The Catalog of Copyright Entries was
+searched for the Marian Fathers, "Mercy of God", "Corona of Mercy", "Novena to the
+Mercy of God", "Chaplet" (as a devotion), "Divine Mercy", "Faustina", "Eden Hill"
+and "Congregation of Marian": no entry in the full text of Books 1944 (`catalogofcopyrig41lib`),
+Books 1943 (`catalogofcopyrig40libr`), Books 1945 (`catalogofcopyrig42libr`),
+Pamphlets 1943 (`catalogofcopyrig401libr`), Pamphlets 1944 (`catalogofcopyrig411libr`)
+and Pamphlets 1945 (`catalogofcopyrig421libr`). An absence in OCR text is not proof
+that nothing was registered. (4) The renewal volumes for 1971 and 1972
+(`catalogofco1971325112libr`, `catalogofcop197132511l`, `catalogofco1972326112libr`,
+`catalogofco1972326112lib`) were too large for the research tool to return, and the
+Stanford renewal database would not load, so renewal status was not checked.
+Renewals for a 1943 or 1944 work fall in 1971 or 1972, so this is the open check.
+(5) The earliest English text of the complete nine-day Novena (Diary 1209-1229) and
+the 1943 "Novena to the Mercy of God" (50,000 copies, per marian.org/divine-mercy/marian-connection)
+were not found as an openable text; archive.org searches for creator "Marian Fathers"
+(1935-1960) and for "divine mercy" or "novena mercy" titles (1930-1964) returned only
+the two 1944 leaflets and two unrelated modern items. (6) No standing grant was found:
+no Creative Commons or other licence statement on a Marian, Holy See or USCCB page.
+
+Classification: the current English wording of the Chaplet and the nine-day Novena
+**requires written permission** for this use (the guidelines say so for digital
+applications). The 1944 Chaplet wording is **unresolved**. The nine-day Novena in any
+older edition is **not found**. Nothing is established, so nothing is bundled.
+Shortest lawful path: (a) read the 1944 leaflets' page images for a notice, then the
+1971-1972 renewal volumes and the Stanford database for the Marian Fathers; if a
+notice-free, unrenewed 1944 edition is confirmed it is a documented basis for that
+Chaplet wording only; (b) find an older printing that contains the complete nine-day
+Novena and run the same checks on it; (c) otherwise written permission from the
+Marian Fathers for the exact wording, using the completed form in
+`docs/permissions/DIVINE_MERCY_PERMISSION_REQUEST.md` (not sent; sending it needs the
+owner). The `DIVINE_MERCY` permission-record gate takes a text only with a complete
+grantor, date, scope and reference.
+
+**Spanish.** Nothing Spanish is bundled for the new prayers. The package for a
+professional native-speaker translator is `docs/translation/SPANISH_DEVOTIONS_BRIEF.md`.
+A delivered, reviewed text is added to `SPANISH_DEVOTIONS` with its translator,
+credentials, reviewer, date and rights record; an entry missing any of them is
+never served (tested). **Facts worth knowing, not gates:** the English texts are
+1844 and 1899 translations in "thee/thy" wording; the hour-to-prayer mapping,
+the closing-prayer choice, the litany-by-month choice and the invitation wording
+in the prompt are Bede's own design choices, not from a source.
+
+**Attribution.** Every bundled text carries an attribution record in the data
+itself (`ATTRIBUTIONS` in `services/devotions_catalog.py`: title, author, edition,
+publisher, source URL, section or page, reuse basis, required notice) and is listed
+in `homeschool-api/third_party/CATHOLIC_DEVOTIONS_SOURCES.md`, which ships in the
+image with the rest of the API folder. A test fails when a text lacks either.
+Any notice a licence requires is carried there verbatim; the public-domain texts
+require none.
+
+Rules for adding a prayer: only from a source you opened, record its edition,
+section, URL, date and the four statuses (authenticity, transcription, reuse basis,
+pastoral review, none inferred from another) in the tables above, add no Spanish text
+without an opened Spanish source, and never add a counter, tool or record of a
+child's prayer. `tests/test_catholic_devotions.py` holds the structure; it does
+not prove the transcription or that the selection is appropriate.
+
 ### 7. Classical languages — `services/latin_catalog.py`, `services/greek_catalog.py`
 
 Verbatim Vulgate anchors and the six foundational terms behind

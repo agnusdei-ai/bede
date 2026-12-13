@@ -1274,6 +1274,11 @@ export function deriveTimeOfDay(date: Date): TimeOfDay {
   return 'evening'
 }
 
+// Mirrors homeschool-tutor's deriveLocalHour: the device hour at session start.
+export function deriveLocalHour(date: Date): number {
+  return date.getHours()
+}
+
 export async function* streamTutorChat(
   token: string,
   config: SessionConfig,
@@ -1284,6 +1289,7 @@ export async function* streamTutorChat(
   signal?: AbortSignal,
   timeOfDay?: TimeOfDay | null,
   previousSubject?: Subject | null,
+  localHour?: number | null,
 ): AsyncGenerator<StreamChunk> {
   const localDate = deriveLocalDate()
   // The debug panel is the only way a report like "greeting doesn't match
@@ -1315,6 +1321,7 @@ export async function* streamTutorChat(
           drawing_image: drawingImageDataUrl ? stripDataUrlPrefix(drawingImageDataUrl) : null,
           local_date: localDate,
           local_time_of_day: timeOfDay ?? null,
+          local_hour: localHour ?? null,
           // The subject the visitor just came from, so Bede marks the change
           // instead of greeting them again (TutorRequest.previous_subject).
           previous_subject: previousSubject ?? null,

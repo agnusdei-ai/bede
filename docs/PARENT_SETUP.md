@@ -883,6 +883,28 @@ break every hour for every child, but it will not tell you that your
    Catechism). Choose "Prefer not to say" and Bede simply won't assume any particular
    tradition beyond what your subject choices already signal.
 
+   **If you choose Catholic and Saints & Catechism is in the child's plan**
+   (both are needed; choosing Catholic alone does nothing, and neither does
+   having Saints & Catechism with another tradition), Bede adds a few
+   traditional devotions to Morning Time and Saints & Catechism, and only there. Using your child's own device
+   clock, the day's opening prayer is a Marian prayer for that hour (the
+   Angelus around 6:00, 12:00 and 6:00 in the evening, another in the morning
+   and afternoon), and the closing prayer is the Hail Holy Queen. If the
+   device sends no hour, Bede uses its usual daily prayer. From June (the nine days before the Sacred Heart) it may offer the Favorite Novena to the Sacred Heart, and from December 25 to January 2 the Novena to the Holy Name of Jesus. In January, May and
+   June it may offer the Litany of the Holy Name, the Litany of Loreto or the
+   Litany of the Sacred Heart, and from December 16 to 24 the Novena in
+   Preparation for Christmas. Catholics ask Mary to pray for us, and Bede
+   teaches it that way: it never says a prayer will bring a result, never tells
+   a child they must pray, never counts prayers or days, and sends questions
+   about belief to your priest or deacon. The prayers are quoted word for word
+   from old public-domain prayer books.
+   **These new prayers are in English only.** In a Spanish session Bede uses
+   the Spanish Hail Mary and Memorare it already has, or its usual Spanish
+   daily prayer, and tells the child the other prayers are in your family's own
+   prayer book, because no Spanish wording could be checked. The novena, the
+   litanies and the Angelus are therefore not available in Spanish yet. Choose
+   anything else, or "Prefer not to say", and nothing changes.
+
    One boundary on that field: Bede teaches Scripture, saints, and faith
    content from the historic Christian faith shared across the Catholic,
    Orthodox, and Protestant traditions. It won't adapt its own teaching to

@@ -38,6 +38,14 @@ export function deriveTimeOfDay(date: Date): TimeOfDay {
   return 'evening'
 }
 
+// The device clock's hour (0-23), read once at session start beside
+// deriveTimeOfDay. Only a family that named a Catholic tradition has it
+// used, to tell the traditional Angelus hours (about 6, 12 and 18) from the
+// three coarse buckets (the backend's services/devotions_catalog.py).
+export function deriveLocalHour(date: Date): number {
+  return date.getHours()
+}
+
 // The subject the child was on immediately before the current one, sent with
 // each chat turn as previous_subject so Bede marks a change of subject
 // instead of greeting the child again (see the backend's
@@ -129,6 +137,8 @@ interface SessionState {
   // greeting and opening/closing prayer match the child's actual local
   // time of day, not just subject order.
   timeOfDay: TimeOfDay | null
+  // The hour behind timeOfDay, derived once with it (see deriveLocalHour).
+  localHour: number | null
   // Derived once alongside timeOfDay (see deriveLocalDate) and sent to
   // the API so the weekly poetry/prayer rotation uses the child's own
   // calendar date, not the server's.
@@ -264,6 +274,7 @@ export const useSessionStore = create<SessionState>()(
       currentSubjectIndex: 0,
       subjectsCompleted: [],
       timeOfDay: null,
+      localHour: null,
       localDate: null,
       essayDraftId: null,
       oratorsStudioOpen: false,
@@ -291,6 +302,7 @@ export const useSessionStore = create<SessionState>()(
   subjectStartedAt: null,
   subjectsCompleted: [],
   timeOfDay: null,
+  localHour: null,
   localDate: null,
 
   startSession: () => {
@@ -311,6 +323,7 @@ export const useSessionStore = create<SessionState>()(
       sessionStartedAt: now,
       subjectStartedAt: now,
       timeOfDay: deriveTimeOfDay(now),
+      localHour: deriveLocalHour(now),
       localDate: deriveLocalDate(now),
       currentSubjectIndex: 0,
       currentSubject: firstSubject,

@@ -640,7 +640,8 @@ export async function* streamTutorChat(
   localDate?: string | null,
   sessionId?: string | null,
   timeRemainingSeconds?: number | null,
-  previousSubject?: Subject | null
+  previousSubject?: Subject | null,
+  localHour?: number | null
 ): AsyncGenerator<StreamChunk> {
   // The debug panel is the only way a report like "greeting doesn't match
   // the time of day" or "wrong week's poem" can actually be diagnosed
@@ -675,6 +676,8 @@ export async function* streamTutorChat(
           child_message: childMessage,
           drawing_image: drawingImageDataUrl ? stripDataUrlPrefix(drawingImageDataUrl) : null,
           local_time_of_day: timeOfDay ?? null,
+          // The device's hour at session start (TutorRequest.local_hour).
+          local_hour: localHour ?? null,
           local_date: localDate ?? null,
           // Keys this sitting's mastery estimate when the deployment is set to
           // keep no profile between sessions (see the backend's

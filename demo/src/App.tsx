@@ -4,7 +4,7 @@ import { useTranslation, Trans } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { BookOpenCheck, Calculator, AudioLines, Map as MapIcon, Send, Loader2, Mic, Volume2, VolumeX, PenLine, FileUp, X, ShieldAlert, Lock, Sparkles, KeyRound, Mail, Check, FlaskConical, ArrowLeft, ChevronDown, ChevronUp, AlertCircle, MessageSquare, Star, GraduationCap, Coffee, Globe, LogOut, CheckCircle2, Radio, Footprints, Pause, Play } from 'lucide-react'
 import {
-  streamTutorChat, deriveTimeOfDay, logout, getDemoConfig,
+  streamTutorChat, deriveTimeOfDay, deriveLocalHour, logout, getDemoConfig,
   generateDemoCode, loginWithCode, emailTrialSummary, streamSandboxDemoChat,
   isFeedbackEnabled, submitFeedback, extractNarrationText,
   fetchDiagnosticSummary, streamDiagnosticChat, fetchAvailableLocales, fetchDemoActivity,
@@ -3534,6 +3534,7 @@ function DemoFlow({ token, code, onSessionEnded, onLogout, onOpenSandbox, onOpen
   // greeting/prayer-framing itself the way it opened rather than flipping
   // mid-session. See api.ts's deriveTimeOfDay for the actual bucketing.
   const timeOfDay = useMemo(() => deriveTimeOfDay(new Date(sessionStartRef.current)), [])
+  const localHour = useMemo(() => deriveLocalHour(new Date(sessionStartRef.current)), [])
 
   useEffect(() => {
     getDemoConfig(token).then(setConfig).catch((err) => setError(friendlyErrorMessage(err, 'Could not start your session')))
@@ -3544,8 +3545,8 @@ function DemoFlow({ token, code, onSessionEnded, onLogout, onOpenSandbox, onOpen
 
   const runChat = useCallback(
     (subject: Subject, history: ChatMessage[], childMessage: string, drawingImage: string | null, signal: AbortSignal, previousSubject: Subject | null) =>
-      streamTutorChat(token, config!, subject, history, childMessage, drawingImage, signal, timeOfDay, previousSubject),
-    [token, config, timeOfDay],
+      streamTutorChat(token, config!, subject, history, childMessage, drawingImage, signal, timeOfDay, previousSubject, localHour),
+    [token, config, timeOfDay, localHour],
   )
 
   const handleLogout = (reason?: 'paused-idle') => {

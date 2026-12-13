@@ -282,6 +282,55 @@ list as items are closed.
 
 ## Closed gaps
 
+- **Bede's constitution is checked on every session and every model call, and
+  nothing can turn that off — closed in code 2026-12-13 (owner requirement).**
+  Before this, the constitution was verified once, at process start, and the
+  list of prompts that carry it was kept by a test that reads the source. Now
+  three things hold at run time, on the household app and the public demo
+  alike (`bede-demo-api`, `demo_code` sessions, and the demo's openai, mistral
+  and anthropic failover providers):
+  1. **Every session start re-reads the file.** `core/constitution.py`'s
+     `verify_for_session()` checks the file's bytes against the digest pinned
+     in code at every login, at every `POST /auth/demo-code`, and at the first
+     turn of each session id (every turn when a client sends no id). A
+     mismatch refuses the session with one fixed line ("Bede can't start right
+     now because a safety check did not pass. Please let a grown-up know."),
+     writes `AuditEvent.CONSTITUTION_INTEGRITY`, and alerts the parent on the
+     first occurrence. No turn is served.
+  2. **The model-call choke point refuses a call without it.**
+     `core/constitution_gate.py` is installed on every adapter client
+     `services/adapters/router.py` builds (Anthropic, and the one
+     OpenAI-compatible client behind openai, mistral and the local server), so
+     the failover, named, local-only and default clients all pass through it.
+     A call whose `system` does not contain the full rendered preamble is
+     never sent, never retried on another provider, audited as
+     `AuditEvent.CONSTITUTION_REFUSED` (first occurrence alerts), and the child
+     gets the turn's ordinary fixed "something went wrong on my end" line.
+     The only calls that skip it are the named classifiers and page readers in
+     `core/constitution_gate.EXEMPT`, each wrapped in `exempt(<name>)` at its
+     call site; an unknown name raises. `tests/test_constitution_on_every_prompt.py`
+     still scans every call site by AST.
+  3. **No switch exists.** No setting, environment variable, header, parent
+     field, custom instruction or retrieved text reaches the gate, and
+     `tests/test_constitution_gate.py` scans `core/config.py`, both
+     `.env.example` files, `render.yaml`, compose and `deploy/demo/` for one.
+     The demo image copies `homeschool-api/` whole, so it carries the gate and
+     the constitution file unchanged.
+
+  **What this is, plainly:** the repository is public, so none of this is
+  hidden. It is tamper-evident and fail-closed: the digest is pinned in code,
+  the file is re-checked while the app runs, and a build that drops the gate
+  has to change reviewed, tested code. Someone who can rewrite the constitution
+  file, the pinned digest and the gate together can still build something
+  different; the trust boundary remains repository review and change control.
+  A follow-up, not done here: pinning the digest a second time at image build.
+
+  **What it does not cover:** the gate checks what Bede SENDS. A local model
+  server whose context window is too small can silently drop the start of the
+  prompt on its own side, and the constitution is at the start. PR #1011 fixes
+  the Ollama default, and PR #1016's context guard is the stricter check; this
+  gate does not replace either.
+
 - **The API connected to its database as the schema owner — closed in code
   2026-11-29 (release finding, `docs/release/PILOT_V1_RELEASE_DECISION.md`,
   "Agent reviews").** On local Postgres the API used `sage`, the user the

@@ -61,6 +61,7 @@ from core.config import settings as _global_settings
 from core import provider_state
 from core.coppa_provider_policy import (approved_provider, enforcement_enabled,
                                         require_qualified_local_endpoint)
+from core.constitution_gate import exempt, gate_messages
 from .anthropic_adapter import build_anthropic_client
 from .provider_errors import classify
 from .openai_compatible_adapter import OpenAICompatibleClient
@@ -119,6 +120,7 @@ def _is_configured(name: str, settings: Any) -> bool:
 
 
 def _build(name: str, settings: Any) -> Any:
+    """Every client is returned through gate_messages (core/constitution_gate.py)."""
     if getattr(settings, "bede_offline_installation", False):
         if name != "local":
             raise PermissionError("Offline installations cannot use a cloud model adapter")
@@ -127,12 +129,12 @@ def _build(name: str, settings: Any) -> Any:
     if not approved_provider(name):
         raise PermissionError("COPPA provider qualification required")
     if name == "anthropic":
-        return build_anthropic_client(
+        return gate_messages(build_anthropic_client(
             settings.anthropic_api_key, getattr(settings, "anthropic_workspace_id", "")
-        )
+        ))
     if name == "local":
         require_qualified_local_endpoint(settings.local_llm_base_url)
-        return OpenAICompatibleClient(
+        return gate_messages(OpenAICompatibleClient(
             base_url=settings.local_llm_base_url,
             api_key=settings.local_llm_api_key,
             model=settings.local_llm_model,
@@ -144,19 +146,19 @@ def _build(name: str, settings: Any) -> Any:
             # LOCAL_LLM_FALLBACK_MODELS: same server, tried in order, empty
             # for no change (openai_compatible_adapter.py).
             fallback_models=getattr(settings, "local_llm_fallback_model_list", ()),
-        )
+        ))
     if name == "openai":
-        return OpenAICompatibleClient(
+        return gate_messages(OpenAICompatibleClient(
             base_url="",  # SDK default → api.openai.com
             api_key=settings.openai_api_key,
             model=settings.openai_model,
-        )
+        ))
     if name == "mistral":
-        return OpenAICompatibleClient(
+        return gate_messages(OpenAICompatibleClient(
             base_url=_MISTRAL_BASE_URL,
             api_key=settings.mistral_api_key,
             model=settings.mistral_model,
-        )
+        ))
     raise ValueError(f"Unknown adapter {name!r} — expected one of {_KNOWN_ADAPTERS}")
 
 
@@ -279,9 +281,9 @@ def get_default_client(settings: Any = _global_settings) -> Any:
         # closed rather than constructing an unqualified cloud client.
         if not approved_provider("anthropic"):
             raise PermissionError("COPPA provider qualification required") from exc
-        return build_anthropic_client(
+        return gate_messages(build_anthropic_client(
             settings.anthropic_api_key, getattr(settings, "anthropic_workspace_id", "")
-        )
+        ))
 
 
 # ── Phase 6: failover router with a short in-memory circuit breaker ───────────
@@ -683,14 +685,15 @@ async def check_providers(settings: Any = _global_settings) -> List[Dict[str, An
     async def one(name: str) -> Dict[str, Any]:
         try:
             client = _build(name, settings)
-            await asyncio.wait_for(
-                client.messages.create(**_kwargs_for(name, {
-                    "model": settings.tutor_model,
-                    "max_tokens": 5,
-                    "messages": [{"role": "user", "content": _CHECK_PROMPT}],
-                })),
-                timeout=CHECK_TIMEOUT_SECONDS,
-            )
+            with exempt("provider_check"):
+                await asyncio.wait_for(
+                    client.messages.create(**_kwargs_for(name, {
+                        "model": settings.tutor_model,
+                        "max_tokens": 5,
+                        "messages": [{"role": "user", "content": _CHECK_PROMPT}],
+                    })),
+                    timeout=CHECK_TIMEOUT_SECONDS,
+                )
         except Exception as exc:  # every failure is reported, none is raised
             problem = classify(exc if not isinstance(exc, asyncio.TimeoutError) else TimeoutError())
             log.warning("Provider check: %r failed (%s)", name, problem.code)

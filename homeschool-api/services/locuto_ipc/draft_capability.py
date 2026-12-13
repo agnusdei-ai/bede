@@ -32,6 +32,7 @@ import re
 from typing import Any
 
 from core.config import settings
+from core.constitution_gate import exempt
 from services.adapters.openai_compatible_adapter import LocalModelNotConfiguredError
 from services.adapters.router import LocalAdapterUnavailableError, resolve_local_only
 
@@ -131,16 +132,17 @@ async def prepare_user_reviewable_send_draft(input: dict[str, Any]) -> dict[str,
     parsed = _validate(input)
     client = resolve_local_only()  # §6: the only permitted resolver
     try:
-        response = await client.messages.create(
-            model=settings.local_llm_model,
-            max_tokens=min(1_024, parsed["max_words"] * 4),
-            temperature=0.3,
-            system=_SYSTEM,
-            messages=[{
-                "role": "user",
-                "content": build_user_message(parsed["instruction"], parsed["excerpt"], parsed["max_words"]),
-            }],
-        )
+        with exempt("parent_draft"):
+            response = await client.messages.create(
+                model=settings.local_llm_model,
+                max_tokens=min(1_024, parsed["max_words"] * 4),
+                temperature=0.3,
+                system=_SYSTEM,
+                messages=[{
+                    "role": "user",
+                    "content": build_user_message(parsed["instruction"], parsed["excerpt"], parsed["max_words"]),
+                }],
+            )
     except LocalModelNotConfiguredError as exc:  # also its Unreachable subclass
         raise LocalAdapterUnavailableError(str(exc)) from exc
     text = "".join(getattr(block, "text", "") or "" for block in response.content).strip()

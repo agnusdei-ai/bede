@@ -34,6 +34,13 @@ from services.adapters.openai_compatible_adapter import (
 from services.adapters.router import _build, resolve_local_only
 from tests.test_locuto_ipc_boot import _settings_kwargs
 
+
+def _governed() -> str:
+    """A system prompt that carries the constitution, as every real turn does."""
+    from services.ai_service import _constitution_preamble
+    return _constitution_preamble()
+
+
 ROOT = Path(__file__).resolve().parents[2]
 QWEN_CODER = "Qwen/Qwen3-Coder-30B-A3B-Instruct"
 
@@ -137,7 +144,7 @@ def _local(url: str, model: str = "") -> OpenAICompatibleClient:
 
 
 def _ask(client) -> None:
-    asyncio.run(client.messages.create(max_tokens=8, messages=[{"role": "user", "content": "hola"}]))
+    asyncio.run(client.messages.create(system=_governed(), max_tokens=8, messages=[{"role": "user", "content": "hola"}]))
 
 
 # ── The four cases ───────────────────────────────────────────────────────────
@@ -186,7 +193,7 @@ def test_the_streaming_path_resolves_the_same_way(server_factory):
 
     async def stream():
         async with _local(server.url).messages.stream(
-                max_tokens=8, messages=[{"role": "user", "content": "hola"}]) as s:
+                system=_governed(), max_tokens=8, messages=[{"role": "user", "content": "hola"}]) as s:
             async for _ in s:
                 pass
 

@@ -763,3 +763,9 @@ instead of silently falling back to the generic `listening_notes` for that
 stage. It exists so a future content PR — from you, or a future Claude
 Code session — fails loudly in CI on a malformed entry instead of silently
 shipping a broken lookup.
+
+### 6b addendum (2026-12-14): attribution records and Divine Mercy provenance
+
+Every bundled devotion text carries an attribution record in `services/devotions_catalog.py` (`ATTRIBUTIONS`: title, author, edition, publisher, source URL, section or page, reuse basis, required notice) and is listed in `homeschool-api/third_party/CATHOLIC_DEVOTIONS_SOURCES.md`, which is copied into the image with the rest of the API folder. A test fails if either is missing a text.
+
+Divine Mercy, opened 2026-12-14. The Chaplet is Diary 474-476; the Novena of Chaplets is Diary 796; the separate nine-day Novena with a daily intention is Diary 1209-1229 (thedivinemercy.org/articles/difference-between-chaplet-and-novena). Two 1944 Marian Fathers leaflets are on the Internet Archive (`corona-of-mercy-1944`, `jesus-i-trust-in-thee-1944`, both uploaded by a private user, full OCR text opened). Their OCR carries an imprimatur ("Imp.: Detroit. 6. IV. 1944 Edward Mooney") and the publisher ("Mercy of God Apostolate, The Marian Fathers, Stockbridge, Massachusetts") and no copyright line. That points to a US publication without notice, which would be public domain, but the OCR is not the page images and a notice on a cover or back page would not show, no renewal search was reachable, and neither leaflet holds the nine-day novena. Classification: unresolved, nothing bundled. Shortest lawful path: look at the page images and the 1944-1971 copyright and renewal records for the Marian Fathers; failing that, the request in `docs/permissions/DIVINE_MERCY_PERMISSION_REQUEST.md`.

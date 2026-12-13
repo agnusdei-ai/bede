@@ -556,3 +556,27 @@ async def test_a_real_turn_carries_a_novena_only_for_catholic_plus_saints():
     assert "Divine Jesus, Who hast said" in await _system_for("Catholic", **kw)
     assert "Divine Jesus, Who hast said" not in await _system_for("Catholic", track=False, **kw)
     assert "Divine Jesus, Who hast said" not in await _system_for("Baptist", **kw)
+
+
+# ── Attribution records ─────────────────────────────────────────────────────
+
+def _bundled_keys():
+    from services.devotions_litanies import LITANIES, NOVENAS
+    return set(dc.DEVOTIONS) | set(LITANIES) | set(NOVENAS)
+
+
+def test_every_bundled_text_has_a_complete_attribution_record():
+    assert set(dc.ATTRIBUTIONS) == _bundled_keys()
+    for key, rec in dc.ATTRIBUTIONS.items():
+        for field in dc.ATTRIBUTION_FIELDS:
+            assert str(rec.get(field, "")).strip(), f"{key} lacks {field}"
+        assert rec["url"].startswith("https://")
+        assert "public domain" in rec["basis"].lower(), f"{key}: every bundled basis is public-domain status"
+        assert "granted" not in rec["basis"].lower()
+
+
+def test_the_notices_file_ships_and_lists_every_text():
+    notices = (API / "third_party" / "CATHOLIC_DEVOTIONS_SOURCES.md").read_text()
+    for key, rec in dc.ATTRIBUTIONS.items():
+        assert rec["title"] in notices and rec["url"] in notices and f"`{key}`" in notices
+    assert "third_party" not in (API / ".dockerignore").read_text(), "the notices file must reach the image"

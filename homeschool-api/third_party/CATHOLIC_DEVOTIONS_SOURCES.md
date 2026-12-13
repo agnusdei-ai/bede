@@ -1,0 +1,115 @@
+# Catholic devotions: sources and notices
+
+Every prayer, litany and novena Bede can quote in the Catholic devotions feature
+is listed here with where it came from and why it may be reused. The same
+records are in `services/devotions_catalog.py` (`ATTRIBUTIONS`), which ships in
+the application image. A test fails if a bundled text has no record here or
+there.
+
+All nine texts are in English and are public domain in the United States by
+their date of publication. None needs a licence notice. No text here was used
+because of a permission: nothing was requested or granted.
+
+Not included, on purpose: the Divine Mercy Chaplet and Novena (no independently
+established reuse basis yet), and any Spanish prayer text beyond the Hail Mary
+and the Memorare already in `prayer_catalog.py`. See `docs/CONTENT_CONTRIBUTING.md`
+section 6b.
+
+## Salve Regina (Hail, Holy Queen)
+
+- Key: `salve_regina`
+- Author: Albert A. Lings
+- Edition: Our Monthly Devotions, 1899
+- Publisher: Benziger Brothers, New York
+- Source: https://www.gutenberg.org/ebooks/50739
+- Section: Our Monthly Devotions, Salve Regina
+- Reuse basis: Public domain in the United States: published 1899, before 1931. Opened and compared in full.
+- Notice required by a licence: none required
+
+## We fly to thy patronage (Sub tuum praesidium)
+
+- Key: `sub_tuum`
+- Author: Albert A. Lings
+- Edition: Our Monthly Devotions, 1899
+- Publisher: Benziger Brothers, New York
+- Source: https://www.gutenberg.org/ebooks/50739
+- Section: Our Monthly Devotions, the anthem 'We fly to thy patronage'
+- Reuse basis: Public domain in the United States: published 1899, before 1931. Opened and compared in full.
+- Notice required by a licence: none required
+
+## Novena in Preparation for Christmas
+
+- Key: `christmas_novena`
+- Author: Albert A. Lings
+- Edition: Our Monthly Devotions, 1899
+- Publisher: Benziger Brothers, New York
+- Source: https://www.gutenberg.org/ebooks/50739
+- Section: Our Monthly Devotions, Novena in Preparation for Christmas
+- Reuse basis: Public domain in the United States: published 1899, before 1931. Opened and compared in full.
+- Notice required by a licence: none required
+
+## The Angelus Domini
+
+- Key: `angelus`
+- Author: William Gahan
+- Edition: The Complete Manual of Catholic Piety, Dublin, 1844
+- Publisher: Dublin (as printed in the 1844 edition)
+- Source: https://www.gutenberg.org/ebooks/62988
+- Section: The Complete Manual of Catholic Piety, the Angelus Domini
+- Reuse basis: Public domain: published 1844. Opened and compared in full.
+- Notice required by a licence: none required
+
+## Litany of the Blessed Virgin (Litany of Loreto)
+
+- Key: `loreto`
+- Author: Albert A. Lings
+- Edition: Our Monthly Devotions, 1899
+- Publisher: Benziger Brothers, New York
+- Source: https://www.gutenberg.org/ebooks/50739
+- Section: Our Monthly Devotions, Litany of the Blessed Virgin (May)
+- Reuse basis: Public domain in the United States: published 1899, before 1931. Opened and compared in full.
+- Notice required by a licence: none required
+
+## Litany of the Holy Name of Jesus
+
+- Key: `holy_name`
+- Author: Albert A. Lings
+- Edition: Our Monthly Devotions, 1899
+- Publisher: Benziger Brothers, New York
+- Source: https://www.gutenberg.org/ebooks/50739
+- Section: Our Monthly Devotions, Litany of the Holy Name of Jesus (January)
+- Reuse basis: Public domain in the United States: published 1899, before 1931. Opened and compared in full.
+- Notice required by a licence: none required
+
+## Litany of the Sacred Heart of Jesus
+
+- Key: `sacred_heart`
+- Author: Albert A. Lings
+- Edition: Our Monthly Devotions, 1899
+- Publisher: Benziger Brothers, New York
+- Source: https://www.gutenberg.org/ebooks/50739
+- Section: Our Monthly Devotions, Litany of the Sacred Heart (June)
+- Reuse basis: Public domain in the United States: published 1899, before 1931. Opened and compared in full.
+- Notice required by a licence: none required
+
+## A Favorite Novena to the Sacred Heart of Jesus
+
+- Key: `sacred_heart_novena`
+- Author: F. X. Lasance
+- Edition: Prayer-Book for Religious, 1904 (imprimatur John M. Farley, 16 May 1904)
+- Publisher: Benziger Brothers, New York
+- Source: https://archive.org/details/prayerbookreligi00lasauoft
+- Section: Prayer-Book for Religious, printed p. 670
+- Reuse basis: Public domain in the United States: published 1904, before 1931. Opened and compared against a second independent scan (archive.org prayerbookforrel00lasa).
+- Notice required by a licence: none required
+
+## Novena to the Holy Name of Jesus
+
+- Key: `holy_name_novena`
+- Author: F. X. Lasance
+- Edition: Prayer-Book for Religious, 1904 (imprimatur John M. Farley, 16 May 1904)
+- Publisher: Benziger Brothers, New York
+- Source: https://archive.org/details/prayerbookreligi00lasauoft
+- Section: Prayer-Book for Religious, 'A Little Book of Novenas', printed p. 1005
+- Reuse basis: Public domain in the United States: published 1904, before 1931. Opened and compared against a second independent scan (archive.org prayerbookforrel00lasa).
+- Notice required by a licence: none required

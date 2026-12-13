@@ -54,6 +54,59 @@ from services.devotions_litanies import LITANIES, NOVENAS
 LINGS = "Albert A. Lings, Our Monthly Devotions (Benziger, 1899), Project Gutenberg #50739"
 GAHAN = "William Gahan, The Complete Manual of Catholic Piety (1844), Project Gutenberg #62988"
 
+
+#: One attribution record per bundled text, carried in the data itself so it
+#: ships in the image, and mirrored in third_party/CATHOLIC_DEVOTIONS_SOURCES.md
+#: (the notices file that ships with the application and the operator bundle).
+#: ``notice`` is any attribution a licence requires, verbatim; "none required"
+#: when the basis is public-domain status and nothing is required. Nothing here
+#: claims a permission was granted: every entry is a public-domain basis.
+ATTRIBUTION_FIELDS = ("title", "author", "edition", "publisher", "url", "section", "basis", "notice")
+_GUTENBERG_LINGS = "https://www.gutenberg.org/ebooks/50739"
+_GUTENBERG_GAHAN = "https://www.gutenberg.org/ebooks/62988"
+_LINGS_COMMON = {
+    "author": "Albert A. Lings",
+    "edition": "Our Monthly Devotions, 1899",
+    "publisher": "Benziger Brothers, New York",
+    "url": _GUTENBERG_LINGS,
+    "basis": "Public domain in the United States: published 1899, before 1931. Opened and compared in full.",
+    "notice": "none required",
+}
+_LASANCE_COMMON = {
+    "author": "F. X. Lasance",
+    "edition": "Prayer-Book for Religious, 1904 (imprimatur John M. Farley, 16 May 1904)",
+    "publisher": "Benziger Brothers, New York",
+    "url": "https://archive.org/details/prayerbookreligi00lasauoft",
+    "basis": ("Public domain in the United States: published 1904, before 1931. Opened and compared against a "
+              "second independent scan (archive.org prayerbookforrel00lasa)."),
+    "notice": "none required",
+}
+ATTRIBUTIONS: dict = {
+    "salve_regina": {**_LINGS_COMMON, "title": "Salve Regina (Hail, Holy Queen)",
+                     "section": "Our Monthly Devotions, Salve Regina"},
+    "sub_tuum": {**_LINGS_COMMON, "title": "We fly to thy patronage (Sub tuum praesidium)",
+                 "section": "Our Monthly Devotions, the anthem 'We fly to thy patronage'"},
+    "christmas_novena": {**_LINGS_COMMON, "title": "Novena in Preparation for Christmas",
+                         "section": "Our Monthly Devotions, Novena in Preparation for Christmas"},
+    "angelus": {
+        "title": "The Angelus Domini", "author": "William Gahan",
+        "edition": "The Complete Manual of Catholic Piety, Dublin, 1844",
+        "publisher": "Dublin (as printed in the 1844 edition)", "url": _GUTENBERG_GAHAN,
+        "section": "The Complete Manual of Catholic Piety, the Angelus Domini",
+        "basis": "Public domain: published 1844. Opened and compared in full.", "notice": "none required",
+    },
+    "loreto": {**_LINGS_COMMON, "title": "Litany of the Blessed Virgin (Litany of Loreto)",
+               "section": "Our Monthly Devotions, Litany of the Blessed Virgin (May)"},
+    "holy_name": {**_LINGS_COMMON, "title": "Litany of the Holy Name of Jesus",
+                  "section": "Our Monthly Devotions, Litany of the Holy Name of Jesus (January)"},
+    "sacred_heart": {**_LINGS_COMMON, "title": "Litany of the Sacred Heart of Jesus",
+                     "section": "Our Monthly Devotions, Litany of the Sacred Heart (June)"},
+    "sacred_heart_novena": {**_LASANCE_COMMON, "title": "A Favorite Novena to the Sacred Heart of Jesus",
+                            "section": "Prayer-Book for Religious, printed p. 670"},
+    "holy_name_novena": {**_LASANCE_COMMON, "title": "Novena to the Holy Name of Jesus",
+                         "section": "Prayer-Book for Religious, 'A Little Book of Novenas', printed p. 1005"},
+}
+
 #: English only, verbatim. Hyphens normalised from the source's U+2010.
 DEVOTIONS: dict = {
     "salve_regina": {

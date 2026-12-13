@@ -648,15 +648,15 @@ reading the 1944 leaflets' page images for a notice. The nine-day novena has no 
 edition found, so the permission route is the only path to the complete novena.
 
 **Divine Mercy, third pass (2026-12-14): two separate requirements, separate rows.**
-Only the complete nine-day novena is a required release item; the Chaplet is optional unless the owner adds it. Clearing the Chaplet never satisfies the novena.
+The Chaplet and the complete nine-day novena are two separate required 1.0 deliverables (owner, 2026-12-14); clearing one never satisfies the other.
 Findings below are research leads and are not bundled. Pastoral review is "not
 required (owner standing rule)" in every row.
 
 | Requirement | Wording and edition | Authenticity | Transcription | Reuse basis | Status |
 |---|---|---|---|---|---|
-| The Chaplet (Diary 474-476), optional, not a release requirement | 1987 Marian Press wording (also on thedivinemercy.org and saint-faustina.org, same wording; the Congregation's page adds "Imprimatur: Franciszek Cardinal Macharski, Cracow, August 1, 1994") | Opened (Diary text, two websites) | Not diffed against anything bundled; nothing is bundled | Marian rights claim; written permission for digital applications | Requires written permission |
-| The Chaplet, optional | 1944 leaflet "Corona of Mercy" (a different English translation) | Opened (see the edition record below) | OCR read, not diffed | Unresolved: see "what the basis needs" below | Unresolved |
-| The complete nine-day novena (Diary 1209-1229), the required release item | 1987 Marian Press wording, and copies of it (saint-faustina.org with edits) | Opened | Not diffed against anything bundled | Marian rights claim; the Congregation's site gives no reuse terms | Requires written permission, or an independent translation (not commissioned) |
+| The Chaplet (Diary 474-476), required deliverable 1 | 1987 Marian Press wording (also on thedivinemercy.org and saint-faustina.org, same wording; the Congregation's page adds "Imprimatur: Franciszek Cardinal Macharski, Cracow, August 1, 1994") | Opened (Diary text, two websites) | Not diffed against anything bundled; nothing is bundled | Marian rights claim; written permission for digital applications | Requires written permission |
+| The Chaplet, required deliverable 1 | 1944 leaflet "Corona of Mercy" (a different English translation) | Opened (see the edition record below) | OCR read, not diffed | Unresolved: see "what the basis needs" below | Unresolved |
+| The complete nine-day novena (Diary 1209-1229), required deliverable 2 | 1987 Marian Press wording, and copies of it (saint-faustina.org with edits) | Opened | Not diffed against anything bundled | Marian rights claim; the Congregation's site gives no reuse terms | Requires written permission, or an independent translation (not commissioned) |
 | The complete nine-day novena | any pre-1964 edition | Not found | n/a | n/a | No source found |
 
 **The 1944 leaflet, as a specific edition.** Title: "CORONA OF MERCY" (the Chaplet,
@@ -690,9 +690,48 @@ this edition, with what has been found:
   this translation, is not established. Who made the 1944 translation is not known:
   no translator is named; the publisher is the Marian Fathers (Mercy of God
   Apostolate, Stockbridge).
-- **Result.** Unresolved. Even if all of the above were documented it would cover
-  the 1944 Chaplet wording only, and the Chaplet is **optional and not a release
-  requirement**. It does nothing for the nine-day novena.
+- **Result.** Candidate for the Chaplet, edition-specific assessment still open (see the additions below). It does nothing for the nine-day novena.
+
+**More early English Chaplet editions found (2026-12-14), as separate editions.**
+
+| Edition | Evidence | What it adds |
+|---|---|---|
+| "Jesus Christ King of Mercy", archive.org `jesus-christ-king-of-mercy-1958`, full OCR opened | Description "Divine Mercy Chaplet"; creator field "Diocese of Monterey-Fresno, CA", date 1958-09-24; OCR: "Imprimatur: (September 24, 1958) Aloysius J. Willinger, C.Ss.R., D.D., Bishop of Monterey-Fresno, California / For more free copies write to Apostolate of Christian Action, P. O. Box 24, Fresno 7, California." No copyright line in the OCR. Uploaded by the same user as the 1944 items. | A US edition from a non-Marian publisher (the Apostolate of Christian Action), 1958, a variant English Chaplet ("Through the most sorrowful passion of Jesus, have mercy on us and on the whole world"). Its basis is its own, independent of the Marians' claim over the 1987 translation. "For more free copies" is a distribution invitation, not a licence. Page images not viewed. |
+| The Grail (St. Meinrad, Indiana), August 1949, archive.org `sim_marriage-family_1949-08_31_8` | Named by a secondary page (1765sanctumco.com, a retail site) as the source of a small-bead line; the issue exists on archive.org but its text was not opened here | A lead only; the retail page's claim that its text is "word for word" the 1944 card, checked "against her Polish", is not a source and carries no licence |
+| Marian history, saint-faustina.org | "Even during the Second World War, the text of the Chaplet of Divine Mercy was published in large editions by the Felician Sisters and Marian Fathers in the USA in Polish and English" | Confirms US wartime publication by the Marians and the Felician Sisters; no statement about copyright |
+
+Neither the 1944 nor the 1958 edition contains the nine-day novena.
+
+**Decision table, two deliverables.** Transcription status values: not started /
+OCR compared / complete diff against an opened text. Nothing is bundled; no request
+has been sent.
+
+*Block A: the Chaplet (required deliverable 1)*
+
+| Route | Exact source and edition | Reuse evidence | Transcription status | Remaining question | Next concrete action |
+|---|---|---|---|---|---|
+| Existing licence or standing grant | 1987 Marian wording (Diary 476) | None found: Marians require permission for digital apps; no open licence on any Marian, Sisters, Holy See or diocesan page | not started | None that more searching is likely to answer | Rejected as a route on current evidence |
+| Other established source | 1944 "Corona of Mercy" (Marian Fathers, imprimatur 6 Apr 1944) and 1958 "Jesus Christ King of Mercy" (Apostolate of Christian Action, Fresno, imprimatur 24 Sep 1958): earlier English translations, US publications | No copyright line in either OCR; no registration or renewal entries found in the searched CCE volumes and NYPL 1971-72 renewal data; rights position of the underlying Polish text and of each translation not established | OCR compared (one reading of each, not diffed against a second text) | Page images not viewed; who translated each edition; underlying-work status; whether a basis for these wordings is acceptable for Bede | Owner decision: ask counsel for an edition-specific opinion on the 1958 edition (non-Marian publisher) first |
+| Written grant | 1987 wording of Diary 474-476 | Request drafted, unsent | not started | Whether the Marians grant it and on what terms | Owner approves or holds `docs/permissions/DIVINE_MERCY_PERMISSION_REQUEST.md` |
+
+*Block B: the complete nine-day novena (required deliverable 2)*
+
+| Route | Exact source and edition | Reuse evidence | Transcription status | Remaining question | Next concrete action |
+|---|---|---|---|---|---|
+| Existing licence or standing grant | 1987 Marian wording (Diary 1209-1229) | None found (same as above) | not started | None that more searching is likely to answer | Rejected as a route on current evidence |
+| Independent translation or other established source | No older English edition found. Polish *Dzienniczek* (Rome 1981 first edition) as the source for a new translation | Brief written; rights holder and terms of the Polish text not established | not started | Rights in the Polish source; whether translating needs a licence | Owner decides whether counsel identifies the Polish-source basis; no commissioning until then |
+| Written grant | 1987 wording of Diary 1209-1229 (nine days) | Request drafted, unsent | not started | Whether the Marians grant it | Owner approves or holds the request |
+
+**Product boundaries when text lands (for each deliverable's follow-up PR).**
+Catholic selection AND Saints & Catechism in the saved plan; offered only in Morning
+Time or Saints & Catechism; verified text in the session's language only (no English
+in a Spanish session); an invitation, never pressure or a promised outcome; Bede
+never asks for private intentions; no tracking or scoring of prayer. The existing
+plumbing (`DIVINE_MERCY` and its tests in `tests/test_catholic_devotions.py`) already
+enforces the first two, the language rule and no tracking, and today admits a text
+only through a complete permission record. Each follow-up PR extends it to accept a
+text on a documented public-domain basis (an attribution record instead of a grant)
+and adds a test for "no solicitation of private intentions".
 
 **Standing grants and licences searched (2026-12-14).** None found.
 

@@ -1,0 +1,131 @@
+{
+  "when": "2026-12-13 20:22 UTC",
+  "machine": {
+    "os": "macOS-26.7.1-arm64-arm-64bit",
+    "machine": "arm64",
+    "chip": "Apple M4 Pro",
+    "memory_gb": 48
+  },
+  "ollama": "0.40.22",
+  "requests_date": "2026-12-07",
+  "models": [
+    {
+      "model": "gemma4:26b-a4b-it-qat",
+      "cases": [
+        {
+          "case": "grade3-math-en",
+          "first_turn": {
+            "seconds_total": 45.92,
+            "seconds_to_first_word": 45.12,
+            "seconds_loading": 5.58,
+            "prompt_tokens_read": 22758,
+            "prompt_tokens_per_second": 577.0,
+            "reply_tokens": 47,
+            "reply_tokens_per_second": 59.2,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "Good morning! We shall begin today with Mathematics, the first of the quadrivium, where the mind encounters the beautiful and necessary truths of number and order.\n\nWhat shall we explore first in the world of numbers, Sam?",
+            "thinking_chars": 0
+          },
+          "follow_up": {
+            "seconds_total": 1.72,
+            "seconds_to_first_word": 0.41,
+            "seconds_loading": 0.0,
+            "prompt_tokens_read": 22833,
+            "prompt_tokens_per_second": 71707.0,
+            "reply_tokens": 77,
+            "reply_tokens_per_second": 58.8,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "You've spoken clearly, Sam. You've used a very helpful way to see how 4 and 3 work together.\n\nIf we have 3 groups, and each one has 4 in it, imagine you are laying out those groups on a table. How might you arrange them so you could count every single one just by looking at the rows and columns?",
+            "thinking_chars": 0
+          },
+          "prompt_was_cut": false,
+          "where_it_runs": {
+            "memory_gb": 1.0,
+            "share_in_gpu": "100%",
+            "context": 32768
+          }
+        },
+        {
+          "case": "grade4-morning-es",
+          "first_turn": {
+            "seconds_total": 45.7,
+            "seconds_to_first_word": 44.05,
+            "seconds_loading": 1.62,
+            "prompt_tokens_read": 24252,
+            "prompt_tokens_per_second": 573.3,
+            "reply_tokens": 95,
+            "reply_tokens_per_second": 57.7,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "Antes de comenzar nuestro estudio, pidamos la ayuda de Dios para que ilumine nuestras mentes.\n\nGloria al Padre, y al Hijo, y al Espíritu Santo. Como era en el principio, ahora y siempre, por los siglos de los siglos. Amén.\n\n¡Buenos días, Sam! Qué alegría volver a saludarte. Estoy listo para que exploremos juntos las maravillas de este nuevo día.\n\n¿Qué te gustaría que estudiemos hoy?",
+            "thinking_chars": 0
+          },
+          "follow_up": {
+            "seconds_total": 2.23,
+            "seconds_to_first_word": 0.52,
+            "seconds_loading": 0.0,
+            "prompt_tokens_read": 24369,
+            "prompt_tokens_per_second": 57263.2,
+            "reply_tokens": 99,
+            "reply_tokens_per_second": 57.9,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "Tienes mucha razón, Sam. La oración es como un pequeño ancla para el alma; nos permite detenernos un momento para reconocer la presencia de Dios antes de que el ajetreo del día nos lleve por distintos caminos. Es un momento de paz para preparar el corazón para el aprendizaje.\n\nYa que hemos comenzado con esa calma, ¿te gustaría que hoy exploráramos un libro de vida o prefieres que nos sumerjamos directamente en algún tema de ciencia o historia?",
+            "thinking_chars": 0
+          },
+          "prompt_was_cut": false,
+          "where_it_runs": {
+            "memory_gb": 1.0,
+            "share_in_gpu": "100%",
+            "context": 32768
+          }
+        },
+        {
+          "case": "gradeK-language-en",
+          "first_turn": {
+            "seconds_total": 42.67,
+            "seconds_to_first_word": 41.92,
+            "seconds_loading": 1.61,
+            "prompt_tokens_read": 23192,
+            "prompt_tokens_per_second": 577.2,
+            "reply_tokens": 44,
+            "reply_tokens_per_second": 59.1,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "Good morning, Sam! I am so glad to see you. We have a wonderful day of learning ahead of us, and I am ready to begin our first lesson whenever you are. What shall we explore first?",
+            "thinking_chars": 0
+          },
+          "follow_up": {
+            "seconds_total": 1.11,
+            "seconds_to_first_word": 0.37,
+            "seconds_loading": 0.0,
+            "prompt_tokens_read": 23250,
+            "prompt_tokens_per_second": 81959.7,
+            "reply_tokens": 44,
+            "reply_tokens_per_second": 59.3,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "You are quite right, Sam! Cat and hat rhyme perfectly. They have that same ending sound that makes them sound like twins when we say them aloud.\n\nCan you think of another word that rhymes with cat?",
+            "thinking_chars": 0
+          },
+          "prompt_was_cut": false,
+          "where_it_runs": {
+            "memory_gb": 1.0,
+            "share_in_gpu": "100%",
+            "context": 32768
+          }
+        }
+      ],
+      "sent_as": "gemma4:26b-a4b-it-qat-bede-ctx32k",
+      "status": "RAN"
+    }
+  ]
+}

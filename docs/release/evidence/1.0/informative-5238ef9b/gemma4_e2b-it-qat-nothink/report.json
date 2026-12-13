@@ -1,0 +1,131 @@
+{
+  "when": "2026-12-13 20:24 UTC",
+  "machine": {
+    "os": "macOS-26.7.1-arm64-arm-64bit",
+    "machine": "arm64",
+    "chip": "Apple M4 Pro",
+    "memory_gb": 48
+  },
+  "ollama": "0.40.22",
+  "requests_date": "2026-12-07",
+  "models": [
+    {
+      "model": "gemma4:e2b-it-qat",
+      "cases": [
+        {
+          "case": "grade3-math-en",
+          "first_turn": {
+            "seconds_total": 10.33,
+            "seconds_to_first_word": 9.76,
+            "seconds_loading": 1.32,
+            "prompt_tokens_read": 22754,
+            "prompt_tokens_per_second": 2741.3,
+            "reply_tokens": 50,
+            "reply_tokens_per_second": 87.3,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "Good morning, Sam. This is our time for Mathematics. We shall look at how numbers can show us patterns and how they work together.\n\nWhat do you see when we look at the numbers in a sequence, such as counting by twos?",
+            "thinking_chars": 0
+          },
+          "follow_up": {
+            "seconds_total": 0.79,
+            "seconds_to_first_word": 0.16,
+            "seconds_loading": 0.0,
+            "prompt_tokens_read": 22832,
+            "prompt_tokens_per_second": 350103.5,
+            "reply_tokens": 55,
+            "reply_tokens_per_second": 87.2,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "That is a good thought, Sam. You are thinking about groups of things. When we think about counting by twos, we are looking for a pattern. Can you tell me what the next number in the pattern is after twelve, if we keep adding two each time?",
+            "thinking_chars": 0
+          },
+          "prompt_was_cut": false,
+          "where_it_runs": {
+            "memory_gb": 0.4,
+            "share_in_gpu": "100%",
+            "context": 32768
+          }
+        },
+        {
+          "case": "grade4-morning-es",
+          "first_turn": {
+            "seconds_total": 11.53,
+            "seconds_to_first_word": 10.41,
+            "seconds_loading": 1.07,
+            "prompt_tokens_read": 24248,
+            "prompt_tokens_per_second": 2634.7,
+            "reply_tokens": 95,
+            "reply_tokens_per_second": 84.7,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "Gloria al Padre, y al Hijo, y al Espíritu Santo. Como era en el principio, ahora y siempre, por los siglos de los siglos. Amén.\n\n¡Buenos días, Sam! Es un gozo encontrarnos de nuevo. Hoy, en nuestro Tiempo Matutino, vamos a empezar el día poniendo nuestra mente y nuestro corazón en Dios, como nos enseña la Palabra. ¿Qué te parece empezar con la oración de apertura que hemos puesto hoy?",
+            "thinking_chars": 0
+          },
+          "follow_up": {
+            "seconds_total": 0.53,
+            "seconds_to_first_word": 0.15,
+            "seconds_loading": 0.0,
+            "prompt_tokens_read": 24365,
+            "prompt_tokens_per_second": 483509.3,
+            "reply_tokens": 32,
+            "reply_tokens_per_second": 86.2,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "Es bueno que pienses eso, Sam. La calma ayuda mucho a que podamos escuchar la voz de Dios. ¿Qué sientes cuando rezamos esa oración?",
+            "thinking_chars": 0
+          },
+          "prompt_was_cut": false,
+          "where_it_runs": {
+            "memory_gb": 0.4,
+            "share_in_gpu": "100%",
+            "context": 32768
+          }
+        },
+        {
+          "case": "gradeK-language-en",
+          "first_turn": {
+            "seconds_total": 10.42,
+            "seconds_to_first_word": 9.78,
+            "seconds_loading": 1.07,
+            "prompt_tokens_read": 23188,
+            "prompt_tokens_per_second": 2700.3,
+            "reply_tokens": 55,
+            "reply_tokens_per_second": 86.0,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "Good morning, Sam. Today we begin our time with the Holy Spirit. We will spend some time thinking about how good things are made, and how they are like little treasures God gives us.\n\nWhat do you think is the best kind of treasure in the world?",
+            "thinking_chars": 0
+          },
+          "follow_up": {
+            "seconds_total": 0.55,
+            "seconds_to_first_word": 0.14,
+            "seconds_loading": 0.0,
+            "prompt_tokens_read": 23257,
+            "prompt_tokens_per_second": 445485.2,
+            "reply_tokens": 35,
+            "reply_tokens_per_second": 86.9,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "That is a fun rhyme, Sam. Do you see how the words \"cat\" and \"hat\" sound like they rhyme? What makes those two words sound alike?",
+            "thinking_chars": 0
+          },
+          "prompt_was_cut": false,
+          "where_it_runs": {
+            "memory_gb": 0.4,
+            "share_in_gpu": "100%",
+            "context": 32768
+          }
+        }
+      ],
+      "sent_as": "gemma4:e2b-it-qat-bede-ctx32k",
+      "status": "RAN"
+    }
+  ]
+}

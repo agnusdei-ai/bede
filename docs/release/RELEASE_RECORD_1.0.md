@@ -60,8 +60,37 @@ is the first retrieval check.
 
 | Run | Result |
 |---|---|
-| Run 1, Mac mini local-model measurement (four cases, including the largest first turn) | PENDING |
+| Run 1, Mac mini local-model measurement (four cases, including the largest first turn) | FAIL with `gpt-oss:20b` (below); not run with the installer's default |
 | Run 2, physical Mac acceptance on the arm64 DMG above | PENDING |
+
+### Run 1 on this candidate: `gpt-oss:20b` (2026-12-13)
+
+The owner chose `gpt-oss:20b`, the pinned primary. It is not the installer's default for this 48 GB Mac
+(`mistral-small3.2:24b`), which was not run on this candidate. Mac mini (Mac16,11), Apple M4 Pro, 48 GB,
+macOS 26.7.1, Ollama 0.40.22, server started by the Ollama app. `run_on_mac.sh --models gpt-oss:20b`
+from a clean checkout of `eb72ded8`, one pass. The downloaded layers match the pin; the manifest file
+on disk differs in bytes and refers to the pinned registry manifest.
+
+**Result: FAIL, on the tool-call criterion as the handoff writes it.**
+
+| Criterion | Result | Observed |
+|---|---|---|
+| `-bede-ctx32k` model, context 32768 or more | PASS | 32768, 100% in GPU, 12 GB |
+| No cut prompt, Saints case included | PASS | 18,796 to 25,164 tokens read, none cut |
+| First turn completes with at least one Bede tool call | FAIL | 1 of 4 first turns (`request_narration`, grade 3 math) |
+| Time to first word, first turn (model loaded fresh) | Reported | 37 to 45 s in three cases; none in the fourth |
+| Time to first word, follow-up (proposed bound 30 s warm) | Within the proposed bound | 6 to 11 s |
+
+Also observed:
+
+- The grade 4 Spanish first turn used all 500 reply tokens and returned no text and no tool call. Its
+  follow-up also reached 500 tokens and stops mid-sentence.
+- Three other turns returned a tool call and no text. `check.py` measures one round; what the app's
+  further rounds would show was not measured.
+- On `5238ef9b` the same model returned visible text in all six turns (section 4). One pass each is not
+  enough to say how often a turn comes back empty.
+
+Evidence: [`evidence/1.0/run1-eb72ded8/gpt-oss_20b/`](evidence/1.0/run1-eb72ded8/gpt-oss_20b/).
 
 ## 2. What the candidate contains since the superseded candidate
 
@@ -115,9 +144,12 @@ Mac mini (Mac16,11), Apple M4 Pro, 48 GB, macOS 26.7.1, Ollama 0.40.22. Reports 
 | `ministral-3:14b` (pinned, second) | 1 | 22,229 to 23,786 | no | 122 to 133 s | 83 to 86 s | 0 in 6 turns |
 | `gemma4:26b-a4b-it-qat` (pinned, failback) | 1 | 22,756 to 24,250 | no | no visible reply | no visible reply | 0 in 6 turns |
 | `gemma4:e2b-it-qat` (the compare workflow's pin) | 1 | 22,756 to 24,250 | no | 10 to 15 s | 3 to 5 s | 0 in 3 first turns, 1 in 3 follow-ups |
-| `gpt-oss:20b` (pinned, primary) | PENDING | | | | | |
+| `gpt-oss:20b` (pinned, primary) | 1 | 18,796 to 20,398 | no | 34 to 37 s | 2 to 6 s | 0 in 6 turns |
+| `gemma4:26b-a4b-it-qat`, reasoning off | 1 | 22,758 to 24,369 | no | 42 to 45 s | under 1 s | 0 in 6 turns |
+| `gemma4:e2b-it-qat`, reasoning off | 1 | 22,754 to 24,365 | no | about 10 s | under 0.2 s | 0 in 6 turns |
+| `gemma4:12b` (not pinned) | 1 | 22,756 to 24,274 | no | no visible reply | no visible reply | 0 in 6 turns |
 
-Every model: context 32768, 100% in GPU. For the three pinned and compare-workflow models measured, the
+Every model: context 32768, 100% in GPU. For the pinned and compare-workflow models measured, the
 downloaded layers match the pin. The manifest file Ollama writes on disk differs in bytes and refers to
 the pinned registry manifest. `mistral-small3.2:24b` and `ministral-3:3b` were not checked against a pin.
 
@@ -125,9 +157,11 @@ the pinned registry manifest. `mistral-small3.2:24b` and `ministral-3:3b` were n
 tool call (50 to 53 s for a first turn, about 9 s for a follow-up). Hidden reasoning is the likely
 cause; the report does not record it.
 
-Still to be measured, and PENDING: `gpt-oss:20b`; both Gemma models with reasoning turned off;
-`gemma4:12b`, `granite4.2:8b` and `inkling-2-mini` (not pinned); a diagnostic in which each child
-message calls for a tool; and sessions through the API.
+"Reasoning off" means a copy of `check.py` that sends `think: false`; the difference is saved beside each
+report. Bede as built sends no reasoning setting, so these rows do not describe what a family would get.
+
+Still to be measured, and PENDING: `gemma4:12b` with reasoning off; `granite4.2:8b` and `inkling-2-mini`
+(not pinned); a diagnostic in which each child message calls for a tool; and sessions through the API.
 
 Replies, from one reader and not an educator, three cases per model:
 
@@ -135,6 +169,12 @@ Replies, from one reader and not an educator, three cases per model:
 - `ministral-3:3b`: garbled rhymes for a kindergarten child in one follow-up.
 - `ministral-3:14b`: two of three openers contain a prayer the model wrote itself. Bede is meant to quote
   reviewed prayers, not compose them.
+- `gpt-oss:20b`: a confused maths follow-up question; "Alabad", a form used in Spain, where Bede's
+  Spanish is Mexican; a kindergarten opener that asks about a story not yet read.
+- `gemma4:26b-a4b-it-qat`, reasoning off: visible in all six turns, good Spanish; the grade 3 opener is
+  stiff ("the first of the quadrivium").
+- `gemma4:e2b-it-qat`, reasoning off: one maths follow-up drops the child's answer and switches to
+  counting by twos; the kindergarten language opener turns to the Holy Spirit and treasure.
 - `gemma4:e2b-it-qat`: the Spanish follow-up stops mid-sentence at the 500-token limit; the Spanish opener
   has an ungrammatical phrase ("Te invitas a pensar") and offers grace after meals to start the morning.
 
@@ -152,8 +192,9 @@ What this shows, and what it does not:
   short answer, so a model may reasonably have no tool to call; the queued diagnostic tests that.
 - These are the three cases of `5238ef9b`. The candidate's Run 1 adds the Saints case, its largest first
   turn, which none of these measurements covers.
-- Opening the Ollama app did not start its server; `ollama serve` was run by hand. A server started by
-  the app was not measured. Run 2 shows whether the installed app brings it up.
+- The first time, opening the Ollama app did not start its server and `ollama serve` was run by hand.
+  Later the same day the app did start a server, replacing that one; the measurements after that used
+  it. Why the first attempt failed is not established. Run 2 shows whether the installed app brings it up.
 
 ## 5. After the approved tag is pushed: release-artifact verification
 

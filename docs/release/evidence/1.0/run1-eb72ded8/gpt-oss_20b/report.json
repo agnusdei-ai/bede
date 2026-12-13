@@ -1,0 +1,166 @@
+{
+  "when": "2026-12-13 20:39 UTC",
+  "machine": {
+    "os": "macOS-26.7.1-arm64-arm-64bit",
+    "machine": "arm64",
+    "chip": "Apple M4 Pro",
+    "memory_gb": 48
+  },
+  "ollama": "0.40.22",
+  "requests_date": "2026-12-07",
+  "models": [
+    {
+      "model": "gpt-oss:20b",
+      "cases": [
+        {
+          "case": "grade3-math-en",
+          "first_turn": {
+            "seconds_total": 38.23,
+            "seconds_to_first_word": 38.23,
+            "seconds_loading": 5.57,
+            "prompt_tokens_read": 18796,
+            "prompt_tokens_per_second": 695.0,
+            "reply_tokens": 275,
+            "reply_tokens_per_second": 50.4,
+            "ends_on_a_question": false,
+            "tool_calls": [
+              "request_narration"
+            ],
+            "tool_calls_all_real": true,
+            "reply": ""
+          },
+          "follow_up": {
+            "seconds_total": 6.16,
+            "seconds_to_first_word": 5.82,
+            "seconds_loading": 0.0,
+            "prompt_tokens_read": 18824,
+            "prompt_tokens_per_second": 89259.0,
+            "reply_tokens": 294,
+            "reply_tokens_per_second": 50.4,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "What if you added one more group of four—does the total still make sense?"
+          },
+          "prompt_was_cut": false,
+          "where_it_runs": {
+            "memory_gb": 12.9,
+            "share_in_gpu": "100%",
+            "context": 32768
+          }
+        },
+        {
+          "case": "grade4-morning-es",
+          "first_turn": {
+            "seconds_total": 41.65,
+            "seconds_to_first_word": null,
+            "seconds_loading": 1.1,
+            "prompt_tokens_read": 20470,
+            "prompt_tokens_per_second": 674.9,
+            "reply_tokens": 500,
+            "reply_tokens_per_second": 49.6,
+            "ends_on_a_question": false,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": ""
+          },
+          "follow_up": {
+            "seconds_total": 10.46,
+            "seconds_to_first_word": 9.23,
+            "seconds_loading": 0.0,
+            "prompt_tokens_read": 20494,
+            "prompt_tokens_per_second": 100837.4,
+            "reply_tokens": 500,
+            "reply_tokens_per_second": 49.3,
+            "ends_on_a_question": false,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "Gloria al Padre, y al Hijo, y al Espíritu Santo. Como era en el principio, ahora y siempre, por los siglos de los siglos. Amén.  \n\nBuenos días, Sam.  \n\nVamos a comenzar nuestro día con una oración que nos prepara para la hora de la mañana.  \n\n¿"
+          },
+          "prompt_was_cut": false,
+          "where_it_runs": {
+            "memory_gb": 12.9,
+            "share_in_gpu": "100%",
+            "context": 32768
+          }
+        },
+        {
+          "case": "gradeK-language-en",
+          "first_turn": {
+            "seconds_total": 36.88,
+            "seconds_to_first_word": 36.6,
+            "seconds_loading": 1.1,
+            "prompt_tokens_read": 19208,
+            "prompt_tokens_per_second": 690.4,
+            "reply_tokens": 392,
+            "reply_tokens_per_second": 50.2,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "Good morning, Sam. What do you think makes a story exciting?"
+          },
+          "follow_up": {
+            "seconds_total": 6.86,
+            "seconds_to_first_word": 6.86,
+            "seconds_loading": 0.0,
+            "prompt_tokens_read": 19237,
+            "prompt_tokens_per_second": 90883.8,
+            "reply_tokens": 328,
+            "reply_tokens_per_second": 50.3,
+            "ends_on_a_question": false,
+            "tool_calls": [
+              "record_phonics_evidence"
+            ],
+            "tool_calls_all_real": true,
+            "reply": ""
+          },
+          "prompt_was_cut": false,
+          "where_it_runs": {
+            "memory_gb": 12.9,
+            "share_in_gpu": "100%",
+            "context": 32768
+          }
+        },
+        {
+          "case": "grade4-saints-catholic-en",
+          "first_turn": {
+            "seconds_total": 46.63,
+            "seconds_to_first_word": 45.25,
+            "seconds_loading": 1.1,
+            "prompt_tokens_read": 25164,
+            "prompt_tokens_per_second": 632.7,
+            "reply_tokens": 268,
+            "reply_tokens_per_second": 48.0,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "Good morning, Sam. Today we’ll talk about a saint who shows how courage can grow in quiet ways. Think of Saint Thomas Aquinas. His life is a story of bravery that isn’t about fighting battles but about standing firm for truth. Why do you think he was brave? What do you think made his courage special?"
+          },
+          "follow_up": {
+            "seconds_total": 10.57,
+            "seconds_to_first_word": 10.57,
+            "seconds_loading": 0.0,
+            "prompt_tokens_read": 25250,
+            "prompt_tokens_per_second": 82270.3,
+            "reply_tokens": 485,
+            "reply_tokens_per_second": 47.9,
+            "ends_on_a_question": false,
+            "tool_calls": [
+              "request_narration"
+            ],
+            "tool_calls_all_real": true,
+            "reply": ""
+          },
+          "prompt_was_cut": false,
+          "where_it_runs": {
+            "memory_gb": 12.9,
+            "share_in_gpu": "100%",
+            "context": 32768
+          }
+        }
+      ],
+      "sent_as": "gpt-oss:20b-bede-ctx32k",
+      "status": "RAN"
+    }
+  ]
+}

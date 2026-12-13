@@ -1,0 +1,2 @@
+NAME                             ID              SIZE      PROCESSOR    CONTEXT    RUNNER      UNTIL              
+gemma4:e2b-it-qat-bede-ctx32k    2508f8b94271    409 MB    100% GPU     32768      llamacpp    4 minutes from now    

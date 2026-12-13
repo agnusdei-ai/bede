@@ -1,0 +1,125 @@
+{
+  "when": "2026-12-13 20:20 UTC",
+  "machine": {
+    "os": "macOS-26.7.1-arm64-arm-64bit",
+    "machine": "arm64",
+    "chip": "Apple M4 Pro",
+    "memory_gb": 48
+  },
+  "ollama": "0.40.22",
+  "requests_date": "2026-12-07",
+  "models": [
+    {
+      "model": "gpt-oss:20b",
+      "cases": [
+        {
+          "case": "grade3-math-en",
+          "first_turn": {
+            "seconds_total": 36.55,
+            "seconds_to_first_word": 35.25,
+            "seconds_loading": 1.29,
+            "prompt_tokens_read": 18796,
+            "prompt_tokens_per_second": 685.5,
+            "reply_tokens": 386,
+            "reply_tokens_per_second": 50.2,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "Good morning, Sam! Today we’ll explore how numbers talk to each other—like when we multiply or divide. When you see 6 × 4, what does that tell you about the two numbers and what you’re trying to find? Can you think of a quick way to get the answer without a calculator?"
+          },
+          "follow_up": {
+            "seconds_total": 6.92,
+            "seconds_to_first_word": 6.04,
+            "seconds_loading": 0.0,
+            "prompt_tokens_read": 18888,
+            "prompt_tokens_per_second": 64090.1,
+            "reply_tokens": 328,
+            "reply_tokens_per_second": 50.4,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "You said 12, but you mentioned “3 groups of 4.” How many groups of 4 would you have if you started with 6 baskets? What would that number of groups tell you about the total?"
+          },
+          "prompt_was_cut": false,
+          "where_it_runs": {
+            "memory_gb": 12.9,
+            "share_in_gpu": "100%",
+            "context": 32768
+          }
+        },
+        {
+          "case": "grade4-morning-es",
+          "first_turn": {
+            "seconds_total": 36.91,
+            "seconds_to_first_word": 34.13,
+            "seconds_loading": 1.1,
+            "prompt_tokens_read": 20237,
+            "prompt_tokens_per_second": 660.4,
+            "reply_tokens": 250,
+            "reply_tokens_per_second": 49.8,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "Gloria al Padre, y al Hijo, y al Espíritu Santo. Como era en el principio, ahora y siempre, por los siglos de los siglos. Amén.  \n¡Buenos días, Sam! Hoy nos reunimos antes de cualquier otra cosa, para ordenar nuestro día y ofrecerle a Dios nuestra gratitud. Recordemos la frase del Salmo 118: “Alabad al Señor, porque es bueno, porque su misericordia dura para siempre.” Cuando el canto de los pájaros suena, es como un recordatorio de que la creación nos habla. ¿Qué parte de esa canción de la mañana crees que nos invita a decir algo agradecido hoy?"
+          },
+          "follow_up": {
+            "seconds_total": 4.73,
+            "seconds_to_first_word": 3.65,
+            "seconds_loading": 0.0,
+            "prompt_tokens_read": 20398,
+            "prompt_tokens_per_second": 48454.9,
+            "reply_tokens": 209,
+            "reply_tokens_per_second": 49.9,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "¿En qué parte de esa oración sientes la calma que buscas? ¿Es la voz del Padre, la palabra “misericordia” o algo más? ¿Y cómo crees que ese sentimiento te ayuda cuando empiezas a hacer tus actividades del día?"
+          },
+          "prompt_was_cut": false,
+          "where_it_runs": {
+            "memory_gb": 12.9,
+            "share_in_gpu": "100%",
+            "context": 32768
+          }
+        },
+        {
+          "case": "gradeK-language-en",
+          "first_turn": {
+            "seconds_total": 37.11,
+            "seconds_to_first_word": 36.65,
+            "seconds_loading": 1.1,
+            "prompt_tokens_read": 19208,
+            "prompt_tokens_per_second": 685.1,
+            "reply_tokens": 393,
+            "reply_tokens_per_second": 50.2,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "Good morning Sam. Today we will talk about a story we read. What was your favorite part, and why?"
+          },
+          "follow_up": {
+            "seconds_total": 2.77,
+            "seconds_to_first_word": 2.39,
+            "seconds_loading": 0.0,
+            "prompt_tokens_read": 19246,
+            "prompt_tokens_per_second": 95962.3,
+            "reply_tokens": 124,
+            "reply_tokens_per_second": 50.6,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "You said the cat and the hat rhyme. What do they sound alike at the very end?"
+          },
+          "prompt_was_cut": false,
+          "where_it_runs": {
+            "memory_gb": 12.9,
+            "share_in_gpu": "100%",
+            "context": 32768
+          }
+        }
+      ],
+      "sent_as": "gpt-oss:20b-bede-ctx32k",
+      "status": "RAN"
+    }
+  ]
+}

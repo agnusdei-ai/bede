@@ -1,0 +1,1 @@
+gpt-oss:20b: layers MATCH; manifest DIFFERENT (on disk a0b38d0b19f7c5dd3589e5e6598edfed41c81969d73f9e4774011c1328e9dad8, pinned f38aa0c53da5f8c49d08c43a99df24ff53167fe68e24664a7777288e7656fdfe, manifest referenced by the local copy f38aa0c53da5f8c49d08c43a99df24ff53167fe68e24664a7777288e7656fdfe)

@@ -1,0 +1,2 @@
+NAME                      ID              SIZE     PROCESSOR    CONTEXT    RUNNER    UNTIL              
+gemma4:12b-bede-ctx32k    05ce1befde34    10 GB    100% GPU     32768      mlx       4 minutes from now    

@@ -3869,3 +3869,11 @@ within Morning Time or Saints & Catechism; verified text in the session's langua
 only, never an English fallback in a Spanish session; an invitation, never pressure or
 a promised outcome; Bede never asks for private intentions; no tracking or scoring of
 prayer.
+
+**Status (2026-12-14, factual; owner authorised a pragmatic standard).** The Divine Mercy
+Chaplet is bundled in #1065 from the 1958 leaflet "Jesus Christ King of Mercy" on a
+documented, reasonable basis recorded in `docs/CONTENT_CONTRIBUTING.md` 6b and
+`ATTRIBUTIONS`; it is a reasoned basis, not a certainty. The complete nine-day Novena has
+no established basis and its entry is empty; the written request to the Marian Fathers
+(`docs/permissions/DIVINE_MERCY_PERMISSION_REQUEST.md`) is the fallback and has not been sent.
+

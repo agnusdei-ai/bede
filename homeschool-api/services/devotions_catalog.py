@@ -195,7 +195,45 @@ SPANISH_DEVOTIONS: dict = {}
 #: documented public-domain or licence basis). An incomplete record is never
 #: served, and nothing here says a permission was granted.
 DIVINE_MERCY_KEYS = ("divine_mercy_chaplet", "divine_mercy_novena")
-DIVINE_MERCY: dict = {}
+
+#: The Chaplet, from ONE edition: the leaflet "Jesus Christ King of Mercy" (imprimatur
+#: 24 September 1958, Aloysius J. Willinger, Bishop of Monterey-Fresno; distributed free
+#: from the Apostolate of Christian Action, Fresno), Internet Archive
+#: jesus-christ-king-of-mercy-1958. Copied from its two OCR text layers (the DjVu text and
+#: the PDF's text layer), which agree except where listed in docs/CONTENT_CONTRIBUTING.md
+#: 6b; page images were not viewable. Corrections: "ond" read "and" (both layers, twice);
+#: "(10. times)" read "(10 times)"; ". .." spacing normalised to ". . ."; curly quotes made
+#: straight; a line-end hyphen joined. Wording is the edition's own, including its
+#: "and on the world" closing.
+_CHAPLET_1958 = (
+    "CHAPLET OF MERCY\n"
+    "(To be said using the Rosary beads)\n"
+    "Our Father . . . Hail Mary . . . The Creed\n"
+    "On the large beads:\n"
+    '"Eternal Father, I offer Thee the Body and Blood, Soul and Divinity of Thy Most Beloved Son, '
+    'and Our Lord and Saviour, Jesus Christ, in atonement for our sins and the sins of the whole world."\n'
+    "On the small beads: (10 times)\n"
+    '"Through the most sorrowful passion of Jesus, have mercy on us and on the whole world."\n'
+    "Repeated for every decade of the Rosary.\n"
+    'In conclusion, say: "Holy God, Holy Omnipotent, Holy Immortal, have mercy on us and on the world." (3 times)'
+)
+ATTRIBUTIONS["divine_mercy_chaplet"] = {
+    "title": "Chaplet of Mercy (from the leaflet \"Jesus Christ King of Mercy\")",
+    "author": "Not named; issued for the Apostolate of Christian Action (translator not identified)",
+    "edition": "Leaflet, imprimatur 24 September 1958 (Aloysius J. Willinger, C.Ss.R., Bishop of Monterey-Fresno)",
+    "publisher": ("Apostolate of Christian Action, P. O. Box 24, Fresno 7, California (the address printed for "
+                  "free copies; the archive item's metadata names the Diocese of Monterey-Fresno)"),
+    "url": "https://archive.org/details/jesus-christ-king-of-mercy-1958",
+    "section": "The leaflet's \"CHAPLET OF MERCY\" text (the \"A PRAYER FOR SOULS\" above it is not used)",
+    "basis": ("Treated as public domain in the United States on a reasonable documented basis, not a certainty: a US leaflet of 1958 distributed as free copies, "
+              "with no copyright notice in either OCR text layer of the scan, and no entry in the Catalog of "
+              "Copyright Entries Books and Pamphlets for July-December 1958. Underlying work: a translation of "
+              "prayer text St. Faustina recorded in Polish in 1935 and first printed in Krakow in 1937."),
+    "notice": "none required; no copyright notice appears in the scanned text",
+}
+DIVINE_MERCY: dict = {
+    "divine_mercy_chaplet": {"text": _CHAPLET_1958, "basis": ATTRIBUTIONS["divine_mercy_chaplet"]},
+}
 PERMISSION_FIELDS = ("grantor", "date", "scope", "reference")
 
 
@@ -214,6 +252,24 @@ def _has_basis(entry: object) -> bool:
 def _cleared_divine_mercy() -> dict:
     """The Divine Mercy entries that may be served: a known key and a complete record."""
     return {k: v for k, v in DIVINE_MERCY.items() if k in DIVINE_MERCY_KEYS and (_permitted(v) or _has_basis(v))}
+
+
+def _divine_mercy_offers(locale: str, today: Optional[date]) -> list:
+    """[(key, entry, day)] the cleared Divine Mercy entries that may be offered now: never
+    in a Spanish session (the text is English only), the Chaplet whenever the family is
+    offered devotions, the complete Novena only inside its nine days (day 1-9, else not at all)."""
+    if locale == "es":
+        return []
+    out = []
+    for key, entry in _cleared_divine_mercy().items():
+        if key == "divine_mercy_novena":
+            day = divine_mercy_novena_day(today)
+            if day is None:
+                continue
+            out.append((key, entry, day))
+        else:
+            out.append((key, entry, None))
+    return out
 
 
 def _divine_mercy_credit(entry: dict) -> str:
@@ -337,6 +393,16 @@ def holy_name_novena_day(today: Optional[date]) -> Optional[int]:
     return None
 
 
+def divine_mercy_novena_day(today: Optional[date]) -> Optional[int]:
+    """1-9: Good Friday (Easter - 2) through the Saturday before Divine Mercy Sunday
+    (Easter + 6), the nine days the Divine Mercy Novena is prayed before the Feast of
+    Mercy. Computed from the date the child's own device sent, like the Sacred Heart window."""
+    if today is None:
+        return None
+    day = (today - (_easter(today.year) - timedelta(days=2))).days + 1
+    return day if 1 <= day <= 9 else None
+
+
 def novenas_today(today: Optional[date]) -> list:
     """[(key, day)] for the novenas whose window includes today."""
     out = []
@@ -433,7 +499,9 @@ def devotions_note(
     day = novena_day(today)
     litany = LITANY_MONTHS.get(today.month) if today is not None else None
     novenas = novenas_today(today)
-    if slot is None and day is None and litany is None and not novenas and not (locale != "es" and _cleared_divine_mercy()):
+    clocked = local_hour is not None or today is not None  # no clock sent: the block stays absent, as before
+    dm_offers = _divine_mercy_offers(locale, today) if clocked else []
+    if slot is None and day is None and litany is None and not novenas and not dm_offers:
         return ""
     parts = []
     if slot is not None:
@@ -476,8 +544,11 @@ def devotions_note(
             f"child may simply listen or say the responses with you:\n\n{LITANIES[litany]}"
         )
     if locale != "es":
-        for dm_key, dm in _cleared_divine_mercy().items():
-            parts.append(f"The {dm_key.replace('_', ' ')} may be offered once, as an invitation, given EXACTLY "
+        for dm_key, dm, dm_day in dm_offers:
+            title = dm_key.replace('_', ' ')
+            lead = (f"The calendar is inside the nine days of the {title}; it says day {dm_day} of nine, and that is "
+                    f"all you know. Give the opening paragraph and the part for that day. " if dm_day else "")
+            parts.append(f"The {title} may be offered once, as an invitation. {lead}Give it EXACTLY "
                          f"({_divine_mercy_credit(dm)}). Never ask the child what they are praying for:"
                          f"\n\n{dm['text']}")
     parts.append("About the Rosary, only if the child or parent brings it up: " + ROSARY_GUIDE)

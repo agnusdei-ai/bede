@@ -420,8 +420,9 @@ might ask a friend. And in the nine days before Christmas I may invite you to
 pray the Christmas novena. I may also invite you to pray the Divine Mercy Chaplet, and in the nine days from Good Friday to the Saturday before Divine Mercy Sunday, to pray it for that day's intention. It is always an invitation. You can say "not
 today" and that's perfectly fine. I won't keep count of anything.
 
-And if you ever ask me to pray the Divine Mercy Chaplet or the Rosary with you,
-I will gladly pray it with you, one line at a time.
+And if you ever ask me to pray the Divine Mercy Chaplet, the Rosary or a novena
+with you, I will gladly pray it with you, one line at a time. A novena goes one day
+at a time, and I'll wait until you're ready for the next part.
 
 ## If the page reloads
 

@@ -391,6 +391,23 @@ other family or subject, the existing daily prayer is used unchanged. English
 text only; a Spanish session is never given English wording (it gets the
 existing Spanish Hail Mary and Memorare, or the existing daily prayer).
 
+**Asked for, on any day, by any family (owner, 2026-12-13).** The unasked invitation above
+stays as it is. Separately, `prayers_on_request_note` gives Morning Time, Scripture & Bible
+Study and Saints & Catechism, for every family, the verified words of every bundled novena
+(Christmas, Sacred Heart, Holy Name, Divine Mercy and the Holy Face) outside their nine days
+too, the Hail, Holy Queen that closes a Rosary, and `NOVENA_STRUCTURE`: how a novena is prayed,
+one day at a time, as prayer and not a lesson. Bede is told these are the only novenas and
+devotional prayers it holds and never to name or begin another. **The Holy Face novena** is
+served on request only (`ON_REQUEST_ONLY`): the 1887 *Manual of the Archconfraternity of the
+Holy Face* (Janvier, translated by Mrs. A.-R. Bennett, Tours; archive.org
+`manualofthe-archconfraternityofthe-holy-face`), pp. 108-142, read in full from the OCR and
+compared word for word with an independent copy (martinians.org): 27 spelling and
+punctuation differences, each resolved to the book; three small points not checked against
+page images are listed in `services/devotions_holy_face.py`. Only the opening words, each
+day's act, virtue and spiritual bouquet, the ejaculations and the prayer are bundled; the
+long meditations are not, and each day's theme is Bede's own one-line summary. Modern
+presentations (Ascension Press, Hallow, Pray More Novenas) were reference only.
+
 **Divine Mercy: current status (#1065).** Two separate deliverables, both required for 1.0 (owner). The **Divine Mercy Chaplet** is the 1958 edition's text (basis below). The **Divine Mercy Novena — daily intentions with the Chaplet** is the nine days' intentions named in Bede's own words, each followed by that Chaplet, Good Friday through the Saturday before Divine Mercy Sunday; the owner accepted this format as the complete novena deliverable (2026-12-13 UTC (December 12, 10:32 PM CST)). It is never called a reproduction of the Diary's daily prayers or of Jesus' words to St. Faustina, and none of that wording is used.
 
 **What each text is** (every one opened 2026-12-13 at the URL shown, and the

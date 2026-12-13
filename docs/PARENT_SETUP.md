@@ -902,10 +902,15 @@ break every hour for every child, but it will not tell you that your
    about belief to your priest or deacon. The prayers are quoted word for word
    from the old prayer books and the 1958 leaflet named in docs/CONTENT_CONTRIBUTING.md.
    **Asking is different from being invited.** Whatever church tradition you
-   chose, or none, Bede has the exact words of the Divine Mercy Chaplet, the Divine
-   Mercy Novena's daily intentions and the Rosary's prayers in Morning Time, Scripture & Bible Study and Saints &
-   Catechism, so if your child (or you) asks to pray or learn one, Bede answers
-   from its own judgement and its constitution, using those exact words.
+   chose, or none, Bede has the exact words of the Divine Mercy Chaplet, every
+   novena it holds (Christmas, Sacred Heart, Holy Name, Divine Mercy and the Holy
+   Face of Jesus, on any day, not only in their nine days) and the Rosary's prayers
+   in Morning Time, Scripture & Bible Study and Saints & Catechism, so if your
+   child (or you) asks to pray or learn one, Bede answers from its own judgement
+   and its constitution, using those exact words. A novena is prayed one day at a
+   time: the Sign of the Cross, the opening prayer, then that day's part, and Bede
+   waits until you are ready for the next. It is prayer, not a lesson. Bede never
+   names or starts a novena it doesn't hold.
    **These new prayers are in English only.** In a Spanish session Bede uses
    the Spanish Hail Mary and Memorare it already has, or its usual Spanish
    daily prayer, and tells the child the other prayers are in your family's own

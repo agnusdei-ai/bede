@@ -101,3 +101,77 @@ def test_a_childs_related_question_is_not_a_reason_to_leave_the_subject():
     assert "plainly belongs" not in text
     assert "is not a reason to leave" in tool["description"]
     assert "always name it when the child asked" in text
+
+
+@pytest.mark.parametrize("tradition", [None, "Baptist", "Catholic"])
+@pytest.mark.asyncio
+async def test_every_bundled_novena_and_the_hail_holy_queen_are_there_on_any_day(tradition):
+    # A child who asks for the Christmas, Sacred Heart or Holy Name novena outside
+    # its nine days, or in Scripture, used to get nothing to pray from: those texts
+    # lived only in the Catholic, in-window invitation.
+    prompt = await _build_subject_prompt(_cfg(tradition, [Subject.scripture]), Subject.scripture,
+                                         local_date=ORDINARY_DAY)
+    block = prompt.split("<prayers_on_request>")[1]
+    assert dc.DEVOTIONS["christmas_novena"]["text_en"] in block
+    assert dc.NOVENAS["sacred_heart_novena"] in block and dc.NOVENAS["holy_name_novena"] in block
+    assert dc.DEVOTIONS["salve_regina"]["text_en"] in block
+    assert "no verified wording for the Apostles' Creed" in block
+
+
+@pytest.mark.asyncio
+async def test_a_spanish_session_gets_no_english_novena_text():
+    prompt = await _build_subject_prompt(_cfg(None, [Subject.scripture]), Subject.scripture,
+                                         locale="es", local_date=ORDINARY_DAY)
+    for text in (dc.DEVOTIONS["christmas_novena"]["text_en"], dc.NOVENAS["sacred_heart_novena"],
+                 dc.NOVENAS["holy_name_novena"], dc.DEVOTIONS["salve_regina"]["text_en"]):
+        assert text not in prompt
+
+
+def test_the_novena_structure_and_the_never_invent_rule_are_given():
+    note = dc.prayers_on_request_note("en")
+    assert dc.NOVENA_STRUCTURE in note
+    for must in ("Sign of the Cross", "then that day's part", "not as a lesson",
+                 "when they are ready", "begin with Day 1"):
+        assert must in dc.NOVENA_STRUCTURE, must
+    assert "never name, announce or begin one that is not given here" in note
+    assert "never say a novena is being prayed this week" in note
+    assert "You can pray these with the person" in note
+
+
+@pytest.mark.asyncio
+async def test_an_in_window_novena_is_given_once_not_twice():
+    cfg = _cfg("Catholic", [Subject.morning_time, Subject.saints])
+    prompt = await _build_subject_prompt(cfg, Subject.morning_time, local_date=date(2026, 12, 20), local_hour=12)
+    assert prompt.count(dc.DEVOTIONS["christmas_novena"]["text_en"]) == 1
+    # Outside its window it is still there, on request.
+    later = await _build_subject_prompt(cfg, Subject.morning_time, local_date=ORDINARY_DAY, local_hour=12)
+    assert later.count(dc.DEVOTIONS["christmas_novena"]["text_en"]) == 1
+
+
+@pytest.mark.parametrize("tradition", [None, "Catholic"])
+@pytest.mark.asyncio
+async def test_the_holy_face_novena_is_there_with_its_structure_and_record(tradition):
+    from services import devotions_holy_face as hf
+    prompt = await _build_subject_prompt(_cfg(tradition, [Subject.morning_time]), Subject.morning_time,
+                                         local_date=ORDINARY_DAY)
+    block = prompt.split("<prayers_on_request>")[1]
+    assert "Novena to the Holy Face" in block and "1887" in block
+    assert hf.HOLY_FACE_OPENING in block and hf.HOLY_FACE_CLOSING in block
+    assert hf.HOLY_FACE_CLOSING_DAY9 in block and len(hf.HOLY_FACE_DAYS) == 9
+    for n, day in enumerate(hf.HOLY_FACE_DAYS, 1):
+        assert f"Day {n}: {day['title']}" in block
+        for part in ("act", "virtue", "bouquet"):
+            assert day[part] in block
+    assert "never quoted as the book's" in block  # the meditation is summarised, never quoted
+    rec = dc.ATTRIBUTIONS["holy_face_novena"]
+    assert "1887" in rec["edition"] and "archive.org" in rec["url"] and "public domain" in rec["basis"].lower()
+
+
+@pytest.mark.asyncio
+async def test_no_holy_face_text_in_spanish_or_in_other_subjects():
+    from services import devotions_holy_face as hf
+    es = await _build_subject_prompt(_cfg(None, [Subject.scripture]), Subject.scripture, locale="es",
+                                     local_date=ORDINARY_DAY)
+    math = await _build_subject_prompt(_cfg("Catholic", [Subject.mathematics]), Subject.mathematics,
+                                       local_date=ORDINARY_DAY)
+    assert hf.HOLY_FACE_OPENING not in es and hf.HOLY_FACE_OPENING not in math

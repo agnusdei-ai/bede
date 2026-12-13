@@ -102,7 +102,10 @@ async def test_catholic_gets_the_block_in_morning_time_and_saints(tradition):
                                      Subject.history, Subject.art_music, Subject.language_arts])
 @pytest.mark.asyncio
 async def test_no_other_subject_picks_up_marian_or_novena_content(subject):
-    out = await _prompt("Catholic", subject, local_hour=12, local_date=DEC_20)
+    # The unasked invitation is Morning Time and Saints only. Scripture also carries
+    # the verified words for a request (<prayers_on_request>, owner 2026-12-13),
+    # so it is read without that block.
+    out = (await _prompt("Catholic", subject, local_hour=12, local_date=DEC_20)).split("<prayers_on_request>")[0]
     assert "<catholic_devotions>" not in out and "Salve Regina" not in out
     assert "Novena in Preparation for Christmas" not in out and "patronage" not in out
 
@@ -550,17 +553,22 @@ def test_the_novenas_follow_the_device_date_only_and_never_reach_spanish_or_othe
 
 @pytest.mark.asyncio
 async def test_a_real_turn_carries_a_novena_only_for_catholic_plus_saints():
+    # The unasked invitation only; the words for a request are for every family.
     kw = dict(local_hour=12, time_of_day="afternoon", local_date=date(2026, 6, 5))
-    assert "Divine Jesus, Who hast said" in await _system_for("Catholic", **kw)
-    assert "Divine Jesus, Who hast said" not in await _system_for("Catholic", track=False, **kw)
-    assert "Divine Jesus, Who hast said" not in await _system_for("Baptist", **kw)
+
+    def offered(system):
+        return "<catholic_devotions>" in system and "Divine Jesus, Who hast said" in \
+            system.split("<catholic_devotions>")[1].split("</catholic_devotions>")[0]
+    assert offered(await _system_for("Catholic", **kw))
+    assert not offered(await _system_for("Catholic", track=False, **kw))
+    assert not offered(await _system_for("Baptist", **kw))
 
 
 # ── Attribution records ─────────────────────────────────────────────────────
 
 def _bundled_keys():
     from services.devotions_litanies import LITANIES, NOVENAS
-    return set(dc.DEVOTIONS) | set(LITANIES) | set(NOVENAS) | set(dc.DIVINE_MERCY)
+    return set(dc.DEVOTIONS) | set(LITANIES) | set(NOVENAS) | set(dc.DIVINE_MERCY) | set(dc.ON_REQUEST_ONLY)
 
 
 def test_every_bundled_text_has_a_complete_attribution_record():

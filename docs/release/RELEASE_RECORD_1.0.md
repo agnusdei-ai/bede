@@ -104,26 +104,54 @@ it **informative only**: it is not Run 1 for `eb72ded8`, which stays PENDING in 
 cases (the Saints case was added in #1071). It is recorded because it decides which local model to
 measure next.
 
-Mac mini (Mac16,11), Apple M4 Pro, 48 GB, macOS 26.7.1, Ollama 0.40.22. Evidence on the Mac only:
-`~/Bede-Acceptance/run1-5238ef9b/`.
+Mac mini (Mac16,11), Apple M4 Pro, 48 GB, macOS 26.7.1, Ollama 0.40.22. Reports with every reply,
+`ollama ps`, pin checks, the server log and `SHA256SUMS` are in
+[`evidence/1.0/informative-5238ef9b/`](evidence/1.0/informative-5238ef9b/).
 
 | Model | Passes | Prompt tokens read | Cut? | First word, first turn | First word, follow-up | Tool calls |
 |---|---|---|---|---|---|---|
 | `mistral-small3.2:24b` (the installer's choice for a 48 GB Mac) | 2 | 22,228 to 23,785 | no | 191 to 210 s | 124 to 129 s | 0 in 12 turns |
-| `ministral-3:3b` | 1 | about the same | no | 47 to 51 s | 34 to 35 s | 0 in 6 turns |
+| `ministral-3:3b` | 1 | 22,229 to 23,786 | no | 47 to 51 s | 34 to 35 s | 0 in 6 turns |
+| `ministral-3:14b` (pinned, second) | 1 | 22,229 to 23,786 | no | 122 to 133 s | 83 to 86 s | 0 in 6 turns |
+| `gemma4:26b-a4b-it-qat` (pinned, failback) | 1 | 22,756 to 24,250 | no | no visible reply | no visible reply | 0 in 6 turns |
+| `gemma4:e2b-it-qat` (the compare workflow's pin) | 1 | 22,756 to 24,250 | no | 10 to 15 s | 3 to 5 s | 0 in 3 first turns, 1 in 3 follow-ups |
+| `gpt-oss:20b` (pinned, primary) | PENDING | | | | | |
 
-Both models: context 32768, 100% in GPU. Every first turn ended on a question.
+Every model: context 32768, 100% in GPU. For the three pinned and compare-workflow models measured, the
+downloaded layers match the pin. The manifest file Ollama writes on disk differs in bytes and refers to
+the pinned registry manifest. `mistral-small3.2:24b` and `ministral-3:3b` were not checked against a pin.
+
+`gemma4:26b-a4b-it-qat` used all 500 reply tokens in each of its six turns and returned no text and no
+tool call (50 to 53 s for a first turn, about 9 s for a follow-up). Hidden reasoning is the likely
+cause; the report does not record it.
+
+Still to be measured, and PENDING: `gpt-oss:20b`; both Gemma models with reasoning turned off;
+`gemma4:12b`, `granite4.2:8b` and `inkling-2-mini` (not pinned); a diagnostic in which each child
+message calls for a tool; and sessions through the API.
+
+Replies, from one reader and not an educator, three cases per model:
+
+- `mistral-small3.2:24b`: short, one question, fitted to the child. No problem seen.
+- `ministral-3:3b`: garbled rhymes for a kindergarten child in one follow-up.
+- `ministral-3:14b`: two of three openers contain a prayer the model wrote itself. Bede is meant to quote
+  reviewed prayers, not compose them.
+- `gemma4:e2b-it-qat`: the Spanish follow-up stops mid-sentence at the 500-token limit; the Spanish opener
+  has an ungrammatical phrase ("Te invitas a pensar") and offers grace after meals to start the morning.
 
 What this shows, and what it does not:
 
-- Against the handoff's proposed bound of 30 s to the first word of a warm turn, both models are over
-  it, `mistral-small3.2:24b` by about four times. The Mac reads the prompt at about 115 tokens a second
-  with that model.
+- Against the handoff's proposed bound of 30 s to the first word of a warm turn,
+  `mistral-small3.2:24b`, `ministral-3:3b` and `ministral-3:14b` are over it, the first by about four
+  times. The Mac reads the prompt at about 115 tokens a second with that model. `gemma4:e2b-it-qat` is
+  inside it; `gemma4:26b-a4b-it-qat` showed nothing to time.
 - A follow-up re-read about 14,000 tokens although the model was still loaded. Why Ollama did not
   reuse the earlier turn is not established; the model's prompt template is the first thing to check.
 - The handoff requires a Bede tool call in the first turn; `check.py` accepts a first turn that ends on
   a question or calls a tool. The criterion was applied as written. Whether a first turn that ends on a
-  question passes is the owner's decision.
+  question passes is the owner's decision. In these cases the child's message is the lesson opener or a
+  short answer, so a model may reasonably have no tool to call; the queued diagnostic tests that.
+- These are the three cases of `5238ef9b`. The candidate's Run 1 adds the Saints case, its largest first
+  turn, which none of these measurements covers.
 - Opening the Ollama app did not start its server; `ollama serve` was run by hand. A server started by
   the app was not measured. Run 2 shows whether the installed app brings it up.
 

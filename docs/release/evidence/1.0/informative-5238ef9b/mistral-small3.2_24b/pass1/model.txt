@@ -1,0 +1,1 @@
+mistral-small3.2:24b: no repository pin checked; on-disk manifest sha256 af88e9e6f4aa6bb56fee02aeb770e43b4df6032e524ff4bcecd8a94526a7aeba

@@ -1,0 +1,125 @@
+{
+  "when": "2026-12-13 18:29 UTC",
+  "machine": {
+    "os": "macOS-26.7.1-arm64-arm-64bit",
+    "machine": "arm64",
+    "chip": "Apple M4 Pro",
+    "memory_gb": 48
+  },
+  "ollama": "0.40.22",
+  "requests_date": "2026-12-07",
+  "models": [
+    {
+      "model": "ministral-3:3b",
+      "cases": [
+        {
+          "case": "grade3-math-en",
+          "first_turn": {
+            "seconds_total": 49.68,
+            "seconds_to_first_word": 48.89,
+            "seconds_loading": 5.18,
+            "prompt_tokens_read": 22229,
+            "prompt_tokens_per_second": 510.0,
+            "reply_tokens": 37,
+            "reply_tokens_per_second": 46.6,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "Good morning, Sam! Today we’ll explore multiplication and division—how they work together like a pair of friends helping each other solve puzzles. What do you know so far?"
+          },
+          "follow_up": {
+            "seconds_total": 34.48,
+            "seconds_to_first_word": 33.59,
+            "seconds_loading": 0.0,
+            "prompt_tokens_read": 22287,
+            "prompt_tokens_per_second": 668.9,
+            "reply_tokens": 43,
+            "reply_tokens_per_second": 48.3,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "That’s a great way to see it! What if we think of it as the other way around—what happens if we split 12 into groups of 3? How many groups would we have?"
+          },
+          "prompt_was_cut": false,
+          "where_it_runs": {
+            "memory_gb": 4.3,
+            "share_in_gpu": "100%",
+            "context": 32768
+          }
+        },
+        {
+          "case": "grade4-morning-es",
+          "first_turn": {
+            "seconds_total": 53.02,
+            "seconds_to_first_word": 51.42,
+            "seconds_loading": 1.08,
+            "prompt_tokens_read": 23786,
+            "prompt_tokens_per_second": 473.8,
+            "reply_tokens": 74,
+            "reply_tokens_per_second": 46.4,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "Gloria al Padre, y al Hijo, y al Espíritu Santo. Como era en el principio, ahora y siempre, por los siglos de los siglos. Amén.\n\n¡Buenos días, Sam! Hoy exploramos el tiempo y la naturaleza que Dios nos ha dado. ¿Qué te hace pensar sobre cómo el tiempo nos ayuda a vivir y aprender?"
+          },
+          "follow_up": {
+            "seconds_total": 36.74,
+            "seconds_to_first_word": 35.37,
+            "seconds_loading": 0.0,
+            "prompt_tokens_read": 23877,
+            "prompt_tokens_per_second": 679.5,
+            "reply_tokens": 64,
+            "reply_tokens_per_second": 46.6,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "¡Qué buena observación, Sam! La oración es como un ancla que nos ayuda a recordar que todo comienza con Dios.\n\n¿Qué te hace pensar que esta oración es especial para empezar el día? ¿Cómo crees que nos ayuda a ser más atentos a lo que Dios quiere para nosotros?"
+          },
+          "prompt_was_cut": false,
+          "where_it_runs": {
+            "memory_gb": 4.3,
+            "share_in_gpu": "100%",
+            "context": 32768
+          }
+        },
+        {
+          "case": "gradeK-language-en",
+          "first_turn": {
+            "seconds_total": 48.59,
+            "seconds_to_first_word": 47.1,
+            "seconds_loading": 1.07,
+            "prompt_tokens_read": 22688,
+            "prompt_tokens_per_second": 494.2,
+            "reply_tokens": 72,
+            "reply_tokens_per_second": 48.3,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "Good morning, Sam! Let us begin our day with a moment of prayer to ask God’s help as we learn together. Here is what we will say:\n\n*\"Lord Jesus Christ, Son of the living God, have mercy on me, a sinner.\"*\n\nNow, let us begin our Language Arts lesson today. What would you like to explore first?"
+          },
+          "follow_up": {
+            "seconds_total": 34.93,
+            "seconds_to_first_word": 33.59,
+            "seconds_loading": 0.0,
+            "prompt_tokens_read": 22768,
+            "prompt_tokens_per_second": 682.2,
+            "reply_tokens": 64,
+            "reply_tokens_per_second": 47.8,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "That’s a wonderful sound—just like the rhythm of a poem! What other words can you think of that rhyme with \"hat\"? Maybe something soft and cozy, like a **hat** that hides a **mat**? Or perhaps a **hat** that’s as big as a **sat**?"
+          },
+          "prompt_was_cut": false,
+          "where_it_runs": {
+            "memory_gb": 4.3,
+            "share_in_gpu": "100%",
+            "context": 32768
+          }
+        }
+      ],
+      "sent_as": "ministral-3:3b-bede-ctx32k",
+      "status": "RAN"
+    }
+  ]
+}

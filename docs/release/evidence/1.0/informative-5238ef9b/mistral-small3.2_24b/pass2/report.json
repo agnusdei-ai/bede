@@ -1,0 +1,125 @@
+{
+  "when": "2026-12-13 18:34 UTC",
+  "machine": {
+    "os": "macOS-26.7.1-arm64-arm-64bit",
+    "machine": "arm64",
+    "chip": "Apple M4 Pro",
+    "memory_gb": 48
+  },
+  "ollama": "0.40.22",
+  "requests_date": "2026-12-07",
+  "models": [
+    {
+      "model": "mistral-small3.2:24b",
+      "cases": [
+        {
+          "case": "grade3-math-en",
+          "first_turn": {
+            "seconds_total": 195.4,
+            "seconds_to_first_word": 193.51,
+            "seconds_loading": 1.79,
+            "prompt_tokens_read": 22228,
+            "prompt_tokens_per_second": 116.0,
+            "reply_tokens": 27,
+            "reply_tokens_per_second": 14.3,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "Good morning, Sam! Let's dive into mathematics today. What's one math problem or concept you've been thinking about lately?"
+          },
+          "follow_up": {
+            "seconds_total": 127.64,
+            "seconds_to_first_word": 125.52,
+            "seconds_loading": 0.0,
+            "prompt_tokens_read": 22276,
+            "prompt_tokens_per_second": 177.8,
+            "reply_tokens": 30,
+            "reply_tokens_per_second": 14.2,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "That's a great start, Sam! You're thinking about multiplication. Can you tell me another way to think about 3 times 4?"
+          },
+          "prompt_was_cut": false,
+          "where_it_runs": {
+            "memory_gb": 6.7,
+            "share_in_gpu": "100%",
+            "context": 32768
+          }
+        },
+        {
+          "case": "grade4-morning-es",
+          "first_turn": {
+            "seconds_total": 214.79,
+            "seconds_to_first_word": 210.47,
+            "seconds_loading": 1.89,
+            "prompt_tokens_read": 23785,
+            "prompt_tokens_per_second": 114.1,
+            "reply_tokens": 59,
+            "reply_tokens_per_second": 13.7,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "Gloria al Padre, y al Hijo, y al Espíritu Santo. Como era en el principio, ahora y siempre, por los siglos de los siglos. Amén.\n\n¡Buenos días, Sam! ¿Qué te gustaría explorar hoy en nuestro Tiempo Matutino?"
+          },
+          "follow_up": {
+            "seconds_total": 132.91,
+            "seconds_to_first_word": 129.18,
+            "seconds_loading": 0.0,
+            "prompt_tokens_read": 23861,
+            "prompt_tokens_per_second": 185.0,
+            "reply_tokens": 51,
+            "reply_tokens_per_second": 13.7,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "¡Qué pensamiento tan hermoso, Sam! La oración es como un faro que nos guía y nos da paz. ¿Hay alguna parte específica de la oración que te haya llamado la atención o que te gustaría explorar más?"
+          },
+          "prompt_was_cut": false,
+          "where_it_runs": {
+            "memory_gb": 6.5,
+            "share_in_gpu": "100%",
+            "context": 32768
+          }
+        },
+        {
+          "case": "gradeK-language-en",
+          "first_turn": {
+            "seconds_total": 202.39,
+            "seconds_to_first_word": 198.95,
+            "seconds_loading": 1.89,
+            "prompt_tokens_read": 22687,
+            "prompt_tokens_per_second": 115.2,
+            "reply_tokens": 48,
+            "reply_tokens_per_second": 13.9,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "Good morning, Sam! Are you ready to dive into Language Arts today? Let's start with a fun story. Have you heard about the tiny seed that grew into a mighty tree? What do you think happened to that little seed?"
+          },
+          "follow_up": {
+            "seconds_total": 129.56,
+            "seconds_to_first_word": 126.85,
+            "seconds_loading": 0.0,
+            "prompt_tokens_read": 22743,
+            "prompt_tokens_per_second": 179.6,
+            "reply_tokens": 38,
+            "reply_tokens_per_second": 14.0,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "That's a great observation, Sam! Rhyming words can be so much fun. Can you think of another pair of words that rhyme like \"cat\" and \"hat\"?"
+          },
+          "prompt_was_cut": false,
+          "where_it_runs": {
+            "memory_gb": 6.5,
+            "share_in_gpu": "100%",
+            "context": 32768
+          }
+        }
+      ],
+      "sent_as": "mistral-small3.2:24b-bede-ctx32k",
+      "status": "RAN"
+    }
+  ]
+}

@@ -1,0 +1,2 @@
+NAME                                ID              SIZE      PROCESSOR    CONTEXT    RUNNER      UNTIL              
+mistral-small3.2:24b-bede-ctx32k    41e4cf81223a    6.5 GB    100% GPU     32768      llamacpp    4 minutes from now    

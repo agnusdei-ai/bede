@@ -1,0 +1,2 @@
+NAME                           ID              SIZE      PROCESSOR    CONTEXT    RUNNER      UNTIL              
+ministral-3:14b-bede-ctx32k    4b56fde326d8    6.5 GB    100% GPU     32768      llamacpp    4 minutes from now    

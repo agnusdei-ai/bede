@@ -1,0 +1,125 @@
+{
+  "when": "2026-12-13 18:03 UTC",
+  "machine": {
+    "os": "macOS-26.7.1-arm64-arm-64bit",
+    "machine": "arm64",
+    "chip": "Apple M4 Pro",
+    "memory_gb": 48
+  },
+  "ollama": "0.40.22",
+  "requests_date": "2026-12-07",
+  "models": [
+    {
+      "model": "mistral-small3.2:24b",
+      "cases": [
+        {
+          "case": "grade3-math-en",
+          "first_turn": {
+            "seconds_total": 192.74,
+            "seconds_to_first_word": 190.89,
+            "seconds_loading": 2.04,
+            "prompt_tokens_read": 22228,
+            "prompt_tokens_per_second": 117.7,
+            "reply_tokens": 26,
+            "reply_tokens_per_second": 14.0,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "Good morning, Sam! Let's start our math session today. What's one thing you remember from our last math lesson?"
+          },
+          "follow_up": {
+            "seconds_total": 125.67,
+            "seconds_to_first_word": 123.55,
+            "seconds_loading": 0.0,
+            "prompt_tokens_read": 22275,
+            "prompt_tokens_per_second": 180.6,
+            "reply_tokens": 30,
+            "reply_tokens_per_second": 14.2,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "That's a great start, Sam! You're thinking about multiplication. Can you tell me another way to think about 3 times 4?"
+          },
+          "prompt_was_cut": false,
+          "where_it_runs": {
+            "memory_gb": 6.7,
+            "share_in_gpu": "100%",
+            "context": 32768
+          }
+        },
+        {
+          "case": "grade4-morning-es",
+          "first_turn": {
+            "seconds_total": 214.42,
+            "seconds_to_first_word": 210.11,
+            "seconds_loading": 3.43,
+            "prompt_tokens_read": 23785,
+            "prompt_tokens_per_second": 115.1,
+            "reply_tokens": 59,
+            "reply_tokens_per_second": 13.7,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "Gloria al Padre, y al Hijo, y al Espíritu Santo. Como era en el principio, ahora y siempre, por los siglos de los siglos. Amén.\n\n¡Buenos días, Sam! ¿Qué te gustaría explorar hoy en nuestro Tiempo Matutino?"
+          },
+          "follow_up": {
+            "seconds_total": 131.75,
+            "seconds_to_first_word": 128.61,
+            "seconds_loading": 0.0,
+            "prompt_tokens_read": 23861,
+            "prompt_tokens_per_second": 185.9,
+            "reply_tokens": 43,
+            "reply_tokens_per_second": 13.7,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "¡Qué pensamiento tan hermoso, Sam! La oración es como un faro que nos guía y nos da paz. ¿Qué parte de la oración que recitamos te gustó más?"
+          },
+          "prompt_was_cut": false,
+          "where_it_runs": {
+            "memory_gb": 19.9,
+            "share_in_gpu": "100%",
+            "context": 32768
+          }
+        },
+        {
+          "case": "gradeK-language-en",
+          "first_turn": {
+            "seconds_total": 207.04,
+            "seconds_to_first_word": 204.58,
+            "seconds_loading": 4.69,
+            "prompt_tokens_read": 22687,
+            "prompt_tokens_per_second": 113.5,
+            "reply_tokens": 33,
+            "reply_tokens_per_second": 13.4,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "Good morning, Sam! Are you ready to dive into Language Arts today? Let's start with a fun story. Have you heard about the little red hen?"
+          },
+          "follow_up": {
+            "seconds_total": 129.51,
+            "seconds_to_first_word": 127.16,
+            "seconds_loading": 0.0,
+            "prompt_tokens_read": 22728,
+            "prompt_tokens_per_second": 179.0,
+            "reply_tokens": 33,
+            "reply_tokens_per_second": 14.1,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "Great job, Sam! Rhyming is so much fun. Now, let's talk about the little red hen. Do you know what she did first?"
+          },
+          "prompt_was_cut": false,
+          "where_it_runs": {
+            "memory_gb": 6.5,
+            "share_in_gpu": "100%",
+            "context": 32768
+          }
+        }
+      ],
+      "sent_as": "mistral-small3.2:24b-bede-ctx32k",
+      "status": "RAN"
+    }
+  ]
+}

@@ -1,0 +1,127 @@
+{
+  "when": "2026-12-13 19:35 UTC",
+  "machine": {
+    "os": "macOS-26.7.1-arm64-arm-64bit",
+    "machine": "arm64",
+    "chip": "Apple M4 Pro",
+    "memory_gb": 48
+  },
+  "ollama": "0.40.22",
+  "requests_date": "2026-12-07",
+  "models": [
+    {
+      "model": "gemma4:e2b-it-qat",
+      "cases": [
+        {
+          "case": "grade3-math-en",
+          "first_turn": {
+            "seconds_total": 15.07,
+            "seconds_to_first_word": 14.61,
+            "seconds_loading": 1.05,
+            "prompt_tokens_read": 22756,
+            "prompt_tokens_per_second": 2545.5,
+            "reply_tokens": 436,
+            "reply_tokens_per_second": 87.2,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "Good morning, Sam. Today, we begin our study of Mathematics, where we look at how numbers work and find patterns.\n\nCan you tell me what you already know about multiplication and division facts?"
+          },
+          "follow_up": {
+            "seconds_total": 4.96,
+            "seconds_to_first_word": 4.24,
+            "seconds_loading": 0.0,
+            "prompt_tokens_read": 22825,
+            "prompt_tokens_per_second": 269795.9,
+            "reply_tokens": 416,
+            "reply_tokens_per_second": 86.9,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "That is a very good start, Sam. You are right, when you have three groups of four items, you get twelve. That tells us that multiplication is like counting how many items are in each group and then adding them all up.\n\nWhat do you think the numbers four and twelve have in common?"
+          },
+          "prompt_was_cut": false,
+          "where_it_runs": {
+            "memory_gb": 0.4,
+            "share_in_gpu": "100%",
+            "context": 32768
+          }
+        },
+        {
+          "case": "grade4-morning-es",
+          "first_turn": {
+            "seconds_total": 16.04,
+            "seconds_to_first_word": 13.94,
+            "seconds_loading": 1.08,
+            "prompt_tokens_read": 24250,
+            "prompt_tokens_per_second": 2668.0,
+            "reply_tokens": 491,
+            "reply_tokens_per_second": 85.3,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "Gloria al Padre, y al Hijo, y al Espíritu Santo. Como era en el principio, ahora y siempre, por los siglos de los siglos. Amén.\n\n¡Buenos días, Sam! Hoy vamos a hablar de algo muy importante llamado Tiempo Matutino. Es el momento en que ordenamos nuestro día a Dios antes de hacer cualquier otra cosa.\n\nPiensa en el amanecer. Es un momento de esperanza y de nuevo comienzo. La Iglesia nos enseña que al empezar el día con un pensamiento para Dios, nuestros corazones se llenan de paz y orden.\n\nAquí te ofrezco estas palabras para empezar el día con la Gracia después de las comidas.\n\nTe invitas a pensar: si el día comienza con un pensamiento para Dios, ¿cómo crees que eso podría cambiar la manera en que tú actúas durante el resto del día?"
+          },
+          "follow_up": {
+            "seconds_total": 6.15,
+            "seconds_to_first_word": 5.47,
+            "seconds_loading": 0.0,
+            "prompt_tokens_read": 24450,
+            "prompt_tokens_per_second": 150621.9,
+            "reply_tokens": 500,
+            "reply_tokens_per_second": 84.9,
+            "ends_on_a_question": false,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "Esa es una buena observación, Sam. La oración nos ayuda a empezar el día con calma porque nos recuerda que hay un plan mayor, un orden. Es como si pusiéramos un mapa en nuestro corazón antes de empezar a caminar por el día.\n\n¿Por qué crees que"
+          },
+          "prompt_was_cut": false,
+          "where_it_runs": {
+            "memory_gb": 0.4,
+            "share_in_gpu": "100%",
+            "context": 32768
+          }
+        },
+        {
+          "case": "gradeK-language-en",
+          "first_turn": {
+            "seconds_total": 10.21,
+            "seconds_to_first_word": 9.72,
+            "seconds_loading": 1.07,
+            "prompt_tokens_read": 23190,
+            "prompt_tokens_per_second": 2715.6,
+            "reply_tokens": 43,
+            "reply_tokens_per_second": 88.1,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "Good morning Sam! Today we shall begin our study of the names of the letters. We have a special book today about the letters we use to write our stories. What is your favorite letter to start with?"
+          },
+          "follow_up": {
+            "seconds_total": 3.28,
+            "seconds_to_first_word": 2.75,
+            "seconds_loading": 0.0,
+            "prompt_tokens_read": 23247,
+            "prompt_tokens_per_second": 102982.7,
+            "reply_tokens": 257,
+            "reply_tokens_per_second": 86.5,
+            "ends_on_a_question": true,
+            "tool_calls": [
+              "record_phonics_evidence"
+            ],
+            "tool_calls_all_real": true,
+            "reply": "I see you know that 'cat' and 'hat' sound similar at the end. That is a good start to hearing the sounds in words. Which letter do you think makes the /c/ sound in 'cat'?"
+          },
+          "prompt_was_cut": false,
+          "where_it_runs": {
+            "memory_gb": 0.4,
+            "share_in_gpu": "100%",
+            "context": 32768
+          }
+        }
+      ],
+      "sent_as": "gemma4:e2b-it-qat-bede-ctx32k",
+      "status": "RAN"
+    }
+  ]
+}

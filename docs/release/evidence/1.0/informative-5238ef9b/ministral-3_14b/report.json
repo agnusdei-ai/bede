@@ -1,0 +1,125 @@
+{
+  "when": "2026-12-13 19:40 UTC",
+  "machine": {
+    "os": "macOS-26.7.1-arm64-arm-64bit",
+    "machine": "arm64",
+    "chip": "Apple M4 Pro",
+    "memory_gb": 48
+  },
+  "ollama": "0.40.22",
+  "requests_date": "2026-12-07",
+  "models": [
+    {
+      "model": "ministral-3:14b",
+      "cases": [
+        {
+          "case": "grade3-math-en",
+          "first_turn": {
+            "seconds_total": 128.11,
+            "seconds_to_first_word": 121.85,
+            "seconds_loading": 1.28,
+            "prompt_tokens_read": 22229,
+            "prompt_tokens_per_second": 184.5,
+            "reply_tokens": 127,
+            "reply_tokens_per_second": 20.3,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "Good morning, Sam! Let’s begin our day with a prayer to ask God’s help as we learn:\n\n*\"Lord, open my eyes to see the wonders around me,\nand give me a heart that loves what is true and good.\nHelp me to think with care and to work with joy.\nIn Jesus’ name, Amen.\"*\n\nToday in math, we’re going to play with numbers and see how they work together. Here’s a puzzle to start: If I have 3 groups of 4 apples, how many apples do I have all together? What’s the quick way to count them without adding one by one?"
+          },
+          "follow_up": {
+            "seconds_total": 86.31,
+            "seconds_to_first_word": 83.34,
+            "seconds_loading": 0.0,
+            "prompt_tokens_read": 22377,
+            "prompt_tokens_per_second": 269.5,
+            "reply_tokens": 61,
+            "reply_tokens_per_second": 20.5,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "You're absolutely right! Three groups of four apples each do make twelve apples all together.\n\nNow, let’s try a different way to see it. If I have 4 groups of 3 apples instead, how many apples would I have? What’s the quick way to count them this time?"
+          },
+          "prompt_was_cut": false,
+          "where_it_runs": {
+            "memory_gb": 6.5,
+            "share_in_gpu": "100%",
+            "context": 32768
+          }
+        },
+        {
+          "case": "grade4-morning-es",
+          "first_turn": {
+            "seconds_total": 137.58,
+            "seconds_to_first_word": 133.24,
+            "seconds_loading": 1.38,
+            "prompt_tokens_read": 23786,
+            "prompt_tokens_per_second": 180.5,
+            "reply_tokens": 87,
+            "reply_tokens_per_second": 20.0,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "Gloria al Padre, y al Hijo, y al Espíritu Santo. Como era en el principio, ahora y siempre, por los siglos de los siglos. Amén.\n\n¡Buenos días, Sam! Hoy es un día lleno de maravillas por descubrir. ¿Qué parte de la oración que acabamos de rezar te gustaría recordar o compartir? ¿O prefieres que empecemos con algo nuevo?"
+          },
+          "follow_up": {
+            "seconds_total": 90.63,
+            "seconds_to_first_word": 85.7,
+            "seconds_loading": 0.0,
+            "prompt_tokens_read": 23890,
+            "prompt_tokens_per_second": 279.7,
+            "reply_tokens": 98,
+            "reply_tokens_per_second": 19.9,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "¡Qué bonito lo dices, Sam! La oración es como un abrazo de Dios para nuestro corazón al despertar. ¿Qué parte de la oración que rezamos te gustaría recordar o compartir con alguien más? Por ejemplo, ¿qué significa para ti la frase *\"Gloria al Padre, y al Hijo, y al Espíritu Santo\"*? ¿O prefieres que hablemos de cómo esta oración nos une a la familia de la fe?"
+          },
+          "prompt_was_cut": false,
+          "where_it_runs": {
+            "memory_gb": 6.5,
+            "share_in_gpu": "100%",
+            "context": 32768
+          }
+        },
+        {
+          "case": "gradeK-language-en",
+          "first_turn": {
+            "seconds_total": 132.48,
+            "seconds_to_first_word": 125.53,
+            "seconds_loading": 1.35,
+            "prompt_tokens_read": 22688,
+            "prompt_tokens_per_second": 182.9,
+            "reply_tokens": 139,
+            "reply_tokens_per_second": 20.0,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "Good morning, Sam! Let’s begin our day with a prayer to ask God’s help as we learn together.\n\n*\"Lord, open my lips, and my mouth shall declare Your praise. Teach me Your ways, and I will walk in Your truth. Grant me a heart that loves what is good, a mind that seeks what is true, and hands that do what is kind. Through Christ our Lord. Amen.\"*\n\nToday in Language Arts, we’re going to read a little story together and then tell it back in your own words. I have a book here about a very special little creature. Do you know what a ladybug is? What do you think it looks like?"
+          },
+          "follow_up": {
+            "seconds_total": 87.15,
+            "seconds_to_first_word": 83.95,
+            "seconds_loading": 0.0,
+            "prompt_tokens_read": 22835,
+            "prompt_tokens_per_second": 272.9,
+            "reply_tokens": 64,
+            "reply_tokens_per_second": 20.1,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "That’s right, Sam! \"Cat\" and \"hat\" do rhyme because they end with the same sound—*a-a-a-t* and *h-a-a-t*. Can you think of another word that rhymes with \"hat\"? Maybe something that starts with *b* or *c*?"
+          },
+          "prompt_was_cut": false,
+          "where_it_runs": {
+            "memory_gb": 6.5,
+            "share_in_gpu": "100%",
+            "context": 32768
+          }
+        }
+      ],
+      "sent_as": "ministral-3:14b-bede-ctx32k",
+      "status": "RAN"
+    }
+  ]
+}

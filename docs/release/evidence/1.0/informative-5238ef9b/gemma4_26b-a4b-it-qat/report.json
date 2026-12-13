@@ -1,0 +1,125 @@
+{
+  "when": "2026-12-13 19:29 UTC",
+  "machine": {
+    "os": "macOS-26.7.1-arm64-arm-64bit",
+    "machine": "arm64",
+    "chip": "Apple M4 Pro",
+    "memory_gb": 48
+  },
+  "ollama": "0.40.22",
+  "requests_date": "2026-12-07",
+  "models": [
+    {
+      "model": "gemma4:26b-a4b-it-qat",
+      "cases": [
+        {
+          "case": "grade3-math-en",
+          "first_turn": {
+            "seconds_total": 49.62,
+            "seconds_to_first_word": null,
+            "seconds_loading": 1.81,
+            "prompt_tokens_read": 22756,
+            "prompt_tokens_per_second": 578.3,
+            "reply_tokens": 500,
+            "reply_tokens_per_second": 59.8,
+            "ends_on_a_question": false,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": ""
+          },
+          "follow_up": {
+            "seconds_total": 8.69,
+            "seconds_to_first_word": null,
+            "seconds_loading": 0.0,
+            "prompt_tokens_read": 22786,
+            "prompt_tokens_per_second": 107480.1,
+            "reply_tokens": 500,
+            "reply_tokens_per_second": 59.7,
+            "ends_on_a_question": false,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": ""
+          },
+          "prompt_was_cut": false,
+          "where_it_runs": {
+            "memory_gb": 1.0,
+            "share_in_gpu": "100%",
+            "context": 32768
+          }
+        },
+        {
+          "case": "grade4-morning-es",
+          "first_turn": {
+            "seconds_total": 53.13,
+            "seconds_to_first_word": null,
+            "seconds_loading": 1.63,
+            "prompt_tokens_read": 24250,
+            "prompt_tokens_per_second": 568.3,
+            "reply_tokens": 500,
+            "reply_tokens_per_second": 57.3,
+            "ends_on_a_question": false,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": ""
+          },
+          "follow_up": {
+            "seconds_total": 8.98,
+            "seconds_to_first_word": null,
+            "seconds_loading": 0.0,
+            "prompt_tokens_read": 24274,
+            "prompt_tokens_per_second": 126415.2,
+            "reply_tokens": 500,
+            "reply_tokens_per_second": 57.5,
+            "ends_on_a_question": false,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": ""
+          },
+          "prompt_was_cut": false,
+          "where_it_runs": {
+            "memory_gb": 1.0,
+            "share_in_gpu": "100%",
+            "context": 32768
+          }
+        },
+        {
+          "case": "gradeK-language-en",
+          "first_turn": {
+            "seconds_total": 50.86,
+            "seconds_to_first_word": null,
+            "seconds_loading": 1.63,
+            "prompt_tokens_read": 23190,
+            "prompt_tokens_per_second": 572.9,
+            "reply_tokens": 500,
+            "reply_tokens_per_second": 57.8,
+            "ends_on_a_question": false,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": ""
+          },
+          "follow_up": {
+            "seconds_total": 9.06,
+            "seconds_to_first_word": null,
+            "seconds_loading": 0.0,
+            "prompt_tokens_read": 23206,
+            "prompt_tokens_per_second": 70188.9,
+            "reply_tokens": 500,
+            "reply_tokens_per_second": 57.9,
+            "ends_on_a_question": false,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": ""
+          },
+          "prompt_was_cut": false,
+          "where_it_runs": {
+            "memory_gb": 1.0,
+            "share_in_gpu": "100%",
+            "context": 32768
+          }
+        }
+      ],
+      "sent_as": "gemma4:26b-a4b-it-qat-bede-ctx32k",
+      "status": "RAN"
+    }
+  ]
+}

@@ -120,10 +120,7 @@ def _is_configured(name: str, settings: Any) -> bool:
 
 
 def _build(name: str, settings: Any) -> Any:
-    return gate_messages(_build_ungated(name, settings))
-
-
-def _build_ungated(name: str, settings: Any) -> Any:
+    """Every client is returned through gate_messages (core/constitution_gate.py)."""
     if getattr(settings, "bede_offline_installation", False):
         if name != "local":
             raise PermissionError("Offline installations cannot use a cloud model adapter")
@@ -132,12 +129,12 @@ def _build_ungated(name: str, settings: Any) -> Any:
     if not approved_provider(name):
         raise PermissionError("COPPA provider qualification required")
     if name == "anthropic":
-        return build_anthropic_client(
+        return gate_messages(build_anthropic_client(
             settings.anthropic_api_key, getattr(settings, "anthropic_workspace_id", "")
-        )
+        ))
     if name == "local":
         require_qualified_local_endpoint(settings.local_llm_base_url)
-        return OpenAICompatibleClient(
+        return gate_messages(OpenAICompatibleClient(
             base_url=settings.local_llm_base_url,
             api_key=settings.local_llm_api_key,
             model=settings.local_llm_model,
@@ -149,19 +146,19 @@ def _build_ungated(name: str, settings: Any) -> Any:
             # LOCAL_LLM_FALLBACK_MODELS: same server, tried in order, empty
             # for no change (openai_compatible_adapter.py).
             fallback_models=getattr(settings, "local_llm_fallback_model_list", ()),
-        )
+        ))
     if name == "openai":
-        return OpenAICompatibleClient(
+        return gate_messages(OpenAICompatibleClient(
             base_url="",  # SDK default → api.openai.com
             api_key=settings.openai_api_key,
             model=settings.openai_model,
-        )
+        ))
     if name == "mistral":
-        return OpenAICompatibleClient(
+        return gate_messages(OpenAICompatibleClient(
             base_url=_MISTRAL_BASE_URL,
             api_key=settings.mistral_api_key,
             model=settings.mistral_model,
-        )
+        ))
     raise ValueError(f"Unknown adapter {name!r} — expected one of {_KNOWN_ADAPTERS}")
 
 

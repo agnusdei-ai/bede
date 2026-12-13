@@ -74,17 +74,33 @@ def stubs(monkeypatch):
     """Every adapter name builds a recording stub, still wrapped by the real gate."""
     built = {}
 
-    def fake(name, _settings):
+    def make(name):
         built.setdefault(name, _StubAdapter())
         return built[name]
 
-    monkeypatch.setattr(adapter_router, "_build_ungated", fake)
+    # The real _build (and so the real gate) runs; only the network clients
+    # it constructs are replaced by recording stubs.
+    monkeypatch.setattr(adapter_router, "build_anthropic_client", lambda *a, **k: make("anthropic"))
+    monkeypatch.setattr(
+        adapter_router, "OpenAICompatibleClient",
+        lambda base_url="", **k: make("mistral" if base_url == adapter_router._MISTRAL_BASE_URL
+                                      else "local" if base_url else "openai"),
+    )
     for key in ("anthropic_api_key", "openai_api_key", "mistral_api_key"):
         monkeypatch.setattr(settings, key, "k")
     monkeypatch.setattr(settings, "local_llm_base_url", "")
     monkeypatch.setattr(settings, "bede_force_adapter", "")
     monkeypatch.setattr(settings, "bede_adapter_order", "openai,mistral,anthropic")
     return built
+
+
+@pytest.fixture(autouse=True)
+def _no_demo_signals(monkeypatch):
+    """A real demo turn records a structural interaction signal; keep it from
+    landing in another test's database."""
+    async def _no_signal(*a, **k):
+        return None
+    monkeypatch.setattr("services.interaction_signals.record_signal", _no_signal)
 
 
 @pytest.fixture
@@ -365,3 +381,33 @@ def test_every_exempt_call_site_names_a_registered_exemption():
         used |= set(re.findall(r'exempt\("([a-z_]+)"\)', text))
     used |= {"provider_check"} if 'exempt("provider_check")' in (API / "services/adapters/router.py").read_text() else set()
     assert used == set(gate.EXEMPT), (used ^ set(gate.EXEMPT))
+
+
+def test_every_construction_path_in_build_returns_through_the_gate():
+    """Source guard: no `return` in _build hands back a client ungated."""
+    tree = ast.parse((API / "services/adapters/router.py").read_text())
+    build = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "_build")
+    returns = [n for n in ast.walk(build) if isinstance(n, ast.Return)]
+    assert len(returns) == 4
+    for r in returns:
+        assert isinstance(r.value, ast.Call) and r.value.func.id == "gate_messages", ast.unparse(r)
+    fallback = [n for n in ast.walk(tree) if isinstance(n, ast.Call)
+                and getattr(n.func, "id", "") == "build_anthropic_client" and n not in ast.walk(build)]
+    for call in fallback:  # the get_default_client() last-resort path
+        parent = next(p for p in ast.walk(tree) if isinstance(p, ast.Call) and call in p.args)
+        assert parent.func.id == "gate_messages"
+
+
+def test_each_adapter_path_and_the_offline_refusal_are_built_for_real(monkeypatch):
+    """No stubs: construct every adapter through the real _build."""
+    from types import SimpleNamespace
+    base = dict(anthropic_api_key="k", anthropic_workspace_id="", openai_api_key="k", openai_model="m",
+                mistral_api_key="k", mistral_model="m", local_llm_base_url="http://127.0.0.1:11434/v1",
+                local_llm_api_key="x", local_llm_model="m", local_llm_fallback_model_list=(),
+                bede_offline_installation=False)
+    for name in ("anthropic", "openai", "mistral", "local"):
+        client = adapter_router._build(name, SimpleNamespace(**base))
+        assert isinstance(client.messages, gate._GatedMessages), name
+    for name in ("anthropic", "openai", "mistral"):
+        with pytest.raises(PermissionError):
+            adapter_router._build(name, SimpleNamespace(**{**base, "bede_offline_installation": True}))

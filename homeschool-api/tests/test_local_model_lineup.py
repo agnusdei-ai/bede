@@ -185,7 +185,7 @@ class _Server:
         self.url = f"http://127.0.0.1:{self.httpd.server_address[1]}/v1"
 
     def chats(self) -> list[str]:
-        return [m for v, p, m in self.requests if v == "POST"]
+        return [m for v, p, m in self.requests if v == "POST" and p.endswith("/chat/completions")]
 
     def close(self):
         self.httpd.shutdown()
@@ -350,7 +350,8 @@ def test_the_real_router_builds_the_chain_and_never_leaves_the_local_server(make
     with pytest.raises(LocalModelsAllFailedError):
         _create(client)
     assert server.chats() == [M1, M2, M3]
-    assert {p for _, p, _ in server.requests} == {"/v1/chat/completions"}
+    # Only Bede's own local server, and only its chat and read-only /api/show paths.
+    assert {p for _, p, _ in server.requests} <= {"/v1/chat/completions", "/api/show"}
     # The failover client's local adapter is the same build.
     assert _build("local", settings)._fallbacks == (M2, M3)
 

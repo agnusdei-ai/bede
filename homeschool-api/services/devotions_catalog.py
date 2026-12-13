@@ -195,6 +195,12 @@ SPANISH_DEVOTIONS: dict = {}
 #: documented public-domain or licence basis). An incomplete record is never
 #: served, and nothing here says a permission was granted.
 DIVINE_MERCY_KEYS = ("divine_mercy_chaplet", "divine_mercy_novena")
+#: The exact labels shown or recorded for the two deliverables. The novena is never called a
+#: reproduction of the Diary's daily prayers or of Jesus' words to St. Faustina.
+DIVINE_MERCY_LABELS = {
+    "divine_mercy_chaplet": "Divine Mercy Chaplet",
+    "divine_mercy_novena": "Divine Mercy Novena \u2014 daily intentions with the Chaplet",
+}
 
 #: The Chaplet, from ONE edition: the leaflet "Jesus Christ King of Mercy" (imprimatur
 #: 24 September 1958, Aloysius J. Willinger, Bishop of Monterey-Fresno; distributed free
@@ -250,7 +256,7 @@ _NOVENA_INTENTIONS = (
     "souls who have grown lukewarm",
 )
 ATTRIBUTIONS["divine_mercy_novena"] = {
-    "title": "Divine Mercy Novena as prayed with the Chaplet: nine daily intentions named in Bede's words, then the Chaplet",
+    "title": DIVINE_MERCY_LABELS["divine_mercy_novena"],
     "author": "Intentions in Bede's own words; Chaplet text from the 1958 leaflet (translator not identified)",
     "edition": "Novena structure (intentions named in Bede's words) + 1958 Chaplet text; the Diary's own daily prayers are not included",
     "publisher": ("Intentions checked against thedivinemercy.org (Marian Fathers) and saint-faustina.org (Congregation of "
@@ -592,7 +598,7 @@ def devotions_note(
         )
     if locale != "es":
         for dm_key, dm, dm_day in dm_offers:
-            title = dm_key.replace('_', ' ')
+            title = DIVINE_MERCY_LABELS[dm_key]
             structured = bool(dm.get("structured"))
             if dm_day:
                 how = ("Give only today's part below. It names the day's intention and then the Chaplet; it is the "
@@ -602,7 +608,7 @@ def devotions_note(
                         f"all you know. " + how)
             else:
                 lead = ""
-            parts.append(f"The {title} may be offered once, as an invitation. {lead}Give it EXACTLY "
+            parts.append(f"The \"{title}\" may be offered once, as an invitation. {lead}Give it EXACTLY "
                          f"({_divine_mercy_credit(dm)}). Never ask the child what they are praying for:"
                          f"\n\n{_divine_mercy_novena_text(dm_day) if dm.get('structured') and dm_day else dm['text']}")
     parts.append("About the Rosary, only if the child or parent brings it up: " + ROSARY_GUIDE)

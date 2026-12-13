@@ -139,10 +139,10 @@ def test_an_unknown_key_is_never_served(monkeypatch):
 def test_the_chaplet_never_satisfies_the_novena_and_the_reverse(monkeypatch):
     monkeypatch.setattr(dc, "DIVINE_MERCY", {"divine_mercy_chaplet": {"text": SAMPLE_CHAPLET, "permission": PERMISSION}})
     note = dc.devotions_note("Catholic", "en", None, None, GOOD_FRIDAY_2026)
-    assert SAMPLE_CHAPLET in note and "divine mercy novena" not in note and SAMPLE_NOVENA not in note
+    assert SAMPLE_CHAPLET in note and "divine mercy novena" not in note.lower() and SAMPLE_NOVENA not in note
     monkeypatch.setattr(dc, "DIVINE_MERCY", {"divine_mercy_novena": {"text": SAMPLE_NOVENA, "basis": BASIS}})
     note = dc.devotions_note("Catholic", "en", None, None, GOOD_FRIDAY_2026)
-    assert SAMPLE_NOVENA in note and "divine mercy chaplet" not in note and SAMPLE_CHAPLET not in note
+    assert SAMPLE_NOVENA in note and "divine mercy chaplet" not in note.lower() and SAMPLE_CHAPLET not in note
 
 
 def test_the_credit_names_its_basis_and_never_claims_a_grant_that_is_not_there(monkeypatch):
@@ -227,3 +227,13 @@ def test_the_structured_novena_needs_the_chaplet_cleared_too(monkeypatch):
 def test_the_structured_novena_is_absent_in_spanish_and_outside_its_window():
     assert "Day 1" not in dc.devotions_note("Catholic", "es", None, None, date(2026, 4, 3))
     assert "Day " not in dc.devotions_note("Catholic", "en", None, None, date(2026, 4, 12))
+
+
+def test_the_novena_carries_its_exact_label_and_is_never_called_the_diary():
+    label = "Divine Mercy Novena \u2014 daily intentions with the Chaplet"
+    assert dc.DIVINE_MERCY_LABELS["divine_mercy_novena"] == label
+    assert dc.ATTRIBUTIONS["divine_mercy_novena"]["title"] == label
+    note = dc.devotions_note("Catholic", "en", None, None, GOOD_FRIDAY_2026)
+    assert f'The "{label}" may be offered once' in note
+    assert "not the Diary's own daily prayers" in note
+    assert "Diary" not in dc.DIVINE_MERCY_LABELS["divine_mercy_novena"]

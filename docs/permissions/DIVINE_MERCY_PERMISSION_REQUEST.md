@@ -1,4 +1,6 @@
-# Divine Mercy: permission request to the Marian Fathers (final text, UNSENT)
+# Divine Mercy: permission request to the Marian Fathers (unused record, not needed for 1.0)
+
+Not needed for 1.0 and never sent without the owner: the Chaplet and the novena format are implemented from other bases (docs/CONTENT_CONTRIBUTING.md 6b). Kept only as a record.
 
 Status: ready for the owner to approve and send. Nothing has been sent and no reply
 exists. This is the fallback route: the Chaplet is bundled from a 1958 edition on its own

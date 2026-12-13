@@ -3478,7 +3478,7 @@ Sub tuum, Angelus, the Christmas novena, the three litanies, and Rosary guidance
 sessions get only the existing verified Spanish Hail Mary and Memorare and a note
 to use the family's own prayer book; this is not a Spanish feature. The Sacred
 Heart and Holy Name novenas ship (Lasance 1904, cleaned from two scans; English
-only). The complete nine-day Divine Mercy Novena is required for this release (the Divine Mercy Chaplet is a second, separate required release item) and is not yet bundled: its reuse basis is unresolved (entry 61 and `docs/CONTENT_CONTRIBUTING.md` 6b record what was researched; the permission-record gate is built and empty). Further Spanish text waits on a professional native-speaker translation (`docs/translation/SPANISH_DEVOTIONS_BRIEF.md`; `SPANISH_DEVOTIONS`
+only). Divine Mercy: the Chaplet (1958 edition) and the Divine Mercy Novena — daily intentions with the Chaplet (nine intentions in Bede's words, then the Chaplet) are implemented in #1065 (entry 61). Further Spanish text waits on a professional native-speaker translation (`docs/translation/SPANISH_DEVOTIONS_BRIEF.md`; `SPANISH_DEVOTIONS`
 stays empty until a text arrives with its translator, reviewer, date and rights
 record). Worth knowing: the 1844/1899 texts are in "thee/thy" wording, and the
 hour-to-prayer mapping, closing-prayer choice, litany-by-month choice and
@@ -3853,31 +3853,17 @@ stay, so a text whose basis rests on a grant is added as data only with a
 complete record. The complete nine-day Divine Mercy novena is required for this release (the Divine Mercy Chaplet is a second, separate required release item) and its reuse basis
 is unresolved; what has been researched is in `docs/CONTENT_CONTRIBUTING.md` 6b.
 
-**Scope note (factual).** Neither the Divine Mercy Chaplet nor the complete nine-day Divine Mercy novena is implemented in the Catholic devotions
-change (#1064); each is a separate outstanding release requirement, with its research
-and translation brief on the `claude/divine-mercy` branch, and that change contains
-no text whose reuse basis is unresolved.
-
-**Scope update (owner, 2026-12-14; outside the quotation).** The Divine Mercy
-Chaplet and the complete nine-day Divine Mercy Novena are two separate required
-deliverables for 1.0, and neither substitutes for the other. Each gets its own
-follow-up pull request. Both are pursued through established-source, existing-licence
-or standing-permission routes first, without unnecessary permission requests and
-without treating an unresolved right as established. Product boundaries for both when
-text lands: Catholic selection and Saints & Catechism in the saved plan; offered only
-within Morning Time or Saints & Catechism; verified text in the session's language
-only, never an English fallback in a Spanish session; an invitation, never pressure or
-a promised outcome; Bede never asks for private intentions; no tracking or scoring of
-prayer.
-
-**Status (2026-12-14, factual; owner authorised a pragmatic standard).** The Divine Mercy
-Chaplet is bundled in #1065 from the 1958 leaflet "Jesus Christ King of Mercy" on a
-documented, reasonable basis recorded in `docs/CONTENT_CONTRIBUTING.md` 6b and
-`ATTRIBUTIONS`; it is a reasoned basis, not a certainty. The complete nine-day Novena has
-no established basis and its entry is empty; the written request to the Marian Fathers
-(`docs/permissions/DIVINE_MERCY_PERMISSION_REQUEST.md`) is the fallback and has not been sent.
-
-**Update (2026-12-14, factual).** The Novena is prepared as the devotion's structure (nine
-intentions named in Bede's words, then the 1958 Chaplet), not as the Diary's wording, on branch
-`claude/divine-mercy-novena`, for the owner to accept or not. No Marian text is used.
+**Scope note and owner acceptance (2026-12-14; outside the quotation).** The Divine Mercy
+Chaplet and the Divine Mercy Novena — daily intentions with the Chaplet are two separate 1.0 deliverables, both implemented in #1065. The
+owner accepted the nine-day format on 2026-12-14 as the complete novena deliverable for 1.0:
+each day's intention in Bede's own words, checked against two independent sources, followed by
+the Chaplet using the 1958 text; Good Friday through the Saturday before Divine Mercy Sunday.
+This supersedes any earlier requirement to include the Diary's daily prayer wording. The
+Chaplet's basis is the 1958 edition recorded in `docs/CONTENT_CONTRIBUTING.md` 6b (a reasoned
+basis, not a certainty); the novena's intentions are Bede's own words. Product boundaries:
+Catholic selection and Saints & Catechism in the saved plan; offered only within Morning Time
+or Saints & Catechism; verified text in the session's language only, never an English fallback
+in a Spanish session; an invitation, never pressure or a promised outcome; Bede never asks for
+private intentions; no tracking or scoring of prayer. The request to the Marian Fathers
+(`docs/permissions/DIVINE_MERCY_PERMISSION_REQUEST.md`) is an unused record, not needed for 1.0.
 

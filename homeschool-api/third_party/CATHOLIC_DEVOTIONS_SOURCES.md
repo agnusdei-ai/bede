@@ -127,7 +127,7 @@ section 6b.
 - Reuse basis: Treated as public domain in the United States on a reasonable documented basis, not a certainty: a US leaflet of 1958 distributed as free copies, with no copyright notice in either OCR text layer of the scan, and no entry in the Catalog of Copyright Entries Books and Pamphlets for July-December 1958. Underlying work: a translation of prayer text St. Faustina recorded in Polish in 1935 and first printed in Krakow in 1937.
 - Notice required by a licence: none required; no copyright notice appears in the scanned text
 
-## Divine Mercy Novena as prayed with the Chaplet: nine daily intentions named in Bede's words, then the Chaplet
+## Divine Mercy Novena — daily intentions with the Chaplet
 
 - Key: `divine_mercy_novena`
 - Author: Intentions in Bede's own words; Chaplet text from the 1958 leaflet (translator not identified)

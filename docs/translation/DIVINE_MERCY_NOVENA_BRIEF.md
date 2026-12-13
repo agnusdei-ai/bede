@@ -1,6 +1,6 @@
 # Divine Mercy novena: brief for an independent English translation
 
-**Status: a brief only.** Nothing is commissioned, no paid work is engaged, and no
+**Status: an unused brief, not needed for 1.0 (the owner accepted the nine-day intentions-and-Chaplet format on 2026-12-14).** Nothing is commissioned, no paid work is engaged, and no
 one has been contacted. A text produced from this brief is **not Bede-owned and not
 cleared** until two things are recorded: a signed agreement with the translator, and
 the Polish-source basis described in section 2. This brief exists so the owner can

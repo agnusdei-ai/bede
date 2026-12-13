@@ -901,6 +901,12 @@ break every hour for every child, but it will not tell you that your
    a child they must pray, never counts prayers or days, and sends questions
    about belief to your priest or deacon. The prayers are quoted word for word
    from the old prayer books and the 1958 leaflet named in docs/CONTENT_CONTRIBUTING.md.
+   **Asking is different from being invited.** Whatever church tradition you
+   chose, or none, if your child (or you) asks Bede in Morning Time, Scripture &
+   Bible Study or Saints & Catechism to pray or learn the Divine Mercy Chaplet or
+   the Rosary, Bede leads it line by line from the same exact texts, and explains
+   what the prayer is to someone who is not Catholic without asking them to
+   believe anything. In other subjects Bede offers to pray it in one of those three.
    **These new prayers are in English only.** In a Spanish session Bede uses
    the Spanish Hail Mary and Memorare it already has, or its usual Spanish
    daily prayer, and tells the child the other prayers are in your family's own

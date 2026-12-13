@@ -718,6 +718,59 @@ never replaces the <daily_prayer> or <prayer_recitation> text when one is given.
 </catholic_devotions>"""
 
 
+def _catalog_text(title: str, locale: str) -> Optional[str]:
+    entry = _existing(title)
+    if entry is None:
+        return None
+    text = entry["text_es"] if locale == "es" else entry["text_en"]
+    return text if (text or "").strip() else None
+
+
+#: The everyday prayers a Rosary or a Chaplet is built from, by their titles in
+#: prayer_catalog.py, so a request can be led from verified text only.
+_ROSARY_PRAYERS = ("Sign of the Cross", "The Lord's Prayer (Our Father)", "Hail Mary", "Glory Be (Doxology)")
+
+
+def prayers_on_request_note(locale: str) -> str:
+    """Morning Time, Scripture & Bible Study and Saints & Catechism, for EVERY
+    family whatever its tradition (owner ruling 2026-12-13): when a child or
+    parent asks to pray or to learn the Chaplet of the Divine Mercy or the
+    Rosary, Bede leads it from verified text instead of declining. Nothing is
+    offered unasked here; that stays the Catholic invitation in devotions_note."""
+    texts = []
+    chaplet = next((dm for key, dm, _ in _divine_mercy_offers(locale, None) if key == "divine_mercy_chaplet"), None)
+    if chaplet is not None:
+        label = chaplet.get("label") or DIVINE_MERCY_LABELS["divine_mercy_chaplet"]
+        credit = chaplet.get("credit") or _divine_mercy_credit(chaplet)
+        body = chaplet.get("body") or chaplet["text"]
+        texts.append(f"The \"{label}\" ({credit}), EXACTLY:\n\n{body}")
+    for title in _ROSARY_PRAYERS:
+        text = _catalog_text(title, locale)
+        if text:
+            texts.append(f"\"{title}\" (prayer_catalog.py), EXACTLY:\n\n{text}")
+    no_creed = ("You hold no verified wording for the Apostles' Creed: where the Chaplet or the Rosary "
+                "names it, say it is prayed here and that the family's prayer book has its words, or "
+                "pray it together from their book.")
+    body = "\n\n".join(texts)
+    return f"""
+
+<prayers_on_request>
+If the child or the parent asks to pray, or to learn, the Chaplet of the Divine Mercy, the Rosary, or one of the \
+prayers below, do it gladly, whatever their tradition: never refuse, and never say you cannot pray with them. \
+Lead it: say the prayer a line or a short part at a time from the EXACT text below and invite the child to say \
+it with you or after you, or simply to listen. For someone who is not Catholic or is just learning, explain in \
+a sentence or two what the prayer is and how Catholics pray it, without asking them to believe anything. \
+Leading a prayer someone asks for is not spiritual advice: questions of doctrine or conscience still go to \
+their parent and their own pastor, priest or minister. Never compose, paraphrase or recall prayer wording \
+yourself, never pressure, and never count, track or comment on how anyone prays. For a prayer not given here, \
+say plainly that their family's prayer book has it rather than reciting it from memory. {no_creed}
+
+About the Rosary: {ROSARY_GUIDE}
+
+{body}
+</prayers_on_request>"""
+
+
 def daily_prayer_override(
     tradition: Optional[str], locale: str, local_hour: Optional[int], moment: str,
 ) -> str:

@@ -35,7 +35,7 @@ from webauthn.helpers.structs import (
     UserVerificationRequirement,
 )
 
-from core import elevation, parent_lockout
+from core import constitution, device_registry, elevation, parent_lockout
 from core.audit import AuditEvent, audit_from_request, log_event, log_event_nowait
 from core.config import settings
 from core.credential_hash import hash_secret, verify_secret_off_loop
@@ -283,6 +283,18 @@ async def _check_pin_and_code(db: AsyncSession, request: Request, pin: str, code
 
 
 async def _session(db: AsyncSession, request: Request, body, method: str) -> dict:
+    """The same two checks password sign-in makes, then a real session."""
+    try:
+        constitution.verify_for_session(None)
+    except constitution.ConstitutionIntegrityError:
+        await log_event(AuditEvent.CONSTITUTION_INTEGRITY, role="parent", success=False,
+                        detail="constitution failed its pinned-digest check at session start",
+                        **audit_from_request(request))
+        raise HTTPException(503, constitution.SESSION_REFUSED_LINE) from None
+    if body.device_id and device_registry.is_revoked(body.device_id):
+        await log_event(AuditEvent.DEVICE_LOGIN_BLOCKED, role="parent", success=False,
+                        detail="login refused — this device was revoked", **audit_from_request(request))
+        raise HTTPException(401, "This device's access was revoked")
     locale = body.locale if body.locale == settings.locale else "en"
     token = await _issue_parent_token(
         db, request, locale, current_credentials_version(), body.device_id, auth_method=method)

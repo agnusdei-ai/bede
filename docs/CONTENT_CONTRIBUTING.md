@@ -408,6 +408,16 @@ day's act, virtue and spiritual bouquet, the ejaculations and the prayer are bun
 long meditations are not, and each day's theme is Bede's own one-line summary. Modern
 presentations (Ascension Press, Hallow, Pray More Novenas) were reference only.
 
+**Evening prayers, in every subject (owner, 2026-12-14).** `services/devotions_evening.py`
+holds a Night Prayer and the nightly examination from William Gahan, *The Complete Manual of
+Catholic Piety* (Dublin, 1844; Project Gutenberg #62988), "Prayers for Night", printed pp.
+39-48, and the Guardian Angel prayer from Albert A. Lings, *Our Monthly Devotions* (1899;
+#50739), October, First Day. Each text was copied from the opened book and compared with it;
+the selection and order are the book's own. Left out, with reasons in the module: the adult
+list of sins (p. 42), "Another Prayer" (p. 47; it asks for the conversion of "heretics"), the
+long thanksgiving and sorrow prayers, and the Litany and Angelus already bundled. Records:
+`night_prayer`, `evening_examination`, `guardian_angel` (`ON_REQUEST_ONLY`). English only.
+
 **Divine Mercy: current status (#1065).** Two separate deliverables, both required for 1.0 (owner). The **Divine Mercy Chaplet** is the 1958 edition's text (basis below). The **Divine Mercy Novena — daily intentions with the Chaplet** is the nine days' intentions named in Bede's own words, each followed by that Chaplet, Good Friday through the Saturday before Divine Mercy Sunday; the owner accepted this format as the complete novena deliverable (2026-12-13 UTC (December 12, 10:32 PM CST)). It is never called a reproduction of the Diary's daily prayers or of Jesus' words to St. Faustina, and none of that wording is used.
 
 **What each text is** (every one opened 2026-12-13 at the URL shown, and the

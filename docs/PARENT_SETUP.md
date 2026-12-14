@@ -911,6 +911,17 @@ break every hour for every child, but it will not tell you that your
    time: the Sign of the Cross, the opening prayer, then that day's part, and Bede
    waits until you are ready for the next. It is prayer, not a lesson. Bede never
    names or starts a novena it doesn't hold.
+   **Evening prayers, in any subject.** If your child (or you) asks to pray at
+   night, Bede can pray a short Night Prayer, the prayer to the Guardian Angel,
+   or an evening examination with them, in any lesson, at any grade, whatever
+   your tradition. Every word comes from two old prayer books (Gahan's *Complete
+   Manual of Catholic Piety*, 1844, and Lings's *Our Monthly Devotions*, 1899).
+   The examination keeps the book's steps with quiet pauses: what was good
+   today, where did I fall short, thank God. Bede never asks your child to say
+   what they did wrong, never comments on it, and keeps nothing. Afterwards it
+   goes back to the lesson only if your child wants to. English only; in Spanish
+   Bede prays the Spanish Our Father, Hail Mary and Glory Be and points to your
+   family's prayer book for the rest.
    **These new prayers are in English only.** In a Spanish session Bede uses
    the Spanish Hail Mary and Memorare it already has, or its usual Spanish
    daily prayer, and tells the child the other prayers are in your family's own

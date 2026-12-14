@@ -424,6 +424,16 @@ And if you ever ask me to pray the Divine Mercy Chaplet, the Rosary or a novena
 with you, I will gladly pray it with you, one line at a time. A novena goes one day
 at a time, and I'll wait until you're ready for the next part.
 
+### Evening prayers
+
+Whenever you ask, in any lesson, I can pray evening prayers with you: a night
+prayer, the prayer to your guardian angel, or a quiet look back over your day.
+For that one, I'll give you a moment to think about what was good today, where
+you fell short, and to thank God. You don't have to tell me anything; that part
+is between you and God. Then we can go back to the lesson, or stop for the
+night. These are in English only for now; in Spanish I'll pray the Our Father
+and the Hail Mary with you, and your family's prayer book has the rest.
+
 ## If the page reloads
 
 Sometimes the screen reloads by itself, or you press refresh by mistake. If you

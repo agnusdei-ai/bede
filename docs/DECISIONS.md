@@ -4013,3 +4013,45 @@ Holy Face novena is added from the owner's sources: the 1887 *Manual of the Arch
 of the Holy Face* (public domain), on request only. The owner chose to include this in 1.0 on a
 new release candidate (option B).
 
+**Amendment (2026-12-14, owner).** Evening prayers on request, in any subject: "Use a short set
+of verified evening prayers, each text from a public-domain source with its attribution, as was
+done for the novenas: a simple Night Prayer- not invented derived from source; the Guardian Angel
+prayer; a short evening examination (“what was good today, where did I fall short, thank
+God”). Let Bede offer them when asked in any subject, not only the three faith subjects, without
+ever starting a lesson around them. Keep the standing rules: nothing about prayer is counted or
+scored, it's prayed rather than taught, and a Spanish session gets Spanish texts only where a
+verified one exists." Built in `services/devotions_evening.py` from Gahan (1844) and Lings
+(1899); see `docs/CONTENT_CONTRIBUTING.md` 6b.
+
+
+## 62. `[PRODUCT]` The computer a family install is built for
+
+**Status:** closed for the hardware target; **open** for the local model that meets it (below)
+
+**Decided (2026-12-13, owner).** Quoted exactly as written:
+
+> Remember, we are targeting up to 32GB of memory on a machine, we don't expect a machine to have less, and enough space, at least 20GB capacity available on an I7 quad processor or more capable host.
+
+Read as: a family install is built for a computer with **32 GB of memory**
+(no smaller machine is expected), **at least 20 GB of free disk space**, and a
+**quad-core Intel Core i7 or better**.
+
+**What follows from it (factual notes, not part of the quotation).**
+- The local model has to run on that floor, which may have no graphics card
+  the model can use, so the model is chosen for that machine and not for a
+  larger Mac. The 48 GB Mac mini measurements in
+  `docs/release/RELEASE_RECORD_1.0.md` section 4 are faster than the floor and
+  are informative only.
+- Bede's images and the model together must fit in 20 GB. Entry 59's three
+  models (12.8, 8.5 and 14.6 GiB of weights) do not fit together, so a floor
+  machine holds one model, not a failover chain.
+- `packaging/unix/install.sh` and `Setup-Bede.ps1` still choose a model by
+  memory tiers below 32 GB and pick `mistral-small3.2:24b` at 48 GB and above.
+  Matching the installers to this target is part of choosing the model.
+
+**Open: the local model for this target.**
+- **needs:** the owner's choice of one model, measured on a 32 GB machine at
+  this floor (time to first word for Bede's largest first turn and for a
+  follow-up, memory, and the disk space with Bede's images). Entry 59's
+  "qualified for release" stays open until then, and the 1.0 release stays held
+  until it is.

@@ -1,8 +1,19 @@
 # Bede 1.0 Mac acceptance handoff
 
-**Candidate under test:** `eb72ded8a19a47cfe676ac5bc57ae255076a82c4`, pre-tag artifacts from build run
-[49138301295](https://github.com/agnusdei-ai/bede/actions/runs/49138301295). Both runs are PENDING
-until performed; neither is waived. Record the results in `RELEASE_RECORD_1.0.md`.
+**Release commit under test:** `62a205b16f8de882bd6d2d76a6ef12fbd8f25433` (#1078 merged into main).
+Both runs are PENDING until performed; neither is waived. Record the results in `RELEASE_RECORD_1.0.md`.
+
+Use only the steps below. A `bede-1.0-mac-acceptance.sh` sent earlier was written for `eb72ded8`; do not
+run it.
+
+## How waiting time is judged
+
+30 s is a **reporting reference, not a release-failure limit** (recorded before the first run). Report,
+for every case, the time to the first answer text a child would see: not thinking, a spinner or a status
+line. Keep cold turns (after a restart) apart from warm ones, keep each result rather than an average,
+and report first audible speech separately where measured. A timeout, empty reply, cut context, missing
+required tool behaviour, wrong evidence write or broken lesson is still a defect. Record severe delays as
+measured; the owner decides whether the experience is acceptable.
 
 ## Before you start: a new Mac mini
 
@@ -18,60 +29,53 @@ until performed; neither is waived. Record the results in `RELEASE_RECORD_1.0.md
 7. About 40 GB free (`df -h ~`).
 Ollama is installed by Run 1 itself, after asking.
 
-## Step 1: get and check the artifacts (automated)
+## Step 1: get and check the artifacts (by hand)
 
-`bede-1.0-mac-acceptance.sh` (sent separately) does step 1, Run 1 and Run 2's read-only preflight:
-
-```
-bash ~/Downloads/bede-1.0-mac-acceptance.sh ~/Code/bede ~/path/to/family-licence.txt
-```
-
-It makes a separate worktree at the candidate (your checkout is not changed), downloads the Mac
-artifact for your chip from run 49138301295, checks the DMG against its `.sha256`, checks
-`RELEASE_PROVENANCE.json`'s `source_sha`, writes the DMG hash to
-`~/Bede-Acceptance/eb72ded8a19a47cfe676ac5bc57ae255076a82c4/automated-steps.txt`, and asks before Run 1.
-By hand instead: download the artifact from the run page, then
-
-```
-shasum -a 256 bede-mac-engineering-unnotarized-arm64-eb72ded8a19a47cfe676ac5bc57ae255076a82c4.zip
-#   expected: 4d63d834dc8362e2fc80eac8c5d5f40086e7528fe9a72025e588667a96fe5e81
-unzip it, then: shasum -a 256 -c Bede-Engineering-Mac-arm64.dmg.sha256     # expected: OK
-grep '"source_sha"' RELEASE_PROVENANCE.json   # expected: eb72ded8a19a47cfe676ac5bc57ae255076a82c4
-```
-
-Intel Mac: the `amd64` artifact, zip SHA-256 `7c14e1a86c59a5c0690a8efe90cc00ed70752e05036101b078c482a7097b3fd3`.
-
-| Check | Result |
-|---|---|
-| DMG SHA-256 and `shasum -c` | PENDING |
-| `source_sha` | PENDING |
+PENDING: the build run, artifact names and checksums are filled in when the build finishes.
 
 ## Run 1: Mac mini local-model measurement
 
-`bash homeschool-api/scripts/local_model_check/run_on_mac.sh` from the candidate worktree (the
-script runs it after asking). Four cases: grade 3 math, grade 4 Morning Time in Spanish, kindergarten
-language arts, and grade 4 Saints & Catechism in English for a Catholic family, the largest first turn
-(about 128K characters of request, estimated at 22.5K tokens). Report the folder
-`bede-local-model-check/`, `ollama ps`, and the Mac model and memory.
-Pass: a `-bede-ctx32k` model with a context of 32768 or more; no cut prompt in any case (the Saints
-case included); the first turn completes with at least one Bede tool call; time to first word
-reported (proposed bound 30 s warm).
+Quit other large programs. Run the checker **from a checkout that has this document**: the copy at the
+release commit stops its clock at any tool call, including one that shows the child nothing. It sends the
+same saved requests (`requests.json`) as the release commit.
+
+```
+mkdir -p ~/Bede-Acceptance/62a205b16f8de882bd6d2d76a6ef12fbd8f25433/run1
+cd ~/Bede-Acceptance/62a205b16f8de882bd6d2d76a6ef12fbd8f25433/run1
+bash <checkout>/homeschool-api/scripts/local_model_check/run_on_mac.sh
+ollama ps
+```
+
+Four cases: grade 3 math, grade 4 Morning Time in Spanish, kindergarten language arts, and grade 4 Saints
+& Catechism in English for a Catholic family, the largest first turn (about 128K characters of request,
+estimated at 22.5K tokens). Report the folder `bede-local-model-check/`, `ollama ps`, and the Mac model
+and memory.
+
+Pass: a `-bede-ctx32k` model with a context of 32768 or more; no cut prompt in any case (the Saints case
+included); each first turn completes with at least one Bede tool call; no empty reply ("NO TEXT") and no
+timeout or error. Time to first answer text is reported for the cold and warm turn of each case against
+the 30 s reference.
+
+What Run 1 does not cover: it talks to the model directly, at the model's own default reasoning level,
+while Bede chooses low or medium turn by turn; and it measures no speech. Run 2 covers the app.
 
 | Run 1 | PENDING |
 |---|---|
 
 ## Run 2: physical Mac acceptance
 
-The script runs the read-only preflight and prints the next command, which needs you at the Mac:
+From a checkout of the release commit (`git checkout --detach 62a205b16f8de882bd6d2d76a6ef12fbd8f25433`), with the
+DMG from step 1. Run it first without `--approve-downloads --go`: that is a read-only preflight that lists
+what it would download.
 
 ```
 bash scripts/mac/collect-g3-evidence.sh --session \
-  --candidate eb72ded8a19a47cfe676ac5bc57ae255076a82c4 \
-  --dmg ~/Bede-1.0-candidate/Bede-Engineering-Mac-arm64.dmg \
+  --candidate 62a205b16f8de882bd6d2d76a6ef12fbd8f25433 \
+  --dmg ~/Bede-1.0-release/Bede-Engineering-Mac-arm64.dmg \
   --license-file <your Family licence file> --context homeschool --voice none --approve-downloads --go
 ```
 
-Evidence lands in `~/Bede-Acceptance/eb72ded8a19a47cfe676ac5bc57ae255076a82c4/`; report `SUMMARY.md`
+Evidence lands in `~/Bede-Acceptance/62a205b16f8de882bd6d2d76a6ef12fbd8f25433/`; report `SUMMARY.md`
 and `SHA256SUMS`. With a tablet or phone on the same network, also check:
 
 1. Catholic, Saints in plan: Morning Time opens with the prayer for the tablet's own hour.
@@ -84,7 +88,8 @@ and `SHA256SUMS`. With a tablet or phone on the same network, also check:
    invent one; in Morning Time it never announces a novena "this week" on its own.
 6. Catholic, Scripture: ask about the Divine Mercy novena. Bede stays in Scripture unless asked to move.
 7. Spanish session, Scripture: ask for the Coronilla. Spanish text only.
-8. One spoken turn each way (PENDING if run text-first).
+8. One spoken turn each way (PENDING if run text-first). Note the seconds from the end of the child's
+   words to Bede's first audible speech, or write "not measured".
 9. 200% text on a phone: Music Practice, Number Time, Map Practice, Logic round fit and reach.
 10. Parent and child sign-in and normal lessons: no refusal lines.
 

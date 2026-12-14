@@ -37,6 +37,14 @@ or PENDING (not yet performed).
   Every model measurement for 1.0 is from one machine: a Mac mini (Mac16,11), Apple M4 Pro, 48 GB,
   macOS 26.7.1, Ollama. Bede has **not** been measured on 32 GB, 24 GB or an Intel processor; that is
   stated as unmeasured, not as a gate.
+- **Waiting time is reported, not gated** (recorded before any acceptance run). 30 s is a reference for
+  1.0, not a release-failure limit. Run 1 reports, for every case, the time to the first answer text a
+  child would see (not thinking, a spinner or a status line), cold first turns apart from warm ones, each
+  result on its own, with first audible speech apart where measured. This waives no functional check: a
+  timeout, empty reply, cut context, missing required tool behaviour, wrong evidence write or broken
+  lesson is still a defect. Severe delays are recorded as measured for the owner's acceptance decision
+  and are not by themselves marked acceptable.
+- The measurements in `evidence/1.0/adaptive-reasoning/` were made on `86b5e555` and are historical.
 - Deferred to 1.0.x: broader scheduling, memory-pressure admission, high-reasoning triggers and
   performance optimization.
 - Acceptance is the existing final-candidate checks in `MAC_ACCEPTANCE_1.0.md` (artifact identity,

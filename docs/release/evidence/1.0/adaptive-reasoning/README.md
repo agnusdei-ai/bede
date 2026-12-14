@@ -1,5 +1,9 @@
 # Adaptive reasoning, measured on 86b5e555
 
+**Historical.** These are not measurements of the 1.0 release commit `62a205b1`:
+the reasoning and slow-reply code (`reasoning_policy.py`, `lesson_pace.py`)
+changed between the two.
+
 48 GB Apple silicon Mac mini, `gpt-oss:20b` in Ollama, Kokoro voice, no cloud
 model. Sample children and answers only. Not measured on 32 GB, 24 GB or an
 Intel processor, and not through the packaged Docker stack.

@@ -7753,6 +7753,10 @@ async def stream_tutor_response(
                                         detail=f"{decision.reason} subject={subject.value}",
                                     )
                                     tool_calls_buffer.pop(block_id, None)
+                                    # A refused call must not leave the child
+                                    # with nothing (a local model can misname a
+                                    # tool): the support line below covers it.
+                                    card_dropped = True
                                     # Hitting the cap ends the whole loop, not just
                                     # this call — see suppressed_a_call below. A suppressed
                                     # tool_use block never gets a tool_result, so the
@@ -8568,6 +8572,9 @@ key as given here. Format exactly as:
     except Exception:
         log.warning("Failed to capture usage for a session summary", exc_info=True)
 
+    if not response.content or not response.content[0].text.strip():
+        from fastapi import HTTPException
+        raise HTTPException(status_code=503, detail="Bede could not write the summary just now. Try again.")
     raw_text = response.content[0].text
     summary_text, bookmarks = _split_bookmarks_block(raw_text)
 

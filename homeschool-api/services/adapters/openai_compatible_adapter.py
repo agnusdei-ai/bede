@@ -42,6 +42,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
@@ -362,6 +363,20 @@ BRIEF_VERDICT: ContextVar[bool] = ContextVar("brief_verdict", default=False)
 _THINKING_LEVEL, _THINKING_MAX_TOKENS = "medium", 2000
 
 
+@contextmanager
+def brief_verdict():
+    """Ask for low reasoning effort on the short calls made inside."""
+    token = BRIEF_VERDICT.set(True)
+    try:
+        yield
+    finally:
+        BRIEF_VERDICT.reset(token)
+# gpt-oss also thinks on a call with no tools, out of the same limit, so a
+# caller's limit (the length of the answer it wants) gets this on top. Without
+# it a short call comes back empty or cut off.
+_REASONING_HEADROOM = 1000
+
+
 def _build_request(model: str, kwargs: Dict[str, Any]) -> Dict[str, Any]:
     req: Dict[str, Any] = {
         "model": model,
@@ -387,6 +402,8 @@ def _build_request(model: str, kwargs: Dict[str, Any]) -> Dict[str, Any]:
         req["reasoning_effort"] = _THINKING_LEVEL
     elif BRIEF_VERDICT.get() and "gpt-oss" in model:
         req["reasoning_effort"] = "low"
+    if not tools and "gpt-oss" in model and "max_tokens" in req:
+        req["max_tokens"] += _REASONING_HEADROOM
     tc = _translate_tool_choice(kwargs.get("tool_choice"))
     if tc is not None:
         req["tool_choice"] = tc

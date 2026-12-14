@@ -45,12 +45,16 @@ Name: "desktopicon"; Description: "Create a &desktop shortcut"; GroupDescription
 ; Populated by the packaging CI job from the SHA-pinned Linux/amd64
 ; Standard operator artifact. No source checkout or mutable image tag.
 Source: "release-payload\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "BedeControl.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "assets\bede.ico"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\Bede Installer"; Filename: "powershell.exe"; Parameters: "-NoLogo -NoProfile -ExecutionPolicy Bypass -File ""{app}\Install-Bede.ps1"""; WorkingDir: "{app}"; IconFilename: "{app}\bede.ico"
-Name: "{autodesktop}\Bede Installer"; Filename: "powershell.exe"; Parameters: "-NoLogo -NoProfile -ExecutionPolicy Bypass -File ""{app}\Install-Bede.ps1"""; WorkingDir: "{app}"; IconFilename: "{app}\bede.ico"; Tasks: desktopicon
+; BedeControl.ps1 is the one window a family sees; it runs Install-Bede.ps1
+; hidden and offers "Help me sign in".
+Name: "{group}\Bede"; Filename: "powershell.exe"; Parameters: "-NoLogo -NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File ""{app}\BedeControl.ps1"""; WorkingDir: "{app}"; IconFilename: "{app}\bede.ico"
+Name: "{group}\Help me sign in to Bede"; Filename: "powershell.exe"; Parameters: "-NoLogo -NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File ""{app}\BedeControl.ps1"" -Action SignInHelp"; WorkingDir: "{app}"; IconFilename: "{app}\bede.ico"
+Name: "{autodesktop}\Bede"; Filename: "powershell.exe"; Parameters: "-NoLogo -NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File ""{app}\BedeControl.ps1"""; WorkingDir: "{app}"; IconFilename: "{app}\bede.ico"; Tasks: desktopicon
 
 [Run]
 ; Explicit opt-in; merely installing the shell cannot launch Docker or store data.
-Filename: "powershell.exe"; Parameters: "-NoLogo -NoProfile -ExecutionPolicy Bypass -File ""{app}\Install-Bede.ps1"""; WorkingDir: "{app}"; Description: "Start guided Bede setup"; Flags: postinstall nowait skipifsilent unchecked
+Filename: "powershell.exe"; Parameters: "-NoLogo -NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File ""{app}\BedeControl.ps1"" -Action Install"; WorkingDir: "{app}"; Description: "Start guided Bede setup"; Flags: postinstall nowait skipifsilent unchecked

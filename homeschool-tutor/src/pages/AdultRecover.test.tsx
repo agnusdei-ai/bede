@@ -64,7 +64,7 @@ describe('AdultRecover', () => {
     fireEvent.click(submit())
     expect((await screen.findByRole('alert')).textContent).toMatch(/did not work/)
     await click('Get help on the Bede computer')
-    expect(screen.getByText(/double-click the file named bede-sign-in-help/)).toBeTruthy()
+    expect(screen.getByText(/double-click bede-sign-in-help/)).toBeTruthy()
   })
 
   it.each([

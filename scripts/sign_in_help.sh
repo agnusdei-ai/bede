@@ -1,39 +1,108 @@
 #!/usr/bin/env bash
-# Opens the one-time page where the parent or school administrator sets up, or
-# gets back into, their sign-in. Runs on the computer that runs Bede.
+# "Help me sign in": opens the one-time page where the parent or school
+# administrator sets up, or gets back into, their sign-in. Runs on the computer
+# that runs Bede. Asks and answers in dialogs, never in commands.
 #   --first-time   only if nobody has set up sign-in yet (used after setup)
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
 
 first_time=false
 [ "${1:-}" = "--first-time" ] && first_time=true
+engine_wait="${BEDE_ENGINE_WAIT:-180}"
 
-say() { printf '%s\n' "$*"; }
+language="${LC_ALL:-${LANG:-}}"
+if [ -z "${language}" ] || [ "${language}" = "C.UTF-8" ]; then
+  # A double-clicked file on a Mac can carry no locale at all.
+  language="$(defaults read -g AppleLocale 2>/dev/null || true)"
+fi
+case "$language" in
+  es*)
+    question="Esto permite a la persona adulta a cargo de Bede elegir un PIN y un acceso nuevos. ¿Es usted?"
+    yes_button="Sí"; no_button="No"
+    nothing="No se cambió nada."
+    no_engine="Docker Desktop, el programa en el que funciona Bede, no está funcionando. Ábralo, espere a que inicie e inténtelo de nuevo."
+    not_running="Bede no inició. Reinicie la computadora e inténtelo de nuevo."
+    opening="Abriendo la página de acceso en su navegador. Funciona una sola vez, durante 30 minutos."
+    set_up="El acceso ya está configurado."
+    address="Abra esta dirección en esta computadora:" ;;
+  *)
+    question="This lets the grown-up in charge of Bede choose a new PIN and sign-in. Is that you?"
+    yes_button="Yes"; no_button="No"
+    nothing="Nothing was changed."
+    no_engine="Docker Desktop, the program Bede runs on, is not running. Open it, wait until it has started, then try again."
+    not_running="Bede did not start. Restart your computer and try again."
+    opening="Opening the sign-in page in your browser. It works once, for 30 minutes."
+    set_up="Sign-in is already set up."
+    address="Open this address on this computer:" ;;
+esac
+
+# Which kind of dialog this computer has; "none" means talk in the window.
+dialogs=none
+if [ -z "${BEDE_NO_DIALOGS:-}" ]; then
+  if command -v osascript >/dev/null 2>&1; then dialogs=mac
+  elif command -v zenity >/dev/null 2>&1 && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then dialogs=zenity
+  fi
+fi
+
+say() {
+  printf '%s\n' "$1"
+  case "$dialogs" in
+    mac) osascript -e 'on run argv' -e 'display dialog (item 1 of argv) with title "Bede" buttons {"OK"} default button 1' -e 'end run' "$1" >/dev/null 2>&1 ;;
+    zenity) zenity --info --title=Bede --no-markup --text="$1" >/dev/null 2>&1 ;;
+  esac
+}
+
+confirmed() {
+  case "$dialogs" in
+    mac)
+      osascript -e 'on run argv' -e 'set r to display dialog (item 1 of argv) with title "Bede" buttons {item 2 of argv, item 3 of argv} default button 1' -e 'if button returned of r is not item 3 of argv then error number -128' -e 'end run' "$question" "$no_button" "$yes_button" >/dev/null 2>&1 ;;
+    zenity) zenity --question --title=Bede --no-markup --text="$question" >/dev/null 2>&1 ;;
+    *)
+      printf '%s [%s/%s] ' "$question" "$yes_button" "$no_button"
+      read -r answer
+      case "$answer" in y|Y|yes|Yes|YES|s|S|si|Si|sí|Sí) return 0 ;; *) return 1 ;; esac ;;
+  esac
+}
+
+if [ "$first_time" = false ] && ! confirmed; then
+  say "$nothing"
+  exit 0
+fi
+
+# Start what Bede runs on rather than asking the person to.
 if ! docker info >/dev/null 2>&1; then
-  say "Docker is not running. Open Docker Desktop, wait until it has started, then try again."
-  exit 1
+  [ "$(uname)" = "Darwin" ] && open -a Docker >/dev/null 2>&1
+  waited=0
+  until docker info >/dev/null 2>&1; do
+    if [ "$waited" -ge "$engine_wait" ]; then say "$no_engine"; exit 1; fi
+    sleep 2; waited=$((waited + 2))
+  done
 fi
 
-if [ "$first_time" = false ]; then
-  say "This lets the grown-up in charge of Bede choose a new PIN and sign-in."
-  printf 'Is that you? Type yes and press Enter: '
-  read -r answer
-  case "$answer" in y|Y|yes|Yes|YES) ;; *) say "Nothing was changed."; exit 0 ;; esac
-fi
+link_command() {
+  if [ "$first_time" = true ]; then
+    docker compose exec -T api python -m scripts.adult_enrol_link --if-needed 2>/dev/null
+  else
+    docker compose exec -T api python -m scripts.adult_enrol_link 2>/dev/null
+  fi
+}
 
-if [ "$first_time" = true ]; then
-  out="$(docker compose exec -T api python -m scripts.adult_enrol_link --if-needed 2>/dev/null)"; status=$?
-else
-  out="$(docker compose exec -T api python -m scripts.adult_enrol_link 2>/dev/null)"; status=$?
-fi
-if [ "$status" -ne 0 ]; then
-  say "Bede is not running yet. Start Bede, wait a minute, then try again."
-  exit 1
+if ! out="$(link_command)"; then
+  # Bede was not running: start it, then try once more.
+  docker compose up -d >/dev/null 2>&1
+  waited=0
+  until out="$(link_command)"; do
+    if [ "$waited" -ge "$engine_wait" ]; then say "$not_running"; exit 1; fi
+    sleep 3; waited=$((waited + 3))
+  done
 fi
 url="$(printf '%s\n' "$out" | grep -Eo 'https?://[^ ]+/adult-enroll#[^ ]+' | tail -1)"
-[ -n "$url" ] || exit 0
+if [ -z "$url" ]; then
+  [ "$first_time" = true ] || say "$set_up"
+  exit 0
+fi
 
-say "Opening the sign-in page in your browser. It works once, for 30 minutes."
+printf '%s\n' "$opening"
 if command -v open >/dev/null 2>&1; then open "$url"
 elif command -v xdg-open >/dev/null 2>&1; then xdg-open "$url" >/dev/null 2>&1
-else say "Open this address on this computer: $url"
+else say "$address $url"
 fi

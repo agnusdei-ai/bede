@@ -124,14 +124,16 @@ commands) live in `docs/PRODUCTION_SETUP.md` — that's the single source of
 truth for `make setup`/`make update`/etc. so it doesn't drift out of sync
 with a second copy here. Quick orientation: the stack is **Caddy (TLS/443)
 → nginx (UI/80) → FastAPI (API/8000)**, optionally plus a local Postgres.
-`setup.sh`/`setup-gui.{bat,command,sh}` are the terminal/browser-wizard
-entry points into that same deployment; `packaging/windows/` (a small Inno
+`setup.sh`/`setup-gui.{command,sh}` are the terminal/browser-wizard
+entry points into that same deployment (Windows has no batch files: its
+installers open one window, `packaging/windows/BedeControl.ps1`, that hides
+every container command and asks in en/es dialogs); `packaging/windows/` (a small Inno
 Setup installer + `Setup-Bede.ps1` launcher, built by `.github/workflows/build-windows-installer.yml`)
 and `packaging/unix/install.sh` (Linux — Ubuntu/Debian/Arch, x86_64/arm64
 including Raspberry Pi — and macOS, Apple Silicon/Intel; unsigned, verified
 instead via a checksum `.github/workflows/verify-unix-installer-checksum.yml`
 keeps honest) are further, native entry points on top of the same
-`setup-gui.{bat,sh}` flow, additionally offering to install Ollama and pull a
+browser-wizard flow, additionally offering to install Ollama and pull a
 hardware-appropriate model for a family that wants Bede's AI running
 entirely on that computer — both write a `local-ai.json` marker file
 `scripts/setup_wizard/wizard.py` reads (and deletes once consumed) to
@@ -559,9 +561,10 @@ not. Once set up, password sign-in and password step-up answer 410, and so they
 do from the first start where setup asked for no password
 (`BEDE_PASSWORDLESS_SETUP=true`, written by the wizard and `setup.sh`, which
 put a random value nobody is told in `PARENT_PASSWORD`). Setup then opens the
-one-time link through `scripts/sign_in_help.sh --first-time` (`.bat` on
-Windows); the same file, double-clicked (`bede-sign-in-help.*`), is how a
-locked-out adult gets back in. Any new
+one-time link through `scripts/sign_in_help.sh --first-time`
+(`BedeControl.ps1` on Windows). A locked-out adult double-clicks
+`bede-sign-in-help.*` (Mac, Linux) or chooses Start menu **Help me sign in to
+Bede**; both ask in dialogs, never at a command. Any new
 session route there must go through `_session()` (constitution and
 device-revocation checks).
 Screens: `/adult-enroll`,

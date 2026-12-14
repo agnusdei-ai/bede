@@ -67,6 +67,7 @@ async def test_the_emailed_link_goes_to_the_parent_and_needs_the_pin(db, monkeyp
 @pytest.mark.parametrize("args,answer,opened", [
     (["--first-time"], "", True),
     ([], "yes\n", True),
+    ([], "sí\n", True),
     ([], "no\n", False),
 ])
 def test_the_helper_opens_the_link_only_when_asked_to(tmp_path, args, answer, opened):
@@ -84,8 +85,33 @@ def test_the_helper_opens_the_link_only_when_asked_to(tmp_path, args, answer, op
 
     subprocess.run(["bash", str(tmp_path / "scripts" / "sign_in_help.sh"), *args], input=answer,
                    text=True, check=True, capture_output=True,
-                   env={"PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}"})
+                   env={"PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
+                        "BEDE_NO_DIALOGS": "1", "LANG": "en_US.UTF-8"})
 
     assert log.exists() is opened
     if opened:
         assert log.read_text().strip() == "https://localhost/adult-enroll#ticket=abc"
+
+
+@pytest.mark.skipif(not shutil.which("bash"), reason="needs bash")
+@pytest.mark.parametrize("pressed_yes", [True, False])
+def test_a_double_click_asks_in_a_dialog(tmp_path, pressed_yes):
+    shutil.copytree(ROOT / "scripts", tmp_path / "scripts")
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    opened, asked = tmp_path / "opened", tmp_path / "asked"
+    stubs = {
+        "docker": 'if [ "$1" = info ]; then exit 0; fi; echo "https://localhost/adult-enroll#ticket=abc"',
+        "open": f'echo "$1" > "{opened}"',
+        "osascript": f'echo "$@" >> "{asked}"; exit {0 if pressed_yes else 1}',
+    }
+    for name, script in stubs.items():
+        (bin_dir / name).write_text(f"#!/bin/sh\n{script}\n")
+        (bin_dir / name).chmod(0o755)
+
+    subprocess.run(["bash", str(tmp_path / "scripts" / "sign_in_help.sh")], stdin=subprocess.DEVNULL,
+                   check=True, capture_output=True,
+                   env={"PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}", "LANG": "es_MX.UTF-8"})
+
+    assert "¿Es usted?" in asked.read_text()
+    assert opened.exists() is pressed_yes

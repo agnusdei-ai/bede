@@ -1,6 +1,7 @@
 # Tiny, short-lived container that serves the browser-based setup wizard,
 # then exits once wizard.py's form has been submitted successfully — the
-# launcher script (setup-gui.command / .sh / .bat, repo root) waits for this
+# launcher script (setup-gui.command / .sh at the repo root, or
+# packaging/windows/BedeControl.ps1) waits for this
 # container to exit as its signal to proceed with `docker compose up`.
 #
 # Build context is the REPO ROOT (not this directory) so this can copy

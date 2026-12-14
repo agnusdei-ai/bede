@@ -466,7 +466,7 @@ jobs:
           $args = @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/NOICONS',('/DIR=' + $installed))
           $process = Start-Process -FilePath $exe -ArgumentList $args -PassThru -Wait
           if ($process.ExitCode -ne 0) { throw "Windows installer failed: $($process.ExitCode)" }
-          foreach ($name in @('Install-Bede.ps1','compose.yaml','Caddyfile',
+          foreach ($name in @('Install-Bede.ps1','BedeControl.ps1','compose.yaml','Caddyfile',
               'RELEASE','ARCH','IMAGE_DIGESTS','WIZARD_IMAGE','RELEASE_PROVENANCE.json')) {
             if (!(Test-Path -LiteralPath (Join-Path $installed $name))) { throw ("Windows EXE is missing: " + $name) }
           }

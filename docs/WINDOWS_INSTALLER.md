@@ -1,7 +1,7 @@
 # Windows installer (Bede Setup.exe)
 
 A native Windows installer for families who'd rather double-click an `.exe`
-than clone a repo and run `setup-gui.bat` by hand. Source lives in
+than clone a repo and run a setup script by hand. Source lives in
 `packaging/windows/`; built by `.github/workflows/build-windows-installer.yml`
 on a `windows-latest` GitHub Actions runner (Inno Setup's compiler,
 `ISCC.exe`, is Windows-native). See [docs/UNIX_INSTALLER.md](UNIX_INSTALLER.md)
@@ -22,6 +22,12 @@ over a plain installer `.exe` in the first place.
 The installer itself is intentionally small. It installs exactly two
 things, for the CURRENT USER only (no admin rights needed for the
 installer itself — `PrivilegesRequired=lowest` in `BedeSetup.iss`):
+
+**No batch files and no commands.** `BedeControl.ps1` is the one window a
+family sees: set up, open Bede, and **Help me sign in**. It runs every
+container step hidden, asks in dialogs (English or Spanish) and writes errors
+to `%LOCALAPPDATA%\Bede\logs\bede-window.log`. Start menu shortcuts open it
+with no console. `BedeRelease.iss` installs the same window.
 
 1. `Setup-Bede.ps1` → `%LOCALAPPDATA%\Bede\Setup-Bede.ps1` (default install
    location — changeable on the wizard's Destination page like any Inno
@@ -46,19 +52,16 @@ happens inside `Setup-Bede.ps1` when the parent runs that shortcut:
 3. **The one question this installer asks.** "Run AI on this computer, or
    use a cloud account you already have?" — see "Local AI (Ollama)" below.
    Everything past this single choice is automatic; no further prompts.
-4. **The wizard.** Runs the existing `setup-gui.bat` from inside that
-   folder — the same browser-based setup form macOS/Linux users already get
-   (`setup-gui.command`/`setup-gui.sh`, see `docs/PRODUCTION_SETUP.md`). This
-   installer does not reimplement any of that flow; if step 3 chose local
-   AI, the wizard's own provider picker just shows it as an already-
-   configured, pre-selected option instead of the usual cloud-provider
-   fields — see below for how that handoff works.
+4. **The wizard.** `BedeControl.ps1` runs the same browser-based setup form
+   macOS and Linux use (`setup-gui.command`/`setup-gui.sh`, see
+   `docs/PRODUCTION_SETUP.md`), starts Bede and opens the first sign-in page.
+   If step 3 chose local AI, the wizard shows it already selected.
 
 ## Parental Notice and Consent
 
 The first screen of the browser wizard this installer hands off to is the
 Parental Notice and Consent. Declining ("I Do Not Consent") ends setup: the
-wizard exits non-zero, no `.env` is written and Bede is not started (`setup-gui.bat`
+wizard exits non-zero, no `.env` is written and Bede is not started (`BedeControl.ps1`
 stops on the wizard's exit status). Docker and, if chosen, Ollama are
 installed before the wizard runs, because the wizard itself needs Docker;
 they hold no child information. The wording is a draft for counsel. See
@@ -291,8 +294,5 @@ bg.save("packaging/windows/assets/bede-wizard-small.bmp")
 
 ## Relationship to the existing installers
 
-This doesn't replace `setup-gui.bat`/`.command`/`.sh` — those still work
-exactly as before for anyone who prefers cloning the repo directly. This
-installer is an additional, more familiar entry point specifically for
-Windows users who'd rather not use a terminal at all before Docker Desktop
-is even installed.
+On Windows this installer is the only graphical entry point: there is no
+batch file to double-click. macOS and Linux keep `setup-gui.command`/`.sh`.

@@ -3,7 +3,7 @@
 Bede's browser-based setup wizard — the non-technical alternative to
 setup.sh's terminal prompts. Runs inside a small Docker container (see
 Dockerfile in this directory); a launcher script on the host (setup-gui.command
-/ setup-gui.sh / setup-gui.bat, repo root) starts this container, opens the
+/ setup-gui.sh, or packaging/windows/BedeControl.ps1) starts this container, opens the
 parent's browser to it, waits for it to exit, then runs the actual
 `docker compose up -d --build` on the host — this container's only job is to
 collect answers and write a correct .env file to the mounted repo directory.
@@ -100,7 +100,7 @@ LAN_IP = os.environ.get("HOST_LAN_IP", "").strip()
 # when the family chose "run AI on this computer" at its own prompt and the
 # launcher already installed Ollama + pulled a model on the host — see
 # docs/WINDOWS_INSTALLER.md. Absent for every other launch path
-# (setup.sh/setup-gui.command/.sh, or the .bat/.ps1 flow when the family
+# (setup.sh/setup-gui.command/.sh, or the Windows window when the family
 # chose a cloud provider instead), so this is purely additive: nothing here
 # changes for anyone who never touches the Windows installer's local-AI path.
 LOCAL_AI_MARKER_NAME = "local-ai.json"

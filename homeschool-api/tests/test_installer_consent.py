@@ -116,6 +116,6 @@ def test_launchers_stop_on_a_declined_wizard_even_if_an_old_env_exists():
     common = (ROOT / "scripts" / "setup-gui-common.sh").read_text()
     assert "WIZARD_STATUS=$?" in common
     assert 'if [[ "$WIZARD_STATUS" -ne 0 ]]' in common
-    bat = (ROOT / "setup-gui.bat").read_text()
-    run = bat.index("docker run --rm -p 127.0.0.1:8765:8765")
-    assert bat.index("if errorlevel 1", run) < bat.index("if not exist .env", run)
+    window = (ROOT / "packaging" / "windows" / "BedeControl.ps1").read_text(encoding="utf-8-sig")
+    run = window.index("'run', '--rm', '--name', $WizardName")
+    assert window.index("if ($wizard.Code -ne 0)", run) < window.index("'up', '-d', '--build'", run)

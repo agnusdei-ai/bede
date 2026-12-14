@@ -5,7 +5,6 @@ import AdultFrame, { Field, adultErrorKey, buttonClass, plainButtonClass } from 
 import { emailSetupLink, fetchAdultStatus, recover, type AdultStatus } from '../services/adultAuth'
 import { webauthnSupported } from '../services/webauthn'
 
-const COMMAND = 'docker compose exec api python -m scripts.adult_enrol_link'
 type Factor = 'fingerprint' | 'code' | 'kit'
 type Step = 'pin' | 'have' | 'form' | 'help'
 
@@ -120,10 +119,6 @@ export default function AdultRecover() {
             {(['helpStep1', 'helpStep2', 'helpStep3'] as const).map(k => <li key={k}>{t(`adult.${k}`)}</li>)}
           </ol>
           <p className="text-xs text-gray-600">{t('adult.helpNote')}</p>
-          <details className="text-xs text-gray-600">
-            <summary>{t('adult.technical')}</summary>
-            <code className="block mt-1 bg-navy-50 rounded-lg px-3 py-2 break-all select-all">{COMMAND}</code>
-          </details>
         </>
       )}
       {previous}

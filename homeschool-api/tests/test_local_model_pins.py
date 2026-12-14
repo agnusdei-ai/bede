@@ -261,11 +261,13 @@ def test_the_drift_workflow_is_read_only_scheduled_and_pinned():
     assert "ollama" not in re.sub(r"(?m)^\s*#.*$", "", text).lower().replace("scripts/qualification/check_model_manifest_drift.py", "")
     for step in job["steps"]:
         assert "run" in step or re.fullmatch(r"[\w./-]+@[0-9a-f]{40}", step["uses"]), step
-    # Three read-only steps: the optional print mode (manifests only), the
-    # comparison's pins, and the approved lineup (tests/test_local_model_lineup.py).
+    # Four read-only steps: the optional print mode (manifests only), the
+    # comparison's pins, the approved lineup and the testing pins
+    # (tests/test_local_model_lineup.py).
     assert [s["run"] for s in job["steps"] if "run" in s] == [
         "python3 -I scripts/qualification/print_model_manifests.py $PRINT_TAGS",
         "python3 -I scripts/qualification/check_model_manifest_drift.py",
         "python3 -I scripts/qualification/check_model_manifest_drift.py --lineup gpt-oss:20b ministral-3:14b gemma4:26b-a4b-it-qat",
+        "python3 -I scripts/qualification/check_model_manifest_drift.py --testing ministral-3:8b",
     ]
     assert all(v == "" for k, v in job["env"].items() if k.endswith("_API_KEY"))

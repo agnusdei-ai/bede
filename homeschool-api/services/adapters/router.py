@@ -146,6 +146,7 @@ def _build(name: str, settings: Any) -> Any:
             # LOCAL_LLM_FALLBACK_MODELS: same server, tried in order, empty
             # for no change (openai_compatible_adapter.py).
             fallback_models=getattr(settings, "local_llm_fallback_model_list", ()),
+            picture_model=getattr(settings, "local_llm_picture_model", ""),
         ))
     if name == "openai":
         return gate_messages(OpenAICompatibleClient(

@@ -266,6 +266,9 @@ class Settings(BaseSettings):
     # (services/adapters/openai_compatible_adapter.py, docs/DECISIONS.md
     # entry 59). Empty = today's behaviour exactly. Needs LOCAL_LLM_MODEL.
     local_llm_fallback_models: str = ""
+    # A second model on the same local server that can see pictures, for a main
+    # model that cannot. Empty: pictures go to the main model, as before.
+    local_llm_picture_model: str = ""
 
     # ── OpenAI chat adapter (secondary; distinct from OpenAI TTS above) ────────
     # Reuses OPENAI_API_KEY (defined below for TTS) as the credential, plus this

@@ -653,3 +653,11 @@ branch in `router._build` / `router._is_configured` pointing an
 `OpenAICompatibleClient` at its `base_url`, plus its config fields. Only a
 provider with a genuinely different wire protocol would need a new adapter class
 implementing the `base.ChatAdapter` shape.
+
+## A second local model for pictures
+
+`gpt-oss` takes text only. `LOCAL_LLM_PICTURE_MODEL` names a model on the same
+server that can see (tried: `gemma4:12b`). It answers the content check on a
+lesson picture, and describes the picture for the main model in a lesson turn.
+It needs memory for both models at once. It does not hear music.
+

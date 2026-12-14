@@ -4048,3 +4048,19 @@ installer option is removed.
 - The gpt-oss usage policy question in entry 59 is still for counsel.
 - This makes a new release candidate: the installers are rebuilt and Run 1 and
   the Mac checks repeated.
+
+**Amendment, 2026-12-13: a second model for pictures (candidate).** Owner: "We
+need another model that does photos and music, specially that is open weight.
+Prepare that candidate with the release."
+
+- `LOCAL_LLM_PICTURE_MODEL=gemma4:12b` (Apache 2.0, the license Ollama ships
+  with it) reads pictures; `gpt-oss:20b` still teaches. The content check is
+  answered by the picture model; a lesson turn gets its description, written
+  under the constitution. Empty (the default) changes nothing, and no
+  installer sets it.
+- The two loaded models took 27.5 GB with a 32k context. Measured only on a
+  48 GB Mac.
+- **Music is not covered.** `gemma4:12b` and `gemma4:e2b` heard speech but not
+  tones: neither told rising from falling notes reliably, counted them or
+  named a tune.
+

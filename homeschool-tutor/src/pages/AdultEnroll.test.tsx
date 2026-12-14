@@ -1,0 +1,105 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+const api = vi.hoisted(() => ({
+  fetchAdultStatus: vi.fn(), enrolPasskey: vi.fn(), startAuthenticator: vi.fn(), finishAuthenticator: vi.fn(),
+}))
+vi.mock('../services/adultAuth', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../services/adultAuth')>()), ...api,
+}))
+vi.mock('../services/webauthn', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../services/webauthn')>()), webauthnSupported: () => true,
+}))
+
+import i18n from '../i18n'
+import { AdultAuthError } from '../services/adultAuth'
+import AdultEnroll from './AdultEnroll'
+
+const KIT = 'aaaa-bbbb-cccc-dddd-eeee-9f3a'
+const open = (hash: string) => {
+  window.history.replaceState(null, '', `/adult-enroll${hash}`)
+  return render(<MemoryRouter><AdultEnroll /></MemoryRouter>)
+}
+const type = (label: string | RegExp, value: string) =>
+  fireEvent.change(screen.getByLabelText(label), { target: { value } })
+const button = (name: string | RegExp) => screen.getByRole('button', { name }) as HTMLButtonElement
+
+beforeEach(() => {
+  Object.values(api).forEach(fn => fn.mockReset())
+  api.fetchAdultStatus.mockResolvedValue({ passkeys_available: true, methods: [], enrolled: false })
+  api.enrolPasskey.mockResolvedValue(KIT)
+})
+afterEach(async () => { cleanup(); await i18n.changeLanguage('en') })
+
+describe('AdultEnroll', () => {
+  it('takes the link out of the address bar', async () => {
+    open('#ticket=abc')
+    await waitFor(() => expect(window.location.hash).toBe(''))
+  })
+
+  it('needs a matching PIN, then shows the Recovery Kit once and asks to prove it was kept', async () => {
+    open('#ticket=abc')
+    const setUp = await screen.findByRole('button', { name: /Set up with Touch ID/ }) as HTMLButtonElement
+    type('PIN', '482915')
+    type('PIN again', '482916')
+    expect(setUp.disabled).toBe(true)
+    type('PIN again', '482915')
+    fireEvent.click(setUp)
+    expect((await screen.findByTestId('recovery-kit')).textContent).toBe(KIT)
+    expect(api.enrolPasskey).toHaveBeenCalledWith('abc', '482915', false)
+    expect(button('I saved it').disabled).toBe(true)
+    type(/last four/, '9F3A')
+    fireEvent.click(button('I saved it'))
+    expect(screen.getByText('You are set up.')).toBeTruthy()
+    expect(screen.queryByTestId('recovery-kit')).toBeNull()
+  })
+
+  it('can be declined, with the cost stated', async () => {
+    open('#ticket=abc')
+    await screen.findByRole('button', { name: /Set up with Touch ID/ })
+    type('PIN', '482915')
+    type('PIN again', '482915')
+    fireEvent.click(button(/Set up with Touch ID/))
+    await screen.findByTestId('recovery-kit')
+    expect(screen.getByText(/Without it, getting back in needs your PIN/)).toBeTruthy()
+    fireEvent.click(button('Continue without saving it'))
+    expect(screen.getByText('You are set up.')).toBeTruthy()
+  })
+
+  it('asks for the current PIN when the link came by email', async () => {
+    open('#ticket=abc&pin=current')
+    await screen.findByRole('button', { name: /Set up with Touch ID/ })
+    expect(screen.queryByLabelText('PIN again')).toBeNull()
+    type('Your Bede PIN', '482915')
+    fireEvent.click(button(/Set up with Touch ID/))
+    await screen.findByTestId('recovery-kit')
+    expect(api.enrolPasskey).toHaveBeenCalledWith('abc', '482915', true)
+  })
+
+  it('sets up with an authenticator app', async () => {
+    api.startAuthenticator.mockResolvedValue({ secret: 'JBSWY3DP', otpauth_uri: 'otpauth://totp/x' })
+    api.finishAuthenticator.mockResolvedValue(KIT)
+    open('#ticket=abc')
+    await screen.findByRole('button', { name: /Set up with Touch ID/ })
+    type('PIN', '482915')
+    type('PIN again', '482915')
+    fireEvent.click(button('Use an authenticator app instead'))
+    expect(await screen.findByText('JBSWY3DP')).toBeTruthy()
+    type('Authenticator code', '123456')
+    fireEvent.click(button('Confirm'))
+    await screen.findByTestId('recovery-kit')
+    expect(api.finishAuthenticator).toHaveBeenCalledWith('abc', '482915', '123456')
+  })
+
+  it('says a used link is used, in Spanish too', async () => {
+    api.enrolPasskey.mockRejectedValue(new AdultAuthError('This link is invalid', 401))
+    await i18n.changeLanguage('es')
+    open('#ticket=abc')
+    await screen.findByRole('button', { name: /Configurar con Touch ID/ })
+    type('PIN', '482915')
+    type('Repita el PIN', '482915')
+    fireEvent.click(button(/Configurar con Touch ID/))
+    expect((await screen.findByRole('alert')).textContent).toMatch(/ya se usó o venció/)
+  })
+})

@@ -25,6 +25,7 @@ import json
 import secrets
 import time
 
+import pyotp
 import webauthn
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
@@ -42,7 +43,7 @@ from core import constitution, device_registry, elevation, parent_lockout
 from core.audit import AuditEvent, audit_from_request, log_event, log_event_nowait
 from core.config import settings
 from core.credential_hash import hash_secret, verify_secret_off_loop
-from core.database import EncryptionConfig, ParentSecurityKey, get_db
+from core.database import EncryptionConfig, ParentSecurityKey, ParentTotpConfig, get_db
 from core.deps import require_parent
 from core.encryption import decrypt_json, encrypt_json
 from core.parent_credential import current_credentials_version
@@ -60,6 +61,9 @@ _REFUSED = "That did not work. Check what you entered and try again."
 
 # ceremony id -> (challenge, expiry). One process (see tests/test_single_worker).
 _ceremonies: dict[str, tuple[bytes, float]] = {}
+# link digest -> authenticator secret not yet confirmed. Held here so an
+# abandoned recovery leaves the authenticator already in use alone.
+_pending_authenticators: dict[str, str] = {}
 _last_email = 0.0
 
 
@@ -171,7 +175,7 @@ async def issue_enrolment_link(db: AsyncSession, *, needs_pin: bool = False) -> 
         "needs_pin": needs_pin,
     })
     origin = (settings.webauthn_origin or "https://localhost").rstrip("/")
-    return f"{origin}/adult-enroll#ticket={token}"
+    return f"{origin}/adult-enroll#ticket={token}" + ("&pin=current" if needs_pin else "")
 
 
 async def _require_ticket(db: AsyncSession, request: Request, body: TicketBody) -> None:
@@ -321,7 +325,7 @@ async def _session(db: AsyncSession, request: Request, body, method: str) -> dic
 @router.get("/status")
 async def status_(db: AsyncSession = Depends(get_db)):
     found = await methods(db)
-    return {"enrolled": bool(found), "methods": found,
+    return {"enrolled": await password_closed(db), "methods": found,
             "passkeys_available": mfa_service.webauthn_enabled(),
             "email_recovery": bool(email_configured() and settings.parent_email)}
 
@@ -378,7 +382,10 @@ async def enrol_passkey(body: PasskeyEnrolBody, request: Request, db: AsyncSessi
 @router.post("/enrol/authenticator/options")
 async def enrol_authenticator_options(body: TicketBody, request: Request, db: AsyncSession = Depends(get_db)):
     await _require_ticket(db, request, body)
-    secret, uri = await mfa_service.enroll_totp(db)
+    secret = pyotp.random_base32()
+    _pending_authenticators.clear()
+    _pending_authenticators[hashlib.sha256(body.ticket.encode()).hexdigest()] = secret
+    uri = pyotp.TOTP(secret).provisioning_uri(name="parent", issuer_name=settings.totp_issuer)
     return {"secret": secret, "otpauth_uri": uri}
 
 
@@ -386,8 +393,18 @@ async def enrol_authenticator_options(body: TicketBody, request: Request, db: As
 async def enrol_authenticator(body: CodeEnrolBody, request: Request, db: AsyncSession = Depends(get_db)):
     await _require_ticket(db, request, body)
     _require_pin(body.pin)
-    if not await mfa_service.confirm_totp(db, body.code):
+    digest = hashlib.sha256(body.ticket.encode()).hexdigest()
+    secret = _pending_authenticators.get(digest)
+    if not secret or not pyotp.TOTP(secret).verify(body.code, valid_window=1):
         raise HTTPException(401, "That code did not match. Try the current one.")
+    encrypted = encrypt_json({"secret": secret}, mfa_service._totp_aad())
+    existing = await mfa_service.get_totp_config(db)
+    if existing:
+        existing.secret_enc, existing.confirmed = encrypted, True
+    else:
+        db.add(ParentTotpConfig(key="totp", secret_enc=encrypted, confirmed=True))
+    await db.commit()
+    del _pending_authenticators[digest]
     return await _finish_enrolment(db, request, body.pin, "authenticator and PIN")
 
 

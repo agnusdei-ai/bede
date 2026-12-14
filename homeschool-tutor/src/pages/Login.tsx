@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { useTranslation, Trans } from 'react-i18next'
 import { Globe, Lock, User, Star, Mic } from 'lucide-react'
 import { login, educatorPasskeyLogin, fetchEducatorPilotMode, fetchAvailableLocales, fetchStudentConfig, type AvailableLocale, type LoginResult, type MfaMethod } from '../services/api'
@@ -8,6 +8,8 @@ import { useSessionStore } from '../store/sessionStore'
 import VoiceVerification from '../components/VoiceVerification'
 import ParentMfaVerification from '../components/ParentMfaVerification'
 import AccountRecovery from '../components/AccountRecovery'
+import AdultSignIn from '../components/AdultSignIn'
+import { fetchAdultStatus, type AdultStatus } from '../services/adultAuth'
 import { AgnusDeiLogo, AgnusDeiMark, TrademarkNotice, TrademarkSup } from '../components/BedeMark'
 import { Fleuron, IlluminatedInitial, IlluminatedPage } from '../components/IlluminatedPage'
 import type { VerifyResult } from '../services/voiceApi'
@@ -73,6 +75,16 @@ export default function Login() {
     const reason = takeLogoutNotice()
     if (reason) setLogoutNotice(reason)
   }, [])
+
+  // A parent or administrator who set up sign-in without a password gets no
+  // password field (components/AdultSignIn.tsx).
+  const [adult, setAdult] = useState<AdultStatus | null>(null)
+  useEffect(() => {
+    let active = true
+    void fetchAdultStatus().then(value => { if (active) setAdult(value) })
+    return () => { active = false }
+  }, [])
+  const passwordless = role === 'parent' && !!adult?.enrolled
 
   const chooseLocale = (code: string) => {
     setSelectedLocale(code)
@@ -348,7 +360,12 @@ export default function Login() {
           ))}
         </div>}
 
-        {modeCheck === 'ready' && <form onSubmit={handleSubmit} className="space-y-4">
+        {modeCheck === 'ready' && passwordless && adult && (
+          <AdultSignIn status={adult} locale={selectedLocale}
+            onSignedIn={(token) => { setAuth(token, 'parent', selectedLocale); navigate(parentTarget) }} />
+        )}
+
+        {modeCheck === 'ready' && !passwordless && <form onSubmit={handleSubmit} className="space-y-4">
           {role === 'educator' && (
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1.5" htmlFor="educator-username">Instructor username</label>
@@ -410,6 +427,12 @@ export default function Login() {
             >
               Forgot password?
             </button>
+          )}
+
+          {role === 'parent' && adult && (
+            <Link to="/adult-recover" className="block text-xs text-navy-500 hover:text-navy-700 hover:underline">
+              {t('adult.setUpLink')}
+            </Link>
           )}
 
           {role === 'child' && !studentFromUrl && (

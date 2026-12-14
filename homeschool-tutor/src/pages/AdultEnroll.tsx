@@ -1,0 +1,133 @@
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
+import { useTranslation } from 'react-i18next'
+import AdultFrame, { Field, adultErrorKey, buttonClass, plainButtonClass } from '../components/AdultFrame'
+import { enrolPasskey, fetchAdultStatus, finishAuthenticator, startAuthenticator } from '../services/adultAuth'
+import { webauthnSupported } from '../services/webauthn'
+
+const PIN_SHAPE = /^\d{6,12}$/
+
+function readLink() {
+  const parts = new URLSearchParams(window.location.hash.slice(1))
+  return { ticket: parts.get('ticket') ?? '', needsPin: parts.get('pin') === 'current' }
+}
+
+/** One-time setup: a PIN, then a passkey or authenticator app, then the
+ *  Recovery Kit, shown once. The link stays in memory only. */
+export default function AdultEnroll() {
+  const { t } = useTranslation()
+  const [{ ticket, needsPin }] = useState(readLink)
+  const [pin, setPin] = useState('')
+  const [again, setAgain] = useState('')
+  const [passkeys, setPasskeys] = useState<boolean | null>(null)
+  const [app, setApp] = useState<{ secret: string; otpauth_uri: string } | null>(null)
+  const [code, setCode] = useState('')
+  const [kit, setKit] = useState('')
+  const [proof, setProof] = useState('')
+  const [done, setDone] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    // Take the one-time link out of the address bar and history.
+    window.history.replaceState(window.history.state, '', window.location.pathname)
+    void fetchAdultStatus().then(s => setPasskeys(!!s?.passkeys_available && webauthnSupported()))
+  }, [])
+
+  const pinReady = PIN_SHAPE.test(pin) && (needsPin || pin === again)
+
+  const run = async (work: () => Promise<void>) => {
+    setError('')
+    setBusy(true)
+    try {
+      await work()
+    } catch (err) {
+      setError(t(adultErrorKey(err, needsPin ? 'adult.refused' : 'adult.linkBad')))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const alert = error && <p role="alert" className="text-sm text-red-700">{error}</p>
+
+  if (!ticket) {
+    return (
+      <AdultFrame title={t('adult.title')}>
+        <p role="alert" className="text-sm text-red-700">{t('adult.linkMissing')}</p>
+        <Link to="/adult-recover" className="block text-center text-sm text-navy-700 underline">{t('adult.cannot')}</Link>
+      </AdultFrame>
+    )
+  }
+
+  if (done) {
+    return (
+      <AdultFrame title={t('adult.done')}>
+        <Link to="/" className={`${buttonClass} block text-center`}>{t('adult.toSignIn')}</Link>
+      </AdultFrame>
+    )
+  }
+
+  if (kit) {
+    return (
+      <AdultFrame title={t('adult.kitTitle')}>
+        <p className="text-sm text-gray-700">{t('adult.kitHelp')}</p>
+        <code data-testid="recovery-kit" className="block text-center text-sm bg-navy-50 rounded-lg px-3 py-3 break-all select-all">{kit}</code>
+        <Field id="kit-proof" label={t('adult.kitProve')} value={proof} autoComplete="off"
+          onChange={e => setProof(e.target.value)} />
+        <button type="button" className={buttonClass} onClick={() => setDone(true)}
+          disabled={proof.trim().toLowerCase() !== kit.slice(-4)}>{t('adult.kitSaved')}</button>
+        <button type="button" className={plainButtonClass} onClick={() => setDone(true)}>{t('adult.kitSkip')}</button>
+        <p className="text-xs text-gray-600">{t('adult.kitSkipCost')}</p>
+      </AdultFrame>
+    )
+  }
+
+  return (
+    <AdultFrame title={t('adult.title')}>
+      {needsPin ? (
+        <Field id="adult-pin" secret label={t('adult.currentPin')} inputMode="numeric" autoComplete="off"
+          value={pin} onChange={e => setPin(e.target.value)} />
+      ) : (
+        <fieldset className="space-y-3">
+          <legend className="text-sm font-semibold text-navy-800 mb-1">{t('adult.pinTitle')}</legend>
+          <p className="text-xs text-gray-600">{t('adult.pinHelp')}</p>
+          <Field id="adult-pin" secret label={t('adult.pin')} inputMode="numeric" autoComplete="new-password"
+            value={pin} onChange={e => setPin(e.target.value)} />
+          <Field id="adult-pin-again" secret label={t('adult.pinAgain')} inputMode="numeric" autoComplete="new-password"
+            value={again} onChange={e => setAgain(e.target.value)} />
+          {again.length >= pin.length && pin !== again && <p className="text-xs text-red-700">{t('adult.pinMismatch')}</p>}
+        </fieldset>
+      )}
+      {alert}
+      {app ? (
+        <form className="space-y-3" onSubmit={e => {
+          e.preventDefault()
+          void run(async () => setKit(await finishAuthenticator(ticket, pin, code)))
+        }}>
+          <p className="text-sm text-gray-700">{t('adult.appHelp')}</p>
+          <code className="block text-xs bg-navy-50 rounded-lg px-3 py-2 break-all select-all">{app.secret}</code>
+          <a href={app.otpauth_uri} className="block text-sm text-navy-700 underline">{t('adult.openApp')}</a>
+          <Field id="adult-code" label={t('adult.code')} inputMode="numeric" autoComplete="one-time-code"
+            maxLength={6} value={code} onChange={e => setCode(e.target.value)} />
+          <button type="submit" className={buttonClass} disabled={busy || !pinReady || code.length !== 6}>
+            {busy ? t('adult.busy') : t('adult.confirm')}
+          </button>
+        </form>
+      ) : (
+        <>
+          {passkeys && (
+            <button type="button" className={buttonClass} disabled={busy || !pinReady}
+              onClick={() => void run(async () => setKit(await enrolPasskey(ticket, pin, needsPin)))}>
+              {busy ? t('adult.busy') : t('adult.usePasskey')}
+            </button>
+          )}
+          <button type="button" className={passkeys ? plainButtonClass : buttonClass}
+            disabled={busy || !pinReady || passkeys === null}
+            onClick={() => void run(async () => setApp(await startAuthenticator(ticket, pin, needsPin)))}>
+            {t('adult.useApp')}
+          </button>
+        </>
+      )}
+    </AdultFrame>
+  )
+}

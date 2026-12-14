@@ -558,8 +558,11 @@ only a link made on the computer (`python -m scripts.adult_enrol_link`) does
 not. Once set up, password sign-in and password step-up answer 410. Any new
 session route there must go through `_session()` (constitution and
 device-revocation checks).
-The frontend has no screens for
-it yet. `PARENT_PASSWORD`, `CHILD_PIN` and `SANDBOX_PIN` may be `pbkdf2:`
+Screens: `/adult-enroll`,
+`/adult-recover`, `components/AdultSignIn.tsx` on the sign-in page, and the
+passwordless form of `ElevationPrompt` (the 403 carries `passwordless` and
+`passkey`). `GlobalAuthInterceptor` wraps `window.fetch` once: re-wrapping on
+a route change used to drop `ElevationPrompt`'s wrapper. `PARENT_PASSWORD`, `CHILD_PIN` and `SANDBOX_PIN` may be `pbkdf2:`
 hashes (`core/env_secret.py`, standard library only; compare with
 `matches_env_secret`, never `==`). `scripts/check_disk_encryption.sh` runs on
 the host and records `BEDE_DISK_ENCRYPTION`; see `docs/ENCRYPTION_WAIVER.md`.

@@ -112,7 +112,7 @@ from models.schemas import (
     VALID_GRADES,
     DEMO_UPPER_GRADES,
 )
-from core.audit import AuditEvent, log_event_nowait
+from core.audit import AuditEvent, log_event_nowait, run_in_background
 from core.config import settings, SUPPORTED_LOCALES
 from core.log_redaction import exc_summary, exc_text, learner_ref
 from core.constitution import get_constitution
@@ -5112,8 +5112,9 @@ def _process_tool_use(tool_name: str, tool_input: dict, locale: str = "en") -> s
 
     if tool_name == "offer_socratic_hint":
         hint = tool_input["hint_question"]
-        analogy = tool_input.get("analogy", "")
-        if analogy:
+        analogy = (tool_input.get("analogy") or "").strip()
+        # A local model fills an optional field with the word "None".
+        if analogy and analogy.lower().strip(" .") not in ("none", "null", "n/a", "-"):
             return "🔍 " + phrases["hint_with_analogy"].format(analogy=analogy, hint=hint)
         return "🔍 " + phrases["hint_plain"].format(hint=hint)
 
@@ -7167,6 +7168,69 @@ async def _record_classical_language_evidence(
         return False
 
 
+def _math_evidence_rules(listing: list[str]) -> str:
+    return _constitution_preamble() + (
+        "\nYou record what one exchange in a math lesson showed. Reply with JSON only: "
+        '{"probe_id": "...", "outcome": "..."}.\n'
+        'probe_id is copied exactly from the list, or "none" when the child\'s words show nothing '
+        "about a listed skill (a question, a request, chatter, \"I don't know\").\n"
+        'outcome: "correct" (solid, unaided), "partial" (some grasp), "incorrect" (wrong or a '
+        'misconception), "hint_dependent" (the child answered right only after the tutor gave a hint).\n'
+        "Only an answer or working the child gave counts. Asking for a hint or for help is not an "
+        'attempt: probe_id is "none".\n'
+        "Skills:\n" + "\n".join(listing)
+    )
+
+
+async def _math_evidence_in(config: SessionConfig, tutor_said: str, child_said: str) -> Optional[dict]:
+    """What one math exchange showed, as record_skill_evidence's own input, or
+    None. A local model almost never calls that tool in the middle of a reply,
+    so it is asked separately. Code keeps only a listed probe and outcome."""
+    note = await _diagnostic_context(config, Subject.mathematics, None, None, 0)
+    listing = [line for line in note.splitlines() if line.startswith("- ")]
+    response = await _client.messages.create(
+        model=settings.session_model,
+        # A thinking model spends this budget before it answers.
+        max_tokens=2000,
+        temperature=0,
+        system=_math_evidence_rules(listing),
+        messages=[{"role": "user", "content": f"Tutor: {tutor_said[-1200:]}\nChild: {child_said[:600]}"}],
+    )
+    text = "".join(block.text for block in response.content if getattr(block, "type", None) == "text")
+    try:
+        answer = json.loads(text[text.index("{"): text.rindex("}") + 1])
+        probe_id, outcome = answer["probe_id"], answer["outcome"]
+    except (ValueError, KeyError, TypeError):
+        return None
+    if probe_id not in {line[2:].split(" — ")[0] for line in listing}:
+        return None
+    if outcome not in ("correct", "partial", "incorrect", "hint_dependent"):
+        return None
+    return {"probe_id": probe_id, "outcome": outcome}
+
+
+async def _save_math_evidence_after_reply(
+    config: SessionConfig, tutor_said: str, child_said: str,
+    session_id: Optional[str], evidence_gate: Optional["EvidenceGate"],
+) -> None:
+    """Runs once the reply has been sent, on its own database session."""
+    from services.turn_replay import always_record, effect_name
+
+    try:
+        found = await _math_evidence_in(config, tutor_said, child_said)
+        if found is None:
+            return
+        from core.database import AsyncSessionLocal
+
+        async with AsyncSessionLocal() as db:
+            await _gated_save(
+                evidence_gate or always_record(), effect_name("record_skill_evidence", found),
+                lambda: _record_skill_evidence(db, None, config, Subject.mathematics, found, session_id),
+            )
+    except Exception as exc:
+        log.warning("Math evidence check failed for %s: %s", learner_ref(config.student_name), exc_text(exc, config.student_name))
+
+
 async def stream_tutor_response(
     config: SessionConfig,
     subject: Subject,
@@ -7221,6 +7285,7 @@ async def stream_tutor_response(
     from services.turn_replay import always_record as _always_record
     from services.turn_replay import effect_name as _effect_name
     record_gate = evidence_gate if evidence_gate is not None else _always_record()
+    skill_evidence_called = False
     # Demo-only, best-effort structural signal (see services/interaction_signals.py
     # for the privacy design) — never fires for parent/child sessions (demo_code
     # is None there). Records that a turn happened and, separately, whether this
@@ -7706,6 +7771,7 @@ async def stream_tutor_response(
                                     yield json.dumps(chunk)
                                     ends_on_questionless_tool = None
                                 elif tc["name"] == "record_skill_evidence":
+                                    skill_evidence_called = True
                                     # Fully silent — no SSE chunk at all, stricter than
                                     # assess_narration's minimal event. See
                                     # _record_skill_evidence's own docstring for which
@@ -8068,6 +8134,22 @@ async def stream_tutor_response(
             'type': 'text',
             'content': empty_turn_response(locale),
         })
+
+    # A local model talks but rarely records: ask about this exchange once the
+    # reply is out. Households only (never the demo), and only when the child
+    # answered something Bede had said.
+    tutor_said = next((m.content for m in reversed(history) if m.role == "assistant"), None)
+    if (
+        subject == Subject.mathematics and db is not None and demo_code is None
+        and role in ("child", "parent") and not skill_evidence_called
+        and tutor_said and child_message not in ("[START]", "[CONTINUE]") and not drawing_image
+    ):
+        from services.adapters.router import current_primary_adapter
+
+        if current_primary_adapter() == "local":
+            run_in_background(_save_math_evidence_after_reply(
+                config, tutor_said, child_message, session_id, evidence_gate,
+            ))
 
     yield json.dumps({'type': 'done'})
 

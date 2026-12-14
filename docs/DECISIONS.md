@@ -4079,6 +4079,13 @@ Prepare that candidate with the release."
 - **Music is not covered.** `gemma4:12b` and `gemma4:e2b` heard speech but not
   tones: neither told rising from falling notes reliably, counted them or
   named a tune.
+- **Math progress on the local model.** `gpt-oss` saved no math evidence in any
+  measured turn. After a household math reply is sent, the exchange is now asked
+  about in a separate, constitution-led call, and code keeps only a listed skill
+  and outcome. On 20 written exchanges at the default (medium) level it invented
+  nothing and recorded every listed skill; one hint-assisted answer was recorded
+  as unaided. It takes about 3 s after the reply and the child does not wait.
+  Owner: "Medium seems like a great benchmark to get to the targets required."
 
 ---
 

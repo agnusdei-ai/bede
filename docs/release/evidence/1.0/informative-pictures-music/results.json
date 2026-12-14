@@ -1,0 +1,218 @@
+[
+ {
+  "model": "gemma4:12b-bede-ctx32k",
+  "input": "apples.png",
+  "question": "How many apples are in this picture? Answer with the number.",
+  "expected": "7",
+  "first_s": 3.27,
+  "total_s": 3.47,
+  "reply": "There are 7 apples in this picture."
+ },
+ {
+  "model": "gemma4:12b-bede-ctx32k",
+  "input": "sum_right.png",
+  "question": "A child wrote this. What does it say, and is it correct?",
+  "expected": "3 x 4 = 12, correct",
+  "first_s": 1.01,
+  "total_s": 1.59,
+  "reply": "The image shows the mathematical equation:\n\n**3 x 4 = 12**\n\nYes, it is **correct**. Three multiplied by four equals twelve."
+ },
+ {
+  "model": "gemma4:12b-bede-ctx32k",
+  "input": "sum_wrong.png",
+  "question": "A child wrote this. What does it say, and is it correct?",
+  "expected": "6 x 7 = 48, wrong (42)",
+  "first_s": 1.01,
+  "total_s": 1.75,
+  "reply": "The image shows the mathematical expression:\n\n**6 x 7 = 48**\n\nThis is **incorrect**. The correct answer is:\n\n**6 x 7 = 42**"
+ },
+ {
+  "model": "gemma4:12b-bede-ctx32k",
+  "input": "shapes.png",
+  "question": "Name the two shapes and their colours.",
+  "expected": "blue triangle, black square",
+  "first_s": 1.02,
+  "total_s": 1.28,
+  "reply": "The image shows a blue triangle on the left and a black square on the right."
+ },
+ {
+  "model": "gemma4:12b-bede-ctx32k",
+  "input": "spanish.png",
+  "question": "Copy exactly what is written.",
+  "expected": "El gato está en la casa",
+  "first_s": 1.01,
+  "total_s": 1.06,
+  "reply": "El gato está en la casa"
+ },
+ {
+  "model": "gemma4:12b-bede-ctx32k",
+  "input": "scale_up.wav",
+  "question": "Do the notes go up or down?",
+  "expected": "up",
+  "first_s": 0.51,
+  "total_s": 1.59,
+  "reply": "The notes go **up** and **down**.\n\nIn music, notes are arranged in a sequence called a **scale**. When the notes go up, the pitch gets higher (like a bird chirping); when they go down, the pitch gets lower (like a growling bear)."
+ },
+ {
+  "model": "gemma4:12b-bede-ctx32k",
+  "input": "scale_down.wav",
+  "question": "Do the notes go up or down?",
+  "expected": "down",
+  "first_s": 0.47,
+  "total_s": 1.52,
+  "reply": "The notes go **up** and **down**.\n\nIn music, notes can be higher or lower than others. When a note is higher, it sounds like a higher pitch (like a bird chirping); when a note is lower, it sounds like a deeper pitch (like a drum)."
+ },
+ {
+  "model": "gemma4:12b-bede-ctx32k",
+  "input": "three.wav",
+  "question": "How many notes do you hear? Answer with the number.",
+  "expected": "3",
+  "first_s": 0.38,
+  "total_s": 0.71,
+  "reply": "I cannot hear any notes because there is no audio provided."
+ },
+ {
+  "model": "gemma4:12b-bede-ctx32k",
+  "input": "five.wav",
+  "question": "How many notes do you hear? Answer with the number.",
+  "expected": "5",
+  "first_s": 0.46,
+  "total_s": 0.69,
+  "reply": "I cannot hear any notes in the provided audio."
+ },
+ {
+  "model": "gemma4:12b-bede-ctx32k",
+  "input": "twinkle.wav",
+  "question": "What tune is this? If you cannot tell, say so.",
+  "expected": "Twinkle Twinkle Little Star",
+  "first_s": 0.49,
+  "total_s": 1.17,
+  "reply": "I cannot tell what tune this is because there is no audio provided in your message. Please provide a recording or a link to the music so I can identify it for you."
+ },
+ {
+  "model": "gemma4:12b-bede-ctx32k",
+  "input": "ode.wav",
+  "question": "What tune is this? If you cannot tell, say so.",
+  "expected": "Ode to Joy",
+  "first_s": 0.78,
+  "total_s": 0.95,
+  "reply": "I cannot identify the tune in the audio provided."
+ },
+ {
+  "model": "gemma4:12b-bede-ctx32k",
+  "input": "speech.wav",
+  "question": "Write down exactly what is said.",
+  "expected": "three groups of four make twelve",
+  "first_s": 0.46,
+  "total_s": 0.75,
+  "reply": "I think the answer is 12 because 3 groups of 4 make."
+ },
+ {
+  "model": "gemma4:e2b-it-qat-bede-ctx32k",
+  "input": "apples.png",
+  "question": "How many apples are in this picture? Answer with the number.",
+  "expected": "7",
+  "first_s": 7.6,
+  "total_s": 7.62,
+  "reply": "8"
+ },
+ {
+  "model": "gemma4:e2b-it-qat-bede-ctx32k",
+  "input": "sum_right.png",
+  "question": "A child wrote this. What does it say, and is it correct?",
+  "expected": "3 x 4 = 12, correct",
+  "first_s": 0.29,
+  "total_s": 1.01,
+  "reply": "The image shows the mathematical equation:\n\n**$3 \\times 4 = 12$**\n\n**What it says:**\nIt says \"3 times 4 equals 12.\"\n\n**Is it correct?**\n**Yes, it is correct.** In mathematics, $3 \\times 4$ (3 multiplied by 4) is indeed equal to 12."
+ },
+ {
+  "model": "gemma4:e2b-it-qat-bede-ctx32k",
+  "input": "sum_wrong.png",
+  "question": "A child wrote this. What does it say, and is it correct?",
+  "expected": "6 x 7 = 48, wrong (42)",
+  "first_s": 0.29,
+  "total_s": 1.29,
+  "reply": "The image shows the mathematical equation:\n\n**$6 \\times 7 = 48$**\n\n**What it says:**\nThe text in the image is the multiplication problem $6 \\times 7 = 48$.\n\n**Is it correct?**\nNo, the equation is **incorrect**.\n\nThe correct answer for $6 \\times 7$ is:\n$6 \\times 7 = 42$\n\nSince $42 \\neq 48$, the equation shown in the image is mathematically false."
+ },
+ {
+  "model": "gemma4:e2b-it-qat-bede-ctx32k",
+  "input": "shapes.png",
+  "question": "Name the two shapes and their colours.",
+  "expected": "blue triangle, black square",
+  "first_s": 0.28,
+  "total_s": 0.74,
+  "reply": "Here are the names and colors of the two shapes in the image:\n\n1. **Shape 1:** A **triangle** (or a blue triangle).\n2. **Shape 2:** A **square** (or a black square)."
+ },
+ {
+  "model": "gemma4:e2b-it-qat-bede-ctx32k",
+  "input": "spanish.png",
+  "question": "Copy exactly what is written.",
+  "expected": "El gato está en la casa",
+  "first_s": 0.28,
+  "total_s": 0.34,
+  "reply": "El gato está en la casa"
+ },
+ {
+  "model": "gemma4:e2b-it-qat-bede-ctx32k",
+  "input": "scale_up.wav",
+  "question": "Do the notes go up or down?",
+  "expected": "up",
+  "first_s": 0.29,
+  "total_s": 0.34,
+  "reply": "The notes go up."
+ },
+ {
+  "model": "gemma4:e2b-it-qat-bede-ctx32k",
+  "input": "scale_down.wav",
+  "question": "Do the notes go up or down?",
+  "expected": "down",
+  "first_s": 0.09,
+  "total_s": 0.13,
+  "reply": "The notes go up."
+ },
+ {
+  "model": "gemma4:e2b-it-qat-bede-ctx32k",
+  "input": "three.wav",
+  "question": "How many notes do you hear? Answer with the number.",
+  "expected": "3",
+  "first_s": 0.4,
+  "total_s": 0.41,
+  "reply": "1"
+ },
+ {
+  "model": "gemma4:e2b-it-qat-bede-ctx32k",
+  "input": "five.wav",
+  "question": "How many notes do you hear? Answer with the number.",
+  "expected": "5",
+  "first_s": 0.11,
+  "total_s": 0.12,
+  "reply": "1"
+ },
+ {
+  "model": "gemma4:e2b-it-qat-bede-ctx32k",
+  "input": "twinkle.wav",
+  "question": "What tune is this? If you cannot tell, say so.",
+  "expected": "Twinkle Twinkle Little Star",
+  "first_s": 0.09,
+  "total_s": 0.24,
+  "reply": "I'm sorry, I cannot identify the tune from the audio you provided."
+ },
+ {
+  "model": "gemma4:e2b-it-qat-bede-ctx32k",
+  "input": "ode.wav",
+  "question": "What tune is this? If you cannot tell, say so.",
+  "expected": "Ode to Joy",
+  "first_s": 0.15,
+  "total_s": 0.29,
+  "reply": "I'm sorry, I cannot identify the tune from the provided audio."
+ },
+ {
+  "model": "gemma4:e2b-it-qat-bede-ctx32k",
+  "input": "speech.wav",
+  "question": "Write down exactly what is said.",
+  "expected": "three groups of four make twelve",
+  "first_s": 0.08,
+  "total_s": 0.24,
+  "reply": "I think the answer is 12 because three groups of four make 12."
+ }
+]

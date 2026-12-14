@@ -422,3 +422,20 @@ The tag push builds the release artifacts from the same commit, separately from 
 | Tag build result | PENDING |
 |---|---|
 | Identity or equivalence finding | PENDING |
+
+#### Pictures and music (informative only, 2026-12-13)
+
+Evidence: `evidence/1.0/informative-pictures-music/`. Test pictures and tones were generated; the speech clip is
+the Mac's own synthetic voice.
+
+| Input | `gemma4:12b` | `gemma4:e2b-it-qat` |
+|---|---|---|
+| 5 pictures (count, two sums, shapes, Spanish writing) | 5 of 5 | 4 of 5 |
+| Speech | heard (last word dropped) | heard |
+| Rising or falling notes | 0 of 2 | 1 of 2 |
+| Counting notes, naming a tune | 0 of 4 | 0 of 4 |
+
+With `gemma4:12b` as the picture model and `gpt-oss:20b` teaching (candidate branch, not the release): the content
+check passed 4 of 4 pictures in 1.4 to 3.7 s; the lesson reply started after 41 s on the first (models loading)
+and 6 to 15 s after. Both models loaded took 27.5 GB on the 48 GB Mac. One of each picture, so this is not a
+measure of reliability.

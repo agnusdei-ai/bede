@@ -1,0 +1,46 @@
+[
+ {
+  "input": "sum_right",
+  "check": "passed",
+  "check_s": 3.7,
+  "first_s": 40.8,
+  "total_s": 42.5,
+  "events": [
+   "text"
+  ],
+  "reply": "You put the numbers 3, 4, and 12 right in the center of the paper. The multiplication sign is between 3 and 4, and the equals sign is right between 4 and 12. You drew them all the same size and in straight lines. If you swapped the 3 and the 4, do you think the answer would stay the same or change?"
+ },
+ {
+  "input": "sum_wrong",
+  "check": "passed",
+  "check_s": 1.4,
+  "first_s": 14.7,
+  "total_s": 16.0,
+  "events": [
+   "text"
+  ],
+  "reply": "I see you wrote 6, 7, ×, and 48. That’s a neat picture.  \nWhy do you think 6 times 7 equals 48?  \nIf you added 6 together seven times, what would you get?  \nHow can you check that answer with another method?"
+ },
+ {
+  "input": "apples",
+  "check": "passed",
+  "check_s": 2.8,
+  "first_s": 5.7,
+  "total_s": 7.1,
+  "events": [
+   "text"
+  ],
+  "reply": "You drew seven red circles, four in the top row and three below, each with green stems. What do you think the circles might be showing you? Is there a pattern or a number you’re pointing to? What could the green stems add to the picture? And if you had to explain what you drew, how would you say it to me?"
+ },
+ {
+  "input": "shapes",
+  "check": "passed",
+  "check_s": 1.4,
+  "first_s": 7.2,
+  "total_s": 7.8,
+  "events": [
+   "text"
+  ],
+  "reply": "I see a triangle on the left and a square on the right.  \nHow many sides does each shape have, and which one has more?"
+ }
+]

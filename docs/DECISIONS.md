@@ -4062,18 +4062,23 @@ Prepare that candidate with the release."
   48 GB or more, beside `gpt-oss:20b`. Smaller Macs, Linux and Windows get no
   picture model, so `gpt-oss` there still cannot read a picture.
 - **Lesson turns** (owner: "further optimize model runs before shipping"):
-  `gpt-oss` thinks at its low level, and a local model is offered only the
+  a local model is offered only the
   tools the app accepts in that subject. On the 48 GB Mac, over 30 diagnostic
   turns each: 15 right with the old settings, 24 with low thinking, 28 with
-  both, and no empty reply in either. Cloud providers are unchanged.
+  low thinking and the shorter list, and no empty reply in either. Cloud providers are unchanged.
   A second 30 turns through the committed code, with Kokoro speaking, got 25
   right: 4 of the 5 misses were a hint where praise was due, and no turn saved
   math skill evidence.
 - **The parent's switch** (owner: "There has to be some toggle-able reasoning
-  switch"): Parent Setup, per child, off by default. On, `gpt-oss` thinks at
-  medium with a 2,000-token limit. Over 30 turns each: low 26 right, median
-  first word 1.5 s; medium 24 right, 4.8 s; high 19 right, 22 s and 5 empty
-  replies, so high is not offered.
+  switch"; then "Medium should be the default as well"): `gpt-oss` thinks at
+  medium with a 2,000-token limit. Parent Setup offers quicker replies (low),
+  per child, off by default. Over 30 turns each with every tool: low 26 right,
+  median first word 1.5 s; medium 24 right, 4.8 s; high 19 right, 22 s and 5
+  empty replies, so high is not offered.
+  With medium as the default, the shorter tool list and Kokoro speaking, 30
+  turns got 27 right with none empty, median first word 4.0 s and first sound
+  6.1 s (at low: 26 right, 1.8 s and 3.5 s). The first turn in a subject can
+  take about 20 s at either level.
 - The two loaded models took 27.5 GB with a 32k context. Measured only on a
   48 GB Mac.
 - **Music is not covered.** `gemma4:12b` and `gemma4:e2b` heard speech but not

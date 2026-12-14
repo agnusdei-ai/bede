@@ -99,7 +99,7 @@ from services.diagnostic import (
 )
 from services.diagnostic.course_engine import engines_enabled as _new_evidence_engines_enabled
 from services.subject_requests import subject_request
-from services.adapters.openai_compatible_adapter import THINK_LONGER
+from services.adapters.openai_compatible_adapter import QUICK_REPLIES
 from models.schemas import (
     SessionConfig,
     Subject,
@@ -7562,7 +7562,7 @@ async def stream_tutor_response(
 
             await release_idle_connection(db)
 
-        THINK_LONGER.set(config.think_longer)
+        QUICK_REPLIES.set(config.quick_replies)
         async with _client.messages.stream(
             model=settings.tutor_model,
             # Keep responses tight (Mater Amabilis lesson brevity) but leave real
@@ -8616,7 +8616,7 @@ async def stream_sandbox_response(
         if tools_block:
             stream_kwargs["tools"] = tools_block
 
-        THINK_LONGER.set(config.think_longer)
+        QUICK_REPLIES.set(config.quick_replies)
         async with _client.messages.stream(**stream_kwargs) as stream:
             tool_calls_buffer: dict[str, dict] = {}
 

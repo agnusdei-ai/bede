@@ -351,9 +351,9 @@ def _translate_tool_choice(tool_choice: Optional[Dict[str, Any]]) -> Optional[An
 
 # Set by the lesson turn from the child's saved plan, read when its request is
 # built. gpt-oss spends its thinking out of the reply's token limit, so the
-# longer level needs a longer limit or the reply can come back empty.
-THINK_LONGER: ContextVar[bool] = ContextVar("think_longer", default=False)
-_LONGER_LEVEL, _LONGER_MAX_TOKENS = "medium", 2000
+# usual medium level needs a longer limit or the reply can come back empty.
+QUICK_REPLIES: ContextVar[bool] = ContextVar("quick_replies", default=False)
+_THINKING_LEVEL, _THINKING_MAX_TOKENS = "medium", 2000
 
 
 def _build_request(model: str, kwargs: Dict[str, Any]) -> Dict[str, Any]:
@@ -368,13 +368,15 @@ def _build_request(model: str, kwargs: Dict[str, Any]) -> Dict[str, Any]:
     tools = _translate_tools(kwargs.get("tools"))
     if tools:
         req["tools"] = tools
-        # gpt-oss thinks out of the reply's own token budget: at its default
-        # level a lesson turn could spend all of it and say nothing.
+        # gpt-oss thinks out of the reply's own token budget, so medium needs
+        # more room or a lesson turn can spend it all and say nothing. A
+        # parent can choose quicker replies for a child.
         if "gpt-oss" in model:
-            req["reasoning_effort"] = "low"
-            if THINK_LONGER.get():
-                req["reasoning_effort"] = _LONGER_LEVEL
-                req["max_tokens"] = max(req.get("max_tokens", 0), _LONGER_MAX_TOKENS)
+            if QUICK_REPLIES.get():
+                req["reasoning_effort"] = "low"
+            else:
+                req["reasoning_effort"] = _THINKING_LEVEL
+                req["max_tokens"] = max(req.get("max_tokens", 0), _THINKING_MAX_TOKENS)
     tc = _translate_tool_choice(kwargs.get("tool_choice"))
     if tc is not None:
         req["tool_choice"] = tc

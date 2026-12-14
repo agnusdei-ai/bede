@@ -68,6 +68,11 @@ from — and you can still move it on this tablet if you want to.
 
 ## Talking with me
 
+If your grown-up lets you, the **More** menu has **How Bede answers**: tap
+**Answer faster** if waiting for me is hard, **Think longer** when a question is
+a tricky one, or **Let Bede choose**. You can change it any time, and it goes
+back to **Let Bede choose** next time.
+
 You can answer me in whichever way feels easiest:
 
 - **Type** your answer in the box at the bottom.

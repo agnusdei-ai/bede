@@ -449,6 +449,25 @@ Bede sends a child's name to its AI provider only where the lesson or your notes
 
 Bede's voice already knows how to say many names, including common Spanish and Latin American names such as Mateo, Joaquín, Ximena and Guadalupe. If it still says your child's name wrong, fill in **How to say this name** under the preferred name.
 
+**How long Bede thinks before answering.** When Bede runs on this computer, it
+can think a little or a bit more before each reply. Under the name, choose:
+
+- **Let Bede choose** (recommended): Bede thinks longer about answers, mistakes
+  and questions, and answers greetings and "next please" quickly.
+- **Quicker**: every reply starts sooner, with a little less thought.
+- **Deeper**: Bede thinks longer about every reply, so replies take longer to start.
+
+Bede never goes beyond its middle setting, whatever anyone picks. If replies
+start running slow, Bede thinks less on its own until they are quick again, then
+goes back to your choice.
+
+**Let your child choose during a lesson** (on unless you turn it off) adds
+*Answer faster / Let Bede choose / Think longer* to the lesson's **More** menu.
+Your child's pick lasts for that sitting only and wins over yours while it lasts,
+so they can ask for quicker replies when waiting is hard, or for more thought
+when a question is a hard one. Turn it off to keep your choice for every lesson.
+None of this changes anything when Bede uses an online AI service.
+
 Write the name the way it sounds, with a hyphen between syllables and the loud syllable in capitals:
 
 - Mateo: `mah-TAY-oh`

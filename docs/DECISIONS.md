@@ -4214,3 +4214,28 @@ seen.
 **A tool call that cannot be used** never fails the turn: missing or "None"
 arguments render no card, and an unreadable call from the model server is asked
 again, then without tools, unless words are already on screen.
+
+**Amendment (2026-12-14, owner): who may shift it, and how far.** The owner asked
+to "incorporate anything adaptive ability-wise to shift model or toggle model
+selection by user (student) or parent up to medium if required to shift up or
+down based on their experience." With one shipping model, what shifts is the
+reasoning level, and medium stays the ceiling for every path. The precedence is now:
+
+1. The learner's own choice for the sitting (`TutorRequest.reply_depth`:
+   "quicker" low, "deeper" medium), when the plan allows it
+   (`SessionConfig.student_reply_choice`, default on). It outranks the slow guard:
+   the learner is the one waiting.
+2. The parent's "Quicker" (`SessionConfig.reply_depth`): low for every reply.
+3. The slow guard, which now also shifts back up: after it drops a sitting to low,
+   three replies in a row that start within 4 s return the sitting to the
+   turn-by-turn choice (`services/lesson_pace.py`, `FAST_SECONDS`,
+   `FAST_IN_A_ROW`; the gap between 4 s and 8 s keeps it from flipping).
+4. The parent's "Deeper": medium for every reply.
+5. The turn-by-turn choice above.
+
+`reply_depth` replaces the on/off switch as Automatic, Quicker or Deeper;
+`deeper_replies` is still read as Deeper and kept in step. The learner's control
+is a row in the lesson's More menu, kept for the sitting only (never stored).
+`tests/test_reply_depth_choice.py`, `tests/test_lesson_pace_route.py` (the real
+route against a recording model server), `ReplyDepthControl.test.tsx`,
+`ParentSetup.replyDepth.test.tsx`.

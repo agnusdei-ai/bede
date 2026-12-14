@@ -118,8 +118,12 @@ async def test_a_normal_alternating_history_is_sent_unchanged():
             pass
 
     sent = captured["messages"]
-    assert sent == [
+    assert sent[:2] == [
         {"role": "user", "content": "Hi"},
         {"role": "assistant", "content": "Hello"},
-        {"role": "user", "content": "What happens next?"},
     ]
+    # The child's message is sent as written. An answer turn may carry the
+    # app's own note after it (services/discovery_feedback.py, decision 65),
+    # which is not history and is checked there.
+    assert len(sent) == 3 and sent[2]["role"] == "user"
+    assert sent[2]["content"].split("\n\n[Note from the app", 1)[0] == "What happens next?"

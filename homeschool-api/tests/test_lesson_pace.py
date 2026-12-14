@@ -32,3 +32,21 @@ def test_the_route_times_replies_and_the_lesson_reads_the_result():
 
     assert "lesson_pace.note(req.session_id" in inspect.getsource(tutor)
     assert "lesson_pace.quick(session_id)" in inspect.getsource(ai_service.stream_tutor_response)
+
+
+def test_a_slow_sitting_shifts_back_up_once_replies_are_quick_again():
+    for seconds in (12.0, 12.0):
+        lesson_pace.note("r", seconds)
+    assert lesson_pace.quick("r")
+    lesson_pace.note("r", 2.0)
+    lesson_pace.note("r", 2.0)
+    assert lesson_pace.quick("r")                 # two quick replies are not enough
+    lesson_pace.note("r", 6.0)                    # between the thresholds: starts over
+    for _ in range(lesson_pace.FAST_IN_A_ROW - 1):
+        lesson_pace.note("r", 2.0)
+    assert lesson_pace.quick("r")
+    lesson_pace.note("r", 2.0)
+    assert not lesson_pace.quick("r")             # back to the turn-by-turn choice
+    lesson_pace.note("r", 12.0)
+    lesson_pace.note("r", 12.0)
+    assert lesson_pace.quick("r")                 # and can drop again

@@ -354,8 +354,6 @@
     "namePronunciation": "How to say this name (optional)",
     "namePronunciationPlaceholder": "e.g. mah-TAY-oh",
     "namePronunciationHint": "Only if Bede's voice says the name wrong. Write it the way it sounds, with a hyphen between syllables and the loud one in capitals. Bede uses it only when speaking the name aloud.",
-    "deeperReplies": "Think longer about each reply",
-    "deeperRepliesHint": "Bede already thinks longer about answers, mistakes and questions, and answers greetings quickly. Turn this on to think longer about every reply, which takes longer. If replies start running slow, Bede goes back to the quicker way by itself. This applies when Bede runs on this computer.",
     "grade": "Grade",
     "gradeChoose": "Choose a grade",
     "gradeKindergarten": "Kindergarten",
@@ -487,7 +485,15 @@
     "handwritingScript_continuous_stroke": "Continuous stroke",
     "handwritingScript_continuous_strokeHelp": "Round letters written without lifting the pencil where a letter allows.",
     "subjectAlwaysIncluded": "Always part of the plan: picture study, composer study and Shakespeare.",
-    "subjectAlwaysIncludedShort": "Always included"
+    "subjectAlwaysIncludedShort": "Always included",
+    "replyDepth": "How long Bede thinks before answering",
+    "replyDepthAuto": "Let Bede choose (recommended)",
+    "replyDepthQuicker": "Quicker: answer sooner, think a little less",
+    "replyDepthDeeper": "Deeper: think longer about every reply",
+    "replyDepthHint": "Applies when Bede runs on this computer, and never above Bede's middle setting. With Automatic, Bede thinks longer about answers, mistakes and questions and answers greetings quickly. If replies start running slow, Bede thinks less until they are quick again, then goes back.",
+    "studentReplyChoice": "Let {{name}} choose during a lesson",
+    "studentReplyChoiceHint": "Adds \"Answer faster / Let Bede choose / Think longer\" to the lesson's More menu. Your child's choice lasts for that sitting only.",
+    "yourChild": "your child"
   },
   "parentGreeting": {
     "title": "What should Bede call you? (optional)",
@@ -2443,5 +2449,15 @@
     "label": "Listen to a free recording of {{work}} on {{host}} (opens in a new tab)",
     "by": " by {{performer}}",
     "note": "Free recording{{by}}, on {{host}} ({{licence}}). It opens in a new tab and leaves Bede."
+  },
+  "replyDepth": {
+    "label": "How Bede answers",
+    "quicker": "Answer faster",
+    "auto": "Let Bede choose",
+    "deeper": "Think longer",
+    "quickerHint": "Bede answers sooner and thinks a little less",
+    "autoHint": "Bede thinks longer about answers and questions, and answers greetings quickly",
+    "deeperHint": "Bede thinks longer about every reply, so replies take longer to start",
+    "hint": "Only changes anything when Bede runs on this computer. You can change it any time."
   }
 }

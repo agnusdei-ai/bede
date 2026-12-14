@@ -858,6 +858,7 @@ export default function SocraticChat({
       remainingSecsRef.current,
       previousSubjectOf(state),
       state.localHour,
+      state.replyDepth,
     )
     await consumeTurnStream(stream)
   }, [consumeTurnStream, stopSpeech, stopListening])
@@ -889,6 +890,7 @@ export default function SocraticChat({
       remainingSecsRef.current,
       previousSubjectOf(state),
       state.localHour,
+      state.replyDepth,
     )
     await consumeTurnStream(stream)
   }, [consumeTurnStream, stopSpeech, stopListening])
@@ -1053,6 +1055,7 @@ export default function SocraticChat({
       remainingSecsRef.current,
       previousSubjectOf(useSessionStore.getState()),
       useSessionStore.getState().localHour,
+      useSessionStore.getState().replyDepth,
     )
     await consumeTurnStream(stream)
   }, [

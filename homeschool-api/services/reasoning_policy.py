@@ -2,13 +2,18 @@
 
 Precedence, highest first:
 
-1. A sitting whose replies have been slow stays at low (services/lesson_pace.py).
-2. The parent's "think longer" switch: every reply at medium.
-3. Automatic, from this turn alone: low for an opener, a greeting, moving
+1. The learner's own choice for this sitting ("Answer faster" or "Think
+   longer"), when the parent allows it: they feel the wait, so they decide.
+2. The parent's "Quicker" choice: every reply at low.
+3. A sitting whose replies have been slow stays at low until they are quick
+   again (services/lesson_pace.py).
+4. The parent's "Deeper" choice: every reply at medium.
+5. Automatic, from this turn alone: low for an opener, a greeting, moving
    about or a plain acknowledgment; medium for everything else (an answer,
    a child who is stuck, a drawing, any other substantive talk).
 
-Only a local reasoning model reads the level. Pure: no I/O, and the child's
+Medium is the ceiling: no choice by anyone reaches a higher level. Only a
+local reasoning model reads the level. Pure: no I/O, and the child's
 words are read here but never kept or logged.
 """
 from __future__ import annotations
@@ -18,6 +23,9 @@ from dataclasses import dataclass
 from typing import Optional
 
 LOW, MEDIUM = "low", "medium"
+#: What a learner or parent may pick. Automatic is the default for both.
+QUICKER, DEEPER, AUTO = "quicker", "deeper", "auto"
+_CHOSEN = {QUICKER: LOW, DEEPER: MEDIUM}
 
 
 @dataclass(frozen=True)
@@ -46,7 +54,12 @@ def choose(
     child_message: str, last_tutor_message: Optional[str], *,
     has_drawing: bool = False, needs_help: bool = False,
     parent_medium: bool = False, slow_sitting: bool = False,
+    parent_quicker: bool = False, child_choice: Optional[str] = None,
 ) -> Choice:
+    if child_choice in _CHOSEN:
+        return Choice(_CHOSEN[child_choice], "child_choice")
+    if parent_quicker:
+        return Choice(LOW, "parent_quicker")
     if slow_sitting:
         return Choice(LOW, "slow_sitting")
     if parent_medium:

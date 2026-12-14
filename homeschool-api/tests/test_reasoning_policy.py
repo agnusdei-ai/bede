@@ -35,3 +35,32 @@ def test_help_and_drawings_are_medium():
 def test_precedence_slow_sitting_then_parent_then_the_turn():
     assert choose("hi", TUTOR, parent_medium=True).level == "medium"
     assert choose("12", TUTOR, parent_medium=True, slow_sitting=True).level == "low"
+
+
+# ── Who may shift it, and how far (owner, 2026-12-14) ─────────────────────────
+
+def test_the_learners_choice_outranks_everything_and_never_passes_medium():
+    assert choose("hi", TUTOR, child_choice="deeper").level == "medium"
+    assert choose("12", TUTOR, child_choice="deeper", slow_sitting=True).level == "medium"
+    assert choose("12", TUTOR, child_choice="quicker", parent_medium=True).level == "low"
+    assert choose("12", TUTOR, child_choice="quicker").reason == "child_choice"
+    for choice in ("high", "max", "deepest", "", None):
+        assert choose("12", TUTOR, child_choice=choice).level in ("low", "medium")
+    assert choose("12", TUTOR, child_choice="high").reason == "answer"
+
+
+def test_the_parents_quicker_choice_is_low_for_every_reply():
+    assert choose("12, because 4 and 4 and 4", TUTOR, parent_quicker=True).level == "low"
+    assert choose("here", TUTOR, has_drawing=True, parent_quicker=True).reason == "parent_quicker"
+
+
+def test_no_path_reaches_a_level_above_medium():
+    from services import reasoning_policy
+    import itertools
+    for child, pq, pm, slow, draw, help_ in itertools.product(
+            (None, "quicker", "deeper", "high"), (False, True), (False, True), (False, True),
+            (False, True), (False, True)):
+        level = reasoning_policy.choose("12", TUTOR, child_choice=child, parent_quicker=pq,
+                                        parent_medium=pm, slow_sitting=slow, has_drawing=draw,
+                                        needs_help=help_).level
+        assert level in (reasoning_policy.LOW, reasoning_policy.MEDIUM)

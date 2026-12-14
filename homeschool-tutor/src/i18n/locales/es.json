@@ -354,8 +354,6 @@
     "namePronunciation": "Cómo se dice este nombre (opcional)",
     "namePronunciationPlaceholder": "p. ej. ma-TE-o",
     "namePronunciationHint": "Solo si la voz de Bede dice mal el nombre. Escríbalo como suena, con un guion entre sílabas y la sílaba fuerte en mayúsculas. Bede lo usa solo al decir el nombre en voz alta.",
-    "deeperReplies": "Pensar más cada respuesta",
-    "deeperRepliesHint": "Bede ya piensa más las respuestas, los errores y las preguntas, y contesta rápido los saludos. Actívalo para que piense más en todas las respuestas, aunque tarde más. Si las respuestas empiezan a tardar, Bede vuelve por sí solo a la forma rápida. Se aplica cuando Bede funciona en esta computadora.",
     "grade": "Grado",
     "gradeChoose": "Elige un grado",
     "gradeKindergarten": "Kínder",
@@ -487,7 +485,15 @@
     "handwritingScript_continuous_stroke": "Trazo continuo",
     "handwritingScript_continuous_strokeHelp": "Letras redondas escritas sin levantar el lápiz cuando la letra lo permite.",
     "subjectAlwaysIncluded": "Siempre forma parte del plan: estudio de pintura, de compositores y de Shakespeare.",
-    "subjectAlwaysIncludedShort": "Siempre incluido"
+    "subjectAlwaysIncludedShort": "Siempre incluido",
+    "replyDepth": "Cuánto piensa Bede antes de responder",
+    "replyDepthAuto": "Que Bede elija (recomendado)",
+    "replyDepthQuicker": "Más rápido: responde antes y piensa un poco menos",
+    "replyDepthDeeper": "Más a fondo: piensa más cada respuesta",
+    "replyDepthHint": "Se aplica cuando Bede funciona en esta computadora, y nunca por encima del nivel intermedio de Bede. En Automático, Bede piensa más las respuestas, los errores y las preguntas, y contesta rápido los saludos. Si las respuestas empiezan a tardar, Bede piensa menos hasta que vuelvan a ser rápidas, y luego regresa.",
+    "studentReplyChoice": "Dejar que {{name}} elija durante una lección",
+    "studentReplyChoiceHint": "Agrega \"Responder rápido / Que Bede elija / Pensar más\" al menú Más de la lección. La elección de tu hijo dura solo esa sesión.",
+    "yourChild": "tu hijo"
   },
   "parentGreeting": {
     "title": "¿Cómo quiere que Bede lo llame? (opcional)",
@@ -2443,5 +2449,15 @@
     "label": "Escuchar una grabación gratuita de {{work}} en {{host}} (se abre en una pestaña nueva)",
     "by": " de {{performer}}",
     "note": "Grabación gratuita{{by}}, en {{host}} ({{licence}}). Se abre en una pestaña nueva y sale de Bede."
+  },
+  "replyDepth": {
+    "label": "Cómo responde Bede",
+    "quicker": "Responder rápido",
+    "auto": "Que Bede elija",
+    "deeper": "Pensar más",
+    "quickerHint": "Bede responde antes y piensa un poco menos",
+    "autoHint": "Bede piensa más las respuestas y las preguntas, y contesta rápido los saludos",
+    "deeperHint": "Bede piensa más cada respuesta, así que tarda más en empezar",
+    "hint": "Solo cambia algo cuando Bede funciona en esta computadora. Puedes cambiarlo cuando quieras."
   }
 }

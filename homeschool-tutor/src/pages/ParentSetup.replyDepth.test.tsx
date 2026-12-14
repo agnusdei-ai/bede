@@ -1,4 +1,5 @@
-/** "Think longer about each reply": off unless a parent turns it on, saved with that child's plan. */
+/** How long Bede thinks: Automatic unless a parent chooses Quicker or Deeper, and the learner may
+ *  choose for their own sitting unless the parent switches that off. Saved with that child's plan. */
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router'
@@ -42,33 +43,53 @@ beforeEach(() => {
 })
 afterEach(() => { cleanup(); vi.clearAllMocks(); sessionStorage.clear() })
 
-async function saveAfter(plan: object, change?: (box: HTMLInputElement) => void) {
+async function saveAfter(plan: object, change?: (select: HTMLSelectElement, choice: HTMLInputElement) => void) {
   m.listPodConfigs.mockResolvedValue([plan])
   render(<MemoryRouter><ParentSetup /></MemoryRouter>)
-  const box = await screen.findByRole('checkbox', { name: en.parentSetup.deeperReplies }) as HTMLInputElement
-  change?.(box)
+  const select = await screen.findByRole('combobox', { name: en.parentSetup.replyDepth }) as HTMLSelectElement
+  const choice = screen.getByRole('checkbox', { name: /choose during a lesson/i }) as HTMLInputElement
+  change?.(select, choice)
   const boxes = screen.getAllByRole('checkbox')
   fireEvent.click(boxes[boxes.length - 1]) // the existing parent acknowledgement
   const save = screen.getByRole('button', { name: /begin|open/i }) as HTMLButtonElement
   await waitFor(() => expect(save.disabled).toBe(false))
   fireEvent.click(save)
   await waitFor(() => expect(m.savePodConfigs).toHaveBeenCalled())
-  return { box, saved: m.savePodConfigs.mock.calls[0][1][0] }
+  return { select, choice, saved: m.savePodConfigs.mock.calls[0][1][0] }
 }
 
-describe('ParentSetup: think longer about each reply', () => {
-  it('is off for a plan that says nothing about it', async () => {
-    const { saved } = await saveAfter(base, (box) => expect(box.checked).toBe(false))
+describe('ParentSetup: how long Bede thinks', () => {
+  it('is Automatic, with the learner allowed to choose, for a plan that says nothing about it', async () => {
+    const { saved } = await saveAfter(base, (select, choice) => {
+      expect(select.value).toBe('auto')
+      expect(choice.checked).toBe(true)
+    })
+    expect(saved.reply_depth).toBe('auto')
     expect(saved.deeper_replies).toBe(false)
+    expect(saved.student_reply_choice).toBe(true)
   })
 
-  it('is saved when a parent turns it on', async () => {
-    const { saved } = await saveAfter(base, (box) => fireEvent.click(box))
-    expect(saved.deeper_replies).toBe(true)
+  it('saves Quicker, and Deeper with the earlier switch kept in step', async () => {
+    let r = await saveAfter(base, (select) => fireEvent.change(select, { target: { value: 'quicker' } }))
+    expect(r.saved.reply_depth).toBe('quicker')
+    cleanup(); m.savePodConfigs.mockClear()
+    r = await saveAfter(base, (select) => fireEvent.change(select, { target: { value: 'deeper' } }))
+    expect(r.saved.reply_depth).toBe('deeper')
+    expect(r.saved.deeper_replies).toBe(true)
   })
 
-  it('loads back a saved choice', async () => {
-    const { saved } = await saveAfter({ ...base, deeper_replies: true }, (box) => expect(box.checked).toBe(true))
-    expect(saved.deeper_replies).toBe(true)
+  it('lets the parent switch off the learner choosing', async () => {
+    const { saved } = await saveAfter(base, (_s, choice) => fireEvent.click(choice))
+    expect(saved.student_reply_choice).toBe(false)
+  })
+
+  it('reads a plan saved with the earlier switch as Deeper', async () => {
+    const { saved } = await saveAfter({ ...base, deeper_replies: true }, (select) => expect(select.value).toBe('deeper'))
+    expect(saved.reply_depth).toBe('deeper')
+  })
+
+  it('never offers anything above Deeper', async () => {
+    const { select } = await saveAfter(base)
+    expect([...select.options].map((o) => o.value)).toEqual(['auto', 'quicker', 'deeper'])
   })
 })

@@ -595,6 +595,7 @@ async def chat(
                     locale=auth.get("locale", "en"),
                     role=role,
                     session_id=req.session_id,
+                    child_reply_depth=req.reply_depth,
                     time_remaining_seconds=req.time_remaining_seconds,
                     # One attempt of a retried turn records the child's work;
                     # the others answer and record nothing (turn_replay.py).

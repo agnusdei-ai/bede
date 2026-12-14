@@ -7315,7 +7315,7 @@ async def stream_tutor_response(
     local_hour: Optional[int] = None,
     locale: str = "en",
     role: Optional[str] = None,
-    session_id: Optional[str] = None,
+    session_id: Optional[str] = None, child_reply_depth: Optional[str] = None,
     previous_subject: Optional[Subject] = None,
     time_remaining_seconds: Optional[int] = None,
     ip: str = "unknown",
@@ -7606,7 +7606,10 @@ async def stream_tutor_response(
     stuck = _only_asks_for_help(child_message)
     choice = reasoning_policy.choose(
         child_message, tutor_said, has_drawing=drawing_image is not None, needs_help=stuck,
-        parent_medium=config.deeper_replies, slow_sitting=lesson_pace.quick(session_id),
+        parent_medium=config.reply_depth == reasoning_policy.DEEPER,
+        parent_quicker=config.reply_depth == reasoning_policy.QUICKER,
+        child_choice=child_reply_depth if config.student_reply_choice else None,
+        slow_sitting=lesson_pace.quick(session_id),
     )
     log.debug("Lesson reasoning level=%s reason=%s", choice.level, choice.reason)
     verdict = None
@@ -7618,7 +7621,8 @@ async def stream_tutor_response(
     cards_shown: set[str] = set()
     card_dropped = False
     if tutor_said and child_message not in ("[START]", "[CONTINUE]") and (
-            verdict is not None or choice.reason in ("answer", "support", "parent_setting", "slow_sitting")):
+            verdict is not None or choice.reason in (
+                "answer", "support", "parent_setting", "slow_sitting", "child_choice", "parent_quicker")):
         _add_turn_note(messages, discovery_feedback.turn_note(verdict))
     if verdict is not None and verdict.correct:
         # "verified" tells the router this is not the model's first word.

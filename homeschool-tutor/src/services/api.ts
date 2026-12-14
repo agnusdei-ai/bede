@@ -1,6 +1,6 @@
 import type { DiagramSpec } from '../components/Diagram'
 import type { SessionConfig, Subject, ChatMessage, StreamChunk, NarrationAssessmentData, LearnerProfileData, LearnerBehaviorCheck, MasteryProfileSummary, UsageSummary, AgenticLoopStats, LicenseStatus, AIProviderStatus, AIProviderName, AIProviderCheckResult, WorkLedger, PodWorkRoster } from '../types'
-import type { TimeOfDay } from '../store/sessionStore'
+import type { ReplyDepth, TimeOfDay } from '../store/sessionStore'
 import type { MathLesson } from './k2MathTypes'
 import type { MapCell, MapLesson, MapAnswerResult } from './mapPracticeTypes'
 import type { PhonicsLesson, PhonicsAnswerResult } from './k2PhonicsTypes'
@@ -641,7 +641,8 @@ export async function* streamTutorChat(
   sessionId?: string | null,
   timeRemainingSeconds?: number | null,
   previousSubject?: Subject | null,
-  localHour?: number | null
+  localHour?: number | null,
+  replyDepth?: ReplyDepth | null
 ): AsyncGenerator<StreamChunk> {
   // The debug panel is the only way a report like "greeting doesn't match
   // the time of day" or "wrong week's poem" can actually be diagnosed
@@ -695,6 +696,9 @@ export async function* streamTutorChat(
           // during a break, and null here disables both rules rather than
           // assuming the worst.
           time_remaining_seconds: timeRemainingSeconds ?? null,
+          // The learner's own "Answer faster" / "Think longer" for this
+          // sitting (TutorRequest.reply_depth). Automatic sends nothing.
+          reply_depth: replyDepth && replyDepth !== 'auto' ? replyDepth : null,
         }),
         signal: requestSignal,
       }), signal, SSE_STALL_TIMEOUT_MS)

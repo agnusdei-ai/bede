@@ -60,15 +60,15 @@ def server(monkeypatch):
     lesson_pace._slow.clear()
 
 
-def _turn(session_id, message, deeper=True):
+def _turn(session_id, message, deeper=True, child=None, **plan):
     config = SessionConfig(
         student_name="Sam", grade="3", grade_stage=GradeStage.core_mastery,
-        subjects=[Subject.history], deeper_replies=deeper,
+        subjects=[Subject.history], deeper_replies=deeper, **plan,
     )
     history = [] if message == "[START]" else [ChatMessage(role="assistant", content="Tell me about Rome.")]
     req = TutorRequest(
         session_config=config, current_subject=Subject.history, conversation_history=history,
-        child_message=message, session_id=session_id,
+        child_message=message, session_id=session_id, reply_depth=child,
     )
     request = SimpleNamespace(client=SimpleNamespace(host="127.0.0.1"), headers={})
 
@@ -98,3 +98,23 @@ def test_greetings_and_openers_stay_low_without_the_switch(server):
     _turn("calm", "[START]", deeper=False)
     _turn("calm", "Good morning", deeper=False)
     assert server == ["low", "low"]
+
+
+def test_the_learners_choice_reaches_the_model_server_and_the_parent_can_switch_it_off(server):
+    lesson_pace.SLOW_SECONDS = 60.0                         # nothing counts as slow here
+    _turn("kid", "Good morning", deeper=False, child="deeper")
+    _turn("kid", "Seven hills.", deeper=False, child="quicker")
+    _turn("kid", "Seven hills.", deeper=False, child="quicker", student_reply_choice=False)
+    _turn("kid", "Seven hills.", deeper=False, reply_depth="quicker")
+    assert server == ["medium", "low", "medium", "low"]
+
+
+def test_a_sitting_moved_to_low_shifts_back_up_when_replies_are_quick(server, monkeypatch):
+    for message in ("A river.", "Seven hills."):
+        _turn("back", message, deeper=False)
+    assert lesson_pace.quick("back")
+    monkeypatch.setattr(lesson_pace, "FAST_SECONDS", 60.0)  # every reply now counts as quick
+    for _ in range(lesson_pace.FAST_IN_A_ROW):
+        _turn("back", "Roads.", deeper=False)
+    _turn("back", "Aqueducts.", deeper=False)
+    assert server[-1] == "medium" and not lesson_pace.quick("back")

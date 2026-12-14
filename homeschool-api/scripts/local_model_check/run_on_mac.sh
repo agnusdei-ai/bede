@@ -67,7 +67,7 @@ else
   else
     tier="$(hardware_tier "" "$ram_gb")"
   fi
-  models=("$(ollama_model_for_tier default "$tier")")
+  models=("$(ollama_model_for_tier "$tier")")
   say "This Mac has ${ram_gb} GB; Bede's installer would use ${models[0]} (tier $tier)"
 fi
 

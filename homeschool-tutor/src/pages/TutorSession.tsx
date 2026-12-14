@@ -15,6 +15,7 @@ import EssayStudioEntry from '../components/EssayStudioEntry'
 import OratorsStudioEntry from '../components/OratorsStudioEntry'
 import MoreMenu, { MORE_ITEM_CLASS, MoreGroup } from '../components/MoreMenu'
 import VoiceSpeedControl from '../components/VoiceSpeedControl'
+import ReplyDepthControl from '../components/ReplyDepthControl'
 import { voiceSpeaks } from '../hooks/useTextToSpeech'
 import {
   ACTIONS_CLASS, BRAND_CLASS, ESSAY_SLOT_CLASS, HEADER_CLASS, HEADER_ROW_CLASS, LESSON_CLASS,
@@ -559,6 +560,10 @@ export default function TutorSession() {
                             />
                           </div>
                         )}
+
+                        {/* How long Bede thinks before answering, for this sitting,
+                            when the parent allows the learner to choose. */}
+                        {sessionConfig.student_reply_choice !== false && <ReplyDepthControl />}
 
                         {role === 'child' && (
                           <button type="button" data-more-item="" className={MORE_ITEM_CLASS}

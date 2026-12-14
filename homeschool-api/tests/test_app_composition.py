@@ -162,6 +162,8 @@ GUARDS = {
     # The public demo's round: demo identity only, the demo's work record only.
     ('GET', '/logic-practice/demo/lesson'): 'require_demo_practice_preview',
     ('POST', '/logic-practice/demo/lessons/{lesson_id}/answers'): 'require_demo_practice_preview',
+    ('GET', '/play-back/{student_name}/melody'): 'require_real_user',
+    ('POST', '/play-back/{student_name}/melodies/{melody_id}/attempts'): 'require_family_data_write',
     ('GET', '/music-practice/{student_name}/lesson'): 'require_real_user',
     ('POST', '/music-practice/{student_name}/lessons/{lesson_id}/answers'): 'require_family_data_write',
     ('GET', '/music-practice/demo/lesson'): 'require_demo_practice_preview',

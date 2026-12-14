@@ -80,6 +80,11 @@ export function deriveLocalDate(date: Date): string {
   return `${y}-${m}-${d}`
 }
 
+/** How long Bede thinks before each reply, as the learner chose it for this
+ *  sitting (models/schemas.py's TutorRequest.reply_depth). Never above medium
+ *  on the server; never persisted, so each sitting starts on Automatic. */
+export type ReplyDepth = 'auto' | 'quicker' | 'deeper'
+
 interface SessionState {
   // Auth
   token: string | null
@@ -164,6 +169,10 @@ interface SessionState {
   // header's Essay Studio button or Bede's card; never persisted.
   essayDraftId: string | null
   setEssayDraftId: (id: string | null) => void
+  // The learner's "Answer faster" / "Let Bede choose" / "Think longer" for
+  // this sitting. Reset at sign-in, sign-out and a new session; never persisted.
+  replyDepth: ReplyDepth
+  setReplyDepth: (depth: ReplyDepth) => void
   // Orator's Studio open over the lesson. Set from the header's button or
   // Bede's card; never persisted.
   oratorsStudioOpen: boolean
@@ -277,6 +286,7 @@ export const useSessionStore = create<SessionState>()(
       localHour: null,
       localDate: null,
       essayDraftId: null,
+      replyDepth: 'auto',
       oratorsStudioOpen: false,
       lessonPaused: false,
     })
@@ -296,6 +306,7 @@ export const useSessionStore = create<SessionState>()(
   voiceActive: false,
   lessonPaused: false,
   essayDraftId: null,
+  replyDepth: 'auto',
   oratorsStudioOpen: false,
   sessionId: null,
   sessionStartedAt: null,
@@ -332,6 +343,7 @@ export const useSessionStore = create<SessionState>()(
       subjectStart: 1, // API history starts after the welcome system message
       subjectsCompleted: [],
       essayDraftId: null,
+      replyDepth: 'auto',
       oratorsStudioOpen: false,
       lessonPaused: false,
     })
@@ -469,6 +481,7 @@ export const useSessionStore = create<SessionState>()(
       setVoiceActive: (v) => set({ voiceActive: v }),
       setLessonPausedFlag: (v) => set({ lessonPaused: v }),
       setEssayDraftId: (id) => set({ essayDraftId: id }),
+      setReplyDepth: (depth) => set({ replyDepth: depth }),
       setOratorsStudioOpen: (open) => set({ oratorsStudioOpen: open }),
     }),
     {

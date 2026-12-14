@@ -485,7 +485,15 @@
     "handwritingScript_continuous_stroke": "Continuous stroke",
     "handwritingScript_continuous_strokeHelp": "Round letters written without lifting the pencil where a letter allows.",
     "subjectAlwaysIncluded": "Always part of the plan: picture study, composer study and Shakespeare.",
-    "subjectAlwaysIncludedShort": "Always included"
+    "subjectAlwaysIncludedShort": "Always included",
+    "replyDepth": "How long Bede thinks before answering",
+    "replyDepthAuto": "Let Bede choose (recommended)",
+    "replyDepthQuicker": "Quicker: answer sooner, think a little less",
+    "replyDepthDeeper": "Deeper: think longer about every reply",
+    "replyDepthHint": "Applies when Bede runs on this computer, and never above Bede's middle setting. With Automatic, Bede thinks longer about answers, mistakes and questions and answers greetings quickly. If replies start running slow, Bede thinks less until they are quick again, then goes back.",
+    "studentReplyChoice": "Let {{name}} choose during a lesson",
+    "studentReplyChoiceHint": "Adds \"Answer faster / Let Bede choose / Think longer\" to the lesson's More menu. Your child's choice lasts for that sitting only.",
+    "yourChild": "your child"
   },
   "parentGreeting": {
     "title": "What should Bede call you? (optional)",
@@ -1528,6 +1536,30 @@
       "sections": "Sections in order: {{letters}}"
     }
   },
+  "playBack": {
+    "title": "Play It Back",
+    "open": "Play It Back",
+    "loading": "Getting a melody ready…",
+    "loadTrouble": "The melody could not be loaded.",
+    "tryAgain": "Try again",
+    "lead": "Hear the melody, then play it or sing it back.",
+    "notes": "The notes of the melody",
+    "hear": "Hear the melody",
+    "record": "Play it back",
+    "done": "I’m done",
+    "listening": "I’m listening…",
+    "checking": "Checking the notes…",
+    "right": "You played it!",
+    "notHeard": "I didn’t hear a note. Come a little closer and try again.",
+    "some_one": "The first note is yours!",
+    "some_other": "The first {{count}} notes are yours!",
+    "start": "Have another listen to how it begins.",
+    "next": "Next comes {{note}}.",
+    "showNotes": "Show me the notes",
+    "another": "New melody",
+    "checkTrouble": "That could not be checked. Try again.",
+    "micTrouble": "The microphone could not be used."
+  },
   "mapPractice": {
     "watchAgain": "Watch again",
     "watchLook": "Watch the way Bede goes.",
@@ -2417,5 +2449,15 @@
     "label": "Listen to a free recording of {{work}} on {{host}} (opens in a new tab)",
     "by": " by {{performer}}",
     "note": "Free recording{{by}}, on {{host}} ({{licence}}). It opens in a new tab and leaves Bede."
+  },
+  "replyDepth": {
+    "label": "How Bede answers",
+    "quicker": "Answer faster",
+    "auto": "Let Bede choose",
+    "deeper": "Think longer",
+    "quickerHint": "Bede answers sooner and thinks a little less",
+    "autoHint": "Bede thinks longer about answers and questions, and answers greetings quickly",
+    "deeperHint": "Bede thinks longer about every reply, so replies take longer to start",
+    "hint": "Only changes anything when Bede runs on this computer. You can change it any time."
   }
 }

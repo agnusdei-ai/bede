@@ -2554,6 +2554,9 @@ comes from a developer based outside China. The Qwen 3 models, which were
 the default until this ruling, stay available as an explicit installer
 choice and are never chosen silently.
 
+**Amended (2026-12-13, owner; entry 63):** the table below now has `gpt-oss:20b`
+at the largest size, and the Qwen installer option is removed.
+
 **Why.** Model provenance. A model trained under another country's content
 rules may answer differently on topics the curriculum covers, such as
 history, geography and religion, and a family that never chose a model
@@ -2582,7 +2585,7 @@ docs by `homeschool-api/tests/test_local_model_default.py`):
 
 | Tier | Ollama tag | Developer | Licence | Ollama download | Tools in Ollama | Spanish listed |
 |---|---|---|---|---|---|---|
-| ≥20 GB VRAM | `mistral-small3.2:24b` | Mistral AI (France) | Apache-2.0 (model card; Ollama's page states none) | ~15 GB | yes | not on Ollama's page; listed on Mistral's card for Mistral Small 3.1, which 3.2 updates |
+| 24 GB+ Apple silicon, or ≥20 GB VRAM | `gpt-oss:20b` | OpenAI (US) | Apache-2.0, plus OpenAI's gpt-oss usage policy | ~14 GB | yes | not checked here |
 | ≥10 GB VRAM | `ministral-3:14b` | Mistral AI (France) | Apache-2.0 | ~9.1 GB | yes | yes (model card) |
 | ≥5 GB VRAM | `granite3.3:8b` | IBM (US) | Apache-2.0 | ~4.9 GB | yes | yes |
 | GPU under 5 GB, or no GPU and ≥16 GB RAM | `ministral-3:3b` | Mistral AI (France) | Apache-2.0 | ~3.0 GB | yes | yes (family listing) |
@@ -3881,6 +3884,10 @@ not measured), which leaves too little for a long lesson. `ministral-3:14b`
 (8.5 GiB) fits both sizes with room. `mistral-small3.2:24b` is recorded as a
 noted alternative, not pinned.
 
+**Amended (2026-12-13, owner; entry 63):** the shipping model is `gpt-oss:20b`
+alone. The second and failback models stay pinned for comparison and are not
+installed or configured.
+
 **What is pinned.** Every digest and size is in
 `homeschool-api/data/approved_local_models.json`, copied from what the registry
 returned (Actions run 48708764299, `local-model-drift.yml` print mode, manifests
@@ -4055,3 +4062,189 @@ Read as: a family install is built for a computer with **32 GB of memory**
   follow-up, memory, and the disk space with Bede's images). Entry 59's
   "qualified for release" stays open until then, and the 1.0 release stays held
   until it is.
+
+---
+
+**Amended 2026-12-13 (owner): the 32 GB measurement no longer holds 1.0.**
+"Lift the measure on a 32GB computer, as we don't have one available at the
+moment in a Mac." This replaces only the hold in the last bullet above. The
+family computer this entry names is unchanged, and Bede has **not** been
+measured on it: every model measurement for 1.0 is from a 48 GB Apple silicon
+Mac, so nothing may say that 32 GB, 24 GB or an Intel processor is tested.
+Entry 59's "qualified for release" stays open. Measuring on a 32 GB machine
+remains to be done when one is available.
+
+## 63. `[PRODUCT]` One shipping model: gpt-oss:20b, with Kokoro
+
+**Status:** closed for the choice; **open** for qualification
+
+**Decided (2026-12-13, owner).** "Keep the shipping model only the highest
+performance pinned open weights with Kokoro." Asked to settle the scope, the
+owner chose: machines under 24 GB keep the smaller models they had; the change
+goes into 1.0 now, lifting the release freeze (entry 50) for it; and the Qwen
+installer option is removed.
+
+- A 24 GB or larger Apple silicon Mac, or a 20 GB+ NVIDIA card, gets
+  `gpt-oss:20b`, with no fallback models. Every other size is unchanged.
+- "Highest performance" is read as the best of the pinned models on the
+  measurements of 2026-12-13, not the fastest: `gemma4:e2b-it-qat` answered
+  sooner and called no tool.
+- Bede's voice is Kokoro, as before (entry 46). Nothing changes there.
+- An existing installation keeps the model it already uses.
+- **Pictures.** `gpt-oss:20b` takes text only. On a computer that gets it, with
+  no other provider configured, Bede cannot read a child's drawing or lesson
+  photo. The models it replaces could (`mistral-small3.2`, `ministral-3`).
+- **Not qualified.** `gpt-oss:20b` did not pass Run 1 on `eb72ded8` (a tool
+  call in 1 of 4 first turns; 37 to 45 s to the first word, none in Spanish),
+  it has not been run on a 24 or 32 GB Mac, and in the API session test its
+  safety check often exceeded `MODERATION_TIMEOUT_SECONDS` (3 s), which stops
+  a lesson. That setting is unchanged here.
+- The gpt-oss usage policy question in entry 59 is still for counsel.
+- This makes a new release candidate: the installers are rebuilt and Run 1 and
+  the Mac checks repeated.
+
+**Amendment, 2026-12-13: a second model for pictures (candidate).** Owner: "We
+need another model that does photos and music, specially that is open weight.
+Prepare that candidate with the release."
+
+- `LOCAL_LLM_PICTURE_MODEL=gemma4:12b` (Apache 2.0, the license Ollama ships
+  with it) reads pictures; `gpt-oss:20b` still teaches. The content check is
+  answered by the picture model; a lesson turn gets its description, written
+  under the constitution. Empty changes nothing.
+- **Placed by default, not offered** (owner: "No opt in, default only for best
+  model placement"): the Mac installer pulls and sets it on Apple silicon with
+  48 GB or more, beside `gpt-oss:20b`. Smaller Macs, Linux and Windows get no
+  picture model, so `gpt-oss` there still cannot read a picture.
+- **Lesson turns** (owner: "further optimize model runs before shipping"):
+  a local model is offered only the
+  tools the app accepts in that subject. On the 48 GB Mac, over 30 diagnostic
+  turns each: 15 right with the old settings, 24 with low thinking, 28 with
+  low thinking and the shorter list, and no empty reply in either. Cloud providers are unchanged.
+  A second 30 turns through the committed code, with Kokoro speaking, got 25
+  right: 4 of the 5 misses were a hint where praise was due, and no turn saved
+  math skill evidence.
+- **The parent's switch** (owner: "There has to be some toggle-able reasoning
+  switch"): low is the default, with a 500 to 2,000-token limit as each call
+  sets it. Parent Setup offers medium ("Think longer about each reply"), per
+  child, off by default, with a 2,000-token limit. Medium was made the default
+  for a time ("Medium should be the default as well"). The owner then set low
+  for this candidate (2026-12-13: "Keep low as the lesson default for this
+  candidate"). The math check stays at medium.
+- **Both measured.** Over 30 turns each with every tool: low 26 right, median
+  first word 1.5 s; medium 24 right, 4.8 s; high 19 right, 22 s and 5 empty
+  replies, so high is not offered. With the shorter tool list and Kokoro
+  speaking, 30 turns each in one run: medium 29 right, median first word 4.7 s
+  and first sound 6.5 s; low 28 right, 1.9 s and 3.8 s; none empty. Both had
+  replies of 16 to 20 s. One run of this size does not separate them on
+  correctness.
+- **Slow replies fall back to low** (owner: "If Bede's aware of the lesson turns
+  being slower, switch to low reasoning mode (suggested)"): where a parent chose
+  medium, after two replies in a row that take over 8 s to start, that sitting
+  uses low (`services/lesson_pace.py`). Opening turns are not counted.
+- The two loaded models took 27.5 GB with a 32k context. Measured only on a
+  48 GB Mac.
+- **Not measured on entry 62's target.** Entry 62 (the same day) builds a family
+  install for 32 GB and a quad-core i7 or better, and holds 1.0 until the model
+  is measured there. Every measurement here is from a 48 GB Apple silicon Mac,
+  so none of it meets that condition.
+- **Music is not covered.** `gemma4:12b` and `gemma4:e2b` heard speech but not
+  tones: neither told rising from falling notes reliably, counted them or
+  named a tune.
+- **Math progress on the local model.** `gpt-oss` saved no math evidence in any
+  measured turn. After a household math reply is sent, the exchange is now asked
+  about in a separate, constitution-led call, and code keeps only a listed skill
+  and outcome, at medium. Code, not the model, decides that a right answer after
+  help is `hint_dependent`, and records nothing for a hint request or "I don't
+  get it". The grade's skill list is authoritative: addition is not on grade 3,
+  so those two written cases expect nothing. 20 of 20 written exchanges and 12
+  of 12 held-out hint cases matched (the hint cases were 6 of 12 before the fix;
+  one non-answer was fixed after first scoring them). About 5 s after the reply.
+  Owner: "Medium seems like a great benchmark to get to the targets required."
+
+---
+
+## 64. `[PRODUCT]` Play It Back: a melody the child plays or sings, checked in code
+
+**Status:** closed for building it; **open** for qualification with real voices and instruments
+
+**Decided (2026-12-13, owner).** Asked whether to build a "play it back" melody
+exercise into 1.0, with the app recording the child, pitch detection hearing
+the notes and code checking them: "Yes, and a slight gamification nod to
+getting it right! That relieves the dopamine response for music lovers." A
+named exception to the release freeze (entry 50).
+
+- Grades 3-12, Art & Music in the plan, opened from Bede's Music Practice card.
+  Not in the public demo.
+- Pitch detection (`librosa`, already a dependency) hears one note at a time.
+  Code compares the notes, any octave. No model hears, judges or words it.
+- The reward is in the round only: each note lights as it is matched, and a
+  right melody gets a short fanfare and sparkle. No score, streak or timer.
+- **Nothing is recorded about the child**, since Bede does not score musical
+  talent. The recording is checked as audio, read in memory and dropped.
+- The written-music round (Music Practice) stays silent, as before.
+- Tried on generated tones only.
+
+## 65. `[PRODUCT]` Lesson reasoning is chosen reply by reply; a checked answer outranks the model
+
+**Status:** closed for the design; **open** for qualification on the 32 GB family computer (entry 62)
+
+**Decided (2026-12-13, owner).** "Implement adaptive reasoning. Start new
+sessions at low for a responsive opening. Move to medium for substantive
+teaching ... Do not require a failed child-facing reply before moving to
+medium." And: "Treat discovery feedback as a major correctness defect." This
+replaces entry 63's "low for this candidate".
+
+**Which level (`services/reasoning_policy.py`), highest first:**
+
+1. A sitting whose replies have been slow stays at low
+   (`services/lesson_pace.py`: two replies in a row over 8 s to start).
+2. The parent's "Think longer about each reply" switch: medium for every reply.
+   It outranks the per-turn choice below. It does not outrank the slow guard,
+   which the owner asked for where medium was chosen.
+3. Otherwise, from the turn: low for an opener, a greeting, moving about or a
+   plain acknowledgment ("yes" only after "ready?"); medium for an answer, a
+   child who asks for help, a drawing and any other talk.
+
+The level is chosen before the reply, needs no failed reply, and is logged at
+debug as level and reason only. The math check stays at medium.
+
+**What an answer is owed (`services/discovery_feedback.py`).** Where code can
+check the arithmetic (`services/answer_check.py`: one problem of a known shape
+and one stated number, otherwise no verdict), its verdict is final: a right
+answer is acknowledged before the model speaks, never draws a hint card, and is
+celebrated when explained; a wrong one is never celebrated. Where code cannot
+check, the model judges with a note on the child's message. Praise records
+nothing: mastery and hint history are decided where they were.
+
+**Cache.** The tool list and system prompt do not change with the level or the
+verdict; a local server takes about 16 s to read a lesson prompt it has not
+seen.
+
+**A tool call that cannot be used** never fails the turn: missing or "None"
+arguments render no card, and an unreadable call from the model server is asked
+again, then without tools, unless words are already on screen.
+
+**Amendment (2026-12-14, owner): who may shift it, and how far.** The owner asked
+to "incorporate anything adaptive ability-wise to shift model or toggle model
+selection by user (student) or parent up to medium if required to shift up or
+down based on their experience." With one shipping model, what shifts is the
+reasoning level, and medium stays the ceiling for every path. The precedence is now:
+
+1. The learner's own choice for the sitting (`TutorRequest.reply_depth`:
+   "quicker" low, "deeper" medium), when the plan allows it
+   (`SessionConfig.student_reply_choice`, default on). It outranks the slow guard:
+   the learner is the one waiting.
+2. The parent's "Quicker" (`SessionConfig.reply_depth`): low for every reply.
+3. The slow guard, which now also shifts back up: after it drops a sitting to low,
+   three replies in a row that start within 4 s return the sitting to the
+   turn-by-turn choice (`services/lesson_pace.py`, `FAST_SECONDS`,
+   `FAST_IN_A_ROW`; the gap between 4 s and 8 s keeps it from flipping).
+4. The parent's "Deeper": medium for every reply.
+5. The turn-by-turn choice above.
+
+`reply_depth` replaces the on/off switch as Automatic, Quicker or Deeper;
+`deeper_replies` is still read as Deeper and kept in step. The learner's control
+is a row in the lesson's More menu, kept for the sitting only (never stored).
+`tests/test_reply_depth_choice.py`, `tests/test_lesson_pace_route.py` (the real
+route against a recording model server), `ReplyDepthControl.test.tsx`,
+`ParentSetup.replyDepth.test.tsx`.

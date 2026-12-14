@@ -413,6 +413,27 @@ def test_build_request_moves_system_into_a_system_role_message():
     assert req["max_tokens"] == 400
 
 
+def test_build_request_replays_a_tool_round_as_tool_calls_and_tool_results():
+    """The second round of a turn: the model must see its own call and a tool
+    result, never an empty turn followed by the result as the child's words."""
+    req = _build_request("some-model", {"messages": [
+        {"role": "user", "content": "Tell me about the painting."},
+        {"role": "assistant", "content": [
+            {"type": "text", "text": "Look."},
+            {"type": "tool_use", "id": "call_1", "name": "show_visual_aid", "input": {"visual_aid_id": "x"}},
+        ]},
+        {"role": "user", "content": [
+            {"type": "tool_result", "tool_use_id": "call_1", "content": '{"found": true}'},
+        ]},
+    ]})
+    user, assistant, tool = req["messages"]
+    assert user == {"role": "user", "content": "Tell me about the painting."}
+    assert assistant["role"] == "assistant" and assistant["content"] == "Look."
+    assert assistant["tool_calls"] == [{"id": "call_1", "type": "function",
+        "function": {"name": "show_visual_aid", "arguments": '{"visual_aid_id": "x"}'}}]
+    assert tool == {"role": "tool", "tool_call_id": "call_1", "content": '{"found": true}'}
+
+
 def test_translate_content_collapses_a_text_only_block_list_to_a_string():
     """A list with no image (e.g. a lone text/tool_result block) keeps the
     pre-image-support behavior: one flattened string, not a needless list."""

@@ -34,7 +34,7 @@ from core.middleware import (
     ExfiltrationGuard, InstanceIdHeaderMiddleware, LicenseGateMiddleware, LoggingCORSMiddleware,
     RateLimitMiddleware, SecurityHeadersMiddleware,
 )
-from routers import admin, auth, catalog, classical_practice, consent, diagnostic, educator_passkeys, essay_studio, educators, feedback, inquiries, k2_practice, logic_practice, map_practice, mfa, music_practice, narration, orators_studio, play_back, pilot_assessments, pilot_campuses, pilot_diagnostic, pilot_journey, pilot_owner, pilot_tutor, pilot_tutor_history, pod, practice, recitation, recovery, sandbox, transcripts, tutor, voice
+from routers import admin, adult_signin, auth, catalog, classical_practice, consent, diagnostic, educator_passkeys, essay_studio, educators, feedback, inquiries, k2_practice, logic_practice, map_practice, mfa, music_practice, narration, orators_studio, play_back, pilot_assessments, pilot_campuses, pilot_diagnostic, pilot_journey, pilot_owner, pilot_tutor, pilot_tutor_history, pod, practice, recitation, recovery, sandbox, transcripts, tutor, voice
 
 logging.basicConfig(
     level=logging.INFO,
@@ -702,6 +702,7 @@ app.add_middleware(GZipMiddleware, minimum_size=500)
 app.include_router(auth.router)
 app.include_router(educator_passkeys.router)
 app.include_router(mfa.router)
+app.include_router(adult_signin.router)
 app.include_router(recovery.router)
 app.include_router(tutor.router)
 app.include_router(narration.router)

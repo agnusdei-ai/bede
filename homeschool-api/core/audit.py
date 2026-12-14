@@ -141,6 +141,9 @@ class AuditEvent:
     # recovery link). Detail carries the educator UUID and how
     # the one-time link was delivered (email | shown_to_admin), never the
     # link, the ticket, the token or the email address.
+    # routers/adult_signin.py: a parent or administrator set up sign-in
+    # without a password. Detail names the method only.
+    ADULT_SIGNIN_ENROLLED      = "parent.passwordless_enrolled"
     EDUCATOR_INVITED           = "educator.passkey_invited"
     EDUCATOR_RECOVERY_ISSUED   = "educator.passkey_recovery_issued"
     PILOT_GRANT_APPROVED       = "pilot.roster_grant_approved"

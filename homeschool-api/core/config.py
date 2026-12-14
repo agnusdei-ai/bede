@@ -578,6 +578,10 @@ class Settings(BaseSettings):
     # Nothing said in the sandbox is ever written to the database — no
     # narration assessments, no session records, no audit-logged content.
     sandbox_pin: str = ""
+    # Written by scripts/check_disk_encryption.sh on the host; shown to the
+    # parent in admin status. "on", "off", "unknown" or "" (never checked).
+    bede_disk_encryption: str = ""
+    bede_encryption_waiver_at: str = ""
 
     # ── External MCP servers, for the parent sandbox ONLY ─────────────────────
     # Lets a parent connect their own MCP servers (a book library, a file

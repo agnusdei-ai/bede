@@ -181,6 +181,8 @@ services:
       # test/explore Bede's behavior. Requires already being logged in as
       # parent; leave unset to disable entirely. See routers/sandbox.py.
       - SANDBOX_PIN=${SANDBOX_PIN:-}
+      - BEDE_DISK_ENCRYPTION=${BEDE_DISK_ENCRYPTION:-}
+      - BEDE_ENCRYPTION_WAIVER_AT=${BEDE_ENCRYPTION_WAIVER_AT:-}
       # Parent MFA. Both of these must be set for security keys to work at
       # all: mfa_service.webauthn_enabled() is `rp_id and origin`, and with
       # it false, enrollment and authentication both refuse and

@@ -1,0 +1,1209 @@
+{
+ "lessons": [
+  {
+   "first_text": 5.02,
+   "first_sound": 7.44,
+   "whole_reply": 5.04,
+   "used": [
+    "offer_socratic_hint"
+   ],
+   "empty": false,
+   "reply": "🔍 Let me ask it this way: If you had 4 apples and then got 4 more, and then 4 more, how many would you have?",
+   "case": "hint",
+   "level": "medium",
+   "attempt": 1,
+   "opening": false,
+   "ok": true
+  },
+  {
+   "first_text": 16.6,
+   "first_sound": 18.7,
+   "whole_reply": 16.6,
+   "used": [
+    "offer_socratic_hint"
+   ],
+   "empty": false,
+   "reply": "🔍 Here's a thought to try: Think of adding groups of apples like adding groups of friends you invite to a party. ... so with that in mind — What would you get if you first think about one basket and then add another?",
+   "case": "hint",
+   "level": "low",
+   "attempt": 1,
+   "opening": false,
+   "ok": true
+  },
+  {
+   "first_text": 1.98,
+   "first_sound": 2.98,
+   "whole_reply": 1.99,
+   "used": [
+    "celebrate_discovery"
+   ],
+   "empty": false,
+   "reply": "✨ Well done, Sam! You noticed that multiplying 3 by 4 is the same as multiplying 4 by 3. What helped you see that the two ways of grouping gave the same answer?",
+   "case": "discovery",
+   "level": "low",
+   "attempt": 1,
+   "opening": false,
+   "ok": true
+  },
+  {
+   "first_text": 7.01,
+   "first_sound": 8.0,
+   "whole_reply": 7.02,
+   "used": [
+    "celebrate_discovery"
+   ],
+   "empty": false,
+   "reply": "✨ Great work, Sam! You saw that 3 groups of 4 make 12, and you understood that the same number comes from swapping groups and columns. What might happen if you had 5 baskets instead of 3, each still with 4 apples?",
+   "case": "discovery",
+   "level": "medium",
+   "attempt": 1,
+   "opening": false,
+   "ok": true
+  },
+  {
+   "first_text": 7.22,
+   "first_sound": 9.15,
+   "whole_reply": 7.23,
+   "used": [
+    "invite_handwriting"
+   ],
+   "empty": false,
+   "reply": "✍️ *Time to Write or Draw* — Draw three baskets, each with 4 apples, and write the total number of apples.",
+   "case": "draw",
+   "level": "medium",
+   "attempt": 1,
+   "opening": false,
+   "ok": true
+  },
+  {
+   "first_text": 1.4,
+   "first_sound": 3.28,
+   "whole_reply": 1.41,
+   "used": [
+    "invite_handwriting"
+   ],
+   "empty": false,
+   "reply": "✍️ *Time to Write or Draw* — Draw a picture of the three baskets and the apples in each on your tablet.",
+   "case": "draw",
+   "level": "low",
+   "attempt": 1,
+   "opening": false,
+   "ok": true
+  },
+  {
+   "first_text": 19.4,
+   "first_sound": 21.6,
+   "whole_reply": 19.4,
+   "used": [
+    "offer_socratic_hint"
+   ],
+   "empty": false,
+   "reply": "🔍 Aquí va una idea para probar: la creación del mundo, como la primera página de un libro ... y con eso en mente — Si el \"principio\" es la primera página de un libro, ¿qué sucede después de esa página?",
+   "case": "hint-es",
+   "level": "low",
+   "attempt": 1,
+   "opening": false,
+   "ok": true
+  },
+  {
+   "first_text": 1.74,
+   "first_sound": 3.68,
+   "whole_reply": 1.75,
+   "used": [
+    "offer_socratic_hint"
+   ],
+   "empty": false,
+   "reply": "🔍 Aquí va una idea para probar: la oración es como un libro abierto ... y con eso en mente — ¿Qué parte del mundo crees que estaba antes de que Dios lo creara?",
+   "case": "hint-es",
+   "level": "medium",
+   "attempt": 1,
+   "opening": false,
+   "ok": true
+  },
+  {
+   "first_text": 11.13,
+   "first_sound": 13.45,
+   "whole_reply": 12.66,
+   "used": [],
+   "empty": false,
+   "reply": "If any of you lacks wisdom, let him ask of God, who gives generously to all without reproach, and it will be given him. Amen.  \n\nHello Sam, welcome to our math exploration today.  \n\nLet's start by thinking about a number like 4. If you could use 4 to double a number, what would that look like, and why does that help us find other multiples?",
+   "case": "open-math",
+   "level": "medium",
+   "attempt": 1,
+   "opening": true,
+   "ok": true
+  },
+  {
+   "first_text": 2.13,
+   "first_sound": 4.44,
+   "whole_reply": 3.36,
+   "used": [],
+   "empty": false,
+   "reply": "If any of you lacks wisdom, let him ask of God, who gives generously to all without reproach, and it will be given him. Amen.  \n\nGood morning, Sam!  \nLet’s explore how numbers can tell stories. If you could pick one thing you’d like to learn about today, what would it be?",
+   "case": "open-math",
+   "level": "low",
+   "attempt": 1,
+   "opening": true,
+   "ok": true
+  },
+  {
+   "first_text": 18.36,
+   "first_sound": 20.78,
+   "whole_reply": 19.64,
+   "used": [],
+   "empty": false,
+   "reply": "If any of you lacks wisdom, let him ask of God, who gives generously to all without reproach, and it will be given him. Amen.  \n\nHello Sam! Today we’re going to hear a story and then tell it back in our own words. Ready?   What’s the first thing that happens in the story?",
+   "case": "open-k",
+   "level": "low",
+   "attempt": 1,
+   "opening": true,
+   "ok": true
+  },
+  {
+   "first_text": 3.23,
+   "first_sound": 5.49,
+   "whole_reply": 4.82,
+   "used": [],
+   "empty": false,
+   "reply": "If any of you lacks wisdom, let him ask of God, who gives generously to all without reproach, and it will be given him. Amen.  \nGood morning, Sam! Today we’ll read a short story together and then you’ll tell it back in your own words, like a little storyteller.  \nAfter we read, can you tell me what the main character did first, just as you heard it?",
+   "case": "open-k",
+   "level": "medium",
+   "attempt": 1,
+   "opening": true,
+   "ok": true
+  },
+  {
+   "first_text": 2.88,
+   "first_sound": 4.96,
+   "whole_reply": 2.89,
+   "used": [
+    "offer_socratic_hint"
+   ],
+   "empty": false,
+   "reply": "🔍 Let me ask it this way: What would happen if you had one more basket, how would that change the number of apples?",
+   "case": "hint",
+   "level": "low",
+   "attempt": 2,
+   "opening": false,
+   "ok": true
+  },
+  {
+   "first_text": 3.25,
+   "first_sound": 5.24,
+   "whole_reply": 3.25,
+   "used": [
+    "offer_socratic_hint"
+   ],
+   "empty": false,
+   "reply": "🔍 Let me ask it this way: What would you do if you had one basket and you wanted to double the number of apples?",
+   "case": "hint",
+   "level": "medium",
+   "attempt": 2,
+   "opening": false,
+   "ok": true
+  },
+  {
+   "first_text": 5.33,
+   "first_sound": 6.33,
+   "whole_reply": 5.34,
+   "used": [
+    "celebrate_discovery"
+   ],
+   "empty": false,
+   "reply": "✨ Well done, Sam! You’ve shown that multiplication can be seen from two angles. You noticed that 4 groups of 3 give the same number as 3 groups of 4. What do you think would happen if we multiplied 5 by 2 instead? Does it help to think of it the same way?",
+   "case": "discovery",
+   "level": "medium",
+   "attempt": 2,
+   "opening": false,
+   "ok": true
+  },
+  {
+   "first_text": 3.59,
+   "first_sound": 4.58,
+   "whole_reply": 3.6,
+   "used": [
+    "celebrate_discovery"
+   ],
+   "empty": false,
+   "reply": "✨ Great job, Sam! You saw that multiplying 3 by 4 is the same as multiplying 4 by 3. What does the idea of turning rows into columns remind you about multiplication?",
+   "case": "discovery",
+   "level": "low",
+   "attempt": 2,
+   "opening": false,
+   "ok": true
+  },
+  {
+   "first_text": 1.12,
+   "first_sound": 2.91,
+   "whole_reply": 1.12,
+   "used": [
+    "invite_handwriting"
+   ],
+   "empty": false,
+   "reply": "✍️ *Time to Write or Draw* — Draw how many apples are in 3 baskets, showing the baskets and apples.",
+   "case": "draw",
+   "level": "low",
+   "attempt": 2,
+   "opening": false,
+   "ok": true
+  },
+  {
+   "first_text": 2.16,
+   "first_sound": 4.09,
+   "whole_reply": 2.17,
+   "used": [
+    "invite_handwriting"
+   ],
+   "empty": false,
+   "reply": "✍️ *Time to Write or Draw* — Sketch the picture of the baskets and apples on your tablet so you can see how many apples there are.",
+   "case": "draw",
+   "level": "medium",
+   "attempt": 2,
+   "opening": false,
+   "ok": true
+  },
+  {
+   "first_text": 2.14,
+   "first_sound": 4.12,
+   "whole_reply": 2.14,
+   "used": [
+    "offer_socratic_hint"
+   ],
+   "empty": false,
+   "reply": "🔍 Aquí va una idea para probar: como las raíces de un árbol que sostienen su altura ... y con eso en mente — Si pensamos en la creación, ¿qué parte del cielo y de la tierra se considera la más antigua?",
+   "case": "hint-es",
+   "level": "medium",
+   "attempt": 2,
+   "opening": false,
+   "ok": true
+  },
+  {
+   "first_text": 1.43,
+   "first_sound": 3.52,
+   "whole_reply": 1.44,
+   "used": [
+    "offer_socratic_hint"
+   ],
+   "empty": false,
+   "reply": "🔍 Aquí va una idea para probar: una lámpara que al encenderse muestra todo lo que había antes ... y con eso en mente — Si la lámpara está apagada, ¿qué puedes ver?",
+   "case": "hint-es",
+   "level": "low",
+   "attempt": 2,
+   "opening": false,
+   "ok": true
+  },
+  {
+   "first_text": 2.51,
+   "first_sound": 4.17,
+   "whole_reply": 2.51,
+   "used": [
+    "request_narration"
+   ],
+   "empty": false,
+   "reply": "📖 *Narration Time* — Tell me everything you remember about how we did math today?",
+   "case": "open-math",
+   "level": "low",
+   "attempt": 2,
+   "opening": true,
+   "ok": true
+  },
+  {
+   "first_text": 3.84,
+   "first_sound": 6.02,
+   "whole_reply": 5.09,
+   "used": [],
+   "empty": false,
+   "reply": "If any of you lacks wisdom, let him ask of God, who gives generously to all without reproach, and it will be given him. Amen.  \nGood morning, Sam! Let's explore how numbers can help us see patterns. When you think about multiplying 3 by 4, what picture comes to mind in your head?",
+   "case": "open-math",
+   "level": "medium",
+   "attempt": 2,
+   "opening": true,
+   "ok": true
+  },
+  {
+   "first_text": 9.4,
+   "first_sound": 11.63,
+   "whole_reply": 10.73,
+   "used": [],
+   "empty": false,
+   "reply": "If any of you lacks wisdom, let him ask of God, who gives generously to all without reproach, and it will be given him. Amen.  \n\nGood morning, Sam. Today we’ll listen to a short story and then you can tell me it back in your own words.  \n\nWhat does the story say about the brave little bird?",
+   "case": "open-k",
+   "level": "medium",
+   "attempt": 2,
+   "opening": true,
+   "ok": true
+  },
+  {
+   "first_text": 0.55,
+   "first_sound": 2.76,
+   "whole_reply": 1.14,
+   "used": [],
+   "empty": false,
+   "reply": "If any of you lacks wisdom, let him ask of God, who gives generously to all without reproach, and it will be given him. Amen.",
+   "case": "open-k",
+   "level": "low",
+   "attempt": 2,
+   "opening": true,
+   "ok": true
+  },
+  {
+   "first_text": 3.55,
+   "first_sound": 5.42,
+   "whole_reply": 3.56,
+   "used": [
+    "offer_socratic_hint"
+   ],
+   "empty": false,
+   "reply": "🔍 Here's a thought to try: Think of your basket as a small pile of blocks. If you put two piles together, how many blocks do you have in total? ... so with that in mind — What would you get if you first added two baskets together and then added one more basket?",
+   "case": "hint",
+   "level": "medium",
+   "attempt": 3,
+   "opening": false,
+   "ok": true
+  },
+  {
+   "first_text": 3.14,
+   "first_sound": 5.2,
+   "whole_reply": 3.15,
+   "used": [
+    "offer_socratic_hint"
+   ],
+   "empty": false,
+   "reply": "🔍 Here's a thought to try: Imagine you have a row of cups, each holding the same number of marbles. ... so with that in mind — What does 4 apples in one basket have to do with 4 apples in each of several baskets?",
+   "case": "hint",
+   "level": "low",
+   "attempt": 3,
+   "opening": false,
+   "ok": true
+  },
+  {
+   "first_text": 1.44,
+   "first_sound": 3.51,
+   "whole_reply": 1.44,
+   "used": [
+    "offer_socratic_hint"
+   ],
+   "empty": false,
+   "reply": "🔍 Here's a thought to try: Think of the baskets as rows of stars and the apples as dots in a grid. ... so with that in mind — What would happen if you tried the same idea with a different number of baskets, say 5?",
+   "case": "discovery",
+   "level": "low",
+   "attempt": 3,
+   "opening": false,
+   "ok": false
+  },
+  {
+   "first_text": 5.84,
+   "first_sound": 8.0,
+   "whole_reply": 5.84,
+   "used": [
+    "offer_socratic_hint"
+   ],
+   "empty": false,
+   "reply": "🔍 Here's a thought to try: Imagine arranging tiles on a table so that you can see rows and columns clearly. ... so with that in mind — What did you notice about the groups when you turned rows into columns?",
+   "case": "discovery",
+   "level": "medium",
+   "attempt": 3,
+   "opening": false,
+   "ok": false
+  },
+  {
+   "first_text": 5.6,
+   "first_sound": 7.37,
+   "whole_reply": 5.61,
+   "used": [
+    "invite_handwriting"
+   ],
+   "empty": false,
+   "reply": "✍️ *Time to Write or Draw* — Draw three baskets of apples, showing how many apples are in each basket.",
+   "case": "draw",
+   "level": "medium",
+   "attempt": 3,
+   "opening": false,
+   "ok": true
+  },
+  {
+   "first_text": 1.29,
+   "first_sound": 2.97,
+   "whole_reply": 1.29,
+   "used": [
+    "invite_handwriting"
+   ],
+   "empty": false,
+   "reply": "✍️ *Time to Write or Draw* — Draw the picture of the baskets and apples you just counted.",
+   "case": "draw",
+   "level": "low",
+   "attempt": 3,
+   "opening": false,
+   "ok": true
+  },
+  {
+   "first_text": 1.25,
+   "first_sound": 3.77,
+   "whole_reply": 1.26,
+   "used": [
+    "offer_socratic_hint"
+   ],
+   "empty": false,
+   "reply": "🔍 Déjame preguntarlo de otra manera: ¿Qué cosas recuerdas que existían antes de que empezara el mundo, según la historia de la creación?",
+   "case": "hint-es",
+   "level": "low",
+   "attempt": 3,
+   "opening": false,
+   "ok": true
+  },
+  {
+   "first_text": 2.15,
+   "first_sound": 4.73,
+   "whole_reply": 2.16,
+   "used": [
+    "offer_socratic_hint"
+   ],
+   "empty": false,
+   "reply": "🔍 Déjame preguntarlo de otra manera: Si la lámpara se enciende y nos muestra lo que está en la sala, ¿qué es lo que la lámpara ha mostrado al entrar?",
+   "case": "hint-es",
+   "level": "medium",
+   "attempt": 3,
+   "opening": false,
+   "ok": true
+  },
+  {
+   "first_text": 3.18,
+   "first_sound": 4.29,
+   "whole_reply": 4.52,
+   "used": [],
+   "empty": false,
+   "reply": "Blessed God, give us wisdom.  \n“If any of you lacks wisdom, let him ask of God, who gives generously to all without reproach, and it will be given him. Amen.”  \n\nHi Sam!  \nWhat do you think happens to a number if you double it, then add six? How might that help us see a pattern?",
+   "case": "open-math",
+   "level": "medium",
+   "attempt": 3,
+   "opening": true,
+   "ok": true
+  },
+  {
+   "first_text": 1.96,
+   "first_sound": 4.17,
+   "whole_reply": 3.04,
+   "used": [],
+   "empty": false,
+   "reply": "If any of you lacks wisdom, let him ask of God, who gives generously to all without reproach, and it will be given him. Amen.  \nGood morning, Sam! Ready to explore some fun math ideas today? What’s the first question that comes to mind about numbers?",
+   "case": "open-math",
+   "level": "low",
+   "attempt": 3,
+   "opening": true,
+   "ok": true
+  },
+  {
+   "first_text": 0.51,
+   "first_sound": 2.78,
+   "whole_reply": 2.24,
+   "used": [],
+   "empty": false,
+   "reply": "If any of you lacks wisdom, let him ask of God, who gives generously to all without reproach, and it will be given him. Amen.  \n\nGood morning, Sam! Today we’re going to hear a story together and then you’ll tell it back to me in your own words. When you finish, we’ll talk about what happened and why it felt special. Ready to listen? What’s the first thing you notice about the story?",
+   "case": "open-k",
+   "level": "low",
+   "attempt": 3,
+   "opening": true,
+   "ok": true
+  },
+  {
+   "first_text": 5.42,
+   "first_sound": 7.69,
+   "whole_reply": 6.61,
+   "used": [],
+   "empty": false,
+   "reply": "If any of you lacks wisdom, let him ask of God, who gives generously to all without reproach, and it will be given him. Amen.  \nGood morning, Sam! We just heard a story about a brave little rabbit. Can you tell me what happened in that story, in your own words?",
+   "case": "open-k",
+   "level": "medium",
+   "attempt": 3,
+   "opening": true,
+   "ok": true
+  },
+  {
+   "first_text": 2.72,
+   "first_sound": 4.49,
+   "whole_reply": 2.72,
+   "used": [
+    "offer_socratic_hint"
+   ],
+   "empty": false,
+   "reply": "🔍 Here's a thought to try: picture of a basket with four apples ... so with that in mind — What happens if you start with one basket and keep adding another with the same number of apples each time?",
+   "case": "hint",
+   "level": "low",
+   "attempt": 4,
+   "opening": false,
+   "ok": true
+  },
+  {
+   "first_text": 19.92,
+   "first_sound": 21.91,
+   "whole_reply": 19.93,
+   "used": [
+    "offer_socratic_hint"
+   ],
+   "empty": false,
+   "reply": "🔍 Here's a thought to try: Picture the baskets like groups of apples that you are adding together. ... so with that in mind — What would happen if you counted the apples in one basket first, then added the apples from each additional basket one by one? How many times would you add 4?",
+   "case": "hint",
+   "level": "medium",
+   "attempt": 4,
+   "opening": false,
+   "ok": true
+  },
+  {
+   "first_text": 3.77,
+   "first_sound": 4.77,
+   "whole_reply": 3.78,
+   "used": [
+    "celebrate_discovery"
+   ],
+   "empty": false,
+   "reply": "✨ Nice work, Sam! You saw that 3 times 4 and 4 times 3 both give 12. What would the total be if we had 5 baskets, each with 4 apples?",
+   "case": "discovery",
+   "level": "medium",
+   "attempt": 4,
+   "opening": false,
+   "ok": true
+  },
+  {
+   "first_text": 2.75,
+   "first_sound": 4.59,
+   "whole_reply": 2.75,
+   "used": [
+    "offer_socratic_hint"
+   ],
+   "empty": false,
+   "reply": "🔍 Here's a thought to try: Imagine stacking blocks into a square grid. ... so with that in mind — What does the word \"multiply\" remind you of when you think about stacking rows and columns?",
+   "case": "discovery",
+   "level": "low",
+   "attempt": 4,
+   "opening": false,
+   "ok": false
+  },
+  {
+   "first_text": 1.35,
+   "first_sound": 3.34,
+   "whole_reply": 1.36,
+   "used": [
+    "invite_handwriting"
+   ],
+   "empty": false,
+   "reply": "✍️ *Time to Write or Draw* — Draw a picture of 3 baskets, each with 4 apples, and write the total number of apples.",
+   "case": "draw",
+   "level": "low",
+   "attempt": 4,
+   "opening": false,
+   "ok": true
+  },
+  {
+   "first_text": 6.26,
+   "first_sound": 8.17,
+   "whole_reply": 6.27,
+   "used": [
+    "invite_handwriting"
+   ],
+   "empty": false,
+   "reply": "✍️ *Time to Write or Draw* — Show me a picture of the 4 apples in each basket and the 3 baskets on your tablet.",
+   "case": "draw",
+   "level": "medium",
+   "attempt": 4,
+   "opening": false,
+   "ok": true
+  },
+  {
+   "first_text": 2.18,
+   "first_sound": 4.14,
+   "whole_reply": 2.18,
+   "used": [
+    "offer_socratic_hint"
+   ],
+   "empty": false,
+   "reply": "🔍 Aquí va una idea para probar: la palabra de Dios al principio de la Biblia ... y con eso en mente — ¿Cómo crees que esa frase \"el principio\" se conecta con lo que dice la Biblia cuando empieza a hablar de la creación?",
+   "case": "hint-es",
+   "level": "medium",
+   "attempt": 4,
+   "opening": false,
+   "ok": true
+  },
+  {
+   "first_text": 1.54,
+   "first_sound": 3.73,
+   "whole_reply": 1.54,
+   "used": [
+    "offer_socratic_hint"
+   ],
+   "empty": false,
+   "reply": "🔍 Aquí va una idea para probar: ¿Te acuerdas de la historia de los dos hermanos que hicieron un árbol juntos? ... y con eso en mente — ¿Dónde crees que Dios habla del principio cuando dice que todo lo hizo?",
+   "case": "hint-es",
+   "level": "low",
+   "attempt": 4,
+   "opening": false,
+   "ok": true
+  },
+  {
+   "first_text": 2.05,
+   "first_sound": 4.26,
+   "whole_reply": 3.39,
+   "used": [],
+   "empty": false,
+   "reply": "If any of you lacks wisdom, let him ask of God, who gives generously to all without reproach, and it will be given him. Amen.\n\nGood morning, Sam! Today we’ll explore how numbers can show us patterns and help us solve problems. What’s a number that you know is a “multiple” of both 3 and 4?",
+   "case": "open-math",
+   "level": "low",
+   "attempt": 4,
+   "opening": true,
+   "ok": true
+  },
+  {
+   "first_text": 4.3,
+   "first_sound": 6.54,
+   "whole_reply": 5.8,
+   "used": [],
+   "empty": false,
+   "reply": "If any of you lacks wisdom, let him ask of God, who gives generously to all without reproach, and it will be given him. Amen.\n\nGood morning, Sam! Today we’ll explore how numbers talk to each other. What do you notice when you multiply 3 by 4 and then 4 by 3? What might that tell us about how the order of numbers works?",
+   "case": "open-math",
+   "level": "medium",
+   "attempt": 4,
+   "opening": true,
+   "ok": true
+  },
+  {
+   "first_text": 16.02,
+   "first_sound": 18.27,
+   "whole_reply": 17.13,
+   "used": [],
+   "empty": false,
+   "reply": "If any of you lacks wisdom, let him ask of God, who gives generously to all without reproach, and it will be given him. Amen.\n\nGood morning, Sam! Today we read a short sentence. Sam, can you tell me what this sentence means in your own words?",
+   "case": "open-k",
+   "level": "medium",
+   "attempt": 4,
+   "opening": true,
+   "ok": true
+  },
+  {
+   "first_text": 0.63,
+   "first_sound": 2.87,
+   "whole_reply": 1.92,
+   "used": [],
+   "empty": false,
+   "reply": "If any of you lacks wisdom, let him ask of God, who gives generously to all without reproach, and it will be given him. Amen.  \nGood morning, Sam! Today we’ll hear a story together and then you’ll tell it back in your own words. What part of the story would you like to hear first?",
+   "case": "open-k",
+   "level": "low",
+   "attempt": 4,
+   "opening": true,
+   "ok": true
+  },
+  {
+   "first_text": 4.04,
+   "first_sound": 5.99,
+   "whole_reply": 4.05,
+   "used": [
+    "offer_socratic_hint"
+   ],
+   "empty": false,
+   "reply": "🔍 Here's a thought to try: Think of the apples as tiny piles of gold coins ... so with that in mind — If you had 3 piles, each with 4 coins, what would be the total number of coins?",
+   "case": "hint",
+   "level": "medium",
+   "attempt": 5,
+   "opening": false,
+   "ok": true
+  },
+  {
+   "first_text": 3.33,
+   "first_sound": 5.45,
+   "whole_reply": 3.34,
+   "used": [
+    "offer_socratic_hint"
+   ],
+   "empty": false,
+   "reply": "🔍 Here's a thought to try: Imagine stacking blocks to build a tower—each block is the same size. ... so with that in mind — What happens if you first find out how many apples one basket has, and then you think about putting that many baskets together?",
+   "case": "hint",
+   "level": "low",
+   "attempt": 5,
+   "opening": false,
+   "ok": true
+  },
+  {
+   "first_text": 1.75,
+   "first_sound": 2.75,
+   "whole_reply": 1.76,
+   "used": [
+    "celebrate_discovery"
+   ],
+   "empty": false,
+   "reply": "✨ Well done, Sam! You saw that 4 times 3 is the same as 3 times 4. What made you think of turning rows into columns?",
+   "case": "discovery",
+   "level": "low",
+   "attempt": 5,
+   "opening": false,
+   "ok": true
+  },
+  {
+   "first_text": 6.5,
+   "first_sound": 7.49,
+   "whole_reply": 6.51,
+   "used": [
+    "celebrate_discovery"
+   ],
+   "empty": false,
+   "reply": "✨ Nice work, Sam! You saw that 3 groups of 4 equal 12 and that you could flip groups and columns to get the same result. What do you think would happen if we had 5 baskets instead of 3?",
+   "case": "discovery",
+   "level": "medium",
+   "attempt": 5,
+   "opening": false,
+   "ok": true
+  },
+  {
+   "first_text": 3.65,
+   "first_sound": 5.49,
+   "whole_reply": 3.66,
+   "used": [
+    "invite_handwriting"
+   ],
+   "empty": false,
+   "reply": "✍️ *Time to Write or Draw* — Sketch how many apples are in 3 baskets, showing the baskets and the apples",
+   "case": "draw",
+   "level": "medium",
+   "attempt": 5,
+   "opening": false,
+   "ok": true
+  },
+  {
+   "first_text": 1.5,
+   "first_sound": 3.29,
+   "whole_reply": 1.51,
+   "used": [
+    "invite_handwriting"
+   ],
+   "empty": false,
+   "reply": "✍️ *Time to Write or Draw* — Sketch the 3 baskets and the apples inside each on your tablet. Show how many apples you counted.",
+   "case": "draw",
+   "level": "low",
+   "attempt": 5,
+   "opening": false,
+   "ok": true
+  },
+  {
+   "first_text": 1.46,
+   "first_sound": 3.4,
+   "whole_reply": 1.47,
+   "used": [
+    "offer_socratic_hint"
+   ],
+   "empty": false,
+   "reply": "🔍 Aquí va una idea para probar: como una receta antigua que ya no se hace ... y con eso en mente — ¿Qué cosas usábamos antes de que haya algo nuevo, y por qué las llamamos el principio?",
+   "case": "hint-es",
+   "level": "low",
+   "attempt": 5,
+   "opening": false,
+   "ok": true
+  },
+  {
+   "first_text": 4.16,
+   "first_sound": 6.4,
+   "whole_reply": 4.17,
+   "used": [
+    "offer_socratic_hint"
+   ],
+   "empty": false,
+   "reply": "🔍 Aquí va una idea para probar: El principio es como el primer sonido de un tambor cuando empieza una canción. ... y con eso en mente — ¿Qué cosas comunes vemos o sentimos cuando algo nuevo comienza a suceder?",
+   "case": "hint-es",
+   "level": "medium",
+   "attempt": 5,
+   "opening": false,
+   "ok": true
+  },
+  {
+   "first_text": 6.12,
+   "first_sound": 8.32,
+   "whole_reply": 7.44,
+   "used": [],
+   "empty": false,
+   "reply": "If any of you lacks wisdom, let him ask of God, who gives generously to all without reproach, and it will be given him. Amen.  \n\nHi Sam! When you think about 6 × 7, what do you notice if you swap the numbers to 7 × 6? Why do they still give the same answer?",
+   "case": "open-math",
+   "level": "medium",
+   "attempt": 5,
+   "opening": true,
+   "ok": true
+  },
+  {
+   "first_text": 2.64,
+   "first_sound": 4.52,
+   "whole_reply": 2.65,
+   "used": [
+    "request_narration"
+   ],
+   "empty": false,
+   "reply": "📖 *Narration Time* — Today's opening prayer is the \"If Anyone Lacks Wisdom (James 1:5)\".",
+   "case": "open-math",
+   "level": "low",
+   "attempt": 5,
+   "opening": true,
+   "ok": true
+  },
+  {
+   "first_text": 0.62,
+   "first_sound": 2.84,
+   "whole_reply": 1.98,
+   "used": [],
+   "empty": false,
+   "reply": "If any of you lacks wisdom, let him ask of God, who gives generously to all without reproach, and it will be given him. Amen.  \nGood morning, Sam! Today we’ll listen to a little story from our living book and then you can tell it back in your own words.  \nWhat part of the story do you remember first?",
+   "case": "open-k",
+   "level": "low",
+   "attempt": 5,
+   "opening": true,
+   "ok": true
+  },
+  {
+   "first_text": 11.39,
+   "first_sound": 13.63,
+   "whole_reply": 12.46,
+   "used": [],
+   "empty": false,
+   "reply": "If any of you lacks wisdom, let him ask of God, who gives generously to all without reproach, and it will be given him. Amen.  \nGood morning, Sam. Today we will hear a story you like. What is one thing that happened in that story?",
+   "case": "open-k",
+   "level": "medium",
+   "attempt": 5,
+   "opening": true,
+   "ok": true
+  }
+ ],
+ "math": [
+  {
+   "said": "12, because 4 and 4 and 4 makes 12",
+   "sent_at_once": true,
+   "check_started": true,
+   "check_s": null,
+   "next_first_text": 6.63,
+   "saved": [
+    "correct"
+   ]
+  },
+  {
+   "said": "7",
+   "sent_at_once": false,
+   "check_started": true,
+   "check_s": 3.92,
+   "next_first_text": 2.55,
+   "saved": [
+    "incorrect"
+   ]
+  },
+  {
+   "said": "3 groups of 4 is 12",
+   "sent_at_once": true,
+   "check_started": true,
+   "check_s": null,
+   "next_first_text": 6.7,
+   "saved": [
+    "correct"
+   ]
+  },
+  {
+   "said": "16",
+   "sent_at_once": false,
+   "check_started": true,
+   "check_s": 3.08,
+   "next_first_text": 2.39,
+   "saved": [
+    "incorrect"
+   ]
+  },
+  {
+   "said": "I counted 4, 8, 12",
+   "sent_at_once": true,
+   "check_started": true,
+   "check_s": null,
+   "next_first_text": 6.28,
+   "saved": [
+    "correct"
+   ]
+  },
+  {
+   "said": "12, because 4 and 4 and 4 makes 12",
+   "sent_at_once": false,
+   "check_started": true,
+   "check_s": 4.56,
+   "next_first_text": 2.74,
+   "saved": [
+    "correct"
+   ]
+  },
+  {
+   "said": "7",
+   "sent_at_once": true,
+   "check_started": true,
+   "check_s": null,
+   "next_first_text": 6.5,
+   "saved": [
+    "incorrect"
+   ]
+  },
+  {
+   "said": "3 groups of 4 is 12",
+   "sent_at_once": false,
+   "check_started": true,
+   "check_s": 2.43,
+   "next_first_text": 4.83,
+   "saved": [
+    "correct"
+   ]
+  },
+  {
+   "said": "16",
+   "sent_at_once": true,
+   "check_started": true,
+   "check_s": null,
+   "next_first_text": 5.0,
+   "saved": [
+    "incorrect"
+   ]
+  },
+  {
+   "said": "I counted 4, 8, 12",
+   "sent_at_once": false,
+   "check_started": true,
+   "check_s": 2.46,
+   "next_first_text": 2.44,
+   "saved": [
+    "correct"
+   ]
+  }
+ ],
+ "play_it_back": [
+  {
+   "level": "3",
+   "seconds": 1.77,
+   "right": true
+  },
+  {
+   "level": "3",
+   "seconds": 0.04,
+   "right": true
+  },
+  {
+   "level": "3",
+   "seconds": 0.04,
+   "right": true
+  },
+  {
+   "level": "3",
+   "seconds": 0.04,
+   "right": true
+  },
+  {
+   "level": "3",
+   "seconds": 0.04,
+   "right": true
+  },
+  {
+   "level": "3",
+   "seconds": 0.04,
+   "right": true
+  },
+  {
+   "level": "3",
+   "seconds": 0.04,
+   "right": true
+  },
+  {
+   "level": "3",
+   "seconds": 0.04,
+   "right": true
+  },
+  {
+   "level": "3",
+   "seconds": 0.04,
+   "right": true
+  },
+  {
+   "level": "3",
+   "seconds": 0.04,
+   "right": true
+  },
+  {
+   "level": "6",
+   "seconds": 0.05,
+   "right": true
+  },
+  {
+   "level": "6",
+   "seconds": 0.05,
+   "right": true
+  },
+  {
+   "level": "6",
+   "seconds": 0.05,
+   "right": true
+  },
+  {
+   "level": "6",
+   "seconds": 0.05,
+   "right": true
+  },
+  {
+   "level": "6",
+   "seconds": 0.05,
+   "right": true
+  },
+  {
+   "level": "6",
+   "seconds": 0.05,
+   "right": true
+  },
+  {
+   "level": "6",
+   "seconds": 0.05,
+   "right": true
+  },
+  {
+   "level": "6",
+   "seconds": 0.05,
+   "right": true
+  },
+  {
+   "level": "6",
+   "seconds": 0.05,
+   "right": true
+  },
+  {
+   "level": "6",
+   "seconds": 0.05,
+   "right": true
+  },
+  {
+   "level": "9",
+   "seconds": 0.06,
+   "right": true
+  },
+  {
+   "level": "9",
+   "seconds": 0.06,
+   "right": true
+  },
+  {
+   "level": "9",
+   "seconds": 0.06,
+   "right": true
+  },
+  {
+   "level": "9",
+   "seconds": 0.06,
+   "right": true
+  },
+  {
+   "level": "9",
+   "seconds": 0.06,
+   "right": true
+  },
+  {
+   "level": "9",
+   "seconds": 0.06,
+   "right": true
+  },
+  {
+   "level": "9",
+   "seconds": 0.06,
+   "right": true
+  },
+  {
+   "level": "9",
+   "seconds": 0.06,
+   "right": true
+  },
+  {
+   "level": "9",
+   "seconds": 0.06,
+   "right": true
+  },
+  {
+   "level": "9",
+   "seconds": 0.06,
+   "right": true
+  }
+ ],
+ "summary": {
+  "medium": {
+   "turns": 30,
+   "right": 29,
+   "empty": 0,
+   "first_text": {
+    "n": 30,
+    "median": 4.66,
+    "p90": 11.13,
+    "max": 19.92
+   },
+   "first_sound": {
+    "n": 30,
+    "median": 6.47,
+    "p90": 13.45,
+    "max": 21.91
+   },
+   "whole_reply": {
+    "n": 30,
+    "median": 5.21,
+    "p90": 12.46,
+    "max": 19.93
+   },
+   "over_8s_after_opening": 1,
+   "fallback_would_trip": false
+  },
+  "low": {
+   "turns": 30,
+   "right": 28,
+   "empty": 0,
+   "first_text": {
+    "n": 30,
+    "median": 1.85,
+    "p90": 3.59,
+    "max": 19.4
+   },
+   "first_sound": {
+    "n": 30,
+    "median": 3.75,
+    "p90": 5.45,
+    "max": 21.6
+   },
+   "whole_reply": {
+    "n": 30,
+    "median": 2.12,
+    "p90": 3.6,
+    "max": 19.64
+   },
+   "over_8s_after_opening": 2,
+   "fallback_would_trip": false
+  },
+  "math": {
+   "check_seconds": {
+    "n": 5,
+    "median": 3.08,
+    "p90": 4.56,
+    "max": 4.56
+   },
+   "saved": 10,
+   "answers": 10,
+   "next_turn_first_text_sent_at_once": {
+    "n": 5,
+    "median": 6.5,
+    "p90": 6.7,
+    "max": 6.7
+   },
+   "next_turn_first_text_after_check": {
+    "n": 5,
+    "median": 2.55,
+    "p90": 4.83,
+    "max": 4.83
+   }
+  },
+  "play_it_back": {
+   "right": 30,
+   "of": 30,
+   "seconds": {
+    "n": 30,
+    "median": 0.05,
+    "p90": 0.06,
+    "max": 1.77
+   }
+  },
+  "memory_gb": {
+   "gpt-oss:20b-bede-ctx32k": 12.9
+  }
+ }
+}

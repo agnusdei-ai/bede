@@ -99,6 +99,9 @@ from services.diagnostic import (
     spanish_course as _spanish_course_engine,
 )
 from services.diagnostic.course_engine import engines_enabled as _new_evidence_engines_enabled
+from services.subject_requests import subject_request
+from services import answer_check, discovery_feedback, reasoning_policy
+from services.adapters.openai_compatible_adapter import DEEPER_REPLIES, PIN_MEDIUM
 from models.schemas import (
     SessionConfig,
     Subject,
@@ -111,8 +114,9 @@ from models.schemas import (
     VALID_GRADES,
     DEMO_UPPER_GRADES,
 )
-from core.audit import AuditEvent, log_event_nowait
+from core.audit import AuditEvent, log_event_nowait, run_in_background
 from core.config import settings, SUPPORTED_LOCALES
+from services import lesson_pace
 from core.log_redaction import exc_summary, exc_text, learner_ref
 from core.constitution import get_constitution
 from services.demo_upper_school import upper_school_guidance
@@ -625,8 +629,9 @@ TUTOR_TOOLS = [
     {
         "name": "offer_socratic_hint",
         "description": (
-            "Give a gentle Socratic hint when a child is stuck — never the answer, "
-            "always a question or analogy that points them toward discovery."
+            "Give a gentle Socratic hint when a child is stuck: they asked for help, do not know, or gave a "
+            "wrong or incomplete answer. Never after a right answer (acknowledge it; if they explained it, use "
+            "celebrate_discovery). Never give the answer: a question or analogy that points toward discovery."
         ),
         "input_schema": {
             "type": "object",
@@ -5059,7 +5064,27 @@ def _as_sentence(text: str) -> str:
     return text if text[-1] in ".!?…" else text + "."
 
 
+def _tool_text(tool_input: dict, name: str) -> str:
+    """A tool argument as text, or "" when it is missing, not text, or the
+    word a local model writes into a field it meant to leave empty."""
+    value = tool_input.get(name)
+    if not isinstance(value, str):
+        return ""
+    value = value.strip()
+    return "" if value.lower().strip(" .") in ("", "none", "null", "n/a", "-") else value
+
+
 def _process_tool_use(tool_name: str, tool_input: dict, locale: str = "en") -> str:
+    """The card a tool call renders, or "" when its arguments cannot make one.
+    A malformed call never fails the turn."""
+    try:
+        return _render_tool_card(tool_name, tool_input, locale)
+    except (KeyError, TypeError, AttributeError) as exc:
+        log.warning("A %s call had unusable arguments: %s", tool_name, type(exc).__name__)
+        return ""
+
+
+def _render_tool_card(tool_name: str, tool_input: dict, locale: str) -> str:
     """Convert tool calls into natural tutor responses, in the session's
     own language — see _CARD_PHRASES for why the locale argument exists."""
     phrases = card_phrases(locale)
@@ -5114,30 +5139,34 @@ def _process_tool_use(tool_name: str, tool_input: dict, locale: str = "en") -> s
                 f"{phrases[f'classical_{language}_body']}")
 
     if tool_name == "offer_socratic_hint":
-        hint = tool_input["hint_question"]
-        analogy = tool_input.get("analogy", "")
+        hint = _tool_text(tool_input, "hint_question")
+        if not hint:
+            return ""
+        analogy = _tool_text(tool_input, "analogy")
         if analogy:
             return "🔍 " + phrases["hint_with_analogy"].format(analogy=analogy, hint=hint)
         return "🔍 " + phrases["hint_plain"].format(hint=hint)
 
     if tool_name == "celebrate_discovery":
-        insight = _as_sentence(tool_input["specific_insight"])
-        encouragement = tool_input["encouragement"].strip()
+        insight = _tool_text(tool_input, "specific_insight")
+        insight = _as_sentence(insight) if insight else ""
+        words = f"{_tool_text(tool_input, 'encouragement')} {insight}".strip()
+        if not words:
+            return ""
         # No server wording here, in any locale: a fixed frame around the
         # model's sentence is what produced "I noticed you saw that you
         # noticed..." (see specific_insight's schema comment).
-        card = "✨ " + f"{encouragement} {insight}".strip()
         # Optional, same shape as connect_to_faith's reflection_question just
         # below — see that field's own description for why it exists.
-        follow_up = (tool_input.get("next_question") or "").strip()
-        return f"{card} {follow_up}" if follow_up else card
+        follow_up = _tool_text(tool_input, "next_question")
+        return f"✨ {words} {follow_up}".strip()
 
     if tool_name == "connect_to_faith":
-        connection = tool_input["connection"]
-        reflection = tool_input.get("reflection_question", "")
-        if reflection:
-            return f"🌿 {connection} {reflection}"
-        return f"🌿 {connection}"
+        connection = _tool_text(tool_input, "connection")
+        if not connection:
+            return ""
+        reflection = _tool_text(tool_input, "reflection_question")
+        return f"🌿 {connection} {reflection}".strip()
 
     return ""
 
@@ -6054,6 +6083,49 @@ async def _record_skill_evidence(
 # never by grade_stage, and only the domains their courses teach; the
 # public demo declines them.
 _LITERACY_CHECKIN_SUBJECTS = (Subject.language_arts, Subject.living_books)
+
+
+def _tool_subjects() -> "dict[str, tuple]":
+    """The lessons each subject-bound tool is accepted in, built from the same
+    constants its offer or its recorder checks. A tool not named here is for
+    every lesson."""
+    from services import essay_studio, k2_practice, orators_studio
+    classical = tuple(_CLASSICAL_LANGUAGE_SUBJECTS)
+    return {
+        "invite_map_practice": _MAP_PRACTICE_SUBJECTS + _UPPER_MAP_PRACTICE_SUBJECTS,
+        "invite_logic_practice": (Subject.logic,),
+        "invite_music_practice": (Subject.art_music,),
+        "invite_classical_practice": classical,
+        "invite_practice": tuple(s for area in k2_practice.AREA_SUBJECTS.values() for s in area),
+        "invite_essay_studio": essay_studio.ESSAY_SUBJECTS,
+        "invite_orators_studio": orators_studio.STUDIO_SUBJECTS,
+        "record_skill_evidence": (Subject.mathematics,),
+        "record_literacy_evidence": _LITERACY_CHECKIN_SUBJECTS,
+        "record_phonics_evidence": (Subject.language_arts,),
+        "record_language_evidence": _LANGUAGE_CHECKIN_SUBJECTS + classical,
+        "record_classical_language_evidence": classical,
+        "record_music_evidence": _MUSIC_CHECKIN_SUBJECTS,
+        "record_picture_study_evidence": _PICTURE_STUDY_CHECKIN_SUBJECTS,
+        "record_logic_evidence": (Subject.logic,),
+        "record_science_evidence": _SCIENCE_CHECKIN_SUBJECTS,
+        "record_nature_study_evidence": _NATURE_CHECKIN_SUBJECTS,
+        "record_history_evidence": _HISTORY_CHECKIN_SUBJECTS,
+        "record_spanish_course_evidence": _SPANISH_COURSE_CHECKIN_SUBJECTS,
+        "record_computing_evidence": _COMPUTING_CHECKIN_SUBJECTS,
+        "record_health_literacy_evidence": _HEALTH_LITERACY_CHECKIN_SUBJECTS,
+    }
+
+
+def _tools_for(subject: Subject) -> list:
+    """This lesson's tools. A local model reads every tool description on a new
+    subject (29 of them took about 7,000 of 19,000 tokens), so it is offered
+    only those the app would accept here. A cloud provider keeps the whole
+    list, which it caches across subjects."""
+    from services.adapters.router import current_primary_adapter
+    if current_primary_adapter() != "local":
+        return TUTOR_TOOLS
+    bound = _tool_subjects()
+    return [t for t in TUTOR_TOOLS if subject in bound.get(t["name"], (subject,))]
 _LITERACY_STAGES = (GradeStage.core_mastery, GradeStage.independent)
 
 
@@ -7127,6 +7199,109 @@ async def _record_classical_language_evidence(
         return False
 
 
+_HELP_REQUEST = re.compile(r"\b(hint|help|pista|ayuda|ayúdame|ayudas)\b", re.IGNORECASE)
+_NOT_AN_ANSWER = re.compile(
+    r"\b(i (still )?(do ?n[o'’]?t|dont) (get|understand|know)|i'?m (stuck|confused)|no (lo )?(entiendo|sé))\b",
+    re.IGNORECASE,
+)
+_NUMBER_WORD = re.compile(
+    r"\d|\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|half|third|fourth|"
+    r"uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|veinte|mitad|tercio|cuarto)\b",
+    re.IGNORECASE,
+)
+
+
+def _only_asks_for_help(said: str) -> bool:
+    """A request for a hint, or "I don't get it", with no answer in it. It shows
+    no skill, alone or with help, so nothing is recorded for it."""
+    said = said or ""
+    return bool(_HELP_REQUEST.search(said) or _NOT_AN_ANSWER.search(said)) and not _NUMBER_WORD.search(said)
+
+
+def _math_evidence_rules(listing: list[str]) -> str:
+    return _constitution_preamble() + (
+        "\nYou record what the child's LAST message in a math lesson showed. Reply with JSON only: "
+        '{"helped": true or false, "probe_id": "...", "outcome": "..."}.\n'
+        '"helped" is true when, before that message, the tutor gave a hint for the SAME problem: a strategy, '
+        "a first step, a picture to think with, an easier related problem or part of the answer. Asking the "
+        "problem, or asking a new question after the child solved the last one, is not a hint.\n"
+        'probe_id is copied exactly from the list, or "none" when the last message shows nothing about a '
+        "listed skill (a question, a request, asking for help, chatter, \"I don't know\").\n"
+        'outcome: "correct", "partial" (some grasp) or "incorrect" (wrong or a misconception). Check the '
+        "arithmetic against the problem the child is working on.\n"
+        "Skills:\n" + "\n".join(listing)
+    )
+
+
+async def _math_evidence_in(config: SessionConfig, history: List[ChatMessage], child_said: str) -> Optional[dict]:
+    """What the child's answer showed, as record_skill_evidence's own input, or
+    None. A local model almost never calls that tool in the middle of a reply,
+    so it is asked separately. Code keeps only a listed probe and outcome, and
+    code decides that a right answer after help is hint_dependent."""
+    if _only_asks_for_help(child_said):
+        return None
+    note = await _diagnostic_context(config, Subject.mathematics, None, None, 0)
+    listing = [line for line in note.splitlines() if line.startswith("- ")]
+    lines = [f"{'Tutor' if m.role == 'assistant' else 'Child'}: {m.content[-600:]}" for m in history[-5:]]
+    response = await _client.messages.create(
+        model=settings.session_model,
+        # A thinking model spends this budget before it answers.
+        max_tokens=2000,
+        temperature=0,
+        system=_math_evidence_rules(listing),
+        messages=[{"role": "user", "content": "\n".join([*lines, f"Child (LAST message): {child_said[:600]}"])}],
+    )
+    text = "".join(block.text for block in response.content if getattr(block, "type", None) == "text")
+    try:
+        answer = json.loads(text[text.index("{"): text.rindex("}") + 1])
+        probe_id, outcome = answer["probe_id"], answer["outcome"]
+    except (ValueError, KeyError, TypeError):
+        return None
+    if probe_id not in {line[2:].split(" — ")[0] for line in listing}:
+        return None
+    if outcome not in ("correct", "partial", "incorrect", "hint_dependent"):
+        return None
+    # A hint the child asked for a moment ago counts whatever the model says.
+    asked = next((m.content for m in reversed(history) if m.role == "user"), "")
+    if outcome in ("correct", "partial") and (answer.get("helped") is True or _only_asks_for_help(asked)):
+        outcome = "hint_dependent"
+    return {"probe_id": probe_id, "outcome": outcome}
+
+
+async def _save_math_evidence_after_reply(
+    config: SessionConfig, history: List[ChatMessage], child_said: str,
+    session_id: Optional[str], evidence_gate: Optional["EvidenceGate"],
+) -> None:
+    """Runs once the reply has been sent, on its own database session."""
+    from services.turn_replay import always_record, effect_name
+
+    PIN_MEDIUM.set(True)  # this check thinks at medium whatever the lesson does
+    try:
+        found = await _math_evidence_in(config, history, child_said)
+        if found is None:
+            return
+        from core.database import AsyncSessionLocal
+
+        async with AsyncSessionLocal() as db:
+            await _gated_save(
+                evidence_gate or always_record(), effect_name("record_skill_evidence", found),
+                lambda: _record_skill_evidence(db, None, config, Subject.mathematics, found, session_id),
+            )
+    except Exception as exc:
+        log.warning("Math evidence check failed for %s: %s", learner_ref(config.student_name), exc_text(exc, config.student_name))
+
+
+def _add_turn_note(messages: List[dict], note: str) -> None:
+    """Put the app's note on the last user message, for this request only."""
+    if not messages or messages[-1]["role"] != "user":
+        return
+    content = messages[-1]["content"]
+    if isinstance(content, str):
+        messages[-1] = {"role": "user", "content": content + note}
+    else:
+        messages[-1] = {"role": "user", "content": [*content, {"type": "text", "text": note.strip()}]}
+
+
 async def stream_tutor_response(
     config: SessionConfig,
     subject: Subject,
@@ -7140,7 +7315,7 @@ async def stream_tutor_response(
     local_hour: Optional[int] = None,
     locale: str = "en",
     role: Optional[str] = None,
-    session_id: Optional[str] = None,
+    session_id: Optional[str] = None, child_reply_depth: Optional[str] = None,
     previous_subject: Optional[Subject] = None,
     time_remaining_seconds: Optional[int] = None,
     ip: str = "unknown",
@@ -7181,6 +7356,7 @@ async def stream_tutor_response(
     from services.turn_replay import always_record as _always_record
     from services.turn_replay import effect_name as _effect_name
     record_gate = evidence_gate if evidence_gate is not None else _always_record()
+    skill_evidence_called = False
     # Demo-only, best-effort structural signal (see services/interaction_signals.py
     # for the privacy design) — never fires for parent/child sessions (demo_code
     # is None there). Records that a turn happened and, separately, whether this
@@ -7190,6 +7366,24 @@ async def stream_tutor_response(
     await record_signal(demo_code, "turn", subject.value)
     if child_message == "[CONTINUE]":
         await record_signal(demo_code, "silence_continue", subject.value)
+
+    # An explicit request to change subject is decided here, not by the model
+    # (services/subject_requests.py). The safety checks in routers/tutor.py
+    # have already run by now.
+    if drawing_image is None:
+        asked = subject_request(
+            child_message, config.subjects, subject, locale,
+            last_reply=next((m.content for m in reversed(history) if m.role == "assistant"), None),
+        )
+        if asked is not None:
+            if asked.target is None:
+                yield json.dumps({'type': 'text', 'content': asked.text})
+            else:
+                await record_signal(demo_code, "subject_complete", subject.value)
+                yield json.dumps({'type': 'subject_complete', 'reason': 'child_asked',
+                                  'content': asked.text, 'next_subject': asked.target.value})
+            yield json.dumps({'type': 'done'})
+            return
 
     # Build message list and apply sliding window to cap per-turn input tokens.
     # User-role history is redacted here too, not just the current turn below —
@@ -7349,9 +7543,10 @@ async def stream_tutor_response(
     ]
 
     # Cache the tools block (static for the entire session)
+    offered = _tools_for(subject)
     tools_with_cache = [
-        *TUTOR_TOOLS[:-1],
-        {**TUTOR_TOOLS[-1], "cache_control": {"type": "ephemeral"}},
+        *offered[:-1],
+        {**offered[-1], "cache_control": {"type": "ephemeral"}},
     ]
 
     # See _MAX_TOOL_CALLS_PER_TURN's own comment. Incremented once per
@@ -7404,6 +7599,36 @@ async def stream_tutor_response(
     classical_practice_offered_this_turn = False
     final_message = None
 
+    # How hard to think is decided here, once, from this turn (services/
+    # reasoning_policy.py). An answer code can check is checked before the
+    # model speaks (services/answer_check.py).
+    tutor_said = next((m.content for m in reversed(history) if m.role == "assistant"), None)
+    stuck = _only_asks_for_help(child_message)
+    choice = reasoning_policy.choose(
+        child_message, tutor_said, has_drawing=drawing_image is not None, needs_help=stuck,
+        parent_medium=config.reply_depth == reasoning_policy.DEEPER,
+        parent_quicker=config.reply_depth == reasoning_policy.QUICKER,
+        child_choice=child_reply_depth if config.student_reply_choice else None,
+        slow_sitting=lesson_pace.quick(session_id),
+    )
+    log.debug("Lesson reasoning level=%s reason=%s", choice.level, choice.reason)
+    verdict = None
+    if subject == Subject.mathematics and drawing_image is None and not stuck:
+        verdict = answer_check.check(tutor_said, child_message)
+    # What the child has been shown this turn, so a right answer is never left
+    # unpraised and a dropped card never leaves the turn empty.
+    said_text = ""
+    cards_shown: set[str] = set()
+    card_dropped = False
+    if tutor_said and child_message not in ("[START]", "[CONTINUE]") and (
+            verdict is not None or choice.reason in (
+                "answer", "support", "parent_setting", "slow_sitting", "child_choice", "parent_quicker")):
+        _add_turn_note(messages, discovery_feedback.turn_note(verdict))
+    if verdict is not None and verdict.correct:
+        # "verified" tells the router this is not the model's first word.
+        yield json.dumps({'type': 'text', 'verified': True,
+                          'content': discovery_feedback.line("right", locale, said=verdict.said) + " "})
+
     # Bounded tool_result loop (see _MAX_TOOL_LOOP_ROUNDS's own comment for
     # what this is and, just as importantly, what it deliberately isn't:
     # it never adds a child-visible turn, never touches session/break
@@ -7438,6 +7663,7 @@ async def stream_tutor_response(
 
             await release_idle_connection(db)
 
+        DEEPER_REPLIES.set(choice.level == reasoning_policy.MEDIUM)
         async with _client.messages.stream(
             model=settings.tutor_model,
             # Keep responses tight (Mater Amabilis lesson brevity) but leave real
@@ -7477,6 +7703,7 @@ async def stream_tutor_response(
                     delta_type = delta.type
 
                     if delta_type == "text_delta":
+                        said_text += delta.text
                         yield json.dumps({'type': 'text', 'content': delta.text})
                         ends_on_questionless_tool = None
 
@@ -7493,6 +7720,8 @@ async def stream_tutor_response(
                         if tc["input_str"]:
                             try:
                                 tool_input = json.loads(tc["input_str"])
+                                if not isinstance(tool_input, dict):
+                                    raise json.JSONDecodeError("not an object", tc["input_str"], 0)
 
                                 # Defense-in-depth: prevent unauthorized tool use by
                                 # capping how many tool calls one turn may act on
@@ -7646,14 +7875,17 @@ async def stream_tutor_response(
                                     yield json.dumps(chunk)
                                     ends_on_questionless_tool = None
                                 elif tc["name"] == "record_skill_evidence":
+                                    skill_evidence_called = True
                                     # Fully silent — no SSE chunk at all, stricter than
                                     # assess_narration's minimal event. See
                                     # _record_skill_evidence's own docstring for which
                                     # backend (demo_code vs db) actually persists it.
-                                    await _gated_save(
-                                        record_gate, _effect_name(tc["name"], tool_input),
-                                        lambda: _record_skill_evidence(db, demo_code, config, subject, tool_input, session_id),
-                                    )
+                                    # Asking for a hint is not evidence of anything.
+                                    if not _only_asks_for_help(child_message):
+                                        await _gated_save(
+                                            record_gate, _effect_name(tc["name"], tool_input),
+                                            lambda: _record_skill_evidence(db, demo_code, config, subject, tool_input, session_id),
+                                        )
                                 elif tc["name"] == "record_phonics_evidence":
                                     # Fully silent, same as record_skill_evidence above —
                                     # see _record_phonics_evidence's own docstring.
@@ -7844,7 +8076,16 @@ async def stream_tutor_response(
                                         # The language is the lesson's, never the model's.
                                         tool_input = {"_language": _CLASSICAL_LANGUAGE_SUBJECTS[subject]}
                                     tool_response = _process_tool_use(tc["name"], tool_input, locale)
+                                    # A checked answer outranks the model: no hint
+                                    # card after a right one, no celebration after
+                                    # a wrong one.
+                                    if verdict is not None and tc["name"] == (
+                                            "offer_socratic_hint" if verdict.correct else "celebrate_discovery"):
+                                        tool_response = ""
+                                    if not tool_response and tc["name"] in ("offer_socratic_hint", "celebrate_discovery"):
+                                        card_dropped = True
                                     if tool_response:
+                                        cards_shown.add(tc["name"])
                                         if tc["name"] == "invite_practice":
                                             # Which practice to open travels with the card, and
                                             # the session remembers it was offered (one per area).
@@ -7913,7 +8154,7 @@ async def stream_tutor_response(
 
                                 round_tool_results[block_id] = result_payload
                             except json.JSONDecodeError:
-                                pass
+                                card_dropped = True
                             tool_calls_buffer.pop(block_id, None)
 
             final_message = None
@@ -7986,6 +8227,21 @@ async def stream_tutor_response(
             ],
         })
 
+    # What a checked answer is still owed, and something to read when the only
+    # card the model offered could not be shown.
+    asked_something = "?" in said_text
+    if verdict is not None and verdict.correct:
+        if verdict.explained and "celebrate_discovery" not in cards_shown:
+            follow = "" if asked_something else " " + random.choice(
+                _CELEBRATION_FALLBACK_QUESTIONS.get(locale, _CELEBRATION_FALLBACK_QUESTIONS["en"]))
+            yield json.dumps({'type': 'tool', 'tool': 'celebrate_discovery',
+                              'content': discovery_feedback.line("celebrate", locale) + follow})
+        elif not verdict.explained and not asked_something and "celebrate_discovery" not in cards_shown:
+            yield json.dumps({'type': 'text', 'content': " " + discovery_feedback.line("why", locale)})
+    elif card_dropped and not cards_shown and not said_text.strip():
+        yield json.dumps({'type': 'tool', 'tool': 'offer_socratic_hint',
+                          'content': discovery_feedback.line("support", locale)})
+
     if ends_on_questionless_tool == "celebrate_discovery":
         questions = _CELEBRATION_FALLBACK_QUESTIONS.get(locale, _CELEBRATION_FALLBACK_QUESTIONS["en"])
         yield json.dumps({'type': 'text', 'content': f" {random.choice(questions)}"})
@@ -8003,11 +8259,26 @@ async def stream_tutor_response(
     # being empty catches the more extreme "nothing was ever emitted
     # at all" case regardless of which specific reason caused it.
     _final_content = getattr(final_message, "content", None)  # None (missing attr) means "unknown, skip"
-    if final_message is not None and _final_content is not None and len(_final_content) == 0:
+    if final_message is not None and _final_content is not None and len(_final_content) == 0 and verdict is None:
         yield json.dumps({
             'type': 'text',
             'content': empty_turn_response(locale),
         })
+
+    # A local model talks but rarely records: ask about this exchange once the
+    # reply is out. Households only (never the demo), and only when the child
+    # answered something Bede had said.
+    if (
+        subject == Subject.mathematics and db is not None and demo_code is None
+        and role in ("child", "parent") and not skill_evidence_called
+        and tutor_said and not _only_asks_for_help(child_message) and child_message not in ("[START]", "[CONTINUE]") and not drawing_image
+    ):
+        from services.adapters.router import current_primary_adapter
+
+        if current_primary_adapter() == "local":
+            run_in_background(_save_math_evidence_after_reply(
+                config, list(history), child_message, session_id, evidence_gate,
+            ))
 
     yield json.dumps({'type': 'done'})
 

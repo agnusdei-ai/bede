@@ -41,6 +41,8 @@ GOVERNED = {
         "session summary",
     ("services/ai_service.py", "synthesize_learner_profile", "_constitution_preamble()"):
         "learner-profile synthesis",
+    ("services/ai_service.py", "_math_evidence_in", "_math_evidence_rules(listing)"):
+        "the math evidence check after a local reply: _math_evidence_rules() opens with the preamble",
     ("services/ai_service.py", "stream_sandbox_response", "<no system keyword>"):
         "parent sandbox: stream_kwargs['system'] starts with the preamble",
     ("services/practice/generate.py", "generate", "_rules()"):

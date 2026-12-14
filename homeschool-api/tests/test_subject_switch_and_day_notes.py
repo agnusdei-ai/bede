@@ -74,7 +74,8 @@ async def _turn(tool_input):
          patch.object(ai_service._client.messages, "stream", side_effect=fake):
         async for chunk in ai_service.stream_tutor_response(
             config=_config(), subject=Subject.science, history=[],
-            child_message="I'm not sure that's the case. Can you switch me to math?",
+            # Worded so the app leaves it to the model (services/subject_requests.py).
+            child_message="I'm not sure that's the case. I was hoping for numbers.",
         ):
             chunks.append(_json.loads(chunk))
     return [c for c in chunks if c["type"] == "subject_complete"]

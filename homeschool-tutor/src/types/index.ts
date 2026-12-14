@@ -38,6 +38,13 @@ export interface SessionConfig {
   // How Bede's voice says the name, as a plain respelling ("mah-TAY-oh").
   // Voice only; never a prompt. See models/schemas.py's clean_name_pronunciation.
   name_pronunciation?: string
+  // How long Bede thinks before each reply (models/schemas.py's reply_depth):
+  // Automatic, Quicker or Deeper, never above medium. deeper_replies is the
+  // earlier on/off form of Deeper, kept in step with it by the server.
+  reply_depth?: 'auto' | 'quicker' | 'deeper'
+  deeper_replies?: boolean
+  // Whether the learner may choose for their own sitting (default true).
+  student_reply_choice?: boolean
   grade: string
   grade_stage: GradeStage
   // Biological sex, not "gender identity" — see models/schemas.py's

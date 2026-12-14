@@ -1,13 +1,67 @@
 # Bede 1.0 release record
 
-Proposed tag: `bede-operator-v1.0.0`. **Not pushed.** The owner confirms the candidate before any push,
-and the release is not published until the tag-produced artifacts are verified (section 5).
+Tag: `bede-operator-v1.0.0`, cut at the exact accepted release commit. **Not pushed yet.** The owner
+directed on 2026-12-14 to finish 1.0 with #1078 included and to cut the tag once the existing acceptance
+checks pass on that commit. The release is not published until the tag-produced artifacts are verified
+(last section).
 
-This record lives on a later documentation commit; adding it does not change the release candidate.
-It holds no credential, token or licence key. Every result is PASS (with its evidence), FAIL, or
-PENDING (not yet performed).
+This record holds no credential, token or licence key. Every result is PASS (with its evidence), FAIL,
+or PENDING (not yet performed).
 
-## 1. Installer and image release candidate
+## 1. Release candidate: #1078 merged into main
+
+| Item | Value |
+|---|---|
+| Release commit | PENDING: the main commit that #1078 merges as, promoted explicitly once its CI passes |
+| Required CI on it | PENDING |
+| Installer build of it | PENDING: `build-bede-operator.yml`, manual dispatch on that commit |
+| Public demo API | Not a release gate; recorded when Render deploys it |
+
+### What 1.0 carries
+
+- One shipping local model, `gpt-oss:20b`, with the Kokoro voice; `gemma4:12b` reads pictures on 48 GB
+  Apple silicon (decision 63). The Qwen installer option is removed, and no Ministral model ships.
+- How long Bede thinks, never above medium (decision 65 and its 2026-12-14 amendment): low or medium
+  chosen reply by reply; the parent chooses Automatic, Quicker or Deeper; the learner may choose Answer
+  faster, Let Bede choose or Think longer for their own sitting unless the parent switches that off; a
+  sitting whose replies run slow drops to low and comes back up once replies are quick again.
+- Math answers checked in code after the reply; a right answer after a hint is recorded as helped.
+- Play It Back melody round (decision 64).
+- Evening prayers on request in every subject (#1077), and the novenas and Holy Face novena (#1071).
+
+### Decisions for 1.0 (owner, 2026-12-14)
+
+- The parent and learner reasoning controls and the adaptive low/medium behaviour ship as built. They
+  are not redesigned for this release unless a reproducible correctness defect requires it.
+- No 32 GB measurement hold and no new hardware requirement (decision 62's 2026-12-13 amendment stands).
+  Every model measurement for 1.0 is from one machine: a Mac mini (Mac16,11), Apple M4 Pro, 48 GB,
+  macOS 26.7.1, Ollama. Bede has **not** been measured on 32 GB, 24 GB or an Intel processor; that is
+  stated as unmeasured, not as a gate.
+- Deferred to 1.0.x: broader scheduling, memory-pressure admission, high-reasoning triggers and
+  performance optimization.
+- Acceptance is the existing final-candidate checks in `MAC_ACCEPTANCE_1.0.md` (artifact identity,
+  Run 1 and Run 2), not a new qualification program.
+
+### Acceptance on the release commit
+
+| Check | Result |
+|---|---|
+| Artifact identity (DMG checksum, `RELEASE_PROVENANCE.json` `source_sha`) | PENDING |
+| Run 1, local-model measurement on the Mac mini above (reported, as measured) | PENDING |
+| Run 2, physical Mac acceptance and scenarios 1-10 | PENDING |
+
+### Remaining work, in order
+
+1. #1078's required CI passes on its final commit; #1078 merges.
+2. The merge commit is promoted as the release commit and the installers are built from it.
+3. The owner runs the acceptance checks above on the Mac with those installers.
+4. `bede-operator-v1.0.0` is pushed at that exact commit; the tag build is verified (last section);
+   the GitHub release "Bede 1.0" is published.
+
+## Earlier candidate `eb72ded8` (superseded by #1078)
+
+Superseded on 2026-12-14 when the owner chose to finish 1.0 with #1078 included. Its pre-tag build and
+image digests are kept below as a record; it will not be tagged, and its artifacts are not release artifacts.
 
 | Item | Value |
 |---|---|
@@ -56,14 +110,16 @@ Not verified by the release engineer: an anonymous pull of these images, and the
 (artifact and registry downloads were not reachable from that session). The Run 2 preflight on the Mac
 is the first retrieval check.
 
-### Hardware acceptance (owner), on this candidate
+### Hardware acceptance (owner), on `eb72ded8`
+
+Not run: the candidate was superseded first.
 
 | Run | Result |
 |---|---|
-| Run 1, Mac mini local-model measurement (four cases, including the largest first turn) | PENDING |
-| Run 2, physical Mac acceptance on the arm64 DMG above | PENDING |
+| Run 1, Mac mini local-model measurement | Not run (superseded) |
+| Run 2, physical Mac acceptance | Not run (superseded) |
 
-## 2. What the candidate contains since the superseded candidate
+### What `eb72ded8` contained since `5238ef9b`
 
 `git diff 5238ef9b..eb72ded8` touches 24 files. In the installers and images, only #1071 changes:
 `homeschool-api/services/` (devotions, the Holy Face novena, prompt wiring), its tests, the shipped
@@ -79,7 +135,7 @@ notices file, and the Mac check's request snapshot. The rest does not ship in th
 
 Nothing has merged after the candidate at the time of writing.
 
-## 3. Site publication (tracked separately from the installers)
+## Site publication (tracked separately from the installers)
 
 | Commit | Change | "Workers Builds: bede" |
 |---|---|---|
@@ -91,7 +147,7 @@ Nothing has merged after the candidate at the time of writing.
 
 Whether the optional `GITHUB_READ_TOKEN` build secret is set: not recorded (owner's Cloudflare setting).
 
-## 4. Superseded candidate `5238ef9b`
+## Earlier candidate `5238ef9b` (superseded)
 
 `5238ef9b020e4a0055d7a1123086266bf3c9651a` (#1068) was the pinned candidate until the owner chose
 option B. Its pre-tag build was run 49122360812 (every job passed). No hardware acceptance was run
@@ -127,9 +183,9 @@ What this shows, and what it does not:
 - Opening the Ollama app did not start its server; `ollama serve` was run by hand. A server started by
   the app was not measured. Run 2 shows whether the installed app brings it up.
 
-## 5. After the approved tag is pushed: release-artifact verification
+## After the tag is pushed: release-artifact verification
 
-The tag push builds the release artifacts from the same commit, separately from run 49138301295.
+The tag push builds the release artifacts from the same commit, separately from the pre-tag build in section 1.
 
 1. Every job of the tag build passes.
 2. Record its zip checksums, `IMAGE_DIGESTS` and each `RELEASE_PROVENANCE.json` `source_sha`.

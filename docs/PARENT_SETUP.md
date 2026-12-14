@@ -102,20 +102,18 @@ whatever the model's tag currently resolves to, not a pinned snapshot):
 | `ministral-3:3b` (a computer with 16GB or more and no graphics card) | ~3.0GB |
 | `granite3.3:8b` | ~4.9GB |
 | `ministral-3:14b` | ~9.1GB |
-| `mistral-small3.2:24b` (strongest tier — a real GPU) | ~15GB |
+| `gpt-oss:20b` (a 24 GB or larger Apple silicon Mac, or a 20 GB+ graphics card) | ~14GB |
 
-These come from Mistral AI (France) and IBM (US) under the Apache-2.0
-licence. Bede no longer installs a Qwen model by default
-(`docs/DECISIONS.md` entry 43), but you can still choose the Qwen models
-when you run the installer; see "Choosing the Qwen models" in either
-installer guide. If Bede already runs a local model on your computer,
-updating Bede or running the installer again keeps that model: nothing is
-re-downloaded, switched or deleted.
+These come from OpenAI, Mistral AI (France) and IBM (US) under the Apache-2.0
+licence; OpenAI also asks users of `gpt-oss` to follow its usage policy. If
+Bede already runs a local model on your computer, updating Bede or running the
+installer again keeps that model: nothing is re-downloaded, switched or
+deleted.
 
 On a Mac with Apple silicon, the installer now picks the model by how much
 memory the Mac has, because the Mac's memory is also its graphics memory:
-a 16 GB Mac still gets `ministral-3:3b`, and a 24, 32 or 48 GB Mac gets a
-larger model from the table above.
+a 16 GB Mac still gets `ministral-3:3b`, and a Mac with 24 GB or more gets
+`gpt-oss:20b`.
 
 You may notice a second entry such as `ministral-3:3b-bede-ctx32k` in
 `ollama list`. That is not a second download. Bede's instructions are longer
@@ -450,6 +448,25 @@ Bede sends a child's name to its AI provider only where the lesson or your notes
 ### How Bede's voice says each child's name (optional)
 
 Bede's voice already knows how to say many names, including common Spanish and Latin American names such as Mateo, Joaquín, Ximena and Guadalupe. If it still says your child's name wrong, fill in **How to say this name** under the preferred name.
+
+**How long Bede thinks before answering.** When Bede runs on this computer, it
+can think a little or a bit more before each reply. Under the name, choose:
+
+- **Let Bede choose** (recommended): Bede thinks longer about answers, mistakes
+  and questions, and answers greetings and "next please" quickly.
+- **Quicker**: every reply starts sooner, with a little less thought.
+- **Deeper**: Bede thinks longer about every reply, so replies take longer to start.
+
+Bede never goes beyond its middle setting, whatever anyone picks. If replies
+start running slow, Bede thinks less on its own until they are quick again, then
+goes back to your choice.
+
+**Let your child choose during a lesson** (on unless you turn it off) adds
+*Answer faster / Let Bede choose / Think longer* to the lesson's **More** menu.
+Your child's pick lasts for that sitting only and wins over yours while it lasts,
+so they can ask for quicker replies when waiting is hard, or for more thought
+when a question is a hard one. Turn it off to keep your choice for every lesson.
+None of this changes anything when Bede uses an online AI service.
 
 Write the name the way it sounds, with a hyphen between syllables and the loud syllable in capitals:
 

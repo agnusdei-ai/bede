@@ -31,14 +31,7 @@
 #>
 
 [CmdletBinding()]
-param(
-    # Which local AI model lineup to install (docs/DECISIONS.md entry 43).
-    # Omitted: the default lineup, from developers based outside China
-    # (Mistral AI in France, IBM in the US). 'qwen': the Qwen 3 lineup,
-    # kept available as an explicit choice. BEDE_MODEL_FAMILY does the same.
-    [ValidateSet('default', 'qwen')]
-    [string]$ModelFamily
-)
+param()
 
 $ErrorActionPreference = 'Stop'
 
@@ -121,29 +114,12 @@ function Sync-BedeApp {
 # packaging/unix/install.sh's ollama_model_for_tier.
 #region local-model-tiers
 $OllamaModelTiers = @{
-    default = @{
-        gpu20     = 'mistral-small3.2:24b'
-        gpu10     = 'ministral-3:14b'
-        gpu5      = 'granite3.3:8b'
-        gpu_small = 'ministral-3:3b'
-        ram16     = 'ministral-3:3b'
-        ram_small = 'granite3.3:2b'
-    }
-    qwen = @{
-        gpu20     = 'qwen3:32b'
-        gpu10     = 'qwen3:14b'
-        gpu5      = 'qwen3:8b'
-        gpu_small = 'qwen3:4b'
-        ram16     = 'qwen3:4b'
-        ram_small = 'qwen3:1.7b'
-    }
-}
-
-function Resolve-ModelFamily {
-    param([string]$Requested)
-    if (-not $Requested -or $Requested -eq 'default') { return 'default' }
-    if ($Requested -eq 'qwen') { return 'qwen' }
-    throw "Unknown model family '$Requested' - use 'default' or 'qwen'."
+    gpu20     = 'gpt-oss:20b'
+    gpu10     = 'ministral-3:14b'
+    gpu5      = 'granite3.3:8b'
+    gpu_small = 'ministral-3:3b'
+    ram16     = 'ministral-3:3b'
+    ram_small = 'granite3.3:2b'
 }
 
 function Get-HardwareTier {
@@ -158,8 +134,8 @@ function Get-HardwareTier {
 }
 
 function Get-OllamaModelForTier {
-    param([string]$Family, [string]$Tier)
-    return $OllamaModelTiers[$Family][$Tier]
+    param([string]$Tier)
+    return $OllamaModelTiers[$Tier]
 }
 
 function Get-ConfiguredLocalModel {
@@ -182,9 +158,6 @@ function Select-ModelToKeep {
 }
 #endregion local-model-tiers
 
-$ModelFamilyRequested = if ($ModelFamily) { $ModelFamily } else { $env:BEDE_MODEL_FAMILY }
-$ResolvedModelFamily  = Resolve-ModelFamily $ModelFamilyRequested
-
 function Get-RecommendedOllamaModel {
     # GPU VRAM first (via nvidia-smi, if there's an NVIDIA card at all) —
     # the same tiering a developer would reason through by hand: a small
@@ -201,7 +174,7 @@ function Get-RecommendedOllamaModel {
         }
     }
     $ramGB = [math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB)
-    return Get-OllamaModelForTier -Family $ResolvedModelFamily -Tier (Get-HardwareTier -VramMB $vramMB -RamGB $ramGB)
+    return Get-OllamaModelForTier -Tier (Get-HardwareTier -VramMB $vramMB -RamGB $ramGB)
 }
 
 function Get-InstalledOllamaModels {
@@ -257,12 +230,8 @@ function Set-LocalAI {
     }
 
     # Re-running this on an existing installation keeps the model that
-    # installation already uses, unless a model family was asked for
-    # explicitly. Nothing here re-pulls, switches or deletes a family's model.
-    $model = $null
-    if (-not $ModelFamilyRequested) {
-        $model = Select-ModelToKeep -Configured (Get-ConfiguredLocalModel (Join-Path $AppDir '.env')) -Installed (Get-InstalledOllamaModels)
-    }
+    # installation already uses. Nothing here re-pulls, switches or deletes a family's model.
+    $model = Select-ModelToKeep -Configured (Get-ConfiguredLocalModel (Join-Path $AppDir '.env')) -Installed (Get-InstalledOllamaModels)
     if ($model) {
         Write-Step "Keeping the local AI model this computer already uses ($model)"
     } else {

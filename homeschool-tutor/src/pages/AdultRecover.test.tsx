@@ -23,7 +23,8 @@ const open = () => render(
     </Routes>
   </MemoryRouter>,
 )
-const enrolled = { enrolled: true, methods: ['passkey'], passkeys_available: true, email_recovery: true }
+const enrolled = { enrolled: true, methods: ['passkey', 'authenticator_and_pin'], passkeys_available: true, email_recovery: true }
+const click = async (name: string) => fireEvent.click(await screen.findByRole('button', { name }))
 const submit = () => screen.getByRole('button', { name: 'Continue' }) as HTMLButtonElement
 
 beforeEach(() => {
@@ -33,43 +34,56 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
+const FINGERPRINT = 'This device unlocks with my fingerprint, face or passcode'
+const CODE = 'My phone with the authenticator app'
+const KIT = 'My Recovery Kit (the code I wrote down)'
+
 describe('AdultRecover', () => {
   it.each([
-    ['Fingerprint or face', null, { fingerprint: true }],
-    ['Authenticator code', '123456', { code: '123456' }],
-    ['Recovery Kit', 'aaaa-9f3a', { recovery_kit: 'aaaa-9f3a' }],
-  ])('takes the PIN with %s', async (choice, value, factor) => {
+    [FINGERPRINT, null, null, { fingerprint: true }],
+    [CODE, 'Authenticator code', '123456', { code: '123456' }],
+    [KIT, 'Recovery Kit', 'aaaa-9f3a', { recovery_kit: 'aaaa-9f3a' }],
+  ])('asks one question at a time: %s', async (choice, field, value, factor) => {
     open()
-    fireEvent.click(await screen.findByRole('radio', { name: choice }))
+    await click('Yes')
+    await click(choice)
     expect(submit().disabled).toBe(true)
     fireEvent.change(screen.getByLabelText('PIN'), { target: { value: '482915' } })
-    if (value) fireEvent.change(screen.getByLabelText(choice, { selector: '#adult-factor' }), { target: { value } })
+    if (field) fireEvent.change(screen.getByLabelText(field), { target: { value } })
     fireEvent.click(submit())
     expect(await screen.findByText('landed #ticket=new')).toBeTruthy()
     expect(api.recover).toHaveBeenCalledWith('482915', factor)
   })
 
-  it('stays put and says so when refused', async () => {
+  it('offers a way on when refused', async () => {
     api.recover.mockRejectedValue(new AdultAuthError('no', 401))
     open()
-    fireEvent.click(await screen.findByRole('radio', { name: 'Fingerprint or face' }))
+    await click('Yes')
+    await click(FINGERPRINT)
     fireEvent.change(screen.getByLabelText('PIN'), { target: { value: '000000' } })
     fireEvent.click(submit())
     expect((await screen.findByRole('alert')).textContent).toMatch(/did not work/)
+    await click('Get help on the Bede computer')
+    expect(screen.getByText(/double-click the file named bede-sign-in-help/)).toBeTruthy()
   })
 
-  it('offers the emailed link and the command on the computer', async () => {
+  it.each([
+    ['no PIN', ['No, or I’m not sure']],
+    ['nothing left', ['Yes', 'None of these']],
+  ])('%s ends at help, with the emailed link', async (_name, path) => {
     api.emailSetupLink.mockResolvedValue(undefined)
     open()
-    fireEvent.click(await screen.findByRole('button', { name: 'Send the link' }))
+    for (const step of path) await click(step)
+    await click('Send the link')
     await waitFor(() => expect(api.emailSetupLink).toHaveBeenCalled())
-    expect(screen.getByText(/python -m scripts.adult_enrol_link/)).toBeTruthy()
+    await click('Go back')
+    expect(screen.queryByRole('button', { name: 'Send the link' })).toBeNull()
   })
 
-  it('before setup, offers only the ways to get a setup link', async () => {
+  it('before setup, goes straight to how to get a setup link', async () => {
     api.fetchAdultStatus.mockResolvedValue({ ...enrolled, enrolled: false, methods: [] })
     open()
     await screen.findByRole('button', { name: 'Send the link' })
-    expect(screen.queryByLabelText('PIN')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Yes' })).toBeNull()
   })
 })

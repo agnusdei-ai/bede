@@ -59,6 +59,10 @@ if not exist .env (
   exit /b 1
 )
 
+REM Keep sign-in secrets as one-way hashes, using the API image (no Python on the host).
+docker compose run --rm --no-deps -T -v "%cd%:/host" api python core/env_secret.py /host/.env
+if errorlevel 1 echo Sign-in secrets in .env could not be stored as hashes.
+
 echo Configuration saved. Starting Bede - this can take a few minutes the first time...
 docker compose up -d --build
 
@@ -84,6 +88,7 @@ echo.
 echo Bede is running!
 
 :done
+call bede-sign-in-help.bat --first-time
 echo   Open in your browser: https://localhost
 if not "%LAN_IP%"=="" (
   echo   From tablets on your network: https://%LAN_IP%

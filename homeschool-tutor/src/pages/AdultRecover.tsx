@@ -7,14 +7,17 @@ import { webauthnSupported } from '../services/webauthn'
 
 const COMMAND = 'docker compose exec api python -m scripts.adult_enrol_link'
 type Factor = 'fingerprint' | 'code' | 'kit'
+type Step = 'pin' | 'have' | 'form' | 'help'
 
-/** What you still have, stated as facts. Also where first setup begins. */
+/** One plain question at a time, ending in something the person can do.
+ *  Also where first setup begins, which goes straight to the help step. */
 export default function AdultRecover() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const [status, setStatus] = useState<AdultStatus | null | undefined>(undefined)
+  const [trail, setTrail] = useState<Step[]>(['pin'])
   const [pin, setPin] = useState('')
-  const [factor, setFactor] = useState<Factor | null>(null)
+  const [factor, setFactor] = useState<Factor>('code')
   const [value, setValue] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -38,12 +41,15 @@ export default function AdultRecover() {
   if (status === undefined) return <AdultFrame title={t('adult.title')}>{back}</AdultFrame>
 
   const enrolled = !!status?.enrolled
-  const choices: [Factor, string][] = [
-    ...(status?.methods.includes('passkey') && webauthnSupported()
-      ? [['fingerprint', t('adult.haveFingerprint')] as [Factor, string]] : []),
-    ['code', t('adult.haveCode')],
-    ['kit', t('adult.haveKit')],
-  ]
+  const step: Step = enrolled ? trail[trail.length - 1] : 'help'
+  const go = (next: Step) => { setError(''); setTrail([...trail, next]) }
+  const previous = trail.length > 1 && (
+    <button type="button" className="block w-full text-center text-sm text-navy-700 underline"
+      onClick={() => { setError(''); setTrail(trail.slice(0, -1)) }}>
+      {t('adult.goBack')}
+    </button>
+  )
+  const have = (next: Factor) => { setFactor(next); setValue(''); go('form') }
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -55,48 +61,72 @@ export default function AdultRecover() {
   }
 
   return (
-    <AdultFrame title={enrolled ? t('adult.recoverTitle') : t('adult.title')}>
-      {enrolled && (
+    <AdultFrame title={enrolled ? t(step === 'help' ? 'adult.helpTitle' : 'adult.recoverTitle') : t('adult.title')}>
+      {step === 'pin' && (
+        <div className="space-y-2">
+          <p className="text-sm font-semibold text-navy-800">{t('adult.rememberPin')}</p>
+          <button type="button" className={buttonClass} onClick={() => go('have')}>{t('adult.yes')}</button>
+          <button type="button" className={plainButtonClass} onClick={() => go('help')}>{t('adult.no')}</button>
+        </div>
+      )}
+      {step === 'have' && (
+        <div className="space-y-2">
+          <p className="text-sm font-semibold text-navy-800">{t('adult.whatHave')}</p>
+          {status?.methods.includes('passkey') && webauthnSupported() && (
+            <button type="button" className={plainButtonClass} onClick={() => have('fingerprint')}>{t('adult.haveFingerprint')}</button>
+          )}
+          {status?.methods.includes('authenticator_and_pin') && (
+            <button type="button" className={plainButtonClass} onClick={() => have('code')}>{t('adult.haveCode')}</button>
+          )}
+          <button type="button" className={plainButtonClass} onClick={() => have('kit')}>{t('adult.haveKit')}</button>
+          <button type="button" className={plainButtonClass} onClick={() => go('help')}>{t('adult.haveNone')}</button>
+        </div>
+      )}
+      {step === 'form' && (
         <form className="space-y-3" onSubmit={submit}>
-          <p className="text-sm text-gray-700">{t('adult.recoverHelp')}</p>
+          <p className="text-sm text-gray-700">{t('adult.enterBoth')}</p>
           <Field id="adult-pin" secret label={t('adult.pin')} inputMode="numeric" autoComplete="off"
             value={pin} onChange={e => setPin(e.target.value)} />
-          <div className="flex flex-col gap-2">
-            {choices.map(([key, label]) => (
-              <label key={key} className="flex items-center gap-2 text-sm text-gray-800">
-                <input type="radio" name="factor" checked={factor === key}
-                  onChange={() => { setFactor(key); setValue('') }} />
-                {label}
-              </label>
-            ))}
-          </div>
-          {(factor === 'code' || factor === 'kit') && (
-            <Field id="adult-factor" autoComplete="off" value={value} onChange={e => setValue(e.target.value)}
-              label={factor === 'code' ? t('adult.code') : t('adult.kitField')} />
+          {factor !== 'fingerprint' && (
+            <>
+              <Field id="adult-factor" autoComplete="off" value={value} onChange={e => setValue(e.target.value)}
+                label={factor === 'code' ? t('adult.code') : t('adult.kitField')} />
+              <p className="text-xs text-gray-600">{t(factor === 'code' ? 'adult.codeTip' : 'adult.kitTip')}</p>
+            </>
           )}
           <button type="submit" className={buttonClass}
-            disabled={busy || !pin || !factor || (factor !== 'fingerprint' && !value)}>
+            disabled={busy || !pin || (factor !== 'fingerprint' && !value)}>
             {busy ? t('adult.busy') : t('adult.continue')}
           </button>
         </form>
       )}
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-      {status?.email_recovery && (
-        <section className="space-y-2">
-          <h2 className="text-sm font-semibold text-navy-800">{t('adult.emailTitle')}</h2>
-          {sent
-            ? <p role="status" className="text-sm text-sage-800">{t('adult.emailSent')}</p>
-            : <button type="button" className={plainButtonClass} disabled={busy}
-                onClick={() => void run(async () => { await emailSetupLink(); setSent(true) })}>
-                {t('adult.emailButton')}
-              </button>}
-        </section>
+      {step === 'form' && error && (
+        <button type="button" className={plainButtonClass} onClick={() => go('help')}>{t('adult.helpTitle')}</button>
       )}
-      <section className="space-y-2">
-        <h2 className="text-sm font-semibold text-navy-800">{enrolled ? t('adult.forgotTitle') : t('adult.computerTitle')}</h2>
-        <p className="text-xs text-gray-600">{t('adult.computerHelp')}</p>
-        <code className="block text-xs bg-navy-50 rounded-lg px-3 py-2 break-all select-all">{COMMAND}</code>
-      </section>
+      {step === 'help' && (
+        <>
+          {status?.email_recovery && (
+            <section>
+              {sent
+                ? <p role="status" className="text-sm text-sage-800">{t('adult.emailSent')}</p>
+                : <button type="button" className={buttonClass} disabled={busy}
+                    onClick={() => void run(async () => { await emailSetupLink(); setSent(true) })}>
+                    {t('adult.emailButton')}
+                  </button>}
+            </section>
+          )}
+          <ol className="list-decimal pl-5 text-sm text-gray-700 space-y-1">
+            {(['helpStep1', 'helpStep2', 'helpStep3'] as const).map(k => <li key={k}>{t(`adult.${k}`)}</li>)}
+          </ol>
+          <p className="text-xs text-gray-600">{t('adult.helpNote')}</p>
+          <details className="text-xs text-gray-600">
+            <summary>{t('adult.technical')}</summary>
+            <code className="block mt-1 bg-navy-50 rounded-lg px-3 py-2 break-all select-all">{COMMAND}</code>
+          </details>
+        </>
+      )}
+      {previous}
       {back}
     </AdultFrame>
   )

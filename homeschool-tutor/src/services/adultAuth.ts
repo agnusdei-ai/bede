@@ -13,6 +13,8 @@ export interface AdultStatus {
   methods: ('passkey' | 'authenticator_and_pin')[]
   passkeys_available: boolean
   email_recovery: boolean
+  /** false when setup never gave anyone a password. */
+  password?: boolean
 }
 
 export class AdultAuthError extends Error {

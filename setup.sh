@@ -176,7 +176,7 @@ if [[ -f .env ]]; then
   echo "   You can re-run setup to change your settings. Your encryption keys and"
   echo "   database password are kept, so the family's existing data stays readable."
   read -rp "   Replace your settings? [y/N] " OVERWRITE
-  [[ "${OVERWRITE,,}" == "y" ]] || { info "Keeping existing .env. Run 'make start' to launch."; exit 0; }
+  [[ "$(printf '%s' "$OVERWRITE" | tr '[:upper:]' '[:lower:]')" == "y" ]] || { info "Keeping existing .env. Run 'make start' to launch."; exit 0; }
   cp .env .env.backup
   success "Existing .env backed up to .env.backup"
 fi
@@ -218,7 +218,7 @@ ask_yes_no() {
       printf -v "$__var" '%s' "$__default"
       return 0
     fi
-    __answer="${__answer,,}"
+    __answer="$(printf '%s' "$__answer" | tr '[:upper:]' '[:lower:]')"
     case "${__answer:-$__default}" in
       y|yes) printf -v "$__var" 'y'; return 0 ;;
       n|no)  printf -v "$__var" 'n'; return 0 ;;
@@ -355,7 +355,7 @@ echo "     2) Managed Postgres (Neon, Supabase, Railway, Render, etc.) —"
 echo "        automatic backups, but an extra account and your encrypted"
 echo "        data leaves this machine for their cloud."
 read -rp "     Use local Postgres? [Y/n] " USE_LOCAL_DB
-if [[ "${USE_LOCAL_DB,,}" != "n" ]]; then
+if [[ "$(printf '%s' "$USE_LOCAL_DB" | tr '[:upper:]' '[:lower:]')" != "n" ]]; then
   COMPOSE_PROFILES="local-db"
   # A re-run keeps the database password: the existing database volume was
   # created with it and would refuse a new one.
@@ -390,9 +390,17 @@ fi
 
 # ── Access credentials ────────────────────────────────────────────────────────
 blank
-info "3/6  Parent password (admin login)"
+info "3/6  Parent sign-in"
+info "     Press Enter for no password (recommended): after setup, a one-time"
+info "     link lets you choose a PIN and use your fingerprint or an authenticator app."
+BEDE_PASSWORDLESS_SETUP=false
 while true; do
-  read -rsp "     PARENT_PASSWORD: " PARENT_PASSWORD; echo
+  read -rsp "     PARENT_PASSWORD (or Enter for none): " PARENT_PASSWORD; echo
+  if [[ -z "$PARENT_PASSWORD" ]]; then
+    # The API still wants a value; this one is told to nobody.
+    PARENT_PASSWORD=$(openssl rand -hex 32)
+    BEDE_PASSWORDLESS_SETUP=true
+  fi
   [[ ${#PARENT_PASSWORD} -ge 8 ]] && break
   warn "Must be at least 8 characters."
 done
@@ -449,7 +457,7 @@ is_local_host() {
 # 10/8, 172.16/12, 192.168/16, 169.254/16, fc00::/7, fe80::/10.
 is_home_address() {
   [[ "$1" =~ ^(10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2[0-9]|3[01])\.)[0-9.]+$ ]] && return 0
-  [[ "$1" == *:* ]] && [[ "${1,,}" =~ ^(f[cd][0-9a-f]{0,2}|fe[89ab][0-9a-f]?): ]]
+  [[ "$1" == *:* ]] && [[ "$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')" =~ ^(f[cd][0-9a-f]{0,2}|fe[89ab][0-9a-f]?): ]]
 }
 is_ip_literal() { [[ "$1" =~ ^[0-9.]+$ || "$1" == *:* ]]; }
 is_home_model_host() {
@@ -569,6 +577,7 @@ BEDE_ADAPTER_ORDER=${BEDE_ADAPTER_ORDER}
 SECRET_KEY=${SECRET_KEY}
 MASTER_SECRET=${MASTER_SECRET}
 PARENT_PASSWORD=${PARENT_PASSWORD}
+BEDE_PASSWORDLESS_SETUP=${BEDE_PASSWORDLESS_SETUP}
 CHILD_PIN=${CHILD_PIN}
 DATABASE_URL=${DATABASE_URL}
 CORS_ORIGINS=${CORS_ORIGINS}
@@ -697,7 +706,11 @@ if [[ -n "$LAN_IP" ]]; then
   echo "  From tablets on your network: https://${LAN_IP}"
   echo "  (Run 'make caddy-trust' to install the cert on each tablet — no more warnings)"
 fi
-echo "  Log in as parent with: PARENT_PASSWORD you just set"
+if [[ "$BEDE_PASSWORDLESS_SETUP" == true ]]; then
+  if [[ -f scripts/sign_in_help.sh ]]; then bash scripts/sign_in_help.sh --first-time; fi
+else
+  echo "  Log in as parent with: PARENT_PASSWORD you just set"
+fi
 blank
 echo "  Useful commands:"
 echo "    make status    — check container health"

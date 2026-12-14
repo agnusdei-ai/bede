@@ -85,6 +85,8 @@ export default function Login() {
     return () => { active = false }
   }, [])
   const passwordless = role === 'parent' && !!adult?.enrolled
+  // Setup gave nobody a password, and nobody has set up sign-in yet.
+  const setUpFirst = role === 'parent' && !adult?.enrolled && adult?.password === false
 
   const chooseLocale = (code: string) => {
     setSelectedLocale(code)
@@ -365,7 +367,17 @@ export default function Login() {
             onSignedIn={(token) => { setAuth(token, 'parent', selectedLocale); navigate(parentTarget) }} />
         )}
 
-        {modeCheck === 'ready' && !passwordless && <form onSubmit={handleSubmit} className="space-y-4">
+        {modeCheck === 'ready' && setUpFirst && (
+          <div className="space-y-3 text-center">
+            <p className="text-sm font-semibold text-navy-800">{t('adult.finishTitle')}</p>
+            <p className="text-sm text-gray-700">{t('adult.finishHelp')}</p>
+            <Link to="/adult-recover" className="block w-full py-3 bg-sage-600 text-white rounded-lg font-medium hover:bg-sage-700">
+              {t('adult.finishButton')}
+            </Link>
+          </div>
+        )}
+
+        {modeCheck === 'ready' && !passwordless && !setUpFirst && <form onSubmit={handleSubmit} className="space-y-4">
           {role === 'educator' && (
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1.5" htmlFor="educator-username">Instructor username</label>

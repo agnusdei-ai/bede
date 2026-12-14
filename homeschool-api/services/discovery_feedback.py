@@ -21,13 +21,13 @@ _LINES = {
         "right": "Yes, {said} is right.",
         "celebrate": "✨ You didn't just find it, you explained how you got there.",
         "why": "How did you work it out?",
-        "support": "🔍 Let's look at it together. What is the question asking you to find?",
+        "support": "🔍 Let's look at it together. What do you notice first?",
     },
     "es": {
         "right": "Sí, {said} es correcto.",
         "celebrate": "✨ No solo lo encontraste: explicaste cómo llegaste.",
         "why": "¿Cómo lo resolviste?",
-        "support": "🔍 Veámoslo juntos. ¿Qué te pide encontrar la pregunta?",
+        "support": "🔍 Veámoslo juntos. ¿Qué es lo primero que notas?",
     },
 }
 

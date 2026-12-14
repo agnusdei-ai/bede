@@ -54,7 +54,7 @@ export default function AdultEnroll() {
     return (
       <AdultFrame title={t('adult.title')}>
         <p role="alert" className="text-sm text-red-700">{t('adult.linkMissing')}</p>
-        <Link to="/adult-recover" className="block text-center text-sm text-navy-700 underline">{t('adult.cannot')}</Link>
+        <Link to="/adult-recover" className={`${buttonClass} block text-center`}>{t('adult.newLink')}</Link>
       </AdultFrame>
     )
   }
@@ -72,6 +72,7 @@ export default function AdultEnroll() {
       <AdultFrame title={t('adult.kitTitle')}>
         <p className="text-sm text-gray-700">{t('adult.kitHelp')}</p>
         <code data-testid="recovery-kit" className="block text-center text-sm bg-navy-50 rounded-lg px-3 py-3 break-all select-all">{kit}</code>
+        <button type="button" className={plainButtonClass} onClick={() => window.print()}>{t('adult.print')}</button>
         <Field id="kit-proof" label={t('adult.kitProve')} value={proof} autoComplete="off"
           onChange={e => setProof(e.target.value)} />
         <button type="button" className={buttonClass} onClick={() => setDone(true)}
@@ -99,12 +100,16 @@ export default function AdultEnroll() {
         </fieldset>
       )}
       {alert}
+      {error && !app && passkeys && <p className="text-xs text-gray-600">{t('adult.tryApp')}</p>}
+      {error && <Link to="/adult-recover" className="block text-sm text-navy-700 underline">{t('adult.newLink')}</Link>}
       {app ? (
         <form className="space-y-3" onSubmit={e => {
           e.preventDefault()
           void run(async () => setKit(await finishAuthenticator(ticket, pin, code)))
         }}>
-          <p className="text-sm text-gray-700">{t('adult.appHelp')}</p>
+          <ol className="list-decimal pl-5 text-sm text-gray-700 space-y-1">
+            {(['appStep1', 'appStep2', 'appStep3'] as const).map(k => <li key={k}>{t(`adult.${k}`)}</li>)}
+          </ol>
           <code className="block text-xs bg-navy-50 rounded-lg px-3 py-2 break-all select-all">{app.secret}</code>
           <a href={app.otpauth_uri} className="block text-sm text-navy-700 underline">{t('adult.openApp')}</a>
           <Field id="adult-code" label={t('adult.code')} inputMode="numeric" autoComplete="one-time-code"
@@ -114,19 +119,22 @@ export default function AdultEnroll() {
           </button>
         </form>
       ) : (
-        <>
+        <div className="space-y-2">
           {passkeys && (
-            <button type="button" className={buttonClass} disabled={busy || !pinReady}
-              onClick={() => void run(async () => setKit(await enrolPasskey(ticket, pin, needsPin)))}>
-              {busy ? t('adult.busy') : t('adult.usePasskey')}
-            </button>
+            <>
+              <p className="text-sm font-semibold text-navy-800">{t('adult.unlockQuestion')}</p>
+              <button type="button" className={buttonClass} disabled={busy || !pinReady}
+                onClick={() => void run(async () => setKit(await enrolPasskey(ticket, pin, needsPin)))}>
+                {busy ? t('adult.busy') : t('adult.unlockYes')}
+              </button>
+            </>
           )}
           <button type="button" className={passkeys ? plainButtonClass : buttonClass}
             disabled={busy || !pinReady || passkeys === null}
             onClick={() => void run(async () => setApp(await startAuthenticator(ticket, pin, needsPin)))}>
-            {t('adult.useApp')}
+            {passkeys ? t('adult.no') : t('adult.useApp')}
           </button>
-        </>
+        </div>
       )}
     </AdultFrame>
   )

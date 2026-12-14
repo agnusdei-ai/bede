@@ -793,7 +793,8 @@ def test_the_suggested_pin_is_actually_accepted(running_wizard):
         "license_key": MOCK_ENTITLEMENT,
     })
     assert resp.status == 200
-    assert f"CHILD_PIN={wizard.SUGGESTED_CHILD_PIN}" in open(wizard.ENV_PATH).read()
+    stored = dict(line.split("=", 1) for line in open(wizard.ENV_PATH).read().splitlines() if "=" in line)
+    assert wizard.matches_env_secret(wizard.SUGGESTED_CHILD_PIN, stored["CHILD_PIN"])
 
 
 def test_campus_pilot_location_is_written_only_when_approved(monkeypatch):
@@ -1401,3 +1402,17 @@ def test_the_consent_notice_box_fits_a_short_screen():
     page = wizard.render_consent()
     assert "max-height:340px" not in page
     assert _re.search(r"#consent-notice \{ max-height: min\([\d.]+rem, \d+vh\); \}", _style(page))
+
+
+def test_no_parent_password_is_asked_and_password_sign_in_is_closed(running_wizard):
+    body = urllib.request.urlopen(f"{running_wizard}/").read().decode()
+    assert 'name="parent_password"' not in body
+    _post(running_wizard, {
+        "anthropic_key": "sk-ant-test",
+        "db_choice": "local",
+        "child_pin": TEST_PIN,
+        "license_key": MOCK_ENTITLEMENT,
+    })
+    env = open(wizard.ENV_PATH).read()
+    assert "BEDE_PASSWORDLESS_SETUP=true\n" in env
+    assert "PARENT_PASSWORD=pbkdf2:" in env

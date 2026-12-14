@@ -159,7 +159,12 @@ async def methods(db: AsyncSession) -> list[str]:
 
 
 async def password_closed(db: AsyncSession) -> bool:
-    """True once an adult has set up passwordless sign-in."""
+    """True once an adult has set up passwordless sign-in, or from the start
+    where setup never gave anyone a password."""
+    return settings.bede_passwordless_setup or await enrolled(db)
+
+
+async def enrolled(db: AsyncSession) -> bool:
     return await _read(db, _KIT) is not None
 
 
@@ -325,7 +330,8 @@ async def _session(db: AsyncSession, request: Request, body, method: str) -> dic
 @router.get("/status")
 async def status_(db: AsyncSession = Depends(get_db)):
     found = await methods(db)
-    return {"enrolled": await password_closed(db), "methods": found,
+    return {"enrolled": await enrolled(db), "methods": found,
+            "password": not await password_closed(db),
             "passkeys_available": mfa_service.webauthn_enabled(),
             "email_recovery": bool(email_configured() and settings.parent_email)}
 

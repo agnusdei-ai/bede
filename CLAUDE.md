@@ -555,7 +555,13 @@ Locuto: short setup, one Recovery Kit shown once, no password. Every adult
 sets a PIN, and getting back in takes the PIN plus one more factor (passkey,
 authenticator code or Recovery Kit); an emailed link needs the PIN too, and
 only a link made on the computer (`python -m scripts.adult_enrol_link`) does
-not. Once set up, password sign-in and password step-up answer 410. Any new
+not. Once set up, password sign-in and password step-up answer 410, and so they
+do from the first start where setup asked for no password
+(`BEDE_PASSWORDLESS_SETUP=true`, written by the wizard and `setup.sh`, which
+put a random value nobody is told in `PARENT_PASSWORD`). Setup then opens the
+one-time link through `scripts/sign_in_help.sh --first-time` (`.bat` on
+Windows); the same file, double-clicked (`bede-sign-in-help.*`), is how a
+locked-out adult gets back in. Any new
 session route there must go through `_session()` (constitution and
 device-revocation checks).
 Screens: `/adult-enroll`,

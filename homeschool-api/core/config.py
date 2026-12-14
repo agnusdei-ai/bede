@@ -479,6 +479,10 @@ class Settings(BaseSettings):
     # a deployment driving the API directly with no frontend at all. GET
     # /admin/status reports the current posture either way.
     elevation_enforced: bool = True
+    # Written by setup when it never asked anyone for a password: password
+    # sign-in is closed from the first start, and the adult sets up a passkey
+    # or PIN from the one-time link instead.
+    bede_passwordless_setup: bool = False
     algorithm: str = "HS256"
     # Parent sessions: up to 8h (full school day). Child: 4h (single session).
     access_token_expire_minutes: int = 480

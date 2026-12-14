@@ -40,7 +40,7 @@ describe('AdultEnroll', () => {
 
   it('needs a matching PIN, then shows the Recovery Kit once and asks to prove it was kept', async () => {
     open('#ticket=abc')
-    const setUp = await screen.findByRole('button', { name: /Set up with Touch ID/ }) as HTMLButtonElement
+    const setUp = await screen.findByRole('button', { name: 'Yes, set it up' }) as HTMLButtonElement
     type('PIN', '482915')
     type('PIN again', '482916')
     expect(setUp.disabled).toBe(true)
@@ -57,10 +57,10 @@ describe('AdultEnroll', () => {
 
   it('can be declined, with the cost stated', async () => {
     open('#ticket=abc')
-    await screen.findByRole('button', { name: /Set up with Touch ID/ })
+    await screen.findByRole('button', { name: 'Yes, set it up' })
     type('PIN', '482915')
     type('PIN again', '482915')
-    fireEvent.click(button(/Set up with Touch ID/))
+    fireEvent.click(button('Yes, set it up'))
     await screen.findByTestId('recovery-kit')
     expect(screen.getByText(/Without it, getting back in needs your PIN/)).toBeTruthy()
     fireEvent.click(button('Continue without saving it'))
@@ -69,10 +69,10 @@ describe('AdultEnroll', () => {
 
   it('asks for the current PIN when the link came by email', async () => {
     open('#ticket=abc&pin=current')
-    await screen.findByRole('button', { name: /Set up with Touch ID/ })
+    await screen.findByRole('button', { name: 'Yes, set it up' })
     expect(screen.queryByLabelText('PIN again')).toBeNull()
     type('Your Bede PIN', '482915')
-    fireEvent.click(button(/Set up with Touch ID/))
+    fireEvent.click(button('Yes, set it up'))
     await screen.findByTestId('recovery-kit')
     expect(api.enrolPasskey).toHaveBeenCalledWith('abc', '482915', true)
   })
@@ -81,10 +81,10 @@ describe('AdultEnroll', () => {
     api.startAuthenticator.mockResolvedValue({ secret: 'JBSWY3DP', otpauth_uri: 'otpauth://totp/x' })
     api.finishAuthenticator.mockResolvedValue(KIT)
     open('#ticket=abc')
-    await screen.findByRole('button', { name: /Set up with Touch ID/ })
+    await screen.findByRole('button', { name: 'Yes, set it up' })
     type('PIN', '482915')
     type('PIN again', '482915')
-    fireEvent.click(button('Use an authenticator app instead'))
+    fireEvent.click(button('No, or I’m not sure'))
     expect(await screen.findByText('JBSWY3DP')).toBeTruthy()
     type('Authenticator code', '123456')
     fireEvent.click(button('Confirm'))
@@ -96,10 +96,10 @@ describe('AdultEnroll', () => {
     api.enrolPasskey.mockRejectedValue(new AdultAuthError('This link is invalid', 401))
     await i18n.changeLanguage('es')
     open('#ticket=abc')
-    await screen.findByRole('button', { name: /Configurar con Touch ID/ })
+    await screen.findByRole('button', { name: 'Sí, configurarlo' })
     type('PIN', '482915')
     type('Repita el PIN', '482915')
-    fireEvent.click(button(/Configurar con Touch ID/))
+    fireEvent.click(button('Sí, configurarlo'))
     expect((await screen.findByRole('alert')).textContent).toMatch(/ya se usó o venció/)
   })
 })

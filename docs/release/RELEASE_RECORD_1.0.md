@@ -439,3 +439,24 @@ With `gemma4:12b` as the picture model and `gpt-oss:20b` teaching (candidate bra
 check passed 4 of 4 pictures in 1.4 to 3.7 s; the lesson reply started after 41 s on the first (models loading)
 and 6 to 15 s after. Both models loaded took 27.5 GB on the 48 GB Mac. One of each picture, so this is not a
 measure of reliability.
+
+#### Lesson-turn settings, the voice, and music by code (informative only, 2026-12-13)
+
+Evidence: `evidence/1.0/informative-tool-optimization/`. 48 GB Mac, six scripted lesson turns five times each,
+through the app's lesson path. "Right" means the expected tool was called, or, for an opening, words came back.
+
+| `gpt-oss:20b` setting | Right of 30 | Empty replies |
+|---|---|---|
+| Default thinking, all 29 tools | 15 | 6 |
+| Low thinking, all 29 tools | 24 | 0 |
+| Low thinking, the subject's tools (harness list) | 28 | 0 |
+| Committed candidate code, with Kokoro speaking | 25 | 0 |
+
+`gemma4:12b` as the tutor was stopped after 5 turns (2 right, 28 to 105 s to the first word).
+
+With Kokoro: median first word 1.7 s, first sound 3.5 s; the first turn of each subject about 18 s and 20 s.
+Repeated turns reuse the server's prompt cache, so a real lesson will be slower than the medians. No turn saved
+math skill evidence, and a correct answer got a hint instead of praise 4 times in 5. Voice process 0.93 GB.
+
+Music: `librosa` pitch detection, no model, read all six generated tone clips note for note. Real singing and
+instruments are untested, and it handles one note at a time.

@@ -213,7 +213,7 @@ def _mac(tmp_path, *, ram_gib, arm64, args=()):
 
 
 @pytest.mark.parametrize("ram,arm64,model", [
-    (16, True, "ministral-3:3b"), (32, True, "ministral-3:14b"), (64, True, "mistral-small3.2:24b"),
+    (16, True, "ministral-3:3b"), (32, True, "gpt-oss:20b"), (64, True, "gpt-oss:20b"),
     (8, True, "granite3.3:2b"), (64, False, "ministral-3:3b"),
 ])
 def test_the_mac_script_picks_what_the_installer_would(tmp_path, ram, arm64, model):

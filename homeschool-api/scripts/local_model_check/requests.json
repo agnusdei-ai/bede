@@ -238,7 +238,7 @@
   },
   {
    "function": {
-    "description": "Give a gentle Socratic hint when a child is stuck — never the answer, always a question or analogy that points them toward discovery.",
+    "description": "Give a gentle Socratic hint when a child is stuck: they asked for help, do not know, or gave a wrong or incomplete answer. Never after a right answer (acknowledge it; if they explained it, use celebrate_discovery). Never give the answer: a question or analogy that points toward discovery.",
     "name": "offer_socratic_hint",
     "parameters": {
      "properties": {

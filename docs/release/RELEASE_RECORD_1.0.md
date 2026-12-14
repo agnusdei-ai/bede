@@ -156,6 +156,11 @@ Network:
 
 Evidence: [`evidence/1.0/informative-qwen3.8-27b/`](evidence/1.0/informative-qwen3.8-27b/).
 
+### Benchmarks
+
+Tokens per second, time to first word, KV cache sizes and prompt cache behaviour for every model measured:
+[`evidence/1.0/benchmarks/BENCHMARKS.md`](evidence/1.0/benchmarks/BENCHMARKS.md).
+
 ## 2. What the candidate contains since the superseded candidate
 
 `git diff 5238ef9b..eb72ded8` touches 24 files. In the installers and images, only #1071 changes:

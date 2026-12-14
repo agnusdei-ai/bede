@@ -4065,6 +4065,15 @@ Read as: a family install is built for a computer with **32 GB of memory**
 
 ---
 
+**Amended 2026-12-13 (owner): the 32 GB measurement no longer holds 1.0.**
+"Lift the measure on a 32GB computer, as we don't have one available at the
+moment in a Mac." This replaces only the hold in the last bullet above. The
+family computer this entry names is unchanged, and Bede has **not** been
+measured on it: every model measurement for 1.0 is from a 48 GB Apple silicon
+Mac, so nothing may say that 32 GB, 24 GB or an Intel processor is tested.
+Entry 59's "qualified for release" stays open. Measuring on a 32 GB machine
+remains to be done when one is available.
+
 ## 63. `[PRODUCT]` One shipping model: gpt-oss:20b, with Kokoro
 
 **Status:** closed for the choice; **open** for qualification

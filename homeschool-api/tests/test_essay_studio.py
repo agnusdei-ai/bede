@@ -14,6 +14,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import StaticPool
 
+from turn_fallback import without_fallback
 from core import student_keys
 from core.config import settings
 from core.database import Base, EssayDraft, MasteryProfile, SkillActivityLog, StudentConfig
@@ -552,7 +553,7 @@ async def _dispatch(config, subject, tool_input, session_id="s"):
         ):
             chunks.append(json.loads(chunk))
     system = " ".join(b.get("text", "") for b in seen.get("system") or [] if isinstance(b, dict))
-    return [c for c in chunks if c["type"] == "tool"], system
+    return [c for c in without_fallback(chunks) if c["type"] == "tool"], system
 
 
 @pytest.mark.asyncio

@@ -101,7 +101,7 @@ from services.diagnostic import (
 from services.diagnostic.course_engine import engines_enabled as _new_evidence_engines_enabled
 from services.subject_requests import subject_request
 from services import answer_check, discovery_feedback, reasoning_policy
-from services.adapters.openai_compatible_adapter import DEEPER_REPLIES, PIN_MEDIUM
+from services.adapters.openai_compatible_adapter import BRIEF_VERDICT, DEEPER_REPLIES, PIN_MEDIUM
 from models.schemas import (
     SessionConfig,
     Subject,
@@ -8560,12 +8560,18 @@ key as given here. Format exactly as:
 {{"subject_key": "one factual sentence on where this subject left off", ...}}
 <<<END_BOOKMARKS>>>"""
 
-    response = await client.messages.create(
-        model=settings.session_model,
-        max_tokens=600,
-        system=_constitution_preamble(),
-        messages=[{"role": "user", "content": prompt}],
-    )
+    # Low reasoning, like a lesson turn: at its own default a local thinking
+    # model can spend the whole limit before writing a long day's summary.
+    brief = BRIEF_VERDICT.set(True)
+    try:
+        response = await client.messages.create(
+            model=settings.session_model,
+            max_tokens=900,
+            system=_constitution_preamble(),
+            messages=[{"role": "user", "content": prompt}],
+        )
+    finally:
+        BRIEF_VERDICT.reset(brief)
 
     try:
         from core.api_usage import record_usage

@@ -23,7 +23,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core import school_authorization as school_auth
-from services.adapters.openai_compatible_adapter import backend_failure_detail, brief_verdict
+from services.adapters.openai_compatible_adapter import backend_failure_detail
 from core.audit import AuditEvent, audit_from_request, log_event_nowait
 from core import student_keys
 from core.config import settings
@@ -94,7 +94,7 @@ async def _classify_local(client, message: str, *, request: Optional[Request] = 
     if check_safeguarding(message):
         raise HTTPException(status_code=403, detail="This activity requires educator support")
     try:
-        with exempt("campus_safety_classifier"), brief_verdict():
+        with exempt("campus_safety_classifier"):
             result = await client.messages.create(
                 model=settings.local_llm_model, max_tokens=75, temperature=0,
                 system=("You are Bede's safety classifier. Return ONLY JSON "

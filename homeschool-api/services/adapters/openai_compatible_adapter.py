@@ -42,7 +42,6 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
@@ -361,20 +360,6 @@ PIN_MEDIUM: ContextVar[bool] = ContextVar("pin_medium", default=False)
 # spent before the verdict is written.
 BRIEF_VERDICT: ContextVar[bool] = ContextVar("brief_verdict", default=False)
 _THINKING_LEVEL, _THINKING_MAX_TOKENS = "medium", 2000
-
-
-@contextmanager
-def brief_verdict():
-    """Ask for low reasoning effort on the short calls made inside."""
-    token = BRIEF_VERDICT.set(True)
-    try:
-        yield
-    finally:
-        BRIEF_VERDICT.reset(token)
-# gpt-oss also thinks on a call with no tools, out of the same limit, so a
-# caller's limit (the length of the answer it wants) gets this on top. Without
-# it a short call comes back empty or cut off.
-_REASONING_HEADROOM = 1000
 
 
 def _build_request(model: str, kwargs: Dict[str, Any]) -> Dict[str, Any]:

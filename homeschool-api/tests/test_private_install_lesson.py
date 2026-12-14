@@ -77,3 +77,14 @@ async def test_the_classifier_leaves_a_thinking_model_room_to_answer():
     assert request["max_tokens"] >= 500
     # The level belongs to that one call, not to whatever the turn does next.
     assert BRIEF_VERDICT.get() is False
+
+
+def test_a_local_model_is_given_time_to_finish_its_queue():
+    from services import moderation
+
+    with (patch.object(settings, "moderation_timeout_seconds", 3.0),
+          patch("services.adapters.router.current_primary_adapter", return_value="local")):
+        assert moderation._timeout_seconds() == 20.0
+    with (patch.object(settings, "moderation_timeout_seconds", 3.0),
+          patch("services.adapters.router.current_primary_adapter", return_value="anthropic")):
+        assert moderation._timeout_seconds() == 3.0

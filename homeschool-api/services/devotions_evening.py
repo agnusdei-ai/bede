@@ -177,7 +177,7 @@ each step's opening words as written:
 {steps}
 At the quiet steps the person may simply think over the day: what was good today, where did I fall \
 short, and thank God. Never ask them to tell you what they did wrong, never comment on it, and keep \
-nothing of it. If they choose to share something, listen kindly and do not probe. Close with, EXACTLY: \
+nothing of it. If they choose to share something, listen kindly and ask nothing more about it. Close with, EXACTLY: \
 {THANKS}
 
 Prayer to the Guardian Angel, from Albert A. Lings, Our Monthly Devotions (Benziger, 1899), EXACTLY:

@@ -161,6 +161,7 @@ interface StudentForm {
   student_name: string
   preferred_name: string
   name_pronunciation: string
+  think_longer: boolean
   grade: string
   grade_stage: GradeStage
   // Biological sex, not "gender identity" — see types/index.ts's
@@ -235,6 +236,7 @@ const blankStudent = (): StudentForm => ({
   student_name: '',
   preferred_name: '',
   name_pronunciation: '',
+  think_longer: false,
   grade: '',
   grade_stage: '3-5',
   sex: '',
@@ -292,6 +294,7 @@ const formFromConfig = (c: SessionConfig): StudentForm => {
     student_name: c.student_name,
     preferred_name: c.preferred_name ?? '',
     name_pronunciation: c.name_pronunciation ?? '',
+    think_longer: c.think_longer ?? false,
     grade: c.grade,
     grade_stage: c.grade_stage,
     sex: c.sex ?? '',
@@ -458,6 +461,7 @@ export default function ParentSetup() {
       student_name: s.student_name.trim(),
       preferred_name: s.preferred_name.trim() || undefined,
       name_pronunciation: s.name_pronunciation.trim() || undefined,
+      think_longer: s.think_longer,
       grade: s.grade.trim(),
       grade_stage: s.grade_stage,
       sex: s.sex || undefined,
@@ -922,6 +926,16 @@ function StudentCard({
               spellCheck={false}
             />
             <p className="text-xs text-gray-500 mt-1">{t('parentSetup.namePronunciationHint')}</p>
+            <label className="flex items-center gap-2 mt-3 text-sm" htmlFor={`think-longer-${index}`}>
+              <input
+                id={`think-longer-${index}`}
+                type="checkbox"
+                checked={student.think_longer}
+                onChange={(e) => onUpdate({ think_longer: e.target.checked })}
+              />
+              {t('parentSetup.thinkLonger')}
+            </label>
+            <p className="text-xs text-gray-500 mt-1">{t('parentSetup.thinkLongerHint')}</p>
           </div>
           <div>
             <label className="label">{t('parentSetup.grade')}</label>

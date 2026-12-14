@@ -42,6 +42,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+from contextvars import ContextVar
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from .base import (
@@ -348,6 +349,13 @@ def _translate_tool_choice(tool_choice: Optional[Dict[str, Any]]) -> Optional[An
     return None
 
 
+# Set by the lesson turn from the child's saved plan, read when its request is
+# built. gpt-oss spends its thinking out of the reply's token limit, so the
+# longer level needs a longer limit or the reply can come back empty.
+THINK_LONGER: ContextVar[bool] = ContextVar("think_longer", default=False)
+_LONGER_LEVEL, _LONGER_MAX_TOKENS = "medium", 2000
+
+
 def _build_request(model: str, kwargs: Dict[str, Any]) -> Dict[str, Any]:
     req: Dict[str, Any] = {
         "model": model,
@@ -364,6 +372,9 @@ def _build_request(model: str, kwargs: Dict[str, Any]) -> Dict[str, Any]:
         # level a lesson turn could spend all of it and say nothing.
         if "gpt-oss" in model:
             req["reasoning_effort"] = "low"
+            if THINK_LONGER.get():
+                req["reasoning_effort"] = _LONGER_LEVEL
+                req["max_tokens"] = max(req.get("max_tokens", 0), _LONGER_MAX_TOKENS)
     tc = _translate_tool_choice(kwargs.get("tool_choice"))
     if tc is not None:
         req["tool_choice"] = tc

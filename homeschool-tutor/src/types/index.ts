@@ -38,6 +38,8 @@ export interface SessionConfig {
   // How Bede's voice says the name, as a plain respelling ("mah-TAY-oh").
   // Voice only; never a prompt. See models/schemas.py's clean_name_pronunciation.
   name_pronunciation?: string
+  // A parent's switch: Bede thinks longer before answering (models/schemas.py).
+  think_longer?: boolean
   grade: string
   grade_stage: GradeStage
   // Biological sex, not "gender identity" — see models/schemas.py's

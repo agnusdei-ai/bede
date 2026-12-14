@@ -4,7 +4,7 @@ import pytest
 from models.schemas import Subject
 from services import ai_service
 from services.adapters import router
-from services.adapters.openai_compatible_adapter import _build_request
+from services.adapters.openai_compatible_adapter import THINK_LONGER, _build_request
 
 ALL = [t["name"] for t in ai_service.TUTOR_TOOLS]
 
@@ -54,3 +54,16 @@ def test_a_local_model_that_is_not_configured_changes_nothing(monkeypatch):
     monkeypatch.setattr(router.provider_state, "effective_order", lambda order: order)
     monkeypatch.setattr(router, "_is_configured", lambda name, settings: name == "anthropic")
     assert _names(Subject.mathematics) == set(ALL)
+
+
+def test_the_parents_switch_gives_longer_thought_and_room_to_answer():
+    tools = [{"name": "t", "description": "d", "input_schema": {"type": "object"}}]
+    kwargs = {"messages": [{"role": "user", "content": "hi"}], "tools": tools, "max_tokens": 500}
+    THINK_LONGER.set(True)
+    try:
+        longer = _build_request("gpt-oss:20b", kwargs)
+    finally:
+        THINK_LONGER.set(False)
+    usual = _build_request("gpt-oss:20b", kwargs)
+    assert (longer["reasoning_effort"], longer["max_tokens"]) == ("medium", 2000)
+    assert (usual["reasoning_effort"], usual["max_tokens"]) == ("low", 500)

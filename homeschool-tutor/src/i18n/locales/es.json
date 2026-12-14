@@ -354,6 +354,8 @@
     "namePronunciation": "Cómo se dice este nombre (opcional)",
     "namePronunciationPlaceholder": "p. ej. ma-TE-o",
     "namePronunciationHint": "Solo si la voz de Bede dice mal el nombre. Escríbalo como suena, con un guion entre sílabas y la sílaba fuerte en mayúsculas. Bede lo usa solo al decir el nombre en voz alta.",
+    "thinkLonger": "Dejar que Bede piense más antes de responder",
+    "thinkLongerHint": "Bede se toma más tiempo para cada respuesta, así que su hijo espera más. Se aplica cuando Bede funciona en esta computadora.",
     "grade": "Grado",
     "gradeChoose": "Elige un grado",
     "gradeKindergarten": "Kínder",

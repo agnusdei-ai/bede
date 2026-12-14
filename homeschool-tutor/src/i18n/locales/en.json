@@ -354,6 +354,8 @@
     "namePronunciation": "How to say this name (optional)",
     "namePronunciationPlaceholder": "e.g. mah-TAY-oh",
     "namePronunciationHint": "Only if Bede's voice says the name wrong. Write it the way it sounds, with a hyphen between syllables and the loud one in capitals. Bede uses it only when speaking the name aloud.",
+    "thinkLonger": "Let Bede think longer before answering",
+    "thinkLongerHint": "Bede takes more time to weigh each reply, so your child waits longer. This applies when Bede runs on this computer.",
     "grade": "Grade",
     "gradeChoose": "Choose a grade",
     "gradeKindergarten": "Kindergarten",

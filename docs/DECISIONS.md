@@ -4069,6 +4069,11 @@ Prepare that candidate with the release."
   A second 30 turns through the committed code, with Kokoro speaking, got 25
   right: 4 of the 5 misses were a hint where praise was due, and no turn saved
   math skill evidence.
+- **The parent's switch** (owner: "There has to be some toggle-able reasoning
+  switch"): Parent Setup, per child, off by default. On, `gpt-oss` thinks at
+  medium with a 2,000-token limit. Over 30 turns each: low 26 right, median
+  first word 1.5 s; medium 24 right, 4.8 s; high 19 right, 22 s and 5 empty
+  replies, so high is not offered.
 - The two loaded models took 27.5 GB with a 32k context. Measured only on a
   48 GB Mac.
 - **Music is not covered.** `gemma4:12b` and `gemma4:e2b` heard speech but not

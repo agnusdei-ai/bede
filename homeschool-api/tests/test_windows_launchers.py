@@ -107,3 +107,12 @@ $found = Find-BedeInstall -LocalAppData '{tmp_path}'
     assert result["link"] == "https://localhost/adult-enroll#ticket=abc"
     assert result["spaced"] == '"C:\\Users\\A B:/repo"'
     assert (result["es"], result["en"]) == ("es", "en")
+
+
+def test_a_downloaded_installer_is_checked_before_it_runs():
+    script = _text(ROOT / "packaging" / "windows" / "Setup-Bede.ps1")
+    downloads = [m.start() for m in re.finditer(r"Invoke-WebRequest -Uri \$\w+InstallerUrl", script)]
+    assert len(downloads) == 2
+    for start in downloads:
+        block = script[start:script.index("Start-Process -FilePath $installerPath", start)]
+        assert "Assert-SignedBy $installerPath" in block

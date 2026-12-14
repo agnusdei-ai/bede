@@ -53,6 +53,15 @@ $LocalAiMarkerName  = 'local-ai.json'  # read by scripts/setup_wizard/wizard.py 
 function Write-Step($msg) { Write-Host "`n==> $msg" -ForegroundColor Cyan }
 function Write-Warn2($msg) { Write-Host "    $msg" -ForegroundColor Yellow }
 
+function Assert-SignedBy([string]$Path, [string]$Publisher) {
+    # A download that was tampered with is how ransomware arrives.
+    $signature = Get-AuthenticodeSignature -LiteralPath $Path
+    if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch [regex]::Escape($Publisher)) {
+        Remove-Item -LiteralPath $Path -ErrorAction SilentlyContinue
+        throw "The downloaded installer is not signed by $Publisher, so it was not run."
+    }
+}
+
 function Test-DockerDesktopInstalled {
     $exe = Join-Path ${env:ProgramFiles} 'Docker\Docker\Docker Desktop.exe'
     if (Test-Path $exe) { return $true }
@@ -63,6 +72,7 @@ function Install-DockerDesktop {
     Write-Step 'Docker Desktop is not installed — downloading it now (this can take a few minutes)'
     $installerPath = Join-Path $env:TEMP 'DockerDesktopInstaller.exe'
     Invoke-WebRequest -Uri $DockerInstallerUrl -OutFile $installerPath -UseBasicParsing
+    Assert-SignedBy $installerPath 'Docker'
 
     Write-Step 'Installing Docker Desktop (you may see a Windows admin prompt — approve it)'
     # Docker Desktop's own installer requests elevation itself; -Verb RunAs
@@ -214,6 +224,7 @@ function Install-Ollama {
     Write-Step 'Downloading Ollama'
     $installerPath = Join-Path $env:TEMP 'OllamaSetup.exe'
     Invoke-WebRequest -Uri $OllamaInstallerUrl -OutFile $installerPath -UseBasicParsing
+    Assert-SignedBy $installerPath 'Ollama'
 
     Write-Step 'Installing Ollama'
     # Ollama's Windows installer is Inno Setup-based and per-user (no admin

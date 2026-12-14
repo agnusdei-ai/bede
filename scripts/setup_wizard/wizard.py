@@ -884,6 +884,9 @@ def build_env_file(fields: dict) -> str:
             f"LOCAL_LLM_BASE_URL={local_ai['base_url']}\n"
             f"LOCAL_LLM_MODEL={local_ai['model']}\n"
         )
+        picture = local_ai.get("picture_model")
+        if isinstance(picture, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}", picture):
+            provider_lines += f"LOCAL_LLM_PICTURE_MODEL={picture}\n"
     else:
         provider_lines = f"BEDE_ADAPTER_ORDER={provider}\n" + _PROVIDER_ENV_LINES[provider](fields)
 

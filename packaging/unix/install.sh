@@ -75,6 +75,13 @@ ollama_model_for_tier() {  # <tier> — same table as Setup-Bede.ps1's $OllamaMo
   esac
 }
 
+picture_model_for() {  # <apple silicon: 1 or 0> <ram_gb> <tutor model>
+  # docs/DECISIONS.md entry 62: gpt-oss takes text only, so beside it goes a
+  # model that can see. The two loaded took 27.5 GB, measured on a 48 GB Mac;
+  # nothing smaller, and no graphics card, has been measured.
+  if [ "$1" = "1" ] && [ "$2" -ge 48 ] && [ "$3" = "gpt-oss:20b" ]; then echo "gemma4:12b"; fi
+}
+
 configured_local_model() {  # <.env path> — the LOCAL_LLM_MODEL an earlier setup wrote, if any
   [ -f "$1" ] || return 0
   sed -n 's/^LOCAL_LLM_MODEL=//p' "$1" | tail -n 1 \
@@ -372,8 +379,21 @@ setup_local_ai() {
   # machine on Windows/Mac; on Linux the api container gets the same
   # mapping via docker-compose.yml's extra_hosts (host-gateway) — see that
   # file's own comment. Same URL works everywhere either way.
+  local picture="" apple=0 ram_gb=0
+  if [ "$OS" = "macos" ]; then
+    apple="$(sysctl -n hw.optional.arm64 2>/dev/null || echo 0)"
+    ram_gb=$(( ($(sysctl -n hw.memsize 2>/dev/null || echo 0) + 536870912) / 1073741824 ))
+    picture="$(picture_model_for "$apple" "$ram_gb" "$model")"
+  fi
+  if [ -n "$picture" ]; then
+    step "Downloading the $picture AI model, which reads photos and drawings (several GB)"
+    ollama pull "$picture" \
+      || die "Downloading the $picture model failed. Check your internet connection, then run this again."
+  fi
+
   local marker="$APP_DIR/$LOCAL_AI_MARKER_NAME"
-  printf '{"base_url":"http://host.docker.internal:11434/v1","model":"%s"}' "$model" > "$marker"
+  printf '{"base_url":"http://host.docker.internal:11434/v1","model":"%s","picture_model":"%s"}' \
+    "$model" "$picture" > "$marker"
   step "Local AI ready ($model)"
 }
 

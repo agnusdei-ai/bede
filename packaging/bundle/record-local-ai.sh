@@ -72,10 +72,18 @@ elif [ "$(printf '%s\n' "$names" | wc -l | tr -d ' ')" = 1 ]; then
 fi
 [ -n "$model" ] || exit 0
 
+# The model that reads pictures beside gpt-oss, where the Mac has room for both
+# (install.sh's picture_model_for) and it is already installed.
+picture=""
+if [ "$apple" = "1" ] && [ "$ram_gb" -ge 48 ] && [ "$model" = "gpt-oss:20b" ] \
+   && printf '%s\n' "$names" | grep -qxF "gemma4:12b"; then
+  picture="gemma4:12b"
+fi
+
 # host.docker.internal reaches the Mac's own loopback Ollama from inside
 # Docker Desktop. This exact URL is the only one the wizard accepts.
 tmp="$marker.tmp.$$"
-printf '{"base_url":"http://host.docker.internal:11434/v1","model":"%s"}' "$model" > "$tmp" \
+printf '{"base_url":"http://host.docker.internal:11434/v1","model":"%s","picture_model":"%s"}' "$model" "$picture" > "$tmp" \
   && mv -f "$tmp" "$marker"
 echo "Found the local AI model $model on this Mac."
 exit 0

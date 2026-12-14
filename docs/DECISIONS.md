@@ -4056,8 +4056,11 @@ Prepare that candidate with the release."
 - `LOCAL_LLM_PICTURE_MODEL=gemma4:12b` (Apache 2.0, the license Ollama ships
   with it) reads pictures; `gpt-oss:20b` still teaches. The content check is
   answered by the picture model; a lesson turn gets its description, written
-  under the constitution. Empty (the default) changes nothing, and no
-  installer sets it.
+  under the constitution. Empty changes nothing.
+- **Placed by default, not offered** (owner: "No opt in, default only for best
+  model placement"): the Mac installer pulls and sets it on Apple silicon with
+  48 GB or more, beside `gpt-oss:20b`. Smaller Macs, Linux and Windows get no
+  picture model, so `gpt-oss` there still cannot read a picture.
 - The two loaded models took 27.5 GB with a 32k context. Measured only on a
   48 GB Mac.
 - **Music is not covered.** `gemma4:12b` and `gemma4:e2b` heard speech but not

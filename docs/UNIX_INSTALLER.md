@@ -319,3 +319,8 @@ one, e.g. a headless Pi or a minimal Arch/tiling-WM setup) and a signed
 there's a purpose-made icon and, for macOS, an Apple Developer Program
 enrollment — see `docs/WINDOWS_INSTALLER.md`'s own "Scope cuts in this
 first version" for the same kind of deliberate-not-forgotten framing.
+
+## The picture model
+
+On an Apple silicon Mac with 48 GB or more that gets `gpt-oss:20b`, the installer also pulls `gemma4:12b`, which reads
+lesson photos and drawings, and records it as `LOCAL_LLM_PICTURE_MODEL`. There is no question to answer.

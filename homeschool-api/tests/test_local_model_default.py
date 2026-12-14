@@ -549,3 +549,26 @@ def test_the_mac_helper_agrees_with_the_installer_at_every_size(tmp_path, ram_gi
     finally:
         server.shutdown()
     assert json.loads((tmp_path / "local-ai.json").read_text())["model"] == expected
+
+
+@pytest.mark.parametrize("apple,ram,model,picture", [
+    ("1", 48, "gpt-oss:20b", "gemma4:12b"),
+    ("1", 64, "gpt-oss:20b", "gemma4:12b"),
+    ("1", 36, "gpt-oss:20b", ""),
+    ("0", 64, "gpt-oss:20b", ""),
+    ("1", 48, "ministral-3:14b", ""),
+])
+def test_the_picture_model_is_placed_only_where_both_models_fit(apple, ram, model, picture):
+    assert _bash_out(f"picture_model_for {apple} {ram} {model}").strip() == picture
+
+
+@pytest.mark.parametrize("ram_gib,picture", [(48, "gemma4:12b"), (32, "")])
+def test_the_mac_helper_places_an_installed_picture_model(tmp_path, ram_gib, picture):
+    fake = tmp_path / "curl"
+    fake.write_text('#!/bin/sh\necho \'{"models":[{"name":"gpt-oss:20b"},{"name":"gemma4:12b"}]}\'\n')
+    fake.chmod(0o755)
+    env = {"PATH": f"{tmp_path}:/usr/bin:/bin", "BEDE_HOST_APPLE_SILICON": "1",
+           "BEDE_HOST_RAM_BYTES": str(ram_gib * 1024 ** 3)}
+    subprocess.run(["bash", str(MAC_HELPER), str(tmp_path)], env=env, check=True, capture_output=True, timeout=30)
+    marker = json.loads((tmp_path / "local-ai.json").read_text())
+    assert marker["model"] == "gpt-oss:20b" and marker["picture_model"] == picture

@@ -98,6 +98,7 @@ from services.diagnostic import (
     spanish_course as _spanish_course_engine,
 )
 from services.diagnostic.course_engine import engines_enabled as _new_evidence_engines_enabled
+from services.subject_requests import subject_request
 from models.schemas import (
     SessionConfig,
     Subject,
@@ -7185,6 +7186,24 @@ async def stream_tutor_response(
     await record_signal(demo_code, "turn", subject.value)
     if child_message == "[CONTINUE]":
         await record_signal(demo_code, "silence_continue", subject.value)
+
+    # An explicit request to change subject is decided here, not by the model
+    # (services/subject_requests.py). The safety checks in routers/tutor.py
+    # have already run by now.
+    if drawing_image is None:
+        asked = subject_request(
+            child_message, config.subjects, subject, locale,
+            last_reply=next((m.content for m in reversed(history) if m.role == "assistant"), None),
+        )
+        if asked is not None:
+            if asked.target is None:
+                yield json.dumps({'type': 'text', 'content': asked.text})
+            else:
+                await record_signal(demo_code, "subject_complete", subject.value)
+                yield json.dumps({'type': 'subject_complete', 'reason': 'child_asked',
+                                  'content': asked.text, 'next_subject': asked.target.value})
+            yield json.dumps({'type': 'done'})
+            return
 
     # Build message list and apply sliding window to cap per-turn input tokens.
     # User-role history is redacted here too, not just the current turn below —

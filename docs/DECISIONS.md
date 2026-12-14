@@ -4087,9 +4087,12 @@ Prepare that candidate with the release."
 - **Math progress on the local model.** `gpt-oss` saved no math evidence in any
   measured turn. After a household math reply is sent, the exchange is now asked
   about in a separate, constitution-led call, and code keeps only a listed skill
-  and outcome. On 20 written exchanges at the default (medium) level it invented
-  nothing and recorded every listed skill; one hint-assisted answer was recorded
-  as unaided. It takes about 3 s after the reply and the child does not wait.
+  and outcome, at medium. Code, not the model, decides that a right answer after
+  help is `hint_dependent`, and records nothing for a hint request or "I don't
+  get it". The grade's skill list is authoritative: addition is not on grade 3,
+  so those two written cases expect nothing. 20 of 20 written exchanges and 12
+  of 12 held-out hint cases matched (the hint cases were 6 of 12 before the fix;
+  one non-answer was fixed after first scoring them). About 5 s after the reply.
   Owner: "Medium seems like a great benchmark to get to the targets required."
 
 ---

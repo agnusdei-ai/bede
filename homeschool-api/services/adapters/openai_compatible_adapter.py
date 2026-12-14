@@ -353,6 +353,8 @@ def _translate_tool_choice(tool_choice: Optional[Dict[str, Any]]) -> Optional[An
 # built. gpt-oss spends its thinking out of the reply's token limit, so the
 # usual medium level needs a longer limit or the reply can come back empty.
 QUICK_REPLIES: ContextVar[bool] = ContextVar("quick_replies", default=False)
+# Set by a call with no tools that is measured at medium (the math check).
+PIN_MEDIUM: ContextVar[bool] = ContextVar("pin_medium", default=False)
 _THINKING_LEVEL, _THINKING_MAX_TOKENS = "medium", 2000
 
 
@@ -377,6 +379,8 @@ def _build_request(model: str, kwargs: Dict[str, Any]) -> Dict[str, Any]:
             else:
                 req["reasoning_effort"] = _THINKING_LEVEL
                 req["max_tokens"] = max(req.get("max_tokens", 0), _THINKING_MAX_TOKENS)
+    elif PIN_MEDIUM.get() and "gpt-oss" in model:
+        req["reasoning_effort"] = _THINKING_LEVEL
     tc = _translate_tool_choice(kwargs.get("tool_choice"))
     if tc is not None:
         req["tool_choice"] = tc

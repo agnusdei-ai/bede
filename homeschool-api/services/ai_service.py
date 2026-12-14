@@ -99,7 +99,7 @@ from services.diagnostic import (
 )
 from services.diagnostic.course_engine import engines_enabled as _new_evidence_engines_enabled
 from services.subject_requests import subject_request
-from services.adapters.openai_compatible_adapter import QUICK_REPLIES
+from services.adapters.openai_compatible_adapter import PIN_MEDIUM, QUICK_REPLIES
 from models.schemas import (
     SessionConfig,
     Subject,
@@ -7168,33 +7168,57 @@ async def _record_classical_language_evidence(
         return False
 
 
+_HELP_REQUEST = re.compile(r"\b(hint|help|pista|ayuda|ayúdame|ayudas)\b", re.IGNORECASE)
+_NOT_AN_ANSWER = re.compile(
+    r"\b(i (still )?(do ?n[o'’]?t|dont) (get|understand|know)|i'?m (stuck|confused)|no (lo )?(entiendo|sé))\b",
+    re.IGNORECASE,
+)
+_NUMBER_WORD = re.compile(
+    r"\d|\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|half|third|fourth|"
+    r"uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|veinte|mitad|tercio|cuarto)\b",
+    re.IGNORECASE,
+)
+
+
+def _only_asks_for_help(said: str) -> bool:
+    """A request for a hint, or "I don't get it", with no answer in it. It shows
+    no skill, alone or with help, so nothing is recorded for it."""
+    said = said or ""
+    return bool(_HELP_REQUEST.search(said) or _NOT_AN_ANSWER.search(said)) and not _NUMBER_WORD.search(said)
+
+
 def _math_evidence_rules(listing: list[str]) -> str:
     return _constitution_preamble() + (
-        "\nYou record what one exchange in a math lesson showed. Reply with JSON only: "
-        '{"probe_id": "...", "outcome": "..."}.\n'
-        'probe_id is copied exactly from the list, or "none" when the child\'s words show nothing '
-        "about a listed skill (a question, a request, chatter, \"I don't know\").\n"
-        'outcome: "correct" (solid, unaided), "partial" (some grasp), "incorrect" (wrong or a '
-        'misconception), "hint_dependent" (the child answered right only after the tutor gave a hint).\n'
-        "Only an answer or working the child gave counts. Asking for a hint or for help is not an "
-        'attempt: probe_id is "none".\n'
+        "\nYou record what the child's LAST message in a math lesson showed. Reply with JSON only: "
+        '{"helped": true or false, "probe_id": "...", "outcome": "..."}.\n'
+        '"helped" is true when, before that message, the tutor gave a hint for the SAME problem: a strategy, '
+        "a first step, a picture to think with, an easier related problem or part of the answer. Asking the "
+        "problem, or asking a new question after the child solved the last one, is not a hint.\n"
+        'probe_id is copied exactly from the list, or "none" when the last message shows nothing about a '
+        "listed skill (a question, a request, asking for help, chatter, \"I don't know\").\n"
+        'outcome: "correct", "partial" (some grasp) or "incorrect" (wrong or a misconception). Check the '
+        "arithmetic against the problem the child is working on.\n"
         "Skills:\n" + "\n".join(listing)
     )
 
 
-async def _math_evidence_in(config: SessionConfig, tutor_said: str, child_said: str) -> Optional[dict]:
-    """What one math exchange showed, as record_skill_evidence's own input, or
+async def _math_evidence_in(config: SessionConfig, history: List[ChatMessage], child_said: str) -> Optional[dict]:
+    """What the child's answer showed, as record_skill_evidence's own input, or
     None. A local model almost never calls that tool in the middle of a reply,
-    so it is asked separately. Code keeps only a listed probe and outcome."""
+    so it is asked separately. Code keeps only a listed probe and outcome, and
+    code decides that a right answer after help is hint_dependent."""
+    if _only_asks_for_help(child_said):
+        return None
     note = await _diagnostic_context(config, Subject.mathematics, None, None, 0)
     listing = [line for line in note.splitlines() if line.startswith("- ")]
+    lines = [f"{'Tutor' if m.role == 'assistant' else 'Child'}: {m.content[-600:]}" for m in history[-5:]]
     response = await _client.messages.create(
         model=settings.session_model,
         # A thinking model spends this budget before it answers.
         max_tokens=2000,
         temperature=0,
         system=_math_evidence_rules(listing),
-        messages=[{"role": "user", "content": f"Tutor: {tutor_said[-1200:]}\nChild: {child_said[:600]}"}],
+        messages=[{"role": "user", "content": "\n".join([*lines, f"Child (LAST message): {child_said[:600]}"])}],
     )
     text = "".join(block.text for block in response.content if getattr(block, "type", None) == "text")
     try:
@@ -7206,18 +7230,23 @@ async def _math_evidence_in(config: SessionConfig, tutor_said: str, child_said: 
         return None
     if outcome not in ("correct", "partial", "incorrect", "hint_dependent"):
         return None
+    # A hint the child asked for a moment ago counts whatever the model says.
+    asked = next((m.content for m in reversed(history) if m.role == "user"), "")
+    if outcome in ("correct", "partial") and (answer.get("helped") is True or _only_asks_for_help(asked)):
+        outcome = "hint_dependent"
     return {"probe_id": probe_id, "outcome": outcome}
 
 
 async def _save_math_evidence_after_reply(
-    config: SessionConfig, tutor_said: str, child_said: str,
+    config: SessionConfig, history: List[ChatMessage], child_said: str,
     session_id: Optional[str], evidence_gate: Optional["EvidenceGate"],
 ) -> None:
     """Runs once the reply has been sent, on its own database session."""
     from services.turn_replay import always_record, effect_name
 
+    PIN_MEDIUM.set(True)  # this check thinks at medium whatever the lesson does
     try:
-        found = await _math_evidence_in(config, tutor_said, child_said)
+        found = await _math_evidence_in(config, history, child_said)
         if found is None:
             return
         from core.database import AsyncSessionLocal
@@ -7776,10 +7805,12 @@ async def stream_tutor_response(
                                     # assess_narration's minimal event. See
                                     # _record_skill_evidence's own docstring for which
                                     # backend (demo_code vs db) actually persists it.
-                                    await _gated_save(
-                                        record_gate, _effect_name(tc["name"], tool_input),
-                                        lambda: _record_skill_evidence(db, demo_code, config, subject, tool_input, session_id),
-                                    )
+                                    # Asking for a hint is not evidence of anything.
+                                    if not _only_asks_for_help(child_message):
+                                        await _gated_save(
+                                            record_gate, _effect_name(tc["name"], tool_input),
+                                            lambda: _record_skill_evidence(db, demo_code, config, subject, tool_input, session_id),
+                                        )
                                 elif tc["name"] == "record_phonics_evidence":
                                     # Fully silent, same as record_skill_evidence above —
                                     # see _record_phonics_evidence's own docstring.
@@ -8142,13 +8173,13 @@ async def stream_tutor_response(
     if (
         subject == Subject.mathematics and db is not None and demo_code is None
         and role in ("child", "parent") and not skill_evidence_called
-        and tutor_said and child_message not in ("[START]", "[CONTINUE]") and not drawing_image
+        and tutor_said and not _only_asks_for_help(child_message) and child_message not in ("[START]", "[CONTINUE]") and not drawing_image
     ):
         from services.adapters.router import current_primary_adapter
 
         if current_primary_adapter() == "local":
             run_in_background(_save_math_evidence_after_reply(
-                config, tutor_said, child_message, session_id, evidence_gate,
+                config, list(history), child_message, session_id, evidence_gate,
             ))
 
     yield json.dumps({'type': 'done'})

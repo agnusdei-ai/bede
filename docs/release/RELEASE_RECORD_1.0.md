@@ -12,9 +12,9 @@ or PENDING (not yet performed).
 
 | Item | Value |
 |---|---|
-| Release commit | PENDING: the main commit that #1078 merges as, promoted explicitly once its CI passes |
-| Required CI on it | PENDING |
-| Installer build of it | PENDING: `build-bede-operator.yml`, manual dispatch on that commit |
+| Release commit | `62a205b16f8de882bd6d2d76a6ef12fbd8f25433` (main, the merge of #1078, which includes #1077) |
+| Required CI on it | PASS: 59 checks succeeded, 1 skipped, none failed or running |
+| Installer build of it | PASS: run [49215850079](https://github.com/agnusdei-ai/bede/actions/runs/49215850079), manual dispatch, every job succeeded |
 | Public demo API | Not a release gate; recorded when Render deploys it |
 
 ### What 1.0 carries
@@ -49,6 +49,26 @@ or PENDING (not yet performed).
   performance optimization.
 - Acceptance is the existing final-candidate checks in `MAC_ACCEPTANCE_1.0.md` (artifact identity,
   Run 1 and Run 2), not a new qualification program.
+
+### Artifacts for Mac acceptance (pre-tag, from run 49215850079)
+
+| Artifact | ID | Bytes | Zip SHA-256 (from the run) |
+|---|---|---|---|
+| `bede-linux-native-standard-amd64-62a205b16f8de882bd6d2d76a6ef12fbd8f25433` | 16719541665 | 438,746 | `3ae5ba88a602a0f15b7914c433904c2761a60ec90cb664e03701ee46828971a0` |
+| `bede-linux-native-standard-arm64-62a205b16f8de882bd6d2d76a6ef12fbd8f25433` | 16719777016 | 438,761 | `4fcfdf8fd528e25e9b8e3e5106cc1fe4da4b1597dd1bf9ebf746e7dd4f768edf` |
+| `bede-mac-engineering-unnotarized-amd64-62a205b16f8de882bd6d2d76a6ef12fbd8f25433` | 16719767141 | 1,297,395 | `6a451612fec519642052ae199e92110adf1f283d3c538471a32a408994e2b29f` |
+| `bede-mac-engineering-unnotarized-arm64-62a205b16f8de882bd6d2d76a6ef12fbd8f25433` | 16719836930 | 1,294,934 | `28218c78bc57d1066ffab2023e906b09fb070fe5d5486fbe38be80314ca2f797` |
+| `bede-offline-linux-amd64-62a205b16f8de882bd6d2d76a6ef12fbd8f25433` | 16719453690 | 1,161,344,985 | `522c4a6934c20606501d43ec2736f022ddd64326268281732f03a5abbd89b25e` |
+| `bede-offline-linux-arm64-62a205b16f8de882bd6d2d76a6ef12fbd8f25433` | 16719176691 | 1,093,830,119 | `a0781aff8c332d641a5b78ca46de367c784c34bc0a6122fe1208ab6dff618246` |
+| `bede-standard-linux-amd64-62a205b16f8de882bd6d2d76a6ef12fbd8f25433` | 16719344166 | 36,447 | `88b0f4efe7ebad3fd3049a75c4d985ede1c3fae727caeda4dcbab91efd5ea69d` |
+| `bede-standard-linux-arm64-62a205b16f8de882bd6d2d76a6ef12fbd8f25433` | 16719610207 | 36,427 | `12035b0f4738ee9eeae9bdcf8ffa2b5224bb007afedd6265f9124c04dd44f832` |
+| `bede-windows-engineering-unsigned-amd64-62a205b16f8de882bd6d2d76a6ef12fbd8f25433` | 16718823743 | 2,125,409 | `25cbbe8dd0ebb767b4678318e873bffc8f968cf12ecd389382f9cf139218774f` |
+
+GitHub keeps these until 2027-01-13. Source identity inside them
+(`RELEASE_PROVENANCE.json` `source_sha`) is read on the Mac and is PENDING. The merge also started an
+automatic build of the same commit (run 49215844540, succeeded). Its artifacts differ byte for byte and
+are not the ones under test. Both runs push images under the same `sha-` tags, so take image digests from
+the `IMAGE_DIGESTS` inside the artifact under test, not from the registry tag: PENDING.
 
 ### Acceptance on the release commit
 

@@ -31,7 +31,25 @@ Ollama is installed by Run 1 itself, after asking.
 
 ## Step 1: get and check the artifacts (by hand)
 
-PENDING: the build run, artifact names and checksums are filled in when the build finishes.
+Build run [49215850079](https://github.com/agnusdei-ai/bede/actions/runs/49215850079) (manual dispatch on the release commit, every job succeeded). Sign in to
+GitHub, download the Mac artifact for your chip from the run page, then, for Apple silicon:
+
+```
+shasum -a 256 bede-mac-engineering-unnotarized-arm64-62a205b16f8de882bd6d2d76a6ef12fbd8f25433.zip
+#   expected: 28218c78bc57d1066ffab2023e906b09fb070fe5d5486fbe38be80314ca2f797
+unzip it, then: shasum -a 256 -c Bede-Engineering-Mac-arm64.dmg.sha256     # expected: OK
+grep '"source_sha"' RELEASE_PROVENANCE.json   # expected: 62a205b16f8de882bd6d2d76a6ef12fbd8f25433
+```
+
+Intel Mac: `bede-mac-engineering-unnotarized-amd64-62a205b16f8de882bd6d2d76a6ef12fbd8f25433`, zip SHA-256
+`6a451612fec519642052ae199e92110adf1f283d3c538471a32a408994e2b29f`.
+
+| Check | Result |
+|---|---|
+| Zip SHA-256 | PENDING |
+| DMG SHA-256 and `shasum -c` | PENDING |
+| `source_sha` | PENDING |
+
 
 ## Run 1: Mac mini local-model measurement
 

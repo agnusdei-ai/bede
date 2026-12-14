@@ -12,10 +12,46 @@ or PENDING (not yet performed).
 
 | Item | Value |
 |---|---|
-| Release commit | PENDING: the main commit that #1078 merges as, promoted explicitly once its CI passes |
-| Required CI on it | PENDING |
-| Installer build of it | PENDING: `build-bede-operator.yml`, manual dispatch on that commit |
-| Public demo API | Not a release gate; recorded when Render deploys it |
+| Release commit | `62a205b16f8de882bd6d2d76a6ef12fbd8f25433`, promoted 2026-12-14. It is #1078's merge commit as the pull request records it (`merge_commit_sha`, merged 04:57:04 UTC); its one parent is `ce8f46cc` (#1079), and its file tree is identical to #1078's tested head `41ef7b5454ab5262ae1c37823d005cf83e00d37a` (empty `git diff`) |
+| Tag target | `bede-operator-v1.0.0` at `62a205b16f8de882bd6d2d76a6ef12fbd8f25433`, once acceptance passes. Not pushed |
+| CI on #1078's final head | PASS: 63 of 63 check runs succeeded on `41ef7b54` |
+| CI on the release commit | PASS: 59 check runs succeeded and 1 skipped (`repair`, the release-repair job, which runs only when a repair is scheduled), including `api-tests` and "Workers Builds: bede" |
+| Installer build of it | PASS: run [49215850079](https://github.com/agnusdei-ai/bede/actions/runs/49215850079), manual dispatch on `main` at `62a205b16f8de882bd6d2d76a6ef12fbd8f25433`, targets `mac-arm64 mac-amd64 windows-amd64 linux-amd64 linux-arm64 bundles checks`, all 11 jobs succeeded (04:57-05:15 UTC) |
+| Public demo API | Not a release gate |
+
+### Artifacts of run 49215850079
+
+Zip SHA-256 as GitHub records for each artifact.
+
+| Artifact | ID | Bytes | Zip SHA-256 |
+|---|---|---|---|
+| `bede-mac-engineering-unnotarized-arm64-62a205b16f8de882bd6d2d76a6ef12fbd8f25433` | 16719836930 | 1,294,934 | `28218c78bc57d1066ffab2023e906b09fb070fe5d5486fbe38be80314ca2f797` |
+| `bede-mac-engineering-unnotarized-amd64-62a205b16f8de882bd6d2d76a6ef12fbd8f25433` | 16719767141 | 1,297,395 | `6a451612fec519642052ae199e92110adf1f283d3c538471a32a408994e2b29f` |
+| `bede-windows-engineering-unsigned-amd64-62a205b16f8de882bd6d2d76a6ef12fbd8f25433` | 16718823743 | 2,125,409 | `25cbbe8dd0ebb767b4678318e873bffc8f968cf12ecd389382f9cf139218774f` |
+| `bede-linux-native-standard-amd64-62a205b16f8de882bd6d2d76a6ef12fbd8f25433` | 16719541665 | 438,746 | `3ae5ba88a602a0f15b7914c433904c2761a60ec90cb664e03701ee46828971a0` |
+| `bede-linux-native-standard-arm64-62a205b16f8de882bd6d2d76a6ef12fbd8f25433` | 16719777016 | 438,761 | `4fcfdf8fd528e25e9b8e3e5106cc1fe4da4b1597dd1bf9ebf746e7dd4f768edf` |
+| `bede-standard-linux-amd64-62a205b16f8de882bd6d2d76a6ef12fbd8f25433` | 16719344166 | 36,447 | `88b0f4efe7ebad3fd3049a75c4d985ede1c3fae727caeda4dcbab91efd5ea69d` |
+| `bede-standard-linux-arm64-62a205b16f8de882bd6d2d76a6ef12fbd8f25433` | 16719610207 | 36,427 | `12035b0f4738ee9eeae9bdcf8ffa2b5224bb007afedd6265f9124c04dd44f832` |
+| `bede-offline-linux-amd64-62a205b16f8de882bd6d2d76a6ef12fbd8f25433` | 16719453690 | 1,161,344,985 | `522c4a6934c20606501d43ec2736f022ddd64326268281732f03a5abbd89b25e` |
+| `bede-offline-linux-arm64-62a205b16f8de882bd6d2d76a6ef12fbd8f25433` | 16719176691 | 1,093,830,119 | `a0781aff8c332d641a5b78ca46de367c784c34bc0a6122fe1208ab6dff618246` |
+| `bede-valor-prepilot-walkthrough-62a205b16f8de882bd6d2d76a6ef12fbd8f25433` | 16718293447 | 8,743 | `ebce436aedd92b1572b29517e87a899614fbcd44cf7ce68a1b3de0087cbfa7ac` |
+
+### Container images of run 49215850079
+
+Tag `ghcr.io/agnusdei-ai/bede-<image>:sha-62a205b16f8de882bd6d2d76a6ef12fbd8f25433-<arch>`; manifest digests as `docker push` reported them
+in the package jobs (the build also writes them to `IMAGE_DIGESTS` in each bundle).
+
+| Image | amd64 | arm64 |
+|---|---|---|
+| bede-api | `sha256:7e2dc01d89c4e3bfdcafa12b42b62d7e382641eb27bb408e8c440f26bdb80743` | `sha256:9256ef547cc6ce88c50de68f24b0614bafd8a86c9a48343be13f37b08a41f884` |
+| bede-ui | `sha256:bd6474613e1547e76b49265b5c53396477082132f7f9bcaeefb926c2262371fc` | `sha256:61ce238d0e33465f8a795d0ce71677a6735e540569c7039232563192f5cd4d29` |
+| bede-trust | `sha256:f11036d44819f78037afba5f915b1b3565b7aceceb7c6f5eddd399b8589ca27f` | `sha256:0f50ef93aad0ee082263a5967c896137982285293e25653347d123e2ae8061e2` |
+| bede-voice | `sha256:24b3a2efa4403451a92aa078de4d6dc76f2ba0c581a6876f5205b12cc1ce331e` | `sha256:1f7bcb3b2aabcebdb7d8d41054f5416218f5bf3c15c7bd50e1acf018f1f5a61f` |
+| bede-wizard | `sha256:4bc9f1a2adcb35998292571d42a3b6359dd7cadfb5cd6a1d2c94c79c354edf2c` | `sha256:243f4ba0d3cacdd0dfc55ef3a44570864b0228eb412b7bbe19051095aba90561` |
+
+Not verified from the release engineer's session: an anonymous pull of these images, and the DMG's own
+hash inside the zip (artifact and registry downloads are not reachable from it). The Mac's step 1 is the
+first retrieval check.
 
 ### What 1.0 carries
 
@@ -46,15 +82,16 @@ or PENDING (not yet performed).
 
 | Check | Result |
 |---|---|
-| Artifact identity (DMG checksum, `RELEASE_PROVENANCE.json` `source_sha`) | PENDING |
-| Run 1, local-model measurement on the Mac mini above (reported, as measured) | PENDING |
-| Run 2, physical Mac acceptance and scenarios 1-10 | PENDING |
+| Artifact identity: arm64 zip SHA-256 `28218c78...f797`, DMG `shasum -c`, `source_sha` `62a205b16f8de882bd6d2d76a6ef12fbd8f25433` | PENDING |
+| Run 1, four cases, on the Mac mini above with `gpt-oss:20b` (time to first word reported, not a pass condition) | PENDING |
+| Run 2, physical Mac acceptance (`SUMMARY.md`, `SHA256SUMS`) | PENDING |
+| Scenarios 1-10 (scenario 8, a spoken turn each way, stays PENDING if Run 2 is text-first with `--voice none`) | PENDING |
 
 ### Remaining work, in order
 
-1. #1078's required CI passes on its final commit; #1078 merges.
-2. The merge commit is promoted as the release commit and the installers are built from it.
-3. The owner runs the acceptance checks above on the Mac with those installers.
+1. Done: #1078's 63 checks passed on its final head; #1078 merged.
+2. Done: the merge commit is promoted as the release commit; run 49215850079 built its installers.
+3. PENDING: the owner runs the acceptance checks above on the Mac with those installers.
 4. `bede-operator-v1.0.0` is pushed at that exact commit; the tag build is verified (last section);
    the GitHub release "Bede 1.0" is published.
 

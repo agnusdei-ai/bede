@@ -1,7 +1,7 @@
 # Bede 1.0 Mac acceptance handoff
 
-**Candidate under test:** `eb72ded8a19a47cfe676ac5bc57ae255076a82c4`, pre-tag artifacts from build run
-[49138301295](https://github.com/agnusdei-ai/bede/actions/runs/49138301295). Both runs are PENDING
+**Release commit under test:** `62a205b16f8de882bd6d2d76a6ef12fbd8f25433`, pre-tag artifacts from build run
+[49215850079](https://github.com/agnusdei-ai/bede/actions/runs/49215850079). Both runs are PENDING
 until performed; neither is waived. Record the results in `RELEASE_RECORD_1.0.md`.
 
 ## Before you start: a new Mac mini
@@ -27,19 +27,19 @@ bash ~/Downloads/bede-1.0-mac-acceptance.sh ~/Code/bede ~/path/to/family-licence
 ```
 
 It makes a separate worktree at the candidate (your checkout is not changed), downloads the Mac
-artifact for your chip from run 49138301295, checks the DMG against its `.sha256`, checks
+artifact for your chip from run 49215850079, checks the DMG against its `.sha256`, checks
 `RELEASE_PROVENANCE.json`'s `source_sha`, writes the DMG hash to
-`~/Bede-Acceptance/eb72ded8a19a47cfe676ac5bc57ae255076a82c4/automated-steps.txt`, and asks before Run 1.
+`~/Bede-Acceptance/62a205b16f8de882bd6d2d76a6ef12fbd8f25433/automated-steps.txt`, and asks before Run 1.
 By hand instead: download the artifact from the run page, then
 
 ```
-shasum -a 256 bede-mac-engineering-unnotarized-arm64-eb72ded8a19a47cfe676ac5bc57ae255076a82c4.zip
-#   expected: 4d63d834dc8362e2fc80eac8c5d5f40086e7528fe9a72025e588667a96fe5e81
+shasum -a 256 bede-mac-engineering-unnotarized-arm64-62a205b16f8de882bd6d2d76a6ef12fbd8f25433.zip
+#   expected: 28218c78bc57d1066ffab2023e906b09fb070fe5d5486fbe38be80314ca2f797
 unzip it, then: shasum -a 256 -c Bede-Engineering-Mac-arm64.dmg.sha256     # expected: OK
-grep '"source_sha"' RELEASE_PROVENANCE.json   # expected: eb72ded8a19a47cfe676ac5bc57ae255076a82c4
+grep '"source_sha"' RELEASE_PROVENANCE.json   # expected: 62a205b16f8de882bd6d2d76a6ef12fbd8f25433
 ```
 
-Intel Mac: the `amd64` artifact, zip SHA-256 `7c14e1a86c59a5c0690a8efe90cc00ed70752e05036101b078c482a7097b3fd3`.
+Intel Mac: the `amd64` artifact, zip SHA-256 `6a451612fec519642052ae199e92110adf1f283d3c538471a32a408994e2b29f`.
 
 | Check | Result |
 |---|---|
@@ -53,9 +53,14 @@ script runs it after asking). Four cases: grade 3 math, grade 4 Morning Time in 
 language arts, and grade 4 Saints & Catechism in English for a Catholic family, the largest first turn
 (about 128K characters of request, estimated at 22.5K tokens). Report the folder
 `bede-local-model-check/`, `ollama ps`, and the Mac model and memory.
+On this Mac the check picks `gpt-oss:20b`, the installer's model for its memory. Record the Mac
+model, memory, macOS and Ollama versions, the model and its context, whether any prompt was cut, the
+tool calls, and the time to first word.
 Pass: a `-bede-ctx32k` model with a context of 32768 or more; no cut prompt in any case (the Saints
-case included); the first turn completes with at least one Bede tool call; time to first word
-reported (proposed bound 30 s warm).
+case included); the first turn completes with at least one Bede tool call. Time to first word is
+reported, not a pass condition: the 30 s warm figure is the proposed bound from the original handoff,
+and a time above it is recorded as over the proposed bound (performance work is deferred to 1.0.x,
+owner 2026-12-14). This reading is settled here, before the run.
 
 | Run 1 | PENDING |
 |---|---|
@@ -66,12 +71,12 @@ The script runs the read-only preflight and prints the next command, which needs
 
 ```
 bash scripts/mac/collect-g3-evidence.sh --session \
-  --candidate eb72ded8a19a47cfe676ac5bc57ae255076a82c4 \
+  --candidate 62a205b16f8de882bd6d2d76a6ef12fbd8f25433 \
   --dmg ~/Bede-1.0-candidate/Bede-Engineering-Mac-arm64.dmg \
   --license-file <your Family licence file> --context homeschool --voice none --approve-downloads --go
 ```
 
-Evidence lands in `~/Bede-Acceptance/eb72ded8a19a47cfe676ac5bc57ae255076a82c4/`; report `SUMMARY.md`
+Evidence lands in `~/Bede-Acceptance/62a205b16f8de882bd6d2d76a6ef12fbd8f25433/`; report `SUMMARY.md`
 and `SHA256SUMS`. With a tablet or phone on the same network, also check:
 
 1. Catholic, Saints in plan: Morning Time opens with the prayer for the tablet's own hour.

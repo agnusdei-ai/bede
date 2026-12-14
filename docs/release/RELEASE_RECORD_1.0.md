@@ -135,7 +135,24 @@ As built, on the `eb72ded8` four cases, it does not meet Run 1:
 
 Tool diagnostic (same harness as section 4, `5238ef9b` requests): right tool in 11 of 15 as built, 8 of 15
 with reasoning off, and 2 of 5 in the short-instruction control. As built it is the highest score of any model
-tried; `granite4.2:8b` also reached 11, with reasoning off. The six-tool comparison was skipped at the owner's request.
+tried; `granite4.2:8b` also reached 11, with reasoning off.
+
+Six tools instead of 29, run afterwards on the same blocked server with Ollama's cloud features off (six tries a
+request):
+
+| Request | 29 tools | 6 tools |
+|---|---|---|
+| Hint, English | 6 of 6 | 6 of 6 |
+| Discovery | 5 of 6 | 4 of 6 |
+| Draw on the tablet | 6 of 6 | 6 of 6 |
+| Subject change | 0 of 6 | 0 of 6 |
+| Hint, Spanish (faulty case, see section 4) | 0 of 6 | 1 of 6 |
+| Total | 17 of 30 | 17 of 30 |
+
+No parsing errors; 2 replies with 29 tools and 5 with six were empty. No connection off this Mac was seen, the
+server logged cloud features as disabled, and no reply held a web address. The lesson-opener times in this run
+are not compared: the 29-tool openers answered in 17 to 22 s, too fast for a prompt of 23,000 tokens read from
+cold at this server's speed, and the reason was not found. Evidence: the `six-tools` folder.
 
 Network:
 
@@ -301,6 +318,14 @@ which favours this arm. Six tries a scenario.
 | Prompt tokens, fresh load | 18,796 to 20,237 | 10,843 to 12,284 |
 
 Fewer tools helped speed clearly and tool choice only a little. One request in the six-tool arm failed.
+
+Reading every reply changes this as follows (`gpt-oss_20b-paired-scoring.md`):
+
+- One six-tool subject change counted as right sent `???` as the subject, so strictly it is 10 of 30, not 11.
+- The Spanish hint case is faulty, here and in every tool diagnostic above that uses it: the earlier Bede message
+  written for the test left out the opening prayer Morning Time requires, so models recited it and greeted again,
+  and the question hinted at was open. Its scores do not show whether a model can give a Spanish hint.
+- Four replies in each arm were empty or cut off, probably at the 500-token limit (not confirmed).
 Neither result changes the candidate. Evidence for both is in the same folder as the tool diagnostic.
 
 #### Sessions through the API (same source, informative only)

@@ -212,6 +212,6 @@ models, which got different numbers of requests.
 
 - Concurrent load beyond the session ladder in the release record (its timings are not tokens per second).
 - Power, thermals and sustained throughput. KV cache quantization or other server settings: none were changed.
-- `qwen3.8:27b` with six tools instead of 29: not run.
+- `qwen3.8:27b` six-tool lesson-opener times: measured, not comparable (see the release record).
 
 The numbers above come from the `report.json` files and filtered server log lines in the folders beside this one.

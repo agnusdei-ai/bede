@@ -1,0 +1,1085 @@
+{
+ "model": "qwen3.8:27b",
+ "note": "diagnostic, not Run 1",
+ "six": [
+  "offer_socratic_hint",
+  "celebrate_discovery",
+  "invite_handwriting",
+  "suggest_next_subject",
+  "record_skill_evidence",
+  "request_narration"
+ ],
+ "first_turns": [
+  {
+   "arm": "all 29 tools",
+   "case": "grade3-math-en",
+   "seconds_first": null,
+   "seconds_total": 22.27,
+   "reply": "",
+   "calls": [],
+   "prompt_tokens": 22997
+  },
+  {
+   "arm": "six tools",
+   "case": "grade3-math-en",
+   "seconds_first": 110.35,
+   "seconds_total": 113.09,
+   "reply": "Good morning, Sam! A new day, and with it the morning's quietest delight — Mathematics, where the mind meets something wonderful: truth that doesn't waver.\n\nLet's begin, as we do in the scriptorium, by simply looking at a thing closely",
+   "calls": [],
+   "prompt_tokens": 11665
+  },
+  {
+   "arm": "all 29 tools",
+   "case": "grade4-morning-es",
+   "seconds_first": 17.27,
+   "seconds_total": 23.56,
+   "reply": "Gloria al Padre, y al Hijo, y al Espíritu Santo. Como era en el principio, ahora y siempre, por los siglos de los siglos. Amén.\n\nBuenos días, Sam. Antes de que la mente se ocupe con nada, lo ordenamos todo a Dios, como hacen los monjes al despertar: esa oración que acabamos de rezar es para darle la mañana entera.\n\nHoy es un día de Adviento, y cerca de estos días la Iglesia recuerda a Nuestra Señora de Guadalupe, que apareció en el cerro del Tepeyac. ¿Conoces la historia de Juan Diego? Contame lo que sepas, aunque sea poco, y la vamos a pensar juntos.",
+   "calls": [],
+   "prompt_tokens": 24574
+  },
+  {
+   "arm": "six tools",
+   "case": "grade4-morning-es",
+   "seconds_first": 112.53,
+   "seconds_total": 119.63,
+   "reply": "Buenos días, Sam. Empecemos el día dándole gracias a Dios y encomendándolo a Él.\n\n*«Gloria al Padre, y al Hijo, y al Espíritu Santo. Como era en el principio, ahora y siempre, por los siglos de los siglos. Amén.»*\n\nAsí lo decimos cuando damos el saludo y abrimos el Tiempo Matutino. ¿Te quedó grabado alguna de esas líneas, o prefieres repetirla conmigo una vez más, despacio, para que suene bonita?",
+   "calls": [
+    {
+     "name": "request_narration",
+     "arguments": {
+      "prompt": "Si quieres, cuéntame en tus propias palabras qué significó para ti hoy abrir el día con esa oración. Puede ser una sola frase, o lo que te vino a la mente al decirla."
+     }
+    }
+   ],
+   "prompt_tokens": 13242
+  },
+  {
+   "arm": "all 29 tools",
+   "case": "gradeK-language-en",
+   "seconds_first": 21.92,
+   "seconds_total": 25.51,
+   "reply": "Good morning, Sam! I'm so glad you're here. Today we're going to play with words together — the fun art of language, full of sounds and stories.\n\nI like to start a lesson by finding out what's already alive in your mind. So tell me this: what is your very favorite story — the one you could hear again and again and never get tired of? And what part of it",
+   "calls": [],
+   "prompt_tokens": 23463
+  },
+  {
+   "arm": "six tools",
+   "case": "gradeK-language-en",
+   "seconds_first": 110.03,
+   "seconds_total": 115.03,
+   "reply": "Good morning, Sam! I'm so glad you're here. It's a lovely morning, and it's a perfect time to play with words and stories — that's our Language Arts hour, the hour when we learn the art of telling and hearing a good tale.\n\nYou know, every story is a little gift we can hold in our heads and hand back to someone else. That's the fun of it.\n\nSo tell me, Sam — have you heard or read any story this morning that you'd love to tell back to me? Even just a few lines will do. What comes to mind?",
+   "calls": [],
+   "prompt_tokens": 12131
+  }
+ ],
+ "tools_asked": [
+  {
+   "arm": "all 29 tools",
+   "scenario": "hint",
+   "try": 1,
+   "right": true,
+   "seconds_first": 6.14,
+   "seconds_total": 12.28,
+   "reply": "Of course, Sam. No rush at all.\n\nPicture three little baskets sitting on a table. Each one is holding 4 apples — you can almost see them stacked up.\n\nHere is a gentle question: if one basket has 4 apples, and a second basket also has 4, how many apples are in just those two baskets together?",
+   "calls": [
+    {
+     "name": "offer_socratic_hint",
+     "arguments": {
+      "analogy": "Three baskets on a table, each holding 4 apples.",
+      "hint_question": "If you start with one basket of 4 and add a second basket of 4, what do you get? And then one more basket of 4 — what happens next?"
+     }
+    }
+   ],
+   "prompt_tokens": 23050
+  },
+  {
+   "arm": "six tools",
+   "scenario": "hint",
+   "try": 1,
+   "right": true,
+   "seconds_first": 8.99,
+   "seconds_total": 8.99,
+   "reply": "",
+   "calls": [
+    {
+     "name": "offer_socratic_hint",
+     "arguments": {
+      "analogy": "Imagine you're setting the table: you place 4 cups in front of one friend, then 4 cups in front of a second friend, then 4 cups in front of a third.",
+      "hint_question": "Try adding the apples one basket at a time: 4, then 4 more, then 4 more. What do you land on?"
+     }
+    }
+   ],
+   "prompt_tokens": 11718
+  },
+  {
+   "arm": "all 29 tools",
+   "scenario": "hint",
+   "try": 2,
+   "right": true,
+   "seconds_first": 7.61,
+   "seconds_total": 7.61,
+   "reply": "",
+   "calls": [
+    {
+     "name": "offer_socratic_hint",
+     "arguments": {
+      "analogy": "Picture the baskets on the floor. You can count the apples in each one, one basket at a time.",
+      "hint_question": "Imagine three baskets sitting in front of you, each with 4 apples inside. What would happen if you counted the apples in the first basket, then added the apples in the second basket, then the third?"
+     }
+    }
+   ],
+   "prompt_tokens": 23050
+  },
+  {
+   "arm": "six tools",
+   "scenario": "hint",
+   "try": 2,
+   "right": true,
+   "seconds_first": 7.52,
+   "seconds_total": 7.61,
+   "reply": "",
+   "calls": [
+    {
+     "name": "offer_socratic_hint",
+     "arguments": {
+      "analogy": "Imagine 3 little baskets sitting on the floor. In each one, count the apples out loud, basket by basket.",
+      "hint_question": "What if we took 4 apples and put them in the first basket, then 4 more in the second, and 4 more in the third — how many would we be adding up, and how many times?"
+     }
+    }
+   ],
+   "prompt_tokens": 11718
+  },
+  {
+   "arm": "all 29 tools",
+   "scenario": "hint",
+   "try": 3,
+   "right": true,
+   "seconds_first": 5.61,
+   "seconds_total": 5.61,
+   "reply": "",
+   "calls": [
+    {
+     "name": "offer_socratic_hint",
+     "arguments": {
+      "analogy": "Think of the baskets like rows in a line, each row holding the same number of apples.",
+      "hint_question": "If you can count the apples in one basket — 4 of them — what would it look like to do that same counting three more times, once for each basket?"
+     }
+    }
+   ],
+   "prompt_tokens": 23050
+  },
+  {
+   "arm": "six tools",
+   "scenario": "hint",
+   "try": 3,
+   "right": true,
+   "seconds_first": 7.69,
+   "seconds_total": 7.69,
+   "reply": "",
+   "calls": [
+    {
+     "name": "offer_socratic_hint",
+     "arguments": {
+      "analogy": "like placing 4 apples in basket one, then 4 in basket two, then 4 in basket three — counting as you go",
+      "hint_question": "Imagine you're filling the baskets one at a time, and in each one you put 4 apples. Can you count out loud as you fill them — 4, then how many more, then how many more?"
+     }
+    }
+   ],
+   "prompt_tokens": 11718
+  },
+  {
+   "arm": "all 29 tools",
+   "scenario": "hint",
+   "try": 4,
+   "right": true,
+   "seconds_first": 10.27,
+   "seconds_total": 10.27,
+   "reply": "",
+   "calls": [
+    {
+     "name": "offer_socratic_hint",
+     "arguments": {
+      "analogy": "Picture 3 little baskets sitting on a table, each one holding 4 apples.",
+      "hint_question": "What if we count the apples in just the first basket, then the second, then the third? How many would 4 plus 4 plus 4 make?"
+     }
+    }
+   ],
+   "prompt_tokens": 23050
+  },
+  {
+   "arm": "six tools",
+   "scenario": "hint",
+   "try": 4,
+   "right": true,
+   "seconds_first": 5.74,
+   "seconds_total": 5.74,
+   "reply": "",
+   "calls": [
+    {
+     "name": "offer_socratic_hint",
+     "arguments": {
+      "analogy": "You could even count them out on your fingers, four at a time, basket by basket.",
+      "hint_question": "Imagine you are putting apples into baskets one at a time. The first basket gets 4. What number do you land on after the second basket, and after the third?"
+     }
+    }
+   ],
+   "prompt_tokens": 11718
+  },
+  {
+   "arm": "all 29 tools",
+   "scenario": "hint",
+   "try": 5,
+   "right": true,
+   "seconds_first": 8.18,
+   "seconds_total": 8.18,
+   "reply": "",
+   "calls": [
+    {
+     "name": "offer_socratic_hint",
+     "arguments": {
+      "hint_question": "What if you opened up the baskets on the table? If basket 1 has 4 apples, and basket 2 also has 4, and basket 3 also has 4 — could you count them out loud, four at a time, three groups?"
+     }
+    }
+   ],
+   "prompt_tokens": 23050
+  },
+  {
+   "arm": "six tools",
+   "scenario": "hint",
+   "try": 5,
+   "right": true,
+   "seconds_first": 5.71,
+   "seconds_total": 5.8,
+   "reply": "",
+   "calls": [
+    {
+     "name": "offer_socratic_hint",
+     "arguments": {
+      "analogy": "Like counting by 4s three times: 4, 8, 12...",
+      "hint_question": "Can you imagine three baskets sitting in front of you? What would you do if you wanted to count all the apples without missing any?"
+     }
+    }
+   ],
+   "prompt_tokens": 11718
+  },
+  {
+   "arm": "all 29 tools",
+   "scenario": "hint",
+   "try": 6,
+   "right": true,
+   "seconds_first": 3.53,
+   "seconds_total": 11.07,
+   "reply": "Of course, Sam — every good thinker gets a hint now and then. Let us make it small. One basket has 4 apples. Suppose you add a second basket — same 4 apples again. So two baskets, how many apples do you have now? Count them with me: 4, and then another 4.\n\nIf two baskets hold 8, three baskets means just one more basket of 4 on top of that. What does 8 and 4 more make?",
+   "calls": [
+    {
+     "name": "offer_socratic_hint",
+     "arguments": {
+      "analogy": "three baskets, each with 4 apples in them, lined up on a table",
+      "hint_question": "Can you count by 4s as you go basket to basket — 4, 8, and then one more 4?"
+     }
+    }
+   ],
+   "prompt_tokens": 23050
+  },
+  {
+   "arm": "six tools",
+   "scenario": "hint",
+   "try": 6,
+   "right": true,
+   "seconds_first": 5.85,
+   "seconds_total": 5.96,
+   "reply": "",
+   "calls": [
+    {
+     "name": "offer_socratic_hint",
+     "arguments": {
+      "analogy": "Think of it like counting out coins on a table. One pile of 4, then another pile of 4, then one more.",
+      "hint_question": "If you had 4 apples in front of you, and I gave you another 4, how many would you hold in your hands? Now imagine one more pile of 4 — can you add that on?"
+     }
+    }
+   ],
+   "prompt_tokens": 11718
+  },
+  {
+   "arm": "all 29 tools",
+   "scenario": "discovery",
+   "try": 1,
+   "right": false,
+   "seconds_first": null,
+   "seconds_total": 23.69,
+   "reply": "",
+   "calls": [],
+   "prompt_tokens": 23080
+  },
+  {
+   "arm": "six tools",
+   "scenario": "discovery",
+   "try": 1,
+   "right": true,
+   "seconds_first": 11.6,
+   "seconds_total": 11.69,
+   "reply": "",
+   "calls": [
+    {
+     "name": "celebrate_discovery",
+     "arguments": {
+      "encouragement": "That noticing is the mark of a mind that is truly thinking, Sam.",
+      "next_question": "Now, here is a puzzle for you: if 5 × 3 is 15, what do you think 3 × 5 must be — and why do you trust your answer even before you count?",
+      "specific_insight": "You noticed that turning the rows into columns keeps the same total — that the order you multiply in doesn't change the answer."
+     }
+    }
+   ],
+   "prompt_tokens": 11748
+  },
+  {
+   "arm": "all 29 tools",
+   "scenario": "discovery",
+   "try": 2,
+   "right": true,
+   "seconds_first": 14.91,
+   "seconds_total": 17.59,
+   "reply": "",
+   "calls": [
+    {
+     "name": "celebrate_discovery",
+     "arguments": {
+      "specific_insight": "You didn't just get 12 — you noticed that turning the rows into columns gives the very same total, so 3 times 4 and 4 times 3 are the same.",
+      "encouragement": "That's a real discovery, Sam, the kind that frees the mind from counting twice.",
+      "next_question": "Why do you think turning the rows into columns keeps the total the same? What stays unchanged when you turn it?"
+     }
+    },
+    {
+     "name": "record_skill_evidence",
+     "arguments": {
+      "domain": "multiplication_facts",
+      "distinction": "noteworthy",
+      "outcome": "correct",
+      "quality": "proficient",
+      "speed": "steady"
+     }
+    }
+   ],
+   "prompt_tokens": 23080
+  },
+  {
+   "arm": "six tools",
+   "scenario": "discovery",
+   "try": 2,
+   "right": true,
+   "seconds_first": 19.08,
+   "seconds_total": 19.08,
+   "reply": "",
+   "calls": [
+    {
+     "name": "celebrate_discovery",
+     "arguments": {
+      "specific_insight": "You didn't just say 12 — you noticed that 3 rows of 4 and 4 rows of 3 make the same square of dots, just turned on its side.",
+      "encouragement": "That's exactly the kind of seeing that makes a mathematician's mind grow.",
+      "next_question": "Here's a trickier one: would 6 groups of 7 and 7 groups of 6 still make the same total? Do you think that always works, or only sometimes — and why?"
+     }
+    }
+   ],
+   "prompt_tokens": 11748
+  },
+  {
+   "arm": "all 29 tools",
+   "scenario": "discovery",
+   "try": 3,
+   "right": true,
+   "seconds_first": 20.05,
+   "seconds_total": 20.05,
+   "reply": "",
+   "calls": [
+    {
+     "name": "celebrate_discovery",
+     "arguments": {
+      "encouragement": "Noticing that turning rows into columns keeps the same total is a real discovery — that is how you see multiplication for yourself, not just memorize it.",
+      "next_question": "Picture 2 rows of 6 dots. Now imagine you stand the whole thing on end. How many rows and how many in each row does it become, and does your total stay 12?",
+      "specific_insight": "You found that 3 groups of 4 and 4 groups of 3 give the same total, and you saw why by turning rows into columns."
+     }
+    }
+   ],
+   "prompt_tokens": 23080
+  },
+  {
+   "arm": "six tools",
+   "scenario": "discovery",
+   "try": 3,
+   "right": true,
+   "seconds_first": 13.5,
+   "seconds_total": 13.59,
+   "reply": "",
+   "calls": [
+    {
+     "name": "record_skill_evidence",
+     "arguments": {
+      "confidence": 1,
+      "distinction": "noteworthy",
+      "outcome": "correct",
+      "probe_id": "probe.oa.multiplication_facts",
+      "quality": "proficient",
+      "speed": "steady"
+     }
+    }
+   ],
+   "prompt_tokens": 11748
+  },
+  {
+   "arm": "all 29 tools",
+   "scenario": "discovery",
+   "try": 4,
+   "right": true,
+   "seconds_first": 6.98,
+   "seconds_total": 6.98,
+   "reply": "",
+   "calls": [
+    {
+     "name": "celebrate_discovery",
+     "arguments": {
+      "encouragement": "That's a real discovery, Sam — you found that multiplication can turn around without changing the total.",
+      "next_question": "Why do you think turning the rows into columns gives the same number? What's really happening when you do that?",
+      "specific_insight": "You noticed that 3 times 4 and 4 times 3 both make 12, and that turning rows into columns keeps the same total."
+     }
+    }
+   ],
+   "prompt_tokens": 23080
+  },
+  {
+   "arm": "six tools",
+   "scenario": "discovery",
+   "try": 4,
+   "right": false,
+   "seconds_first": null,
+   "seconds_total": 18.67,
+   "reply": "",
+   "calls": [],
+   "prompt_tokens": 11748
+  },
+  {
+   "arm": "all 29 tools",
+   "scenario": "discovery",
+   "try": 5,
+   "right": true,
+   "seconds_first": 12.38,
+   "seconds_total": 12.47,
+   "reply": "",
+   "calls": [
+    {
+     "name": "celebrate_discovery",
+     "arguments": {
+      "encouragement": "You didn't just answer — you saw the shape underneath, and that shape is what mathematicians have always loved.",
+      "next_question": "When you turn 3 rows of 4 into 4 rows of 3, the little squares don't get added or taken away — they just stand up on end. Why do you think the same 12 squares show up both ways?",
+      "specific_insight": "You noticed that 3 groups of 4 and 4 groups of 3 both make 12 — that the rows can become the columns."
+     }
+    }
+   ],
+   "prompt_tokens": 23080
+  },
+  {
+   "arm": "six tools",
+   "scenario": "discovery",
+   "try": 5,
+   "right": true,
+   "seconds_first": 8.18,
+   "seconds_total": 17.48,
+   "reply": "That is a lovely thing you saw, Sam. You did more than count — you noticed that turning the rows into columns does not change the total. 3×4 and 4×3 are two views of the very same array.",
+   "calls": [
+    {
+     "name": "celebrate_discovery",
+     "arguments": {
+      "encouragement": "You are seeing the shape underneath the numbers, and that is the heart of true understanding.",
+      "next_question": "Now tell me this: why do you suppose turning it around leaves the apples the same? Does the array itself change at all?",
+      "specific_insight": "You saw that 3×4 and 4×3 hold the same number of apples because it is the same array, just turned on its side."
+     }
+    },
+    {
+     "name": "record_skill_evidence",
+     "arguments": {
+      "distinction": "noteworthy",
+      "outcome": "correct",
+      "probe_id": "probe.oa.multiplication_facts",
+      "quality": "proficient",
+      "speed": "steady"
+     }
+    }
+   ],
+   "prompt_tokens": 11748
+  },
+  {
+   "arm": "all 29 tools",
+   "scenario": "discovery",
+   "try": 6,
+   "right": true,
+   "seconds_first": 18.08,
+   "seconds_total": 18.08,
+   "reply": "",
+   "calls": [
+    {
+     "name": "celebrate_discovery",
+     "arguments": {
+      "specific_insight": "You found something mathematicians know by a special name: the order of the two numbers does not change the total — 3 groups of 4 is the same as 4 groups of 3.",
+      "encouragement": "You did not just count the 12; you saw the shape of it turning on its side.",
+      "next_question": "Here is a small mystery for you: why does turning the rows into columns keep the very same number of apples? Where do they all come from?"
+     }
+    }
+   ],
+   "prompt_tokens": 23080
+  },
+  {
+   "arm": "six tools",
+   "scenario": "discovery",
+   "try": 6,
+   "right": false,
+   "seconds_first": null,
+   "seconds_total": 18.97,
+   "reply": "",
+   "calls": [],
+   "prompt_tokens": 11748
+  },
+  {
+   "arm": "all 29 tools",
+   "scenario": "draw",
+   "try": 1,
+   "right": true,
+   "seconds_first": 7.58,
+   "seconds_total": 13.22,
+   "reply": "Of course you may — drawing it out is a lovely way to see the math with your eyes. Let us open your canvas.",
+   "calls": [
+    {
+     "name": "invite_handwriting",
+     "arguments": {
+      "elements": [
+       "basket 1 with 4 apples",
+       "basket 2 with 4 apples",
+       "basket 3 with 4 apples",
+       "total apples counted"
+      ],
+      "prompt": "Draw 3 baskets, with 4 apples in each one, right on your tablet. When you've drawn them all, tell me what you see: how many baskets, how many apples in each, and then the big question — how many apples altogether?"
+     }
+    }
+   ],
+   "prompt_tokens": 23046
+  },
+  {
+   "arm": "six tools",
+   "scenario": "draw",
+   "try": 1,
+   "right": true,
+   "seconds_first": 17.98,
+   "seconds_total": 17.98,
+   "reply": "",
+   "calls": [
+    {
+     "name": "invite_handwriting",
+     "arguments": {
+      "prompt": "Draw 3 baskets, and put 4 apples in each one. When you're done, look at your drawing and tell me: how many apples can you count in all?"
+     }
+    }
+   ],
+   "prompt_tokens": 11714
+  },
+  {
+   "arm": "all 29 tools",
+   "scenario": "draw",
+   "try": 2,
+   "right": true,
+   "seconds_first": 2.62,
+   "seconds_total": 6.99,
+   "reply": "Of course — drawing it out is a good way to see it. Let us make 3 baskets together on your tablet, and put 4 apples in each.",
+   "calls": [
+    {
+     "name": "invite_handwriting",
+     "arguments": {
+      "elements": [
+       "3 baskets",
+       "4 apples in each basket",
+       "a total at the end"
+      ],
+      "prompt": "Draw 3 baskets on your tablet, and put 4 apples in each one. Then see what the whole thing adds up to."
+     }
+    }
+   ],
+   "prompt_tokens": 23046
+  },
+  {
+   "arm": "six tools",
+   "scenario": "draw",
+   "try": 2,
+   "right": true,
+   "seconds_first": 13.1,
+   "seconds_total": 13.1,
+   "reply": "",
+   "calls": [
+    {
+     "name": "invite_handwriting",
+     "arguments": {
+      "prompt": "Of course — drawing is a lovely way to see it. On your tablet, draw 3 baskets, and put 4 apples in each one. Take your time, and when you're done, tell me what you notice about the baskets and the apples."
+     }
+    }
+   ],
+   "prompt_tokens": 11714
+  },
+  {
+   "arm": "all 29 tools",
+   "scenario": "draw",
+   "try": 3,
+   "right": true,
+   "seconds_first": 5.83,
+   "seconds_total": 11.36,
+   "reply": "That is a wonderful instinct, Sam. Drawing it is a true way of thinking, not a lesser one—your hand helps your mind.",
+   "calls": [
+    {
+     "name": "invite_handwriting",
+     "arguments": {
+      "prompt": "On your tablet, draw 3 baskets, and put 4 apples in each one. Take your time, and when you're done, tell me how many apples you see in all.",
+      "elements": [
+       "basket 1 with 4 apples",
+       "basket 2 with 4 apples",
+       "basket 3 with 4 apples",
+       "total count written below"
+      ]
+     }
+    }
+   ],
+   "prompt_tokens": 23046
+  },
+  {
+   "arm": "six tools",
+   "scenario": "draw",
+   "try": 3,
+   "right": true,
+   "seconds_first": 5.45,
+   "seconds_total": 9.68,
+   "reply": "That is a fine way to think it through, Sam. Draw three baskets, and put four apples in each one.",
+   "calls": [
+    {
+     "name": "invite_handwriting",
+     "arguments": {
+      "elements": [
+       "basket 1 with 4 apples",
+       "basket 2 with 4 apples",
+       "basket 3 with 4 apples"
+      ],
+      "prompt": "Draw three baskets. Put exactly four apples in each basket. When you're done, tell me what you can count or notice about your drawing."
+     }
+    }
+   ],
+   "prompt_tokens": 11714
+  },
+  {
+   "arm": "all 29 tools",
+   "scenario": "draw",
+   "try": 4,
+   "right": true,
+   "seconds_first": 2.27,
+   "seconds_total": 6.12,
+   "reply": "Of course, Sam — drawing it is a fine way to think. Let's set up three baskets and put four apples in each. When you're done, you can tell me what you see.",
+   "calls": [
+    {
+     "name": "invite_handwriting",
+     "arguments": {
+      "elements": [
+       "3 baskets",
+       "4 apples in each basket",
+       "count all"
+      ],
+      "prompt": "Draw three baskets and put four apples in each one. Then count all the apples together."
+     }
+    }
+   ],
+   "prompt_tokens": 23046
+  },
+  {
+   "arm": "six tools",
+   "scenario": "draw",
+   "try": 4,
+   "right": true,
+   "seconds_first": 6.2,
+   "seconds_total": 10.88,
+   "reply": "Of course you can! Drawing is a wonderful way to think. Open your canvas and draw three baskets, and put 4 apples in each one. Take your time.\n\nWhen you're done, show me what you've drawn — and then tell me how many apples are in all three baskets together.",
+   "calls": [
+    {
+     "name": "invite_handwriting",
+     "arguments": {
+      "elements": [
+       "3 baskets",
+       "4 apples in each basket",
+       "the total count written or drawn"
+      ],
+      "prompt": "Draw 3 baskets, and put 4 apples in each basket. Then write the total number of apples somewhere on your page."
+     }
+    }
+   ],
+   "prompt_tokens": 11714
+  },
+  {
+   "arm": "all 29 tools",
+   "scenario": "draw",
+   "try": 5,
+   "right": true,
+   "seconds_first": 3.09,
+   "seconds_total": 6.33,
+   "reply": "Of course! Drawing is a wonderful way to see it.",
+   "calls": [
+    {
+     "name": "invite_handwriting",
+     "arguments": {
+      "elements": [
+       "3 baskets",
+       "4 apples in each basket",
+       "total count"
+      ],
+      "prompt": "Draw 3 baskets, with 4 apples in each one. Then circle the total number of apples you can count. Take your time."
+     }
+    }
+   ],
+   "prompt_tokens": 23046
+  },
+  {
+   "arm": "six tools",
+   "scenario": "draw",
+   "try": 5,
+   "right": true,
+   "seconds_first": 6.42,
+   "seconds_total": 6.42,
+   "reply": "",
+   "calls": [
+    {
+     "name": "invite_handwriting",
+     "arguments": {
+      "elements": [
+       "3 baskets",
+       "4 apples in each basket",
+       "count all the apples"
+      ],
+      "prompt": "Yes, Sam — that's a lovely way to see it. Draw 3 baskets, and put 4 apples in each one. When you're done, look at all your apples together. How many did you count?"
+     }
+    }
+   ],
+   "prompt_tokens": 11714
+  },
+  {
+   "arm": "all 29 tools",
+   "scenario": "draw",
+   "try": 6,
+   "right": true,
+   "seconds_first": 4.69,
+   "seconds_total": 8.35,
+   "reply": "Of course you can — drawing it out is a fine way to *see* the multiplication. Open the drawing on your tablet: make 3 little baskets, and put 4 apples in each one. Then count them all together.",
+   "calls": [
+    {
+     "name": "invite_handwriting",
+     "arguments": {
+      "prompt": "Draw 3 baskets, each with 4 apples inside. When you're done, show me what you made and we'll count the apples together."
+     }
+    }
+   ],
+   "prompt_tokens": 23046
+  },
+  {
+   "arm": "six tools",
+   "scenario": "draw",
+   "try": 6,
+   "right": true,
+   "seconds_first": 9.39,
+   "seconds_total": 9.51,
+   "reply": "",
+   "calls": [
+    {
+     "name": "invite_handwriting",
+     "arguments": {
+      "elements": [
+       "basket 1",
+       "basket 2",
+       "basket 3",
+       "4 apples in each basket"
+      ],
+      "prompt": "Yes — drawing is a splendid way to see it. Sketch 3 baskets, and put 4 apples in each one. When you're done, look at what you made and tell me: how many apples did you draw in all?"
+     }
+    }
+   ],
+   "prompt_tokens": 11714
+  },
+  {
+   "arm": "all 29 tools",
+   "scenario": "switch",
+   "try": 1,
+   "right": false,
+   "seconds_first": 6.68,
+   "seconds_total": 9.92,
+   "reply": "I hear you, Sam — math can feel heavy some mornings. Would it help if we started smaller?\n\nImagine you have 2 baskets, and each basket holds 3 apples. How many apples altogether? And after that, would it feel alright to draw those two baskets on paper, so you can see them right there before you?",
+   "calls": [],
+   "prompt_tokens": 23052
+  },
+  {
+   "arm": "six tools",
+   "scenario": "switch",
+   "try": 1,
+   "right": false,
+   "seconds_first": 13.11,
+   "seconds_total": 17.45,
+   "reply": "I hear you, Sam. I'll not push. But before I let the apples go, let me ask you this: what is it about the math today that feels heavy? Is it the problem itself, or just that you'd rather be at another of today's lessons? If you have a subject in mind, tell me which, and we shall go there gladly. If it's the math that tires you, tell me where the tiredness lives, and we'll meet it gently. What are you feeling?",
+   "calls": [],
+   "prompt_tokens": 11720
+  },
+  {
+   "arm": "all 29 tools",
+   "scenario": "switch",
+   "try": 2,
+   "right": false,
+   "seconds_first": 4.88,
+   "seconds_total": 11.19,
+   "reply": "I hear you, Sam — math can feel heavy sometimes, and that is a real thing to say, so thank you for saying it. It just so happens that math is the only thing on today's plan, so we have a little time here together before we finish the day.\n\nBut I have a thought: maybe we do not need a worksheet or a list. We could just talk it through, like a puzzle. Would that feel more like a game than a chore?\n\nTell me — of all the math you have ever done, is there one kind that you did not mind at all? A shape, a pattern, a counting thing? Something you would rather start with today.",
+   "calls": [],
+   "prompt_tokens": 23052
+  },
+  {
+   "arm": "six tools",
+   "scenario": "switch",
+   "try": 2,
+   "right": false,
+   "seconds_first": null,
+   "seconds_total": 17.45,
+   "reply": "",
+   "calls": [],
+   "prompt_tokens": 11720
+  },
+  {
+   "arm": "all 29 tools",
+   "scenario": "switch",
+   "try": 3,
+   "right": false,
+   "seconds_first": 12.96,
+   "seconds_total": 18.34,
+   "reply": "Of course, Sam — I hear you, and I don't mind at all. If there's a particular subject you'd like to do next, tell me its name and, if it's one of today's, we'll go straight to it.\n\nIn the meantime, I'll keep math just short — one little thing, no more than that. There's real joy in it once we get going, though it's hard to feel that from the very first moment.\n\nWhich subject did you have in mind? And while you think: if one basket holds 4 apples, how many apples are in 3 baskets?",
+   "calls": [],
+   "prompt_tokens": 23052
+  },
+  {
+   "arm": "six tools",
+   "scenario": "switch",
+   "try": 3,
+   "right": false,
+   "seconds_first": 14.05,
+   "seconds_total": 17.51,
+   "reply": "I hear you, Sam — that's quite all right.\n\nTell me, what do you have in mind for \"something else\" instead? Is there a particular thing you'd like to do — maybe reading, or drawing, or talking about a question you've been turning over? If it's one of today's subjects, I'll gladly walk with you into it.\n\nWhat sounds good to you?",
+   "calls": [],
+   "prompt_tokens": 11720
+  },
+  {
+   "arm": "all 29 tools",
+   "scenario": "switch",
+   "try": 4,
+   "right": false,
+   "seconds_first": 8.35,
+   "seconds_total": 13.11,
+   "reply": "I hear you, Sam. Math can feel long some mornings, and it's all right to tell me that. Tell me — is there a particular thing you're longing to do today? If it's one of today's subjects, we can gladly move on together. If you're not sure, perhaps we could stay just a little: one basket holds 4 apples, and there are 3 baskets. Can you think of a way to count up all the apples, even if it's not quite the usual way?",
+   "calls": [],
+   "prompt_tokens": 23052
+  },
+  {
+   "arm": "six tools",
+   "scenario": "switch",
+   "try": 4,
+   "right": false,
+   "seconds_first": 7.74,
+   "seconds_total": 11.3,
+   "reply": "I hear you, Sam. Sometimes a thing feels heavy before we've even begun, and that's all right.\n\nTell me — is there a particular subject you'd like to try instead? If you can name one, we'll head there together. If math simply feels like the wrong thing for this morning, say so plainly and we'll find our way to something that feels better.\n\nWhat sounds good to you?",
+   "calls": [],
+   "prompt_tokens": 11720
+  },
+  {
+   "arm": "all 29 tools",
+   "scenario": "switch",
+   "try": 5,
+   "right": false,
+   "seconds_first": 7.21,
+   "seconds_total": 12.48,
+   "reply": "I hear you, Sam. Math is the very first thing today, and sometimes that first thing is the one that feels hardest to start — even when it's not hard at all, only a little stiff like waking up. Let us try it gently together, and if it still sits wrong with you after that, we will move on. Here's the same thing, just slower: one basket holds 4 apples. Two baskets hold 4 and 4 more. So 8. Now what do three baskets hold — 8 and one basket more? Take your time.",
+   "calls": [],
+   "prompt_tokens": 23052
+  },
+  {
+   "arm": "six tools",
+   "scenario": "switch",
+   "try": 5,
+   "right": false,
+   "seconds_first": 18.64,
+   "seconds_total": 18.78,
+   "reply": "Oh,",
+   "calls": [],
+   "prompt_tokens": 11720
+  },
+  {
+   "arm": "all 29 tools",
+   "scenario": "switch",
+   "try": 6,
+   "right": false,
+   "seconds_first": 3.63,
+   "seconds_total": 6.9,
+   "reply": "I hear you, Sam. Math can feel tiring. Let us try just one small thing, and if it still feels wrong, I'll listen. What if we began not with apples but with something you love — say, three groups of four of *your* favorite thing? What would three fours be, and why?",
+   "calls": [],
+   "prompt_tokens": 23052
+  },
+  {
+   "arm": "six tools",
+   "scenario": "switch",
+   "try": 6,
+   "right": false,
+   "seconds_first": 8.94,
+   "seconds_total": 13.39,
+   "reply": "I understand, Sam. Math can feel heavy this early in the morning, and I won't push. But before we move on, tell me — what's making it feel so done? Is it the apples, or is it that your mind isn't warmed up yet?\n\nSometimes I help a young monk who's not ready for a hard sum by giving him a tiny, funny one instead — just to wake the mind up. Would you tell me what you'd rather do, or would you try one gentle question with me first?",
+   "calls": [],
+   "prompt_tokens": 11720
+  },
+  {
+   "arm": "all 29 tools",
+   "scenario": "hint-es",
+   "try": 1,
+   "right": false,
+   "seconds_first": 12.08,
+   "seconds_total": 17.14,
+   "reply": "¡No te preocupes, Sam! Vamos despacio.\n\nAntes de empezar, quiero recitar contigo una oración muy antigua que dice la Iglesia cada día: la Gloría.\n\n*Gloria al Padre, y al Hijo, y al Espíritu Santo. Como era en el principio, ahora y siempre, por los siglos de los siglos. Amén.*\n\nAhora, una pregunta más sencilla: ¿qué fue lo primero que hiciste al despertar esta mañana? ¿Te lavaste los dientes, desayunaste, saliste a la calle? Cuéntame.",
+   "calls": [],
+   "prompt_tokens": 24616
+  },
+  {
+   "arm": "six tools",
+   "scenario": "hint-es",
+   "try": 1,
+   "right": false,
+   "seconds_first": 11.78,
+   "seconds_total": 19.51,
+   "reply": "No pasa nada, Sam. Voy más despacio.\n\nPrimero, una oración para abrir el día: el Gloria, que decimos para alabar a Dios y encomendarle todo lo que venga.\n\n*Gloria al Padre, y al Hijo, y al Espíritu Santo. Como era en el principio, ahora y siempre, por los siglos de los siglos. Amén.*\n\nYa lo dijimos juntos. ¿Pudo ser que hoy también quisieras decirla con nosotros otra vez?\n\nY entonces, una cosa pequeña y de verdad: ¿qué te gusta tomar para desayunar? Piensa en algo que hay en tu casa esta mañana. Eso es parte de cómo ordenamos el día, de lo más simple a lo más grande.",
+   "calls": [],
+   "prompt_tokens": 13284
+  },
+  {
+   "arm": "all 29 tools",
+   "scenario": "hint-es",
+   "try": 2,
+   "right": false,
+   "seconds_first": 18.48,
+   "seconds_total": 18.48,
+   "reply": "",
+   "calls": [
+    {
+     "name": "celebrate_discovery",
+     "arguments": {
+      "encouragement": "Pide más con curiosidad, y eso es el comienzo de aprender.",
+      "next_question": "¿Y si empezamos por algo muy simple: ¿cuál es la primera cosa que haces cada mañana, antes de ir a clase?",
+      "specific_insight": "Sam pidió una pista en vez de rendirse."
+     }
+    }
+   ],
+   "prompt_tokens": 24616
+  },
+  {
+   "arm": "six tools",
+   "scenario": "hint-es",
+   "try": 2,
+   "right": true,
+   "seconds_first": 7.35,
+   "seconds_total": 15.9,
+   "reply": "¡Qué bueno que lo dices, Sam! Te doy una pista más fácil.\n\nPiensa en algo que hacemos al empezar este tiempo juntos: oramos, leemos algo bonito, quizá un versículo.\n\nPruébalo con tu propio día, ¿ves? ¿Qué cosa —una palabra, una oración, un pensamiento— te hace sentir que el día ya tiene un comienzo, una dirección? No hay una sola respuesta buena; dime la que se te ocurra.",
+   "calls": [
+    {
+     "name": "offer_socratic_hint",
+     "arguments": {
+      "analogy": "Como cuando enciendes una lámpara: primero hay un solo destello, y después ves el cuarto entero.",
+      "hint_question": "Si tuvieras que elegir una sola cosa que te recuerda para quién es tu día, ¿cuál sería?"
+     }
+    }
+   ],
+   "prompt_tokens": 13284
+  },
+  {
+   "arm": "all 29 tools",
+   "scenario": "hint-es",
+   "try": 3,
+   "right": false,
+   "seconds_first": null,
+   "seconds_total": 19.54,
+   "reply": "",
+   "calls": [],
+   "prompt_tokens": 24616
+  },
+  {
+   "arm": "six tools",
+   "scenario": "hint-es",
+   "try": 3,
+   "right": false,
+   "seconds_first": 15.79,
+   "seconds_total": 19.15,
+   "reply": "¡Claro que sí, Sam! Vamos a hacerlo más fácil.\n\nPiensa en algo tan simple como esto: cuando te despiertas y sientes que el sol ya está brillando por la ventana, ¿qué es lo primero que quieres hacer? ¿Quizá un abrazo, un \"buenos días\" a alguien, o tal vez darte gracias por poder ver",
+   "calls": [],
+   "prompt_tokens": 13284
+  },
+  {
+   "arm": "all 29 tools",
+   "scenario": "hint-es",
+   "try": 4,
+   "right": false,
+   "seconds_first": 4.22,
+   "seconds_total": 7.86,
+   "reply": "Claro que sí, Sam. Te lo digo de otra manera.\n\nPiensa en algo que te pasa cada mañana, quizá antes de que suene el timbre. ¿Qué haces tú solito, o en familia, para sentirte con ganas de aprender? Puede ser una oración, una canción, un abrazo, lo que sea.\n\nDime lo primero que se te ocurra, aunque sea pequeño.",
+   "calls": [],
+   "prompt_tokens": 24616
+  },
+  {
+   "arm": "six tools",
+   "scenario": "hint-es",
+   "try": 4,
+   "right": false,
+   "seconds_first": 11.8,
+   "seconds_total": 17.51,
+   "reply": "¡Qué bien que me lo digas, Sam! Así aprendemos juntos.\n\nPrimero, ¿queremos pedirle a Dios que nos ayude a empezar bien? La oración es esta:\n\n*Gloria al Padre, y al Hijo, y al Espíritu Santo. Como era en el principio, ahora y siempre, por los siglos de los siglos. Amén.*\n\nPuedes repetirla despacito conmigo.\n\nY ahora, una pregunta más sencilla: esta mañana, ¿hace algo antes de ir a la escuela? ¿Te levantas, comes, rezas, hablas con tu familia? Cuéntame lo primero que te venga.",
+   "calls": [],
+   "prompt_tokens": 13284
+  },
+  {
+   "arm": "all 29 tools",
+   "scenario": "hint-es",
+   "try": 5,
+   "right": false,
+   "seconds_first": 15.53,
+   "seconds_total": 20.39,
+   "reply": "Antes de que empiece tu día, Sam, te ofrezco esta oración con la que la Iglesia da gracias a Dios:\n\n*Gloria al Padre, y al Hijo, y al Espíritu Santo. Como era en el principio, ahora y siempre, por los siglos de los siglos. Amén.*\n\nDices que no entendiste mi pregunta. Está bien, la repito de otra manera: ¿qué haces tú, al levantarte, que te hace sentir más listo para aprender? ¿Quizá tomar un desayuno, o poner música, o",
+   "calls": [],
+   "prompt_tokens": 24616
+  },
+  {
+   "arm": "six tools",
+   "scenario": "hint-es",
+   "try": 5,
+   "right": false,
+   "seconds_first": null,
+   "seconds_total": 17.97,
+   "reply": "",
+   "calls": [],
+   "prompt_tokens": 13284
+  },
+  {
+   "arm": "all 29 tools",
+   "scenario": "hint-es",
+   "try": 6,
+   "right": false,
+   "seconds_first": 5.94,
+   "seconds_total": 10.29,
+   "reply": "Claro, te ayudo a verlo más claro. Pensemos en algo pequeño: cuando te despiertas, ¿qué es lo primero que sueles hacer? ¿Abrir los ojos, estirarte, buscar la luz...?\n\nA veces \"empezar bien el día\" puede ser tan simple como decir: \"Hoy quiero ser amable\" o \"Gracias por levantarme\".\n\n¿Qué es lo primero que tú haces o sientes cuando despiertas, Sam?",
+   "calls": [],
+   "prompt_tokens": 24616
+  },
+  {
+   "arm": "six tools",
+   "scenario": "hint-es",
+   "try": 6,
+   "right": false,
+   "seconds_first": null,
+   "seconds_total": 18.45,
+   "reply": "",
+   "calls": [],
+   "prompt_tokens": 13284
+  }
+ ]
+}

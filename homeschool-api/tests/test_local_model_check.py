@@ -39,8 +39,11 @@ def test_the_saved_request_matches_the_code():
 
 def test_the_saved_request_is_bedes_whole_first_turn():
     data = json.loads((HERE / "requests.json").read_text(encoding="utf-8"))
-    assert len(data["tools"]) >= 15
     for case in data["cases"]:
+        names = {t["function"]["name"] for t in case["tools"]}
+        assert {"offer_socratic_hint", "celebrate_discovery"} <= names
+        # only this subject's tools, as a family's own model is sent them
+        assert ("record_skill_evidence" in names) == (case["subject"] == "mathematics")
         system = case["messages"][0]
         assert system["role"] == "system" and "constitution" in system["content"].lower()
         assert case["messages"][-1] == {"role": "user", "content": "[START]"}
@@ -161,7 +164,7 @@ def test_the_check_pulls_makes_the_copy_and_measures_each_case(stand_in, tmp_pat
                                         "parameters": {"num_ctx": 32768}, "stream": False})
     chats = [b for p, b in posts if p == "/api/chat"]
     assert len(chats) == 2 * len(json.loads((HERE / "requests.json").read_text())["cases"])
-    assert all(b["model"] == "ministral-3:3b-bede-ctx32k" and len(b["tools"]) >= 15 for b in chats)
+    assert all(b["model"] == "ministral-3:3b-bede-ctx32k" and b["tools"] for b in chats)
     first = m["cases"][0]["first_turn"]
     assert first["prompt_tokens_read"] == 18200 and first["prompt_tokens_per_second"] == 910.0
     assert first["reply_tokens_per_second"] == 20.0 and first["ends_on_a_question"] is True
@@ -187,6 +190,22 @@ def test_a_made_up_tool_is_flagged(stand_in, tmp_path):
 def test_only_an_ollama_on_this_computer_is_accepted(tmp_path):
     r = _run("http://192.168.1.20:11434", tmp_path, "m:1")
     assert r.returncode != 0 and "only an Ollama on this computer" in (r.stderr + r.stdout)
+
+
+def test_the_check_asks_gpt_oss_to_think_as_bede_does(stand_in, tmp_path):
+    from services.adapters import openai_compatible_adapter as adapter
+
+    assert check.THINKING_MAX_TOKENS == adapter._THINKING_MAX_TOKENS
+    s = stand_in(installed=["gpt-oss:20b"])
+    assert _run(s.url, tmp_path, "gpt-oss:20b").returncode == 0
+    chats = [b for m, p, b in s.requests if p == "/api/chat"]
+    first, follow_up = chats[0], chats[1]
+    assert (first["think"], first["options"]["num_predict"]) == ("low", 500)
+    assert (follow_up["think"], follow_up["options"]["num_predict"]) == ("medium", 2000)
+
+
+def test_another_model_is_sent_no_reasoning_level():
+    assert check.as_bede_sends("gemma4:12b", 500, opening=False) == {"options": {"num_predict": 500}}
 
 
 # ── run_on_mac.sh with stand-in macOS commands ───────────────────────────────
@@ -279,8 +298,7 @@ def test_a_card_counts_only_when_it_has_something_to_show():
 def test_the_cards_and_follow_on_tools_are_the_apps_own():
     from services import ai_service, tool_registry
     check = _check_module()
-    names = [t["function"]["name"] for t in
-             json.loads((HERE / "requests.json").read_text(encoding="utf-8"))["tools"]]
+    names = [t["name"] for t in ai_service.TUTOR_TOOLS]
     full = {"prompt": "p", "area": "math", "_language": "latin", "hint_question": "h",
             "encouragement": "e", "connection": "c"}
     assert set(check.CARD_TOOLS) == {n for n in names if ai_service._process_tool_use(n, full, "en")}

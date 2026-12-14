@@ -442,7 +442,10 @@ TUTOR_TOOLS = [
         "name": "invite_handwriting",
         "description": (
             "Invite the child to write or draw their answer by hand on their tablet's canvas — "
-            "opens it for them automatically. This is how narration becomes WRITTEN narration "
+            "opens it for them automatically. When the child asks to draw or write their answer, call "
+            "this at once instead of replying in words: the canvas opens only through this tool, and "
+            "their asking is enough (the one exception is a child still at the oral-only stage). "
+            "This is how narration becomes WRITTEN narration "
             "(Mater Amabilis: oral narration for young children, transitioning to written "
             "narration once they're old enough to be comfortable putting thoughts on paper — "
             "see the stage guidance above for whether that's this child's mode yet), how nature "

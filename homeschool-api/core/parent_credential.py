@@ -41,12 +41,14 @@ instead of "until restart", at a cost of one small query per replica per
 interval rather than one per request. A local bump still applies to the
 bumping replica instantly.
 """
+import asyncio
 import hmac
 import threading
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.config import settings
+from core.env_secret import matches_env_secret
 from core.credential_hash import hash_secret, verify_secret_off_loop
 from core.database import ParentCredentialOverride
 
@@ -122,7 +124,7 @@ async def verify_parent_password(db: AsyncSession, submitted: str) -> bool:
     row = await db.get(ParentCredentialOverride, _KEY)
     if row is not None:
         return await verify_secret_off_loop(submitted, row.hash, row.salt)
-    return hmac.compare_digest(submitted, settings.parent_password)
+    return await asyncio.to_thread(matches_env_secret, submitted, settings.parent_password)
 
 
 async def set_parent_password_override(db: AsyncSession, new_password: str) -> int:

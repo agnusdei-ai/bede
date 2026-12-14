@@ -49,6 +49,7 @@ from models.schemas import (
 )
 from services import mfa_service
 from services.ai_service import _sanitize_parent_field
+from core.env_secret import matches_env_secret
 from routers import adult_signin
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -457,7 +458,7 @@ async def login(req: LoginRequest, request: Request, db: AsyncSession = Depends(
             # Equalise timing with the PIN path above; the shared-PIN check
             # that follows is unchanged.
             await child_pin.burn_dummy_verify(req.credential)
-        if not hmac.compare_digest(req.credential, settings.child_pin):
+        if not await asyncio.to_thread(matches_env_secret, req.credential, settings.child_pin):
             # Escalating delay, not a lockout — see core/child_throttle.py
             # for why copying parent_lockout's fixed-threshold refusal here
             # would have closed a brute-force gap by opening an easier

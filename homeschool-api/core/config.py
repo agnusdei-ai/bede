@@ -4,6 +4,7 @@ from pydantic_settings import BaseSettings
 from pydantic import Field, field_validator, model_validator
 from typing import List
 
+from core.env_secret import is_hashed, matches_env_secret
 from core.offline_boundary import offline_problems
 from core.scanner_url import ScannerUrlRefused, parse_scanner_url
 from core.voice_url import VoiceUrlRefused, parse_voice_url
@@ -974,13 +975,13 @@ class Settings(BaseSettings):
         would otherwise let someone who only knows the child's PIN talk their
         way into the direct-answer sandbox by guessing it matches."""
         if self.demo_pin and (
-            hmac.compare_digest(self.demo_pin, self.parent_password)
-            or hmac.compare_digest(self.demo_pin, self.child_pin)
+            matches_env_secret(self.demo_pin, self.parent_password)
+            or matches_env_secret(self.demo_pin, self.child_pin)
         ):
             raise ValueError("DEMO_PIN must not match PARENT_PASSWORD or CHILD_PIN")
         if self.sandbox_pin and (
-            hmac.compare_digest(self.sandbox_pin, self.parent_password)
-            or hmac.compare_digest(self.sandbox_pin, self.child_pin)
+            matches_env_secret(self.sandbox_pin, self.parent_password)
+            or matches_env_secret(self.sandbox_pin, self.child_pin)
             or (self.demo_pin and hmac.compare_digest(self.sandbox_pin, self.demo_pin))
         ):
             raise ValueError("SANDBOX_PIN must not match PARENT_PASSWORD, CHILD_PIN, or DEMO_PIN")
@@ -1000,14 +1001,14 @@ class Settings(BaseSettings):
             )
         if self.parent_password in self._WEAK_SECRETS:
             problems.append("PARENT_PASSWORD is set to the default dev value")
-        elif len(self.parent_password) < MIN_PASSWORD_LENGTH:
+        elif not is_hashed(self.parent_password) and len(self.parent_password) < MIN_PASSWORD_LENGTH:
             problems.append(
                 f"PARENT_PASSWORD must be at least {MIN_PASSWORD_LENGTH} characters — "
                 "the same minimum setup.sh and the setup wizard already enforce interactively"
             )
         if self.child_pin in self._WEAK_SECRETS or self.child_pin in self._WEAK_CHILD_PINS:
             problems.append("CHILD_PIN is set to the default dev value")
-        elif not pin_is_strong(self.child_pin):
+        elif not is_hashed(self.child_pin) and not pin_is_strong(self.child_pin):
             problems.append(
                 f"CHILD_PIN must be {MIN_PIN_LENGTH}+ digits and not an easily-guessable pattern "
                 "— no sequential run (123456, 654321), repeated block (111111, 123123, 121212), "
@@ -1020,7 +1021,7 @@ class Settings(BaseSettings):
                 "or palindrome (669966). Repeated digits are fine otherwise, so long as the PIN isn't one of those shapes — "
                 "it's shared with the public, so it deserves the same bar as CHILD_PIN"
             )
-        if self.sandbox_pin and not pin_is_strong(self.sandbox_pin):
+        if self.sandbox_pin and not is_hashed(self.sandbox_pin) and not pin_is_strong(self.sandbox_pin):
             problems.append(
                 f"SANDBOX_PIN must be {MIN_PIN_LENGTH}+ digits and not an easily-guessable pattern "
                 "— no sequential run (123456, 654321), repeated block (111111, 123123, 121212), "

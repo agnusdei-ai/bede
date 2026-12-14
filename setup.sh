@@ -578,6 +578,7 @@ LICENSE_KEY=${LICENSE_KEY}
 CONSENT_INSTALL_ACK_HASH=${CONSENT_ACK_HASH}
 CONSENT_INSTALL_ACK_AT=${CONSENT_ACK_AT}
 EOF
+bash scripts/hash_env_secrets.sh .env
 # Only the chosen provider's credential is written — see docs/PROVIDER_ADAPTERS.md
 # to add another one later for automatic failover.
 case "$BEDE_ADAPTER_ORDER" in

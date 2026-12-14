@@ -282,8 +282,10 @@ def test_valid_local_db_submission_writes_correct_env(running_wizard):
     assert "COMPOSE_PROFILES=local-db" in env
     assert "POSTGRES_PASSWORD=" in env
     assert "@db:5432/bede" in env
-    assert "PARENT_PASSWORD=parentpass123" in env
-    assert f"CHILD_PIN={TEST_PIN}" in env
+    stored = dict(line.split("=", 1) for line in env.splitlines() if "=" in line)
+    assert "parentpass123" not in env and TEST_PIN not in env
+    assert wizard.matches_env_secret("parentpass123", stored["PARENT_PASSWORD"])
+    assert wizard.matches_env_secret(TEST_PIN, stored["CHILD_PIN"])
     assert f"LICENSE_KEY={MOCK_ENTITLEMENT}" in env
     assert "CORS_ORIGINS=https://localhost,https://192.168.1.50,http://ui:80" in env
 

@@ -11,6 +11,7 @@ setup-gui:       ## Same as setup, but as a form in your browser instead of term
 ##@ Day-to-day operations
 start:           ## Start Bede in the background
 	bash scripts/db_runtime_role_env.sh .env
+	@bash scripts/hash_env_secrets.sh .env
 	docker compose up -d
 	@echo ""
 	@echo "Bede is starting — run 'make status' to check readiness."
@@ -20,6 +21,7 @@ stop:            ## Stop all services (data stays in your database)
 
 restart:         ## Restart all services (picks up .env changes)
 	bash scripts/db_runtime_role_env.sh .env
+	@bash scripts/hash_env_secrets.sh .env
 	docker compose down
 	docker compose up -d
 
@@ -99,6 +101,7 @@ generate-wizard-narration:  ## One-time: generate the setup wizard's spoken narr
 update:          ## Pull latest images and restart
 	git pull
 	bash scripts/db_runtime_role_env.sh .env
+	@bash scripts/hash_env_secrets.sh .env
 	docker compose pull
 	docker compose up -d --build
 
@@ -132,6 +135,7 @@ db-restore:      ## Restore the LOCAL Postgres database from a backup: make db-r
 	@# into a recreated schema has none) and creates any table the backup
 	@# predates.
 	bash scripts/db_runtime_role_env.sh .env
+	@bash scripts/hash_env_secrets.sh .env
 	docker compose run --rm migrate
 	@echo "Restored from $(FILE) — restart the API so it picks up any changed encryption keys: make restart"
 

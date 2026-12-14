@@ -37,6 +37,7 @@ from urllib.parse import parse_qs
 _CONTAINER_PATH = "/app/homeschool-api"
 _REPO_PATH = str(Path(__file__).resolve().parent.parent.parent / "homeschool-api")
 sys.path.insert(0, _CONTAINER_PATH if os.path.isdir(_CONTAINER_PATH) else _REPO_PATH)
+from core.env_secret import hash_env_secret, matches_env_secret  # noqa: E402,F401
 from core.pin_policy import (  # noqa: E402
     is_published_credential,
     pin_is_strong,
@@ -926,8 +927,8 @@ def build_env_file(fields: dict) -> str:
         f"{voice_lines}"
         f"SECRET_KEY={secret_key}\n"
         f"MASTER_SECRET={master_secret}\n"
-        f"PARENT_PASSWORD={fields['parent_password']}\n"
-        f"CHILD_PIN={fields['child_pin']}\n"
+        f"PARENT_PASSWORD={hash_env_secret(fields['parent_password'])}\n"
+        f"CHILD_PIN={hash_env_secret(fields['child_pin'])}\n"
         f"DATABASE_URL={database_url}\n"
         f"{db_lines}"
         f"CORS_ORIGINS={cors}\n"

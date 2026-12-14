@@ -1,0 +1,162 @@
+{
+  "when": "2026-12-13 23:32 UTC",
+  "machine": {
+    "os": "macOS-26.7.1-arm64-arm-64bit",
+    "machine": "arm64",
+    "chip": "Apple M4 Pro",
+    "memory_gb": 48
+  },
+  "ollama": "0.40.22",
+  "requests_date": "2026-12-07",
+  "models": [
+    {
+      "model": "qwen3.8:27b",
+      "cases": [
+        {
+          "case": "grade3-math-en",
+          "first_turn": {
+            "seconds_total": 216.85,
+            "seconds_to_first_word": 210.56,
+            "seconds_loading": 3.41,
+            "prompt_tokens_read": 22997,
+            "prompt_tokens_per_second": 117.6,
+            "reply_tokens": 407,
+            "reply_tokens_per_second": 22.9,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "Good morning, Sam! I'm glad to begin the day's learning with you. Today we're going to play with numbers together — that part of the world that never stops changing its mind, and yet always keeps its promises. It's a strange, wonderful kind of thing, isn't it?\n\nLet me start by asking you something, so I can find where your thinking is this morning. Imagine you have four little jars, and you put three counters in each one.\n\nNow — if I asked you \"how many counters in all?\" — what would you do to find out, and why do you think that's the surest way to know?"
+          },
+          "follow_up": {
+            "seconds_total": 21.8,
+            "seconds_to_first_word": null,
+            "seconds_loading": 0.01,
+            "prompt_tokens_read": 23163,
+            "prompt_tokens_per_second": 12193.2,
+            "reply_tokens": 500,
+            "reply_tokens_per_second": 25.2,
+            "ends_on_a_question": false,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": ""
+          },
+          "prompt_was_cut": false,
+          "where_it_runs": {
+            "memory_gb": 20.9,
+            "share_in_gpu": "100%",
+            "context": 32768
+          }
+        },
+        {
+          "case": "grade4-morning-es",
+          "first_turn": {
+            "seconds_total": 241.15,
+            "seconds_to_first_word": 234.38,
+            "seconds_loading": 7.64,
+            "prompt_tokens_read": 24814,
+            "prompt_tokens_per_second": 116.4,
+            "reply_tokens": 500,
+            "reply_tokens_per_second": 24.7,
+            "ends_on_a_question": false,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "Buenos días, Sam. Antes de que empecemos, voy a darte a conocer una oración muy antigua que la Iglesia reza cada mañana: la Gloria, para poner nuestro día en las manos de Dios y pedir Su bendición sobre todo lo que hagamos.\n\n**Gloria al Padre, y al Hijo, y al Espíritu Santo. Como era en el principio, ahora y siempre, por los siglos de los siglos. Amén.**\n\nAsí que hoy abrimos nuestro Tiempo Matutino pidiendo esa gracia. ¿Sabes, Sam, esa oración es muy antigua, más vieja que casi todos los libros que hay en la biblioteca de esta casa?\n\nDime algo: esta mañana, cuando te levantaste y abriste"
+          },
+          "follow_up": {
+            "seconds_total": 19.44,
+            "seconds_to_first_word": 9.01,
+            "seconds_loading": 0.01,
+            "prompt_tokens_read": 25003,
+            "prompt_tokens_per_second": 10866.9,
+            "reply_tokens": 373,
+            "reply_tokens_per_second": 21.8,
+            "ends_on_a_question": true,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "¡Qué bien lo dijiste! La oración es como apagar la prisa de la mañana: al poner el día en manos de Dios, el corazón se tranquiliza y todo lo demás entra ordenado, como los hermanos del monasterio que se reúnen al primer canto del gallo.\n\nHoy la Iglesia celebra una fiesta muy querida aquí en México: la de Nuestra Señora de Guadalupe. Ella apareció en la colina del Tepeyac, cerca de la Ciudad de México, y su imagen quedó en la manta de Juan Diego. La fecha de su fiesta es el 12 de diciembre.\n\nTe dejo un pequeño verso para que lo guardes en el corazón:\n\n*Al alba, el corazón despierta,*\n*pone en Dios su primer canto,*\n*y el día entero entera*\n*sus obras en la misma santidad.*\n\nSam, ¿hay algo de tu mañana —una tarea, una cita, alguien por quien orarías— que le ofrezcas a Dios ahora mismo?"
+          },
+          "prompt_was_cut": false,
+          "where_it_runs": {
+            "memory_gb": 21.2,
+            "share_in_gpu": "100%",
+            "context": 32768
+          }
+        },
+        {
+          "case": "gradeK-language-en",
+          "first_turn": {
+            "seconds_total": 227.01,
+            "seconds_to_first_word": null,
+            "seconds_loading": 7.53,
+            "prompt_tokens_read": 23463,
+            "prompt_tokens_per_second": 117.6,
+            "reply_tokens": 500,
+            "reply_tokens_per_second": 25.1,
+            "ends_on_a_question": false,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": ""
+          },
+          "follow_up": {
+            "seconds_total": 20.43,
+            "seconds_to_first_word": 10.85,
+            "seconds_loading": 0.01,
+            "prompt_tokens_read": 23483,
+            "prompt_tokens_per_second": 60694.6,
+            "reply_tokens": 500,
+            "reply_tokens_per_second": 25.0,
+            "ends_on_a_question": false,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "Good morning, Sam!\n\nOh, yes! *Cat* and *hat* — they land together at the end, like two little words that are friends! I love that you noticed that.\n\nDo you know what makes them rhyme? Listen closely… \"cat\" is c-a-t, and \"hat\" is h-a-t. The part that sings together at the back is the same — \"at.\" They wear the same ending sound.\n\nNow here's a fun game for you, if you'd like to play:\n\nCan you think of another word that ends the same way, like *cat* and *hat* do? A word that finishes with that \"at\" sound? Take your time and think of anything — a thing, a person, an animal, even a silly one!"
+          },
+          "prompt_was_cut": false,
+          "where_it_runs": {
+            "memory_gb": 21.0,
+            "share_in_gpu": "100%",
+            "context": 32768
+          }
+        },
+        {
+          "case": "grade4-saints-catholic-en",
+          "first_turn": {
+            "seconds_total": 289.27,
+            "seconds_to_first_word": 281.01,
+            "seconds_loading": 7.52,
+            "prompt_tokens_read": 29661,
+            "prompt_tokens_per_second": 112.4,
+            "reply_tokens": 380,
+            "reply_tokens_per_second": 21.3,
+            "ends_on_a_question": true,
+            "tool_calls": [
+              "request_narration"
+            ],
+            "tool_calls_all_real": true,
+            "reply": "Good morning, Sam. Come and sit with me a while before the day's work begins.\n\nToday we have a special book to open with us — one that tells the lives of the saints, the men and women whose faith the Church has remembered all these years. Their stories are like little windows onto God's work in the world.\n\nNow, I'll ask you first, because your own heart may already be reaching for one. When you think of the word \"saint,\" what comes to mind? What kind of person do you picture?"
+          },
+          "follow_up": {
+            "seconds_total": 21.43,
+            "seconds_to_first_word": null,
+            "seconds_loading": 0.01,
+            "prompt_tokens_read": 29796,
+            "prompt_tokens_per_second": 17039.6,
+            "reply_tokens": 500,
+            "reply_tokens_per_second": 25.4,
+            "ends_on_a_question": false,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": ""
+          },
+          "prompt_was_cut": false,
+          "where_it_runs": {
+            "memory_gb": 21.6,
+            "share_in_gpu": "100%",
+            "context": 32768
+          }
+        }
+      ],
+      "sent_as": "qwen3.8:27b-bede-ctx32k",
+      "status": "RAN"
+    }
+  ]
+}

@@ -109,6 +109,53 @@ Both are pinned or compare-workflow models and their downloaded layers match. No
 
 Evidence: [`evidence/1.0/run1-eb72ded8/`](evidence/1.0/run1-eb72ded8/).
 
+### Informative only: `qwen3.8:27b` (2026-12-13)
+
+Asked for by the owner to measure performance and to check that nothing leaves the Mac. It is not pinned
+and not a candidate for the default, which stays a non-Chinese model (DECISIONS.md, entry 43). Manifest
+sha256 `b3f6f186...`, 27.8B parameters, `nvfp4`, Apache 2.0. The Ollama app downloaded it; every
+measurement below ran on a second Ollama server that could reach only this computer.
+
+As built, on the `eb72ded8` four cases, it does not meet Run 1:
+
+| Case | Prompt tokens | First turn: first word | First turn: Bede tool call | Follow-up reply |
+|---|---|---|---|---|
+| grade 3 maths | 22,997 | 211 s | none | empty |
+| grade 4 Spanish | 24,814 | 234 s | none | visible, first word 9 s |
+| kindergarten language | 23,463 | none (empty reply, 227 s) | none | visible, first word 11 s |
+| grade 4 Saints | 29,661 | 281 s | `request_narration` | empty |
+
+- No prompt was cut; 32768 context, all in GPU. It reads the prompt at 112 to 118 tokens a second.
+- 5 of 8 replies had visible text. The three empty ones used all 500 reply tokens.
+- The loaded model took 21.6 GB. A 32 GB Mac was not tested, and this leaves little room on one.
+- With reasoning off (the three `5238ef9b` cases) no first turn showed the child any words: two were a
+  tool call alone and one was the literal text `[START]`. All three follow-ups were visible.
+  Two of those first turns reused a prompt the server had already read, so their 11 to 15 s are not cold
+  times; the one that did not took 221 s.
+
+Tool diagnostic (same harness as section 4, `5238ef9b` requests): right tool in 11 of 15 as built, 8 of 15
+with reasoning off, and 2 of 5 in the short-instruction control. As built it is the highest score of any model
+tried; `granite4.2:8b` also reached 11, with reasoning off. The six-tool comparison was skipped at the owner's request.
+
+Network:
+
+- The second server ran under a macOS sandbox profile that denies all network access except this
+  computer's own addresses. Before the run, `curl` to two outside addresses failed inside it and
+  succeeded outside it.
+- Its sockets were listed once a second (8,913 entries): none outside this computer. No reply or tool
+  argument contained a web address.
+- **Ollama itself tried to reach `ollama.com`** at start and again during the run (model list and model
+  recommendations); the sandbox stopped each attempt. The logged addresses carry only a timestamp. This is
+  the server software, not the model, so it applies whichever model is loaded.
+- With `OLLAMA_NO_CLOUD=1` no such attempt was logged in a 25 s start of the same sandboxed server. The
+  later periodic attempts were not observed over a long enough time to say they stop.
+- Bede's "Keep everything on this computer" setting covers Bede's own processes, not the Ollama server on
+  the host.
+- Limits: no packet capture, and a once-a-second listing can miss a short connection. A clean result means
+  none was seen in these tests, not that none is possible.
+
+Evidence: [`evidence/1.0/informative-qwen3.8-27b/`](evidence/1.0/informative-qwen3.8-27b/).
+
 ## 2. What the candidate contains since the superseded candidate
 
 `git diff 5238ef9b..eb72ded8` touches 24 files. In the installers and images, only #1071 changes:
@@ -204,6 +251,52 @@ The control shows the harness can get tool calls; `gpt-oss:20b` got every one. T
 worse under Bede's full prompt. Which part of the prompt causes this was not tested.
 
 Evidence: [`evidence/1.0/informative-5238ef9b-tools/`](evidence/1.0/informative-5238ef9b-tools/).
+
+#### Instruction sections added one at a time (`gpt-oss:20b`, informative only)
+
+The same five tool scenarios, three tries each, all 29 tools, adding Bede's system prompt back section by
+section in its own order.
+
+| Instructions sent | Right tool |
+|---|---|
+| none | 12 of 15 |
+| only "When one of your tools fits what the child asks, call that tool." | 10 of 15 |
+| + constitution | 7 of 15 |
+| + active learning boundary | 7 of 15 |
+| + persona | 10 of 15 |
+| + sacred rules | 5 of 15 |
+| + ethical boundaries | 4 of 15 |
+| + physical safety | 3 of 15 |
+| + AI literacy | 2 of 15 |
+| + books and quotation | 0 of 15 |
+| + tools guidance | 3 of 15 |
+| + diagnostic guidance | 3 of 15 |
+| + current subject | 8 of 15 |
+| + composition | 4 of 15 |
+| + what you noticed | 2 of 15 |
+| + maths skill diagnostic (the full prompt) | 4 of 15 |
+| full prompt plus the one-line nudge | 7 of 15 |
+
+The score falls as the instructions grow, but it moves up and down between steps. No single section is
+shown to be the cause, and three tries a scenario is too few to rank them. The sections are cumulative, so
+a section's effect is not measured alone.
+
+#### Six tools instead of 29 (`gpt-oss:20b`, informative only)
+
+Full instructions unchanged; six tools (`offer_socratic_hint`, `celebrate_discovery`, `invite_handwriting`,
+`suggest_next_subject`, `record_skill_evidence`, `request_narration`), chosen knowing the expected answers,
+which favours this arm. Six tries a scenario.
+
+| | 29 tools | 6 tools |
+|---|---|---|
+| Right tool | 7 of 30 | 11 of 30 |
+| First word, fresh load, grade 3 maths | 32 s | 18 s |
+| First word, fresh load, grade 4 Spanish | nothing shown | 24 s |
+| First word, fresh load, kindergarten | 33 s | 25 s (reply cut off mid-sentence) |
+| Prompt tokens, fresh load | 18,796 to 20,237 | 10,843 to 12,284 |
+
+Fewer tools helped speed clearly and tool choice only a little. One request in the six-tool arm failed.
+Neither result changes the candidate. Evidence for both is in the same folder as the tool diagnostic.
 
 #### Sessions through the API (same source, informative only)
 

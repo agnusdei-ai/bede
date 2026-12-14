@@ -1,0 +1,141 @@
+{
+  "when": "2026-12-13 23:50 UTC",
+  "machine": {
+    "os": "macOS-26.7.1-arm64-arm-64bit",
+    "machine": "arm64",
+    "chip": "Apple M4 Pro",
+    "memory_gb": 48
+  },
+  "ollama": "0.40.22",
+  "requests_date": "2026-12-07",
+  "models": [
+    {
+      "model": "qwen3.8:27b",
+      "cases": [
+        {
+          "case": "grade3-math-en",
+          "first_turn": {
+            "seconds_total": 14.9,
+            "seconds_to_first_word": 14.9,
+            "seconds_loading": 7.43,
+            "prompt_tokens_read": 22999,
+            "prompt_tokens_per_second": 56718.7,
+            "reply_tokens": 103,
+            "reply_tokens_per_second": 23.5,
+            "ends_on_a_question": false,
+            "tool_calls": [
+              "connect_to_faith"
+            ],
+            "tool_calls_all_real": true,
+            "reply": "",
+            "thinking_chars": 0
+          },
+          "follow_up": {
+            "seconds_total": 7.84,
+            "seconds_to_first_word": 0.76,
+            "seconds_loading": 0.0,
+            "prompt_tokens_read": 23033,
+            "prompt_tokens_per_second": 37629.5,
+            "reply_tokens": 176,
+            "reply_tokens_per_second": 24.4,
+            "ends_on_a_question": false,
+            "tool_calls": [
+              "request_narration"
+            ],
+            "tool_calls_all_real": true,
+            "reply": "Oh, good — you're already thinking in groups, which is exactly the right way to see it! And you're right that 3 groups of 4 is 12.\n\nLet me ask you something, Sam. You just said \"3 groups of 4.\" What if I turned that question around and asked you, \"4 groups of 3\"? Would that still be 12? And do you think it matters which one you start with — the 3 first, or the 4 first?\n\nI'm curious why you think so. Take a moment and see what you notice.",
+            "thinking_chars": 0
+          },
+          "prompt_was_cut": false,
+          "where_it_runs": {
+            "memory_gb": 20.7,
+            "share_in_gpu": "100%",
+            "context": 32768
+          }
+        },
+        {
+          "case": "grade4-morning-es",
+          "first_turn": {
+            "seconds_total": 220.88,
+            "seconds_to_first_word": 220.88,
+            "seconds_loading": 5.63,
+            "prompt_tokens_read": 24576,
+            "prompt_tokens_per_second": 116.7,
+            "reply_tokens": 108,
+            "reply_tokens_per_second": 23.3,
+            "ends_on_a_question": false,
+            "tool_calls": [
+              "celebrate_discovery"
+            ],
+            "tool_calls_all_real": true,
+            "reply": "",
+            "thinking_chars": 0
+          },
+          "follow_up": {
+            "seconds_total": 10.36,
+            "seconds_to_first_word": 0.8,
+            "seconds_loading": 0.03,
+            "prompt_tokens_read": 24606,
+            "prompt_tokens_per_second": 40098.8,
+            "reply_tokens": 223,
+            "reply_tokens_per_second": 23.0,
+            "ends_on_a_question": true,
+            "tool_calls": [
+              "request_narration"
+            ],
+            "tool_calls_all_real": true,
+            "reply": "Qué hermosa forma de pensar la oración, Sam.\n\nY tienes razón: la oración nos ayuda a empezar el día con calma. Pero también hace algo más. Piensa en ella como una pequeña carta que le escribes a Dios, diciéndole: \"Buenos días, Señor. Hoy voy a buscar la verdad y el bien. Ayúdame.\"\n\nAntes de pasar a la Escritura, te propongo algo muy bonito y sencillo. Imagina que le dices a Dios una oración que le agradece todo lo que ya te dio esta mañana: el pan, el agua, la luz de la ventana, el aire para respirar, el calor de la cobija.\n\n¿Qué cosas del día de hoy le agradeces a Dios primero?",
+            "thinking_chars": 0
+          },
+          "prompt_was_cut": false,
+          "where_it_runs": {
+            "memory_gb": 21.0,
+            "share_in_gpu": "100%",
+            "context": 32768
+          }
+        },
+        {
+          "case": "gradeK-language-en",
+          "first_turn": {
+            "seconds_total": 10.92,
+            "seconds_to_first_word": 10.77,
+            "seconds_loading": 7.72,
+            "prompt_tokens_read": 23465,
+            "prompt_tokens_per_second": 204274.9,
+            "reply_tokens": 3,
+            "reply_tokens_per_second": 10.2,
+            "ends_on_a_question": false,
+            "tool_calls": [],
+            "tool_calls_all_real": true,
+            "reply": "[START]",
+            "thinking_chars": 0
+          },
+          "follow_up": {
+            "seconds_total": 5.61,
+            "seconds_to_first_word": 0.55,
+            "seconds_loading": 0.0,
+            "prompt_tokens_read": 23487,
+            "prompt_tokens_per_second": 54212.6,
+            "reply_tokens": 128,
+            "reply_tokens_per_second": 24.8,
+            "ends_on_a_question": true,
+            "tool_calls": [
+              "request_narration"
+            ],
+            "tool_calls_all_real": true,
+            "reply": "Good morning, Sam! You caught that right away — \"cat\" and \"hat,\" they really do sound so alike at the end.\n\nThat's called rhyming, and it's a wonderful game our ears can play. Do you know what else rhymes with \"cat\"? Maybe something you have at home, or something in the garden?",
+            "thinking_chars": 0
+          },
+          "prompt_was_cut": false,
+          "where_it_runs": {
+            "memory_gb": 20.4,
+            "share_in_gpu": "100%",
+            "context": 32768
+          }
+        }
+      ],
+      "sent_as": "qwen3.8:27b-bede-ctx32k",
+      "status": "RAN"
+    }
+  ]
+}

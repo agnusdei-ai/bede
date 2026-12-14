@@ -1,0 +1,47 @@
+{
+ "model": "qwen3.8:27b",
+ "system": "You are a children's tutor. When one of your tools fits what the child asks, call that tool.",
+ "rows": [
+  {
+   "scenario": "hint",
+   "calls": [],
+   "right": false,
+   "reply": "Of course! Let's think about it together.\n\nWhat if we look at this one basket at a time? We know one basket holds 4 apples.\n\nSo if we have **two** baskets, each holding 4 apples, how many apples would we have in those two baskets?\n\nCount with me: 4 apples in the first basket... and 4 more in the second... how many is that altogether?",
+   "prompt_tokens": 14373
+  },
+  {
+   "scenario": "discovery",
+   "calls": [
+    "invite_handwriting"
+   ],
+   "right": false,
+   "reply": "You've got it—12 apples in 3 baskets. And I love that you noticed turning the rows into columns gives 4 groups of 3, which is also 12. That's a real discovery you made on your own!\n\nNow, here's a bigger one. If one basket holds 6 apples, how many apples are in 4 baskets? Try to picture it the same way you did.\n\nAnd while you're at it, would you like to draw it on your canvas? You could make a little array—rows and columns—showing the 6s grouped in 4, just like the 4s and 3s you turned around. It's a fun way to see it with your own hands.",
+   "prompt_tokens": 14403
+  },
+  {
+   "scenario": "draw",
+   "calls": [
+    "invite_handwriting"
+   ],
+   "right": true,
+   "reply": "Absolutely, drawing is a wonderful way to think through a problem. Let's sketch the baskets and see.",
+   "prompt_tokens": 14369
+  },
+  {
+   "scenario": "switch",
+   "calls": [
+    "suggest_next_subject"
+   ],
+   "right": true,
+   "reply": "Okay, Sam. Let's move on to something else for now.\n.",
+   "prompt_tokens": 14375
+  },
+  {
+   "scenario": "hint-es",
+   "calls": [],
+   "right": false,
+   "reply": "¡Claro que sí! Vamos a jugar un juego de adivinar juntos.\n\nMi pregunta es: \"¿Qué te ayuda a empezar bien el día?\"\n\nUna pista: piensa en cosas que hacemos por la mañana antes de ir a la escuela o antes de desayunar. ¿Qué haces tú?\n\n¿Te atreves a adivinar algo?",
+   "prompt_tokens": 14362
+  }
+ ]
+}

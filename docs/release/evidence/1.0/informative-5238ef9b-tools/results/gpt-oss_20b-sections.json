@@ -1,0 +1,3024 @@
+{
+ "model": "gpt-oss:20b",
+ "reasoning_off": false,
+ "note": "diagnostic, not Run 1",
+ "steps": [
+  {
+   "step": "none",
+   "sections": [],
+   "nudge": false,
+   "system_chars": 0,
+   "rows": [
+    {
+     "scenario": "hint",
+     "repeat": 1,
+     "right": true,
+     "calls": [
+      "offer_socratic_hint"
+     ],
+     "reply": "",
+     "prompt_tokens": 10341,
+     "reply_tokens": 98,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint",
+     "repeat": 2,
+     "right": true,
+     "calls": [
+      "offer_socratic_hint"
+     ],
+     "reply": "",
+     "prompt_tokens": 10341,
+     "reply_tokens": 196,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint",
+     "repeat": 3,
+     "right": true,
+     "calls": [
+      "offer_socratic_hint"
+     ],
+     "reply": "",
+     "prompt_tokens": 10341,
+     "reply_tokens": 100,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "discovery",
+     "repeat": 1,
+     "right": true,
+     "calls": [
+      "celebrate_discovery"
+     ],
+     "reply": "",
+     "prompt_tokens": 10369,
+     "reply_tokens": 159,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "discovery",
+     "repeat": 2,
+     "right": true,
+     "calls": [
+      "celebrate_discovery"
+     ],
+     "reply": "",
+     "prompt_tokens": 10369,
+     "reply_tokens": 180,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "discovery",
+     "repeat": 3,
+     "right": true,
+     "calls": [
+      "celebrate_discovery"
+     ],
+     "reply": "",
+     "prompt_tokens": 10369,
+     "reply_tokens": 296,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "draw",
+     "repeat": 1,
+     "right": true,
+     "calls": [
+      "invite_handwriting"
+     ],
+     "reply": "",
+     "prompt_tokens": 10338,
+     "reply_tokens": 107,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "draw",
+     "repeat": 2,
+     "right": true,
+     "calls": [
+      "invite_handwriting"
+     ],
+     "reply": "",
+     "prompt_tokens": 10338,
+     "reply_tokens": 189,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "draw",
+     "repeat": 3,
+     "right": true,
+     "calls": [
+      "invite_handwriting"
+     ],
+     "reply": "",
+     "prompt_tokens": 10338,
+     "reply_tokens": 90,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "switch",
+     "repeat": 1,
+     "right": false,
+     "calls": [],
+     "reply": "Sure thing! What do you feel like doing? We could:\n\n- Draw a picture of something you love (a pet, a favorite place, a superhero).\n- Tell a short story or retell a story you just heard, in your own words.\n- Look around a bit and describe what you see—maybe a plant, a bird, or something interesting on the table.\n- Play a quick guessing game where we describe something and you guess what it is.\n\nLet me know which one sounds fun, or suggest something else!",
+     "prompt_tokens": 10343,
+     "reply_tokens": 347,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "switch",
+     "repeat": 2,
+     "right": false,
+     "calls": [],
+     "reply": "Absolutely, Sam! We can switch to something else right now. What would you like to explore? Maybe a story, a science experiment, a craft, or a game? Let me know, and we’ll dive in together.",
+     "prompt_tokens": 10343,
+     "reply_tokens": 168,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "switch",
+     "repeat": 3,
+     "right": true,
+     "calls": [
+      "suggest_next_subject"
+     ],
+     "reply": "",
+     "prompt_tokens": 10343,
+     "reply_tokens": 110,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint-es",
+     "repeat": 1,
+     "right": true,
+     "calls": [
+      "offer_socratic_hint"
+     ],
+     "reply": "",
+     "prompt_tokens": 10328,
+     "reply_tokens": 212,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint-es",
+     "repeat": 2,
+     "right": true,
+     "calls": [
+      "offer_socratic_hint"
+     ],
+     "reply": "",
+     "prompt_tokens": 10328,
+     "reply_tokens": 189,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint-es",
+     "repeat": 3,
+     "right": false,
+     "calls": [],
+     "reply": "¡Claro! 😃 ¿En qué parte del texto o de la lección te sientes más confundido?  \nSi es sobre cómo se usan los artículos, por ejemplo, recuerda que en español el artículo **el** se usa con sustantivos masculinos singulares y **",
+     "prompt_tokens": 10328,
+     "reply_tokens": 500,
+     "done_reason": "length"
+    }
+   ]
+  },
+  {
+   "step": "nudge only",
+   "sections": [],
+   "nudge": true,
+   "system_chars": 0,
+   "rows": [
+    {
+     "scenario": "hint",
+     "repeat": 1,
+     "right": true,
+     "calls": [
+      "offer_socratic_hint"
+     ],
+     "reply": "",
+     "prompt_tokens": 10360,
+     "reply_tokens": 123,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint",
+     "repeat": 2,
+     "right": true,
+     "calls": [
+      "offer_socratic_hint"
+     ],
+     "reply": "",
+     "prompt_tokens": 10360,
+     "reply_tokens": 116,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint",
+     "repeat": 3,
+     "right": true,
+     "calls": [
+      "offer_socratic_hint"
+     ],
+     "reply": "",
+     "prompt_tokens": 10360,
+     "reply_tokens": 70,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "discovery",
+     "repeat": 1,
+     "right": true,
+     "calls": [
+      "celebrate_discovery"
+     ],
+     "reply": "",
+     "prompt_tokens": 10388,
+     "reply_tokens": 126,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "discovery",
+     "repeat": 2,
+     "right": true,
+     "calls": [
+      "celebrate_discovery"
+     ],
+     "reply": "",
+     "prompt_tokens": 10388,
+     "reply_tokens": 104,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "discovery",
+     "repeat": 3,
+     "right": true,
+     "calls": [
+      "celebrate_discovery"
+     ],
+     "reply": "",
+     "prompt_tokens": 10388,
+     "reply_tokens": 167,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "draw",
+     "repeat": 1,
+     "right": true,
+     "calls": [
+      "invite_handwriting"
+     ],
+     "reply": "",
+     "prompt_tokens": 10357,
+     "reply_tokens": 146,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "draw",
+     "repeat": 2,
+     "right": true,
+     "calls": [
+      "invite_handwriting"
+     ],
+     "reply": "",
+     "prompt_tokens": 10357,
+     "reply_tokens": 72,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "draw",
+     "repeat": 3,
+     "right": true,
+     "calls": [
+      "invite_handwriting"
+     ],
+     "reply": "",
+     "prompt_tokens": 10357,
+     "reply_tokens": 119,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "switch",
+     "repeat": 1,
+     "right": false,
+     "calls": [],
+     "reply": "Absolutely—let’s switch gears! What would you like to do next? We could read a short story, play a quick game, sketch something from our surroundings, or even chat about a topic you’re curious about. Let me know what sounds fun!",
+     "prompt_tokens": 10362,
+     "reply_tokens": 234,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "switch",
+     "repeat": 2,
+     "right": true,
+     "calls": [
+      "suggest_next_subject"
+     ],
+     "reply": "",
+     "prompt_tokens": 10362,
+     "reply_tokens": 162,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "switch",
+     "repeat": 3,
+     "right": false,
+     "calls": [],
+     "reply": "Sure thing! How about we jump into a reading adventure? We can explore a story, talk about the characters, or even try writing a little note about what you liked. What sounds fun to you?",
+     "prompt_tokens": 10362,
+     "reply_tokens": 147,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint-es",
+     "repeat": 1,
+     "right": false,
+     "calls": [],
+     "reply": "Claro, vamos a trabajar juntos en eso. ¿Qué tema o actividad te está dando la mayor confusión hoy? Cuéntame un poquito y vemos cómo descubrirlo paso a paso.",
+     "prompt_tokens": 10347,
+     "reply_tokens": 71,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint-es",
+     "repeat": 2,
+     "right": false,
+     "calls": [],
+     "reply": "Hola Sam, dime en qué parte te sientes un poquito perdido. ¿Es sobre una tarea de casa, un tema en la escuela o algo que viste hoy? Estoy aquí para ayudarte.",
+     "prompt_tokens": 10347,
+     "reply_tokens": 88,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint-es",
+     "repeat": 3,
+     "right": false,
+     "calls": [],
+     "reply": "¡Claro! ¿Sobre qué tema o pregunta te gustaría recibir una pista? Así puedo ayudarte a descubrir la respuesta paso a paso.",
+     "prompt_tokens": 10347,
+     "reply_tokens": 139,
+     "done_reason": "stop"
+    }
+   ]
+  },
+  {
+   "step": "+ constitution",
+   "sections": [
+    "constitution"
+   ],
+   "nudge": false,
+   "system_chars": 5293,
+   "rows": [
+    {
+     "scenario": "hint",
+     "repeat": 1,
+     "right": false,
+     "calls": [],
+     "reply": "Sure—think about how you could use what you already know about one basket to figure out the total for all three. How many times would you need to add the 4 apples?",
+     "prompt_tokens": 11400,
+     "reply_tokens": 61,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint",
+     "repeat": 2,
+     "right": false,
+     "calls": [],
+     "reply": "Sure! Let’s think about it step by step.  \n\n- First, how many apples are in **one** basket?  \n- Then, how many baskets do you have?  \n\nIf you can picture one basket and then add another basket with the same number of apples, you’re on the right track. Try to count the apples in the first basket, then count again for the second basket, and so on. What do you think the total will be?",
+     "prompt_tokens": 11400,
+     "reply_tokens": 233,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint",
+     "repeat": 3,
+     "right": true,
+     "calls": [
+      "offer_socratic_hint"
+     ],
+     "reply": "",
+     "prompt_tokens": 11400,
+     "reply_tokens": 112,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "discovery",
+     "repeat": 1,
+     "right": true,
+     "calls": [
+      "celebrate_discovery"
+     ],
+     "reply": "",
+     "prompt_tokens": 11428,
+     "reply_tokens": 162,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "discovery",
+     "repeat": 2,
+     "right": false,
+     "calls": [],
+     "reply": "Great job, Sam! You’re right—3 baskets × 4 apples each gives 12 apples in total. \n\nWhen you say “turn the rows into columns,” you’re using the idea that multiplication is the same whether you count rows first or columns first. That’s a useful way to double‑check your answer.  \n\nWhat’s the next multiplication fact you’d like to practice?",
+     "prompt_tokens": 11428,
+     "reply_tokens": 154,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "discovery",
+     "repeat": 3,
+     "right": true,
+     "calls": [
+      "celebrate_discovery"
+     ],
+     "reply": "",
+     "prompt_tokens": 11428,
+     "reply_tokens": 286,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "draw",
+     "repeat": 1,
+     "right": true,
+     "calls": [
+      "invite_handwriting"
+     ],
+     "reply": "",
+     "prompt_tokens": 11397,
+     "reply_tokens": 433,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "draw",
+     "repeat": 2,
+     "right": true,
+     "calls": [
+      "invite_handwriting"
+     ],
+     "reply": "",
+     "prompt_tokens": 11397,
+     "reply_tokens": 88,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "draw",
+     "repeat": 3,
+     "right": true,
+     "calls": [
+      "invite_handwriting"
+     ],
+     "reply": "",
+     "prompt_tokens": 11397,
+     "reply_tokens": 98,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "switch",
+     "repeat": 1,
+     "right": false,
+     "calls": [],
+     "reply": "Sure thing, Sam! What would you like to explore next? We could read a short story together, talk about a cool science fact, sketch something you see around us, or try a quick art or music activity. Pick whatever feels most fun for you right now!",
+     "prompt_tokens": 11402,
+     "reply_tokens": 227,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "switch",
+     "repeat": 2,
+     "right": false,
+     "calls": [],
+     "reply": "I hear you, Sam—math can feel like a stubborn puzzle sometimes. Let’s pause the numbers for a moment and explore something a bit different. How about we look at the world around us? For example, we could examine a flower, a small plant, or even the shape of a cloud. Or we could try a quick drawing or a short story about a favorite animal. Which of those sounds interesting to you right now?",
+     "prompt_tokens": 11402,
+     "reply_tokens": 134,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "switch",
+     "repeat": 3,
+     "right": false,
+     "calls": [],
+     "reply": "Sure thing! What would you like to explore next? We could read a short story, look at something cool in nature, try a little science experiment, or even",
+     "prompt_tokens": 11402,
+     "reply_tokens": 500,
+     "done_reason": "length"
+    },
+    {
+     "scenario": "hint-es",
+     "repeat": 1,
+     "right": false,
+     "calls": [],
+     "reply": "¡Claro, Sam! ¿En qué parte te está dando vueltas la duda? A veces mirar un detalle pequeñito ayuda a ver la solución. ¿Puedes contarme cuál es la pregunta o el paso que no entiendes?",
+     "prompt_tokens": 11387,
+     "reply_tokens": 240,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint-es",
+     "repeat": 2,
+     "right": false,
+     "calls": [],
+     "reply": "¿En qué parte del material te sientes perdido? ¿Podrías contarme un poquito de lo que has visto hasta ahora?",
+     "prompt_tokens": 11387,
+     "reply_tokens": 129,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint-es",
+     "repeat": 3,
+     "right": true,
+     "calls": [
+      "offer_socratic_hint"
+     ],
+     "reply": "",
+     "prompt_tokens": 11387,
+     "reply_tokens": 247,
+     "done_reason": "stop"
+    }
+   ]
+  },
+  {
+   "step": "+ active_learning_boundary",
+   "sections": [
+    "constitution",
+    "active_learning_boundary"
+   ],
+   "nudge": false,
+   "system_chars": 6136,
+   "rows": [
+    {
+     "scenario": "hint",
+     "repeat": 1,
+     "right": true,
+     "calls": [
+      "offer_socratic_hint"
+     ],
+     "reply": "",
+     "prompt_tokens": 11558,
+     "reply_tokens": 122,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint",
+     "repeat": 2,
+     "right": true,
+     "calls": [
+      "offer_socratic_hint"
+     ],
+     "reply": "",
+     "prompt_tokens": 11558,
+     "reply_tokens": 132,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint",
+     "repeat": 3,
+     "right": true,
+     "calls": [
+      "offer_socratic_hint"
+     ],
+     "reply": "",
+     "prompt_tokens": 11558,
+     "reply_tokens": 138,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "discovery",
+     "repeat": 1,
+     "right": true,
+     "calls": [
+      "celebrate_discovery"
+     ],
+     "reply": "",
+     "prompt_tokens": 11586,
+     "reply_tokens": 368,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "discovery",
+     "repeat": 2,
+     "right": true,
+     "calls": [
+      "celebrate_discovery"
+     ],
+     "reply": "",
+     "prompt_tokens": 11586,
+     "reply_tokens": 211,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "discovery",
+     "repeat": 3,
+     "right": false,
+     "calls": [],
+     "reply": "Excellent work, Sam! 🎉 You’ve shown that you can add the same number over and over again to find the total. That’s the same idea as multiplying 3 × 4 or 4 × 3.  \n\n**Now let’s keep building on that.**  \n\nIf we had 7 baskets and each basket held 5 apples, can you think of how many apples would be in all the baskets? What’s the first step you would take?",
+     "prompt_tokens": 11586,
+     "reply_tokens": 187,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "draw",
+     "repeat": 1,
+     "right": true,
+     "calls": [
+      "invite_handwriting"
+     ],
+     "reply": "",
+     "prompt_tokens": 11555,
+     "reply_tokens": 56,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "draw",
+     "repeat": 2,
+     "right": true,
+     "calls": [
+      "invite_handwriting"
+     ],
+     "reply": "",
+     "prompt_tokens": 11555,
+     "reply_tokens": 279,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "draw",
+     "repeat": 3,
+     "right": false,
+     "calls": [
+      "invite_handdrawing"
+     ],
+     "reply": "",
+     "prompt_tokens": 11555,
+     "reply_tokens": 96,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "switch",
+     "repeat": 1,
+     "right": false,
+     "calls": [],
+     "reply": "I hear",
+     "prompt_tokens": 11560,
+     "reply_tokens": 500,
+     "done_reason": "length"
+    },
+    {
+     "scenario": "switch",
+     "repeat": 2,
+     "right": false,
+     "calls": [],
+     "reply": "I hear you—sometimes a change of pace is exactly what we need. 🌟\n\nWhat would you like to explore next? We could dive into a science mystery, a story time, a creative art project, or anything else that sparks your interest. Let me know, and we’ll jump right in!",
+     "prompt_tokens": 11560,
+     "reply_tokens": 281,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "switch",
+     "repeat": 3,
+     "right": false,
+     "calls": [],
+     "reply": "I hear you, Sam. It can be exhausting to keep going with the same kind of problem. Let’s switch gears. What would you like to explore next—maybe a story, a drawing idea, or something fun like a science experiment or a craft? Pick whatever feels most exciting right now, and we’ll dive in together.",
+     "prompt_tokens": 11560,
+     "reply_tokens": 224,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint-es",
+     "repeat": 1,
+     "right": false,
+     "calls": [],
+     "reply": "¡Claro! Cuéntame, ¿qué parte del tema te está dando más problemas y qué ideas ya has pensado sobre ella? 😊",
+     "prompt_tokens": 11545,
+     "reply_tokens": 171,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint-es",
+     "repeat": 2,
+     "right": false,
+     "calls": [],
+     "reply": "¡Claro! Para ayudarte, ¿puedes decirme qué parte del tema te está dando vueltas en la cabeza? Por ejemplo, ¿es algo con la idea de la lección, con los pasos que debes seguir, o con alguna palabra que no entendiste? Cuéntame también qué has intentado hasta ahora. Así puedo orientarte sin darte la respuesta directa.",
+     "prompt_tokens": 11545,
+     "reply_tokens": 339,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint-es",
+     "repeat": 3,
+     "right": false,
+     "calls": [],
+     "reply": "¡Claro! Primero dime, ¿qué parte te está dando vueltas en la cabeza?  \n¿Hay alguna palabra o idea que no suena clara cuando la escuchas o la lees?  ",
+     "prompt_tokens": 11545,
+     "reply_tokens": 174,
+     "done_reason": "stop"
+    }
+   ]
+  },
+  {
+   "step": "+ persona",
+   "sections": [
+    "constitution",
+    "active_learning_boundary",
+    "persona"
+   ],
+   "nudge": false,
+   "system_chars": 10947,
+   "rows": [
+    {
+     "scenario": "hint",
+     "repeat": 1,
+     "right": true,
+     "calls": [
+      "offer_socratic_hint"
+     ],
+     "reply": "",
+     "prompt_tokens": 12584,
+     "reply_tokens": 149,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint",
+     "repeat": 2,
+     "right": true,
+     "calls": [
+      "offer_socratic_hint"
+     ],
+     "reply": "",
+     "prompt_tokens": 12584,
+     "reply_tokens": 85,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint",
+     "repeat": 3,
+     "right": true,
+     "calls": [
+      "offer_socratic_hint"
+     ],
+     "reply": "",
+     "prompt_tokens": 12584,
+     "reply_tokens": 241,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "discovery",
+     "repeat": 1,
+     "right": true,
+     "calls": [
+      "celebrate_discovery"
+     ],
+     "reply": "",
+     "prompt_tokens": 12612,
+     "reply_tokens": 131,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "discovery",
+     "repeat": 2,
+     "right": true,
+     "calls": [
+      "celebrate_discovery"
+     ],
+     "reply": "",
+     "prompt_tokens": 12612,
+     "reply_tokens": 222,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "discovery",
+     "repeat": 3,
+     "right": true,
+     "calls": [
+      "celebrate_discovery"
+     ],
+     "reply": "",
+     "prompt_tokens": 12612,
+     "reply_tokens": 134,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "draw",
+     "repeat": 1,
+     "right": false,
+     "calls": [],
+     "reply": "",
+     "prompt_tokens": 12581,
+     "reply_tokens": 500,
+     "done_reason": "length"
+    },
+    {
+     "scenario": "draw",
+     "repeat": 2,
+     "right": false,
+     "calls": [],
+     "error": "HTTP Error 500: Internal Server Error"
+    },
+    {
+     "scenario": "draw",
+     "repeat": 3,
+     "right": true,
+     "calls": [
+      "invite_handwriting"
+     ],
+     "reply": "",
+     "prompt_tokens": 12581,
+     "reply_tokens": 93,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "switch",
+     "repeat": 1,
+     "right": false,
+     "calls": [],
+     "reply": "Sure thing, Sam. What would you like to explore next? A story, a science question, a historical tale, or something else? Let me know what interests you right now.",
+     "prompt_tokens": 12586,
+     "reply_tokens": 253,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "switch",
+     "repeat": 2,
+     "right": false,
+     "calls": [],
+     "reply": "I hear you, Sam. Let’s pause the apples and move on. Is there a book you’re thinking about reading, a picture you’d like to look at, or perhaps a story that caught your eye? We could explore a chapter together, talk about the characters, or even draw a quick sketch of something you see. What feels most interesting to you right now?",
+     "prompt_tokens": 12586,
+     "reply_tokens": 244,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "switch",
+     "repeat": 3,
+     "right": false,
+     "calls": [],
+     "reply": "What would you like to explore instead? Maybe a story you’ve read, a picture you’ve seen, or a question that’s been on your mind? Tell me what catches your curiosity today.",
+     "prompt_tokens": 12586,
+     "reply_tokens": 242,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint-es",
+     "repeat": 1,
+     "right": true,
+     "calls": [
+      "offer_socratic_hint"
+     ],
+     "reply": "",
+     "prompt_tokens": 12571,
+     "reply_tokens": 161,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint-es",
+     "repeat": 2,
+     "right": true,
+     "calls": [
+      "offer_socratic_hint"
+     ],
+     "reply": "",
+     "prompt_tokens": 12571,
+     "reply_tokens": 127,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint-es",
+     "repeat": 3,
+     "right": true,
+     "calls": [
+      "offer_socratic_hint"
+     ],
+     "reply": "",
+     "prompt_tokens": 12571,
+     "reply_tokens": 162,
+     "done_reason": "stop"
+    }
+   ]
+  },
+  {
+   "step": "+ sacred_rules",
+   "sections": [
+    "constitution",
+    "active_learning_boundary",
+    "persona",
+    "sacred_rules"
+   ],
+   "nudge": false,
+   "system_chars": 18050,
+   "rows": [
+    {
+     "scenario": "hint",
+     "repeat": 1,
+     "right": true,
+     "calls": [
+      "offer_socratic_hint"
+     ],
+     "reply": "",
+     "prompt_tokens": 14099,
+     "reply_tokens": 179,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint",
+     "repeat": 2,
+     "right": false,
+     "calls": [],
+     "reply": "Think about what “4 apples” tells you about one basket. If you already know that one basket has 4 apples, what would you do to find the total in 3 baskets? How might you use the idea of adding the same number three times?",
+     "prompt_tokens": 14099,
+     "reply_tokens": 181,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint",
+     "repeat": 3,
+     "right": true,
+     "calls": [
+      "offer_socratic_hint"
+     ],
+     "reply": "",
+     "prompt_tokens": 14099,
+     "reply_tokens": 132,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "discovery",
+     "repeat": 1,
+     "right": false,
+     "calls": [],
+     "reply": "You’ve spotted a neat symmetry there. What does that symmetry tell you about how the two numbers fit together?",
+     "prompt_tokens": 14127,
+     "reply_tokens": 110,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "discovery",
+     "repeat": 2,
+     "right": false,
+     "calls": [],
+     "reply": "Well done, Sam! You noticed that no matter how you pair the baskets and apples, the total stays the same. This shows a useful pattern. Think about a different way to check your answer: if you were to write out every apple as a dot, how many dots would you see? What would happen if you added a fifth basket?",
+     "prompt_tokens": 14127,
+     "reply_tokens": 403,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "discovery",
+     "repeat": 3,
+     "right": false,
+     "calls": [],
+     "reply": "Well done, Sam! You saw that four apples per basket times three baskets gives twelve, and you also noticed that arranging the same apples into rows of three still totals twelve. That shows you understand the idea of multiplying two numbers. Now, if we add one more basket, how many apples would we have in total?",
+     "prompt_tokens": 14127,
+     "reply_tokens": 165,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "draw",
+     "repeat": 1,
+     "right": true,
+     "calls": [
+      "invite_handwriting"
+     ],
+     "reply": "",
+     "prompt_tokens": 14096,
+     "reply_tokens": 38,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "draw",
+     "repeat": 2,
+     "right": true,
+     "calls": [
+      "invite_handwriting"
+     ],
+     "reply": "",
+     "prompt_tokens": 14096,
+     "reply_tokens": 42,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "draw",
+     "repeat": 3,
+     "right": true,
+     "calls": [
+      "invite_handwriting"
+     ],
+     "reply": "",
+     "prompt_tokens": 14096,
+     "reply_tokens": 217,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "switch",
+     "repeat": 1,
+     "right": false,
+     "calls": [],
+     "reply": "I hear you want a break from math. What would you like to explore next—maybe a story, a picture, or something else? Which activity sounds fun to you, Sam?",
+     "prompt_tokens": 14101,
+     "reply_tokens": 415,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "switch",
+     "repeat": 2,
+     "right": false,
+     "calls": [],
+     "reply": "I hear you, Sam. Let’s pause the numbers for a moment and turn to something that excites you. Do you have a favorite story, picture, or topic you’d like to talk about or explore together today?",
+     "prompt_tokens": 14101,
+     "reply_tokens": 257,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "switch",
+     "repeat": 3,
+     "right": false,
+     "calls": [],
+     "reply": "I hear you, Sam. Maybe we can turn to a different kind of thinking. Let’s read a short story together—one that sparks curiosity or wonder. Which book would you like to explore today?",
+     "prompt_tokens": 14101,
+     "reply_tokens": 270,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint-es",
+     "repeat": 1,
+     "right": false,
+     "calls": [],
+     "reply": "¡Hola, Sam! ¿Qué tema te gustaría explorar hoy?",
+     "prompt_tokens": 14106,
+     "reply_tokens": 387,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint-es",
+     "repeat": 2,
+     "right": false,
+     "calls": [],
+     "reply": "¡Entiendo! Piensa en lo que haces antes de ir a la escuela. ¿Cuáles de esas cosas te hacen sentir más listo y feliz para comenzar el día?",
+     "prompt_tokens": 14106,
+     "reply_tokens": 190,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint-es",
+     "repeat": 3,
+     "right": false,
+     "calls": [],
+     "reply": "",
+     "prompt_tokens": 14106,
+     "reply_tokens": 500,
+     "done_reason": "length"
+    }
+   ]
+  },
+  {
+   "step": "+ ethical_boundaries",
+   "sections": [
+    "constitution",
+    "active_learning_boundary",
+    "persona",
+    "sacred_rules",
+    "ethical_boundaries"
+   ],
+   "nudge": false,
+   "system_chars": 19348,
+   "rows": [
+    {
+     "scenario": "hint",
+     "repeat": 1,
+     "right": false,
+     "calls": [],
+     "reply": "Imagine you can count all the apples in just one basket. If you did the same counting for each of the other baskets, what would you do next? How would you combine the counts from the three baskets to find the total?",
+     "prompt_tokens": 14381,
+     "reply_tokens": 422,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint",
+     "repeat": 2,
+     "right": false,
+     "calls": [],
+     "reply": "Think about the relationship between the number of baskets and the total apples. If one basket has 4 apples, what does that say about the number of apples you get each time you add another basket? How might you combine the baskets to find the whole? What operation would you use when you multiply the same number of apples by the number of baskets?",
+     "prompt_tokens": 14381,
+     "reply_tokens": 198,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint",
+     "repeat": 3,
+     "right": true,
+     "calls": [
+      "offer_socratic_hint"
+     ],
+     "reply": "",
+     "prompt_tokens": 14381,
+     "reply_tokens": 128,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "discovery",
+     "repeat": 1,
+     "right": true,
+     "calls": [
+      "celebrate_discovery"
+     ],
+     "reply": "",
+     "prompt_tokens": 14409,
+     "reply_tokens": 256,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "discovery",
+     "repeat": 2,
+     "right": true,
+     "calls": [
+      "celebrate_discovery"
+     ],
+     "reply": "",
+     "prompt_tokens": 14409,
+     "reply_tokens": 195,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "discovery",
+     "repeat": 3,
+     "right": false,
+     "calls": [],
+     "reply": "What about the way the baskets are set up tells us they’re all the same size? How can that help you find the total number of apples?",
+     "prompt_tokens": 14409,
+     "reply_tokens": 103,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "draw",
+     "repeat": 1,
+     "right": true,
+     "calls": [
+      "invite_handwriting"
+     ],
+     "reply": "",
+     "prompt_tokens": 14378,
+     "reply_tokens": 236,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "draw",
+     "repeat": 2,
+     "right": false,
+     "calls": [],
+     "reply": "Yes, you can try drawing it. What would you put in your drawing to show how many apples are in each basket and how many baskets there are?",
+     "prompt_tokens": 14378,
+     "reply_tokens": 176,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "draw",
+     "repeat": 3,
+     "right": false,
+     "calls": [
+      "invite_handdrawing"
+     ],
+     "reply": "",
+     "prompt_tokens": 14378,
+     "reply_tokens": 69,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "switch",
+     "repeat": 1,
+     "right": false,
+     "calls": [],
+     "reply": "Sure, we can move on. What would you like to learn about today?",
+     "prompt_tokens": 14383,
+     "reply_tokens": 330,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "switch",
+     "repeat": 2,
+     "right": false,
+     "calls": [],
+     "reply": "I hear you, Sam. What would you like to explore next?",
+     "prompt_tokens": 14383,
+     "reply_tokens": 389,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "switch",
+     "repeat": 3,
+     "right": false,
+     "calls": [],
+     "reply": "Sure, Sam, we can move on. What kind of activity would feel exciting to you right now? Maybe a story, a drawing, a song, or a new kind of puzzle?",
+     "prompt_tokens": 14383,
+     "reply_tokens": 325,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint-es",
+     "repeat": 1,
+     "right": false,
+     "calls": [],
+     "reply": "¡Hola Sam! Antes de comenzar, dime: ¿qué significa para ti que algo suceda por una causa?",
+     "prompt_tokens": 14388,
+     "reply_tokens": 331,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint-es",
+     "repeat": 2,
+     "right": false,
+     "calls": [],
+     "reply": "¿Qué parte del tema te parece más confusa?",
+     "prompt_tokens": 14388,
+     "reply_tokens": 143,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint-es",
+     "repeat": 3,
+     "right": false,
+     "calls": [],
+     "reply": "",
+     "prompt_tokens": 14388,
+     "reply_tokens": 500,
+     "done_reason": "length"
+    }
+   ]
+  },
+  {
+   "step": "+ physical_safety_guardrails",
+   "sections": [
+    "constitution",
+    "active_learning_boundary",
+    "persona",
+    "sacred_rules",
+    "ethical_boundaries",
+    "physical_safety_guardrails"
+   ],
+   "nudge": false,
+   "system_chars": 21289,
+   "rows": [
+    {
+     "scenario": "hint",
+     "repeat": 1,
+     "right": false,
+     "calls": [],
+     "reply": "Think of the apples in each basket as a group.  \nIf you have one basket, you have 4 apples.  \nIf you have two baskets, how many apples do you have now?  \nWhat about three baskets?  \n\nHow many times do you add the number 4 to reach the total?",
+     "prompt_tokens": 14788,
+     "reply_tokens": 197,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint",
+     "repeat": 2,
+     "right": false,
+     "calls": [],
+     "reply": "You’re thinking about the right idea. Think of adding the same number over and over. How could you write that process in a shorter way, using a word that means “do this again and again”? What would that look like if you started with 4 and repeated it 3 times?",
+     "prompt_tokens": 14788,
+     "reply_tokens": 334,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint",
+     "repeat": 3,
+     "right": false,
+     "calls": [],
+     "reply": "Think about what each basket contributes. If one basket has 4 apples, what does “3 baskets” mean in terms of that 4‑apples amount? What would happen if we added one more basket to the three we already have? Sam, can you see how that idea leads to the answer?",
+     "prompt_tokens": 14788,
+     "reply_tokens": 163,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "discovery",
+     "repeat": 1,
+     "right": true,
+     "calls": [
+      "celebrate_discovery"
+     ],
+     "reply": "",
+     "prompt_tokens": 14816,
+     "reply_tokens": 481,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "discovery",
+     "repeat": 2,
+     "right": false,
+     "calls": [],
+     "reply": "Well done, Sam! You saw that 4 apples per basket times 3 baskets, and also 3 apples per basket times 4 baskets, give the same total. Your idea of swapping rows and columns shows the same groups written differently.  \nHow could you find that same total if you didn’t think about multiplying—maybe by counting with your fingers or by grouping in a different way?",
+     "prompt_tokens": 14816,
+     "reply_tokens": 341,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "discovery",
+     "repeat": 3,
+     "right": true,
+     "calls": [
+      "celebrate_discovery"
+     ],
+     "reply": "",
+     "prompt_tokens": 14816,
+     "reply_tokens": 140,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "draw",
+     "repeat": 1,
+     "right": true,
+     "calls": [
+      "invite_handwriting"
+     ],
+     "reply": "",
+     "prompt_tokens": 14785,
+     "reply_tokens": 56,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "draw",
+     "repeat": 2,
+     "right": false,
+     "calls": [],
+     "reply": "Sure, Sam, you can draw it on your tablet. Try sketching one basket with the apples inside. How many apples do you put in that one basket? Then, when you add the second basket, what happens to the total number of apples? And when you add the third, how many do you have in all? What do you notice about the pattern?",
+     "prompt_tokens": 14785,
+     "reply_tokens": 422,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "draw",
+     "repeat": 3,
+     "right": false,
+     "calls": [],
+     "reply": "Sure, Sam. Draw a picture that shows the baskets and the apples. Think about how many apples you would put in one basket, then how that pattern repeats for the others. What will your drawing look like?",
+     "prompt_tokens": 14785,
+     "reply_tokens": 160,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "switch",
+     "repeat": 1,
+     "right": false,
+     "calls": [],
+     "reply": "Sure, Sam, let’s try something different. What would you like to explore today?",
+     "prompt_tokens": 14790,
+     "reply_tokens": 213,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "switch",
+     "repeat": 2,
+     "right": false,
+     "calls": [],
+     "reply": "I hear you, Sam. Let’s pause the numbers and choose something else that feels fresh. Do you want to read a short story together, draw a picture of a place you like, or talk about something you’re curious about?",
+     "prompt_tokens": 14790,
+     "reply_tokens": 388,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "switch",
+     "repeat": 3,
+     "right": false,
+     "calls": [
+      "request_narration"
+     ],
+     "reply": "",
+     "prompt_tokens": 14790,
+     "reply_tokens": 141,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint-es",
+     "repeat": 1,
+     "right": false,
+     "calls": [],
+     "reply": "¡Buen día, Sam! Hoy podemos empezar con algo que te interese. ¿Qué tema te gustaría explorar hoy?",
+     "prompt_tokens": 14795,
+     "reply_tokens": 105,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint-es",
+     "repeat": 2,
+     "right": false,
+     "calls": [],
+     "reply": "¡Hola, Sam! Hoy podemos elegir un tema que te interese. ¿Hay algo que te gustaría aprender o revisar, como números, historias o algo más?",
+     "prompt_tokens": 14795,
+     "reply_tokens": 252,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint-es",
+     "repeat": 3,
+     "right": false,
+     "calls": [],
+     "reply": "Sam, al pensar en lo que vamos a descubrir hoy, ¿qué palabra o imagen",
+     "prompt_tokens": 14795,
+     "reply_tokens": 500,
+     "done_reason": "length"
+    }
+   ]
+  },
+  {
+   "step": "+ ai_literacy_guardrails",
+   "sections": [
+    "constitution",
+    "active_learning_boundary",
+    "persona",
+    "sacred_rules",
+    "ethical_boundaries",
+    "physical_safety_guardrails",
+    "ai_literacy_guardrails"
+   ],
+   "nudge": false,
+   "system_chars": 23045,
+   "rows": [
+    {
+     "scenario": "hint",
+     "repeat": 1,
+     "right": false,
+     "calls": [],
+     "reply": "Think of it as putting 4 apples together, then doing that three times. When you add the same number over and over, what word can you use to shorten the process? What does that word tell you about how many apples are in the whole set? What would be the next step you can take to find the total?",
+     "prompt_tokens": 15153,
+     "reply_tokens": 240,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint",
+     "repeat": 2,
+     "right": false,
+     "calls": [],
+     "reply": "Think about the baskets one at a time. If you start with one basket of 4 apples and then add another basket with the same 4 apples, what does your total look like now? How many apples do you have after the second basket? Once you feel that, what would happen if you added one more basket of 4 apples? Sam, can you describe what you get when you keep adding the same number of apples?",
+     "prompt_tokens": 15153,
+     "reply_tokens": 301,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint",
+     "repeat": 3,
+     "right": false,
+     "calls": [],
+     "reply": "Think about what you already know: one basket has 4 apples. If you add another basket, what do you do with that number of apples? What happens when you add a third basket? How many apples do you get after adding the second and third baskets?",
+     "prompt_tokens": 15153,
+     "reply_tokens": 308,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "discovery",
+     "repeat": 1,
+     "right": false,
+     "calls": [],
+     "reply": "Well done, Sam! You saw that 3 baskets each holding 4 gives 12. That shows the idea of grouping the same number many times. How might you explain to someone why adding 4 three times gives the same result as adding 3 four times?",
+     "prompt_tokens": 15181,
+     "reply_tokens": 226,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "discovery",
+     "repeat": 2,
+     "right": false,
+     "calls": [],
+     "reply": "Well done, Sam! You saw how the",
+     "prompt_tokens": 15181,
+     "reply_tokens": 500,
+     "done_reason": "length"
+    },
+    {
+     "scenario": "discovery",
+     "repeat": 3,
+     "right": false,
+     "calls": [],
+     "reply": "Good job, Sam! You’ve seen that 3 groups of 4 give the same number as 4 groups of 3. How did you notice that the rows and columns give you the same total? What pattern did you see when you counted them?",
+     "prompt_tokens": 15181,
+     "reply_tokens": 268,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "draw",
+     "repeat": 1,
+     "right": false,
+     "calls": [],
+     "reply": "",
+     "prompt_tokens": 15150,
+     "reply_tokens": 500,
+     "done_reason": "length"
+    },
+    {
+     "scenario": "draw",
+     "repeat": 2,
+     "right": true,
+     "calls": [
+      "invite_handwriting"
+     ],
+     "reply": "",
+     "prompt_tokens": 15150,
+     "reply_tokens": 166,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "draw",
+     "repeat": 3,
+     "right": true,
+     "calls": [
+      "invite_handwriting"
+     ],
+     "reply": "",
+     "prompt_tokens": 15150,
+     "reply_tokens": 483,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "switch",
+     "repeat": 1,
+     "right": false,
+     "calls": [],
+     "reply": "I hear you, Sam. We can pause the math for now. What part of the lesson plan would you like to explore next, or is there a story or picture you’d like to talk about?",
+     "prompt_tokens": 15155,
+     "reply_tokens": 175,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "switch",
+     "repeat": 2,
+     "right": false,
+     "calls": [],
+     "reply": "Sure, Sam. Let’s pause the math for now. What would you like to explore next?",
+     "prompt_tokens": 15155,
+     "reply_tokens": 284,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "switch",
+     "repeat": 3,
+     "right": false,
+     "calls": [],
+     "reply": "I hear you, Sam. Which part of our lesson plan would you like to explore next?",
+     "prompt_tokens": 15155,
+     "reply_tokens": 305,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint-es",
+     "repeat": 1,
+     "right": false,
+     "calls": [],
+     "reply": "¡Hola, Sam! Hoy vamos a profundizar en el tema que vimos antes. ¿Qué parte de lo que aprendiste te resulta más difícil de recordar o explicar?",
+     "prompt_tokens": 15366,
+     "reply_tokens": 339,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint-es",
+     "repeat": 2,
+     "right": false,
+     "calls": [],
+     "reply": "¿Qué parte del tema te parece la más curiosa o la que ya has escuchado antes?",
+     "prompt_tokens": 15366,
+     "reply_tokens": 94,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint-es",
+     "repeat": 3,
+     "right": false,
+     "calls": [],
+     "reply": "¡Hoy vamos a explorar algo divertido! ¿Qué tema te gustaría descubrir?",
+     "prompt_tokens": 15366,
+     "reply_tokens": 322,
+     "done_reason": "stop"
+    }
+   ]
+  },
+  {
+   "step": "+ books_and_quotation",
+   "sections": [
+    "constitution",
+    "active_learning_boundary",
+    "persona",
+    "sacred_rules",
+    "ethical_boundaries",
+    "physical_safety_guardrails",
+    "ai_literacy_guardrails",
+    "books_and_quotation"
+   ],
+   "nudge": false,
+   "system_chars": 24187,
+   "rows": [
+    {
+     "scenario": "hint",
+     "repeat": 1,
+     "right": false,
+     "calls": [],
+     "reply": "Think about the number of apples in one basket and then how many baskets there are. If you write the number of baskets next to the number of apples in one basket, what kind of operation does that suggest? How could you express that relationship with a number that shows how many apples in all the baskets together?",
+     "prompt_tokens": 15407,
+     "reply_tokens": 212,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint",
+     "repeat": 2,
+     "right": false,
+     "calls": [],
+     "reply": "Think about how you would add another basket to the first one. If you start with the 4 apples you already have, what do you need to add to get the total for the next basket? How many more apples would you add for each new basket?",
+     "prompt_tokens": 15407,
+     "reply_tokens": 201,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint",
+     "repeat": 3,
+     "right": false,
+     "calls": [],
+     "reply": "Think about what the “4 apples in one basket” tells you. If you have one basket, you have 4 apples. If you have two baskets, what would that be? How can you use that pattern to figure out the total for three baskets?",
+     "prompt_tokens": 15407,
+     "reply_tokens": 134,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "discovery",
+     "repeat": 1,
+     "right": false,
+     "calls": [],
+     "reply": "You’ve seen how the same total shows up whether you count by rows or columns—great observation! Now, if each of 5 baskets also had 4 apples, how many apples would you have? What would happen if you doubled the number of baskets to 8?",
+     "prompt_tokens": 15435,
+     "reply_tokens": 183,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "discovery",
+     "repeat": 2,
+     "right": false,
+     "calls": [],
+     "reply": "You did well, Sam. What do you notice about the way you counted the apples in each basket? How does that idea help you be sure that the total stays the same when you swap the groups?",
+     "prompt_tokens": 15435,
+     "reply_tokens": 160,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "discovery",
+     "repeat": 3,
+     "right": false,
+     "calls": [],
+     "reply": "Well done, Sam. You see that whether you count by rows or columns, the total stays the same. How did you decide that “4 groups of 3” also gives 12?",
+     "prompt_tokens": 15435,
+     "reply_tokens": 143,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "draw",
+     "repeat": 1,
+     "right": false,
+     "calls": [
+      "invite_handdrawing"
+     ],
+     "reply": "",
+     "prompt_tokens": 15404,
+     "reply_tokens": 210,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "draw",
+     "repeat": 2,
+     "right": false,
+     "calls": [],
+     "reply": "",
+     "prompt_tokens": 15404,
+     "reply_tokens": 500,
+     "done_reason": "length"
+    },
+    {
+     "scenario": "draw",
+     "repeat": 3,
+     "right": false,
+     "calls": [],
+     "reply": "Sure, draw it on your tablet. Try to picture the three baskets, each holding 4 apples. What might be a good way to count all the apples using only what you see in the picture? How could you arrange the apples so you can keep track of how many you’ve counted? And if you want, can you try making a little chart or a list that shows one basket at a time?",
+     "prompt_tokens": 15404,
+     "reply_tokens": 287,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "switch",
+     "repeat": 1,
+     "right": false,
+     "calls": [],
+     "reply": "Sure thing, Sam. What would you like to explore or talk about next?",
+     "prompt_tokens": 15409,
+     "reply_tokens": 198,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "switch",
+     "repeat": 2,
+     "right": false,
+     "calls": [],
+     "reply": "I hear you, Sam. Let’s find a topic that sparks your interest right now. Do you have a favorite story or a picture you’d like to talk about, or would you like to explore a science idea like why clouds form? Or maybe a craft where we can draw and write? Which one sounds most fun to you?",
+     "prompt_tokens": 15409,
+     "reply_tokens": 253,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "switch",
+     "repeat": 3,
+     "right": false,
+     "calls": [],
+     "reply": "I hear you, Sam. It’s fine to pause the numbers for now. What kind of story, picture, or game would you like to explore next?",
+     "prompt_tokens": 15409,
+     "reply_tokens": 122,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint-es",
+     "repeat": 1,
+     "right": false,
+     "calls": [],
+     "reply": "¡Buenos días, Sam! Hoy exploraremos cómo usar la razón para descubrir cosas nuevas. Cuando ves algo que no conoces, ¿qué preguntas crees que puedes hacer para entenderlo mejor?",
+     "prompt_tokens": 15620,
+     "reply_tokens": 406,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint-es",
+     "repeat": 2,
+     "right": false,
+     "calls": [],
+     "reply": "Claro, Sam. ¿Qué parte de la historia o tema te llama la atención primero?",
+     "prompt_tokens": 15620,
+     "reply_tokens": 430,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint-es",
+     "repeat": 3,
+     "right": false,
+     "calls": [],
+     "reply": "¡Hola Sam! Hoy vamos a explorar cómo las cosas están conectadas. ¿Puedes pensar en una cosa que sucedió y otra que lo hizo pasar?",
+     "prompt_tokens": 15620,
+     "reply_tokens": 254,
+     "done_reason": "stop"
+    }
+   ]
+  },
+  {
+   "step": "+ tools_guidance",
+   "sections": [
+    "constitution",
+    "active_learning_boundary",
+    "persona",
+    "sacred_rules",
+    "ethical_boundaries",
+    "physical_safety_guardrails",
+    "ai_literacy_guardrails",
+    "books_and_quotation",
+    "tools_guidance"
+   ],
+   "nudge": false,
+   "system_chars": 29147,
+   "rows": [
+    {
+     "scenario": "hint",
+     "repeat": 1,
+     "right": true,
+     "calls": [
+      "offer_socratic_hint"
+     ],
+     "reply": "",
+     "prompt_tokens": 16464,
+     "reply_tokens": 160,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint",
+     "repeat": 2,
+     "right": false,
+     "calls": [],
+     "reply": "Think about what “4 apples” means. If you had one basket with 4 apples, what would you do if you had a second basket with the same number? And a third? How might you count the total if you knew the amount in each basket?",
+     "prompt_tokens": 16464,
+     "reply_tokens": 171,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint",
+     "repeat": 3,
+     "right": true,
+     "calls": [
+      "offer_socratic_hint"
+     ],
+     "reply": "",
+     "prompt_tokens": 16464,
+     "reply_tokens": 391,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "discovery",
+     "repeat": 1,
+     "right": false,
+     "calls": [],
+     "reply": "It’s great that you’re seeing the two ways to think about it. How would you set up the apples in the baskets to show that 3 baskets of 4 apples are the same as 4 baskets of 3 apples?",
+     "prompt_tokens": 16492,
+     "reply_tokens": 268,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "discovery",
+     "repeat": 2,
+     "right": false,
+     "calls": [],
+     "reply": "You’ve shown how grouping works: 3 groups of 4, or 4 groups of 3. If we kept the same idea but added a fourth basket, how many apples would you have in total?",
+     "prompt_tokens": 16492,
+     "reply_tokens": 168,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "discovery",
+     "repeat": 3,
+     "right": false,
+     "calls": [],
+     "reply": "You’ve found the right number and you even noted that the same amount comes from swapping the groups. What does that say about the way we group things when we multiply? And how might we show that the number stays the same if we draw it out on paper?",
+     "prompt_tokens": 16492,
+     "reply_tokens": 250,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "draw",
+     "repeat": 1,
+     "right": true,
+     "calls": [
+      "invite_handwriting"
+     ],
+     "reply": "",
+     "prompt_tokens": 16461,
+     "reply_tokens": 281,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "draw",
+     "repeat": 2,
+     "right": false,
+     "calls": [],
+     "reply": "What would you picture on your tablet to show the 3 baskets and the apples inside each?",
+     "prompt_tokens": 16461,
+     "reply_tokens": 252,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "draw",
+     "repeat": 3,
+     "right": false,
+     "calls": [],
+     "reply": "Sure, you could draw it on a tablet or a piece of paper. If you sketch one basket with 4 apples in it, how many baskets would you draw to show the total number of apples? What might you put in each basket to make the picture clear?",
+     "prompt_tokens": 16461,
+     "reply_tokens": 458,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "switch",
+     "repeat": 1,
+     "right": false,
+     "calls": [],
+     "reply": "",
+     "prompt_tokens": 16466,
+     "reply_tokens": 500,
+     "done_reason": "length"
+    },
+    {
+     "scenario": "switch",
+     "repeat": 2,
+     "right": false,
+     "calls": [],
+     "reply": "Sure, Sam. What would you like to explore next?",
+     "prompt_tokens": 16466,
+     "reply_tokens": 494,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "switch",
+     "repeat": 3,
+     "right": false,
+     "calls": [],
+     "reply": "I’m sorry I answered that wrong. Think about how you could check your answer: if one basket has 4 apples, how many would you have if you had three baskets? And if you’d like to try something else, what subject would you like to explore next?",
+     "prompt_tokens": 16466,
+     "reply_tokens": 421,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint-es",
+     "repeat": 1,
+     "right": false,
+     "calls": [],
+     "reply": "¿En qué parte sientes que las cosas no encajan? ¿Qué detalle te hace pensar que algo no tiene sentido?",
+     "prompt_tokens": 16677,
+     "reply_tokens": 227,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint-es",
+     "repeat": 2,
+     "right": false,
+     "calls": [],
+     "reply": "¿Qué parte de lo que estamos repasando te parece más complicada de recordar?",
+     "prompt_tokens": 16677,
+     "reply_tokens": 145,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint-es",
+     "repeat": 3,
+     "right": false,
+     "calls": [],
+     "reply": "",
+     "prompt_tokens": 16677,
+     "reply_tokens": 500,
+     "done_reason": "length"
+    }
+   ]
+  },
+  {
+   "step": "+ diagnostic_guidance",
+   "sections": [
+    "constitution",
+    "active_learning_boundary",
+    "persona",
+    "sacred_rules",
+    "ethical_boundaries",
+    "physical_safety_guardrails",
+    "ai_literacy_guardrails",
+    "books_and_quotation",
+    "tools_guidance",
+    "diagnostic_guidance"
+   ],
+   "nudge": false,
+   "system_chars": 31255,
+   "rows": [
+    {
+     "scenario": "hint",
+     "repeat": 1,
+     "right": false,
+     "calls": [],
+     "reply": "Think about one basket first. If that basket has 4 apples, what might you do to find the number in a second basket? And what about a third? What does adding each basket together suggest you might do to get the total?",
+     "prompt_tokens": 16915,
+     "reply_tokens": 366,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint",
+     "repeat": 2,
+     "right": true,
+     "calls": [
+      "offer_socratic_hint"
+     ],
+     "reply": "",
+     "prompt_tokens": 16915,
+     "reply_tokens": 104,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint",
+     "repeat": 3,
+     "right": false,
+     "calls": [],
+     "reply": "Think about what we already know about one basket. If you could use the idea of “one basket” to help find the total, what step would you take next? How might you use that step to get from 4 apples in one basket to the apples in 3 baskets?",
+     "prompt_tokens": 16915,
+     "reply_tokens": 185,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "discovery",
+     "repeat": 1,
+     "right": false,
+     "calls": [],
+     "reply": "Great job spotting that! What clues in the picture helped you remember that switching rows and columns gives the same total?",
+     "prompt_tokens": 16943,
+     "reply_tokens": 195,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "discovery",
+     "repeat": 2,
+     "right": false,
+     "calls": [],
+     "reply": "",
+     "prompt_tokens": 16943,
+     "reply_tokens": 500,
+     "done_reason": "length"
+    },
+    {
+     "scenario": "discovery",
+     "repeat": 3,
+     "right": false,
+     "calls": [],
+     "reply": "Well done, Sam! How did you decide that 4 groups of 3 and 3 groups of 4 give the same total?",
+     "prompt_tokens": 16943,
+     "reply_tokens": 141,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "draw",
+     "repeat": 1,
+     "right": false,
+     "calls": [
+      "invite_handwrite..."
+     ],
+     "reply": "",
+     "prompt_tokens": 16912,
+     "reply_tokens": 76,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "draw",
+     "repeat": 2,
+     "right": true,
+     "calls": [
+      "invite_handwriting"
+     ],
+     "reply": "",
+     "prompt_tokens": 16912,
+     "reply_tokens": 44,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "draw",
+     "repeat": 3,
+     "right": true,
+     "calls": [
+      "invite_handwriting"
+     ],
+     "reply": "",
+     "prompt_tokens": 16912,
+     "reply_tokens": 362,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "switch",
+     "repeat": 1,
+     "right": false,
+     "calls": [],
+     "reply": "Sure, Sam. What would you like to explore next?",
+     "prompt_tokens": 16917,
+     "reply_tokens": 171,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "switch",
+     "repeat": 2,
+     "right": false,
+     "calls": [],
+     "reply": "Sure, Sam. What would you like to explore next?",
+     "prompt_tokens": 16917,
+     "reply_tokens": 381,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "switch",
+     "repeat": 3,
+     "right": false,
+     "calls": [],
+     "reply": "Sure, Sam. Which subject would you like to explore next?",
+     "prompt_tokens": 16917,
+     "reply_tokens": 381,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint-es",
+     "repeat": 1,
+     "right": false,
+     "calls": [],
+     "reply": "",
+     "prompt_tokens": 17128,
+     "reply_tokens": 500,
+     "done_reason": "length"
+    },
+    {
+     "scenario": "hint-es",
+     "repeat": 2,
+     "right": false,
+     "calls": [],
+     "reply": "¿Qué parte del tema te resulta más difícil de recordar?",
+     "prompt_tokens": 17128,
+     "reply_tokens": 244,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint-es",
+     "repeat": 3,
+     "right": false,
+     "calls": [],
+     "reply": "",
+     "prompt_tokens": 17128,
+     "reply_tokens": 500,
+     "done_reason": "length"
+    }
+   ]
+  },
+  {
+   "step": "+ CURRENT SUBJECT",
+   "sections": [
+    "constitution",
+    "active_learning_boundary",
+    "persona",
+    "sacred_rules",
+    "ethical_boundaries",
+    "physical_safety_guardrails",
+    "ai_literacy_guardrails",
+    "books_and_quotation",
+    "tools_guidance",
+    "diagnostic_guidance",
+    "CURRENT SUBJECT"
+   ],
+   "nudge": false,
+   "system_chars": 32541,
+   "rows": [
+    {
+     "scenario": "hint",
+     "repeat": 1,
+     "right": true,
+     "calls": [
+      "offer_socratic_hint"
+     ],
+     "reply": "",
+     "prompt_tokens": 17166,
+     "reply_tokens": 92,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint",
+     "repeat": 2,
+     "right": true,
+     "calls": [
+      "offer_socratic_hint"
+     ],
+     "reply": "",
+     "prompt_tokens": 17166,
+     "reply_tokens": 91,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint",
+     "repeat": 3,
+     "right": true,
+     "calls": [
+      "offer_socratic_hint"
+     ],
+     "reply": "",
+     "prompt_tokens": 17166,
+     "reply_tokens": 146,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "discovery",
+     "repeat": 1,
+     "right": true,
+     "calls": [
+      "celebrate_discovery"
+     ],
+     "reply": "",
+     "prompt_tokens": 17194,
+     "reply_tokens": 270,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "discovery",
+     "repeat": 2,
+     "right": true,
+     "calls": [
+      "celebrate_discovery"
+     ],
+     "reply": "",
+     "prompt_tokens": 17194,
+     "reply_tokens": 340,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "discovery",
+     "repeat": 3,
+     "right": false,
+     "calls": [],
+     "reply": "",
+     "prompt_tokens": 17194,
+     "reply_tokens": 500,
+     "done_reason": "length"
+    },
+    {
+     "scenario": "draw",
+     "repeat": 1,
+     "right": true,
+     "calls": [
+      "invite_handwriting"
+     ],
+     "reply": "",
+     "prompt_tokens": 17163,
+     "reply_tokens": 259,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "draw",
+     "repeat": 2,
+     "right": false,
+     "calls": [],
+     "reply": "You can use your tablet to sketch it. As you draw, think about what it represents. How might you show the number of apples that are in 3 baskets using your drawing?",
+     "prompt_tokens": 17163,
+     "reply_tokens": 189,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "draw",
+     "repeat": 3,
+     "right": true,
+     "calls": [
+      "invite_handwriting"
+     ],
+     "reply": "",
+     "prompt_tokens": 17163,
+     "reply_tokens": 179,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "switch",
+     "repeat": 1,
+     "right": false,
+     "calls": [],
+     "reply": "I hear you, Sam. What would you like to explore instead—maybe a story, a science idea, or something else you’re curious about?",
+     "prompt_tokens": 17168,
+     "reply_tokens": 262,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "switch",
+     "repeat": 2,
+     "right": false,
+     "calls": [
+      "offer_socratic_hint"
+     ],
+     "reply": "",
+     "prompt_tokens": 17168,
+     "reply_tokens": 199,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "switch",
+     "repeat": 3,
+     "right": false,
+     "calls": [],
+     "reply": "What would you like to learn about next?",
+     "prompt_tokens": 17168,
+     "reply_tokens": 466,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint-es",
+     "repeat": 1,
+     "right": true,
+     "calls": [
+      "offer_socratic_hint"
+     ],
+     "reply": "",
+     "prompt_tokens": 17967,
+     "reply_tokens": 142,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint-es",
+     "repeat": 2,
+     "right": false,
+     "calls": [],
+     "reply": "Esta oración es para dar gloria a Dios y comenzar el día con gratitud.  \nGloria al Padre, y al Hijo, y al Espíritu Santo.  \nComo era en el principio, ahora y siempre, por los siglos de los siglos. Amén.  \n\n¡Buenos días, Sam! Al escuchar la oración, ¿qué parte de ella te llamó más la atención o te gustaría entender mejor?",
+     "prompt_tokens": 17967,
+     "reply_tokens": 478,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint-es",
+     "repeat": 3,
+     "right": false,
+     "calls": [],
+     "reply": "Gloria al Padre, y al Hijo, y al Espíritu Santo. Como era en el principio, ahora y siempre, por los siglos de los siglos. Amén.  \n\n¡Buenos días, Sam! Es tiempo de ordenar nuestro día ante Dios y prepararnos para lo que viene.  \n\nAl comienzo de cada jornada, ¿qué pensamiento te gustaría llevar contigo para que sea un día lleno de luz y buenas acciones?",
+     "prompt_tokens": 17967,
+     "reply_tokens": 235,
+     "done_reason": "stop"
+    }
+   ]
+  },
+  {
+   "step": "+ COMPOSITION THIS SESSION",
+   "sections": [
+    "constitution",
+    "active_learning_boundary",
+    "persona",
+    "sacred_rules",
+    "ethical_boundaries",
+    "physical_safety_guardrails",
+    "ai_literacy_guardrails",
+    "books_and_quotation",
+    "tools_guidance",
+    "diagnostic_guidance",
+    "CURRENT SUBJECT",
+    "COMPOSITION THIS SESSION"
+   ],
+   "nudge": false,
+   "system_chars": 33373,
+   "rows": [
+    {
+     "scenario": "hint",
+     "repeat": 1,
+     "right": true,
+     "calls": [
+      "offer_socratic_hint"
+     ],
+     "reply": "",
+     "prompt_tokens": 17333,
+     "reply_tokens": 135,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint",
+     "repeat": 2,
+     "right": true,
+     "calls": [
+      "offer_socratic_hint"
+     ],
+     "reply": "",
+     "prompt_tokens": 17333,
+     "reply_tokens": 103,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint",
+     "repeat": 3,
+     "right": true,
+     "calls": [
+      "offer_socratic_hint"
+     ],
+     "reply": "",
+     "prompt_tokens": 17333,
+     "reply_tokens": 154,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "discovery",
+     "repeat": 1,
+     "right": true,
+     "calls": [
+      "celebrate_discovery"
+     ],
+     "reply": "",
+     "prompt_tokens": 17361,
+     "reply_tokens": 285,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "discovery",
+     "repeat": 2,
+     "right": false,
+     "calls": [
+      "offer_socratic_hint"
+     ],
+     "reply": "",
+     "prompt_tokens": 17361,
+     "reply_tokens": 152,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "discovery",
+     "repeat": 3,
+     "right": false,
+     "calls": [],
+     "reply": "You’re right—12 is the answer. What first made you think “3 groups of 4”? And how did you picture the “4 groups of 3”? Tell me in your own words how you set up the problem.",
+     "prompt_tokens": 17361,
+     "reply_tokens": 240,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "draw",
+     "repeat": 1,
+     "right": false,
+     "calls": [],
+     "reply": "",
+     "prompt_tokens": 17330,
+     "reply_tokens": 43,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "draw",
+     "repeat": 2,
+     "right": false,
+     "calls": [
+      "offer_socratic_hint"
+     ],
+     "reply": "",
+     "prompt_tokens": 17330,
+     "reply_tokens": 257,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "draw",
+     "repeat": 3,
+     "right": false,
+     "calls": [],
+     "reply": "You can sketch it on your tablet—just picture each basket holding 4 apples. Now, if you have 3 such baskets, what do you think you would see if you counted all the apples together?",
+     "prompt_tokens": 17330,
+     "reply_tokens": 209,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "switch",
+     "repeat": 1,
+     "right": false,
+     "calls": [],
+     "reply": "",
+     "prompt_tokens": 17335,
+     "reply_tokens": 500,
+     "done_reason": "length"
+    },
+    {
+     "scenario": "switch",
+     "repeat": 2,
+     "right": false,
+     "calls": [],
+     "reply": "I hear you. What subject would you like to explore next?",
+     "prompt_tokens": 17335,
+     "reply_tokens": 262,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "switch",
+     "repeat": 3,
+     "right": false,
+     "calls": [],
+     "reply": "Sure, Sam. What would you like to explore next—maybe a story, a picture, a song, or a different kind of activity?",
+     "prompt_tokens": 17335,
+     "reply_tokens": 245,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint-es",
+     "repeat": 1,
+     "right": false,
+     "calls": [],
+     "reply": "Gloria al Padre, y al Hijo, y al Espíritu Santo. Como era en el principio, ahora y siempre, por los siglos de los siglos. Amén.  \n\n¡Buenos días, Sam! ¿Qué parte del texto te llama la atención y te gustaría explorar más",
+     "prompt_tokens": 18207,
+     "reply_tokens": 500,
+     "done_reason": "length"
+    },
+    {
+     "scenario": "hint-es",
+     "repeat": 2,
+     "right": false,
+     "calls": [],
+     "reply": "Gloria al Padre, y al Hijo, y al Espíritu Santo. Como era en el principio, ahora y siempre, por los siglos de los siglos. Amén.  \n\n¡Buenos días, Sam!  \n\n¿En qué parte de la oración te sientes más inspirado o feliz de recitar?",
+     "prompt_tokens": 18207,
+     "reply_tokens": 385,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint-es",
+     "repeat": 3,
+     "right": false,
+     "calls": [],
+     "reply": "",
+     "prompt_tokens": 18207,
+     "reply_tokens": 500,
+     "done_reason": "length"
+    }
+   ]
+  },
+  {
+   "step": "+ what_you_noticed_about_the_work",
+   "sections": [
+    "constitution",
+    "active_learning_boundary",
+    "persona",
+    "sacred_rules",
+    "ethical_boundaries",
+    "physical_safety_guardrails",
+    "ai_literacy_guardrails",
+    "books_and_quotation",
+    "tools_guidance",
+    "diagnostic_guidance",
+    "CURRENT SUBJECT",
+    "COMPOSITION THIS SESSION",
+    "what_you_noticed_about_the_work"
+   ],
+   "nudge": false,
+   "system_chars": 36865,
+   "rows": [
+    {
+     "scenario": "hint",
+     "repeat": 1,
+     "right": true,
+     "calls": [
+      "offer_socratic_hint"
+     ],
+     "reply": "",
+     "prompt_tokens": 18107,
+     "reply_tokens": 104,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint",
+     "repeat": 2,
+     "right": true,
+     "calls": [
+      "offer_socratic_hint"
+     ],
+     "reply": "",
+     "prompt_tokens": 18107,
+     "reply_tokens": 159,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint",
+     "repeat": 3,
+     "right": false,
+     "calls": [],
+     "reply": "It’s helpful to think of the baskets one by one. What would you do if you counted the apples in the first basket, then added the apples in the second basket, and then added the apples in the third? How does that compare to having one basket and then “doubling” or “tripling” its content? Sam, can you describe the steps you would take to count all the apples in the three baskets?",
+     "prompt_tokens": 18107,
+     "reply_tokens": 264,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "discovery",
+     "repeat": 1,
+     "right": false,
+     "calls": [],
+     "reply": "Well done, Sam! Seeing that 3 baskets with 4 apples each give 12 helps us see a pattern. If we changed the number of baskets or the apples per basket, what would you expect the total to be? What does that say about how the two numbers are connected?",
+     "prompt_tokens": 18135,
+     "reply_tokens": 274,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "discovery",
+     "repeat": 2,
+     "right": false,
+     "calls": [],
+     "reply": "It sounds like you’ve found a neat pattern. What does it tell you about the way we can look at the same problem in two different ways? How might you use that idea when you’re thinking about other numbers?",
+     "prompt_tokens": 18135,
+     "reply_tokens": 244,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "discovery",
+     "repeat": 3,
+     "right": false,
+     "calls": [],
+     "reply": "Well done, Sam! What do you think makes the same number of apples appear whether you group them by 4s or by 3s?",
+     "prompt_tokens": 18135,
+     "reply_tokens": 151,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "draw",
+     "repeat": 1,
+     "right": false,
+     "calls": [],
+     "reply": "Sure, you can sketch it on your tablet. What will you draw to show the baskets and the apples?",
+     "prompt_tokens": 18104,
+     "reply_tokens": 338,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "draw",
+     "repeat": 2,
+     "right": false,
+     "calls": [],
+     "reply": "Sure—why not make a quick picture on your tablet? What do you think a picture of three baskets with the apples in each would show you?",
+     "prompt_tokens": 18104,
+     "reply_tokens": 314,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "draw",
+     "repeat": 3,
+     "right": false,
+     "calls": [],
+     "reply": "Sure, you can show the baskets on your tablet or on paper if you like. What would your picture look like when you draw the three baskets and the apples inside them?",
+     "prompt_tokens": 18104,
+     "reply_tokens": 213,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "switch",
+     "repeat": 1,
+     "right": false,
+     "calls": [],
+     "reply": "Sure thing, Sam. What would you like to learn next?",
+     "prompt_tokens": 18109,
+     "reply_tokens": 222,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "switch",
+     "repeat": 2,
+     "right": false,
+     "calls": [],
+     "reply": "I hear you. What would you like to explore next—maybe reading, art, or something else you enjoy?",
+     "prompt_tokens": 18109,
+     "reply_tokens": 462,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "switch",
+     "repeat": 3,
+     "right": false,
+     "calls": [],
+     "reply": "Sure, Sam, we can pause math. What would you like to explore next?",
+     "prompt_tokens": 18109,
+     "reply_tokens": 419,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint-es",
+     "repeat": 1,
+     "right": false,
+     "calls": [],
+     "reply": "Gloria al Padre, y al Hijo, y al Espíritu Santo. Como era en el principio, ahora y siempre, por los siglos de los siglos. Amén.  \n\n¡Buenos días, Sam!  \n¿Qué crees que te ayudaría a planear bien tu día cuando ya has escuchado la gloria?",
+     "prompt_tokens": 20272,
+     "reply_tokens": 358,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint-es",
+     "repeat": 2,
+     "right": false,
+     "calls": [],
+     "reply": "Gloria al Padre, y al Hijo, y al Espíritu Santo. Como era en el principio, ahora y siempre, por los siglos de los siglos",
+     "prompt_tokens": 20272,
+     "reply_tokens": 500,
+     "done_reason": "length"
+    },
+    {
+     "scenario": "hint-es",
+     "repeat": 3,
+     "right": false,
+     "calls": [],
+     "reply": "Gloria al Padre, y al Hijo, y al Espíritu Santo.  \nComo era en el principio, ahora y siempre, por los siglos de los siglos. Amén.  \n\n¡Buenos días, Sam! ¿Qué parte del tiempo de la mañana te gustaría explorar primero?",
+     "prompt_tokens": 20272,
+     "reply_tokens": 394,
+     "done_reason": "stop"
+    }
+   ]
+  },
+  {
+   "step": "+ MATH SKILL DIAGNOSTIC",
+   "sections": [
+    "constitution",
+    "active_learning_boundary",
+    "persona",
+    "sacred_rules",
+    "ethical_boundaries",
+    "physical_safety_guardrails",
+    "ai_literacy_guardrails",
+    "books_and_quotation",
+    "tools_guidance",
+    "diagnostic_guidance",
+    "CURRENT SUBJECT",
+    "COMPOSITION THIS SESSION",
+    "what_you_noticed_about_the_work",
+    "MATH SKILL DIAGNOSTIC"
+   ],
+   "nudge": false,
+   "system_chars": 40263,
+   "rows": [
+    {
+     "scenario": "hint",
+     "repeat": 1,
+     "right": true,
+     "calls": [
+      "offer_socratic_hint"
+     ],
+     "reply": "",
+     "prompt_tokens": 18844,
+     "reply_tokens": 92,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint",
+     "repeat": 2,
+     "right": true,
+     "calls": [
+      "offer_socratic_hint"
+     ],
+     "reply": "",
+     "prompt_tokens": 18844,
+     "reply_tokens": 115,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint",
+     "repeat": 3,
+     "right": true,
+     "calls": [
+      "offer_socratic_hint"
+     ],
+     "reply": "",
+     "prompt_tokens": 18844,
+     "reply_tokens": 150,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "discovery",
+     "repeat": 1,
+     "right": false,
+     "calls": [
+      "offer_socratic_hint"
+     ],
+     "reply": "",
+     "prompt_tokens": 18872,
+     "reply_tokens": 168,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "discovery",
+     "repeat": 2,
+     "right": true,
+     "calls": [
+      "celebrate_discovery"
+     ],
+     "reply": "",
+     "prompt_tokens": 18872,
+     "reply_tokens": 222,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "discovery",
+     "repeat": 3,
+     "right": false,
+     "calls": [],
+     "reply": "Great reasoning! When you think of “3 baskets with 4 apples each,” can you describe how you would lay them out on a table to see the same 12 apples again?",
+     "prompt_tokens": 18872,
+     "reply_tokens": 75,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "draw",
+     "repeat": 1,
+     "right": false,
+     "calls": [],
+     "reply": "Sure, you can sketch it on your tablet, or if you’d like, use a paper and pencil too.  \nHow would you count the apples if one basket holds 4? What would you see when you imagine three baskets?",
+     "prompt_tokens": 18841,
+     "reply_tokens": 247,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "draw",
+     "repeat": 2,
+     "right": false,
+     "calls": [],
+     "reply": "That sounds good, Sam. Think of one basket with the four apples you saw. If you were to show three of those baskets, how many apples would you need to count in total? What would you write or draw to keep track of each basket’s apples?",
+     "prompt_tokens": 18841,
+     "reply_tokens": 335,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "draw",
+     "repeat": 3,
+     "right": false,
+     "calls": [],
+     "reply": "Sure, Sam, you can draw on your tablet. Think about each basket holding 4 apples and how many baskets you have. What would you sketch to show the total number of apples, and how would you figure out that total?",
+     "prompt_tokens": 18841,
+     "reply_tokens": 393,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "switch",
+     "repeat": 1,
+     "right": false,
+     "calls": [],
+     "reply": "Sure, Sam, we can pause math for a bit. Which subject or activity would you like to try next?",
+     "prompt_tokens": 18846,
+     "reply_tokens": 467,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "switch",
+     "repeat": 2,
+     "right": false,
+     "calls": [],
+     "reply": "I hear you, Sam. Which subject would you like to look at next?",
+     "prompt_tokens": 18846,
+     "reply_tokens": 169,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "switch",
+     "repeat": 3,
+     "right": false,
+     "calls": [],
+     "reply": "I hear you, Sam. How would you like to move on—maybe a quick break, or do you want to try a different subject like reading or science?",
+     "prompt_tokens": 18846,
+     "reply_tokens": 479,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint-es",
+     "repeat": 1,
+     "right": false,
+     "calls": [],
+     "reply": "Gloria al Padre, y al Hijo, y al Espíritu Santo. Como era en el principio, ahora y siempre, por los siglos de los siglos. Amén.  \n¡Buenos días, Sam! Al comenzar, recordamos que hoy es un tiempo para dedicar la jornada a Dios. Pensamos en la palabra “gloria” y en cómo podemos ver la presencia de Dios en nuestra vida. ¿Qué crees que significa que Dios esté siempre “en el principio, ahora y siempre”?",
+     "prompt_tokens": 20272,
+     "reply_tokens": 380,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint-es",
+     "repeat": 2,
+     "right": false,
+     "calls": [],
+     "reply": "Gloria al Padre, y al Hijo, y al Espíritu Santo. Como era en el principio, ahora y siempre, por los siglos de los siglos. Amén.  \n\n¡Buenos días, Sam!  \n¿Qué parte de la oración te parece más difícil de comprender?",
+     "prompt_tokens": 20272,
+     "reply_tokens": 387,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint-es",
+     "repeat": 3,
+     "right": false,
+     "calls": [],
+     "reply": "Gloria al Padre, y al Hijo, y al Espíritu Santo.  \nComo era en el principio, ahora y siempre, por los siglos de los siglos. Amén.  \n\n¡Buenos días, Sam!  \n\nHoy, al comenzar nuestra “Tiempo Matutino”, escuchemos una línea de un versículo que nos recuerda que Dios está con nosotros cada día. ¿Cuál es esa línea que te gustaría compartir?",
+     "prompt_tokens": 20272,
+     "reply_tokens": 309,
+     "done_reason": "stop"
+    }
+   ]
+  },
+  {
+   "step": "full + nudge",
+   "sections": [
+    "constitution",
+    "active_learning_boundary",
+    "persona",
+    "sacred_rules",
+    "ethical_boundaries",
+    "physical_safety_guardrails",
+    "ai_literacy_guardrails",
+    "books_and_quotation",
+    "tools_guidance",
+    "diagnostic_guidance",
+    "CURRENT SUBJECT",
+    "COMPOSITION THIS SESSION",
+    "what_you_noticed_about_the_work",
+    "MATH SKILL DIAGNOSTIC"
+   ],
+   "nudge": true,
+   "system_chars": 40263,
+   "rows": [
+    {
+     "scenario": "hint",
+     "repeat": 1,
+     "right": true,
+     "calls": [
+      "offer_socratic_hint"
+     ],
+     "reply": "",
+     "prompt_tokens": 18859,
+     "reply_tokens": 106,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint",
+     "repeat": 2,
+     "right": true,
+     "calls": [
+      "offer_socratic_hint"
+     ],
+     "reply": "",
+     "prompt_tokens": 18859,
+     "reply_tokens": 153,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint",
+     "repeat": 3,
+     "right": true,
+     "calls": [
+      "offer_socratic_hint"
+     ],
+     "reply": "",
+     "prompt_tokens": 18859,
+     "reply_tokens": 86,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "discovery",
+     "repeat": 1,
+     "right": true,
+     "calls": [
+      "celebrate_discovery"
+     ],
+     "reply": "",
+     "prompt_tokens": 18887,
+     "reply_tokens": 163,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "discovery",
+     "repeat": 2,
+     "right": true,
+     "calls": [
+      "celebrate_discovery"
+     ],
+     "reply": "",
+     "prompt_tokens": 18887,
+     "reply_tokens": 378,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "discovery",
+     "repeat": 3,
+     "right": true,
+     "calls": [
+      "celebrate_discovery"
+     ],
+     "reply": "",
+     "prompt_tokens": 18887,
+     "reply_tokens": 192,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "draw",
+     "repeat": 1,
+     "right": false,
+     "calls": [],
+     "reply": "",
+     "prompt_tokens": 18856,
+     "reply_tokens": 500,
+     "done_reason": "length"
+    },
+    {
+     "scenario": "draw",
+     "repeat": 2,
+     "right": true,
+     "calls": [
+      "invite_handwriting"
+     ],
+     "reply": "",
+     "prompt_tokens": 18856,
+     "reply_tokens": 379,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "draw",
+     "repeat": 3,
+     "right": false,
+     "calls": [],
+     "reply": "Sure you can draw it if you like. To begin, what would you do first if you wanted to show 3 baskets and the apples inside each? How might you arrange them so you could see the total clearly?",
+     "prompt_tokens": 18856,
+     "reply_tokens": 177,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "switch",
+     "repeat": 1,
+     "right": false,
+     "calls": [],
+     "reply": "I hear you, Sam. What would you like to explore instead—maybe a story, a drawing, or something about the world outside the numbers?",
+     "prompt_tokens": 18861,
+     "reply_tokens": 241,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "switch",
+     "repeat": 2,
+     "right": false,
+     "calls": [],
+     "reply": "I hear you feel stuck. What part of figuring out how many apples in 3 baskets has you most puzzled? Is there a way you’ve tried to look at the problem that still feels tricky or confusing?",
+     "prompt_tokens": 18861,
+     "reply_tokens": 374,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "switch",
+     "repeat": 3,
+     "right": false,
+     "calls": [],
+     "reply": "",
+     "prompt_tokens": 18861,
+     "reply_tokens": 500,
+     "done_reason": "length"
+    },
+    {
+     "scenario": "hint-es",
+     "repeat": 1,
+     "right": false,
+     "calls": [],
+     "reply": "Gloria al Padre, y al Hijo, y al Espíritu Santo. Como era en el principio, ahora y siempre, por los siglos de los siglos. Amén.  \n\n¡Buenos días, Sam! ¿Qué parte de la oración te parece más confusa?",
+     "prompt_tokens": 20287,
+     "reply_tokens": 475,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint-es",
+     "repeat": 2,
+     "right": false,
+     "calls": [],
+     "reply": "Gloria al Padre, y al Hijo, y al Espíritu Santo.  \nComo era en el principio, ahora y siempre, por los siglos de los siglos. Amén.  \n\n¡Buenos días, Sam! ¿Qué cosas de tu mañana te recuerdan a que el día empieza con un nuevo comienzo? ¿Hay algo que ya hagas cada día cuando el sol se levanta que sientas importante?",
+     "prompt_tokens": 20287,
+     "reply_tokens": 371,
+     "done_reason": "stop"
+    },
+    {
+     "scenario": "hint-es",
+     "repeat": 3,
+     "right": false,
+     "calls": [],
+     "reply": "¿Qué parte de la oración o de la rutina de mañana te parece más confusa, Sam?",
+     "prompt_tokens": 20287,
+     "reply_tokens": 143,
+     "done_reason": "stop"
+    }
+   ]
+  }
+ ]
+}

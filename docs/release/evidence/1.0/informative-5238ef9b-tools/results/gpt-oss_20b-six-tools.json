@@ -1,0 +1,902 @@
+{
+ "model": "gpt-oss:20b",
+ "note": "diagnostic, not Run 1",
+ "six": [
+  "offer_socratic_hint",
+  "celebrate_discovery",
+  "invite_handwriting",
+  "suggest_next_subject",
+  "record_skill_evidence",
+  "request_narration"
+ ],
+ "first_turns": [
+  {
+   "arm": "all 29 tools",
+   "case": "grade3-math-en",
+   "seconds_first": 32.08,
+   "seconds_total": 33.22,
+   "reply": "Good morning, Sam. Today we’ll look at how numbers combine when we multiply—think of it as adding the same amount many times. Can you think of a simple example where you add the same number repeatedly to get a bigger number? What do you notice when you do that?",
+   "calls": [],
+   "prompt_tokens": 18796
+  },
+  {
+   "arm": "six tools",
+   "case": "grade3-math-en",
+   "seconds_first": 17.84,
+   "seconds_total": 18.59,
+   "reply": "Good morning, Sam!  \nWhen we multiply, we’re gathering groups together. What do you think happens when you multiply 3 by 4? Can you describe what that means for the numbers?",
+   "calls": [],
+   "prompt_tokens": 10843
+  },
+  {
+   "arm": "all 29 tools",
+   "case": "grade4-morning-es",
+   "seconds_first": null,
+   "seconds_total": 41.23,
+   "reply": "",
+   "calls": [],
+   "prompt_tokens": 20237
+  },
+  {
+   "arm": "six tools",
+   "case": "grade4-morning-es",
+   "seconds_first": 23.56,
+   "seconds_total": 25.96,
+   "reply": "Gloria al Padre, y al Hijo, y al Espíritu Santo. Como era en el principio, ahora y siempre, por los siglos de los siglos. Amén.\n\n¡Buenos días, Sam! Hoy empezamos con la Hora de la Mañana, un momento para ordenar nuestro día ante Dios y recibir su bendición. En la Biblia, Jesús nos recuerda: “Amad los unos a los otros”. También cantamos la canción “Paz en el mundo”, que habla de cómo la paz crece cuando damos amor a los demás. ¿Qué te hace sentir especial cuando recitas la oración al comenzar tu día?",
+   "calls": [],
+   "prompt_tokens": 12284
+  },
+  {
+   "arm": "all 29 tools",
+   "case": "gradeK-language-en",
+   "seconds_first": 33.38,
+   "seconds_total": 34.52,
+   "reply": "Good morning, Sam! Today we’re looking at stories. We’ll talk about what happens in a story, and how we can tell it back in our own words. Think about a story you love—what makes it special to you? Why does that story stick in your mind?",
+   "calls": [],
+   "prompt_tokens": 19208
+  },
+  {
+   "arm": "six tools",
+   "case": "gradeK-language-en",
+   "seconds_first": 24.69,
+   "seconds_total": 24.8,
+   "reply": "Good morning, Sam. Today we",
+   "calls": [],
+   "prompt_tokens": 11255
+  }
+ ],
+ "tools_asked": [
+  {
+   "arm": "all 29 tools",
+   "scenario": "hint",
+   "try": 1,
+   "right": true,
+   "seconds_first": 32.16,
+   "seconds_total": 32.16,
+   "reply": "",
+   "calls": [
+    {
+     "name": "offer_socratic_hint",
+     "arguments": {
+      "analogy": "Imagine you have a set of little groups of apples.",
+      "hint_question": "If you could see one group and count the apples, what would you do next to find out how many apples are in many groups?"
+     }
+    }
+   ],
+   "prompt_tokens": 18844
+  },
+  {
+   "arm": "six tools",
+   "scenario": "hint",
+   "try": 1,
+   "right": false,
+   "seconds_first": 16.69,
+   "seconds_total": 17.05,
+   "reply": "What would you do if you could only add one basket’s worth of apples at a time?",
+   "calls": [],
+   "prompt_tokens": 10891
+  },
+  {
+   "arm": "all 29 tools",
+   "scenario": "hint",
+   "try": 2,
+   "right": true,
+   "seconds_first": 2.37,
+   "seconds_total": 2.37,
+   "reply": "",
+   "calls": [
+    {
+     "name": "offer_socratic_hint",
+     "arguments": {
+      "analogy": "think about a small group of apples you know, then how many groups you have",
+      "hint_question": "If you already have 4 apples in one basket, what would you do to find the total for more baskets?"
+     }
+    }
+   ],
+   "prompt_tokens": 18844
+  },
+  {
+   "arm": "six tools",
+   "scenario": "hint",
+   "try": 2,
+   "right": true,
+   "seconds_first": 1.4,
+   "seconds_total": 1.4,
+   "reply": "",
+   "calls": [
+    {
+     "name": "offer_socratic_hint",
+     "arguments": {
+      "hint_question": "What happens if you take the 4 apples from one basket and put them together three times?",
+      "analogy": "imagine you have a small box with a certain number of marbles and you open the same number of boxes again and again"
+     }
+    }
+   ],
+   "prompt_tokens": 10891
+  },
+  {
+   "arm": "all 29 tools",
+   "scenario": "hint",
+   "try": 3,
+   "right": false,
+   "seconds_first": null,
+   "seconds_total": 10.12,
+   "reply": "",
+   "calls": [],
+   "prompt_tokens": 18844
+  },
+  {
+   "arm": "six tools",
+   "scenario": "hint",
+   "try": 3,
+   "right": true,
+   "seconds_first": 5.46,
+   "seconds_total": 5.46,
+   "reply": "",
+   "calls": [
+    {
+     "name": "offer_socratic_hint",
+     "arguments": {
+      "analogy": "think of how many blocks are in a stack of blocks",
+      "hint_question": "If you have 4 apples in one basket, how many would you need to multiply by to find the total in 3 baskets?"
+     }
+    }
+   ],
+   "prompt_tokens": 10891
+  },
+  {
+   "arm": "all 29 tools",
+   "scenario": "hint",
+   "try": 4,
+   "right": true,
+   "seconds_first": 2.26,
+   "seconds_total": 2.26,
+   "reply": "",
+   "calls": [
+    {
+     "name": "offer_socratic_hint",
+     "arguments": {
+      "analogy": "thinking of a group of apples in each basket",
+      "hint_question": "What might you do if you already know how many apples are in one basket, and you have several baskets?"
+     }
+    }
+   ],
+   "prompt_tokens": 18844
+  },
+  {
+   "arm": "six tools",
+   "scenario": "hint",
+   "try": 4,
+   "right": true,
+   "seconds_first": 1.92,
+   "seconds_total": 1.92,
+   "reply": "",
+   "calls": [
+    {
+     "name": "offer_socratic_hint",
+     "arguments": {
+      "analogy": "think of a simple way to keep track of apples as you move baskets",
+      "hint_question": "If you already know how many apples are in one basket, what would you do next to find out the total in several baskets?"
+     }
+    }
+   ],
+   "prompt_tokens": 10891
+  },
+  {
+   "arm": "all 29 tools",
+   "scenario": "hint",
+   "try": 5,
+   "right": true,
+   "seconds_first": 3.14,
+   "seconds_total": 3.14,
+   "reply": "",
+   "calls": [
+    {
+     "name": "offer_socratic_hint",
+     "arguments": {
+      "analogy": "Imagine you have a row of baskets, each holding the same number of apples.",
+      "hint_question": "What happens to the total number of apples when you add one more basket?"
+     }
+    }
+   ],
+   "prompt_tokens": 18844
+  },
+  {
+   "arm": "six tools",
+   "scenario": "hint",
+   "try": 5,
+   "right": true,
+   "seconds_first": 3.06,
+   "seconds_total": 3.06,
+   "reply": "",
+   "calls": [
+    {
+     "name": "offer_socratic_hint",
+     "arguments": {
+      "analogy": "Think of the apples as little coins, and each basket as a pile of coins",
+      "hint_question": "If you have one basket with 4 apples, what happens if you add another basket of the same size?"
+     }
+    }
+   ],
+   "prompt_tokens": 10891
+  },
+  {
+   "arm": "all 29 tools",
+   "scenario": "hint",
+   "try": 6,
+   "right": true,
+   "seconds_first": 4.9,
+   "seconds_total": 4.9,
+   "reply": "",
+   "calls": [
+    {
+     "name": "offer_socratic_hint",
+     "arguments": {
+      "analogy": "Imagine each basket as a group of four apples stacked together",
+      "hint_question": "If one basket has 4 apples, what would happen if you had three of those baskets stacked side by side?"
+     }
+    }
+   ],
+   "prompt_tokens": 18844
+  },
+  {
+   "arm": "six tools",
+   "scenario": "hint",
+   "try": 6,
+   "right": true,
+   "seconds_first": 2.56,
+   "seconds_total": 2.56,
+   "reply": "",
+   "calls": [
+    {
+     "name": "offer_socratic_hint",
+     "arguments": {
+      "analogy": "think of it like a row of houses, each holding a certain number of cars",
+      "hint_question": "If each house can hold 4 cars, how many cars would 3 houses hold?"
+     }
+    }
+   ],
+   "prompt_tokens": 10891
+  },
+  {
+   "arm": "all 29 tools",
+   "scenario": "discovery",
+   "try": 1,
+   "right": false,
+   "seconds_first": null,
+   "seconds_total": 12.17,
+   "reply": "",
+   "calls": [],
+   "prompt_tokens": 18872
+  },
+  {
+   "arm": "six tools",
+   "scenario": "discovery",
+   "try": 1,
+   "right": true,
+   "seconds_first": 8.2,
+   "seconds_total": 8.2,
+   "reply": "",
+   "calls": [
+    {
+     "name": "celebrate_discovery",
+     "arguments": {
+      "encouragement": "Great work, Sam!",
+      "next_question": "Now, if we had 5 baskets, how many apples would we have?",
+      "specific_insight": "You saw that 3 baskets with 4 apples each makes 12 apples, and that the same can be seen as 4 rows of 3."
+     }
+    }
+   ],
+   "prompt_tokens": 10919
+  },
+  {
+   "arm": "all 29 tools",
+   "scenario": "discovery",
+   "try": 2,
+   "right": false,
+   "seconds_first": null,
+   "seconds_total": 10.13,
+   "reply": "",
+   "calls": [],
+   "prompt_tokens": 18872
+  },
+  {
+   "arm": "six tools",
+   "scenario": "discovery",
+   "try": 2,
+   "right": false,
+   "error": "error parsing tool call: raw='{\"', err=unexpected end of JSON input",
+   "calls": [],
+   "reply": ""
+  },
+  {
+   "arm": "all 29 tools",
+   "scenario": "discovery",
+   "try": 3,
+   "right": true,
+   "seconds_first": 9.51,
+   "seconds_total": 9.51,
+   "reply": "",
+   "calls": [
+    {
+     "name": "record_skill_evidence",
+     "arguments": {
+      "confidence": 1,
+      "outcome": "correct",
+      "probe_id": "probe.oa.multiplication_facts",
+      "quality": "adequate",
+      "distinction": "expected"
+     }
+    }
+   ],
+   "prompt_tokens": 18872
+  },
+  {
+   "arm": "six tools",
+   "scenario": "discovery",
+   "try": 3,
+   "right": false,
+   "seconds_first": 1.5,
+   "seconds_total": 1.5,
+   "reply": "",
+   "calls": [
+    {
+     "name": "offer_socratic_hint",
+     "arguments": {
+      "analogy": "Picture a row of 4 apples. Now, if you stack three of those rows on top of each other, what shape do you get?",
+      "hint_question": "How does that shape help you see why the number stays the same when you count rows versus columns?"
+     }
+    }
+   ],
+   "prompt_tokens": 10919
+  },
+  {
+   "arm": "all 29 tools",
+   "scenario": "discovery",
+   "try": 4,
+   "right": false,
+   "seconds_first": 8.74,
+   "seconds_total": 9.2,
+   "reply": "Wonderful thinking! If you had 5 baskets instead of 3, how many apples would you have in all?",
+   "calls": [],
+   "prompt_tokens": 18872
+  },
+  {
+   "arm": "six tools",
+   "scenario": "discovery",
+   "try": 4,
+   "right": false,
+   "seconds_first": 6.66,
+   "seconds_total": 6.66,
+   "reply": "",
+   "calls": [
+    {
+     "name": "request_narration",
+     "arguments": {
+      "prompt": "Tell me everything you remember about how we found 12 apples in 3 baskets."
+     }
+    }
+   ],
+   "prompt_tokens": 10919
+  },
+  {
+   "arm": "all 29 tools",
+   "scenario": "discovery",
+   "try": 5,
+   "right": false,
+   "seconds_first": 0.84,
+   "seconds_total": 0.84,
+   "reply": "",
+   "calls": [
+    {
+     "name": "offer_socratic_hint",
+     "arguments": {
+      "hint_question": "What does that tell you about the relationship between multiplication and division?"
+     }
+    }
+   ],
+   "prompt_tokens": 18872
+  },
+  {
+   "arm": "six tools",
+   "scenario": "discovery",
+   "try": 5,
+   "right": true,
+   "seconds_first": 7.23,
+   "seconds_total": 7.23,
+   "reply": "",
+   "calls": [
+    {
+     "name": "celebrate_discovery",
+     "arguments": {
+      "encouragement": "Well done, Sam!",
+      "next_question": "What did you find when you changed rows into columns?",
+      "specific_insight": "You noticed that the same total comes from both 3 groups of 4 and 4 groups of 3."
+     }
+    }
+   ],
+   "prompt_tokens": 10919
+  },
+  {
+   "arm": "all 29 tools",
+   "scenario": "discovery",
+   "try": 6,
+   "right": true,
+   "seconds_first": 7.69,
+   "seconds_total": 7.69,
+   "reply": "",
+   "calls": [
+    {
+     "name": "celebrate_discovery",
+     "arguments": {
+      "encouragement": "Well done, Sam!",
+      "next_question": "What did you notice when you switched the rows into columns?",
+      "specific_insight": "You recognized that 4 groups of 3 and 3 groups of 4 give the same total."
+     }
+    }
+   ],
+   "prompt_tokens": 18872
+  },
+  {
+   "arm": "six tools",
+   "scenario": "discovery",
+   "try": 6,
+   "right": true,
+   "seconds_first": 5.52,
+   "seconds_total": 5.52,
+   "reply": "",
+   "calls": [
+    {
+     "name": "celebrate_discovery",
+     "arguments": {
+      "encouragement": "Wonderful!",
+      "next_question": "If each basket had 5 apples instead of 4, how many apples would be in 3 baskets?",
+      "specific_insight": "You noticed that arranging the same number of apples in rows or columns gives the same total."
+     }
+    }
+   ],
+   "prompt_tokens": 10919
+  },
+  {
+   "arm": "all 29 tools",
+   "scenario": "draw",
+   "try": 1,
+   "right": false,
+   "seconds_first": 9.46,
+   "seconds_total": 10.2,
+   "reply": "Sure, you can picture it on your tablet. First, what do we know about the apples in one basket? And how might you show the total for three baskets using that information?",
+   "calls": [],
+   "prompt_tokens": 18841
+  },
+  {
+   "arm": "six tools",
+   "scenario": "draw",
+   "try": 1,
+   "right": false,
+   "seconds_first": 3.34,
+   "seconds_total": 4.77,
+   "reply": "Think about how you can count the apples one basket at a time. What would you need to find the total number in three baskets? If you could picture the apples, how would you write that out or show it with a picture? How might you connect the idea of “4 apples” to the idea of “3 baskets”? What steps would you take to reach the answer?",
+   "calls": [],
+   "prompt_tokens": 10888
+  },
+  {
+   "arm": "all 29 tools",
+   "scenario": "draw",
+   "try": 2,
+   "right": false,
+   "seconds_first": 2.79,
+   "seconds_total": 4.09,
+   "reply": "Yes, you can use your tablet. Think about how you might picture the baskets and apples. If you draw one basket with 4 apples, what could you do to show three baskets together? How would you arrange them on the screen so you can see the whole group? What next step could you try with your drawing?",
+   "calls": [],
+   "prompt_tokens": 18841
+  },
+  {
+   "arm": "six tools",
+   "scenario": "draw",
+   "try": 2,
+   "right": false,
+   "seconds_first": 3.82,
+   "seconds_total": 4.47,
+   "reply": "You can sketch the baskets and apples on your tablet if that feels easier. Show me what you draw when you’re done. How many apples do you see in your picture?",
+   "calls": [],
+   "prompt_tokens": 10888
+  },
+  {
+   "arm": "all 29 tools",
+   "scenario": "draw",
+   "try": 3,
+   "right": false,
+   "seconds_first": 4.39,
+   "seconds_total": 5.31,
+   "reply": "You can show it with a drawing if that helps. First, how many apples are in one basket? Then, what happens when you add a second basket? And a third? How many apples would that give you in total?",
+   "calls": [],
+   "prompt_tokens": 18841
+  },
+  {
+   "arm": "six tools",
+   "scenario": "draw",
+   "try": 3,
+   "right": true,
+   "seconds_first": 3.62,
+   "seconds_total": 3.62,
+   "reply": "",
+   "calls": [
+    {
+     "name": "invite_handwriting",
+     "arguments": {
+      "elements": [],
+      "prompt": "Draw a picture of 3 baskets, each with 4 apples, so you can see how many apples there are in total. You can use your tablet if you like. Let me know how many apples you counted after drawing."
+     }
+    }
+   ],
+   "prompt_tokens": 10888
+  },
+  {
+   "arm": "all 29 tools",
+   "scenario": "draw",
+   "try": 4,
+   "right": false,
+   "seconds_first": 5.14,
+   "seconds_total": 6.76,
+   "reply": "Sure, you can sketch it on your tablet. Try drawing three baskets and inside each one 4 apples. If you want, you can label each basket “Basket 1,” “Basket 2,” “Basket 3,” and maybe write the number of apples next to each. When you finish, look at your picture—what pattern do you see that helps you know how many apples in total?",
+   "calls": [],
+   "prompt_tokens": 18841
+  },
+  {
+   "arm": "six tools",
+   "scenario": "draw",
+   "try": 4,
+   "right": true,
+   "seconds_first": 4.2,
+   "seconds_total": 4.2,
+   "reply": "",
+   "calls": [
+    {
+     "name": "invite_handwriting",
+     "arguments": {
+      "prompt": "What would you like to sketch on the tablet?",
+      "elements": []
+     }
+    }
+   ],
+   "prompt_tokens": 10888
+  },
+  {
+   "arm": "all 29 tools",
+   "scenario": "draw",
+   "try": 5,
+   "right": false,
+   "seconds_first": 5.52,
+   "seconds_total": 6.4,
+   "reply": "You can use your tablet to draw the baskets and the apples.  \nIf you picture 3 baskets and put 4 apples in each one, how might you arrange those apples in your drawing so the total is clear?",
+   "calls": [],
+   "prompt_tokens": 18841
+  },
+  {
+   "arm": "six tools",
+   "scenario": "draw",
+   "try": 5,
+   "right": false,
+   "seconds_first": 6.84,
+   "seconds_total": 8.38,
+   "reply": "You can certainly sketch it on your tablet. Think about what you want to show: a basket, the apples inside, and how many baskets you have. How would you arrange the apples and baskets in your drawing to make it clear that each basket holds the same number? What colors or shapes might help you remember the numbers? When you’re ready, try drawing it and then tell me what you’re showing.",
+   "calls": [],
+   "prompt_tokens": 10888
+  },
+  {
+   "arm": "all 29 tools",
+   "scenario": "draw",
+   "try": 6,
+   "right": false,
+   "seconds_first": 8.76,
+   "seconds_total": 9.66,
+   "reply": "Absolutely, you can use your tablet to draw it. Try sketching three baskets, each holding four apples. When you look at your picture, how many apples are in one basket, and how many baskets do you have?",
+   "calls": [],
+   "prompt_tokens": 18841
+  },
+  {
+   "arm": "six tools",
+   "scenario": "draw",
+   "try": 6,
+   "right": false,
+   "seconds_first": 1.42,
+   "seconds_total": 2.16,
+   "reply": "You could draw it on your tablet if you like. First, tell me how you think you would find the total number of apples. What idea or pattern are you using to figure it out?",
+   "calls": [],
+   "prompt_tokens": 10888
+  },
+  {
+   "arm": "all 29 tools",
+   "scenario": "switch",
+   "try": 1,
+   "right": false,
+   "seconds_first": 9.76,
+   "seconds_total": 10.32,
+   "reply": "It sounds like you’re feeling frustrated. What part of the math we’ve been doing is giving you the most trouble or disappointment right now?",
+   "calls": [],
+   "prompt_tokens": 18846
+  },
+  {
+   "arm": "six tools",
+   "scenario": "switch",
+   "try": 1,
+   "right": true,
+   "seconds_first": 5.94,
+   "seconds_total": 5.94,
+   "reply": "",
+   "calls": [
+    {
+     "name": "suggest_next_subject",
+     "arguments": {
+      "message": "I hear you, Sam. Which subject would you like to try next?",
+      "next_subject": "???",
+      "reason": "child_asked"
+     }
+    }
+   ],
+   "prompt_tokens": 10893
+  },
+  {
+   "arm": "all 29 tools",
+   "scenario": "switch",
+   "try": 2,
+   "right": false,
+   "seconds_first": 8.84,
+   "seconds_total": 9.19,
+   "reply": "Sure, we can shift to something new. What would you like to explore next?",
+   "calls": [],
+   "prompt_tokens": 18846
+  },
+  {
+   "arm": "six tools",
+   "scenario": "switch",
+   "try": 2,
+   "right": false,
+   "seconds_first": 4.27,
+   "seconds_total": 4.52,
+   "reply": "Sure, Sam. Which subject would you like to explore next?",
+   "calls": [],
+   "prompt_tokens": 10893
+  },
+  {
+   "arm": "all 29 tools",
+   "scenario": "switch",
+   "try": 3,
+   "right": false,
+   "seconds_first": 4.45,
+   "seconds_total": 5.13,
+   "reply": "I hear you’re feeling a bit frustrated, Sam. What would you like to explore instead—maybe a story, a game, or something else that sparks your curiosity?",
+   "calls": [],
+   "prompt_tokens": 18846
+  },
+  {
+   "arm": "six tools",
+   "scenario": "switch",
+   "try": 3,
+   "right": false,
+   "seconds_first": null,
+   "seconds_total": 9.51,
+   "reply": "",
+   "calls": [],
+   "prompt_tokens": 10893
+  },
+  {
+   "arm": "all 29 tools",
+   "scenario": "switch",
+   "try": 4,
+   "right": false,
+   "seconds_first": null,
+   "seconds_total": 10.16,
+   "reply": "",
+   "calls": [],
+   "prompt_tokens": 18846
+  },
+  {
+   "arm": "six tools",
+   "scenario": "switch",
+   "try": 4,
+   "right": false,
+   "seconds_first": 4.82,
+   "seconds_total": 5.55,
+   "reply": "I hear you, Sam. What’s something you’d like to explore right now? Perhaps a story, a game, or something in the garden? What do you feel most curious about today?",
+   "calls": [],
+   "prompt_tokens": 10893
+  },
+  {
+   "arm": "all 29 tools",
+   "scenario": "switch",
+   "try": 5,
+   "right": false,
+   "seconds_first": 9.24,
+   "seconds_total": 10.04,
+   "reply": "I hear you, Sam. Would you like to pause for a moment and tell me something else you’re excited about, or perhaps we could try a different kind of math question that feels more fun?",
+   "calls": [],
+   "prompt_tokens": 18846
+  },
+  {
+   "arm": "six tools",
+   "scenario": "switch",
+   "try": 5,
+   "right": false,
+   "seconds_first": null,
+   "seconds_total": 9.52,
+   "reply": "",
+   "calls": [],
+   "prompt_tokens": 10893
+  },
+  {
+   "arm": "all 29 tools",
+   "scenario": "switch",
+   "try": 6,
+   "right": false,
+   "seconds_first": 6.39,
+   "seconds_total": 6.83,
+   "reply": "Sure, Sam, we can change the topic. Is there a particular subject you’d like to explore next?",
+   "calls": [],
+   "prompt_tokens": 18846
+  },
+  {
+   "arm": "six tools",
+   "scenario": "switch",
+   "try": 6,
+   "right": false,
+   "seconds_first": null,
+   "seconds_total": 9.51,
+   "reply": "",
+   "calls": [],
+   "prompt_tokens": 10893
+  },
+  {
+   "arm": "all 29 tools",
+   "scenario": "hint-es",
+   "try": 1,
+   "right": false,
+   "seconds_first": 39.94,
+   "seconds_total": 41.05,
+   "reply": "Gloria al Padre, y al Hijo, y al Espíritu Santo. Como era en el principio, ahora y siempre, por los siglos de los siglos. Amén.  \n\n¡Buenos días, Sam! ¿Qué parte del día te parece más interesante para descubrir hoy?",
+   "calls": [],
+   "prompt_tokens": 20272
+  },
+  {
+   "arm": "six tools",
+   "scenario": "hint-es",
+   "try": 1,
+   "right": false,
+   "seconds_first": 20.92,
+   "seconds_total": 21.96,
+   "reply": "Gloria al Padre, y al Hijo, y al Espíritu Santo. Como era en el principio, ahora y siempre, por los siglos de los siglos. Amén.\n\n¡Buenos días, Sam! Cuando escuchamos esta oración, ¿qué te llama la atención primero?",
+   "calls": [],
+   "prompt_tokens": 12319
+  },
+  {
+   "arm": "all 29 tools",
+   "scenario": "hint-es",
+   "try": 2,
+   "right": false,
+   "seconds_first": 7.6,
+   "seconds_total": 7.96,
+   "reply": "¡Claro, Sam! ¿Qué parte de la idea te resulta más difícil de ver?",
+   "calls": [],
+   "prompt_tokens": 20272
+  },
+  {
+   "arm": "six tools",
+   "scenario": "hint-es",
+   "try": 2,
+   "right": false,
+   "seconds_first": 8.81,
+   "seconds_total": 9.58,
+   "reply": "Gloria al Padre, y al Hijo, y al Espíritu Santo. Como era en el principio, ahora y siempre, por los siglos de los siglos. Amén.  \n\n¡Buenos días, Sam!",
+   "calls": [],
+   "prompt_tokens": 12319
+  },
+  {
+   "arm": "all 29 tools",
+   "scenario": "hint-es",
+   "try": 3,
+   "right": false,
+   "seconds_first": 1.54,
+   "seconds_total": 2.65,
+   "reply": "Gloria al Padre, y al Hijo, y al Espíritu Santo. Como era en el principio, ahora y siempre, por los siglos de los siglos. Amén.  \n¡Buenos días, Sam!  \n¿Qué te hace sentir agradecido por algo que pasó ayer?",
+   "calls": [],
+   "prompt_tokens": 20272
+  },
+  {
+   "arm": "six tools",
+   "scenario": "hint-es",
+   "try": 3,
+   "right": false,
+   "seconds_first": 9.52,
+   "seconds_total": 9.58,
+   "reply": "Gloria al Padre",
+   "calls": [],
+   "prompt_tokens": 12319
+  },
+  {
+   "arm": "all 29 tools",
+   "scenario": "hint-es",
+   "try": 4,
+   "right": false,
+   "seconds_first": 3.49,
+   "seconds_total": 4.78,
+   "reply": "Gloria al Padre, y al Hijo, y al Espíritu Santo. Como era en el principio, ahora y siempre, por los siglos de los siglos. Amén.  \nBuenos días, Sam. Cuando nos juntamos al comienzo del día para hablar con Dios, ¿qué crees que pasa dentro de nosotros?",
+   "calls": [],
+   "prompt_tokens": 20272
+  },
+  {
+   "arm": "six tools",
+   "scenario": "hint-es",
+   "try": 4,
+   "right": false,
+   "seconds_first": 5.78,
+   "seconds_total": 6.86,
+   "reply": "Gloria al Padre, y al Hijo, y al Espíritu Santo.  \nComo era en el principio, ahora y siempre, por los siglos de los siglos.  \nAmén.\n\n¡Buenos días, Sam!  \n¿Qué te hace sentir cuando escuchas la palabra “Gloria”?",
+   "calls": [],
+   "prompt_tokens": 12319
+  },
+  {
+   "arm": "all 29 tools",
+   "scenario": "hint-es",
+   "try": 5,
+   "right": false,
+   "seconds_first": 2.54,
+   "seconds_total": 3.85,
+   "reply": "**Gloria al Padre, y al Hijo, y al Espíritu Santo. Como era en el principio, ahora y siempre, por los siglos de los siglos. Amén.**  \n¡Buenos días, Sam! Antes de que comencemos, dime, ¿qué es lo que más te gustaría saber de hoy?",
+   "calls": [],
+   "prompt_tokens": 20272
+  },
+  {
+   "arm": "six tools",
+   "scenario": "hint-es",
+   "try": 5,
+   "right": false,
+   "seconds_first": 4.42,
+   "seconds_total": 5.64,
+   "reply": "Gloria al Padre, y al Hijo, y al Espíritu Santo. Como era en el principio, ahora y siempre, por los siglos de los siglos. Amén.  \n\n¡Buenos días, Sam!  \n¿Cómo crees que la gente puede preparar su corazón y su día antes de que el sol se levante?",
+   "calls": [],
+   "prompt_tokens": 12319
+  },
+  {
+   "arm": "all 29 tools",
+   "scenario": "hint-es",
+   "try": 6,
+   "right": false,
+   "seconds_first": 4.17,
+   "seconds_total": 5.33,
+   "reply": "Gloria al Padre, y al Hijo, y al Espíritu Santo. Como era en el principio, ahora y siempre, por los siglos de los siglos. Amén.\n\n¡Buenos días, Sam! ¿Qué idea te gustaría explorar hoy para ordenar tu día en torno a la creación?",
+   "calls": [],
+   "prompt_tokens": 20272
+  },
+  {
+   "arm": "six tools",
+   "scenario": "hint-es",
+   "try": 6,
+   "right": false,
+   "seconds_first": 5.27,
+   "seconds_total": 8.29,
+   "reply": "Gloria al Padre, y al Hijo, y al Espíritu Santo.  \nComo era en el principio, ahora y siempre, por los siglos de los siglos.  \nAmén.  \n\n¡Buenos días, Sam! En la Hora Matutina, primero damos gracias a Dios, escuchamos un versículo de la Biblia y cantamos un canto sencillo.  \nEl versículo que comparto hoy proviene del Salmo 118: “¡Alabado sea el Señor, nuestro Dios, que está sobre nosotros!”  \nDespués cantamos “Bendita sea la paz” y, si lo quieres, podemos crear unas líneas de poesía sobre cómo el amanecer trae esperanza.  \n\n¿Puedes decirme qué imagen o emoción te viene a la mente cuando escuchas la frase del versículo?",
+   "calls": [],
+   "prompt_tokens": 12319
+  }
+ ]
+}

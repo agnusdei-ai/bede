@@ -1,0 +1,33 @@
+qwen3.8:27b: not pinned; manifest sha256 b3f6f186092bf21a84c443c0e8c5069a8e4accb2b6b7a7b20baf9180d0ff0f11
+  Model
+    architecture        qwen3_5            
+    parameters          27.8B              
+    context length      262144             
+    embedding length    5120               
+    quantization        nvfp4              
+    requires            0.32.12            
+    renderer            qwen3.8            
+    parser              qwen3.5            
+    template source     renderer_parser    
+
+  Capabilities
+    completion     
+    vision         
+    tools          
+    thinking       
+        levels     false, low, medium, xhigh    
+        default    medium                       
+
+  Parameters
+    min_p               0       
+    presence_penalty    0       
+    repeat_penalty      1       
+    temperature         1       
+    top_k               20      
+    top_p               0.95    
+
+  License
+    Apache License               
+    Version 2.0, January 2004    
+    ...                          
+

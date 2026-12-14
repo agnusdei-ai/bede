@@ -1,0 +1,10 @@
+122c122
+<     body = {"model": model, "messages": messages, "tools": tools, "stream": True,
+---
+>     body = {"model": model, "messages": messages, "tools": tools, "stream": True, "think": False,
+126a127
+>     thought = []
+133a135
+>         thought.append(msg.get("thinking") or "")
+156a159
+>         "thinking_chars": len("".join(thought)),

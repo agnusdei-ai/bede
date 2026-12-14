@@ -7856,6 +7856,7 @@ async def stream_tutor_response(
                                     elif aid:
                                         shown_aid_ids.add(aid.get("id"))
                                         yield json.dumps({'type': 'visual_aid', 'visualAid': aid})
+                                        cards_shown.add("visual_aid")
                                         if processing_style == "visual":
                                             # See LearnerBehaviorCheck's docstring — only counts
                                             # a successfully-resolved aid, not a hallucinated id.
@@ -8245,9 +8246,6 @@ async def stream_tutor_response(
                               'content': discovery_feedback.line("celebrate", locale) + follow})
         elif not verdict.explained and not asked_something and "celebrate_discovery" not in cards_shown:
             yield json.dumps({'type': 'text', 'content': " " + discovery_feedback.line("why", locale)})
-    elif card_dropped and not cards_shown and not said_text.strip():
-        yield json.dumps({'type': 'tool', 'tool': 'offer_socratic_hint',
-                          'content': discovery_feedback.line("support", locale)})
 
     if ends_on_questionless_tool == "celebrate_discovery":
         questions = _CELEBRATION_FALLBACK_QUESTIONS.get(locale, _CELEBRATION_FALLBACK_QUESTIONS["en"])
@@ -8271,6 +8269,14 @@ async def stream_tutor_response(
             'type': 'text',
             'content': empty_turn_response(locale),
         })
+    elif (
+        (card_dropped or _final_content) and verdict is None
+        and not cards_shown and not said_text.strip() and not terminal_tool_fired
+    ):
+        # The turn only did silent work, or its one card could not be shown:
+        # the child still gets something to answer.
+        yield json.dumps({'type': 'tool', 'tool': 'offer_socratic_hint',
+                          'content': discovery_feedback.line("support", locale)})
 
     # A local model talks but rarely records: ask about this exchange once the
     # reply is out. Households only (never the demo), and only when the child

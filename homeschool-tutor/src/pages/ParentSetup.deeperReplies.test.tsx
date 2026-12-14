@@ -1,4 +1,4 @@
-/** "Quicker replies": off unless a parent turns it on, saved with that child's plan. */
+/** "Think longer about each reply": off unless a parent turns it on, saved with that child's plan. */
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router'
@@ -45,7 +45,7 @@ afterEach(() => { cleanup(); vi.clearAllMocks(); sessionStorage.clear() })
 async function saveAfter(plan: object, change?: (box: HTMLInputElement) => void) {
   m.listPodConfigs.mockResolvedValue([plan])
   render(<MemoryRouter><ParentSetup /></MemoryRouter>)
-  const box = await screen.findByRole('checkbox', { name: en.parentSetup.quickReplies }) as HTMLInputElement
+  const box = await screen.findByRole('checkbox', { name: en.parentSetup.deeperReplies }) as HTMLInputElement
   change?.(box)
   const boxes = screen.getAllByRole('checkbox')
   fireEvent.click(boxes[boxes.length - 1]) // the existing parent acknowledgement
@@ -56,19 +56,19 @@ async function saveAfter(plan: object, change?: (box: HTMLInputElement) => void)
   return { box, saved: m.savePodConfigs.mock.calls[0][1][0] }
 }
 
-describe('ParentSetup: quicker replies', () => {
+describe('ParentSetup: think longer about each reply', () => {
   it('is off for a plan that says nothing about it', async () => {
     const { saved } = await saveAfter(base, (box) => expect(box.checked).toBe(false))
-    expect(saved.quick_replies).toBe(false)
+    expect(saved.deeper_replies).toBe(false)
   })
 
   it('is saved when a parent turns it on', async () => {
     const { saved } = await saveAfter(base, (box) => fireEvent.click(box))
-    expect(saved.quick_replies).toBe(true)
+    expect(saved.deeper_replies).toBe(true)
   })
 
   it('loads back a saved choice', async () => {
-    const { saved } = await saveAfter({ ...base, quick_replies: true }, (box) => expect(box.checked).toBe(true))
-    expect(saved.quick_replies).toBe(true)
+    const { saved } = await saveAfter({ ...base, deeper_replies: true }, (box) => expect(box.checked).toBe(true))
+    expect(saved.deeper_replies).toBe(true)
   })
 })

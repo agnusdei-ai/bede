@@ -4070,19 +4070,23 @@ Prepare that candidate with the release."
   right: 4 of the 5 misses were a hint where praise was due, and no turn saved
   math skill evidence.
 - **The parent's switch** (owner: "There has to be some toggle-able reasoning
-  switch"; then "Medium should be the default as well"): `gpt-oss` thinks at
-  medium with a 2,000-token limit. Parent Setup offers quicker replies (low),
-  per child, off by default. Over 30 turns each with every tool: low 26 right,
-  median first word 1.5 s; medium 24 right, 4.8 s; high 19 right, 22 s and 5
-  empty replies, so high is not offered.
-  With medium as the default, the shorter tool list and Kokoro speaking, 30
-  turns got 27 right with none empty, median first word 4.0 s and first sound
-  6.1 s (at low: 26 right, 1.8 s and 3.5 s). The first turn in a subject can
-  take about 20 s at either level.
+  switch"): low is the default, with a 500 to 2,000-token limit as each call
+  sets it. Parent Setup offers medium ("Think longer about each reply"), per
+  child, off by default, with a 2,000-token limit. Medium was made the default
+  for a time ("Medium should be the default as well"). The owner then set low
+  for this candidate (2026-12-13: "Keep low as the lesson default for this
+  candidate"). The math check stays at medium.
+- **Both measured.** Over 30 turns each with every tool: low 26 right, median
+  first word 1.5 s; medium 24 right, 4.8 s; high 19 right, 22 s and 5 empty
+  replies, so high is not offered. With the shorter tool list and Kokoro
+  speaking, 30 turns each in one run: medium 29 right, median first word 4.7 s
+  and first sound 6.5 s; low 28 right, 1.9 s and 3.8 s; none empty. Both had
+  replies of 16 to 20 s. One run of this size does not separate them on
+  correctness.
 - **Slow replies fall back to low** (owner: "If Bede's aware of the lesson turns
-  being slower, switch to low reasoning mode (suggested)"): after two replies in
-  a row that take over 8 s to start, that sitting uses low
-  (`services/lesson_pace.py`). Opening turns are not counted.
+  being slower, switch to low reasoning mode (suggested)"): where a parent chose
+  medium, after two replies in a row that take over 8 s to start, that sitting
+  uses low (`services/lesson_pace.py`). Opening turns are not counted.
 - The two loaded models took 27.5 GB with a 32k context. Measured only on a
   48 GB Mac.
 - **Music is not covered.** `gemma4:12b` and `gemma4:e2b` heard speech but not

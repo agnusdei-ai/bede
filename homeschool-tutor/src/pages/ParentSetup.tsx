@@ -161,7 +161,7 @@ interface StudentForm {
   student_name: string
   preferred_name: string
   name_pronunciation: string
-  quick_replies: boolean
+  deeper_replies: boolean
   grade: string
   grade_stage: GradeStage
   // Biological sex, not "gender identity" — see types/index.ts's
@@ -236,7 +236,7 @@ const blankStudent = (): StudentForm => ({
   student_name: '',
   preferred_name: '',
   name_pronunciation: '',
-  quick_replies: false,
+  deeper_replies: false,
   grade: '',
   grade_stage: '3-5',
   sex: '',
@@ -294,7 +294,7 @@ const formFromConfig = (c: SessionConfig): StudentForm => {
     student_name: c.student_name,
     preferred_name: c.preferred_name ?? '',
     name_pronunciation: c.name_pronunciation ?? '',
-    quick_replies: c.quick_replies ?? false,
+    deeper_replies: c.deeper_replies ?? false,
     grade: c.grade,
     grade_stage: c.grade_stage,
     sex: c.sex ?? '',
@@ -461,7 +461,7 @@ export default function ParentSetup() {
       student_name: s.student_name.trim(),
       preferred_name: s.preferred_name.trim() || undefined,
       name_pronunciation: s.name_pronunciation.trim() || undefined,
-      quick_replies: s.quick_replies,
+      deeper_replies: s.deeper_replies,
       grade: s.grade.trim(),
       grade_stage: s.grade_stage,
       sex: s.sex || undefined,
@@ -930,12 +930,12 @@ function StudentCard({
               <input
                 id={`think-longer-${index}`}
                 type="checkbox"
-                checked={student.quick_replies}
-                onChange={(e) => onUpdate({ quick_replies: e.target.checked })}
+                checked={student.deeper_replies}
+                onChange={(e) => onUpdate({ deeper_replies: e.target.checked })}
               />
-              {t('parentSetup.quickReplies')}
+              {t('parentSetup.deeperReplies')}
             </label>
-            <p className="text-xs text-gray-500 mt-1">{t('parentSetup.quickRepliesHint')}</p>
+            <p className="text-xs text-gray-500 mt-1">{t('parentSetup.deeperRepliesHint')}</p>
           </div>
           <div>
             <label className="label">{t('parentSetup.grade')}</label>

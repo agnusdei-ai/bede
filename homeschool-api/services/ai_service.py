@@ -99,7 +99,7 @@ from services.diagnostic import (
 )
 from services.diagnostic.course_engine import engines_enabled as _new_evidence_engines_enabled
 from services.subject_requests import subject_request
-from services.adapters.openai_compatible_adapter import PIN_MEDIUM, QUICK_REPLIES
+from services.adapters.openai_compatible_adapter import DEEPER_REPLIES, PIN_MEDIUM
 from models.schemas import (
     SessionConfig,
     Subject,
@@ -7592,7 +7592,7 @@ async def stream_tutor_response(
 
             await release_idle_connection(db)
 
-        QUICK_REPLIES.set(config.quick_replies or lesson_pace.quick(session_id))
+        DEEPER_REPLIES.set(config.deeper_replies and not lesson_pace.quick(session_id))
         async with _client.messages.stream(
             model=settings.tutor_model,
             # Keep responses tight (Mater Amabilis lesson brevity) but leave real
@@ -8648,7 +8648,7 @@ async def stream_sandbox_response(
         if tools_block:
             stream_kwargs["tools"] = tools_block
 
-        QUICK_REPLIES.set(config.quick_replies)
+        DEEPER_REPLIES.set(config.deeper_replies)
         async with _client.messages.stream(**stream_kwargs) as stream:
             tool_calls_buffer: dict[str, dict] = {}
 

@@ -39,7 +39,7 @@ export interface SessionConfig {
   // Voice only; never a prompt. See models/schemas.py's clean_name_pronunciation.
   name_pronunciation?: string
   // A parent's switch: Bede thinks longer before answering (models/schemas.py).
-  quick_replies?: boolean
+  deeper_replies?: boolean
   grade: string
   grade_stage: GradeStage
   // Biological sex, not "gender identity" — see models/schemas.py's

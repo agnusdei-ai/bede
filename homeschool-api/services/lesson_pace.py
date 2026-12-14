@@ -1,7 +1,7 @@
 """When lesson replies run slow, Bede thinks less for the rest of that sitting.
 
-Medium is the default. Two replies in a row that take more than SLOW_SECONDS to
-start switch that session to quick (low) replies. A subject's opening turn is
+Low is the default. For a child whose parent chose medium, two replies in a row that take more than SLOW_SECONDS to
+start switch that session back to low. A subject's opening turn is
 not counted: it is slow because the model has not read the subject yet, which
 thinking less does not change. Held in memory only, nothing about the child.
 Only a local reasoning model reads the result.

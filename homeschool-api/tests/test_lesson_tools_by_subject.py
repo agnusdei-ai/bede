@@ -4,7 +4,7 @@ import pytest
 from models.schemas import Subject
 from services import ai_service
 from services.adapters import router
-from services.adapters.openai_compatible_adapter import QUICK_REPLIES, _build_request
+from services.adapters.openai_compatible_adapter import DEEPER_REPLIES, _build_request
 
 ALL = [t["name"] for t in ai_service.TUTOR_TOOLS]
 
@@ -44,7 +44,7 @@ def test_a_cloud_provider_keeps_every_tool(monkeypatch):
 def test_gpt_oss_thinks_briefly_on_a_lesson_turn():
     tools = [{"name": "t", "description": "d", "input_schema": {"type": "object"}}]
     kwargs = {"messages": [{"role": "user", "content": "hi"}]}
-    assert _build_request("gpt-oss:20b", {**kwargs, "tools": tools})["reasoning_effort"] == "medium"
+    assert _build_request("gpt-oss:20b", {**kwargs, "tools": tools})["reasoning_effort"] == "low"
     assert "reasoning_effort" not in _build_request("gpt-oss:20b", kwargs)
     assert "reasoning_effort" not in _build_request("ministral-3:3b", {**kwargs, "tools": tools})
 
@@ -56,14 +56,14 @@ def test_a_local_model_that_is_not_configured_changes_nothing(monkeypatch):
     assert _names(Subject.mathematics) == set(ALL)
 
 
-def test_medium_is_the_default_and_a_parent_can_choose_quicker():
+def test_low_is_the_default_and_a_parent_can_choose_medium():
     tools = [{"name": "t", "description": "d", "input_schema": {"type": "object"}}]
     kwargs = {"messages": [{"role": "user", "content": "hi"}], "tools": tools, "max_tokens": 500}
     usual = _build_request("gpt-oss:20b", kwargs)
-    QUICK_REPLIES.set(True)
+    DEEPER_REPLIES.set(True)
     try:
-        quick = _build_request("gpt-oss:20b", kwargs)
+        deeper = _build_request("gpt-oss:20b", kwargs)
     finally:
-        QUICK_REPLIES.set(False)
-    assert (usual["reasoning_effort"], usual["max_tokens"]) == ("medium", 2000)
-    assert (quick["reasoning_effort"], quick["max_tokens"]) == ("low", 500)
+        DEEPER_REPLIES.set(False)
+    assert (usual["reasoning_effort"], usual["max_tokens"]) == ("low", 500)
+    assert (deeper["reasoning_effort"], deeper["max_tokens"]) == ("medium", 2000)

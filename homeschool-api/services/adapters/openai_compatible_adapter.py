@@ -272,13 +272,47 @@ def _translate_content(content: Any) -> Any:
 
 
 def _translate_messages(system: Any, messages: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Anthropic-shaped history to OpenAI's. A tool round is two turns there
+    (an assistant `tool_use`, a user `tool_result`); here it must be
+    `tool_calls` on the assistant message and one `tool` message per result.
+    Flattening them instead left an empty assistant turn and showed the model
+    its own tool result as something the child had typed."""
     out: List[Dict[str, Any]] = []
     system_text = _flatten_system(system)
     if system_text:
         out.append({"role": "system", "content": system_text})
+    open_calls: set = set()
     for m in messages:
         role = m.get("role", "user")
-        out.append({"role": role, "content": _translate_content(m.get("content", ""))})
+        content = m.get("content", "")
+        blocks = content if isinstance(content, list) else []
+        uses = [b for b in blocks if isinstance(b, dict) and b.get("type") == "tool_use"]
+        if role == "assistant" and uses:
+            out.append({
+                "role": "assistant",
+                "content": _translate_content([b for b in blocks if b not in uses]) or None,
+                "tool_calls": [
+                    {"id": b.get("id", ""), "type": "function",
+                     "function": {"name": b.get("name", ""), "arguments": json.dumps(b.get("input") or {})}}
+                    for b in uses
+                ],
+            })
+            open_calls = {b.get("id", "") for b in uses}
+            continue
+        results = [
+            b for b in blocks
+            if isinstance(b, dict) and b.get("type") == "tool_result" and b.get("tool_use_id") in open_calls
+        ]
+        open_calls = set()
+        for b in results:
+            inner = b.get("content", "")
+            out.append({"role": "tool", "tool_call_id": b["tool_use_id"],
+                        "content": inner if isinstance(inner, str) else json.dumps(inner)})
+        if results:
+            content = [b for b in blocks if b not in results]
+            if not content:
+                continue
+        out.append({"role": role, "content": _translate_content(content)})
     return out
 
 

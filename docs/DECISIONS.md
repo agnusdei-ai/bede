@@ -2554,6 +2554,9 @@ comes from a developer based outside China. The Qwen 3 models, which were
 the default until this ruling, stay available as an explicit installer
 choice and are never chosen silently.
 
+**Amended (2026-12-13, owner; entry 62):** the table below now has `gpt-oss:20b`
+at the largest size, and the Qwen installer option is removed.
+
 **Why.** Model provenance. A model trained under another country's content
 rules may answer differently on topics the curriculum covers, such as
 history, geography and religion, and a family that never chose a model
@@ -2582,7 +2585,7 @@ docs by `homeschool-api/tests/test_local_model_default.py`):
 
 | Tier | Ollama tag | Developer | Licence | Ollama download | Tools in Ollama | Spanish listed |
 |---|---|---|---|---|---|---|
-| ≥20 GB VRAM | `mistral-small3.2:24b` | Mistral AI (France) | Apache-2.0 (model card; Ollama's page states none) | ~15 GB | yes | not on Ollama's page; listed on Mistral's card for Mistral Small 3.1, which 3.2 updates |
+| 24 GB+ Apple silicon, or ≥20 GB VRAM | `gpt-oss:20b` | OpenAI (US) | Apache-2.0, plus OpenAI's gpt-oss usage policy | ~14 GB | yes | not checked here |
 | ≥10 GB VRAM | `ministral-3:14b` | Mistral AI (France) | Apache-2.0 | ~9.1 GB | yes | yes (model card) |
 | ≥5 GB VRAM | `granite3.3:8b` | IBM (US) | Apache-2.0 | ~4.9 GB | yes | yes |
 | GPU under 5 GB, or no GPU and ≥16 GB RAM | `ministral-3:3b` | Mistral AI (France) | Apache-2.0 | ~3.0 GB | yes | yes (family listing) |
@@ -3881,6 +3884,10 @@ not measured), which leaves too little for a long lesson. `ministral-3:14b`
 (8.5 GiB) fits both sizes with room. `mistral-small3.2:24b` is recorded as a
 noted alternative, not pinned.
 
+**Amended (2026-12-13, owner; entry 62):** the shipping model is `gpt-oss:20b`
+alone. The second and failback models stay pinned for comparison and are not
+installed or configured.
+
 **What is pinned.** Every digest and size is in
 `homeschool-api/data/approved_local_models.json`, copied from what the registry
 returned (Actions run 48708764299, `local-model-drift.yml` print mode, manifests
@@ -4013,3 +4020,31 @@ Holy Face novena is added from the owner's sources: the 1887 *Manual of the Arch
 of the Holy Face* (public domain), on request only. The owner chose to include this in 1.0 on a
 new release candidate (option B).
 
+## 62. `[PRODUCT]` One shipping model: gpt-oss:20b, with Kokoro
+
+**Status:** closed for the choice; **open** for qualification
+
+**Decided (2026-12-13, owner).** "Keep the shipping model only the highest
+performance pinned open weights with Kokoro." Asked to settle the scope, the
+owner chose: machines under 24 GB keep the smaller models they had; the change
+goes into 1.0 now, lifting the release freeze (entry 50) for it; and the Qwen
+installer option is removed.
+
+- A 24 GB or larger Apple silicon Mac, or a 20 GB+ NVIDIA card, gets
+  `gpt-oss:20b`, with no fallback models. Every other size is unchanged.
+- "Highest performance" is read as the best of the pinned models on the
+  measurements of 2026-12-13, not the fastest: `gemma4:e2b-it-qat` answered
+  sooner and called no tool.
+- Bede's voice is Kokoro, as before (entry 46). Nothing changes there.
+- An existing installation keeps the model it already uses.
+- **Pictures.** `gpt-oss:20b` takes text only. On a computer that gets it, with
+  no other provider configured, Bede cannot read a child's drawing or lesson
+  photo. The models it replaces could (`mistral-small3.2`, `ministral-3`).
+- **Not qualified.** `gpt-oss:20b` did not pass Run 1 on `eb72ded8` (a tool
+  call in 1 of 4 first turns; 37 to 45 s to the first word, none in Spanish),
+  it has not been run on a 24 or 32 GB Mac, and in the API session test its
+  safety check often exceeded `MODERATION_TIMEOUT_SECONDS` (3 s), which stops
+  a lesson. That setting is unchanged here.
+- The gpt-oss usage policy question in entry 59 is still for counsel.
+- This makes a new release candidate: the installers are rebuilt and Run 1 and
+  the Mac checks repeated.

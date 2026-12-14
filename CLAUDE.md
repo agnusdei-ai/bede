@@ -1605,37 +1605,30 @@ adapter has its own model setting in `core/config.py`:
   `tests/test_model_release.py`, every guard verified by breaking it; checked
   against real Ollama 0.40.21 with no network.
 
-**The local model lineup is non-Chinese by default; Qwen is an explicit
-choice (docs/DECISIONS.md entry 43, owner ruling 2026-11-16).** Both installers
-hold one table, family × hardware tier (`$OllamaModelTiers` in
-`Setup-Bede.ps1`, `ollama_model_for_tier` in `install.sh`, inside a
-`local-model-tiers` region kept free of I/O so tests can run it):
-`mistral-small3.2:24b` (≥20 GB VRAM), `ministral-3:14b` (≥10 GB),
-`granite3.3:8b` (≥5 GB), `ministral-3:3b` (a small GPU, or no GPU and ≥16 GB
-RAM), `granite3.3:2b` (no GPU, under 16 GB RAM) — Mistral AI and IBM,
-Apache-2.0, all with tool calling in Ollama. `-ModelFamily qwen` /
-`--model-family qwen` / `BEDE_MODEL_FAMILY=qwen` selects the Qwen 3 tiers that
-were the default before the ruling. **An Apple Silicon Mac is sized by its
-shared memory** (`install.sh`'s `apple_silicon_tier`, mirrored in
+**One local model per hardware size; no model families (docs/DECISIONS.md
+entries 43 and 62, owner rulings 2026-11-16 and 2026-12-13).** Both installers
+hold one table by hardware tier (`$OllamaModelTiers` in `Setup-Bede.ps1`,
+`ollama_model_for_tier` in `install.sh`, inside a `local-model-tiers` region
+kept free of I/O so tests can run it): `gpt-oss:20b` (≥20 GB VRAM),
+`ministral-3:14b` (≥10 GB), `granite3.3:8b` (≥5 GB), `ministral-3:3b` (a small
+GPU, or no GPU and ≥16 GB RAM), `granite3.3:2b` (no GPU, under 16 GB RAM). The
+Qwen installer option is removed. **An Apple Silicon Mac is sized by its shared
+memory** (`install.sh`'s `apple_silicon_tier`, mirrored in
 `packaging/bundle/record-local-ai.sh` and held to it by a test at every size):
-48 GB and up maps to the gpu20 tier, 32 GB to gpu10, 24 GB to gpu5, and 16 GB
-(the pilot Mac mini) and below keep the RAM tiers, sized for each model plus
-its 32K context; Apple silicon is asked of the hardware (`sysctl
-hw.optional.arm64`), not `uname -m`, which a Rosetta shell reports as x86_64.
-Before this every Mac got the RAM tiers. NVIDIA thresholds are unchanged. A re-run never switches an existing
-installation: when `.env` already names a `LOCAL_LLM_MODEL` that Ollama still
-has and no family was asked for, the installer keeps it and pulls nothing;
-`packaging/bundle/record-local-ai.sh` (the Mac app) likewise records an
-installed Qwen model when the default one is absent.
+24 GB and up gets the gpu20 tier (`gpt-oss:20b`), 16 GB (the pilot Mac mini)
+and below keep the RAM tiers; Apple silicon is asked of the hardware (`sysctl
+hw.optional.arm64`), not `uname -m`. NVIDIA thresholds are unchanged. A re-run
+never switches an existing installation: when `.env` already names a
+`LOCAL_LLM_MODEL` that Ollama still has, the installer keeps it and pulls
+nothing. A person may still name their own model (`--model`, `BEDE_MODEL`).
+**`gpt-oss:20b` is not qualified**: it did not pass Run 1, has not been run on
+a 24 or 32 GB Mac, takes no pictures, and its safety check often exceeded the
+3 s limit in the measured sessions (entry 62).
 `homeschool-api/tests/test_local_model_default.py` runs the bash region
 directly and the PowerShell region under `pwsh` (CI sets `BEDE_REQUIRE_PWSH`
-so a missing `pwsh` fails instead of skipping), and checks the two tables,
-the Mac helper, the installer and provider docs, the wizard's hint, the
-Spanish probe's lineup, the vLLM memory requirement and `core/config.py` all
-say the same thing. No model here has been run through Bede's Spanish
-tutoring prompts yet: `homeschool-api/scripts/spanish_local_model_probe.py`
-is that check (run by hand; model downloads in CI are paused), and until it
-runs the result is recorded as NOT RUN, never inferred.
+so a missing `pwsh` fails instead of skipping). No model here has been checked
+on all of Bede's Spanish tutoring prompts:
+`homeschool-api/scripts/spanish_local_model_probe.py` is that check.
 
 To change which model a given adapter uses, update its `*_model` setting in
 `core/config.py`; to change which adapter wins, update `BEDE_ADAPTER_ORDER`

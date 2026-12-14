@@ -162,9 +162,9 @@ It translates symmetrically:
 **The image translation needs a vision-capable model on the far end.** OpenAI's
 default (`gpt-4.1-mini`) is vision-capable, so a child's handwriting/drawing
 submission (`invite_handwriting`) reaches it intact. The recommended vLLM
-model, Mistral Small 3.2, accepts images, and so do the
-`ministral-3` and `mistral-small3.2` Ollama models the installers pull on
-most tiers. The `granite3.3` Ollama models are text-only, and Mistral's API
+model, Mistral Small 3.2, accepts images, and so does
+`ministral-3`. `gpt-oss:20b`, which the installers pull on the largest tier
+(entry 62), is **text-only**, as are the `granite3.3` Ollama models, and Mistral's API
 default `mistral-large-latest` is text-only — configuring one of those as
 primary means a drawing submission may be rejected or ignored by that
 backend rather
@@ -478,7 +478,7 @@ reasoning.
 
 **Which models the installers pull, and why.** The default lineup, its
 developers and licences, and the selection criteria are `docs/DECISIONS.md`
-entry 43. The Qwen lineup is still offered as an explicit installer choice.
+entry 43. The installers no longer offer a Qwen lineup (entry 62).
 
 ## Setup guide — configuring and installing each adapter
 

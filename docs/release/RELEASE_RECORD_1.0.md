@@ -460,3 +460,31 @@ math skill evidence, and a correct answer got a hint instead of praise 4 times i
 
 Music: `librosa` pitch detection, no model, read all six generated tone clips note for note. Real singing and
 instruments are untested, and it handles one note at a time.
+
+#### Thinking level, note detectors and a music judge (informative only, 2026-12-13)
+
+Evidence: `evidence/1.0/informative-music-and-thinking/`. 48 GB Mac, `gpt-oss:20b`. Made-up child, generated tones.
+
+| Thinking, 30 lesson turns each | Right | Empty replies | Median first word |
+|---|---|---|---|
+| Low, 500-token limit | 26 | 0 | 1.5 s |
+| Medium, 2,000 | 24 | 0 | 4.8 s |
+| High, 2,000 | 19 | 5 | 22 s |
+
+One low turn failed on a malformed tool call. No turn at any level saved math skill evidence.
+
+| Exact note for note, 37 clips | Basic Pitch 0.4.0 (ONNX) | `librosa` pitch detection |
+|---|---|---|
+| Piano-like (18) | 18 | 18 |
+| Recorder-like with vibrato (18) | 11 | 15 |
+| Chord (1) | 1 | 0 |
+
+Basic Pitch's two thresholds (onset 0.7, frame 0.5) were chosen on these same clips. With its defaults it got
+no recorder clip right. Release 0.4.0 does not install normally on Python 3.12; it was installed without its
+declared dependencies.
+
+Judge (`gpt-oss:20b`, low thinking, notes as text, constitution preamble): its right-or-wrong verdict matched the
+notes it was given 74 of 74 times, median about 2 s. End to end 33 of 37 (pitch detection) and 32 of 37 (Basic
+Pitch); every miss was a right performance called wrong because a note was misheard. Of its 54 corrections, at
+least 3 described the difference wrongly (read by eye). Comparing the two note lists is exact in code, so the
+model is not needed for the verdict.

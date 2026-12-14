@@ -615,7 +615,8 @@ async def chat(
             started = time.monotonic()
             timed = req.child_message != "[START]" and bool(req.conversation_history)
             async for chunk in chunks:
-                if timed:
+                # The app's own "that is right" is not the model starting.
+                if timed and '"verified": true' not in chunk:
                     lesson_pace.note(req.session_id, time.monotonic() - started)
                     timed = False
                 yield chunk

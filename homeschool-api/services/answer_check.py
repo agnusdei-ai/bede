@@ -1,0 +1,132 @@
+"""Whether a child's arithmetic answer is right, worked out by code.
+
+Narrow on purpose. It reads the tutor's last message for exactly one problem
+of a known shape, and the child's message for one clearly stated number. Any
+doubt (a second number in the question, two different answers, a question
+about something else) returns None and the model judges as before. A wrong
+verdict would tell a child a right answer is wrong, so None is the safe side.
+Giving praise from a verdict records nothing about mastery. Pure: no I/O.
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from fractions import Fraction
+from typing import Optional
+
+
+@dataclass(frozen=True)
+class Verdict:
+    correct: bool
+    said: str        # the child's number, as digits
+    explained: bool  # they also said how they got it
+
+
+_WORDS = {
+    "zero": 0, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8,
+    "nine": 9, "ten": 10, "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14, "fifteen": 15,
+    "sixteen": 16, "seventeen": 17, "eighteen": 18, "nineteen": 19, "twenty": 20,
+    "cero": 0, "uno": 1, "dos": 2, "tres": 3, "cuatro": 4, "cinco": 5, "seis": 6, "siete": 7, "ocho": 8,
+    "nueve": 9, "diez": 10, "once": 11, "doce": 12, "trece": 13, "catorce": 14, "quince": 15,
+    "dieciséis": 16, "diecisiete": 17, "dieciocho": 18, "diecinueve": 19, "veinte": 20,
+}
+_SPANISH = re.compile(r"[¿¡áéíóúñ]|\b(cu[aá]nt|porque|son|grupos|cada|mitad)", re.IGNORECASE)
+_N = r"(\d+)"
+_QUESTION_WORDS = re.compile(r"\b(what(?: is|'s)|how much|how many|cu[aá]nto|cu[aá]ntos|cu[aá]ntas|cu[aá]l es)\b")
+
+_EXPRESSIONS = (
+    (re.compile(rf"{_N}\s*(?:×|x|\*|times|por)\s*{_N}"), lambda a, b: a * b),
+    (re.compile(rf"{_N}\s*(?:\+|plus|más)\s*{_N}"), lambda a, b: a + b),
+    (re.compile(rf"{_N}(?:\s+-\s+|\s*−\s*|\s+minus\s+|\s+menos\s+){_N}"), lambda a, b: a - b),
+    (re.compile(rf"{_N}\s*(?:÷|divided by|dividido (?:entre|por))\s*{_N}"), lambda a, b: Fraction(a, b)),
+    (re.compile(rf"{_N} (?:groups|rows) of {_N}"), lambda a, b: a * b),
+    (re.compile(rf"{_N} (?:grupos|filas) de {_N}"), lambda a, b: a * b),
+)
+_ONE_NUMBER = (
+    (re.compile(rf"(?:half of|la mitad de) {_N}"), lambda a: Fraction(a, 2)),
+    (re.compile(rf"(?:double|twice|el doble de) {_N}"), lambda a: a * 2),
+)
+# "3 baskets with 4 apples each", "3 baskets and each basket has 4 apples".
+_EACH = (
+    re.compile(rf"{_N} \w+ with {_N} (\w+) (?:in )?each"),
+    re.compile(rf"{_N} (\w+?)s?\b[^.?!\d]*?\beach (?:\w+ )?(?:has|holds) {_N} (\w+)"),
+)
+# "If one basket holds 4 apples, how many apples are in 3 baskets?"
+_RATE = re.compile(
+    r"(?:\b1|each|every) (\w+) (?:holds|has) (\d+) (\w+?)s?\b[^\d]*?how many \3s? (?:are |do you have |will be )?(?:there )?in (\d+) \1(?:s|es)?\s*\?")
+
+
+def _digits(text: str, *, spanish: bool) -> str:
+    text = (text or "").lower().replace("’", "'")
+    for word, value in _WORDS.items():
+        if word == "once" and not spanish:
+            continue  # "once" is eleven only in Spanish
+        text = re.sub(rf"\b{word}\b", str(value), text)
+    return text
+
+
+def _expected(tutor: str) -> Optional[Fraction]:
+    """The one answer the tutor's last message asks for, or None."""
+    text = _digits(tutor, spanish=bool(_SPANISH.search(tutor or "")))
+    if "?" not in text:
+        return None
+    question = re.split(r"(?<=[.!?])\s+", text[: text.rindex("?") + 1])[-1]
+    numbers = re.findall(r"\d+", text)
+    if not _QUESTION_WORDS.search(question):
+        return None
+    rate = _RATE.search(text)
+    if rate and len(numbers) == (3 if re.search(r"\b1 " + rate[1], rate[0]) else 2):
+        return Fraction(int(rate[2]) * int(rate[4]))
+    try:
+        if len(numbers) == 2:
+            for pattern, value in _EXPRESSIONS:
+                found = pattern.search(text)
+                if found:
+                    return Fraction(value(int(found[1]), int(found[2])))
+            # A word problem counts only when it asks for the total of the items.
+            for index, pattern in enumerate(_EACH):
+                found = pattern.search(text)
+                if found:
+                    groups, size, item = (found[1], found[2], found[3]) if index == 0 else (found[1], found[3], found[4])
+                    stem = item.rstrip("s")
+                    asks = re.search(rf"how many {stem}s?\b.*", question)
+                    if asks and not re.search(r"\b(each|more|left|fewer)\b", asks[0]):
+                        return Fraction(int(groups) * int(size))
+        if len(numbers) == 1:
+            for pattern, value in _ONE_NUMBER:
+                found = pattern.search(question)
+                if found:
+                    return Fraction(value(int(found[1])))
+    except ZeroDivisionError:
+        return None
+    return None
+
+
+_CLAIMS = (
+    # "12." / "12 apples, because ..." / "um, 12"
+    re.compile(r"^(?:(?:um+|so|oh|well)[, ]+)*(\d+)(?: [a-z]+)?\s*(?=[.!,;]|$| because| since| porque)"),
+    # "it's 12", "the answer is 12", "I think it is 16"
+    re.compile(r"\b(?:it'?s|it is|the answer is|i got|i think|creo que (?:es|son)|la respuesta es)(?: it'?s| it is| the answer is)? "
+               r"(\d+)(?!\s*(?:x|×|\*|\+|-|times|plus|minus|groups|rows|por|\d))"),
+    # "... is 12." at the very end
+    re.compile(r"\b(?:is|equals|makes|son|es)\s+(\d+)\s*[.!]*$"),
+)
+_EXPLAINED = re.compile(
+    r"\b(because|since|porque|i (?:added|counted|split|multiplied|drew|made|put|did|skip)|cont[eé]|sum[eé])\b|[+×]|\d (?:groups|rows) of \d",
+    re.IGNORECASE)
+
+
+def check(tutor_said: Optional[str], child_said: str) -> Optional[Verdict]:
+    """A verdict on the child's answer to the tutor's last question, or None."""
+    expected = _expected(tutor_said or "")
+    if expected is None:
+        return None
+    said = _digits(child_said, spanish=bool(_SPANISH.search(f"{tutor_said} {child_said}")))
+    said = said.strip()
+    if said.endswith("?"):
+        return None  # the child is asking, not answering
+    claims = {int(found) for pattern in _CLAIMS for found in pattern.findall(said)}
+    if len(claims) != 1:
+        return None
+    claim = claims.pop()
+    return Verdict(correct=claim == expected, said=str(claim), explained=bool(_EXPLAINED.search(said)))

@@ -515,8 +515,9 @@ class SessionConfig(BaseModel):
     # /tutor/speak line); it never reaches a prompt or anything stored about
     # the child beyond this saved plan. See docs/VOICE_SETUP.md.
     name_pronunciation: str = Field(default="", max_length=NAME_PRONUNCIATION_MAX_CHARS)
-    # A parent's switch: Bede weighs each reply more and takes longer (the
-    # usual level is low). Read only by a local reasoning model (gpt-oss).
+    # A parent's switch: medium thinking for every reply. Off, the level is
+    # chosen turn by turn (services/reasoning_policy.py). A sitting whose
+    # replies run slow stays at low either way. Read only by gpt-oss.
     deeper_replies: bool = False
 
     @field_validator("name_pronunciation", mode="before")

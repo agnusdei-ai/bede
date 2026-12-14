@@ -355,7 +355,7 @@
     "namePronunciationPlaceholder": "p. ej. ma-TE-o",
     "namePronunciationHint": "Solo si la voz de Bede dice mal el nombre. Escríbalo como suena, con un guion entre sílabas y la sílaba fuerte en mayúsculas. Bede lo usa solo al decir el nombre en voz alta.",
     "deeperReplies": "Pensar más cada respuesta",
-    "deeperRepliesHint": "Bede piensa más cada respuesta y tarda más en contestar. Si las respuestas empiezan a tardar, Bede vuelve por sí solo a la forma rápida. Se aplica cuando Bede funciona en esta computadora.",
+    "deeperRepliesHint": "Bede ya piensa más las respuestas, los errores y las preguntas, y contesta rápido los saludos. Actívalo para que piense más en todas las respuestas, aunque tarde más. Si las respuestas empiezan a tardar, Bede vuelve por sí solo a la forma rápida. Se aplica cuando Bede funciona en esta computadora.",
     "grade": "Grado",
     "gradeChoose": "Elige un grado",
     "gradeKindergarten": "Kínder",

@@ -427,6 +427,19 @@ class _Replay:
             await close()
 
 
+# What Ollama says when the model wrote a tool call that is not JSON.
+_BAD_TOOL_CALL = "error parsing tool call"
+
+
+def _is_bad_tool_call(exc: BaseException) -> bool:
+    return _BAD_TOOL_CALL in str(exc)
+
+
+async def _raising(exc: BaseException):
+    raise exc
+    yield  # pragma: no cover - makes this a generator
+
+
 class _StreamContext:
     """Async context manager mirroring the Anthropic SDK's stream object.
 
@@ -451,12 +464,44 @@ class _StreamContext:
             await self._open_with_fallback()
             return self
         self._request["model"] = await self._client._resolved_model()
-        self._raw = await self._client._openai.chat.completions.create(
+        self._raw = await self._create(self._request)
+        return self
+
+    async def _create(self, request: Dict[str, Any]) -> Any:
+        return await self._client._openai.chat.completions.create(
             stream=True,
             stream_options={"include_usage": True},
-            **self._request,
+            **request,
         )
-        return self
+
+    async def _chunks(self, text_parts: List[str]):
+        """The stream's chunks, surviving a tool call the server could not
+        read. Tool calls are only handed on after the stream ends, so nothing
+        has been applied when this happens. With words already shown, the
+        reply ends there. With none, ask again; then ask without tools, so
+        the child still gets an answer."""
+        attempts = 0
+        while True:
+            try:
+                async for chunk in self._raw:
+                    yield chunk
+                return
+            except Exception as exc:
+                if not _is_bad_tool_call(exc):
+                    raise
+                log.warning("The model wrote a tool call that could not be read (attempt %d)", attempts + 1)
+                if text_parts:
+                    return
+                attempts += 1
+                if attempts > 2:
+                    raise
+                request = dict(self._request)
+                if attempts == 2:
+                    request.pop("tools", None)
+                    request.pop("tool_choice", None)
+                await self.__aexit__(None, None, None)
+                self._raw = await self._create(request)
+                yield None  # start the reply's tool calls over
 
     async def _open_with_fallback(self) -> None:
         """Open the stream on the first model in the chain that produces a
@@ -491,6 +536,11 @@ class _StreamContext:
                     if _chunk_has_content(chunk):
                         break
             except Exception as exc:
+                if _is_bad_tool_call(exc):
+                    # Not a failed model: the reply is retried as it is read.
+                    self._request["model"] = model
+                    self._raw = _raising(exc)
+                    return
                 if raw is not None:
                     try:
                         await raw.close()
@@ -525,7 +575,11 @@ class _StreamContext:
         usage = AdapterUsage()
         finish_reason: Optional[str] = None
 
-        async for chunk in self._raw:
+        async for chunk in self._chunks(text_parts):
+            if chunk is None:
+                tool_calls.clear()
+                finish_reason = None
+                continue
             ch_usage = getattr(chunk, "usage", None)
             if ch_usage is not None:
                 usage = AdapterUsage(

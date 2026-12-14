@@ -355,7 +355,7 @@
     "namePronunciationPlaceholder": "e.g. mah-TAY-oh",
     "namePronunciationHint": "Only if Bede's voice says the name wrong. Write it the way it sounds, with a hyphen between syllables and the loud one in capitals. Bede uses it only when speaking the name aloud.",
     "deeperReplies": "Think longer about each reply",
-    "deeperRepliesHint": "Bede weighs each reply more and takes longer to answer. If replies start running slow, Bede goes back to the quicker way by itself. This applies when Bede runs on this computer.",
+    "deeperRepliesHint": "Bede already thinks longer about answers, mistakes and questions, and answers greetings quickly. Turn this on to think longer about every reply, which takes longer. If replies start running slow, Bede goes back to the quicker way by itself. This applies when Bede runs on this computer.",
     "grade": "Grade",
     "gradeChoose": "Choose a grade",
     "gradeKindergarten": "Kindergarten",

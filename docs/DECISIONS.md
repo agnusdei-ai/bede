@@ -4164,3 +4164,43 @@ named exception to the release freeze (entry 50).
   talent. The recording is checked as audio, read in memory and dropped.
 - The written-music round (Music Practice) stays silent, as before.
 - Tried on generated tones only.
+
+## 65. `[PRODUCT]` Lesson reasoning is chosen reply by reply; a checked answer outranks the model
+
+**Status:** closed for the design; **open** for qualification on the 32 GB family computer (entry 62)
+
+**Decided (2026-12-13, owner).** "Implement adaptive reasoning. Start new
+sessions at low for a responsive opening. Move to medium for substantive
+teaching ... Do not require a failed child-facing reply before moving to
+medium." And: "Treat discovery feedback as a major correctness defect." This
+replaces entry 63's "low for this candidate".
+
+**Which level (`services/reasoning_policy.py`), highest first:**
+
+1. A sitting whose replies have been slow stays at low
+   (`services/lesson_pace.py`: two replies in a row over 8 s to start).
+2. The parent's "Think longer about each reply" switch: medium for every reply.
+   It outranks the per-turn choice below. It does not outrank the slow guard,
+   which the owner asked for where medium was chosen.
+3. Otherwise, from the turn: low for an opener, a greeting, moving about or a
+   plain acknowledgment ("yes" only after "ready?"); medium for an answer, a
+   child who asks for help, a drawing and any other talk.
+
+The level is chosen before the reply, needs no failed reply, and is logged at
+debug as level and reason only. The math check stays at medium.
+
+**What an answer is owed (`services/discovery_feedback.py`).** Where code can
+check the arithmetic (`services/answer_check.py`: one problem of a known shape
+and one stated number, otherwise no verdict), its verdict is final: a right
+answer is acknowledged before the model speaks, never draws a hint card, and is
+celebrated when explained; a wrong one is never celebrated. Where code cannot
+check, the model judges with a note on the child's message. Praise records
+nothing: mastery and hint history are decided where they were.
+
+**Cache.** The tool list and system prompt do not change with the level or the
+verdict; a local server takes about 16 s to read a lesson prompt it has not
+seen.
+
+**A tool call that cannot be used** never fails the turn: missing or "None"
+arguments render no card, and an unreadable call from the model server is asked
+again, then without tools, unless words are already on screen.

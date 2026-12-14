@@ -99,6 +99,7 @@ from services.diagnostic import (
 )
 from services.diagnostic.course_engine import engines_enabled as _new_evidence_engines_enabled
 from services.subject_requests import subject_request
+from services import answer_check, discovery_feedback, reasoning_policy
 from services.adapters.openai_compatible_adapter import DEEPER_REPLIES, PIN_MEDIUM
 from models.schemas import (
     SessionConfig,
@@ -627,8 +628,9 @@ TUTOR_TOOLS = [
     {
         "name": "offer_socratic_hint",
         "description": (
-            "Give a gentle Socratic hint when a child is stuck — never the answer, "
-            "always a question or analogy that points them toward discovery."
+            "Give a gentle Socratic hint when a child is stuck: they asked for help, do not know, or gave a "
+            "wrong or incomplete answer. Never after a right answer (acknowledge it; if they explained it, use "
+            "celebrate_discovery). Never give the answer: a question or analogy that points toward discovery."
         ),
         "input_schema": {
             "type": "object",
@@ -5057,7 +5059,27 @@ def _as_sentence(text: str) -> str:
     return text if text[-1] in ".!?…" else text + "."
 
 
+def _tool_text(tool_input: dict, name: str) -> str:
+    """A tool argument as text, or "" when it is missing, not text, or the
+    word a local model writes into a field it meant to leave empty."""
+    value = tool_input.get(name)
+    if not isinstance(value, str):
+        return ""
+    value = value.strip()
+    return "" if value.lower().strip(" .") in ("", "none", "null", "n/a", "-") else value
+
+
 def _process_tool_use(tool_name: str, tool_input: dict, locale: str = "en") -> str:
+    """The card a tool call renders, or "" when its arguments cannot make one.
+    A malformed call never fails the turn."""
+    try:
+        return _render_tool_card(tool_name, tool_input, locale)
+    except (KeyError, TypeError, AttributeError) as exc:
+        log.warning("A %s call had unusable arguments: %s", tool_name, type(exc).__name__)
+        return ""
+
+
+def _render_tool_card(tool_name: str, tool_input: dict, locale: str) -> str:
     """Convert tool calls into natural tutor responses, in the session's
     own language — see _CARD_PHRASES for why the locale argument exists."""
     phrases = card_phrases(locale)
@@ -5112,31 +5134,34 @@ def _process_tool_use(tool_name: str, tool_input: dict, locale: str = "en") -> s
                 f"{phrases[f'classical_{language}_body']}")
 
     if tool_name == "offer_socratic_hint":
-        hint = tool_input["hint_question"]
-        analogy = (tool_input.get("analogy") or "").strip()
-        # A local model fills an optional field with the word "None".
-        if analogy and analogy.lower().strip(" .") not in ("none", "null", "n/a", "-"):
+        hint = _tool_text(tool_input, "hint_question")
+        if not hint:
+            return ""
+        analogy = _tool_text(tool_input, "analogy")
+        if analogy:
             return "🔍 " + phrases["hint_with_analogy"].format(analogy=analogy, hint=hint)
         return "🔍 " + phrases["hint_plain"].format(hint=hint)
 
     if tool_name == "celebrate_discovery":
-        insight = _as_sentence(tool_input["specific_insight"])
-        encouragement = tool_input["encouragement"].strip()
+        insight = _tool_text(tool_input, "specific_insight")
+        insight = _as_sentence(insight) if insight else ""
+        words = f"{_tool_text(tool_input, 'encouragement')} {insight}".strip()
+        if not words:
+            return ""
         # No server wording here, in any locale: a fixed frame around the
         # model's sentence is what produced "I noticed you saw that you
         # noticed..." (see specific_insight's schema comment).
-        card = "✨ " + f"{encouragement} {insight}".strip()
         # Optional, same shape as connect_to_faith's reflection_question just
         # below — see that field's own description for why it exists.
-        follow_up = (tool_input.get("next_question") or "").strip()
-        return f"{card} {follow_up}" if follow_up else card
+        follow_up = _tool_text(tool_input, "next_question")
+        return f"✨ {words} {follow_up}".strip()
 
     if tool_name == "connect_to_faith":
-        connection = tool_input["connection"]
-        reflection = tool_input.get("reflection_question", "")
-        if reflection:
-            return f"🌿 {connection} {reflection}"
-        return f"🌿 {connection}"
+        connection = _tool_text(tool_input, "connection")
+        if not connection:
+            return ""
+        reflection = _tool_text(tool_input, "reflection_question")
+        return f"🌿 {connection} {reflection}".strip()
 
     return ""
 
@@ -7261,6 +7286,17 @@ async def _save_math_evidence_after_reply(
         log.warning("Math evidence check failed for %s: %s", learner_ref(config.student_name), exc_text(exc, config.student_name))
 
 
+def _add_turn_note(messages: List[dict], note: str) -> None:
+    """Put the app's note on the last user message, for this request only."""
+    if not messages or messages[-1]["role"] != "user":
+        return
+    content = messages[-1]["content"]
+    if isinstance(content, str):
+        messages[-1] = {"role": "user", "content": content + note}
+    else:
+        messages[-1] = {"role": "user", "content": [*content, {"type": "text", "text": note.strip()}]}
+
+
 async def stream_tutor_response(
     config: SessionConfig,
     subject: Subject,
@@ -7558,6 +7594,32 @@ async def stream_tutor_response(
     classical_practice_offered_this_turn = False
     final_message = None
 
+    # How hard to think is decided here, once, from this turn (services/
+    # reasoning_policy.py). An answer code can check is checked before the
+    # model speaks (services/answer_check.py).
+    tutor_said = next((m.content for m in reversed(history) if m.role == "assistant"), None)
+    stuck = _only_asks_for_help(child_message)
+    choice = reasoning_policy.choose(
+        child_message, tutor_said, has_drawing=drawing_image is not None, needs_help=stuck,
+        parent_medium=config.deeper_replies, slow_sitting=lesson_pace.quick(session_id),
+    )
+    log.debug("Lesson reasoning level=%s reason=%s", choice.level, choice.reason)
+    verdict = None
+    if subject == Subject.mathematics and drawing_image is None and not stuck:
+        verdict = answer_check.check(tutor_said, child_message)
+    # What the child has been shown this turn, so a right answer is never left
+    # unpraised and a dropped card never leaves the turn empty.
+    said_text = ""
+    cards_shown: set[str] = set()
+    card_dropped = False
+    if tutor_said and child_message not in ("[START]", "[CONTINUE]") and (
+            verdict is not None or choice.reason in ("answer", "support", "parent_setting", "slow_sitting")):
+        _add_turn_note(messages, discovery_feedback.turn_note(verdict))
+    if verdict is not None and verdict.correct:
+        # "verified" tells the router this is not the model's first word.
+        yield json.dumps({'type': 'text', 'verified': True,
+                          'content': discovery_feedback.line("right", locale, said=verdict.said) + " "})
+
     # Bounded tool_result loop (see _MAX_TOOL_LOOP_ROUNDS's own comment for
     # what this is and, just as importantly, what it deliberately isn't:
     # it never adds a child-visible turn, never touches session/break
@@ -7592,7 +7654,7 @@ async def stream_tutor_response(
 
             await release_idle_connection(db)
 
-        DEEPER_REPLIES.set(config.deeper_replies and not lesson_pace.quick(session_id))
+        DEEPER_REPLIES.set(choice.level == reasoning_policy.MEDIUM)
         async with _client.messages.stream(
             model=settings.tutor_model,
             # Keep responses tight (Mater Amabilis lesson brevity) but leave real
@@ -7632,6 +7694,7 @@ async def stream_tutor_response(
                     delta_type = delta.type
 
                     if delta_type == "text_delta":
+                        said_text += delta.text
                         yield json.dumps({'type': 'text', 'content': delta.text})
                         ends_on_questionless_tool = None
 
@@ -7648,6 +7711,8 @@ async def stream_tutor_response(
                         if tc["input_str"]:
                             try:
                                 tool_input = json.loads(tc["input_str"])
+                                if not isinstance(tool_input, dict):
+                                    raise json.JSONDecodeError("not an object", tc["input_str"], 0)
 
                                 # Defense-in-depth: prevent unauthorized tool use by
                                 # capping how many tool calls one turn may act on
@@ -8002,7 +8067,16 @@ async def stream_tutor_response(
                                         # The language is the lesson's, never the model's.
                                         tool_input = {"_language": _CLASSICAL_LANGUAGE_SUBJECTS[subject]}
                                     tool_response = _process_tool_use(tc["name"], tool_input, locale)
+                                    # A checked answer outranks the model: no hint
+                                    # card after a right one, no celebration after
+                                    # a wrong one.
+                                    if verdict is not None and tc["name"] == (
+                                            "offer_socratic_hint" if verdict.correct else "celebrate_discovery"):
+                                        tool_response = ""
+                                    if not tool_response and tc["name"] in ("offer_socratic_hint", "celebrate_discovery"):
+                                        card_dropped = True
                                     if tool_response:
+                                        cards_shown.add(tc["name"])
                                         if tc["name"] == "invite_practice":
                                             # Which practice to open travels with the card, and
                                             # the session remembers it was offered (one per area).
@@ -8071,7 +8145,7 @@ async def stream_tutor_response(
 
                                 round_tool_results[block_id] = result_payload
                             except json.JSONDecodeError:
-                                pass
+                                card_dropped = True
                             tool_calls_buffer.pop(block_id, None)
 
             final_message = None
@@ -8144,6 +8218,21 @@ async def stream_tutor_response(
             ],
         })
 
+    # What a checked answer is still owed, and something to read when the only
+    # card the model offered could not be shown.
+    asked_something = "?" in said_text
+    if verdict is not None and verdict.correct:
+        if verdict.explained and "celebrate_discovery" not in cards_shown:
+            follow = "" if asked_something else " " + random.choice(
+                _CELEBRATION_FALLBACK_QUESTIONS.get(locale, _CELEBRATION_FALLBACK_QUESTIONS["en"]))
+            yield json.dumps({'type': 'tool', 'tool': 'celebrate_discovery',
+                              'content': discovery_feedback.line("celebrate", locale) + follow})
+        elif not verdict.explained and not asked_something and "celebrate_discovery" not in cards_shown:
+            yield json.dumps({'type': 'text', 'content': " " + discovery_feedback.line("why", locale)})
+    elif card_dropped and not cards_shown and not said_text.strip():
+        yield json.dumps({'type': 'tool', 'tool': 'offer_socratic_hint',
+                          'content': discovery_feedback.line("support", locale)})
+
     if ends_on_questionless_tool == "celebrate_discovery":
         questions = _CELEBRATION_FALLBACK_QUESTIONS.get(locale, _CELEBRATION_FALLBACK_QUESTIONS["en"])
         yield json.dumps({'type': 'text', 'content': f" {random.choice(questions)}"})
@@ -8161,7 +8250,7 @@ async def stream_tutor_response(
     # being empty catches the more extreme "nothing was ever emitted
     # at all" case regardless of which specific reason caused it.
     _final_content = getattr(final_message, "content", None)  # None (missing attr) means "unknown, skip"
-    if final_message is not None and _final_content is not None and len(_final_content) == 0:
+    if final_message is not None and _final_content is not None and len(_final_content) == 0 and verdict is None:
         yield json.dumps({
             'type': 'text',
             'content': empty_turn_response(locale),
@@ -8170,7 +8259,6 @@ async def stream_tutor_response(
     # A local model talks but rarely records: ask about this exchange once the
     # reply is out. Households only (never the demo), and only when the child
     # answered something Bede had said.
-    tutor_said = next((m.content for m in reversed(history) if m.role == "assistant"), None)
     if (
         subject == Subject.mathematics and db is not None and demo_code is None
         and role in ("child", "parent") and not skill_evidence_called

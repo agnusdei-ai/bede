@@ -114,6 +114,7 @@ from models.schemas import (
 )
 from core.audit import AuditEvent, log_event_nowait, run_in_background
 from core.config import settings, SUPPORTED_LOCALES
+from services import lesson_pace
 from core.log_redaction import exc_summary, exc_text, learner_ref
 from core.constitution import get_constitution
 from services.demo_upper_school import upper_school_guidance
@@ -7591,7 +7592,7 @@ async def stream_tutor_response(
 
             await release_idle_connection(db)
 
-        QUICK_REPLIES.set(config.quick_replies)
+        QUICK_REPLIES.set(config.quick_replies or lesson_pace.quick(session_id))
         async with _client.messages.stream(
             model=settings.tutor_model,
             # Keep responses tight (Mater Amabilis lesson brevity) but leave real

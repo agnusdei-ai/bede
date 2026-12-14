@@ -4079,6 +4079,10 @@ Prepare that candidate with the release."
   turns got 27 right with none empty, median first word 4.0 s and first sound
   6.1 s (at low: 26 right, 1.8 s and 3.5 s). The first turn in a subject can
   take about 20 s at either level.
+- **Slow replies fall back to low** (owner: "If Bede's aware of the lesson turns
+  being slower, switch to low reasoning mode (suggested)"): after two replies in
+  a row that take over 8 s to start, that sitting uses low
+  (`services/lesson_pace.py`). Opening turns are not counted.
 - The two loaded models took 27.5 GB with a 32k context. Measured only on a
   48 GB Mac.
 - **Music is not covered.** `gemma4:12b` and `gemma4:e2b` heard speech but not

@@ -1,4 +1,5 @@
 import asyncio
+import time
 import base64
 import binascii
 import hashlib
@@ -36,6 +37,7 @@ from models.schemas import (
     TermSchedule,
     TutorRequest,
 )
+from services import lesson_pace
 from services.ai_service import (
     _redact_credentials,
     _sanitize_parent_field,
@@ -608,7 +610,14 @@ async def chat(
                 chunks = pilot_authz.guarded_stream(
                     chunks, tutor_ctx, stage="tutor", request_ctx=audit_from_request(request),
                 )
+            # How long a reply takes to start decides whether this sitting's
+            # later replies think less (services/lesson_pace.py).
+            started = time.monotonic()
+            timed = req.child_message != "[START]" and bool(req.conversation_history)
             async for chunk in chunks:
+                if timed:
+                    lesson_pace.note(req.session_id, time.monotonic() - started)
+                    timed = False
                 yield chunk
         except pilot_authz.AuthzRevoked:
             # The grant stopped holding mid-turn. Generation is already

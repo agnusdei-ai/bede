@@ -4066,6 +4066,9 @@ Prepare that candidate with the release."
   tools the app accepts in that subject. On the 48 GB Mac, over 30 diagnostic
   turns each: 15 right with the old settings, 24 with low thinking, 28 with
   both, and no empty reply in either. Cloud providers are unchanged.
+  A second 30 turns through the committed code, with Kokoro speaking, got 25
+  right: 4 of the 5 misses were a hint where praise was due, and no turn saved
+  math skill evidence.
 - The two loaded models took 27.5 GB with a 32k context. Measured only on a
   48 GB Mac.
 - **Music is not covered.** `gemma4:12b` and `gemma4:e2b` heard speech but not

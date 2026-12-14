@@ -44,7 +44,10 @@ from core.config import settings
 
 log = logging.getLogger(__name__)
 
-_MAX_TOKENS = 100
+# A ceiling, not a target: the verdict is about 30 tokens. A local model that
+# thinks out of this limit needs the room above it, or it returns nothing and
+# the child's message is refused.
+_MAX_TOKENS = 600
 
 # Categories a fixed phrase list can't reasonably enumerate. self_harm
 # overlaps in intent with check_safeguarding's regex but is broader (any
@@ -203,17 +206,24 @@ async def classify_child_message(text: str, student_name: Optional[str] = None) 
 
     try:
         from services.ai_service import _client  # single shared client/connection pool, not a second one
-        with exempt("moderation"):
-            response = await asyncio.wait_for(
-                _client.messages.create(
-                    model=settings.session_model,
-                    max_tokens=_MAX_TOKENS,
-                    temperature=0,
-                    system=_SYSTEM_PROMPT,
-                    messages=[{"role": "user", "content": f"<message_to_classify>{text}</message_to_classify>"}],
-                ),
-                timeout=settings.moderation_timeout_seconds,
-            )
+        from services.adapters.openai_compatible_adapter import BRIEF_VERDICT
+        # Read by the local adapter only, and put back so no later call in this
+        # request inherits it.
+        brief = BRIEF_VERDICT.set(True)
+        try:
+            with exempt("moderation"):
+                response = await asyncio.wait_for(
+                    _client.messages.create(
+                        model=settings.session_model,
+                        max_tokens=_MAX_TOKENS,
+                        temperature=0,
+                        system=_SYSTEM_PROMPT,
+                        messages=[{"role": "user", "content": f"<message_to_classify>{text}</message_to_classify>"}],
+                    ),
+                    timeout=settings.moderation_timeout_seconds,
+                )
+        finally:
+            BRIEF_VERDICT.reset(brief)
     except asyncio.TimeoutError:
         log.warning("Moderation classifier timed out after %.1fs — message not checked; "
                     "the turn will not reach the tutor", settings.moderation_timeout_seconds)

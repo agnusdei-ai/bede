@@ -355,6 +355,10 @@ def _translate_tool_choice(tool_choice: Optional[Dict[str, Any]]) -> Optional[An
 DEEPER_REPLIES: ContextVar[bool] = ContextVar("deeper_replies", default=False)
 # Set by a call with no tools that is measured at medium (the math check).
 PIN_MEDIUM: ContextVar[bool] = ContextVar("pin_medium", default=False)
+# Set by a short verdict call (the child-message classifier). gpt-oss thinks out
+# of the reply's token limit, so at its own default level a short limit can be
+# spent before the verdict is written.
+BRIEF_VERDICT: ContextVar[bool] = ContextVar("brief_verdict", default=False)
 _THINKING_LEVEL, _THINKING_MAX_TOKENS = "medium", 2000
 
 
@@ -381,6 +385,8 @@ def _build_request(model: str, kwargs: Dict[str, Any]) -> Dict[str, Any]:
                 req["reasoning_effort"] = "low"
     elif PIN_MEDIUM.get() and "gpt-oss" in model:
         req["reasoning_effort"] = _THINKING_LEVEL
+    elif BRIEF_VERDICT.get() and "gpt-oss" in model:
+        req["reasoning_effort"] = "low"
     tc = _translate_tool_choice(kwargs.get("tool_choice"))
     if tc is not None:
         req["tool_choice"] = tc
@@ -759,7 +765,12 @@ class OpenAICompatibleClient:
             enforcement_enabled, require_qualified_local_endpoint,
         )
         enforced = enforcement_enabled()
-        if strict_local_transport and not enforced:
+        # A private installation ("keep everything on this computer") is a
+        # policy of its own: core/private_install holds its egress boundary, so
+        # the router may ask for the isolated transport without a school pilot.
+        from core.config import settings
+        if (strict_local_transport and not enforced
+                and not getattr(settings, "bede_offline_installation", False)):
             raise PermissionError("Strict local transport requires active egress policy")
         if enforced:
             require_qualified_local_endpoint(base_url)

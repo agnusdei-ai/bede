@@ -1,3 +1,4 @@
+# ruff: noqa: F821  (names come from the sibling script this one exec()s)
 """The committed lesson path with Kokoro speaking each reply. usage: PYTHONPATH=API voicecheck.py OUT.json turns_per_case"""
 import asyncio, io, json, re, sys, time, urllib.request, wave
 sys.dont_write_bytecode = True

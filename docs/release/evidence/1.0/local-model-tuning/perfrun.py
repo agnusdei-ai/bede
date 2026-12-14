@@ -1,3 +1,4 @@
+# ruff: noqa: F821  (names come from the sibling script this one exec()s)
 """One run: lesson turns at medium and low with Kokoro, the math check and what it delays, note checking, memory."""
 import asyncio, base64, io, json, os, pathlib, re, statistics, subprocess, sys, time, urllib.request, wave
 sys.dont_write_bytecode = True

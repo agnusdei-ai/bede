@@ -1107,11 +1107,9 @@ def _fake_ollama(models):
     return srv
 
 
-def _run_helper(bundle_dir, url, ram_gib=16, family=None):
-    env = {**os.environ, "BEDE_OLLAMA_URL": url, "BEDE_HOST_RAM_BYTES": str(ram_gib * _GIB)}
-    env.pop("BEDE_MODEL_FAMILY", None)
-    if family:
-        env["BEDE_MODEL_FAMILY"] = family
+def _run_helper(bundle_dir, url, ram_gib=16, apple=False):
+    env = {**os.environ, "BEDE_OLLAMA_URL": url, "BEDE_HOST_RAM_BYTES": str(ram_gib * _GIB),
+           "BEDE_HOST_APPLE_SILICON": "1" if apple else "0"}
     # macOS CI sets BEDE_TEST_BASH=/bin/bash so the helper is exercised under
     # the bash 3.2 the Mac app actually runs it with.
     shell = os.environ.get("BEDE_TEST_BASH", "bash")
@@ -1120,29 +1118,44 @@ def _run_helper(bundle_dir, url, ram_gib=16, family=None):
     return json.loads(marker.read_text()) if marker.exists() else None
 
 
-@pytest.mark.parametrize("installed,ram,family,expected", [
-    # Default lineup (docs/DECISIONS.md entry 43): same RAM tiers as install.sh.
-    (["llama3.2:latest", "ministral-3:3b"], 16, None, "ministral-3:3b"),  # recommended wins
-    (["granite3.3:2b", "ministral-3:3b"], 8, None, "granite3.3:2b"),
-    (["qwen3:4b", "ministral-3:3b"], 16, None, "ministral-3:3b"),       # default beats Qwen
-    (["qwen3:4b", "ministral-3:3b"], 16, "qwen", "qwen3:4b"),           # unless Qwen is asked for
-    # A Mac that already runs the Qwen model keeps it.
-    (["llama3.2:latest", "qwen3:4b"], 16, None, "qwen3:4b"),
-    (["qwen3:1.7b", "qwen3:4b"], 8, None, "qwen3:1.7b"),
-    (["qwen3:8b"], 16, None, "qwen3:8b"),                               # the only model there
-    (["a:1", "b:2"], 16, None, None),                                   # ambiguous: guess nothing
-    ([], 16, None, None),
+@pytest.mark.parametrize("installed,ram,expected", [
+    # The lineup (docs/DECISIONS.md entry 63): same choices as install.sh.
+    (["llama3.2:latest", "ministral-3:3b"], 16, "ministral-3:3b"),  # recommended wins
+    (["granite3.3:2b", "ministral-3:3b"], 8, "granite3.3:2b"),
+    (["qwen3:4b", "ministral-3:3b"], 16, "ministral-3:3b"),
+    (["qwen3:8b"], 16, "qwen3:8b"),                               # the only model there
+    (["llama3.2:latest", "qwen3:4b"], 16, None),                  # neither is recommended
+    (["a:1", "b:2"], 16, None),                                   # ambiguous: guess nothing
+    ([], 16, None),
 ])
-def test_mac_helper_records_the_installed_model(tmp_path, installed, ram, family, expected):
+def test_mac_helper_records_the_installed_model(tmp_path, installed, ram, expected):
     srv = _fake_ollama(installed)
     try:
-        marker = _run_helper(tmp_path, f"http://127.0.0.1:{srv.server_address[1]}", ram, family)
+        marker = _run_helper(tmp_path, f"http://127.0.0.1:{srv.server_address[1]}", ram)
     finally:
         srv.shutdown()
     if expected is None:
         assert marker is None
     else:
-        assert marker == {"base_url": "http://host.docker.internal:11434/v1", "model": expected}
+        assert marker == {"base_url": "http://host.docker.internal:11434/v1",
+                          "model": expected, "picture_model": ""}
+
+
+@pytest.mark.parametrize("ram,apple,picture", [
+    (48, True, "gemma4:12b"),
+    (32, True, ""),       # no room beside the main model
+    (48, False, None),    # an Intel Mac is not offered gpt-oss
+])
+def test_mac_helper_records_the_picture_model_only_where_it_fits(tmp_path, ram, apple, picture):
+    srv = _fake_ollama(["gpt-oss:20b", "gemma4:12b"])
+    try:
+        marker = _run_helper(tmp_path, f"http://127.0.0.1:{srv.server_address[1]}", ram, apple)
+    finally:
+        srv.shutdown()
+    if picture is None:
+        assert marker is None
+    else:
+        assert (marker["model"], marker["picture_model"]) == ("gpt-oss:20b", picture)
 
 
 def test_mac_helper_writes_nothing_and_clears_stale_marker_without_ollama(tmp_path):

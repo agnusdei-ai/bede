@@ -120,7 +120,7 @@ def hear(raw: bytes) -> Optional[list[int]]:
 def matched(asked: list[int], heard: list[int]) -> int:
     """How many notes from the start were right, in any octave."""
     count = 0
-    for a, h in zip(asked, heard):
+    for a, h in zip(asked, heard, strict=False):
         if a % 12 != h % 12:
             break
         count += 1

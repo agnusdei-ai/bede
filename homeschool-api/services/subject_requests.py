@@ -27,7 +27,7 @@ def _plain(text: str) -> str:
 
 
 _ALIASES = {
-    Subject.mathematics: ("math", "maths", "mates", "matematica", "matematicas"),
+    Subject.mathematics: ("math", "mates", "matematica", "matematicas"),
     Subject.science: ("science", "ciencia", "ciencias"),
     Subject.history: ("history", "historia"),
     Subject.art_music: ("art", "music", "arte", "musica"),

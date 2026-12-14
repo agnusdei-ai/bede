@@ -6,4 +6,4 @@ export DATABASE_URL=postgresql+asyncpg://x:x@127.0.0.1:1/x PARENT_PASSWORD=x LOC
 caffeinate -i venv/bin/python -B perfrun.py $HOME/Bede-Acceptance/perf/run.json 2>$HOME/Bede-Acceptance/perf/stderr.log
 echo "voice memory GB: $(ps -o rss= -p $V | awk '{printf "%.2f", $1/1048576}')"
 echo "== math check accuracy"
-venv/bin/python -B mathscore.py 2>/dev/null | grep -v "^ "
+venv/bin/python -B mathcheck.py 2>/dev/null | grep -v "^ "

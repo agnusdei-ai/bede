@@ -8648,7 +8648,6 @@ async def stream_sandbox_response(
         if tools_block:
             stream_kwargs["tools"] = tools_block
 
-        DEEPER_REPLIES.set(config.deeper_replies)
         async with _client.messages.stream(**stream_kwargs) as stream:
             tool_calls_buffer: dict[str, dict] = {}
 

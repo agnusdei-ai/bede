@@ -1,3 +1,4 @@
+# ruff: noqa: F821  (names come from the sibling script this one exec()s)
 """Score the real math check: the 20 written exchanges (two addition ones relabelled none) and the held-out hint cases."""
 import asyncio, inspect, pathlib, statistics, sys, time
 sys.dont_write_bytecode = True

@@ -116,8 +116,8 @@ Not run: the candidate was superseded first.
 
 | Run | Result |
 |---|---|
-| Run 1, Mac mini local-model measurement (four cases, including the largest first turn) | PENDING |
-| Run 2, physical Mac acceptance on the arm64 DMG above | PENDING |
+| Run 1, Mac mini local-model measurement | Not run (superseded) |
+| Run 2, physical Mac acceptance | Not run (superseded) |
 
 ### What `eb72ded8` contained since `5238ef9b`
 

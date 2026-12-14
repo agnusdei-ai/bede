@@ -72,7 +72,7 @@ The one thing this installer decides FOR the family, once they've said
 to system RAM as a rough proxy when there's no usable NVIDIA GPU) and picks
 from `$OllamaModelTiers` accordingly:
 
-**Default lineup** (docs/DECISIONS.md entry 62: one model for each hardware
+**Default lineup** (docs/DECISIONS.md entry 63: one model for each hardware
 size, no model families):
 
 | VRAM (or RAM, no GPU) | Model | Developer, licence | Approximate download |

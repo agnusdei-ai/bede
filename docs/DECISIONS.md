@@ -2554,7 +2554,7 @@ comes from a developer based outside China. The Qwen 3 models, which were
 the default until this ruling, stay available as an explicit installer
 choice and are never chosen silently.
 
-**Amended (2026-12-13, owner; entry 62):** the table below now has `gpt-oss:20b`
+**Amended (2026-12-13, owner; entry 63):** the table below now has `gpt-oss:20b`
 at the largest size, and the Qwen installer option is removed.
 
 **Why.** Model provenance. A model trained under another country's content
@@ -3884,7 +3884,7 @@ not measured), which leaves too little for a long lesson. `ministral-3:14b`
 (8.5 GiB) fits both sizes with room. `mistral-small3.2:24b` is recorded as a
 noted alternative, not pinned.
 
-**Amended (2026-12-13, owner; entry 62):** the shipping model is `gpt-oss:20b`
+**Amended (2026-12-13, owner; entry 63):** the shipping model is `gpt-oss:20b`
 alone. The second and failback models stay pinned for comparison and are not
 installed or configured.
 
@@ -4020,7 +4020,42 @@ Holy Face novena is added from the owner's sources: the 1887 *Manual of the Arch
 of the Holy Face* (public domain), on request only. The owner chose to include this in 1.0 on a
 new release candidate (option B).
 
-## 62. `[PRODUCT]` One shipping model: gpt-oss:20b, with Kokoro
+
+## 62. `[PRODUCT]` The computer a family install is built for
+
+**Status:** closed for the hardware target; **open** for the local model that meets it (below)
+
+**Decided (2026-12-13, owner).** Quoted exactly as written:
+
+> Remember, we are targeting up to 32GB of memory on a machine, we don't expect a machine to have less, and enough space, at least 20GB capacity available on an I7 quad processor or more capable host.
+
+Read as: a family install is built for a computer with **32 GB of memory**
+(no smaller machine is expected), **at least 20 GB of free disk space**, and a
+**quad-core Intel Core i7 or better**.
+
+**What follows from it (factual notes, not part of the quotation).**
+- The local model has to run on that floor, which may have no graphics card
+  the model can use, so the model is chosen for that machine and not for a
+  larger Mac. The 48 GB Mac mini measurements in
+  `docs/release/RELEASE_RECORD_1.0.md` section 4 are faster than the floor and
+  are informative only.
+- Bede's images and the model together must fit in 20 GB. Entry 59's three
+  models (12.8, 8.5 and 14.6 GiB of weights) do not fit together, so a floor
+  machine holds one model, not a failover chain.
+- `packaging/unix/install.sh` and `Setup-Bede.ps1` still choose a model by
+  memory tiers below 32 GB and pick `mistral-small3.2:24b` at 48 GB and above.
+  Matching the installers to this target is part of choosing the model.
+
+**Open: the local model for this target.**
+- **needs:** the owner's choice of one model, measured on a 32 GB machine at
+  this floor (time to first word for Bede's largest first turn and for a
+  follow-up, memory, and the disk space with Bede's images). Entry 59's
+  "qualified for release" stays open until then, and the 1.0 release stays held
+  until it is.
+
+---
+
+## 63. `[PRODUCT]` One shipping model: gpt-oss:20b, with Kokoro
 
 **Status:** closed for the choice; **open** for qualification
 
@@ -4089,6 +4124,10 @@ Prepare that candidate with the release."
   uses low (`services/lesson_pace.py`). Opening turns are not counted.
 - The two loaded models took 27.5 GB with a 32k context. Measured only on a
   48 GB Mac.
+- **Not measured on entry 62's target.** Entry 62 (the same day) builds a family
+  install for 32 GB and a quad-core i7 or better, and holds 1.0 until the model
+  is measured there. Every measurement here is from a 48 GB Apple silicon Mac,
+  so none of it meets that condition.
 - **Music is not covered.** `gemma4:12b` and `gemma4:e2b` heard speech but not
   tones: neither told rising from falling notes reliably, counted them or
   named a tune.
@@ -4105,7 +4144,7 @@ Prepare that candidate with the release."
 
 ---
 
-## 63. `[PRODUCT]` Play It Back: a melody the child plays or sings, checked in code
+## 64. `[PRODUCT]` Play It Back: a melody the child plays or sings, checked in code
 
 **Status:** closed for building it; **open** for qualification with real voices and instruments
 

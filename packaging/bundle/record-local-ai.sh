@@ -17,7 +17,7 @@
 # packaging/unix/install.sh for a Mac: on Apple silicon its apple_silicon_tier()
 # (24 GB and up gpt-oss:20b, 16 GB ministral-3:3b, less granite3.3:2b), and on
 # an Intel Mac the RAM tiers (ministral-3:3b at 16 GB or more, else
-# granite3.3:2b) (docs/DECISIONS.md entry 62). When the recommended model is
+# granite3.3:2b) (docs/DECISIONS.md entry 63). When the recommended model is
 # not installed but exactly one model is, that one is recorded; with none, or
 # several and no recommended one, no marker is written and the wizard's
 # ordinary provider choices are shown. Any stale marker is removed first, so a

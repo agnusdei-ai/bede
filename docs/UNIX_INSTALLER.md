@@ -74,7 +74,7 @@ Same hardware-tiering logic as `Setup-Bede.ps1`, deliberately kept in sync
 `nvidia-smi` first, falling back to system RAM when there's no usable
 NVIDIA GPU.
 
-**Default lineup** (docs/DECISIONS.md entry 62: one model for each hardware
+**Default lineup** (docs/DECISIONS.md entry 63: one model for each hardware
 size, no model families):
 
 | VRAM (or RAM, no GPU) | Model | Developer, licence | Approximate download |

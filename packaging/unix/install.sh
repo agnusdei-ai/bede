@@ -32,7 +32,7 @@ die()  { printf '    \033[1;31m%s\033[0m\n' "$1" >&2; exit 1; }
 have() { command -v "$1" >/dev/null 2>&1; }
 
 # ── Which local AI model to install ─────────────────────────────────────────
-# docs/DECISIONS.md entry 62: one model per hardware size, no model families.
+# docs/DECISIONS.md entry 63: one model per hardware size, no model families.
 # A computer with room for it (24 GB or more on Apple silicon, or a 20 GB+
 # graphics card) gets gpt-oss:20b; smaller ones keep a smaller model.
 # Everything between the two "region" lines below is pure (no I/O beyond
@@ -76,7 +76,7 @@ ollama_model_for_tier() {  # <tier> — same table as Setup-Bede.ps1's $OllamaMo
 }
 
 picture_model_for() {  # <apple silicon: 1 or 0> <ram_gb> <tutor model>
-  # docs/DECISIONS.md entry 62: gpt-oss takes text only, so beside it goes a
+  # docs/DECISIONS.md entry 63: gpt-oss takes text only, so beside it goes a
   # model that can see. The two loaded took 27.5 GB, measured on a 48 GB Mac;
   # nothing smaller, and no graphics card, has been measured.
   if [ "$1" = "1" ] && [ "$2" -ge 48 ] && [ "$3" = "gpt-oss:20b" ]; then echo "gemma4:12b"; fi

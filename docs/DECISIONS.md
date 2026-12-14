@@ -4061,6 +4061,11 @@ Prepare that candidate with the release."
   model placement"): the Mac installer pulls and sets it on Apple silicon with
   48 GB or more, beside `gpt-oss:20b`. Smaller Macs, Linux and Windows get no
   picture model, so `gpt-oss` there still cannot read a picture.
+- **Lesson turns** (owner: "further optimize model runs before shipping"):
+  `gpt-oss` thinks at its low level, and a local model is offered only the
+  tools the app accepts in that subject. On the 48 GB Mac, over 30 diagnostic
+  turns each: 15 right with the old settings, 24 with low thinking, 28 with
+  both, and no empty reply in either. Cloud providers are unchanged.
 - The two loaded models took 27.5 GB with a 32k context. Measured only on a
   48 GB Mac.
 - **Music is not covered.** `gemma4:12b` and `gemma4:e2b` heard speech but not

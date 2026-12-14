@@ -6050,6 +6050,49 @@ async def _record_skill_evidence(
 # never by grade_stage, and only the domains their courses teach; the
 # public demo declines them.
 _LITERACY_CHECKIN_SUBJECTS = (Subject.language_arts, Subject.living_books)
+
+
+def _tool_subjects() -> "dict[str, tuple]":
+    """The lessons each subject-bound tool is accepted in, built from the same
+    constants its offer or its recorder checks. A tool not named here is for
+    every lesson."""
+    from services import essay_studio, k2_practice, orators_studio
+    classical = tuple(_CLASSICAL_LANGUAGE_SUBJECTS)
+    return {
+        "invite_map_practice": _MAP_PRACTICE_SUBJECTS + _UPPER_MAP_PRACTICE_SUBJECTS,
+        "invite_logic_practice": (Subject.logic,),
+        "invite_music_practice": (Subject.art_music,),
+        "invite_classical_practice": classical,
+        "invite_practice": tuple(s for area in k2_practice.AREA_SUBJECTS.values() for s in area),
+        "invite_essay_studio": essay_studio.ESSAY_SUBJECTS,
+        "invite_orators_studio": orators_studio.STUDIO_SUBJECTS,
+        "record_skill_evidence": (Subject.mathematics,),
+        "record_literacy_evidence": _LITERACY_CHECKIN_SUBJECTS,
+        "record_phonics_evidence": (Subject.language_arts,),
+        "record_language_evidence": _LANGUAGE_CHECKIN_SUBJECTS + classical,
+        "record_classical_language_evidence": classical,
+        "record_music_evidence": _MUSIC_CHECKIN_SUBJECTS,
+        "record_picture_study_evidence": _PICTURE_STUDY_CHECKIN_SUBJECTS,
+        "record_logic_evidence": (Subject.logic,),
+        "record_science_evidence": _SCIENCE_CHECKIN_SUBJECTS,
+        "record_nature_study_evidence": _NATURE_CHECKIN_SUBJECTS,
+        "record_history_evidence": _HISTORY_CHECKIN_SUBJECTS,
+        "record_spanish_course_evidence": _SPANISH_COURSE_CHECKIN_SUBJECTS,
+        "record_computing_evidence": _COMPUTING_CHECKIN_SUBJECTS,
+        "record_health_literacy_evidence": _HEALTH_LITERACY_CHECKIN_SUBJECTS,
+    }
+
+
+def _tools_for(subject: Subject) -> list:
+    """This lesson's tools. A local model reads every tool description on a new
+    subject (29 of them took about 7,000 of 19,000 tokens), so it is offered
+    only those the app would accept here. A cloud provider keeps the whole
+    list, which it caches across subjects."""
+    from services.adapters.router import current_primary_adapter
+    if current_primary_adapter() != "local":
+        return TUTOR_TOOLS
+    bound = _tool_subjects()
+    return [t for t in TUTOR_TOOLS if subject in bound.get(t["name"], (subject,))]
 _LITERACY_STAGES = (GradeStage.core_mastery, GradeStage.independent)
 
 
@@ -7363,9 +7406,10 @@ async def stream_tutor_response(
     ]
 
     # Cache the tools block (static for the entire session)
+    offered = _tools_for(subject)
     tools_with_cache = [
-        *TUTOR_TOOLS[:-1],
-        {**TUTOR_TOOLS[-1], "cache_control": {"type": "ephemeral"}},
+        *offered[:-1],
+        {**offered[-1], "cache_control": {"type": "ephemeral"}},
     ]
 
     # See _MAX_TOOL_CALLS_PER_TURN's own comment. Incremented once per

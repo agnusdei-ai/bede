@@ -360,6 +360,10 @@ def _build_request(model: str, kwargs: Dict[str, Any]) -> Dict[str, Any]:
     tools = _translate_tools(kwargs.get("tools"))
     if tools:
         req["tools"] = tools
+        # gpt-oss thinks out of the reply's own token budget: at its default
+        # level a lesson turn could spend all of it and say nothing.
+        if "gpt-oss" in model:
+            req["reasoning_effort"] = "low"
     tc = _translate_tool_choice(kwargs.get("tool_choice"))
     if tc is not None:
         req["tool_choice"] = tc

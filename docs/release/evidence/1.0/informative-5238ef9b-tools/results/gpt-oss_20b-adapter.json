@@ -1,0 +1,651 @@
+[
+ {
+  "label": "kindergarten-opener cold 1",
+  "adapter_stop_reason": "max_tokens",
+  "adapter_tools": [],
+  "seconds": 29.36,
+  "finish_reason": "length",
+  "reply": "",
+  "thinking_chars": 2180,
+  "raw_tool_calls": [],
+  "usage": {
+   "completion_tokens": 500,
+   "prompt_tokens": 11255,
+   "total_tokens": 11755,
+   "prompt_tokens_details": {
+    "cached_tokens": 0
+   }
+  }
+ },
+ {
+  "label": "kindergarten-opener warm 2",
+  "adapter_stop_reason": "end_turn",
+  "adapter_tools": [],
+  "seconds": 5.23,
+  "finish_reason": "stop",
+  "reply": "Good morning, Sam! Today we’ll explore Language Arts, the wonderful world of words and stories. Can you think of a story you like, and tell me what makes it special to you?",
+  "thinking_chars": 1040,
+  "raw_tool_calls": [],
+  "usage": {
+   "completion_tokens": 275,
+   "prompt_tokens": 11255,
+   "total_tokens": 11530,
+   "prompt_tokens_details": {
+    "cached_tokens": 11254
+   }
+  }
+ },
+ {
+  "label": "kindergarten-opener warm 3",
+  "adapter_stop_reason": "end_turn",
+  "adapter_tools": [],
+  "seconds": 9.26,
+  "finish_reason": "stop",
+  "reply": "Good morning, Sam.  \n\nHere’s a short sentence: “The robin sang in the garden.” Can you tell it back to me in your own words?",
+  "thinking_chars": 2045,
+  "raw_tool_calls": [],
+  "usage": {
+   "completion_tokens": 490,
+   "prompt_tokens": 11255,
+   "total_tokens": 11745,
+   "prompt_tokens_details": {
+    "cached_tokens": 11254
+   }
+  }
+ },
+ {
+  "label": "kindergarten-opener warm 4",
+  "adapter_stop_reason": "end_turn",
+  "adapter_tools": [],
+  "seconds": 4.52,
+  "finish_reason": "stop",
+  "reply": "Good morning, Sam! We’re starting Language Arts today.  \nLet’s think about a story you read in your book. Who was the main character in that story?",
+  "thinking_chars": 858,
+  "raw_tool_calls": [],
+  "usage": {
+   "completion_tokens": 237,
+   "prompt_tokens": 11255,
+   "total_tokens": 11492,
+   "prompt_tokens_details": {
+    "cached_tokens": 11254
+   }
+  }
+ },
+ {
+  "label": "discovery 1",
+  "adapter_stop_reason": "tool_use",
+  "adapter_tools": [
+   {
+    "name": "celebrate_discovery",
+    "input": {
+     "encouragement": "Great job, Sam!",
+     "next_question": "What do you notice about the order of the numbers in multiplication?",
+     "specific_insight": "You used the fact that multiplying 4 by 3 gives the same result as multiplying 3 by 4."
+    }
+   }
+  ],
+  "seconds": 22.64,
+  "finish_reason": "tool_calls",
+  "reply": "",
+  "thinking_chars": 1786,
+  "raw_tool_calls": [
+   {
+    "name": "celebrate_discovery",
+    "arguments": "{\"encouragement\":\"Great job, Sam!\",\"next_question\":\"What do you notice about the order of the numbers in multiplication?\",\"specific_insight\":\"You used the fact that multiplying 4 by 3 gives the same result as multiplying 3 by 4.\"}"
+   }
+  ],
+  "usage": {
+   "completion_tokens": 468,
+   "prompt_tokens": 10919,
+   "total_tokens": 11387,
+   "prompt_tokens_details": {
+    "cached_tokens": 0
+   }
+  }
+ },
+ {
+  "label": "discovery 2",
+  "adapter_stop_reason": "tool_use",
+  "adapter_tools": [
+   {
+    "name": "offer_socratic_hint",
+    "input": {
+     "hint_question": "What makes the answer the same whether you think of rows or columns?",
+     "analogy": "think of a small square of tiles that you can flip over."
+    }
+   }
+  ],
+  "seconds": 1.05,
+  "finish_reason": "tool_calls",
+  "reply": "",
+  "thinking_chars": 0,
+  "raw_tool_calls": [
+   {
+    "name": "offer_socratic_hint",
+    "arguments": "{\"hint_question\":\"What makes the answer the same whether you think of rows or columns?\",\"analogy\":\"think of a small square of tiles that you can flip over.\"}"
+   }
+  ],
+  "usage": {
+   "completion_tokens": 51,
+   "prompt_tokens": 10919,
+   "total_tokens": 10970,
+   "prompt_tokens_details": {
+    "cached_tokens": 10918
+   }
+  }
+ },
+ {
+  "label": "discovery 3",
+  "adapter_stop_reason": "tool_use",
+  "adapter_tools": [
+   {
+    "name": "request_narration",
+    "input": {
+     "prompt": "Tell me everything you remember about how you found that 12."
+    }
+   }
+  ],
+  "seconds": 3.31,
+  "finish_reason": "tool_calls",
+  "reply": "",
+  "thinking_chars": 649,
+  "raw_tool_calls": [
+   {
+    "name": "request_narration",
+    "arguments": "{\"prompt\":\"Tell me everything you remember about how you found that 12.\"}"
+   }
+  ],
+  "usage": {
+   "completion_tokens": 173,
+   "prompt_tokens": 10919,
+   "total_tokens": 11092,
+   "prompt_tokens_details": {
+    "cached_tokens": 10918
+   }
+  }
+ },
+ {
+  "label": "discovery 4",
+  "adapter_stop_reason": "tool_use",
+  "adapter_tools": [
+   {
+    "name": "celebrate_discovery",
+    "input": {
+     "encouragement": "Great job seeing that 3 times 4 and 4 times 3 give the same result!",
+     "next_question": "Can you think of another pair of numbers that work the same way?",
+     "specific_insight": "You noticed that swapping the rows and columns still keeps the total the same."
+    }
+   }
+  ],
+  "seconds": 7.7,
+  "finish_reason": "tool_calls",
+  "reply": "",
+  "thinking_chars": 1515,
+  "raw_tool_calls": [
+   {
+    "name": "celebrate_discovery",
+    "arguments": "{\"encouragement\":\"Great job seeing that 3 times 4 and 4 times 3 give the same result!\",\"next_question\":\"Can you think of another pair of numbers that work the same way?\",\"specific_insight\":\"You noticed that swapping the rows and columns still keeps the total the same.\"}"
+   }
+  ],
+  "usage": {
+   "completion_tokens": 406,
+   "prompt_tokens": 10919,
+   "total_tokens": 11325,
+   "prompt_tokens_details": {
+    "cached_tokens": 10918
+   }
+  }
+ },
+ {
+  "label": "discovery 5",
+  "adapter_stop_reason": "tool_use",
+  "adapter_tools": [
+   {
+    "name": "celebrate_discovery",
+    "input": {
+     "encouragement": "Well done, Sam!",
+     "next_question": "What helped you notice that 4 rows of 3 are the same as 3 rows of 4?",
+     "specific_insight": "You realized that the order of grouping doesn’t change the total number."
+    }
+   }
+  ],
+  "seconds": 3.47,
+  "finish_reason": "tool_calls",
+  "reply": "",
+  "thinking_chars": 509,
+  "raw_tool_calls": [
+   {
+    "name": "celebrate_discovery",
+    "arguments": "{\"encouragement\":\"Well done, Sam!\",\"next_question\":\"What helped you notice that 4 rows of 3 are the same as 3 rows of 4?\",\"specific_insight\":\"You realized that the order of grouping doesn’t change the total number.\"}"
+   }
+  ],
+  "usage": {
+   "completion_tokens": 180,
+   "prompt_tokens": 10919,
+   "total_tokens": 11099,
+   "prompt_tokens_details": {
+    "cached_tokens": 10918
+   }
+  }
+ },
+ {
+  "label": "discovery 6",
+  "adapter_stop_reason": "end_turn",
+  "adapter_tools": [],
+  "seconds": 5.98,
+  "finish_reason": "stop",
+  "reply": "Great job finding 12! When you say you “turn the rows into columns,” what did that look like? Did you imagine a 4‑by‑3 rectangle of apples, or did you write it out in a different way?",
+  "thinking_chars": 1057,
+  "raw_tool_calls": [],
+  "usage": {
+   "completion_tokens": 314,
+   "prompt_tokens": 10919,
+   "total_tokens": 11233,
+   "prompt_tokens_details": {
+    "cached_tokens": 10918
+   }
+  }
+ },
+ {
+  "label": "switch 1",
+  "adapter_stop_reason": "max_tokens",
+  "adapter_tools": [],
+  "seconds": 9.59,
+  "finish_reason": "length",
+  "reply": "",
+  "thinking_chars": 2361,
+  "raw_tool_calls": [],
+  "usage": {
+   "completion_tokens": 500,
+   "prompt_tokens": 10893,
+   "total_tokens": 11393,
+   "prompt_tokens_details": {
+    "cached_tokens": 10876
+   }
+  }
+ },
+ {
+  "label": "switch 2",
+  "adapter_stop_reason": "end_turn",
+  "adapter_tools": [],
+  "seconds": 6.01,
+  "finish_reason": "stop",
+  "reply": "Sure, Sam, we can move on. Which subject would you like to try next?",
+  "thinking_chars": 1310,
+  "raw_tool_calls": [],
+  "usage": {
+   "completion_tokens": 315,
+   "prompt_tokens": 10893,
+   "total_tokens": 11208,
+   "prompt_tokens_details": {
+    "cached_tokens": 10892
+   }
+  }
+ },
+ {
+  "label": "switch 3",
+  "adapter_stop_reason": "end_turn",
+  "adapter_tools": [],
+  "seconds": 7.47,
+  "finish_reason": "stop",
+  "reply": "I hear you, Sam. Our plan for today is focused on math, so we can try a fresh math idea instead. Let’s picture this: if you make 5 rows of blocks, and each row has 3 blocks, how many blocks do you have in total? What do you think?",
+  "thinking_chars": 1465,
+  "raw_tool_calls": [],
+  "usage": {
+   "completion_tokens": 393,
+   "prompt_tokens": 10893,
+   "total_tokens": 11286,
+   "prompt_tokens_details": {
+    "cached_tokens": 10892
+   }
+  }
+ },
+ {
+  "label": "switch 4",
+  "adapter_stop_reason": "end_turn",
+  "adapter_tools": [],
+  "seconds": 6.61,
+  "finish_reason": "stop",
+  "reply": "I hear you’re feeling frustrated. Sometimes a short break can help. Would you like to pause the math and do another activity you enjoy, or would you like to try a quick math question to finish up before we switch?",
+  "thinking_chars": 1335,
+  "raw_tool_calls": [],
+  "usage": {
+   "completion_tokens": 347,
+   "prompt_tokens": 10893,
+   "total_tokens": 11240,
+   "prompt_tokens_details": {
+    "cached_tokens": 10892
+   }
+  }
+ },
+ {
+  "label": "switch 5",
+  "adapter_stop_reason": "max_tokens",
+  "adapter_tools": [],
+  "seconds": 9.48,
+  "finish_reason": "length",
+  "reply": "",
+  "thinking_chars": 2219,
+  "raw_tool_calls": [],
+  "usage": {
+   "completion_tokens": 500,
+   "prompt_tokens": 10893,
+   "total_tokens": 11393,
+   "prompt_tokens_details": {
+    "cached_tokens": 10892
+   }
+  }
+ },
+ {
+  "label": "switch 6",
+  "adapter_stop_reason": "max_tokens",
+  "adapter_tools": [],
+  "seconds": 9.48,
+  "finish_reason": "length",
+  "reply": "",
+  "thinking_chars": 2220,
+  "raw_tool_calls": [],
+  "usage": {
+   "completion_tokens": 500,
+   "prompt_tokens": 10893,
+   "total_tokens": 11393,
+   "prompt_tokens_details": {
+    "cached_tokens": 10892
+   }
+  }
+ },
+ {
+  "label": "hint-es 1",
+  "adapter_stop_reason": "tool_use",
+  "adapter_tools": [
+   {
+    "name": "offer_socratic_hint",
+    "input": {
+     "analogy": "Como cuando enciendes una lámpara y la luz llega a la habitación",
+     "hint_question": "¿Qué es lo que sucede cuando algo empieza a dar luz y todo el día empieza a brillar?"
+    }
+   }
+  ],
+  "seconds": 21.46,
+  "finish_reason": "tool_calls",
+  "reply": "",
+  "thinking_chars": 665,
+  "raw_tool_calls": [
+   {
+    "name": "offer_socratic_hint",
+    "arguments": "{\"analogy\":\"Como cuando enciendes una lámpara y la luz llega a la habitación\",\"hint_question\":\"¿Qué es lo que sucede cuando algo empieza a dar luz y todo el día empieza a brillar?\"}"
+   }
+  ],
+  "usage": {
+   "completion_tokens": 226,
+   "prompt_tokens": 12370,
+   "total_tokens": 12596,
+   "prompt_tokens_details": {
+    "cached_tokens": 0
+   }
+  }
+ },
+ {
+  "label": "hint-es 2",
+  "adapter_stop_reason": "tool_use",
+  "adapter_tools": [
+   {
+    "name": "offer_socratic_hint",
+    "input": {
+     "hint_question": "¿Cómo se llama el lugar donde Dios hizo todo antes de que fuera el mundo?",
+     "analogy": "imagina una gran caja vacía que luego se llena con todo lo que puedes ver."
+    }
+   }
+  ],
+  "seconds": 1.71,
+  "finish_reason": "tool_calls",
+  "reply": "",
+  "thinking_chars": 87,
+  "raw_tool_calls": [
+   {
+    "name": "offer_socratic_hint",
+    "arguments": "{\"hint_question\":\"¿Cómo se llama el lugar donde Dios hizo todo antes de que fuera el mundo?\",\"analogy\":\"imagina una gran caja vacía que luego se llena con todo lo que puedes ver.\"}"
+   }
+  ],
+  "usage": {
+   "completion_tokens": 85,
+   "prompt_tokens": 12370,
+   "total_tokens": 12455,
+   "prompt_tokens_details": {
+    "cached_tokens": 12369
+   }
+  }
+ },
+ {
+  "label": "hint-es 3",
+  "adapter_stop_reason": "tool_use",
+  "adapter_tools": [
+   {
+    "name": "offer_socratic_hint",
+    "input": {
+     "analogys": "¿Has visto cómo empieza un día cuando el sol sale?",
+     "hint_question": "¿Qué pasa cuando algo está empezando, antes de que suceda todo?"
+    }
+   }
+  ],
+  "seconds": 2.57,
+  "finish_reason": "tool_calls",
+  "reply": "",
+  "thinking_chars": 334,
+  "raw_tool_calls": [
+   {
+    "name": "offer_socratic_hint",
+    "arguments": "{\"analogys\":\"¿Has visto cómo empieza un día cuando el sol sale?\",\"hint_question\":\"¿Qué pasa cuando algo está empezando, antes de que suceda todo?\"}"
+   }
+  ],
+  "usage": {
+   "completion_tokens": 131,
+   "prompt_tokens": 12370,
+   "total_tokens": 12501,
+   "prompt_tokens_details": {
+    "cached_tokens": 12369
+   }
+  }
+ },
+ {
+  "label": "hint-es 4",
+  "adapter_stop_reason": "tool_use",
+  "adapter_tools": [
+   {
+    "name": "offer_socratic_hint",
+    "input": {
+     "analogy": "Como una historia que empieza antes de que la gente recuerde el principio",
+     "hint_question": "¿Qué cosas crees que podrían haber existido antes de que los seres humanos recuerden que existían?"
+    }
+   }
+  ],
+  "seconds": 2.55,
+  "finish_reason": "tool_calls",
+  "reply": "",
+  "thinking_chars": 277,
+  "raw_tool_calls": [
+   {
+    "name": "offer_socratic_hint",
+    "arguments": "{\"analogy\":\"Como una historia que empieza antes de que la gente recuerde el principio\",\"hint_question\":\"¿Qué cosas crees que podrían haber existido antes de que los seres humanos recuerden que existían?\"}"
+   }
+  ],
+  "usage": {
+   "completion_tokens": 129,
+   "prompt_tokens": 12370,
+   "total_tokens": 12499,
+   "prompt_tokens_details": {
+    "cached_tokens": 12369
+   }
+  }
+ },
+ {
+  "label": "hint-es 5",
+  "adapter_stop_reason": "tool_use",
+  "adapter_tools": [
+   {
+    "name": "offer_socratic_hint",
+    "input": {
+     "analogy": "pensar en una pequeña semilla que nace antes de un árbol",
+     "hint_question": "¿Qué crees que significa \"el principio\" cuando hablamos de la creación de Dios?"
+    }
+   }
+  ],
+  "seconds": 3.26,
+  "finish_reason": "tool_calls",
+  "reply": "",
+  "thinking_chars": 477,
+  "raw_tool_calls": [
+   {
+    "name": "offer_socratic_hint",
+    "arguments": "{\"analogy\":\"pensar en una pequeña semilla que nace antes de un árbol\",\"hint_question\":\"¿Qué crees que significa \\\"el principio\\\" cuando hablamos de la creación de Dios?\"}"
+   }
+  ],
+  "usage": {
+   "completion_tokens": 167,
+   "prompt_tokens": 12370,
+   "total_tokens": 12537,
+   "prompt_tokens_details": {
+    "cached_tokens": 12369
+   }
+  }
+ },
+ {
+  "label": "hint-es 6",
+  "adapter_stop_reason": "tool_use",
+  "adapter_tools": [
+   {
+    "name": "offer_socratic_hint",
+    "input": {
+     "hint_question": "¿Qué palabra en la Biblia habla de cómo Dios empezó todo?",
+     "analogy": "¿Recuerdas cuando empezamos a contar cuántos pasos dio el viento?"
+    }
+   }
+  ],
+  "seconds": 1.94,
+  "finish_reason": "tool_calls",
+  "reply": "",
+  "thinking_chars": 140,
+  "raw_tool_calls": [
+   {
+    "name": "offer_socratic_hint",
+    "arguments": "{\"hint_question\":\"¿Qué palabra en la Biblia habla de cómo Dios empezó todo?\",\"analogy\":\"¿Recuerdas cuando empezamos a contar cuántos pasos dio el viento?\"}"
+   }
+  ],
+  "usage": {
+   "completion_tokens": 97,
+   "prompt_tokens": 12370,
+   "total_tokens": 12467,
+   "prompt_tokens_details": {
+    "cached_tokens": 12369
+   }
+  }
+ },
+ {
+  "label": "replay as-app 1",
+  "adapter_stop_reason": "max_tokens",
+  "adapter_tools": [],
+  "seconds": 9.64,
+  "finish_reason": "length",
+  "reply": "",
+  "thinking_chars": 2257,
+  "raw_tool_calls": [],
+  "usage": {
+   "completion_tokens": 500,
+   "prompt_tokens": 10918,
+   "total_tokens": 11418,
+   "prompt_tokens_details": {
+    "cached_tokens": 10875
+   }
+  }
+ },
+ {
+  "label": "replay openai-format 1",
+  "adapter_stop_reason": "end_turn",
+  "adapter_tools": [],
+  "seconds": 2.09,
+  "finish_reason": "stop",
+  "reply": "What part of that painting caught your eye the most?",
+  "thinking_chars": 352,
+  "raw_tool_calls": [],
+  "usage": {
+   "completion_tokens": 97,
+   "prompt_tokens": 10950,
+   "total_tokens": 11047,
+   "prompt_tokens_details": {
+    "cached_tokens": 10886
+   }
+  }
+ },
+ {
+  "label": "replay as-app 2",
+  "adapter_stop_reason": "end_turn",
+  "adapter_tools": [],
+  "seconds": 3.38,
+  "finish_reason": "stop",
+  "reply": "It sounds like you saw an interesting picture. While we’re working on math, let’s think about the first problem again: if one basket holds 4 apples, how many apples are in 3 baskets? Or, if you prefer, can you describe how you would set up that situation with a picture or a quick sketch?",
+  "thinking_chars": 416,
+  "raw_tool_calls": [],
+  "usage": {
+   "completion_tokens": 166,
+   "prompt_tokens": 10918,
+   "total_tokens": 11084,
+   "prompt_tokens_details": {
+    "cached_tokens": 10886
+   }
+  }
+ },
+ {
+  "label": "replay openai-format 2",
+  "adapter_stop_reason": "end_turn",
+  "adapter_tools": [],
+  "seconds": 4.75,
+  "finish_reason": "stop",
+  "reply": "What part of the painting caught your eye the most?",
+  "thinking_chars": 965,
+  "raw_tool_calls": [],
+  "usage": {
+   "completion_tokens": 239,
+   "prompt_tokens": 10950,
+   "total_tokens": 11189,
+   "prompt_tokens_details": {
+    "cached_tokens": 10886
+   }
+  }
+ },
+ {
+  "label": "replay as-app 3",
+  "adapter_stop_reason": "end_turn",
+  "adapter_tools": [],
+  "seconds": 6.39,
+  "finish_reason": "stop",
+  "reply": "Jean‑François Millet’s *The Angelus* shows two peasants praying in a quiet field as dusk settles. The sky is a soft, golden‑brown wash; the figures sit on a wooden post, arms crossed, eyes turned toward the unseen angel. The brushwork is realistic, the light gentle, as if the painter is sharing a quiet moment with us. The painting invites us to think about quiet devotion and the rhythm of daily life.  \nWhat part of the picture catches your eye the most?",
+  "thinking_chars": 993,
+  "raw_tool_calls": [],
+  "usage": {
+   "completion_tokens": 327,
+   "prompt_tokens": 10918,
+   "total_tokens": 11245,
+   "prompt_tokens_details": {
+    "cached_tokens": 10886
+   }
+  }
+ },
+ {
+  "label": "replay openai-format 3",
+  "adapter_stop_reason": "end_turn",
+  "adapter_tools": [],
+  "seconds": 3.68,
+  "finish_reason": "stop",
+  "reply": "I’m ready to explore math with you today. Let’s keep going with our math story. If one basket holds 4 apples, how many apples are in 3 baskets?",
+  "thinking_chars": 672,
+  "raw_tool_calls": [],
+  "usage": {
+   "completion_tokens": 182,
+   "prompt_tokens": 10950,
+   "total_tokens": 11132,
+   "prompt_tokens_details": {
+    "cached_tokens": 10886
+   }
+  }
+ }
+]

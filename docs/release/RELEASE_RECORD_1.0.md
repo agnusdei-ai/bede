@@ -326,6 +326,23 @@ Reading every reply changes this as follows (`gpt-oss_20b-paired-scoring.md`):
   written for the test left out the opening prayer Morning Time requires, so models recited it and greeted again,
   and the question hinted at was open. Its scores do not show whether a model can give a Spanish hint.
 - Four replies in each arm were empty or cut off, probably at the 500-token limit (not confirmed).
+
+#### Through Bede's adapter (`gpt-oss:20b`, six tools, informative only)
+
+The same requests through `services/adapters/openai_compatible_adapter.py` (`gpt-oss_20b-adapter.json`), recording
+the stop reason and the model's thinking. The Spanish case here includes the opening prayer.
+
+| Request | Result |
+|---|---|
+| Hint, Spanish (corrected case) | 6 of 6 called `offer_socratic_hint` with Spanish arguments; one also sent an unknown `analogys` field |
+| Discovery | 3 of 6 right; 2 other tools; 1 text only |
+| Subject change | 0 of 6 called a tool; 3 asked or offered in words; 3 hit the limit with no text |
+| Kindergarten opener | cold: 500 of 500 tokens, all thinking, no text; 3 warm openers replied (237 to 490 tokens) |
+
+- Every empty reply stopped for `length`: thinking used the 500-token reply limit.
+- The parsing failure seen once through Ollama's own interface did not recur in these calls.
+- **Adapter defect found:** on the second round of a turn the adapter dropped the model's tool call and sent the
+  tool result as a user message. A fix is on a local branch and is not part of the candidate.
 Neither result changes the candidate. Evidence for both is in the same folder as the tool diagnostic.
 
 #### Sessions through the API (same source, informative only)

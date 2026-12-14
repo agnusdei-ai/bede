@@ -551,11 +551,14 @@ DIBELS screen never puts a 9-12 grade in its K-8 grade choice
 `routers/adult_signin.py` (`/auth/adult/*`) signs the parent or school
 administrator in with a passkey that verified the person, or (where passkeys
 cannot work) an authenticator code plus a Bede PIN. The experience follows
-Locuto: short setup, one Recovery Kit shown once, no password. Setup and
-recovery use a one-time link (`python -m scripts.adult_enrol_link`, emailed to
-`PARENT_EMAIL`, or earned with the Recovery Kit). Once set up, password
-sign-in and password step-up answer 410. Any new session route there must go through `_session()`
-(constitution and device-revocation checks). The frontend has no screens for
+Locuto: short setup, one Recovery Kit shown once, no password. Every adult
+sets a PIN, and getting back in takes the PIN plus one more factor (passkey,
+authenticator code or Recovery Kit); an emailed link needs the PIN too, and
+only a link made on the computer (`python -m scripts.adult_enrol_link`) does
+not. Once set up, password sign-in and password step-up answer 410. Any new
+session route there must go through `_session()` (constitution and
+device-revocation checks).
+The frontend has no screens for
 it yet. `PARENT_PASSWORD`, `CHILD_PIN` and `SANDBOX_PIN` may be `pbkdf2:`
 hashes (`core/env_secret.py`, standard library only; compare with
 `matches_env_secret`, never `==`). `scripts/check_disk_encryption.sh` runs on

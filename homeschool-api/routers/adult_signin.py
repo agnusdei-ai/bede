@@ -4,13 +4,14 @@ share the "parent" identity. Modelled on Locuto: one short setup, one Recovery
 Kit shown once, no password.
 
   * Set up: open a one-time link, confirm with Touch ID (or a passcode or key
-    PIN), save the Recovery Kit. Done.
-  * A device that cannot use passkeys, such as a tablet by IP, uses a code from
-    an authenticator app with a Bede PIN instead.
-  * Lost the device: the Recovery Kit, or a link emailed to PARENT_EMAIL, or a
-    link made on this computer (`python -m scripts.adult_enrol_link`), starts
-    setup again. Unlike Locuto, Bede runs on the family's own computer, so
-    whoever controls it can always get back in.
+    PIN), choose a Bede PIN, save the Recovery Kit.
+  * Sign in: Touch ID. A device that cannot use passkeys, such as a tablet by
+    IP, uses the PIN with a code from an authenticator app.
+  * Get back in: the PIN together with one more factor, either a fingerprint or
+    face (a passkey on any device already set up), an authenticator code, or the
+    Recovery Kit. An emailed link needs the PIN too. A link made on this
+    computer (`python -m scripts.adult_enrol_link`) is the last resort when the
+    PIN is forgotten: whoever controls the computer already controls Bede.
 
 Nothing here can be read back: the PIN, the kit and the link are stored as
 one-way hashes. Once set up, password sign-in is closed.
@@ -68,11 +69,13 @@ class _Body(BaseModel):
 
 class TicketBody(_Body):
     ticket: str = Field(max_length=100)
+    pin: str | None = Field(default=None, max_length=12)  # needed with an emailed link
 
 
 class PasskeyEnrolBody(TicketBody):
     ceremony_id: str = Field(max_length=64)
     credential: dict
+    pin: str = Field(max_length=12)
     nickname: str = Field(default="Passkey", max_length=60)
 
 
@@ -96,7 +99,12 @@ class CodeBody(_Body):
 
 
 class RecoveryBody(_Body):
-    recovery_kit: str = Field(max_length=60)
+    """The PIN and exactly one other factor."""
+    pin: str = Field(max_length=12)
+    recovery_kit: str | None = Field(default=None, max_length=60)
+    code: str | None = Field(default=None, max_length=8)
+    ceremony_id: str | None = Field(default=None, max_length=64)
+    credential: dict | None = None
 
 
 class ElevateBody(_Body):
@@ -153,23 +161,29 @@ async def password_closed(db: AsyncSession) -> bool:
 
 # ── Enrolment links ──────────────────────────────────────────────────────────
 
-async def issue_enrolment_link(db: AsyncSession) -> str:
-    """A new one-time link; any earlier one stops working."""
+async def issue_enrolment_link(db: AsyncSession, *, needs_pin: bool = False) -> str:
+    """A new one-time link; any earlier one stops working. `needs_pin` makes
+    holding the link not enough: the current PIN must be entered with it."""
     token = secrets.token_urlsafe(32)
     await _write(db, _TICKET, {
         "digest": hashlib.sha256(token.encode()).hexdigest(),
         "expires": time.time() + LINK_TTL_SECONDS,
+        "needs_pin": needs_pin,
     })
     origin = (settings.webauthn_origin or "https://localhost").rstrip("/")
     return f"{origin}/adult-enroll#ticket={token}"
 
 
-async def _require_ticket(db: AsyncSession, token: str) -> None:
+async def _require_ticket(db: AsyncSession, request: Request, body: TicketBody) -> None:
     stored = await _read(db, _TICKET)
-    digest = hashlib.sha256(token.encode()).hexdigest()
+    digest = hashlib.sha256(body.ticket.encode()).hexdigest()
     if (not stored or stored["expires"] < time.time()
             or not hmac.compare_digest(digest, stored["digest"])):
         raise HTTPException(401, "This link is invalid, used or expired. Ask for a new one.")
+    if stored.get("needs_pin"):
+        await _require_unlocked(db)
+        if not await _matches(body.pin or "", await _read(db, _PIN)):
+            await _refuse(db, request, "pin refused on an emailed link")
 
 
 def _require_pin(pin: str) -> None:
@@ -177,10 +191,11 @@ def _require_pin(pin: str) -> None:
         raise HTTPException(422, "Choose a PIN of 6 to 12 digits without runs, repeats or patterns.")
 
 
-async def _finish_enrolment(db: AsyncSession, request: Request, method: str) -> dict:
+async def _finish_enrolment(db: AsyncSession, request: Request, pin: str, method: str) -> dict:
     """Use up the link and hand out the Recovery Kit, once. A new kit replaces
     the old one only here, so an abandoned recovery loses nothing."""
     kit = "-".join(secrets.token_hex(2) for _ in range(6))
+    await _write(db, _PIN, _hashed(pin))
     await _write(db, _KIT, _hashed(kit))
     await _write(db, _TICKET, None)
     await log_event(AuditEvent.ADULT_SIGNIN_ENROLLED, role="parent", success=True,
@@ -312,8 +327,8 @@ async def status_(db: AsyncSession = Depends(get_db)):
 
 
 @router.post("/enrol/passkey/options")
-async def enrol_passkey_options(body: TicketBody, db: AsyncSession = Depends(get_db)):
-    await _require_ticket(db, body.ticket)
+async def enrol_passkey_options(body: TicketBody, request: Request, db: AsyncSession = Depends(get_db)):
+    await _require_ticket(db, request, body)
     _require_webauthn()
     options = webauthn.generate_registration_options(
         rp_id=settings.webauthn_rp_id,
@@ -333,8 +348,9 @@ async def enrol_passkey_options(body: TicketBody, db: AsyncSession = Depends(get
 
 @router.post("/enrol/passkey")
 async def enrol_passkey(body: PasskeyEnrolBody, request: Request, db: AsyncSession = Depends(get_db)):
-    await _require_ticket(db, body.ticket)
+    await _require_ticket(db, request, body)
     _require_webauthn()
+    _require_pin(body.pin)
     try:
         result = webauthn.verify_registration_response(
             credential=json.dumps(body.credential),
@@ -356,24 +372,23 @@ async def enrol_passkey(body: PasskeyEnrolBody, request: Request, db: AsyncSessi
         }, mfa_service._WEBAUTHN_AAD),
     ))
     await db.commit()
-    return await _finish_enrolment(db, request, "passkey")
+    return await _finish_enrolment(db, request, body.pin, "passkey")
 
 
 @router.post("/enrol/authenticator/options")
-async def enrol_authenticator_options(body: TicketBody, db: AsyncSession = Depends(get_db)):
-    await _require_ticket(db, body.ticket)
+async def enrol_authenticator_options(body: TicketBody, request: Request, db: AsyncSession = Depends(get_db)):
+    await _require_ticket(db, request, body)
     secret, uri = await mfa_service.enroll_totp(db)
     return {"secret": secret, "otpauth_uri": uri}
 
 
 @router.post("/enrol/authenticator")
 async def enrol_authenticator(body: CodeEnrolBody, request: Request, db: AsyncSession = Depends(get_db)):
-    await _require_ticket(db, body.ticket)
+    await _require_ticket(db, request, body)
     _require_pin(body.pin)
     if not await mfa_service.confirm_totp(db, body.code):
         raise HTTPException(401, "That code did not match. Try the current one.")
-    await _write(db, _PIN, _hashed(body.pin))
-    return await _finish_enrolment(db, request, "authenticator and PIN")
+    return await _finish_enrolment(db, request, body.pin, "authenticator and PIN")
 
 
 @router.post("/login/passkey/options")
@@ -396,15 +411,26 @@ async def login_code(body: CodeBody, request: Request, db: AsyncSession = Depend
     return await _session(db, request, body, "totp_pin")
 
 
-@router.post("/recovery/kit")
-async def recover_with_kit(body: RecoveryBody, request: Request, db: AsyncSession = Depends(get_db)):
-    """No email needed: the Recovery Kit gives a new setup link."""
+@router.post("/recovery/verify")
+async def recover(body: RecoveryBody, request: Request, db: AsyncSession = Depends(get_db)):
+    """Get back in: the PIN and one other factor give a new setup link."""
     await _require_unlocked(db)
-    if not await _matches(body.recovery_kit.strip().lower(), await _read(db, _KIT)):
-        await _refuse(db, request, "recovery kit refused")
+    given = [name for name, value in (("passkey", body.credential), ("authenticator", body.code),
+                                      ("recovery kit", body.recovery_kit)) if value]
+    if len(given) != 1:
+        raise HTTPException(422, "Use your PIN with one other factor.")
+    ok = await _matches(body.pin, await _read(db, _PIN))
+    if ok and body.credential:
+        ok = await _verify_assertion(db, body.ceremony_id or "", body.credential)
+    elif ok and body.code:
+        ok = await mfa_service.verify_totp_login(db, body.code)
+    elif ok:
+        ok = await _matches(body.recovery_kit.strip().lower(), await _read(db, _KIT))
+    if not ok:
+        await _refuse(db, request, "recovery refused")
     await parent_lockout.record_success(db)
     await log_event(AuditEvent.AUTH_SUCCESS, role="parent", success=True,
-                    detail="recovery kit used", **audit_from_request(request))
+                    detail=f"recovery with PIN and {given[0]}", **audit_from_request(request))
     return {"enrolment_url": await issue_enrolment_link(db)}
 
 
@@ -416,10 +442,10 @@ async def recover_by_email(request: Request, db: AsyncSession = Depends(get_db))
     if (email_configured() and settings.parent_email
             and time.monotonic() - _last_email >= EMAIL_INTERVAL_SECONDS):
         _last_email = time.monotonic()
-        url = await issue_enrolment_link(db)
+        url = await issue_enrolment_link(db, needs_pin=await _read(db, _PIN) is not None)
         await send_email(
             settings.parent_email, "Your Bede sign-in link",
-            f'<p>Open this link to set up sign-in again. It works once, for 30 minutes.</p>'
+            f'<p>Open this link to set up sign-in again. It works once, for 30 minutes, with your Bede PIN.</p>'
             f'<p><a href="{url}">Set up sign-in</a></p>'
             f"<p>If you did not ask for this, ignore it.</p>",
         )

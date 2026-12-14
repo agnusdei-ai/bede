@@ -206,6 +206,13 @@ worker) and nothing is sent anywhere. They are gone when the session ends, at
 sign-out or idle sleep, or when the tab closes. The server, including the
 voice, keeps no audio.
 
+## Play It Back recordings (nothing is kept)
+
+The child's recording of a melody is sent to the family's own Bede server,
+checked as audio (and virus-scanned where a scanner is set up), read in memory
+to find the notes, and dropped. It is not stored, logged or sent anywhere, and
+no record of the attempt is made.
+
 ## The license server's data (operator-run)
 
 The License Server (`license-server/`, deployed per

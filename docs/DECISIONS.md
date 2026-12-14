@@ -4080,3 +4080,25 @@ Prepare that candidate with the release."
   tones: neither told rising from falling notes reliably, counted them or
   named a tune.
 
+---
+
+## 63. `[PRODUCT]` Play It Back: a melody the child plays or sings, checked in code
+
+**Status:** closed for building it; **open** for qualification with real voices and instruments
+
+**Decided (2026-12-13, owner).** Asked whether to build a "play it back" melody
+exercise into 1.0, with the app recording the child, pitch detection hearing
+the notes and code checking them: "Yes, and a slight gamification nod to
+getting it right! That relieves the dopamine response for music lovers." A
+named exception to the release freeze (entry 50).
+
+- Grades 3-12, Art & Music in the plan, opened from Bede's Music Practice card.
+  Not in the public demo.
+- Pitch detection (`librosa`, already a dependency) hears one note at a time.
+  Code compares the notes, any octave. No model hears, judges or words it.
+- The reward is in the round only: each note lights as it is matched, and a
+  right melody gets a short fanfare and sparkle. No score, streak or timer.
+- **Nothing is recorded about the child**, since Bede does not score musical
+  talent. The recording is checked as audio, read in memory and dropped.
+- The written-music round (Music Practice) stays silent, as before.
+- Tried on generated tones only.

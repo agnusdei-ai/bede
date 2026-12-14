@@ -1530,6 +1530,30 @@
       "sections": "Secciones en orden: {{letters}}"
     }
   },
+  "playBack": {
+    "title": "Tócalo tú",
+    "open": "Tócalo tú",
+    "loading": "Preparando una melodía…",
+    "loadTrouble": "No se pudo cargar la melodía.",
+    "tryAgain": "Intentar de nuevo",
+    "lead": "Escucha la melodía y luego tócala o cántala.",
+    "notes": "Las notas de la melodía",
+    "hear": "Escuchar la melodía",
+    "record": "Ahora tú",
+    "done": "Ya terminé",
+    "listening": "Te escucho…",
+    "checking": "Revisando las notas…",
+    "right": "¡La tocaste!",
+    "notHeard": "No oí ninguna nota. Acércate un poco e inténtalo otra vez.",
+    "some_one": "¡La primera nota ya es tuya!",
+    "some_other": "¡Las primeras {{count}} notas ya son tuyas!",
+    "start": "Escucha otra vez cómo empieza.",
+    "next": "Ahora viene {{note}}.",
+    "showNotes": "Ver las notas",
+    "another": "Otra melodía",
+    "checkTrouble": "No se pudo revisar. Inténtalo otra vez.",
+    "micTrouble": "No se pudo usar el micrófono."
+  },
   "mapPractice": {
     "watchAgain": "Ver otra vez",
     "watchLook": "Mira el camino que sigue Bede.",

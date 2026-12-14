@@ -38,6 +38,7 @@ import { classicalTransport, type ClassicalLanguage } from '../services/classica
 const MapPractice = lazy(() => import('./MapPractice'))
 const LogicPractice = lazy(() => import('./LogicPractice'))
 const MusicPractice = lazy(() => import('./MusicPractice'))
+const PlayItBack = lazy(() => import('./PlayItBack'))
 const K2PhonicsPractice = lazy(() => import('./K2PhonicsPractice'))
 const K2SpellingPractice = lazy(() => import('./K2SpellingPractice'))
 const K2MathPractice = lazy(() => import('./K2MathPractice'))
@@ -151,6 +152,7 @@ export default function SocraticChat({
   // Music Practice (grades 3-12), opened by Bede's invite_music_practice card
   // in an Art & Music lesson. Built and checked by the server; no sound.
   const [showMusic, setShowMusic] = useState(false)
+  const [showPlayBack, setShowPlayBack] = useState(false)
   // A Latin or Greek practice round (any grade), opened by Bede's
   // invite_classical_practice card. Built and checked by the server.
   const [classicalLanguage, setClassicalLanguage] = useState<ClassicalLanguage | null>(null)
@@ -172,7 +174,7 @@ export default function SocraticChat({
   // A K-2 round or Essay Studio is open: the chat waits (no auto-continue,
   // no mic prewarm or auto-start, no idle [CONTINUE]) and Bede's voice stays
   // quiet.
-  const practiceOpen = showPhonics || showSpelling || showMath || showHandwriting || showLogic || showMusic || showRecitation || essayDraftId !== null || oratorsStudioOpen
+  const practiceOpen = showPhonics || showSpelling || showMath || showHandwriting || showLogic || showMusic || showPlayBack || showRecitation || essayDraftId !== null || oratorsStudioOpen
     || classicalLanguage !== null
   // Read at fire time by the idle [CONTINUE] timer, whose callback was armed
   // when the turn ended and so holds that moment's sendContinue: Essay Studio
@@ -1262,6 +1264,7 @@ export default function SocraticChat({
   const openHandwriting = useCallback(() => setShowHandwriting(true), [])
   const openLogic = useCallback(() => setShowLogic(true), [])
   const openMusic = useCallback(() => setShowMusic(true), [])
+  const openPlayBack = useCallback(() => { stopSpeech(); setShowPlayBack(true) }, [stopSpeech])
   const openClassical = useCallback((language: ClassicalLanguage) => setClassicalLanguage(language), [])
   const openOrator = useMemo(
     () => (breakActive || isStreaming ? undefined : () => { stopSpeech(); setOratorsStudioOpen(true) }),
@@ -1325,6 +1328,7 @@ export default function SocraticChat({
             onOpenHandwriting={openHandwriting}
             onOpenLogic={openLogic}
             onOpenMusic={openMusic}
+            onOpenPlayBack={openPlayBack}
             onOpenClassical={openClassical}
             onOpenOrator={openOrator}
             essayCard={essayCard}
@@ -1638,6 +1642,14 @@ export default function SocraticChat({
         </Suspense>
       )}
 
+      {/* Play It Back: the server's melody, the child's recording, checked in
+          code and never kept. */}
+      {showPlayBack && token && sessionConfig?.student_name && (
+        <Suspense fallback={<StudioLoading />}>
+          <PlayItBack token={token} studentName={sessionConfig.student_name} onClose={() => setShowPlayBack(false)} />
+        </Suspense>
+      )}
+
       {/* K-2 phonics practice overlay. Built and checked by the server, nothing
           kept after it closes. Spoken in Bede's own voice, like the chat. */}
       {showRecitation && token && sessionConfig?.student_name && (
@@ -1805,6 +1817,8 @@ interface MsgProps {
   onOpenLogic?: () => void
   /** Reopens Music Practice from its card. */
   onOpenMusic?: () => void
+  /** Opens Play It Back, from the same card. */
+  onOpenPlayBack?: () => void
   /** What the Essay Studio card's buttons need. */
   essayCard?: {
     token: string
@@ -1831,7 +1845,7 @@ export const GREEK_PRACTICE_CARD_PREFIX = '\u{1F3FA} '
 // Memoized: while Bede streams, only the placeholder message object changes
 // (sessionStore.appendAssistantChunk keeps every other message identical),
 // so every other bubble can skip its render.
-const MessageBubble = memo(function MessageBubble({ msg, studentName, bubbleClass, onOpenMap, onOpenPhonics, onOpenMath, onOpenHandwriting, onOpenOrator, onOpenLogic, onOpenMusic, onOpenClassical, essayCard }: MsgProps) {
+const MessageBubble = memo(function MessageBubble({ msg, studentName, bubbleClass, onOpenMap, onOpenPhonics, onOpenMath, onOpenHandwriting, onOpenOrator, onOpenLogic, onOpenMusic, onOpenPlayBack, onOpenClassical, essayCard }: MsgProps) {
   const { t } = useTranslation()
   if (msg.role === 'system') {
     return (
@@ -1932,6 +1946,14 @@ const MessageBubble = memo(function MessageBubble({ msg, studentName, bubbleClas
             className="mt-2 block min-h-[44px] rounded-lg bg-navy-700 px-4 py-2 text-sm font-medium text-white hover:bg-navy-600"
           >
             {t('musicPractice.open')}
+          </button>
+        )}
+        {msg.tool === 'invite_music_practice' && onOpenPlayBack && (
+          <button
+            type="button" onClick={onOpenPlayBack}
+            className="mt-2 block min-h-[44px] rounded-lg border-2 border-navy-700 bg-white px-4 py-2 text-sm font-medium text-navy-700"
+          >
+            {t('playBack.open')}
           </button>
         )}
         {msg.tool === 'invite_map_practice' && onOpenMap && (

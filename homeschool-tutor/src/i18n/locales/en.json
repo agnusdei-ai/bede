@@ -1530,6 +1530,30 @@
       "sections": "Sections in order: {{letters}}"
     }
   },
+  "playBack": {
+    "title": "Play It Back",
+    "open": "Play It Back",
+    "loading": "Getting a melody ready…",
+    "loadTrouble": "The melody could not be loaded.",
+    "tryAgain": "Try again",
+    "lead": "Hear the melody, then play it or sing it back.",
+    "notes": "The notes of the melody",
+    "hear": "Hear the melody",
+    "record": "Play it back",
+    "done": "I’m done",
+    "listening": "I’m listening…",
+    "checking": "Checking the notes…",
+    "right": "You played it!",
+    "notHeard": "I didn’t hear a note. Come a little closer and try again.",
+    "some_one": "The first note is yours!",
+    "some_other": "The first {{count}} notes are yours!",
+    "start": "Have another listen to how it begins.",
+    "next": "Next comes {{note}}.",
+    "showNotes": "Show me the notes",
+    "another": "New melody",
+    "checkTrouble": "That could not be checked. Try again.",
+    "micTrouble": "The microphone could not be used."
+  },
   "mapPractice": {
     "watchAgain": "Watch again",
     "watchLook": "Watch the way Bede goes.",

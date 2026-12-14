@@ -2848,3 +2848,44 @@ export const answerLogicTask = (
   token, `/${encodeURIComponent(studentName)}/lessons/${encodeURIComponent(lessonId)}/answers`,
   { method: 'POST', body: JSON.stringify({ phase, index, choice }) },
 )
+
+// ── Play It Back, grades 3-12 (homeschool-api/routers/play_back.py) ──
+
+export interface PlayBackMelody {
+  melody_id: string
+  /** The note names, in the session's language. */
+  notes: string[]
+  /** The melody as a WAV, base64. */
+  sound: string
+}
+
+export interface PlayBackResult {
+  heard: boolean
+  right: boolean
+  /** How many notes from the start were right. */
+  matched: number
+  next_note?: string
+  /** A short fanfare (WAV, base64), sent only when the melody was right. */
+  cheer?: string
+}
+
+async function playBackFetch<T>(token: string, path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`${BASE}/play-back${path}`, {
+    ...init,
+    headers: { Authorization: `Bearer ${token}` },
+  })
+  if (!res.ok) throw new Error(`play it back ${res.status}`)
+  return res.json()
+}
+
+export const fetchPlayBackMelody = (token: string, studentName: string) =>
+  playBackFetch<PlayBackMelody>(token, `/${encodeURIComponent(studentName)}/melody`)
+
+export const sendPlayBackRecording = (token: string, studentName: string, melodyId: string, recording: Blob) => {
+  const form = new FormData()
+  form.append('recording', recording, 'play-back.wav')
+  return playBackFetch<PlayBackResult>(
+    token, `/${encodeURIComponent(studentName)}/melodies/${encodeURIComponent(melodyId)}/attempts`,
+    { method: 'POST', body: form },
+  )
+}

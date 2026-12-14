@@ -118,11 +118,32 @@ ATTRIBUTIONS: dict = {
                   "with a second, independent copy (martinians.org); see services/devotions_holy_face.py."),
         "notice": "none required",
     },
+    "night_prayer": {
+        "title": "Night Prayer (from Prayers for Night)", "author": "William Gahan",
+        "edition": "The Complete Manual of Catholic Piety, Dublin, 1844",
+        "publisher": "James Duffy, Dublin", "url": _GUTENBERG_GAHAN,
+        "section": ("Prayers for Night, printed pp. 40 and 47-48: the opening words, the evening hymn, the prayer "
+                    "before rest, the blessing of the house, the closing words, and the words for one who wakes"),
+        "basis": "Public domain: published 1844. Opened and compared in full; see services/devotions_evening.py.",
+        "notice": "none required",
+    },
+    "evening_examination": {
+        "title": "The Nightly Examination of Conscience (from Prayers for Night)", "author": "William Gahan",
+        "edition": "The Complete Manual of Catholic Piety, Dublin, 1844",
+        "publisher": "James Duffy, Dublin", "url": _GUTENBERG_GAHAN,
+        "section": ("Prayers for Night, printed pp. 39-44: the method, each step's opening words, the short "
+                    "prayers of adoration, thanksgiving and purpose of amendment, and the thanksgiving ejaculation"),
+        "basis": "Public domain: published 1844. Opened and compared in full; see services/devotions_evening.py.",
+        "notice": "none required",
+    },
+    "guardian_angel": {**_LINGS_COMMON, "title": "Prayer to the Guardian Angel (O angel of God, my guardian dear)",
+                       "section": "Our Monthly Devotions, October, The Angels, First Day, Prayer"},
 }
 
 #: Bundled texts that are served only on request (owner, 2026-12-13): no unasked
 #: invitation or calendar window. Their records are in ATTRIBUTIONS like the rest.
-ON_REQUEST_ONLY = ("holy_face_novena",)
+#: The evening prayers (owner, 2026-12-14) are in services/devotions_evening.py.
+ON_REQUEST_ONLY = ("holy_face_novena", "night_prayer", "evening_examination", "guardian_angel")
 
 #: English only, verbatim. Hyphens normalised from the source's U+2010.
 DEVOTIONS: dict = {

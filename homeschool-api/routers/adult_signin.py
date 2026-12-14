@@ -1,17 +1,19 @@
 """
 Passwordless sign-in for the parent (household) and school administrator, who
-share the "parent" identity. Two ways in, both multi-factor:
+share the "parent" identity. Modelled on Locuto: one short setup, one Recovery
+Kit shown once, no password.
 
-  * a passkey that verified the person (Touch ID, passcode or key PIN), or
-  * a code from an authenticator app together with the adult's Bede PIN
-    (for a device where passkeys cannot work, such as a tablet by IP).
+  * Set up: open a one-time link, confirm with Touch ID (or a passcode or key
+    PIN), save the Recovery Kit. Done.
+  * A device that cannot use passkeys, such as a tablet by IP, uses a code from
+    an authenticator app with a Bede PIN instead.
+  * Lost the device: the Recovery Kit, or a link emailed to PARENT_EMAIL, or a
+    link made on this computer (`python -m scripts.adult_enrol_link`), starts
+    setup again. Unlike Locuto, Bede runs on the family's own computer, so
+    whoever controls it can always get back in.
 
-Setting up, and getting back in, start from a one-time enrolment link: made on
-this computer (`python -m scripts.adult_enrol_link`), emailed to PARENT_EMAIL,
-or earned with a recovery code and the PIN. Nothing here is stored in a form
-that can be read back: PINs, recovery codes and link tokens are one-way
-hashes, and no password is involved. Once either method is set up, password
-sign-in is closed.
+Nothing here can be read back: the PIN, the kit and the link are stored as
+one-way hashes. Once set up, password sign-in is closed.
 """
 
 from __future__ import annotations
@@ -52,8 +54,7 @@ router = APIRouter(prefix="/auth/adult", tags=["adult sign-in"])
 
 LINK_TTL_SECONDS = 30 * 60
 EMAIL_INTERVAL_SECONDS = 120
-RECOVERY_CODES = 8
-_TICKET, _PIN, _CODES = "adult_enrol_ticket", "adult_pin", "adult_recovery_codes"
+_TICKET, _PIN, _KIT = "adult_enrol_ticket", "adult_pin", "adult_recovery_kit"
 _REFUSED = "That did not work. Check what you entered and try again."
 
 # ceremony id -> (challenge, expiry). One process (see tests/test_single_worker).
@@ -72,7 +73,6 @@ class TicketBody(_Body):
 class PasskeyEnrolBody(TicketBody):
     ceremony_id: str = Field(max_length=64)
     credential: dict
-    pin: str = Field(max_length=12)
     nickname: str = Field(default="Passkey", max_length=60)
 
 
@@ -96,8 +96,7 @@ class CodeBody(_Body):
 
 
 class RecoveryBody(_Body):
-    pin: str = Field(max_length=12)
-    recovery_code: str = Field(max_length=40)
+    recovery_kit: str = Field(max_length=60)
 
 
 class ElevateBody(_Body):
@@ -149,7 +148,7 @@ async def methods(db: AsyncSession) -> list[str]:
 
 async def password_closed(db: AsyncSession) -> bool:
     """True once an adult has set up passwordless sign-in."""
-    return await _read(db, _PIN) is not None
+    return await _read(db, _KIT) is not None
 
 
 # ── Enrolment links ──────────────────────────────────────────────────────────
@@ -178,16 +177,15 @@ def _require_pin(pin: str) -> None:
         raise HTTPException(422, "Choose a PIN of 6 to 12 digits without runs, repeats or patterns.")
 
 
-async def _finish_enrolment(db: AsyncSession, request: Request, pin: str, method: str) -> dict:
-    """Use up the link, keep the PIN, and hand out recovery codes once."""
-    await _write(db, _PIN, _hashed(pin))
+async def _finish_enrolment(db: AsyncSession, request: Request, method: str) -> dict:
+    """Use up the link and hand out the Recovery Kit, once. A new kit replaces
+    the old one only here, so an abandoned recovery loses nothing."""
+    kit = "-".join(secrets.token_hex(2) for _ in range(6))
+    await _write(db, _KIT, _hashed(kit))
     await _write(db, _TICKET, None)
-    codes = [f"{secrets.token_hex(3)}-{secrets.token_hex(3)}-{secrets.token_hex(3)}"
-             for _ in range(RECOVERY_CODES)]
-    await _write(db, _CODES, {"codes": [_hashed(code) for code in codes]})
     await log_event(AuditEvent.ADULT_SIGNIN_ENROLLED, role="parent", success=True,
                     detail=f"passwordless {method}", **audit_from_request(request))
-    return {"enrolled": True, "recovery_codes": codes}
+    return {"enrolled": True, "recovery_kit": kit}
 
 
 # ── Passkey ceremonies ───────────────────────────────────────────────────────
@@ -337,7 +335,6 @@ async def enrol_passkey_options(body: TicketBody, db: AsyncSession = Depends(get
 async def enrol_passkey(body: PasskeyEnrolBody, request: Request, db: AsyncSession = Depends(get_db)):
     await _require_ticket(db, body.ticket)
     _require_webauthn()
-    _require_pin(body.pin)
     try:
         result = webauthn.verify_registration_response(
             credential=json.dumps(body.credential),
@@ -359,7 +356,7 @@ async def enrol_passkey(body: PasskeyEnrolBody, request: Request, db: AsyncSessi
         }, mfa_service._WEBAUTHN_AAD),
     ))
     await db.commit()
-    return await _finish_enrolment(db, request, body.pin, "passkey")
+    return await _finish_enrolment(db, request, "passkey")
 
 
 @router.post("/enrol/authenticator/options")
@@ -375,7 +372,8 @@ async def enrol_authenticator(body: CodeEnrolBody, request: Request, db: AsyncSe
     _require_pin(body.pin)
     if not await mfa_service.confirm_totp(db, body.code):
         raise HTTPException(401, "That code did not match. Try the current one.")
-    return await _finish_enrolment(db, request, body.pin, "authenticator and PIN")
+    await _write(db, _PIN, _hashed(body.pin))
+    return await _finish_enrolment(db, request, "authenticator and PIN")
 
 
 @router.post("/login/passkey/options")
@@ -398,26 +396,16 @@ async def login_code(body: CodeBody, request: Request, db: AsyncSession = Depend
     return await _session(db, request, body, "totp_pin")
 
 
-@router.post("/recovery/code")
-async def recover_with_code(body: RecoveryBody, request: Request, db: AsyncSession = Depends(get_db)):
-    """On this computer, no email needed: a recovery code and the PIN give a
-    new enrolment link. The code is used up."""
+@router.post("/recovery/kit")
+async def recover_with_kit(body: RecoveryBody, request: Request, db: AsyncSession = Depends(get_db)):
+    """No email needed: the Recovery Kit gives a new setup link."""
     await _require_unlocked(db)
-    stored = (await _read(db, _CODES) or {}).get("codes", [])
-    pin_ok = await _matches(body.pin, await _read(db, _PIN))
-    used = None
-    for index, item in enumerate(stored):
-        if pin_ok and await _matches(body.recovery_code.strip().lower(), item):
-            used = index
-            break
-    if used is None:
-        await _refuse(db, request, "recovery code refused")
-    del stored[used]
-    await _write(db, _CODES, {"codes": stored})
+    if not await _matches(body.recovery_kit.strip().lower(), await _read(db, _KIT)):
+        await _refuse(db, request, "recovery kit refused")
     await parent_lockout.record_success(db)
     await log_event(AuditEvent.AUTH_SUCCESS, role="parent", success=True,
-                    detail="recovery code used", **audit_from_request(request))
-    return {"enrolment_url": await issue_enrolment_link(db), "codes_left": len(stored)}
+                    detail="recovery kit used", **audit_from_request(request))
+    return {"enrolment_url": await issue_enrolment_link(db)}
 
 
 @router.post("/recovery/email", status_code=202)

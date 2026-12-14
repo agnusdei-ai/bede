@@ -20,6 +20,7 @@ from services.prayer_catalog import daily_prayer_note as _daily_prayer_catalog_n
 from services.devotions_catalog import daily_prayer_override as _daily_prayer_override
 from services.devotions_catalog import devotions_note as _devotions_note
 from services.devotions_catalog import prayers_on_request_note as _prayers_on_request_note
+from services.devotions_evening import evening_prayers_note as _evening_prayers_note
 from services.latin_catalog import latin_note as _latin_catalog_note
 from services.greek_catalog import greek_note as _greek_catalog_note
 from services.logic_catalog import logic_note as _logic_catalog_note
@@ -4744,6 +4745,8 @@ async def _build_subject_prompt(
             f"{_music_checkin_note(config, subject, demo_code)}"
             f"{_picture_study_calibration_note(subject, picture_study_vector, picture_study_evidence_count, config.grade)}"
             f"{_picture_study_checkin_note(config, subject, demo_code)}"
+            # Evening prayers on request reach every subject at every grade.
+            f"{_evening_prayers_note(locale)}"
         )
     resume_note = _lesson_resume_note(config, subject, locale)
     # A parent's explicit lesson_resume note is a strictly more authoritative
@@ -4780,6 +4783,8 @@ async def _build_subject_prompt(
     prayers_on_request_note = (
         _prayers_on_request_note(locale, already=devotions_note) if subject in _PRAYER_REQUEST_SUBJECTS else ""
     )
+    # Evening prayers on request, in every subject (owner, 2026-12-14).
+    evening_prayers_note = _evening_prayers_note(locale, already=devotions_note + prayers_on_request_note)
     transition_note = _subject_transition_note(previous_subject, subject, config.display_name, locale)
     # Poetry co-study belongs where Mater Amabilis puts poetry: the Morning
     # Time opening and the Living Books literature block. Other subjects
@@ -4905,7 +4910,7 @@ async def _build_subject_prompt(
     time_note = _time_remaining_note(time_remaining_seconds)
 
     return f"""CURRENT SUBJECT: {subject_label(subject, locale)}
-{_SUBJECT_CONTEXT[subject]}{faith_note}{lesson_note}{unit_note}{resume_note}{bookmark_note}{catalog_note}{fable_note}{visual_aids_note}{composer_note}{poetry_note}{prayer_recitation_note}{subject_catalog_note}{term_note}{session_position_note}{time_of_day_note}{transition_note}{processing_style_note}{composition_note}{phonics_note}{map_practice_note}{practice_note}{essay_studio_note}{orators_studio_note}{logic_practice_note}{literacy_note}{language_note}{music_so_far_note}{music_note}{picture_so_far_note}{picture_study_note}{science_note}{nature_study_note}{logic_note}{history_note}{course_checkin_note}{work_scoring_note}{diagnostic_note}{guadalupe_note}{faith_tradition_note}{bible_translation_note}{companion_note}{pacing_note}{time_note}{adaptive_instruction_note}{devotions_note}{prayers_on_request_note}"""
+{_SUBJECT_CONTEXT[subject]}{faith_note}{lesson_note}{unit_note}{resume_note}{bookmark_note}{catalog_note}{fable_note}{visual_aids_note}{composer_note}{poetry_note}{prayer_recitation_note}{subject_catalog_note}{term_note}{session_position_note}{time_of_day_note}{transition_note}{processing_style_note}{composition_note}{phonics_note}{map_practice_note}{practice_note}{essay_studio_note}{orators_studio_note}{logic_practice_note}{literacy_note}{language_note}{music_so_far_note}{music_note}{picture_so_far_note}{picture_study_note}{science_note}{nature_study_note}{logic_note}{history_note}{course_checkin_note}{work_scoring_note}{diagnostic_note}{guadalupe_note}{faith_tradition_note}{bible_translation_note}{companion_note}{pacing_note}{time_note}{adaptive_instruction_note}{devotions_note}{prayers_on_request_note}{evening_prayers_note}"""
 
 
 def _processing_style_note(processing_style: Optional[str]) -> str:

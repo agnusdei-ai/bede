@@ -6,7 +6,7 @@ records are in `services/devotions_catalog.py` (`ATTRIBUTIONS`), which ships in
 the application image. A test fails if a bundled text has no record here or
 there.
 
-All twelve entries are in English. Ten are public domain in the United States by
+All fifteen entries are in English. Thirteen are public domain in the United States by
 their date of publication (1844, 1887, 1899, 1904); the Divine Mercy Chaplet is
 treated as public domain on a documented but less certain basis, stated in its record.
 None needs a licence notice. No text here was used because of a permission: nothing
@@ -150,3 +150,33 @@ section 6b.
 - Section: Novena to the Holy Face (a series of meditations), pp. 108-142: opening words, each day's act, virtue and spiritual bouquet, the ejaculations and the prayer
 - Reuse basis: Public domain in the United States: published 1887, before 1931. OCR read in full and compared with a second, independent copy (martinians.org); 27 spelling and punctuation differences, each resolved to the book's reading. Not checked against the page images: three small points listed in `services/devotions_holy_face.py`.
 - Notice required by a licence: none required
+
+## Night Prayer (from Prayers for Night)
+
+- Key: `night_prayer`
+- Author: William Gahan
+- Edition: The Complete Manual of Catholic Piety, Dublin, 1844 (James Duffy, Dublin)
+- Source: https://www.gutenberg.org/ebooks/62988
+- Section: Prayers for Night, printed pp. 40 and 47-48: the opening words, the evening hymn, the prayer before rest, the blessing of the house, the closing words, and the words for one who wakes. Left out, with reasons in `services/devotions_evening.py`: "Another Prayer" (p. 47) and the parts already bundled elsewhere.
+- Reuse basis: Public domain: published 1844. Opened and compared in full.
+- Notice: none required
+
+## The Nightly Examination of Conscience (from Prayers for Night)
+
+- Key: `evening_examination`
+- Author: William Gahan
+- Edition: The Complete Manual of Catholic Piety, Dublin, 1844 (James Duffy, Dublin)
+- Source: https://www.gutenberg.org/ebooks/62988
+- Section: Prayers for Night, printed pp. 39-44: the method, each step's opening words, the short prayers of adoration, thanksgiving and purpose of amendment, and the thanksgiving ejaculation. The adult list of sins (p. 42) is left out; the book's "Pause and examine" is kept as a moment of quiet.
+- Reuse basis: Public domain: published 1844. Opened and compared in full.
+- Notice: none required
+
+## Prayer to the Guardian Angel (O angel of God, my guardian dear)
+
+- Key: `guardian_angel`
+- Author: Albert A. Lings
+- Edition: Our Monthly Devotions, 1899 (Benziger Brothers, New York)
+- Source: https://www.gutenberg.org/ebooks/50739
+- Section: Our Monthly Devotions, October, The Angels, First Day, Prayer
+- Reuse basis: Public domain in the United States: published 1899, before 1931. Opened and compared in full.
+- Notice: none required

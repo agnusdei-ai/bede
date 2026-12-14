@@ -4020,6 +4020,16 @@ Holy Face novena is added from the owner's sources: the 1887 *Manual of the Arch
 of the Holy Face* (public domain), on request only. The owner chose to include this in 1.0 on a
 new release candidate (option B).
 
+**Amendment (2026-12-14, owner).** Evening prayers on request, in any subject: "Use a short set
+of verified evening prayers, each text from a public-domain source with its attribution, as was
+done for the novenas: a simple Night Prayer- not invented derived from source; the Guardian Angel
+prayer; a short evening examination (“what was good today, where did I fall short, thank
+God”). Let Bede offer them when asked in any subject, not only the three faith subjects, without
+ever starting a lesson around them. Keep the standing rules: nothing about prayer is counted or
+scored, it's prayed rather than taught, and a Spanish session gets Spanish texts only where a
+verified one exists." Built in `services/devotions_evening.py` from Gahan (1844) and Lings
+(1899); see `docs/CONTENT_CONTRIBUTING.md` 6b.
+
 
 ## 62. `[PRODUCT]` The computer a family install is built for
 

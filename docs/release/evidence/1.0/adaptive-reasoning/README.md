@@ -1,7 +1,7 @@
 # Adaptive reasoning, measured on 86b5e555
 
 48 GB Apple silicon Mac mini, `gpt-oss:20b` in Ollama, Kokoro voice, no cloud
-model. Synthetic children and answers only. Not measured on 32 GB, 24 GB or an
+model. Sample children and answers only. Not measured on 32 GB, 24 GB or an
 Intel processor, and not through the packaged Docker stack.
 
 ## Answers (80 code-checkable turns and 50 the model judges)

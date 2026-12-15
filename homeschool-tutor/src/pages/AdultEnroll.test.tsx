@@ -28,7 +28,7 @@ const button = (name: string | RegExp) => screen.getByRole('button', { name }) a
 beforeEach(() => {
   Object.values(api).forEach(fn => fn.mockReset())
   api.fetchAdultStatus.mockResolvedValue({ passkeys_available: true, methods: [], enrolled: false })
-  api.enrolPasskey.mockResolvedValue(KIT)
+  api.enrolPasskey.mockResolvedValue({ kit: KIT, replaced: false })
 })
 afterEach(async () => { cleanup(); await i18n.changeLanguage('en') })
 
@@ -62,19 +62,30 @@ describe('AdultEnroll', () => {
     type('PIN again', '482915')
     fireEvent.click(button('Yes, set it up'))
     await screen.findByTestId('recovery-kit')
-    expect(screen.getByText(/Without it, getting back in needs your PIN/)).toBeTruthy()
+    expect(screen.getByText(/Without it, your backups cannot be opened/)).toBeTruthy()
+    expect(screen.queryByText(/Keep your previous Recovery Kit/)).toBeNull()
     fireEvent.click(button('Continue without saving it'))
     expect(screen.getByText('You are set up.')).toBeTruthy()
   })
 
   it('goes straight to done when the family keeps their Kit', async () => {
-    api.enrolPasskey.mockResolvedValue('')
+    api.enrolPasskey.mockResolvedValue({ kit: '', replaced: false })
     open('#ticket=abc&pin=current')
     await screen.findByRole('button', { name: 'Yes, set it up' })
     type('Your Bede PIN', '482915')
     fireEvent.click(button('Yes, set it up'))
     expect(await screen.findByText('You are set up.')).toBeTruthy()
     expect(screen.queryByTestId('recovery-kit')).toBeNull()
+  })
+
+  it('says to keep the previous Kit when this one replaces it', async () => {
+    api.enrolPasskey.mockResolvedValue({ kit: KIT, replaced: true })
+    open('#ticket=abc&pin=current')
+    await screen.findByRole('button', { name: 'Yes, set it up' })
+    type('Your Bede PIN', '482915')
+    fireEvent.click(button('Yes, set it up'))
+    await screen.findByTestId('recovery-kit')
+    expect(screen.getByText(/backups made before this replacement still need it/)).toBeTruthy()
   })
 
   it('asks for the current PIN when the link came by email', async () => {
@@ -89,7 +100,7 @@ describe('AdultEnroll', () => {
 
   it('sets up with an authenticator app', async () => {
     api.startAuthenticator.mockResolvedValue({ secret: 'JBSWY3DP', otpauth_uri: 'otpauth://totp/x' })
-    api.finishAuthenticator.mockResolvedValue(KIT)
+    api.finishAuthenticator.mockResolvedValue({ kit: KIT, replaced: false })
     open('#ticket=abc')
     await screen.findByRole('button', { name: 'Yes, set it up' })
     type('PIN', '482915')

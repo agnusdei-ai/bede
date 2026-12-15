@@ -13,6 +13,7 @@ from core import recovery_kit
 from core.config import settings
 from core.database import Base
 from routers import adult_signin
+from scripts import kit_state
 
 _PIN = "482915"
 
@@ -118,3 +119,20 @@ async def test_an_emailed_link_keeps_the_kit(db, monkeypatch):
     assert sent
     assert (await _enrol(db))["recovery_kit"] is None
     assert first["recovery_kit"]
+
+
+@pytest.mark.asyncio
+async def test_the_backup_action_reads_carries_and_restores_the_kit_record(db):
+    assert await kit_state.run(db, "public") == ""
+    await adult_signin._write(db, adult_signin._KIT, adult_signin._hashed("aaaa-bbbb"))
+    assert await kit_state.run(db, "public") == "old"
+    made = await _enrol(db)
+    public = recovery_kit.public_hex(made["recovery_kit"])
+    assert await kit_state.run(db, "public") == f"{public} {made['kit_id']}"
+    kept = await kit_state.run(db, "export")
+    assert made["recovery_kit"] not in kept
+    await adult_signin._write(db, adult_signin._KIT, adult_signin._hashed("an older one"))
+    await kit_state.run(db, "import", kept)
+    assert await adult_signin._kit_matches(db, made["recovery_kit"])
+    with pytest.raises(ValueError):
+        await kit_state.run(db, "import", '{"hash": ""}')

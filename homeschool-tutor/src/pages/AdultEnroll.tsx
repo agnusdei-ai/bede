@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import AdultFrame, { Field, adultErrorKey, buttonClass, plainButtonClass } from '../components/AdultFrame'
-import { enrolPasskey, fetchAdultStatus, finishAuthenticator, startAuthenticator } from '../services/adultAuth'
+import { type IssuedKit, enrolPasskey, fetchAdultStatus, finishAuthenticator, startAuthenticator } from '../services/adultAuth'
 import { webauthnSupported } from '../services/webauthn'
 
 const PIN_SHAPE = /^\d{6,12}$/
@@ -24,6 +24,7 @@ export default function AdultEnroll() {
   const [code, setCode] = useState('')
   const [kit, setKit] = useState('')
   const [proof, setProof] = useState('')
+  const [replaced, setReplaced] = useState(false)
   const [done, setDone] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -48,8 +49,12 @@ export default function AdultEnroll() {
     }
   }
 
-  // An empty answer means the family keeps the Kit they already have.
-  const finished = (issued: string) => (issued ? setKit(issued) : setDone(true))
+  // No new Kit means the family keeps the one they already have.
+  const finished = (issued: IssuedKit) => {
+    if (!issued.kit) return setDone(true)
+    setReplaced(issued.replaced)
+    setKit(issued.kit)
+  }
 
   const alert = error && <p role="alert" className="text-sm text-red-700">{error}</p>
 
@@ -74,6 +79,7 @@ export default function AdultEnroll() {
     return (
       <AdultFrame title={t('adult.kitTitle')}>
         <p className="text-sm text-gray-700">{t('adult.kitHelp')}</p>
+        {replaced && <p className="text-sm font-semibold text-navy-800">{t('adult.kitKeepOld')}</p>}
         <code data-testid="recovery-kit" className="block text-center text-sm bg-navy-50 rounded-lg px-3 py-3 break-all select-all">{kit}</code>
         <button type="button" className={plainButtonClass} onClick={() => window.print()}>{t('adult.print')}</button>
         <Field id="kit-proof" label={t('adult.kitProve')} value={proof} autoComplete="off"

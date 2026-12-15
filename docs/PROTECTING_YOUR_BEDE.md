@@ -11,22 +11,21 @@ keys, and the certificate your tablets trust.
 | Windows | Start menu, **Back up Bede** |
 | Linux | App menu, **Back up Bede** |
 
-The first time, Bede shows a **restore code**. Write it on paper and keep it
-away from the computer, then type it back so Bede knows your copy is right.
-Without it nobody can open your backups, including us. Every three months Bede
-asks for it again. If you cannot find it, Bede offers a new code; backups made
-before still open only with the old one.
+You get your Recovery Kit when you set up sign-in. On the first backup, and
+every three months after, Bede asks you to type it so you know you still have it.
 
-**The restore code is not the Recovery Kit.**
+**One Recovery Kit does both jobs.** It gets you back into Bede (with your Bede
+PIN) and it opens your backups (on its own). It is 8 groups of 4. Print it or
+write it down, and keep it apart from the computer and the backup drive. A
+backup contains everything, so anyone with the file **and** the Kit can read it.
 
-| | Restore code | Recovery Kit |
-|---|---|---|
-| What it is for | Opening a backup | Signing in again if you are locked out |
-| Used with | The backup file | Your Bede PIN |
-| Looks like | 8 groups of 4 | 8 groups of 4 (older ones: 6) |
-
-Keep both, apart from the computer. A backup contains everything, so anyone with
-the file **and** the code can read it.
+- The backup file's name ends in the Kit's ID, such as `-kit-3FA2B1`.
+- If you get a new Kit, **keep your previous one**: backups made before the
+  replacement still need it. A new Kit does not protect old copies if the old Kit
+  was seen by someone else.
+- Older installations have a **restore code** instead: those without
+  passwordless sign-in, or whose Kit is the older, shorter kind. Bede keeps
+  using it until a new Kit is made, and old backups always need it.
 
 Save to a USB drive, then unplug it. Ransomware can destroy a backup that stays
 connected to the computer. Do this every week, and before any update.
@@ -37,22 +36,23 @@ drive matches what was made. It does **not** mean a restore was tried.
 
 ## Get it back
 
-Choose **Restore Bede**, pick the backup and type your restore code. Bede shows
-when the backup was made and how many children and records it holds, next to
-what is on the computer now, and waits for your yes.
+Choose **Restore Bede**, pick the backup and type your Recovery Kit (or the
+restore code, for an older backup). Bede shows when the backup was made and how
+many children and records it holds, next to what is on the computer now, and
+waits for your yes.
 
-- A wrong code or damaged file changes nothing.
-- What is on the computer is saved first. It opens with the restore code you
-  just typed, not necessarily this computer's own. To undo a restore, restore
-  the file named `before-restore-…` that Bede tells you about.
-- Restoring an older backup does not change your restore code. Backups made
-  afterwards still use this computer's own code. A new or wiped computer has
-  none, so it takes the code you just typed.
+- A wrong Kit or damaged file changes nothing.
+- What is on the computer is saved first. It opens with what you just typed. To
+  undo a restore, restore the file named `before-restore-…` that Bede tells you
+  about.
+- Restoring an older backup does not change your Recovery Kit. A computer
+  without one takes the Kit, or restore code, from the backup.
 - If a restore fails part way, Bede puts things back and says so.
-- On a new or wiped computer, install Bede first, then restore.
-- After restoring, your Bede PIN and Recovery Kit are the ones from the day of
-  the backup. A fingerprint sign-in may not move to a new computer; use your PIN
-  with the Recovery Kit or an authenticator code.
+- On a new or wiped computer, install Bede first, then restore. The backup file
+  and the Kit are enough.
+- After restoring, your Bede PIN is the one from the day of the backup. A
+  fingerprint sign-in may not move to a new computer; use your PIN with the
+  Recovery Kit or an authenticator code.
 
 ## What Bede does and does not protect
 
@@ -72,19 +72,19 @@ If your data is with an online database provider, use that provider's backups.
 **Guardar una copia** (*Back up Bede*) guarda todo: los registros de sus hijos,
 sus ajustes y claves, y el certificado en el que confían sus tabletas.
 
-La primera vez, Bede muestra un **código de restauración**. Escríbalo en papel,
-guárdelo lejos de la computadora y vuelva a escribirlo para comprobarlo. Sin él
-nadie puede abrir sus copias. **No es el Kit de recuperación**, que sirve para
-volver a entrar y se usa con su PIN. Guarde los dos.
+**Un solo Kit de recuperación sirve para las dos cosas:** para volver a entrar
+(con su PIN) y para abrir sus copias (solo). Imprímalo o anótelo y guárdelo
+lejos de la computadora y del disco de respaldo. Si obtiene un Kit nuevo,
+**guarde el anterior**: las copias hechas antes todavía lo necesitan. Las
+instalaciones anteriores usan un **código de restauración** hasta que tengan un
+Kit nuevo.
 
 Guarde en una memoria USB y desconéctela. Hágalo cada semana y antes de
 actualizar. "Archivo comprobado" significa que la copia coincide; **no** que se
 haya probado restaurarla. Para recuperar, elija **Restaurar Bede**, escoja la
-copia y escriba el código. Bede muestra qué contiene y espera su confirmación.
-En una computadora nueva, instale Bede primero.
-Restaurar una copia antigua no cambia su código de restauración: las copias
-nuevas siguen usando el de esta computadora. Una computadora nueva toma el que
-acaba de escribir.
+copia y escriba su Kit (o el código, para una copia anterior). Bede muestra qué
+contiene y espera su confirmación. En una computadora nueva, instale Bede
+primero. Restaurar una copia antigua no cambia su Kit de recuperación.
 
 Bede **no es un antivirus**. Mantenga activada la protección de su computadora e
 instale las actualizaciones del sistema.

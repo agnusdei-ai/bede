@@ -582,12 +582,17 @@ the host and records `BEDE_DISK_ENCRYPTION`; see `docs/ENCRYPTION_WAIVER.md`.
 (Windows) are two copies of one sequence; change them together. A snapshot holds
 the database (`pg_dump` as `sage`), `.env`, the release id and Caddy's `/data`
 (the local CA), sealed by `bede_snapshot.py` inside the API image to a public key
-whose private half is the restore code the family wrote down, so backing up
-needs no password and nothing stored can open a snapshot. The public key is not
+whose private half is the family's **Recovery Kit** (8 groups of 4,
+`core/recovery_kit.py`; an install without one keeps the older written **restore
+code**), so backing up needs no password and nothing stored can open a snapshot.
+The server holds only the Kit's hash and public key; `python -m
+scripts.kit_state public|export|import` is how the actions read them, and a
+restore carries the computer's own Kit record into the restored database so an
+older backup never brings back an older Kit. The public key is not
 written into the file (a drive alone cannot forge one; someone who controls the
 computer can). The code is kept only after the whole of it is typed back, is
-asked for again every 90 days, and is shown through stdin, never argv. It is not
-the account Recovery Kit (`routers/adult_signin.py`).
+asked for again every 90 days, and is shown through stdin, never argv. Signing back in takes the PIN with the
+Kit; opening a backup takes the Kit alone.
 
 Restore authenticates the whole file, shows counts from it and from the current
 database, seals the current state, then loads the backup into a **new**

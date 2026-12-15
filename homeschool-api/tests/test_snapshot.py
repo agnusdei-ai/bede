@@ -4,6 +4,7 @@ The script and the encryption are the real ones. Docker is a stand-in that
 keeps the "database" and certificate folder as files, so what a restore puts
 back can be read afterwards. It does not prove Postgres accepts the commands.
 """
+import json
 import os
 import re
 import shutil
@@ -34,6 +35,21 @@ if os.environ.get("FAKE_FAIL") and re.search(os.environ["FAKE_FAIL"], line):
     if not once.exists():
         once.write_text("")
         sys.exit(1)
+if "scripts.kit_state" in args:
+    import json
+    held = databases / "bede"
+    lines = held.read_text().splitlines(True) if held.exists() else []
+    record = next((l[7:].strip() for l in lines if l.startswith("-- KIT ")), "")
+    if args[-1] == "export" and record:
+        print(record)
+    elif args[-1] == "public" and record:
+        made = json.loads(record)
+        print(made["public"] + " " + made["public"][:6].upper() if "public" in made else "old")
+    elif args[-1] == "import":
+        given = sys.stdin.read().strip()
+        rest = [l for l in lines if not l.startswith("-- KIT ")]
+        held.write_text("-- KIT " + given + chr(10) + "".join(rest))
+    sys.exit(0)
 if "--entrypoint" in args:
     work = next(a for a in args if a.endswith(":/work")).rsplit(":", 1)[0]
     tail = [a.replace("/work", work, 1) if a.startswith("/work") else a for a in args[args.index("api") + 1:]]
@@ -346,3 +362,82 @@ def test_an_online_database_is_left_to_its_provider(install):
     (folder / ".env").write_text("DATABASE_URL=postgresql://example/db\n")
     result = _run(install, "backup", [])
     assert result.returncode == 1 and "online provider" in result.stdout
+
+
+# -- One Recovery Kit --------------------------------------------------------
+
+def _set_kit(state, kit=None):
+    """Give this computer a Recovery Kit, as sign-in set-up does."""
+    kit = kit or bede_snapshot.new_code()
+    held = state / "databases" / "bede"
+    rest = [l for l in held.read_text().splitlines(True) if not l.startswith("-- KIT ")]
+    record = json.dumps({"hash": "h", "salt": "s", "public": bede_snapshot.public_hex(kit)})
+    held.write_text("-- KIT " + record + "\n" + "".join(rest))
+    return kit
+
+
+def test_a_backup_opens_with_the_recovery_kit_and_no_other_secret_is_made(install):
+    folder, state, drive, _ = install
+    kit = _set_kit(state)
+    result = _run(install, "backup", [kit, str(drive)])
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "RESTORE CODE" not in result.stdout
+    assert _key(folder).strip() == bede_snapshot.public_hex(kit)
+    made = next(drive.glob("*.bedesnapshot"))
+    assert "-kit-" + bede_snapshot.public_hex(kit)[:6].upper() in made.name
+    assert "Recovery Kit confirmed" in _run(install, "status", []).stdout
+    assert _run(install, "backup", []).returncode == 0, "nothing is asked the next time"
+
+
+def test_a_fresh_computer_restores_with_the_file_and_the_kit_alone(install):
+    folder, state, drive, _ = install
+    kit = _set_kit(state)
+    assert _run(install, "backup", [kit, str(drive)]).returncode == 0
+    made = next(drive.glob("*.bedesnapshot"))
+    for leftover in ("snapshot-key.pub", "snapshot-status", "snapshot-folder"):
+        (folder / leftover).unlink()
+    (state / "databases" / "bede").write_text(dump(0, 0, "new computer"))
+    result = _run(install, "restore", [str(made), kit, "y"])
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "open with the Recovery Kit you just typed" in result.stdout
+    assert _key(folder).strip() == bede_snapshot.public_hex(kit)
+
+
+def test_restoring_an_older_backup_does_not_bring_back_the_older_kit(install):
+    folder, state, drive, _ = install
+    old_kit = _set_kit(state)
+    assert _run(install, "backup", [old_kit, str(drive)]).returncode == 0
+    old_backup = next(drive.glob("*.bedesnapshot"))
+    new_kit = _set_kit(state)
+    result = _run(install, "restore", [str(old_backup), old_kit, "y"])
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "keeps its own Recovery Kit" in result.stdout
+    public = bede_snapshot.public_hex(new_kit)
+    assert public in _database(state) and _key(folder).strip() == public
+    safety = next(folder.glob("before-restore-*.bedesnapshot"))
+    assert "does not open" not in _run(install, "restore", [str(safety), old_kit, "n"]).stdout
+
+
+def test_a_restore_that_cannot_keep_the_kit_changes_nothing(install):
+    folder, state, drive, _ = install
+    old_kit = _set_kit(state)
+    assert _run(install, "backup", [old_kit, str(drive)]).returncode == 0
+    old_backup = next(drive.glob("*.bedesnapshot"))
+    new_kit = _set_kit(state)
+    before = _database(state)
+    result = _run(install, "restore", [str(old_backup), old_kit, "y"], FAKE_FAIL="kit_state import")
+    assert result.returncode == 1 and "put back" in result.stdout
+    assert _database(state) == before and bede_snapshot.public_hex(new_kit) in before
+
+
+def test_an_older_short_kit_keeps_the_restore_code_and_says_why(install):
+    folder, state, drive, _ = install
+    held = state / "databases" / "bede"
+    held.write_text('-- KIT {"hash": "h", "salt": "s"}\n' + held.read_text())
+    code = _confirmed_key(folder)
+    result = _run(install, "backup", [str(drive)])
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "older one that cannot open backups" in result.stdout
+    (folder / "snapshot-key.pub").unlink()
+    result = _run(install, "backup", [])
+    assert result.returncode == 1 and "Recovery Kit first" in result.stdout and code

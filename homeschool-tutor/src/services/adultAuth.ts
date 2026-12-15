@@ -75,12 +75,16 @@ export async function signInWithCode(pin: string, code: string, locale: string):
 /** `currentPin` is sent only for an emailed link, which needs it. */
 const ticketBody = (ticket: string, currentPin?: string) => ({ ticket, ...(currentPin ? { pin: currentPin } : {}) })
 
-export async function enrolPasskey(ticket: string, pin: string, needsPin: boolean): Promise<string> {
+/** The Kit to keep, if a new one was made (`kit` is empty when the family keeps theirs). */
+export interface IssuedKit { kit: string; replaced: boolean }
+type Enrolled = { recovery_kit: string | null; replaced?: boolean }
+const issued = (done: Enrolled): IssuedKit => ({ kit: done.recovery_kit ?? '', replaced: !!done.replaced })
+
+export async function enrolPasskey(ticket: string, pin: string, needsPin: boolean): Promise<IssuedKit> {
   const c = await post<Challenge<JsonCreationOptions>>(
     '/enrol/passkey/options', ticketBody(ticket, needsPin ? pin : undefined))
   const credential = await registerSecurityKey(c.options)
-  return (await post<{ recovery_kit: string | null }>(
-    '/enrol/passkey', { ticket, pin, ceremony_id: c.ceremony_id, credential })).recovery_kit ?? ''
+  return issued(await post<Enrolled>('/enrol/passkey', { ticket, pin, ceremony_id: c.ceremony_id, credential }))
 }
 
 export function startAuthenticator(ticket: string, pin: string, needsPin: boolean) {
@@ -88,9 +92,8 @@ export function startAuthenticator(ticket: string, pin: string, needsPin: boolea
     '/enrol/authenticator/options', ticketBody(ticket, needsPin ? pin : undefined))
 }
 
-export async function finishAuthenticator(ticket: string, pin: string, code: string): Promise<string> {
-  const done = await post<{ recovery_kit: string | null }>('/enrol/authenticator', { ticket, pin, code })
-  return done.recovery_kit ?? ''   // empty: the family keeps the Kit they have
+export async function finishAuthenticator(ticket: string, pin: string, code: string): Promise<IssuedKit> {
+  return issued(await post<Enrolled>('/enrol/authenticator', { ticket, pin, code }))
 }
 
 export type SecondFactor = { fingerprint: true } | { code: string } | { recovery_kit: string }

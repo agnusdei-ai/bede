@@ -225,7 +225,7 @@ async def _finish_enrolment(db: AsyncSession, request: Request, pin: str, method
     await log_event(AuditEvent.ADULT_SIGNIN_ENROLLED, role="parent", success=True,
                     detail=f"passwordless {method}", **audit_from_request(request))
     return {"enrolled": True, "recovery_kit": kit, "kit_id": recovery_kit.kit_id(record["public"]),
-            "replaced": bool(issue and held)}
+            "replaced": bool(issue and held and "public" in held)}
 
 
 async def _kit_matches(db: AsyncSession, typed: str) -> bool:

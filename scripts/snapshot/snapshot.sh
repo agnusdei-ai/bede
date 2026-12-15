@@ -31,8 +31,8 @@ case "$lang" in
     t_failed="La copia no se pudo hacer. No se cambió nada en esta computadora y las copias anteriores siguen igual. Detalles:"
     t_busy="Hay otra copia o restauración en curso. Espere a que termine."
     t_pick="Elija la copia que desea restaurar."
-    t_code_ask="Escriba su código de restauración."
-    t_wrong="Ese código no abre esta copia, o el archivo está dañado. No se cambió nada."
+    t_code_ask="Escriba su Kit de recuperación. Para una copia anterior, escriba el código de restauración con el que se hizo."
+    t_wrong="Ese Kit o código no abre esta copia, o el archivo está dañado. No se cambió nada."
     t_sum_made="Copia hecha"
     t_sum_other="de otra versión de Bede"
     t_sum_file="En la copia"
@@ -40,7 +40,7 @@ case "$lang" in
     t_sum_children="niños"
     t_sum_records="registros"
     t_unknown="no se sabe"
-    t_replace="Restaurar REEMPLAZA lo que hay en esta computadora con la copia: registros, ajustes, claves, PIN de entrada, Kit de recuperación y certificado. Antes se guarda lo actual.\n\n¿Continuar?"
+    t_replace="Restaurar REEMPLAZA lo que hay en esta computadora con la copia: registros, ajustes, claves, PIN de entrada y certificado. Si esta computadora ya tiene un Kit de recuperación, lo conserva. Antes se guarda lo actual.\n\n¿Continuar?"
     t_nosafety="No se pudo leer lo actual, así que no se puede guardar antes. ¿Restaurar de todos modos?"
     t_restoring="Restaurando. No apague la computadora..."
     t_restored="Bede quedó restaurado y está respondiendo."
@@ -49,7 +49,7 @@ case "$lang" in
     t_unchanged="La restauración no funcionó. No se cambió nada. Detalles:"
     t_rolled="La restauración no funcionó. Bede volvió a quedar como antes. Detalles:"
     t_broken="La restauración no terminó y puede que Bede no arranque. Lo que había antes está guardado aquí. Elija Restaurar y selecciónelo:"
-    t_kept="Lo que había antes está guardado aquí (se abre con el código que acaba de escribir)"
+    t_kept="Lo que había antes está guardado aquí (se abre con lo que acaba de escribir)"
     t_key_kept="Las próximas copias de esta computadora siguen usando su propio código, no el que acaba de escribir."
     t_key_new="Las próximas copias de esta computadora usarán el código que acaba de escribir."
     t_interrupted="Una restauración anterior no terminó. Elija Restaurar primero. Lo que había antes está guardado aquí:"
@@ -59,6 +59,15 @@ case "$lang" in
     t_st_note="(archivo comprobado, restauración no probada)"
     t_st_away="Su memoria no está conectada ahora."
     t_st_failed="El último intento no funcionó"
+    t_kit_check="Escriba su Kit de recuperación para saber que aún lo tiene. Las copias se abren con él."
+    t_kit_missing="No coincide. La copia se hará, pero solo se abre con su Kit de recuperación. Si lo perdió, elija Ayúdame a entrar en Bede para obtener uno nuevo."
+    t_kit_first="Primero necesita su Kit de recuperación, que es lo que abre las copias. Elija Ayúdame a entrar en Bede y guarde el Kit que se muestra."
+    t_kit_later="Su Kit de recuperación es anterior y no puede abrir copias, así que esta usa su código de restauración. Para tener una sola cosa que guardar, elija Ayúdame a entrar en Bede y obtenga un Kit nuevo."
+    t_kit_opens="Esta copia se abre con el Kit marcado"
+    t_kit_same="Las próximas copias se abren con el Kit de recuperación que acaba de escribir."
+    t_kit_own="Esta computadora conserva su propio Kit de recuperación, y las próximas copias se abren con él. Kit:"
+    t_st_kit="Kit de recuperación confirmado"
+    t_st_nokit="Kit de recuperación aún sin confirmar."
     t_st_code="Código de restauración confirmado"
     t_st_nocode="Código de restauración aún sin confirmar."
     t_st_restored="Última restauración en esta computadora" ;;
@@ -78,8 +87,8 @@ case "$lang" in
     t_failed="The backup did not work. Nothing on this computer was changed, and earlier backups are as they were. Details:"
     t_busy="Another backup or restore is running. Wait for it to finish."
     t_pick="Choose the backup to restore."
-    t_code_ask="Type your restore code."
-    t_wrong="That code does not open this backup, or the file is damaged. Nothing was changed."
+    t_code_ask="Type your Recovery Kit. For an older backup, type the restore code it was made with."
+    t_wrong="That Kit or code does not open this backup, or the file is damaged. Nothing was changed."
     t_sum_made="Backup made"
     t_sum_other="from another version of Bede"
     t_sum_file="In the backup"
@@ -87,7 +96,7 @@ case "$lang" in
     t_sum_children="children"
     t_sum_records="records"
     t_unknown="not known"
-    t_replace="Restoring REPLACES what is on this computer with the backup: records, settings, keys, sign-in PIN, Recovery Kit and certificate. What is here now is saved first.\n\nContinue?"
+    t_replace="Restoring REPLACES what is on this computer with the backup: records, settings, keys, sign-in PIN and certificate. A computer that already has a Recovery Kit keeps it. What is here now is saved first.\n\nContinue?"
     t_nosafety="What is here now could not be read, so it cannot be saved as a backup first. Restore anyway?"
     t_restoring="Restoring. Do not turn off the computer..."
     t_restored="Bede has been restored and is answering."
@@ -96,7 +105,7 @@ case "$lang" in
     t_unchanged="The restore did not work. Nothing was changed. Details:"
     t_rolled="The restore did not work. Bede was put back the way it was before. Details:"
     t_broken="The restore did not finish and Bede may not start. What was there before is saved here. Choose Restore and pick it:"
-    t_kept="What was here before is saved here (it opens with the code you just typed)"
+    t_kept="What was here before is saved here (it opens with what you just typed)"
     t_key_kept="Future backups on this computer still use its own code, not the one you just typed."
     t_key_new="Future backups on this computer will use the code you just typed."
     t_interrupted="An earlier restore did not finish. Choose Restore first. What was there before it is saved here:"
@@ -106,6 +115,15 @@ case "$lang" in
     t_st_note="(copy checked, restore not tested)"
     t_st_away="The drive with it is not connected now."
     t_st_failed="The last try did not work"
+    t_kit_check="Type your Recovery Kit so we know you still have it. It is what opens your backups."
+    t_kit_missing="That does not match. The backup will be made, but only your Recovery Kit opens it. If you lost it, use Help me sign in to Bede to get a new one."
+    t_kit_first="You need your Recovery Kit first: it is what opens backups. Use Help me sign in to Bede, and keep the Kit it shows."
+    t_kit_later="Your Recovery Kit is an older one that cannot open backups, so this one uses your restore code. To have one thing to keep, use Help me sign in to Bede for a new Kit."
+    t_kit_opens="This backup opens with the Kit marked"
+    t_kit_same="Future backups open with the Recovery Kit you just typed."
+    t_kit_own="This computer keeps its own Recovery Kit, and future backups open with it. Kit:"
+    t_st_kit="Recovery Kit confirmed"
+    t_st_nokit="Recovery Kit not confirmed yet."
     t_st_code="Restore code confirmed"
     t_st_nocode="Restore code not confirmed yet."
     t_st_restored="Last restore on this computer" ;;
@@ -212,7 +230,10 @@ if [[ "$action" == status ]]; then
   fi
   [[ -z "$(state last_failed)" ]] || printf '%s: %s\n' "$t_st_failed" "$(state last_failed)"
   confirmed="$(state code_confirmed)"
-  if [[ -n "$confirmed" ]]; then printf '%s: %s\n' "$t_st_code" "${confirmed#* }"; else printf '%s\n' "$t_st_nocode"; fi
+  code_label="$t_st_code"; missing_label="$t_st_nocode"
+  kit="$(state kit_id)"
+  if [[ -n "$kit" ]]; then code_label="$t_st_kit ($kit)"; missing_label="$t_st_nokit"; fi
+  if [[ -n "$confirmed" ]]; then printf '%s: %s\n' "$code_label" "${confirmed#* }"; else printf '%s\n' "$missing_label"; fi
   [[ -z "$(state restored)" ]] || printf '%s: %s\n' "$t_st_restored" "$(state restored)"
   exit 0
 fi
@@ -258,6 +279,10 @@ tool_run() {  # <args for bede_snapshot.py>, in the API image with only $work
 }
 public_of() {  # <typed code>: its public key, or nothing
   BEDE_SNAPSHOT_CODE="$1" tool_run public || true
+}
+# The Recovery Kit's record lives in Bede's database. Only "import" reads stdin.
+kit_state() {
+  "${compose[@]}" run --rm --no-deps -T --entrypoint python api -m scripts.kit_state "$@" 2>>"$log"
 }
 wait_db() {
   local _
@@ -334,6 +359,18 @@ check_code() {  # every 90 days, or when never confirmed
     remember code_confirmed ""
   fi
 }
+check_kit() {  # every 90 days, or when the Kit is new to this computer
+  local confirmed typed
+  confirmed="$(state code_confirmed)"; confirmed="${confirmed%% *}"
+  [[ -z "$confirmed" ]] || (( $(date +%s) - confirmed > 90 * 86400 )) || return 0
+  typed="$(ask_text "$t_kit_check")"
+  if [[ -n "$typed" && "$(public_of "$typed")" == "$(cat snapshot-key.pub)" ]]; then
+    remember code_confirmed "$(date +%s) $(date +%Y-%m-%d)"
+  else
+    remember code_confirmed ""
+    info "$t_kit_missing"
+  fi
+}
 backup_failed() {
   remember last_failed "$(now)"
   info "$t_failed\n$log"
@@ -342,18 +379,38 @@ backup_failed() {
 
 if [[ "$action" == backup ]]; then
   [[ ! -f snapshot-interrupted ]] || { info "$t_interrupted\n$(sed -n 1p snapshot-interrupted)"; exit 1; }
-  if [[ ! -s snapshot-key.pub ]]; then new_code || backup_failed; else check_code; fi
+  dc "${up[@]}" db && wait_db || backup_failed
+  kit="$(kit_state public </dev/null)" || backup_failed
+  kit_id=""; note=""
+  if [[ "${kit%% *}" =~ ^[0-9a-f]{64}$ ]]; then
+    kit_id="${kit##* }"
+    if [[ "$(cat snapshot-key.pub 2>/dev/null || true)" != "${kit%% *}" ]]; then
+      printf '%s\n' "${kit%% *}" > snapshot-key.pub
+      remember code_confirmed ""
+    fi
+    remember kit_id "$kit_id"
+    check_kit
+  else
+    passwordless=false
+    [[ "$kit" != old && "$(env_value BEDE_PASSWORDLESS_SETUP)" != true ]] || passwordless=true
+    remember kit_id ""
+    if [[ -s snapshot-key.pub ]]; then check_code
+    elif $passwordless; then info "$t_kit_first"; exit 1
+    else new_code || backup_failed
+    fi
+    ! $passwordless || note="\n\n$t_kit_later"
+  fi
   destination="$(sed -n 1p snapshot-folder 2>/dev/null || true)"
   if [[ -z "$destination" || ! -d "$destination" ]]; then
     destination="$(choose_folder "$t_where")"
     [[ -d "$destination" ]] || { info "$t_cancel"; exit 0; }
     printf '%s\n' "$destination" > snapshot-folder
   fi
-  file="${destination%/}/bede-$(stamp).bedesnapshot"
+  file="${destination%/}/bede-$(stamp)${kit_id:+-kit-$kit_id}.bedesnapshot"
   busy "$t_saving"
   { gather "$work/in" && seal_to "$work/in" "$file" "$(cat snapshot-key.pub)"; } || backup_failed
   remember last_ok "$(now)"; remember last_file "$file"; remember last_failed ""
-  info "$t_saved$file"
+  info "$t_saved$file$note"
   exit 0
 fi
 
@@ -365,7 +422,9 @@ start="$(sed -n 1p snapshot-folder 2>/dev/null || true)"
 [[ -d "$start" ]] || start="$HOME"
 source_file="$(choose_file "$t_pick" "$start")"
 [[ -f "$source_file" ]] || { info "$t_cancel"; exit 0; }
-BEDE_SNAPSHOT_CODE="$(ask_text "$t_code_ask")"
+ask="$t_code_ask"
+[[ "$(basename "$source_file")" =~ -kit-([0-9A-F]{6}) ]] && ask="$ask\n\n$t_kit_opens ${BASH_REMATCH[1]}."
+BEDE_SNAPSHOT_CODE="$(ask_text "$ask")"
 [[ -n "$BEDE_SNAPSHOT_CODE" ]] || { info "$t_cancel"; exit 0; }
 export BEDE_SNAPSHOT_CODE
 cp "$source_file" "$work/chosen.bedesnapshot"
@@ -383,6 +442,9 @@ usable_password "$(password_in "$new/env")" || { info "$t_unchanged\n$log"; exit
 before="$work/before"
 have_before=true
 gather "$before" || have_before=false
+# This computer's Kit, to be carried into the restored data.
+own_kit="$(kit_state export </dev/null || true)"
+keep_kit() { [[ -z "$own_kit" ]] || printf '%s\n' "$own_kit" | kit_state import >>"$log"; }
 value() { printf '%s\n' "$1" | sed -n "s/^$2=//p"; }
 in_file="$(tool_run summary /work/restore)" || { info "$t_wrong"; exit 1; }
 counts() { printf '%s %s, %s %s' "$(value "$1" children)" "$t_sum_children" "$(value "$1" records)" "$t_sum_records"; }
@@ -448,7 +510,7 @@ swap_in() {
     dc "${up[@]}" db && wait_db || return 1
   if exists bede; then sql "ALTER DATABASE bede RENAME TO $previous" || return 1; fi
   sql "ALTER DATABASE $incoming RENAME TO bede" && set_password .env &&
-    dc run --rm -T migrate && put_certificates "$new/caddy" && dc "${up[@]}" && wait_api
+    dc run --rm -T migrate && keep_kit && put_certificates "$new/caddy" && dc "${up[@]}" && wait_api
 }
 put_back() {
   dc down --remove-orphans
@@ -475,13 +537,21 @@ trap - INT TERM HUP
 rm -f snapshot-interrupted
 [[ -n "$safety" ]] && sql "DROP DATABASE IF EXISTS $previous"
 key_line=""
-if [[ -z "$own_key" ]]; then
+kit="$(kit_state public </dev/null || true)"
+if [[ "${kit%% *}" =~ ^[0-9a-f]{64}$ ]]; then
+  # The computer's Kit, or on a computer without one, the backup's.
+  printf '%s\n' "${kit%% *}" > snapshot-key.pub
+  remember kit_id "${kit##* }"
+  if [[ "${kit%% *}" == "$public" ]]; then key_line="$t_kit_same"
+  else key_line="$t_kit_own ${kit##* }"; fi
+  [[ "${kit%% *}" == "$own_key" || "${kit%% *}" == "$public" ]] || remember code_confirmed ""
+elif [[ -z "$own_key" ]]; then
   printf '%s\n' "$public" > snapshot-key.pub
   key_line="$t_key_new"
 elif [[ "$own_key" != "$public" ]]; then
   key_line="$t_key_kept"
 fi
-# Only the code that was just typed has been proven to be on paper.
+# Only what was just typed has been proven to be on paper.
 [[ "$(cat snapshot-key.pub)" != "$public" ]] || remember code_confirmed "$(date +%s) $(date +%Y-%m-%d)"
 remember restored "$(now)"
 

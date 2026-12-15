@@ -48,6 +48,9 @@ export default function AdultEnroll() {
     }
   }
 
+  // An empty answer means the family keeps the Kit they already have.
+  const finished = (issued: string) => (issued ? setKit(issued) : setDone(true))
+
   const alert = error && <p role="alert" className="text-sm text-red-700">{error}</p>
 
   if (!ticket) {
@@ -76,7 +79,7 @@ export default function AdultEnroll() {
         <Field id="kit-proof" label={t('adult.kitProve')} value={proof} autoComplete="off"
           onChange={e => setProof(e.target.value)} />
         <button type="button" className={buttonClass} onClick={() => setDone(true)}
-          disabled={proof.trim().toLowerCase() !== kit.slice(-4)}>{t('adult.kitSaved')}</button>
+          disabled={proof.trim().toUpperCase() !== kit.slice(-4).toUpperCase()}>{t('adult.kitSaved')}</button>
         <button type="button" className={plainButtonClass} onClick={() => setDone(true)}>{t('adult.kitSkip')}</button>
         <p className="text-xs text-gray-600">{t('adult.kitSkipCost')}</p>
       </AdultFrame>
@@ -105,7 +108,7 @@ export default function AdultEnroll() {
       {app ? (
         <form className="space-y-3" onSubmit={e => {
           e.preventDefault()
-          void run(async () => setKit(await finishAuthenticator(ticket, pin, code)))
+          void run(async () => finished(await finishAuthenticator(ticket, pin, code)))
         }}>
           <ol className="list-decimal pl-5 text-sm text-gray-700 space-y-1">
             {(['appStep1', 'appStep2', 'appStep3'] as const).map(k => <li key={k}>{t(`adult.${k}`)}</li>)}
@@ -124,7 +127,7 @@ export default function AdultEnroll() {
             <>
               <p className="text-sm font-semibold text-navy-800">{t('adult.unlockQuestion')}</p>
               <button type="button" className={buttonClass} disabled={busy || !pinReady}
-                onClick={() => void run(async () => setKit(await enrolPasskey(ticket, pin, needsPin)))}>
+                onClick={() => void run(async () => finished(await enrolPasskey(ticket, pin, needsPin)))}>
                 {busy ? t('adult.busy') : t('adult.unlockYes')}
               </button>
             </>

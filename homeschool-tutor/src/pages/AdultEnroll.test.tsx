@@ -67,6 +67,16 @@ describe('AdultEnroll', () => {
     expect(screen.getByText('You are set up.')).toBeTruthy()
   })
 
+  it('goes straight to done when the family keeps their Kit', async () => {
+    api.enrolPasskey.mockResolvedValue('')
+    open('#ticket=abc&pin=current')
+    await screen.findByRole('button', { name: 'Yes, set it up' })
+    type('Your Bede PIN', '482915')
+    fireEvent.click(button('Yes, set it up'))
+    expect(await screen.findByText('You are set up.')).toBeTruthy()
+    expect(screen.queryByTestId('recovery-kit')).toBeNull()
+  })
+
   it('asks for the current PIN when the link came by email', async () => {
     open('#ticket=abc&pin=current')
     await screen.findByRole('button', { name: 'Yes, set it up' })

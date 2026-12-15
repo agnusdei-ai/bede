@@ -79,8 +79,8 @@ export async function enrolPasskey(ticket: string, pin: string, needsPin: boolea
   const c = await post<Challenge<JsonCreationOptions>>(
     '/enrol/passkey/options', ticketBody(ticket, needsPin ? pin : undefined))
   const credential = await registerSecurityKey(c.options)
-  return (await post<{ recovery_kit: string }>(
-    '/enrol/passkey', { ticket, pin, ceremony_id: c.ceremony_id, credential })).recovery_kit
+  return (await post<{ recovery_kit: string | null }>(
+    '/enrol/passkey', { ticket, pin, ceremony_id: c.ceremony_id, credential })).recovery_kit ?? ''
 }
 
 export function startAuthenticator(ticket: string, pin: string, needsPin: boolean) {
@@ -89,7 +89,8 @@ export function startAuthenticator(ticket: string, pin: string, needsPin: boolea
 }
 
 export async function finishAuthenticator(ticket: string, pin: string, code: string): Promise<string> {
-  return (await post<{ recovery_kit: string }>('/enrol/authenticator', { ticket, pin, code })).recovery_kit
+  const done = await post<{ recovery_kit: string | null }>('/enrol/authenticator', { ticket, pin, code })
+  return done.recovery_kit ?? ''   // empty: the family keeps the Kit they have
 }
 
 export type SecondFactor = { fingerprint: true } | { code: string } | { recovery_kit: string }

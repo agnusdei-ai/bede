@@ -39,7 +39,7 @@ from webauthn.helpers.structs import (
     UserVerificationRequirement,
 )
 
-from core import constitution, device_registry, elevation, parent_lockout
+from core import constitution, device_registry, elevation, parent_lockout, recovery_kit
 from core.audit import AuditEvent, audit_from_request, log_event, log_event_nowait
 from core.config import settings
 from core.credential_hash import hash_secret, verify_secret_off_loop
@@ -170,14 +170,18 @@ async def enrolled(db: AsyncSession) -> bool:
 
 # ── Enrolment links ──────────────────────────────────────────────────────────
 
-async def issue_enrolment_link(db: AsyncSession, *, needs_pin: bool = False) -> str:
+async def issue_enrolment_link(db: AsyncSession, *, needs_pin: bool = False,
+                               replace_kit: bool = True) -> str:
     """A new one-time link; any earlier one stops working. `needs_pin` makes
-    holding the link not enough: the current PIN must be entered with it."""
+    holding the link not enough: the current PIN must be entered with it.
+    `replace_kit` is for a link made on this computer, and for getting back in
+    with the Kit itself; other ways back keep the Kit the family already has."""
     token = secrets.token_urlsafe(32)
     await _write(db, _TICKET, {
         "digest": hashlib.sha256(token.encode()).hexdigest(),
         "expires": time.time() + LINK_TTL_SECONDS,
         "needs_pin": needs_pin,
+        "replace_kit": replace_kit,
     })
     origin = (settings.webauthn_origin or "https://localhost").rstrip("/")
     return f"{origin}/adult-enroll#ticket={token}" + ("&pin=current" if needs_pin else "")
@@ -201,15 +205,35 @@ def _require_pin(pin: str) -> None:
 
 
 async def _finish_enrolment(db: AsyncSession, request: Request, pin: str, method: str) -> dict:
-    """Use up the link and hand out the Recovery Kit, once. A new kit replaces
-    the old one only here, so an abandoned recovery loses nothing."""
-    kit = "-".join(secrets.token_hex(2) for _ in range(6))
+    """Use up the link. A Recovery Kit is handed out once: at first set-up,
+    after the Kit was used or a link was made on this computer, and in place of
+    an older, shorter one. It changes only here, so an abandoned recovery loses
+    nothing."""
+    held = await _read(db, _KIT)
+    ticket = await _read(db, _TICKET) or {}
+    issue = not held or "public" not in held or ticket.get("replace_kit", True)
     await _write(db, _PIN, _hashed(pin))
-    await _write(db, _KIT, _hashed(kit))
+    kit = None
+    if issue:
+        kit = recovery_kit.new_kit()
+        record = _hashed(kit)
+        record["public"] = recovery_kit.public_hex(kit)
+        await _write(db, _KIT, record)
+    else:
+        record = held
     await _write(db, _TICKET, None)
     await log_event(AuditEvent.ADULT_SIGNIN_ENROLLED, role="parent", success=True,
                     detail=f"passwordless {method}", **audit_from_request(request))
-    return {"enrolled": True, "recovery_kit": kit}
+    return {"enrolled": True, "recovery_kit": kit, "kit_id": recovery_kit.kit_id(record["public"]),
+            "replaced": bool(issue and held)}
+
+
+async def _kit_matches(db: AsyncSession, typed: str) -> bool:
+    stored = await _read(db, _KIT)
+    written = recovery_kit.normalize(typed)
+    if written and await _matches(written, stored):
+        return True
+    return await _matches(typed.strip().lower(), stored)  # an older, shorter Kit
 
 
 # ── Passkey ceremonies ───────────────────────────────────────────────────────
@@ -448,13 +472,13 @@ async def recover(body: RecoveryBody, request: Request, db: AsyncSession = Depen
     elif ok and body.code:
         ok = await mfa_service.verify_totp_login(db, body.code)
     elif ok:
-        ok = await _matches(body.recovery_kit.strip().lower(), await _read(db, _KIT))
+        ok = await _kit_matches(db, body.recovery_kit)
     if not ok:
         await _refuse(db, request, "recovery refused")
     await parent_lockout.record_success(db)
     await log_event(AuditEvent.AUTH_SUCCESS, role="parent", success=True,
                     detail=f"recovery with PIN and {given[0]}", **audit_from_request(request))
-    return {"enrolment_url": await issue_enrolment_link(db)}
+    return {"enrolment_url": await issue_enrolment_link(db, replace_kit=body.recovery_kit is not None)}
 
 
 @router.post("/recovery/email", status_code=202)
@@ -465,7 +489,8 @@ async def recover_by_email(request: Request, db: AsyncSession = Depends(get_db))
     if (email_configured() and settings.parent_email
             and time.monotonic() - _last_email >= EMAIL_INTERVAL_SECONDS):
         _last_email = time.monotonic()
-        url = await issue_enrolment_link(db, needs_pin=await _read(db, _PIN) is not None)
+        url = await issue_enrolment_link(db, needs_pin=await _read(db, _PIN) is not None,
+                                         replace_kit=False)
         await send_email(
             settings.parent_email, "Your Bede sign-in link",
             f'<p>Open this link to set up sign-in again. It works once, for 30 minutes, with your Bede PIN.</p>'

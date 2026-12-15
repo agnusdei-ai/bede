@@ -23,9 +23,11 @@ backup contains everything, so anyone with the file **and** the Kit can read it.
 - If you get a new Kit, **keep your previous one**: backups made before the
   replacement still need it. A new Kit does not protect old copies if the old Kit
   was seen by someone else.
-- Older installations have a **restore code** instead: those without
-  passwordless sign-in, or whose Kit is the older, shorter kind. Bede keeps
-  using it until a new Kit is made, and old backups always need it.
+- **Bede needs a Kit before it can back up.** If you sign in with a parent
+  password, choose **Help me sign in to Bede** and set up sign-in. That gives you
+  the Kit and replaces the password.
+- Bede no longer makes restore codes. If you have one, **keep it**: backups made
+  with it still need it.
 
 Save to a USB drive, then unplug it. Ransomware can destroy a backup that stays
 connected to the computer. Do this every week, and before any update.
@@ -46,7 +48,10 @@ waits for your yes.
   undo a restore, restore the file named `before-restore-…` that Bede tells you
   about.
 - Restoring an older backup does not change your Recovery Kit. A computer
-  without one takes the Kit, or restore code, from the backup.
+  without one takes the Kit from the backup.
+- If Bede cannot read this computer's Kit, the restore stops before changing
+  anything. If the records are damaged, only a backup made with the last Kit
+  restores in place; for any other, install Bede fresh, then restore.
 - If a restore fails part way, Bede puts things back and says so.
 - On a new or wiped computer, install Bede first, then restore. The backup file
   and the Kit are enough.
@@ -75,9 +80,11 @@ sus ajustes y claves, y el certificado en el que confían sus tabletas.
 **Un solo Kit de recuperación sirve para las dos cosas:** para volver a entrar
 (con su PIN) y para abrir sus copias (solo). Imprímalo o anótelo y guárdelo
 lejos de la computadora y del disco de respaldo. Si obtiene un Kit nuevo,
-**guarde el anterior**: las copias hechas antes todavía lo necesitan. Las
-instalaciones anteriores usan un **código de restauración** hasta que tengan un
-Kit nuevo.
+**guarde el anterior**: las copias hechas antes todavía lo necesitan. **Bede
+necesita un Kit para hacer copias.** Si entra con contraseña, elija **Ayúdame a
+entrar en Bede** y configure la entrada; eso le da el Kit y reemplaza la
+contraseña. Bede ya no crea códigos de restauración. Si tiene uno, guárdelo: las
+copias hechas con él todavía lo necesitan.
 
 Guarde en una memoria USB y desconéctela. Hágalo cada semana y antes de
 actualizar. "Archivo comprobado" significa que la copia coincide; **no** que se

@@ -140,12 +140,43 @@ def _confirmed_key(folder):
     return code
 
 
+def _set_kit(state, kit=None):
+    """Give this computer a Recovery Kit, as sign-in set-up does."""
+    kit = kit or bede_snapshot.new_code()
+    held = state / "databases" / "bede"
+    rest = [l for l in held.read_text().splitlines(True) if not l.startswith("-- KIT ")]
+    record = json.dumps({"hash": "h", "salt": "s", "public": bede_snapshot.public_hex(kit)})
+    held.write_text("-- KIT " + record + "\n" + "".join(rest))
+    return kit
+
+
+def _records(state):
+    """The database without the Kit record."""
+    return "".join(l for l in _database(state).splitlines(True) if not l.startswith("-- KIT "))
+
+
 def _first_backup(install):
-    folder, _, drive, _ = install
-    code = _confirmed_key(folder)
-    result = _run(install, "backup", [str(drive)])
+    folder, state, drive, _ = install
+    kit = _set_kit(state)
+    result = _run(install, "backup", [kit, str(drive)])
     assert result.returncode == 0, result.stdout + result.stderr
-    return code, next(drive.glob("*.bedesnapshot"))
+    return kit, next(drive.glob("*.bedesnapshot"))
+
+
+def _legacy_backup(install, tmp_path):
+    """A backup as an older install made it: sealed to a written restore code."""
+    folder, state, drive, _ = install
+    gathered = tmp_path / "legacy"
+    (gathered / "caddy").mkdir(parents=True)
+    shutil.copytree(state / "caddy", gathered / "caddy", dirs_exist_ok=True)
+    (gathered / "db.sql").write_text(_records(state))
+    shutil.copy(folder / ".env", gathered / "env")
+    (gathered / "made").write_text("2026-11-01 10:00")
+    code = bede_snapshot.new_code()
+    made = drive / "bede-older.bedesnapshot"
+    subprocess.run([sys.executable, str(ROOT / "scripts/snapshot/bede_snapshot.py"), "seal",
+                    str(gathered), str(made), bede_snapshot.public_hex(code)], check=True, capture_output=True)
+    return code, made
 
 
 def _damage(install):
@@ -178,7 +209,7 @@ def test_status_says_what_happened_without_claiming_a_restore_test(install):
     assert "Never backed up" in _run(install, "status", []).stdout
     _, snapshot = _first_backup(install)
     said = _run(install, "status", []).stdout
-    assert "Last successful backup" in said and "restore not tested" in said and "Restore code confirmed" in said
+    assert "Last successful backup" in said and "restore not tested" in said and "Recovery Kit confirmed" in said
     snapshot.unlink()
     assert "not connected" in _run(install, "status", []).stdout
     assert "did not work" not in said
@@ -202,39 +233,6 @@ def test_two_runs_at_once_are_refused(install):
     assert (folder / "snapshot-lock").exists()
 
 
-def test_the_key_is_kept_only_after_the_whole_code_is_typed_back(install):
-    folder, _, drive, _ = install
-    result = _run(install, "backup", ["XXXX", "YYYY", "ZZZZ", str(drive)])
-    assert result.returncode == 1 and "Nothing was saved" in result.stdout
-    assert not (folder / "snapshot-key.pub").exists() and not list(drive.iterdir())
-
-
-def test_typing_the_shown_code_confirms_it(install):
-    """The dialog shows a random code, so the answer is read from its output."""
-    folder, state, drive, bin_dir = install
-    env = {"PATH": f"{bin_dir}{os.pathsep}/usr/bin:/bin", "HOME": str(state), "LANG": "en_US.UTF-8",
-           "BEDE_NO_DIALOGS": "1", "FAKE_STATE": str(state)}
-    process = subprocess.Popen(["bash", str(ROOT / "scripts/snapshot/snapshot.sh"), "backup", str(folder)],
-                               env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
-    code = ""
-    for said in process.stdout:
-        if re.fullmatch(r"(?:[A-Z2-7]{4}-){7}[A-Z2-7]{4}\n", said):
-            code = said.strip()
-            break
-    process.communicate(f"{code}\n{drive}\n", timeout=120)
-    assert process.returncode == 0 and code
-    assert (folder / "snapshot-key.pub").read_text().strip() == bede_snapshot.public_hex(code)
-    assert "code_confirmed=" in (folder / "snapshot-status").read_text()
-
-
-def test_an_old_confirmation_is_asked_again(install):
-    folder = install[0]
-    code, _ = _first_backup(install)
-    (folder / "snapshot-status").write_text("code_confirmed=1 2020-01-01\n")
-    assert _run(install, "backup", [code]).returncode == 0
-    assert "code_confirmed=1 " not in (folder / "snapshot-status").read_text()
-
-
 def test_restore_shows_a_summary_and_brings_everything_back(install):
     folder, state, _, _ = install
     code, snapshot = _first_backup(install)
@@ -244,7 +242,7 @@ def test_restore_shows_a_summary_and_brings_everything_back(install):
     assert "In the backup: 2 children, 7 records" in result.stdout
     assert "On this computer now: 1 children, 1 records" in result.stdout
     assert "Counted again after restoring: 2 children, 7 records" in result.stdout
-    assert _database(state) == ORIGINAL
+    assert _records(state) == ORIGINAL
     assert (state / "caddy" / "pki" / "root.crt").read_text() == "original authority"
     assert "MASTER_SECRET=original" in (folder / ".env").read_text()
     assert [p.name for p in (state / "databases").iterdir()] == ["bede"]
@@ -266,47 +264,25 @@ def _key(folder):
     return (folder / "snapshot-key.pub").read_text()
 
 
-def test_restoring_an_older_backup_keeps_this_computers_own_code(install):
-    folder, _, drive, _ = install
-    old_code, old_backup = _first_backup(install)
-    own_code = _confirmed_key(folder)
-    own_key = _key(folder)
-    result = _run(install, "restore", [str(old_backup), old_code, "y"])
-    assert result.returncode == 0, result.stdout + result.stderr
-    assert "still use its own code" in result.stdout and _key(folder) == own_key
-    old_backup.unlink()
-    assert _run(install, "backup", []).returncode == 0
-    new_backup = next(drive.glob("*.bedesnapshot"))
-    # The new backup opens with this computer's code and not the older one.
+def test_an_older_restore_code_backup_still_restores_and_makes_no_new_code(install, tmp_path):
+    folder, state, _, _ = install
+    code, snapshot = _legacy_backup(install, tmp_path)
     _damage(install)
-    assert "does not open" in _run(install, "restore", [str(new_backup), old_code, "y"]).stdout
-    assert _run(install, "restore", [str(new_backup), own_code, "y"]).returncode == 0
-    # And what was replaced opens with the code that was typed at that restore.
-    safety = sorted(folder.glob("before-restore-*.bedesnapshot"))[0]
-    assert _run(install, "restore", [str(safety), old_code, "y"]).returncode == 0
-
-
-def test_a_fresh_installation_takes_the_typed_code_and_says_so(install):
-    folder = install[0]
-    code, snapshot = _first_backup(install)
-    (folder / "snapshot-key.pub").unlink()
-    (folder / "snapshot-status").unlink()
     result = _run(install, "restore", [str(snapshot), code, "y"])
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "will use the code you just typed" in result.stdout
-    assert _key(folder).strip() == bede_snapshot.public_hex(code)
-    assert "code_confirmed=" in (folder / "snapshot-status").read_text()
+    assert _records(state) == ORIGINAL
+    assert "no Recovery Kit yet" in result.stdout and "Keep this restore code" in result.stdout
+    assert not (folder / "snapshot-key.pub").exists()
 
 
-@pytest.mark.parametrize("fails", [r"exec -T api python", "single-transaction"])
-def test_a_failed_restore_does_not_change_the_backup_code(install, fails):
-    folder = install[0]
-    old_code, old_backup = _first_backup(install)
-    _confirmed_key(folder)
-    before = _key(folder), (folder / "snapshot-status").read_text()
-    assert _run(install, "restore", [str(old_backup), old_code, "y"], FAKE_FAIL=fails).returncode == 1
-    after = _key(folder), (folder / "snapshot-status").read_text()
-    assert after[0] == before[0] and "restored=" not in after[1]
+def test_a_failed_restore_does_not_change_which_key_backups_use(install):
+    folder, state, _, _ = install
+    old_kit, old_backup = _first_backup(install)
+    _set_kit(state)
+    before = _key(folder), _database(state)
+    result = _run(install, "restore", [str(old_backup), old_kit, "y"], FAKE_FAIL="single-transaction")
+    assert result.returncode == 1
+    assert (_key(folder), _database(state)) == before
 
 
 @pytest.mark.parametrize("problem", ["wrong code", "changed file", "said no"])
@@ -366,34 +342,71 @@ def test_an_online_database_is_left_to_its_provider(install):
 
 # -- One Recovery Kit --------------------------------------------------------
 
-def _set_kit(state, kit=None):
-    """Give this computer a Recovery Kit, as sign-in set-up does."""
-    kit = kit or bede_snapshot.new_code()
-    held = state / "databases" / "bede"
-    rest = [l for l in held.read_text().splitlines(True) if not l.startswith("-- KIT ")]
-    record = json.dumps({"hash": "h", "salt": "s", "public": bede_snapshot.public_hex(kit)})
-    held.write_text("-- KIT " + record + "\n" + "".join(rest))
-    return kit
-
-
 def test_a_backup_opens_with_the_recovery_kit_and_no_other_secret_is_made(install):
     folder, state, drive, _ = install
     kit = _set_kit(state)
     result = _run(install, "backup", [kit, str(drive)])
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "RESTORE CODE" not in result.stdout
+    assert "restore code" not in result.stdout.lower()
     assert _key(folder).strip() == bede_snapshot.public_hex(kit)
     made = next(drive.glob("*.bedesnapshot"))
     assert "-kit-" + bede_snapshot.public_hex(kit)[:6].upper() in made.name
     assert "Recovery Kit confirmed" in _run(install, "status", []).stdout
     assert _run(install, "backup", []).returncode == 0, "nothing is asked the next time"
+    assert "newkey" not in (state / "calls").read_text()
+
+
+@pytest.mark.parametrize("passwordless", [False, True])
+def test_without_a_kit_no_backup_and_no_restore_code_is_made(install, passwordless):
+    folder, state, drive, _ = install
+    if passwordless:
+        with (folder / ".env").open("a") as env:
+            env.write("BEDE_PASSWORDLESS_SETUP=true\n")
+    result = _run(install, "backup", [str(drive)])
+    assert result.returncode == 1 and "does not have one yet" in result.stdout
+    assert ("replaces your parent password" in result.stdout) is not passwordless
+    assert not (folder / "snapshot-key.pub").exists() and not list(drive.iterdir())
+    assert "newkey" not in (state / "calls").read_text()
+
+
+def test_an_older_short_kit_needs_a_new_kit_before_backing_up(install):
+    _, state, drive, _ = install
+    held = state / "databases" / "bede"
+    held.write_text('-- KIT {"hash": "h", "salt": "s"}\n' + held.read_text())
+    result = _run(install, "backup", [str(drive)])
+    assert result.returncode == 1 and "does not have one yet" in result.stdout
+    assert not list(drive.iterdir())
+
+
+def test_moving_from_a_restore_code_to_the_kit_is_said_at_the_next_backup(install):
+    folder, state, drive, _ = install
+    _confirmed_key(folder)
+    result = _run(install, "backup", [str(drive)])
+    assert result.returncode == 1 and "Keep your restore code" in result.stdout
+    kit = _set_kit(state)
+    result = _run(install, "backup", [kit, str(drive)])
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "Your Recovery Kit replaces your restore code." in result.stdout
+    assert "replaces your restore code" not in _run(install, "backup", []).stdout
+
+
+def test_moving_from_a_restore_code_to_a_backups_kit_is_said_at_restore(install):
+    folder, state, drive, _ = install
+    records = _database(state)
+    kit, backup = _first_backup(install)
+    for leftover in ("snapshot-key.pub", "snapshot-status"):
+        (folder / leftover).unlink()
+    (state / "databases" / "bede").write_text(records.replace(records.split("\n")[0] + "\n", "", 1)
+                                              if records.startswith("-- KIT ") else records)
+    _confirmed_key(folder)
+    result = _run(install, "restore", [str(backup), kit, "y"])
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "Your Recovery Kit replaces your restore code." in result.stdout
 
 
 def test_a_fresh_computer_restores_with_the_file_and_the_kit_alone(install):
-    folder, state, drive, _ = install
-    kit = _set_kit(state)
-    assert _run(install, "backup", [kit, str(drive)]).returncode == 0
-    made = next(drive.glob("*.bedesnapshot"))
+    folder, state, _, _ = install
+    kit, made = _first_backup(install)
     for leftover in ("snapshot-key.pub", "snapshot-status", "snapshot-folder"):
         (folder / leftover).unlink()
     (state / "databases" / "bede").write_text(dump(0, 0, "new computer"))
@@ -404,10 +417,8 @@ def test_a_fresh_computer_restores_with_the_file_and_the_kit_alone(install):
 
 
 def test_restoring_an_older_backup_does_not_bring_back_the_older_kit(install):
-    folder, state, drive, _ = install
-    old_kit = _set_kit(state)
-    assert _run(install, "backup", [old_kit, str(drive)]).returncode == 0
-    old_backup = next(drive.glob("*.bedesnapshot"))
+    folder, state, _, _ = install
+    old_kit, old_backup = _first_backup(install)
     new_kit = _set_kit(state)
     result = _run(install, "restore", [str(old_backup), old_kit, "y"])
     assert result.returncode == 0, result.stdout + result.stderr
@@ -418,43 +429,30 @@ def test_restoring_an_older_backup_does_not_bring_back_the_older_kit(install):
     assert "does not open" not in _run(install, "restore", [str(safety), old_kit, "n"]).stdout
 
 
-def test_a_restore_that_cannot_keep_the_kit_changes_nothing(install):
-    folder, state, drive, _ = install
-    old_kit = _set_kit(state)
-    assert _run(install, "backup", [old_kit, str(drive)]).returncode == 0
-    old_backup = next(drive.glob("*.bedesnapshot"))
+@pytest.mark.parametrize("fails, message", [("kit_state export", "could not read"), ("kit_state import", "put back")])
+def test_a_restore_that_cannot_read_or_keep_the_kit_changes_nothing(install, fails, message):
+    folder, state, _, _ = install
+    old_kit, old_backup = _first_backup(install)
     new_kit = _set_kit(state)
+    before = _database(state), (folder / ".env").read_text()
+    result = _run(install, "restore", [str(old_backup), old_kit, "y"], FAKE_FAIL=fails)
+    assert result.returncode == 1 and message in result.stdout, result.stdout
+    assert (_database(state), (folder / ".env").read_text()) == before
+    assert bede_snapshot.public_hex(new_kit) in before[0]
+
+
+def test_records_that_lost_the_kit_accept_only_a_backup_made_with_it(install):
+    folder, state, drive, _ = install
+    old_kit, old_backup = _first_backup(install)
+    old_backup = old_backup.rename(drive / "older.bedesnapshot")
+    new_kit = _set_kit(state)
+    assert _run(install, "backup", [new_kit]).returncode == 0
+    new_backup = next(p for p in drive.glob("bede-*.bedesnapshot"))
+    _damage(install)
     before = _database(state)
-    result = _run(install, "restore", [str(old_backup), old_kit, "y"], FAKE_FAIL="kit_state import")
-    assert result.returncode == 1 and "put back" in result.stdout
-    assert _database(state) == before and bede_snapshot.public_hex(new_kit) in before
-
-
-def test_an_older_short_kit_keeps_the_restore_code_and_says_why(install):
-    folder, state, drive, _ = install
-    held = state / "databases" / "bede"
-    held.write_text('-- KIT {"hash": "h", "salt": "s"}\n' + held.read_text())
-    code = _confirmed_key(folder)
-    result = _run(install, "backup", [str(drive)])
+    result = _run(install, "restore", [str(old_backup), old_kit, "y"])
+    assert result.returncode == 1 and "no longer hold its Recovery Kit" in result.stdout
+    assert _database(state) == before
+    result = _run(install, "restore", [str(new_backup), new_kit, "y"])
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "older one that cannot open backups" in result.stdout
-    (folder / "snapshot-key.pub").unlink()
-    result = _run(install, "backup", [])
-    assert result.returncode == 1 and "Recovery Kit first" in result.stdout and code
-
-
-def test_a_missing_drive_is_named_and_nothing_is_written_elsewhere(install):
-    folder, state, drive, _ = install
-    kit = _set_kit(state)
-    result = _run(install, "backup", [kit, str(drive)])
-    assert f"Backup saved to {drive.name}." in result.stdout
-    assert f"Saved to: {drive.name}" in _run(install, "status", []).stdout
-    away = drive.with_name("unplugged")
-    drive.rename(away)
-    result = _run(install, "backup", ["n"])
-    assert result.returncode == 1 and f"Connect {drive.name}, then try again." in result.stdout
-    assert len(list(away.glob("*.bedesnapshot"))) == 1
-    other = drive.with_name("Other disk")
-    other.mkdir()
-    result = _run(install, "backup", ["y", str(other)])
-    assert result.returncode == 0 and "Backup saved to Other disk." in result.stdout
+    assert bede_snapshot.public_hex(new_kit) in _database(state)

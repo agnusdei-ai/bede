@@ -61,12 +61,6 @@ $BedeText = @{
         backUp       = 'Back up Bede'
         restore      = 'Restore from a backup...'
         remoteData   = 'This Bede keeps its data with an online provider. Use that provider''s backups.'
-        codeNew       = 'Write this RESTORE CODE on paper and keep it away from this computer. Without it nobody can use your backups. It is not shown again. It is not the Recovery Kit you use to sign in.'
-        codeType      = 'Type the whole restore code from your paper.'
-        codeBad       = 'That does not match what was shown. Check your paper.'
-        codeNothing   = 'Nothing was saved. Choose Back up again when you have pen and paper.'
-        codeCheck     = 'Type your restore code so we know you still have it. Leave it empty if you cannot find it.'
-        codeRenew     = 'That is not the code for your backups. Make a new code now? Backups you already have will still open only with the old code.'
         chooseFolder  = 'Choose where to keep backups (a USB drive is best).'
         saving        = 'Saving the backup. Do not turn off the computer...'
         saved         = 'Backup saved to {0}. The copy matches what was made. This is not a restore test. Unplug the drive and keep it somewhere else.'
@@ -92,17 +86,21 @@ $BedeText = @{
         rolledBack    = 'The restore did not work. Bede was put back the way it was before. Details:'
         brokenRestore = 'The restore did not finish and Bede may not start. What was there before is saved here. Choose Restore and pick it:'
         keptAt        = 'What was here before is saved here (it opens with what you just typed)'
-        keyKept       = 'Future backups on this computer still use its own code, not the one you just typed.'
-        keyNew        = 'Future backups on this computer will use the code you just typed.'
         kitCheck      = 'Type your Recovery Kit so we know you still have it. It is what opens your backups.'
         kitMissing    = 'That does not match. The backup will be made, but only your Recovery Kit opens it. If you lost it, use Help me sign in to Bede to get a new one.'
-        kitFirst      = 'You need your Recovery Kit first: it is what opens backups. Use Help me sign in to Bede, and keep the Kit it shows.'
-        kitLater      = 'Your Recovery Kit is an older one that cannot open backups, so this one uses your restore code. To have one thing to keep, use Help me sign in to Bede for a new Kit.'
         kitOpens      = 'This backup opens with the Kit marked'
         kitSame       = 'Future backups open with the Recovery Kit you just typed.'
         kitOwn        = 'This computer keeps its own Recovery Kit, and future backups open with it. Kit:'
         stKit         = 'Recovery Kit confirmed'
         stNoKit       = 'Recovery Kit not confirmed yet.'
+        kitFirst      = 'Backups open with your Recovery Kit, and this computer does not have one yet. Choose Help me sign in to Bede, set up sign-in, and keep the Kit it shows.'
+        kitPassword   = 'Setting up sign-in replaces your parent password.'
+        kitKeepOld    = 'Keep your restore code: backups made with it still need it.'
+        kitMoved      = 'Your Recovery Kit replaces your restore code. New backups open with your Kit, not the restore code. Keep the old restore code: backups made with it still need it. Kit:'
+        kitUnread     = 'Bede could not read this computer''s Recovery Kit, so the restore stopped before replacing anything. Check that Bede is running, then try again. If its records are damaged, install Bede fresh, then restore.'
+        kitLost       = 'This computer''s records no longer hold its Recovery Kit, so only a backup made with that Kit can be restored here. Nothing was changed. For another backup, install Bede fresh, then restore. Kit:'
+        kitFrom       = 'Future backups open with the Recovery Kit from this backup. Kit:'
+        kitNeeded     = 'This computer has no Recovery Kit yet. Before the next backup, choose Help me sign in to Bede and set up sign-in. Keep this restore code: the backup you restored still needs it.'
         interrupted   = 'An earlier restore did not finish. Choose Restore first. What was there before it is saved here:'
         stNever       = 'Never backed up.'
         stLast        = 'Last successful backup'
@@ -112,8 +110,6 @@ $BedeText = @{
         stNote        = '(copy checked, restore not tested)'
         stAway        = 'The drive with it is not connected now.'
         stFailed      = 'The last try did not work'
-        stCode        = 'Restore code confirmed'
-        stNoCode      = 'Restore code not confirmed yet.'
         stRestored    = 'Last restore on this computer'
     }
     es = @{
@@ -146,12 +142,6 @@ $BedeText = @{
         backUp       = 'Guardar una copia'
         restore      = 'Restaurar desde una copia...'
         remoteData   = 'Este Bede guarda sus datos con un proveedor en línea. Use las copias de seguridad de ese proveedor.'
-        codeNew       = 'Escriba este CÓDIGO DE RESTAURACIÓN en papel y guárdelo lejos de esta computadora. Sin él nadie puede usar sus copias. No se vuelve a mostrar. No es el Kit de recuperación que usa para entrar.'
-        codeType      = 'Escriba el código de restauración completo desde su papel.'
-        codeBad       = 'No coincide con el que se mostró. Revise su papel.'
-        codeNothing   = 'No se guardó nada. Elija Guardar una copia cuando tenga papel y lápiz.'
-        codeCheck     = 'Escriba su código de restauración para saber que aún lo tiene. Déjelo vacío si no lo encuentra.'
-        codeRenew     = 'Ese no es el código de sus copias. ¿Crear un código nuevo ahora? Las copias que ya tiene solo se abrirán con el código anterior.'
         chooseFolder  = 'Elija dónde guardar las copias (una memoria USB es lo mejor).'
         saving        = 'Guardando la copia. No apague la computadora...'
         saved         = 'Copia de seguridad guardada en {0}. La copia coincide con lo creado. Esto no es una prueba de restauración. Desconecte el disco y guárdelo aparte.'
@@ -177,17 +167,21 @@ $BedeText = @{
         rolledBack    = 'La restauración no funcionó. Bede volvió a quedar como antes. Detalles:'
         brokenRestore = 'La restauración no terminó y puede que Bede no arranque. Lo que había antes está guardado aquí. Elija Restaurar y selecciónelo:'
         keptAt        = 'Lo que había antes está guardado aquí (se abre con lo que acaba de escribir)'
-        keyKept       = 'Las próximas copias de esta computadora siguen usando su propio código, no el que acaba de escribir.'
-        keyNew        = 'Las próximas copias de esta computadora usarán el código que acaba de escribir.'
         kitCheck      = 'Escriba su Kit de recuperación para saber que aún lo tiene. Las copias se abren con él.'
         kitMissing    = 'No coincide. La copia se hará, pero solo se abre con su Kit de recuperación. Si lo perdió, elija Ayúdame a entrar en Bede para obtener uno nuevo.'
-        kitFirst      = 'Primero necesita su Kit de recuperación, que es lo que abre las copias. Elija Ayúdame a entrar en Bede y guarde el Kit que se muestra.'
-        kitLater      = 'Su Kit de recuperación es anterior y no puede abrir copias, así que esta usa su código de restauración. Para tener una sola cosa que guardar, elija Ayúdame a entrar en Bede y obtenga un Kit nuevo.'
         kitOpens      = 'Esta copia se abre con el Kit marcado'
         kitSame       = 'Las próximas copias se abren con el Kit de recuperación que acaba de escribir.'
         kitOwn        = 'Esta computadora conserva su propio Kit de recuperación, y las próximas copias se abren con él. Kit:'
         stKit         = 'Kit de recuperación confirmado'
         stNoKit       = 'Kit de recuperación aún sin confirmar.'
+        kitFirst      = 'Las copias se abren con su Kit de recuperación, y esta computadora todavía no tiene uno. Elija Ayúdame a entrar en Bede, configure la entrada y guarde el Kit que se muestra.'
+        kitPassword   = 'Al configurar la entrada, se reemplaza su contraseña de padre o madre.'
+        kitKeepOld    = 'Guarde su código de restauración: las copias hechas con él todavía lo necesitan.'
+        kitMoved      = 'Su Kit de recuperación reemplaza a su código de restauración. Las copias nuevas se abren con su Kit, no con el código. Guarde el código anterior: las copias hechas con él todavía lo necesitan. Kit:'
+        kitUnread     = 'Bede no pudo leer el Kit de recuperación de esta computadora, así que la restauración se detuvo antes de reemplazar nada. Compruebe que Bede esté funcionando y vuelva a intentarlo. Si sus registros están dañados, instale Bede de nuevo y luego restaure.'
+        kitLost       = 'Los registros de esta computadora ya no tienen su Kit de recuperación, así que aquí solo se puede restaurar una copia hecha con ese Kit. No se cambió nada. Para otra copia, instale Bede de nuevo y luego restaure. Kit:'
+        kitFrom       = 'Las próximas copias se abren con el Kit de recuperación de esta copia. Kit:'
+        kitNeeded     = 'Esta computadora todavía no tiene Kit de recuperación. Antes de la próxima copia, elija Ayúdame a entrar en Bede y configure la entrada. Guarde este código de restauración: la copia que restauró todavía lo necesita.'
         interrupted   = 'Una restauración anterior no terminó. Elija Restaurar primero. Lo que había antes está guardado aquí:'
         stNever       = 'Nunca se ha guardado una copia.'
         stLast        = 'Última copia correcta'
@@ -197,8 +191,6 @@ $BedeText = @{
         stNote        = '(archivo comprobado, restauración no probada)'
         stAway        = 'Su memoria no está conectada ahora.'
         stFailed      = 'El último intento no funcionó'
-        stCode        = 'Código de restauración confirmado'
-        stNoCode      = 'Código de restauración aún sin confirmar.'
         stRestored    = 'Última restauración en esta computadora'
     }
 }
@@ -493,10 +485,8 @@ function Get-BackupStatus($Install) {
     $failed = Get-SnapshotState $Install 'last_failed'
     if ($failed) { $lines += ($T.stFailed + ': ' + $failed) }
     $confirmed = Get-SnapshotState $Install 'code_confirmed'
-    $label = $T.stCode; $missing = $T.stNoCode
     $kitId = Get-SnapshotState $Install 'kit_id'
-    if ($kitId) { $label = $T.stKit + ' (' + $kitId + ')'; $missing = $T.stNoKit }
-    if ($confirmed) { $lines += ($label + ': ' + $confirmed.Split(' ')[-1]) } else { $lines += $missing }
+    if ($kitId -and $confirmed) { $lines += ($T.stKit + ' (' + $kitId + '): ' + $confirmed.Split(' ')[-1]) } else { $lines += $T.stNoKit }
     $restored = Get-SnapshotState $Install 'restored'
     if ($restored) { $lines += ($T.stRestored + ': ' + $restored) }
     return $lines -join "`r`n"
@@ -659,27 +649,6 @@ function Invoke-Snapshot {
     }
 }
 
-function New-RestoreCode($Install, [string]$Work) {
-    # The public half is kept only once the whole code is typed back from paper.
-    $made = Invoke-SnapshotTool $Install $Work @('newkey')
-    $lines = @($made.Output | Where-Object { $_.Trim() })
-    if ($made.Code -ne 0 -or $lines.Count -lt 2 -or $lines[-1] -cnotmatch '^[0-9a-f]{64}$') { throw 'No restore code could be made.' }
-    $code = $lines[-2].Trim()
-    foreach ($attempt in 1..3) {
-        [System.Windows.Forms.MessageBox]::Show($T.codeNew + "`r`n`r`n" + $code, $T.title) | Out-Null
-        $typed = Read-Answer $T.codeType
-        if (-not $typed) { break }
-        if ((Get-CodePublicKey $Install $Work $typed) -ceq $lines[-1]) {
-            Set-Content -LiteralPath (Join-Path $Install.Folder 'snapshot-key.pub') -Value $lines[-1] -Encoding Ascii
-            Set-CodeConfirmed $Install
-            return $true
-        }
-        [System.Windows.Forms.MessageBox]::Show($T.codeBad, $T.title) | Out-Null
-    }
-    Set-Status $T.codeNothing
-    return $false
-}
-
 function Backup-Snapshot($Install, [string]$Work) {
     $marker = Join-Path $Install.Folder 'snapshot-interrupted'
     if (Test-Path -LiteralPath $marker) { Set-Status ($T.interrupted + "`r`n" + (Get-Content -LiteralPath $marker -TotalCount 1)); return }
@@ -688,37 +657,26 @@ function Backup-Snapshot($Install, [string]$Work) {
         Start-Database $Install
         $said = Invoke-KitState $Install 'public'
         $kit = Get-KitPublic $said
-        $kitId = ''
-        $note = ''
-        if ($kit) {
-            $kitId = $kit.Id
-            if (-not (Test-Path -LiteralPath $keyFile) -or (Get-Content -LiteralPath $keyFile -Raw).Trim() -cne $kit.Public) {
-                Set-Content -LiteralPath $keyFile -Value $kit.Public -Encoding Ascii
-                Set-SnapshotState $Install 'code_confirmed' ''
-            }
-            Set-SnapshotState $Install 'kit_id' $kitId
-            Confirm-RecoveryKit $Install $Work $keyFile
-        } else {
-            $passwordless = ($said -ceq 'old') -or (Test-Passwordless $Install)
-            Set-SnapshotState $Install 'kit_id' ''
-            if (-not (Test-Path -LiteralPath $keyFile)) {
-                if ($passwordless) { Set-Status $T.kitFirst; return }
-                if (-not (New-RestoreCode $Install $Work)) { return }
-            } else {
-                $confirmed = (Get-SnapshotState $Install 'code_confirmed').Split(' ')[0]
-                if (-not $confirmed -or ([DateTimeOffset]::UtcNow.ToUnixTimeSeconds() - [long]$confirmed) -gt 90 * 86400) {
-                    $typed = Read-Answer $T.codeCheck
-                    if ($typed -and (Get-CodePublicKey $Install $Work $typed) -ceq (Get-Content -LiteralPath $keyFile -Raw).Trim()) {
-                        Set-CodeConfirmed $Install
-                    } elseif (Ask-YesNo $T.codeRenew) {
-                        if (-not (New-RestoreCode $Install $Work)) { return }
-                    } else {
-                        Set-SnapshotState $Install 'code_confirmed' ''
-                    }
-                }
-            }
-            if ($passwordless) { $note = "`r`n" + $T.kitLater }
+        $oldKey = ''
+        if (Test-Path -LiteralPath $keyFile) { $oldKey = "$(Get-Content -LiteralPath $keyFile -TotalCount 1)".Trim() }
+        $hadKit = Get-SnapshotState $Install 'kit_id'
+        if (-not $kit) {
+            # Without a Kit there is nothing to seal to: no second secret is made.
+            $message = $T.kitFirst
+            if (-not $said -and -not (Test-Passwordless $Install)) { $message += ' ' + $T.kitPassword }
+            if ($oldKey -and -not $hadKit) { $message += "`r`n`r`n" + $T.kitKeepOld }
+            [System.Windows.Forms.MessageBox]::Show($message, $T.title) | Out-Null
+            Set-Status $message
+            return
         }
+        $kitId = $kit.Id
+        if ($oldKey -cne $kit.Public) {
+            Set-Content -LiteralPath $keyFile -Value $kit.Public -Encoding Ascii
+            Set-SnapshotState $Install 'code_confirmed' ''
+            if ($oldKey -and -not $hadKit) { [System.Windows.Forms.MessageBox]::Show(($T.kitMoved + ' ' + $kitId), $T.title) | Out-Null }
+        }
+        Set-SnapshotState $Install 'kit_id' $kitId
+        Confirm-RecoveryKit $Install $Work $keyFile
         $folderFile = Join-Path $Install.Folder 'snapshot-folder'
         $target = ''
         if (Test-Path -LiteralPath $folderFile) { $target = (Get-Content -LiteralPath $folderFile -Raw -Encoding UTF8).Trim() }
@@ -740,7 +698,7 @@ function Backup-Snapshot($Install, [string]$Work) {
         Set-SnapshotState $Install 'last_ok' (Get-Now)
         Set-SnapshotState $Install 'last_file' $file
         Set-SnapshotState $Install 'last_failed' ''
-        Set-Status (($T.saved -f (Get-PlaceName $target)) + "`r`n" + $file + $note)
+        Set-Status (($T.saved -f (Get-PlaceName $target)) + "`r`n" + $file)
     } catch {
         Write-BedeLog ($_ | Out-String)
         Set-SnapshotState $Install 'last_failed' (Get-Now)
@@ -814,8 +772,12 @@ function Restore-Snapshot($Install, [string]$Work) {
     $haveBefore = $true
     try { Save-Gathered $Install $before } catch { Write-BedeLog ($_ | Out-String); $haveBefore = $false }
     # This computer's Kit, to be carried into the restored data.
-    $ownKit = ''
-    if ($haveBefore) { try { $ownKit = Invoke-KitState $Install 'export' } catch { Write-BedeLog ($_ | Out-String) } }
+    # If it cannot be read, or this computer had one that is gone and the backup
+    # was not made with it, stop: nothing may quietly take its place.
+    try { $ownKit = Invoke-KitState $Install 'export' }
+    catch { Write-BedeLog ($_ | Out-String); Set-Status ($T.kitUnread + "`r`n" + $LogPath); $script:Failed = $true; return }
+    $hadKit = Get-SnapshotState $Install 'kit_id'
+    if (-not $ownKit -and $hadKit -and $public -cne $ownKey) { Set-Status ($T.kitLost + ' ' + $hadKit); $script:Failed = $true; return }
     $inFile = Get-Summary $Install $Work 'restore'
     $nowLine = $T.unknown
     if ($haveBefore) { $nowLine = Format-Counts (Get-Summary $Install $Work 'before') }
@@ -914,14 +876,14 @@ function Restore-Snapshot($Install, [string]$Work) {
         # The computer's Kit, or on a computer without one, the backup's.
         Set-Content -LiteralPath $keyFile -Value $kit.Public -Encoding Ascii
         Set-SnapshotState $Install 'kit_id' $kit.Id
-        if ($kit.Public -ceq $public) { $keyLine = $T.kitSame } else { $keyLine = $T.kitOwn + ' ' + $kit.Id }
+        if ($ownKey -and -not $hadKit -and $ownKey -cne $kit.Public) { $keyLine = $T.kitMoved + ' ' + $kit.Id }
+        elseif ($kit.Public -ceq $public) { $keyLine = $T.kitSame }
+        elseif ($ownKit) { $keyLine = $T.kitOwn + ' ' + $kit.Id }
+        else { $keyLine = $T.kitFrom + ' ' + $kit.Id }
         if ($kit.Public -cne $ownKey -and $kit.Public -cne $public) { Set-SnapshotState $Install 'code_confirmed' '' }
-    } elseif (-not $ownKey) {
-        Set-Content -LiteralPath $keyFile -Value $public -Encoding Ascii
-        $keyLine = $T.keyNew
-    } elseif ($ownKey -cne $public) { $keyLine = $T.keyKept }
+    } else { $keyLine = $T.kitNeeded }
     # Only what was just typed has been proven to be on paper.
-    if ((Get-Content -LiteralPath $keyFile -Raw).Trim() -ceq $public) { Set-CodeConfirmed $Install }
+    if ((Test-Path -LiteralPath $keyFile) -and (Get-Content -LiteralPath $keyFile -Raw).Trim() -ceq $public) { Set-CodeConfirmed $Install }
     Set-SnapshotState $Install 'restored' (Get-Now)
     $message = $T.restored
     try {

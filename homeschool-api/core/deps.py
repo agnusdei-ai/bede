@@ -423,8 +423,6 @@ async def require_elevated_parent(
             "message": "Confirm your password to continue — this action needs to be re-authorised",
             "elevation_required": True,
         }
-        from core.database import EncryptionConfig
-
         # Set up without a password (routers/adult_signin.py): the prompt
         # must ask for a fingerprint or PIN and code instead.
         from routers.adult_signin import enrolled as _signin_set_up

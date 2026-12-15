@@ -42,7 +42,6 @@ interval rather than one per request. A local bump still applies to the
 bumping replica instantly.
 """
 import asyncio
-import hmac
 import threading
 
 from sqlalchemy.ext.asyncio import AsyncSession

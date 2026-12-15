@@ -178,8 +178,9 @@ install_docker_linux() {
 require_signed_app() {  # <app bundle>
   # A download that was tampered with is how ransomware arrives. Only an app
   # that is intact and notarized by Apple for its maker reaches /Applications.
-  codesign --verify --deep --strict "$1" >/dev/null 2>&1 && spctl --assess --type execute "$1" >/dev/null 2>&1 ||
+  if ! { codesign --verify --deep --strict "$1" >/dev/null 2>&1 && spctl --assess --type execute "$1" >/dev/null 2>&1; }; then
     die "The downloaded $(basename "$1") is not signed and notarized, so it was not installed."
+  fi
 }
 
 install_docker_macos() {

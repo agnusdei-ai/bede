@@ -83,6 +83,12 @@ Categories=Education;
 StartupNotify=false
 DESKTOP
 chmod 0644 "$stage/usr/share/applications/bede-installer.desktop" "$stage/usr/share/applications/bede-sign-in-help.desktop"
+for entry in "backup|Back up Bede|Guardar una copia de Bede" "restore|Restore Bede|Restaurar Bede"; do
+  IFS='|' read -r action english spanish <<< "$entry"
+  printf '[Desktop Entry]\nType=Application\nName=%s\nName[es]=%s\nExec=/usr/bin/bede-installer --%s\nIcon=bede\nTerminal=false\nCategories=Education;\nStartupNotify=false\n' \
+    "$english" "$spanish" "$action" > "$stage/usr/share/applications/bede-$action.desktop"
+  chmod 0644 "$stage/usr/share/applications/bede-$action.desktop"
+done
 short="${sha:0:12}"
 version="0.1.0+sha.$short"
 mkdir -p "$stage/DEBIAN"
@@ -132,6 +138,8 @@ cp -a %{_sourcedir}/root/. %{buildroot}/
 /usr/bin/bede-installer
 /usr/share/applications/bede-installer.desktop
 /usr/share/applications/bede-sign-in-help.desktop
+/usr/share/applications/bede-backup.desktop
+/usr/share/applications/bede-restore.desktop
 /usr/share/pixmaps/bede.png
 SPEC
 rpmbuild -bb --define "_topdir $top" "$top/SPECS/bede-installer.spec" >/dev/null

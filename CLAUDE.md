@@ -576,6 +576,21 @@ hashes (`core/env_secret.py`, standard library only; compare with
 `matches_env_secret`, never `==`). `scripts/check_disk_encryption.sh` runs on
 the host and records `BEDE_DISK_ENCRYPTION`; see `docs/ENCRYPTION_WAIVER.md`.
 
+## One-click snapshot and restore
+
+`scripts/snapshot/snapshot.sh` (Mac, Linux) and `packaging/windows/BedeControl.ps1`
+(Windows) are two copies of one sequence; change them together. A snapshot holds
+the database (`pg_dump` as `sage`), `.env`, the release id and Caddy's `/data`
+(the local CA), sealed by `bede_snapshot.py` inside the API image to a public key
+whose private half is the restore code the family wrote down, so backing up
+needs no password and nothing stored can open a snapshot. The public key is not
+written into the file (a drive alone cannot forge one). Restore opens and
+authenticates the whole file before anything changes, saves what is there first,
+then sets `sage`'s password from the restored `.env`, recreates the database and
+runs the migrator before and after. Local Postgres only. Family guide:
+`docs/PROTECTING_YOUR_BEDE.md`. `tests/test_snapshot.py` uses a stand-in Docker:
+it does not prove the Postgres commands work.
+
 ## Required Environment Variables
 
 All from `.env` (gitignored — never commit) — see `.env.example` for the

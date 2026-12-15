@@ -104,5 +104,5 @@ def test_a_failure_is_said_in_a_window(tmp_path):
 
 def test_the_menu_entries_open_no_terminal():
     build = (ROOT / "packaging/linux/build-native-packages.sh").read_text()
-    assert "Terminal=true" not in build and build.count("Terminal=false") == 2
+    assert "Terminal=true" not in build and build.count("Terminal=false") == 3
     assert "bede-installer --help-sign-in" in build

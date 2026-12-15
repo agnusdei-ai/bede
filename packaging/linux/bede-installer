@@ -8,6 +8,8 @@
 # only where there is no desktop (a school server set up by IT).
 #   (nothing)        open Bede, setting it up first if needed
 #   --help-sign-in   the "Help me sign in" entry in the app menu
+#   --backup         the "Back up Bede" entry
+#   --restore        the "Restore Bede" entry
 set -euo pipefail
 umask 077
 
@@ -67,7 +69,12 @@ ask_yes() {
 }
 
 help_sign_in=false
-[[ "${1:-}" == "--help-sign-in" ]] && help_sign_in=true
+snapshot=""
+case "${1:-}" in
+  --help-sign-in) help_sign_in=true ;;
+  --backup) snapshot=backup ;;
+  --restore) snapshot=restore ;;
+esac
 
 source_dir="/opt/bede/standard"
 [[ -r "$source_dir/RELEASE" && -r "$source_dir/ARCH" && -r "$source_dir/start.sh" && -r "$source_dir/IMAGE_DIGESTS" ]] ||
@@ -101,7 +108,7 @@ if [[ -z "$context" ]]; then
   fi
 fi
 if [[ -z "$context" ]]; then
-  $help_sign_in && { say "$t_not_installed"; exit 0; }
+  { $help_sign_in || [[ -n "$snapshot" ]]; } && { say "$t_not_installed"; exit 0; }
   if $window; then
     choice="$(zenity --list --radiolist --title=Bede --width=420 --height=260 --text="$t_where" \
       --column='' --column='' --hide-header TRUE "$t_home" FALSE "$t_school" 2>/dev/null || true)"
@@ -179,6 +186,11 @@ help_link() {
   else say "$url"
   fi
 }
+
+if [[ -n "$snapshot" ]]; then
+  [[ -f "$target/.env" ]] || { say "$t_not_installed"; exit 0; }
+  exec bash "$source_dir/snapshot.sh" "$snapshot" "$target"
+fi
 
 if $help_sign_in; then
   [[ -d "$target" ]] || { say "$t_not_installed"; exit 0; }

@@ -16,7 +16,7 @@
 
 [CmdletBinding()]
 param(
-    [ValidateSet('Menu', 'Setup', 'Install', 'SignInHelp')]
+    [ValidateSet('Menu', 'Setup', 'Install', 'SignInHelp', 'Backup', 'Restore')]
     [string]$Action = 'Menu',
     [string]$BedeFolder,
     [switch]$FirstTime,
@@ -58,6 +58,24 @@ $BedeText = @{
         campusAsk    = 'Type your approved campus ID.'
         badCampus    = 'That campus ID is not valid.'
         busy         = 'Please wait until Bede finishes.'
+        backUp       = 'Back up Bede'
+        restore      = 'Restore Bede'
+        remoteData   = 'This Bede keeps its data with an online provider. Use that provider''s backups.'
+        codeNew      = 'Write this RESTORE CODE on paper and keep it away from this computer. Without it nobody can use your backups. It is not shown again.'
+        codeCheck    = 'To check that you wrote it down, type the last group of 4 characters.'
+        codeBad      = 'That does not match. The code was not saved; try again.'
+        chooseFolder = 'Choose where to keep backups (a USB drive is best).'
+        saving       = 'Saving the backup. Do not turn off the computer...'
+        saved        = 'Backup saved. Unplug the drive and keep it somewhere else.'
+        pickFile     = 'Choose the backup to restore.'
+        codeAsk      = 'Type your restore code.'
+        wrongCode    = 'That code does not open this backup, or the file is damaged. Nothing was changed.'
+        replaceAsk   = 'Restoring REPLACES everything Bede has on this computer now with what is in the backup. A backup of what is here now is made first. Continue?'
+        otherRelease = 'This backup is from another version of Bede. Continue anyway?'
+        noSafety     = 'What is here now could not be saved first. Restore anyway?'
+        restoring    = 'Restoring. Do not turn off the computer...'
+        restored     = 'Bede has been restored.'
+        brokenRestore = 'The restore did not finish. What was there before is saved here; restore it with the same code:'
     }
     es = @{
         title        = 'Bede'
@@ -86,6 +104,24 @@ $BedeText = @{
         campusAsk    = 'Escriba el ID de su plantel aprobado.'
         badCampus    = 'Ese ID de plantel no es válido.'
         busy         = 'Espere a que Bede termine.'
+        backUp       = 'Guardar una copia'
+        restore      = 'Restaurar Bede'
+        remoteData   = 'Este Bede guarda sus datos con un proveedor en línea. Use las copias de seguridad de ese proveedor.'
+        codeNew      = 'Escriba este CÓDIGO DE RESTAURACIÓN en papel y guárdelo lejos de esta computadora. Sin él nadie puede usar sus copias. No se vuelve a mostrar.'
+        codeCheck    = 'Para comprobar que lo anotó, escriba el último grupo de 4 caracteres del código.'
+        codeBad      = 'No coincide. No se guardó el código; inténtelo de nuevo.'
+        chooseFolder = 'Elija dónde guardar las copias (una memoria USB es lo mejor).'
+        saving       = 'Guardando la copia. No apague la computadora...'
+        saved        = 'Copia guardada. Desconecte la memoria y guárdela aparte.'
+        pickFile     = 'Elija la copia que desea restaurar.'
+        codeAsk      = 'Escriba su código de restauración.'
+        wrongCode    = 'Ese código no abre esta copia, o el archivo está dañado. No se cambió nada.'
+        replaceAsk   = 'Restaurar REEMPLAZA todo lo que Bede tiene ahora en esta computadora por lo que hay en la copia. Antes se guarda una copia de lo actual. ¿Continuar?'
+        otherRelease = 'Esta copia es de otra versión de Bede. ¿Continuar de todos modos?'
+        noSafety     = 'No se pudo guardar primero lo actual. ¿Restaurar de todos modos?'
+        restoring    = 'Restaurando. No apague la computadora...'
+        restored     = 'Bede quedó restaurado.'
+        brokenRestore = 'La restauración no terminó. Lo que había antes está guardado aquí; restáurelo con el mismo código:'
     }
 }
 
@@ -192,7 +228,7 @@ function Ask-YesNo([string]$Question) {
 $form = New-Object System.Windows.Forms.Form
 $form.Text = $T.title
 $form.AutoScaleMode = 'Dpi'
-$form.ClientSize = New-Object System.Drawing.Size(420, 300)
+$form.ClientSize = New-Object System.Drawing.Size(420, 382)
 $form.StartPosition = 'CenterScreen'
 $form.FormBorderStyle = 'FixedDialog'
 $form.MaximizeBox = $false
@@ -221,7 +257,9 @@ $form.Controls.Add($status)
 $form.Controls.Add($progress)
 $primaryButton = New-BedeButton $T.openBede 126
 $helpButton = New-BedeButton $T.signInHelp 172
-$closeButton = New-BedeButton $T.close 244
+$backupButton = New-BedeButton $T.backUp 218
+$restoreButton = New-BedeButton $T.restore 264
+$closeButton = New-BedeButton $T.close 326
 $form.AcceptButton = $primaryButton
 $form.CancelButton = $closeButton
 
@@ -333,6 +371,187 @@ function Invoke-ChildScript([string]$Script, [string[]]$Arguments) {
     return Invoke-Hidden -Program 'powershell.exe' -Arguments $all -Folder $PSScriptRoot
 }
 
+# ── Full snapshot and restore (the Mac/Linux twin is scripts/snapshot/snapshot.sh) ──
+function Invoke-Step($Install, [string[]]$Arguments) {
+    if ((Invoke-BedeCompose $Install $Arguments).Code -ne 0) { throw ('A step did not work: ' + ($Arguments[0..1] -join ' ')) }
+}
+
+function Start-Database($Install) {
+    $up = @('up', '-d')
+    if ($Install.Kind -eq 'release') { $up += @('--no-build', '--pull', 'never') }
+    Invoke-Step $Install ($up + 'db')
+    $deadline = (Get-Date).AddMinutes(2)
+    while ((Invoke-BedeCompose $Install @('exec', '-T', 'db', 'pg_isready', '-U', 'sage', '-d', 'postgres')).Code -ne 0) {
+        if ((Get-Date) -gt $deadline) { throw 'The database did not start.' }
+        Start-Sleep -Seconds 2
+    }
+}
+
+function Invoke-SnapshotTool($Install, [string]$Work, [string[]]$Arguments) {
+    # Encryption runs inside the Bede API image, seeing only the work folder.
+    $tool = Join-Path $PSScriptRoot 'bede_snapshot.py'
+    if (-not (Test-Path -LiteralPath $tool)) { $tool = Join-Path $Install.Folder 'scripts\snapshot\bede_snapshot.py' }
+    Copy-Item -LiteralPath $tool -Destination (Join-Path $Work 'bede_snapshot.py') -Force
+    return Invoke-BedeCompose $Install (@('run', '--rm', '--no-deps', '-T', '-e', 'BEDE_SNAPSHOT_CODE',
+        '-v', ($Work + ':/work'), '--entrypoint', 'python', 'api', '/work/bede_snapshot.py') + $Arguments)
+}
+
+function Save-Snapshot($Install, [string]$Work, [string]$Destination, [string]$PublicKey) {
+    $in = Join-Path $Work 'in'
+    if (Test-Path -LiteralPath $in) { Remove-Item -LiteralPath $in -Recurse -Force }
+    New-Item -ItemType Directory -Force -Path (Join-Path $in 'caddy') | Out-Null
+    Start-Database $Install
+    Invoke-Step $Install @('exec', '-T', 'db', 'pg_dump', '-U', 'sage', '-d', 'bede', '-f', '/tmp/bede-snapshot.sql')
+    Invoke-Step $Install @('cp', 'db:/tmp/bede-snapshot.sql', (Join-Path $in 'db.sql'))
+    Invoke-Step $Install @('exec', '-T', 'db', 'rm', '-f', '/tmp/bede-snapshot.sql')
+    Copy-Item -LiteralPath (Join-Path $Install.Folder '.env') -Destination (Join-Path $in 'env')
+    $release = Join-Path $Install.Folder 'RELEASE'
+    if (Test-Path -LiteralPath $release) { Copy-Item -LiteralPath $release -Destination (Join-Path $in 'release') }
+    # The local certificate authority, so tablets keep trusting this Bede.
+    Invoke-BedeCompose $Install @('cp', 'caddy:/data/.', (Join-Path $in 'caddy')) | Out-Null
+    $sealed = Invoke-SnapshotTool $Install $Work @('seal', '/work/in', '/work/out.bedesnapshot', $PublicKey)
+    if ($sealed.Code -ne 0) { throw 'The backup could not be sealed.' }
+    $made = Join-Path $Work 'out.bedesnapshot'
+    Copy-Item -LiteralPath $made -Destination $Destination
+    if ((Get-FileHash -LiteralPath $made).Hash -ne (Get-FileHash -LiteralPath $Destination).Hash) {
+        Remove-Item -LiteralPath $Destination -ErrorAction SilentlyContinue
+        throw 'The backup drive did not keep the file correctly.'
+    }
+    Remove-Item -LiteralPath $in -Recurse -Force
+    Remove-Item -LiteralPath $made -Force
+}
+
+function New-SnapshotName([string]$Prefix) { return $Prefix + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.bedesnapshot' }
+
+function Test-LocalData($Install) {
+    $profiles = @(Get-Content -LiteralPath (Join-Path $Install.Folder '.env') | Where-Object { $_ -match '^COMPOSE_PROFILES=.*local-db' })
+    return $profiles.Count -gt 0
+}
+
+function Read-Answer([string]$Question) {
+    Add-Type -AssemblyName Microsoft.VisualBasic
+    return [Microsoft.VisualBasic.Interaction]::InputBox($Question, $T.title)
+}
+
+function Invoke-Snapshot {
+    param($Install, [switch]$Restore)
+    if (-not (Test-Path -LiteralPath (Join-Path $Install.Folder '.env'))) { Set-Status $T.notInstalled; return }
+    if (-not (Test-LocalData $Install)) { Set-Status $T.remoteData; return }
+    if (-not (Start-Engine)) { return }
+    $work = Join-Path $Install.Folder 'snapshot-work'
+    if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force }
+    New-Item -ItemType Directory -Force -Path $work | Out-Null
+    try {
+        if ($Restore) { Restore-Snapshot $Install $work } else { Backup-Snapshot $Install $work }
+    } finally {
+        $env:BEDE_SNAPSHOT_CODE = $null
+        Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
+function Backup-Snapshot($Install, [string]$Work) {
+    $keyFile = Join-Path $Install.Folder 'snapshot-key.pub'
+    if (-not (Test-Path -LiteralPath $keyFile)) {
+        $made = Invoke-SnapshotTool $Install $Work @('newkey')
+        $lines = @($made.Output | Where-Object { $_.Trim() })
+        if ($made.Code -ne 0 -or $lines.Count -lt 2 -or $lines[-1] -cnotmatch '^[0-9a-f]{64}$') { throw 'No restore code could be made.' }
+        $code = $lines[-2].Trim()
+        [System.Windows.Forms.MessageBox]::Show($T.codeNew + "`r`n`r`n" + $code, $T.title) | Out-Null
+        if ((Read-Answer $T.codeCheck).Trim().ToUpperInvariant() -cne $code.Split('-')[-1]) { Set-Status $T.codeBad; return }
+        Set-Content -LiteralPath $keyFile -Value $lines[-1] -Encoding Ascii
+    }
+    $folderFile = Join-Path $Install.Folder 'snapshot-folder'
+    $target = ''
+    if (Test-Path -LiteralPath $folderFile) { $target = (Get-Content -LiteralPath $folderFile -Raw).Trim() }
+    if (-not $target -or -not (Test-Path -LiteralPath $target)) {
+        $dialog = New-Object System.Windows.Forms.FolderBrowserDialog
+        $dialog.Description = $T.chooseFolder
+        if ($dialog.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) { Set-Status $T.nothingDone; return }
+        $target = $dialog.SelectedPath
+        Set-Content -LiteralPath $folderFile -Value $target -Encoding UTF8
+    }
+    $file = Join-Path $target (New-SnapshotName 'bede-')
+    Set-Status $T.saving
+    Save-Snapshot $Install $Work $file (Get-Content -LiteralPath $keyFile -Raw).Trim()
+    Set-Status ($T.saved + "`r`n" + $file)
+}
+
+function Restore-Snapshot($Install, [string]$Work) {
+    $dialog = New-Object System.Windows.Forms.OpenFileDialog
+    $dialog.Title = $T.pickFile
+    $dialog.Filter = 'Bede (*.bedesnapshot)|*.bedesnapshot'
+    if ($dialog.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) { Set-Status $T.nothingDone; return }
+    $code = Read-Answer $T.codeAsk
+    if (-not $code) { Set-Status $T.nothingDone; return }
+    Copy-Item -LiteralPath $dialog.FileName -Destination (Join-Path $Work 'chosen.bedesnapshot')
+    # Nothing on this computer changes until the whole file has opened.
+    $env:BEDE_SNAPSHOT_CODE = $code
+    $opened = Invoke-SnapshotTool $Install $Work @('open', '/work/chosen.bedesnapshot', '/work/restore')
+    if ($opened.Code -ne 0) { Set-Status $T.wrongCode; return }
+    $public = @((Invoke-SnapshotTool $Install $Work @('public')).Output | Where-Object { $_ -cmatch '^[0-9a-f]{64}$' })[-1]
+    $env:BEDE_SNAPSHOT_CODE = $null
+    $new = Join-Path $Work 'restore'
+    $newEnv = Join-Path $new 'env'
+    $database = Join-Path $new 'db.sql'
+    if (-not $public -or -not (Test-Path -LiteralPath $newEnv) -or -not (Test-Path -LiteralPath $database)) { Set-Status $T.wrongCode; return }
+    $password = @(Get-Content -LiteralPath $newEnv | Where-Object { $_ -cmatch '^POSTGRES_PASSWORD=[A-Za-z0-9._~-]+$' })[-1]
+    if (-not $password) { throw 'The backup has no usable database password.' }
+    $password = $password.Substring('POSTGRES_PASSWORD='.Length)
+    $release = Join-Path $Install.Folder 'RELEASE'
+    $newRelease = Join-Path $new 'release'
+    if ((Test-Path -LiteralPath $release) -and (Test-Path -LiteralPath $newRelease) -and
+        (Get-FileHash -LiteralPath $release).Hash -ne (Get-FileHash -LiteralPath $newRelease).Hash -and
+        -not (Ask-YesNo $T.otherRelease)) { Set-Status $T.nothingDone; return }
+    if (-not (Ask-YesNo $T.replaceAsk)) { Set-Status $T.nothingDone; return }
+    Set-Status $T.restoring
+
+    $safety = Join-Path $Install.Folder (New-SnapshotName 'before-restore-')
+    try { Save-Snapshot $Install $Work $safety $public }
+    catch {
+        Write-BedeLog ($_ | Out-String)
+        $safety = ''
+        if (-not (Ask-YesNo $T.noSafety)) { Set-Status $T.nothingDone; return }
+    }
+    try {
+        $role = Join-Path $Work 'role.sql'
+        Set-Content -LiteralPath $role -Value ("ALTER ROLE sage PASSWORD '" + $password + "';") -Encoding Ascii
+        Copy-Item -LiteralPath $newEnv -Destination (Join-Path $Install.Folder '.env') -Force
+        # The restored settings decide the private-network files to use.
+        $Install = Get-BedeInstall -Folder $Install.Folder
+        Invoke-Step $Install @('down', '--remove-orphans')
+        Start-Database $Install
+        Invoke-Step $Install @('cp', $role, 'db:/tmp/role.sql')
+        $psql = @('exec', '-T', 'db', 'psql', '-X', '-q', '-v', 'ON_ERROR_STOP=1', '-U', 'sage')
+        Invoke-Step $Install ($psql + @('-d', 'postgres', '-f', '/tmp/role.sql'))
+        Invoke-Step $Install @('exec', '-T', 'db', 'rm', '-f', '/tmp/role.sql')
+        # The migrator creates the database users the backup's permissions name.
+        Invoke-Step $Install @('run', '--rm', '-T', 'migrate')
+        Invoke-Step $Install ($psql + @('-d', 'postgres', '-c', 'DROP DATABASE bede WITH (FORCE)'))
+        Invoke-Step $Install ($psql + @('-d', 'postgres', '-c', 'CREATE DATABASE bede OWNER sage'))
+        Invoke-Step $Install @('cp', $database, 'db:/tmp/bede-snapshot.sql')
+        Invoke-Step $Install ($psql + @('--single-transaction', '-d', 'bede', '-f', '/tmp/bede-snapshot.sql'))
+        Invoke-Step $Install @('exec', '-T', 'db', 'rm', '-f', '/tmp/bede-snapshot.sql')
+        Invoke-Step $Install @('run', '--rm', '-T', 'migrate')
+        $up = @('up', '-d')
+        if ($Install.Kind -eq 'release') { $up += @('--no-build', '--pull', 'never') }
+        $caddy = Join-Path $new 'caddy'
+        if ((Test-Path -LiteralPath $caddy) -and @(Get-ChildItem -LiteralPath $caddy).Count -gt 0) {
+            Invoke-Step $Install ($up + @('--no-deps', 'caddy'))
+            Invoke-Step $Install @('cp', ($caddy + '\.'), 'caddy:/data')
+            Invoke-Step $Install @('restart', 'caddy')
+        }
+        Invoke-Step $Install $up
+        Set-Content -LiteralPath (Join-Path $Install.Folder 'snapshot-key.pub') -Value $public -Encoding Ascii
+        Set-Status $T.restored
+    } catch {
+        Write-BedeLog ($_ | Out-String)
+        $kept = $safety
+        if (-not $kept) { $kept = $LogPath }
+        Set-Status ($T.brokenRestore + "`r`n" + $kept)
+        $script:Failed = $true
+    }
+}
+
 function Invoke-SourceSetup {
     # Source checkout: prepare the computer, ask the questions in the browser,
     # start Bede, then open the first sign-in page.
@@ -412,6 +631,8 @@ function Invoke-BedeAction([string]$Name) {
     $script:Busy = $true
     $primaryButton.Enabled = $false
     $helpButton.Enabled = $false
+    $backupButton.Enabled = $false
+    $restoreButton.Enabled = $false
     $progress.Visible = $true
     try {
         $install = Find-BedeInstall -Folder $BedeFolder -ScriptRoot $PSScriptRoot -LocalAppData $env:LOCALAPPDATA
@@ -422,6 +643,8 @@ function Invoke-BedeAction([string]$Name) {
                 if (-not $install) { Set-Status $T.notInstalled }
                 elseif (Start-Bede $install) { Start-Process 'https://localhost' }
             }
+            'Backup' { if (-not $install) { Set-Status $T.notInstalled } else { Invoke-Snapshot -Install $install } }
+            'Restore' { if (-not $install) { Set-Status $T.notInstalled } else { Invoke-Snapshot -Install $install -Restore } }
             'SignInHelp' {
                 if (-not $install) { Set-Status $T.notInstalled }
                 else { Open-SignInHelp -Install $install -FirstTime:$FirstTime }
@@ -435,6 +658,8 @@ function Invoke-BedeAction([string]$Name) {
         $script:Busy = $false
         $primaryButton.Enabled = $true
         $helpButton.Enabled = $true
+        $backupButton.Enabled = $true
+        $restoreButton.Enabled = $true
         $progress.Visible = $false
         Update-Buttons
     }
@@ -455,6 +680,8 @@ function Update-Buttons {
 
 $primaryButton.Add_Click({ Invoke-BedeAction $script:primary })
 $helpButton.Add_Click({ Invoke-BedeAction 'SignInHelp' })
+$backupButton.Add_Click({ Invoke-BedeAction 'Backup' })
+$restoreButton.Add_Click({ Invoke-BedeAction 'Restore' })
 $closeButton.Add_Click({ $form.Close() })
 $form.Add_FormClosing({
     if ($script:Busy) {

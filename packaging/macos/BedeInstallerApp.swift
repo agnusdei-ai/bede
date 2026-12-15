@@ -215,6 +215,33 @@ final class InstallerController: ObservableObject {
         FileManager.default.fileExists(atPath: installationDirectory.appendingPathComponent("bede-operator/RELEASE").path)
     }
 
+    @Published var snapshotting = false
+
+    /// One-click full snapshot or restore. The sealed script asks its own
+    /// questions in dialogs; nothing is typed into a terminal.
+    func snapshot(_ action: String) {
+        guard !running && !removing && !snapshotting && installed && validContext,
+              let script = bundleDirectory?.appendingPathComponent("snapshot.sh"),
+              FileManager.default.fileExists(atPath: script.path) else {
+            message = "Backup tools are missing from this installer. Please use an updated Bede installer."
+            return
+        }
+        let task = Process()
+        task.executableURL = URL(fileURLWithPath: "/bin/bash")
+        task.arguments = [script.path, action, installationDirectory.appendingPathComponent("bede-operator").path]
+        task.environment = Self.commandEnvironment()
+        task.standardOutput = FileHandle.nullDevice
+        task.standardError = FileHandle.nullDevice
+        task.terminationHandler = { [weak self] _ in
+            Task { @MainActor [weak self] in self?.snapshotting = false }
+        }
+        snapshotting = true
+        do { try task.run() } catch {
+            snapshotting = false
+            message = "Could not start the backup tools."
+        }
+    }
+
     func removeInstallation() {
         guard architecture == .containerized else {
             removalError = "Native campus removal is not available until the native runtime is qualified."
@@ -631,6 +658,12 @@ struct InstallerView: View {
     // narrow for one row (a small display, larger text), the same buttons
     // take two rows instead of shrinking their labels.
     @ViewBuilder private var toolButtons: some View {
+        if installer.installed && !installer.running && !installer.removing {
+            Button("Back up Bede") { installer.snapshot("backup") }
+                .disabled(installer.snapshotting)
+            Button("Restore Bede") { installer.snapshot("restore") }
+                .disabled(installer.snapshotting)
+        }
         Button(installer.details ? "Hide Mac details" : "Mac details") {
             installer.details.toggle()
         }
@@ -653,6 +686,7 @@ struct InstallerView: View {
     @ViewBuilder private var mainButtons: some View {
         if installer.installed && !installer.running && !installer.removing {
             Button("Remove Bede", role: .destructive) { confirmRemoval = true }
+                .disabled(installer.snapshotting)
         }
         if installer.removing {
             Text("Removing…").foregroundStyle(.secondary)
@@ -731,7 +765,7 @@ struct InstallerView: View {
             Button("Cancel", role: .cancel) { }
             Button("Remove Bede and its data", role: .destructive) { installer.removeInstallation() }
         } message: {
-            Text("This permanently removes the selected Bede installation, its local learning records, containers, and certificates associated with this installation. Other Docker apps and your separately stored installer and license are preserved.")
+            Text("This permanently removes the selected Bede installation, its local learning records, containers, and certificates associated with this installation. Other Docker apps and your separately stored installer and license are preserved. To keep the records, cancel and choose Back up Bede first.")
         }
     }
 }

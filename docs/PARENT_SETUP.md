@@ -25,7 +25,7 @@ a form in your browser. The whole setup takes under 20 minutes either way.
 - A database: `make setup` asks which you want:
   - **Local Postgres (recommended)**: nothing to sign up for. It runs
     alongside Bede in Docker on your own machine; nothing leaves your house.
-    You're responsible for backing it up yourself (`make db-backup`).
+    You're responsible for backing it up yourself: use **Back up Bede** ([how](PROTECTING_YOUR_BEDE.md)), or `make db-backup` on a source copy.
   - **Managed Postgres**: [Neon](https://neon.tech) or [Supabase](https://supabase.com)
     both have generous free tiers. An extra account, but automatic backups.
 - Bede's spoken voice comes with Bede and runs on your computer, with no

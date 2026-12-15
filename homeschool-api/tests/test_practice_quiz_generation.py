@@ -566,3 +566,113 @@ async def test_each_question_carries_a_difficulty_and_an_unknown_one_becomes_on_
     _routing(monkeypatch, local=True, cloud=None, local_client=stub)
     out = await practice_router.demo_generate_quiz(req(), auth=DEMO)
     assert [x["difficulty"] for x in out["quiz"]["questions"]] == ["easier", "harder", "on"]
+
+
+# ── One retry of the draft call (cut-off or unparseable draft only) ──────────
+
+class _Cut:
+    """A reply that stopped at the token limit, as the adapters report it."""
+
+    def __init__(self, text, stop_reason="max_tokens"):
+        self.content = [type("B", (), {"text": text})()]
+        self.stop_reason = stop_reason
+
+
+class RetryClient:
+    """Plays each scripted reply in turn; calls are recorded."""
+
+    def __init__(self, *replies):
+        self.replies, self.calls = list(replies), []
+        self.messages = self
+
+    async def create(self, **kwargs):
+        from tests.test_practice_coach import _Reply
+
+        self.calls.append(kwargs)
+        item = self.replies[min(len(self.calls), len(self.replies)) - 1]
+        if isinstance(item, Exception):
+            raise item
+        return item if not isinstance(item, str) else _Reply(item)
+
+
+GOOD = draft(q("What river flooded every year in Egypt?", "Nile"))
+MALFORMED = '{"title": "t", "questions": [{"number": 4, "diagram": {"kind": "x"}},"number":5, "prompt": }'
+SECRET_PROMPT = "ZEBRA-SOURCE-TEXT-9931 about the lighthouse keeper"
+
+
+def _drafts(client):
+    return [c for c in client.calls if c.get("temperature") == 0.4]
+
+
+@pytest.mark.asyncio
+async def test_a_malformed_first_draft_is_retried_once_and_succeeds(monkeypatch, quota):
+    client = RetryClient(MALFORMED, GOOD, check((1, "Nile", True)))
+    _routing(monkeypatch, local=True, cloud=None, local_client=client)
+    out = await practice_router.demo_generate_quiz(req(subject="history", focus="Egypt"), auth=DEMO)
+    assert len(out["quiz"]["questions"]) == 1
+    assert len(_drafts(client)) == 2 and len(client.calls) == 3  # two drafts, one check
+    assert _drafts(client)[0]["max_tokens"] == _drafts(client)[1]["max_tokens"]
+
+
+@pytest.mark.asyncio
+async def test_a_cut_off_first_draft_is_retried_with_more_room(monkeypatch, quota):
+    client = RetryClient(_Cut(GOOD[:60]), GOOD, check((1, "Nile", True)))
+    _routing(monkeypatch, local=True, cloud=None, local_client=client)
+    out = await practice_router.demo_generate_quiz(req(subject="history", focus="Egypt"), auth=DEMO)
+    assert len(out["quiz"]["questions"]) == 1
+    first, second = _drafts(client)
+    assert second["max_tokens"] > first["max_tokens"]
+    assert second["max_tokens"] <= generate.DRAFT_TOKEN_CEILING
+    assert len(client.calls) == 3
+
+
+@pytest.mark.asyncio
+async def test_two_bad_drafts_fail_with_the_standard_message_and_no_check(monkeypatch, quota):
+    client = RetryClient(MALFORMED, _Cut(GOOD))
+    _routing(monkeypatch, local=True, cloud=None, local_client=client)
+    with pytest.raises(HTTPException) as exc:
+        await practice_router.demo_generate_quiz(req(), auth=DEMO)
+    assert exc.value.status_code == 502
+    assert exc.value.detail == "Bede could not draft a quiz from this; try again or add more detail."
+    assert len(client.calls) == 2  # two drafts, no check, no partial quiz
+
+
+@pytest.mark.asyncio
+async def test_a_good_first_draft_costs_no_extra_call(monkeypatch, quota):
+    client = RetryClient(GOOD, check((1, "Nile", True)))
+    _routing(monkeypatch, local=True, cloud=None, local_client=client)
+    await practice_router.demo_generate_quiz(req(subject="history", focus="Egypt"), auth=DEMO)
+    assert len(_drafts(client)) == 1 and len(client.calls) == 2
+
+
+@pytest.mark.asyncio
+async def test_a_provider_error_is_not_retried(monkeypatch, quota):
+    client = RetryClient(RuntimeError("boom"), GOOD)
+    _routing(monkeypatch, local=True, cloud=None, local_client=client)
+    with pytest.raises(HTTPException) as exc:
+        await practice_router.demo_generate_quiz(req(), auth=DEMO)
+    assert exc.value.status_code == 502 and len(client.calls) == 1
+
+
+@pytest.mark.asyncio
+async def test_a_refusal_is_not_retried(monkeypatch, quota):
+    client = RetryClient(_Cut("", "refusal"), GOOD)
+    _routing(monkeypatch, local=True, cloud=None, local_client=client)
+    with pytest.raises(HTTPException) as exc:
+        await practice_router.demo_generate_quiz(req(), auth=DEMO)
+    assert exc.value.status_code == 502 and len(client.calls) == 1
+
+
+@pytest.mark.asyncio
+async def test_the_retry_logs_no_request_or_draft_text(monkeypatch, quota, caplog):
+    import logging
+
+    leaky = MALFORMED + " LEAK-DRAFT-TEXT-5512"
+    client = RetryClient(leaky, leaky)
+    _routing(monkeypatch, local=True, cloud=None, local_client=client)
+    with caplog.at_level(logging.DEBUG):
+        with pytest.raises(HTTPException):
+            await practice_router.demo_generate_quiz(req(subject="history", focus=SECRET_PROMPT), auth=DEMO)
+    logged = caplog.text
+    assert "retrying once" in logged
+    assert "LEAK-DRAFT-TEXT-5512" not in logged and "ZEBRA-SOURCE-TEXT-9931" not in logged

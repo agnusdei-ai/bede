@@ -288,7 +288,7 @@ Sync-BedeApp
 $localAiMarker = Join-Path $AppDir $LocalAiMarkerName
 $aiChoice = Show-BedeDialog `
     ("Run Bede's AI on this computer? It is free and private, with no account needed (recommended).`r`n`r`nChoose No to use a cloud AI account you already have.") `
-    ("¿Usar la inteligencia artificial de Bede en esta computadora? Es gratis y privada, sin cuenta (recomendado).`r`n`r`nElija No para usar una cuenta de IA en la nube que ya tenga.") `
+    ("¿Usar la IA de Bede en esta computadora? Es gratis y privada, sin cuenta (recomendado).`r`n`r`nElija No para usar una cuenta de IA en la nube que ya tenga.") `
     'YesNo'
 if ($aiChoice -eq [System.Windows.Forms.DialogResult]::Yes) {
     Set-LocalAI -AppDir $AppDir

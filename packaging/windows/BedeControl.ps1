@@ -651,7 +651,7 @@ function Invoke-Snapshot {
 
 function Backup-Snapshot($Install, [string]$Work) {
     $marker = Join-Path $Install.Folder 'snapshot-interrupted'
-    if (Test-Path -LiteralPath $marker) { Set-Status ($T.interrupted + "`r`n" + (Get-Content -LiteralPath $marker -TotalCount 1)); return }
+    if (Test-Path -LiteralPath $marker) { Set-Status ($T.interrupted + "`r`n" + (Get-Content -LiteralPath $marker -TotalCount 1)); $script:Failed = $true; return }
     try {
         $keyFile = Join-Path $Install.Folder 'snapshot-key.pub'
         Start-Database $Install
@@ -778,7 +778,12 @@ function Restore-Snapshot($Install, [string]$Work) {
     try { $ownKit = Invoke-KitState $Install 'export' }
     catch { Write-BedeLog ($_ | Out-String); Set-Status ($T.kitUnread + "`r`n" + $LogPath); $script:Failed = $true; return }
     $hadKit = Get-SnapshotState $Install 'kit_id'
-    if (-not $ownKit -and $hadKit -and $public -cne $ownKey) { Set-Status ($T.kitLost + ' ' + $hadKit); $script:Failed = $true; return }
+    # Whether sign-in was ever set up is read from the records themselves, not from the Kit
+    # record or this folder's notes, so a missing or damaged Kit record is never taken for a fresh install.
+    try { $setUp = Invoke-KitState $Install 'set_up' }
+    catch { Write-BedeLog ($_ | Out-String); Set-Status ($T.kitUnread + "`r`n" + $LogPath); $script:Failed = $true; return }
+    if ($setUp -and -not $hadKit) { $hadKit = '-' }
+    if (-not $ownKit -and $hadKit -and $public -cne $ownKey) { Set-Status ($T.kitLost + ' ' + ($hadKit -replace '^-$', '')); $script:Failed = $true; return }
     $inFile = Get-Summary $Install $Work 'restore'
     $nowLine = $T.unknown
     if ($haveBefore) { $nowLine = Format-Counts (Get-Summary $Install $Work 'before') }
@@ -838,9 +843,11 @@ function Restore-Snapshot($Install, [string]$Work) {
         if (Test-Database $Install 'bede') { Invoke-Sql $Install "ALTER DATABASE bede RENAME TO $previous" }
         Invoke-Sql $Install "ALTER DATABASE $incoming RENAME TO bede"
         Set-DatabasePassword $Install $Work
-        if ($ownKit) {
+        if ($ownKit -or $setUp) {
             Invoke-Step $Install @('run', '--rm', '-T', 'migrate')
-            Invoke-KitState $Install 'import' $ownKit | Out-Null
+            if ($ownKit) { Invoke-KitState $Install 'import' $ownKit | Out-Null }
+            # An older backup carries no sign-in set-up: keep this computer's, so its password stays closed.
+            if ($setUp) { Invoke-KitState $Install 'mark_set_up' | Out-Null }
         }
         Start-Restored $Install (Join-Path $new 'caddy')
     } catch {

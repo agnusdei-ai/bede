@@ -427,7 +427,10 @@ async def require_elevated_parent(
 
         # Set up without a password (routers/adult_signin.py): the prompt
         # must ask for a fingerprint or PIN and code instead.
-        if await db.get(EncryptionConfig, "adult_recovery_kit") is not None:
+        from routers.adult_signin import enrolled as _signin_set_up
+
+        # A Kit made for backups alone does not close the password.
+        if await _signin_set_up(db):
             detail["passwordless"] = True
             from services.mfa_service import enrolled_methods
 

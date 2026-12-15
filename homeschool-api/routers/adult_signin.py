@@ -57,6 +57,7 @@ router = APIRouter(prefix="/auth/adult", tags=["adult sign-in"])
 LINK_TTL_SECONDS = 30 * 60
 EMAIL_INTERVAL_SECONDS = 120
 _TICKET, _PIN, _KIT = "adult_enrol_ticket", "adult_pin", "adult_recovery_kit"
+_CLOSED = "adult_password_closed"  # written once an adult has set up passwordless sign-in
 _REFUSED = "That did not work. Check what you entered and try again."
 
 # ceremony id -> (challenge, expiry). One process (see tests/test_single_worker).
@@ -165,7 +166,12 @@ async def password_closed(db: AsyncSession) -> bool:
 
 
 async def enrolled(db: AsyncSession) -> bool:
-    return await _read(db, _KIT) is not None
+    """True once an adult has set up passwordless sign-in. Deliberately NOT
+    "a Recovery Kit record exists": losing or damaging the Kit record must never
+    reopen password sign-in or make this look like a fresh install. The PIN is
+    written only by set-up, so it stands in for the marker on installs set up
+    before the marker existed."""
+    return await _read(db, _CLOSED) is not None or await _read(db, _PIN) is not None
 
 
 # ── Enrolment links ──────────────────────────────────────────────────────────
@@ -213,6 +219,7 @@ async def _finish_enrolment(db: AsyncSession, request: Request, pin: str, method
     ticket = await _read(db, _TICKET) or {}
     issue = not held or "public" not in held or ticket.get("replace_kit", True)
     await _write(db, _PIN, _hashed(pin))
+    await _write(db, _CLOSED, {"closed": True})
     kit = None
     if issue:
         kit = recovery_kit.new_kit()

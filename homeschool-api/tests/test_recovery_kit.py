@@ -136,3 +136,60 @@ async def test_the_backup_action_reads_carries_and_restores_the_kit_record(db):
     assert await adult_signin._kit_matches(db, made["recovery_kit"])
     with pytest.raises(ValueError):
         await kit_state.run(db, "import", '{"hash": ""}')
+
+
+# ── Losing the Kit record must not reopen the password or look like a fresh install ──
+
+@pytest.mark.asyncio
+async def test_set_up_then_losing_the_kit_record_does_not_reopen_the_password(db):
+    await _enrol(db)
+    assert await adult_signin.password_closed(db)
+    await adult_signin._write(db, adult_signin._KIT, None)
+    assert await adult_signin.password_closed(db)
+    assert await kit_state.run(db, "set_up") == "yes"
+    assert await kit_state.run(db, "public") == ""
+
+
+@pytest.mark.asyncio
+async def test_the_marker_alone_closes_the_password(db):
+    assert not await adult_signin.password_closed(db)
+    await kit_state.run(db, "mark_set_up")
+    assert await adult_signin.password_closed(db)
+    assert await kit_state.run(db, "set_up") == "yes"
+
+
+@pytest.mark.asyncio
+async def test_a_damaged_kit_record_is_reported_as_set_up_with_an_unreadable_kit(db):
+    from core.database import EncryptionConfig
+    await _enrol(db)
+    row = await db.get(EncryptionConfig, adult_signin._KIT)
+    row.value = b"{not json"
+    await db.commit()
+    assert await kit_state.run(db, "set_up") == "yes"
+    with pytest.raises(ValueError):
+        await kit_state.run(db, "export")
+
+
+@pytest.mark.asyncio
+async def test_an_install_set_up_before_the_marker_existed_is_still_closed(db):
+    # Older installs wrote the PIN and the Kit but no marker.
+    await adult_signin._write(db, adult_signin._PIN, adult_signin._hashed(_PIN))
+    await adult_signin._write(db, adult_signin._KIT, adult_signin._hashed("an older one"))
+    assert await adult_signin.password_closed(db)
+    assert await kit_state.run(db, "set_up") == "yes"
+
+
+@pytest.mark.asyncio
+async def test_an_install_with_no_sign_in_set_up_is_not_marked_set_up(db):
+    assert await kit_state.run(db, "set_up") == ""
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("damaged", [{}, [], {"public": "ab"}, "text"])
+async def test_a_record_that_is_present_but_not_a_kit_is_never_read_as_no_kit(db, damaged):
+    from core.database import EncryptionConfig
+    db.add(EncryptionConfig(key=adult_signin._KIT, value=json.dumps(damaged).encode()))
+    await db.commit()
+    for command in ("public", "export"):
+        with pytest.raises(ValueError):
+            await kit_state.run(db, command)

@@ -45,6 +45,12 @@ if "scripts.kit_state" in args:
     elif args[-1] == "public" and record:
         made = json.loads(record)
         print(made["public"] + " " + made["public"][:6].upper() if "public" in made else "old")
+    elif args[-1] == "mark_set_up":
+        if not any(l.startswith("-- SETUP") for l in lines):
+            held.write_text("-- SETUP" + chr(10) + "".join(lines))
+    elif args[-1] == "set_up":
+        if any(l.startswith("-- SETUP") for l in lines):
+            print("yes")
     elif args[-1] == "import":
         given = sys.stdin.read().strip()
         rest = [l for l in lines if not l.startswith("-- KIT ")]
@@ -477,3 +483,62 @@ def test_windows_backup_without_a_kit_is_marked_failed_before_returning():
 def test_windows_backup_to_an_unreachable_place_the_adult_declines_is_marked_failed():
     block = _windows_backup_block("if (-not (Ask-YesNo (($T.connect -f (Get-PlaceName $target))")
     assert "$script:Failed = $true" in block
+
+
+# ── An install that was set up must never be taken for a fresh one ──────────
+
+def _mark_set_up(state):
+    held = state / "databases" / "bede"
+    held.write_text("-- SETUP\n" + held.read_text())
+
+
+def _forget_local_notes(folder):
+    for name in ("snapshot-status", "snapshot-key.pub"):
+        (folder / name).unlink(missing_ok=True)
+
+
+def test_a_set_up_computer_whose_kit_record_and_notes_are_gone_is_not_treated_as_fresh(install):
+    folder, state, drive, _ = install
+    old_kit, backup = _first_backup(install)
+    _damage(install)                 # the Kit record is gone
+    _mark_set_up(state)              # but sign-in was set up on this computer
+    _forget_local_notes(folder)      # and so are this folder's own notes of having had one
+    before = _database(state)
+    result = _run(install, "restore", [str(backup), old_kit, "y"])
+    assert result.returncode == 1 and "no longer hold its Recovery Kit" in result.stdout
+    assert _database(state) == before
+
+
+def test_a_computer_that_never_set_up_sign_in_restores_as_before(install):
+    folder, state, drive, _ = install
+    old_kit, backup = _first_backup(install)
+    _damage(install)
+    _forget_local_notes(folder)
+    result = _run(install, "restore", [str(backup), old_kit, "y"])
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_restoring_a_backup_made_before_sign_in_was_set_up_keeps_the_password_closed(install):
+    folder, state, drive, _ = install
+    kit, backup = _first_backup(install)      # made before this computer set up sign-in
+    _damage(install)
+    _set_kit(state, kit)
+    _mark_set_up(state)                        # sign-in was set up here afterwards
+    result = _run(install, "restore", [str(backup), kit, "y"])
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "-- SETUP" in _database(state)      # the restored database is still marked set up
+
+
+def test_restoring_on_a_computer_that_never_set_up_sign_in_does_not_mark_it_set_up(install):
+    folder, state, drive, _ = install
+    kit, backup = _first_backup(install)
+    _damage(install)
+    _set_kit(state, kit)
+    result = _run(install, "restore", [str(backup), kit, "y"])
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "-- SETUP" not in _database(state)
+
+
+def test_windows_backup_stopped_by_an_interrupted_earlier_run_is_marked_failed():
+    # Static check of the script text only; Windows PowerShell is not run here.
+    assert "$script:Failed = $true" in _windows_backup_block("function Backup-Snapshot")

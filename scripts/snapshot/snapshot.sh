@@ -407,8 +407,17 @@ gather "$before" || have_before=false
 # it, stop: nothing may quietly take its place.
 own_kit="$(kit_state export </dev/null)" || { info "$t_kit_unread\n$log"; exit 1; }
 had_kit="$(state kit_id)"
-[[ -n "$own_kit" || -z "$had_kit" || "$public" == "$own_key" ]] || { info "$t_kit_lost $had_kit"; exit 1; }
-keep_kit() { [[ -z "$own_kit" ]] || printf '%s\n' "$own_kit" | kit_state import >>"$log"; }
+# Whether sign-in was ever set up is read from the records themselves, not from
+# the Kit record or this folder's notes, so a missing or damaged Kit record on a
+# computer that was set up is never mistaken for a fresh install.
+set_up="$(kit_state set_up </dev/null)" || { info "$t_kit_unread\n$log"; exit 1; }
+[[ -z "$set_up" || -n "$had_kit" ]] || had_kit="-"
+[[ -n "$own_kit" || -z "$had_kit" || "$public" == "$own_key" ]] || { info "$t_kit_lost ${had_kit#-}"; exit 1; }
+keep_kit() {
+  [[ -z "$own_kit" ]] || printf '%s\n' "$own_kit" | kit_state import >>"$log" || return 1
+  # An older backup carries no sign-in set-up: keep this computer's, so its password stays closed.
+  [[ -z "$set_up" ]] || kit_state mark_set_up </dev/null >>"$log"
+}
 value() { printf '%s\n' "$1" | sed -n "s/^$2=//p"; }
 in_file="$(tool_run summary /work/restore)" || { info "$t_wrong"; exit 1; }
 counts() { printf '%s %s, %s %s' "$(value "$1" children)" "$t_sum_children" "$(value "$1" records)" "$t_sum_records"; }

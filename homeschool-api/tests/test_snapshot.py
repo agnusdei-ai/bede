@@ -456,3 +456,24 @@ def test_records_that_lost_the_kit_accept_only_a_backup_made_with_it(install):
     result = _run(install, "restore", [str(new_backup), new_kit, "y"])
     assert result.returncode == 0, result.stdout + result.stderr
     assert bede_snapshot.public_hex(new_kit) in _database(state)
+
+
+# ── Windows window: a refused backup must exit non-zero, like snapshot.sh ──
+# Static check of the script text. It does NOT execute Windows PowerShell
+# (none is available here), so it is supporting evidence only.
+
+def _windows_backup_block(start_marker: str) -> str:
+    text = (Path(__file__).resolve().parents[2] / "packaging" / "windows" / "BedeControl.ps1").read_text(encoding="utf-8-sig")
+    i = text.index(start_marker)
+    j = text.index("return", i)
+    return text[i:j]
+
+
+def test_windows_backup_without_a_kit_is_marked_failed_before_returning():
+    block = _windows_backup_block("if (-not $kit) {")
+    assert "$script:Failed = $true" in block
+
+
+def test_windows_backup_to_an_unreachable_place_the_adult_declines_is_marked_failed():
+    block = _windows_backup_block("if (-not (Ask-YesNo (($T.connect -f (Get-PlaceName $target))")
+    assert "$script:Failed = $true" in block

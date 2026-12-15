@@ -667,6 +667,7 @@ function Backup-Snapshot($Install, [string]$Work) {
             if ($oldKey -and -not $hadKit) { $message += "`r`n`r`n" + $T.kitKeepOld }
             [System.Windows.Forms.MessageBox]::Show($message, $T.title) | Out-Null
             Set-Status $message
+            $script:Failed = $true
             return
         }
         $kitId = $kit.Id
@@ -681,7 +682,7 @@ function Backup-Snapshot($Install, [string]$Work) {
         $target = ''
         if (Test-Path -LiteralPath $folderFile) { $target = (Get-Content -LiteralPath $folderFile -Raw -Encoding UTF8).Trim() }
         if ($target -and -not (Test-Path -LiteralPath $target)) {
-            if (-not (Ask-YesNo (($T.connect -f (Get-PlaceName $target)) + "`r`n`r`n" + $T.elsewhere))) { Set-Status ($T.connect -f (Get-PlaceName $target)); return }
+            if (-not (Ask-YesNo (($T.connect -f (Get-PlaceName $target)) + "`r`n`r`n" + $T.elsewhere))) { Set-Status ($T.connect -f (Get-PlaceName $target)); $script:Failed = $true; return }
             $target = ''
         }
         if (-not $target) {

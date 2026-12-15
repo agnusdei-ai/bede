@@ -606,7 +606,12 @@ jobs:
           fixture="$RUNNER_TEMP/bede-private-data/Homeschool/local"
           mkdir -p "$fixture"
           printf '%s\n' 'sample-data-keep' > "$fixture/learner-fixture.txt"
-          sudo dpkg --install "$deb"
+          # The package declares the windowed installer's needs (zenity, pkexec,
+          # Docker and Compose). This sample runner has none of them, and this
+          # step checks the file layout and that data survives install and
+          # removal, so dependencies are not resolved here, as in the RPM step
+          # below (--nodeps).
+          sudo dpkg --install --force-depends "$deb"
           dpkg-query -W -f='${Status}\n' bede-installer | grep -qx 'install ok installed'
           test -x /usr/bin/bede-installer
           test -s /opt/bede/standard/RELEASE

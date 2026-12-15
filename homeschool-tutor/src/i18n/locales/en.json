@@ -975,7 +975,7 @@
     "answer": "Answer",
     "hint": "Hint",
     "script": "What to say",
-    "recheck": "Bede will suggest a short re-check in 3 days and again in 7, with new items.",
+    "recheck": "Bede does not schedule re-checks yet. To see whether it lasted, try new items in 3 days and again in 7.",
     "approve": "Approve",
     "print": "Print worksheet",
     "discard": "Discard",

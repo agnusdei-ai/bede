@@ -7857,7 +7857,7 @@ async def stream_tutor_response(
                                         shown_aid_ids.add(aid.get("id"))
                                         yield json.dumps({'type': 'visual_aid', 'visualAid': aid})
                                         cards_shown.add("visual_aid")
-                                        if processing_style == "visual":
+                                        if processing_style == "visual" and subject not in NARRATION_UNSCORED_SUBJECTS:
                                             # See LearnerBehaviorCheck's docstring — only counts
                                             # a successfully-resolved aid, not a hallucinated id.
                                             await _gated_save(
@@ -8075,7 +8075,8 @@ async def stream_tutor_response(
                                         style_matches = (processing_style == "kinesthetic" and has_elements) or (
                                             processing_style == "reading_writing" and not has_elements
                                         )
-                                        if style_matches:
+                                        # Never in a faith subject: nothing is counted there.
+                                        if style_matches and subject not in NARRATION_UNSCORED_SUBJECTS:
                                             await _gated_save(
                                                 record_gate, "behavior_check",
                                                 lambda: _increment_behavior_check(db, config.student_name),

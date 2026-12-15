@@ -560,11 +560,11 @@ def test_process_evidence_without_the_flags_behaves_exactly_as_before(ctx):
     from services.diagnostic.mastery import _blend, calibration_weight_for
 
     c, _parent, query = ctx
-    # "partial" (0.65), not "correct": a correct answer on a fresh domain
-    # clamps to 1.0 with or without the early boost and could not tell them apart.
+    # "partial" (0.65) reads as itself: the early boost never passes what was
+    # observed (it once made this 0.8, secure).
     out = query(lambda s: music_record.process_evidence(s, "Zed", "musical_elements", "partial", "4"))
     expected = _blend(0.5, 0.65, calibration_weight_for(0, music_record.CALIBRATION_THRESHOLD))
-    assert expected == pytest.approx(0.8) and out["musical_elements"] == pytest.approx(expected)
+    assert expected == pytest.approx(0.65) and out["musical_elements"] == pytest.approx(expected)
     assert query(lambda s: _vector(s, "Zed"))[1] == 1      # Bede's own check-in counts, as it always did
     # The flags change exactly what they say and nothing else.
     out = query(lambda s: music_record.process_evidence(

@@ -99,7 +99,8 @@ is the **teacher's** count, read off the page and labelled as such.
 4. **Plan.** The pack drafts about 5–10 minutes of practice on the *pattern*.
    It uses new scenes, never the missed item again, and only words the child
    has already met in that worksheet's word banks. It ends with a short
-   retrieval check and schedules re-checks at +3 and +7 days.
+   retrieval check and suggests re-checks at +3 and +7 days (nothing schedules
+   them yet).
 5. **Approve.** The parent sees a summary, the diagnosis, the practice set
    and a script for hints. They approve it (optionally with edits) or discard
    it. A decided set can't be changed again.

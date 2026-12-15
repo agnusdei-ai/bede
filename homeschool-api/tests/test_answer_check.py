@@ -48,3 +48,25 @@ def test_wrong_answers(said):
 ])
 def test_anything_in_doubt_is_left_to_the_model(asked, said):
     assert check(asked, said) is None
+
+
+@pytest.mark.parametrize("question, said, correct", [
+    ("What is 600 + 600?", "1,200", True),
+    ("What is 7 divided by 2?", "3.5", True),
+    ("What is 3 + 4?", "7.5", False),
+    ("What is 3 + 4?", "7.0", True),
+])
+def test_commas_and_decimals_are_one_number(question, said, correct):
+    assert check(question, said).correct is correct
+
+
+@pytest.mark.parametrize("question, said", [
+    ("What is 100 + 100?", "two hundred"),
+    ("What is 600 + 600?", "it's 1 thousand 200"),
+    ("What is 3 + 4?", "it's 7 and a half"),
+    ("What is 1 + 0?", "it's 1/2"),
+    ("What is 2 + 1?", "it is 3 quarters"),
+    ("What is 10 + 11?", "it's twenty one"),
+])
+def test_no_verdict_on_part_of_a_number(question, said):
+    assert check(question, said) is None

@@ -81,3 +81,9 @@ En una computadora nueva, instale Bede primero.
 
 Bede **no es un antivirus**. Mantenga activada la protección de su computadora e
 instale las actualizaciones del sistema.
+
+## A backup remembers a child you have since deleted
+
+Deleting a child removes them from this computer, not from backup files made
+before. Restoring one of those brings the child back. Delete the older backup
+files, or delete the child again after restoring.

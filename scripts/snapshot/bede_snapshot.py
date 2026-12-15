@@ -7,7 +7,9 @@ making a snapshot needs no password and reading one needs the code.
 
     newkey                         print a new restore code and its public key
     seal FOLDER FILE PUBLIC_KEY    write an encrypted snapshot of FOLDER
+    public                         BEDE_SNAPSHOT_CODE -> print its public key
     open FILE FOLDER               BEDE_SNAPSHOT_CODE -> extract into FOLDER
+    summary FOLDER                 date and record counts of an opened folder
 
 Nothing is extracted unless the whole file authenticates. The public key is
 deliberately not written into the file, so someone holding only the drive
@@ -131,6 +133,34 @@ def open_snapshot(source: Path, folder: Path, code: str) -> None:
                 tar.extractall(folder, filter="data")
 
 
+# Logs grow on their own, so they would make two equal copies look different.
+UNCOUNTED = {"audit_log", "api_usage_events"}
+
+
+def summary(folder: Path) -> dict[str, str]:
+    """Counts only: no name and no content of any record is read out."""
+    rows: dict[str, int] = {}
+    table = None
+    with open(folder / "db.sql", encoding="utf-8", errors="replace") as dump:
+        for line in dump:
+            if table is None:
+                if line.startswith("COPY ") and line.rstrip().endswith("FROM stdin;"):
+                    table = line.split()[1].split(".")[-1].strip('"')
+                    rows.setdefault(table, 0)
+            elif line.rstrip("\n") == "\\.":
+                table = None
+            else:
+                rows[table] += 1
+    made = folder / "made"
+    release = folder / "release"
+    return {
+        "made": made.read_text().strip() if made.is_file() else "",
+        "release": release.read_text().strip() if release.is_file() else "",
+        "children": str(rows.get("student_configs", 0)),
+        "records": str(sum(n for name, n in rows.items() if name not in UNCOUNTED)),
+    }
+
+
 def main(argv: list[str]) -> int:
     os.umask(0o077)
     if argv[:1] == ["newkey"]:
@@ -139,6 +169,9 @@ def main(argv: list[str]) -> int:
         print(public_hex(code))
     elif argv[:1] == ["seal"] and len(argv) == 4:
         seal(Path(argv[1]), Path(argv[2]), argv[3])
+    elif argv[:1] == ["summary"] and len(argv) == 2:
+        for key, value in summary(Path(argv[1])).items():
+            print(f"{key}={value}")
     elif argv[:1] == ["public"]:
         try:
             print(public_hex(os.environ.get("BEDE_SNAPSHOT_CODE", "")))

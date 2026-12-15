@@ -5,9 +5,11 @@ keeps the "database" and certificate folder as files, so what a restore puts
 back can be read afterwards. It does not prove Postgres accepts the commands.
 """
 import os
+import re
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -17,22 +19,33 @@ sys.path.insert(0, str(ROOT / "scripts" / "snapshot"))
 import bede_snapshot  # noqa: E402
 
 FAKE_DOCKER = r'''#!__PYTHON__
-import os, shutil, subprocess, sys
+import os, re, shutil, subprocess, sys
 from pathlib import Path
 state = Path(os.environ["FAKE_STATE"])
+databases = state / "databases"
 args = sys.argv[1:]
+line = " ".join(args)
 with open(state / "calls", "a") as log:
-    log.write(" ".join(args) + "\n")
+    log.write(line + "\n")
 if args == ["info"]:
     sys.exit(0)
+if os.environ.get("FAKE_FAIL") and re.search(os.environ["FAKE_FAIL"], line):
+    once = state / "failed-once"
+    if not once.exists():
+        once.write_text("")
+        sys.exit(1)
 if "--entrypoint" in args:
     work = next(a for a in args if a.endswith(":/work")).rsplit(":", 1)[0]
     tail = [a.replace("/work", work, 1) if a.startswith("/work") else a for a in args[args.index("api") + 1:]]
     sys.exit(subprocess.call([sys.executable] + tail))
-if "cp" in args:
+if "pg_dump" in args:
+    if not (databases / "bede").exists():
+        sys.exit(1)
+    shutil.copy(databases / "bede", state / "dumped")
+elif "cp" in args:
     source, target = args[-2], args[-1]
     if source == "db:/tmp/bede-snapshot.sql":
-        shutil.copy(state / "database", target)
+        shutil.copy(state / "dumped", target)
     elif target == "db:/tmp/bede-snapshot.sql":
         shutil.copy(source, state / "incoming")
     elif source == "caddy:/data/.":
@@ -40,13 +53,33 @@ if "cp" in args:
     elif target == "caddy:/data":
         shutil.rmtree(state / "caddy")
         shutil.copytree(source, state / "caddy")
-    sys.exit(0)
-if "-f" in args and "/tmp/bede-snapshot.sql" in args and "psql" in args:
-    if os.environ.get("FAKE_RESTORE_FAILS"):
-        sys.exit(1)
-    shutil.copy(state / "incoming", state / "database")
+elif "psql" in args and "-c" in args or "-tAc" in args:
+    sql = args[-1]
+    if m := re.match(r"CREATE DATABASE (\w+)", sql):
+        (databases / m[1]).write_text("")
+    elif m := re.match(r"ALTER DATABASE (\w+) RENAME TO (\w+)", sql):
+        if (databases / m[2]).exists() or not (databases / m[1]).exists():
+            sys.exit(1)
+        (databases / m[1]).rename(databases / m[2])
+    elif m := re.match(r"DROP DATABASE IF EXISTS (\w+)", sql):
+        (databases / m[1]).unlink(missing_ok=True)
+    elif m := re.search(r"datname='(\w+)'", sql):
+        if (databases / m[1]).exists():
+            print(1)
+elif "/tmp/bede-snapshot.sql" in args and "psql" in args:
+    shutil.copy(state / "incoming", databases / args[args.index("-d") + 1])
 sys.exit(0)
 '''
+
+
+def dump(children, narrations, note):
+    text = "-- " + note + "\n"
+    for table, count in (("student_configs", children), ("narration_assessments", narrations), ("audit_log", 9)):
+        text += f"COPY public.{table} (id) FROM stdin;\n" + "".join(f"{i}\n" for i in range(count)) + "\\.\n"
+    return text
+
+
+ORIGINAL = dump(2, 5, "original")
 
 
 @pytest.fixture
@@ -59,7 +92,8 @@ def install(tmp_path):
     state = tmp_path / "state"
     (state / "caddy" / "pki").mkdir(parents=True)
     (state / "caddy" / "pki" / "root.crt").write_text("original authority")
-    (state / "database").write_text("narrations: original\n")
+    (state / "databases").mkdir()
+    (state / "databases" / "bede").write_text(ORIGINAL)
     drive = tmp_path / "USB drive"
     drive.mkdir()
     bin_dir = tmp_path / "bin"
@@ -72,20 +106,37 @@ def install(tmp_path):
 def _run(install, action, answers, **extra):
     folder, state, _, bin_dir = install
     env = {"PATH": f"{bin_dir}{os.pathsep}/usr/bin:/bin", "HOME": str(state), "LANG": "en_US.UTF-8",
-           "BEDE_NO_DIALOGS": "1", "FAKE_STATE": str(state), **extra}
+           "BEDE_NO_DIALOGS": "1", "FAKE_STATE": str(state), "BEDE_SNAPSHOT_API_TRIES": "1", **extra}
+    (state / "failed-once").unlink(missing_ok=True)
     return subprocess.run(["bash", str(ROOT / "scripts/snapshot/snapshot.sh"), action, str(folder)],
                           env=env, input="".join(a + "\n" for a in answers), capture_output=True,
                           text=True, timeout=120)
 
 
-def _first_backup(install):
-    """The code is shown once and then checked, so a fixed one is put in place."""
-    folder, _, drive, _ = install
+def _database(state):
+    return (state / "databases" / "bede").read_text()
+
+
+def _confirmed_key(folder):
     code = bede_snapshot.new_code()
     (folder / "snapshot-key.pub").write_text(bede_snapshot.public_hex(code) + "\n")
+    (folder / "snapshot-status").write_text(f"code_confirmed={int(time.time())} 2026-01-01\n")
+    return code
+
+
+def _first_backup(install):
+    folder, _, drive, _ = install
+    code = _confirmed_key(folder)
     result = _run(install, "backup", [str(drive)])
     assert result.returncode == 0, result.stdout + result.stderr
     return code, next(drive.glob("*.bedesnapshot"))
+
+
+def _damage(install):
+    folder, state, _, _ = install
+    (state / "databases" / "bede").write_text(dump(1, 0, "ransomed"))
+    (state / "caddy" / "pki" / "root.crt").write_text("changed")
+    (folder / ".env").write_text("COMPOSE_PROFILES=local-db\nPOSTGRES_PASSWORD=zzz\nMASTER_SECRET=lost\n")
 
 
 pytestmark = pytest.mark.skipif(not shutil.which("bash"), reason="needs bash")
@@ -96,9 +147,9 @@ def test_a_backup_is_encrypted_and_leaves_no_plain_copy(install):
     _, snapshot = _first_backup(install)
     content = snapshot.read_bytes()
     assert content.startswith(b"BEDESNAP1\n")
-    for secret in (b"narrations", b"MASTER_SECRET", b"authority"):
+    for secret in (b"original", b"MASTER_SECRET", b"authority"):
         assert secret not in content
-    assert not (folder / "snapshot-work").exists()
+    assert not (folder / "snapshot-work").exists() and not (folder / "snapshot-lock").exists()
 
 
 def test_the_next_backup_asks_nothing(install):
@@ -106,30 +157,100 @@ def test_the_next_backup_asks_nothing(install):
     assert _run(install, "backup", []).returncode == 0
 
 
-def test_restore_brings_back_records_keys_and_certificate(install):
+def test_status_says_what_happened_without_claiming_a_restore_test(install):
+    folder = install[0]
+    assert "Never backed up" in _run(install, "status", []).stdout
+    _, snapshot = _first_backup(install)
+    said = _run(install, "status", []).stdout
+    assert "Last backup" in said and "restore not tested" in said and "Restore code confirmed" in said
+    snapshot.unlink()
+    assert "not connected" in _run(install, "status", []).stdout
+    assert "did not work" not in said
+
+
+def test_a_failed_backup_is_shown_and_leaves_no_half_file(install):
+    folder, _, drive, _ = install
+    _first_backup(install)
+    result = _run(install, "backup", [], FAKE_FAIL="pg_dump")
+    assert result.returncode == 1 and "did not work" in result.stdout
+    assert len(list(drive.glob("*.bedesnapshot"))) == 1
+    assert "last try did not work" in _run(install, "status", []).stdout
+
+
+def test_two_runs_at_once_are_refused(install):
+    folder = install[0]
+    (folder / "snapshot-lock").mkdir()
+    (folder / "snapshot-lock" / "pid").write_text(str(os.getpid()))
+    result = _run(install, "backup", [])
+    assert result.returncode == 1 and "is running" in result.stdout
+    assert (folder / "snapshot-lock").exists()
+
+
+def test_the_key_is_kept_only_after_the_whole_code_is_typed_back(install):
+    folder, _, drive, _ = install
+    result = _run(install, "backup", ["XXXX", "YYYY", "ZZZZ", str(drive)])
+    assert result.returncode == 1 and "Nothing was saved" in result.stdout
+    assert not (folder / "snapshot-key.pub").exists() and not list(drive.iterdir())
+
+
+def test_typing_the_shown_code_confirms_it(install):
+    """The dialog shows a random code, so the answer is read from its output."""
+    folder, state, drive, bin_dir = install
+    env = {"PATH": f"{bin_dir}{os.pathsep}/usr/bin:/bin", "HOME": str(state), "LANG": "en_US.UTF-8",
+           "BEDE_NO_DIALOGS": "1", "FAKE_STATE": str(state)}
+    process = subprocess.Popen(["bash", str(ROOT / "scripts/snapshot/snapshot.sh"), "backup", str(folder)],
+                               env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    code = ""
+    for said in process.stdout:
+        if re.fullmatch(r"(?:[A-Z2-7]{4}-){7}[A-Z2-7]{4}\n", said):
+            code = said.strip()
+            break
+    process.communicate(f"{code}\n{drive}\n", timeout=120)
+    assert process.returncode == 0 and code
+    assert (folder / "snapshot-key.pub").read_text().strip() == bede_snapshot.public_hex(code)
+    assert "code_confirmed=" in (folder / "snapshot-status").read_text()
+
+
+def test_an_old_confirmation_is_asked_again(install):
+    folder = install[0]
+    code, _ = _first_backup(install)
+    (folder / "snapshot-status").write_text("code_confirmed=1 2020-01-01\n")
+    assert _run(install, "backup", [code]).returncode == 0
+    assert "code_confirmed=1 " not in (folder / "snapshot-status").read_text()
+
+
+def test_restore_shows_a_summary_and_brings_everything_back(install):
     folder, state, _, _ = install
     code, snapshot = _first_backup(install)
-    (state / "database").write_text("ransomed\n")
-    (state / "caddy" / "pki" / "root.crt").write_text("changed")
-    (folder / ".env").write_text("COMPOSE_PROFILES=local-db\nPOSTGRES_PASSWORD=zzz\nMASTER_SECRET=lost\n")
+    _damage(install)
     result = _run(install, "restore", [str(snapshot), code.lower(), "y"])
     assert result.returncode == 0, result.stdout + result.stderr
-    assert (state / "database").read_text() == "narrations: original\n"
+    assert "In the backup: 2 children, 7 records" in result.stdout
+    assert "On this computer now: 1 children, 1 records" in result.stdout
+    assert "Counted again after restoring: 2 children, 7 records" in result.stdout
+    assert _database(state) == ORIGINAL
     assert (state / "caddy" / "pki" / "root.crt").read_text() == "original authority"
     assert "MASTER_SECRET=original" in (folder / ".env").read_text()
-    # What was there before the restore is itself kept, under the same code.
-    safety = next(folder.glob("before-restore-*.bedesnapshot"))
-    opened = state / "opened"
-    bede_snapshot.open_snapshot(safety, opened, code)
-    assert (opened / "db.sql").read_text() == "ransomed\n"
+    assert [p.name for p in (state / "databases").iterdir()] == ["bede"]
     assert code not in (state / "calls").read_text()
+    assert not (folder / "snapshot-interrupted").exists()
+
+
+def test_the_safety_backup_brings_back_what_was_replaced(install):
+    folder, state, _, _ = install
+    code, snapshot = _first_backup(install)
+    _damage(install)
+    assert _run(install, "restore", [str(snapshot), code, "y"]).returncode == 0
+    safety = next(folder.glob("before-restore-*.bedesnapshot"))
+    assert _run(install, "restore", [str(safety), code, "y"]).returncode == 0
+    assert "ransomed" in _database(state) and "MASTER_SECRET=lost" in (folder / ".env").read_text()
 
 
 @pytest.mark.parametrize("problem", ["wrong code", "changed file", "said no"])
 def test_nothing_changes_unless_the_backup_opens_and_is_confirmed(install, problem):
     folder, state, _, _ = install
     code, snapshot = _first_backup(install)
-    (state / "database").write_text("current\n")
+    (state / "databases" / "bede").write_text(dump(1, 1, "current"))
     before = (folder / ".env").read_text()
     if problem == "wrong code":
         code = bede_snapshot.new_code()
@@ -138,22 +259,39 @@ def test_nothing_changes_unless_the_backup_opens_and_is_confirmed(install, probl
         data[len(data) // 2] ^= 1
         snapshot.write_bytes(bytes(data))
     _run(install, "restore", [str(snapshot), code, "n" if problem == "said no" else "y"])
-    assert (state / "database").read_text() == "current\n"
-    assert (folder / ".env").read_text() == before
-    assert "DROP DATABASE" not in (state / "calls").read_text()
+    assert "current" in _database(state) and (folder / ".env").read_text() == before
+    calls = (state / "calls").read_text()
+    assert "CREATE DATABASE" not in calls and " down " not in calls
 
 
-def test_a_failed_restore_says_where_the_previous_data_is(install):
+@pytest.mark.parametrize("step, message", [
+    ("single-transaction", "Nothing was changed"),
+    ("RENAME TO bede_before", "put back"),
+    (r"RENAME TO bede$", "put back"),
+    ("run --rm -T migrate.*", "Bede has been restored"),  # the first, best-effort one
+    (r"exec -T api python", "put back"),
+    ("restart caddy", "put back"),
+])
+def test_a_restore_that_fails_leaves_the_current_data_in_place(install, step, message):
+    folder, state, _, _ = install
     code, snapshot = _first_backup(install)
-    result = _run(install, "restore", [str(snapshot), code, "y"], FAKE_RESTORE_FAILS="1")
-    assert result.returncode == 1 and "before-restore-" in result.stdout
+    _damage(install)
+    before = (folder / ".env").read_text()
+    result = _run(install, "restore", [str(snapshot), code, "y"], FAKE_FAIL=step)
+    assert message in result.stdout, result.stdout
+    if message != "Bede has been restored":
+        assert result.returncode == 1
+        assert "ransomed" in _database(state) and (folder / ".env").read_text() == before
+        assert (state / "caddy" / "pki" / "root.crt").read_text() == "changed"
+        assert not (folder / "snapshot-interrupted").exists()
 
 
-def test_the_code_is_not_saved_until_it_is_typed_back(install):
-    folder, _, drive, _ = install
-    result = _run(install, "backup", ["XXXX", str(drive)])
-    assert result.returncode == 1
-    assert not (folder / "snapshot-key.pub").exists() and not list(drive.iterdir())
+def test_an_unfinished_restore_blocks_backup_and_is_shown(install):
+    folder = install[0]
+    _first_backup(install)
+    (folder / "snapshot-interrupted").write_text("/somewhere/before-restore.bedesnapshot\n")
+    assert _run(install, "backup", []).returncode == 1
+    assert "did not finish" in _run(install, "status", []).stdout
 
 
 def test_an_online_database_is_left_to_its_provider(install):

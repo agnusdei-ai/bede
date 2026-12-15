@@ -216,6 +216,27 @@ final class InstallerController: ObservableObject {
     }
 
     @Published var snapshotting = false
+    @Published var backupStatus = ""
+
+    /// What the backup script last recorded. Reads files only; a status that
+    /// cannot be read is left blank rather than shown as good.
+    func refreshBackupStatus() {
+        guard installed && validContext,
+              let script = bundleDirectory?.appendingPathComponent("snapshot.sh"),
+              FileManager.default.fileExists(atPath: script.path) else { backupStatus = ""; return }
+        let task = Process()
+        task.executableURL = URL(fileURLWithPath: "/bin/bash")
+        task.arguments = [script.path, "status", installationDirectory.appendingPathComponent("bede-operator").path]
+        task.environment = Self.commandEnvironment()
+        let output = Pipe()
+        task.standardOutput = output
+        task.standardError = FileHandle.nullDevice
+        do { try task.run() } catch { backupStatus = ""; return }
+        let data = output.fileHandleForReading.readDataToEndOfFile()
+        task.waitUntilExit()
+        backupStatus = task.terminationStatus == 0
+            ? String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines) : ""
+    }
 
     /// One-click full snapshot or restore. The sealed script asks its own
     /// questions in dialogs; nothing is typed into a terminal.
@@ -233,7 +254,10 @@ final class InstallerController: ObservableObject {
         task.standardOutput = FileHandle.nullDevice
         task.standardError = FileHandle.nullDevice
         task.terminationHandler = { [weak self] _ in
-            Task { @MainActor [weak self] in self?.snapshotting = false }
+            Task { @MainActor [weak self] in
+                self?.snapshotting = false
+                self?.refreshBackupStatus()
+            }
         }
         snapshotting = true
         do { try task.run() } catch {
@@ -630,6 +654,13 @@ struct InstallerView: View {
             .foregroundStyle(installer.completed ? green : .secondary)
             .frame(maxWidth: .infinity, alignment: .leading)
 
+        if !installer.backupStatus.isEmpty {
+            Text(installer.backupStatus)
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+
         if let error = installer.removalError {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Removal needs attention").font(.headline)
@@ -751,9 +782,15 @@ struct InstallerView: View {
         .background(cream)
         .frame(minWidth: 520, idealWidth: 620, maxWidth: .infinity,
                minHeight: 440, idealHeight: 700, maxHeight: .infinity)
-        .onAppear { installer.reconcileInstallationState() }
+        .onAppear {
+            installer.reconcileInstallationState()
+            installer.refreshBackupStatus()
+        }
         .onChange(of: scenePhase) { _, newPhase in
-            if newPhase == .active { installer.reconcileInstallationState() }
+            if newPhase == .active {
+                installer.reconcileInstallationState()
+                installer.refreshBackupStatus()
+            }
         }
         .alert("Previous Bede installers found", isPresented: $confirmHousekeeping) {
             Button("Keep copies", role: .cancel) { }

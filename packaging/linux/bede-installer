@@ -229,6 +229,15 @@ progress_text() {
   done
 }
 
+# Say so when there is no recent backup.
+backup_reminder() {
+  $window && [[ -f "$source_dir/snapshot.sh" ]] || return 0
+  local last=""
+  [[ ! -f snapshot-status ]] || last="$(sed -n 's/^last_ok=\([0-9-]*\).*/\1/p' snapshot-status)"
+  [[ -z "$last" || "$last" < "$(date -d '7 days ago' +%Y-%m-%d 2>/dev/null)" ]] || return 0
+  zenity --notification --text="$(bash "$source_dir/snapshot.sh" status "$target" 2>/dev/null)" >/dev/null 2>&1 || true
+}
+
 # Opening Bede day to day starts what is already on this computer. It must not
 # need the internet, which the first-time setup (start.sh) does.
 if ! $first_run && [[ -s bede-root-ca.crt ]]; then
@@ -240,6 +249,7 @@ if ! $first_run && [[ -s bede-root-ca.crt ]]; then
       sleep 2
     done
     if command -v xdg-open >/dev/null 2>&1 && $window; then xdg-open https://localhost >/dev/null 2>&1 || true; fi
+    backup_reminder
     printf '%s\n' "$t_ready"
     exit 0
   fi

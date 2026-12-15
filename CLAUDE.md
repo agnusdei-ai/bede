@@ -584,12 +584,22 @@ the database (`pg_dump` as `sage`), `.env`, the release id and Caddy's `/data`
 (the local CA), sealed by `bede_snapshot.py` inside the API image to a public key
 whose private half is the restore code the family wrote down, so backing up
 needs no password and nothing stored can open a snapshot. The public key is not
-written into the file (a drive alone cannot forge one). Restore opens and
-authenticates the whole file before anything changes, saves what is there first,
-then sets `sage`'s password from the restored `.env`, recreates the database and
-runs the migrator before and after. Local Postgres only. Family guide:
-`docs/PROTECTING_YOUR_BEDE.md`. `tests/test_snapshot.py` uses a stand-in Docker:
-it does not prove the Postgres commands work.
+written into the file (a drive alone cannot forge one; someone who controls the
+computer can). The code is kept only after the whole of it is typed back, is
+asked for again every 90 days, and is shown through stdin, never argv. It is not
+the account Recovery Kit (`routers/adult_signin.py`).
+
+Restore authenticates the whole file, shows counts from it and from the current
+database, seals the current state, then loads the backup into a **new**
+database beside the current one. Only after that loads are `.env`, the database
+names, the certificates and the containers swapped, and the old database is
+dropped only once `/health` answers. Any failure swaps back; `snapshot-interrupted`
+marks a swap that never finished. `snapshot-status` feeds the status shown in
+the Mac app, the Windows window and the Linux reminder; it says "copy checked,
+restore not tested" and must never call a file comparison a restore test. Local
+Postgres only. Family guide: `docs/PROTECTING_YOUR_BEDE.md`.
+`tests/test_snapshot.py` uses a stand-in Docker: it does not prove the Postgres
+commands work.
 
 ## Required Environment Variables
 

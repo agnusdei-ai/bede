@@ -49,7 +49,9 @@ case "$lang" in
     t_unchanged="La restauración no funcionó. No se cambió nada. Detalles:"
     t_rolled="La restauración no funcionó. Bede volvió a quedar como antes. Detalles:"
     t_broken="La restauración no terminó y puede que Bede no arranque. Lo que había antes está guardado aquí. Elija Restaurar y selecciónelo:"
-    t_kept="Lo que había antes está guardado en"
+    t_kept="Lo que había antes está guardado aquí (se abre con el código que acaba de escribir)"
+    t_key_kept="Las próximas copias de esta computadora siguen usando su propio código, no el que acaba de escribir."
+    t_key_new="Las próximas copias de esta computadora usarán el código que acaba de escribir."
     t_interrupted="Una restauración anterior no terminó. Elija Restaurar primero. Lo que había antes está guardado aquí:"
     t_cancel="No se cambió nada."
     t_st_never="Nunca se ha guardado una copia."
@@ -94,7 +96,9 @@ case "$lang" in
     t_unchanged="The restore did not work. Nothing was changed. Details:"
     t_rolled="The restore did not work. Bede was put back the way it was before. Details:"
     t_broken="The restore did not finish and Bede may not start. What was there before is saved here. Choose Restore and pick it:"
-    t_kept="What was here before is saved in"
+    t_kept="What was here before is saved here (it opens with the code you just typed)"
+    t_key_kept="Future backups on this computer still use its own code, not the one you just typed."
+    t_key_new="Future backups on this computer will use the code you just typed."
     t_interrupted="An earlier restore did not finish. Choose Restore first. What was there before it is saved here:"
     t_cancel="Nothing was changed."
     t_st_never="Never backed up."
@@ -354,6 +358,9 @@ if [[ "$action" == backup ]]; then
 fi
 
 # ── Restore ─────────────────────────────────────────────────────────────────
+# A computer that already has a restore code keeps it: restoring an older
+# backup must never change which code opens the backups made from now on.
+own_key="$(cat snapshot-key.pub 2>/dev/null || true)"
 start="$(sed -n 1p snapshot-folder 2>/dev/null || true)"
 [[ -d "$start" ]] || start="$HOME"
 source_file="$(choose_file "$t_pick" "$start")"
@@ -467,8 +474,15 @@ fi
 trap - INT TERM HUP
 rm -f snapshot-interrupted
 [[ -n "$safety" ]] && sql "DROP DATABASE IF EXISTS $previous"
-printf '%s\n' "$public" > snapshot-key.pub
-remember code_confirmed "$(date +%s) $(date +%Y-%m-%d)"
+key_line=""
+if [[ -z "$own_key" ]]; then
+  printf '%s\n' "$public" > snapshot-key.pub
+  key_line="$t_key_new"
+elif [[ "$own_key" != "$public" ]]; then
+  key_line="$t_key_kept"
+fi
+# Only the code that was just typed has been proven to be on paper.
+[[ "$(cat snapshot-key.pub)" != "$public" ]] || remember code_confirmed "$(date +%s) $(date +%Y-%m-%d)"
 remember restored "$(now)"
 
 message="$t_restored"
@@ -477,5 +491,6 @@ if gather "$work/after" && after="$(tool_run summary /work/after)"; then
   [[ "$(value "$after" children)/$(value "$after" records)" == "$(value "$in_file" children)/$(value "$in_file" records)" ]] ||
     message="$message\n$t_differ"
 fi
+[[ -z "$key_line" ]] || message="$message\n\n$key_line"
 [[ -z "$safety" ]] || message="$message\n\n$t_kept:\n$safety"
 info "$message"

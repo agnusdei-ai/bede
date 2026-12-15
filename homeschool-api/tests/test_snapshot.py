@@ -246,6 +246,53 @@ def test_the_safety_backup_brings_back_what_was_replaced(install):
     assert "ransomed" in _database(state) and "MASTER_SECRET=lost" in (folder / ".env").read_text()
 
 
+def _key(folder):
+    return (folder / "snapshot-key.pub").read_text()
+
+
+def test_restoring_an_older_backup_keeps_this_computers_own_code(install):
+    folder, _, drive, _ = install
+    old_code, old_backup = _first_backup(install)
+    own_code = _confirmed_key(folder)
+    own_key = _key(folder)
+    result = _run(install, "restore", [str(old_backup), old_code, "y"])
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "still use its own code" in result.stdout and _key(folder) == own_key
+    old_backup.unlink()
+    assert _run(install, "backup", []).returncode == 0
+    new_backup = next(drive.glob("*.bedesnapshot"))
+    # The new backup opens with this computer's code and not the older one.
+    _damage(install)
+    assert "does not open" in _run(install, "restore", [str(new_backup), old_code, "y"]).stdout
+    assert _run(install, "restore", [str(new_backup), own_code, "y"]).returncode == 0
+    # And what was replaced opens with the code that was typed at that restore.
+    safety = sorted(folder.glob("before-restore-*.bedesnapshot"))[0]
+    assert _run(install, "restore", [str(safety), old_code, "y"]).returncode == 0
+
+
+def test_a_fresh_installation_takes_the_typed_code_and_says_so(install):
+    folder = install[0]
+    code, snapshot = _first_backup(install)
+    (folder / "snapshot-key.pub").unlink()
+    (folder / "snapshot-status").unlink()
+    result = _run(install, "restore", [str(snapshot), code, "y"])
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "will use the code you just typed" in result.stdout
+    assert _key(folder).strip() == bede_snapshot.public_hex(code)
+    assert "code_confirmed=" in (folder / "snapshot-status").read_text()
+
+
+@pytest.mark.parametrize("fails", [r"exec -T api python", "single-transaction"])
+def test_a_failed_restore_does_not_change_the_backup_code(install, fails):
+    folder = install[0]
+    old_code, old_backup = _first_backup(install)
+    _confirmed_key(folder)
+    before = _key(folder), (folder / "snapshot-status").read_text()
+    assert _run(install, "restore", [str(old_backup), old_code, "y"], FAKE_FAIL=fails).returncode == 1
+    after = _key(folder), (folder / "snapshot-status").read_text()
+    assert after[0] == before[0] and "restored=" not in after[1]
+
+
 @pytest.mark.parametrize("problem", ["wrong code", "changed file", "said no"])
 def test_nothing_changes_unless_the_backup_opens_and_is_confirmed(install, problem):
     folder, state, _, _ = install

@@ -42,8 +42,12 @@ when the backup was made and how many children and records it holds, next to
 what is on the computer now, and waits for your yes.
 
 - A wrong code or damaged file changes nothing.
-- What is on the computer is saved first, under the same code. To undo a
-  restore, restore the file named `before-restore-…` that Bede tells you about.
+- What is on the computer is saved first. It opens with the restore code you
+  just typed, not necessarily this computer's own. To undo a restore, restore
+  the file named `before-restore-…` that Bede tells you about.
+- Restoring an older backup does not change your restore code. Backups made
+  afterwards still use this computer's own code. A new or wiped computer has
+  none, so it takes the code you just typed.
 - If a restore fails part way, Bede puts things back and says so.
 - On a new or wiped computer, install Bede first, then restore.
 - After restoring, your Bede PIN and Recovery Kit are the ones from the day of
@@ -78,6 +82,9 @@ actualizar. "Archivo comprobado" significa que la copia coincide; **no** que se
 haya probado restaurarla. Para recuperar, elija **Restaurar Bede**, escoja la
 copia y escriba el código. Bede muestra qué contiene y espera su confirmación.
 En una computadora nueva, instale Bede primero.
+Restaurar una copia antigua no cambia su código de restauración: las copias
+nuevas siguen usando el de esta computadora. Una computadora nueva toma el que
+acaba de escribir.
 
 Bede **no es un antivirus**. Mantenga activada la protección de su computadora e
 instale las actualizaciones del sistema.

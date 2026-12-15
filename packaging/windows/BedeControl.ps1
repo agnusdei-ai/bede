@@ -91,7 +91,9 @@ $BedeText = @{
         unchanged     = 'The restore did not work. Nothing was changed. Details:'
         rolledBack    = 'The restore did not work. Bede was put back the way it was before. Details:'
         brokenRestore = 'The restore did not finish and Bede may not start. What was there before is saved here. Choose Restore and pick it:'
-        keptAt        = 'What was here before is saved in'
+        keptAt        = 'What was here before is saved here (it opens with the code you just typed)'
+        keyKept       = 'Future backups on this computer still use its own code, not the one you just typed.'
+        keyNew        = 'Future backups on this computer will use the code you just typed.'
         interrupted   = 'An earlier restore did not finish. Choose Restore first. What was there before it is saved here:'
         stNever       = 'Never backed up.'
         stLast        = 'Last backup'
@@ -162,7 +164,9 @@ $BedeText = @{
         unchanged     = 'La restauración no funcionó. No se cambió nada. Detalles:'
         rolledBack    = 'La restauración no funcionó. Bede volvió a quedar como antes. Detalles:'
         brokenRestore = 'La restauración no terminó y puede que Bede no arranque. Lo que había antes está guardado aquí. Elija Restaurar y selecciónelo:'
-        keptAt        = 'Lo que había antes está guardado en'
+        keptAt        = 'Lo que había antes está guardado aquí (se abre con el código que acaba de escribir)'
+        keyKept       = 'Las próximas copias de esta computadora siguen usando su propio código, no el que acaba de escribir.'
+        keyNew        = 'Las próximas copias de esta computadora usarán el código que acaba de escribir.'
         interrupted   = 'Una restauración anterior no terminó. Elija Restaurar primero. Lo que había antes está guardado aquí:'
         stNever       = 'Nunca se ha guardado una copia.'
         stLast        = 'Última copia'
@@ -701,6 +705,11 @@ function Restore-Snapshot($Install, [string]$Work) {
     if ($opened.Code -ne 0) { Set-Status $T.wrongCode; return }
     $public = Get-CodePublicKey $Install $Work $code
     $new = Join-Path $Work 'restore'
+    # A computer that already has a restore code keeps it: restoring an older
+    # backup must never change which code opens the backups made from now on.
+    $keyFile = Join-Path $Install.Folder 'snapshot-key.pub'
+    $ownKey = ''
+    if (Test-Path -LiteralPath $keyFile) { $ownKey = "$(Get-Content -LiteralPath $keyFile -TotalCount 1)".Trim() }
     $newEnv = Join-Path $new 'env'
     $database = Join-Path $new 'db.sql'
     if (-not $public -or -not (Test-Path -LiteralPath $newEnv) -or -not (Test-Path -LiteralPath $database)) { Set-Status $T.wrongCode; return }
@@ -796,8 +805,13 @@ function Restore-Snapshot($Install, [string]$Work) {
     }
     Remove-Item -LiteralPath $marker -ErrorAction SilentlyContinue
     if ($safety) { Invoke-BedeCompose $Install @('exec', '-T', 'db', 'psql', '-X', '-q', '-U', 'sage', '-d', 'postgres', '-c', "DROP DATABASE IF EXISTS $previous") | Out-Null }
-    Set-Content -LiteralPath (Join-Path $Install.Folder 'snapshot-key.pub') -Value $public -Encoding Ascii
-    Set-CodeConfirmed $Install
+    $keyLine = ''
+    if (-not $ownKey) {
+        Set-Content -LiteralPath $keyFile -Value $public -Encoding Ascii
+        $keyLine = $T.keyNew
+    } elseif ($ownKey -cne $public) { $keyLine = $T.keyKept }
+    # Only the code that was just typed has been proven to be on paper.
+    if (-not $ownKey -or $ownKey -ceq $public) { Set-CodeConfirmed $Install }
     Set-SnapshotState $Install 'restored' (Get-Now)
     $message = $T.restored
     try {
@@ -806,6 +820,7 @@ function Restore-Snapshot($Install, [string]$Work) {
         $message += "`r`n" + $T.counted + ': ' + (Format-Counts $after)
         if ($after.children -ne $inFile.children -or $after.records -ne $inFile.records) { $message += "`r`n" + $T.differ }
     } catch { Write-BedeLog ($_ | Out-String) }
+    if ($keyLine) { $message += "`r`n" + $keyLine }
     if ($safety) { $message += "`r`n" + $T.keptAt + ":`r`n" + $safety }
     [System.Windows.Forms.MessageBox]::Show($message, $T.title) | Out-Null
     Set-Status $message

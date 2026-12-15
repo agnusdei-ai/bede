@@ -67,7 +67,8 @@ def _events(tool="assess_narration", args=RUBRIC):
     yield RawContentBlockStopEvent.model_validate({"type": "content_block_stop", "index": 0})
 
 
-async def _turn(db, subject: Subject, tool="assess_narration", args=RUBRIC) -> tuple[dict, list[str]]:
+async def _turn(db, subject: Subject, tool="assess_narration", args=RUBRIC,
+                said="Then Joseph forgave his brothers.") -> tuple[dict, list[str]]:
     captured: dict = {}
 
     @asynccontextmanager
@@ -98,7 +99,7 @@ async def _turn(db, subject: Subject, tool="assess_narration", args=RUBRIC) -> t
     with patch.object(ai_service._client.messages, "stream", side_effect=_fake):
         async for chunk in ai_service.stream_tutor_response(
             config=config, subject=subject, history=[],
-            child_message="Then Joseph forgave his brothers.", db=db,
+            child_message=said, db=db,
         ):
             chunks.append(chunk)
     return captured, chunks
@@ -156,3 +157,9 @@ async def test_the_behavior_counter_never_counts_in_a_faith_subject(subject, db_
          patch.object(ai_service, "_load_processing_style_readonly", side_effect=reading_writing):
         await _turn(db_session, subject, tool="invite_handwriting", args={"prompt": "Write the word peace."})
     assert len(calls) == (0 if subject in FAITH else 1)
+
+
+@pytest.mark.asyncio
+async def test_a_prayer_in_a_scored_subject_records_nothing(db_session):
+    await _turn(db_session, Subject.living_books, said="Will you pray for my grandma?")
+    assert await _counts(db_session) == (0, 0, 0)

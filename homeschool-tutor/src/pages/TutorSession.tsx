@@ -408,7 +408,7 @@ export default function TutorSession() {
       try {
         const elapsed = sessionStartedAt ? Math.floor((Date.now() - sessionStartedAt.getTime()) / 60000) : 0
         setSummaryDurationMin(elapsed)
-        const text = await fetchSessionSummary(token, sessionConfig, getApiMessages(useSessionStore.getState().displayMessages), subjectsCompleted, elapsed, endingSessionId)
+        const text = await fetchSessionSummary(token, sessionConfig, getApiMessages(useSessionStore.getState().displayMessages.filter((m) => !m.private)), subjectsCompleted, elapsed, endingSessionId)
         setSummary(text)
       } catch {
         setSummary(t('tutorSession.unableToGenerateSummary'))
@@ -427,7 +427,7 @@ export default function TutorSession() {
       loading={summaryLoading}
       onDone={() => { logout(); navigate('/') }}
       onEmail={notesEmailEnabled ? (email) => emailSessionSummary(
-        token!, email, sessionConfig, getApiMessages(useSessionStore.getState().displayMessages), subjectsCompleted, summaryDurationMin
+        token!, email, sessionConfig, getApiMessages(useSessionStore.getState().displayMessages.filter((m) => !m.private)), subjectsCompleted, summaryDurationMin
       ) : undefined}
     />
   )

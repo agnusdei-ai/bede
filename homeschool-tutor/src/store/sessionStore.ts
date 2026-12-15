@@ -18,7 +18,15 @@ interface DisplayMessage {
    *  suggested, carried on the tool chunk (never parsed from the card text). */
   essay?: EssayInvitation
   timestamp: Date
+  /** Said in a faith subject: never saved and never sent for a summary. */
+  private?: boolean
 }
+
+/** What a child prays about is not kept (the server's
+ *  services/devotional_privacy.py applies the same rule). */
+export const PRIVATE_SUBJECTS: ReadonlySet<Subject> = new Set<Subject>(['morning_time', 'scripture', 'saints'])
+
+const mark = (subject: Subject) => (PRIVATE_SUBJECTS.has(subject) ? { private: true } : {})
 
 export interface EssayInvitation {
   prompt: string
@@ -356,7 +364,7 @@ export const useSessionStore = create<SessionState>()(
       isStreaming: true,
       displayMessages: [
         ...s.displayMessages,
-        { id: 'streaming-response', role: 'assistant' as const, content: '', timestamp: new Date() },
+        { id: 'streaming-response', role: 'assistant' as const, content: '', timestamp: new Date(), ...mark(s.currentSubject) },
       ],
     })),
 
@@ -364,9 +372,9 @@ export const useSessionStore = create<SessionState>()(
     set((s) => ({
       displayMessages: [
         ...s.displayMessages,
-        { id: nextId(), role: 'user', content, timestamp: new Date() },
+        { id: nextId(), role: 'user', content, timestamp: new Date(), ...mark(s.currentSubject) },
         // Reserve streaming slot immediately so the UI shows the thinking indicator
-        { id: 'streaming-response', role: 'assistant', content: '', timestamp: new Date() },
+        { id: 'streaming-response', role: 'assistant', content: '', timestamp: new Date(), ...mark(s.currentSubject) },
       ],
       isStreaming: true,
     }))
@@ -390,9 +398,9 @@ export const useSessionStore = create<SessionState>()(
         ...s.displayMessages
           .filter((m) => m.id === 'streaming-response' && m.content)
           .map((m) => ({ ...m, id: nextId() })),
-        { id: nextId(), role: 'assistant' as const, content, tool, ...(essay ? { essay } : {}), timestamp: new Date() },
+        { id: nextId(), role: 'assistant' as const, content, tool, ...(essay ? { essay } : {}), timestamp: new Date(), ...mark(s.currentSubject) },
         // Reopen streaming slot for any text that follows the tool call
-        { id: 'streaming-response', role: 'assistant' as const, content: '', timestamp: new Date() },
+        { id: 'streaming-response', role: 'assistant' as const, content: '', timestamp: new Date(), ...mark(s.currentSubject) },
       ],
     }))
   },
@@ -404,8 +412,8 @@ export const useSessionStore = create<SessionState>()(
         ...s.displayMessages
           .filter((m) => m.id === 'streaming-response' && m.content)
           .map((m) => ({ ...m, id: nextId() })),
-        { id: nextId(), role: 'assistant' as const, content: '', visualAid, timestamp: new Date() },
-        { id: 'streaming-response', role: 'assistant' as const, content: '', timestamp: new Date() },
+        { id: nextId(), role: 'assistant' as const, content: '', visualAid, timestamp: new Date(), ...mark(s.currentSubject) },
+        { id: 'streaming-response', role: 'assistant' as const, content: '', timestamp: new Date(), ...mark(s.currentSubject) },
       ],
     }))
   },
@@ -423,6 +431,7 @@ export const useSessionStore = create<SessionState>()(
               role: 'assistant' as const,
               content: fullContent,
               timestamp: new Date(),
+              ...(streamingMsg?.private ? { private: true } : {}),
             },
           ]
         : withoutSlot

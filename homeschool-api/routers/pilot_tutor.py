@@ -23,6 +23,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core import school_authorization as school_auth
+from services.devotional_privacy import is_private_subject, mentions_prayer
 from services.adapters.openai_compatible_adapter import backend_failure_detail
 from core.audit import AuditEvent, audit_from_request, log_event_nowait
 from core import student_keys
@@ -251,6 +252,10 @@ async def pilot_tutor_turn(
             model_finished = True
             if not output:
                 yield json.dumps({"type": "error", "message": "Local tutoring returned no text"})
+                return
+            # What a child prays about is not kept.
+            if is_private_subject(payload.subject) or mentions_prayer(question) or mentions_prayer("".join(output)):
+                yield json.dumps({"type": "done"})
                 return
             await pilot_authz.require_valid(ctx, "pilot.tutoring.before_write")
             gated_db = pilot_authz.RevocationGatedSession(db, ctx)

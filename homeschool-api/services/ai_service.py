@@ -7358,7 +7358,13 @@ async def stream_tutor_response(
     """
     from services.turn_replay import always_record as _always_record
     from services.turn_replay import effect_name as _effect_name
+    from services.turn_replay import record_nothing as _record_nothing
     record_gate = evidence_gate if evidence_gate is not None else _always_record()
+    from services.devotional_privacy import is_private_subject, mentions_prayer
+
+    private_turn = is_private_subject(subject) or mentions_prayer(child_message)
+    if private_turn:
+        record_gate = _record_nothing()
     skill_evidence_called = False
     # Demo-only, best-effort structural signal (see services/interaction_signals.py
     # for the privacy design) — never fires for parent/child sessions (demo_code
@@ -7449,7 +7455,9 @@ async def stream_tutor_response(
     # LessonBookmark for why this is subject-agnostic.
     bookmark = None
     if db is not None:
-        bookmark = await _load_lesson_bookmark_readonly(db, config.student_name, subject, learner_scope)
+        # Notes kept before the faith subjects went private are not replayed.
+        if not is_private_subject(subject):
+            bookmark = await _load_lesson_bookmark_readonly(db, config.student_name, subject, learner_scope)
 
     # Real sessions only, and only where listening actually happens. This is
     # the CALIBRATE step of the listening loop — see
@@ -8284,7 +8292,7 @@ async def stream_tutor_response(
     # answered something Bede had said.
     if (
         subject == Subject.mathematics and db is not None and demo_code is None
-        and role in ("child", "parent") and not skill_evidence_called
+        and role in ("child", "parent") and not skill_evidence_called and not private_turn
         and tutor_said and not _only_asks_for_help(child_message) and child_message not in ("[START]", "[CONTINUE]") and not drawing_image
     ):
         from services.adapters.router import current_primary_adapter
@@ -8447,13 +8455,25 @@ async def generate_session_summary(
         if locale != "en" else ""
     )
 
+    from services.devotional_privacy import drop_prayer_exchanges, is_private_subject, mentions_prayer
+
+    # The app leaves the faith subjects' conversations out of this list
+    # (services/devotional_privacy.py); the check here is for prayer elsewhere.
     conversation_text = "\n".join(
-        f"{m.role.upper()}: {m.content}" for m in req.conversation_history[-40:]
+        f"{m.role.upper()}: {m.content}" for m in drop_prayer_exchanges(req.conversation_history)[-40:]
     )
 
     subjects_done = ", ".join(
         s.value.replace("_", " ").title() for s in req.subjects_completed
     )
+
+    private_note = ""
+    if any(is_private_subject(s) for s in req.subjects_completed):
+        private_note = (
+            "\nConversations in Morning Time, Scripture & Bible Study and Saints & Catechism are private and are "
+            "not in the transcript below. Say only that the subject was covered; never guess what was said, and "
+            "write no resume point for it."
+        )
 
     growth_note = ""
     if (
@@ -8538,7 +8558,7 @@ language a parent would understand — skip clinical terms like "posterior" or "
 Student: {req.session_config.display_name} (Grade {req.session_config.grade})
 Subjects covered: {subjects_done}
 Faith focus: {req.session_config.faith_emphasis or 'general'}
-Current unit: {req.session_config.current_unit or 'not specified'}
+Current unit: {req.session_config.current_unit or 'not specified'}{private_note}
 
 Session transcript (last 40 exchanges):
 {conversation_text}
@@ -8598,7 +8618,7 @@ key as given here. Format exactly as:
     # if this feature didn't exist.
     if db is not None and bookmarks:
         try:
-            await _persist_lesson_bookmarks(db, req.session_config.student_name, bookmarks)
+            await _persist_lesson_bookmarks(db, req.session_config.student_name, {k: v for k, v in bookmarks.items() if not is_private_subject(k) and not mentions_prayer(v)})
         except Exception as exc:
             # No traceback: the exception message can carry the child's own
             # words, and this is a child-facing path (COPPA readiness C-16).

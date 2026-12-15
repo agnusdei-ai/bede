@@ -394,3 +394,17 @@ inference about the child; this holds an observation of an event. It is
 parent-facing only, is never shown to a child, and is removed in full by
 the cascading student deletion (`services/student_deletion.py`) like every
 other per-student table.
+
+## What a child prays about
+
+Conversations in Morning Time, Scripture & Bible Study and Saints & Catechism
+are not saved, not included in the parent summary or its email, and not kept as
+resume notes or observations. The summary only says the subject was covered.
+
+In other subjects there is no private mode. An exchange that names prayer is
+left out, but one that does not name it is kept like the rest of the lesson.
+
+Two limits. A safety alert still records a short excerpt, whatever the subject.
+Records saved before this change are still there: a parent can delete saved
+conversations on the Progress screen.
+

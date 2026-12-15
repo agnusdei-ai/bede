@@ -23,6 +23,8 @@ export default function AdultEnroll() {
   const [app, setApp] = useState<{ secret: string; otpauth_uri: string } | null>(null)
   const [code, setCode] = useState('')
   const [kit, setKit] = useState('')
+  const [kitId, setKitId] = useState('')
+  const [step, setStep] = useState<'why' | 'keep' | 'check'>('why')
   const [proof, setProof] = useState('')
   const [replaced, setReplaced] = useState(false)
   const [done, setDone] = useState(false)
@@ -53,8 +55,20 @@ export default function AdultEnroll() {
   const finished = (issued: IssuedKit) => {
     if (!issued.kit) return setDone(true)
     setReplaced(issued.replaced)
+    setKitId(issued.id)
     setKit(issued.kit)
   }
+
+  // Offered as a choice, never done for them.
+  const saveCopy = () => {
+    const file = new Blob([`${t('adult.kitTitle')}\n${t('adult.kitId')} ${kitId}\n\n${kit}\n`], { type: 'text/plain' })
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(file)
+    link.download = `bede-recovery-kit-${kitId}.txt`
+    link.click()
+    URL.revokeObjectURL(link.href)
+  }
+  const bare = (s: string) => s.replace(/[\s-]/g, '').toUpperCase()
 
   const alert = error && <p role="alert" className="text-sm text-red-700">{error}</p>
 
@@ -70,6 +84,7 @@ export default function AdultEnroll() {
   if (done) {
     return (
       <AdultFrame title={t('adult.done')}>
+        <p className="text-sm text-gray-700">{t('adult.doneNext')}</p>
         <Link to="/" className={`${buttonClass} block text-center`}>{t('adult.toSignIn')}</Link>
       </AdultFrame>
     )
@@ -78,16 +93,35 @@ export default function AdultEnroll() {
   if (kit) {
     return (
       <AdultFrame title={t('adult.kitTitle')}>
-        <p className="text-sm text-gray-700">{t('adult.kitHelp')}</p>
-        {replaced && <p className="text-sm font-semibold text-navy-800">{t('adult.kitKeepOld')}</p>}
-        <code data-testid="recovery-kit" className="block text-center text-sm bg-navy-50 rounded-lg px-3 py-3 break-all select-all">{kit}</code>
-        <button type="button" className={plainButtonClass} onClick={() => window.print()}>{t('adult.print')}</button>
-        <Field id="kit-proof" label={t('adult.kitProve')} value={proof} autoComplete="off"
-          onChange={e => setProof(e.target.value)} />
-        <button type="button" className={buttonClass} onClick={() => setDone(true)}
-          disabled={proof.trim().toUpperCase() !== kit.slice(-4).toUpperCase()}>{t('adult.kitSaved')}</button>
-        <button type="button" className={plainButtonClass} onClick={() => setDone(true)}>{t('adult.kitSkip')}</button>
-        <p className="text-xs text-gray-600">{t('adult.kitSkipCost')}</p>
+        {step === 'why' && (
+          <>
+            <p className="text-sm text-gray-700">{t('adult.kitHelp')}</p>
+            {replaced && <p className="text-sm font-semibold text-navy-800">{t('adult.kitKeepOld')}</p>}
+            <p className="text-sm text-gray-700">{t('adult.kitSkipCost')}</p>
+            <button type="button" className={buttonClass} onClick={() => setStep('keep')}>{t('adult.continue')}</button>
+          </>
+        )}
+        {step === 'keep' && (
+          <>
+            <p className="text-sm text-gray-700">{t('adult.kitKeep')}</p>
+            <code data-testid="recovery-kit" className="block text-center text-sm bg-navy-50 rounded-lg px-3 py-3 break-all select-all">{kit}</code>
+            <p className="text-center text-xs text-gray-600">{t('adult.kitId')} {kitId}</p>
+            <button type="button" className={plainButtonClass} onClick={() => window.print()}>{t('adult.print')}</button>
+            <button type="button" className={plainButtonClass} onClick={saveCopy}>{t('adult.kitSave')}</button>
+            <button type="button" className={buttonClass} onClick={() => setStep('check')}>{t('adult.continue')}</button>
+          </>
+        )}
+        {step === 'check' && (
+          <>
+            <Field id="kit-proof" label={t('adult.kitProve')} value={proof} autoComplete="off"
+              onChange={e => setProof(e.target.value)} />
+            <button type="button" className={buttonClass} onClick={() => setDone(true)}
+              disabled={bare(proof) !== bare(kit).slice(-8)}>{t('adult.kitSaved')}</button>
+            <button type="button" className={plainButtonClass} onClick={() => setStep('keep')}>{t('adult.goBack')}</button>
+            <button type="button" className={plainButtonClass} onClick={() => setDone(true)}>{t('adult.kitSkip')}</button>
+            <p className="text-xs text-gray-600">{t('adult.kitSkipCost')}</p>
+          </>
+        )}
       </AdultFrame>
     )
   }

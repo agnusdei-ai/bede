@@ -76,9 +76,9 @@ export async function signInWithCode(pin: string, code: string, locale: string):
 const ticketBody = (ticket: string, currentPin?: string) => ({ ticket, ...(currentPin ? { pin: currentPin } : {}) })
 
 /** The Kit to keep, if a new one was made (`kit` is empty when the family keeps theirs). */
-export interface IssuedKit { kit: string; replaced: boolean }
-type Enrolled = { recovery_kit: string | null; replaced?: boolean }
-const issued = (done: Enrolled): IssuedKit => ({ kit: done.recovery_kit ?? '', replaced: !!done.replaced })
+export interface IssuedKit { kit: string; id: string; replaced: boolean }
+type Enrolled = { recovery_kit: string | null; kit_id?: string; replaced?: boolean }
+const issued = (done: Enrolled): IssuedKit => ({ kit: done.recovery_kit ?? '', id: done.kit_id ?? '', replaced: !!done.replaced })
 
 export async function enrolPasskey(ticket: string, pin: string, needsPin: boolean): Promise<IssuedKit> {
   const c = await post<Challenge<JsonCreationOptions>>(

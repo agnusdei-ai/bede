@@ -692,7 +692,7 @@ struct InstallerView: View {
         if installer.installed && !installer.running && !installer.removing {
             Button("Back up Bede") { installer.snapshot("backup") }
                 .disabled(installer.snapshotting)
-            Button("Restore Bede") { installer.snapshot("restore") }
+            Button("Restore from a backup…") { installer.snapshot("restore") }
                 .disabled(installer.snapshotting)
         }
         Button(installer.details ? "Hide Mac details" : "Mac details") {

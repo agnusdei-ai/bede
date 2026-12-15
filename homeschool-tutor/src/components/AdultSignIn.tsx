@@ -36,17 +36,21 @@ export default function AdultSignIn({ status, locale, onSignedIn }: {
   }
 
   const showApp = appSetUp && (useApp || !passkey)
+  const showPasskey = passkey && !showApp
 
   return (
     <div className="space-y-4">
-      {passkey && (
-        <button type="button" className={buttonClass} disabled={busy}
-          onClick={() => void run(() => signInWithPasskey(locale))}>
-          {busy ? t('adult.busy') : t('adult.signInPasskey')}
-        </button>
+      {showPasskey && (
+        <>
+          <button type="button" className={buttonClass} disabled={busy}
+            onClick={() => void run(() => signInWithPasskey(locale))}>
+            {busy ? t('adult.busy') : t('adult.signIn')}
+          </button>
+          <p className="text-center text-xs text-gray-600">{t('adult.passkeyHint')}</p>
+        </>
       )}
-      {passkey && appSetUp && !useApp && (
-        <button type="button" className={plainButtonClass} onClick={() => setUseApp(true)}>{t('adult.useCode')}</button>
+      {showPasskey && appSetUp && (
+        <button type="button" className={plainButtonClass} onClick={() => setUseApp(true)}>{t('adult.otherWay')}</button>
       )}
       {showApp && (
         <form className="space-y-3" onSubmit={e => { e.preventDefault(); void run(() => signInWithCode(pin, code, locale)) }}>
@@ -54,8 +58,11 @@ export default function AdultSignIn({ status, locale, onSignedIn }: {
             value={pin} onChange={e => setPin(e.target.value)} />
           <Field id="adult-code" label={t('adult.code')} inputMode="numeric" autoComplete="one-time-code"
             maxLength={6} value={code} onChange={e => setCode(e.target.value)} />
-          <button type="submit" className={passkey ? plainButtonClass : buttonClass}
-            disabled={busy || !pin || code.length !== 6}>{t('adult.signInCode')}</button>
+          <button type="submit" className={buttonClass}
+            disabled={busy || !pin || code.length !== 6}>{t('adult.signIn')}</button>
+          {passkey && (
+            <button type="button" className={plainButtonClass} onClick={() => setUseApp(false)}>{t('adult.usePasskey')}</button>
+          )}
         </form>
       )}
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}

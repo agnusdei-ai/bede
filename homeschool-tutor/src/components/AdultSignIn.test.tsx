@@ -28,7 +28,7 @@ describe('AdultSignIn', () => {
     api.signInWithPasskey.mockResolvedValue('tok')
     const { container } = open(['passkey'])
     expect(container.querySelector('input[type="password"]')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: /Sign in with Touch ID/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
     await waitFor(() => expect(signedIn).toHaveBeenCalledWith('tok'))
     expect(api.signInWithPasskey).toHaveBeenCalledWith('es')
   })

@@ -59,7 +59,7 @@ $BedeText = @{
         badCampus    = 'That campus ID is not valid.'
         busy         = 'Please wait until Bede finishes.'
         backUp       = 'Back up Bede'
-        restore      = 'Restore Bede'
+        restore      = 'Restore from a backup...'
         remoteData   = 'This Bede keeps its data with an online provider. Use that provider''s backups.'
         codeNew       = 'Write this RESTORE CODE on paper and keep it away from this computer. Without it nobody can use your backups. It is not shown again. It is not the Recovery Kit you use to sign in.'
         codeType      = 'Type the whole restore code from your paper.'
@@ -69,7 +69,7 @@ $BedeText = @{
         codeRenew     = 'That is not the code for your backups. Make a new code now? Backups you already have will still open only with the old code.'
         chooseFolder  = 'Choose where to keep backups (a USB drive is best).'
         saving        = 'Saving the backup. Do not turn off the computer...'
-        saved         = 'Backup saved and the copy on the drive matches. This is not a restore test. Unplug the drive and keep it somewhere else.'
+        saved         = 'Backup saved to {0}. The copy matches what was made. This is not a restore test. Unplug the drive and keep it somewhere else.'
         backupFailed  = 'The backup did not work. Nothing on this computer was changed, and earlier backups are as they were. Details:'
         otherRun      = 'Another backup or restore is running. Wait for it to finish.'
         pickFile      = 'Choose the backup to restore.'
@@ -105,7 +105,10 @@ $BedeText = @{
         stNoKit       = 'Recovery Kit not confirmed yet.'
         interrupted   = 'An earlier restore did not finish. Choose Restore first. What was there before it is saved here:'
         stNever       = 'Never backed up.'
-        stLast        = 'Last backup'
+        stLast        = 'Last successful backup'
+        stWhere       = 'Saved to'
+        connect       = 'Connect {0}, then try again.'
+        elsewhere     = 'Choose a different place instead?'
         stNote        = '(copy checked, restore not tested)'
         stAway        = 'The drive with it is not connected now.'
         stFailed      = 'The last try did not work'
@@ -141,7 +144,7 @@ $BedeText = @{
         badCampus    = 'Ese ID de plantel no es válido.'
         busy         = 'Espere a que Bede termine.'
         backUp       = 'Guardar una copia'
-        restore      = 'Restaurar Bede'
+        restore      = 'Restaurar desde una copia...'
         remoteData   = 'Este Bede guarda sus datos con un proveedor en línea. Use las copias de seguridad de ese proveedor.'
         codeNew       = 'Escriba este CÓDIGO DE RESTAURACIÓN en papel y guárdelo lejos de esta computadora. Sin él nadie puede usar sus copias. No se vuelve a mostrar. No es el Kit de recuperación que usa para entrar.'
         codeType      = 'Escriba el código de restauración completo desde su papel.'
@@ -151,7 +154,7 @@ $BedeText = @{
         codeRenew     = 'Ese no es el código de sus copias. ¿Crear un código nuevo ahora? Las copias que ya tiene solo se abrirán con el código anterior.'
         chooseFolder  = 'Elija dónde guardar las copias (una memoria USB es lo mejor).'
         saving        = 'Guardando la copia. No apague la computadora...'
-        saved         = 'Copia guardada y el archivo en la memoria coincide. Esto no es una prueba de restauración. Desconecte la memoria y guárdela aparte.'
+        saved         = 'Copia de seguridad guardada en {0}. La copia coincide con lo creado. Esto no es una prueba de restauración. Desconecte el disco y guárdelo aparte.'
         backupFailed  = 'La copia no se pudo hacer. No se cambió nada en esta computadora y las copias anteriores siguen igual. Detalles:'
         otherRun      = 'Hay otra copia o restauración en curso. Espere a que termine.'
         pickFile      = 'Elija la copia que desea restaurar.'
@@ -187,7 +190,10 @@ $BedeText = @{
         stNoKit       = 'Kit de recuperación aún sin confirmar.'
         interrupted   = 'Una restauración anterior no terminó. Elija Restaurar primero. Lo que había antes está guardado aquí:'
         stNever       = 'Nunca se ha guardado una copia.'
-        stLast        = 'Última copia'
+        stLast        = 'Última copia correcta'
+        stWhere       = 'Guardada en'
+        connect       = 'Conecte {0} y vuelva a intentarlo.'
+        elsewhere     = '¿Prefiere elegir otro lugar?'
         stNote        = '(archivo comprobado, restauración no probada)'
         stAway        = 'Su memoria no está conectada ahora.'
         stFailed      = 'El último intento no funcionó'
@@ -481,6 +487,7 @@ function Get-BackupStatus($Install) {
     else {
         $lines += ($T.stLast + ': ' + $last + ' ' + $T.stNote)
         $file = Get-SnapshotState $Install 'last_file'
+        if ($file) { $lines += ($T.stWhere + ': ' + (Get-PlaceName (Split-Path -Parent $file))) }
         if (-not $file -or -not (Test-Path -LiteralPath $file)) { $lines += $T.stAway }
     }
     $failed = Get-SnapshotState $Install 'last_failed'
@@ -495,6 +502,11 @@ function Get-BackupStatus($Install) {
     return $lines -join "`r`n"
 }
 
+function Get-PlaceName([string]$Folder) {
+    $leaf = Split-Path -Leaf $Folder
+    if ($leaf) { return $leaf }
+    return $Folder
+}
 function Get-Now { return (Get-Date -Format 'yyyy-MM-dd HH:mm') }
 function Set-CodeConfirmed($Install) {
     Set-SnapshotState $Install 'code_confirmed' ('{0} {1}' -f [DateTimeOffset]::UtcNow.ToUnixTimeSeconds(), (Get-Date -Format 'yyyy-MM-dd'))
@@ -710,7 +722,11 @@ function Backup-Snapshot($Install, [string]$Work) {
         $folderFile = Join-Path $Install.Folder 'snapshot-folder'
         $target = ''
         if (Test-Path -LiteralPath $folderFile) { $target = (Get-Content -LiteralPath $folderFile -Raw -Encoding UTF8).Trim() }
-        if (-not $target -or -not (Test-Path -LiteralPath $target)) {
+        if ($target -and -not (Test-Path -LiteralPath $target)) {
+            if (-not (Ask-YesNo (($T.connect -f (Get-PlaceName $target)) + "`r`n`r`n" + $T.elsewhere))) { Set-Status ($T.connect -f (Get-PlaceName $target)); return }
+            $target = ''
+        }
+        if (-not $target) {
             $dialog = New-Object System.Windows.Forms.FolderBrowserDialog
             $dialog.Description = $T.chooseFolder
             if ($dialog.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) { Set-Status $T.nothingDone; return }
@@ -724,7 +740,7 @@ function Backup-Snapshot($Install, [string]$Work) {
         Set-SnapshotState $Install 'last_ok' (Get-Now)
         Set-SnapshotState $Install 'last_file' $file
         Set-SnapshotState $Install 'last_failed' ''
-        Set-Status ($T.saved + "`r`n" + $file + $note)
+        Set-Status (($T.saved -f (Get-PlaceName $target)) + "`r`n" + $file + $note)
     } catch {
         Write-BedeLog ($_ | Out-String)
         Set-SnapshotState $Install 'last_failed' (Get-Now)

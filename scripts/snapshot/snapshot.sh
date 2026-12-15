@@ -27,7 +27,11 @@ case "$lang" in
     t_code_renew="Ese no es el código de sus copias. ¿Crear un código nuevo ahora? Las copias que ya tiene solo se abrirán con el código anterior."
     t_where="Elija dónde guardar las copias (una memoria USB es lo mejor)."
     t_saving="Guardando la copia. No apague la computadora..."
-    t_saved="Copia guardada y el archivo en la memoria coincide. Esto no es una prueba de restauración.\n\nDesconecte la memoria y guárdela aparte.\n"
+    t_saved="Copia de seguridad guardada en"
+    t_saved_note="La copia coincide con lo creado. Esto no es una prueba de restauración. Desconecte el disco y guárdelo aparte."
+    t_st_where="Guardada en"
+    t_connect="Conecte %s y vuelva a intentarlo."
+    t_elsewhere="¿Prefiere elegir otro lugar?"
     t_failed="La copia no se pudo hacer. No se cambió nada en esta computadora y las copias anteriores siguen igual. Detalles:"
     t_busy="Hay otra copia o restauración en curso. Espere a que termine."
     t_pick="Elija la copia que desea restaurar."
@@ -55,7 +59,7 @@ case "$lang" in
     t_interrupted="Una restauración anterior no terminó. Elija Restaurar primero. Lo que había antes está guardado aquí:"
     t_cancel="No se cambió nada."
     t_st_never="Nunca se ha guardado una copia."
-    t_st_last="Última copia"
+    t_st_last="Última copia correcta"
     t_st_note="(archivo comprobado, restauración no probada)"
     t_st_away="Su memoria no está conectada ahora."
     t_st_failed="El último intento no funcionó"
@@ -83,7 +87,11 @@ case "$lang" in
     t_code_renew="That is not the code for your backups. Make a new code now? Backups you already have will still open only with the old code."
     t_where="Choose where to keep backups (a USB drive is best)."
     t_saving="Saving the backup. Do not turn off the computer..."
-    t_saved="Backup saved and the copy on the drive matches. This is not a restore test.\n\nUnplug the drive and keep it somewhere else.\n"
+    t_saved="Backup saved to"
+    t_saved_note="The copy matches what was made. This is not a restore test. Unplug the drive and keep it somewhere else."
+    t_st_where="Saved to"
+    t_connect="Connect %s, then try again."
+    t_elsewhere="Choose a different place instead?"
     t_failed="The backup did not work. Nothing on this computer was changed, and earlier backups are as they were. Details:"
     t_busy="Another backup or restore is running. Wait for it to finish."
     t_pick="Choose the backup to restore."
@@ -111,7 +119,7 @@ case "$lang" in
     t_interrupted="An earlier restore did not finish. Choose Restore first. What was there before it is saved here:"
     t_cancel="Nothing was changed."
     t_st_never="Never backed up."
-    t_st_last="Last backup"
+    t_st_last="Last successful backup"
     t_st_note="(copy checked, restore not tested)"
     t_st_away="The drive with it is not connected now."
     t_st_failed="The last try did not work"
@@ -216,6 +224,7 @@ remember() {  # <key> <value>; an empty value forgets the key
   [[ -f snapshot-status ]] && rest="$(grep -v "^$1=" snapshot-status || true)"
   { [[ -n "$rest" ]] && printf '%s\n' "$rest"; [[ -n "$2" ]] && printf '%s=%s\n' "$1" "$2"; true; } > snapshot-status
 }
+place_name() { basename "$1"; }
 now() { date '+%Y-%m-%d %H:%M'; }
 stamp() { date +%Y%m%d-%H%M%S; }
 
@@ -226,6 +235,7 @@ if [[ "$action" == status ]]; then
     printf '%s\n' "$t_st_never"
   else
     printf '%s: %s %s\n' "$t_st_last" "$last" "$t_st_note"
+    [[ -z "$(state last_file)" ]] || printf '%s: %s\n' "$t_st_where" "$(place_name "$(dirname "$(state last_file)")")"
     [[ -f "$(state last_file)" ]] || printf '%s\n' "$t_st_away"
   fi
   [[ -z "$(state last_failed)" ]] || printf '%s: %s\n' "$t_st_failed" "$(state last_failed)"
@@ -401,7 +411,12 @@ if [[ "$action" == backup ]]; then
     ! $passwordless || note="\n\n$t_kit_later"
   fi
   destination="$(sed -n 1p snapshot-folder 2>/dev/null || true)"
-  if [[ -z "$destination" || ! -d "$destination" ]]; then
+  if [[ -n "$destination" && ! -d "$destination" ]]; then
+    printf -v missing "$t_connect" "$(place_name "$destination")"
+    confirm "$missing\n\n$t_elsewhere" || exit 1
+    destination=""
+  fi
+  if [[ -z "$destination" ]]; then
     destination="$(choose_folder "$t_where")"
     [[ -d "$destination" ]] || { info "$t_cancel"; exit 0; }
     printf '%s\n' "$destination" > snapshot-folder
@@ -410,7 +425,7 @@ if [[ "$action" == backup ]]; then
   busy "$t_saving"
   { gather "$work/in" && seal_to "$work/in" "$file" "$(cat snapshot-key.pub)"; } || backup_failed
   remember last_ok "$(now)"; remember last_file "$file"; remember last_failed ""
-  info "$t_saved$file$note"
+  info "$t_saved $(place_name "$destination").\n\n$t_saved_note\n\n$file$note"
   exit 0
 fi
 

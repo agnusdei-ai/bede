@@ -24,11 +24,13 @@ const open = (hash: string) => {
 const type = (label: string | RegExp, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } })
 const button = (name: string | RegExp) => screen.getByRole('button', { name }) as HTMLButtonElement
+// The Kit comes one task at a time: why, keep a copy, then check it.
+const next = async () => fireEvent.click(await screen.findByRole('button', { name: 'Continue' }))
 
 beforeEach(() => {
   Object.values(api).forEach(fn => fn.mockReset())
   api.fetchAdultStatus.mockResolvedValue({ passkeys_available: true, methods: [], enrolled: false })
-  api.enrolPasskey.mockResolvedValue({ kit: KIT, replaced: false })
+  api.enrolPasskey.mockResolvedValue({ kit: KIT, id: '3FA2B1', replaced: false })
 })
 afterEach(async () => { cleanup(); await i18n.changeLanguage('en') })
 
@@ -46,10 +48,19 @@ describe('AdultEnroll', () => {
     expect(setUp.disabled).toBe(true)
     type('PIN again', '482915')
     fireEvent.click(setUp)
-    expect((await screen.findByTestId('recovery-kit')).textContent).toBe(KIT)
+    await screen.findByRole('button', { name: 'Continue' })
+    expect(screen.queryByTestId('recovery-kit')).toBeNull()
+    await next()
+    expect(screen.getByTestId('recovery-kit').textContent).toBe(KIT)
+    expect(screen.getByText('Kit ID: 3FA2B1')).toBeTruthy()
+    expect(button('Save a copy')).toBeTruthy()
     expect(api.enrolPasskey).toHaveBeenCalledWith('abc', '482915', false)
+    await next()
+    expect(screen.queryByTestId('recovery-kit')).toBeNull()
     expect(button('I saved it').disabled).toBe(true)
-    type(/last four/, '9F3A')
+    type(/last two groups/, KIT.slice(-4))
+    expect(button('I saved it').disabled).toBe(true)
+    type(/last two groups/, KIT.replace(/-/g, '').slice(-8).toLowerCase())
     fireEvent.click(button('I saved it'))
     expect(screen.getByText('You are set up.')).toBeTruthy()
     expect(screen.queryByTestId('recovery-kit')).toBeNull()
@@ -61,15 +72,17 @@ describe('AdultEnroll', () => {
     type('PIN', '482915')
     type('PIN again', '482915')
     fireEvent.click(button('Yes, set it up'))
-    await screen.findByTestId('recovery-kit')
+    await screen.findByRole('button', { name: 'Continue' })
     expect(screen.getByText(/Without it, your backups cannot be opened/)).toBeTruthy()
     expect(screen.queryByText(/Keep your previous Recovery Kit/)).toBeNull()
+    await next()
+    await next()
     fireEvent.click(button('Continue without saving it'))
     expect(screen.getByText('You are set up.')).toBeTruthy()
   })
 
   it('goes straight to done when the family keeps their Kit', async () => {
-    api.enrolPasskey.mockResolvedValue({ kit: '', replaced: false })
+    api.enrolPasskey.mockResolvedValue({ kit: '', id: '', replaced: false })
     open('#ticket=abc&pin=current')
     await screen.findByRole('button', { name: 'Yes, set it up' })
     type('Your Bede PIN', '482915')
@@ -79,12 +92,12 @@ describe('AdultEnroll', () => {
   })
 
   it('says to keep the previous Kit when this one replaces it', async () => {
-    api.enrolPasskey.mockResolvedValue({ kit: KIT, replaced: true })
+    api.enrolPasskey.mockResolvedValue({ kit: KIT, id: '3FA2B1', replaced: true })
     open('#ticket=abc&pin=current')
     await screen.findByRole('button', { name: 'Yes, set it up' })
     type('Your Bede PIN', '482915')
     fireEvent.click(button('Yes, set it up'))
-    await screen.findByTestId('recovery-kit')
+    await screen.findByRole('button', { name: 'Continue' })
     expect(screen.getByText(/backups made before this replacement still need it/)).toBeTruthy()
   })
 
@@ -94,13 +107,14 @@ describe('AdultEnroll', () => {
     expect(screen.queryByLabelText('PIN again')).toBeNull()
     type('Your Bede PIN', '482915')
     fireEvent.click(button('Yes, set it up'))
-    await screen.findByTestId('recovery-kit')
+    await next()
+    expect(screen.getByTestId('recovery-kit')).toBeTruthy()
     expect(api.enrolPasskey).toHaveBeenCalledWith('abc', '482915', true)
   })
 
   it('sets up with an authenticator app', async () => {
     api.startAuthenticator.mockResolvedValue({ secret: 'JBSWY3DP', otpauth_uri: 'otpauth://totp/x' })
-    api.finishAuthenticator.mockResolvedValue({ kit: KIT, replaced: false })
+    api.finishAuthenticator.mockResolvedValue({ kit: KIT, id: '3FA2B1', replaced: false })
     open('#ticket=abc')
     await screen.findByRole('button', { name: 'Yes, set it up' })
     type('PIN', '482915')
@@ -109,7 +123,8 @@ describe('AdultEnroll', () => {
     expect(await screen.findByText('JBSWY3DP')).toBeTruthy()
     type('Authenticator code', '123456')
     fireEvent.click(button('Confirm'))
-    await screen.findByTestId('recovery-kit')
+    await next()
+    expect(screen.getByTestId('recovery-kit')).toBeTruthy()
     expect(api.finishAuthenticator).toHaveBeenCalledWith('abc', '482915', '123456')
   })
 

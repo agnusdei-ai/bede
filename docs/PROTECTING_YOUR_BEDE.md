@@ -36,7 +36,7 @@ drive matches what was made. It does **not** mean a restore was tried.
 
 ## Get it back
 
-Choose **Restore Bede**, pick the backup and type your Recovery Kit (or the
+Choose **Restore from a backup…** (in a menu: **Restore Bede**), pick the backup and type your Recovery Kit (or the
 restore code, for an older backup). Bede shows when the backup was made and how
 many children and records it holds, next to what is on the computer now, and
 waits for your yes.

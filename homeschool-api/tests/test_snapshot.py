@@ -178,7 +178,7 @@ def test_status_says_what_happened_without_claiming_a_restore_test(install):
     assert "Never backed up" in _run(install, "status", []).stdout
     _, snapshot = _first_backup(install)
     said = _run(install, "status", []).stdout
-    assert "Last backup" in said and "restore not tested" in said and "Restore code confirmed" in said
+    assert "Last successful backup" in said and "restore not tested" in said and "Restore code confirmed" in said
     snapshot.unlink()
     assert "not connected" in _run(install, "status", []).stdout
     assert "did not work" not in said
@@ -441,3 +441,20 @@ def test_an_older_short_kit_keeps_the_restore_code_and_says_why(install):
     (folder / "snapshot-key.pub").unlink()
     result = _run(install, "backup", [])
     assert result.returncode == 1 and "Recovery Kit first" in result.stdout and code
+
+
+def test_a_missing_drive_is_named_and_nothing_is_written_elsewhere(install):
+    folder, state, drive, _ = install
+    kit = _set_kit(state)
+    result = _run(install, "backup", [kit, str(drive)])
+    assert f"Backup saved to {drive.name}." in result.stdout
+    assert f"Saved to: {drive.name}" in _run(install, "status", []).stdout
+    away = drive.with_name("unplugged")
+    drive.rename(away)
+    result = _run(install, "backup", ["n"])
+    assert result.returncode == 1 and f"Connect {drive.name}, then try again." in result.stdout
+    assert len(list(away.glob("*.bedesnapshot"))) == 1
+    other = drive.with_name("Other disk")
+    other.mkdir()
+    result = _run(install, "backup", ["y", str(other)])
+    assert result.returncode == 0 and "Backup saved to Other disk." in result.stdout

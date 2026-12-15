@@ -23,7 +23,7 @@ before still open only with the old one.
 |---|---|---|
 | What it is for | Opening a backup | Signing in again if you are locked out |
 | Used with | The backup file | Your Bede PIN |
-| Looks like | 8 groups of 4 | 6 groups of 4 |
+| Looks like | 8 groups of 4 | 8 groups of 4 (older ones: 6) |
 
 Keep both, apart from the computer. A backup contains everything, so anyone with
 the file **and** the code can read it.

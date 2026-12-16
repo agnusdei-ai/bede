@@ -1,12 +1,12 @@
 """The NumPy speaker encoder must equal the original Resemblyzer/PyTorch model.
 
 tests/data/speaker_encoder_golden.json holds embeddings produced by the ORIGINAL
-Resemblyzer 0.1.4 model (pretrained.pt) for deterministic synthetic waveforms.
+Resemblyzer 0.1.4 model (pretrained.pt) for deterministic sample waveforms.
 These tests compare services/speaker_encoder.py against them, so CI proves the
 two agree without installing PyTorch. Voice thresholds and every enrolled voice
 profile depend on that equality.
 
-Synthetic tones only: no learner voice data, and not an accuracy or
+Sample tones only: no learner voice data, and not an accuracy or
 speaker-discrimination qualification.
 """
 

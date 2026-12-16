@@ -28,7 +28,7 @@
       // Deploy-time value: `wrangler d1 create bede-licenses` prints the id.
       // Local dev and the vitest suite (miniflare) create their own local
       // database regardless of what sits here.
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "ae4cbe77-52cf-4c03-8d32-82310b7e8109",
       "migrations_dir": "migrations"
     }
   ]

@@ -1,0 +1,235 @@
+/**
+ * The delivery ledger: every issued license key goes out through here, so the
+ * server always knows whether a given key reached the mail provider, and
+ * retries the ones that did not.
+ *
+ * What this fixes. Before it, a failed send simply threw. By then the license
+ * row existed and the request that caused it was spent: a purchase's webhook
+ * event was already claimed (so Stripe's retry was a no-op), and a trial's
+ * second request answered "already active" without re-sending. The customer
+ * held nothing and nothing on the server could say so. Now every attempt is
+ * recorded in `license_deliveries`, a failure is retried on a backoff by the
+ * scheduled handler, and the customer, the operator and the cron all read the
+ * same row.
+ *
+ * "sent" means the provider accepted the message and gave us its id. It does
+ * not mean the mailbox received it; bounce handling belongs to the provider.
+ */
+
+import type { Env } from "./types";
+import { createResendClient, licenseDeliveryEmail, trialDeliveryEmail } from "./email/resend";
+import { storefrontUrl } from "./config";
+import { trialExpiresDate } from "./routes/trial";
+
+/** Total attempts (the first plus retries) before a key is left for the
+ * operator. */
+export const MAX_DELIVERY_ATTEMPTS = 6;
+
+/** Minutes to wait after the Nth failed attempt before the next one. */
+const BACKOFF_MINUTES = [5, 15, 60, 360, 1440];
+
+/** A `pending` row older than this is a Worker that died mid-attempt. */
+const STALE_PENDING_MINUTES = 10;
+
+/** A customer asking again sooner than this after a failed attempt is told to
+ * wait rather than racing the retry that is already scheduled. */
+export const CUSTOMER_RETRY_MIN_MINUTES = 2;
+
+export type DeliveryStatus = "pending" | "sent" | "failed";
+
+export interface DeliveryRow {
+  license_id: string;
+  status: DeliveryStatus;
+  plan_name: string | null;
+  attempts: number;
+  first_attempt_at: string;
+  last_attempt_at: string;
+  next_attempt_at: string | null;
+  sent_at: string | null;
+  provider_message_id: string | null;
+  last_error: string | null;
+}
+
+export interface DeliveryOutcome {
+  /** "sent": the provider accepted it. "failed": it did not, and a retry is
+   * scheduled (or the operator is needed once attempts run out). "busy":
+   * another attempt is already in flight or the key was already sent. */
+  status: "sent" | "failed" | "busy";
+  attempts: number;
+}
+
+function addMinutes(iso: string, minutes: number): string {
+  return new Date(Date.parse(iso) + minutes * 60_000).toISOString();
+}
+
+/** A short, non-secret reason. The provider's message can echo the request, so
+ * it is cut short, and it is never given the key (the key is never part of an
+ * error this module builds). */
+function reasonOf(err: unknown): string {
+  const text = err instanceof Error ? err.message : String(err);
+  return text.replace(/\s+/g, " ").slice(0, 300);
+}
+
+export async function getDelivery(db: D1Database, licenseId: string): Promise<DeliveryRow | null> {
+  return await db
+    .prepare("select * from license_deliveries where license_id = ?")
+    .bind(licenseId)
+    .first<DeliveryRow>();
+}
+
+/**
+ * Claim the right to attempt a delivery, atomically. Wins when there is no row
+ * yet, or the row is `failed`, or it is a stale `pending`. Loses (returns
+ * false) when the key was already sent or an attempt is genuinely in flight,
+ * so two overlapping callers can never both send.
+ */
+async function claimAttempt(
+  db: D1Database,
+  licenseId: string,
+  planName: string | null,
+  nowIso: string,
+): Promise<boolean> {
+  const staleBefore = addMinutes(nowIso, -STALE_PENDING_MINUTES);
+  const claim = await db
+    .prepare(
+      `insert into license_deliveries
+         (license_id, status, plan_name, attempts, first_attempt_at, last_attempt_at)
+       values (?, 'pending', ?, 1, ?, ?)
+       on conflict(license_id) do update set
+         status = 'pending',
+         attempts = license_deliveries.attempts + 1,
+         last_attempt_at = excluded.last_attempt_at,
+         next_attempt_at = null
+       where license_deliveries.status = 'failed'
+          or (license_deliveries.status = 'pending' and license_deliveries.last_attempt_at < ?)`,
+    )
+    .bind(licenseId, planName, nowIso, nowIso, staleBefore)
+    .run();
+  return (claim.meta?.changes ?? 1) !== 0;
+}
+
+/**
+ * Send one key and record exactly what happened. Never throws for a delivery
+ * failure: the failure is the recorded outcome, so a caller can still answer
+ * its own request (the license exists; the email is delayed) instead of
+ * turning a stored key into a 500.
+ */
+export async function deliverWithLedger(
+  env: Env,
+  input: {
+    licenseId: string;
+    planName: string | null;
+    to: string;
+    subject: string;
+    html: string;
+  },
+): Promise<DeliveryOutcome> {
+  const nowIso = new Date().toISOString();
+  const claimed = await claimAttempt(env.DB, input.licenseId, input.planName, nowIso);
+  if (!claimed) {
+    const row = await getDelivery(env.DB, input.licenseId);
+    return { status: "busy", attempts: row?.attempts ?? 0 };
+  }
+  const row = (await getDelivery(env.DB, input.licenseId))!;
+  try {
+    const client = createResendClient(env.RESEND_API_KEY, env.RESEND_FROM_ADDRESS);
+    const accepted = await client.send({ to: input.to, subject: input.subject, html: input.html });
+    const messageId = accepted && typeof accepted === "object" ? (accepted.id ?? null) : null;
+    await env.DB
+      .prepare(
+        `update license_deliveries
+           set status = 'sent', sent_at = ?, provider_message_id = ?, next_attempt_at = null, last_error = null
+         where license_id = ?`,
+      )
+      .bind(new Date().toISOString(), messageId, input.licenseId)
+      .run();
+    return { status: "sent", attempts: row.attempts };
+  } catch (err) {
+    const reason = reasonOf(err);
+    const failedAt = new Date().toISOString();
+    const delay = BACKOFF_MINUTES[Math.min(row.attempts - 1, BACKOFF_MINUTES.length - 1)]!;
+    const retryAt = row.attempts >= MAX_DELIVERY_ATTEMPTS ? null : addMinutes(failedAt, delay);
+    console.error(
+      `[license-server] delivery of license ${input.licenseId} failed (attempt ${row.attempts}): ${reason}`,
+    );
+    await env.DB
+      .prepare(
+        `update license_deliveries set status = 'failed', next_attempt_at = ?, last_error = ?
+         where license_id = ?`,
+      )
+      .bind(retryAt, reason, input.licenseId)
+      .run();
+    return { status: "failed", attempts: row.attempts };
+  }
+}
+
+interface RetryCandidate {
+  license_id: string;
+  plan_name: string | null;
+  tier: string;
+  license_key: string;
+  email: string;
+}
+
+/**
+ * Retry every key whose delivery failed and is due. Run by the scheduled
+ * handler on a short cadence. Only active licenses are retried (a revoked
+ * license must not be mailed), and only up to MAX_DELIVERY_ATTEMPTS.
+ */
+export async function retryUndelivered(
+  env: Env,
+  nowIso: string,
+): Promise<{ considered: number; sent: number; failed: number }> {
+  const staleBefore = addMinutes(nowIso, -STALE_PENDING_MINUTES);
+  const due = await env.DB
+    .prepare(
+      `select d.license_id, d.plan_name, l.tier, l.license_key, c.email
+       from license_deliveries d
+         join licenses l on l.id = d.license_id
+         join customers c on c.id = l.customer_id
+       where l.status in ('active', 'expired')
+         and d.attempts < ?
+         and ((d.status = 'failed' and d.next_attempt_at <= ?)
+           or (d.status = 'pending' and d.last_attempt_at < ?))
+       order by d.next_attempt_at
+       limit 25`,
+    )
+    .bind(MAX_DELIVERY_ATTEMPTS, nowIso, staleBefore)
+    .all<RetryCandidate>();
+
+  let sent = 0;
+  let failed = 0;
+  const rows = due.results ?? [];
+  for (const row of rows) {
+    const template = templateFor(env, row);
+    const outcome = await deliverWithLedger(env, {
+      licenseId: row.license_id,
+      planName: row.plan_name,
+      to: row.email,
+      subject: template.subject,
+      html: template.html,
+    });
+    if (outcome.status === "sent") sent += 1;
+    else if (outcome.status === "failed") failed += 1;
+  }
+  return { considered: rows.length, sent, failed };
+}
+
+/** The email for a stored key, rebuilt from the row (the key is stored for
+ * exactly this). */
+export function templateFor(
+  env: Env,
+  row: { tier: string; license_key: string; plan_name: string | null },
+): { subject: string; html: string } {
+  if (row.tier === "trial") {
+    return trialDeliveryEmail({
+      storefrontUrl: storefrontUrl(env),
+      expiresDate: trialExpiresDate(row.license_key) ?? "unknown",
+      licenseKey: row.license_key,
+    });
+  }
+  return licenseDeliveryEmail({
+    planName: row.plan_name ?? "Annual Family Membership",
+    licenseKey: row.license_key,
+  });
+}

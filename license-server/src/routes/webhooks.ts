@@ -36,7 +36,8 @@ import {
   type IssuedLicense,
   type Logger,
 } from "../license/issue";
-import { createResendClient, licenseDeliveryEmail } from "../email/resend";
+import { licenseDeliveryEmail } from "../email/resend";
+import { deliverWithLedger, type DeliveryOutcome } from "../delivery";
 
 function consoleLogger(): Logger {
   return {
@@ -65,23 +66,30 @@ export async function claimEvent(
   return result.meta.changes === 1;
 }
 
-/** Deliver the issued key. Separated from issuance so tests can observe the
- * seam; failures propagate (the event is claimed; the operator API's resend
- * action — later staged task — re-delivers the stored key). */
+/** Deliver the issued key through the delivery ledger (src/delivery.ts).
+ * Separated from issuance so tests can observe the seam. A provider failure
+ * is recorded and retried by the scheduled handler — it is NOT thrown: the
+ * event is already claimed, so a thrown error would only make Stripe retry a
+ * delivery that is now a no-op, and the customer would hold nothing. */
 export async function deliverLicenseEmail(
   env: Env,
   customerEmail: string,
   issued: IssuedLicense,
   planName: string,
-): Promise<void> {
-  const client = createResendClient(env.RESEND_API_KEY, env.RESEND_FROM_ADDRESS);
+): Promise<DeliveryOutcome> {
   const email = licenseDeliveryEmail({
     // The matched row's own name. Hardcoding "Annual Family Membership" here
     // would tell a monthly subscriber they had bought an annual plan.
     planName,
     licenseKey: issued.licenseKey,
   });
-  await client.send({ to: customerEmail, subject: email.subject, html: email.html });
+  return await deliverWithLedger(env, {
+    licenseId: issued.id,
+    planName,
+    to: customerEmail,
+    subject: email.subject,
+    html: email.html,
+  });
 }
 
 export async function handleStripeWebhook(req: Request, env: Env): Promise<Response> {
@@ -139,8 +147,14 @@ export async function handleStripeWebhook(req: Request, env: Env): Promise<Respo
       });
       if (result.issued) {
         issued = result.issued;
-        await deliverLicenseEmail(env, event.customer_email, issued, entitlement.planName);
-        logger.info(`license ${issued.id} delivered to ${event.customer_email}`);
+        const outcome = await deliverLicenseEmail(env, event.customer_email, issued, entitlement.planName);
+        if (outcome.status === "sent") {
+          logger.info(`license ${issued.id} delivered to ${event.customer_email}`);
+        } else {
+          logger.error(
+            `license ${issued.id} issued but its email did not go out; the delivery ledger retries it`,
+          );
+        }
       }
       break;
     }

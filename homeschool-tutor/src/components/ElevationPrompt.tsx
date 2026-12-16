@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Lock, Loader2, X } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { elevateSession, fetchMfaStatus } from '../services/api'
+import { elevateWithCode, elevateWithPasskey } from '../services/adultAuth'
+import { webauthnSupported } from '../services/webauthn'
+import { adultErrorKey } from './AdultFrame'
 import { useSessionStore } from '../store/sessionStore'
 
 /**
@@ -43,7 +47,9 @@ export default function ElevationPrompt() {
   const tokenRef = useRef(token)
   tokenRef.current = token
 
-  const [pending, setPending] = useState<{ resolve: (granted: boolean) => void } | null>(null)
+  const { t } = useTranslation()
+  const [pending, setPending] = useState<{ resolve: (granted: boolean) => void; passwordless: boolean; passkey: boolean } | null>(null)
+  const [pin, setPin] = useState('')
   const [password, setPassword] = useState('')
   const [totpCode, setTotpCode] = useState('')
   const [totpEnrolled, setTotpEnrolled] = useState(false)
@@ -51,13 +57,14 @@ export default function ElevationPrompt() {
   const [error, setError] = useState('')
   const pendingPromiseRef = useRef<Promise<boolean> | null>(null)
 
-  const requestElevation = useCallback((): Promise<boolean> => {
+  const requestElevation = useCallback((passwordless: boolean, passkey: boolean): Promise<boolean> => {
     if (pendingPromiseRef.current) return pendingPromiseRef.current
     const p = new Promise<boolean>((resolve) => {
       setError('')
       setPassword('')
       setTotpCode('')
-      setPending({ resolve })
+      setPin('')
+      setPending({ resolve, passwordless, passkey })
     })
     pendingPromiseRef.current = p
     p.finally(() => {
@@ -81,16 +88,20 @@ export default function ElevationPrompt() {
       // the original response if this turns out not to be an elevation
       // prompt (or if the parent cancels it).
       let elevationRequired = false
+      let passwordless = false
+      let passkey = false
       try {
         const data = await response.clone().json()
         elevationRequired = data?.detail?.elevation_required === true
+        passwordless = data?.detail?.passwordless === true
+        passkey = data?.detail?.passkey === true
       } catch {
         // Not JSON, or an ordinary 403 with a plain string detail — not
         // ours to handle.
       }
       if (!elevationRequired) return response
 
-      const granted = await requestElevation()
+      const granted = await requestElevation(passwordless, passkey)
       if (!granted) return response
 
       // Retry exactly once. If the retried request ALSO comes back needing
@@ -109,7 +120,7 @@ export default function ElevationPrompt() {
   // Fetch once per prompt, not once per render — the field only needs to
   // know whether TOTP applies at all, not track it live.
   useEffect(() => {
-    if (!pending || !tokenRef.current) return
+    if (!pending || pending.passwordless || !tokenRef.current) return
     let cancelled = false
     fetchMfaStatus(tokenRef.current)
       .then((status) => {
@@ -145,10 +156,61 @@ export default function ElevationPrompt() {
     }
   }
 
+  const confirmWithoutPassword = async (prove: (token: string) => Promise<void>) => {
+    const currentToken = tokenRef.current
+    if (!currentToken) return
+    setSubmitting(true)
+    setError('')
+    try {
+      await prove(currentToken)
+      const resolve = pending.resolve
+      setPending(null)
+      resolve(true)
+    } catch (err) {
+      setError(t(adultErrorKey(err)))
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
   const handleCancel = () => {
     const resolve = pending.resolve
     setPending(null)
     resolve(false)
+  }
+
+  if (pending.passwordless) {
+    const field = 'w-full text-sm border border-navy-200 rounded-lg px-3 py-2 mb-3 focus:outline-none focus:ring-2 focus:ring-navy-400'
+    return (
+      <div className="fixed inset-0 z-[60] bg-black/40 flex items-center justify-center p-4">
+        <div className="bg-white rounded-2xl shadow-lg border border-navy-100 w-full max-w-sm p-6 relative">
+          <button onClick={handleCancel} className="absolute top-3 right-3 text-gray-400 hover:text-gray-600" aria-label="Close">
+            <X size={18} />
+          </button>
+          <h2 className="text-sm font-display font-bold text-gray-800 mb-2">{t('adult.confirmTitle')}</h2>
+          <p className="text-xs text-gray-500 mb-4">{t('adult.confirmHelp')}</p>
+          {pending.passkey && webauthnSupported() && (
+            <button type="button" disabled={submitting} onClick={() => void confirmWithoutPassword(elevateWithPasskey)}
+              className="w-full py-2.5 mb-4 bg-navy-500 text-white rounded-xl font-semibold text-sm hover:bg-navy-600 disabled:opacity-50">
+              {t('adult.confirmPasskey')}
+            </button>
+          )}
+          <form onSubmit={(e) => { e.preventDefault(); void confirmWithoutPassword((tk) => elevateWithCode(tk, pin, totpCode)) }}>
+            <label htmlFor="elevation-pin" className="block text-xs font-semibold text-navy-500 mb-1">{t('adult.pin')}</label>
+            <input id="elevation-pin" type="password" inputMode="numeric" autoComplete="off" value={pin}
+              onChange={(e) => setPin(e.target.value)} className={field} />
+            <label htmlFor="elevation-code" className="block text-xs font-semibold text-navy-500 mb-1">{t('adult.code')}</label>
+            <input id="elevation-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={totpCode}
+              onChange={(e) => setTotpCode(e.target.value)} className={field} />
+            {error && <p role="alert" className="text-xs text-red-600 mb-3">{error}</p>}
+            <button type="submit" disabled={submitting || !pin || totpCode.length !== 6}
+              className="w-full py-2.5 border border-navy-300 text-navy-700 rounded-xl font-semibold text-sm disabled:opacity-50">
+              {t('adult.confirm')}
+            </button>
+          </form>
+        </div>
+      </div>
+    )
   }
 
   return (

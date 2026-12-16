@@ -49,6 +49,8 @@ from models.schemas import (
 )
 from services import mfa_service
 from services.ai_service import _sanitize_parent_field
+from core.env_secret import matches_env_secret
+from routers import adult_signin
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 security = HTTPBearer()
@@ -330,6 +332,11 @@ async def login(req: LoginRequest, request: Request, db: AsyncSession = Depends(
     child_device_token: Optional[str] = None
 
     if req.role == "parent":
+        if await adult_signin.password_closed(db):
+            raise HTTPException(
+                status_code=status.HTTP_410_GONE,
+                detail="Password sign-in is closed. Sign in with your passkey, or your PIN and authenticator app.",
+            )
         locked_until = await parent_lockout.check_locked(db)
         if locked_until is not None:
             log_event_nowait(AuditEvent.AUTH_FAILURE, role="parent", success=False, detail="locked out", **ctx)
@@ -451,7 +458,7 @@ async def login(req: LoginRequest, request: Request, db: AsyncSession = Depends(
             # Equalise timing with the PIN path above; the shared-PIN check
             # that follows is unchanged.
             await child_pin.burn_dummy_verify(req.credential)
-        if not hmac.compare_digest(req.credential, settings.child_pin):
+        if not await asyncio.to_thread(matches_env_secret, req.credential, settings.child_pin):
             # Escalating delay, not a lockout — see core/child_throttle.py
             # for why copying parent_lockout's fixed-threshold refusal here
             # would have closed a brute-force gap by opening an easier
@@ -804,6 +811,10 @@ async def elevate(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Please log in again before performing this action",
         )
+
+    if await adult_signin.password_closed(db):
+        raise HTTPException(status_code=status.HTTP_410_GONE,
+                            detail="Confirm with your passkey, or your PIN and authenticator app.")
 
     if not await verify_parent_password(db, req.password):
         # Shares parent_lockout with the login path deliberately: an

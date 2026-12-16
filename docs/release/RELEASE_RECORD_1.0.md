@@ -8,7 +8,134 @@ checks pass on that commit. The release is not published until the tag-produced 
 This record holds no credential, token or licence key. Every result is PASS (with its evidence), FAIL,
 or PENDING (not yet performed).
 
-## 1. Release candidate: #1078 merged into main
+## 1. Release candidate: the merge of #1081
+
+| Item | Value |
+|---|---|
+| Release commit | The merge commit of [#1081](https://github.com/agnusdei-ai/bede/pull/1081), the last change before 1.0 (owner, 2026-12-14). PENDING until merged |
+| Tag target | `bede-operator-v1.0.0` at that commit, once acceptance passes. Not pushed |
+| CI on it | PENDING |
+| Installer build of it | PENDING: manual dispatch on `main`; merging does not start it |
+| Public demo API | Not a release gate |
+
+Its hash, checksums and results are known only after the merge. They are recorded with the evidence in
+`~/Bede-Acceptance/<commit>/`; adding them here is a records-only change and does not move the tag.
+
+### What 1.0 carries
+
+- One shipping local model, `gpt-oss:20b`, with the Kokoro voice; `gemma4:12b` reads pictures on 48 GB
+  Apple silicon (decision 63). The Qwen installer option is removed, and no Ministral model ships.
+- How long Bede thinks, never above medium (decision 65 and its 2026-12-14 amendment): low or medium
+  chosen reply by reply; the parent chooses Automatic, Quicker or Deeper; the learner may choose Answer
+  faster, Let Bede choose or Think longer for their own sitting unless the parent switches that off; a
+  sitting whose replies run slow drops to low and comes back up once replies are quick again.
+- A household that keeps everything on this computer can reach its own model, and the safety check gives a
+  local model time to answer (#1082).
+- Math answers checked in code after the reply; a right answer after a hint is recorded as helped.
+- Play It Back melody round (decision 64).
+- Evening prayers on request in every subject (#1077), and the novenas and Holy Face novena (#1071).
+
+### Decisions for 1.0 (owner, 2026-12-14)
+
+- The parent and learner reasoning controls and the adaptive low/medium behaviour ship as built. They
+  are not redesigned for this release unless a reproducible correctness defect requires it.
+- No 32 GB measurement hold and no new hardware requirement (decision 62's 2026-12-13 amendment stands).
+  Every model measurement for 1.0 is from one machine: a Mac mini (Mac16,11), Apple M4 Pro, 48 GB,
+  macOS 26.7.1, Ollama. Bede has **not** been measured on 32 GB, 24 GB or an Intel processor; that is
+  stated as unmeasured, not as a gate.
+- **Waiting time is reported, not gated** (recorded before any acceptance run). 30 s is a reference for
+  1.0, not a release-failure limit. Run 1 reports, for every case, the time to the first answer text a
+  child would see (not thinking, a spinner or a status line), cold first turns apart from warm ones, each
+  result on its own, with first audible speech apart where measured. This waives no functional check: a
+  timeout, empty reply, cut context, missing required tool behaviour, wrong evidence write or broken
+  lesson is still a defect. Severe delays are recorded as measured for the owner's acceptance decision
+  and are not by themselves marked acceptable.
+- The measurements in `evidence/1.0/adaptive-reasoning/` were made on `86b5e555` and are historical.
+- Deferred to 1.0.x: broader scheduling, memory-pressure admission, high-reasoning triggers and
+  performance optimization.
+- Acceptance is the existing final-candidate checks in `MAC_ACCEPTANCE_1.0.md` (artifact identity,
+  Run 1 and Run 2), not a new qualification program.
+
+### Acceptance on the release commit
+
+| Check | Result |
+|---|---|
+| Artifact identity: arm64 zip SHA-256, DMG `shasum -c`, `source_sha` | PENDING |
+| Run 1, four cases, on the Mac mini above with `gpt-oss:20b` (time to first word reported, not a pass condition) | PENDING |
+| Run 2, physical Mac acceptance (`SUMMARY.md`, `SHA256SUMS`) | PENDING |
+| Scenarios 1-10 (scenario 8, a spoken turn each way, stays PENDING if Run 2 is text-first with `--voice none`) | PENDING |
+
+### Remaining work, in order
+
+1. PENDING: #1081's checks pass and it is merged.
+2. PENDING: the installer build is dispatched on that commit.
+3. PENDING: the owner runs the acceptance checks above on the Mac with those installers.
+4. `bede-operator-v1.0.0` is pushed at that exact commit; the tag build is verified (last section);
+   the GitHub release "Bede 1.0" is published.
+
+## Findings before the release commit (2026-12-14)
+
+Measured on the Mac mini named above, `gpt-oss:20b`, Ollama 0.40.22. These are not acceptance results:
+acceptance runs on the release commit. Replies and raw timings stay on the Mac in `~/Bede-Acceptance/`.
+
+### A lesson journey on `62a205b1` found two blocking defects
+
+Run from source with "Keep everything on this computer" on.
+
+| Defect | Cause | State |
+|---|---|---|
+| No reply to a lesson turn | The offline boundary refused the local model's own transport | Fixed in #1082 |
+| Lessons refused under load | The safety check waited behind the previous turn's work and timed out | Fixed in #1082 |
+
+After the fix, six math answers sent back to back were all answered, with no safety-check log lines.
+Seen and not fixed: Bede praised a wrong answer ("6 groups of 7 is 36").
+
+### Run 1 rehearsal on `3a99c882`, checker as it then was
+
+It sent every tool (about 20,000 to 26,000 prompt tokens) at the model's default level with 500 tokens.
+No prompt was cut; context 32768; all in the GPU. Cold first text 31.7 to 53.7 s, warm 2.7 to 3.9 s. No
+first turn called a tool. The Saints case stopped mid-sentence, and its follow-up showed nothing.
+
+### The same four cases with the corrected checker (#1081)
+
+| Case | Prompt tokens | First text, cold | First text, follow-up | Tool call, first turn |
+|---|---|---|---|---|
+| Grade 3 math | 12,905 | 18.6 s | 21.8 s | none |
+| Grade 4 Morning Time, Spanish | 12,900 | 20.0 s | 22.8 s | `request_narration` |
+| Kindergarten language arts | 14,155 | 20.7 s | 21.0 s | none |
+| Grade 4 Saints & Catechism | 18,867 | 28.9 s | 35.8 s | none |
+
+No prompt was cut and no reply was empty. Against the settled pass line, a tool call in the first turn,
+one case of four has one.
+
+**A change of thinking level makes the model re-read the whole prompt.** Measured on one case: 0.2 s to
+read it when the level stayed the same, 16.9 s when it went from low to medium, 0.1 s once it stayed at
+medium. That is why the follow-ups above are as slow as the first turns. Recorded for 1.0.x; the
+reasoning controls ship as built.
+
+### Tool calls after a child's answer, through the app's own lesson path
+
+| Set | Before #1081 | With #1081 |
+|---|---|---|
+| Six cases, 5 attempts each | 28 of 30 | 28 of 30 |
+| The child asks to draw, 15 attempts | 8 | 13 |
+| A hint is called for, 15 attempts | 15 | 14 |
+
+#1081 changes one sentence of the drawing tool's description. The six cases are two hints (English and
+Spanish), a right answer, a request to draw and two open turns. The samples are small.
+
+### Choice of model
+
+On the same lesson requests, with tools offered directly to the model: `granite4.2:8b` with thinking off
+called one in 11 of 15 (about 100 s cold), `gpt-oss:20b` 6, `inkling-2-mini` 4, the `gemma4` sizes 0 or 1.
+On a short prompt `gpt-oss:20b` scored 5 of 5. `gpt-oss:20b` stays the shipping model.
+
+
+## Earlier candidate `62a205b1` (superseded by #1082)
+
+Superseded on 2026-12-14: a lesson journey on the Mac mini found that a household installation with its
+own model could not teach. Fixed in [#1082](https://github.com/agnusdei-ai/bede/pull/1082) (`3a99c882`).
+It will not be tagged; its artifacts are kept below as a record and are not release artifacts.
 
 | Item | Value |
 |---|---|
@@ -52,48 +179,6 @@ in the package jobs (the build also writes them to `IMAGE_DIGESTS` in each bundl
 Not verified from the release engineer's session: an anonymous pull of these images, and the DMG's own
 hash inside the zip (artifact and registry downloads are not reachable from it). The Mac's step 1 is the
 first retrieval check.
-
-### What 1.0 carries
-
-- One shipping local model, `gpt-oss:20b`, with the Kokoro voice; `gemma4:12b` reads pictures on 48 GB
-  Apple silicon (decision 63). The Qwen installer option is removed, and no Ministral model ships.
-- How long Bede thinks, never above medium (decision 65 and its 2026-12-14 amendment): low or medium
-  chosen reply by reply; the parent chooses Automatic, Quicker or Deeper; the learner may choose Answer
-  faster, Let Bede choose or Think longer for their own sitting unless the parent switches that off; a
-  sitting whose replies run slow drops to low and comes back up once replies are quick again.
-- Math answers checked in code after the reply; a right answer after a hint is recorded as helped.
-- Play It Back melody round (decision 64).
-- Evening prayers on request in every subject (#1077), and the novenas and Holy Face novena (#1071).
-
-### Decisions for 1.0 (owner, 2026-12-14)
-
-- The parent and learner reasoning controls and the adaptive low/medium behaviour ship as built. They
-  are not redesigned for this release unless a reproducible correctness defect requires it.
-- No 32 GB measurement hold and no new hardware requirement (decision 62's 2026-12-13 amendment stands).
-  Every model measurement for 1.0 is from one machine: a Mac mini (Mac16,11), Apple M4 Pro, 48 GB,
-  macOS 26.7.1, Ollama. Bede has **not** been measured on 32 GB, 24 GB or an Intel processor; that is
-  stated as unmeasured, not as a gate.
-- Deferred to 1.0.x: broader scheduling, memory-pressure admission, high-reasoning triggers and
-  performance optimization.
-- Acceptance is the existing final-candidate checks in `MAC_ACCEPTANCE_1.0.md` (artifact identity,
-  Run 1 and Run 2), not a new qualification program.
-
-### Acceptance on the release commit
-
-| Check | Result |
-|---|---|
-| Artifact identity: arm64 zip SHA-256 `28218c78...f797`, DMG `shasum -c`, `source_sha` `62a205b16f8de882bd6d2d76a6ef12fbd8f25433` | PENDING |
-| Run 1, four cases, on the Mac mini above with `gpt-oss:20b` (time to first word reported, not a pass condition) | PENDING |
-| Run 2, physical Mac acceptance (`SUMMARY.md`, `SHA256SUMS`) | PENDING |
-| Scenarios 1-10 (scenario 8, a spoken turn each way, stays PENDING if Run 2 is text-first with `--voice none`) | PENDING |
-
-### Remaining work, in order
-
-1. Done: #1078's 63 checks passed on its final head; #1078 merged.
-2. Done: the merge commit is promoted as the release commit; run 49215850079 built its installers.
-3. PENDING: the owner runs the acceptance checks above on the Mac with those installers.
-4. `bede-operator-v1.0.0` is pushed at that exact commit; the tag build is verified (last section);
-   the GitHub release "Bede 1.0" is published.
 
 ## Earlier candidate `eb72ded8` (superseded by #1078)
 

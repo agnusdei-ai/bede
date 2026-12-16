@@ -176,6 +176,7 @@ jobs:
           python packaging/tests/test_lite_offline.py
           python -m py_compile packaging/tests/test_valor_prepilot_browser.py
           bash -n dist/bede-operator/simulation/Run-Bede-Installer-Test.command
+          bash -n dist/bede-operator/snapshot.sh
           bash -n dist/bede-operator/start.sh dist/bede-operator/record-local-ai.sh dist/bede-operator/Install-Bede.command
           python - <<'PY'
           from pathlib import Path
@@ -202,7 +203,7 @@ jobs:
           assert provenance['learner_delivery'] == 'NOT_REQUESTED'
           assert provenance['physical_mac'] == 'NOT_RUN'
           assert provenance['pilot_go'] == 'HOLD'
-          for name in ('images.tar','Open-Bede-Prepilot.html','Install-Bede.command','Install-Bede.ps1','Verify-Bede.command','compose.lan.yaml','TWO_MAC_TEACHER_PILOT.md','.env.example','Caddyfile','WIZARD_IMAGE'):
+          for name in ('images.tar','Open-Bede-Prepilot.html','Install-Bede.command','Install-Bede.ps1','Verify-Bede.command','compose.lan.yaml','TWO_MAC_TEACHER_PILOT.md','.env.example','Caddyfile','WIZARD_IMAGE','snapshot.sh','bede_snapshot.py','PROTECTING_YOUR_BEDE.md'):
               assert (d/name).exists(), name
           PY
           python - <<'PY'
@@ -466,7 +467,7 @@ jobs:
           $args = @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/NOICONS',('/DIR=' + $installed))
           $process = Start-Process -FilePath $exe -ArgumentList $args -PassThru -Wait
           if ($process.ExitCode -ne 0) { throw "Windows installer failed: $($process.ExitCode)" }
-          foreach ($name in @('Install-Bede.ps1','compose.yaml','Caddyfile',
+          foreach ($name in @('Install-Bede.ps1','BedeControl.ps1','compose.yaml','Caddyfile','bede_snapshot.py',
               'RELEASE','ARCH','IMAGE_DIGESTS','WIZARD_IMAGE','RELEASE_PROVENANCE.json')) {
             if (!(Test-Path -LiteralPath (Join-Path $installed $name))) { throw ("Windows EXE is missing: " + $name) }
           }
@@ -587,7 +588,7 @@ jobs:
           dpkg-deb --field "$deb" Architecture | grep -qx "$arch"
           dpkg-deb --contents "$deb" > /tmp/bede-deb-contents
           rpm -qpl "$rpm" > /tmp/bede-rpm-contents
-          for filepath in opt/bede/standard/RELEASE opt/bede/standard/IMAGE_DIGESTS usr/bin/bede-installer usr/share/applications/bede-installer.desktop; do
+          for filepath in opt/bede/standard/RELEASE opt/bede/standard/IMAGE_DIGESTS usr/bin/bede-installer usr/share/applications/bede-installer.desktop usr/share/applications/bede-backup.desktop usr/share/applications/bede-restore.desktop; do
             grep -Fq "$filepath" /tmp/bede-deb-contents
             grep -Fq "/$filepath" /tmp/bede-rpm-contents
           done
@@ -605,7 +606,12 @@ jobs:
           fixture="$RUNNER_TEMP/bede-private-data/Homeschool/local"
           mkdir -p "$fixture"
           printf '%s\n' 'sample-data-keep' > "$fixture/learner-fixture.txt"
-          sudo dpkg --install "$deb"
+          # The package declares the windowed installer's needs (zenity, pkexec,
+          # Docker and Compose). This sample runner has none of them, and this
+          # step checks the file layout and that data survives install and
+          # removal, so dependencies are not resolved here, as in the RPM step
+          # below (--nodeps).
+          sudo dpkg --install --force-depends "$deb"
           dpkg-query -W -f='${Status}\n' bede-installer | grep -qx 'install ok installed'
           test -x /usr/bin/bede-installer
           test -s /opt/bede/standard/RELEASE

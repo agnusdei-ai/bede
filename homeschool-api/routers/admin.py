@@ -354,6 +354,11 @@ async def system_status(
         "encryption":     "AES-256-GCM",
         "key_storage":    "KEK-wrapped DATA_KEY in managed PostgreSQL",
         "audit_log":      "AES-256-GCM encrypted rows in managed PostgreSQL",
+        "disk_encryption": {
+            "state": settings.bede_disk_encryption or "not_checked",
+            "waiver_signed_at": settings.bede_encryption_waiver_at or None,
+            "warning": settings.bede_disk_encryption != "on",
+        },
         "usage": usage,
         "license": license_status,
         # Surfaced rather than left implicit: a step-up that is configured

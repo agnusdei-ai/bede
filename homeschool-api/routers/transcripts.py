@@ -30,6 +30,7 @@ from core.deps import (
 )
 from core import student_keys
 from core.encryption import decrypt_json, encrypt_json, student_aad
+from services.devotional_privacy import drop_prayer_exchanges, is_private_subject
 from services.ai_service import _redact_credentials
 
 router = APIRouter(prefix="/transcripts", tags=["transcripts"])
@@ -153,6 +154,13 @@ async def save_transcript(
             "error": SAVING_OFF,
             "message": "Saving lesson conversations is off for this child.",
         })
+    # What a child prays about is not kept (services/devotional_privacy.py).
+    messages = (
+        [] if any(is_private_subject(s) for s in req.subjects)
+        else drop_prayer_exchanges(req.messages)
+    )
+    if not messages:
+        return {"saved": False, "reason": "private"}
     now = datetime.now(timezone.utc)
     data = {
         "student_name": student_name,
@@ -164,7 +172,7 @@ async def save_transcript(
         # before it's encrypted and persisted.
         "messages": [
             {**m.model_dump(), "content": _redact_credentials(m.content)}
-            for m in req.messages
+            for m in messages
         ],
         "saved_at": now.isoformat(),
     }
@@ -182,7 +190,7 @@ async def save_transcript(
         AuditEvent.SESSION_END,
         role=auth.get("role"),
         student_name=student_name,
-        detail=f"transcript saved duration={req.duration_minutes}min msgs={len(req.messages)}",
+        detail=f"transcript saved duration={req.duration_minutes}min msgs={len(messages)}",
         **audit_from_request(request),
     )
     return {"saved": True}

@@ -10,7 +10,7 @@
  * expiry and telling a parent something false about why their password
  * didn't work.
  */
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router'
 
 import { useSessionStore } from '../store/sessionStore'
@@ -45,6 +45,11 @@ const CREDENTIAL_CHECK_PATHS = [
 export default function GlobalAuthInterceptor() {
   const navigate = useNavigate()
   const logout = useSessionStore((s) => s.logout)
+  // navigate changes identity on every route change. Wrapping again each time
+  // would restore the fetch captured here and drop ElevationPrompt's wrapper,
+  // so the wrap happens once and reads the latest through refs.
+  const latest = useRef({ navigate, logout })
+  latest.current = { navigate, logout }
 
   useEffect(() => {
     const originalFetch = window.fetch.bind(window)
@@ -64,8 +69,8 @@ export default function GlobalAuthInterceptor() {
           // once, when the effect runs, and a subscribed token would be the
           // value from that moment rather than from the moment of the 401.
           if (useSessionStore.getState().token) setLogoutNotice('session-expired')
-          logout()
-          navigate('/', { replace: true })
+          latest.current.logout()
+          latest.current.navigate('/', { replace: true })
         }
       }
       return response
@@ -74,7 +79,7 @@ export default function GlobalAuthInterceptor() {
     return () => {
       window.fetch = originalFetch
     }
-  }, [logout, navigate])
+  }, [])
 
   return null
 }

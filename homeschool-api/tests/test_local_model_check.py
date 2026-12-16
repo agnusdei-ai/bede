@@ -8,6 +8,7 @@ see which model it picks and what it hands check.py.
 """
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import subprocess
@@ -38,8 +39,11 @@ def test_the_saved_request_matches_the_code():
 
 def test_the_saved_request_is_bedes_whole_first_turn():
     data = json.loads((HERE / "requests.json").read_text(encoding="utf-8"))
-    assert len(data["tools"]) >= 15
     for case in data["cases"]:
+        names = {t["function"]["name"] for t in case["tools"]}
+        assert {"offer_socratic_hint", "celebrate_discovery"} <= names
+        # only this subject's tools, as a family's own model is sent them
+        assert ("record_skill_evidence" in names) == (case["subject"] == "mathematics")
         system = case["messages"][0]
         assert system["role"] == "system" and "constitution" in system["content"].lower()
         assert case["messages"][-1] == {"role": "user", "content": "[START]"}
@@ -160,7 +164,7 @@ def test_the_check_pulls_makes_the_copy_and_measures_each_case(stand_in, tmp_pat
                                         "parameters": {"num_ctx": 32768}, "stream": False})
     chats = [b for p, b in posts if p == "/api/chat"]
     assert len(chats) == 2 * len(json.loads((HERE / "requests.json").read_text())["cases"])
-    assert all(b["model"] == "ministral-3:3b-bede-ctx32k" and len(b["tools"]) >= 15 for b in chats)
+    assert all(b["model"] == "ministral-3:3b-bede-ctx32k" and b["tools"] for b in chats)
     first = m["cases"][0]["first_turn"]
     assert first["prompt_tokens_read"] == 18200 and first["prompt_tokens_per_second"] == 910.0
     assert first["reply_tokens_per_second"] == 20.0 and first["ends_on_a_question"] is True
@@ -186,6 +190,22 @@ def test_a_made_up_tool_is_flagged(stand_in, tmp_path):
 def test_only_an_ollama_on_this_computer_is_accepted(tmp_path):
     r = _run("http://192.168.1.20:11434", tmp_path, "m:1")
     assert r.returncode != 0 and "only an Ollama on this computer" in (r.stderr + r.stdout)
+
+
+def test_the_check_asks_gpt_oss_to_think_as_bede_does(stand_in, tmp_path):
+    from services.adapters import openai_compatible_adapter as adapter
+
+    assert check.THINKING_MAX_TOKENS == adapter._THINKING_MAX_TOKENS
+    s = stand_in(installed=["gpt-oss:20b"])
+    assert _run(s.url, tmp_path, "gpt-oss:20b").returncode == 0
+    chats = [b for m, p, b in s.requests if p == "/api/chat"]
+    first, follow_up = chats[0], chats[1]
+    assert (first["think"], first["options"]["num_predict"]) == ("low", 500)
+    assert (follow_up["think"], follow_up["options"]["num_predict"]) == ("medium", 2000)
+
+
+def test_another_model_is_sent_no_reasoning_level():
+    assert check.as_bede_sends("gemma4:12b", 500, opening=False) == {"options": {"num_predict": 500}}
 
 
 # ── run_on_mac.sh with stand-in macOS commands ───────────────────────────────
@@ -223,3 +243,65 @@ def test_the_mac_script_picks_what_the_installer_would(tmp_path, ram, arm64, mod
 def test_the_mac_script_checks_the_models_it_is_given(tmp_path):
     assert _mac(tmp_path, ram_gib=16, arm64=True,
                 args=("--models", "gemma4:12b", "granite4.2:8b")) == ["gemma4:12b", "granite4.2:8b"]
+
+
+# ── what counts as the first word ────────────────────────────────────────────
+
+def _check_module():
+    spec = importlib.util.spec_from_file_location("local_model_check", HERE / "check.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class Rounds:
+    """Ollama.lines() replaying one list of message dicts per request."""
+    def __init__(self, *rounds):
+        self.rounds, self.sent = list(rounds), []
+
+    def lines(self, path, body, timeout=1800):
+        self.sent.append(body)
+        for message in self.rounds.pop(0):
+            yield {"message": message, "done": False}
+        yield {"message": {"content": ""}, "done": True}
+
+
+def _call(name, **arguments):
+    return {"content": "", "tool_calls": [{"function": {"name": name, "arguments": arguments}}]}
+
+
+def _turn(*rounds):
+    ol = Rounds(*rounds)
+    return _check_module().turn(ol, "m", [{"role": "user", "content": "hi"}], [], 100), ol
+
+
+def test_thinking_and_a_silent_tool_are_not_the_first_word():
+    result, ol = _turn([{"content": "", "thinking": "let me see"}, _call("record_skill_evidence", skill="x")])
+    assert result["seconds_to_first_word"] is None and result["seconds_to_first_output"] is not None
+    assert len(ol.sent) == 1                      # nothing reactable: the app ends the turn too
+
+
+def test_text_after_a_reactable_tool_is_the_first_word():
+    result, ol = _turn([_call("assess_narration")], [{"content": "What happened next?"}])
+    assert result["rounds"] == 2 and result["seconds_to_first_word"] is not None
+    assert ol.sent[1]["messages"][-1]["role"] == "tool"
+    assert result["tool_calls"] == ["assess_narration"] and result["reply"] == "What happened next?"
+
+
+def test_a_card_counts_only_when_it_has_something_to_show():
+    shown, _ = _turn([_call("offer_socratic_hint", hint_question="How many groups?")])
+    empty, _ = _turn([_call("offer_socratic_hint", hint_question="  ")])
+    assert shown["seconds_to_first_word"] is not None
+    assert empty["seconds_to_first_word"] is None
+
+
+def test_the_cards_and_follow_on_tools_are_the_apps_own():
+    from services import ai_service, tool_registry
+    check = _check_module()
+    names = [t["name"] for t in ai_service.TUTOR_TOOLS]
+    full = {"prompt": "p", "area": "math", "_language": "latin", "hint_question": "h",
+            "encouragement": "e", "connection": "c"}
+    assert set(check.CARD_TOOLS) == {n for n in names if ai_service._process_tool_use(n, full, "en")}
+    assert check.REACTABLE_TOOLS == {n for n in names if tool_registry.is_reactable(n)}
+    assert check.TERMINAL_TOOLS == {n for n in names if tool_registry.is_terminal(n)}
+    assert check.MAX_ROUNDS == ai_service._MAX_TOOL_LOOP_ROUNDS

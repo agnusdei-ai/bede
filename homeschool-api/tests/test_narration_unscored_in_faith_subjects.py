@@ -55,19 +55,20 @@ async def db_session():
     await engine.dispose()
 
 
-def _events():
+def _events(tool="assess_narration", args=RUBRIC):
     yield RawContentBlockStartEvent.model_validate({
         "type": "content_block_start", "index": 0,
-        "content_block": {"type": "tool_use", "id": "t0", "name": "assess_narration", "input": {}},
+        "content_block": {"type": "tool_use", "id": "t0", "name": tool, "input": {}},
     })
     yield RawContentBlockDeltaEvent.model_validate({
         "type": "content_block_delta", "index": 0,
-        "delta": {"type": "input_json_delta", "partial_json": _json.dumps(RUBRIC)},
+        "delta": {"type": "input_json_delta", "partial_json": _json.dumps(args)},
     })
     yield RawContentBlockStopEvent.model_validate({"type": "content_block_stop", "index": 0})
 
 
-async def _turn(db, subject: Subject) -> tuple[dict, list[str]]:
+async def _turn(db, subject: Subject, tool="assess_narration", args=RUBRIC,
+                said="Then Joseph forgave his brothers.") -> tuple[dict, list[str]]:
     captured: dict = {}
 
     @asynccontextmanager
@@ -79,7 +80,7 @@ async def _turn(db, subject: Subject) -> tuple[dict, list[str]]:
                 return self._it()
 
             async def _it(self):
-                for ev in _events():
+                for ev in _events(tool, args):
                     yield ev
 
             async def get_final_message(self):
@@ -98,7 +99,7 @@ async def _turn(db, subject: Subject) -> tuple[dict, list[str]]:
     with patch.object(ai_service._client.messages, "stream", side_effect=_fake):
         async for chunk in ai_service.stream_tutor_response(
             config=config, subject=subject, history=[],
-            child_message="Then Joseph forgave his brothers.", db=db,
+            child_message=said, db=db,
         ):
             chunks.append(chunk)
     return captured, chunks
@@ -138,3 +139,27 @@ async def test_a_scored_subject_still_records_the_narration(db_session):
 def test_the_unscored_set_is_exactly_the_faith_subjects():
     assert ai_service.NARRATION_UNSCORED_SUBJECTS == frozenset(FAITH)
     assert all(ai_service.narration_is_scored(s) for s in Subject if s not in FAITH)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("subject", (*FAITH, Subject.living_books), ids=lambda s: s.value)
+async def test_the_behavior_counter_never_counts_in_a_faith_subject(subject, db_session):
+    """Nothing is counted about a child in prayer or Scripture (docs/CONSTITUTION.md)."""
+    async def counted(*_a):
+        calls.append(1)
+        return True
+
+    async def reading_writing(*_a):
+        return "reading_writing"  # the style the learner profile would carry
+
+    calls: list[int] = []
+    with patch.object(ai_service, "_increment_behavior_check", side_effect=counted), \
+         patch.object(ai_service, "_load_processing_style_readonly", side_effect=reading_writing):
+        await _turn(db_session, subject, tool="invite_handwriting", args={"prompt": "Write the word peace."})
+    assert len(calls) == (0 if subject in FAITH else 1)
+
+
+@pytest.mark.asyncio
+async def test_a_prayer_in_a_scored_subject_records_nothing(db_session):
+    await _turn(db_session, Subject.living_books, said="Will you pray for my grandma?")
+    assert await _counts(db_session) == (0, 0, 0)

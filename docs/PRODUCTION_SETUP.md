@@ -78,7 +78,9 @@ already installed and running (that part still needs its own installer —
 this doesn't replace installing Docker itself, just everything after):
 
 - **macOS**: double-click `setup-gui.command` in the repo folder.
-- **Windows**: double-click `setup-gui.bat`.
+- **Windows**: run the **Bede Setup** installer (`BedeSetup.exe`, see
+  `docs/WINDOWS_INSTALLER.md`). There are no batch files; one window does
+  everything.
 - **Linux**: run `./setup-gui.sh` (or `make setup-gui`).
 
 A browser tab opens with a form — fill it in, click the button, close the
@@ -157,7 +159,7 @@ PIN, and API key always have to be typed, never spoken.
 > Docker daemon doing
 > a real `docker build`/`docker run`/`docker compose up`, not a dry run.
 > What CI can't cover: the double-click launchers themselves
-> (`setup-gui.command`/`setup-gui.bat`) run on a Linux runner under the
+> (`setup-gui.command`/`setup-gui.sh`) run on a Linux runner under the
 > hood, so a literal double-click on macOS/Windows hasn't been observed —
 > if that differs for you, please report back.
 

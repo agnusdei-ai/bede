@@ -5,6 +5,8 @@ from types import SimpleNamespace
 
 import pytest
 
+from services import discovery_feedback
+
 from models.schemas import ChatMessage, GradeStage, SessionConfig, Subject
 from services import ai_service
 
@@ -90,7 +92,7 @@ async def test_a_wrong_answer_keeps_its_hint_and_cannot_be_celebrated(monkeypatc
 async def test_an_unusable_hint_call_never_fails_the_turn_or_shows_none(monkeypatch, args):
     _, shown, tools, _ = await _turn(monkeypatch, "I don't get it", tools=[("offer_socratic_hint", args)])
     assert tools == ["offer_socratic_hint"] and "None" not in shown
-    assert "What is the question asking you to find?" in shown
+    assert discovery_feedback.line("support", "en") in shown
 
 
 async def test_an_answer_code_cannot_check_is_left_to_the_model(monkeypatch):

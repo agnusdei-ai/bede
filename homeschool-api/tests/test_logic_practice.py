@@ -22,6 +22,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
+from turn_fallback import without_fallback
 from core import consent, student_keys
 from core.config import settings
 from core.database import Base, MasteryProfile, SkillActivityLog, get_db
@@ -508,7 +509,7 @@ async def _dispatch(config, subject, *, history=None, demo_code=None, time_remai
         ):
             chunks.append(_json.loads(chunk))
     system = " ".join(b.get("text", "") for b in seen.get("system") or [] if isinstance(b, dict))
-    return [c for c in chunks if c["type"] == "tool"], system
+    return [c for c in without_fallback(chunks) if c["type"] == "tool"], system
 
 
 def test_the_tool_is_registered_internal_long_form_and_takes_nothing():

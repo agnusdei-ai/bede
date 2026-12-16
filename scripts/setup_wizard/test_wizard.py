@@ -194,7 +194,29 @@ def test_form_has_separate_cancel_button_and_license_guidance(running_wizard):
     body = urllib.request.urlopen(f"{running_wizard}/").read().decode()
     assert '<form action="/cancel" method="post">' in body
     assert "Cancel setup for now" in body
+    assert "Enter the license key from your Bede welcome email." in body
+    assert "Already received your email? Copy the complete license key and paste it below." in body
+    assert "activation code provided for your Bede pilot" not in body
+    assert "Prepare Bede for your family." in body
+
+
+def test_campus_form_keeps_the_pilot_activation_wording(monkeypatch):
+    monkeypatch.setattr(wizard, "DEPLOYMENT_CONTEXT", "campus")
+    monkeypatch.setattr(wizard, "APPROVED_CAMPUS_ID", "approved-campus")
+    body = wizard.render_form()
     assert "Enter the activation code provided for your Bede pilot" in body
+
+
+def test_the_customer_onboarding_address_is_a_real_https_address():
+    """A family without a key is told where to get one. The address is the
+    owner-approved one; an empty value or a test host fails here, so a
+    placeholder cannot reach a build."""
+    from urllib.parse import urlparse
+    address = urlparse(wizard.CUSTOMER_ONBOARDING_URL)
+    assert address.scheme == "https" and address.hostname, wizard.CUSTOMER_ONBOARDING_URL
+    assert not any(word in address.hostname for word in ("example", "localhost", "test", "staging"))
+    body = wizard.render_form()
+    assert f'Need a license? Visit <a href="{wizard.CUSTOMER_ONBOARDING_URL}"' in body
 
 
 def test_main_entrypoint_returns_clean_browser_cancel(tmp_path, monkeypatch):

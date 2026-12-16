@@ -30,6 +30,7 @@ import type { Env } from "../types";
 import type { SlidingWindowLimiter } from "../ratelimit";
 import { RATE_LIMITS, clientIp, rateLimitedResponse } from "../ratelimit";
 import { familyAnnualEntitlement } from "../config";
+import { SUPPORT_EMAIL } from "../onboarding";
 import { TRIAL_DAYS } from "../license/issue";
 
 /** Security headers for the rendered page — the storefront is the one
@@ -55,7 +56,16 @@ export function pageHeaders(): Record<string, string> {
   };
 }
 
-export function storefrontPage(): string {
+/** Whether this deployment can actually take a payment: a configured
+ * Family-annual price and a Stripe key. A trial-only deployment answers false,
+ * and the page then offers only what works (the trial), never a Subscribe
+ * button that ends in "not configured". */
+export function checkoutAvailable(env: Pick<Env, "STRIPE_SECRET_KEY">): boolean {
+  return familyAnnualEntitlement() !== null && (env.STRIPE_SECRET_KEY ?? "").trim().length > 0;
+}
+
+export function storefrontPage(options: { checkoutAvailable?: boolean } = {}): string {
+  const canPay = options.checkoutAvailable ?? true;
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -125,7 +135,7 @@ export function storefrontPage(): string {
 <main>
   <div id="welcome" class="banner" role="status">
     Thank you — your subscription is active. Your license key is on its way
-    to the email you used at checkout; paste it into Parent&nbsp;Setup&nbsp;→&nbsp;License.
+    to the email you used at checkout, with the link to download Bede.
   </div>
 
   <h1>Bede, for your whole household</h1>
@@ -143,8 +153,10 @@ export function storefrontPage(): string {
       <li>Parent tools and oversight</li>
       <li>Verified access</li>
     </ul>
-    <a class="cta" id="subscribe" href="/checkout/family-annual">Subscribe — $2,149/year</a>
-    <p class="fine">One price for the household. Secure checkout by Stripe.</p>
+    ${canPay
+      ? `<a class="cta" id="subscribe" href="/checkout/family-annual">Subscribe — $2,149/year</a>
+    <p class="fine">One price for the household. Secure checkout by Stripe.</p>`
+      : `<p class="fine" id="membership-not-open">Paid membership is not open yet. You can start the free trial below.</p>`}
   </section>
 
   <section class="card" aria-labelledby="trial-heading">
@@ -161,15 +173,15 @@ export function storefrontPage(): string {
   <section class="how">
     How activation works:
     <ol>
-      <li>Pay (or start the trial) — a license key arrives by email.</li>
-      <li>Start your instance: <code>make setup</code>, per the setup guide.</li>
-      <li>Paste the key under <strong>Parent Setup → License</strong>. Done.</li>
+      <li>${canPay ? "Subscribe or start the trial" : "Start the trial"} — a license key arrives by email.</li>
+      <li>Download and install Bede using the link in that email.</li>
+      <li>Enter the license key when Bede asks for it. Done.</li>
     </ol>
   </section>
 
   <footer>
     Self-hosted at home, on your family's own machine.
-    Questions? <a href="mailto:sales@agnusdei.ai">sales@agnusdei.ai</a>
+    Questions? <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a>
   </footer>
 </main>
 <script>
@@ -207,7 +219,7 @@ export function storefrontPage(): string {
       } else if (answered.status === 200 && answered.body.status === "trial_created_email_delayed") {
         show("Your trial is set up (through " + answered.body.expires + "), but our email provider did not accept the message just now. We keep trying automatically. Nothing is lost, and you can also press the button again in a couple of minutes.", true);
       } else if (answered.status === 200 && answered.body.status === "already_active") {
-        show("A trial for this email is already active (through " + answered.body.expires + "). Write to sales@agnusdei.ai to have its key re-sent.", true);
+        show("A trial for this email is already active (through " + answered.body.expires + "). Write to ${SUPPORT_EMAIL} to have its key re-sent.", true);
       } else if (answered.status === 429) {
         show("Too many attempts from this network — please wait a little and try again.", false);
       } else if (answered.status === 400) {
@@ -282,8 +294,8 @@ function refusalPage(reason: CheckoutRefusal, status: number, extra: Record<stri
   return new Response(checkoutUnavailablePage(reason), { status, headers: { ...pageHeaders(), ...extra } });
 }
 
-export function handleStorefront(req: Request): Response {
-  return new Response(storefrontPage(), { status: 200, headers: pageHeaders() });
+export function handleStorefront(req: Request, env: Pick<Env, "STRIPE_SECRET_KEY">): Response {
+  return new Response(storefrontPage({ checkoutAvailable: checkoutAvailable(env) }), { status: 200, headers: pageHeaders() });
 }
 
 export async function handleFamilyAnnualCheckout(

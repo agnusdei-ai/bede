@@ -143,6 +143,32 @@ describe("GET / — the storefront page", () => {
     expect(page.toLowerCase()).not.toContain("paypal");
   });
 
+  it("offers no Subscribe button where this deployment cannot take a payment", () => {
+    const page = storefrontPage({ checkoutAvailable: false });
+    expect(page).not.toContain('id="subscribe"');
+    expect(page).not.toContain("/checkout/family-annual");
+    expect(page).toContain("Paid membership is not open yet");
+    expect(page).toContain('id="trial-form"');
+  });
+
+  it("shows Subscribe only with both a configured price and a Stripe key", async () => {
+    const page = (key: string) =>
+      handleStorefront(new Request("https://license.example.com/"), { STRIPE_SECRET_KEY: key }).text();
+    expect(await page("sk_test_sample")).toContain('id="subscribe"');
+    expect(await page("")).not.toContain('id="subscribe"'); // a trial-only deployment
+    vi.mocked(familyAnnualEntitlement).mockReturnValue(null);
+    expect(await page("sk_test_sample")).not.toContain('id="subscribe"');
+  });
+
+  it("tells a family to download and install Bede, never to run a command", () => {
+    for (const canPay of [true, false]) {
+      const page = storefrontPage({ checkoutAvailable: canPay });
+      expect(page).not.toContain("make setup");
+      expect(page).not.toContain("Parent Setup");
+      expect(page).toContain("Download and install Bede");
+    }
+  });
+
   it("posts the trial form to /v1/trial — an email field, never a card field", () => {
     const page = storefrontPage();
     expect(page).toContain('id="trial-form"');
@@ -158,7 +184,7 @@ describe("GET / — the storefront page", () => {
   });
 
   it("serves security headers with the page", () => {
-    const response = handleStorefront(new Request("https://license.example.com/"));
+    const response = handleStorefront(new Request("https://license.example.com/"), { STRIPE_SECRET_KEY: "" });
     expect(response.status).toBe(200);
     expect(response.headers.get("content-security-policy")).toContain("default-src 'none'");
     expect(response.headers.get("x-content-type-options")).toBe("nosniff");

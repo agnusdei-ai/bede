@@ -34,12 +34,11 @@ COPY voice-service/server.py voice-service/lexicon.json voice-service/COPYING vo
 # (test_demo_voice_image.py checks every instruction of that file appears here)
 FROM python:3.12-slim
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    libsndfile1 curl gcc python3-dev \
+    libsndfile1 curl \
     && rm -rf /var/lib/apt/lists/*
 RUN useradd --no-create-home --shell /bin/false sage
 WORKDIR /app
 COPY homeschool-api/requirements.in .
-RUN pip install --no-cache-dir torch==2.13.0 --index-url https://download.pytorch.org/whl/cpu
 RUN pip install --no-cache-dir -r requirements.in
 RUN python -c "from faster_whisper import WhisperModel; WhisperModel('base', device='cpu', compute_type='int8', download_root='/app/models/whisper')"
 COPY --chown=sage:sage homeschool-api/ .
@@ -57,4 +56,5 @@ HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=3 \
   CMD curl -sf http://localhost:8000/health || exit 1
 # onnxruntime's telemetry client off for both processes (see homeschool-api/main.py).
 ENV ORT_DISABLE_TELEMETRY=1
+ENV NUMBA_CACHE_DIR=/tmp/numba
 CMD ["/opt/demo/start.sh"]

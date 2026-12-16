@@ -8,18 +8,47 @@ checks pass on that commit. The release is not published until the tag-produced 
 This record holds no credential, token or licence key. Every result is PASS (with its evidence), FAIL,
 or PENDING (not yet performed).
 
-## 1. Release candidate: the merge of #1081
+## 1. Release candidate
+
+**Correction, 2026-12-16.** This record said the release commit would be the merge commit of
+[#1081](https://github.com/agnusdei-ai/bede/pull/1081). That is no longer required, and the pull request
+is not to be merged to create one. Its content is already in `main`: a trial merge of #1081's head
+(`5a02fed3f0f2b80545fbeeb5e80475c6cbad5075`) into `main` at `179f04d711ed5f495a417a371faf4c4de70cb7ab`
+gives a tree identical to `main`'s own (`83154f3ea64c6a4599738809262e48e4c8b1c6de`), so a merge would add
+no content. The drawing-tool sentence entered `main` with #1083 (`cb26d034`). Of the other files #1081
+changes, `main` holds the same content, except `ai_service.py`, where `main`'s version is newer and
+contains the sentence. The checks on #1081's head (24 succeeded, 4 skipped) ran on its older base and are
+not checks of `main`. Owner decision, 2026-12-16.
+
+The release identity is a full 40-character commit SHA, resolved once its CI has finished and recorded
+here. It is never written as "the tip of `main`".
 
 | Item | Value |
 |---|---|
-| Release commit | The merge commit of [#1081](https://github.com/agnusdei-ai/bede/pull/1081), the last change before 1.0 (owner, 2026-12-14). PENDING until merged |
-| Tag target | `bede-operator-v1.0.0` at that commit, once acceptance passes. Not pushed |
-| CI on it | PENDING |
-| Installer build of it | PENDING: manual dispatch on `main`; merging does not start it |
+| Application candidate | `179f04d711ed5f495a417a371faf4c4de70cb7ab` (`main` after #1087 and #1088). **Proposed by the owner on 2026-12-16; not accepted** |
+| Tag target | `bede-operator-v1.0.0` at the accepted application candidate, once acceptance passes. Not pushed |
+| CI on it | Read 2026-12-16 after every run had finished: 27 check runs succeeded, 3 skipped, 1 failed, `Workers Builds: bede` (its log is in the Cloudflare dashboard; cause not yet read). The owner has not accepted this result |
+| Installer build of it | PENDING. A manual dispatch builds `main` as it is when the run starts, so it is dispatched only while `main` is at the candidate, and the run's `source_sha` is then checked against it. A push to `main` that touches the build's paths also starts a build on its own |
 | Public demo API | Not a release gate |
 
-Its hash, checksums and results are known only after the merge. They are recorded with the evidence in
-`~/Bede-Acceptance/<commit>/`; adding them here is a records-only change and does not move the tag.
+**Application candidate and documentation commit.** This correction, and any later records-only change,
+lands after the application candidate and carries no application change. Before the tag is cut,
+`git diff --stat <application candidate> <documentation commit>` must list only files under `docs/`; the
+tag stays on the application candidate.
+
+**Another build of the same application files exists.** Run 49870181384, started by the push of #1087,
+built `6e7e4baa0629ba9ed45bb9f41cc2b7e7d7c5c170`, the commit before #1088. It differs from the candidate
+only in wording in three files (decision 66, the speaker-encoder test and its sample-embeddings file). It
+is a different commit with its own artifact and image identities, so it is not the candidate's build and
+is not substituted for it.
+
+**Earlier evidence keeps its own identities.** None of it is moved onto the candidate. The installer built
+from `c829cc09571a8f607df8603558ca9a9aa3525cfc` (run 49710164548) is evidence for that artifact only, and
+the size work (decision 66) supersedes it; the earlier candidate `62a205b1` is described below.
+
+The candidate's checksums and results are known only after its build. They are recorded with the evidence
+in `~/Bede-Acceptance/<full 40-character SHA>/`; adding them here is a records-only change and does not
+move the tag.
 
 ### What 1.0 carries
 
@@ -56,7 +85,7 @@ Its hash, checksums and results are known only after the merge. They are recorde
 - Acceptance is the existing final-candidate checks in `MAC_ACCEPTANCE_1.0.md` (artifact identity,
   Run 1 and Run 2), not a new qualification program.
 
-### Acceptance on the release commit
+### Acceptance on the application candidate
 
 | Check | Result |
 |---|---|
@@ -64,11 +93,13 @@ Its hash, checksums and results are known only after the merge. They are recorde
 | Run 1, four cases, on the Mac mini above with `gpt-oss:20b` (time to first word reported, not a pass condition) | PENDING |
 | Run 2, physical Mac acceptance (`SUMMARY.md`, `SHA256SUMS`) | PENDING |
 | Scenarios 1-10 (scenario 8, a spoken turn each way, stays PENDING if Run 2 is text-first with `--voice none`) | PENDING |
+| Drawing, tool path: an eligible child who asks to draw or write gets the canvas through the drawing tool, checked on the candidate's own build (the earlier 13 of 15 was measured on `gpt-oss:20b` at `5a02fed3`, on the older base) | PENDING |
+| Drawing, oral-only exception: a child still at the oral-only stage is not sent to the canvas by the model. The unit test `test_foundations_stage_keeps_narration_oral_only` checks the stage guidance text only; no model behaviour has been measured | PENDING |
 
 ### Remaining work, in order
 
-1. PENDING: #1081's checks pass and it is merged.
-2. PENDING: the installer build is dispatched on that commit.
+1. Not needed: #1081 is not merged to create a release commit; its content is already in `main` (section 1).
+2. PENDING: the owner reviews the candidate's CI (one failure, section 1) and approves the exact build workflow and its external effects; the installer build is then dispatched on the application candidate.
 3. PENDING: the owner runs the acceptance checks above on the Mac with those installers.
 4. `bede-operator-v1.0.0` is pushed at that exact commit; the tag build is verified (last section);
    the GitHub release "Bede 1.0" is published.
@@ -123,6 +154,10 @@ reasoning controls ship as built.
 
 #1081 changes one sentence of the drawing tool's description. The six cases are two hints (English and
 Spanish), a right answer, a request to draw and two open turns. The samples are small.
+
+These were measured on the Mac mini with `gpt-oss:20b` at `5a02fed3` (the head of #1081, on its older base
+`3a99c882`), before the torch-free speaker encoder. They are historical evidence for that commit, not
+measurements of the application candidate, whose drawing checks are PENDING (section 1).
 
 ### Choice of model
 

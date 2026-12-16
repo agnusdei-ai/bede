@@ -1,8 +1,9 @@
 # Bede 1.0 Mac acceptance handoff
 
-**Release commit under test:** the merge commit of
-[#1081](https://github.com/agnusdei-ai/bede/pull/1081), the last change before 1.0. Both runs are PENDING
-until performed; neither is waived. Record the results in `RELEASE_RECORD_1.0.md`.
+**Application candidate under test:** `179f04d711ed5f495a417a371faf4c4de70cb7ab`, proposed by the owner on
+2026-12-16 and not yet accepted. [#1081](https://github.com/agnusdei-ai/bede/pull/1081) is not merged; its
+content is already in `main` (see `RELEASE_RECORD_1.0.md`). Both runs are PENDING until performed; neither
+is waived. Record the results in `RELEASE_RECORD_1.0.md`.
 
 The earlier candidate `62a205b1` is superseded: on a household installation with its own model it could
 not teach a lesson (see the release record). Do not install its artifacts, and do not run a
@@ -11,8 +12,9 @@ not teach a lesson (see the release record). Do not install its artifacts, and d
 Set the commit once in the terminal you use below:
 
 ```
-git -C ~/Code/bede fetch origin && git -C ~/Code/bede checkout --detach origin/main
-SHA=$(git -C ~/Code/bede rev-parse HEAD)   # must be #1081's merge commit
+SHA=179f04d711ed5f495a417a371faf4c4de70cb7ab
+git -C ~/Code/bede fetch origin && git -C ~/Code/bede checkout --detach "$SHA"
+test "$(git -C ~/Code/bede rev-parse HEAD)" = "$SHA" && echo ok   # must print ok
 ```
 
 ## How waiting time is judged
@@ -41,8 +43,10 @@ Ollama is installed by Run 1 itself, after asking.
 ## Step 1: get and check the artifacts (by hand)
 
 Start the build by hand: Actions > "Bede Standard and Offline operator bundles" > Run workflow, on `main`
-at the release commit. Merging does not start it. It also pushes that commit's container images to the
-registry. When every job has passed, download the Mac artifact for your chip from the run page. Then, for
+while `main` is at the application candidate (a run builds `main` as it is when it starts; a push to `main`
+that touches the build's paths also starts one by itself). Check that the run's `source_sha` equals `$SHA`
+before accepting it. It also pushes that commit's container images to the registry. When every job has
+passed, download the Mac artifact for your chip from the run page. Then, for
 Apple silicon:
 
 ```

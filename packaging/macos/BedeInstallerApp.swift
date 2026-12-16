@@ -548,7 +548,13 @@ struct InstallerView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var confirmRemoval = false
     @State private var confirmHousekeeping = false
-    private let green = Color(red: 0.29, green: 0.38, blue: 0.32)
+    // The window is always light cream, so every colour in it is set here and
+    // none is left to the system's adaptive text colours: in macOS Dark Mode
+    // those turn near-white and were unreadable on the cream (1.07:1).
+    // Contrast on cream: green 10.7:1, softGreen 6.6:1; gold on green 5.7:1.
+    private let green = Color(red: 0.12, green: 0.24, blue: 0.17)      // #1F3D2B
+    private let softGreen = Color(red: 0.25, green: 0.36, blue: 0.29)  // #3F5C4A
+    private let gold = Color(red: 0.83, green: 0.69, blue: 0.22)       // #D4AF37
     private let cream = Color(red: 0.97, green: 0.95, blue: 0.92)
 
     @ViewBuilder private var headerSection: some View {
@@ -564,11 +570,14 @@ struct InstallerView: View {
             }
             VStack(alignment: .leading, spacing: 4) {
                 Text("Welcome to Bede").font(.system(size: 29, weight: .semibold, design: .serif))
+                    .foregroundStyle(gold)
                 Text("Prepare Bede for your pilot on this Mac.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(cream)
             }
+            Spacer()
         }
-        Divider()
+        .padding(16)
+        .background(green, in: RoundedRectangle(cornerRadius: 14))
     }
 
     private var contextSection: some View {
@@ -586,14 +595,14 @@ struct InstallerView: View {
             }.pickerStyle(.segmented).disabled(installer.running || installer.completed)
             if installer.architecture == .native {
                 Text("Native installation requires signed and verified native API, inference and teacher components.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(softGreen)
             }
             if installer.context == .campus {
                 TextField("Campus ID", text: $installer.campusID)
                     .textFieldStyle(.roundedBorder)
                     .disabled(installer.running || installer.completed)
                 Text("Use the campus ID printed with your pilot license.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(softGreen)
             }
         }
     }
@@ -609,11 +618,11 @@ struct InstallerView: View {
                     } else if installer.running && installer.current == stage {
                         ProgressView().controlSize(.small)
                     } else {
-                        Image(systemName: "circle").foregroundStyle(.secondary)
+                        Image(systemName: "circle").foregroundStyle(softGreen)
                     }
                     Text(stage.rawValue)
                         .foregroundStyle(installer.finished.contains(stage) || installer.current == stage
-                            ? .primary : .secondary)
+                            ? green : softGreen)
                     Spacer()
                 }
                 .accessibilityElement(children: .combine)
@@ -641,7 +650,7 @@ struct InstallerView: View {
                         ProgressView().controlSize(.small)
                         Text("Downloading verified images — transfer percentage unavailable")
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(softGreen)
                     }
                 }
             }
@@ -651,13 +660,13 @@ struct InstallerView: View {
         }
 
         Text(installer.message)
-            .foregroundStyle(installer.completed ? green : .secondary)
+            .foregroundStyle(installer.completed ? green : softGreen)
             .frame(maxWidth: .infinity, alignment: .leading)
 
         if !installer.backupStatus.isEmpty {
             Text(installer.backupStatus)
                 .font(.callout)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(softGreen)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
 
@@ -681,7 +690,7 @@ struct InstallerView: View {
                 }
             }
             .font(.callout)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(softGreen)
         }
     }
 
@@ -720,7 +729,7 @@ struct InstallerView: View {
                 .disabled(installer.snapshotting)
         }
         if installer.removing {
-            Text("Removing…").foregroundStyle(.secondary)
+            Text("Removing…").foregroundStyle(softGreen)
         } else if installer.running {
             Button("Stop setup") { installer.stop() }
         } else if installer.completed {
@@ -779,7 +788,9 @@ struct InstallerView: View {
             actionsSection
         }
         .padding(28)
+        .foregroundStyle(green)
         .background(cream)
+        .preferredColorScheme(.light)
         .frame(minWidth: 520, idealWidth: 620, maxWidth: .infinity,
                minHeight: 440, idealHeight: 700, maxHeight: .infinity)
         .onAppear {

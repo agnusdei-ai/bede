@@ -27,6 +27,7 @@
     "@types/better-sqlite3": "^9.6.0",
     "better-sqlite3": "^12.11.1",
     "typescript": "^5.6.3",
+    "vite": "~8.3.7",
     "vitest": "^4.1.12",
     "wrangler": "^4.149.0"
   },

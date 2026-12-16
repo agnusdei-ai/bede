@@ -207,7 +207,8 @@ describe("POST /operator/licenses/:id/resend", () => {
     const email = sendSpy.mock.calls[0]![0] as unknown as { to: string; html: string; subject: string };
     expect(email.to).toBe("seed-family@example.com");
     expect(email.subject).toContain("Annual Family Membership");
-    expect(email.html).toContain(`LICENSE_KEY=${paidKey}`);
+    expect(email.html).toContain(`>${paidKey}</p>`);
+    expect(email.html).not.toContain("LICENSE_KEY=");
   });
 
   it("redelivers a trial with the trial template", async () => {
@@ -217,7 +218,8 @@ describe("POST /operator/licenses/:id/resend", () => {
     expect(response.status).toBe(200);
     const email = sendSpy.mock.calls[0]![0] as unknown as { to: string; subject: string; html: string };
     expect(email.subject).toContain(`${TRIAL_DAYS}-day free trial`);
-    expect(email.html).toContain(`LICENSE_KEY=${trialKey}`);
+    expect(email.html).toContain(`>${trialKey}</p>`);
+    expect(email.html).not.toContain("LICENSE_KEY=");
   });
 
   it("404s an unknown id", async () => {
@@ -270,7 +272,8 @@ describe("POST /operator/licenses/comp", () => {
     expect(sendSpy).toHaveBeenCalledTimes(1);
     const email = sendSpy.mock.calls[0]![0] as unknown as { to: string; html: string };
     expect(email.to).toBe("scholar@example.com");
-    expect(email.html).toContain(`LICENSE_KEY=${row!.license_key}`);
+    expect(email.html).toContain(`>${row!.license_key}</p>`);
+    expect(email.html).not.toContain("LICENSE_KEY=");
   });
 
   it("answers 400 for a malformed email and never mints on it", async () => {

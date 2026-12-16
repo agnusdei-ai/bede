@@ -175,6 +175,14 @@ install_docker_linux() {
   fi
 }
 
+require_signed_app() {  # <app bundle>
+  # A download that was tampered with is how ransomware arrives. Only an app
+  # that is intact and notarized by Apple for its maker reaches /Applications.
+  if ! { codesign --verify --deep --strict "$1" >/dev/null 2>&1 && spctl --assess --type execute "$1" >/dev/null 2>&1; }; then
+    die "The downloaded $(basename "$1") is not signed and notarized, so it was not installed."
+  fi
+}
+
 install_docker_macos() {
   local dmg_arch dmg_url mount_point work_dir dmg_path
   dmg_arch="$([ "$ARCH" = "arm64" ] && echo arm64 || echo amd64)"
@@ -201,6 +209,7 @@ install_docker_macos() {
   step "Installing Docker Desktop (you may see a macOS permission prompt — approve it)"
   mount_point="$(hdiutil attach "$dmg_path" -nobrowse | tail -1 | awk -F'\t' '{print $NF}')"
   [ -d "$mount_point/Docker.app" ] || die "The downloaded Docker disk image did not contain Docker.app — not installing it."
+  require_signed_app "$mount_point/Docker.app"
   cp -R "$mount_point/Docker.app" /Applications/
   hdiutil detach "$mount_point" >/dev/null
 
@@ -266,6 +275,7 @@ install_ollama_macos() {
   step "Installing Ollama"
   unzip -oq "$zip_path" -d "$work_dir/extracted"
   [ -d "$work_dir/extracted/Ollama.app" ] || die "The downloaded Ollama archive did not contain Ollama.app — not installing it."
+  require_signed_app "$work_dir/extracted/Ollama.app"
   rm -rf /Applications/Ollama.app
   cp -R "$work_dir/extracted/Ollama.app" /Applications/
 

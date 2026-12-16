@@ -11,10 +11,12 @@ For each model it:
      num_ctx 32768, same files, nothing downloaded);
   3. unloads it, so the first turn is measured cold, as after a restart;
   4. sends Bede's real first lesson turn from requests.json (its rules,
-     constitution and 19 tools, about 17,000-19,000 tokens), then a
+     constitution and that subject's tools), then a
      follow-up turn with the child's answer, for each sample case.
 
-It reports, per turn: load time, time to the first word, how many prompt
+It reports, per turn: load time, time to the first answer text a child would
+see (not the model's thinking, and not a tool call that shows nothing), how
+many prompt
 tokens the model actually read (if this is near 4,096 the prompt was cut),
 prompt and reply speed in tokens per second, and whether the reply ended on
 a question or called a real Bede tool; and per model, how much of it sits in
@@ -43,8 +45,47 @@ from urllib.parse import urlsplit
 HERE = Path(__file__).resolve().parent
 CONTEXT_TOKENS = 32768          # services/adapters/ollama_context.py
 SUFFIX = "-bede-ctx"
-CUT_PROMPT_BELOW = 15000        # a first turn reading fewer tokens than this was cut short
+CUT_PROMPT_BELOW = 10000        # a first turn holds about 13,000 or more; fewer than this was cut short
 LOOPBACK = {"127.0.0.1", "localhost", "::1"}
+# 1.0 reports the wait against this; it is not a pass or fail limit
+# (docs/release/MAC_ACCEPTANCE_1.0.md).
+REFERENCE_SECONDS = 30
+# Tool calls that put text in front of the child, with the arguments any one of
+# which the card needs (ai_service._render_tool_card; a test holds them to it).
+CARD_TOOLS = {
+    "request_narration": ("prompt",),
+    "invite_handwriting": ("prompt",),
+    "invite_map_practice": (),
+    "invite_logic_practice": (),
+    "invite_music_practice": (),
+    "invite_practice": ("area",),
+    "invite_classical_practice": (),       # the server composes this card
+    "invite_essay_studio": (),
+    "invite_orators_studio": (),
+    "offer_socratic_hint": ("hint_question",),
+    "celebrate_discovery": ("encouragement", "specific_insight"),
+    "connect_to_faith": ("connection",),
+}
+# The app asks the model again only after one of these, and never after a
+# terminal one (services/tool_registry.py; the same test).
+REACTABLE_TOOLS = {"show_visual_aid", "assess_narration"}
+TERMINAL_TOOLS = {"suggest_next_subject"}
+MAX_ROUNDS = 3                  # ai_service._MAX_TOOL_LOOP_ROUNDS
+# gpt-oss thinks out of the reply's token budget. Bede asks for low on an
+# opening turn and usually medium once the child has said something, with more
+# room (services/reasoning_policy.py; openai_compatible_adapter; a test holds
+# the figure). Without these the check measured a turn Bede never sends.
+THINKING_MAX_TOKENS = 2000
+
+
+def as_bede_sends(model: str, max_tokens, opening: bool) -> dict:
+    """The reply budget and reasoning level for this turn, as request fields."""
+    budget = max_tokens or 500
+    if "gpt-oss" not in model:
+        return {"options": {"num_predict": budget}}
+    if opening:
+        return {"options": {"num_predict": budget}, "think": "low"}
+    return {"options": {"num_predict": max(budget, THINKING_MAX_TOKENS)}, "think": "medium"}
 
 
 def derived_name(model: str) -> str:
@@ -117,34 +158,76 @@ def unload(ol: Ollama, model: str) -> None:
         pass
 
 
-def turn(ol: Ollama, model: str, messages: list, tools: list, max_tokens) -> dict:
-    """One streamed /api/chat turn with Ollama's own timings."""
-    body = {"model": model, "messages": messages, "tools": tools, "stream": True,
-            "options": {"num_predict": max_tokens or 500}}
+def shows_text(call: dict) -> bool:
+    """Whether this tool call renders a card the child can read."""
+    fn = call.get("function") or {}
+    needs = CARD_TOOLS.get(fn.get("name"))
+    if needs is None:
+        return False
+    args = fn.get("arguments") or {}
+    if isinstance(args, str):
+        try:
+            args = json.loads(args)
+        except ValueError:
+            return False
+    return not needs or (isinstance(args, dict) and any(str(args.get(k) or "").strip() for k in needs))
+
+
+def turn(ol: Ollama, model: str, messages: list, tools: list, max_tokens, opening: bool = True) -> dict:
+    """One turn over /api/chat as Bede runs it, with Ollama's own timings.
+
+    The load, prompt and speed figures are the first request's. The waits run
+    from that request to the first output of any kind, and to the first answer
+    text a child would see; the second is None when the turn showed none.
+    """
     start = time.monotonic()
-    first = None
-    text, calls, final = [], [], {}
-    for ev in ol.lines("/api/chat", body):
-        if "error" in ev:
-            raise RuntimeError(ev["error"])
-        msg = ev.get("message") or {}
-        if first is None and (msg.get("content") or msg.get("tool_calls")):
-            first = time.monotonic() - start
-        text.append(msg.get("content") or "")
-        calls.extend(msg.get("tool_calls") or [])
-        if ev.get("done"):
-            final = ev
+    first_output = first_text = None
+    convo = list(messages)
+    text, calls, final, rounds = [], [], None, 0
+    settings = as_bede_sends(model, max_tokens, opening)
+    while rounds < MAX_ROUNDS:
+        rounds += 1
+        body = {"model": model, "messages": convo, "tools": tools, "stream": True, **settings}
+        said, round_calls, done = [], [], {}
+        for ev in ol.lines("/api/chat", body):
+            if "error" in ev:
+                raise RuntimeError(ev["error"])
+            msg = ev.get("message") or {}
+            content, new_calls = msg.get("content") or "", msg.get("tool_calls") or []
+            now = time.monotonic() - start
+            if first_output is None and (content or new_calls):
+                first_output = now
+            if first_text is None and (content.strip() or any(shows_text(c) for c in new_calls)):
+                first_text = now
+            said.append(content)
+            round_calls.extend(new_calls)
+            if ev.get("done"):
+                done = ev
+        if final is None:
+            final = done
+        text.extend(said)
+        calls.extend(round_calls)
+        names = [c.get("function", {}).get("name") for c in round_calls]
+        if first_text is not None or not REACTABLE_TOOLS.intersection(names) or TERMINAL_TOOLS.intersection(names):
+            break
+        convo = convo + [{"role": "assistant", "content": "".join(said), "tool_calls": round_calls}]
+        convo += [{"role": "tool", "tool_name": n, "content": '{"ok": true}'} for n in names]
     ns = 1e9
 
     def rate(count, dur):
         return round(count / (dur / ns), 1) if count and dur else None
+
+    def seconds(value):
+        return round(value, 2) if value is not None else None
 
     reply = "".join(text).strip()
     tool_names = [c.get("function", {}).get("name") for c in calls]
     known = {t["function"]["name"] for t in tools}
     return {
         "seconds_total": round(time.monotonic() - start, 2),
-        "seconds_to_first_word": round(first, 2) if first is not None else None,
+        "seconds_to_first_word": seconds(first_text),
+        "seconds_to_first_output": seconds(first_output),
+        "rounds": rounds,
         "seconds_loading": round(final.get("load_duration", 0) / ns, 2),
         "prompt_tokens_read": final.get("prompt_eval_count"),
         "prompt_tokens_per_second": rate(final.get("prompt_eval_count"), final.get("prompt_eval_duration")),
@@ -176,11 +259,11 @@ def check_model(ol: Ollama, model: str, data: dict) -> dict:
         for case in data["cases"]:
             unload(ol, copy)
             print(f"  {model}: {case['id']} (first turn, cold)", flush=True)
-            first = turn(ol, copy, case["messages"], data["tools"], case["max_tokens"])
+            first = turn(ol, copy, case["messages"], case["tools"], case["max_tokens"])
             follow_msgs = case["messages"] + [{"role": "assistant", "content": first["reply"] or "…"},
                                               {"role": "user", "content": case["follow_up"]}]
             print(f"  {model}: {case['id']} (follow-up turn)", flush=True)
-            second = turn(ol, copy, follow_msgs, data["tools"], case["max_tokens"])
+            second = turn(ol, copy, follow_msgs, case["tools"], case["max_tokens"], opening=False)
             out["cases"].append({"case": case["id"], "first_turn": first, "follow_up": second,
                                  "prompt_was_cut": (first["prompt_tokens_read"] or 0) < CUT_PROMPT_BELOW,
                                  "where_it_runs": where_it_runs(ol, copy)})
@@ -206,8 +289,12 @@ def machine() -> dict:
 
 
 def markdown(report: dict) -> str:
-    rows = ["| Model | Case | Prompt tokens read | Cut? | Load s | First word s | Prompt tok/s | Reply tok/s | Follow-up first word s | In GPU | Ends on ? | Tools |",
+    rows = ["| Model | Case | Prompt tokens read | Cut? | Load s | Cold: first answer text s | Prompt tok/s | Reply tok/s | Warm: first answer text s | In GPU | Ends on ? | Tools |",
             "|---|---|---|---|---|---|---|---|---|---|---|---|"]
+
+    def wait(t):
+        value = t["seconds_to_first_word"]
+        return "NO TEXT" if value is None else value
     for m in report["models"]:
         if m["status"] != "RAN":
             rows.append(f"| {m['model']} | — | {m['status']}: {m.get('error', '')} |" + " |" * 9)
@@ -216,14 +303,18 @@ def markdown(report: dict) -> str:
             f, s = c["first_turn"], c["follow_up"]
             rows.append("| " + " | ".join(str(x) for x in (
                 m["model"], c["case"], f["prompt_tokens_read"], "YES" if c["prompt_was_cut"] else "no",
-                f["seconds_loading"], f["seconds_to_first_word"], f["prompt_tokens_per_second"],
-                f["reply_tokens_per_second"], s["seconds_to_first_word"],
+                f["seconds_loading"], wait(f), f["prompt_tokens_per_second"],
+                f["reply_tokens_per_second"], wait(s),
                 c["where_it_runs"].get("share_in_gpu"), f["ends_on_a_question"],
                 ", ".join(f["tool_calls"]) or "—")) + " |")
     head = (f"# Local model check, {report['when']}\n\n"
             f"Machine: {report['machine']}. Ollama {report['ollama']}.\n\n"
             "Measurements only; read the replies in the JSON report before deciding anything. "
-            "'Cut? YES' means the model read fewer tokens than Bede's first turn holds.\n\n")
+            "'Cut? YES' means the model read fewer tokens than Bede's first turn holds. "
+            "'Cold' is the first turn after unloading the model; 'warm' is the follow-up. 'First answer text' "
+            "is text the child would see, not thinking or a silent tool call; 'NO TEXT' means the turn showed "
+            f"none. {REFERENCE_SECONDS} s is a reference for reporting, not a pass or fail limit. Speech is "
+            "not measured here.\n\n")
     return head + "\n".join(rows) + "\n"
 
 

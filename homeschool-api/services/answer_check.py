@@ -31,19 +31,27 @@ _WORDS = {
     "dieciséis": 16, "diecisiete": 17, "dieciocho": 18, "diecinueve": 19, "veinte": 20,
 }
 _SPANISH = re.compile(r"[¿¡áéíóúñ]|\b(cu[aá]nt|porque|son|grupos|cada|mitad)", re.IGNORECASE)
-_N = r"(\d+)"
+# A whole number or a decimal, never a piece of a longer one ("7" in "7.5") or
+# of a fraction ("1" in "1/2").
+_N = r"(?<![\d./])(\d+(?:\.\d+)?)(?![./]?\d)"
+# A number that is only part of what was said: "two hundred", "7 and a half",
+# "1/2", "three point five", "twenty one". No verdict on any of these.
+_COMPOUND = re.compile(
+    r"\d\s*/\s*\d|\d\s+\d|\b(?:and a half|y medio|y media)\b|\d\s+(?:point|punto)\b"
+    r"|\d\s+(?:hundred|thousand|million|dozen|half|halves|quarters?|thirds?|fourths?|fifths?"
+    r"|cientos?|mil|millones|docenas?|medios?|cuartos?|tercios?)\b")
 _QUESTION_WORDS = re.compile(r"\b(what(?: is|'s)|how much|how many|cu[aá]nto|cu[aá]ntos|cu[aá]ntas|cu[aá]l es)\b")
 
 _EXPRESSIONS = (
     (re.compile(rf"{_N}\s*(?:×|x|\*|times|por)\s*{_N}"), lambda a, b: a * b),
     (re.compile(rf"{_N}\s*(?:\+|plus|más)\s*{_N}"), lambda a, b: a + b),
     (re.compile(rf"{_N}(?:\s+-\s+|\s*−\s*|\s+minus\s+|\s+menos\s+){_N}"), lambda a, b: a - b),
-    (re.compile(rf"{_N}\s*(?:÷|divided by|dividido (?:entre|por))\s*{_N}"), lambda a, b: Fraction(a, b)),
+    (re.compile(rf"{_N}\s*(?:÷|divided by|dividido (?:entre|por))\s*{_N}"), lambda a, b: a / b),
     (re.compile(rf"{_N} (?:groups|rows) of {_N}"), lambda a, b: a * b),
     (re.compile(rf"{_N} (?:grupos|filas) de {_N}"), lambda a, b: a * b),
 )
 _ONE_NUMBER = (
-    (re.compile(rf"(?:half of|la mitad de) {_N}"), lambda a: Fraction(a, 2)),
+    (re.compile(rf"(?:half of|la mitad de) {_N}"), lambda a: a / 2),
     (re.compile(rf"(?:double|twice|el doble de) {_N}"), lambda a: a * 2),
 )
 # "3 baskets with 4 apples each", "3 baskets and each basket has 4 apples".
@@ -62,7 +70,7 @@ def _digits(text: str, *, spanish: bool) -> str:
         if word == "once" and not spanish:
             continue  # "once" is eleven only in Spanish
         text = re.sub(rf"\b{word}\b", str(value), text)
-    return text
+    return re.sub(r"(?<=\d),(?=\d{3}(?!\d))", "", text)  # 1,200 is one number
 
 
 def _expected(tutor: str) -> Optional[Fraction]:
@@ -71,7 +79,7 @@ def _expected(tutor: str) -> Optional[Fraction]:
     if "?" not in text:
         return None
     question = re.split(r"(?<=[.!?])\s+", text[: text.rindex("?") + 1])[-1]
-    numbers = re.findall(r"\d+", text)
+    numbers = re.findall(_N, text)
     if not _QUESTION_WORDS.search(question):
         return None
     rate = _RATE.search(text)
@@ -82,7 +90,7 @@ def _expected(tutor: str) -> Optional[Fraction]:
             for pattern, value in _EXPRESSIONS:
                 found = pattern.search(text)
                 if found:
-                    return Fraction(value(int(found[1]), int(found[2])))
+                    return Fraction(value(Fraction(found[1]), Fraction(found[2])))
             # A word problem counts only when it asks for the total of the items.
             for index, pattern in enumerate(_EACH):
                 found = pattern.search(text)
@@ -91,12 +99,12 @@ def _expected(tutor: str) -> Optional[Fraction]:
                     stem = item.rstrip("s")
                     asks = re.search(rf"how many {stem}s?\b.*", question)
                     if asks and not re.search(r"\b(each|more|left|fewer)\b", asks[0]):
-                        return Fraction(int(groups) * int(size))
+                        return Fraction(groups) * Fraction(size)
         if len(numbers) == 1:
             for pattern, value in _ONE_NUMBER:
                 found = pattern.search(question)
                 if found:
-                    return Fraction(value(int(found[1])))
+                    return Fraction(value(Fraction(found[1])))
     except ZeroDivisionError:
         return None
     return None
@@ -104,12 +112,12 @@ def _expected(tutor: str) -> Optional[Fraction]:
 
 _CLAIMS = (
     # "12." / "12 apples, because ..." / "um, 12"
-    re.compile(r"^(?:(?:um+|so|oh|well)[, ]+)*(\d+)(?: [a-z]+)?\s*(?=[.!,;]|$| because| since| porque)"),
+    re.compile(r"^(?:(?:um+|so|oh|well)[, ]+)*(\d+(?:\.\d+)?)(?: [a-z]+)?\s*(?=[.!,;]|$| because| since| porque)"),
     # "it's 12", "the answer is 12", "I think it is 16"
     re.compile(r"\b(?:it'?s|it is|the answer is|i got|i think|creo que (?:es|son)|la respuesta es)(?: it'?s| it is| the answer is)? "
-               r"(\d+)(?!\s*(?:x|×|\*|\+|-|times|plus|minus|groups|rows|por|\d))"),
+               r"(\d+(?:\.\d+)?)(?![./]?\d)(?!\s*(?:x|×|\*|\+|-|times|plus|minus|groups|rows|por|\d))"),
     # "... is 12." at the very end
-    re.compile(r"\b(?:is|equals|makes|son|es)\s+(\d+)\s*[.!]*$"),
+    re.compile(r"\b(?:is|equals|makes|son|es)\s+(\d+(?:\.\d+)?)\s*[.!]*$"),
 )
 _EXPLAINED = re.compile(
     r"\b(because|since|porque|i (?:added|counted|split|multiplied|drew|made|put|did|skip)|cont[eé]|sum[eé])\b|[+×]|\d (?:groups|rows) of \d",
@@ -123,10 +131,10 @@ def check(tutor_said: Optional[str], child_said: str) -> Optional[Verdict]:
         return None
     said = _digits(child_said, spanish=bool(_SPANISH.search(f"{tutor_said} {child_said}")))
     said = said.strip()
-    if said.endswith("?"):
-        return None  # the child is asking, not answering
-    claims = {int(found) for pattern in _CLAIMS for found in pattern.findall(said)}
+    if said.endswith("?") or _COMPOUND.search(said):
+        return None  # asking rather than answering, or more than one plain number
+    claims = {Fraction(found): found for pattern in _CLAIMS for found in pattern.findall(said)}
     if len(claims) != 1:
         return None
-    claim = claims.pop()
-    return Verdict(correct=claim == expected, said=str(claim), explained=bool(_EXPLAINED.search(said)))
+    claim, written = claims.popitem()
+    return Verdict(correct=claim == expected, said=written, explained=bool(_EXPLAINED.search(said)))

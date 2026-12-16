@@ -16,11 +16,13 @@ which would have shown the record intact.
 THE MECHANISM. Each student gets one random 32-byte key, wrapped under
 DATA_KEY and stored in `student_keys`. Every encrypted column belonging to
 that student is encrypted under THEIR key rather than DATA_KEY directly.
-Deleting a student destroys that one row, and every copy of their
-ciphertext — live rows, dead tuples, WAL segments, old backups — becomes
-permanently unopenable at once, including by this deployment itself.
-Deletion stops being a storage-layer promise and becomes a cryptographic
-fact.
+Deleting a student destroys that one row, so whatever ciphertext of theirs is
+left in the live database (dead rows) can no longer be opened.
+
+WHAT IT DOES NOT DO. A dump or one-click backup taken before the deletion holds
+the student_keys row as well as the data, so restoring it brings the student
+back. Erasure is complete only once those backups are destroyed or the student
+is deleted again after a restore (docs/DATA_RETENTION.md, "Backups").
 
 ONE KEY PER STUDENT, NOT PER TABLE OR PER RECORD. Per-record keys would
 allow shredding an individual transcript, which nothing in the product

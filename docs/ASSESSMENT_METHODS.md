@@ -50,12 +50,13 @@ watches the child answer during a lesson.
   counts for nothing.
 - **What an adult reviews:** Nothing before it counts. A parent sees the
   result on the Progress page.
-- **Early answers count double, and that is visible:** Until an area has
-  enough check-ins (its calibration threshold, below), each answer moves the
-  estimate further, starting at twice a normal step. So in most areas one
-  correct answer on a fresh skill can already read as secure. The Progress
-  page says the area is "still getting to know your learner" until the
-  threshold is reached.
+- **One check-in sets the estimate:** In these single-score areas a full
+  check-in moves the estimate to what was just observed, so one correct answer
+  reads as secure and one partly right answer as developing. The early boost
+  (until an area reaches its calibration threshold, below) adds weight to
+  lighter evidence such as practice, and never carries an estimate past what
+  was observed. The Progress page says the area is "still getting to know your
+  learner" until the threshold is reached.
 - **Status:** Provisional, not an established standard; not reviewed by an educator.
 
 ## Mathematics

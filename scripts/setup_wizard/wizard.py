@@ -3,7 +3,7 @@
 Bede's browser-based setup wizard — the non-technical alternative to
 setup.sh's terminal prompts. Runs inside a small Docker container (see
 Dockerfile in this directory); a launcher script on the host (setup-gui.command
-/ setup-gui.sh / setup-gui.bat, repo root) starts this container, opens the
+/ setup-gui.sh, or packaging/windows/BedeControl.ps1) starts this container, opens the
 parent's browser to it, waits for it to exit, then runs the actual
 `docker compose up -d --build` on the host — this container's only job is to
 collect answers and write a correct .env file to the mounted repo directory.
@@ -37,6 +37,7 @@ from urllib.parse import parse_qs
 _CONTAINER_PATH = "/app/homeschool-api"
 _REPO_PATH = str(Path(__file__).resolve().parent.parent.parent / "homeschool-api")
 sys.path.insert(0, _CONTAINER_PATH if os.path.isdir(_CONTAINER_PATH) else _REPO_PATH)
+from core.env_secret import hash_env_secret, matches_env_secret  # noqa: E402,F401
 from core.pin_policy import (  # noqa: E402
     is_published_credential,
     pin_is_strong,
@@ -99,7 +100,7 @@ LAN_IP = os.environ.get("HOST_LAN_IP", "").strip()
 # when the family chose "run AI on this computer" at its own prompt and the
 # launcher already installed Ollama + pulled a model on the host — see
 # docs/WINDOWS_INSTALLER.md. Absent for every other launch path
-# (setup.sh/setup-gui.command/.sh, or the .bat/.ps1 flow when the family
+# (setup.sh/setup-gui.command/.sh, or the Windows window when the family
 # chose a cloud provider instead), so this is purely additive: nothing here
 # changes for anyone who never touches the Windows installer's local-AI path.
 LOCAL_AI_MARKER_NAME = "local-ai.json"
@@ -626,14 +627,12 @@ def render_form(error: str = "", banner: str = "", values: dict | None = None) -
     """)
 
     if DEPLOYMENT_CONTEXT == "campus":
-        body.append('<label>Create your administrator password</label>')
-        body.append('<div class="hint">Set a strong temporary administrator recovery password (12 or more characters) until owner passkey enrollment is available. Teachers sign in separately with approved passkeys.</div>')
-        body.append('<input type="password" name="parent_password">')
+        body.append('<label>Administrator sign-in</label>')
+        body.append('<div class="hint">No password to create. When Bede starts, a page opens on this computer where you choose a PIN and set up your fingerprint, face or authenticator app. Teachers sign in separately with approved passkeys.</div>')
         body.append(f'<input type="hidden" name="child_pin" value="{SUGGESTED_CHILD_PIN}">')
     else:
-        body.append('<label>Parent password</label>')
-        body.append('<div class="hint">Use a unique parent recovery password of at least 12 characters. Passwordless parent access is not yet supported.</div>')
-        body.append('<input type="password" name="parent_password">')
+        body.append('<label>Your sign-in</label>')
+        body.append('<div class="hint">No password to create. When Bede starts, a page opens on this computer where you choose a PIN and set up your fingerprint, face or authenticator app.</div>')
         body.append('<label>Student PIN</label>')
         body.append(f'<div class="hint">At least 6 digits. You can use this randomly generated suggestion: {SUGGESTED_CHILD_PIN}.</div>')
         body.append(f'<input type="text" name="child_pin" value="{html.escape(v.get("child_pin", ""))}" placeholder="{SUGGESTED_CHILD_PIN}">')
@@ -827,7 +826,7 @@ _DECIDED_BY_THE_WIZARD = frozenset({
     "TRANSCRIPTION_PROVIDER", "BEDE_DEPLOYMENT",
     # Decided by "Keep everything on this computer?": a re-run answering No
     # drops both lines rather than carrying them over.
-    "BEDE_OFFLINE_INSTALLATION", "UVICORN_LOOP",
+    "BEDE_OFFLINE_INSTALLATION", "UVICORN_LOOP", "BEDE_PASSWORDLESS_SETUP",
 })
 
 
@@ -926,8 +925,10 @@ def build_env_file(fields: dict) -> str:
         f"{voice_lines}"
         f"SECRET_KEY={secret_key}\n"
         f"MASTER_SECRET={master_secret}\n"
-        f"PARENT_PASSWORD={fields['parent_password']}\n"
-        f"CHILD_PIN={fields['child_pin']}\n"
+        f"PARENT_PASSWORD={hash_env_secret(fields['parent_password'])}\n"
+        + ("BEDE_PASSWORDLESS_SETUP=true\n" if fields.get("passwordless") == "yes" else "")
+        +
+        f"CHILD_PIN={hash_env_secret(fields['child_pin'])}\n"
         f"DATABASE_URL={database_url}\n"
         f"{db_lines}"
         f"CORS_ORIGINS={cors}\n"
@@ -993,6 +994,15 @@ def license_preflight_error(license_key: str, context: str, campus_id: str) -> s
     except (ValueError, TypeError, KeyError, OverflowError, UnicodeDecodeError):
         return "Activation code could not be read. Request a valid Bede pilot activation code."
     return ""
+
+
+def add_unused_password(fields: dict) -> None:
+    """The form asks for no parent password. The API still refuses to start
+    without one, so make a random one that nobody is told, and have password
+    sign-in closed (BEDE_PASSWORDLESS_SETUP)."""
+    if not fields.get("parent_password"):
+        fields["parent_password"] = secrets.token_urlsafe(32)
+        fields["passwordless"] = "yes"
 
 
 def validate(fields: dict) -> str:
@@ -1237,6 +1247,7 @@ class Handler(BaseHTTPRequestHandler):
         raw = self.rfile.read(length).decode("utf-8")
         parsed = parse_qs(raw)
         fields = {k: v[0] for k, v in parsed.items()}
+        add_unused_password(fields)
         fields.setdefault("db_choice", "local")
         fields.setdefault("provider", "anthropic")
 

@@ -101,7 +101,7 @@ from services.diagnostic import (
 from services.diagnostic.course_engine import engines_enabled as _new_evidence_engines_enabled
 from services.subject_requests import subject_request
 from services import answer_check, discovery_feedback, reasoning_policy
-from services.adapters.openai_compatible_adapter import DEEPER_REPLIES, PIN_MEDIUM
+from services.adapters.openai_compatible_adapter import BRIEF_VERDICT, DEEPER_REPLIES, PIN_MEDIUM
 from models.schemas import (
     SessionConfig,
     Subject,
@@ -442,7 +442,10 @@ TUTOR_TOOLS = [
         "name": "invite_handwriting",
         "description": (
             "Invite the child to write or draw their answer by hand on their tablet's canvas — "
-            "opens it for them automatically. This is how narration becomes WRITTEN narration "
+            "opens it for them automatically. When the child asks to draw or write their answer, call "
+            "this at once instead of replying in words: the canvas opens only through this tool, and "
+            "their asking is enough (the one exception is a child still at the oral-only stage). "
+            "This is how narration becomes WRITTEN narration "
             "(Mater Amabilis: oral narration for young children, transitioning to written "
             "narration once they're old enough to be comfortable putting thoughts on paper — "
             "see the stage guidance above for whether that's this child's mode yet), how nature "
@@ -7355,7 +7358,13 @@ async def stream_tutor_response(
     """
     from services.turn_replay import always_record as _always_record
     from services.turn_replay import effect_name as _effect_name
+    from services.turn_replay import record_nothing as _record_nothing
     record_gate = evidence_gate if evidence_gate is not None else _always_record()
+    from services.devotional_privacy import is_private_subject, mentions_prayer
+
+    private_turn = is_private_subject(subject) or mentions_prayer(child_message)
+    if private_turn:
+        record_gate = _record_nothing()
     skill_evidence_called = False
     # Demo-only, best-effort structural signal (see services/interaction_signals.py
     # for the privacy design) — never fires for parent/child sessions (demo_code
@@ -7446,7 +7455,9 @@ async def stream_tutor_response(
     # LessonBookmark for why this is subject-agnostic.
     bookmark = None
     if db is not None:
-        bookmark = await _load_lesson_bookmark_readonly(db, config.student_name, subject, learner_scope)
+        # Notes kept before the faith subjects went private are not replayed.
+        if not is_private_subject(subject):
+            bookmark = await _load_lesson_bookmark_readonly(db, config.student_name, subject, learner_scope)
 
     # Real sessions only, and only where listening actually happens. This is
     # the CALIBRATE step of the listening loop — see
@@ -7750,6 +7761,10 @@ async def stream_tutor_response(
                                         detail=f"{decision.reason} subject={subject.value}",
                                     )
                                     tool_calls_buffer.pop(block_id, None)
+                                    # A refused call must not leave the child
+                                    # with nothing (a local model can misname a
+                                    # tool): the support line below covers it.
+                                    card_dropped = True
                                     # Hitting the cap ends the whole loop, not just
                                     # this call — see suppressed_a_call below. A suppressed
                                     # tool_use block never gets a tool_result, so the
@@ -7849,7 +7864,8 @@ async def stream_tutor_response(
                                     elif aid:
                                         shown_aid_ids.add(aid.get("id"))
                                         yield json.dumps({'type': 'visual_aid', 'visualAid': aid})
-                                        if processing_style == "visual":
+                                        cards_shown.add("visual_aid")
+                                        if processing_style == "visual" and subject not in NARRATION_UNSCORED_SUBJECTS:
                                             # See LearnerBehaviorCheck's docstring — only counts
                                             # a successfully-resolved aid, not a hallucinated id.
                                             await _gated_save(
@@ -8067,7 +8083,8 @@ async def stream_tutor_response(
                                         style_matches = (processing_style == "kinesthetic" and has_elements) or (
                                             processing_style == "reading_writing" and not has_elements
                                         )
-                                        if style_matches:
+                                        # Never in a faith subject: nothing is counted there.
+                                        if style_matches and subject not in NARRATION_UNSCORED_SUBJECTS:
                                             await _gated_save(
                                                 record_gate, "behavior_check",
                                                 lambda: _increment_behavior_check(db, config.student_name),
@@ -8238,9 +8255,6 @@ async def stream_tutor_response(
                               'content': discovery_feedback.line("celebrate", locale) + follow})
         elif not verdict.explained and not asked_something and "celebrate_discovery" not in cards_shown:
             yield json.dumps({'type': 'text', 'content': " " + discovery_feedback.line("why", locale)})
-    elif card_dropped and not cards_shown and not said_text.strip():
-        yield json.dumps({'type': 'tool', 'tool': 'offer_socratic_hint',
-                          'content': discovery_feedback.line("support", locale)})
 
     if ends_on_questionless_tool == "celebrate_discovery":
         questions = _CELEBRATION_FALLBACK_QUESTIONS.get(locale, _CELEBRATION_FALLBACK_QUESTIONS["en"])
@@ -8264,13 +8278,21 @@ async def stream_tutor_response(
             'type': 'text',
             'content': empty_turn_response(locale),
         })
+    elif (
+        (card_dropped or _final_content) and verdict is None
+        and not cards_shown and not said_text.strip() and not terminal_tool_fired
+    ):
+        # The turn only did silent work, or its one card could not be shown:
+        # the child still gets something to answer.
+        yield json.dumps({'type': 'tool', 'tool': 'offer_socratic_hint',
+                          'content': discovery_feedback.line("support", locale)})
 
     # A local model talks but rarely records: ask about this exchange once the
     # reply is out. Households only (never the demo), and only when the child
     # answered something Bede had said.
     if (
         subject == Subject.mathematics and db is not None and demo_code is None
-        and role in ("child", "parent") and not skill_evidence_called
+        and role in ("child", "parent") and not skill_evidence_called and not private_turn
         and tutor_said and not _only_asks_for_help(child_message) and child_message not in ("[START]", "[CONTINUE]") and not drawing_image
     ):
         from services.adapters.router import current_primary_adapter
@@ -8433,13 +8455,25 @@ async def generate_session_summary(
         if locale != "en" else ""
     )
 
+    from services.devotional_privacy import drop_prayer_exchanges, is_private_subject, mentions_prayer
+
+    # The app leaves the faith subjects' conversations out of this list
+    # (services/devotional_privacy.py); the check here is for prayer elsewhere.
     conversation_text = "\n".join(
-        f"{m.role.upper()}: {m.content}" for m in req.conversation_history[-40:]
+        f"{m.role.upper()}: {m.content}" for m in drop_prayer_exchanges(req.conversation_history)[-40:]
     )
 
     subjects_done = ", ".join(
         s.value.replace("_", " ").title() for s in req.subjects_completed
     )
+
+    private_note = ""
+    if any(is_private_subject(s) for s in req.subjects_completed):
+        private_note = (
+            "\nConversations in Morning Time, Scripture & Bible Study and Saints & Catechism are private and are "
+            "not in the transcript below. Say only that the subject was covered; never guess what was said, and "
+            "write no resume point for it."
+        )
 
     growth_note = ""
     if (
@@ -8524,7 +8558,7 @@ language a parent would understand — skip clinical terms like "posterior" or "
 Student: {req.session_config.display_name} (Grade {req.session_config.grade})
 Subjects covered: {subjects_done}
 Faith focus: {req.session_config.faith_emphasis or 'general'}
-Current unit: {req.session_config.current_unit or 'not specified'}
+Current unit: {req.session_config.current_unit or 'not specified'}{private_note}
 
 Session transcript (last 40 exchanges):
 {conversation_text}
@@ -8547,12 +8581,18 @@ key as given here. Format exactly as:
 {{"subject_key": "one factual sentence on where this subject left off", ...}}
 <<<END_BOOKMARKS>>>"""
 
-    response = await client.messages.create(
-        model=settings.session_model,
-        max_tokens=600,
-        system=_constitution_preamble(),
-        messages=[{"role": "user", "content": prompt}],
-    )
+    # Low reasoning, like a lesson turn: at its own default a local thinking
+    # model can spend the whole limit before writing a long day's summary.
+    brief = BRIEF_VERDICT.set(True)
+    try:
+        response = await client.messages.create(
+            model=settings.session_model,
+            max_tokens=900,
+            system=_constitution_preamble(),
+            messages=[{"role": "user", "content": prompt}],
+        )
+    finally:
+        BRIEF_VERDICT.reset(brief)
 
     try:
         from core.api_usage import record_usage
@@ -8565,6 +8605,9 @@ key as given here. Format exactly as:
     except Exception:
         log.warning("Failed to capture usage for a session summary", exc_info=True)
 
+    if not response.content or not response.content[0].text.strip():
+        from fastapi import HTTPException
+        raise HTTPException(status_code=503, detail="Bede could not write the summary just now. Try again.")
     raw_text = response.content[0].text
     summary_text, bookmarks = _split_bookmarks_block(raw_text)
 
@@ -8575,7 +8618,7 @@ key as given here. Format exactly as:
     # if this feature didn't exist.
     if db is not None and bookmarks:
         try:
-            await _persist_lesson_bookmarks(db, req.session_config.student_name, bookmarks)
+            await _persist_lesson_bookmarks(db, req.session_config.student_name, {k: v for k, v in bookmarks.items() if not is_private_subject(k) and not mentions_prayer(v)})
         except Exception as exc:
             # No traceback: the exception message can carry the child's own
             # words, and this is a child-facing path (COPPA readiness C-16).

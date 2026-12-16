@@ -36,6 +36,7 @@ interface SegmentMessage {
   content: string
   timestamp: Date | string
   visualAid?: { title: string; creator: string; year: string }
+  private?: boolean
 }
 
 function iso(value: Date | string): string {
@@ -50,7 +51,7 @@ export function segmentMessages(msgs: readonly SegmentMessage[], from: number): 
   const out: TranscriptMessage[] = []
   for (const m of msgs.slice(start)) {
     if (m.role !== 'user' && m.role !== 'assistant') continue
-    if (m.id === 'streaming-response') continue
+    if (m.id === 'streaming-response' || m.private) continue
     const content = m.visualAid
       ? `[Showed a picture: "${m.visualAid.title}" by ${m.visualAid.creator} (${m.visualAid.year})]`
       : m.content.trim()

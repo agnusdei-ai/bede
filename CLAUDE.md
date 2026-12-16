@@ -124,14 +124,16 @@ commands) live in `docs/PRODUCTION_SETUP.md` — that's the single source of
 truth for `make setup`/`make update`/etc. so it doesn't drift out of sync
 with a second copy here. Quick orientation: the stack is **Caddy (TLS/443)
 → nginx (UI/80) → FastAPI (API/8000)**, optionally plus a local Postgres.
-`setup.sh`/`setup-gui.{bat,command,sh}` are the terminal/browser-wizard
-entry points into that same deployment; `packaging/windows/` (a small Inno
+`setup.sh`/`setup-gui.{command,sh}` are the terminal/browser-wizard
+entry points into that same deployment (Windows has no batch files: its
+installers open one window, `packaging/windows/BedeControl.ps1`, that hides
+every container command and asks in en/es dialogs); `packaging/windows/` (a small Inno
 Setup installer + `Setup-Bede.ps1` launcher, built by `.github/workflows/build-windows-installer.yml`)
 and `packaging/unix/install.sh` (Linux — Ubuntu/Debian/Arch, x86_64/arm64
 including Raspberry Pi — and macOS, Apple Silicon/Intel; unsigned, verified
 instead via a checksum `.github/workflows/verify-unix-installer-checksum.yml`
 keeps honest) are further, native entry points on top of the same
-`setup-gui.{bat,sh}` flow, additionally offering to install Ollama and pull a
+browser-wizard flow, additionally offering to install Ollama and pull a
 hardware-appropriate model for a family that wants Bede's AI running
 entirely on that computer — both write a `local-ai.json` marker file
 `scripts/setup_wizard/wizard.py` reads (and deletes once consumed) to
@@ -545,6 +547,65 @@ domain), Science, Nature Study and Music knowledge rows for grades 9-12 (and
 Picture study unless `NEW_EVIDENCE_ENGINES_ENABLED` is switched off), and the educator's
 DIBELS screen never puts a 9-12 grade in its K-8 grade choice
 (`Progress.upperSchool.test.tsx`, `EducatorDesk.journey.test.tsx`).
+
+## Passwordless adult sign-in, hashed secrets, disk encryption
+
+`routers/adult_signin.py` (`/auth/adult/*`) signs the parent or school
+administrator in with a passkey that verified the person, or (where passkeys
+cannot work) an authenticator code plus a Bede PIN. The experience follows
+Locuto: short setup, one Recovery Kit shown once, no password. Every adult
+sets a PIN, and getting back in takes the PIN plus one more factor (passkey,
+authenticator code or Recovery Kit); an emailed link needs the PIN too, and
+only a link made on the computer (`python -m scripts.adult_enrol_link`) does
+not. Once set up, password sign-in and password step-up answer 410, and so they
+do from the first start where setup asked for no password
+(`BEDE_PASSWORDLESS_SETUP=true`, written by the wizard and `setup.sh`, which
+put a random value nobody is told in `PARENT_PASSWORD`). Setup then opens the
+one-time link through `scripts/sign_in_help.sh --first-time`
+(`BedeControl.ps1` on Windows). A locked-out adult double-clicks
+`bede-sign-in-help.*` (Mac, Linux) or chooses Start menu **Help me sign in to
+Bede**; both ask in dialogs, never at a command. Any new
+session route there must go through `_session()` (constitution and
+device-revocation checks).
+Screens: `/adult-enroll`,
+`/adult-recover`, `components/AdultSignIn.tsx` on the sign-in page, and the
+passwordless form of `ElevationPrompt` (the 403 carries `passwordless` and
+`passkey`). `GlobalAuthInterceptor` wraps `window.fetch` once: re-wrapping on
+a route change used to drop `ElevationPrompt`'s wrapper. `PARENT_PASSWORD`, `CHILD_PIN` and `SANDBOX_PIN` may be `pbkdf2:`
+hashes (`core/env_secret.py`, standard library only; compare with
+`matches_env_secret`, never `==`). `scripts/check_disk_encryption.sh` runs on
+the host and records `BEDE_DISK_ENCRYPTION`; see `docs/ENCRYPTION_WAIVER.md`.
+
+## One-click snapshot and restore
+
+`scripts/snapshot/snapshot.sh` (Mac, Linux) and `packaging/windows/BedeControl.ps1`
+(Windows) are two copies of one sequence; change them together. A snapshot holds
+the database (`pg_dump` as `sage`), `.env`, the release id and Caddy's `/data`
+(the local CA), sealed by `bede_snapshot.py` inside the API image to a public key
+whose private half is the family's **Recovery Kit** (8 groups of 4,
+`core/recovery_kit.py`; without one there is no backup, and no restore code is
+made any more — old restore-code backups still restore), so backing up needs no password and nothing stored can open a snapshot.
+The server holds only the Kit's hash and public key; `python -m
+scripts.kit_state public|export|import` is how the actions read them, and a
+restore carries the computer's own Kit record into the restored database so an
+older backup never brings back an older Kit. A restore stops before replacing
+anything if the Kit cannot be read, or if a computer that used a Kit no longer
+holds it and the backup was not made with it. The public key is not written into
+the file (a drive alone cannot forge one; someone who controls the computer can).
+The Kit is asked for again every 90 days, through stdin, never argv. Signing back in takes the PIN with the
+Kit; opening a backup takes the Kit alone.
+
+Restore authenticates the whole file, shows counts from it and from the current
+database, seals the current state, then loads the backup into a **new**
+database beside the current one. Only after that loads are `.env`, the database
+names, the certificates and the containers swapped, and the old database is
+dropped only once `/health` answers. Any failure swaps back; `snapshot-interrupted`
+marks a swap that never finished. `snapshot-status` feeds the status shown in
+the Mac app, the Windows window and the Linux reminder; it says "copy checked,
+restore not tested" and must never call a file comparison a restore test. Local
+Postgres only. Family guide: `docs/PROTECTING_YOUR_BEDE.md`.
+`tests/test_snapshot.py` uses a stand-in Docker: it does not prove the Postgres
+commands work.
 
 ## Required Environment Variables
 

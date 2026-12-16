@@ -445,6 +445,7 @@ async def get_session_plan(
     from sqlalchemy import select
 
     from core.database import LessonBookmark, StudentConfig
+    from core import student_keys
     from core.encryption import decrypt_json
     from models.schemas import SessionConfig, Subject
     # Imported rather than re-derived: the AAD must match byte-for-byte what
@@ -460,7 +461,9 @@ async def get_session_plan(
     row = await db.get(StudentConfig, student_name)
     if row is None:
         raise HTTPException(status_code=404, detail="No configuration for that student.")
-    config = SessionConfig(**decrypt_json(row.config_enc, _config_aad(student_name)))
+    config = SessionConfig(**decrypt_json(
+        row.config_enc, _config_aad(student_name), await student_keys.get_existing(db, student_name),
+    ))
 
     now = datetime.now(timezone.utc)
     ages: dict[Subject, float | None] = {subject: None for subject in config.subjects}

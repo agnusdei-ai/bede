@@ -20,7 +20,10 @@
   // from the cron need because they have no inbound request to read an
   // origin from. Set it to this Worker's real hostname at deploy time.
   "vars": { "PUBLIC_BASE_URL": "" },
-  "triggers": { "crons": ["0 14 * * *"] },
+  // The daily run sends trial-ending reminders. The 15-minute run only re-tries
+  // license emails that did not go out (src/delivery.ts), so a mail-provider
+  // outage is recovered in minutes.
+  "triggers": { "crons": ["0 14 * * *", "*/15 * * * *"] },
   "d1_databases": [
     {
       "binding": "DB",
@@ -28,7 +31,7 @@
       // Deploy-time value: `wrangler d1 create bede-licenses` prints the id.
       // Local dev and the vitest suite (miniflare) create their own local
       // database regardless of what sits here.
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "ae4cbe77-52cf-4c03-8d32-82310b7e8109",
       "migrations_dir": "migrations"
     }
   ]

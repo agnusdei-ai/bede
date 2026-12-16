@@ -298,6 +298,38 @@ The job is idempotent per licence (migration `0003`'s `trial_reminders` table
 is keyed on the licence id), so running it twice, or two invocations
 overlapping, sends one email.
 
+## 5b. Trial-only deploy, and knowing a key went out
+
+A deployment that only offers the free trial needs three secrets, not six:
+`ED25519_PRIVATE_KEY`, `RESEND_API_KEY` and `RESEND_FROM_ADDRESS`. The Stripe
+secrets are read only by checkout and the payment webhook, and the operator API
+answers 503 until `OPERATOR_TOKEN` is set. Apply every migration (through
+`0007_license_deliveries.sql`) before the first request.
+
+**Check the deployment is complete.** `GET /v1/health` answers 200 only when
+the database, the delivery ledger (migration 0007), the signing key, the email
+key and the sender are all present and usable, and 503 with the failing check
+named otherwise. It never returns a value.
+
+**What happens when an email does not go out.** Every key is sent through the
+delivery ledger (`license_deliveries`), so a provider failure is recorded
+instead of lost:
+
+- The trial request still answers 200, with `trial_created_email_delayed`, and
+  the page says so. The key is stored.
+- The 15-minute cron re-tries, backing off 5 minutes, 15 minutes, 1 hour,
+  6 hours and 1 day, six attempts in all, then stops and waits for the operator.
+- The customer can press the button again two minutes after a failed attempt;
+  that re-tries the same key. A key the provider **accepted** is never re-sent
+  by a repeat request, so the endpoint cannot be used to mail someone else.
+- The operator sees what is stuck with `GET /operator/deliveries` (emails
+  masked), and resends any key, even one marked sent, with
+  `POST /operator/licenses/<id>/resend`.
+
+"Sent" means the provider accepted the message and returned its id, which is
+stored. It does not prove the mailbox received it; bounces are reported in the
+Resend dashboard.
+
 ## 6. Verify: both registration flows, end to end
 
 **Do this in test mode before going live.** These are the two flows a

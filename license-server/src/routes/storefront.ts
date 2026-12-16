@@ -204,12 +204,16 @@ export function storefrontPage(): string {
     }).then(function (answered) {
       if (answered.status === 200 && answered.body.status === "trial_issued") {
         show("Check your email — your trial key is on its way. It can take a few minutes; look in spam too. It expires " + answered.body.expires + ".", true);
+      } else if (answered.status === 200 && answered.body.status === "trial_created_email_delayed") {
+        show("Your trial is set up (through " + answered.body.expires + "), but our email provider did not accept the message just now. We keep trying automatically. Nothing is lost, and you can also press the button again in a couple of minutes.", true);
       } else if (answered.status === 200 && answered.body.status === "already_active") {
         show("A trial for this email is already active (through " + answered.body.expires + "). Write to sales@agnusdei.ai to have its key re-sent.", true);
       } else if (answered.status === 429) {
         show("Too many attempts from this network — please wait a little and try again.", false);
-      } else {
+      } else if (answered.status === 400) {
         show("That email doesn't look right — please check it and try again.", false);
+      } else {
+        show("Something went wrong on our side — please try again in a few minutes.", false);
       }
     }).catch(function () {
       show("Something went wrong reaching the server — please try again.", false);

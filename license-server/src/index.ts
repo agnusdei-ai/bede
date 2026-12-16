@@ -49,6 +49,11 @@ import { handleTrial } from "./routes/trial";
 import { handleActivate, handleValidate } from "./routes/runtime";
 import { handleOperator } from "./routes/operator";
 import { sendDueTrialReminders } from "./reminders";
+import { retryUndelivered } from "./delivery";
+import { handleHealth } from "./routes/health";
+
+/** The once-a-day cron in wrangler.jsonc (trial-ending reminders). */
+const DAILY_CRON = "0 14 * * *";
 
 function methodNotAllowed(allow: string): Response {
   return Response.json({ error: "method_not_allowed" }, {
@@ -67,12 +72,22 @@ export default {
    * job only tells a family it is coming, so a failure here costs a courtesy
    * and never changes who has access. See src/reminders.ts.
    */
-  async scheduled(_event: ScheduledController, env: Env): Promise<void> {
-    const today = new Date().toISOString().slice(0, 10);
-    const run = await sendDueTrialReminders(env, today);
+  async scheduled(event: ScheduledController, env: Env): Promise<void> {
+    const nowIso = new Date().toISOString();
+    // Every tick re-tries license emails that did not go out (src/delivery.ts),
+    // so a provider outage is recovered in minutes, not at tomorrow's run.
+    const retried = await retryUndelivered(env, nowIso);
     console.log(
-      `trial reminders ${today}: considered=${run.considered} sent=${run.sent} failed=${run.failed}`,
+      `license deliveries ${nowIso}: considered=${retried.considered} sent=${retried.sent} failed=${retried.failed}`,
     );
+    // The trial-ending reminders stay on their once-a-day cadence.
+    if (event.cron === undefined || event.cron === DAILY_CRON) {
+      const today = nowIso.slice(0, 10);
+      const run = await sendDueTrialReminders(env, today);
+      console.log(
+        `trial reminders ${today}: considered=${run.considered} sent=${run.sent} failed=${run.failed}`,
+      );
+    }
   },
 
   async fetch(request: Request, env: Env): Promise<Response> {
@@ -86,6 +101,9 @@ export default {
         return methodNotAllowed("GET, HEAD");
       case "/checkout/family-annual":
         if (method === "GET") return handleFamilyAnnualCheckout(request, env, globalLimiter);
+        return methodNotAllowed("GET");
+      case "/v1/health":
+        if (method === "GET") return handleHealth(env);
         return methodNotAllowed("GET");
       case "/v1/trial":
         if (method === "POST") return handleTrial(request, env, globalLimiter);

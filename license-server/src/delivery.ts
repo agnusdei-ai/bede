@@ -105,7 +105,7 @@ async function claimAttempt(
     )
     .bind(licenseId, planName, nowIso, nowIso, staleBefore)
     .run();
-  return (claim.meta?.changes ?? 1) > 0;
+  return (claim.meta?.changes ?? 1) !== 0;
 }
 
 /**

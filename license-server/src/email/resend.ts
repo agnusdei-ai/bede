@@ -12,7 +12,10 @@ import { TRIAL_DAYS } from "../license/issue";
 const RESEND_URL = "https://api.resend.com/emails";
 
 export interface ResendClient {
-  send(input: { to: string; subject: string; html: string }): Promise<void>;
+  /** Resolves when the provider ACCEPTED the message; rejects otherwise.
+   * The provider's own message id is returned when it gave one, so a
+   * delivery can later be matched to the provider's dashboard and logs. */
+  send(input: { to: string; subject: string; html: string }): Promise<void | { id?: string }>;
 }
 
 /** Escape for interpolation into HTML email bodies — customer emails are
@@ -266,7 +269,7 @@ export function cancellationConfirmedEmail(input: {
 
 export function createResendClient(apiKey: string, fromAddress: string): ResendClient {
   return {
-    async send({ to, subject, html }: { to: string; subject: string; html: string }) {
+    async send({ to, subject, html }: { to: string; subject: string; html: string }): Promise<{ id?: string }> {
       const response = await fetch(RESEND_URL, {
         method: "POST",
         headers: {
@@ -282,6 +285,8 @@ export function createResendClient(apiKey: string, fromAddress: string): ResendC
           `Resend delivery failed (${response.status}): ${detail.slice(0, 500)}`,
         );
       }
+      const accepted = (await response.json().catch(() => null)) as { id?: unknown } | null;
+      return typeof accepted?.id === "string" ? { id: accepted.id } : {};
     },
   };
 }

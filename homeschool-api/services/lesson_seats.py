@@ -1,8 +1,9 @@
 """How many children can be in a lesson at once on this Bede.
 
-One Mac runs the model for the whole household, and past six children at once
-on a 32 GB Mac the replies queue behind each other until lessons stall (load
-evidence, 2026-12-17). So a learner takes a seat with their first turn and
+One Mac runs the model for the whole household, and every child at once adds
+to one GPU's queue: on 2026-12-17 lessons stalled for most turns at six, ten
+and twelve children. Six is the owner's cap; this module only keeps a seventh
+child from making it worse. A learner takes a seat with their first turn and
 keeps it while they keep talking; a seat left quiet for SEAT_HOLD_SECONDS is
 free again. When every seat is taken, a new child is asked to wait a moment
 instead of joining a lesson that would stall for everyone.

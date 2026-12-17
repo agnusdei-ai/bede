@@ -271,9 +271,9 @@ class Settings(BaseSettings):
     # model that cannot. Empty: pictures go to the main model, as before.
     local_llm_picture_model: str = ""
     # How hard gpt-oss reasons on the local safety verdict (the child-message
-    # classifier): "low" as before, or "none" / "medium". gpt-oss spends its
-    # reasoning on the GPU before the ~30-token verdict, so this is most of
-    # the check's cost (load evidence 2026-12-17).
+    # classifier): "low" as before, or "none" / "medium". An experiment
+    # setting: whether it saves GPU time is not yet measured (the server
+    # counted a median of 29 generated tokens per check, 2026-12-17).
     local_verdict_reasoning: str = "low"
     # Forces the reasoning level of every local lesson turn. Empty: the
     # per-turn choice in services/reasoning_policy.py, as before.
@@ -283,8 +283,10 @@ class Settings(BaseSettings):
     # leaves a slot free so a safety check never waits behind lessons.
     local_lesson_concurrency: int = Field(default=0, ge=0, le=64)
     # Most children in a lesson at once (services/lesson_seats.py); the next
-    # child is asked to wait a few minutes. 0 = no limit. Six is what a 32 GB
-    # Mac serves with failed turns held down (load evidence 2026-12-17).
+    # child is asked to wait a few minutes. 0 = no limit. The owner's cap for
+    # a 32 GB Mac. It stops a seventh child from adding load; it does not by
+    # itself make six reliable (2026-12-17: six children at once still failed
+    # most turns; the speed work to fix that is separate).
     max_children_at_once: int = Field(default=6, ge=0, le=64)
 
     # ── OpenAI chat adapter (secondary; distinct from OpenAI TTS above) ────────

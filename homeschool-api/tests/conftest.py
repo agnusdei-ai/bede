@@ -208,6 +208,17 @@ def _safeguarding_alert_memory_starts_empty():
 
 
 @pytest.fixture(autouse=True)
+def _lesson_seats_start_empty():
+    """services/lesson_seats.py holds a seat per learner for ten minutes in
+    this process, so without a reset one test's children would fill the six
+    seats for the next."""
+    from services import lesson_seats
+    lesson_seats._reset()
+    yield
+    lesson_seats._reset()
+
+
+@pytest.fixture(autouse=True)
 def _uploaded_pictures_pass_the_content_check_unless_a_test_asks_otherwise(request, monkeypatch):
     """Every uploaded picture is checked by a model before it is read
     (services/content_screen.py). Most upload tests use a fake model that

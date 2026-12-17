@@ -19,6 +19,7 @@
 import type { Env } from "./types";
 import { createResendClient, licenseDeliveryEmail, trialDeliveryEmail } from "./email/resend";
 import { storefrontUrl } from "./config";
+import { checkoutAvailable } from "./routes/storefront";
 import { trialExpiresDate } from "./routes/trial";
 
 /** Total attempts (the first plus retries) before a key is left for the
@@ -224,6 +225,7 @@ export function templateFor(
   if (row.tier === "trial") {
     return trialDeliveryEmail({
       storefrontUrl: storefrontUrl(env),
+      checkoutOpen: checkoutAvailable(env),
       expiresDate: trialExpiresDate(row.license_key) ?? "unknown",
       licenseKey: row.license_key,
     });

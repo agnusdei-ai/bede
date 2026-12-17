@@ -34,6 +34,7 @@ import { decodeLicensePayload } from "../license/encode";
 import { TRIAL_DAYS, mintTrialLicenseKey, upsertCustomer, utcDate } from "../license/issue";
 import { trialDeliveryEmail } from "../email/resend";
 import { storefrontUrl } from "../config";
+import { checkoutAvailable } from "./storefront";
 import { CUSTOMER_RETRY_MIN_MINUTES, deliverWithLedger, getDelivery } from "../delivery";
 
 /** Plausible-email check — deliberately simple: something@something.tld,
@@ -222,6 +223,7 @@ async function deliverTrialKey(
     expiresDate: trialExpiresDate(licenseKey) ?? "unknown",
     licenseKey,
     storefrontUrl: storefrontUrl(env),
+    checkoutOpen: checkoutAvailable(env),
   });
   const outcome = await deliverWithLedger(env, {
     licenseId,

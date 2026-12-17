@@ -81,10 +81,15 @@ export function trialDeliveryEmail(input: {
   /** Where the plans and their full terms are shown. Passed in rather than
    * hardcoded so the link is this deployment's own. */
   storefrontUrl: string;
+  /** Whether paid checkout is open (storefront.ts's checkoutAvailable). While
+   * it is not, the email says so instead of pointing at plans that cannot be
+   * bought. Omitted means open, the behavior before this field existed. */
+  checkoutOpen?: boolean;
 }): {
   subject: string;
   html: string;
 } {
+  const checkoutOpen = input.checkoutOpen ?? true;
   return {
     // `TRIAL_DAYS`, never a literal: a key is signed with the term in
     // force when it was minted, and a literal here would mislabel any key
@@ -99,7 +104,7 @@ export function trialDeliveryEmail(input: {
       // the charge. Saying "no card was taken" is true and narrow; saying
       // "nothing will ever auto-charge" is a promise about a flow that now
       // exists.
-      `<p>Your <strong>${TRIAL_DAYS}-day free trial</strong> is active through <strong>${escapeHtml(input.expiresDate)}</strong>. No card was required to start it, and none is on file. When the trial ends, lessons stop until a licence is applied.</p>`,
+      `<p>Your <strong>${TRIAL_DAYS}-day free trial</strong> is active through <strong>${escapeHtml(input.expiresDate)}</strong>. No card was required to start it, and none is on file. When the trial ends, lessons stop until a license is applied.</p>`,
       ...activationSteps(input.licenseKey, "Your trial license key:"),
       // Same rule as the trial-ending notice below: no price, no cadence, no
       // recurrence claim. This one asserted "$2,149/year" on DAY ZERO, before
@@ -108,7 +113,9 @@ export function trialDeliveryEmail(input: {
       // plan immediately before billing information is collected — nowhere
       // else, because a partial set read early is the version a family
       // remembers.
-      `<p>Nothing is decided during the trial, and no card is on file. If you would like to continue afterwards, the plans and their full terms are at <a href="${escapeHtml(input.storefrontUrl)}">${escapeHtml(input.storefrontUrl)}</a>.</p>`,
+      checkoutOpen
+        ? `<p>Nothing is decided during the trial, and no card is on file. If you would like to continue afterwards, the plans and their full terms are at <a href="${escapeHtml(input.storefrontUrl)}">${escapeHtml(input.storefrontUrl)}</a>.</p>`
+        : `<p>Nothing is decided during the trial, and no card is on file. Paid membership is not open yet. Questions? <a href="mailto:${escapeHtml(SUPPORT_EMAIL)}">${escapeHtml(SUPPORT_EMAIL)}</a></p>`,
       "<p>— The Bede team</p>",
     ].join("\n"),
   };
@@ -144,11 +151,15 @@ export function trialEndingEmail(input: {
    * deployment, and a stale link in a billing email is a dead end at the
    * one moment a family is deciding whether to stay. */
   storefrontUrl: string;
+  /** As trialDeliveryEmail's: while paid checkout is not open, the notice
+   * says so rather than describing a subscription nobody can start. */
+  checkoutOpen?: boolean;
 }): {
   subject: string;
   html: string;
 } {
   const { storefrontUrl } = input;
+  const checkoutOpen = input.checkoutOpen ?? true;
   const when =
     input.daysLeft <= 0
       ? "today"
@@ -163,7 +174,9 @@ export function trialEndingEmail(input: {
       // Narrow and true: no card is on file. Deliberately NOT the old
       // blanket "nothing will auto-charge", which decision 36 §2 forbids
       // retaining now that the trial converts.
-      "<p><strong>No card is on file.</strong> None was taken when the trial started. Continuing means subscribing — you would be asked for a card and to authorize a recurring charge, and that authorization is yours to give.</p>",
+      checkoutOpen
+        ? "<p><strong>No card is on file.</strong> None was taken when the trial started. Continuing means subscribing — you would be asked for a card and to authorize a recurring charge, and that authorization is yours to give.</p>"
+        : "<p><strong>No card is on file.</strong> None was taken when the trial started.</p>",
       // DELIBERATELY NAMES NO PRICE, CADENCE OR RECURRENCE. This line used
       // to read "$2,149 USD per year ... recurring yearly until cancelled",
       // which was three separate problems in one sentence. It stated
@@ -178,7 +191,9 @@ export function trialEndingEmail(input: {
       // a plan the customer has chosen; an email sent on day 2 is none of
       // those things. So this points at where the plans are shown and makes
       // one promise only — the promise that nothing is decided here.
-      `<p>If you would like to continue, the plans are at <a href="${escapeHtml(storefrontUrl)}">${escapeHtml(storefrontUrl)}</a>. You choose the plan and how often you pay, and the full terms — the amount, the currency, how often it recurs, when the first charge lands and how to cancel — are shown there before you are ever asked for a card.</p>`,
+      checkoutOpen
+        ? `<p>If you would like to continue, the plans are at <a href="${escapeHtml(storefrontUrl)}">${escapeHtml(storefrontUrl)}</a>. You choose the plan and how often you pay, and the full terms — the amount, the currency, how often it recurs, when the first charge lands and how to cancel — are shown there before you are ever asked for a card.</p>`
+        : `<p>Paid membership is not open yet. If you would like to keep using Bede, write to <a href="mailto:${escapeHtml(SUPPORT_EMAIL)}">${escapeHtml(SUPPORT_EMAIL)}</a>.</p>`,
       "<p>If Bede is not right for your family, you need do nothing at all.</p>",
       "<p>&mdash; The Bede team</p>",
     ].join("\n"),

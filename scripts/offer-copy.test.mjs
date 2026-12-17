@@ -53,7 +53,24 @@ for (const path of [...htmlFiles(site), fileURLToPath(new URL("../demo/public/la
     const html = readFileSync(path, "utf8");
     // Inspect raw HTML too: prices in metadata and JSON-LD are public disclosures.
     assert.doesNotMatch(html, /\$\s*\d|&#(?:36|x24);|&dollar;|USD\s*\d|\d+\s*(?:%|percent)\s*off/i);
-    assert.doesNotMatch(html, /no per-child fees|no charge for the first|30-day.*trial|7-day free trial/i);
+    let trialCopy = html;
+    if (path === join(site, "index.html") || path === join(site, "homeschool", "index.html")) {
+      const allowed = [
+        "Families start a 30-day free trial for up to six children, with no card",
+        '<a href="https://licensing.agnusdei.ai/">Start your 30-day free trial',
+      ];
+      if (path === join(site, "homeschool", "index.html")) {
+        allowed.push(
+          '<a class="classical-button outline" href="https://licensing.agnusdei.ai/">Start your 30-day free trial',
+          '<a class="classical-button ink" href="https://licensing.agnusdei.ai/">Start your 30-day free trial',
+        );
+      }
+      for (const text of allowed) {
+        assert.equal(trialCopy.split(text).length, 2);
+        trialCopy = trialCopy.replace(text, "");
+      }
+    }
+    assert.doesNotMatch(trialCopy, /no per-child fees|no charge for the first|30-day.*trial|7-day free trial/i);
     // Only the approved concise educator offer may state the nominal services fee.
     const outsideApprovedOffer = html.replace(/<section class="classical-stage-band bede-family-trial bede-offers-brief"[\s\S]*?<\/section>/, "");
     assert.doesNotMatch(outsideApprovedOffer, /nominal professional-services fee/i);

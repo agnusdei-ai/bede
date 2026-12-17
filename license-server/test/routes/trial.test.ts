@@ -63,9 +63,8 @@ describe("POST /v1/trial", () => {
     const body = (await response.json()) as { status: string; expires: string };
     expect(body.status).toBe("trial_issued");
     expect(body.expires).toBe(utcDate(TRIAL_DAYS));
-    // The key line (wire format payload.sig) — the template also MENTIONS
-    // the LICENSE_KEY= prefix in prose, so match the signed-string shape.
-    const licenseKey = (sendSpy.mock.calls[0]![0] as unknown as { html: string }).html.match(/LICENSE_KEY=([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)/)?.[1] ?? "";
+    // The key line (wire format payload.sig), shown on its own in the email.
+    const licenseKey = (sendSpy.mock.calls[0]![0] as unknown as { html: string }).html.match(/>([A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,})<\/p>/)?.[1] ?? "";
 
     // The signed payload carries the baked-in expiry the client will enforce.
     const payload = decodeLicensePayload(licenseKey);
@@ -85,7 +84,8 @@ describe("POST /v1/trial", () => {
     expect(email.subject).toContain(`${TRIAL_DAYS}-day free trial`);
     // The key itself rides ONLY in the email (the response deliberately does
     // not echo it back); the wire-format extraction above already matched it.
-    expect(email.html).toContain(`LICENSE_KEY=${licenseKey}`);
+    expect(email.html).toContain(`>${licenseKey}</p>`);
+    expect(email.html).not.toContain("LICENSE_KEY=");
     expect(email.html).toContain(utcDate(TRIAL_DAYS));
   });
 

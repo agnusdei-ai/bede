@@ -97,7 +97,7 @@ export default {
 
     switch (path) {
       case "/":
-        if (method === "GET" || method === "HEAD") return handleStorefront(request);
+        if (method === "GET" || method === "HEAD") return handleStorefront(request, env);
         return methodNotAllowed("GET, HEAD");
       case "/checkout/family-annual":
         if (method === "GET") return handleFamilyAnnualCheckout(request, env, globalLimiter);

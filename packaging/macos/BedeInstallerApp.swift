@@ -571,7 +571,7 @@ struct InstallerView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Welcome to Bede").font(.system(size: 29, weight: .semibold, design: .serif))
                     .foregroundStyle(gold)
-                Text("Prepare Bede for your pilot on this Mac.")
+                Text(installer.context == .campus ? "Prepare Bede for your pilot on this Mac." : "Prepare Bede for your family on this Mac.")
                     .foregroundStyle(cream)
             }
             Spacer()

@@ -107,7 +107,12 @@ async def apply_license(
     offline (signature + expiry) before anything is stored; a valid key is
     persisted to the DB and takes effect immediately, lifting the
     license-required gate if it was up."""
+    # The same key with or without a leading "LICENSE_KEY=" (welcome emails
+    # before 1.0 told families to paste the whole line); the setup wizard's
+    # normalize_license_key does the same, test_license_key_prefix.py checks.
     key = body.license_key.strip()
+    if key.startswith("LICENSE_KEY="):
+        key = key[len("LICENSE_KEY="):].strip()
     try:
         info = licensing.verify_license(key)
     except licensing.InvalidLicenseError as exc:

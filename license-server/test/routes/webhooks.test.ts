@@ -183,7 +183,7 @@ describe("POST /v1/webhooks/stripe", () => {
     expect(sendSpy.mock.calls[0]![0].to).toBe("family@example.com");
 
     // The license row carries the launch entitlement, and the email carries
-    // the `LICENSE_KEY=` string the parent pastes.
+    // the bare key the parent pastes.
     const license = (
       await env.DB.prepare("select * from licenses").bind().first<{
         tier: string;
@@ -202,7 +202,8 @@ describe("POST /v1/webhooks/stripe", () => {
 
     const emailBody = sendSpy.mock.calls[0]![0] as unknown as { html: string; subject: string };
     expect(emailBody.subject).toContain("Annual Family Membership");
-    expect(emailBody.html).toContain(`LICENSE_KEY=${license.license_key}`);
+    expect(emailBody.html).toContain(`>${license.license_key}</p>`);
+    expect(emailBody.html).not.toContain("LICENSE_KEY=");
   });
 
   it("is idempotent: the same Stripe event delivered twice issues ONE license and sends ONE email", async () => {

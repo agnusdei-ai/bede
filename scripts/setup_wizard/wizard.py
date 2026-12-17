@@ -91,6 +91,26 @@ SUGGESTED_CHILD_PIN = suggest_pin()
 
 DEPLOYMENT_CONTEXT = os.environ.get("BEDE_INSTALL_CONTEXT", "homeschool").strip()
 APPROVED_CAMPUS_ID = os.environ.get("BEDE_CAMPUS_ID", "").strip()
+# Where a family without a license key gets one: the website's onboarding
+# request page, the starting point the homeschool page already links to.
+# test_wizard.py fails if it is ever emptied or pointed at a test host.
+CUSTOMER_ONBOARDING_URL = "https://agnusdei.ai/inquire/?audience=homeschool"
+# What a family reads: the same address without the scheme or the query.
+CUSTOMER_ONBOARDING_LABEL = "agnusdei.ai/inquire"
+LICENSE_KEY_PREFIX = "LICENSE_KEY="
+
+
+def normalize_license_key(text: str) -> str:
+    """The key as a family pastes it: trimmed, without a leading LICENSE_KEY=.
+
+    Welcome emails before 1.0 told families to paste the whole line, prefix
+    included, and this form then refused it as unreadable. Both forms are the
+    same key, so both are accepted; routers/admin.py does the same for a key
+    pasted in Parent Setup."""
+    key = text.strip()
+    if key.startswith(LICENSE_KEY_PREFIX):
+        key = key[len(LICENSE_KEY_PREFIX):].strip()
+    return key
 REPO_DIR = "/repo"
 ENV_PATH = os.path.join(REPO_DIR, ".env")
 PORT = int(os.environ.get("WIZARD_PORT", "8765"))
@@ -405,7 +425,7 @@ def render_form(error: str = "", banner: str = "", values: dict | None = None) -
     local_ai = _read_local_ai_marker()
     provider = v.get("provider", "local_auto" if local_ai else "anthropic")
     body = []
-    body.append('<div class="bede-brand"><img src="/bede-icon.png" alt="Bede"><div><h1>Welcome to Bede</h1><p>Prepare Bede for your pilot.</p></div></div>')
+    body.append('<div class="bede-brand"><img src="/bede-icon.png" alt="Bede"><div><h1>Welcome to Bede</h1><p>' + ("Prepare Bede for your pilot." if DEPLOYMENT_CONTEXT == "campus" else "Prepare Bede for your family.") + '</p></div></div>')
     body.append(_narration_block("welcome", enable_mic=True))
     body.append('<p class="sub">Choose your settings. Bede will guide you through the rest.</p>')
     if banner:
@@ -642,8 +662,17 @@ def render_form(error: str = "", banner: str = "", values: dict | None = None) -
         body.append('<div class="hint">This code identifies your approved school or campus and must match your Bede pilot activation.</div>')
         body.append(f'<input type="text" name="location_id" readonly value="{html.escape(v.get("location_id", ""))}">')
 
-    body.append('<label>Bede activation code</label>')
-    body.append('<div class="hint">Enter the activation code provided for your Bede pilot. If you do not have one yet, choose Cancel setup and return when it arrives. The code can be verified without an internet connection.</div>')
+    if DEPLOYMENT_CONTEXT == "campus":
+        body.append('<label>Bede activation code</label>')
+        body.append('<div class="hint">Enter the activation code provided for your Bede pilot. If you do not have one yet, choose Cancel setup and return when it arrives. The code can be verified without an internet connection.</div>')
+    else:
+        onboarding = html.escape(CUSTOMER_ONBOARDING_URL, quote=True)
+        body.append('<label>Activate Bede</label>')
+        body.append(
+            '<div class="hint">Enter the license key from your Bede welcome email.</div>'
+            f'<div class="hint">Need a license? Visit <a href="{onboarding}" target="_blank" rel="noopener">{html.escape(CUSTOMER_ONBOARDING_LABEL)}</a>.</div>'
+            '<div class="hint">Already received your email? Copy the complete license key and paste it below.</div>'
+        )
     body.append(f'<input type="text" name="license_key" value="{html.escape(v.get("license_key", ""))}" placeholder="eyJ...">')
 
     body.append('<button type="submit">Set up Bede</button>')
@@ -971,9 +1000,13 @@ _PROVIDER_LABELS = {
 
 def license_preflight_error(license_key: str, context: str, campus_id: str) -> str:
     """Give actionable expiry/context feedback without claiming signature trust."""
-    parts = license_key.strip().split(".")
+    campus = context == "campus"
+    parts = normalize_license_key(license_key).split(".")
     if len(parts) != 2 or not all(parts):
-        return "Activation code format is invalid. Request a new Bede pilot activation code."
+        if campus:
+            return "Activation code format is invalid. Request a new Bede pilot activation code."
+        return ("This license key's format is invalid. Copy the complete license key "
+                "from your Bede welcome email and paste it again.")
     try:
         payload_bytes = base64.urlsafe_b64decode(parts[0] + "=" * (-len(parts[0]) % 4))
         if len(payload_bytes) > 8192:
@@ -985,14 +1018,20 @@ def license_preflight_error(license_key: str, context: str, campus_id: str) -> s
         if expiration is not None:
             expiry = date.fromisoformat(expiration)
             if expiry < date.today():
-                return f"This Bede pilot activation code expired on {expiry.isoformat()}. Request a renewed pilot code."
+                if campus:
+                    return f"This Bede pilot activation code expired on {expiry.isoformat()}. Request a renewed pilot code."
+                return (f"This license key expired on {expiry.isoformat()}. "
+                        f"Get a current one at {CUSTOMER_ONBOARDING_LABEL}.")
         if context == "campus":
             if payload.get("tier") != "campus_location":
                 return "This activation code is not for a campus installation. Request a campus pilot code."
             if payload.get("location_id") != campus_id:
                 return "This activation code belongs to a different campus. Check your approved campus ID."
     except (ValueError, TypeError, KeyError, OverflowError, UnicodeDecodeError):
-        return "Activation code could not be read. Request a valid Bede pilot activation code."
+        if campus:
+            return "Activation code could not be read. Request a valid Bede pilot activation code."
+        return ("This license key could not be read. Copy the complete license key "
+                "from your Bede welcome email and paste it again.")
     return ""
 
 
@@ -1204,7 +1243,7 @@ class Handler(BaseHTTPRequestHandler):
                 _PAGE_HEAD
                 + '<div class="success"><div class="bede-brand"><img src="/bede-icon.png" alt="Bede"><div><h1>Setup stopped</h1></div></div>'
                 + "<p>No new configuration was saved. Close this tab and return "
-                  "the Bede installer when you have an approved license key.</p></div>"
+                  "to the Bede installer when you have your license key.</p></div>"
                 + _PAGE_TAIL
             )
             # Let the browser receive the confirmation before signaling exit.
@@ -1247,6 +1286,8 @@ class Handler(BaseHTTPRequestHandler):
         raw = self.rfile.read(length).decode("utf-8")
         parsed = parse_qs(raw)
         fields = {k: v[0] for k, v in parsed.items()}
+        if "license_key" in fields:
+            fields["license_key"] = normalize_license_key(fields["license_key"])
         add_unused_password(fields)
         fields.setdefault("db_choice", "local")
         fields.setdefault("provider", "anthropic")

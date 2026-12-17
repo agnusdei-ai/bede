@@ -9,5 +9,13 @@
       "added": "2026-10-24"
     }
   ],
-  "npm": []
+  "npm": [
+    {
+      "id": "GHSA-RFGR-CJWV-66J6",
+      "package": "semver",
+      "fix_version": "7.8.6 / 6.3.2",
+      "reason": "Owner decision 2026-12-16: moderate advisories are deferred for 1.0; only critical ones block. Reachability: a ReDoS in semver's range parsing. semver is a development-only dependency in homeschool-tutor, demo and license-server (npm ls semver --omit=dev finds no path in any of the three), reached only through build and test tooling that parses version ranges from this repository's own trusted manifests, never from user input, and it is in nothing a family installs or the Worker serves. Retire this entry by moving the lockfiles to semver >= 7.8.6 / 6.3.2 in 1.1.",
+      "added": "2026-12-16"
+    }
+  ]
 }

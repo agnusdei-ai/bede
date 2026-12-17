@@ -245,7 +245,7 @@ interactive prompts avoid shell history entirely).
 | `STRIPE_SECRET_KEY` | `sk_test_...` first, then `sk_live_...` | Stripe dashboard → Developers → API keys |
 | `STRIPE_WEBHOOK_SECRET` | `whsec_...` | The webhook endpoint created in section 1 (test and live endpoints have different secrets) |
 | `RESEND_API_KEY` | `re_...` | Resend dashboard → API keys |
-| `RESEND_FROM_ADDRESS` | A verified sender on that domain, e.g. `Bede <sales@agnusdei.ai>` | The domain verified in section 2. **Not optional**: every delivery path passes this straight to Resend's `from`, so leaving it unset makes a paid purchase issue a license row and send no email — the sale succeeds and the customer gets nothing |
+| `RESEND_FROM_ADDRESS` | A verified sender on that domain: `Bede <bede@agnusdei.ai>` (replies go to `bede@agnusdei.ai`, set in code as `SUPPORT_EMAIL`) | The domain verified in section 2. **Not optional**: every delivery path passes this straight to Resend's `from`, so leaving it unset makes a paid purchase issue a license row and send no email — the sale succeeds and the customer gets nothing |
 | `OPERATOR_TOKEN` | A long random string you generate, e.g. `openssl rand -hex 32` | You invent it now; it authenticates the operator API in section 7 |
 
 Handling rules, same as every credential in this repo: **never committed,

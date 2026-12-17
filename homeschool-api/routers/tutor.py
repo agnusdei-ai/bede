@@ -424,15 +424,6 @@ async def chat(
             yield json.dumps({'type': 'done'})
             return
 
-        # Seats come after the crisis check (a child in distress is never
-        # asked to wait) and before the model is asked anything.
-        if not lesson_seats.take(
-                f"{role}:{auth.get('code') if is_demo_code else req.session_config.student_name}"):
-            log.info("Lesson seats full (%d at once); a learner was asked to wait", lesson_seats.limit())
-            yield json.dumps({'type': 'text', 'content': lesson_seats.wait_message(auth.get("locale", "en"))})
-            yield json.dumps({'type': 'done'})
-            return
-
         # AIUC-1 B005 — automated moderation classifier, broader than the
         # regex above (any language, indirect phrasing, content categories
         # no fixed phrase list enumerates). It FAILS CLOSED (owner ruling
@@ -530,6 +521,19 @@ async def chat(
             )
         if policy.should_redirect:
             yield json.dumps({'type': 'text', 'content': moderation_redirect_response(auth.get("locale", "en"))})
+            yield json.dumps({'type': 'done'})
+            return
+
+        # Seats (services/lesson_seats.py) come after the whole safety
+        # pipeline above, the crisis regex, the moderation classifier and
+        # the policy engine, so a child is never asked to wait before their
+        # message has been checked for distress, and before the model is
+        # asked anything. Only a child takes a seat: a parent, an educator
+        # or a demo visitor never does and is never refused here.
+        seat = lesson_seats.seat_key(auth, req.session_config.student_name)
+        if seat is not None and not lesson_seats.take(seat):
+            log.info("Lesson seats full (%d at once); a child was asked to wait", lesson_seats.limit())
+            yield json.dumps({'type': 'text', 'content': lesson_seats.wait_message(auth.get("locale", "en"))})
             yield json.dumps({'type': 'done'})
             return
 

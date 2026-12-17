@@ -282,6 +282,10 @@ class Settings(BaseSettings):
     # limit, as before. One under the server's slots (OLLAMA_NUM_PARALLEL)
     # leaves a slot free so a safety check never waits behind lessons.
     local_lesson_concurrency: int = Field(default=0, ge=0, le=64)
+    # Most children in a lesson at once (services/lesson_seats.py); the next
+    # child is asked to wait a few minutes. 0 = no limit. Six is what a 32 GB
+    # Mac serves with failed turns held down (load evidence 2026-12-17).
+    max_children_at_once: int = Field(default=6, ge=0, le=64)
 
     # ── OpenAI chat adapter (secondary; distinct from OpenAI TTS above) ────────
     # Reuses OPENAI_API_KEY (defined below for TTS) as the credential, plus this

@@ -37,7 +37,7 @@ from models.schemas import (
     TermSchedule,
     TutorRequest,
 )
-from services import lesson_pace
+from services import lesson_pace, lesson_seats
 from services.ai_service import (
     _redact_credentials,
     _sanitize_parent_field,
@@ -421,6 +421,15 @@ async def chat(
         if check_safeguarding(req.child_message):
             await _trigger_safeguarding(req.child_message[:80])
             yield json.dumps({'type': 'text', 'content': safeguarding_response(auth.get("locale", "en"))})
+            yield json.dumps({'type': 'done'})
+            return
+
+        # Seats come after the crisis check (a child in distress is never
+        # asked to wait) and before the model is asked anything.
+        if not lesson_seats.take(
+                f"{role}:{auth.get('code') if is_demo_code else req.session_config.student_name}"):
+            log.info("Lesson seats full (%d at once); a learner was asked to wait", lesson_seats.limit())
+            yield json.dumps({'type': 'text', 'content': lesson_seats.wait_message(auth.get("locale", "en"))})
             yield json.dumps({'type': 'done'})
             return
 

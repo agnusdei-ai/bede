@@ -276,6 +276,32 @@ processor choice. If the page shows figures that do not match
 and fix the page before selling anything: the storefront never invents
 prices the marketing pages do not already state.
 
+### Check the edge guards after a deploy
+
+`wrangler deploy` prints `env.EMAIL_SEND_LIMITER (5 requests/60s) Rate Limit`
+among the bindings; no namespace is created by hand (the `namespace_id` in
+`wrangler.jsonc` is an account-wide number, so give no other Worker in the
+account the same one). Then, against the deployed URL:
+
+```bash
+BASE=https://licensing.agnusdei.ai
+# A cross-site trial request is refused before it can email anyone: 403.
+curl -s -o /dev/null -w '%{http_code}\n' -X POST "$BASE/v1/trial" \
+  -H 'content-type: application/json' -H 'sec-fetch-site: cross-site' \
+  -d '{"email":"nobody@example.com"}'
+# A plain-text body is refused: 415.
+curl -s -o /dev/null -w '%{http_code}\n' -X POST "$BASE/v1/trial" \
+  -H 'content-type: text/plain' -d '{"email":"nobody@example.com"}'
+# Every response carries the security headers.
+curl -sI "$BASE/v1/health" | grep -iE 'strict-transport|x-content-type|x-frame|referrer-policy|content-security'
+```
+
+Neither refused request reaches the trial route, so neither sends an email
+or writes a row. Then open the storefront and a cancel page in a browser and
+submit each form once with a test address you own, to confirm the browser's
+own requests still go through (`src/http_guards.ts` explains why the cancel
+pages' `Origin: null` is let through).
+
 ## 5a. The trial reminder runs itself
 
 `wrangler deploy` also registers the daily cron trigger in

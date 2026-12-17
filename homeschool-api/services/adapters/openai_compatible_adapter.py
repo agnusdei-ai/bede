@@ -366,6 +366,26 @@ _THINKING_LEVEL, _THINKING_MAX_TOKENS = "medium", 2000
 _REASONING_HEADROOM = 1000
 
 
+def _setting(name: str, default: Any) -> Any:
+    from core.config import settings
+    return getattr(settings, name, default)
+
+
+# Lesson replies (requests with tools) a local server generates at once; see
+# settings.local_lesson_concurrency. One semaphore per limit, made on first use.
+_LESSON_GATES: Dict[int, asyncio.Semaphore] = {}
+
+
+def _lesson_gate(request: Dict[str, Any]) -> Optional[asyncio.Semaphore]:
+    limit = int(_setting("local_lesson_concurrency", 0) or 0)
+    if limit <= 0 or not request.get("tools"):
+        return None
+    gate = _LESSON_GATES.get(limit)
+    if gate is None:
+        gate = _LESSON_GATES[limit] = asyncio.Semaphore(limit)
+    return gate
+
+
 def _build_request(model: str, kwargs: Dict[str, Any]) -> Dict[str, Any]:
     req: Dict[str, Any] = {
         "model": model,
@@ -387,10 +407,13 @@ def _build_request(model: str, kwargs: Dict[str, Any]) -> Dict[str, Any]:
                 req["max_tokens"] = max(req.get("max_tokens", 0), _THINKING_MAX_TOKENS)
             else:
                 req["reasoning_effort"] = "low"
+            forced = _setting("local_lesson_reasoning", "")
+            if forced:
+                req["reasoning_effort"] = forced
     elif PIN_MEDIUM.get() and "gpt-oss" in model:
         req["reasoning_effort"] = _THINKING_LEVEL
     elif BRIEF_VERDICT.get() and "gpt-oss" in model:
-        req["reasoning_effort"] = "low"
+        req["reasoning_effort"] = _setting("local_verdict_reasoning", "low") or "low"
     if not tools and "gpt-oss" in model and "max_tokens" in req:
         req["max_tokens"] += _REASONING_HEADROOM
     tc = _translate_tool_choice(kwargs.get("tool_choice"))
@@ -469,8 +492,25 @@ class _StreamContext:
         self._request = request
         self._raw = None
         self._final: Optional[AdapterMessage] = None
+        self._gate: Optional[asyncio.Semaphore] = None
 
     async def __aenter__(self) -> "_StreamContext":
+        gate = _lesson_gate(self._request)
+        if gate is not None:
+            await gate.acquire()
+            self._gate = gate
+        try:
+            return await self._enter()
+        except BaseException:
+            self._release()
+            raise
+
+    def _release(self) -> None:
+        if self._gate is not None:
+            self._gate.release()
+            self._gate = None
+
+    async def _enter(self) -> "_StreamContext":
         await self._client._with_pictures(self._request)
         if self._client._fallbacks:
             await self._open_with_fallback()
@@ -572,13 +612,16 @@ class _StreamContext:
 
     async def __aexit__(self, *exc: Any) -> None:
         close = getattr(self._raw, "close", None)
-        if close is not None:
-            try:
-                await close()
-            except Exception as exc:
-                # Closing a finished stream must never fail the turn, but a
-                # close that keeps failing is a leak worth being able to see.
-                log.debug("Closing the model stream failed: %s", type(exc).__name__)
+        try:
+            if close is not None:
+                try:
+                    await close()
+                except Exception as exc:
+                    # Closing a finished stream must never fail the turn, but a
+                    # close that keeps failing is a leak worth being able to see.
+                    log.debug("Closing the model stream failed: %s", type(exc).__name__)
+        finally:
+            self._release()
 
     async def __aiter__(self):
         text_parts: List[str] = []

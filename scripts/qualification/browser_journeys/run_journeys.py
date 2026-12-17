@@ -280,6 +280,13 @@ def main() -> int:
         MCP_EXTERNAL_ENABLED="false", LOCUTO_IPC_ENABLED="false",
         # Every browser here shares the runner's loopback address; a real LAN gives each device its own.
         RATE_LIMIT_AUTH_PER_MINUTE="600", RATE_LIMIT_API_PER_MINUTE="6000",
+        # These journeys drive many learners at once against a stand-in model
+        # to test the app under concurrency, not the household's six-child
+        # admission limit (services/lesson_seats.py, tested on its own in
+        # homeschool-api/tests/test_lesson_seats.py). 0 turns that limit off
+        # for this environment only; what counts as a passed journey is
+        # unchanged, and the production default stays 6.
+        MAX_CHILDREN_AT_ONCE="0",
         CORS_ORIGINS=f"http://127.0.0.1:{UI_PORT}", PYTHONUTF8="1",
     )
     procs: list[subprocess.Popen] = []

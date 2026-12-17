@@ -24,6 +24,12 @@
   // license emails that did not go out (src/delivery.ts), so a mail-provider
   // outage is recovered in minutes.
   "triggers": { "crons": ["0 14 * * *", "*/15 * * * *"] },
+  // A per-address limit on the routes that send email (src/http_guards.ts),
+  // held across every isolate and location, unlike src/ratelimit.ts's window.
+  // 5 a minute per route and address; the hourly trial bucket still applies.
+  "ratelimits": [
+    { "name": "EMAIL_SEND_LIMITER", "namespace_id": "1001", "simple": { "limit": 5, "period": 60 } }
+  ],
   "d1_databases": [
     {
       "binding": "DB",

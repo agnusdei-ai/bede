@@ -52,6 +52,7 @@ import { handleOperator } from "./routes/operator";
 import { sendDueTrialReminders } from "./reminders";
 import { retryUndelivered } from "./delivery";
 import { handleHealth } from "./routes/health";
+import { guardRequest, withSecurityHeaders } from "./http_guards";
 
 /** The once-a-day cron in wrangler.jsonc (trial-ending reminders). */
 const DAILY_CRON = "0 14 * * *";
@@ -92,6 +93,15 @@ export default {
   },
 
   async fetch(request: Request, env: Env): Promise<Response> {
+    // Guards and headers wrap every route (src/http_guards.ts).
+    const refused = await guardRequest(request, env);
+    if (refused !== null) return withSecurityHeaders(refused);
+    return withSecurityHeaders(await route(request, env));
+  },
+} satisfies ExportedHandler<Env>;
+
+async function route(request: Request, env: Env): Promise<Response> {
+  {
     const url = new URL(request.url);
     const path = url.pathname;
     const method = request.method;
@@ -167,5 +177,5 @@ export default {
         }
         return Response.json({ error: "not found" }, { status: 404 });
     }
-  },
-} satisfies ExportedHandler<Env>;
+  }
+}

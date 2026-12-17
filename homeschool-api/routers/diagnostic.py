@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sse_starlette.sse import EventSourceResponse
 
 from core.audit import AuditEvent, audit_from_request, log_event
+from core.config import settings
 from core.database import get_db
 from core.demo_code_session import get_personalization
 from core.deps import require_demo_preview, require_parent
@@ -16,8 +17,16 @@ from services.diagnostic.phonics import get_phonics_summary
 from services.diagnostic.language_exposure import get_language_summary
 from services.diagnostic.literacy import get_literacy_summary
 from services.diagnostic.music import get_music_summary
+from services.diagnostic.logic import get_logic_summary
 from services.diagnostic.nature_study import get_nature_study_summary
+from services.diagnostic.history import get_history_summary
+from services.diagnostic.geography import get_geography_summary
+from services.diagnostic.classical_languages import get_greek_summary, get_latin_summary
+from services.diagnostic.picture_study import get_picture_study_summary
 from services.diagnostic.science import get_science_summary
+from services.diagnostic.spanish_course import get_spanish_course_summary
+from services.diagnostic.computing import get_computing_summary
+from services.diagnostic.health_literacy import get_health_literacy_summary
 from services.diagnostic_demo import get_mastery_summary_demo
 from services.assessment_interop import EducatorAssessmentSubmission
 
@@ -168,6 +177,14 @@ async def get_math_summary(db: AsyncSession, student_name: str):
     return summary
 
 
+#: Areas behind core.config's `new_evidence_engines_enabled` setting (on by
+#: default, a family can switch it off). While it is off, asking for one answers 404 with
+#: AREA_SWITCHED_OFF as the detail, so the Progress page leaves the row out
+#: rather than showing "nothing recorded yet" for an area that is not
+#: recording at all.
+SWITCHABLE_AREAS = frozenset({"picture_study"})
+AREA_SWITCHED_OFF = "area_switched_off"
+
 _SUMMARY_BUILDERS = {
     "mathematics": get_math_summary,
     "composition": get_composition_summary,
@@ -175,8 +192,18 @@ _SUMMARY_BUILDERS = {
     "language_exposure": get_language_summary,
     "literacy": get_literacy_summary,
     "music_knowledge": get_music_summary,
+    "picture_study": get_picture_study_summary,
     "science": get_science_summary,
     "nature_study": get_nature_study_summary,
+    "logic": get_logic_summary,
+    "history": get_history_summary,
+    "geography": get_geography_summary,
+    "latin": get_latin_summary,
+    "greek": get_greek_summary,
+    # The three Grade 8 course subjects (services/diagnostic/course_engine.py).
+    "spanish_course": get_spanish_course_summary,
+    "computing": get_computing_summary,
+    "health_literacy": get_health_literacy_summary,
 }
 
 
@@ -300,6 +327,16 @@ async def get_adaptive_recommendation_history(
     )
 
 
+@router.get("/evidence-areas")
+async def get_evidence_areas(auth: dict = Depends(require_parent)) -> dict:
+    """Which switchable mastery areas this deployment records, so the
+    Progress page shows a row only for an area that can have data. History
+    is a model-judged check-in and ships off behind
+    NEW_EVIDENCE_ENGINES_ENABLED; geography is checked by code and always on."""
+    from core.config import settings
+    return {"history": bool(settings.new_evidence_engines_enabled), "geography": True}
+
+
 @router.get("/assessment-frameworks")
 async def get_assessment_frameworks(
     auth: dict = Depends(require_parent),
@@ -408,6 +445,7 @@ async def get_session_plan(
     from sqlalchemy import select
 
     from core.database import LessonBookmark, StudentConfig
+    from core import student_keys
     from core.encryption import decrypt_json
     from models.schemas import SessionConfig, Subject
     # Imported rather than re-derived: the AAD must match byte-for-byte what
@@ -423,7 +461,9 @@ async def get_session_plan(
     row = await db.get(StudentConfig, student_name)
     if row is None:
         raise HTTPException(status_code=404, detail="No configuration for that student.")
-    config = SessionConfig(**decrypt_json(row.config_enc, _config_aad(student_name)))
+    config = SessionConfig(**decrypt_json(
+        row.config_enc, _config_aad(student_name), await student_keys.get_existing(db, student_name),
+    ))
 
     now = datetime.now(timezone.utc)
     ages: dict[Subject, float | None] = {subject: None for subject in config.subjects}
@@ -494,10 +534,29 @@ async def get_student_mastery_summary(
       History/Saints/Art & Music.
     * "music_knowledge" — what a child knows about the music they have
       listened to, and deliberately never how they responded to it; see
-      services/diagnostic/music.py's docstring for that line.
+      services/diagnostic/music.py's docstring for that line. Grades 9-12
+      record against the domains their fine arts course teaches.
+    * "picture_study" — what a child knows about the pictures and
+      sculptures they have looked at, never how they responded to them, their
+      taste or their own drawing; see services/diagnostic/picture_study.py.
     * "science" and "nature_study" — what a child knows and can do in
       those two subjects, and never their wonder, curiosity, delight or
       the quality of a drawing; see each module's docstring.
+    * "logic" — what a student knows and can do in reasoning (grades 3-12),
+      and never whether they agree with a conclusion or anything about
+      their faith or character; see services/diagnostic/logic.py.
+    * "history" — how well a child thinks historically and what they know
+      of the period (grades 3-12), never their opinions, sympathies,
+      patriotism or faith; see services/diagnostic/history.py.
+    * "geography" — the map skills a grades 3-12 child has shown in Map
+      Practice, checked by code; see services/diagnostic/geography.py.
+    * "latin" and "greek" — what a student knows and can do in each
+      classical language, K-12, by grade band, and never anything about
+      their faith; see services/diagnostic/classical_languages.py.
+    * "spanish_course", "computing" and "health_literacy" — the three grade 8
+      course subjects (Spanish, Computing & Research, Movement & Health
+      Literacy), recorded only for grade 8; health_literacy is health
+      KNOWLEDGE only, never the learner's body or physical performance.
 
     Every one reads the same mastery_profiles table keyed by (student_name,
     subject_area), so this one endpoint covers all of them without a
@@ -509,6 +568,8 @@ async def get_student_mastery_summary(
     — same no-data contract as the demo endpoint above, so the frontend
     can reuse one "nothing here yet" empty state for both.
     """
+    if subject_area in SWITCHABLE_AREAS and not settings.new_evidence_engines_enabled:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=AREA_SWITCHED_OFF)
     builder = _SUMMARY_BUILDERS.get(subject_area)
     summary = await builder(db, student_name) if builder else None
     if summary is None:

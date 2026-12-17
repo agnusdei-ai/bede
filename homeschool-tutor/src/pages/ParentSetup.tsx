@@ -160,6 +160,9 @@ const COMPANION_MODES: Array<{
 interface StudentForm {
   student_name: string
   preferred_name: string
+  name_pronunciation: string
+  reply_depth: 'auto' | 'quicker' | 'deeper'
+  student_reply_choice: boolean
   grade: string
   grade_stage: GradeStage
   // Biological sex, not "gender identity" — see types/index.ts's
@@ -233,6 +236,9 @@ interface StudentForm {
 const blankStudent = (): StudentForm => ({
   student_name: '',
   preferred_name: '',
+  name_pronunciation: '',
+  reply_depth: 'auto',
+  student_reply_choice: true,
   grade: '',
   grade_stage: '3-5',
   sex: '',
@@ -289,6 +295,9 @@ const formFromConfig = (c: SessionConfig): StudentForm => {
     ...blank,
     student_name: c.student_name,
     preferred_name: c.preferred_name ?? '',
+    name_pronunciation: c.name_pronunciation ?? '',
+    reply_depth: c.reply_depth ?? (c.deeper_replies ? 'deeper' : 'auto'),
+    student_reply_choice: c.student_reply_choice ?? true,
     grade: c.grade,
     grade_stage: c.grade_stage,
     sex: c.sex ?? '',
@@ -454,6 +463,10 @@ export default function ParentSetup() {
     const configs: SessionConfig[] = students.map((s) => ({
       student_name: s.student_name.trim(),
       preferred_name: s.preferred_name.trim() || undefined,
+      name_pronunciation: s.name_pronunciation.trim() || undefined,
+      reply_depth: s.reply_depth,
+      deeper_replies: s.reply_depth === 'deeper',
+      student_reply_choice: s.student_reply_choice,
       grade: s.grade.trim(),
       grade_stage: s.grade_stage,
       sex: s.sex || undefined,
@@ -905,6 +918,41 @@ function StudentCard({
               className="input"
             />
             <p className="text-xs text-gray-500 mt-1">{t('parentSetup.preferredNameHint')}</p>
+            <label className="label mt-3" htmlFor={`name-pronunciation-${index}`}>{t('parentSetup.namePronunciation')}</label>
+            <input
+              id={`name-pronunciation-${index}`}
+              type="text"
+              value={student.name_pronunciation}
+              onChange={(e) => onUpdate({ name_pronunciation: e.target.value })}
+              maxLength={60}
+              placeholder={t('parentSetup.namePronunciationPlaceholder')}
+              className="input"
+              autoComplete="off"
+              spellCheck={false}
+            />
+            <p className="text-xs text-gray-500 mt-1">{t('parentSetup.namePronunciationHint')}</p>
+            <label className="label mt-3" htmlFor={`reply-depth-${index}`}>{t('parentSetup.replyDepth')}</label>
+            <select
+              id={`reply-depth-${index}`}
+              className="input"
+              value={student.reply_depth}
+              onChange={(e) => onUpdate({ reply_depth: e.target.value as StudentForm['reply_depth'] })}
+            >
+              <option value="auto">{t('parentSetup.replyDepthAuto')}</option>
+              <option value="quicker">{t('parentSetup.replyDepthQuicker')}</option>
+              <option value="deeper">{t('parentSetup.replyDepthDeeper')}</option>
+            </select>
+            <p className="text-xs text-gray-500 mt-1">{t('parentSetup.replyDepthHint')}</p>
+            <label className="flex items-center gap-2 mt-2 text-sm" htmlFor={`student-reply-choice-${index}`}>
+              <input
+                id={`student-reply-choice-${index}`}
+                type="checkbox"
+                checked={student.student_reply_choice}
+                onChange={(e) => onUpdate({ student_reply_choice: e.target.checked })}
+              />
+              {t('parentSetup.studentReplyChoice', { name: student.preferred_name.trim() || student.student_name.trim() || t('parentSetup.yourChild', 'your child') })}
+            </label>
+            <p className="text-xs text-gray-500 mt-1">{t('parentSetup.studentReplyChoiceHint')}</p>
           </div>
           <div>
             <label className="label">{t('parentSetup.grade')}</label>

@@ -4,7 +4,7 @@
 `docs/DECISIONS.md` entry 46). This is Bede's provisional local voice: a small
 HTTP server that speaks Bede's lines on the family's own computer with
 **Kokoro-82M**, voice **`bm_fable`** at speed **0.8**, for English (lang
-`en-gb`) and Spanish (lang `es`, the same voice). Nothing it is asked to say
+`en-gb`) and Spanish (lang `es-419`, Latin American Spanish, the same voice). Nothing it is asked to say
 leaves that computer. The owner chose this voice after listening to samples.
 
 **License.** Kokoro-82M's code and weights are Apache-2.0; `kokoro-onnx`, which
@@ -53,6 +53,16 @@ a non-commercial voice, so it was not commercially clean.
   (it stays on screen), so the voice never reads out letter names or character
   codes; a line that is only Greek is answered `422 nothing_to_speak`, which
   the API treats as a silent line. Latin is spoken like any other text.
+- Words espeak-ng reads wrong are corrected from `lexicon.json` (per
+  language, per whole word, only in what is spoken; see
+  docs/VOICE_SETUP.md, "The pronunciation harness"). A request may also
+  carry `"names": [{"name": "Mateo", "say": "mah-TAY-oh"}]` (at most four;
+  a malformed one is left out): that name is said that way in that line only.
+  The lexicon was found with `scripts/voice/pronunciation_audit.py`, which
+  compares espeak-ng with the CMU Pronouncing Dictionary. That dictionary is
+  read by hand from the data file of the PyPI `cmudict` package (the
+  dictionary data: CMU's BSD-style licence; the package's Python code is
+  GPL-3.0-or-later and is not called). Neither is part of this image.
 - A language with no voice gets `404 no_voice_for_locale`.
 - With no voice at all it still runs and reports none, so Bede is text-first
   rather than a container that restarts forever.

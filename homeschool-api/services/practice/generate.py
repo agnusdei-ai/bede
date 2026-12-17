@@ -35,6 +35,7 @@ draft exist only in the request and on the adult's screen.
 """
 from __future__ import annotations
 
+from core.constitution_gate import exempt
 import asyncio
 import json
 import logging
@@ -52,6 +53,16 @@ from services.practice.packs import math as math_pack
 log = logging.getLogger(__name__)
 
 GENERATE_TIMEOUT_SECONDS = 180
+# The draft call is retried at most once, and only when the reply is cut off or
+# not valid JSON (never on a provider error, refusal or validation failure).
+# Worst case for the draft step is 2 x GENERATE_TIMEOUT_SECONDS (each call has
+# its own wait_for); the answer check adds one more and is never retried, so
+# drafting plus checking is bounded by 3 x GENERATE_TIMEOUT_SECONDS, plus
+# any page reading, which this does not change.
+DRAFT_TOKEN_CEILING = 16000
+DRAFT_RETRY_EXTRA_TOKENS = 4000
+_TRUNCATED = ("max_tokens", "length")
+_UNUSABLE = "Bede could not draft a quiz from this; try again or add more detail."
 
 # Never scored: a child's spiritual life is not measured (CLAUDE.md, "Bede's
 # Constitution"). Free Study has no content of its own to quiz.
@@ -354,16 +365,17 @@ async def _check(client, quiz: GeneratedQuiz, req: GenerateQuizRequest) -> dict:
     if req.source_text:
         text += f"\n\nSource material:\n{req.source_text}"
     try:
-        response = await asyncio.wait_for(
-            client.messages.create(
-                model=settings.tutor_model,
-                max_tokens=min(8000, 300 + 120 * len(pending)),
-                temperature=0,
-                system=_CHECK_RULES,
-                messages=[{"role": "user", "content": [{"type": "text", "text": text}]}],
-            ),
-            timeout=GENERATE_TIMEOUT_SECONDS,
-        )
+        with exempt("quiz_answer_check"):
+            response = await asyncio.wait_for(
+                client.messages.create(
+                    model=settings.tutor_model,
+                    max_tokens=min(8000, 300 + 120 * len(pending)),
+                    temperature=0,
+                    system=_CHECK_RULES,
+                    messages=[{"role": "user", "content": [{"type": "text", "text": text}]}],
+                ),
+                timeout=GENERATE_TIMEOUT_SECONDS,
+            )
         data = _json_object(extract._text_of(response))
     except Exception as exc:  # never log the request
         log.warning("Quiz answer check failed: %s", type(exc).__name__)
@@ -393,18 +405,19 @@ async def _transcribe(client, group: list[tuple[str, str]], first_page: int, bef
         await before_call()
     last = first_page + len(group) - 1
     try:
-        response = await asyncio.wait_for(
-            client.messages.create(
-                model=settings.tutor_model,
-                max_tokens=3000,
-                temperature=0,
-                system=("Copy out the questions, answer choices and any marked answers on these quiz pages as "
-                        "plain text, in order. Leave out any person's name, school, teacher, class or date."),
-                messages=[{"role": "user", "content": [_image(m, d) for m, d in group] + [
-                    {"type": "text", "text": f"Pages {first_page} to {last} of the source."}]}],
-            ),
-            timeout=GENERATE_TIMEOUT_SECONDS,
-        )
+        with exempt("page_reader"):
+            response = await asyncio.wait_for(
+                client.messages.create(
+                    model=settings.tutor_model,
+                    max_tokens=3000,
+                    temperature=0,
+                    system=("Copy out the questions, answer choices and any marked answers on these quiz pages as "
+                            "plain text, in order. Leave out any person's name, school, teacher, class or date."),
+                    messages=[{"role": "user", "content": [_image(m, d) for m, d in group] + [
+                        {"type": "text", "text": f"Pages {first_page} to {last} of the source."}]}],
+                ),
+                timeout=GENERATE_TIMEOUT_SECONDS,
+            )
     except asyncio.TimeoutError as exc:
         raise QuizFailed("Reading the uploaded pages took too long; please try again.") from exc
     except Exception as exc:  # never log the request: it holds the photos
@@ -492,23 +505,41 @@ async def generate(req: GenerateQuizRequest, local_only: bool = False,
     if transcripts:
         text += "\nThe uploaded pages, copied out as text:\n" + "\n\n".join(transcripts)
     content.append({"type": "text", "text": text})
-    try:
-        response = await asyncio.wait_for(
-            client.messages.create(
-                model=settings.tutor_model,
-                max_tokens=min(16000, 600 + 280 * req.question_count),
-                temperature=0.4,
-                system=_rules(),
-                messages=[{"role": "user", "content": content}],
-            ),
-            timeout=GENERATE_TIMEOUT_SECONDS,
-        )
-    except asyncio.TimeoutError as exc:
-        raise QuizFailed("Drafting took too long; try fewer questions.") from exc
-    except Exception as exc:  # never log the request: it can hold the photos
-        log.warning("Quiz drafting failed: %s", type(exc).__name__)
-        raise QuizFailed("Bede could not draft a quiz right now; please try again.") from exc
-    quiz, report = finish(_json_object(extract._text_of(response)), req, subject)
+    base_tokens = min(DRAFT_TOKEN_CEILING, 600 + 280 * req.question_count)
+    data = None
+    tokens = base_tokens
+    for attempt in (1, 2):
+        try:
+            response = await asyncio.wait_for(
+                client.messages.create(
+                    model=settings.tutor_model,
+                    max_tokens=tokens,
+                    temperature=0.4,
+                    system=_rules(),
+                    messages=[{"role": "user", "content": content}],
+                ),
+                timeout=GENERATE_TIMEOUT_SECONDS,
+            )
+        except asyncio.TimeoutError as exc:
+            raise QuizFailed("Drafting took too long; try fewer questions.") from exc
+        except Exception as exc:  # never log the request: it can hold the photos
+            log.warning("Quiz drafting failed: %s", type(exc).__name__)
+            raise QuizFailed("Bede could not draft a quiz right now; please try again.") from exc
+        stop = getattr(response, "stop_reason", None)
+        truncated = stop in _TRUNCATED
+        try:
+            if truncated:
+                raise QuizFailed(_UNUSABLE)
+            data = _json_object(extract._text_of(response))
+            break
+        except QuizFailed:
+            # Only a cut-off or unparseable draft is retried; a refusal is not.
+            if attempt == 2 or stop == "refusal" or (truncated and tokens >= DRAFT_TOKEN_CEILING):
+                raise
+            if truncated:  # more room, within the ceiling; malformed JSON retries as is
+                tokens = min(DRAFT_TOKEN_CEILING, tokens + DRAFT_RETRY_EXTRA_TOKENS)
+            log.warning("Quiz draft %s; retrying once", "was cut off" if truncated else "was not valid JSON")
+    quiz, report = finish(data, req, subject)
     report.update(await _check(client, quiz, req))
     return quiz, report
 

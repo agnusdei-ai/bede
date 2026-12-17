@@ -287,6 +287,10 @@ not a ladder of tiers. Priced per family with no per-child multiplier:
 | Co-op Membership | from $149/family/month | Ten-family minimum |
 | Network Partnership | custom | Schools and organizations |
 
+**Amended by entry 67 (2026-12-16):** the annual price is now $1,999, so paying
+yearly saves $389. Monthly stays $199. The tables in this entry keep the
+original figures as the record of what was decided then.
+
 Every membership carries the same five things — Bede Tutor, Locuto messaging,
 the Family Portal, parent tools and oversight, and verified access. Bede
 Classical Core is included; publisher curriculum editions are sold separately.
@@ -972,9 +976,11 @@ fails:**
    across models, and the rules that would degrade first are the ones nothing
    else enforces.
 3. **The moderation classifier.** `services/moderation.py` runs on every turn
-   and **fails open**. On a local deployment it runs on the same model. A model
-   that classifies poorly there removes a safety layer without any signal that
-   it has.
+   on the same model. It failed open until entry 51 (2026-12-05); it now
+   fails closed, so a model that cannot answer in the documented shape within
+   the time budget no longer removes a safety layer silently: it stops lessons
+   instead. That makes format compliance and latency of the classifier call a
+   measured requirement of any local model, alongside its accuracy.
 4. **Non-English quality**, if a locale beyond `en` is ever offered here.
    Open-weight models degrade unevenly across languages.
 
@@ -1669,7 +1675,7 @@ enough is part of this question.
 
 ## 33. `[RESEARCH]` The music repertoire cannot be broadened until a page-level source check is possible
 
-**Status:** open · needs: a page-level source check for every composer date and catalogue number, from an environment that can actually open a reference page
+**Status:** closed
 
 **The defect this blocks is live today.** `data/catalog/yearN.json`'s
 `subject_plans.art_music` names a different composer per year — **Mozart**
@@ -1751,6 +1757,30 @@ unreachable and the entry is not stale for want of someone trying. Recorded so
 the next session does not spend the probe again; re-test only if the
 environment's network policy is known to have changed.
 
+**Decided (2026-12-04, reworded 2026-12-11).** The live defect is closed; the
+selection is **not yet approved by the founder**, and "closed" here does not
+mean it was. The fix is under entry 50's music enrichment exception. With
+`en.wikipedia.org` allowed in the session's network, each composer's dates and
+each work's catalogue number, date, movement and instrumentation were checked
+against the opened Wikipedia page for that work and composer, three works for
+each of the seven composers the year plans name besides Vivaldi (Mozart, Haydn,
+Bach, Schubert, Chopin, Tchaikovsky, Beethoven). A second pass on 2026-12-11
+checked the biographical and listening-note sentences the same way; a claim no
+opened page confirmed was removed or worded down to what the page says. The
+live defect is gone: `services/ai_service.py`'s `_YEAR_COMPOSERS` takes the
+composer from the K-8 year plan, so the prompt names one composer, and grades
+9-12 walk the same eight one per term. `tests/test_composer_study.py` holds the
+map to the year plans (both directions) and to the catalog, with a floor of
+three works per composer, and drives the real prompt builder; it was verified
+by breaking the map and the call site. Nicknames are stated as given by others
+where the page says so ("Surprise", "Moonlight", "Minute", "Air on the G
+String"). The Pastoral entry is the first movement only, since movements three
+to five run on without a pause.
+
+**Still open, and not decided by this entry:** the founder's read of the
+selection (`CurationVerdict.accepted` never replaces it), and a
+recording-rights field (Bede still points families at their own recording).
+Public-domain recording links are a separate piece of work.
 ---
 
 ## 34. `[COMMERCIAL]` A Guided Membership at a second household price point
@@ -2421,7 +2451,7 @@ and (h) remain open:
 - **(b) How much a Your turn answer counts toward the phonics and math estimates.** *Decided above.*
 - **(c) The handwriting style.** **Decided (2026-11-29, owner):** the family picks the style per child in Parent Setup, so Bede never teaches a different letter form from the one used at home, and the **default is pre-cursive** (an italic-style print that leads into cursive). Ball-and-stick and continuous-stroke print are the other choices. Each style is its own stroke data, so pre-cursive is built first and the others follow. The recommendation had been ball-and-stick as the default; the owner chose pre-cursive. **Built** in step 2 of [`K2_PRACTICE.md`](K2_PRACTICE.md) (Letter Time), with all three styles: `SessionConfig.handwriting_script`, a per-child picker in Parent Setup for K-2 students, and stroke data per style in `services/k2_practice/handwriting_strokes.json`, drawn for this repository. The round never checks or scores the writing and records only that it was finished.
 - **(d) How word lists are approved.** Each list, or a pattern once. *Recommended:* approve a list when it comes from the parent or a quiz; approve a pattern once for the built-in bank.
-- **(e) A measured K-2 spelling skill.** *Recommended:* the work ledger only for now, and a K-2 spelling skill later as its own reviewed change, since a skill id is permanent once stored.
+- **(e) A measured K-2 spelling skill.** *Recommended:* the work ledger only for now, and a K-2 spelling skill later as its own reviewed change, since a skill id is permanent once stored. **Built 2026-12-08 as that reviewed change**, for the learning-evidence coverage work the owner unfroze that day: `literacy`/`k2_spelling` (grades 1 and 2 only; kindergarten records no spelling), fed by Sound Time's new spelling step (letter tiles, the weights in (b), the replay ruling, no step without a voice), by Bede's lesson check-in, and by marked K-2 spelling quizzes. It is recorded by the code-checked spelling step and by marked quizzes, so it records by default. The id chosen is `literacy`/`k2_spelling`. See `docs/diagnostic/DIAGNOSTIC_ENGINE_DESIGN.md` §13.8. The id is permanent once stored, so the owner's review of that pull request is this ruling's record; until it merges, (e) stays open. The spelling step is not in the public demo (amendment to (g) below: it joins when the owner signs off a demo change). **Amendment 2026-12-10 (owner requirement: "It needs to be included at the appropriate level for grades 1-8. With phonics beginning early at K, I approve the sounding with phonics but an early spelling foundation is key there as well for 5 yr olds."):** kindergarten spells too. The same id, `literacy`/`k2_spelling`, is now recorded for grades K, 1 and 2 (no second id: kindergarten's sound-to-letter encoding is the first step of the line whose next step is spelling a short word, a child who moves up keeps one row, and an id is permanent once stored). Kindergarten's Sound Time spelling step is code-checked and tap-only, asks one of four kinds per lesson (the letter for a sound, the letter a pictured word starts or ends with, sound boxes), uses only letters and sounds the phonics domains already teach, and is never conventional spelling or a score; grade 2's words widened to the common long-vowel patterns. Spelling at 3-8 stays Bede's lesson check-in (each grade with its own level line) and marked quizzes, with no round of its own; 9-12 is intentionally not assessed (owner decision 2026-12-08, unchanged). `scripts/evidence_coverage.py` reports it per grade.
 - **(f) Poems in memory work.** Record a ledger row, or nothing. Devotional text records nothing either way. *Recommended:* a ledger row that a poem was practised, never whether it was said right.
 - **(g) The public demo.** **Decided (2026-11-17, owner):** include the already-built Number Time activity for counting, comparison, addition, subtraction and number bonds, entered through a direct demo action. Visitors may select among those authored topics; the server resolves level from the live demo session's validated K-2 grade. Attempts stay temporary and return `recorded=false`; demo math does not read or write household configuration, keys, ledger or mastery, demo progress/activity stores, or make model calls. This approves Number Time only, not the tutoring invitation or other practice areas, and does not imply saved learner progress. **Amended 2026-11-18 (owner):** Number Time speaks in Bede's own voice, in the demo as in the app, through the same text-to-speech path as the chat, with no other voice as a default. So the round's fixed lines (never the visitor's answers) now go to the configured speech provider, which the demo's Privacy Notice already names for Bede's spoken voice.
 - **(h) Negative evidence for a shown answer.** *Recommended (the owner's wording):* an item that ends with the answer shown (missed twice) records weak negative evidence for that domain, smaller than the 0.25 second-try weight, its exact value a product default; not-understood speech and skipped items stay non-evidence, so a microphone problem never counts against a child. First confirm `phonics.process_evidence` can take a negative observation without changing other callers. To be built in a small separate PR with a test that a child guessing at random over many rounds never reaches "secure". Not built in #849. The guess-rate arithmetic behind it is in [`K2_PRACTICE_RESEARCH.md`](K2_PRACTICE_RESEARCH.md).
@@ -2528,6 +2558,9 @@ comes from a developer based outside China. The Qwen 3 models, which were
 the default until this ruling, stay available as an explicit installer
 choice and are never chosen silently.
 
+**Amended (2026-12-13, owner; entry 63):** the table below now has `gpt-oss:20b`
+at the largest size, and the Qwen installer option is removed.
+
 **Why.** Model provenance. A model trained under another country's content
 rules may answer differently on topics the curriculum covers, such as
 history, geography and religion, and a family that never chose a model
@@ -2556,7 +2589,7 @@ docs by `homeschool-api/tests/test_local_model_default.py`):
 
 | Tier | Ollama tag | Developer | Licence | Ollama download | Tools in Ollama | Spanish listed |
 |---|---|---|---|---|---|---|
-| ≥20 GB VRAM | `mistral-small3.2:24b` | Mistral AI (France) | Apache-2.0 (model card; Ollama's page states none) | ~15 GB | yes | not on Ollama's page; listed on Mistral's card for Mistral Small 3.1, which 3.2 updates |
+| 24 GB+ Apple silicon, or ≥20 GB VRAM | `gpt-oss:20b` | OpenAI (US) | Apache-2.0, plus OpenAI's gpt-oss usage policy | ~14 GB | yes | not checked here |
 | ≥10 GB VRAM | `ministral-3:14b` | Mistral AI (France) | Apache-2.0 | ~9.1 GB | yes | yes (model card) |
 | ≥5 GB VRAM | `granite3.3:8b` | IBM (US) | Apache-2.0 | ~4.9 GB | yes | yes |
 | GPU under 5 GB, or no GPU and ≥16 GB RAM | `ministral-3:3b` | Mistral AI (France) | Apache-2.0 | ~3.0 GB | yes | yes (family listing) |
@@ -2634,6 +2667,83 @@ GGUF or safetensors only, never pickle-based weights and never
 network while it runs, and only the download step may reach the model
 library. `docs/SECURITY.md`'s "Local model files and network" section says
 which of these Bede enforces and which it only recommends.
+
+**Amendment (2026-12-04): enough context, and Macs sized by their memory.**
+A freeze exception under entry 50 (a defect in the frozen release, found by
+checking the hardware-to-model match). Two defects, one cause each:
+- **Context.** Bede's first lesson turn is about 17,000-19,000 tokens and
+  Ollama runs a model with 4,096 below 24 GB of GPU memory, which nothing in
+  Bede raised. The API now gives a local Ollama model 32K of context by
+  creating a copy of it with `num_ctx` set, the way Ollama documents, and
+  sending lessons to the copy (`services/adapters/ollama_context.py`,
+  `docs/PROVIDER_ADAPTERS.md`). This keeps the promise above: nothing is
+  pulled or deleted, and the family's model is not switched, since the copy
+  is the same model on the same files with more context. What changes is the
+  name Bede sends (`<model>-bede-ctx32k`), and `ollama list` shows it.
+- **Macs.** The installers only measured NVIDIA memory, so every Apple
+  Silicon Mac got the RAM tiers. `install.sh` and the Mac app's
+  `record-local-ai.sh` now size one by its shared memory: 48 GB and up as the
+  20 GB GPU tier, 32 GB as 10 GB, 24 GB as 5 GB; 16 GB (the pilot Mac mini)
+  and below are unchanged. The model table itself is unchanged.
+- **Refusal, not a silent cut (added before approval).** When the context cannot
+  be provided, the lesson is refused rather than sent to a 4,096-token model
+  that would drop the constitution. A server that is not Ollama is not covered.
+- **Not done.** NVIDIA thresholds still count only the model's files, so with
+  32K of context a card at the bottom of its tier may run part of the model on
+  the processor (slower, not broken); retuning them would change PC families'
+  models and is left for a separate ruling. No model has yet been run through
+  Bede's prompts on real hardware, so every quality result is still NOT RUN.
+
+**Amendment (2026-12-06): signed model releases, Satellite-style (owner
+ruling).** Privacy matters most and the owner's accounts are never used on a
+family computer, so the local model is updated only from releases the owner
+signs, read from a USB folder (no network, the default) or downloaded
+anonymously from one owner-run server: no registration, account, licence key,
+installation ID or report back, and Ollama itself fetches nothing.
+`services/model_release.py`, `scripts/model_update.py`,
+`scripts/model_release/sign_release.py`, `docs/LOCAL_MODEL_UPDATES.md`. Still
+open: the owner's key (empty, so every release is refused), the release
+server, and switching the Mac and Windows installers from Ollama's desktop
+app, which checks ollama.com hourly, to the plain server with cloud features
+off. Part of the #1011 candidate only; nothing here ships until that pull
+request is approved.
+
+**Amendment 2026-12-10: the comparison round's Ministral 3 pin was moved
+(owner instruction, after a dependency match).** Run 47940674655 (2026-12-07)
+stopped at `ministral-3:3b-instruct-2512-q4_K_M` with `ARTIFACT_MISMATCH` after
+the pull: the four layers (weights, licence, parameters, template) were the
+pinned ones, and the manifest file's SHA-256 was `1814c22fd82a...`, not the
+`f04aa1c738f6...` pinned on 2026-12-07 from the registry. Gemma 4 was not run.
+The workflow's manifest pin for Ministral 3 is now the received
+`1814c22fd82af275b2aa88073a99ba71c9030a11b7449571d407a4594d68034e`; its four
+layer pins are unchanged and still checked as an exact set (every pinned layer,
+and no other), and the 514-byte config blob the run pulled
+(`12d848b3c47b...`) is pinned by its first 12 characters. Both manifest digests
+and where each came from are kept in `scripts/qualification/model_pin.py`
+(`PIN_HISTORY`). Exact artifacts stay the rule: any difference still stops the
+run, now with a named reason (`layer_set_changed`, `config_changed`, or
+`manifest_only`, which means every layer and the config match and only the
+manifest file differs). The weights were not what moved. `.github/workflows/local-model-drift.yml` (weekly and on demand) asks
+the registry for the two pinned manifests, a few kilobytes each and nothing
+else, and says which of those it is, so the next change is seen before a run.
+The Gemma 4 pin has the same exposure and is unchanged. This moves a pin; it
+does not widen the comparison (same two models, same layers, same runner) and
+does not authorize a run, which still needs the owner's approved commit.
+
+**Correction 2026-12-11: the cause was the on-disk file, not a registry
+republish.** The registry still serves `f04aa1c7...` for the Ministral 3 tag
+(read again by the drift check, run 48711263719 on the corrected check, with the same layers and
+config). `1814c22f...` is the manifest file Ollama v0.40.21 wrote into its own
+store after the pull. The 2026-12-10 text above guessed otherwise and the drift
+check inherited the guess, so it compared the registry with the on-disk digest
+and reported drift that was never there. The two facts are now kept apart in
+`scripts/qualification/model_pin.py`: `REGISTRY_MANIFEST` (what the read-only
+drift check compares) and `ON_DISK_MANIFEST` (what the run's gate, the
+workflow's `MODELS` pin, compares). The run's pin is unchanged. Gemma 4 e2b has
+only a registry digest (no run has pulled it, so no on-disk file has been
+observed). The three models of entry 59 likewise record the registry digest
+only; their on-disk digest is not known, is not invented here, and is recorded
+by the first pull.
 
 **Related:** entry 20 (whether any local model is good enough to be Bede,
 still open), `docs/UNIX_INSTALLER.md`, `docs/WINDOWS_INSTALLER.md`,
@@ -2728,6 +2838,8 @@ What survives the lift, because it was never the freeze's:
 ## 46. `[PRODUCT]` Every feature speaks in Bede's own voice; the provisional local voice is Kokoro-82M (bm_fable)
 
 **Status:** open · needs: the owner's acceptance on the pilot Mac. The voice itself is chosen, pinned and built, and the operator bundle carries it (amendment of 2026-11-30, later, below).
+
+**Amended (2026-12-06, owner direction to make Spanish pronunciation a priority): Spanish is spoken as Latin American Spanish (lang `es-419`), not `es`.** Measured with the real espeak-ng and Kokoro: `es` is the Spain pronunciation, with the "th" sound in cielo, gracia, rezar and López, while the app's Spanish is deliberately Mexican (`docs/LOCALIZATION.md`). `es-419` says those with an "s", reads "ll" and "y" the Mexican way, and gives Nahuatl names their "ts" (Tonantzin, Cuauhtlatoatzin). Every phoneme it produces is in Kokoro's set. The voice (`bm_fable`), speed and model files are unchanged; only the language code moves, in `voice-service/bede-voice.json`, which the product voice and the demo read alike. The owner has not yet listened to it, so this stays open on the same acceptance as the rest of this entry.
 
 **Amended (2026-11-30, owner direction, after the demo went live): speed 0.8.** "Change Kokoro setting model for voice to the next speed higher." The owner had listened to 0.7 and 0.8 before choosing 0.7; this moves both English and Spanish to 0.8, in `voice-service/bede-voice.json`, which the product voice and the demo read alike. Voice, language codes and pinned model files are unchanged. The measurements recorded below were taken at 0.7 and are left as they were. The child's Slow / Normal / Faster control still scales playback on top of this.
 
@@ -3312,3 +3424,875 @@ entry 45.
 merge to `main` impossible (entry 41), so a test could only check that this
 text exists, not that the freeze held. The exception line in each pull request
 is what a reviewer checks.
+
+**Amendment (2026-12-11, owner): music enrichment.** The owner granted, in
+writing in the working session, a named exception for music enrichment: the
+composer rotation and catalogue, links to public-domain recordings, and a Music
+Practice round. Pull requests in this set say `Freeze exception: music
+enrichment (owner, 2026-12-11)` and may merge during the freeze once their
+checks pass. The freeze is not lifted, and no guardrail is relaxed. This
+replaces an earlier 2026-12-04 amendment that numbered a sixth exception on the
+strength of an owner message the repository could not confirm; that wording is
+withdrawn, and the other items it named stay as they were. The recording links
+carry that line too: `demo/` mirroring is approved for them, `site/` is not.
+
+**Amendment (2026-12-08, owner): the learning-evidence coverage items.** The
+owner lifted the freeze, in writing in the working session, for one named set
+of changes, each to merge once its checks pass. Pull requests in this set say
+`Freeze exception: 4 — owner lifted the freeze for the learning-evidence
+coverage items (2026-12-08)`. The set is:
+
+- the assessment methods document and the evidence coverage report (#1033,
+  merged), with the owner's ruling that narration is never scored in Morning
+  Time, Scripture and Saints & Catechism;
+- marked 9-12 reading quizzes counting toward the high-school reading areas,
+  with 9-12 spelling recorded as intentionally not assessed (owner reversal
+  the same day; #1034);
+- Logic, history and geography past K-2, picture study, music for 9-12, Latin
+  and Greek, the three grade 8 courses (Movement & Health Literacy records
+  health knowledge only, never fitness, the body or effort), and K-2 listening
+  comprehension and spelling;
+- recording when an answer was shown and whether an answer was spoken, typed
+  or drawn, which waits for a separate owner decision because it stores new
+  data about a child.
+
+Two conditions came with the lift. Answers checked in code (the practice
+rounds) ship on. Estimates built from Bede's own judgment of a lesson answer
+ship switched off for the pilot behind one setting,
+`NEW_EVIDENCE_ENGINES_ENABLED`, because no cut point has been reviewed by an
+educator and a family on `make update` would otherwise see new, uncalibrated
+rows mid-pilot. `site/` and `demo/` lines for these items still need the
+owner's sign-off and are held as one batch. Nothing else in this entry
+changes.
+
+The same exception covers the demo mirror of Music Practice (grades 3-8, the
+demo's work record only). `site/` is not part of it.
+
+**Amendment (2026-12-13, owner): Catholic devotions.** The owner asked that
+Bede align with Marian prayers of intercession and novenas to Jesus when a
+parent or child selects Catholic, and that Morning Time follow the child's
+local time of day. A freeze exception that ships in 1.0 (owner confirmed
+2026-12-13/14). `services/devotions_catalog.py`: verbatim public-domain
+prayers (Salve Regina, the Sub tuum, the Angelus, the Christmas novena), English
+only because no Spanish source could be opened, for a Catholic `faith_tradition`
+in Morning Time and Saints only, byte for byte unchanged for everyone else. One
+optional `TutorRequest.local_hour` (the device hour at session start) was added
+so the Angelus hours can be told from the three coarse buckets. Nothing is
+tracked: no counter, tool, table or ledger row, and a novena's day is the
+calendar date alone. The constitution is untouched. **Shipped scope and limits.** English only for the new prayers: Salve Regina,
+Sub tuum, Angelus, the Christmas novena, the three litanies, and Rosary guidance
+(15 traditional mysteries plus the Luminous titles in our own words). Spanish
+sessions get only the existing verified Spanish Hail Mary and Memorare and a note
+to use the family's own prayer book; this is not a Spanish feature. The Sacred
+Heart and Holy Name novenas ship (Lasance 1904, cleaned from two scans; English
+only). Divine Mercy: the Chaplet (1958 edition) and the Divine Mercy Novena — daily intentions with the Chaplet (nine intentions in Bede's words, then the Chaplet) are implemented in #1065 (entry 61). Further Spanish text waits on a professional native-speaker translation (`docs/translation/SPANISH_DEVOTIONS_BRIEF.md`; `SPANISH_DEVOTIONS`
+stays empty until a text arrives with its translator, reviewer, date and rights
+record). Worth knowing: the 1844/1899 texts are in "thee/thy" wording, and the
+hour-to-prayer mapping, closing-prayer choice, litany-by-month choice and
+invitation wording are Bede's own design choices.
+
+Gating (owner, 2026-12-13): the devotions need both conditions, Saints &
+Catechism in the saved plan AND a Catholic `faith_tradition`; either alone
+enables nothing (the demo has every subject, so there the selection decides).
+The opening and closing prayer also follow the device hour for a Catholic
+family in Morning Time and Saints. Three litanies from the same 1899 book were
+added (January, May, June). Not included: Sacred Heart, Holy Name and Divine
+Mercy novenas (no text with a reuse basis opened; Divine Mercy provisional),
+Spanish text for the new prayers (provisional: none with a clear basis found).
+
+## 51. `[PRODUCT]` The moderation check fails closed
+
+**Status:** closed
+
+**Decided (2026-12-05, owner).** "A moderation timeout, malformed result, or
+unavailable service must not be recorded as a clean safety result or release
+unchecked generated content. The system should enter a bounded,
+understandable fallback state." Until this ruling `services/moderation.py`
+failed open: any failure returned `flagged=False`, the turn reached the tutor,
+and the record could not tell an unchecked message from a clean one. The
+campus pilot route (`routers/pilot_tutor.py`'s `_classify_local`) already
+failed closed; the household tutor now matches it.
+
+- **Unchecked is its own result.** A timeout (the 3-second budget), a provider
+  error, or a reply that is not exactly `{"flagged": bool, "categories":
+  [str], "confidence": low|medium|high}` is `status="unavailable"` with a
+  `reason`, `flagged=None` and `should_block=True`. A damaged reply is no
+  longer coerced into a low-confidence pass.
+- **Nothing is generated from it.** `routers/tutor.py` stops the turn before
+  the tutor is called, so no reply is produced from a message that was not
+  checked. The app resends earlier messages as history and only the newest is
+  classified, so the unchecked message is also removed from later turns'
+  history (`services/moderation_fallback.py`, by digest, 30 minutes).
+- **Bounded, understandable fallback.** The child sees a fixed line in the
+  session's language asking them to try again in a moment. After three
+  unchecked messages in a row for the same learner (`STREAK_LIMIT`) the line
+  says checking is not working and asks them to let a grown-up know. A
+  classified message ends the streak.
+- **Recorded as unchecked.** `AuditEvent.MODERATION_UNAVAILABLE`
+  (`reason=<timeout|error|malformed> streak=<n>`, never the message) and
+  `AuditEvent.AI_BACKEND_FAILURE` (`cause=moderation_<reason>`), whose pooled
+  rule emails the parent after three in ten minutes.
+
+**What this costs.** A local model that answers the classifier slowly or out
+of shape now stops lessons rather than letting them through unchecked. That
+makes the classifier's latency and format compliance part of entry 20's model
+evaluation.
+
+The 3-second limit is the setting `MODERATION_TIMEOUT_SECONDS` (default 3.0,
+1.0 to 20.0, passed through compose). A local-model install measures the
+classifier's time and raises it if needed; it never switches the check off or
+passes a message that timed out (`docs/PROVIDER_ADAPTERS.md`).
+
+**Not changed here.** Picture checks (`services/content_screen.py`) and the
+campus route already failed closed. Essay Studio and the parent sandbox did
+not run this classifier; entry 54 closes that.
+
+`tests/test_moderation.py`, `tests/test_moderation_router.py`; each guard was
+verified by breaking it.
+
+## 53. `[PRODUCT]` Emailing the session notes is off unless chosen
+
+**Status:** closed
+
+**Decided (2026-12-05, owner).** "Session-note emails: off by default for new
+configurations; safety-alert settings independent and unchanged; preserve
+explicit existing user choices." The end-of-session notes describe a child's
+lesson and leave the computer for Resend, so sending them is a choice, not a
+default.
+
+- `SESSION_NOTES_EMAIL_ENABLED` (default false, passed through compose).
+  `POST /tutor/email-summary` refuses with 403 `session_notes_email_off`
+  before any summary is written, and `GET /tutor/email-summary/enabled` tells
+  the summary screen whether to offer the form (on only with the setting and
+  Resend both configured).
+- **New configurations get it off.** The setup wizard and `setup.sh` write no
+  line for it; both keep every `.env` line they do not decide, so a family
+  that turned it on keeps it on a re-run. An installation that used the form
+  before this setting existed made no explicit choice and now has it off until
+  it adds the line.
+- **Safety alerts are unchanged.** The safeguarding alert, the security and
+  backend-failure alerts read `PARENT_EMAIL` and Resend as before and never
+  this setting.
+- **Keep everything on this computer** forces it off.
+- The public demo keeps its one notes email (`render.yaml` sets it true).
+
+`tests/test_session_notes_email.py`, `TutorSession.notesEmail.test.tsx`; each
+guard was verified by breaking it.
+
+## 54. `[PRODUCT]` Essay Studio and the test chats run the lesson's safety check
+
+**Status:** closed
+
+**Decided (2026-12-05, owner).** "Close the unreviewed safety-check bypass;
+trace who can use each route, what content reaches it, which safeguarding
+behavior applies; route-level tests including checker timeout/failure
+behavior; don't assume adult-facing surface needs the same response wording as
+a child lesson."
+
+| Route | Who | What reaches the model | Before | Now |
+| --- | --- | --- | --- | --- |
+| Essay Studio coaching | a child, the demo | the essay's own words | safeguarding regex | regex and classifier; unchecked is a 503 ("could not look at your essay just now"), a blocked draft gets the child's redirect, a self-harm flag the safeguarding path and alert |
+| Essay Studio reading for the parent (finish, ask again) | a child finishing, a parent | the finished essay | safeguarding regex | regex and classifier; unchecked or blocked makes no reading (the parent can ask again) |
+| `/sandbox/chat` | a parent with SANDBOX_PIN | the parent's message | nothing | regex and classifier, adult wording |
+| `/sandbox/educator-chat` | a teacher (passkey) | the teacher's message | safeguarding regex | regex and classifier, adult wording |
+| `/sandbox/demo-chat` | anyone with a demo code | the visitor's message | safeguarding regex | regex and classifier, the child's wording |
+
+- **One check, five routes** (`services/safety_gate.py`): the deterministic
+  check, then `classify_child_message`, failing closed as in entry 51, with the
+  same `MODERATION_UNAVAILABLE`, `MODERATION_FLAGGED` and `AI_BACKEND_FAILURE`
+  events (`surface=<route>`, never the text).
+- **Wording follows the reader.** A child (Essay Studio, the demo chat) gets
+  the lesson's own lines: the redirect, the safeguarding line, and the bounded
+  fallback that asks them to let a grown-up know after three unchecked
+  messages. A parent or teacher testing Bede is told what a child would have
+  seen in a lesson and why, the check's failure in plain words, and the 988
+  line in case the words are their own. No alert is sent for an adult's own
+  test message.
+- **Not added:** the adversarial policy engine, which the test chats exist
+  partly to probe, and which cannot steer Essay Studio's cleaned one-note
+  coaching.
+
+`tests/test_safety_gate_routes.py` drives every route through the real
+classifier with a timeout, a provider error and a damaged reply; each guard
+was verified by breaking it.
+
+
+## 56. `[PRODUCT]` Observed recitation and essay work feeds mastery only through the educator
+
+**Status:** closed
+
+**Decided (2026-12-07, owner).** The owner ruled on a design for per-session
+observations in Orator's Studio, Shakespeare practice and Essay Studio. The
+design itself is kept outside this repository. Rulings, with the corrections
+made the same day:
+
+1. **Adult screens only.** The Orator's Studio ruling of 2026-12-03, "help,
+   never a verdict", is amended for adult screens only. It stands for the
+   child: no level, score, estimate or verdict on the child's screen, in the
+   demo, or in any export a child can open. An adult sees the passage with
+   each word marked said, missed, swapped or added, the aids used, the mode
+   (spoken or typed), the criterion, and a proposed level labelled as a
+   proposal. The child's attempt is never shown, because it is never stored:
+   audio and the spoken or typed attempt stay on the never-stored list.
+   Essay observations may sit beside text Essay Studio already keeps.
+2. **A named freeze exception to entry 50, not a lift.** Scope: mastery
+   traceability, meaning the per-session summary of code-checked answers
+   across subjects (plus recitation and essay), the Mastery area's link back
+   to source sessions, the adult observation view, and the demo. Demo changes
+   need the owner's sign-off before they are published. A session is
+   organised around mastery goals; the 2-hour session budget is a ceiling,
+   not the measure of the day. Phase 1 starts once its request (files, tests,
+   rollback) is on record, and each later phase is checked against this
+   scope.
+3. **The educator.** In a family install, the parent or guardian with admin
+   rights. In a school, the assigned teacher; an administrator may view and
+   reassign but never confirms on a teacher's behalf. In a school, the
+   school's data authorization is a precondition: nothing is stored before
+   it, the feature stays off for that school, and only the per-session
+   summary of code-checked answers remains. Every decision records who made
+   it, when, and whether the proposal was changed.
+4. **Two recitation mastery areas, one view.** Shakespeare practice and
+   Orator's Studio stay separate, each with its own evidence trail; evidence
+   from one never feeds the other. One Mastery view lists both. Merging is
+   revisited after validity checks show the rubrics agree. This ruling gates
+   phase 2.
+5. **Weight and calibration, provisional.** A confirmed observation counts at
+   0.5, equal to the teacher-marked quiz weight. An unconfirmed observation
+   counts 0; an edited one enters with the educator's value. The estimate
+   stays labelled as calibrating until 5 confirmed sessions per skill. Neither
+   number is validated; both are revisited after the agent-run agreement
+   check and again after real educator review.
+
+6. **Morning Time hands off to mastery time (owner direction, same day).**
+   Morning Time is open discussion only: a prayer, a verse, a hymn or a poem
+   touched lightly, never a lesson in depth, because depth there takes time
+   from mastery. Once its opening is done, Bede encourages, and never forces,
+   a move to the first subject in today's plan tracked toward a mastery
+   outcome, named in code, and moves only on the child's yes. A question that
+   needs depth is carried to the subject where it belongs. Nothing about
+   Morning Time is scored, and the hand-off records nothing. This extends the
+   poem finish line from #1024 and sits in phase 1 under ruling 2.
+
+**Measurement limits.** Every observation is computed in code with no model
+call. The essay word-sequence count uses spelling and mechanics rules only
+(a word list, sentence capitals and end punctuation, a word written twice);
+grammar and usage stay with the educator. Nothing names or measures timing,
+speed, delivery, expression, enjoyment or talent, and prayer and devotional
+Scripture never produce an observation. Each published standard the design
+cites is checked against the publisher's current document before any outside
+use.
+
+**Phases.** 1: recitation observations shown to the educator, the
+cross-subject session summary, and session references for the Mastery trail,
+with nothing feeding mastery. 2: confirm, edit or reject, feeding the two
+recitation areas (depends on ruling 4). 3: essay session measures beside the
+existing proposed reading. 4: validity checks and adjusted cut points and
+weights.
+
+**Phase 1 request.** Behind one setting, `MASTERY_TRACE_ENABLED`, default
+`false`; off, nothing is written and Bede behaves as before. Backend:
+`core/config.py`, `core/database.py` (a `recitation_observations` table under
+the student key), two new services (`recitation_observations.py`,
+`session_summary.py`), `services/diagnostic/activity.py`, the Orator's
+Studio, recitation, K-2 practice, map practice, diagnostic and tutor
+routers, `student_deletion.py` and `student_export.py`, plus
+`docker-compose.yml` and both `.env.example` files. App: `OratorsStudio.tsx`,
+`RecitationPractice.tsx`, their API modules, two new Progress cards,
+`TutorSession.tsx`, `api.ts` and both locale files. Demo (sign-off needed):
+the Orator's Studio mirror the parity test requires, and a session summary
+held in page memory only. Docs: this entry, `CLAUDE.md`,
+`docs/PARENT_SETUP.md`, `docs/DATA_RETENTION.md`, and a new inventory row in
+`docs/COPPA_READINESS_TEMPLATES.md`. Morning Time: `services/ai_service.py`, `services/poetry_catalog.py`. A
+grown-ups' session view, labelled by who decided each row, on Progress and
+in the demo. Tests: new
+`test_recitation_observations.py`, `test_session_summary.py` and
+`test_session_reference.py` and `test_morning_time_handoff.py`, component tests for the new cards and the
+summary block, a scan that no child screen shows a level, and a demo test
+that the summary is never sent or stored; each verified by breaking it.
+Rollback: switch the setting off; or revert, leaving the new table with
+encrypted rows that Delete all data still removes until a follow-up drops it.
+
+**Further rulings, the same day.**
+
+- **The demo.** The Orator's Studio change is mirrored into the demo copy on
+  the phase 1 branch, unpublished and behind the setting. The demo's
+  per-session view for grown-ups is a design only, not yet authorized to be
+  built or published, and authorizes no timing or production-behavior
+  change.
+- **Missed answers.** The work ledger keeps its refusal of missed answers.
+  The session summary shows answers right on the first try and after a hint,
+  and a next step for each skill worked.
+- **Lesson check-ins: a known exception.** Bede noting a skill during an
+  ordinary lesson moves mastery on model output alone, at a confidence Bede
+  chooses. That stays unchanged and outside phase 1, as the one recorded
+  exception to "no mastery change from model output alone". It keeps its
+  "Bede's judgment" label wherever an adult sees it, and the
+  educator-decision guard is scoped to observations. A separate proposal
+  follows phase 1.
+- **Morning Time.** The hand-off above is inside the exception on its stated
+  conditions, and does not broaden the exception beyond them. Morning Time
+  stays 20 minutes.
+- **Cited standards.** The NAEP and fluency-rubric figures the design first
+  cited stay withdrawn. A standard is labelled unconfirmed until it is
+  checked on the publisher's own page.
+- **Word sequences.** The rule-checked word-sequence design is approved.
+- **Sequence.** Phase 1 begins on its own branch once the owner confirms the
+  exception list. No merge, publication or deployment is authorized by this
+  entry. Renumber this entry at merge if another lands first.
+
+## 57. `[PRODUCT]` Approved local model and runtime versions, verified before use
+
+**Status:** closed
+
+**Decided (2026-12-07, owner).** The policy below is adopted: approved model
+and runtime identities, verified before use, with the last known-good
+installation preserved. Implementing it in the installers is a separate,
+minimal scope that is not yet authorized and needs a written freeze exception
+(entry 50); until then the installers behave as described under "As built
+today".
+
+**Policy.** Bede uses approved model and runtime versions, verifies
+them before use, and preserves a working installation when verification or an
+update fails. This governs the home, educator and tutor installs. It is not a
+prerequisite for model metadata retrieval or the comparison diagnostic run,
+which go ahead under their own approvals.
+
+**As built today.** `packaging/unix/install.sh` and
+`packaging/windows/Setup-Bede.ps1` pull a model by its tag and never check a
+digest, so a repointed tag would be accepted. Ollama itself is not pinned: the
+Linux installer runs Ollama's install script, and the Mac and Windows installers
+download the current desktop app, which updates itself. Only
+`local-model-compare.yml` pins Ollama's version and the full model digests.
+
+**Requirements.**
+1. **Staging first.** A new model is pulled into a separate staging store by a
+   Bede-run Ollama on a temporary loopback port. The installer checks that the
+   manifest's SHA-256 equals the approved pin, that it lists exactly the
+   approved layers, and that every file hashes to its own name. Only then are
+   the files added to the live store, with no existing file overwritten, and
+   `.env` names the model. A new runtime is checked against its release
+   checksum the same way before it replaces anything.
+2. **On mismatch, refuse.** The new artifact is not activated, the staging
+   store is removed, and the adult is told what failed and what to do next
+   (try again later, or contact support with the short code shown). The
+   existing model and the shared model store are never deleted or edited.
+3. **Last known-good.** The approved digest in use is recorded beside `.env`.
+   An update that fails leaves that model and runtime in place and running. If
+   the known-good model no longer matches its own pin, Bede does not use it: it
+   stops before any lesson and says so, rather than tutor with unverified files.
+4. **Who manages Ollama.** A Bede-managed Ollama is one the installer installed
+   and recorded as such. An owner-managed Ollama is any other one. For an
+   owner-managed one, Bede never installs, replaces or reconfigures Ollama,
+   never changes its update setting, and only reads its model store. If the
+   approved model is missing or does not match, Bede shows the exact name and
+   digest and leaves the pull to the owner. A model the owner names
+   (`--model`) is recorded as owner-chosen and unverified, never as approved.
+5. **Separate claims.** A digest match means *integrity*: these are the bytes
+   that were approved. It does not show *provenance* (the registry publishes
+   no publisher signature, so the pin trusts what the registry served when it
+   was read), *behaviour* (that is the qualification run's job), or *privacy*
+   (that is `core/offline_boundary.py` and the deployment profile). No screen
+   or document may call a verified model "safe".
+6. **The network boundary, stated plainly.** "Keep everything on this
+   computer" restricts the connections the Bede API process opens. It does not
+   block the computer's other traffic: Ollama, Docker Desktop, the browser,
+   the operating system and Ollama's own updater are outside it. Bede adds no
+   firewall. Pulls happen only when the installer or an approved update runs.
+7. **Schedule.** Full verification (every file re-hashed by the host
+   installer) runs at install, at each approved update, and when the adult
+   presses **Check the AI files**. At each Bede start, the launcher compares
+   the manifest's SHA-256 and file sizes with the recorded pin, which takes
+   seconds; a mismatch blocks lessons and offers the full check. Recovery is
+   the same in every case: keep the known-good install if it verifies,
+   otherwise stop with the next step named. No other periodic scan.
+8. **Separate from the qualification work** (`ollama_model_metadata.py`, the
+   comparison diagnostic), which keeps its own approvals.
+
+## 58. `[PRODUCT]` Whether to offer an online version for families
+
+**Status:** deferred · until: the owner lifts the release freeze (entry 50) and asks for an online family offering again
+
+**Deferred (2026-12-07, owner).** No online family offering, and no hosting or
+new infrastructure work. It is not to be added to avoid resolving local
+qualification. The analysis below stays as the starting point.
+
+**The question.** Some parents may want Bede without running it at home. Bede
+today is a family install on the family's own computer. The only online
+instance is the public demo, an evaluation that keeps a visitor's entries for
+at most 6 hours and closes on 2026-12-31 (`docs/marketing/PUBLIC_DEMO_CLOSURE.md`).
+There is no online version a family can keep its records in, and
+`docs/DEPLOYMENT_PROFILES.md` (entry 49) has no profile for one.
+
+**What stands in the way, as built.**
+1. **A standing ruling.** Entry 46 makes every product install local-only for
+   voice and transcription, and boot refuses cloud voice or transcription
+   outside `BEDE_DEPLOYMENT=public_demo`. An online version needs either a new
+   ruling permitting cloud AI, voice and transcription for children's lessons,
+   or hosted local servers (Kokoro, Whisper, a local model) run by us.
+2. **One household per deployment.** A deployment has one parent identity and
+   one shared `CHILD_PIN`. Serving many families from one server is a rebuild
+   of identity and data separation. One server per family works with today's
+   code.
+3. **Hosted sign-in is half-built.** `HOSTED_PROFILE` makes the server require
+   a parent second factor and approved child tablets, but the app does not
+   handle either refusal yet, so turning it on breaks sign-in
+   (`docs/COPPA_READINESS_CHECKLIST.md` C-22, C-23).
+4. **COPPA, with us as the operator.** Open: per-feature provider approval with
+   expiry (C-09), proof that providers neither store nor train on child data
+   (C-10), a retention bound for hosted child data (C-21, counsel sets it), a
+   completed breach runbook and a practice run (C-30), and whether the recorded
+   consent method is sufficient (counsel).
+5. **Capacity and cost.** One API process per deployment, measured passing at
+   10 concurrent lessons in a browser (`docs/CAPACITY.md`). A family on cloud
+   AI costs us per lesson, which no current price was set against.
+6. **Selling it.** Checkout is not live (plans are inquiry-only), and entry 50's
+   freeze holds new features.
+
+**Options.**
+- **A. Do not offer it now.** Keep the family install as the product; revisit
+  after the pilots (entry 50's review date, 2027-01-15). No work.
+- **B. One hosted server per family.** Reuses today's code. Needs: the ruling
+  in item 1, finishing C-22 and C-23 in the app, an approved provider list,
+  counsel's answers in item 4, backups and deletion run by us
+  (`docs/COPPA_OPERATOR_PROFILE.md` §4), and a price that covers AI and hosting.
+- **C. One shared service for many families.** Everything in B plus the
+  identity and data-separation rebuild in item 2. Largest; not before B is
+  proven.
+
+**What this entry does not change.** The family install stays local-only, entry
+46 stands until the owner rules otherwise, and the public demo still closes on
+its date. Nothing here is built, priced or published.
+
+## 59. `[PRODUCT]` The local model lineup for a 24 or 32 GB Mac mini, and the order it fails over in
+
+**Status:** closed for the lineup and the failover order; **open** for "qualified for release" (below)
+
+**Decided (2026-12-11, owner).** Bede's local model for a 24 or 32 GB Apple
+Silicon Mac mini is three pinned models, tried in this order, one at a time:
+
+| Model (role) | Weights | Licence |
+| --- | --- | --- |
+| `gpt-oss:20b` (primary) | 12.8 GiB | Apache-2.0, plus OpenAI's gpt-oss usage policy |
+| `ministral-3:14b` (second) | 8.5 GiB | Apache-2.0 |
+| `gemma4:26b-a4b-it-qat` (failback) | 14.6 GiB (with its image projector) | Apache-2.0 |
+
+If the primary fails for any reason that is about the model (not found, would
+not load or out of memory, no answer in time, an empty reply), the second is
+tried, then the third. `OLLAMA_MAX_LOADED_MODELS=1` stays, so a fallback swaps
+the loaded model.
+
+**Why Ministral 3 14B is the second.** The owner asked for "the Mistral
+comparable model". The closest in size, `mistral-small3.2:24b`, has 14.1 GiB of
+weights alone; a 24 GB Mac lets the GPU use roughly 16 to 18 GiB (an estimate,
+not measured), which leaves too little for a long lesson. `ministral-3:14b`
+(8.5 GiB) fits both sizes with room. `mistral-small3.2:24b` is recorded as a
+noted alternative, not pinned.
+
+**Amended (2026-12-13, owner; entry 63):** the shipping model is `gpt-oss:20b`
+alone. The second and failback models stay pinned for comparison and are not
+installed or configured.
+
+**What is pinned.** Every digest and size is in
+`homeschool-api/data/approved_local_models.json`, copied from what the registry
+returned (Actions run 48708764299, `local-model-drift.yml` print mode, manifests
+only), never typed. `local-model-drift.yml` now also checks all three each week,
+read-only, beside the comparison's two. Entry 57's rules apply: a digest match
+proves integrity, not provenance (the registry publishes no signature), behaviour
+or privacy.
+
+**What is built.** `LOCAL_LLM_FALLBACK_MODELS` (ordered, comma separated; needs
+`LOCAL_LLM_MODEL`; empty is today's behaviour exactly) makes the local adapter
+try the next model before any of the reply has gone to the child. It never
+leaves the local server and never reaches a cloud provider. The parent's AI
+provider status says which model is answering. The installers do not write the
+setting yet: that needs a written exception under entry 50 and entry 57.
+
+**Not decided here (legal).** The gpt-oss usage policy, as read on 2026-12-11,
+is one sentence asking users to comply with applicable law; it lists no
+prohibited uses and says nothing about children. Whether it affects a
+children's tutoring product is for counsel. The registry's licence layer for the
+Gemma QAT tag is 10174 bytes, not the 11358 bytes of the Apache text in
+`gemma4:26b`; Google's own cards say Apache-2.0, and that layer's text has not
+been read.
+
+**Open: qualified for release.**
+- **needs:** each model measured on the Mac mini at 24 GB and at 32 GB with the
+  diagnostics (memory with a long lesson, time to first word, a model swap, the
+  Spanish probe, and the time the moderation check takes on each model, which
+  sets `MODERATION_TIMEOUT_SECONDS` (3 s by default, adjustable since entry 51;
+  the check now fails closed, so a slower fallback model that exceeds it stops
+  a lesson on "try again". Raise it on the Mac). None measured yet. Nothing is qualified, and no screen or
+  document may say it is. The 1.0 release stays held until it is.
+
+## 60. `[PRODUCT]` The first Locuto capability: a proposal-only message draft
+
+**Status:** closed
+
+**Decided (2026-12-07, owner).** Register `PrepareUserReviewableSendDraft` as the
+first and only capability in `services/locuto_ipc/capabilities.py`, and add a
+static, clearly labeled "Locuto preview" to the public demo. The owner gave
+explicit sign-off for both, as entry 50 requires for `demo/` and for features
+while the release freeze stands. Entry 50 is not lifted by this entry.
+
+- **What it does.** A parent selects a few messages in Locuto and types an
+  instruction. Bede returns one proposed draft, in the parent's voice, for the
+  parent to read, edit, and send from Locuto. Nothing here can send, store, or
+  call another tool. The schema is exactly `bede-ipc-spec.md` §5.1 in the Locuto
+  repository: input `{conversation, instruction, excerpt, max_words}`, output
+  `{draft}` and nothing else.
+- **Containment, each with a test** (`tests/test_locuto_draft_capability.py`):
+  inference only through `resolve_local_only()`; a missing or unreachable local
+  model is `Unavailable`, never a fallback; the input schema is closed and
+  bounded and is checked before any model call; selected text is data inside
+  tags it cannot close; the word limit is enforced in code; an output over
+  `max_response_bytes` is an `Error` with no body.
+- **The listener stays off by default.** Entry 60 does not change the `locuto`
+  compose profile or `LOCUTO_IPC_ENABLED=false`. No paired Locuto exists to call
+  it, Locuto's own compliance review (its `agents.md` §6) is open, and the
+  socket-ownership fix stays deferred. Turning it on by default is a further
+  decision.
+- **Not authorized here.** A pilot; Locuto's measurement requirement (packet
+  12); any second capability, each of which needs its own spec on Locuto's side
+  and its own entry. Three guard tests that pinned the registry empty now pin it
+  to exactly this one capability.
+- **The demo preview** calls no server, model, or Locuto. It says so on screen.
+- **Rollback.** Remove the registry entry and `draft_capability.py`, and restore
+  the three guard tests to assert an empty registry. The listener being off
+  means nothing needs migrating.
+
+## 61. `[PRODUCT]` Catholic source content: reuse basis, not hosting site
+
+**Status:** closed
+
+**Decided (December 2026, owner).** The owner's three messages,
+quoted exactly as written and in order. They replace the earlier paraphrase of
+this entry, which is removed; where anything else in the repository restates
+them differently, these words govern.
+
+> Catholic source content does not require a separate permission request or owner sign-off merely because it is Catholic, devotional, or hosted on a publisher's website. Public-domain texts, texts covered by an applicable licence, and texts with another documented lawful reuse basis may be included without obtaining additional written permission. This supersedes any earlier blanket permission-request requirement for Catholic content in this or future releases. Evaluate the specific wording, translation, and edition—not merely the website hosting it. A website copyright notice does not, by itself, establish ownership of an underlying public-domain prayer. Equally, a traditional prayer's age does not establish that a modern translation is public domain. Do not label permission "granted" when no grant exists. If the reuse basis remains unresolved, record that uncertainty and use an established alternative rather than treating every prayer as requiring correspondence. Source accuracy, attribution and applicable licence terms remain in force. Catholic track/selection gating and release scope are unchanged.
+
+> Prefer public-domain Catholic texts and texts with an existing licence or standing permission covering Bede's actual use. Do not seek additional written permission when an established basis already covers that use. Attribute each bundled text by title, author or translator where known, edition/date, source URL, page or section, and reuse basis. Preserve any required notices and attribution in the distributed application or accompanying materials as well as the repository, where the applicable terms require them. Do not classify a text as restricted merely because the hosting website has a general copyright notice. Equally, do not classify it as freely reusable merely because it is publicly readable or lacks an express permission warning. Where the source explicitly requires written permission for the intended reuse, comply with that requirement or find another independently established source. Do not mark permission granted without evidence. For Divine Mercy, continue targeted research into the complete novena's specific wording, translation, publication history, and any applicable standing grant. Keep tag preparation moving in parallel, and resolve all open queries to prepare for the release edition.
+
+> Apply it per text, translation, and edition. Keep source authenticity, transcription accuracy, reuse basis, and pastoral review separate. Do not mark any of those verified solely because another has passed. Divine Mercy remains required for this release. Continue the targeted source and standing-permission research while preparing the tag and release packet in parallel. Do not substitute a summary, link, or newly composed prayer for the required complete novena. This policy does not alter the Catholic-selection-plus-Saints-in-plan gate, eligible-subject restrictions, language rules, or no-tracking requirement. It also does not authorize sending a permission request or claiming an unresolved reuse basis is established.
+
+**How the code and docs carry it (factual notes, not part of the quotation).**
+Each bundled text has an attribution record (`ATTRIBUTIONS` in
+`services/devotions_catalog.py`, and `homeschool-api/third_party/CATHOLIC_DEVOTIONS_SOURCES.md`,
+which ships in the image). `docs/CONTENT_CONTRIBUTING.md` 6b gives each text four
+separate statuses (source authenticity, transcription accuracy, reuse basis,
+pastoral review) and infers none from another. Pastoral review is recorded as
+"not required (owner standing rule)" and is never a gate. The permission-record
+gates in `services/devotions_catalog.py` (`DIVINE_MERCY`, `SPANISH_DEVOTIONS`)
+stay, so a text whose basis rests on a grant is added as data only with a
+complete record. The complete nine-day Divine Mercy novena is required for this release (the Divine Mercy Chaplet is a second, separate required release item) and its reuse basis
+is unresolved; what has been researched is in `docs/CONTENT_CONTRIBUTING.md` 6b.
+
+**Scope note and owner acceptance (2026-12-13 UTC (December 12, 10:32 PM CST); outside the quotation).** The Divine Mercy
+Chaplet and the Divine Mercy Novena — daily intentions with the Chaplet are two separate 1.0 deliverables, both implemented in #1065. The
+owner accepted the nine-day format on 2026-12-13 UTC (December 12, 10:32 PM CST) as the complete novena deliverable for 1.0:
+each day's intention in Bede's own words, checked against two independent sources, followed by
+the Chaplet using the 1958 text; Good Friday through the Saturday before Divine Mercy Sunday.
+This supersedes any earlier requirement to include the Diary's daily prayer wording. The
+Chaplet's basis is the 1958 edition recorded in `docs/CONTENT_CONTRIBUTING.md` 6b (a reasoned
+basis, not a certainty); the novena's intentions are Bede's own words. Product boundaries:
+Catholic selection and Saints & Catechism in the saved plan; offered only within Morning Time
+or Saints & Catechism; verified text in the session's language only, never an English fallback
+in a Spanish session; an invitation, never pressure or a promised outcome; Bede never asks for
+private intentions; no tracking or scoring of prayer. The request to the Marian Fathers
+(`docs/permissions/DIVINE_MERCY_PERMISSION_REQUEST.md`) is archived, unsent, not needed for the accepted 1.0 format; the acceptance changed the required format and did not establish rights in the excluded Diary translations.
+
+**Amendment (2026-12-13, owner).** If a child or parent, Catholic or not, asks to
+pray or to learn the Chaplet of the Divine Mercy or the Rosary, Bede should not refuse.
+Bede is given the verified words in Morning Time, Scripture & Bible Study and Saints &
+Catechism for every family, and how it responds is its own judgement under the
+constitution: "Nothing static, his judgement is dynamic but based on his
+constitution." No fixed behaviour rule is added to the prompt. Only the unasked
+invitation stays limited to a Catholic selection with Saints & Catechism in the plan.
+Found on the public demo, where Bede answered "I can't pray alongside you" for lack of
+any text; implemented as `prayers_on_request_note` (`tests/test_prayers_on_request.py`).
+The same session showed a second defect: asked about the novena in Scripture & Bible
+Study, Bede moved on to Living Books. The `suggest_next_subject` tool no longer invites
+leaving a subject because the conversation "belongs" elsewhere, and the Novena's nine
+intentions are among the verified words given there.
+
+**Amendment (2026-12-13, owner).** Two further defects from the public demo: a requested
+novena was turned into a lesson, and Bede announced a "Novena to the Holy Face of Jesus" it
+did not hold. Every bundled novena is now given on request on any day, with how a novena is
+prayed (the Sign of the Cross, the opening prayer, that day's part, waiting until the person
+is ready), and Bede is told never to name or begin a novena or prayer it does not hold. The
+Holy Face novena is added from the owner's sources: the 1887 *Manual of the Archconfraternity
+of the Holy Face* (public domain), on request only. The owner chose to include this in 1.0 on a
+new release candidate (option B).
+
+**Amendment (2026-12-14, owner).** Evening prayers on request, in any subject: "Use a short set
+of verified evening prayers, each text from a public-domain source with its attribution, as was
+done for the novenas: a simple Night Prayer- not invented derived from source; the Guardian Angel
+prayer; a short evening examination (“what was good today, where did I fall short, thank
+God”). Let Bede offer them when asked in any subject, not only the three faith subjects, without
+ever starting a lesson around them. Keep the standing rules: nothing about prayer is counted or
+scored, it's prayed rather than taught, and a Spanish session gets Spanish texts only where a
+verified one exists." Built in `services/devotions_evening.py` from Gahan (1844) and Lings
+(1899); see `docs/CONTENT_CONTRIBUTING.md` 6b.
+
+
+## 62. `[PRODUCT]` The computer a family install is built for
+
+**Status:** closed for the hardware target; **open** for the local model that meets it (below)
+
+**Decided (2026-12-13, owner).** Quoted exactly as written:
+
+> Remember, we are targeting up to 32GB of memory on a machine, we don't expect a machine to have less, and enough space, at least 20GB capacity available on an I7 quad processor or more capable host.
+
+Read as: a family install is built for a computer with **32 GB of memory**
+(no smaller machine is expected), **at least 20 GB of free disk space**, and a
+**quad-core Intel Core i7 or better**.
+
+**What follows from it (factual notes, not part of the quotation).**
+- The local model has to run on that floor, which may have no graphics card
+  the model can use, so the model is chosen for that machine and not for a
+  larger Mac. The 48 GB Mac mini measurements in
+  `docs/release/RELEASE_RECORD_1.0.md` section 4 are faster than the floor and
+  are informative only.
+- Bede's images and the model together must fit in 20 GB. Entry 59's three
+  models (12.8, 8.5 and 14.6 GiB of weights) do not fit together, so a floor
+  machine holds one model, not a failover chain.
+- `packaging/unix/install.sh` and `Setup-Bede.ps1` still choose a model by
+  memory tiers below 32 GB and pick `mistral-small3.2:24b` at 48 GB and above.
+  Matching the installers to this target is part of choosing the model.
+
+**Open: the local model for this target.**
+- **needs:** the owner's choice of one model, measured on a 32 GB machine at
+  this floor (time to first word for Bede's largest first turn and for a
+  follow-up, memory, and the disk space with Bede's images). Entry 59's
+  "qualified for release" stays open until then, and the 1.0 release stays held
+  until it is.
+
+---
+
+**Amended 2026-12-13 (owner): the 32 GB measurement no longer holds 1.0.**
+"Lift the measure on a 32GB computer, as we don't have one available at the
+moment in a Mac." This replaces only the hold in the last bullet above. The
+family computer this entry names is unchanged, and Bede has **not** been
+measured on it: every model measurement for 1.0 is from a 48 GB Apple silicon
+Mac, so nothing may say that 32 GB, 24 GB or an Intel processor is tested.
+Entry 59's "qualified for release" stays open. Measuring on a 32 GB machine
+remains to be done when one is available.
+
+## 63. `[PRODUCT]` One shipping model: gpt-oss:20b, with Kokoro
+
+**Status:** closed for the choice; **open** for qualification
+
+**Decided (2026-12-13, owner).** "Keep the shipping model only the highest
+performance pinned open weights with Kokoro." Asked to settle the scope, the
+owner chose: machines under 24 GB keep the smaller models they had; the change
+goes into 1.0 now, lifting the release freeze (entry 50) for it; and the Qwen
+installer option is removed.
+
+- A 24 GB or larger Apple silicon Mac, or a 20 GB+ NVIDIA card, gets
+  `gpt-oss:20b`, with no fallback models. Every other size is unchanged.
+- "Highest performance" is read as the best of the pinned models on the
+  measurements of 2026-12-13, not the fastest: `gemma4:e2b-it-qat` answered
+  sooner and called no tool.
+- Bede's voice is Kokoro, as before (entry 46). Nothing changes there.
+- An existing installation keeps the model it already uses.
+- **Pictures.** `gpt-oss:20b` takes text only. On a computer that gets it, with
+  no other provider configured, Bede cannot read a child's drawing or lesson
+  photo. The models it replaces could (`mistral-small3.2`, `ministral-3`).
+- **Not qualified.** `gpt-oss:20b` did not pass Run 1 on `eb72ded8` (a tool
+  call in 1 of 4 first turns; 37 to 45 s to the first word, none in Spanish),
+  it has not been run on a 24 or 32 GB Mac, and in the API session test its
+  safety check often exceeded `MODERATION_TIMEOUT_SECONDS` (3 s), which stops
+  a lesson. That setting is unchanged here.
+- The gpt-oss usage policy question in entry 59 is still for counsel.
+- This makes a new release candidate: the installers are rebuilt and Run 1 and
+  the Mac checks repeated.
+
+**Amendment, 2026-12-13: a second model for pictures (candidate).** Owner: "We
+need another model that does photos and music, specially that is open weight.
+Prepare that candidate with the release."
+
+- `LOCAL_LLM_PICTURE_MODEL=gemma4:12b` (Apache 2.0, the license Ollama ships
+  with it) reads pictures; `gpt-oss:20b` still teaches. The content check is
+  answered by the picture model; a lesson turn gets its description, written
+  under the constitution. Empty changes nothing.
+- **Placed by default, not offered** (owner: "No opt in, default only for best
+  model placement"): the Mac installer pulls and sets it on Apple silicon with
+  48 GB or more, beside `gpt-oss:20b`. Smaller Macs, Linux and Windows get no
+  picture model, so `gpt-oss` there still cannot read a picture.
+- **Lesson turns** (owner: "further optimize model runs before shipping"):
+  a local model is offered only the
+  tools the app accepts in that subject. On the 48 GB Mac, over 30 diagnostic
+  turns each: 15 right with the old settings, 24 with low thinking, 28 with
+  low thinking and the shorter list, and no empty reply in either. Cloud providers are unchanged.
+  A second 30 turns through the committed code, with Kokoro speaking, got 25
+  right: 4 of the 5 misses were a hint where praise was due, and no turn saved
+  math skill evidence.
+- **The parent's switch** (owner: "There has to be some toggle-able reasoning
+  switch"): low is the default, with a 500 to 2,000-token limit as each call
+  sets it. Parent Setup offers medium ("Think longer about each reply"), per
+  child, off by default, with a 2,000-token limit. Medium was made the default
+  for a time ("Medium should be the default as well"). The owner then set low
+  for this candidate (2026-12-13: "Keep low as the lesson default for this
+  candidate"). The math check stays at medium.
+- **Both measured.** Over 30 turns each with every tool: low 26 right, median
+  first word 1.5 s; medium 24 right, 4.8 s; high 19 right, 22 s and 5 empty
+  replies, so high is not offered. With the shorter tool list and Kokoro
+  speaking, 30 turns each in one run: medium 29 right, median first word 4.7 s
+  and first sound 6.5 s; low 28 right, 1.9 s and 3.8 s; none empty. Both had
+  replies of 16 to 20 s. One run of this size does not separate them on
+  correctness.
+- **Slow replies fall back to low** (owner: "If Bede's aware of the lesson turns
+  being slower, switch to low reasoning mode (suggested)"): where a parent chose
+  medium, after two replies in a row that take over 8 s to start, that sitting
+  uses low (`services/lesson_pace.py`). Opening turns are not counted.
+- The two loaded models took 27.5 GB with a 32k context. Measured only on a
+  48 GB Mac.
+- **Not measured on entry 62's target.** Entry 62 (the same day) builds a family
+  install for 32 GB and a quad-core i7 or better, and holds 1.0 until the model
+  is measured there. Every measurement here is from a 48 GB Apple silicon Mac,
+  so none of it meets that condition.
+- **Music is not covered.** `gemma4:12b` and `gemma4:e2b` heard speech but not
+  tones: neither told rising from falling notes reliably, counted them or
+  named a tune.
+- **Math progress on the local model.** `gpt-oss` saved no math evidence in any
+  measured turn. After a household math reply is sent, the exchange is now asked
+  about in a separate, constitution-led call, and code keeps only a listed skill
+  and outcome, at medium. Code, not the model, decides that a right answer after
+  help is `hint_dependent`, and records nothing for a hint request or "I don't
+  get it". The grade's skill list is authoritative: addition is not on grade 3,
+  so those two written cases expect nothing. 20 of 20 written exchanges and 12
+  of 12 held-out hint cases matched (the hint cases were 6 of 12 before the fix;
+  one non-answer was fixed after first scoring them). About 5 s after the reply.
+  Owner: "Medium seems like a great benchmark to get to the targets required."
+
+---
+
+## 64. `[PRODUCT]` Play It Back: a melody the child plays or sings, checked in code
+
+**Status:** closed for building it; **open** for qualification with real voices and instruments
+
+**Decided (2026-12-13, owner).** Asked whether to build a "play it back" melody
+exercise into 1.0, with the app recording the child, pitch detection hearing
+the notes and code checking them: "Yes, and a slight gamification nod to
+getting it right! That relieves the dopamine response for music lovers." A
+named exception to the release freeze (entry 50).
+
+- Grades 3-12, Art & Music in the plan, opened from Bede's Music Practice card.
+  Not in the public demo.
+- Pitch detection (`librosa`, already a dependency) hears one note at a time.
+  Code compares the notes, any octave. No model hears, judges or words it.
+- The reward is in the round only: each note lights as it is matched, and a
+  right melody gets a short fanfare and sparkle. No score, streak or timer.
+- **Nothing is recorded about the child**, since Bede does not score musical
+  talent. The recording is checked as audio, read in memory and dropped.
+- The written-music round (Music Practice) stays silent, as before.
+- Tried on generated tones only.
+
+## 65. `[PRODUCT]` Lesson reasoning is chosen reply by reply; a checked answer outranks the model
+
+**Status:** closed for the design; **open** for qualification on the 32 GB family computer (entry 62)
+
+**Decided (2026-12-13, owner).** "Implement adaptive reasoning. Start new
+sessions at low for a responsive opening. Move to medium for substantive
+teaching ... Do not require a failed child-facing reply before moving to
+medium." And: "Treat discovery feedback as a major correctness defect." This
+replaces entry 63's "low for this candidate".
+
+**Which level (`services/reasoning_policy.py`), highest first:**
+
+1. A sitting whose replies have been slow stays at low
+   (`services/lesson_pace.py`: two replies in a row over 8 s to start).
+2. The parent's "Think longer about each reply" switch: medium for every reply.
+   It outranks the per-turn choice below. It does not outrank the slow guard,
+   which the owner asked for where medium was chosen.
+3. Otherwise, from the turn: low for an opener, a greeting, moving about or a
+   plain acknowledgment ("yes" only after "ready?"); medium for an answer, a
+   child who asks for help, a drawing and any other talk.
+
+The level is chosen before the reply, needs no failed reply, and is logged at
+debug as level and reason only. The math check stays at medium.
+
+**What an answer is owed (`services/discovery_feedback.py`).** Where code can
+check the arithmetic (`services/answer_check.py`: one problem of a known shape
+and one stated number, otherwise no verdict), its verdict is final: a right
+answer is acknowledged before the model speaks, never draws a hint card, and is
+celebrated when explained; a wrong one is never celebrated. Where code cannot
+check, the model judges with a note on the child's message. Praise records
+nothing: mastery and hint history are decided where they were.
+
+**Cache.** The tool list and system prompt do not change with the level or the
+verdict; a local server takes about 16 s to read a lesson prompt it has not
+seen.
+
+**A tool call that cannot be used** never fails the turn: missing or "None"
+arguments render no card, and an unreadable call from the model server is asked
+again, then without tools, unless words are already on screen.
+
+**Amendment (2026-12-14, owner): who may shift it, and how far.** The owner asked
+to "incorporate anything adaptive ability-wise to shift model or toggle model
+selection by user (student) or parent up to medium if required to shift up or
+down based on their experience." With one shipping model, what shifts is the
+reasoning level, and medium stays the ceiling for every path. The precedence is now:
+
+1. The learner's own choice for the sitting (`TutorRequest.reply_depth`:
+   "quicker" low, "deeper" medium), when the plan allows it
+   (`SessionConfig.student_reply_choice`, default on). It outranks the slow guard:
+   the learner is the one waiting.
+2. The parent's "Quicker" (`SessionConfig.reply_depth`): low for every reply.
+3. The slow guard, which now also shifts back up: after it drops a sitting to low,
+   three replies in a row that start within 4 s return the sitting to the
+   turn-by-turn choice (`services/lesson_pace.py`, `FAST_SECONDS`,
+   `FAST_IN_A_ROW`; the gap between 4 s and 8 s keeps it from flipping).
+4. The parent's "Deeper": medium for every reply.
+5. The turn-by-turn choice above.
+
+`reply_depth` replaces the on/off switch as Automatic, Quicker or Deeper;
+`deeper_replies` is still read as Deeper and kept in step. The learner's control
+is a row in the lesson's More menu, kept for the sitting only (never stored).
+`tests/test_reply_depth_choice.py`, `tests/test_lesson_pace_route.py` (the real
+route against a recording model server), `ReplyDepthControl.test.tsx`,
+`ParentSetup.replyDepth.test.tsx`.
+
+## 66. `[PRODUCT]` The API image no longer carries PyTorch: the speaker encoder runs in NumPy
+
+**Status:** closed; **open** for qualification of the rebuilt installer on the physical Mac (the earlier installer evidence no longer applies to it)
+
+**Decided (2026-12-16, owner).** "I want the size work in 1.0, which means a rebuild and a restart of installer acceptance." The family install's download was too large.
+
+The API image was the bulk of the download (about 2.3 GB compressed). PyTorch and its dependencies were 800 MB of it, there only because `resemblyzer`, the speaker-verification library, imports torch; its `webrtcvad` dependency also made the image carry a C compiler (about 100 MB more).
+
+* Voice sign-in only ever called `embed_utterance`, a 3-layer LSTM over 40-band mel spectrograms. `services/speaker_encoder.py` runs exactly that network in NumPy, from the unmodified Resemblyzer 0.1.4 weights stored as plain arrays (`third_party/resemblyzer/`, Apache-2.0 licence kept, source and conversion recorded in its README). The weights file is checked against a pinned SHA-256 before use and loaded with `allow_pickle=False`; any mismatch fails closed, as before.
+* **Embeddings are unchanged**, so the thresholds (0.82 / 0.68) and every enrolled profile (stored with `method: "resemblyzer"`) stay valid. Measured against the original torch model on sample voices: cosine 1.0, largest difference 3e-7. `tests/test_speaker_encoder.py` keeps that equality in CI without installing torch, using embeddings saved from the original model.
+* Removed: `torch` and the NVIDIA CUDA stack, `resemblyzer`, `webrtcvad` and the in-tree `webrtcvad.py` shim (the shim existed only for it), `gcc` and `python3-dev` in the image. The two lock files were pruned of exactly those packages and what only they required; every other pin and hash is unchanged.
+* Not done, and why: the five Bede images were not merged into one (the bytes are the same), and optional parts such as voice were not made on-demand (that changes what the product does, not just how it ships). `deploy/demo/Dockerfile` follows the product image (a test requires it to), so the hosted demo drops torch too.
+* Found on the way, fixed in the same change: with the container as production runs it (read-only, no home directory), librosa's numba cache had no writable location, so computing a voice spectrogram raised `cannot cache function ... no locator available` and voice sign-in failed closed in the shipped `c829cc09` image. `NUMBA_CACHE_DIR=/tmp/numba` (the container's tmpfs) is now set in the Dockerfile.
+
+## 67. `[PRODUCT]` Annual is $1,999; the family page shows both prices
+
+**Status:** closed
+
+**Decided (2026-12-16, owner).** "The family page needs to show both monthly
+and annual." The Family Membership is **$199/month, or $1,999/year**, so paying
+yearly saves $389 ($199 x 12 = $2,388), about 16%. This amends entry 10's
+$2,149/year and its $239 saving. The per-child figures stay $199, $99.50,
+$66.33 and $49.75, since they come from the monthly price.
+
+- How it was reached, the same day: first monthly at 30% above the annual
+  price per month ($233), then "have it stay at $199/month, not $233/month. The
+  annual is $2500. This needs to reflect a discount." Twelve months at $199 are
+  $2,388, so a $2,500 year would have cost more than paying monthly. After a
+  brief return to $2,149, the owner set "annual is $1999" and confirmed it
+  means $1,999 a year with monthly at $199.
+- The family page on licensing.agnusdei.ai shows both prices whether or not
+  checkout is open. While it is not open, the page says so and offers only the
+  free trial. Only the annual plan has a checkout; a monthly checkout is a
+  separate change.
+- The Stripe annual price, when it is created, is $1,999 USD per year
+  (`docs/LICENSE_SERVER_SETUP.md` section 1). None exists yet; checkout answers
+  503.
+- `license-server/src/routes/storefront.ts` holds the two prices and computes
+  the saving. `license-server/test/routes/storefront.test.ts` checks them
+  against `docs/marketing/membership-pricing.html` and fails if the yearly
+  price stops being cheaper than twelve months.
+- `docs/marketing/membership-pricing.pdf` still shows $2,149/year until it is
+  regenerated from the HTML.

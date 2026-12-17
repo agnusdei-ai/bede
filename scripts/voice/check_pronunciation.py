@@ -93,11 +93,20 @@ def wav_to_float(b: bytes) -> np.ndarray:
 
 
 def word_token(phonemes: str, readings: list) -> str:
-    for token in phonemes.split():
-        t = token.strip(".,!?;:")
+    tokens = [token.strip(".,!?;:'\"") for token in phonemes.split()]
+    for t in tokens:
         if t in readings:
             return t
-    return "(other)"
+    # espeak runs some words into their neighbor ("does not" -> dʌznˌɒt):
+    # look inside each token, longest reading first, secondary stress ignored.
+    for r in sorted(readings, key=len, reverse=True):
+        if any(r in t for t in tokens):
+            return r
+    # ...where it can also lose its stress mark ("does not" -> dʌznˌɒt): accept
+    # a bare reading only when exactly one of the word's readings is there.
+    bare = lambda x: x.replace("ˈ", "").replace("ˌ", "")
+    hits = [r for r in readings if any(bare(r) in bare(t) for t in tokens)]
+    return hits[0] if len(hits) == 1 else "(other)"
 
 
 def main() -> int:
@@ -138,6 +147,8 @@ def main() -> int:
         scores = {r: subsequence_dtw(templates[r], sig) for r in sorted(readings_of[word])}
         best = min(scores, key=scores.get)
         others = [v for k, v in scores.items() if k != best]
+        if not others:  # one reading in the set: nothing to tell it apart from
+            return best, None, scores
         return best, round(min(others) - scores[best], 3), scores
 
     rows = []
@@ -172,13 +183,16 @@ def main() -> int:
     # phonemes only, and says so.
     for word in readings_of:
         mine = [r for r in rows if next(c for c in cases if c["id"] == r["id"])["word"] == word]
-        conclusive = all(r["audio_after"] == r["fed_to_kokoro"] for r in mine)
+        single = len(readings_of[word]) == 1
+        conclusive = not single and all(r["audio_after"] == r["fed_to_kokoro"] for r in mine)
         for r in mine:
             phon_ok = r["fed_to_kokoro"] == r["expected"]
             if not phon_ok:
                 r["verdict"] = "FAIL"
             elif conclusive:
                 r["verdict"] = "PASS (phonemes and audio)" if r["audio_after"] == r["expected"] else "FAIL (audio)"
+            elif single:
+                r["verdict"] = "PASS (phonemes only; only one reading of this word is in the set)"
             else:
                 r["verdict"] = "PASS (phonemes only; the audio measure does not separate this word's readings)"
     for r in rows:

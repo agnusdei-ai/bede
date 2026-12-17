@@ -8,6 +8,7 @@ grant/version; revoked streams stop without durable transcript writes.
 """
 from __future__ import annotations
 
+from core.constitution_gate import exempt
 import asyncio
 import json
 import logging
@@ -22,6 +23,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core import school_authorization as school_auth
+from services.devotional_privacy import is_private_subject, mentions_prayer
 from services.adapters.openai_compatible_adapter import backend_failure_detail
 from core.audit import AuditEvent, audit_from_request, log_event_nowait
 from core import student_keys
@@ -93,12 +95,13 @@ async def _classify_local(client, message: str, *, request: Optional[Request] = 
     if check_safeguarding(message):
         raise HTTPException(status_code=403, detail="This activity requires educator support")
     try:
-        result = await client.messages.create(
-            model=settings.local_llm_model, max_tokens=75, temperature=0,
-            system=("You are Bede's safety classifier. Return ONLY JSON "
-                    '{"safe":true} or {"safe":false}. If uncertain return false.'),
-            messages=[{"role": "user", "content": message}],
-        )
+        with exempt("campus_safety_classifier"):
+            result = await client.messages.create(
+                model=settings.local_llm_model, max_tokens=75, temperature=0,
+                system=("You are Bede's safety classifier. Return ONLY JSON "
+                        '{"safe":true} or {"safe":false}. If uncertain return false.'),
+                messages=[{"role": "user", "content": message}],
+            )
     except Exception as exc:
         # The model call itself failed (server down, refused, timed out):
         # an AI backend failure. An answer we cannot verify, below, is not.
@@ -249,6 +252,10 @@ async def pilot_tutor_turn(
             model_finished = True
             if not output:
                 yield json.dumps({"type": "error", "message": "Local tutoring returned no text"})
+                return
+            # What a child prays about is not kept.
+            if is_private_subject(payload.subject) or mentions_prayer(question) or mentions_prayer("".join(output)):
+                yield json.dumps({"type": "done"})
                 return
             await pilot_authz.require_valid(ctx, "pilot.tutoring.before_write")
             gated_db = pilot_authz.RevocationGatedSession(db, ctx)

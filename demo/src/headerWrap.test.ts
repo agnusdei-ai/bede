@@ -32,7 +32,7 @@ describe('chat header on a phone', () => {
     expect(HEADER_CLASS).toContain('pr-[max(3.75rem,calc(1rem_+_44px))]')
   })
 
-  it('keeps Finish the demo reachable, as an ordinary row in More', () => {
+  it('keeps Exit reachable, as an ordinary row in More', () => {
     expect(app).toContain("onClick={() => { close(); onFinishDemo() }}")
     expect(app).toContain("{t('header.finishDemo')}")
   })

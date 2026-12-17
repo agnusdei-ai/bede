@@ -1,0 +1,711 @@
+{
+ "summary": {
+  "at_once": {
+   "levels": [
+    "medium"
+   ],
+   "turns": 20,
+   "check_pending": 20,
+   "voice_busy": 14,
+   "text_latency": {
+    "n": 20,
+    "median": 7.11,
+    "p90": 13.85,
+    "max": 16.8
+   },
+   "model_first": {
+    "n": 20,
+    "median": 7.11,
+    "p90": 13.85,
+    "max": 16.8
+   },
+   "spoken_latency": {
+    "n": 20,
+    "median": 9.01,
+    "p90": 15.01,
+    "max": 17.79
+   },
+   "wait_behind_check": {
+    "n": 20,
+    "median": 3.2,
+    "p90": 3.6,
+    "max": 5.31
+   }
+  },
+  "after_check_and_voice": {
+   "levels": [
+    "medium"
+   ],
+   "turns": 20,
+   "check_pending": 0,
+   "voice_busy": 0,
+   "text_latency": {
+    "n": 20,
+    "median": 5.87,
+    "p90": 9.58,
+    "max": 12.72
+   },
+   "model_first": {
+    "n": 20,
+    "median": 5.87,
+    "p90": 9.58,
+    "max": 12.72
+   },
+   "spoken_latency": {
+    "n": 20,
+    "median": 7.51,
+    "p90": 10.74,
+    "max": 14.82
+   },
+   "wait_behind_check": {
+    "n": 20,
+    "median": 0.0,
+    "p90": 0.0,
+    "max": 0.0
+   }
+  }
+ },
+ "errors": 0,
+ "turns": [
+  {
+   "said": "12, because 4 and 4 and 4 makes 12",
+   "arm": "at_once",
+   "check_started": true,
+   "check_pending_at_send": true,
+   "voice_busy_at_send": true,
+   "wait_behind_check": 5.31,
+   "saved": [
+    "correct"
+   ],
+   "text_latency": 14.67,
+   "spoken_latency": 17.57,
+   "reply_done": 14.67,
+   "level": "medium",
+   "model_first": 14.67
+  },
+  {
+   "said": "7",
+   "arm": "after_check_and_voice",
+   "check_started": true,
+   "check_pending_at_send": false,
+   "voice_busy_at_send": false,
+   "wait_behind_check": 0.0,
+   "saved": [
+    "incorrect"
+   ],
+   "text_latency": 5.36,
+   "spoken_latency": 7.16,
+   "reply_done": 5.36,
+   "level": "medium",
+   "model_first": 5.36
+  },
+  {
+   "said": "3 groups of 4 is 12",
+   "arm": "at_once",
+   "check_started": true,
+   "check_pending_at_send": true,
+   "voice_busy_at_send": true,
+   "wait_behind_check": 3.18,
+   "saved": [
+    "correct"
+   ],
+   "text_latency": 8.59,
+   "spoken_latency": 9.61,
+   "reply_done": 8.59,
+   "level": "medium",
+   "model_first": 8.59
+  },
+  {
+   "said": "16",
+   "arm": "after_check_and_voice",
+   "check_started": true,
+   "check_pending_at_send": false,
+   "voice_busy_at_send": false,
+   "wait_behind_check": 0.0,
+   "saved": [
+    "incorrect"
+   ],
+   "text_latency": 2.89,
+   "spoken_latency": 3.89,
+   "reply_done": 2.89,
+   "level": "medium",
+   "model_first": 2.89
+  },
+  {
+   "said": "I counted 4, 8, 12",
+   "arm": "at_once",
+   "check_started": true,
+   "check_pending_at_send": true,
+   "voice_busy_at_send": true,
+   "wait_behind_check": 3.63,
+   "saved": [
+    "correct"
+   ],
+   "text_latency": 9.96,
+   "spoken_latency": 10.97,
+   "reply_done": 9.96,
+   "level": "medium",
+   "model_first": 9.96
+  },
+  {
+   "said": "12, because 4 and 4 and 4 makes 12",
+   "arm": "after_check_and_voice",
+   "check_started": true,
+   "check_pending_at_send": false,
+   "voice_busy_at_send": false,
+   "wait_behind_check": 0.0,
+   "saved": [
+    "correct"
+   ],
+   "text_latency": 6.22,
+   "spoken_latency": 7.24,
+   "reply_done": 6.22,
+   "level": "medium",
+   "model_first": 6.22
+  },
+  {
+   "said": "7",
+   "arm": "at_once",
+   "check_started": true,
+   "check_pending_at_send": true,
+   "voice_busy_at_send": false,
+   "wait_behind_check": 3.1,
+   "saved": [
+    "incorrect"
+   ],
+   "text_latency": 11.01,
+   "spoken_latency": 13.38,
+   "reply_done": 11.01,
+   "level": "medium",
+   "model_first": 11.01
+  },
+  {
+   "said": "3 groups of 4 is 12",
+   "arm": "after_check_and_voice",
+   "check_started": true,
+   "check_pending_at_send": false,
+   "voice_busy_at_send": false,
+   "wait_behind_check": 0.0,
+   "saved": [
+    "correct"
+   ],
+   "text_latency": 12.72,
+   "spoken_latency": 14.82,
+   "reply_done": 12.72,
+   "level": "medium",
+   "model_first": 12.72
+  },
+  {
+   "said": "16",
+   "arm": "at_once",
+   "check_started": true,
+   "check_pending_at_send": true,
+   "voice_busy_at_send": true,
+   "wait_behind_check": 3.13,
+   "saved": [
+    "incorrect"
+   ],
+   "text_latency": 5.01,
+   "spoken_latency": 7.29,
+   "reply_done": 5.01,
+   "level": "medium",
+   "model_first": 5.01
+  },
+  {
+   "said": "I counted 4, 8, 12",
+   "arm": "after_check_and_voice",
+   "check_started": true,
+   "check_pending_at_send": false,
+   "voice_busy_at_send": false,
+   "wait_behind_check": 0.0,
+   "saved": [
+    "correct"
+   ],
+   "text_latency": 1.61,
+   "spoken_latency": 3.84,
+   "reply_done": 1.61,
+   "level": "medium",
+   "model_first": 1.61
+  },
+  {
+   "said": "12, because 4 and 4 and 4 makes 12",
+   "arm": "at_once",
+   "check_started": true,
+   "check_pending_at_send": true,
+   "voice_busy_at_send": true,
+   "wait_behind_check": 3.2,
+   "saved": [
+    "correct"
+   ],
+   "text_latency": 5.08,
+   "spoken_latency": 7.1,
+   "reply_done": 5.08,
+   "level": "medium",
+   "model_first": 5.08
+  },
+  {
+   "said": "7",
+   "arm": "after_check_and_voice",
+   "check_started": true,
+   "check_pending_at_send": false,
+   "voice_busy_at_send": false,
+   "wait_behind_check": 0.0,
+   "saved": [
+    "incorrect"
+   ],
+   "text_latency": 5.99,
+   "spoken_latency": 7.78,
+   "reply_done": 5.99,
+   "level": "medium",
+   "model_first": 5.99
+  },
+  {
+   "said": "3 groups of 4 is 12",
+   "arm": "at_once",
+   "check_started": true,
+   "check_pending_at_send": true,
+   "voice_busy_at_send": true,
+   "wait_behind_check": 3.27,
+   "saved": [
+    "correct"
+   ],
+   "text_latency": 4.98,
+   "spoken_latency": 6.99,
+   "reply_done": 4.98,
+   "level": "medium",
+   "model_first": 4.98
+  },
+  {
+   "said": "16",
+   "arm": "after_check_and_voice",
+   "check_started": true,
+   "check_pending_at_send": false,
+   "voice_busy_at_send": false,
+   "wait_behind_check": 0.0,
+   "saved": [
+    "incorrect"
+   ],
+   "text_latency": 7.62,
+   "spoken_latency": 8.63,
+   "reply_done": 7.62,
+   "level": "medium",
+   "model_first": 7.62
+  },
+  {
+   "said": "I counted 4, 8, 12",
+   "arm": "at_once",
+   "check_started": true,
+   "check_pending_at_send": true,
+   "voice_busy_at_send": true,
+   "wait_behind_check": 3.37,
+   "saved": [
+    "correct"
+   ],
+   "text_latency": 6.62,
+   "spoken_latency": 8.04,
+   "reply_done": 6.63,
+   "level": "medium",
+   "model_first": 6.62
+  },
+  {
+   "said": "12, because 4 and 4 and 4 makes 12",
+   "arm": "after_check_and_voice",
+   "check_started": true,
+   "check_pending_at_send": false,
+   "voice_busy_at_send": false,
+   "wait_behind_check": 0.0,
+   "saved": [
+    "correct"
+   ],
+   "text_latency": 9.58,
+   "spoken_latency": 10.74,
+   "reply_done": 9.58,
+   "level": "medium",
+   "model_first": 9.58
+  },
+  {
+   "said": "7",
+   "arm": "at_once",
+   "check_started": true,
+   "check_pending_at_send": true,
+   "voice_busy_at_send": false,
+   "wait_behind_check": 3.25,
+   "saved": [
+    "incorrect"
+   ],
+   "text_latency": 7.56,
+   "spoken_latency": 9.35,
+   "reply_done": 7.56,
+   "level": "medium",
+   "model_first": 7.56
+  },
+  {
+   "said": "3 groups of 4 is 12",
+   "arm": "after_check_and_voice",
+   "check_started": true,
+   "check_pending_at_send": false,
+   "voice_busy_at_send": false,
+   "wait_behind_check": 0.0,
+   "saved": [
+    "correct"
+   ],
+   "text_latency": 7.96,
+   "spoken_latency": 8.97,
+   "reply_done": 7.96,
+   "level": "medium",
+   "model_first": 7.96
+  },
+  {
+   "said": "16",
+   "arm": "at_once",
+   "check_started": true,
+   "check_pending_at_send": true,
+   "voice_busy_at_send": true,
+   "wait_behind_check": 2.47,
+   "saved": [
+    "incorrect"
+   ],
+   "text_latency": 7.45,
+   "spoken_latency": 9.69,
+   "reply_done": 7.45,
+   "level": "medium",
+   "model_first": 7.45
+  },
+  {
+   "said": "I counted 4, 8, 12",
+   "arm": "after_check_and_voice",
+   "check_started": true,
+   "check_pending_at_send": false,
+   "voice_busy_at_send": false,
+   "wait_behind_check": 0.0,
+   "saved": [
+    "correct"
+   ],
+   "text_latency": 3.4,
+   "spoken_latency": 4.51,
+   "reply_done": 3.4,
+   "level": "medium",
+   "model_first": 3.4
+  },
+  {
+   "said": "12, because 4 and 4 and 4 makes 12",
+   "arm": "at_once",
+   "check_started": true,
+   "check_pending_at_send": true,
+   "voice_busy_at_send": true,
+   "wait_behind_check": 3.18,
+   "saved": [
+    "correct"
+   ],
+   "text_latency": 6.51,
+   "spoken_latency": 7.52,
+   "reply_done": 6.51,
+   "level": "medium",
+   "model_first": 6.51
+  },
+  {
+   "said": "7",
+   "arm": "after_check_and_voice",
+   "check_started": true,
+   "check_pending_at_send": false,
+   "voice_busy_at_send": false,
+   "wait_behind_check": 0.0,
+   "saved": [
+    "incorrect"
+   ],
+   "text_latency": 5.74,
+   "spoken_latency": 8.05,
+   "reply_done": 5.74,
+   "level": "medium",
+   "model_first": 5.74
+  },
+  {
+   "said": "3 groups of 4 is 12",
+   "arm": "at_once",
+   "check_started": true,
+   "check_pending_at_send": true,
+   "voice_busy_at_send": true,
+   "wait_behind_check": 3.27,
+   "saved": [
+    "correct"
+   ],
+   "text_latency": 5.3,
+   "spoken_latency": 7.3,
+   "reply_done": 5.3,
+   "level": "medium",
+   "model_first": 5.3
+  },
+  {
+   "said": "16",
+   "arm": "after_check_and_voice",
+   "check_started": true,
+   "check_pending_at_send": false,
+   "voice_busy_at_send": false,
+   "wait_behind_check": 0.0,
+   "saved": [
+    "incorrect"
+   ],
+   "text_latency": 7.2,
+   "spoken_latency": 9.85,
+   "reply_done": 7.2,
+   "level": "medium",
+   "model_first": 7.2
+  },
+  {
+   "said": "I counted 4, 8, 12",
+   "arm": "at_once",
+   "check_started": true,
+   "check_pending_at_send": true,
+   "voice_busy_at_send": true,
+   "wait_behind_check": 3.49,
+   "saved": [
+    "correct"
+   ],
+   "text_latency": 4.81,
+   "spoken_latency": 6.56,
+   "reply_done": 4.81,
+   "level": "medium",
+   "model_first": 4.81
+  },
+  {
+   "said": "12, because 4 and 4 and 4 makes 12",
+   "arm": "after_check_and_voice",
+   "check_started": true,
+   "check_pending_at_send": false,
+   "voice_busy_at_send": false,
+   "wait_behind_check": 0.0,
+   "saved": [
+    "correct"
+   ],
+   "text_latency": 6.92,
+   "spoken_latency": 8.81,
+   "reply_done": 6.92,
+   "level": "medium",
+   "model_first": 6.92
+  },
+  {
+   "said": "7",
+   "arm": "at_once",
+   "check_started": true,
+   "check_pending_at_send": true,
+   "voice_busy_at_send": false,
+   "wait_behind_check": 3.1,
+   "saved": [
+    "incorrect"
+   ],
+   "text_latency": 4.54,
+   "spoken_latency": 6.86,
+   "reply_done": 4.54,
+   "level": "medium",
+   "model_first": 4.54
+  },
+  {
+   "said": "3 groups of 4 is 12",
+   "arm": "after_check_and_voice",
+   "check_started": true,
+   "check_pending_at_send": false,
+   "voice_busy_at_send": false,
+   "wait_behind_check": 0.0,
+   "saved": [
+    "correct"
+   ],
+   "text_latency": 4.14,
+   "spoken_latency": 5.17,
+   "reply_done": 4.14,
+   "level": "medium",
+   "model_first": 4.14
+  },
+  {
+   "said": "16",
+   "arm": "at_once",
+   "check_started": true,
+   "check_pending_at_send": true,
+   "voice_busy_at_send": false,
+   "wait_behind_check": 2.94,
+   "saved": [
+    "incorrect"
+   ],
+   "text_latency": 7.85,
+   "spoken_latency": 9.78,
+   "reply_done": 7.86,
+   "level": "medium",
+   "model_first": 7.85
+  },
+  {
+   "said": "I counted 4, 8, 12",
+   "arm": "after_check_and_voice",
+   "check_started": true,
+   "check_pending_at_send": false,
+   "voice_busy_at_send": false,
+   "wait_behind_check": 0.0,
+   "saved": [
+    "correct"
+   ],
+   "text_latency": 5.16,
+   "spoken_latency": 6.29,
+   "reply_done": 5.16,
+   "level": "medium",
+   "model_first": 5.16
+  },
+  {
+   "said": "12, because 4 and 4 and 4 makes 12",
+   "arm": "at_once",
+   "check_started": true,
+   "check_pending_at_send": true,
+   "voice_busy_at_send": true,
+   "wait_behind_check": 3.2,
+   "saved": [
+    "correct"
+   ],
+   "text_latency": 16.8,
+   "spoken_latency": 17.79,
+   "reply_done": 16.8,
+   "level": "medium",
+   "model_first": 16.8
+  },
+  {
+   "said": "7",
+   "arm": "after_check_and_voice",
+   "check_started": true,
+   "check_pending_at_send": false,
+   "voice_busy_at_send": false,
+   "wait_behind_check": 0.0,
+   "saved": [
+    "incorrect"
+   ],
+   "text_latency": 4.32,
+   "spoken_latency": 6.37,
+   "reply_done": 4.32,
+   "level": "medium",
+   "model_first": 4.32
+  },
+  {
+   "said": "3 groups of 4 is 12",
+   "arm": "at_once",
+   "check_started": true,
+   "check_pending_at_send": true,
+   "voice_busy_at_send": true,
+   "wait_behind_check": 3.28,
+   "saved": [
+    "correct"
+   ],
+   "text_latency": 13.85,
+   "spoken_latency": 15.01,
+   "reply_done": 13.85,
+   "level": "medium",
+   "model_first": 13.85
+  },
+  {
+   "said": "16",
+   "arm": "after_check_and_voice",
+   "check_started": true,
+   "check_pending_at_send": false,
+   "voice_busy_at_send": false,
+   "wait_behind_check": 0.0,
+   "saved": [
+    "incorrect"
+   ],
+   "text_latency": 10.41,
+   "spoken_latency": 12.38,
+   "reply_done": 10.41,
+   "level": "medium",
+   "model_first": 10.41
+  },
+  {
+   "said": "I counted 4, 8, 12",
+   "arm": "at_once",
+   "check_started": true,
+   "check_pending_at_send": true,
+   "voice_busy_at_send": true,
+   "wait_behind_check": 3.6,
+   "saved": [
+    "correct"
+   ],
+   "text_latency": 12.9,
+   "spoken_latency": 13.81,
+   "reply_done": 12.9,
+   "level": "medium",
+   "model_first": 12.9
+  },
+  {
+   "said": "12, because 4 and 4 and 4 makes 12",
+   "arm": "after_check_and_voice",
+   "check_started": true,
+   "check_pending_at_send": false,
+   "voice_busy_at_send": false,
+   "wait_behind_check": 0.0,
+   "saved": [
+    "correct"
+   ],
+   "text_latency": 2.34,
+   "spoken_latency": 4.65,
+   "reply_done": 2.34,
+   "level": "medium",
+   "model_first": 2.34
+  },
+  {
+   "said": "7",
+   "arm": "at_once",
+   "check_started": true,
+   "check_pending_at_send": true,
+   "voice_busy_at_send": false,
+   "wait_behind_check": 2.89,
+   "saved": [
+    "incorrect"
+   ],
+   "text_latency": 6.77,
+   "spoken_latency": 8.67,
+   "reply_done": 6.77,
+   "level": "medium",
+   "model_first": 6.77
+  },
+  {
+   "said": "3 groups of 4 is 12",
+   "arm": "after_check_and_voice",
+   "check_started": true,
+   "check_pending_at_send": false,
+   "voice_busy_at_send": false,
+   "wait_behind_check": 0.0,
+   "saved": [
+    "correct"
+   ],
+   "text_latency": 7.99,
+   "spoken_latency": 9.01,
+   "reply_done": 7.99,
+   "level": "medium",
+   "model_first": 7.99
+  },
+  {
+   "said": "16",
+   "arm": "at_once",
+   "check_started": true,
+   "check_pending_at_send": true,
+   "voice_busy_at_send": false,
+   "wait_behind_check": 2.92,
+   "saved": [
+    "incorrect"
+   ],
+   "text_latency": 5.84,
+   "spoken_latency": 7.64,
+   "reply_done": 5.85,
+   "level": "medium",
+   "model_first": 5.84
+  },
+  {
+   "said": "I counted 4, 8, 12",
+   "arm": "after_check_and_voice",
+   "check_started": true,
+   "check_pending_at_send": false,
+   "voice_busy_at_send": false,
+   "wait_behind_check": 0.0,
+   "saved": [
+    "correct"
+   ],
+   "text_latency": 5.08,
+   "spoken_latency": 6.11,
+   "reply_done": 5.08,
+   "level": "medium",
+   "model_first": 5.08
+  }
+ ]
+}

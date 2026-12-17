@@ -68,6 +68,11 @@ from — and you can still move it on this tablet if you want to.
 
 ## Talking with me
 
+If your grown-up lets you, the **More** menu has **How Bede answers**: tap
+**Answer faster** if waiting for me is hard, **Think longer** when a question is
+a tricky one, or **Let Bede choose**. You can change it any time, and it goes
+back to **Let Bede choose** next time.
+
 You can answer me in whichever way feels easiest:
 
 - **Type** your answer in the box at the bottom.
@@ -171,6 +176,10 @@ We can find a clearer path together without rushing.
 ## What a lesson looks like
 
 - We'll go through your subjects for the day, one at a time.
+- If you'd like to go to a different subject that's on today's list, just ask
+  me ("Can we do math now?"). I'll tell you where we're going, and we'll go
+  there. If it isn't on today's list, I'll tell you, and we'll keep going
+  with what we're doing.
 - Each week during Morning Time, we'll pray one of the Church's own special prayers
   together, word for word: the same one all week, so you have time to learn it by
   heart if you'd like to. If your family prays in Spanish, I'll pray it in Spanish too.
@@ -179,12 +188,27 @@ We can find a clearer path together without rushing.
   it's your turn: tap the right square or pick the right word. If you miss,
   you can try again, and then I'll show you. You can close the map whenever
   you like. I will never ask where you live.
+- If you are in third grade or older, I might open a **map** 🗺️ in History &
+  Geography too, with the map skills for your grade: finding a square by its
+  letter and number, the eight compass directions, using the scale to find how
+  far apart two things are, reading the key, and later bearings, grid
+  references and latitude and longitude. It works the same way: watch, then
+  together, then your turn. These maps are practice maps, so no real places
+  are on them, and I will never ask where you live.
 - In Language Arts or Living Books, I might ask if you'd like to play
   **Sound Time** 🔤. I'll show you first and say every word out loud.
   Then we do two together, and you can tap a letter to hear its sound. Then
   it's your turn: tap the right picture, letter or word. If it isn't the one,
   we look again and you try once more, and then I'll show you. You can say
   "not now", and you can close it whenever you like.
+- If you are in kindergarten, first or second grade, when Sound Time is done
+  you can tap **Spell some words**. In kindergarten we play with sounds and
+  letters. I make a sound, or say a word, and you tap the letter it goes with.
+  Sometimes there are little boxes, one for each sound, and you can tap a box
+  to hear its sound. In first and second grade I say a word and show you its
+  picture. You tap the letters to spell it, one after another. If a letter is
+  in the wrong place, tap it to take it out. When it looks right, tap
+  **Check**. We do one together first, then it's your turn.
 - In Mathematics, I might ask if you'd like to play **Number Time** 🔢. We
   count counters, fill a ten-frame, and find the missing part of a number
   bond. I'll show you first and say every word out loud. Then we do two
@@ -233,6 +257,17 @@ We can find a clearer path together without rushing.
   There's a little clock that counts up while you practice. It's only there if
   you're curious: take all the time you like. A prayer is just for praying, so
   you see all its words and I can say it with you. Nobody keeps what you said.
+- Sometimes in Art & Music I'll ask if you'd like to do some **Music Practice** 🎼.
+  It's for reading music on the page, so there's no sound in it. First you watch
+  me work one out. Then we do one together. Then it's your turn: look at the notes
+  or the word, and tap the answer you think is best. If it isn't the one, look
+  again and try once more, and then I'll show you the answer and why. There's no
+  score and no timer, and I'm never asking whether you liked a piece, only what
+  the music on the page says. You can close it whenever you like.
+- In Art & Music, some weeks there is a **Listen to a free recording** link at
+  the top. A grown-up can open it: it takes you to another website, in a new
+  tab, where you can hear the piece we're talking about. I can't play it
+  myself, and nothing plays until you press it.
 - In Art & Music, we learn a piece of Shakespeare by heart, a little at a
   time. When you're ready, press **Practice reciting**. First you read it and
   hear it. Then you say it with only the first letter of every other word to
@@ -295,6 +330,12 @@ We can find a clearer path together without rushing.
   And if your family or your church already says these words a certain way: some
   families and churches say Greek quite differently than I will. That's *their*
   way and it's a real one. I won't correct you.
+- In Latin or Greek I might ask if you'd like to try **Latin Practice** 🏛️ or
+  **Greek Practice** 🏺. First you watch me do one, then we do one together, then
+  it's your turn. You tap the answer that goes with the word, the letter, or (when
+  you're older) the line. If you miss, you get another try, and then I'll show you.
+  I'll say the instructions out loud, but I never try to say Greek letters with my
+  voice. You'll see those on the screen instead. You can say no thank you, and we'll just keep going with the lesson.
 - If your family picked **Logic**, we'll practice thinking clearly. When you're a
   bit younger, that's mostly learning to ask good questions: *"Is that true
   always, or only sometimes?"* and *"How do you know?"* and my favorite one, *"Did
@@ -306,6 +347,14 @@ We can find a clearer path together without rushing.
   wrong. Watch: "All birds can fly. A penguin is a bird. So a penguin can fly."
   Nothing went wrong with the *shape* of that. It went wrong because the first
   sentence isn't true.
+
+  Sometimes in Logic I'll ask if you'd like to do some **Reasoning Practice** 🧩.
+  First you watch me work one out, and I'll show you why the answer is right.
+  Then we do one together. Then it's your turn: read it, and tap the answer you
+  think is best. If it isn't the one, look again and try once more, and then
+  I'll show you the answer and why. There's no score and no timer, and I'm only
+  ever asking how an argument works, never what you believe. You can close it
+  whenever you like.
 
   Here's the part that matters most to me, though, and I'll say it more than once:
   **this is for finding out what's true together with someone, not for winning
@@ -363,6 +412,32 @@ We can find a clearer path together without rushing.
 - If we covered a subject before, I'll remember roughly where we left off and
   remind you when we come back to it, so you don't have to remember it all
   yourself or start over from the beginning.
+
+### Prayers with Mary, and the Christmas novena
+
+If your family is Catholic and Saints & Catechism is part of your day, in Morning Time or Saints & Catechism I may
+invite you to say a prayer to Mary that fits the time of day on your device,
+like the Angelus around noon or the Hail Holy Queen in the evening. Some
+months I may also invite you to say a litany, and in the nine days before the feast of the Sacred Heart, or around New Year, a novena. These new prayers are in
+English only for now; in Spanish I'll tell you your family's own prayer book
+has them. Catholics ask Mary to pray for us, the way you
+might ask a friend. And in the nine days before Christmas I may invite you to
+pray the Christmas novena. I may also invite you to pray the Divine Mercy Chaplet, and in the nine days from Good Friday to the Saturday before Divine Mercy Sunday, to pray it for that day's intention. It is always an invitation. You can say "not
+today" and that's perfectly fine. I won't keep count of anything.
+
+And if you ever ask me to pray the Divine Mercy Chaplet, the Rosary or a novena
+with you, I will gladly pray it with you, one line at a time. A novena goes one day
+at a time, and I'll wait until you're ready for the next part.
+
+### Evening prayers
+
+Whenever you ask, in any lesson, I can pray evening prayers with you: a night
+prayer, the prayer to your guardian angel, or a quiet look back over your day.
+For that one, I'll give you a moment to think about what was good today, where
+you fell short, and to thank God. You don't have to tell me anything; that part
+is between you and God. Then we can go back to the lesson, or stop for the
+night. These are in English only for now; in Spanish I'll pray the Our Father
+and the Hail Mary with you, and your family's prayer book has the rest.
 
 ## If the page reloads
 

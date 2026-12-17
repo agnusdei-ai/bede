@@ -1,0 +1,361 @@
+# Bede 1.0 release record
+
+Tag: `bede-operator-v1.0.0`, cut at the exact accepted release commit. **Not pushed yet.** The owner
+directed on 2026-12-14 to finish 1.0 with #1078 included and to cut the tag once the existing acceptance
+checks pass on that commit. The release is not published until the tag-produced artifacts are verified
+(last section).
+
+This record holds no credential, token or licence key. Every result is PASS (with its evidence), FAIL,
+or PENDING (not yet performed).
+
+## 1. Release candidate
+
+**Correction, 2026-12-16.** This record said the release commit would be the merge commit of
+[#1081](https://github.com/agnusdei-ai/bede/pull/1081). That is no longer required, and the pull request
+is not to be merged to create one. Its content is already in `main`: a trial merge of #1081's head
+(`5a02fed3f0f2b80545fbeeb5e80475c6cbad5075`) into `main` at `179f04d711ed5f495a417a371faf4c4de70cb7ab`
+gives a tree identical to `main`'s own (`83154f3ea64c6a4599738809262e48e4c8b1c6de`), so a merge would add
+no content. The drawing-tool sentence entered `main` with #1083 (`cb26d034`). Of the other files #1081
+changes, `main` holds the same content, except `ai_service.py`, where `main`'s version is newer and
+contains the sentence. The checks on #1081's head (24 succeeded, 4 skipped) ran on its older base and are
+not checks of `main`. Owner decision, 2026-12-16.
+
+The release identity is a full 40-character commit SHA, resolved once its CI has finished and recorded
+here. It is never written as "the tip of `main`".
+
+| Item | Value |
+|---|---|
+| Application candidate | `179f04d711ed5f495a417a371faf4c4de70cb7ab` (`main` after #1087 and #1088). **Proposed by the owner on 2026-12-16; not accepted** |
+| Tag target | `bede-operator-v1.0.0` at the accepted application candidate, once acceptance passes. Not pushed |
+| CI on it | Read 2026-12-16 after every run had finished: 27 check runs succeeded, 3 skipped, 1 failed, `Workers Builds: bede` (its log is in the Cloudflare dashboard; cause not yet read). The owner has not accepted this result |
+| Installer build of it | PENDING. A manual dispatch builds `main` as it is when the run starts, so it is dispatched only while `main` is at the candidate, and the run's `source_sha` is then checked against it. A push to `main` that touches the build's paths also starts a build on its own |
+| Public demo API | Not a release gate |
+
+**Application candidate and documentation commit.** This correction, and any later records-only change,
+lands after the application candidate and carries no application change. Before the tag is cut,
+`git diff --stat <application candidate> <documentation commit>` must list only files under `docs/`; the
+tag stays on the application candidate.
+
+**Another build of the same application files exists.** Run 49870181384, started by the push of #1087,
+built `6e7e4baa0629ba9ed45bb9f41cc2b7e7d7c5c170`, the commit before #1088. It differs from the candidate
+only in wording in three files (decision 66, the speaker-encoder test and its sample-embeddings file). It
+is a different commit with its own artifact and image identities, so it is not the candidate's build and
+is not substituted for it.
+
+**Earlier evidence keeps its own identities.** None of it is moved onto the candidate. The installer built
+from `c829cc09571a8f607df8603558ca9a9aa3525cfc` (run 49710164548) is evidence for that artifact only, and
+the size work (decision 66) supersedes it; the earlier candidate `62a205b1` is described below.
+
+The candidate's checksums and results are known only after its build. They are recorded with the evidence
+in `~/Bede-Acceptance/<full 40-character SHA>/`; adding them here is a records-only change and does not
+move the tag.
+
+### What 1.0 carries
+
+- One shipping local model, `gpt-oss:20b`, with the Kokoro voice; `gemma4:12b` reads pictures on 48 GB
+  Apple silicon (decision 63). The Qwen installer option is removed, and no Ministral model ships.
+- How long Bede thinks, never above medium (decision 65 and its 2026-12-14 amendment): low or medium
+  chosen reply by reply; the parent chooses Automatic, Quicker or Deeper; the learner may choose Answer
+  faster, Let Bede choose or Think longer for their own sitting unless the parent switches that off; a
+  sitting whose replies run slow drops to low and comes back up once replies are quick again.
+- A household that keeps everything on this computer can reach its own model, and the safety check gives a
+  local model time to answer (#1082).
+- Math answers checked in code after the reply; a right answer after a hint is recorded as helped.
+- Play It Back melody round (decision 64).
+- Evening prayers on request in every subject (#1077), and the novenas and Holy Face novena (#1071).
+
+### Decisions for 1.0 (owner, 2026-12-14)
+
+- The parent and learner reasoning controls and the adaptive low/medium behaviour ship as built. They
+  are not redesigned for this release unless a reproducible correctness defect requires it.
+- No 32 GB measurement hold and no new hardware requirement (decision 62's 2026-12-13 amendment stands).
+  Every model measurement for 1.0 is from one machine: a Mac mini (Mac16,11), Apple M4 Pro, 48 GB,
+  macOS 26.7.1, Ollama. Bede has **not** been measured on 32 GB, 24 GB or an Intel processor; that is
+  stated as unmeasured, not as a gate.
+- **Waiting time is reported, not gated** (recorded before any acceptance run). 30 s is a reference for
+  1.0, not a release-failure limit. Run 1 reports, for every case, the time to the first answer text a
+  child would see (not thinking, a spinner or a status line), cold first turns apart from warm ones, each
+  result on its own, with first audible speech apart where measured. This waives no functional check: a
+  timeout, empty reply, cut context, missing required tool behaviour, wrong evidence write or broken
+  lesson is still a defect. Severe delays are recorded as measured for the owner's acceptance decision
+  and are not by themselves marked acceptable.
+- The measurements in `evidence/1.0/adaptive-reasoning/` were made on `86b5e555` and are historical.
+- Deferred to 1.0.x: broader scheduling, memory-pressure admission, high-reasoning triggers and
+  performance optimization.
+- Acceptance is the existing final-candidate checks in `MAC_ACCEPTANCE_1.0.md` (artifact identity,
+  Run 1 and Run 2), not a new qualification program.
+
+### Acceptance on the application candidate
+
+| Check | Result |
+|---|---|
+| Artifact identity: arm64 zip SHA-256, DMG `shasum -c`, `source_sha` | PENDING |
+| Run 1, four cases, on the Mac mini above with `gpt-oss:20b` (time to first word reported, not a pass condition) | PENDING |
+| Run 2, physical Mac acceptance (`SUMMARY.md`, `SHA256SUMS`) | PENDING |
+| Scenarios 1-10 (scenario 8, a spoken turn each way, stays PENDING if Run 2 is text-first with `--voice none`) | PENDING |
+| Drawing, tool path: an eligible child who asks to draw or write gets the canvas through the drawing tool, checked on the candidate's own build (the earlier 13 of 15 was measured on `gpt-oss:20b` at `5a02fed3`, on the older base) | PENDING |
+| Drawing, oral-only exception: a child still at the oral-only stage is not sent to the canvas by the model. The unit test `test_foundations_stage_keeps_narration_oral_only` checks the stage guidance text only; no model behaviour has been measured | PENDING |
+
+### Remaining work, in order
+
+1. Not needed: #1081 is not merged to create a release commit; its content is already in `main` (section 1).
+2. PENDING: the owner reviews the candidate's CI (one failure, section 1) and approves the exact build workflow and its external effects; the installer build is then dispatched on the application candidate.
+3. PENDING: the owner runs the acceptance checks above on the Mac with those installers.
+4. `bede-operator-v1.0.0` is pushed at that exact commit; the tag build is verified (last section);
+   the GitHub release "Bede 1.0" is published.
+
+## Findings before the release commit (2026-12-14)
+
+Measured on the Mac mini named above, `gpt-oss:20b`, Ollama 0.40.22. These are not acceptance results:
+acceptance runs on the release commit. Replies and raw timings stay on the Mac in `~/Bede-Acceptance/`.
+
+### A lesson journey on `62a205b1` found two blocking defects
+
+Run from source with "Keep everything on this computer" on.
+
+| Defect | Cause | State |
+|---|---|---|
+| No reply to a lesson turn | The offline boundary refused the local model's own transport | Fixed in #1082 |
+| Lessons refused under load | The safety check waited behind the previous turn's work and timed out | Fixed in #1082 |
+
+After the fix, six math answers sent back to back were all answered, with no safety-check log lines.
+Seen and not fixed: Bede praised a wrong answer ("6 groups of 7 is 36").
+
+### Run 1 rehearsal on `3a99c882`, checker as it then was
+
+It sent every tool (about 20,000 to 26,000 prompt tokens) at the model's default level with 500 tokens.
+No prompt was cut; context 32768; all in the GPU. Cold first text 31.7 to 53.7 s, warm 2.7 to 3.9 s. No
+first turn called a tool. The Saints case stopped mid-sentence, and its follow-up showed nothing.
+
+### The same four cases with the corrected checker (#1081)
+
+| Case | Prompt tokens | First text, cold | First text, follow-up | Tool call, first turn |
+|---|---|---|---|---|
+| Grade 3 math | 12,905 | 18.6 s | 21.8 s | none |
+| Grade 4 Morning Time, Spanish | 12,900 | 20.0 s | 22.8 s | `request_narration` |
+| Kindergarten language arts | 14,155 | 20.7 s | 21.0 s | none |
+| Grade 4 Saints & Catechism | 18,867 | 28.9 s | 35.8 s | none |
+
+No prompt was cut and no reply was empty. Against the settled pass line, a tool call in the first turn,
+one case of four has one.
+
+**A change of thinking level makes the model re-read the whole prompt.** Measured on one case: 0.2 s to
+read it when the level stayed the same, 16.9 s when it went from low to medium, 0.1 s once it stayed at
+medium. That is why the follow-ups above are as slow as the first turns. Recorded for 1.0.x; the
+reasoning controls ship as built.
+
+### Tool calls after a child's answer, through the app's own lesson path
+
+| Set | Before #1081 | With #1081 |
+|---|---|---|
+| Six cases, 5 attempts each | 28 of 30 | 28 of 30 |
+| The child asks to draw, 15 attempts | 8 | 13 |
+| A hint is called for, 15 attempts | 15 | 14 |
+
+#1081 changes one sentence of the drawing tool's description. The six cases are two hints (English and
+Spanish), a right answer, a request to draw and two open turns. The samples are small.
+
+These were measured on the Mac mini with `gpt-oss:20b` at `5a02fed3` (the head of #1081, on its older base
+`3a99c882`), before the torch-free speaker encoder. They are historical evidence for that commit, not
+measurements of the application candidate, whose drawing checks are PENDING (section 1).
+
+### Choice of model
+
+On the same lesson requests, with tools offered directly to the model: `granite4.2:8b` with thinking off
+called one in 11 of 15 (about 100 s cold), `gpt-oss:20b` 6, `inkling-2-mini` 4, the `gemma4` sizes 0 or 1.
+On a short prompt `gpt-oss:20b` scored 5 of 5. `gpt-oss:20b` stays the shipping model.
+
+
+## Earlier candidate `62a205b1` (superseded by #1082)
+
+Superseded on 2026-12-14: a lesson journey on the Mac mini found that a household installation with its
+own model could not teach. Fixed in [#1082](https://github.com/agnusdei-ai/bede/pull/1082) (`3a99c882`).
+It will not be tagged; its artifacts are kept below as a record and are not release artifacts.
+
+| Item | Value |
+|---|---|
+| Release commit | `62a205b16f8de882bd6d2d76a6ef12fbd8f25433`, promoted 2026-12-14. It is #1078's merge commit as the pull request records it (`merge_commit_sha`, merged 04:57:04 UTC); its one parent is `ce8f46cc` (#1079), and its file tree is identical to #1078's tested head `41ef7b5454ab5262ae1c37823d005cf83e00d37a` (empty `git diff`) |
+| Tag target | `bede-operator-v1.0.0` at `62a205b16f8de882bd6d2d76a6ef12fbd8f25433`, once acceptance passes. Not pushed |
+| CI on #1078's final head | PASS: 63 of 63 check runs succeeded on `41ef7b54` |
+| CI on the release commit | PASS: 59 check runs succeeded and 1 skipped (`repair`, the release-repair job, which runs only when a repair is scheduled), including `api-tests` and "Workers Builds: bede" |
+| Installer build of it | PASS: run [49215850079](https://github.com/agnusdei-ai/bede/actions/runs/49215850079), manual dispatch on `main` at `62a205b16f8de882bd6d2d76a6ef12fbd8f25433`, targets `mac-arm64 mac-amd64 windows-amd64 linux-amd64 linux-arm64 bundles checks`, all 11 jobs succeeded (04:57-05:15 UTC) |
+| Public demo API | Not a release gate |
+
+### Artifacts of run 49215850079
+
+Zip SHA-256 as GitHub records for each artifact.
+
+| Artifact | ID | Bytes | Zip SHA-256 |
+|---|---|---|---|
+| `bede-mac-engineering-unnotarized-arm64-62a205b16f8de882bd6d2d76a6ef12fbd8f25433` | 16719836930 | 1,294,934 | `28218c78bc57d1066ffab2023e906b09fb070fe5d5486fbe38be80314ca2f797` |
+| `bede-mac-engineering-unnotarized-amd64-62a205b16f8de882bd6d2d76a6ef12fbd8f25433` | 16719767141 | 1,297,395 | `6a451612fec519642052ae199e92110adf1f283d3c538471a32a408994e2b29f` |
+| `bede-windows-engineering-unsigned-amd64-62a205b16f8de882bd6d2d76a6ef12fbd8f25433` | 16718823743 | 2,125,409 | `25cbbe8dd0ebb767b4678318e873bffc8f968cf12ecd389382f9cf139218774f` |
+| `bede-linux-native-standard-amd64-62a205b16f8de882bd6d2d76a6ef12fbd8f25433` | 16719541665 | 438,746 | `3ae5ba88a602a0f15b7914c433904c2761a60ec90cb664e03701ee46828971a0` |
+| `bede-linux-native-standard-arm64-62a205b16f8de882bd6d2d76a6ef12fbd8f25433` | 16719777016 | 438,761 | `4fcfdf8fd528e25e9b8e3e5106cc1fe4da4b1597dd1bf9ebf746e7dd4f768edf` |
+| `bede-standard-linux-amd64-62a205b16f8de882bd6d2d76a6ef12fbd8f25433` | 16719344166 | 36,447 | `88b0f4efe7ebad3fd3049a75c4d985ede1c3fae727caeda4dcbab91efd5ea69d` |
+| `bede-standard-linux-arm64-62a205b16f8de882bd6d2d76a6ef12fbd8f25433` | 16719610207 | 36,427 | `12035b0f4738ee9eeae9bdcf8ffa2b5224bb007afedd6265f9124c04dd44f832` |
+| `bede-offline-linux-amd64-62a205b16f8de882bd6d2d76a6ef12fbd8f25433` | 16719453690 | 1,161,344,985 | `522c4a6934c20606501d43ec2736f022ddd64326268281732f03a5abbd89b25e` |
+| `bede-offline-linux-arm64-62a205b16f8de882bd6d2d76a6ef12fbd8f25433` | 16719176691 | 1,093,830,119 | `a0781aff8c332d641a5b78ca46de367c784c34bc0a6122fe1208ab6dff618246` |
+| `bede-valor-prepilot-walkthrough-62a205b16f8de882bd6d2d76a6ef12fbd8f25433` | 16718293447 | 8,743 | `ebce436aedd92b1572b29517e87a899614fbcd44cf7ce68a1b3de0087cbfa7ac` |
+
+### Container images of run 49215850079
+
+Tag `ghcr.io/agnusdei-ai/bede-<image>:sha-62a205b16f8de882bd6d2d76a6ef12fbd8f25433-<arch>`; manifest digests as `docker push` reported them
+in the package jobs (the build also writes them to `IMAGE_DIGESTS` in each bundle).
+
+| Image | amd64 | arm64 |
+|---|---|---|
+| bede-api | `sha256:7e2dc01d89c4e3bfdcafa12b42b62d7e382641eb27bb408e8c440f26bdb80743` | `sha256:9256ef547cc6ce88c50de68f24b0614bafd8a86c9a48343be13f37b08a41f884` |
+| bede-ui | `sha256:bd6474613e1547e76b49265b5c53396477082132f7f9bcaeefb926c2262371fc` | `sha256:61ce238d0e33465f8a795d0ce71677a6735e540569c7039232563192f5cd4d29` |
+| bede-trust | `sha256:f11036d44819f78037afba5f915b1b3565b7aceceb7c6f5eddd399b8589ca27f` | `sha256:0f50ef93aad0ee082263a5967c896137982285293e25653347d123e2ae8061e2` |
+| bede-voice | `sha256:24b3a2efa4403451a92aa078de4d6dc76f2ba0c581a6876f5205b12cc1ce331e` | `sha256:1f7bcb3b2aabcebdb7d8d41054f5416218f5bf3c15c7bd50e1acf018f1f5a61f` |
+| bede-wizard | `sha256:4bc9f1a2adcb35998292571d42a3b6359dd7cadfb5cd6a1d2c94c79c354edf2c` | `sha256:243f4ba0d3cacdd0dfc55ef3a44570864b0228eb412b7bbe19051095aba90561` |
+
+Not verified from the release engineer's session: an anonymous pull of these images, and the DMG's own
+hash inside the zip (artifact and registry downloads are not reachable from it). The Mac's step 1 is the
+first retrieval check.
+
+## Earlier candidate `eb72ded8` (superseded by #1078)
+
+Superseded on 2026-12-14 when the owner chose to finish 1.0 with #1078 included. Its pre-tag build and
+image digests are kept below as a record; it will not be tagged, and its artifacts are not release artifacts.
+
+| Item | Value |
+|---|---|
+| Release-candidate commit | `eb72ded8a19a47cfe676ac5bc57ae255076a82c4` (main, #1071) |
+| Why it replaced `5238ef9b` | Owner option B, 2026-12-13: the novena fixes and the Holy Face novena go into 1.0. They change the API image, so the earlier candidate's installers could not carry them (section 4). |
+| Main CI on it | PASS: 37 checks succeeded, 1 skipped, including "Workers Builds: bede" (build `6ee53b58-1a14-4261-a336-fa542762db00`) |
+| Pre-tag build of it | PASS: run [49138301295](https://github.com/agnusdei-ai/bede/actions/runs/49138301295), manual dispatch, targets `mac-arm64 mac-amd64 windows-amd64 linux-amd64 linux-arm64 bundles checks`, every job succeeded |
+| Public demo API | PENDING: Render deploy on this commit or a later docs-only one |
+
+### Artifacts supplied for Mac acceptance (pre-tag, from run 49138301295)
+
+| Artifact | ID | Bytes | Zip SHA-256 (from the run) |
+|---|---|---|---|
+| `bede-mac-engineering-unnotarized-arm64-eb72ded8a19a47cfe676ac5bc57ae255076a82c4` | 16686473536 | 1,294,329 | `4d63d834dc8362e2fc80eac8c5d5f40086e7528fe9a72025e588667a96fe5e81` |
+| `bede-mac-engineering-unnotarized-amd64-eb72ded8a19a47cfe676ac5bc57ae255076a82c4` | 16686702813 | 1,297,809 | `7c14e1a86c59a5c0690a8efe90cc00ed70752e05036101b078c482a7097b3fd3` |
+| `bede-windows-engineering-unsigned-amd64-eb72ded8a19a47cfe676ac5bc57ae255076a82c4` | 16687595225 | 2,125,501 | `7c3986ff2fa4f0c7131f23aaefecad1177bc9b2040f38f5054fc779963687e01` |
+| `bede-standard-linux-amd64-eb72ded8a19a47cfe676ac5bc57ae255076a82c4` | 16687321093 | 36,644 | `4ed9c092a3086d84580ff2d1818bd9c18b411c9c414ace0bb433d158a3e573fe` |
+| `bede-standard-linux-arm64-eb72ded8a19a47cfe676ac5bc57ae255076a82c4` | 16687000780 | 36,656 | `f9baf834377df4cafe00f3cd72a9b6021ddde44d93cd90ace310f8e7863b6005` |
+| `bede-offline-linux-amd64-eb72ded8a19a47cfe676ac5bc57ae255076a82c4` | 16687415938 | 1,161,280,320 | `24b822784826009714012e6b3342a68d2856f3347e544b8d7176cc60b2a1773f` |
+| `bede-offline-linux-arm64-eb72ded8a19a47cfe676ac5bc57ae255076a82c4` | 16686811270 | 1,093,749,320 | `830a166cb21ce2e7979eb13e0056cfc140f71598bdfd1b9e8033d84b3324ae5c` |
+| `bede-linux-native-standard-amd64-eb72ded8a19a47cfe676ac5bc57ae255076a82c4` | 16687301350 | 439,000 | `8b97a16777e534f1cc9a385080b413c454c88af0ece01eeeb7fbd9fe3a54db50` |
+| `bede-linux-native-standard-arm64-eb72ded8a19a47cfe676ac5bc57ae255076a82c4` | 16686294945 | 439,029 | `ef93309b62a74acb2f8110877b0127f03ec8a144748ca9123d4d9b405631ca79` |
+
+Source identity of the artifacts accepted on the Mac (read on the Mac, `MAC_ACCEPTANCE_1.0.md` step 1):
+
+| Field | Expected | Observed |
+|---|---|---|
+| Zip SHA-256 (arm64) | `4d63d834dc8362e2fc80eac8c5d5f40086e7528fe9a72025e588667a96fe5e81` | PENDING |
+| `Bede-Engineering-Mac-arm64.dmg` SHA-256 | as in the `.sha256` beside it (`shasum -c` OK) | PENDING |
+| `RELEASE_PROVENANCE.json` `source_sha` | `eb72ded8a19a47cfe676ac5bc57ae255076a82c4` | PENDING |
+
+### Container images
+
+Tag `ghcr.io/agnusdei-ai/bede-<image>:sha-eb72ded8a19a47cfe676ac5bc57ae255076a82c4-<arch>`. Digests
+were read back from the registry after the push (`docker buildx imagetools inspect`, in the build).
+
+| Image | amd64 | arm64 |
+|---|---|---|
+| bede-api | `sha256:07f8f80b12543326890842dc647ca992da09ab7287bfc34897ad7473ad165190` | `sha256:d142e02f2a460b96c10f66d21b3206a4e98496310e3bc97b2f152dfdee151bcd` |
+| bede-ui | `sha256:3af7e1ffcc18805514057d6fad77726704e9dbe3373127ebb0f8dea341ea2720` | `sha256:ca5999684580114c4414fa4181eceb6b585e1f378d6f0e44e7044cf9b457352c` |
+| bede-trust | `sha256:e241bc7a82deb70e28488670203b8d1277b9fc88eb36ddd98848cdb502d022d1` | `sha256:d5281211d16a537280e4bab94d5fd95bdb06fe14471f912c6e059c17ba9efc8c` |
+| bede-voice | `sha256:5e3db4dcfe6df432394d9073d8e4cecdad4ccc82d0fdd5ce8ca51d1d2d63996c` | `sha256:6f5086d620d04e96e3abad8903d87635451396ee0cfc68f62641de7606178d78` |
+| bede-wizard | `sha256:aeb856b82065d9b991aa4402479366b9d901444dce2def7dcfba4307d1b53d5c` | `sha256:27d073d440ba478b1d5b9d743c81012e10afe1238fdc7dad8157927b40e2de29` |
+
+Not verified by the release engineer: an anonymous pull of these images, and the DMG's own hash
+(artifact and registry downloads were not reachable from that session). The Run 2 preflight on the Mac
+is the first retrieval check.
+
+### Hardware acceptance (owner), on `eb72ded8`
+
+Not run: the candidate was superseded first.
+
+| Run | Result |
+|---|---|
+| Run 1, Mac mini local-model measurement | Not run (superseded) |
+| Run 2, physical Mac acceptance | Not run (superseded) |
+
+### What `eb72ded8` contained since `5238ef9b`
+
+`git diff 5238ef9b..eb72ded8` touches 24 files. In the installers and images, only #1071 changes:
+`homeschool-api/services/` (devotions, the Holy Face novena, prompt wiring), its tests, the shipped
+notices file, and the Mac check's request snapshot. The rest does not ship in the installers:
+
+| Merge | Commit | Files | Reaches people through |
+|---|---|---|---|
+| #1025 Static Locuto preview in the demo | merged at 15:15 UTC as `d17fc6c4` | `demo/` only | the public demo site |
+| #1070 First release record and Mac handoff | `998de943` | `docs/release/` | the repository |
+| #1069 FAQ publication gate | `96751e8e` | the gate script, its tests and CI notes | the site build |
+| #1027 Decision 56 | `04ba3fff` | docs | the repository |
+| #1071 Novenas on request, Holy Face novena | `eb72ded8` (the candidate) | API code, tests, docs | the installers, images and demo |
+
+Nothing has merged after the candidate at the time of writing.
+
+## Site publication (tracked separately from the installers)
+
+| Commit | Change | "Workers Builds: bede" |
+|---|---|---|
+| `11c7ae9b` | #1065 | FAIL, build `587689ce-bac5-443f-a170-a6f79a938c24` |
+| `5238ef9b` | #1068 | FAIL, build `c7c21bc1-2f03-4836-bbce-40ce5ad6e410`: "GitHub evidence lookup failed (HTTP 403)"; GitHub's unauthenticated rate limit |
+| `d17fc6c4` | #1025 | FAIL, build `46cd0728-07ce-47fd-b3da-79380dbcc70e` (before the gate fix) |
+| `96751e8e` | #1069, the gate fix | PASS, build `772a9bc1-ee4d-4c91-8996-f9925caeba10` |
+| `eb72ded8` | #1071, the candidate | PASS, build `6ee53b58-1a14-4261-a336-fa542762db00` |
+
+Whether the optional `GITHUB_READ_TOKEN` build secret is set: not recorded (owner's Cloudflare setting).
+
+## Earlier candidate `5238ef9b` (superseded)
+
+`5238ef9b020e4a0055d7a1123086266bf3c9651a` (#1068) was the pinned candidate until the owner chose
+option B. Its pre-tag build was run 49122360812 (every job passed). No hardware acceptance was run
+on it, and it will not be tagged. Its artifacts are not release artifacts.
+
+### Informative only: a Run 1 on `5238ef9b` (owner, 2026-12-13)
+
+The owner ran the Run 1 check from `5238ef9b`'s source before the candidate changed. The owner ruled
+it **informative only**: it is not Run 1 for `eb72ded8`, which stays PENDING in section 1. It had three
+cases (the Saints case was added in #1071). It is recorded because it decides which local model to
+measure next.
+
+Mac mini (Mac16,11), Apple M4 Pro, 48 GB, macOS 26.7.1, Ollama 0.40.22. Evidence on the Mac only:
+`~/Bede-Acceptance/run1-5238ef9b/`.
+
+| Model | Passes | Prompt tokens read | Cut? | First word, first turn | First word, follow-up | Tool calls |
+|---|---|---|---|---|---|---|
+| `mistral-small3.2:24b` (the installer's choice for a 48 GB Mac) | 2 | 22,228 to 23,785 | no | 191 to 210 s | 124 to 129 s | 0 in 12 turns |
+| `ministral-3:3b` | 1 | about the same | no | 47 to 51 s | 34 to 35 s | 0 in 6 turns |
+
+Both models: context 32768, 100% in GPU. Every first turn ended on a question.
+
+What this shows, and what it does not:
+
+- Against the handoff's proposed bound of 30 s to the first word of a warm turn, both models are over
+  it, `mistral-small3.2:24b` by about four times. The Mac reads the prompt at about 115 tokens a second
+  with that model.
+- A follow-up re-read about 14,000 tokens although the model was still loaded. Why Ollama did not
+  reuse the earlier turn is not established; the model's prompt template is the first thing to check.
+- The handoff requires a Bede tool call in the first turn; `check.py` accepts a first turn that ends on
+  a question or calls a tool. The criterion was applied as written. Whether a first turn that ends on a
+  question passes is the owner's decision.
+- Opening the Ollama app did not start its server; `ollama serve` was run by hand. A server started by
+  the app was not measured. Run 2 shows whether the installed app brings it up.
+
+## After the tag is pushed: release-artifact verification
+
+The tag push builds the release artifacts from the same commit, separately from the pre-tag build in section 1.
+
+1. Every job of the tag build passes.
+2. Record its zip checksums, `IMAGE_DIGESTS` and each `RELEASE_PROVENANCE.json` `source_sha`.
+3. Compare with section 1, keeping two questions apart:
+   - **Exact identity**: the same bytes (equal checksums and digests).
+   - **Material equivalence**: different bytes from the same source, with the same payload and packaging.
+     Claimed only with evidence: the same `source_sha`, the same source tree, and a stated reason for the
+     difference (for example a build timestamp or image layer metadata), supported by a comparison of the
+     contents that differ.
+4. Where a difference has no stated, evidenced reason, it is treated as a material difference and the
+   affected acceptance is repeated. No acceptance is waived on an unexplained difference.
+5. Then publish the GitHub release "Bede 1.0" with the tag-produced artifacts.
+
+| Tag build result | PENDING |
+|---|---|
+| Identity or equivalence finding | PENDING |

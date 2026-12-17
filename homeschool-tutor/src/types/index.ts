@@ -35,6 +35,16 @@ export interface SessionConfig {
   // Optional display name (a corrected spelling or nickname). Never a key:
   // student_name stays the stable handle. See utils/displayName.ts.
   preferred_name?: string
+  // How Bede's voice says the name, as a plain respelling ("mah-TAY-oh").
+  // Voice only; never a prompt. See models/schemas.py's clean_name_pronunciation.
+  name_pronunciation?: string
+  // How long Bede thinks before each reply (models/schemas.py's reply_depth):
+  // Automatic, Quicker or Deeper, never above medium. deeper_replies is the
+  // earlier on/off form of Deeper, kept in step with it by the server.
+  reply_depth?: 'auto' | 'quicker' | 'deeper'
+  deeper_replies?: boolean
+  // Whether the learner may choose for their own sitting (default true).
+  student_reply_choice?: boolean
   grade: string
   grade_stage: GradeStage
   // Biological sex, not "gender identity" — see models/schemas.py's
@@ -310,10 +320,14 @@ export interface VisualAidData {
 
 export interface StreamChunk {
   type: 'text' | 'tool' | 'done' | 'assessment' | 'visual_aid' | 'subject_complete' | 'pause'
+  /** subject_complete only: the subject Bede is moving to, when the child asked for one. */
+  next_subject?: Subject
   content?: string
   tool?: string
   /** invite_practice only: which K-2 practice area the card opens. */
   area?: string
+  /** invite_classical_practice only: the lesson's own language. */
+  language?: 'latin' | 'greek'
   /** invite_essay_studio only: the question Bede set (may be empty). */
   essay_prompt?: string
   /** invite_essay_studio only: the exercise Bede suggested, or null. */
@@ -651,6 +665,14 @@ export interface AIProviderStatus {
   override: AIProviderName | null
   secondary_override: AIProviderName | null
   forced: AIProviderName | null
+  // Which local model is answering, in words for the parent. Present (not
+  // null) only when LOCAL_LLM_FALLBACK_MODELS is set (docs/DECISIONS.md 59).
+  local_model?: {
+    chain: string[]
+    answering: string | null
+    using_fallback: boolean
+    message: string
+  } | null
 }
 
 

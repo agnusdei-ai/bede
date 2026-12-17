@@ -34,15 +34,25 @@ from services.adapters.openai_compatible_adapter import (
 from services.adapters.router import _build, resolve_local_only
 from tests.test_locuto_ipc_boot import _settings_kwargs
 
+
+def _governed() -> str:
+    """A system prompt that carries the constitution, as every real turn does."""
+    from services.ai_service import _constitution_preamble
+    return _constitution_preamble()
+
+
 ROOT = Path(__file__).resolve().parents[2]
 QWEN_CODER = "Qwen/Qwen3-Coder-30B-A3B-Instruct"
 
 
 @pytest.fixture(autouse=True)
 def _fresh_discovery_state():
+    from services.adapters import ollama_context
+    ollama_context._reset_for_tests()
     adapter._DISCOVERED_MODELS.clear()
     adapter._LOGGED_PROBLEMS.clear()
     yield
+    ollama_context._reset_for_tests()
     adapter._DISCOVERED_MODELS.clear()
     adapter._LOGGED_PROBLEMS.clear()
 
@@ -104,9 +114,11 @@ class _Server:
         return [b["model"] for m, p, b in self.requests if m == "POST" and p.endswith("/chat/completions")]
 
     def only_listed_and_chatted(self):
-        """Every request was a model listing or a chat completion: nothing was
-        pulled, created, copied or deleted."""
-        allowed = {("GET", "/v1/models"), ("POST", "/v1/chat/completions")}
+        """Every request was a model listing, a chat completion, or Ollama's
+        read-only /api/show (ollama_context.py asks it what context the model
+        runs with; this server is not Ollama, so it goes no further): nothing
+        was pulled, created, copied or deleted."""
+        allowed = {("GET", "/v1/models"), ("POST", "/v1/chat/completions"), ("POST", "/api/show")}
         return all((m, p) in allowed for m, p, _ in self.requests)
 
     def close(self):
@@ -132,7 +144,7 @@ def _local(url: str, model: str = "") -> OpenAICompatibleClient:
 
 
 def _ask(client) -> None:
-    asyncio.run(client.messages.create(max_tokens=8, messages=[{"role": "user", "content": "hola"}]))
+    asyncio.run(client.messages.create(system=_governed(), max_tokens=8, messages=[{"role": "user", "content": "hola"}]))
 
 
 # ── The four cases ───────────────────────────────────────────────────────────
@@ -181,7 +193,7 @@ def test_the_streaming_path_resolves_the_same_way(server_factory):
 
     async def stream():
         async with _local(server.url).messages.stream(
-                max_tokens=8, messages=[{"role": "user", "content": "hola"}]) as s:
+                system=_governed(), max_tokens=8, messages=[{"role": "user", "content": "hola"}]) as s:
             async for _ in s:
                 pass
 
@@ -234,14 +246,20 @@ def test_startup_check_records_the_fix_in_the_audit_log(monkeypatch, server_fact
     assert "cause=startup" in kwargs["detail"] and "LOCAL_LLM_MODEL=" in kwargs["detail"]
 
 
-def test_startup_check_does_nothing_when_the_model_is_set(monkeypatch, server_factory):
+def test_startup_check_with_the_model_set_lists_nothing_and_changes_nothing(monkeypatch, server_factory):
+    """With LOCAL_LLM_MODEL set the model is not looked up; startup only asks
+    the server's /api/show what context it runs with (tests/test_ollama_context.py
+    covers an Ollama server). This one is not Ollama, so nothing more happens."""
     import main
+    from services.adapters import ollama_context
 
+    ollama_context._reset_for_tests()
     server = server_factory(["a:1", "b:2"])
     monkeypatch.setattr(main.settings, "local_llm_base_url", server.url)
     monkeypatch.setattr(main.settings, "local_llm_model", "a:1")
     asyncio.run(main._discover_local_model_at_startup())
-    assert server.requests == []
+    assert server.requests == [("POST", "/api/show", {"model": "a:1"})]
+    ollama_context._reset_for_tests()
 
 
 def test_the_lifespan_starts_the_startup_check():

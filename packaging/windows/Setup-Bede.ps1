@@ -1,14 +1,12 @@
-#Requires -Version 5.1
+﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
   Bede Setup launcher — installed by the Bede Setup .msi (packaging/windows/).
 
-  This script is deliberately the ONLY place Windows-installer-specific logic
-  lives. Everything past step 2 below just hands off to setup-gui.bat, the
-  same double-click browser-wizard flow macOS/Linux users already get (see
-  docs/PRODUCTION_SETUP.md) — the installer's job is getting to that point
-  without a manual Docker Desktop install or a manual `git clone` first, not
-  reimplementing the wizard.
+  This script only prepares the computer (Docker Desktop, the app, optionally
+  a local AI) and asks in dialogs, never at a console. BedeControl.ps1 runs it
+  behind its window and then opens the same browser wizard macOS and Linux use
+  (see docs/PRODUCTION_SETUP.md).
 
 .NOTES
   Why Docker Desktop is chain-installed HERE (a plain download + silent
@@ -31,16 +29,19 @@
 #>
 
 [CmdletBinding()]
-param(
-    # Which local AI model lineup to install (docs/DECISIONS.md entry 43).
-    # Omitted: the default lineup, from developers based outside China
-    # (Mistral AI in France, IBM in the US). 'qwen': the Qwen 3 lineup,
-    # kept available as an explicit choice. BEDE_MODEL_FAMILY does the same.
-    [ValidateSet('default', 'qwen')]
-    [string]$ModelFamily
-)
+param()
 
 $ErrorActionPreference = 'Stop'
+
+# This script runs with no console, behind BedeControl.ps1's window, so every
+# question and every thing the person must do is a dialog.
+Add-Type -AssemblyName System.Windows.Forms
+$Spanish = (Get-UICulture).Name -like 'es*'
+function Show-BedeDialog([string]$English, [string]$SpanishText, [string]$Buttons = 'OK') {
+    $text = $English
+    if ($Spanish) { $text = $SpanishText }
+    return [System.Windows.Forms.MessageBox]::Show($text, 'Bede', $Buttons)
+}
 
 $RepoUrl     = 'https://github.com/agnusdei-ai/bede.git'
 $InstallRoot = Join-Path $env:LOCALAPPDATA 'Bede'
@@ -52,6 +53,15 @@ $LocalAiMarkerName  = 'local-ai.json'  # read by scripts/setup_wizard/wizard.py 
 function Write-Step($msg) { Write-Host "`n==> $msg" -ForegroundColor Cyan }
 function Write-Warn2($msg) { Write-Host "    $msg" -ForegroundColor Yellow }
 
+function Assert-SignedBy([string]$Path, [string]$Publisher) {
+    # A download that was tampered with is how ransomware arrives.
+    $signature = Get-AuthenticodeSignature -LiteralPath $Path
+    if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch [regex]::Escape($Publisher)) {
+        Remove-Item -LiteralPath $Path -ErrorAction SilentlyContinue
+        throw "The downloaded installer is not signed by $Publisher, so it was not run."
+    }
+}
+
 function Test-DockerDesktopInstalled {
     $exe = Join-Path ${env:ProgramFiles} 'Docker\Docker\Docker Desktop.exe'
     if (Test-Path $exe) { return $true }
@@ -62,6 +72,7 @@ function Install-DockerDesktop {
     Write-Step 'Docker Desktop is not installed — downloading it now (this can take a few minutes)'
     $installerPath = Join-Path $env:TEMP 'DockerDesktopInstaller.exe'
     Invoke-WebRequest -Uri $DockerInstallerUrl -OutFile $installerPath -UseBasicParsing
+    Assert-SignedBy $installerPath 'Docker'
 
     Write-Step 'Installing Docker Desktop (you may see a Windows admin prompt — approve it)'
     # Docker Desktop's own installer requests elevation itself; -Verb RunAs
@@ -71,9 +82,7 @@ function Install-DockerDesktop {
     Remove-Item $installerPath -ErrorAction SilentlyContinue
 
     if ($proc.ExitCode -eq 3010 -or $proc.ExitCode -eq 1641) {
-        Write-Warn2 'Docker Desktop needs a restart to finish setting up WSL2.'
-        Write-Warn2 'Restart your computer, then run "Bede Setup" from the Start Menu again.'
-        exit 0
+        exit 3010  # BedeControl.ps1 tells the person to restart
     }
     if ($proc.ExitCode -ne 0) {
         throw "Docker Desktop's installer exited with code $($proc.ExitCode) — see %TEMP% for its own logs."
@@ -82,6 +91,7 @@ function Install-DockerDesktop {
 
 function Wait-ForDockerToBeReady {
     Write-Step 'Waiting for Docker Desktop to finish starting'
+    $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
     $dockerExe = Join-Path ${env:ProgramFiles} 'Docker\Docker\Docker Desktop.exe'
     if (-not (Get-Process 'Docker Desktop' -ErrorAction SilentlyContinue)) {
         Start-Process -FilePath $dockerExe
@@ -104,8 +114,7 @@ function Sync-BedeApp {
     }
 
     if (-not (Get-Command git.exe -ErrorAction SilentlyContinue)) {
-        Write-Warn2 'Git is required to download Bede and was not found.'
-        Write-Warn2 'Install it from https://git-scm.com/download/win, then run "Bede Setup" again.'
+        Show-BedeDialog 'Bede needs the free program Git to download itself. Install it from the page that opens, then open "Bede Setup" again.' 'Bede necesita el programa gratuito Git para descargarse. Instálelo desde la página que se abre y vuelva a abrir "Bede Setup".' | Out-Null
         Start-Process 'https://git-scm.com/download/win'
         exit 1
     }
@@ -121,29 +130,12 @@ function Sync-BedeApp {
 # packaging/unix/install.sh's ollama_model_for_tier.
 #region local-model-tiers
 $OllamaModelTiers = @{
-    default = @{
-        gpu20     = 'mistral-small3.2:24b'
-        gpu10     = 'ministral-3:14b'
-        gpu5      = 'granite3.3:8b'
-        gpu_small = 'ministral-3:3b'
-        ram16     = 'ministral-3:3b'
-        ram_small = 'granite3.3:2b'
-    }
-    qwen = @{
-        gpu20     = 'qwen3:32b'
-        gpu10     = 'qwen3:14b'
-        gpu5      = 'qwen3:8b'
-        gpu_small = 'qwen3:4b'
-        ram16     = 'qwen3:4b'
-        ram_small = 'qwen3:1.7b'
-    }
-}
-
-function Resolve-ModelFamily {
-    param([string]$Requested)
-    if (-not $Requested -or $Requested -eq 'default') { return 'default' }
-    if ($Requested -eq 'qwen') { return 'qwen' }
-    throw "Unknown model family '$Requested' - use 'default' or 'qwen'."
+    gpu20     = 'gpt-oss:20b'
+    gpu10     = 'ministral-3:14b'
+    gpu5      = 'granite3.3:8b'
+    gpu_small = 'ministral-3:3b'
+    ram16     = 'ministral-3:3b'
+    ram_small = 'granite3.3:2b'
 }
 
 function Get-HardwareTier {
@@ -158,8 +150,8 @@ function Get-HardwareTier {
 }
 
 function Get-OllamaModelForTier {
-    param([string]$Family, [string]$Tier)
-    return $OllamaModelTiers[$Family][$Tier]
+    param([string]$Tier)
+    return $OllamaModelTiers[$Tier]
 }
 
 function Get-ConfiguredLocalModel {
@@ -182,9 +174,6 @@ function Select-ModelToKeep {
 }
 #endregion local-model-tiers
 
-$ModelFamilyRequested = if ($ModelFamily) { $ModelFamily } else { $env:BEDE_MODEL_FAMILY }
-$ResolvedModelFamily  = Resolve-ModelFamily $ModelFamilyRequested
-
 function Get-RecommendedOllamaModel {
     # GPU VRAM first (via nvidia-smi, if there's an NVIDIA card at all) —
     # the same tiering a developer would reason through by hand: a small
@@ -201,7 +190,7 @@ function Get-RecommendedOllamaModel {
         }
     }
     $ramGB = [math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB)
-    return Get-OllamaModelForTier -Family $ResolvedModelFamily -Tier (Get-HardwareTier -VramMB $vramMB -RamGB $ramGB)
+    return Get-OllamaModelForTier -Tier (Get-HardwareTier -VramMB $vramMB -RamGB $ramGB)
 }
 
 function Get-InstalledOllamaModels {
@@ -235,6 +224,7 @@ function Install-Ollama {
     Write-Step 'Downloading Ollama'
     $installerPath = Join-Path $env:TEMP 'OllamaSetup.exe'
     Invoke-WebRequest -Uri $OllamaInstallerUrl -OutFile $installerPath -UseBasicParsing
+    Assert-SignedBy $installerPath 'Ollama'
 
     Write-Step 'Installing Ollama'
     # Ollama's Windows installer is Inno Setup-based and per-user (no admin
@@ -257,12 +247,8 @@ function Set-LocalAI {
     }
 
     # Re-running this on an existing installation keeps the model that
-    # installation already uses, unless a model family was asked for
-    # explicitly. Nothing here re-pulls, switches or deletes a family's model.
-    $model = $null
-    if (-not $ModelFamilyRequested) {
-        $model = Select-ModelToKeep -Configured (Get-ConfiguredLocalModel (Join-Path $AppDir '.env')) -Installed (Get-InstalledOllamaModels)
-    }
+    # installation already uses. Nothing here re-pulls, switches or deletes a family's model.
+    $model = Select-ModelToKeep -Configured (Get-ConfiguredLocalModel (Join-Path $AppDir '.env')) -Installed (Get-InstalledOllamaModels)
     if ($model) {
         Write-Step "Keeping the local AI model this computer already uses ($model)"
     } else {
@@ -276,7 +262,7 @@ function Set-LocalAI {
 
     # host.docker.internal is Docker Desktop's own DNS name for the host
     # machine, reachable from any container — Bede's actual FastAPI
-    # container (started later by setup-gui.bat's `docker compose up`)
+    # container (started later by BedeControl.ps1)
     # reaches Ollama through this, not through localhost (which inside a
     # container means the container itself).
     $marker = [ordered]@{
@@ -300,11 +286,11 @@ Sync-BedeApp
 # Everything past this point (which model, installing Ollama, cleaning up
 # afterward) is automatic — see this file's own header comment.
 $localAiMarker = Join-Path $AppDir $LocalAiMarkerName
-Write-Step 'How should Bede get its AI?'
-Write-Host '  [1] Run AI on this computer (free, private, no account needed — recommended)'
-Write-Host '  [2] Use a cloud AI service you already have an account with (Anthropic, OpenAI, or Mistral)'
-$aiChoice = Read-Host 'Choose 1 or 2'
-if ($aiChoice -eq '1') {
+$aiChoice = Show-BedeDialog `
+    ("Run Bede's AI on this computer? It is free and private, with no account needed (recommended).`r`n`r`nChoose No to use a cloud AI account you already have.") `
+    ("¿Usar la IA de Bede en esta computadora? Es gratis y privada, sin cuenta (recomendado).`r`n`r`nElija No para usar una cuenta de IA en la nube que ya tenga.") `
+    'YesNo'
+if ($aiChoice -eq [System.Windows.Forms.DialogResult]::Yes) {
     Set-LocalAI -AppDir $AppDir
 } else {
     # A family that changes their mind on a re-run shouldn't have a stale
@@ -312,19 +298,6 @@ if ($aiChoice -eq '1') {
     Remove-Item $localAiMarker -ErrorAction SilentlyContinue
 }
 
-# ── 4. Hand off to the already-shipped browser setup wizard ────────────────────
-Write-Step 'Handing off to the Bede setup wizard'
-Push-Location $AppDir
-try {
-    & cmd.exe /c setup-gui.bat
-} finally {
-    Pop-Location
-    # Clean up install-time files a family never needed to know existed —
-    # the wizard already removes $localAiMarker itself on a normal
-    # successful run (scripts/setup_wizard/wizard.py); this is the
-    # belt-and-suspenders sweep for an abandoned/failed run (e.g. the
-    # browser tab was closed before submitting).
-    Remove-Item $localAiMarker -ErrorAction SilentlyContinue
-    Remove-Item (Join-Path $env:TEMP 'DockerDesktopInstaller.exe') -ErrorAction SilentlyContinue
-    Remove-Item (Join-Path $env:TEMP 'OllamaSetup.exe') -ErrorAction SilentlyContinue
-}
+# BedeControl.ps1 continues from here: the browser questions, then Bede starts.
+Remove-Item (Join-Path $env:TEMP 'DockerDesktopInstaller.exe') -ErrorAction SilentlyContinue
+Remove-Item (Join-Path $env:TEMP 'OllamaSetup.exe') -ErrorAction SilentlyContinue

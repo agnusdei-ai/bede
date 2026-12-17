@@ -62,7 +62,7 @@ export interface EntitlementConfig {
   readonly planName: string;
 }
 
-/** The launch catalog: annual Family Membership, $2,149/yr, ≤6 children —
+/** The launch catalog: annual Family Membership, $1,999/yr (DECISIONS.md entry 67), ≤6 children —
  * the spec's launch-catalog lock (2026-10-09), consistent with the published
  * figures on demo/public/launch.html. The price id is deploy configuration —
  * set it in src/config.ts at deploy time; the empty default maps to nothing

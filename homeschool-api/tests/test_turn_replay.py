@@ -19,6 +19,7 @@ import pytest
 from pydantic import ValidationError
 from starlette.requests import Request
 
+from turn_fallback import without_fallback
 from models.schemas import GradeStage, SessionConfig, Subject, TutorRequest
 from services import ai_service, turn_replay
 from tests.test_agentic_tool_loop import _multi_round_stream, _text_events, _tool_use_events
@@ -424,5 +425,5 @@ async def test_the_silent_save_tools_still_emit_nothing_on_the_stream(monkeypatc
                     evidence_gate=gate,
                 )
             ]
-        assert {c["type"] for c in chunks} <= {"text", "done"}, chunks
+        assert {c["type"] for c in without_fallback(chunks)} <= {"text", "done"}, chunks
         assert not any(c.get("content") in (True, False) for c in chunks)

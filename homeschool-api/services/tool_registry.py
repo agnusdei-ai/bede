@@ -130,18 +130,28 @@ class ToolSpec:
 _SPECS: Tuple[ToolSpec, ...] = (
     ToolSpec("request_narration"),
     ToolSpec("invite_handwriting"),
-    # Opens the K-2 map practice screen (services/map_practice.py). The card
+    # Opens the map practice screen (services/map_practice.py), K-12. The card
     # is wholly server-composed and the model sends no input with the call.
     ToolSpec("invite_map_practice"),
     # Opens a K-2 practice round (services/k2_practice/). The model sends only
     # a closed `area`; the card, the words and the checking are the server's.
     ToolSpec("invite_practice"),
+    # Opens the grades 3-12 logic practice round (services/logic_practice.py).
+    # Wholly server-composed; the model sends no input with the call.
+    ToolSpec("invite_logic_practice"),
+    # Opens the grades 3-12 Music Practice round (services/music_practice.py).
+    # Wholly server-composed; the model sends no input with the call.
+    ToolSpec("invite_music_practice"),
     # Puts an Essay Studio card in the lesson (docs/ESSAY_STUDIO.md). The
     # student opens it; the card frame is the server's.
     ToolSpec("invite_essay_studio"),
     # Puts an Orator's Studio card in the lesson (services/orators_studio.py).
     # Wholly server-composed; the model sends no input with the call.
     ToolSpec("invite_orators_studio"),
+    # Opens a Latin or Greek practice round (services/classical_practice.py).
+    # Wholly server-composed; the model sends no input, and the language is
+    # the lesson's own.
+    ToolSpec("invite_classical_practice"),
     ToolSpec("offer_socratic_hint"),
     # celebrate_discovery/connect_to_faith render a card and may legitimately
     # carry no question, hence questionless. They are NOT reactable: nothing
@@ -165,8 +175,15 @@ _SPECS: Tuple[ToolSpec, ...] = (
     ToolSpec("record_phonics_evidence", silent=True),
     ToolSpec("record_language_evidence", silent=True),
     ToolSpec("record_music_evidence", silent=True),
+    ToolSpec("record_picture_study_evidence", silent=True),
     ToolSpec("record_science_evidence", silent=True),
     ToolSpec("record_nature_study_evidence", silent=True),
+    ToolSpec("record_logic_evidence", silent=True),
+    ToolSpec("record_history_evidence", silent=True),
+    ToolSpec("record_classical_language_evidence", silent=True),
+    ToolSpec("record_spanish_course_evidence", silent=True),
+    ToolSpec("record_computing_evidence", silent=True),
+    ToolSpec("record_health_literacy_evidence", silent=True),
 )
 
 TUTOR_TOOL_SPECS: Dict[str, ToolSpec] = {spec.name: spec for spec in _SPECS}

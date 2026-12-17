@@ -28,6 +28,7 @@ _CATECHISM_FILE = Path(__file__).parent.parent / "data" / "catechism" / "faith_a
 _COMPOSER_CATALOG_FILE = Path(__file__).parent.parent / "data" / "composer_catalog.json"
 _BIBLE_PERMISSIONS_FILE = Path(__file__).parent.parent / "data" / "bible_translations" / "copyright_permissions.json"
 UPPER_SCHOOL_SCOPE_FILE = Path(__file__).parent.parent / "data" / "curriculum" / "upper-observational-scope.json"
+GRADE8_COURSE_SCOPE_FILE = Path(__file__).parent.parent / "data" / "curriculum" / "grade8-course-scope.json"
 
 # _CATALOG: year (int) -> {"year": int, "description": str, "books": list[dict]}
 _CATALOG: dict[int, dict] = {}
@@ -332,6 +333,50 @@ def get_composer_works(subject: str) -> list[dict]:
     return [w for w in _COMPOSER_WORKS.values() if w.get("subject") == subject]
 
 
+#: Hosts a recording link may point at: free, public-domain or openly licensed
+#: archives only. Never a commercial or streaming service. The child's device
+#: opens the link in a new tab on its own, so nothing here fetches from them.
+RECORDING_HOSTS = frozenset({
+    "commons.wikimedia.org",
+    "archive.org",
+    "musopen.org",
+    "imslp.org",
+    "www.loc.gov",
+})
+#: Words a free licence note may open with (data/composer_catalog.json).
+RECORDING_LICENCE_PREFIXES = ("public domain", "CC0", "CC BY")
+
+
+def recording_is_showable(rec: object) -> bool:
+    """True only for a recording a screen may offer: verified by a person who
+    opened it, https, an allowed host that the url really points at, and a free
+    licence stated. Anything else (verified false, a missing field, another
+    host) never reaches a child or a prompt."""
+    if not isinstance(rec, dict) or rec.get("verified") is not True:
+        return False
+    url = rec.get("url")
+    host = rec.get("host")
+    if not isinstance(url, str) or not isinstance(host, str):
+        return False
+    from urllib.parse import urlsplit
+    parts = urlsplit(url)
+    if parts.scheme != "https" or parts.hostname != host or host not in RECORDING_HOSTS:
+        return False
+    licence = rec.get("licence")
+    if not isinstance(licence, str) or not licence.startswith(RECORDING_LICENCE_PREFIXES):
+        return False
+    return bool(rec.get("checked_on")) and bool(rec.get("title"))
+
+
+def get_showable_recording(work: dict | None) -> dict | None:
+    """The first recording of a work that recording_is_showable accepts, as a
+    small copy with only the fields a screen needs, else None."""
+    for rec in (work or {}).get("recordings") or []:
+        if recording_is_showable(rec):
+            return {k: rec.get(k) for k in ("title", "performer", "year", "url", "host", "licence")}
+    return None
+
+
 def get_readings(book_id: str) -> list[dict]:
     """
     A book's ordered reading list, when its catalog entry carries one
@@ -391,8 +436,10 @@ _UPPER_SCHOOL_SCOPE: dict = _load_upper_school_scope()
 
 def get_upper_school_scope(area: str, grade: str | None) -> dict[str, list[dict]] | None:
     """
-    The Science (`area="science"`), Nature Study (`area="nature_study"`) or
-    reading (`area="literacy"`) domains a grade 9-12 learner's courses
+    The Science (`area="science"`), Nature Study (`area="nature_study"`),
+    reading (`area="literacy"`), History (`area="history"`), music
+    knowledge (`area="music_knowledge"`) or picture study
+    (`area="picture_study"`) domains a grade 9-12 learner's courses
     teach, read from data/curriculum/upper-observational-scope.json: {domain_id: [{"strand":
     ..., "week": ...}, ...]}, the course weeks that teach each domain. Only
     domains with at least one cited week for this grade appear. None for a
@@ -401,10 +448,11 @@ def get_upper_school_scope(area: str, grade: str | None) -> dict[str, list[dict]
     This is the one copy of the grade-to-domains map for grades 9-12, the
     counterpart of `get_science_scope` for K-8: the engines' record gates
     (science.taught_domains, nature_study.taught_domains,
-    literacy.taught_domains) read it, and
-    tests/diagnostic/test_upper_school_science_nature.py and
-    test_upper_school_reading.py check every cited week against the
-    hash-pinned course files.
+    literacy.taught_domains, history.taught_domains, music.taught_domains,
+    picture_study.taught_domains) read it, and
+    tests/diagnostic/test_upper_school_science_nature.py,
+    test_upper_school_reading.py and test_upper_school_art_music.py check
+    every cited week against the hash-pinned course files.
     """
     grade = (grade or "").strip()
     section = _UPPER_SCHOOL_SCOPE.get(area)
@@ -415,6 +463,54 @@ def get_upper_school_scope(area: str, grade: str | None) -> dict[str, list[dict]
         cited = [
             {"strand": strand, "week": week}
             for strand, weeks in spec["weeks"].get(grade, {}).items()
+            for week in weeks
+        ]
+        if cited:
+            taught[domain] = cited
+    return taught
+
+
+#: The three Grade 8 course areas get_grade8_course_scope answers for.
+GRADE8_COURSE_AREAS = ("spanish_course", "computing", "health_literacy")
+
+
+def _load_grade8_course_scope() -> dict:
+    try:
+        with GRADE8_COURSE_SCOPE_FILE.open("r", encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, json.JSONDecodeError) as exc:
+        log.warning("Grade 8 course scope (Spanish, Computing, Movement & Health) unavailable: %s", exc)
+        return {}
+
+
+_GRADE8_COURSE_SCOPE: dict = _load_grade8_course_scope()
+
+
+def get_grade8_course_scope(area: str, grade: str | None) -> dict[str, list[dict]] | None:
+    """
+    The domains the accepted Grade 8 release's Spanish (`area="spanish_course"`),
+    Computing & Research (`area="computing"`) or Movement & Health Literacy
+    (`area="health_literacy"`) course teaches, read from
+    data/curriculum/grade8-course-scope.json: {domain_id: [{"strand": ...,
+    "week": ...}, ...]}, the course weeks that teach each domain. Only domains
+    with at least one cited week appear.
+
+    None for any grade other than 8 (these engines record only the grade 8
+    courses) or an unknown area. An empty dict when the file cannot be read,
+    so the engines record nothing rather than everything.
+    tests/diagnostic/test_grade8_course_engines.py checks every cited week
+    against the hash-pinned course files.
+    """
+    if area not in GRADE8_COURSE_AREAS or (grade or "").strip() != "8":
+        return None
+    section = _GRADE8_COURSE_SCOPE.get(area)
+    if not isinstance(section, dict):
+        return {}
+    taught: dict[str, list[dict]] = {}
+    for domain, spec in section.get("domains", {}).items():
+        cited = [
+            {"strand": strand, "week": week}
+            for strand, weeks in spec.get("weeks", {}).items()
             for week in weeks
         ]
         if cited:

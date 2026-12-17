@@ -109,8 +109,8 @@ describe("the Bede email layout", () => {
 
   it("the plain-text copy has the same words, the key on its own line and no markup", () => {
     const text = htmlToText(EMAILS[1]![1].html);
-    expect(text).toContain("Welcome to Bede.");
-    expect(text).toContain("30-day free trial is active through 2027-01-16.");
+    expect(text).toContain("Thank you for trying Bede.");
+    expect(text).toContain("30-day free trial runs through 2027-01-16.");
     expect(text.split("\n")).toContain(KEY);
     expect(text).toContain(`Download Bede (${DOWNLOAD_URL})`);
     // The address is given once, not again under the button.
@@ -123,6 +123,6 @@ describe("the Bede email layout", () => {
     expect(text).not.toMatch(/&[a-z]+;/i);
     // The hidden preheader and the head are left out.
     expect(text.startsWith("Bede")).toBe(true);
-    expect(text).not.toContain("Your license key is inside");
+    expect(text).not.toContain("Your key and download link are inside");
   });
 });

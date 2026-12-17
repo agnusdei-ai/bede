@@ -100,7 +100,8 @@ export function emailLayout(input: { body: string; preheader: string; supportEma
     `<tr><td style="padding:28px 32px 12px;">${styleBody(input.body)}</td></tr>`,
     // Footer.
     `<tr><td style="padding:18px 32px 24px;border-top:1px solid ${C.rule};font-family:${SANS};font-size:13px;line-height:1.5;color:${C.muted};">`,
-    `Bede is made by Agnus Dei Technologies. Questions go to <a href="mailto:${support}" style="color:${C.forest};">${support}</a>. `,
+    `Bede is made by Agnus Dei Technologies.<br>`,
+    `<a href="mailto:${support}" style="color:${C.forest};">${support}</a><br>`,
     `<a href="${SITE_URL}/" style="color:${C.forest};">agnusdei.ai</a>`,
     `</td></tr>`,
     `</table></td></tr></table></body></html>`,

@@ -141,11 +141,11 @@ describe("GET / — the storefront page", () => {
     }
   });
 
-  it("makes paying yearly the discount: $2,149 a year against $199 a month (entries 10 and 67)", () => {
-    expect(ANNUAL_PRICE_USD).toBe(2149);
+  it("makes paying yearly the discount: $1,999 a year against $199 a month (entry 67)", () => {
+    expect(ANNUAL_PRICE_USD).toBe(1999);
     expect(MONTHLY_PRICE_USD).toBe(199);
     expect(ANNUAL_SAVING_USD).toBe(MONTHLY_PRICE_USD * 12 - ANNUAL_PRICE_USD);
-    expect(ANNUAL_SAVING_USD).toBe(239);
+    expect(ANNUAL_SAVING_USD).toBe(389);
     expect(ANNUAL_SAVING_USD).toBeGreaterThan(0);
     expect(PRINTED_PRICES).toEqual({
       annual: dollars(ANNUAL_PRICE_USD),
@@ -153,9 +153,9 @@ describe("GET / — the storefront page", () => {
       saving: dollars(ANNUAL_SAVING_USD),
     });
     const page = storefrontPage({ checkoutAvailable: false });
-    expect(page).toContain("$2,149<span class=\"per\">/year</span>");
+    expect(page).toContain("$1,999<span class=\"per\">/year</span>");
     expect(page).toContain("$199<span class=\"per\">/month</span>");
-    expect(page).toContain("Save $239 a year");
+    expect(page).toContain("Save $389 a year");
     expect(page).toContain("$2,388 over a year");
   });
 

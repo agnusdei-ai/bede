@@ -52,10 +52,10 @@ export const SITE_STYLESHEETS = [
 export const TRIAL_CHILDREN = "six";
 
 /** Family Membership prices (docs/DECISIONS.md entries 10 and 67): $199 a
- * month or $2,149 a year, so paying yearly is the discount. The saving is
+ * month or $1,999 a year, so paying yearly is the discount. The saving is
  * computed, never typed, and the test checks all three against
  * docs/marketing/membership-pricing.html. */
-export const ANNUAL_PRICE_USD = 2149;
+export const ANNUAL_PRICE_USD = 1999;
 export const MONTHLY_PRICE_USD = 199;
 export const ANNUAL_SAVING_USD = MONTHLY_PRICE_USD * 12 - ANNUAL_PRICE_USD;
 
@@ -276,7 +276,7 @@ function trialScript(canPay: boolean): string {
 /** The same three figures as they are printed, for homeschool-api's
  * tests/test_site_offer.py, which reads this file's text. The storefront test
  * fails if these stop matching the computed prices. */
-export const PRINTED_PRICES = { annual: "$2,149", monthly: "$199", saving: "$239" } as const;
+export const PRINTED_PRICES = { annual: "$1,999", monthly: "$199", saving: "$389" } as const;
 
 /** licensing.agnusdei.ai/: families and homeschool co-ops. */
 export function storefrontPage(options: { checkoutAvailable?: boolean } = {}): string {

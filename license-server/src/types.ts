@@ -40,4 +40,9 @@ export interface Env {
    * secret has not been put, the whole operator API answers 503 — disabled,
    * never open. */
   readonly OPERATOR_TOKEN?: string;
+  /** Cloudflare's Rate Limiting binding (wrangler.jsonc "ratelimits"): a
+   * per-address limit on the routes that send email, shared by every isolate
+   * in a Cloudflare location (counted per location, approximately). Optional:
+   * without it, only the per-isolate window applies. */
+  readonly EMAIL_SEND_LIMITER?: { limit(options: { key: string }): Promise<{ success: boolean }> };
 }

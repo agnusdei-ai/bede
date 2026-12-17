@@ -24,6 +24,15 @@
   // license emails that did not go out (src/delivery.ts), so a mail-provider
   // outage is recovered in minutes.
   "triggers": { "crons": ["0 14 * * *", "*/15 * * * *"] },
+  // A per-address limit on the routes that send email (src/http_guards.ts),
+  // shared by every isolate in a Cloudflare location, unlike src/ratelimit.ts's
+  // per-isolate window (Cloudflare counts it per location, approximately).
+  // 5 a minute per route and address; the hourly trial bucket still applies.
+  // namespace_id is account-wide: a binding elsewhere in the Agnus Dei account
+  // with the same id would share these counters, so it is a distinctive one.
+  "ratelimits": [
+    { "name": "EMAIL_SEND_LIMITER", "namespace_id": "20261217", "simple": { "limit": 5, "period": 60 } }
+  ],
   "d1_databases": [
     {
       "binding": "DB",

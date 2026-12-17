@@ -15,8 +15,10 @@
  *    answers none: a second, independent block on the same attack.
  * 3. A global per-address limit on the routes that send email, when the
  *    EMAIL_SEND_LIMITER binding is configured (wrangler.jsonc). The sliding
- *    window in src/ratelimit.ts is per isolate; this one holds across all of
- *    Cloudflare's isolates and locations.
+ *    window in src/ratelimit.ts is per isolate; this one is shared by every
+ *    isolate in a Cloudflare location. Cloudflare counts it per location and
+ *    approximately (its Rate Limiting docs), so it bounds a sender at each
+ *    location, not exactly worldwide.
  */
 import type { Env } from "./types";
 import { clientIp } from "./ratelimit";
@@ -46,12 +48,23 @@ const JSON_PATHS: ReadonlySet<string> = new Set([
 /** Routes that send an email to an address the caller supplies. */
 const EMAIL_SENDING_PATHS: ReadonlySet<string> = new Set(["/v1/trial", "/v1/cancel/email-link", "/cancel/email-link"]);
 
+/**
+ * Sec-Fetch-Site, when the browser sends it, decides alone. Origin is only the
+ * fallback for browsers that predate it. The pages here send
+ * `Referrer-Policy: no-referrer`, and under that policy a browser's own
+ * same-origin form POST carries `Origin: null` (Fetch, "append a request
+ * Origin header"), so an opaque origin can't mean cross-site on its own: on
+ * the cancel pages' form routes it is let through when nothing says the
+ * request is cross-site, so a customer on an older browser can still cancel.
+ * The JSON routes stay strict; a cross-site browser can't send them JSON
+ * without a preflight, which this service never answers.
+ */
 export function isCrossSite(req: Request): boolean {
   const site = req.headers.get("sec-fetch-site");
-  if (site !== null && site !== "same-origin" && site !== "none") return true;
+  if (site !== null) return site !== "same-origin" && site !== "none";
   const origin = req.headers.get("origin");
   if (origin === null) return false;
-  if (origin === "null") return true;
+  if (origin === "null") return JSON_PATHS.has(new URL(req.url).pathname);
   try {
     return new URL(origin).origin !== new URL(req.url).origin;
   } catch {
@@ -97,6 +110,18 @@ const SECURITY_HEADERS: Readonly<Record<string, string>> = {
 
 /** The JSON API never renders: nothing in it may load or be framed. */
 const API_CSP = "default-src 'none'; frame-ancestors 'none'";
+
+/** The Worker's fetch: the guards, then the route, with the headers on both.
+ * Kept here, not in src/index.ts, so tests can run it under node types. */
+export async function serve(
+  req: Request,
+  env: Env,
+  route: (req: Request, env: Env) => Promise<Response>,
+): Promise<Response> {
+  const refused = await guardRequest(req, env);
+  if (refused !== null) return withSecurityHeaders(refused);
+  return withSecurityHeaders(await route(req, env));
+}
 
 export function withSecurityHeaders(res: Response): Response {
   const out = new Response(res.body, res);

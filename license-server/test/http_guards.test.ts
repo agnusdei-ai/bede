@@ -5,12 +5,14 @@
  * so none of these needs a database.
  */
 import { describe, expect, it, vi } from "vitest";
-import worker from "../src/index";
-import { guardRequest, isCrossSite, withSecurityHeaders } from "../src/http_guards";
+import { guardRequest, isCrossSite, serve, withSecurityHeaders } from "../src/http_guards";
 import type { Env } from "../src/types";
 
 const BASE = "https://licensing.example.com";
 const env = {} as Env;
+// Stands in for src/index.ts's router: the guards must refuse before it runs.
+const reached = vi.fn(async () => Response.json({ ok: true }));
+const worker = { fetch: (req: Request, e: Env) => serve(req, e, reached) };
 
 function post(path: string, headers: Record<string, string>, body = '{"email":"someone@example.com"}'): Request {
   return new Request(BASE + path, { method: "POST", headers: { "cf-connecting-ip": "203.0.113.9", ...headers }, body });
@@ -32,6 +34,23 @@ describe("cross-site refusal", () => {
     expect(isCrossSite(post("/v1/trial", { origin: "null" }))).toBe(true);
   });
 
+  it("lets the cancel pages' own form posts through: same-origin, with the Origin: null no-referrer pages send", async () => {
+    // A same-origin form POST under Referrer-Policy: no-referrer carries Origin: null.
+    expect(isCrossSite(post("/cancel/email-link", { origin: "null", "sec-fetch-site": "same-origin" }))).toBe(false);
+    // An older browser with no Sec-Fetch-Site: the form page still works.
+    expect(isCrossSite(post("/cancel/confirm", { origin: "null" }))).toBe(false);
+    for (const path of ["/cancel/view", "/cancel/confirm", "/cancel/request", "/cancel/email-link"]) {
+      const res = await guardRequest(post(path, { origin: "null", "sec-fetch-site": "same-origin",
+        "content-type": "application/x-www-form-urlencoded" }, "email=someone%40example.com"), env);
+      expect(res, path).toBeNull();
+    }
+  });
+
+  it("still refuses an opaque or foreign origin the browser marks cross-site, on the form routes too", () => {
+    expect(isCrossSite(post("/cancel/email-link", { origin: "null", "sec-fetch-site": "cross-site" }))).toBe(true);
+    expect(isCrossSite(post("/cancel/email-link", { origin: "https://evil.example" }))).toBe(true);
+  });
+
   it("lets the storefront's own page and server-to-server callers through", () => {
     expect(isCrossSite(post("/v1/trial", { origin: BASE, "sec-fetch-site": "same-origin" }))).toBe(false);
     expect(isCrossSite(post("/v1/trial", {}))).toBe(false);
@@ -48,6 +67,17 @@ describe("cross-site refusal", () => {
     for (const path of ["/v1/validate", "/v1/activate", "/v1/webhooks/stripe"]) {
       expect(await guardRequest(post(path, { origin: "https://evil.example" }), env), path).toBeNull();
     }
+  });
+});
+
+describe("serve", () => {
+  it("never runs the route for a refused request, and runs it for an allowed one", async () => {
+    reached.mockClear();
+    await worker.fetch(post("/v1/trial", { "content-type": "application/json", "sec-fetch-site": "cross-site" }), env);
+    expect(reached).not.toHaveBeenCalled();
+    const res = await worker.fetch(post("/v1/trial", { "content-type": "application/json", "sec-fetch-site": "same-origin" }), env);
+    expect(reached).toHaveBeenCalledTimes(1);
+    expect(res.headers.get("strict-transport-security")).not.toBeNull();
   });
 });
 
@@ -85,7 +115,8 @@ describe("global email limit", () => {
 
 describe("security headers", () => {
   it("are on every response, a 404 included", async () => {
-    const res = await worker.fetch(new Request(BASE + "/nope"), env);
+    const notFound = async () => Response.json({ error: "not found" }, { status: 404 });
+    const res = await serve(new Request(BASE + "/nope"), env, notFound);
     expect(res.status).toBe(404);
     expect(res.headers.get("strict-transport-security")).toBe("max-age=63072000; includeSubDomains");
     expect(res.headers.get("x-content-type-options")).toBe("nosniff");

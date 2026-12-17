@@ -8,6 +8,7 @@
  */
 
 import { TRIAL_DAYS } from "../license/issue";
+import { DOWNLOAD_URL, SUPPORT_EMAIL } from "../onboarding";
 
 const RESEND_URL = "https://api.resend.com/emails";
 
@@ -29,25 +30,34 @@ function escapeHtml(text: string): string {
     .replace(/'/g, "&#39;");
 }
 
+/** What every key email says to do with the key — written for a family
+ * installing Bede, not for a developer: no command, no file to edit. The key
+ * is shown on its own (the app also accepts it with the old `LICENSE_KEY=`
+ * prefix, which earlier emails asked for). */
+function activationSteps(licenseKey: string, keyLabel: string): string[] {
+  const download = escapeHtml(DOWNLOAD_URL);
+  const support = escapeHtml(SUPPORT_EMAIL);
+  return [
+    "<p>Download Bede using the link below, install it, and enter this license key when asked.</p>",
+    `<p><a href="${download}">${download}</a></p>`,
+    `<p>${keyLabel}</p>`,
+    `<p style=\"font-family: ui-monospace, monospace; font-size: 13px; word-break: break-all;\">${escapeHtml(licenseKey)}</p>`,
+    "<p>After activation, follow the setup steps to begin your first activity.</p>",
+    `<p>Need help? <a href="mailto:${support}">${support}</a></p>`,
+  ];
+}
+
 export function licenseDeliveryEmail(input: {
   planName: string;
   licenseKey: string;
 }): { subject: string; html: string } {
-  // The literal string the family pastes: `LICENSE_KEY=` + the signed token —
-  // the exact format docs/SELLING_BEDE.md and the setup wizard teach.
-  const keyLine = `LICENSE_KEY=${input.licenseKey}`;
   return {
-    subject: `Your Bede ${input.planName} license key`,
+    subject: `Your Bede license: ${input.planName}`,
     html: [
       "<p>Welcome to Bede!</p>",
-      `<p>Your ${escapeHtml(input.planName)} is active. To finish setting up your family's instance:</p>`,
-      "<ol>",
-      "<li>Start your Bede instance (<code>make setup</code>, per the setup guide).</li>",
-      "<li>Open <strong>Parent Setup → License</strong> and paste the key below.</li>",
-      "</ol>",
-      "<p>License key (paste the whole line, including the <code>LICENSE_KEY=</code> prefix):</p>",
-      `<p style=\"font-family: ui-monospace, monospace; font-size: 13px; word-break: break-all;\">${escapeHtml(keyLine)}</p>`,
-      "<p>Keep this email — it is your only copy of the key. If you lose it, contact us and we can re-send it.</p>",
+      `<p>Your ${escapeHtml(input.planName)} is active.</p>`,
+      ...activationSteps(input.licenseKey, "Your license key:"),
+      "<p>Keep this email — it is your only copy of the key. If you lose it, write to us and we can re-send it.</p>",
       "<p>— The Bede team</p>",
     ].join("\n"),
   };
@@ -75,7 +85,6 @@ export function trialDeliveryEmail(input: {
   subject: string;
   html: string;
 } {
-  const keyLine = `LICENSE_KEY=${input.licenseKey}`;
   return {
     // `TRIAL_DAYS`, never a literal: a key is signed with the term in
     // force when it was minted, and a literal here would mislabel any key
@@ -91,13 +100,7 @@ export function trialDeliveryEmail(input: {
       // "nothing will ever auto-charge" is a promise about a flow that now
       // exists.
       `<p>Your <strong>${TRIAL_DAYS}-day free trial</strong> is active through <strong>${escapeHtml(input.expiresDate)}</strong>. No card was required to start it, and none is on file. When the trial ends, lessons stop until a licence is applied.</p>`,
-      "<p>To finish setting up your family's instance:</p>",
-      "<ol>",
-      "<li>Start your Bede instance (<code>make setup</code>, per the setup guide).</li>",
-      "<li>Open <strong>Parent Setup → License</strong> and paste the key below.</li>",
-      "</ol>",
-      "<p>Trial key (paste the whole line, including the <code>LICENSE_KEY=</code> prefix):</p>",
-      `<p style=\"font-family: ui-monospace, monospace; font-size: 13px; word-break: break-all;\">${escapeHtml(keyLine)}</p>`,
+      ...activationSteps(input.licenseKey, "Your trial license key:"),
       // Same rule as the trial-ending notice below: no price, no cadence, no
       // recurrence claim. This one asserted "$2,149/year" on DAY ZERO, before
       // the family had chosen a plan or a billing frequency, in the first
@@ -276,7 +279,9 @@ export function createResendClient(apiKey: string, fromAddress: string): ResendC
           Authorization: `Bearer ${apiKey}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ from: fromAddress, to, subject, html }),
+        // Replies go to SUPPORT_EMAIL (bede@agnusdei.ai), the address every
+        // email gives for questions (owner direction 2026-12-16).
+        body: JSON.stringify({ from: fromAddress, reply_to: SUPPORT_EMAIL, to, subject, html }),
       });
       if (!response.ok) {
         // Never swallow: read the body for the operator's log, then throw.

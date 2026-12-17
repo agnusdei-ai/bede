@@ -287,6 +287,10 @@ not a ladder of tiers. Priced per family with no per-child multiplier:
 | Co-op Membership | from $149/family/month | Ten-family minimum |
 | Network Partnership | custom | Schools and organizations |
 
+**Amended by entry 67 (2026-12-16):** the annual price is now $1,999, so paying
+yearly saves $389. Monthly stays $199. The tables in this entry keep the
+original figures as the record of what was decided then.
+
 Every membership carries the same five things — Bede Tutor, Locuto messaging,
 the Family Portal, parent tools and oversight, and verified access. Bede
 Classical Core is included; publisher curriculum editions are sold separately.
@@ -4248,3 +4252,47 @@ is a row in the lesson's More menu, kept for the sitting only (never stored).
 `tests/test_reply_depth_choice.py`, `tests/test_lesson_pace_route.py` (the real
 route against a recording model server), `ReplyDepthControl.test.tsx`,
 `ParentSetup.replyDepth.test.tsx`.
+
+## 66. `[PRODUCT]` The API image no longer carries PyTorch: the speaker encoder runs in NumPy
+
+**Status:** closed; **open** for qualification of the rebuilt installer on the physical Mac (the earlier installer evidence no longer applies to it)
+
+**Decided (2026-12-16, owner).** "I want the size work in 1.0, which means a rebuild and a restart of installer acceptance." The family install's download was too large.
+
+The API image was the bulk of the download (about 2.3 GB compressed). PyTorch and its dependencies were 800 MB of it, there only because `resemblyzer`, the speaker-verification library, imports torch; its `webrtcvad` dependency also made the image carry a C compiler (about 100 MB more).
+
+* Voice sign-in only ever called `embed_utterance`, a 3-layer LSTM over 40-band mel spectrograms. `services/speaker_encoder.py` runs exactly that network in NumPy, from the unmodified Resemblyzer 0.1.4 weights stored as plain arrays (`third_party/resemblyzer/`, Apache-2.0 licence kept, source and conversion recorded in its README). The weights file is checked against a pinned SHA-256 before use and loaded with `allow_pickle=False`; any mismatch fails closed, as before.
+* **Embeddings are unchanged**, so the thresholds (0.82 / 0.68) and every enrolled profile (stored with `method: "resemblyzer"`) stay valid. Measured against the original torch model on sample voices: cosine 1.0, largest difference 3e-7. `tests/test_speaker_encoder.py` keeps that equality in CI without installing torch, using embeddings saved from the original model.
+* Removed: `torch` and the NVIDIA CUDA stack, `resemblyzer`, `webrtcvad` and the in-tree `webrtcvad.py` shim (the shim existed only for it), `gcc` and `python3-dev` in the image. The two lock files were pruned of exactly those packages and what only they required; every other pin and hash is unchanged.
+* Not done, and why: the five Bede images were not merged into one (the bytes are the same), and optional parts such as voice were not made on-demand (that changes what the product does, not just how it ships). `deploy/demo/Dockerfile` follows the product image (a test requires it to), so the hosted demo drops torch too.
+* Found on the way, fixed in the same change: with the container as production runs it (read-only, no home directory), librosa's numba cache had no writable location, so computing a voice spectrogram raised `cannot cache function ... no locator available` and voice sign-in failed closed in the shipped `c829cc09` image. `NUMBA_CACHE_DIR=/tmp/numba` (the container's tmpfs) is now set in the Dockerfile.
+
+## 67. `[PRODUCT]` Annual is $1,999; the family page shows both prices
+
+**Status:** closed
+
+**Decided (2026-12-16, owner).** "The family page needs to show both monthly
+and annual." The Family Membership is **$199/month, or $1,999/year**, so paying
+yearly saves $389 ($199 x 12 = $2,388), about 16%. This amends entry 10's
+$2,149/year and its $239 saving. The per-child figures stay $199, $99.50,
+$66.33 and $49.75, since they come from the monthly price.
+
+- How it was reached, the same day: first monthly at 30% above the annual
+  price per month ($233), then "have it stay at $199/month, not $233/month. The
+  annual is $2500. This needs to reflect a discount." Twelve months at $199 are
+  $2,388, so a $2,500 year would have cost more than paying monthly. After a
+  brief return to $2,149, the owner set "annual is $1999" and confirmed it
+  means $1,999 a year with monthly at $199.
+- The family page on licensing.agnusdei.ai shows both prices whether or not
+  checkout is open. While it is not open, the page says so and offers only the
+  free trial. Only the annual plan has a checkout; a monthly checkout is a
+  separate change.
+- The Stripe annual price, when it is created, is $1,999 USD per year
+  (`docs/LICENSE_SERVER_SETUP.md` section 1). None exists yet; checkout answers
+  503.
+- `license-server/src/routes/storefront.ts` holds the two prices and computes
+  the saving. `license-server/test/routes/storefront.test.ts` checks them
+  against `docs/marketing/membership-pricing.html` and fails if the yearly
+  price stops being cheaper than twelve months.
+- `docs/marketing/membership-pricing.pdf` still shows $2,149/year until it is
+  regenerated from the HTML.

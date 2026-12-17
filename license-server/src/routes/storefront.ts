@@ -1,28 +1,31 @@
 /**
- * The storefront — the spec's "Two paths share one server" purchase half:
+ * The licensing pages, reached from agnusdei.ai's two paths:
  *
- *   GET /                        the one rendered surface (D4): the Annual
- *                                Family Membership card and the trial card.
- *   GET /checkout/family-annual  creates a subscription-mode Stripe
- *                                Checkout Session and 303s to it — the ONE
- *                                subscribe path, never a processor picker.
+ *   GET /         families and homeschool co-ops (from agnusdei.ai/homeschool/):
+ *                 the 30-day free trial, the paid membership card only when
+ *                 this deployment can take a payment, and the co-op inquiry.
+ *   GET /schools  private and charter schools (from agnusdei.ai/schools/):
+ *                 no self-service license; the school inquiry and the pilot's
+ *                 current limits, as agnusdei.ai/schools/ states them.
+ *   GET /checkout/family-annual  a subscription-mode Stripe Checkout Session,
+ *                 303 to it: the ONE subscribe path, never a processor picker.
  *
- * Copy discipline (the spec's storefront rule): this page reproduces the
- * PUBLISHED figures verbatim and invents nothing — $2,149/year (save $239
- * vs monthly), up to six children, one household price, the free trial
- * with no card — exactly what demo/public/launch.html and site/faq already
- * state. No monthly/Co-op/Network cards here: those keep selling through
- * the manual runbook (the launch-catalog lock), and a price this page
- * doesn't carry can't be bought through it.
+ * Look: the same as agnusdei.ai. The pages load agnusdei.ai's own stylesheets
+ * and use its header, navigation and footer markup, so the two cannot drift.
+ * Those are first-party requests to agnusdei.ai only (CSP style-src/img-src);
+ * nothing goes to anyone else. If agnusdei.ai is unreachable the inline
+ * styles below keep the page readable.
+ *
+ * Copy rules (owner direction 2026-12-16, "non-AI verbose"; enforced by
+ * test/routes/storefront.test.ts over the visible text and the form's
+ * messages): short plain sentences, at most 25 words; no em dashes; no
+ * exclamation marks; none of the stock filler words listed in that test;
+ * every figure comes from code (TRIAL_DAYS, the trial's six children) or the
+ * pricing reference, and nothing is offered that does not work today.
  *
  * After paying, Stripe returns the family to /?welcome=1, which shows the
- * "check your email" banner — the license key itself never appears in a
- * browser, only in the (email-verified-by-delivery) inbox.
- *
- * The page is self-contained: inline style + a few lines of inline script,
- * no third-party requests of any kind (the visitor's IP is nobody else's
- * business), served with a tight CSP. Light and dark both come from
- * prefers-color-scheme — no toggle to maintain, no flash of wrong theme.
+ * "check your email" banner. That banner exists only where checkout is open.
+ * The license key itself never appears in a browser, only in the inbox.
  */
 
 import Stripe from "stripe";
@@ -30,20 +33,46 @@ import type { Env } from "../types";
 import type { SlidingWindowLimiter } from "../ratelimit";
 import { RATE_LIMITS, clientIp, rateLimitedResponse } from "../ratelimit";
 import { familyAnnualEntitlement } from "../config";
+import { SUPPORT_EMAIL } from "../onboarding";
 import { TRIAL_DAYS } from "../license/issue";
 
-/** Security headers for the rendered page — the storefront is the one
- * internet-facing HTML surface this Worker serves, so it carries the same
- * posture site/_headers gives the marketing site (CSP, nosniff, referrer
- * policy, no framing). Typed as Record<string, string> — a member of the
- * HeadersInit union — because the test typecheck compiles this file under
- * node types, where the DOM type NAME does not exist. */
+/** agnusdei.ai, where both paths start and whose theme these pages share. */
+export const SITE = "https://agnusdei.ai";
+
+/** The stylesheets agnusdei.ai/homeschool/ loads for its header, footer and
+ * theme, in the same order. */
+export const SITE_STYLESHEETS = [
+  "/assets/site.css",
+  "/assets/classical-offers.css",
+  "/assets/cohesive-theme.css",
+  "/assets/streamlined.css",
+] as const;
+
+/** The trial's household cap, as src/license/issue.ts signs it. */
+export const TRIAL_CHILDREN = "six";
+
+/** Family Membership prices (docs/DECISIONS.md entries 10 and 67): $199 a
+ * month or $1,999 a year, so paying yearly is the discount. The saving is
+ * computed, never typed, and the test checks all three against
+ * docs/marketing/membership-pricing.html. */
+export const ANNUAL_PRICE_USD = 1999;
+export const MONTHLY_PRICE_USD = 199;
+export const ANNUAL_SAVING_USD = MONTHLY_PRICE_USD * 12 - ANNUAL_PRICE_USD;
+
+export function dollars(amount: number): string {
+  return `$${amount.toLocaleString("en-US")}`;
+}
+
+/** Security headers for the rendered pages. Typed as Record<string, string>
+ * (a member of the HeadersInit union) because the test typecheck compiles
+ * this file under node types, where the DOM type NAME does not exist. */
 export function pageHeaders(): Record<string, string> {
   return {
     "content-type": "text/html; charset=utf-8",
     "content-security-policy": [
       "default-src 'none'",
-      "style-src 'unsafe-inline'",
+      `style-src 'unsafe-inline' ${SITE}`,
+      `img-src ${SITE}`,
       "script-src 'unsafe-inline'",
       "connect-src 'self'",
       "base-uri 'none'",
@@ -55,145 +84,170 @@ export function pageHeaders(): Record<string, string> {
   };
 }
 
-export function storefrontPage(): string {
+/** Whether this deployment can actually take a payment: a configured
+ * Family-annual price and a Stripe key. A trial-only deployment answers false,
+ * and the page then offers only what works (the trial), never a Subscribe
+ * button that ends in "not configured". */
+export function checkoutAvailable(env: Pick<Env, "STRIPE_SECRET_KEY">): boolean {
+  return familyAnnualEntitlement() !== null && (env.STRIPE_SECRET_KEY ?? "").trim().length > 0;
+}
+
+export type LicensingPath = "families" | "schools" | "none";
+
+/** agnusdei.ai's header and footer links, in its order (site/index.html;
+ * test/routes/storefront.test.ts fails when they differ). */
+export const NAV = [
+  ["/schools/", "For Schools"],
+  ["/homeschool/", "For Homeschool"],
+  ["/#human-led", "Our Approach"],
+  ["/bede/tour/", "Bede overview"],
+  ["/bede/", "Launch demo"],
+] as const;
+
+export const FOOTER = [
+  ["/", "Home"],
+  ["/schools/", "For Schools"],
+  ["/homeschool/", "For Homeschool"],
+  ["/educators/", "For Educators"],
+  ["/faq/", "FAQ"],
+  ["/research/", "Research &amp; Findings"],
+  ["/privacy/", "Privacy"],
+  ["/bede/tour/", "Bede overview"],
+  ["/bede/", "Launch Bede demo"],
+  ["/survey/", "Share your experience"],
+  ["/inquire/", "Plan your engagement"],
+] as const;
+
+/** Licensing-only components, drawn in agnusdei.ai's own variables (with
+ * fallbacks for when its stylesheets cannot load). */
+const LOCAL_STYLE = `
+  body { margin: 0; background: var(--bede-paper, #fbf8f1); color: var(--bede-ink, #1b2b3b);
+    font-family: Georgia, Cambria, "Times New Roman", serif; line-height: 1.7; }
+  .lic { max-width: 46rem; margin: 0 auto; padding: 2.5rem 1.25rem 3.5rem; }
+  .lic-paths { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 2rem; }
+  .lic-paths a { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size: .95rem;
+    padding: .45rem .9rem; border: 1px solid var(--bede-rule, #d9d0c0); border-radius: 999px;
+    color: var(--bede-ink, #1b2b3b); text-decoration: none; }
+  .lic-paths a[aria-current="page"] { background: var(--bede-ink, #1b2b3b); border-color: var(--bede-ink, #1b2b3b);
+    color: var(--bede-paper, #fbf8f1); }
+  .lic .eyebrow { font: 600 .72rem/1.8 system-ui, -apple-system, "Segoe UI", sans-serif;
+    letter-spacing: .14em; text-transform: uppercase; color: var(--bede-gold, #92703b); margin: 0; }
+  .lic h1 { font-size: clamp(1.8rem, 4vw, 2.4rem); line-height: 1.2; margin: .3rem 0 .6rem; }
+  .lic h2 { font-size: 1.25rem; line-height: 1.3; margin: 0 0 .4rem; }
+  .lic .lede { font-size: 1.1rem; color: var(--bede-ink-soft, #394957); margin: 0 0 1.75rem; }
+  .lic-card { background: #fff; border: 1px solid var(--bede-rule, #d9d0c0); border-radius: 12px;
+    padding: 1.5rem; margin: 0 0 1.25rem; box-shadow: var(--bede-shadow, none); }
+  .lic-card.quiet { background: var(--bede-paper-warm, #f2ecdf); box-shadow: none; }
+  .lic .amount { font-size: 2rem; margin: .2rem 0 0; }
+  .lic-prices { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 1rem; margin: 1rem 0 .25rem; }
+  .lic-price { border: 1px solid var(--bede-rule, #d9d0c0); border-radius: 10px; padding: .9rem 1rem; }
+  .lic-price p { margin: 0; }
+  .lic .per, .lic .fine { color: var(--bede-muted, #536067); }
+  .lic .fine { font-size: .95rem; margin: .75rem 0 0; }
+  .lic ul, .lic ol { margin: .5rem 0 0; padding-left: 1.25rem; }
+  .lic li { margin: .3rem 0; }
+  .lic label { display: block; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size: .95rem; margin: 0 0 .35rem; }
+  .lic input[type="email"] { width: 100%; padding: .75rem .9rem; border: 1px solid var(--bede-rule, #d9d0c0);
+    border-radius: 8px; font: inherit; background: var(--bede-paper, #fbf8f1); color: inherit; }
+  .lic .cta { display: inline-block; margin-top: .9rem; padding: .8rem 1.4rem; border: 1px solid var(--bede-ink, #1b2b3b);
+    border-radius: 999px; background: var(--bede-ink, #1b2b3b); color: var(--bede-paper, #fbf8f1);
+    font: 600 1rem/1.2 system-ui, -apple-system, "Segoe UI", sans-serif; text-decoration: none; cursor: pointer; }
+  .lic .cta:hover { background: var(--bede-forest-deep, #304333); border-color: var(--bede-forest-deep, #304333); }
+  .lic .cta[disabled] { opacity: .6; cursor: wait; }
+  .lic .text-link { color: var(--bede-forest-deep, #304333); font-weight: 600; }
+  .lic .banner { background: var(--bede-paper-warm, #f2ecdf); border-left: 4px solid var(--bede-gold, #92703b);
+    padding: .9rem 1rem; margin: 0 0 1.5rem; display: none; }
+  .lic .banner.on { display: block; }
+  .lic .result { display: none; margin-top: .9rem; padding: .75rem .9rem; border-radius: 8px; background: var(--bede-paper-warm, #f2ecdf); }
+  .lic .result.on { display: block; }
+  .lic .result.err { color: var(--bede-alert, #7e4137); }
+  .classical-brand img { width: 54px; height: 54px; }
+`;
+
+/** The shared page: agnusdei.ai's stylesheets, header and footer around
+ * `body`. `path` marks which of the two licensing paths is current. */
+export function licensingLayout(input: { title: string; path: LicensingPath; body: string; script?: string }): string {
+  const nav = NAV.map(([href, label]) =>
+    href === "/bede/"
+      ? `<a class="nav-demo" href="${SITE}${href}" target="_blank" rel="noopener noreferrer">${label}</a>`
+      : `<a href="${SITE}${href}">${label}</a>`).join("\n      ");
+  const footer = FOOTER.map(([href, label]) => `<a href="${SITE}${href}">${label}</a>`).join("\n        ");
+  const paths = input.path === "none"
+    ? ""
+    : `<nav class="lic-paths" aria-label="Who this page is for">
+    <a href="/"${input.path === "families" ? ' aria-current="page"' : ""}>Families and co-ops</a>
+    <a href="/schools"${input.path === "schools" ? ' aria-current="page"' : ""}>Private and charter schools</a>
+  </nav>`;
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Bede — Annual Family Membership</title>
-<style>
-  :root {
-    --paper: #faf7f0; --ink: #23201a; --muted: #6b6459;
-    --card: #ffffff; --line: #e4ddd0; --accent: #2f5d50; --accent-ink: #ffffff;
-    --soft: #f0ebe0; --ok: #2f5d50; --err: #8a3324;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --paper: #1c1a17; --ink: #ece6da; --muted: #a39a8b;
-      --card: #26231e; --line: #3a352d; --accent: #7fb3a4; --accent-ink: #10201b;
-      --soft: #2e2a24; --ok: #7fb3a4; --err: #d98a7a;
-    }
-  }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0; background: var(--paper); color: var(--ink);
-    font: 16px/1.6 georgia, "times new roman", serif;
-    -webkit-font-smoothing: antialiased;
-  }
-  main { max-width: 640px; margin: 0 auto; padding: 48px 20px 64px; }
-  h1 { font-size: 1.7rem; line-height: 1.25; margin: 0 0 4px; }
-  h2 { font-size: 1.15rem; margin: 0 0 2px; }
-  .lede { color: var(--muted); margin: 0 0 28px; }
-  .banner {
-    display: none; background: var(--soft); border: 1px solid var(--line);
-    border-radius: 10px; padding: 14px 16px; margin: 0 0 24px;
-  }
-  .banner.on { display: block; }
-  .card {
-    background: var(--card); border: 1px solid var(--line);
-    border-radius: 14px; padding: 24px; margin: 0 0 20px;
-  }
-  .amount { font-size: 2rem; margin: 6px 0 2px; }
-  .per { font-size: 1rem; color: var(--muted); }
-  .alt, .fine { color: var(--muted); margin: 0 0 14px; }
-  .includes { margin: 0 0 22px; padding-left: 1.2em; }
-  .includes li { margin: 4px 0; }
-  .cta {
-    display: inline-block; background: var(--accent); color: var(--accent-ink);
-    text-decoration: none; text-align: center; border: 0; cursor: pointer;
-    font: 600 1rem/1 georgia, serif; padding: 14px 22px; border-radius: 10px;
-  }
-  .cta[disabled] { opacity: .6; cursor: wait; }
-  .stack { display: grid; gap: 12px; }
-  input[type="email"] {
-    width: 100%; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line);
-    background: var(--paper); color: var(--ink); font: inherit;
-  }
-  .result { display: none; margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: var(--soft); }
-  .result.on { display: block; }
-  .result.ok { color: var(--ok); }
-  .result.err { color: var(--err); }
-  .how { color: var(--muted); font-size: .95rem; }
-  .how ol { margin: 8px 0 0; padding-left: 1.2em; }
-  footer { margin-top: 28px; color: var(--muted); font-size: .9rem; }
-  footer a { color: var(--muted); }
-</style>
+<title>${input.title}</title>
+<link rel="icon" type="image/png" href="${SITE}/assets/favicon.png">
+${SITE_STYLESHEETS.map((sheet) => `<link rel="stylesheet" href="${SITE}${sheet}">`).join("\n")}
+<style>${LOCAL_STYLE}</style>
 </head>
-<body>
-<main>
-  <div id="welcome" class="banner" role="status">
-    Thank you — your subscription is active. Your license key is on its way
-    to the email you used at checkout; paste it into Parent&nbsp;Setup&nbsp;→&nbsp;License.
-  </div>
-
-  <h1>Bede, for your whole household</h1>
-  <p class="lede">The AI tutor that teaches classically and grades the work, never the child.</p>
-
-  <section class="card" aria-labelledby="family-heading">
-    <h2 id="family-heading">Annual Family Membership</h2>
-    <p class="amount">$2,149<span class="per">/year</span></p>
-    <p class="alt">or <strong>$199/month</strong> — pay yearly and <strong>save $239</strong></p>
-    <ul class="includes">
-      <li>Up to six children</li>
-      <li>Bede Tutor</li>
-      <li>Locuto messaging</li>
-      <li>Family Portal</li>
-      <li>Parent tools and oversight</li>
-      <li>Verified access</li>
-    </ul>
-    <a class="cta" id="subscribe" href="/checkout/family-annual">Subscribe — $2,149/year</a>
-    <p class="fine">One price for the household. Secure checkout by Stripe.</p>
-  </section>
-
-  <section class="card" aria-labelledby="trial-heading">
-    <h2 id="trial-heading">Try it first</h2>
-    <p class="alt">${TRIAL_DAYS}-day free trial — no card required to start.</p>
-    <form id="trial-form" class="stack" novalidate>
-      <label for="trial-email" class="how">Email the trial key goes to</label>
-      <input id="trial-email" name="email" type="email" placeholder="you@example.com" autocomplete="email" required>
-      <button class="cta" id="trial-submit" type="submit">Start ${TRIAL_DAYS}-day free trial</button>
-    </form>
-    <div id="trial-result" class="result" role="status"></div>
-  </section>
-
-  <section class="how">
-    How activation works:
-    <ol>
-      <li>Pay (or start the trial) — a license key arrives by email.</li>
-      <li>Start your instance: <code>make setup</code>, per the setup guide.</li>
-      <li>Paste the key under <strong>Parent Setup → License</strong>. Done.</li>
-    </ol>
-  </section>
-
-  <footer>
-    Self-hosted at home, on your family's own machine.
-    Questions? <a href="mailto:sales@agnusdei.ai">sales@agnusdei.ai</a>
-  </footer>
+<body class="classical-offers bede-theme">
+<a class="skip-link" href="#main-content">Skip to content</a>
+<header class="classical-header">
+  <a class="classical-brand" href="${SITE}/" aria-label="Agnus Dei Technologies home">
+    <img src="${SITE}/assets/agnus-dei-logo.png" alt="" width="54" height="54">
+    <span>AGNUS DEI<small>TECHNOLOGIES</small></span>
+  </a>
+  <nav class="classical-nav" aria-label="Main navigation">
+      ${nav}
+  </nav>
+</header>
+<main id="main-content" class="lic">
+  ${paths}
+${input.body}
 </main>
-<script>
+<footer>
+  <nav class="footer-links" aria-label="Footer navigation">
+        ${footer}
+  </nav>
+  <p class="footer-copyright">&copy; 2026 Agnus Dei Technologies, LLC. All rights reserved.</p>
+</footer>
+${input.script ? `<script>${input.script}</script>` : ""}
+</body>
+</html>`;
+}
+
+/** What the trial form says back, keyed by the trial endpoint's answer.
+ * Exported so the copy rules are checked against it. */
+export const TRIAL_MESSAGES = {
+  issued: "Check your email. Your license key is on its way. It can take a few minutes, so look in spam too. Your trial ends on ",
+  delayed: "Your trial is set up. Our email did not go out yet, and we keep trying. You can also press the button again in two minutes. Your trial ends on ",
+  alreadyActive: `This email already has a trial. To get its key again, write to ${SUPPORT_EMAIL}. That trial ends on `,
+  busy: "Too many tries from this network. Wait a few minutes and try again.",
+  badEmail: "That email address does not look right. Check it and try again.",
+  serverError: "Something went wrong on our side. Try again in a few minutes.",
+  networkError: "We could not reach the server. Check your connection and try again.",
+} as const;
+
+function trialScript(canPay: boolean): string {
+  const m = JSON.stringify(TRIAL_MESSAGES);
+  return `
 (function () {
-  var params = new URLSearchParams(location.search);
+  var M = ${m};
+  ${canPay ? `var params = new URLSearchParams(location.search);
   if (params.get("welcome") === "1") {
     document.getElementById("welcome").className = "banner on";
     history.replaceState(null, "", "/");
-  }
-
+  }` : ""}
   var form = document.getElementById("trial-form");
   var result = document.getElementById("trial-result");
   var button = document.getElementById("trial-submit");
   function show(text, ok) {
     result.textContent = text;
-    result.className = "result on " + (ok ? "ok" : "err");
+    result.className = "result on" + (ok ? "" : " err");
   }
   form.addEventListener("submit", function (event) {
     event.preventDefault();
     var email = document.getElementById("trial-email").value.trim();
-    if (!email || email.indexOf("@") < 1) {
-      show("That email doesn't look right — please check it and try again.", false);
-      return;
-    }
+    if (!email || email.indexOf("@") < 1) { show(M.badEmail, false); return; }
     button.disabled = true;
     fetch("/v1/trial", {
       method: "POST",
@@ -202,29 +256,129 @@ export function storefrontPage(): string {
     }).then(function (response) {
       return response.json().then(function (body) { return { status: response.status, body: body }; });
     }).then(function (answered) {
-      if (answered.status === 200 && answered.body.status === "trial_issued") {
-        show("Check your email — your trial key is on its way. It can take a few minutes; look in spam too. It expires " + answered.body.expires + ".", true);
-      } else if (answered.status === 200 && answered.body.status === "trial_created_email_delayed") {
-        show("Your trial is set up (through " + answered.body.expires + "), but our email provider did not accept the message just now. We keep trying automatically. Nothing is lost, and you can also press the button again in a couple of minutes.", true);
-      } else if (answered.status === 200 && answered.body.status === "already_active") {
-        show("A trial for this email is already active (through " + answered.body.expires + "). Write to sales@agnusdei.ai to have its key re-sent.", true);
-      } else if (answered.status === 429) {
-        show("Too many attempts from this network — please wait a little and try again.", false);
-      } else if (answered.status === 400) {
-        show("That email doesn't look right — please check it and try again.", false);
-      } else {
-        show("Something went wrong on our side — please try again in a few minutes.", false);
-      }
+      var s = answered.body && answered.body.status;
+      var until = (answered.body && answered.body.expires) + ".";
+      if (answered.status === 200 && s === "trial_issued") show(M.issued + until, true);
+      else if (answered.status === 200 && s === "trial_created_email_delayed") show(M.delayed + until, true);
+      else if (answered.status === 200 && s === "already_active") show(M.alreadyActive + until, true);
+      else if (answered.status === 429) show(M.busy, false);
+      else if (answered.status === 400) show(M.badEmail, false);
+      else show(M.serverError, false);
     }).catch(function () {
-      show("Something went wrong reaching the server — please try again.", false);
+      show(M.networkError, false);
     }).finally(function () {
       button.disabled = false;
     });
   });
-})();
-</script>
-</body>
-</html>`;
+})();`;
+}
+
+/** The same three figures as they are printed, for homeschool-api's
+ * tests/test_site_offer.py, which reads this file's text. The storefront test
+ * fails if these stop matching the computed prices. */
+export const PRINTED_PRICES = { annual: "$1,999", monthly: "$199", saving: "$389" } as const;
+
+/** licensing.agnusdei.ai/: families and homeschool co-ops. */
+export function storefrontPage(options: { checkoutAvailable?: boolean } = {}): string {
+  const canPay = options.checkoutAvailable ?? true;
+  const annual = dollars(ANNUAL_PRICE_USD);
+  const monthly = dollars(MONTHLY_PRICE_USD);
+  const saving = dollars(ANNUAL_SAVING_USD);
+  const membership = `
+  <section class="lic-card" aria-labelledby="family-heading">
+    <h2 id="family-heading">Family Membership</h2>
+    <p>One price for the household, for up to six children.</p>
+    <div class="lic-prices">
+      <div class="lic-price">
+        <p class="eyebrow">Annual</p>
+        <p class="amount">${annual}<span class="per">/year</span></p>
+        <p class="per">Save ${saving} a year</p>
+      </div>
+      <div class="lic-price">
+        <p class="eyebrow">Monthly</p>
+        <p class="amount">${monthly}<span class="per">/month</span></p>
+        <p class="per">${dollars(MONTHLY_PRICE_USD * 12)} over a year</p>
+      </div>
+    </div>
+    ${canPay
+      ? `<a class="cta" id="subscribe" href="/checkout/family-annual">Subscribe for ${annual}/year</a>
+    <p class="fine">Secure checkout by Stripe.</p>`
+      : `<p class="fine" id="membership-not-open">Paid membership is not open yet. Start with the free trial above.</p>`}
+  </section>`;
+  const afterTrial = canPay
+    ? "When the trial ends, lessons stop until you subscribe or apply a license."
+    : "When the trial ends, lessons stop until a license is applied.";
+  const body = `
+  ${canPay ? `<div id="welcome" class="banner" role="status">Thank you. Your membership is active. Your license key and the download link are on their way to the email you used at checkout.</div>` : ""}
+  <p class="eyebrow">Bede for homeschool families and co-ops</p>
+  <h1>Start your ${TRIAL_DAYS}-day free trial</h1>
+  <p class="lede">For one household with up to ${TRIAL_CHILDREN} children. Free for ${TRIAL_DAYS} days, no card required. Your license key arrives by email.</p>
+
+  <section class="lic-card" aria-labelledby="trial-heading">
+    <h2 id="trial-heading">Get your trial key</h2>
+    <form id="trial-form" novalidate>
+      <label for="trial-email">Email address for your license key</label>
+      <input id="trial-email" name="email" type="email" placeholder="you@example.com" autocomplete="email" required>
+      <button class="cta" id="trial-submit" type="submit">Start free trial</button>
+    </form>
+    <div id="trial-result" class="result" role="status"></div>
+    <p class="fine">${afterTrial}</p>
+  </section>
+${membership}
+  <section class="lic-card quiet" aria-labelledby="how-heading">
+    <h2 id="how-heading">How it works</h2>
+    <ol>
+      <li>Enter your email above. Your license key arrives within a few minutes.</li>
+      <li>Download and install Bede from the link in that email.</li>
+      <li>When Bede asks for a license key, paste the one from the email.</li>
+    </ol>
+    <p class="fine">Bede runs on your own computer at home.</p>
+  </section>
+
+  <section class="lic-card quiet" aria-labelledby="coop-heading">
+    <h2 id="coop-heading">Running a co-op?</h2>
+    <p>A household trial covers one family. Co-ops arrange a separate offer with us.</p>
+    <a class="text-link" href="${SITE}/inquire/?audience=coop">Send a co-op inquiry <span aria-hidden="true">&rarr;</span></a>
+  </section>
+
+  <p class="fine">Questions? Email <a class="text-link" href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a>.</p>`;
+  return licensingLayout({
+    title: "Start your free trial | Bede for homeschool families and co-ops",
+    path: "families",
+    body,
+    script: trialScript(canPay),
+  });
+}
+
+/** licensing.agnusdei.ai/schools: private and public charter schools. Nothing
+ * here issues a license: schools are licensed by agreement, as
+ * agnusdei.ai/schools/ says. */
+export function schoolsPage(): string {
+  const body = `
+  <p class="eyebrow">Bede for private and charter schools</p>
+  <h1>School licenses are arranged with us directly</h1>
+  <p class="lede">Schools do not use the household trial. Each campus needs its own license. Pricing is sent in reply to your inquiry.</p>
+
+  <section class="lic-card" aria-labelledby="ask-heading">
+    <h2 id="ask-heading">Request school pricing</h2>
+    <p>Tell us your school name, number of campuses, learner estimates and setup needs. We reply by email.</p>
+    <a class="cta" id="school-inquiry" href="${SITE}/inquire/?audience=charter_school">Request school pricing</a>
+  </section>
+
+  <section class="lic-card quiet" aria-labelledby="pilot-heading">
+    <h2 id="pilot-heading">What the school pilot covers today</h2>
+    <ul>
+      <li>Teachers lead every demonstration and use example records, never real students' work.</li>
+      <li>In the pilot, Bede does not tutor students directly.</li>
+      <li>Real student data and direct tutoring need a signed agreement and separate approval.</li>
+      <li>Public charter evaluations need a verified nondevotional academic scope.</li>
+      <li>Hardware, taxes, system integrations and onsite setup are priced separately.</li>
+    </ul>
+    <p class="fine"><a class="text-link" href="${SITE}/schools/#school-questions">Read the school and charter FAQs <span aria-hidden="true">&rarr;</span></a></p>
+  </section>
+
+  <p class="fine">Questions? Email <a class="text-link" href="mailto:info@agnusdei.ai">info@agnusdei.ai</a>.</p>`;
+  return licensingLayout({ title: "Bede for private and charter schools | Licensing", path: "schools", body });
 }
 
 /** Why checkout could not start, as a browser is told it. A page that links
@@ -235,7 +389,7 @@ export type CheckoutRefusal = "unconfigured" | "busy" | "failed";
 const REFUSAL_COPY: Record<CheckoutRefusal, { title: string; body: string }> = {
   unconfigured: {
     title: "Online checkout is not open yet",
-    body: "The Annual Family Membership will be available to buy here shortly.",
+    body: "The Annual Family Membership cannot be bought online yet.",
   },
   busy: {
     title: "Too many attempts in a short time",
@@ -251,29 +405,15 @@ const REFUSAL_COPY: Record<CheckoutRefusal, { title: string; body: string }> = {
  * trial, which needs no checkout at all. */
 export function checkoutUnavailablePage(reason: CheckoutRefusal = "unconfigured"): string {
   const copy = REFUSAL_COPY[reason];
-  return `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${copy.title} — Bede</title>
-<style>
-  body { margin: 0; background: #faf6ec; color: #1c2438; font-family: Georgia, serif; }
-  main { max-width: 34rem; margin: 0 auto; padding: 3rem 1.25rem; }
-  h1 { font-family: 'Palatino Linotype', Palatino, serif; font-size: 1.6rem; }
-  p { line-height: 1.6; color: #4d4a42; }
-  a.cta { display: inline-block; margin-top: .75rem; background: #47613f; color: #faf6ec; text-decoration: none; padding: .7rem 1.5rem; border-radius: 999px; font-weight: bold; }
-</style>
-</head>
-<body>
-<main>
+  return licensingLayout({
+    title: `${copy.title} | Bede`,
+    path: "none",
+    body: `
   <h1>${copy.title}</h1>
-  <p>Nothing was charged. ${copy.body}</p>
-  <p>You can start the ${TRIAL_DAYS}-day free trial now; it needs no card.</p>
-  <a class="cta" href="/#trial-form">Start the ${TRIAL_DAYS}-day free trial</a>
-</main>
-</body>
-</html>`;
+  <p class="lede">Nothing was charged. ${copy.body}</p>
+  <p>You can start the ${TRIAL_DAYS}-day free trial now. It needs no card.</p>
+  <a class="cta" href="/#trial-form">Start the ${TRIAL_DAYS}-day free trial</a>`,
+  });
 }
 
 const wantsHtml = (req: Request): boolean => (req.headers.get("accept") ?? "").includes("text/html");
@@ -282,8 +422,12 @@ function refusalPage(reason: CheckoutRefusal, status: number, extra: Record<stri
   return new Response(checkoutUnavailablePage(reason), { status, headers: { ...pageHeaders(), ...extra } });
 }
 
-export function handleStorefront(req: Request): Response {
-  return new Response(storefrontPage(), { status: 200, headers: pageHeaders() });
+export function handleStorefront(req: Request, env: Pick<Env, "STRIPE_SECRET_KEY">): Response {
+  return new Response(storefrontPage({ checkoutAvailable: checkoutAvailable(env) }), { status: 200, headers: pageHeaders() });
+}
+
+export function handleSchools(): Response {
+  return new Response(schoolsPage(), { status: 200, headers: pageHeaders() });
 }
 
 export async function handleFamilyAnnualCheckout(

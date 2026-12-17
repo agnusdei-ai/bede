@@ -306,10 +306,9 @@ def test_the_openai_backend_leaves_the_local_stack_unimported():
 
     Note what is and isn't load-bearing here. faster_whisper and ctranslate2
     are direct dependencies and always installed, so those two assertions
-    bite everywhere. torch arrives transitively via resemblyzer and is
-    installed from a separate CPU-only wheel index in the Docker image (see
-    the Dockerfile), so in an environment without it that third assertion
-    passes for free — it is checked because it is the one that costs the
+    bite everywhere. torch is no longer installed in the Docker image at all
+    (the speaker encoder runs in NumPy), so that third assertion passes for
+    free — it is checked because it is the one that costs the
     memory, not because it is the one doing the work here.
     """
     report = _run_in_fresh_interpreter("openai")

@@ -67,7 +67,7 @@ def test_the_trial_length_is_the_signed_one():
         "the chooser names a trial length other than TRIAL_DAYS"
 
 
-@pytest.mark.parametrize("figure", ["$2,149", "$199", "$239"])
+@pytest.mark.parametrize("figure", ["$1,999", "$199", "$389"])
 def test_legacy_prices_remain_consistent_with_the_storefront(figure):
     assert figure in OFFER, f"{figure} is missing from the chooser"
     assert figure in STOREFRONT, f"{figure} is missing from the licensing storefront"
@@ -79,14 +79,14 @@ def test_legacy_coop_price_is_not_a_public_marketing_offer():
 
 
 def test_no_other_dollar_figure_appears():
-    published = {"$2,149", "$199", "$239", "$149"}
+    published = {"$1,999", "$199", "$389", "$149"}
     shown = set(re.findall(r"\$[\d,]+(?:\.\d\d)?", re.sub(r"<!--.*?-->", "", OFFER, flags=re.S)))
     per_child = {f for f in shown if "." in f}
     assert shown - per_child <= published, f"unpublished figures: {shown - per_child - published}"
 
 
 def test_the_annual_price_is_the_storefronts():
-    assert "$2,149" in STOREFRONT and 'data-annual="2149"' in OFFER
+    assert "$1,999" in STOREFRONT and 'data-annual="1999"' in OFFER
 
 
 def test_six_children_matches_the_seats_signed_into_the_licence():

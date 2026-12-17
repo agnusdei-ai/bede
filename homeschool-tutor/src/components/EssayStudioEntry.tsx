@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { PenLine, X } from 'lucide-react'
+import { NotebookPen, X } from 'lucide-react'
 
 import { fetchEssayStatus } from '../services/essayStudioApi'
 import type { Subject } from '../types'
@@ -82,7 +82,7 @@ export default function EssayStudioEntry({
     <div className="relative shrink-0" data-testid="essay-entry">
       <button
         type="button" aria-expanded={open} aria-controls={panelId} disabled={disabled}
-        onClick={() => setOpen((o) => !o)} aria-label={t('essayStudio.title')} title={t('essayStudio.title')}
+        onClick={() => setOpen((o) => !o)} aria-label={t('essayStudio.title')} title={t('essayStudio.entryTooltip')}
         className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-navy-300 bg-white px-2.5 py-2 text-sm font-medium text-navy-700 hover:bg-navy-50 disabled:opacity-50 ${NARROW_BUTTON_PADDING_CLASS}`}
       >
         {/* Kept short, by the lesson bar's width in rem, so the text size
@@ -91,7 +91,7 @@ export default function EssayStudioEntry({
             even the word would push a button off a phone at 200% text. The
             aria-label and title name it either way, and TouchTitles shows
             the title on a tap. */}
-        <PenLine size={16} aria-hidden="true" />
+        <NotebookPen size={16} aria-hidden="true" />
         <span className={ESSAY_SHORT_LABEL_CLASS} aria-hidden="true">{t('essayStudio.shortTitle')}</span>
         <span className={ESSAY_FULL_LABEL_CLASS} aria-hidden="true">{t('essayStudio.title')}</span>
       </button>

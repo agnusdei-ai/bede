@@ -37,18 +37,42 @@ Two excerpts stop where the usual school extract stops: Portia ends at
 his faith, which a child would be asked to say aloud without the play
 around it), and John of Gaunt ends at "this England," before the speech
 turns to its complaint.
+
+EVERY PLAY, AND THE SONNETS. The nine passages written out below came
+first. The rest live in data/shakespeare/passages.json, built by
+scripts/build_shakespeare_passages.py from the same two editions (eBook
+#1537 for Pericles, which eBook #100 does not carry): at least one passage
+from each of the 37 plays, more from the comedies, and a selection of the
+Sonnets. The script checks every line belongs to the named speaker, records
+each word the other edition reads differently as a variant, and fails when
+the two disagree by more than that. Every passage carries references to
+both open texts (services/shakespeare_sources.py), so a family can read the
+whole scene.
+
+Not offered, on purpose:
+  * Venus and Adonis, The Rape of Lucrece and A Lover's Complaint: their
+    subjects (seduction, rape) are not for a child's recitation.
+  * The Phoenix and the Turtle and The Passionate Pilgrim: the MIT edition
+    does not carry them, so there is no base text here to check against.
+  * Sonnets about desire or jealousy (among them 129, 135, 136, 138, 151):
+    the selection keeps to time, memory, friendship and steady love.
 """
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Optional
 
 from models.schemas import VALID_GRADES
+from services import shakespeare_sources
 
 SOURCES = (
     "moby: The Complete Works of William Shakespeare, MIT (shakespeare.mit.edu), public domain",
     "gutenberg100: Project Gutenberg eBook #100, compared for wording only",
+    "gutenberg1537: Project Gutenberg eBook #1537 (Pericles), compared for wording only",
 )
+DATA = Path(__file__).resolve().parents[1] / "data" / "shakespeare" / "passages.json"
 
 
 @dataclass(frozen=True)
@@ -67,6 +91,22 @@ class Passage:
     variants: dict[int, tuple[str, ...]] = field(default_factory=dict)
     corrections: tuple[str, ...] = ()
     note: str = ""         # for the parent, never read to the child as a rule
+    # "speech" (a speech or song in a play) or "sonnet" (play="Sonnets",
+    # scene=the sonnet's number, act=0).
+    kind: str = "speech"
+    excerpt: str = ""      # where an excerpt stops inside a line, for the parent
+
+    @property
+    def sources(self) -> list[dict]:
+        return shakespeare_sources.references(self.play, self.act, self.scene,
+                                              self.first_line, self.kind)
+
+    @property
+    def reference(self) -> str:
+        """Where it is, in words: "Twelfth Night, Act 1, Scene 1" or "Sonnet 18"."""
+        if self.kind == "sonnet":
+            return f"Sonnet {self.scene}"
+        return f"{self.play}, Act {self.act}, Scene {self.scene}"
 
 
 PASSAGES: tuple[Passage, ...] = (
@@ -321,6 +361,24 @@ PASSAGES: tuple[Passage, ...] = (
     ),
 )
 
+
+
+def _load(path: Path = DATA) -> tuple[Passage, ...]:
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    return tuple(Passage(
+        id=e["id"], title=e["title"], play=e["play"], act=e["act"], scene=e["scene"],
+        first_line=e["first_line"], last_line=e["last_line"], speaker=e["speaker"],
+        min_grade=e["min_grade"], lines=tuple(e["lines"]),
+        variants={int(k): tuple(v) for k, v in e["variants"].items()},
+        corrections=tuple(e.get("corrections", ())), note=e.get("note", ""),
+        kind=e.get("kind", "speech"), excerpt=e.get("excerpt", ""),
+    ) for e in raw["passages"])
+
+
+# The nine written out above stay first, so each grade's default passage
+# (default_for_grade) is unchanged by the additions.
+PASSAGES = PASSAGES + _load()
+
 _BY_ID = {p.id: p for p in PASSAGES}
 
 
@@ -361,7 +419,8 @@ def chosen(passage_id: Optional[str], grade: str) -> Passage:
 def summary(p: Passage) -> dict:
     """What a parent picks from: no text, just enough to choose."""
     return {"id": p.id, "title": p.title, "play": p.play, "speaker": p.speaker,
-            "act": p.act, "scene": p.scene, "lines": len(p.lines), "note": p.note}
+            "act": p.act, "scene": p.scene, "lines": len(p.lines), "note": p.note,
+            "kind": p.kind, "reference": p.reference, "sources": p.sources}
 
 
 def full(p: Passage) -> dict:
@@ -379,7 +438,8 @@ def recitation_note(p: Passage) -> str:
         "and composer study. Give it a few unhurried minutes in most sessions, never "
         "crowding out the picture or the music.\n"
         f"The passage this child is learning by heart, chosen by their parent: "
-        f"\"{p.title}\", {p.play}, Act {p.act}, Scene {p.scene}, spoken by {p.speaker}.\n"
+        + (f"\"{p.title}\", from Shakespeare's Sonnets.\n" if p.kind == "sonnet" else
+           f"\"{p.title}\", {p.play}, Act {p.act}, Scene {p.scene}, spoken by {p.speaker}.\n") +
         "Quote it ONLY exactly as written below, word for word, never from memory "
         "and never altered. If you are unsure of a word, look here.\n"
         f"---\n{text}\n---\n"

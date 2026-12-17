@@ -5,6 +5,7 @@ free text is taken from the child, and finished practice is a work-ledger
 event with no score behind it.
 """
 import inspect
+import math
 import json
 
 import pytest
@@ -36,13 +37,16 @@ def _every_task():
                         yield level, skill, seed, phase, index, maps.build_task(level, skill, seed, phase, index)
 
 
-# ── The three levels stay distinct ───────────────────────────────────────────
+# ── The levels stay distinct ─────────────────────────────────────────────────
 
-def test_each_level_has_its_own_three_skills_and_shares_none():
-    assert set(maps.SKILLS) == set(maps.LEVELS) == {"K", "1", "2"}
+def test_each_level_has_its_own_skills_and_shares_none():
+    assert set(maps.SKILLS) == set(maps.LEVELS) == {"K", "1", "2", "3", "6", "9"}
+    assert maps.K2_LEVELS == ("K", "1", "2") and maps.UPPER_LEVELS == ("3", "6", "9")
+    assert all(len(maps.SKILLS[level]) == 3 for level in maps.K2_LEVELS)
     seen = [s for level in maps.LEVELS for s in maps.SKILLS[level]]
-    assert len(seen) == len(set(seen)) == 9
+    assert len(seen) == len(set(seen)) == 20
     assert set(seen) == set(maps.SKILL_LABELS) == set(maps._BUILDERS)
+    assert maps.UPPER_SKILLS == tuple(s for level in maps.UPPER_LEVELS for s in maps.SKILLS[level])
 
 
 @pytest.mark.parametrize("grade,level", [("K", "K"), ("k", "K"), ("1", "1"), ("2", "2")])
@@ -50,26 +54,67 @@ def test_k_to_2_get_their_own_level(grade, level):
     assert maps.level_for_grade(grade) == level
 
 
-@pytest.mark.parametrize("grade", ["3", "4", "8", "", "Pre-K", "12"])
-def test_no_level_above_grade_2(grade):
+@pytest.mark.parametrize("grade,level", [
+    ("3", "3"), ("4", "3"), ("5", "3"), ("6", "6"), ("7", "6"), ("8", "6"),
+    ("9", "9"), ("10", "9"), ("11", "9"), ("12", "9"), (" 10 ", "9"),
+])
+def test_grades_3_to_12_practise_at_their_band(grade, level):
+    assert maps.level_for_grade(grade) == level and maps.is_upper_level(level)
+
+
+@pytest.mark.parametrize("grade", ["", "Pre-K", "13", "0", "kindergarten"])
+def test_no_level_for_an_unknown_grade(grade):
     assert maps.level_for_grade(grade) is None
 
 
 def test_a_requested_skill_from_another_level_is_ignored():
     assert maps.skill_for("K", 0, "grid_squares") in maps.SKILLS["K"]
     assert maps.skill_for("2", 0, "grid_squares") == "grid_squares"
+    assert maps.skill_for("3", 0, "bearings") in maps.SKILLS["3"]
     with pytest.raises(ValueError):
         maps.build_task("K", "grid_squares", 1, "your_turn", 0)
+    with pytest.raises(ValueError):
+        maps.build_task("6", "ratio_scale", 1, "your_turn", 0)
 
 
 def test_the_abstract_parts_stay_out_of_k_and_1():
-    """Grid labels and water belong to grade 2; K is a picture, not a symbol map."""
+    """Grid labels and water belong to grade 2; K is a picture, not a symbol
+    map; scale, number grids and latitude and longitude never reach K-2."""
     for level, skill, _seed, _phase, _index, task in _every_task():
         scene = task.scene
-        if level != "2":
+        if level in ("K", "1"):
             assert not scene.grid_labels and not scene.water, skill
         assert (scene.style == "picture") == (level == "K"), skill
-        assert scene.cols <= {"K": 4, "1": 4, "2": 5}[level]
+        assert scene.cols <= {"K": 4, "1": 4, "2": 5, "3": 6, "6": 7, "9": 7}[level]
+        if level in maps.K2_LEVELS:
+            assert scene.scale is None and not scene.col_labels and not scene.lat_lines, skill
+            assert set(scene.public()) == {"cols", "rows", "style", "items", "water", "path",
+                                           "compass", "grid_labels", "key"}
+            assert scene.compass != "eight"
+
+
+def test_each_upper_level_carries_only_its_own_tools():
+    """Grades 3-5 get letter grids, a scale bar and a key; latitude and
+    longitude start at grades 6-8; ratio scales and coordinates across the
+    equator and the prime meridian are grades 9-12's."""
+    for level, skill, _seed, _phase, _index, task in _every_task():
+        scene = task.scene
+        if level not in maps.UPPER_LEVELS:
+            continue
+        has_latlong = bool(scene.lat_lines)
+        assert has_latlong == (skill in ("latitude_longitude", "world_coordinates")), skill
+        if scene.scale is not None:
+            assert ("ratio" in scene.scale) == (level == "9"), skill
+            assert skill in ("scale_distance", "route_distance", "ratio_scale"), skill
+        if skill == "latitude_longitude":
+            lats, lons = scene.lat_lines, scene.lon_lines
+            assert all(x >= 0 for x in lats) or all(x <= 0 for x in lats)
+            assert all(x >= 0 for x in lons) or all(x <= 0 for x in lons)
+            assert {abs(a - b) for a, b in zip(lats, lats[1:])} == {10}
+        if skill == "world_coordinates":
+            assert min(scene.lat_lines) < 0 < max(scene.lat_lines)
+            assert min(scene.lon_lines) < 0 < max(scene.lon_lines)
+            assert {abs(a - b) for a, b in zip(scene.lon_lines, scene.lon_lines[1:])} == {15}
 
 
 # ── Drawn and checked by code ────────────────────────────────────────────────
@@ -137,6 +182,116 @@ def test_the_computed_answer_is_the_true_one():
             assert tuple(s for s, _ in sorted(right.items, key=lambda i: i[1][0])) == task.side_view
             others = [o for i, o in enumerate(task.options) if str(i) != task.accept_choice]
             assert all(tuple(s for s, _ in sorted(o.items, key=lambda i: i[1][0])) != task.side_view for o in others)
+        elif level in maps.UPPER_LEVELS:
+            _check_upper(task)
+
+
+# Independent recomputation for grades 3-12: geometry from the drawn scene
+# (math.atan2, plain arithmetic), never the module's own helpers.
+_COMPASS8 = ("north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest")
+HANDLED_KEYS = set()
+
+
+def _bearing(frm, to):
+    """Degrees clockwise from north, from one square to another (rows grow southward)."""
+    dx, dy = to[0] - frm[0], to[1] - frm[1]
+    return round(math.degrees(math.atan2(dx, -dy))) % 360
+
+
+def _three_figure(b):
+    return f"{b % 360:03d}°"
+
+
+def _check_upper(task):
+    scene, args, key = task.scene, task.prompt_args, task.prompt_key
+    HANDLED_KEYS.add(key)
+    if key in ("direction8_tap", "bearing_tap", "back_bearing_tap"):
+        ref = scene.where(args["reference"])
+        if key == "direction8_tap":
+            want = 45 * _COMPASS8.index(args["direction"])
+            hits = {c for s, c in scene.items if c != ref and _bearing(ref, c) == want}
+        elif key == "bearing_tap":
+            hits = {c for s, c in scene.items if c != ref and _three_figure(_bearing(ref, c)) == args["bearing"]}
+        else:
+            # The thing FROM which the house lies on the given bearing.
+            hits = {c for s, c in scene.items if c != ref and _three_figure(_bearing(c, ref)) == args["bearing"]}
+        assert hits == set(task.accept_cells) and len(hits) == 1, (key, args)
+    elif key in ("direction8_choice", "bearing_choice", "back_bearing_choice"):
+        ref, thing = scene.where(args["reference"]), scene.where(args["thing"])
+        dx, dy = thing[0] - ref[0], thing[1] - ref[1]
+        assert dx == 0 or dy == 0 or abs(dx) == abs(dy), "not on one of the eight lines"
+        out = _bearing(ref, thing)
+        if key == "direction8_choice":
+            assert task.accept_choice == _COMPASS8[out // 45] and len(task.choices) == 8
+        elif key == "bearing_choice":
+            assert task.accept_choice == _three_figure(out)
+        else:
+            assert args["bearing"] == _three_figure(out)
+            assert task.accept_choice == _three_figure(_bearing(thing, ref))
+    elif key == "square_contents_choice":
+        col, row = maps.COLUMN_LETTERS.index(args["square"][0]), int(args["square"][1:]) - 1
+        assert scene.at((col, row)) == task.accept_choice
+        assert all(any(s == c for s, _ in scene.items) for c in task.choices)
+    elif key in ("scale_distance_choice", "ratio_distance_choice"):
+        (ac, ar), (bc, br) = scene.where(args["thing"]), scene.where(args["reference"])
+        assert ac == bc or ar == br
+        squares = abs(ac - bc) + abs(ar - br)
+        if key == "scale_distance_choice":
+            truth = f"{squares * scene.scale['per_square']} {scene.scale['unit']}"
+        else:
+            cm = squares * scene.scale["square_cm"] * scene.scale["ratio"]
+            assert cm % 100_000 == 0
+            truth = f"{cm // 100_000} km"
+        assert task.accept_choice == truth
+    elif key == "key_count_choice":
+        assert task.accept_choice == str(sum(1 for s, _ in scene.items if s == args["thing"]))
+        assert scene.key
+    elif key in ("grid_ref_tap", "grid_ref_choice"):
+        # Eastings grow eastward, northings grow northward (up the page).
+        assert [int(x) for x in scene.col_labels] == sorted(int(x) for x in scene.col_labels)
+        assert [int(x) for x in scene.row_labels] == sorted((int(x) for x in scene.row_labels), reverse=True)
+        refs = {scene.col_labels[c] + scene.row_labels[r]: (c, r) for c, r in maps._all_cells(scene.cols, scene.rows)}
+        if key == "grid_ref_tap":
+            assert task.accept_cells == {refs[args["ref"]]}
+        else:
+            assert refs[task.accept_choice] == scene.where(args["thing"])
+    elif key in ("latlong_tap", "latlong_choice"):
+        if key == "latlong_tap":
+            (cell,) = task.accept_cells
+            assert (scene.lat_lines[cell[1]], scene.lon_lines[cell[0]]) == (args["lat"], args["lon"])
+        else:
+            col, row = scene.where(args["thing"])
+            assert task.accept_choice == f"ll:{scene.lat_lines[row]}:{scene.lon_lines[col]}"
+            assert all(c.startswith("ll:") for c in task.choices)
+    elif key == "route_distance_choice":
+        start, end = scene.where(args["start"]), scene.where(args["thing"])
+        walk = [start, *scene.path, end]
+        assert all(abs(a[0] - b[0]) + abs(a[1] - b[1]) == 1 for a, b in zip(walk, walk[1:])), "path is unbroken"
+        assert task.accept_choice == f"{(len(walk) - 1) * scene.scale['per_square']} {scene.scale['unit']}"
+    elif key == "latitude_difference_choice":
+        (_, ar), (_, br) = scene.where(args["thing"]), scene.where(args["reference"])
+        assert task.accept_choice == f"{abs(scene.lat_lines[ar] - scene.lat_lines[br])}°"
+    elif key == "square_tap" and scene.cols == 6:
+        assert {maps.cell_label(c) for c in task.accept_cells} == {args["square"]}
+    elif key == "square_choice" and scene.cols == 6:
+        assert task.accept_choice == maps.cell_label(scene.where(args["thing"]))
+    else:
+        raise AssertionError(f"no independent check for {key}")
+    if task.answer_kind == "choice" and key not in ("direction8_choice",):
+        assert len(task.choices) == 4, (key, task.choices)
+
+
+def test_every_upper_prompt_key_has_an_independent_check():
+    for level in maps.UPPER_LEVELS:
+        for skill in maps.SKILLS[level]:
+            for seed in range(60):
+                _check_upper(maps.build_task(level, skill, seed, "your_turn", 0))
+    assert HANDLED_KEYS >= {
+        "direction8_tap", "direction8_choice", "bearing_tap", "bearing_choice", "back_bearing_tap",
+        "back_bearing_choice", "square_contents_choice", "scale_distance_choice", "ratio_distance_choice",
+        "key_count_choice", "grid_ref_tap", "grid_ref_choice", "latlong_tap", "latlong_choice",
+        "route_distance_choice", "latitude_difference_choice",
+    }
 
 
 def test_a_lesson_is_the_same_every_time_and_differs_by_seed():
@@ -161,8 +316,19 @@ def test_your_turn_carries_no_hints_and_no_answers():
 def test_nothing_in_a_lesson_names_a_real_place_or_asks_where_a_child_lives():
     blob = json.dumps([maps.build_lesson(level, seed, skill)
                        for level in maps.LEVELS for skill in maps.SKILLS[level] for seed in range(5)]).lower()
-    for word in ("street", "address", "town", "city", "school", "neighbo", "zip", "latitude", "longitude"):
+    for word in ("street", "address", "town", "city", "school", "neighbo", "zip", "country", "capital"):
         assert word not in blob
+    # Latitude and longitude are a grades 6-12 practice grid; K-2 never meets them.
+    k2 = json.dumps([maps.build_lesson(level, seed, skill)
+                     for level in maps.K2_LEVELS for skill in maps.SKILLS[level] for seed in range(5)]).lower()
+    for word in ("latitude", "longitude", "lat_lines", "scale"):
+        assert word not in k2
+    # Every symbol on every map, at every level, is one of the closed farm set.
+    for level in maps.LEVELS:
+        for skill in maps.SKILLS[level]:
+            lesson = maps.build_lesson(level, 2, skill)
+            for task in [lesson["watch"], *lesson["together"], *lesson["your_turn"]]:
+                assert {i["symbol"] for i in task["scene"]["items"]} <= set(maps.SYMBOLS)
     source = inspect.getsource(maps).lower()
     assert "anthropic" not in source and "_client" not in source and "import ai_service" not in source
 
@@ -233,10 +399,11 @@ async def test_the_level_comes_from_the_saved_grade(db):
     assert (await routes.new_lesson("Ada", auth=PARENT, db=db))["level"] == "K"
     ben = await routes.new_lesson("Ben", skill="position_words", auth=PARENT, db=db)
     assert ben["level"] == "2" and ben["skill"] in maps.SKILLS["2"]
-    for name in ("Cal", "Nobody"):
-        with pytest.raises(HTTPException) as exc:
-            await routes.new_lesson(name, auth=PARENT, db=db)
-        assert exc.value.status_code == 404
+    cal = await routes.new_lesson("Cal", skill="position_words", auth=PARENT, db=db)
+    assert cal["level"] == "3" and cal["skill"] in maps.SKILLS["3"]
+    with pytest.raises(HTTPException) as exc:
+        await routes.new_lesson("Nobody", auth=PARENT, db=db)
+    assert exc.value.status_code == 404
 
 
 @pytest.mark.asyncio
@@ -353,13 +520,20 @@ def test_the_card_is_server_composed_in_each_locale(locale):
     assert ai_service.card_phrases("en")["map_body"] != ai_service.card_phrases("es")["map_body"]
 
 
-def test_bede_may_invite_only_k_to_2_in_its_subjects_once_and_never_in_the_demo():
+def test_bede_may_invite_in_its_subjects_once_and_never_in_the_demo():
     allowed = ai_service._map_practice_allowed
     assert allowed(_config(), Subject.history, None, [])
     assert allowed(_config("K"), Subject.nature_study, None, None)
     assert not allowed(_config(), Subject.mathematics, None, [])
-    assert not allowed(_config("4", GradeStage.core_mastery), Subject.history, None, [])
     assert not allowed(_config(), Subject.history, "DEMO42", [])
+    # Grades 3-12: History only, the level read from the grade.
+    assert allowed(_config("4", GradeStage.core_mastery), Subject.history, None, [])
+    assert allowed(_config("10", GradeStage.independent), Subject.history, None, [])
+    for grade, stage in (("4", GradeStage.core_mastery), ("10", GradeStage.independent)):
+        assert not allowed(_config(grade, stage), Subject.nature_study, None, [])
+        assert not allowed(_config(grade, stage), Subject.living_books, None, [])
+        assert not allowed(_config(grade, stage), Subject.history, "DEMO42", [])
+    assert not allowed(_config("Pre-K"), Subject.history, None, [])
     card = ai_service._process_tool_use("invite_map_practice", {}, "es")
     said = [ChatMessage(role="assistant", content=card)]
     assert not allowed(_config(), Subject.history, None, said)
@@ -373,8 +547,16 @@ async def test_the_note_reaches_the_real_subject_prompt_only_when_allowed():
     yes = await ai_service._build_subject_prompt(_config(), Subject.history)
     no_demo = await ai_service._build_subject_prompt(_config(), Subject.history, demo_code="DEMO42")
     older = await ai_service._build_subject_prompt(_config("5", GradeStage.core_mastery), Subject.history)
-    assert "<map_practice>" in yes
-    assert "<map_practice>" not in no_demo and "<map_practice>" not in older
+    older_nature = await ai_service._build_subject_prompt(_config("5", GradeStage.core_mastery), Subject.nature_study)
+    upper = await ai_service._build_subject_prompt(_config("11", GradeStage.independent), Subject.history)
+    upper_demo = await ai_service._build_subject_prompt(
+        _config("11", GradeStage.independent), Subject.history, demo_code="DEMO42")
+    assert "<map_practice>" in yes and "home geography" in yes
+    assert "<map_practice>" not in no_demo
+    for prompt in (older, upper):
+        assert "<map_practice>" in prompt and "home geography" not in prompt
+        assert "Never ask where the learner lives" in prompt
+    assert "<map_practice>" not in older_nature and "<map_practice>" not in upper_demo
 
 
 def test_the_dispatch_loop_checks_the_gate_before_showing_the_card():

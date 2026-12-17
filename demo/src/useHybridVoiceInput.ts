@@ -382,7 +382,7 @@ export function useHybridVoiceInput({ token, onFinal, language = 'en-US', endpoi
     }
     const trimmed = text.trim()
     if (trimmed) {
-      logDebug(`one-shot transcription delivered "${trimmed.slice(0, 40)}${trimmed.length > 40 ? '…' : ''}"`)
+      logDebug(`one-shot transcription delivered chars=${trimmed.length}`)
       onFinal?.(trimmed)
     } else if (heldMs >= MIN_HOLD_MS_FOR_NO_SPEECH_FEEDBACK) {
       setMicError(emptyTurnError())
@@ -549,7 +549,7 @@ export function useHybridVoiceInput({ token, onFinal, language = 'en-US', endpoi
       // transcription was invisible in the debug panel. processingMs is
       // release() to final text specifically, isolating server/network time
       // from how long the child was actually still talking.
-      logDebug(`voice stream delivered "${text.slice(0, 40)}${text.length > 40 ? '…' : ''}" — ${processingMs}ms after release (${heldMs}ms total hold)`)
+      logDebug(`voice stream delivered chars=${text.length} — ${processingMs}ms after release (${heldMs}ms total hold)`)
       onFinal?.(text)
     } else if (heldMs >= MIN_HOLD_MS_FOR_NO_SPEECH_FEEDBACK) {
       // A real, multi-second turn produced literally nothing. Confirmed via

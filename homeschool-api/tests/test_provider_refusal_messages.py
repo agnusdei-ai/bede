@@ -332,3 +332,91 @@ def test_the_check_route_is_mounted_for_parents_only():
     route = next(r for r in admin_module.router.routes if r.path.endswith("/ai-provider/check"))
     assert "POST" in route.methods
     assert any(d.call is require_parent for d in route.dependant.dependencies)
+
+
+# ── 2026-12-03: a status the failover loop did not name escaped it ───────────
+#
+# On the demo every turn hit OpenAI's 429 "no credits", then Mistral's
+# 402 Payment Required. A 402 is an openai.APIStatusError but none of the
+# named failover classes, so it left the loop raw: no backup after Mistral
+# was tried, no reason was recorded, and the child read "Something went
+# wrong on my end". These use those exact shapes.
+
+
+def mistral_payment_required():
+    return _err(openai, "APIStatusError", 402, "Error code: 402 - Payment Required")
+
+
+def provider_outage():
+    return _err(openai, "InternalServerError", 503, "Error code: 503 - Service Unavailable")
+
+
+@pytest.mark.parametrize("make, code", [
+    (mistral_payment_required, "no_credit"),
+    (provider_outage, "unreachable"),
+])
+def test_payment_required_and_outages_name_their_reason(make, code):
+    assert provider_errors.classify(make()).code == code
+
+
+@pytest.mark.asyncio
+async def test_a_402_after_a_429_still_reports_both_reasons():
+    fc = _failover(openai=openai_no_credit(), mistral=mistral_payment_required())
+    try:
+        async with fc.messages.stream(model="m", messages=[]):
+            pass
+    except Exception as exc:
+        assert router.provider_failures(exc) == (("openai", "no_credit"), ("mistral", "no_credit"))
+    else:
+        raise AssertionError("expected both providers to refuse")
+
+
+class _Working:
+    async def __aenter__(self):
+        return "stream"
+
+    async def __aexit__(self, *exc):
+        return None
+
+
+@pytest.mark.parametrize("make", [mistral_payment_required, provider_outage])
+@pytest.mark.asyncio
+async def test_a_402_or_outage_moves_the_turn_to_the_next_provider(make):
+    fc = _failover(openai=make(), anthropic=anthropic_no_credit())
+    fc._built["anthropic"] = SimpleNamespace(messages=SimpleNamespace(stream=lambda **kw: _Working()))
+    async with fc.messages.stream(model="m", messages=[]) as stream:
+        assert stream == "stream"
+    # An unpaid account or an outage refuses everyone, so it rests for the cooldown.
+    assert fc._breaker.is_open("openai")
+
+
+@pytest.mark.asyncio
+async def test_a_per_request_status_does_not_rest_the_provider():
+    unprocessable = _err(openai, "UnprocessableEntityError", 422, "Error code: 422 - bad field")
+    fc = _failover(openai=unprocessable, mistral=mistral_rate_limited())
+    with pytest.raises(Exception) as info:
+        await fc.messages.create(model="m", messages=[])
+    assert router.provider_failures(info.value)[0] == ("openai", "unknown")
+    assert not fc._breaker.is_open("openai")
+
+
+@pytest.mark.asyncio
+async def test_the_lesson_names_todays_failure_instead_of_something_went_wrong(monkeypatch, tutor_audit):
+    fc = _failover(openai=openai_no_credit(), mistral=mistral_payment_required())
+    try:
+        async with fc.messages.stream(model="m", messages=[]):
+            pass
+    except Exception as exc:
+        refusal = exc
+
+    async def refused(*args, **kwargs):
+        raise refusal
+        yield  # pragma: no cover
+
+    monkeypatch.setattr(tutor_module, "stream_tutor_response", refused)
+    response = await tutor_module.chat(_tutor_request(), _request(), auth={"role": "parent"}, db=None)
+    body = "".join(await _collect(response))
+    assert "went wrong" not in body
+    assert ai_unavailable_response("en").split(".")[0] in body
+    detail = [kw for e, kw in tutor_audit if e == AuditEvent.AI_BACKEND_FAILURE][0]["detail"]
+    assert "providers=openai:no_credit,mistral:no_credit" in detail

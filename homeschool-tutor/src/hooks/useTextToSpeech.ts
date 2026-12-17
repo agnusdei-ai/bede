@@ -1,7 +1,10 @@
 import { useState, useRef, useCallback, useEffect } from 'react'
 import { logDebug } from './debugBus'
 import { currentVoiceRate, VOICE_SPEED_CHANGE_EVENT } from './useVoiceSpeed'
-import { PREFETCH_AHEAD, createSpeechChunker, splitForSpeech } from '../utils/speechPieces'
+import { createSpeechChunker, splitForSpeech } from '../utils/speechPieces'
+import { audioSecondsOf, clearSpeechCache, governor, speechCache, speechCacheKey } from '../utils/speechCache'
+import { useSessionStore } from '../store/sessionStore'
+import { displayNameOf } from '../utils/displayName'
 
 /**
  * Bede's spoken voice, and the only voice anything in this app speaks with:
@@ -31,15 +34,6 @@ import { PREFETCH_AHEAD, createSpeechChunker, splitForSpeech } from '../utils/sp
 // real play() at login is the standard mitigation for that class of
 // platform quirk (desktop Chrome and iOS Safari don't need it, but reusing
 // one element costs nothing there either).
-// Short preview of a line for the debug overlay's ring buffer (100 entries,
-// see debugBus.ts) — enough to tell two utterances apart, or to spot the
-// SAME utterance queued twice, without flooding the buffer with full
-// paragraphs. This is Bede's own generated speech, never the child's input.
-function ttsPreview(text: string): string {
-  const flat = text.replace(/\s+/g, ' ').trim()
-  return flat.length > 42 ? `${flat.slice(0, 42)}…` : flat
-}
-
 let sharedAudioEl: HTMLAudioElement | null = null
 function getSharedAudioElement(): HTMLAudioElement {
   if (!sharedAudioEl) {
@@ -214,8 +208,8 @@ let voiceGate: { token: string; at: number; speaks: Promise<boolean> } | null = 
 /** How long a "Bede's voice can't speak right now" answer is trusted. */
 export const VOICE_RECHECK_MS = 60_000
 
-/** Test seam: forget the remembered answer. */
-export function resetVoiceGateForTests() { voiceGate = null }
+/** Test seam: forget the remembered answer, and every kept line. */
+export function resetVoiceGateForTests() { voiceGate = null; clearSpeechCache() }
 
 async function askWhetherVoiceSpeaks(token: string): Promise<boolean> {
   try {
@@ -259,6 +253,19 @@ export function stripSpokenMarkers(text: string): string {
   return text.replace(/(?:📖|🔍|✨|🌿|⚠\uFE0F?)\s*/gu, '').replace(/\*[^*]+\*/g, '')
 }
 
+/** The /tutor/speak body for one piece. When the learner's plan says how the
+ *  voice should say their name (`name_pronunciation`, "mah-TAY-oh"), the name
+ *  Bede calls them and that respelling go with the line, so the local voice
+ *  says it the family's way. Nothing else about the learner is sent. */
+export function speakRequestBody(
+  text: string,
+  config: { student_name?: string | null; preferred_name?: string | null; name_pronunciation?: string | null } | null | undefined,
+): { text: string; name?: string; name_pronunciation?: string } {
+  const say = config?.name_pronunciation?.trim()
+  const name = displayNameOf(config)
+  return say && name ? { text, name, name_pronunciation: say } : { text }
+}
+
 export function useTextToSpeech(token: string | null = null, initialEnabled: boolean = true) {
   const [isSpeaking, setIsSpeaking] = useState(false)
   const [enabled, setEnabled] = useState(initialEnabled)
@@ -298,27 +305,43 @@ export function useTextToSpeech(token: string | null = null, initialEnabled: boo
     // A provider that never answers must not leave Bede "speaking" forever:
     // isSpeaking holds the mic back in continuous voice mode. The piece is
     // given up and stays silent; the lesson goes on.
+    const body = JSON.stringify(speakRequestBody(text, useSessionStore.getState().sessionConfig))
+    // A line already spoken this sign-in, at this speed, is in memory: say it
+    // again without asking the server (utils/speechCache.ts).
+    const key = speechCacheKey(token, currentVoiceRate(), body)
+    const kept = speechCache.get(key)
+    if (kept) {
+      timing('cached', kept.size)
+      return { blob: kept, configured: true }
+    }
     const controller = new AbortController()
     inFlightRef.current.add(controller)
-    const timer = setTimeout(() => controller.abort(), SPEAK_REQUEST_TIMEOUT_MS)
+    let timedOut = false
+    const timer = setTimeout(() => { timedOut = true; controller.abort() }, SPEAK_REQUEST_TIMEOUT_MS)
     try {
       const res = await fetch('/api/tutor/speak', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ text }),
+        body,
         signal: controller.signal,
       })
       const configured = res.headers.get('X-TTS-Configured') === 'True'
       lastKnownTtsConfigured = configured
       if (res.status !== 200) { // 204 = synthesis unavailable
         timing(`status=${res.status}`)
+        // A silent answer after a long wait is the voice falling behind.
+        governor.record(performance.now() - asked, false)
         return { blob: null, configured }
       }
       const blob = await res.blob()
       timing('ok', blob.size)
+      governor.record(performance.now() - asked, true, audioSecondsOf(blob))
+      speechCache.set(key, blob)
       return { blob, configured }
     } catch (err) {
-      timing(controller.signal.aborted ? 'dropped' : `failed=${err instanceof Error ? err.name : 'error'}`)
+      timing(controller.signal.aborted ? (timedOut ? 'timeout' : 'dropped') : `failed=${err instanceof Error ? err.name : 'error'}`)
+      // A piece the learner's own stop() dropped says nothing about the voice.
+      if (timedOut || !controller.signal.aborted) governor.record(performance.now() - asked, false)
       return { blob: null, configured: lastKnownTtsConfigured }
     } finally {
       clearTimeout(timer)
@@ -433,9 +456,10 @@ export function useTextToSpeech(token: string | null = null, initialEnabled: boo
   }, [fetchPiece, token])
 
   /** Starts the requests for the pieces after the one playing, never more
-   *  than PREFETCH_AHEAD of them. Returns how many are fetched or waiting. */
+   *  than PREFETCH_AHEAD of them (fewer while the voice is slow:
+   *  utils/speechCache.ts's governor). Returns how many are fetched or waiting. */
   const prefetchAhead = useCallback(() => {
-    const ahead = piecesRef.current.slice(0, PREFETCH_AHEAD)
+    const ahead = piecesRef.current.slice(0, governor.ahead())
     for (const piece of ahead) startFetch(piece)
     return ahead.length
   }, [startFetch])
@@ -471,7 +495,7 @@ export function useTextToSpeech(token: string | null = null, initialEnabled: boo
       piecesRef.current.shift()
       // Prefetch: ask for the next pieces before this one starts playing.
       const ahead = prefetchAhead()
-      logDebug(`TTS piece gen=${myGeneration} queued=${piecesRef.current.length} ${fetched.blob ? 'playing' : 'silent'} text="${ttsPreview(piece.text)}"`)
+      logDebug(`TTS piece gen=${myGeneration} queued=${piecesRef.current.length} ${fetched.blob ? 'playing' : 'silent'} chars=${piece.text.length}`)
       playingRef.current = true
       if (fetched.blob && await playPiece(fetched.blob, myGeneration, piece.index, ahead)) spokeAny = true
       if (generationRef.current === myGeneration) playingRef.current = false
@@ -513,7 +537,7 @@ export function useTextToSpeech(token: string | null = null, initialEnabled: boo
     // The first thing to check for any "Bede said it twice" report: if this
     // line appears twice for one turn, the duplication is upstream in
     // consumeTurnStream, not in playback below.
-    logDebug(`TTS speak() queued depth=${piecesRef.current.length} gen=${generationRef.current} speaking=${speakingRef.current} text="${ttsPreview(cleanText)}"`)
+    logDebug(`TTS speak() queued depth=${piecesRef.current.length} gen=${generationRef.current} speaking=${speakingRef.current} chars=${cleanText.length}`)
     enqueue(splitForSpeech(cleanText), generationRef.current)
   }, [enabled, enqueue])
 

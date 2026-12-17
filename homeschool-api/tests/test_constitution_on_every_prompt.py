@@ -41,6 +41,8 @@ GOVERNED = {
         "session summary",
     ("services/ai_service.py", "synthesize_learner_profile", "_constitution_preamble()"):
         "learner-profile synthesis",
+    ("services/ai_service.py", "_math_evidence_in", "_math_evidence_rules(listing)"):
+        "the math evidence check after a local reply: _math_evidence_rules() opens with the preamble",
     ("services/ai_service.py", "stream_sandbox_response", "<no system keyword>"):
         "parent sandbox: stream_kwargs['system'] starts with the preamble",
     ("services/practice/generate.py", "generate", "_rules()"):
@@ -70,6 +72,10 @@ EXEMPT = {
         "copies a teacher's own quiz into JSON for the teacher to review; it judges nothing",
     ("services/practice/teacher_quiz.py", "read_submission", "_READ_RULES"):
         "copies a student's written answers off the page; scoring is deterministic code or the rubric call",
+    ("services/orators_studio.py", "read_page_text", None):
+        "copies the words of a student's own passage off a photographed page; it never speaks as Bede",
+    ("services/locuto_ipc/draft_capability.py", "prepare_user_reviewable_send_draft", "_SYSTEM"):
+        "drafts one message in the parent's own voice for the parent to edit and send; it never speaks to a child as Bede",
     ("routers/pilot_tutor.py", "_classify_local", None):
         "the campus turn's safety classifier: returns {\"safe\": bool} and never speaks as Bede",
 }

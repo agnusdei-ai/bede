@@ -279,10 +279,21 @@ def test_the_stub_delays_are_settable_and_default_to_the_journeys_values(tmp_pat
                 break
             except OSError:
                 time.sleep(0.1)
-        t0 = time.monotonic()
-        r = httpx.post(f"http://127.0.0.1:{port}/v1/chat/completions", timeout=10,
-                       json={"messages": [{"role": "system", "content": '"flagged"'}, {"role": "user", "content": "hi"}]})
-        assert r.status_code == 200 and time.monotonic() - t0 < 0.4  # the default would wait at least 0.5 s
+        # An ordinary completion, not the moderation check: moderation has its own
+        # delay (STUB_MODERATION_DELAY_S, default 0.05-0.5 s), and this test once
+        # asked the moderation question and so measured the wrong delay.
+        # A busy runner can make any one answer slow (0.43 s and 0.50 s were both
+        # seen), so take the quickest of several: the default delay is at least
+        # 0.5 s on EVERY answer, so one fast answer proves it was overridden.
+        fastest = None
+        for _ in range(5):
+            t0 = time.monotonic()
+            r = httpx.post(f"http://127.0.0.1:{port}/v1/chat/completions", timeout=10,
+                           json={"messages": [{"role": "system", "content": "You are a tutor."}, {"role": "user", "content": "hi"}]})
+            assert r.status_code == 200
+            took = time.monotonic() - t0
+            fastest = took if fastest is None else min(fastest, took)
+        assert fastest < 0.4  # the default would wait at least 0.5 s
     finally:
         proc.terminate()
         proc.wait(timeout=5)

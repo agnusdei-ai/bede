@@ -194,7 +194,29 @@ def test_form_has_separate_cancel_button_and_license_guidance(running_wizard):
     body = urllib.request.urlopen(f"{running_wizard}/").read().decode()
     assert '<form action="/cancel" method="post">' in body
     assert "Cancel setup for now" in body
+    assert "Enter the license key from your Bede welcome email." in body
+    assert "Already received your email? Copy the complete license key and paste it below." in body
+    assert "activation code provided for your Bede pilot" not in body
+    assert "Prepare Bede for your family." in body
+
+
+def test_campus_form_keeps_the_pilot_activation_wording(monkeypatch):
+    monkeypatch.setattr(wizard, "DEPLOYMENT_CONTEXT", "campus")
+    monkeypatch.setattr(wizard, "APPROVED_CAMPUS_ID", "approved-campus")
+    body = wizard.render_form()
     assert "Enter the activation code provided for your Bede pilot" in body
+
+
+def test_the_customer_onboarding_address_is_a_real_https_address():
+    """A family without a key is told where to get one. The address is the
+    owner-approved one; an empty value or a test host fails here, so a
+    placeholder cannot reach a build."""
+    from urllib.parse import urlparse
+    address = urlparse(wizard.CUSTOMER_ONBOARDING_URL)
+    assert address.scheme == "https" and address.hostname, wizard.CUSTOMER_ONBOARDING_URL
+    assert not any(word in address.hostname for word in ("example", "localhost", "test", "staging"))
+    body = wizard.render_form()
+    assert f'Need a license? Visit <a href="{wizard.CUSTOMER_ONBOARDING_URL}"' in body
 
 
 def test_main_entrypoint_returns_clean_browser_cancel(tmp_path, monkeypatch):
@@ -282,8 +304,10 @@ def test_valid_local_db_submission_writes_correct_env(running_wizard):
     assert "COMPOSE_PROFILES=local-db" in env
     assert "POSTGRES_PASSWORD=" in env
     assert "@db:5432/bede" in env
-    assert "PARENT_PASSWORD=parentpass123" in env
-    assert f"CHILD_PIN={TEST_PIN}" in env
+    stored = dict(line.split("=", 1) for line in env.splitlines() if "=" in line)
+    assert "parentpass123" not in env and TEST_PIN not in env
+    assert wizard.matches_env_secret("parentpass123", stored["PARENT_PASSWORD"])
+    assert wizard.matches_env_secret(TEST_PIN, stored["CHILD_PIN"])
     assert f"LICENSE_KEY={MOCK_ENTITLEMENT}" in env
     assert "CORS_ORIGINS=https://localhost,https://192.168.1.50,http://ui:80" in env
 
@@ -791,7 +815,8 @@ def test_the_suggested_pin_is_actually_accepted(running_wizard):
         "license_key": MOCK_ENTITLEMENT,
     })
     assert resp.status == 200
-    assert f"CHILD_PIN={wizard.SUGGESTED_CHILD_PIN}" in open(wizard.ENV_PATH).read()
+    stored = dict(line.split("=", 1) for line in open(wizard.ENV_PATH).read().splitlines() if "=" in line)
+    assert wizard.matches_env_secret(wizard.SUGGESTED_CHILD_PIN, stored["CHILD_PIN"])
 
 
 def test_campus_pilot_location_is_written_only_when_approved(monkeypatch):
@@ -1107,11 +1132,9 @@ def _fake_ollama(models):
     return srv
 
 
-def _run_helper(bundle_dir, url, ram_gib=16, family=None):
-    env = {**os.environ, "BEDE_OLLAMA_URL": url, "BEDE_HOST_RAM_BYTES": str(ram_gib * _GIB)}
-    env.pop("BEDE_MODEL_FAMILY", None)
-    if family:
-        env["BEDE_MODEL_FAMILY"] = family
+def _run_helper(bundle_dir, url, ram_gib=16, apple=False):
+    env = {**os.environ, "BEDE_OLLAMA_URL": url, "BEDE_HOST_RAM_BYTES": str(ram_gib * _GIB),
+           "BEDE_HOST_APPLE_SILICON": "1" if apple else "0"}
     # macOS CI sets BEDE_TEST_BASH=/bin/bash so the helper is exercised under
     # the bash 3.2 the Mac app actually runs it with.
     shell = os.environ.get("BEDE_TEST_BASH", "bash")
@@ -1120,29 +1143,44 @@ def _run_helper(bundle_dir, url, ram_gib=16, family=None):
     return json.loads(marker.read_text()) if marker.exists() else None
 
 
-@pytest.mark.parametrize("installed,ram,family,expected", [
-    # Default lineup (docs/DECISIONS.md entry 43): same RAM tiers as install.sh.
-    (["llama3.2:latest", "ministral-3:3b"], 16, None, "ministral-3:3b"),  # recommended wins
-    (["granite3.3:2b", "ministral-3:3b"], 8, None, "granite3.3:2b"),
-    (["qwen3:4b", "ministral-3:3b"], 16, None, "ministral-3:3b"),       # default beats Qwen
-    (["qwen3:4b", "ministral-3:3b"], 16, "qwen", "qwen3:4b"),           # unless Qwen is asked for
-    # A Mac that already runs the Qwen model keeps it.
-    (["llama3.2:latest", "qwen3:4b"], 16, None, "qwen3:4b"),
-    (["qwen3:1.7b", "qwen3:4b"], 8, None, "qwen3:1.7b"),
-    (["qwen3:8b"], 16, None, "qwen3:8b"),                               # the only model there
-    (["a:1", "b:2"], 16, None, None),                                   # ambiguous: guess nothing
-    ([], 16, None, None),
+@pytest.mark.parametrize("installed,ram,expected", [
+    # The lineup (docs/DECISIONS.md entry 63): same choices as install.sh.
+    (["llama3.2:latest", "ministral-3:3b"], 16, "ministral-3:3b"),  # recommended wins
+    (["granite3.3:2b", "ministral-3:3b"], 8, "granite3.3:2b"),
+    (["qwen3:4b", "ministral-3:3b"], 16, "ministral-3:3b"),
+    (["qwen3:8b"], 16, "qwen3:8b"),                               # the only model there
+    (["llama3.2:latest", "qwen3:4b"], 16, None),                  # neither is recommended
+    (["a:1", "b:2"], 16, None),                                   # ambiguous: guess nothing
+    ([], 16, None),
 ])
-def test_mac_helper_records_the_installed_model(tmp_path, installed, ram, family, expected):
+def test_mac_helper_records_the_installed_model(tmp_path, installed, ram, expected):
     srv = _fake_ollama(installed)
     try:
-        marker = _run_helper(tmp_path, f"http://127.0.0.1:{srv.server_address[1]}", ram, family)
+        marker = _run_helper(tmp_path, f"http://127.0.0.1:{srv.server_address[1]}", ram)
     finally:
         srv.shutdown()
     if expected is None:
         assert marker is None
     else:
-        assert marker == {"base_url": "http://host.docker.internal:11434/v1", "model": expected}
+        assert marker == {"base_url": "http://host.docker.internal:11434/v1",
+                          "model": expected, "picture_model": ""}
+
+
+@pytest.mark.parametrize("ram,apple,picture", [
+    (48, True, "gemma4:12b"),
+    (32, True, ""),       # no room beside the main model
+    (48, False, None),    # an Intel Mac is not offered gpt-oss
+])
+def test_mac_helper_records_the_picture_model_only_where_it_fits(tmp_path, ram, apple, picture):
+    srv = _fake_ollama(["gpt-oss:20b", "gemma4:12b"])
+    try:
+        marker = _run_helper(tmp_path, f"http://127.0.0.1:{srv.server_address[1]}", ram, apple)
+    finally:
+        srv.shutdown()
+    if picture is None:
+        assert marker is None
+    else:
+        assert (marker["model"], marker["picture_model"]) == ("gpt-oss:20b", picture)
 
 
 def test_mac_helper_writes_nothing_and_clears_stale_marker_without_ollama(tmp_path):
@@ -1386,3 +1424,17 @@ def test_the_consent_notice_box_fits_a_short_screen():
     page = wizard.render_consent()
     assert "max-height:340px" not in page
     assert _re.search(r"#consent-notice \{ max-height: min\([\d.]+rem, \d+vh\); \}", _style(page))
+
+
+def test_no_parent_password_is_asked_and_password_sign_in_is_closed(running_wizard):
+    body = urllib.request.urlopen(f"{running_wizard}/").read().decode()
+    assert 'name="parent_password"' not in body
+    _post(running_wizard, {
+        "anthropic_key": "sk-ant-test",
+        "db_choice": "local",
+        "child_pin": TEST_PIN,
+        "license_key": MOCK_ENTITLEMENT,
+    })
+    env = open(wizard.ENV_PATH).read()
+    assert "BEDE_PASSWORDLESS_SETUP=true\n" in env
+    assert "PARENT_PASSWORD=pbkdf2:" in env

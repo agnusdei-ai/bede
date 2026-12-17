@@ -11,7 +11,7 @@ import { getApiMessages, previousSubjectOf, useSessionStore } from '../store/ses
 import { useHybridVoiceInput } from '../hooks/useHybridVoiceInput'
 import { useTranscriptWords } from '../hooks/useTranscriptWords'
 import { useTextToSpeech, voiceSpeaks, type SpeechStream } from '../hooks/useTextToSpeech'
-import { handwritingTransport, mapTransport, phonicsTransport } from '../services/practiceTransports'
+import { handwritingTransport, logicTransport, mapTransport, musicTransport, phonicsTransport, spellingTransport } from '../services/practiceTransports'
 import { useChatTheme } from '../hooks/useChatTheme'
 import { useVoiceModePreference } from '../hooks/useVoiceModePreference'
 import { isDuplicateUtterance } from '../utils/dedupe'
@@ -28,19 +28,28 @@ import { displayNameOf } from '../utils/displayName'
 import { draftOwnerFor, loadDraft, saveDraft } from '../utils/chatDraft'
 import { useCanvasAfterSpeech } from '../hooks/useCanvasAfterSpeech'
 import { PAUSE_CHUNK_TYPE, pausedNoticeClass, pauseToggleClass } from '../utils/lessonPause'
+import { householdOratorTransport } from '../services/oratorsStudioApi'
+import { classicalTransport, type ClassicalLanguage } from '../services/classicalPracticeApi'
 
 // The on-demand screens load only when first opened, so the chat's own
 // bundle stays small. A chunk that fails to load (a tab left open across an
 // update) reaches App's ErrorBoundary, which reloads once for a new release
 // (utils/staleBuild.ts), exactly as the lazy routes do.
 const MapPractice = lazy(() => import('./MapPractice'))
+const LogicPractice = lazy(() => import('./LogicPractice'))
+const MusicPractice = lazy(() => import('./MusicPractice'))
+const PlayItBack = lazy(() => import('./PlayItBack'))
 const K2PhonicsPractice = lazy(() => import('./K2PhonicsPractice'))
+const K2SpellingPractice = lazy(() => import('./K2SpellingPractice'))
 const K2MathPractice = lazy(() => import('./K2MathPractice'))
 const K2HandwritingPractice = lazy(() => import('./K2HandwritingPractice'))
 const HandwritingCanvas = lazy(() => import('./HandwritingCanvas'))
 const EssayStudio = lazy(() => import('./EssayStudio'))
+import ComposerRecordingLink from './ComposerRecordingLink'
+import { useComposerRecording } from '../hooks/useComposerRecording'
 const RecitationPractice = lazy(() => import('./RecitationPractice'))
 const OratorsStudio = lazy(() => import('./OratorsStudio'))
+const ClassicalPractice = lazy(() => import('./ClassicalPractice'))
 
 /** Shown for the moment an on-demand screen's code is loading. */
 function StudioLoading() {
@@ -128,12 +137,25 @@ export default function SocraticChat({
   const [showMapPractice, setShowMapPractice] = useState(false)
   // K-2 phonics practice, opened by Bede's invite_practice card (area "phonics").
   const [showPhonics, setShowPhonics] = useState(false)
+  // Sound Time's spelling step (grades 1 and 2), opened from the end of a
+  // Sound Time round when Bede's voice can speak.
+  const [showSpelling, setShowSpelling] = useState(false)
   const [showRecitation, setShowRecitation] = useState(false)
   // K-2 practical math, opened by the same card with area "math".
   const [showMath, setShowMath] = useState(false)
   // K-2 handwriting (Letter Time), opened by the same card with area
   // "handwriting". What the child writes stays in that screen, on the device.
   const [showHandwriting, setShowHandwriting] = useState(false)
+  // Reasoning Practice (grades 3-12), opened by Bede's invite_logic_practice
+  // card in a Logic lesson. Built and checked by the server.
+  const [showLogic, setShowLogic] = useState(false)
+  // Music Practice (grades 3-12), opened by Bede's invite_music_practice card
+  // in an Art & Music lesson. Built and checked by the server; no sound.
+  const [showMusic, setShowMusic] = useState(false)
+  const [showPlayBack, setShowPlayBack] = useState(false)
+  // A Latin or Greek practice round (any grade), opened by Bede's
+  // invite_classical_practice card. Built and checked by the server.
+  const [classicalLanguage, setClassicalLanguage] = useState<ClassicalLanguage | null>(null)
   // Essay Studio (grades 6-12), opened from its card by the student, never
   // when the card streams in. Holds the draft being written.
   // The open essay lives in the store so the header's Essay Studio button
@@ -152,7 +174,8 @@ export default function SocraticChat({
   // A K-2 round or Essay Studio is open: the chat waits (no auto-continue,
   // no mic prewarm or auto-start, no idle [CONTINUE]) and Bede's voice stays
   // quiet.
-  const practiceOpen = showPhonics || showMath || showHandwriting || showRecitation || essayDraftId !== null || oratorsStudioOpen
+  const practiceOpen = showPhonics || showSpelling || showMath || showHandwriting || showLogic || showMusic || showPlayBack || showRecitation || essayDraftId !== null || oratorsStudioOpen
+    || classicalLanguage !== null
   // Read at fire time by the idle [CONTINUE] timer, whose callback was armed
   // when the turn ended and so holds that moment's sendContinue: Essay Studio
   // is opened by a press AFTER the turn ends, so the closure alone would
@@ -184,6 +207,7 @@ export default function SocraticChat({
     return () => { unmountAbortRef.current = setTimeout(() => abortRef.current?.abort(), 0) }
   }, [])
   const advanceSubjectRef = useRef(false)  // set when Bede signals mastery/frustration mid-stream
+  const advanceTargetRef = useRef<import('../types').Subject | undefined>(undefined)  // the subject Bede named, if any
   const inactivityTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const consecutiveContinuesRef = useRef(0)
   // The child asked Bede to pause (the Pause button, or the server's `pause`
@@ -282,6 +306,9 @@ export default function SocraticChat({
     setSessionConfig,
   } = useSessionStore()
   const draftOwner = draftOwnerFor(role, token, sessionConfig?.student_name)
+  const composerRecording = useComposerRecording(
+    currentSubject === 'art_music', token, sessionConfig?.grade, sessionConfig?.current_term, sessionConfig?.term_schedule,
+  )
   if (draft.owner !== draftOwner) {
     // A different learner, or a different sign-in, with this chat still open:
     // switch to that owner's own draft before anything is shown or saved.
@@ -396,7 +423,7 @@ export default function SocraticChat({
     // review tap that would defeat the purpose.
     onFinal: (transcript) => {
       if (isContinuous) {
-        logDebug(`continuous voice onFinal — auto-sending text="${transcript}"`)
+        logDebug(`continuous voice onFinal — auto-sending chars=${transcript.length}`)
         consecutiveVoiceFailuresRef.current = 0
         // The child is demonstrably here — a run of silent turns before this
         // was pauses, not absence.
@@ -618,6 +645,7 @@ export default function SocraticChat({
     // session's turn any more), and a stale "replying" mark would block the
     // new session's opening message.
     advanceSubjectRef.current = false
+    advanceTargetRef.current = undefined
     setStreaming(false)
     setLessonPaused(false)
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -686,6 +714,14 @@ export default function SocraticChat({
           // suppress — only the duplicated words are dropped, not the action.
           if (chunk.tool === 'invite_handwriting') invitedCanvas.invite()
           if (chunk.tool === 'invite_map_practice') setShowMapPractice(true)
+          if (chunk.tool === 'invite_logic_practice') {
+            openedPracticeRound = true
+            setShowLogic(true)
+          }
+          if (chunk.tool === 'invite_music_practice') {
+            openedPracticeRound = true
+            setShowMusic(true)
+          }
           if (chunk.tool === 'invite_practice' && chunk.area === 'phonics') {
             openedPracticeRound = true
             setShowPhonics(true)
@@ -697,6 +733,10 @@ export default function SocraticChat({
           if (chunk.tool === 'invite_practice' && chunk.area === 'handwriting') {
             openedPracticeRound = true
             setShowHandwriting(true)
+          }
+          if (chunk.tool === 'invite_classical_practice' && (chunk.language === 'latin' || chunk.language === 'greek')) {
+            openedPracticeRound = true
+            setClassicalLanguage(chunk.language)
           }
           if (openedPracticeRound && voice) {
             // The round speaks on its own, and Bede's voice must not talk
@@ -737,6 +777,7 @@ export default function SocraticChat({
           speechSegments.push(chunk.content ?? '')
           voice?.push(` ${chunk.content ?? ''} `)
           advanceSubjectRef.current = true
+          advanceTargetRef.current = chunk.next_subject
         } else if (chunk.type === 'done') {
           break
         }
@@ -816,6 +857,8 @@ export default function SocraticChat({
       state.sessionId,
       remainingSecsRef.current,
       previousSubjectOf(state),
+      state.localHour,
+      state.replyDepth,
     )
     await consumeTurnStream(stream)
   }, [consumeTurnStream, stopSpeech, stopListening])
@@ -846,6 +889,8 @@ export default function SocraticChat({
       state.sessionId,
       remainingSecsRef.current,
       previousSubjectOf(state),
+      state.localHour,
+      state.replyDepth,
     )
     await consumeTurnStream(stream)
   }, [consumeTurnStream, stopSpeech, stopListening])
@@ -1009,6 +1054,8 @@ export default function SocraticChat({
       sessionId,
       remainingSecsRef.current,
       previousSubjectOf(useSessionStore.getState()),
+      useSessionStore.getState().localHour,
+      useSessionStore.getState().replyDepth,
     )
     await consumeTurnStream(stream)
   }, [
@@ -1029,14 +1076,14 @@ export default function SocraticChat({
   // these (see pendingVoiceTranscript / the useHybridVoiceInput onFinal above).
   const confirmVoiceTranscript = useCallback(() => {
     if (!pendingVoiceTranscript?.trim()) return
-    logDebug(`voice review CONFIRMED text="${pendingVoiceTranscript}"`)
+    logDebug(`voice review CONFIRMED chars=${pendingVoiceTranscript.length}`)
     const text = pendingVoiceTranscript
     setPendingVoiceTranscript(null)
     send(text)
   }, [pendingVoiceTranscript, send])
 
   const cancelVoiceTranscript = useCallback(() => {
-    logDebug(`voice review CANCELLED text="${pendingVoiceTranscript}"`)
+    logDebug(`voice review CANCELLED chars=${pendingVoiceTranscript?.length ?? 0}`)
     setPendingVoiceTranscript(null)
   }, [pendingVoiceTranscript])
 
@@ -1076,7 +1123,9 @@ export default function SocraticChat({
       // switch after one short settling beat instead of guessing.
       if (advanceSubjectRef.current && !lessonPausedRef.current) {
         advanceSubjectRef.current = false
-        setTimeout(() => nextSubject(), 1200)
+        const target = advanceTargetRef.current
+        advanceTargetRef.current = undefined
+        setTimeout(() => nextSubject(target), 1200)
         return  // sendOpener is about to fire for the new subject — no need to arm a silence timer
       }
       // Paused: no silence timer at all. Bede waits for the child.
@@ -1138,6 +1187,7 @@ export default function SocraticChat({
     setLessonPaused(true)
     clearInactivityTimer()
     advanceSubjectRef.current = false
+    advanceTargetRef.current = undefined
     stopSpeech()
     stopListening()
     cancelPrewarmRef.current()
@@ -1215,6 +1265,10 @@ export default function SocraticChat({
   const openPhonics = useCallback(() => setShowPhonics(true), [])
   const openMath = useCallback(() => setShowMath(true), [])
   const openHandwriting = useCallback(() => setShowHandwriting(true), [])
+  const openLogic = useCallback(() => setShowLogic(true), [])
+  const openMusic = useCallback(() => setShowMusic(true), [])
+  const openPlayBack = useCallback(() => { stopSpeech(); setShowPlayBack(true) }, [stopSpeech])
+  const openClassical = useCallback((language: ClassicalLanguage) => setClassicalLanguage(language), [])
   const openOrator = useMemo(
     () => (breakActive || isStreaming ? undefined : () => { stopSpeech(); setOratorsStudioOpen(true) }),
     [breakActive, isStreaming, stopSpeech, setOratorsStudioOpen],
@@ -1256,6 +1310,7 @@ export default function SocraticChat({
               <Drama size={16} aria-hidden="true" /> {t('recitation.open')}
             </button>
           )}
+          {currentSubject === 'art_music' && <ComposerRecordingLink recording={composerRecording} />}
           {oratorGrade && (
             <button
               type="button" disabled={breakActive || isStreaming} data-testid="orator-lesson-entry"
@@ -1274,6 +1329,10 @@ export default function SocraticChat({
             key={msg.id} msg={msg} studentName={bubbleStudentName} bubbleClass={bubble.className}
             onOpenMap={openMapPractice} onOpenPhonics={openPhonics} onOpenMath={openMath}
             onOpenHandwriting={openHandwriting}
+            onOpenLogic={openLogic}
+            onOpenMusic={openMusic}
+            onOpenPlayBack={openPlayBack}
+            onOpenClassical={openClassical}
             onOpenOrator={openOrator}
             essayCard={essayCard}
           />
@@ -1559,6 +1618,41 @@ export default function SocraticChat({
         </Suspense>
       )}
 
+      {/* Reasoning Practice (grades 3-12). Every question is the Logic
+          catalog's own and every answer is checked by the server; only the
+          round's own server-written lines are spoken, in Bede's voice. */}
+      {showLogic && token && sessionConfig?.student_name && (
+        <Suspense fallback={<StudioLoading />}>
+          <LogicPractice
+            transport={logicTransport(token, sessionConfig.student_name)}
+            onClose={() => { stopSpeech(); setShowLogic(false) }}
+            onSpeak={roundsSpeak ? speakInBedesVoice : undefined}
+          />
+        </Suspense>
+      )}
+
+      {/* Music Practice (grades 3-12). Every question is built from the
+          server's fixed music tables and every answer is checked by the
+          server; no sound is played, and only the round's own server-written
+          lines are spoken, in Bede's voice. */}
+      {showMusic && token && sessionConfig?.student_name && (
+        <Suspense fallback={<StudioLoading />}>
+          <MusicPractice
+            transport={musicTransport(token, sessionConfig.student_name)}
+            onClose={() => { stopSpeech(); setShowMusic(false) }}
+            onSpeak={roundsSpeak ? speakInBedesVoice : undefined}
+          />
+        </Suspense>
+      )}
+
+      {/* Play It Back: the server's melody, the child's recording, checked in
+          code and never kept. */}
+      {showPlayBack && token && sessionConfig?.student_name && (
+        <Suspense fallback={<StudioLoading />}>
+          <PlayItBack token={token} studentName={sessionConfig.student_name} onClose={() => setShowPlayBack(false)} />
+        </Suspense>
+      )}
+
       {/* K-2 phonics practice overlay. Built and checked by the server, nothing
           kept after it closes. Spoken in Bede's own voice, like the chat. */}
       {showRecitation && token && sessionConfig?.student_name && (
@@ -1578,6 +1672,21 @@ export default function SocraticChat({
             onClose={() => { stopSpeech(); setShowPhonics(false) }}
             onSpeak={roundsSpeak ? speakInBedesVoice : undefined}
             canSpeak={roundCanSpeak}
+            onSpell={roundsSpeak ? () => { stopSpeech(); setShowPhonics(false); setShowSpelling(true) } : undefined}
+          />
+        </Suspense>
+      )}
+
+      {/* Sound Time's spelling step (grades 1 and 2): the child hears a word
+          and taps letter tiles into order. Built and checked by the server;
+          only tile positions are sent. Offered only when Bede's voice can
+          speak, since every word is heard, and spoken in that voice only. */}
+      {showSpelling && token && sessionConfig?.student_name && (
+        <Suspense fallback={<StudioLoading />}>
+          <K2SpellingPractice
+            transport={spellingTransport(token, sessionConfig.student_name)}
+            onClose={() => { stopSpeech(); setShowSpelling(false) }}
+            onSpeak={roundsSpeak ? speakInBedesVoice : undefined}
           />
         </Suspense>
       )}
@@ -1616,6 +1725,21 @@ export default function SocraticChat({
         </Suspense>
       )}
 
+      {/* Latin or Greek practice (any grade). Built and checked by the server
+          from the fixed texts. Spoken in Bede's own voice, like the chat: only
+          the round's fixed lines, never Greek letters and never anything the
+          student taps. */}
+      {classicalLanguage && token && sessionConfig?.student_name && (
+        <Suspense fallback={<StudioLoading />}>
+          <ClassicalPractice
+            language={classicalLanguage}
+            transport={classicalTransport(token, sessionConfig.student_name, classicalLanguage)}
+            onClose={() => { stopSpeech(); setClassicalLanguage(null) }}
+            onSpeak={roundsSpeak ? speakInBedesVoice : undefined}
+          />
+        </Suspense>
+      )}
+
       {/* Orator's Studio (grades 3-12). Bede reads the other parts of a scene
           in Bede's own voice, like the chat: only the passage's own lines are
           spoken, never anything the child says or types. Nothing in it is
@@ -1623,7 +1747,7 @@ export default function SocraticChat({
       {oratorsStudioOpen && token && sessionConfig?.student_name && (
         <Suspense fallback={<StudioLoading />}>
           <OratorsStudio
-            token={token} studentName={sessionConfig.student_name}
+            token={token} transport={householdOratorTransport(token, sessionConfig.student_name)}
             onClose={() => { stopSpeech(); setOratorsStudioOpen(false) }}
             onSpeak={roundsSpeak ? speakInBedesVoice : undefined}
           />
@@ -1688,8 +1812,16 @@ interface MsgProps {
   onOpenMath?: () => void
   /** Reopens handwriting practice (Letter Time) from its card. */
   onOpenHandwriting?: () => void
+  /** Reopens a Latin or Greek practice round from its card. */
+  onOpenClassical?: (language: ClassicalLanguage) => void
   /** Opens Orator's Studio from Bede's card. */
   onOpenOrator?: () => void
+  /** Reopens Reasoning Practice from its card. */
+  onOpenLogic?: () => void
+  /** Reopens Music Practice from its card. */
+  onOpenMusic?: () => void
+  /** Opens Play It Back, from the same card. */
+  onOpenPlayBack?: () => void
   /** What the Essay Studio card's buttons need. */
   essayCard?: {
     token: string
@@ -1707,11 +1839,16 @@ interface MsgProps {
 const MATH_CARD_PREFIX = '\u{1F522} '
 /** Letter Time's card prefix (CARD_PREFIX["handwriting"], a pencil), likewise. */
 const HANDWRITING_CARD_PREFIX = '\u270F\uFE0F '
+/** The Greek round's card prefix (ai_service's
+ * CLASSICAL_PRACTICE_CARD_PREFIX["greek"], an amphora); the Latin card's is a
+ * classical building. Same in every locale, so a stored card reopens the
+ * right language. */
+export const GREEK_PRACTICE_CARD_PREFIX = '\u{1F3FA} '
 
 // Memoized: while Bede streams, only the placeholder message object changes
 // (sessionStore.appendAssistantChunk keeps every other message identical),
 // so every other bubble can skip its render.
-const MessageBubble = memo(function MessageBubble({ msg, studentName, bubbleClass, onOpenMap, onOpenPhonics, onOpenMath, onOpenHandwriting, onOpenOrator, essayCard }: MsgProps) {
+const MessageBubble = memo(function MessageBubble({ msg, studentName, bubbleClass, onOpenMap, onOpenPhonics, onOpenMath, onOpenHandwriting, onOpenOrator, onOpenLogic, onOpenMusic, onOpenPlayBack, onOpenClassical, essayCard }: MsgProps) {
   const { t } = useTranslation()
   if (msg.role === 'system') {
     return (
@@ -1734,8 +1871,11 @@ const MessageBubble = memo(function MessageBubble({ msg, studentName, bubbleClas
       invite_handwriting:  'border-l-[3px] border-purple-400 bg-purple-50/70',
       invite_map_practice: 'border-l-[3px] border-sage-400 bg-sage-50/70',
       invite_practice:     'border-l-[3px] border-sage-400 bg-sage-50/70',
+      invite_logic_practice: 'border-l-[3px] border-sage-400 bg-sage-50/70',
+      invite_music_practice: 'border-l-[3px] border-sage-400 bg-sage-50/70',
       invite_essay_studio: 'border-l-[3px] border-navy-400 bg-parchment-100/80',
       invite_orators_studio: 'border-l-[3px] border-navy-400 bg-parchment-100/80',
+      invite_classical_practice: 'border-l-[3px] border-sage-400 bg-sage-50/70',
       offer_socratic_hint: 'border-l-[3px] border-navy-300 bg-navy-50/70',
       celebrate_discovery: 'border-l-[3px] border-emerald-400 bg-gradient-to-r from-emerald-50 to-emerald-50/40 shadow-sm shadow-emerald-100',
       connect_to_faith:    'border-l-[3px] border-gold-400 bg-gold-50/70',
@@ -1778,12 +1918,45 @@ const MessageBubble = memo(function MessageBubble({ msg, studentName, bubbleClas
             suggestedExercise={msg.essay?.exercise ?? null}
           />
         )}
+        {msg.tool === 'invite_classical_practice' && onOpenClassical && (
+          <button
+            type="button"
+            onClick={() => onOpenClassical(msg.content.startsWith(GREEK_PRACTICE_CARD_PREFIX) ? 'greek' : 'latin')}
+            className="mt-2 block min-h-14 rounded-lg bg-navy-700 px-4 py-2 text-sm font-medium text-white hover:bg-navy-600"
+          >
+            {t('classicalPractice.open')}
+          </button>
+        )}
         {msg.tool === 'invite_orators_studio' && onOpenOrator && (
           <button
             type="button" onClick={onOpenOrator}
             className="mt-2 block min-h-[44px] rounded-lg bg-navy-700 px-4 py-2 text-sm font-medium text-white hover:bg-navy-600"
           >
             {t('oratorsStudio.open')}
+          </button>
+        )}
+        {msg.tool === 'invite_logic_practice' && onOpenLogic && (
+          <button
+            type="button" onClick={onOpenLogic}
+            className="mt-2 block min-h-[44px] rounded-lg bg-navy-700 px-4 py-2 text-sm font-medium text-white hover:bg-navy-600"
+          >
+            {t('logicPractice.open')}
+          </button>
+        )}
+        {msg.tool === 'invite_music_practice' && onOpenMusic && (
+          <button
+            type="button" onClick={onOpenMusic}
+            className="mt-2 block min-h-[44px] rounded-lg bg-navy-700 px-4 py-2 text-sm font-medium text-white hover:bg-navy-600"
+          >
+            {t('musicPractice.open')}
+          </button>
+        )}
+        {msg.tool === 'invite_music_practice' && onOpenPlayBack && (
+          <button
+            type="button" onClick={onOpenPlayBack}
+            className="mt-2 block min-h-[44px] rounded-lg border-2 border-navy-700 bg-white px-4 py-2 text-sm font-medium text-navy-700"
+          >
+            {t('playBack.open')}
           </button>
         )}
         {msg.tool === 'invite_map_practice' && onOpenMap && (

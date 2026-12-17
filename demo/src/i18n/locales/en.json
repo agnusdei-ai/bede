@@ -161,7 +161,6 @@
     "focusPlaceholder": "e.g. fractions, chapter 4, the water cycle",
     "source": "Paste a quiz or exam to learn from (optional)",
     "pages": "Or add photos or a PDF",
-    "pagesChosen": "{{count}} file(s) added",
     "cloud": "I agree to send this to {{provider}} to draft the quiz.",
     "noReader": "No AI model is available to draft quizzes right now.",
     "draft": "Draft quiz",
@@ -264,7 +263,7 @@
     "feedbackTooltip": "Tell us what's working and what isn't",
     "finishDemoTooltip": "Finish the demo and optionally get Bede's notes by email",
     "more": "More",
-    "finishDemo": "Finish the demo"
+    "finishDemo": "Exit"
   },
   "continuingMastery": {
     "followingOwnLesson": "Following your own lesson: {{unit}}",
@@ -666,6 +665,30 @@
     "date": "Date",
     "failed": "Printing did not start. Try again."
   },
+  "logicPractice": {
+    "title": "Reasoning Practice",
+    "open": "Start Reasoning Practice",
+    "loading": "Getting the questions ready…",
+    "loadTrouble": "The practice could not be loaded.",
+    "tryAgain": "Try again",
+    "finished": "You finished Reasoning Practice!",
+    "backToBede": "Back to Bede",
+    "another": "Another round",
+    "letsTry": "Let’s try one",
+    "next": "Next",
+    "hearAgain": "Hear it again",
+    "pickAnAnswer": "Pick an answer",
+    "thisOne": "This one",
+    "right": "Yes, that’s it!",
+    "again": "Let’s look again. Try once more.",
+    "shown": "Here it is, and here is why.",
+    "checkTrouble": "That answer could not be checked. Try again.",
+    "lead": {
+      "watch": "Watch Bede work one through.",
+      "together": "Now we do one together.",
+      "your_turn": "Your turn."
+    }
+  },
   "routine": {
     "steps": "Practice steps",
     "step": {
@@ -820,6 +843,45 @@
       "first_sound_choice": "{{word}} starts with the sound {{sound}}. We write that sound {{letter}}.",
       "read_word_choice": "Listen: {{sounds}}. Put the sounds together: {{word}}!",
       "sight_word_choice": "This word is {{word}}. We know it by sight."
+    },
+    "spellWords": "Spell some words"
+  },
+  "musicPractice": {
+    "title": "Music Practice",
+    "open": "Start Music Practice",
+    "loading": "Getting the questions ready…",
+    "loadTrouble": "The practice could not be loaded.",
+    "tryAgain": "Try again",
+    "finished": "You finished Music Practice!",
+    "backToBede": "Back to Bede",
+    "another": "Another round",
+    "letsTry": "Let’s try one",
+    "next": "Next",
+    "hearAgain": "Hear it again",
+    "pickAnAnswer": "Pick an answer",
+    "thisOne": "This one",
+    "right": "Yes, that’s it!",
+    "again": "Let’s look again. Try once more.",
+    "shown": "Here it is, and here is why.",
+    "checkTrouble": "That answer could not be checked. Try again.",
+    "lead": {
+      "watch": "Watch Bede work one through.",
+      "together": "Now we do one together.",
+      "your_turn": "Your turn."
+    },
+    "clef": {
+      "treble": "Treble clef",
+      "bass": "Bass clef"
+    },
+    "figure": {
+      "rhythm_one": "A line of music with {{count}} symbol",
+      "rhythm_other": "A line of music with {{count}} symbols",
+      "rhythmBar_one": "A bar of {{time}} with {{count}} symbol",
+      "rhythmBar_other": "A bar of {{time}} with {{count}} symbols",
+      "rhythmGap": "and an empty space at the end",
+      "staff": "One note on the {{clef}} staff",
+      "keyboard": "A keyboard with one key marked",
+      "sections": "Sections in order: {{letters}}"
     }
   },
   "mapPractice": {
@@ -854,11 +916,17 @@
     "keyLabel": "Key",
     "sideViewLabel": "The same things seen from the side",
     "square": "Square {{label}}",
+    "scaleBar": "Scale: 1 square = {{amount}} {{unit}}",
+    "scaleRatio": "Scale 1:{{ratio}}. Each square is {{cm}} cm on the map.",
     "compass": {
       "n": "N",
       "s": "S",
       "e": "E",
-      "w": "W"
+      "w": "W",
+      "ne": "NE",
+      "se": "SE",
+      "sw": "SW",
+      "nw": "NW"
     },
     "ground": {
       "water": "water"
@@ -873,7 +941,11 @@
       "east": "east",
       "west": "west",
       "land": "land",
-      "water": "water"
+      "water": "water",
+      "northeast": "northeast",
+      "southeast": "southeast",
+      "southwest": "southwest",
+      "northwest": "northwest"
     },
     "symbol": {
       "house": "house",
@@ -925,7 +997,23 @@
       "square_tap": "Tap square {{square}}.",
       "square_choice": "Which square is {{thingThe}} in?",
       "ground_tap": "Tap a square that is {{ground}}.",
-      "ground_choice": "Is square {{square}} land or water?"
+      "ground_choice": "Is square {{square}} land or water?",
+      "square_contents_choice": "What is in square {{square}}?",
+      "direction8_tap": "Tap what is {{direction}} of {{referenceOf}}.",
+      "direction8_choice": "Which direction is {{thingThe}} from {{referenceThe}}?",
+      "scale_distance_choice": "Use the scale. How far is it from {{thingThe}} to {{referenceThe}} in a straight line?",
+      "key_count_choice": "Use the key. Count the symbols for {{thingOf}}. How many are on this map?",
+      "grid_ref_tap": "Tap the square at grid reference {{ref}}. The first two numbers go across, the last two go up.",
+      "grid_ref_choice": "What is the four-figure grid reference of the square with {{thingThe}}?",
+      "bearing_tap": "Tap what is on a bearing of {{bearing}} from {{referenceThe}}.",
+      "bearing_choice": "What is the bearing of {{thingThe}} from {{referenceThe}}?",
+      "route_distance_choice": "Use the scale. How far is it from {{startThe}} to {{thingThe}} along the path?",
+      "latlong_tap": "Tap the place at {{lat}}, {{lon}}.",
+      "latlong_choice": "What are the latitude and longitude of {{thingOf}}?",
+      "back_bearing_tap": "From which thing is {{referenceThe}} on a bearing of {{bearing}}? Tap it.",
+      "back_bearing_choice": "From {{referenceThe}}, {{thingThe}} is on a bearing of {{bearing}}. What is the bearing from {{thingThe}} back to {{referenceThe}}?",
+      "ratio_distance_choice": "Use the scale. How far apart are {{thingThe}} and {{referenceThe}} on the ground?",
+      "latitude_difference_choice": "How many degrees of latitude apart are {{thingThe}} and {{referenceThe}}?"
     },
     "open": "Open the map"
   },
@@ -951,6 +1039,7 @@
   },
   "essayStudio": {
     "title": "Essay Studio",
+    "entryTooltip": "Essay Studio: write your own essay, with Bede coaching beside you",
     "shortTitle": "Essay",
     "promise": "Your ideas. Your words. Bede helps you make them stronger.",
     "entryNotReady": "A parent marks a grade 3 to 5 writer ready to write in Parent Setup. Until then, Bede keeps to telling back what you read.",
@@ -1161,7 +1250,10 @@
         "rhetoric": "Grades 9-12"
       }
     },
-    "tellBackFirst": "Tell the fable you read back in your own words first. Then you can write your own."
+    "tellBackFirst": "Tell the fable you read back in your own words first. Then you can write your own.",
+    "artAlt": "A pencil drawing of a child at a writing desk, drawing with a pencil",
+    "artMotto": "Nulla dies sine linea",
+    "artMottoMeaning": "No day without a line. (An old saying from the painter Apelles, as Pliny tells it.)"
   },
   "faithTraditionOptions": {
     "Catholic": "Catholic",
@@ -1174,7 +1266,8 @@
     "thisLesson": "This lesson",
     "lookAndSound": "Look and sound",
     "grownUps": "Grown-ups",
-    "close": "Close"
+    "close": "Close",
+    "locuto": "Locuto preview"
   },
   "voiceSpeed": {
     "label": "Bede's speed",
@@ -1184,5 +1277,285 @@
     "slowHint": "Bede talks more slowly",
     "normalHint": "Bede talks at his usual speed",
     "fasterHint": "Bede talks a little faster"
+  },
+  "oratorsStudio": {
+    "title": "Orator's Studio",
+    "entryTooltip": "Orator's Studio: practice saying a passage aloud by heart",
+    "promise": "Choose a passage, learn it by heart, and say it aloud. In a scene you take a part, and Bede reads the others.",
+    "open": "Open Orator's Studio",
+    "entryClose": "Close",
+    "entryOpensInGrade3": "Orator's Studio opens in grade 3.",
+    "entryNeedsSubject": "Orator's Studio opens when Art & Music or Language Arts is in the plan.",
+    "entryUnavailable": "Orator's Studio could not open just now. Please try again in a moment.",
+    "loading": "Getting the passages…",
+    "loadFailed": "The passages could not be opened just now. Please try again in a moment.",
+    "choose": "Choose a passage",
+    "suggested": "Chosen for Art & Music",
+    "kind": {
+      "shakespeare": "Shakespeare",
+      "scene": "A scene: you take a part",
+      "poem": "A poem",
+      "prayer": "A prayer",
+      "scripture": "Scripture",
+      "parent": "From home",
+      "own": "Your own passage"
+    },
+    "choosePart": "Which part will you take?",
+    "choosePartHint": "Bede reads the other parts.",
+    "yourPart": "Your part: {{part}}",
+    "you": "you",
+    "everyone": "Everyone",
+    "back": "Back to the passages",
+    "time": "Time",
+    "pause": "Pause the time",
+    "resume": "Start the time again",
+    "aidLabel": "How much of the text to show",
+    "aid": {
+      "full": "All the words",
+      "first_letters": "First letters",
+      "blanks": "Blanks",
+      "hidden": "Hidden"
+    },
+    "hiddenLine": "A hidden line",
+    "showLine": "Show a line",
+    "bedeReads": "Bede reads this part. Listen, then go on.",
+    "readOnScreen": "Read this part, then go on.",
+    "hearAgain": "Hear it again",
+    "hear": "Hear Bede read it",
+    "sayIt": "Say it aloud",
+    "done": "I'm done",
+    "listeningBack": "Getting your words…",
+    "attemptLabel": "Your words. Bede writes them here as you speak, or you can type them.",
+    "notKept": "Your words are only used for the check below, and they are not kept.",
+    "compare": "Check my words",
+    "legend": "Marked words are ones to look at again: a word left out, a word that came out differently, or an extra word.",
+    "heardNote": "Bede's hearing is not perfect, so a marked word may be one you said just right.",
+    "heardInstead": "Bede heard: {{word}}",
+    "added": "extra",
+    "missed": "left out",
+    "heardNothing": "Bede didn't hear any words that time. You can say it again or type it.",
+    "checkFailed": "Bede couldn't check the words just now. You can keep rehearsing.",
+    "notChecked": "Prayers and Scripture are for praying and pondering, so Bede doesn't check the words. Say it with Bede as often as you like.",
+    "micUnavailable": "The microphone isn't available here, so type your words instead.",
+    "noSpeech": "Bede didn't catch that. Try again, or type your words.",
+    "micNetwork": "Bede couldn't hear that just now. Try again, or type your words.",
+    "next": "Next",
+    "finish": "Finish",
+    "startOver": "Start again from the top",
+    "finishedTitle": "You finished rehearsing “{{title}}”.",
+    "again": "Rehearse it again",
+    "another": "Choose another passage",
+    "backToBede": "Back to Bede",
+    "historyTitle": "Orator's Studio",
+    "historyIntro": "Passages rehearsed aloud. Prayers and Scripture are never recorded.",
+    "historyEmpty": "Nothing rehearsed yet.",
+    "historyFailed": "This list could not be loaded just now.",
+    "setupTitle": "Passages for Orator's Studio",
+    "setupHint": "Paste a poem, a speech, or a scene for this student to learn by heart. For a scene, start each speech with the speaker's name and a colon, like \"QUINCE: Is all our company here?\". It is shown only to this student and never goes into the lesson conversation. When Bede reads another part aloud, those words go to Bede's voice, as Bede's own replies do.",
+    "setupTitleLabel": "Title",
+    "setupTextLabel": "The passage",
+    "setupFaith": "This is a prayer or Scripture (Bede won't check the words or record it)",
+    "setupAdd": "Add a passage",
+    "setupRemove": "Remove this passage",
+    "setupLimit": "Up to six passages.",
+    "checkedOpening": "This passage is long, so Bede checked its opening part.",
+    "howTitle": "How it works",
+    "how1": "Choose a passage. In a scene, pick the part you will say.",
+    "how2": "Practice with the words on screen, then hide more of them as they stick.",
+    "how3": "Say it aloud, or type it, and check your words.",
+    "aidTip": "Start with all the words. As a line sticks, try First letters, then Blanks, then Hidden.",
+    "group": {
+      "suggested": "Suggested for you",
+      "shakespeare": "Speeches from Shakespeare",
+      "scene": "Scenes: you take a part",
+      "poem": "Poems",
+      "parent": "From home",
+      "prayer": "Prayers",
+      "scripture": "Scripture"
+    },
+    "ownOpen": "Use your own passage",
+    "ownLabel": "Type or paste your passage",
+    "ownHint": "Or add a photo (JPEG or PNG), a PDF or a text file, and Bede copies out its words for you to check here. Your passage is only used while you practice. It is not kept.",
+    "ownUse": "Practice this passage",
+    "ownFile": "Add a file",
+    "ownFileKind": "Bede can read a photo (JPEG or PNG), a PDF or a text file.",
+    "ownFileTooBig": "That file is too large. Try a smaller photo or file.",
+    "ownReading": "Reading your file…",
+    "ownReadDone": "Here are the words Bede found. Check them, fix anything, then practice.",
+    "ownFileFailed": "Bede could not read that file. Try a clearer photo, a PDF or a text file, or type the passage.",
+    "ownFailed": "Bede could not open that passage just now. Please try again.",
+    "typeInstead": "Type it instead",
+    "ownFaith": "This is a prayer or Scripture (it is shown in full and not checked)",
+    "artAlt": "A drawing of William Shakespeare's head, after the engraving in the First Folio of 1623",
+    "artName": "William Shakespeare",
+    "artQuote": "“Speak the speech, I pray you … trippingly on the tongue.”",
+    "artQuoteSource": "Hamlet, Act 3, Scene 2",
+    "artDates": "1564–1616"
+  },
+  "uploadFiles": {
+    "count": "{{count}} of {{max}} pages added",
+    "remove": "Remove {{name}}",
+    "clear": "Remove all pages",
+    "tooMany": "You can add up to {{max}} pages at a time. Bede kept the first {{max}}."
+  },
+  "classicalPractice": {
+    "title": {
+      "latin": "Latin Practice",
+      "greek": "Greek Practice"
+    },
+    "loading": "Getting the words ready…",
+    "loadTrouble": "Bede couldn't get this round ready. Try again in a moment.",
+    "tryAgain": "Try again",
+    "backToBede": "Back to Bede",
+    "another": "Another one",
+    "finished": "All done. Well worked!",
+    "right": "That's it!",
+    "again": "Not quite. Have another look.",
+    "shown": "Here's the answer. Have a look at it.",
+    "checkTrouble": "Bede couldn't check that just now. Tap your answer again.",
+    "letsTry": "Let's try",
+    "next": "Next",
+    "hearAgain": "Hear it again",
+    "pickAnAnswer": "Pick an answer",
+    "thisOne": "This one",
+    "sayIt": "In our letters: {{translit}}",
+    "lead": {
+      "watch": "Watch first.",
+      "together": "Now let's do one together.",
+      "your_turn": "Your turn."
+    },
+    "prompt": {
+      "letter_name": "What is this Greek letter called?",
+      "letter_sound": "This letter is {{name}}. What sound does it make?",
+      "meaning_latin": "What does {{word}} mean?",
+      "meaning_greek": "What does this Greek word, {{word}}, mean?",
+      "transliteration_greek": "How do we write this Greek word in our letters?",
+      "line_latin": "Which English matches this line from {{ref}}?",
+      "line_greek": "Which English matches this line from {{ref}}?"
+    },
+    "watch": {
+      "letter_name": "This letter is called {{answer}}.",
+      "letter_sound": "This letter is {{name}}. It sounds like {{answer}}.",
+      "meaning_latin": "{{word}} means {{answer}}.",
+      "meaning_greek": "This Greek word, {{word}}, means {{answer}}.",
+      "transliteration_greek": "In our letters, this Greek word is written {{answer}}.",
+      "line_latin": "This line from {{ref}} means: {{answer}}",
+      "line_greek": "This line from {{ref}} means: {{answer}}"
+    },
+    "open": "Start practice"
+  },
+  "composerRecording": {
+    "link": "Listen to a free recording",
+    "label": "Listen to a free recording of {{work}} on {{host}} (opens in a new tab)",
+    "by": " by {{performer}}",
+    "note": "Free recording{{by}}, on {{host}} ({{licence}}). It opens in a new tab and leaves Bede."
+  },
+  "locutoPreview": {
+    "title": "Locuto preview",
+    "badge": "Preview",
+    "close": "Close Locuto preview",
+    "intro": "Locuto is the private messenger for your family and co-op. Here is how Bede could help you write to people, with you in charge of every word.",
+    "notLive": "This is a scripted preview. This demo is not connected to Locuto and sends nothing. Bede only ever proposes a draft; you read it, change it, and send it yourself.",
+    "journeysLabel": "Journeys",
+    "stepOf": "Step {{n}} of {{total}}",
+    "loopsBack": "then it starts again",
+    "back": "Back",
+    "next": "Next",
+    "again": "Start again",
+    "journeys": {
+      "coopUpdate": {
+        "title": "Update the co-op teacher",
+        "goal": "Keep the teacher current without retyping what Bede already saw.",
+        "steps": [
+          {
+            "title": "You pick what Bede may see",
+            "body": "In Locuto you select the few messages you want help with and type a short instruction. Bede sees only what you selected, nothing else in the conversation.",
+            "sample": "Instruction: \"Tell Ms. Reyes how Lucy did with poetry this week.\""
+          },
+          {
+            "title": "Bede proposes a draft",
+            "body": "Bede writes one suggested message and nothing more: no scores, no alternatives, no hidden notes. A word limit you set keeps it short.",
+            "sample": "\"Hi Ms. Reyes, Lucy said four lines of the poem from memory this week and described the image of the lamb in her own words. Thank you for the encouragement!\""
+          },
+          {
+            "title": "You review and edit",
+            "body": "The draft appears in your message box, marked as proposed. Change anything, or discard it. Nothing leaves your device yet.",
+            "sample": "Edit: you add a line about Friday's schedule."
+          },
+          {
+            "title": "You send it from Locuto",
+            "body": "Sending is a button only you can press, inside Locuto, end to end encrypted. Bede has no way to send.",
+            "sample": "Sent by you, from your Locuto."
+          },
+          {
+            "title": "Next time, one step easier",
+            "body": "Next week you open the same conversation and pick your next few messages. The rhythm repeats: choose, draft, review, send.",
+            "sample": "You open the conversation again."
+          }
+        ]
+      },
+      "familyReply": {
+        "title": "Reply to another family",
+        "goal": "Answer a co-op family kindly when you are short on time.",
+        "steps": [
+          {
+            "title": "Select the message",
+            "body": "You select the family's question and type: \"Say yes to Saturday and ask what to bring.\"",
+            "sample": "Their message: \"Can the kids meet Saturday for nature study?\""
+          },
+          {
+            "title": "Bede proposes a reply",
+            "body": "A short, warm draft in your voice, within your word limit.",
+            "sample": "\"Yes, Saturday works for us! What should we bring?\""
+          },
+          {
+            "title": "You decide",
+            "body": "Edit, send, or throw it away. If Bede is unavailable, Locuto says so plainly and you simply write it yourself.",
+            "sample": "Edit, send, or discard: your choice."
+          },
+          {
+            "title": "You send it",
+            "body": "Only you send it. Bede never replies on its own, and never reads a conversation you did not select.",
+            "sample": "Your reply, sent by you."
+          },
+          {
+            "title": "Back to the inbox",
+            "body": "The loop begins again with the next message you want help with.",
+            "sample": "Next message, same steps."
+          }
+        ]
+      },
+      "celebrate": {
+        "title": "Share a win with grandparents",
+        "goal": "Turn a good morning into a message worth sending.",
+        "steps": [
+          {
+            "title": "Bede notes a moment",
+            "body": "After Morning Time, your parent summary says what your child actually did, such as saying a stanza by heart.",
+            "sample": "Summary: \"Said the first stanza by heart; described the lamb.\""
+          },
+          {
+            "title": "You ask for a note",
+            "body": "In Locuto you select a message from Grandma and instruct: \"Thank her and tell her about the poem.\"",
+            "sample": "Instruction: \"Thank her and tell her about the poem.\""
+          },
+          {
+            "title": "Bede proposes a draft",
+            "body": "One gentle paragraph that says what happened. It does not score or compare your child.",
+            "sample": "\"Thank you for the book! This morning Lucy said her first poem by heart for us.\""
+          },
+          {
+            "title": "You review, then send",
+            "body": "You keep what feels true and send from Locuto.",
+            "sample": "You keep what is true and send it."
+          },
+          {
+            "title": "The loop continues",
+            "body": "Tomorrow's morning brings another moment worth sharing, and you decide each time whether to.",
+            "sample": "Another morning, another choice."
+          }
+        ]
+      }
+    }
   }
 }

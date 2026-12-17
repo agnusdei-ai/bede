@@ -44,3 +44,18 @@ export function speechLanguage(lang: string): string {
 export function isMine(speaker: string | null, part: string | null): boolean {
   return speaker === null || speaker === 'All' || speaker === part
 }
+
+/** The kind of a file a student adds for their own passage, from its type or
+ * name, or null for any other file. The server judges the file again by its
+ * bytes, scans it and refuses anything else; this only picks the request. */
+export function ownFileKind(file: { name: string; type: string }): 'txt' | 'pdf' | 'image' | null {
+  const name = file.name.toLowerCase()
+  if (file.type === 'application/pdf' || name.endsWith('.pdf')) return 'pdf'
+  if (file.type === 'text/plain' || name.endsWith('.txt')) return 'txt'
+  if (['image/jpeg', 'image/png'].includes(file.type) || /\.(jpe?g|png)$/.test(name)) return 'image'
+  return null
+}
+
+/** The largest file a student may add: a photo (6 MB) or a PDF or text file
+ * (5 MB), as the server allows. */
+export const OWN_FILE_MAX_BYTES = { image: 6_000_000, pdf: 5_000_000, txt: 5_000_000 } as const

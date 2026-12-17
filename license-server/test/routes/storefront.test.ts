@@ -12,7 +12,24 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { storefrontPage, handleStorefront, handleFamilyAnnualCheckout } from "../../src/routes/storefront";
+import {
+  ANNUAL_PRICE_USD,
+  ANNUAL_SAVING_USD,
+  FOOTER,
+  MONTHLY_PRICE_USD,
+  PRINTED_PRICES,
+  dollars,
+  NAV,
+  SITE,
+  SITE_STYLESHEETS,
+  TRIAL_MESSAGES,
+  checkoutUnavailablePage,
+  handleFamilyAnnualCheckout,
+  handleSchools,
+  handleStorefront,
+  schoolsPage,
+  storefrontPage,
+} from "../../src/routes/storefront";
 import { createSlidingWindowLimiter } from "../../src/ratelimit";
 import { familyAnnualEntitlement } from "../../src/config";
 import { TRIAL_DAYS } from "../../src/license/issue";
@@ -106,8 +123,10 @@ describe("GET / — the storefront page", () => {
 
   const identity = (m: RegExpMatchArray) => m[0];
 
-  it("preserves the customer pricing reference without requiring public launch prices", () => {
-    const page = storefrontPage();
+  it("shows the pricing reference's figures whether or not checkout is open", () => {
+    for (const canPay of [true, false]) {
+    // Compared as visible text: the page sets "/month" in its own span.
+    const page = storefrontPage({ checkoutAvailable: canPay }).replace(/<[^>]+>/g, "").toLowerCase();
     for (const [label, pattern, build] of [
       ["annual price", /\$[\d,]+\/year/g, identity],
       // Anchored on exactly ">/month<" so the Co-op card's own
@@ -116,9 +135,28 @@ describe("GET / — the storefront page", () => {
       ["annual saving", /save \$\d+/g, identity],
       ["child cap", /Up to \w+ children/g, identity],
     ] as const) {
-      expect(page).toContain(publishedFigure(label, pattern, build));
+      expect(page).toContain(publishedFigure(label, pattern, build).toLowerCase());
     }
     expect(page).toContain("no card required");
+    }
+  });
+
+  it("makes paying yearly the discount: $1,999 a year against $199 a month (entry 67)", () => {
+    expect(ANNUAL_PRICE_USD).toBe(1999);
+    expect(MONTHLY_PRICE_USD).toBe(199);
+    expect(ANNUAL_SAVING_USD).toBe(MONTHLY_PRICE_USD * 12 - ANNUAL_PRICE_USD);
+    expect(ANNUAL_SAVING_USD).toBe(389);
+    expect(ANNUAL_SAVING_USD).toBeGreaterThan(0);
+    expect(PRINTED_PRICES).toEqual({
+      annual: dollars(ANNUAL_PRICE_USD),
+      monthly: dollars(MONTHLY_PRICE_USD),
+      saving: dollars(ANNUAL_SAVING_USD),
+    });
+    const page = storefrontPage({ checkoutAvailable: false });
+    expect(page).toContain("$1,999<span class=\"per\">/year</span>");
+    expect(page).toContain("$199<span class=\"per\">/month</span>");
+    expect(page).toContain("Save $389 a year");
+    expect(page).toContain("$2,388 over a year");
   });
 
   /**
@@ -143,6 +181,32 @@ describe("GET / — the storefront page", () => {
     expect(page.toLowerCase()).not.toContain("paypal");
   });
 
+  it("offers no Subscribe button where this deployment cannot take a payment", () => {
+    const page = storefrontPage({ checkoutAvailable: false });
+    expect(page).not.toContain('id="subscribe"');
+    expect(page).not.toContain("/checkout/family-annual");
+    expect(page).toContain("Paid membership is not open yet");
+    expect(page).toContain('id="trial-form"');
+  });
+
+  it("shows Subscribe only with both a configured price and a Stripe key", async () => {
+    const page = (key: string) =>
+      handleStorefront(new Request("https://license.example.com/"), { STRIPE_SECRET_KEY: key }).text();
+    expect(await page("sk_test_sample")).toContain('id="subscribe"');
+    expect(await page("")).not.toContain('id="subscribe"'); // a trial-only deployment
+    vi.mocked(familyAnnualEntitlement).mockReturnValue(null);
+    expect(await page("sk_test_sample")).not.toContain('id="subscribe"');
+  });
+
+  it("tells a family to download and install Bede, never to run a command", () => {
+    for (const canPay of [true, false]) {
+      const page = storefrontPage({ checkoutAvailable: canPay });
+      expect(page).not.toContain("make setup");
+      expect(page).not.toContain("Parent Setup");
+      expect(page).toContain("Download and install Bede");
+    }
+  });
+
   it("posts the trial form to /v1/trial — an email field, never a card field", () => {
     const page = storefrontPage();
     expect(page).toContain('id="trial-form"');
@@ -152,13 +216,31 @@ describe("GET / — the storefront page", () => {
     expect(page.toLowerCase()).not.toContain("card number");
   });
 
-  it("welcomes a successful checkout back at /?welcome=1", () => {
-    const page = storefrontPage();
-    expect(page).toContain("welcome");
+  it("welcomes a successful checkout back at /?welcome=1, and only where checkout is open", () => {
+    expect(storefrontPage()).toContain('id="welcome"');
+    const closed = storefrontPage({ checkoutAvailable: false });
+    expect(closed).not.toContain('id="welcome"');
+    expect(closed).not.toContain("membership is active");
+  });
+
+  it("says paid membership is not open, and offers no checkout, while it cannot take a payment", () => {
+    const closed = storefrontPage({ checkoutAvailable: false });
+    expect(closed).toContain('id="membership-not-open"');
+    expect(closed).not.toContain("Subscribe");
+    expect(storefrontPage({ checkoutAvailable: true })).not.toContain('id="membership-not-open"');
+  });
+
+  it("states the trial's terms from the signed contract", () => {
+    for (const canPay of [true, false]) {
+      const page = storefrontPage({ checkoutAvailable: canPay });
+      expect(page).toContain(`${TRIAL_DAYS}-day free trial`);
+      expect(page).toContain("up to six children");
+      expect(page).toContain("no card required");
+    }
   });
 
   it("serves security headers with the page", () => {
-    const response = handleStorefront(new Request("https://license.example.com/"));
+    const response = handleStorefront(new Request("https://license.example.com/"), { STRIPE_SECRET_KEY: "" });
     expect(response.status).toBe(200);
     expect(response.headers.get("content-security-policy")).toContain("default-src 'none'");
     expect(response.headers.get("x-content-type-options")).toBe("nosniff");
@@ -266,5 +348,128 @@ describe("GET /checkout/family-annual", () => {
     now += 3_600_000 + 1;
     const freed = await handleFamilyAnnualCheckout(checkoutRequest(), env, limiter);
     expect(freed.status).toBe(303);
+  });
+});
+
+/** The visible copy we write: what is inside <main>, with every tag a line
+ * break (so a heading and the sentence after it are not read as one), and
+ * entities decoded. The header and footer are agnusdei.ai's own. */
+function visibleText(html: string): string {
+  const main = html.match(/<main[^>]*>([\s\S]*?)<\/main>/)?.[1] ?? html;
+  return main
+    .replace(/<(script|style)[\s\S]*?<\/\1>/g, "\n")
+    .replace(/<[^>]+>/g, "\n")
+    .replace(/&rarr;/g, "")
+    .replace(/&amp;/g, "&")
+    .replace(/&copy;/g, "(c)")
+    .replace(/[ \t]+/g, " ")
+    .trim();
+}
+
+const PAGES: readonly (readonly [string, string])[] = [
+  ["families, checkout closed", storefrontPage({ checkoutAvailable: false })],
+  ["families, checkout open", storefrontPage({ checkoutAvailable: true })],
+  ["schools", schoolsPage()],
+  ["checkout not open", checkoutUnavailablePage("unconfigured")],
+  ["checkout busy", checkoutUnavailablePage("busy")],
+  ["checkout failed", checkoutUnavailablePage("failed")],
+];
+
+describe("copy rules (owner direction 2026-12-16: plain, not AI-verbose)", () => {
+  const FILLER = [
+    "seamless", "unlock", "empower", "elevate", "journey", "leverage", "cutting-edge", "robust",
+    "effortless", "delve", "revolutionize", "transform", "game-changer", "harness", "tailored",
+    "unleash", "supercharge", "world-class", "best-in-class", "simply", "just ", "excited",
+    "the ai tutor", "never the child",
+  ];
+  const texts: readonly (readonly [string, string])[] = [
+    ...PAGES.map(([name, html]) => [name, visibleText(html)] as const),
+    ...Object.entries(TRIAL_MESSAGES).map(([name, text]) => [`trial message ${name}`, `${text}2027-01-15.`] as const),
+  ];
+
+  it.each(texts)("%s: no em dash, no exclamation mark, no filler words", (_name, text) => {
+    expect(text).not.toContain("\u2014");
+    expect(text).not.toMatch(/ \u2013 /);
+    expect(text).not.toContain("!");
+    for (const word of FILLER) expect(text.toLowerCase()).not.toContain(word);
+  });
+
+  it.each(texts)("%s: no sentence over 25 words", (_name, text) => {
+    for (const sentence of text.split(/(?<=[.?])\s+|\n+/)) {
+      expect(sentence.split(/\s+/).filter(Boolean).length, sentence).toBeLessThanOrEqual(25);
+    }
+  });
+});
+
+describe("the two paths from agnusdei.ai", () => {
+  it("serves the schools page with no self-service license on it", async () => {
+    const response = handleSchools();
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-security-policy")).toContain("default-src 'none'");
+    const page = await response.text();
+    expect(page).not.toContain("trial-form");
+    expect(page).not.toContain("/v1/trial");
+    expect(page).not.toContain("/checkout/");
+    expect(page).toContain(`${SITE}/inquire/?audience=charter_school`);
+    expect(page).toContain("Each campus needs its own license");
+  });
+
+  it("sends a co-op to the co-op inquiry and a family to the trial", () => {
+    const page = storefrontPage({ checkoutAvailable: false });
+    expect(page).toContain(`${SITE}/inquire/?audience=coop`);
+    expect(page).toContain('id="trial-form"');
+  });
+
+  it("marks which path is current and links the other", () => {
+    expect(storefrontPage()).toMatch(/<a href="\/" aria-current="page">Families and co-ops<\/a>/);
+    expect(storefrontPage()).toContain('<a href="/schools">Private and charter schools</a>');
+    expect(schoolsPage()).toMatch(/<a href="\/schools" aria-current="page">Private and charter schools<\/a>/);
+  });
+
+  it("uses only inquiry types the agnusdei.ai form accepts", () => {
+    const form = readFileSync(join(import.meta.dirname, "..", "..", "..", "site", "inquire", "index.html"), "utf8");
+    for (const html of [storefrontPage(), schoolsPage()]) {
+      for (const [, audience] of html.matchAll(/inquire\/\?audience=([a-z_]+)/g)) {
+        expect(form).toContain(`<option value="${audience}">`);
+      }
+    }
+  });
+});
+
+describe("the same look as agnusdei.ai", () => {
+  const SITE_ROOT = join(import.meta.dirname, "..", "..", "..", "site");
+  const home = readFileSync(join(SITE_ROOT, "index.html"), "utf8");
+  const hrefs = (html: string, selector: RegExp) =>
+    [...(html.match(selector)?.[1] ?? "").matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
+
+  it("loads agnusdei.ai's own stylesheets, every one of which exists, in the site's order", () => {
+    const homeSheets = [...home.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map((m) => m[1]);
+    const page = storefrontPage();
+    let last = -1;
+    for (const sheet of SITE_STYLESHEETS) {
+      expect(readFileSync(join(SITE_ROOT, sheet), "utf8").length).toBeGreaterThan(0);
+      expect(page).toContain(`<link rel="stylesheet" href="${SITE}${sheet}">`);
+      const at = homeSheets.indexOf(sheet);
+      expect(at, sheet).toBeGreaterThan(last);
+      last = at;
+    }
+    expect(page).toContain('<body class="classical-offers bede-theme">');
+  });
+
+  it("has agnusdei.ai's header and footer links, in its order", () => {
+    expect(NAV.map(([href]) => href)).toEqual(hrefs(home, /<nav class="classical-nav"[\s\S]*?>([\s\S]*?)<\/nav>/));
+    expect(FOOTER.map(([href]) => href)).toEqual(hrefs(home, /<nav class="footer-links"[\s\S]*?>([\s\S]*?)<\/nav>/));
+    const page = schoolsPage();
+    for (const [href] of [...NAV, ...FOOTER]) expect(page).toContain(`href="${SITE}${href}"`);
+  });
+
+  it("allows only agnusdei.ai for styles and images, and nothing else from outside", () => {
+    const csp = handleSchools().headers.get("content-security-policy")!;
+    expect(csp).toContain(`style-src 'unsafe-inline' ${SITE}`);
+    expect(csp).toContain(`img-src ${SITE}`);
+    expect(csp).toContain("connect-src 'self'");
+    for (const html of [storefrontPage(), schoolsPage()]) {
+      for (const [, url] of html.matchAll(/(?:src|href)="(https?:\/\/[^"/]+)/g)) expect(url).toBe(SITE);
+    }
   });
 });

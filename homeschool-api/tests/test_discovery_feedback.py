@@ -1,0 +1,108 @@
+"""The answer-to-feedback path, through the real lesson stream."""
+import json
+from contextlib import asynccontextmanager
+from types import SimpleNamespace
+
+import pytest
+
+from services import discovery_feedback
+
+from models.schemas import ChatMessage, GradeStage, SessionConfig, Subject
+from services import ai_service
+
+pytestmark = pytest.mark.asyncio
+
+ASKED = "There are 3 baskets with 4 apples each. How many apples are there?"
+HINT = ("offer_socratic_hint", '{"hint_question": "What if there were no baskets?"}')
+
+
+def _events(text="", tools=()):
+    events = []
+    if text:
+        events.append(SimpleNamespace(type="content_block_delta", delta=SimpleNamespace(type="text_delta", text=text)))
+    for i, (name, args) in enumerate(tools):
+        block = SimpleNamespace(type="tool_use", id=f"call_{i}", name=name)
+        events += [
+            SimpleNamespace(type="content_block_start", content_block=block),
+            SimpleNamespace(type="content_block_delta",
+                            delta=SimpleNamespace(type="input_json_delta", partial_json=args)),
+            SimpleNamespace(type="content_block_stop"),
+        ]
+    return events
+
+
+async def _turn(monkeypatch, said, *, text="", tools=(), asked=ASKED):
+    sent = {}
+
+    @asynccontextmanager
+    async def fake(**kwargs):
+        sent.update(kwargs)
+
+        class Stream:
+            async def __aiter__(self):
+                for event in _events(text, tools):
+                    yield event
+
+            async def get_final_message(self):
+                raise AttributeError
+
+        yield Stream()
+
+    monkeypatch.setattr(ai_service._client.messages, "stream", fake)
+    monkeypatch.setattr(ai_service, "log_event_nowait", lambda *a, **k: None)
+    config = SessionConfig(student_name="Sam", grade="3", grade_stage=GradeStage.core_mastery,
+                           subjects=[Subject.mathematics])
+    chunks = [json.loads(c) async for c in ai_service.stream_tutor_response(
+        config=config, subject=Subject.mathematics, history=[ChatMessage(role="assistant", content=asked)],
+        child_message=said)]
+    shown = " ".join(c.get("content", "") for c in chunks)
+    return chunks, shown, [c["tool"] for c in chunks if c["type"] == "tool"], sent
+
+
+async def test_a_right_explained_answer_is_acknowledged_and_celebrated_never_hinted(monkeypatch):
+    chunks, shown, tools, sent = await _turn(monkeypatch, "It's 12! I added 4 and 4 and 4.", tools=[HINT])
+    assert chunks[0]["content"].startswith("Yes, 12 is right.") and chunks[0]["verified"]
+    assert tools == ["celebrate_discovery"]
+    assert "no baskets" not in shown
+    assert "12 is correct" in sent["messages"][-1]["content"]
+
+
+async def test_the_models_own_celebration_is_not_doubled(monkeypatch):
+    card = ("celebrate_discovery", '{"specific_insight": "you added equal groups", "encouragement": "Well done!"}')
+    _, _, tools, _ = await _turn(monkeypatch, "12, because 4 and 4 and 4 is 12", tools=[card])
+    assert tools == ["celebrate_discovery"]
+
+
+async def test_a_right_answer_with_no_reason_is_acknowledged_then_asked_why(monkeypatch):
+    _, shown, tools, _ = await _turn(monkeypatch, "12", tools=[HINT])
+    assert shown.startswith("Yes, 12 is right.") and "How did you work it out?" in shown
+    assert tools == []
+
+
+async def test_a_wrong_answer_keeps_its_hint_and_cannot_be_celebrated(monkeypatch):
+    card = ("celebrate_discovery", '{"specific_insight": "you counted", "encouragement": "Yes!"}')
+    chunks, shown, tools, _ = await _turn(monkeypatch, "16", tools=[card, HINT])
+    assert tools == ["offer_socratic_hint"] and "is right" not in shown
+    assert not any(c.get("verified") for c in chunks)
+
+
+@pytest.mark.parametrize("args", [
+    "{}", '{"hint_question": null}', '{"hint_question": "None"}', '{"hint_question": "Why?",""}', "[]",
+])
+async def test_an_unusable_hint_call_never_fails_the_turn_or_shows_none(monkeypatch, args):
+    _, shown, tools, _ = await _turn(monkeypatch, "I don't get it", tools=[("offer_socratic_hint", args)])
+    assert tools == ["offer_socratic_hint"] and "None" not in shown
+    assert discovery_feedback.line("support", "en") in shown
+
+
+async def test_an_answer_code_cannot_check_is_left_to_the_model(monkeypatch):
+    _, shown, tools, sent = await _turn(monkeypatch, "because the groups are the same", tools=[HINT],
+                                        asked="Why does it work both ways?")
+    assert tools == ["offer_socratic_hint"]
+    assert "judge it first" in sent["messages"][-1]["content"]
+    assert "is right" not in shown
+
+
+async def test_an_opener_carries_no_note(monkeypatch):
+    _, _, _, sent = await _turn(monkeypatch, "[CONTINUE]", text="Take your time.")
+    assert sent["messages"][-1]["content"] == "[CONTINUE]"

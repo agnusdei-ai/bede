@@ -1,6 +1,7 @@
 import { useState, useRef, useCallback, useEffect } from 'react'
 import { speakViaBackend } from './api'
-import { PREFETCH_AHEAD, createSpeechChunker, splitForSpeech } from './speechPieces'
+import { createSpeechChunker, splitForSpeech } from './speechPieces'
+import { governor } from './speechCache'
 import { logDebug } from './debugBus'
 import { currentVoiceRate, VOICE_SPEED_CHANGE_EVENT } from './useVoiceSpeed'
 
@@ -20,14 +21,6 @@ import { currentVoiceRate, VOICE_SPEED_CHANGE_EVENT } from './useVoiceSpeed'
 // element that was blessed by a real play() at login is the standard
 // mitigation for that class of platform quirk (desktop Chrome and iOS
 // Safari don't need it, but reusing one element costs nothing there either).
-// Short preview of a line for the debug overlay's ring buffer — enough to
-// tell two utterances apart, or to spot the SAME one spoken twice, without
-// flooding the buffer. Bede's own generated speech, never the child's input.
-function ttsPreview(text: string): string {
-  const flat = text.replace(/\s+/g, ' ').trim()
-  return flat.length > 42 ? `${flat.slice(0, 42)}…` : flat
-}
-
 let sharedAudioEl: HTMLAudioElement | null = null
 function getSharedAudioElement(): HTMLAudioElement {
   if (!sharedAudioEl) {
@@ -301,7 +294,7 @@ export function useTextToSpeech(speakToken: string | null = null) {
     piece.result = speakViaBackend(speakToken, piece.text, signal).then((r) => {
       // Timing only, never the words (docs/VOICE_SETUP.md, "Reading the voice
       // timing lines"): which piece, how long it is, how long it took, how big.
-      const outcome = r.audio ? 'ok' : signal.aborted ? 'dropped' : 'no-audio'
+      const outcome = r.audio ? (r.cached ? 'cached' : 'ok') : signal.aborted ? 'dropped' : 'no-audio'
       logDebug(`TTS piece fetched gen=${piece.gen} idx=${piece.index} chars=${piece.text.length} `
         + `ms=${Math.round(performance.now() - asked)} bytes=${r.audio?.size ?? 0} ${outcome}`)
       return r
@@ -311,7 +304,7 @@ export function useTextToSpeech(speakToken: string | null = null) {
   /** Starts the requests for the pieces after the one playing, never more
    *  than PREFETCH_AHEAD of them. Returns how many are fetched or waiting. */
   const prefetchAhead = useCallback(() => {
-    const ahead = piecesRef.current.slice(0, PREFETCH_AHEAD)
+    const ahead = piecesRef.current.slice(0, governor.ahead())
     for (const piece of ahead) startFetch(piece)
     return ahead.length
   }, [startFetch])
@@ -403,7 +396,7 @@ export function useTextToSpeech(speakToken: string | null = null) {
     // First thing to check for any "Bede said it twice" report: this line
     // appearing twice for one turn means the duplication is upstream in the
     // turn-stream consumer, not in playback below.
-    logDebug(`TTS speak() gen=${myGeneration} text="${ttsPreview(clean)}"`)
+    logDebug(`TTS speak() gen=${myGeneration} chars=${clean.length}`)
     enqueue(splitForSpeech(clean), myGeneration)
   }, [enqueue, newGeneration])
 

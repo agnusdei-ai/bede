@@ -21,6 +21,8 @@ const TutorSession = lazy(() => import('./pages/TutorSession'))
 const EducatorDesk = lazy(() => import('./pages/EducatorDesk'))
 const EducatorEnroll = lazy(() => import('./pages/EducatorEnroll'))
 const ClassroomSetup = lazy(() => import('./pages/ClassroomSetup'))
+const AdultEnroll = lazy(() => import('./pages/AdultEnroll'))
+const AdultRecover = lazy(() => import('./pages/AdultRecover'))
 
 function RouteFallback() {
   return (
@@ -68,6 +70,8 @@ export default function App() {
             <Routes>
               <Route path="/" element={<Login />} />
               <Route path="/educator-enroll" element={<EducatorEnroll />} />
+              <Route path="/adult-enroll" element={<AdultEnroll />} />
+              <Route path="/adult-recover" element={<AdultRecover />} />
               <Route
                 path="/setup"
                 element={

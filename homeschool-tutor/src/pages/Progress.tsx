@@ -31,6 +31,8 @@ import {
   fetchLearnerProfile,
   fetchLearnerBehaviorCheck,
   fetchMasteryProfileSummary,
+  fetchEvidenceAreas,
+  fetchSwitchableMasterySummary,
   fetchStudentUsage,
   fetchStudentActivity,
   fetchSubjectCoverage,
@@ -647,8 +649,29 @@ export default function Progress() {
   const [languageSummary, setLanguageSummary] = useState<MasteryProfileSummary | null>(null)
   const [literacySummary, setLiteracySummary] = useState<MasteryProfileSummary | null>(null)
   const [musicSummary, setMusicSummary] = useState<MasteryProfileSummary | null>(null)
+  const [pictureStudySummary, setPictureStudySummary] = useState<MasteryProfileSummary | null>(null)
+  // The newer evidence engines (picture study, music for grades 9-12) sit
+  // behind NEW_EVIDENCE_ENGINES_ENABLED, on by default; a family can switch
+  // them off. The server says so by answering the picture-study summary with
+  // "switched off"; until it answers, the row is shown as for any area.
+  const [newEnginesOn, setNewEnginesOn] = useState(true)
   const [scienceSummary, setScienceSummary] = useState<MasteryProfileSummary | null>(null)
   const [natureStudySummary, setNatureStudySummary] = useState<MasteryProfileSummary | null>(null)
+  const [logicSummary, setLogicSummary] = useState<MasteryProfileSummary | null>(null)
+  const [historySummary, setHistorySummary] = useState<MasteryProfileSummary | null>(null)
+  const [geographySummary, setGeographySummary] = useState<MasteryProfileSummary | null>(null)
+  // History is a judged engine the server can turn off
+  // (NEW_EVIDENCE_ENGINES_ENABLED): no row, and nothing asked for, unless the
+  // deployment says it is on. Asked inside the one load below, never by an
+  // effect of its own: a separate answer arriving later re-ran the whole load,
+  // which unmounts the page body and threw away whatever the parent was doing
+  // (the browser journeys' Essay Studio archive step).
+  const [historyOn, setHistoryOn] = useState(false)
+  const [latinSummary, setLatinSummary] = useState<MasteryProfileSummary | null>(null)
+  const [greekSummary, setGreekSummary] = useState<MasteryProfileSummary | null>(null)
+  const [spanishCourseSummary, setSpanishCourseSummary] = useState<MasteryProfileSummary | null>(null)
+  const [computingSummary, setComputingSummary] = useState<MasteryProfileSummary | null>(null)
+  const [healthLiteracySummary, setHealthLiteracySummary] = useState<MasteryProfileSummary | null>(null)
   const [workLedger, setWorkLedger] = useState<WorkLedgerData | null>(null)
   const [coverage, setCoverage] = useState<SubjectCoverageData | null>(null)
   const [podRoster, setPodRoster] = useState<PodWorkRosterData | null>(null)
@@ -662,11 +685,15 @@ export default function Progress() {
   // an older student rather than showing a card that can never have data.
   const activeStudentIsFoundations =
     podStudents.find((s) => s.student_name === activeStudent)?.grade_stage === 'K-2'
-  // Reading & spelling is the other half of that gate: phonics owns K-2
-  // decoding, services/diagnostic/literacy.py owns grades 3-8, and the two
-  // never overlap. Skip the fetch for a K-2 student rather than showing a
-  // card that can never have data — same reasoning as phonics above.
+  // Reading & spelling (services/diagnostic/literacy.py) now records for
+  // every grade: a K-2 child's own band is how they follow a story read
+  // aloud and spelling (sounds and their letters in kindergarten, short words
+  // from grade 1; its K-2 domains), beside
+  // phonics' decoding, with which it shares nothing. The row is named for
+  // what it holds at each age.
+  const activeStudentGrade = podStudents.find((s) => s.student_name === activeStudent)?.grade ?? ''
   const activeStudentIsBeyondFoundations = !activeStudentIsFoundations
+  const activeStudentSpells = activeStudentIsFoundations && ['K', '0', '1', '2'].includes(activeStudentGrade.trim().toUpperCase())
   // Grades 9-12: the math skill map has a 9-12 band (owner ruling
   // 2026-11-29), so the Mathematics row shows as for any other grade, and
   // Science, Nature Study and reading record against their own 9-12
@@ -675,8 +702,20 @@ export default function Progress() {
   // Work notes, coverage, writing and the rest record as usual.
   const activeStudentIsUpperSchool = isUpperSchoolGrade(
     podStudents.find((s) => s.student_name === activeStudent)?.grade ?? '')
+  // The three Grade 8 course subjects (Spanish, Computing & Research,
+  // Movement & Health Literacy) record evidence for grade 8 only (the
+  // backend's services/diagnostic/course_engine.py), so their rows and
+  // fetches are skipped for every other grade rather than shown empty.
+  const activeStudentIsGrade8 =
+    (podStudents.find((s) => s.student_name === activeStudent)?.grade ?? '').trim() === '8'
   // The Sound Time note is for a K-2 child whose practice is not switched
   // off. An absent setting is the server's default, todays_subjects.
+  // Latin and Greek are electives a family adds on purpose, so their rows
+  // (services/diagnostic/classical_languages.py) show only for a student whose
+  // saved plan has the subject; a row that can never have data is left out.
+  const activeSubjects = podStudents.find((s) => s.student_name === activeStudent)?.subjects ?? []
+  const activeStudentTakesLatin = activeSubjects.includes('latin')
+  const activeStudentTakesGreek = activeSubjects.includes('greek')
   const activeStudentHasPractice = activeStudentIsFoundations
     && (podStudents.find((s) => s.student_name === activeStudent)?.practice_offers ?? 'todays_subjects') !== 'off'
 
@@ -684,10 +723,10 @@ export default function Progress() {
   // foundational first, never sorted by how well the child is doing. A list
   // that reshuffles as a child improves is a ranking of their own subjects.
   //
-  // Phonics and literacy are the two halves of one gate (phonics owns K-2
-  // decoding, literacy owns 3-8) and never both appear; an area that can
-  // never have data for this student is left out entirely rather than shown
-  // permanently empty.
+  // Phonics appears only for K-2 (an area that can never have data for this
+  // student is left out rather than shown permanently empty). Reading &
+  // spelling appears for every grade: at K-2 it holds the story and spelling
+  // band, never decoding, so the two rows never describe the same skill.
   const masteryAreas: MasteryArea[] = [
     {
       key: 'mathematics',
@@ -703,13 +742,17 @@ export default function Progress() {
       noDataText: t('progress.noPhonicsMasteryData', { name: activeStudent }),
       calibrationText: t('progress.phonicsMasteryCalibration', { name: activeStudent, count: phonicsSummary?.evidence_count ?? 0 }),
     }] : []),
-    ...(activeStudentIsBeyondFoundations ? [{
+    {
       key: 'literacy',
-      label: t(activeStudentIsUpperSchool ? 'mastery.areaReadingUpper' : 'mastery.areaLiteracy'),
+      label: t(activeStudentIsUpperSchool ? 'mastery.areaReadingUpper'
+        : activeStudentIsFoundations ? 'mastery.areaLiteracyEarly' : 'mastery.areaLiteracy'),
       summary: literacySummary,
-      noDataText: t(activeStudentIsUpperSchool ? 'progress.noUpperReadingMasteryData' : 'progress.noLiteracyMasteryData', { name: activeStudent }),
-      calibrationText: t(activeStudentIsUpperSchool ? 'progress.upperReadingMasteryCalibration' : 'progress.literacyMasteryCalibration', { name: activeStudent, count: literacySummary?.evidence_count ?? 0 }),
-    }] : []),
+      noDataText: t(activeStudentIsUpperSchool ? 'progress.noUpperReadingMasteryData'
+        : activeStudentIsFoundations ? 'progress.noEarlyLiteracyMasteryData' : 'progress.noLiteracyMasteryData', { name: activeStudent }),
+      calibrationText: t(activeStudentIsUpperSchool ? 'progress.upperReadingMasteryCalibration'
+        : activeStudentIsFoundations ? 'progress.earlyLiteracyMasteryCalibration' : 'progress.literacyMasteryCalibration',
+      { name: activeStudent, count: literacySummary?.evidence_count ?? 0 }),
+    },
     {
       key: 'composition',
       label: t('mastery.areaComposition'),
@@ -737,6 +780,84 @@ export default function Progress() {
       noDataText: t('progress.noNatureStudyMasteryData', { name: activeStudent }),
       calibrationText: t('progress.natureStudyMasteryCalibration', { name: activeStudent, count: natureStudySummary?.evidence_count ?? 0 }),
     },
+    // Logic is grades 3-12 only (the subject is never offered for K-2, and
+    // the backend's services/diagnostic/logic.py records nothing for K-2),
+    // so the row is left out entirely for a K-2 child rather than shown
+    // permanently empty. It reports reasoning knowledge and skill, never
+    // whether a student agrees with a conclusion, faith, or character.
+    ...(activeStudentIsBeyondFoundations ? [{
+      key: 'logic',
+      label: t('mastery.areaLogic'),
+      summary: logicSummary,
+      noDataText: t('progress.noLogicMasteryData', { name: activeStudent }),
+      calibrationText: t('progress.logicMasteryCalibration', { name: activeStudent, count: logicSummary?.evidence_count ?? 0 }),
+    }] : []),
+    // History and geography are recorded from grade 3 (owner direction
+    // 2026-12-08): history from Bede's lesson check-in, never the child's
+    // opinions, sympathies, patriotism or faith (services/diagnostic/
+    // history.py), and geography from Map Practice, where the app draws every
+    // map and checks every answer (services/diagnostic/geography.py). K-2 has
+    // neither row: its map practice stays in the work notes, as before.
+    ...(activeStudentIsBeyondFoundations && historyOn ? [{
+      key: 'history',
+      label: t('mastery.areaHistory'),
+      summary: historySummary,
+      noDataText: t('progress.noHistoryMasteryData', { name: activeStudent }),
+      calibrationText: t('progress.historyMasteryCalibration', { name: activeStudent, count: historySummary?.evidence_count ?? 0 }),
+    }] : []),
+    ...(activeStudentIsBeyondFoundations ? [{
+      key: 'geography',
+      label: t('mastery.areaGeography'),
+      summary: geographySummary,
+      noDataText: t('progress.noGeographyMasteryData', { name: activeStudent }),
+      calibrationText: t('progress.geographyMasteryCalibration', { name: activeStudent, count: geographySummary?.evidence_count ?? 0 }),
+    }] : []),
+    // Latin and Greek: what the student knows and can do in each language,
+    // never anything about their faith. After the core subjects and before
+    // language exposure, the lighter instrument for a word met in passing.
+    ...(activeStudentTakesLatin ? [{
+      key: 'latin',
+      label: t('mastery.areaLatin'),
+      summary: latinSummary,
+      noDataText: t('progress.noLatinMasteryData', { name: activeStudent }),
+      calibrationText: t('progress.latinMasteryCalibration', { name: activeStudent, count: latinSummary?.evidence_count ?? 0 }),
+    }] : []),
+    ...(activeStudentTakesGreek ? [{
+      key: 'greek',
+      label: t('mastery.areaGreek'),
+      summary: greekSummary,
+      noDataText: t('progress.noGreekMasteryData', { name: activeStudent }),
+      calibrationText: t('progress.greekMasteryCalibration', { name: activeStudent, count: greekSummary?.evidence_count ?? 0 }),
+    }] : []),
+    // Grade 8 course subjects. Health knowledge is what the learner can
+    // explain about health and safe movement, never anything about their own
+    // body or physical performance (owner ruling 2026-12-08).
+    // They are on by default but can be turned off (NEW_EVIDENCE_ENGINES_ENABLED),
+    // and the server serves no summary while they are off, so a row is shown only
+    // once there is a summary: never an empty row for an engine that is off.
+    ...(activeStudentIsGrade8 ? [
+      {
+        key: 'spanish_course',
+        label: t('mastery.areaSpanishCourse'),
+        summary: spanishCourseSummary,
+        noDataText: t('progress.noSpanishCourseMasteryData', { name: activeStudent }),
+        calibrationText: t('progress.spanishCourseMasteryCalibration', { name: activeStudent, count: spanishCourseSummary?.evidence_count ?? 0 }),
+      },
+      {
+        key: 'computing',
+        label: t('mastery.areaComputing'),
+        summary: computingSummary,
+        noDataText: t('progress.noComputingMasteryData', { name: activeStudent }),
+        calibrationText: t('progress.computingMasteryCalibration', { name: activeStudent, count: computingSummary?.evidence_count ?? 0 }),
+      },
+      {
+        key: 'health_literacy',
+        label: t('mastery.areaHealthLiteracy'),
+        summary: healthLiteracySummary,
+        noDataText: t('progress.noHealthLiteracyMasteryData', { name: activeStudent }),
+        calibrationText: t('progress.healthLiteracyMasteryCalibration', { name: activeStudent, count: healthLiteracySummary?.evidence_count ?? 0 }),
+      },
+    ].filter((area) => area.summary !== null) : []),
     {
       key: 'language_exposure',
       label: t('mastery.areaLanguage'),
@@ -759,6 +880,19 @@ export default function Progress() {
       noDataText: t('progress.noMusicMasteryData', { name: activeStudent }),
       calibrationText: t('progress.musicMasteryCalibration', { name: activeStudent, count: musicSummary?.evidence_count ?? 0 }),
     },
+    // Picture study is Art & Music's other half and sits beside music for
+    // the same reasons: every grade, one lesson a week, and it reports what
+    // the child knows about a picture or sculpture, never whether they liked
+    // it, their taste or their own drawing; see the backend's
+    // services/diagnostic/picture_study.py. Left out entirely while the
+    // newer evidence engines are switched off on this deployment.
+    ...(newEnginesOn ? [{
+      key: 'picture_study',
+      label: t('mastery.areaPictureStudy'),
+      summary: pictureStudySummary,
+      noDataText: t('progress.noPictureStudyMasteryData', { name: activeStudent }),
+      calibrationText: t('progress.pictureStudyMasteryCalibration', { name: activeStudent, count: pictureStudySummary?.evidence_count ?? 0 }),
+    }] : []),
   ]
 
   useEffect(() => {
@@ -774,8 +908,17 @@ export default function Progress() {
     setLanguageSummary(null)
     setLiteracySummary(null)
     setMusicSummary(null)
+    setPictureStudySummary(null)
     setScienceSummary(null)
     setNatureStudySummary(null)
+    setLogicSummary(null)
+    setHistorySummary(null)
+    setGeographySummary(null)
+    setLatinSummary(null)
+    setGreekSummary(null)
+    setSpanishCourseSummary(null)
+    setComputingSummary(null)
+    setHealthLiteracySummary(null)
     setWorkLedger(null)
     setCoverage(null)
     setPodRoster(null)
@@ -791,12 +934,37 @@ export default function Progress() {
         ? fetchMasteryProfileSummary(token, activeStudent, 'phonics')
         : Promise.resolve(null),
       fetchMasteryProfileSummary(token, activeStudent, 'language_exposure'),
-      activeStudentIsBeyondFoundations
-        ? fetchMasteryProfileSummary(token, activeStudent, 'literacy')
-        : Promise.resolve(null),
+      fetchMasteryProfileSummary(token, activeStudent, 'literacy'),
       fetchMasteryProfileSummary(token, activeStudent, 'music_knowledge'),
+      fetchSwitchableMasterySummary(token, activeStudent, 'picture_study'),
       fetchMasteryProfileSummary(token, activeStudent, 'science'),
       fetchMasteryProfileSummary(token, activeStudent, 'nature_study'),
+      activeStudentIsBeyondFoundations
+        ? fetchMasteryProfileSummary(token, activeStudent, 'logic')
+        : Promise.resolve(null),
+      activeStudentIsBeyondFoundations
+        ? fetchEvidenceAreas(token).then((areas) => (areas.history
+          ? fetchMasteryProfileSummary(token, activeStudent, 'history').then((summary) => ({ on: true, summary }))
+          : { on: false, summary: null }))
+        : Promise.resolve({ on: false, summary: null }),
+      activeStudentIsBeyondFoundations
+        ? fetchMasteryProfileSummary(token, activeStudent, 'geography')
+        : Promise.resolve(null),
+      // Fetched for every student and shown only when the plan has the
+      // subject: gating the fetch would put the plan in this effect's
+      // dependencies, and a dependency that changes after the first load
+      // reloads the whole page (and remounts what a parent is using).
+      fetchMasteryProfileSummary(token, activeStudent, 'latin'),
+      fetchMasteryProfileSummary(token, activeStudent, 'greek'),
+      activeStudentIsGrade8
+        ? fetchMasteryProfileSummary(token, activeStudent, 'spanish_course')
+        : Promise.resolve(null),
+      activeStudentIsGrade8
+        ? fetchMasteryProfileSummary(token, activeStudent, 'computing')
+        : Promise.resolve(null),
+      activeStudentIsGrade8
+        ? fetchMasteryProfileSummary(token, activeStudent, 'health_literacy')
+        : Promise.resolve(null),
       fetchStudentActivity(token, activeStudent),
       fetchSubjectCoverage(token, activeStudent),
       // The pod roster is about the whole pod, not the active student —
@@ -807,7 +975,7 @@ export default function Progress() {
         : Promise.resolve(null),
       fetchStudentUsage(token, activeStudent),
     ])
-      .then(([a, p, bc, m, c, ph, lang, lit, mus, sci, nat, act, cov, pod, u]) => {
+      .then(([a, p, bc, m, c, ph, lang, lit, mus, pic, sci, nat, lg, hist, geo, lat, grk, spa, comp, health, act, cov, pod, u]) => {
         setAssessments(a)
         setProfile(p)
         setBehaviorCheck(bc)
@@ -817,8 +985,19 @@ export default function Progress() {
         setLanguageSummary(lang)
         setLiteracySummary(lit)
         setMusicSummary(mus)
+        setNewEnginesOn(pic !== 'off')
+        setPictureStudySummary(pic === 'off' ? null : pic)
         setScienceSummary(sci)
         setNatureStudySummary(nat)
+        setLogicSummary(lg)
+        setHistoryOn(hist.on)
+        setHistorySummary(hist.summary)
+        setGeographySummary(geo)
+        setLatinSummary(lat)
+        setGreekSummary(grk)
+        setSpanishCourseSummary(spa)
+        setComputingSummary(comp)
+        setHealthLiteracySummary(health)
         setWorkLedger(act)
         setCoverage(cov)
         setPodRoster(pod)
@@ -828,7 +1007,7 @@ export default function Progress() {
         setLoadError(e instanceof Error ? e.message : t('progress.failedToLoadProgress'))
       })
       .finally(() => setLoading(false))
-  }, [token, activeStudent, activeStudentIsFoundations, activeStudentIsBeyondFoundations, activeStudentIsUpperSchool])
+  }, [token, activeStudent, activeStudentIsFoundations, activeStudentIsBeyondFoundations, activeStudentIsUpperSchool, activeStudentIsGrade8])
 
   // ── The beta survey prompt ────────────────────────────────────────────
   // Asked here rather than mid-session for two reasons: a parent on this
@@ -951,6 +1130,7 @@ export default function Progress() {
             {activeStudentIsUpperSchool && (
               <p className="mb-3 rounded-lg border border-gray-200 bg-parchment-100 p-3 text-sm text-gray-700" data-testid="upper-school-note">
                 {t('progress.upperSchoolNote', { name: activeStudent })}
+                {newEnginesOn && ` ${t('progress.upperSchoolNoteArtMusic')}`}
               </p>
             )}
             <MasteryOverview areas={masteryAreas} loading={loading} studentName={activeStudent} />
@@ -998,6 +1178,12 @@ export default function Progress() {
             {activeStudentHasPractice && (
               <p className="text-xs text-gray-500 px-1" data-testid="number-time-record-note">
                 {t('progress.numberTimeRecordNote')}
+              </p>
+            )}
+            {/* Sound Time's spelling step (kindergarten to grade 2) keeps the same rule. */}
+            {activeStudentHasPractice && activeStudentSpells && (
+              <p className="text-xs text-gray-500 px-1" data-testid="spelling-record-note">
+                {t('progress.spellingRecordNote')}
               </p>
             )}
             {/* Letter Time (K-2 handwriting) keeps the same one-round rule, and

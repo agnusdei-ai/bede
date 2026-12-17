@@ -24,7 +24,7 @@ export default function DebugOverlay({ onClose }: { onClose: () => void }) {
         >
           Clear
         </button>
-        <button onClick={onClose} className="p-1 rounded bg-white/10 text-white hover:bg-white/20">
+        <button onClick={onClose} aria-label="Close debug log" title="Close debug log" className="p-1 rounded bg-white/10 text-white hover:bg-white/20">
           <X size={12} />
         </button>
       </div>

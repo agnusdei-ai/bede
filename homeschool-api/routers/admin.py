@@ -21,6 +21,7 @@ from core.deps import require_elevated_parent, require_parent
 from core import license_state, licensing, provider_state
 from models.schemas import AgenticLoopStats, DeviceInfo, UsageSummary
 from services.adapters import router as adapter_router
+from services.adapters.openai_compatible_adapter import local_model_report
 from services.voice_auth import list_profiles
 
 router = APIRouter(prefix="/admin", tags=["admin"])
@@ -106,7 +107,12 @@ async def apply_license(
     offline (signature + expiry) before anything is stored; a valid key is
     persisted to the DB and takes effect immediately, lifting the
     license-required gate if it was up."""
+    # The same key with or without a leading "LICENSE_KEY=" (welcome emails
+    # before 1.0 told families to paste the whole line); the setup wizard's
+    # normalize_license_key does the same, test_license_key_prefix.py checks.
     key = body.license_key.strip()
+    if key.startswith("LICENSE_KEY="):
+        key = key[len("LICENSE_KEY="):].strip()
     try:
         info = licensing.verify_license(key)
     except licensing.InvalidLicenseError as exc:
@@ -166,6 +172,13 @@ def _ai_provider_status_payload() -> dict:
     primary_override = provider_state.current_primary()
     secondary_override = provider_state.current_secondary()
     return {
+        # Which local model is answering, in plain words; None unless a
+        # LOCAL_LLM_FALLBACK_MODELS chain is set (docs/DECISIONS.md entry 59).
+        "local_model": (
+            local_model_report(settings.local_llm_base_url, settings.local_llm_model,
+                               settings.local_llm_fallback_model_list)
+            if settings.local_llm_fallback_model_list else None
+        ),
         "known": list(adapter_router.KNOWN_ADAPTERS),
         "configured": configured,
         "env_order": env_order,
@@ -346,6 +359,11 @@ async def system_status(
         "encryption":     "AES-256-GCM",
         "key_storage":    "KEK-wrapped DATA_KEY in managed PostgreSQL",
         "audit_log":      "AES-256-GCM encrypted rows in managed PostgreSQL",
+        "disk_encryption": {
+            "state": settings.bede_disk_encryption or "not_checked",
+            "waiver_signed_at": settings.bede_encryption_waiver_at or None,
+            "warning": settings.bede_disk_encryption != "on",
+        },
         "usage": usage,
         "license": license_status,
         # Surfaced rather than left implicit: a step-up that is configured

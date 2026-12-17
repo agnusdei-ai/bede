@@ -104,6 +104,14 @@ long run), so read a long run as a place to look, not a verdict.
 percentile, longest). Mater Amabilis favors short teacher talk; the number
 lets you see whether replies stay brief.
 
+## Its sibling: the outcomes evidence report
+
+[OUTCOMES_EVIDENCE.md](OUTCOMES_EVIDENCE.md) is a run-by-hand report on one
+child's export that answers six evidence questions (progress, the thirty-day
+guarantee, Bede's estimate against an adult's quiz marks, this audit, Essay
+Studio decisions, and the adaptive teaching trail). Its fourth section runs
+this audit's own functions over the export's saved conversations.
+
 ## Code and tests
 
 `homeschool-api/services/socratic_audit.py` (the counting, no I/O),

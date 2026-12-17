@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 252" role="img" aria-labelledby="essay-art-title">
+  <title id="essay-art-title">A pencil drawing of a child at a writing desk, drawing with a pencil</title>
+  <defs>
+    <filter id="essay-graphite" x="-5%" y="-5%" width="110%" height="110%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="3" result="grain"/>
+      <feDisplacementMap in="SourceGraphic" in2="grain" scale="1.4" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+  </defs>
+  <g fill="none" stroke="#3a3532" stroke-linecap="round" stroke-linejoin="round" filter="url(#essay-graphite)">
+    <g stroke-opacity="0.3" stroke-width="1">
+      <path d="M22 44 h34 M24 50 h30 M22 44 q-8 -2 -7 -8 q2 -6 8 -4 q4 2 2 6 M56 44 q8 -2 7 -8 q-2 -6 -8 -4 q-4 2 -2 6"/>
+      <path d="M28 50 v150 M50 50 v150 M34 54 v144 M39 54 v144 M44 54 v144 M22 200 h34 M18 206 h42"/>
+    </g>
+    <g stroke-width="1.6">
+      <path d="M112 118 q-12 -18 -8 -40 q6 -26 34 -28 q18 0 22 14 q3 10 2 16 q4 6 6 11 q1 3 -3 4 q-3 1 -3 3 q2 2 0 4 q-2 1 -1 3 q1 3 -2 5 q-3 2 -7 2 q-4 6 -14 8 q-8 1 -14 -2 q-6 -3 -12 0"/>
+      <path d="M106 96 q-8 -6 -4 -16 q-6 -8 2 -16 q0 -10 10 -12 q4 -8 14 -6 q8 -6 16 -1 q10 -2 14 6 q8 2 8 10 q-4 2 -10 0 q-6 4 -12 0 q-6 4 -12 0 q-4 6 -10 4 q-2 8 -8 8 q2 8 -4 12 q2 6 -4 11"/>
+      <path d="M132 90 q-6 -3 -7 4 q0 7 6 7" stroke-width="1.2"/>
+      <path d="M151 80 q4 -2 7 1" stroke-width="1.2"/>
+      <path d="M152 85 q3 -1.5 5 0.5" stroke-width="1.1"/>
+      <circle cx="154.6" cy="85.8" r="1.1" fill="#3a3532" stroke="none"/>
+      <path d="M160 101 q-2 1 -4 0" stroke-width="1.1"/>
+    </g>
+    <g stroke-width="1.5">
+      <path d="M140 118 q2 6 6 10"/>
+      <path d="M114 120 q-2 8 -8 12 q-14 12 -16 36 q-2 22 4 42"/>
+      <path d="M146 128 q8 4 10 14"/>
+      <path d="M104 150 q4 26 2 60 M118 140 q2 30 2 70" stroke-opacity="0.4" stroke-width="1"/>
+      <path d="M86 212 h76 M92 212 l-3 14 M156 212 l3 14" stroke-opacity="0.7"/>
+    </g>
+    <g stroke-width="1.5">
+      <path d="M128 136 q16 26 36 34 q22 4 40 -10"/>
+      <path d="M146 134 q10 18 24 24 q16 2 30 -6"/>
+      <path d="M200 152 q8 -6 12 0 q3 5 -3 9 q-6 3 -10 0"/>
+      <path d="M200 144 l24 23" stroke-width="2.6"/>
+      <path d="M224 167 l3.5 3.5" stroke-width="1.4"/>
+    </g>
+    <g stroke-width="1.4">
+      <path d="M184 182 l106 -32 l5 8 l-106 32 z"/>
+      <path d="M198 175 l70 -21 l3 5 l-70 21 z" stroke-opacity="0.6" stroke-width="1"/>
+      <path d="M244 168 v42 M226 212 h36" stroke-opacity="0.8"/>
+      <path d="M232 168 q6 -6 12 -6 q-4 6 -12 6 z M234 167 l10 -4" stroke-opacity="0.7" stroke-width="0.9"/>
+    </g>
+    <g stroke-width="1.1" stroke-opacity="0.85">
+      <path d="M160 240 Q112 238 70 224"/><path d="M160 240 Q208 238 250 224"/>
+      <path d="M141.0 238.7 Q133.8 239.0 130.7 246.7 Q139.0 245.6 141.0 238.7Z M141.0 238.7 L132.8 245.1 M141.0 238.7 Q140.3 231.6 132.4 229.0 Q134.0 237.1 141.0 238.7Z M141.0 238.7 L134.1 230.9 M122.6 236.5 Q115.4 236.3 111.8 243.8 Q120.1 243.3 122.6 236.5Z M122.6 236.5 L114.0 242.4 M122.6 236.5 Q122.2 229.3 114.5 226.3 Q115.6 234.5 122.6 236.5Z M122.6 236.5 L116.1 228.3 M104.6 233.3 Q97.4 232.7 93.4 240.0 Q101.7 239.9 104.6 233.3Z M104.6 233.3 L95.7 238.7 M104.6 233.3 Q104.6 226.1 97.0 222.7 Q97.8 230.9 104.6 233.3Z M104.6 233.3 L98.5 224.8 M87.0 229.1 Q79.9 228.2 75.6 235.2 Q83.8 235.6 87.0 229.1Z M87.0 229.1 L77.9 234.0 M87.0 229.1 Q87.5 221.9 80.2 218.1 Q80.4 226.4 87.0 229.1Z M87.0 229.1 L81.5 220.3 M70.0 224.0 Q64.9 217.9 55.8 219.3 Q62.3 225.8 70.0 224.0Z M70.0 224.0 L58.6 220.2" stroke-width="0.9"/><path d="M179.0 238.7 Q186.0 237.1 187.6 229.0 Q179.7 231.6 179.0 238.7Z M179.0 238.7 L185.9 230.9 M179.0 238.7 Q181.0 245.6 189.3 246.7 Q186.2 239.0 179.0 238.7Z M179.0 238.7 L187.2 245.1 M197.4 236.5 Q204.4 234.5 205.5 226.3 Q197.8 229.3 197.4 236.5Z M197.4 236.5 L203.9 228.3 M197.4 236.5 Q199.9 243.3 208.2 243.8 Q204.6 236.3 197.4 236.5Z M197.4 236.5 L206.0 242.4 M215.4 233.3 Q222.2 230.9 223.0 222.7 Q215.4 226.1 215.4 233.3Z M215.4 233.3 L221.5 224.8 M215.4 233.3 Q218.3 239.9 226.6 240.0 Q222.6 232.7 215.4 233.3Z M215.4 233.3 L224.3 238.7 M233.0 229.1 Q239.6 226.4 239.8 218.1 Q232.5 221.9 233.0 229.1Z M233.0 229.1 L238.5 220.3 M233.0 229.1 Q236.2 235.6 244.4 235.2 Q240.1 228.2 233.0 229.1Z M233.0 229.1 L242.1 234.0 M250.0 224.0 Q257.7 225.8 264.2 219.3 Q255.1 217.9 250.0 224.0Z M250.0 224.0 L261.4 220.2" stroke-width="0.9"/>
+    </g>
+  </g>
+</svg>

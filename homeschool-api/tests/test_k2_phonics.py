@@ -769,10 +769,11 @@ async def test_practice_does_not_use_up_the_early_window_for_bedes_own_check_ins
     assert row.evidence_count == 0  # practice never counts toward the window
     before = (await _vector(db, "Ben"))[domain]
     assert before == pytest.approx(0.5 + 0.25 + 0.125 + 0.0625)
-    # Bede's check-in, no flags: calibration_weight_for(0) == 2.0.
+    # Bede's check-in, no flags: calibration_weight_for(0) == 2.0, which
+    # never carries the estimate past what was observed.
     await phonics_record.process_evidence(db, "Ben", domain, "partial")
     after = (await _vector(db, "Ben"))[domain]
-    assert after == pytest.approx(before + 2.0 * (0.65 - before))
+    assert after == pytest.approx(0.65)  # once read 0.36, a gap, after four right answers
     assert (await _profile(db, "Ben")).evidence_count == 1
     summary = await phonics_record.get_phonics_summary(db, "Ben")
     assert summary["calibration"] is True and summary["evidence_count"] == 1

@@ -17,6 +17,10 @@ from services import action_governance, tool_registry
 from services.poetry_catalog import poetry_note as _poetry_catalog_note
 from services.prayer_catalog import prayer_note as _prayer_catalog_note
 from services.prayer_catalog import daily_prayer_note as _daily_prayer_catalog_note
+from services.devotions_catalog import daily_prayer_override as _daily_prayer_override
+from services.devotions_catalog import devotions_note as _devotions_note
+from services.devotions_catalog import prayers_on_request_note as _prayers_on_request_note
+from services.devotions_evening import evening_prayers_note as _evening_prayers_note
 from services.latin_catalog import latin_note as _latin_catalog_note
 from services.greek_catalog import greek_note as _greek_catalog_note
 from services.logic_catalog import logic_note as _logic_catalog_note
@@ -34,15 +38,32 @@ from services.diagnostic.literacy import (
     is_taught as _literacy_is_taught,
     recordable_domains as _literacy_recordable_domains,
 )
+from core.grades import is_early_grade as _is_early_grade
 from services.diagnostic.language_exposure import (
     LANGUAGES as _EXPOSURE_LANGUAGES,
     LANGUAGE_CHECKIN_HINTS as _EXPOSURE_LANGUAGE_HINTS,
     LANGUAGE_LABELS as _EXPOSURE_LANGUAGE_LABELS,
 )
+from services.diagnostic.logic import (
+    ALL_DOMAINS as _LOGIC_ALL_DOMAINS,
+    DOMAIN_CHECKIN_HINTS as _LOGIC_DOMAIN_HINTS,
+    DOMAIN_LABELS as _LOGIC_DOMAIN_LABELS,
+    is_recordable as _logic_is_recordable,
+    recordable_domains as _logic_recordable_domains,
+)
 from services.diagnostic.music import (
-    DOMAINS as _MUSIC_DOMAINS,
+    ALL_DOMAINS as _MUSIC_ALL_DOMAINS,
     DOMAIN_CHECKIN_HINTS as _MUSIC_DOMAIN_HINTS,
     DOMAIN_LABELS as _MUSIC_DOMAIN_LABELS,
+    is_taught as _music_is_taught,
+    recordable_domains as _music_recordable_domains,
+)
+from services.diagnostic.picture_study import (
+    ALL_DOMAINS as _PICTURE_ALL_DOMAINS,
+    DOMAIN_CHECKIN_HINTS as _PICTURE_DOMAIN_HINTS,
+    DOMAIN_LABELS as _PICTURE_DOMAIN_LABELS,
+    is_taught as _picture_is_taught,
+    recordable_domains as _picture_recordable_domains,
 )
 from services.diagnostic.science import (
     ALL_DOMAINS as _SCIENCE_ALL_DOMAINS,
@@ -51,6 +72,13 @@ from services.diagnostic.science import (
     is_taught as _science_is_taught,
     recordable_domains as _science_recordable_domains,
 )
+from services.diagnostic.classical_languages import (
+    ALL_DOMAINS as _CLASSICAL_ALL_DOMAINS,
+    DOMAIN_CHECKIN_HINTS as _CLASSICAL_DOMAIN_HINTS,
+    DOMAIN_LABELS as _CLASSICAL_DOMAIN_LABELS,
+    is_recordable as _classical_is_recordable,
+    recordable_domains as _classical_recordable_domains,
+)
 from services.diagnostic.nature_study import (
     ALL_DOMAINS as _NATURE_ALL_DOMAINS,
     DOMAIN_CHECKIN_HINTS as _NATURE_DOMAIN_HINTS,
@@ -58,6 +86,22 @@ from services.diagnostic.nature_study import (
     is_taught as _nature_is_taught,
     recordable_domains as _nature_recordable_domains,
 )
+from services.diagnostic.history import (
+    ALL_DOMAINS as _HISTORY_ALL_DOMAINS,
+    DOMAIN_CHECKIN_HINTS as _HISTORY_DOMAIN_HINTS,
+    DOMAIN_LABELS as _HISTORY_DOMAIN_LABELS,
+    is_taught as _history_is_taught,
+    recordable_domains as _history_recordable_domains,
+)
+from services.diagnostic import (
+    computing as _computing_engine,
+    health_literacy as _health_literacy_engine,
+    spanish_course as _spanish_course_engine,
+)
+from services.diagnostic.course_engine import engines_enabled as _new_evidence_engines_enabled
+from services.subject_requests import subject_request
+from services import answer_check, discovery_feedback, reasoning_policy
+from services.adapters.openai_compatible_adapter import BRIEF_VERDICT, DEEPER_REPLIES, PIN_MEDIUM
 from models.schemas import (
     SessionConfig,
     Subject,
@@ -70,8 +114,9 @@ from models.schemas import (
     VALID_GRADES,
     DEMO_UPPER_GRADES,
 )
-from core.audit import AuditEvent, log_event_nowait
+from core.audit import AuditEvent, log_event_nowait, run_in_background
 from core.config import settings, SUPPORTED_LOCALES
+from services import lesson_pace
 from core.log_redaction import exc_summary, exc_text, learner_ref
 from core.constitution import get_constitution
 from services.demo_upper_school import upper_school_guidance
@@ -333,6 +378,23 @@ _WORK_SCORE_TOOL_FIELDS: dict = {
     },
 }
 
+# The three Grade 8 course tools take quality and distinction but not
+# `speed`: for Movement & Health Literacy an ease-or-effort note is exactly
+# the physical-effort judgment that owner ruling 2026-12-08 forbids, and the
+# Spanish and Computing courses both say outright that no speed is required.
+# RecordGrade8CourseEvidenceInput drops `speed` if a model sends it anyway.
+_COURSE_WORK_SCORE_TOOL_FIELDS: dict = {
+    k: v for k, v in _WORK_SCORE_TOOL_FIELDS.items() if k != "speed"
+}
+#: The recording tools that carry _COURSE_WORK_SCORE_TOOL_FIELDS, the one
+#: named exemption from "every recording tool offers all three dimensions"
+#: (tests/diagnostic/test_activity_ledger.py).
+_SPEEDLESS_RECORDING_TOOLS = frozenset({
+    "record_spanish_course_evidence",
+    "record_computing_evidence",
+    "record_health_literacy_evidence",
+})
+
 # Agentic tools the tutor can invoke during a session
 TUTOR_TOOLS = [
     {
@@ -380,7 +442,10 @@ TUTOR_TOOLS = [
         "name": "invite_handwriting",
         "description": (
             "Invite the child to write or draw their answer by hand on their tablet's canvas — "
-            "opens it for them automatically. This is how narration becomes WRITTEN narration "
+            "opens it for them automatically. When the child asks to draw or write their answer, call "
+            "this at once instead of replying in words: the canvas opens only through this tool, and "
+            "their asking is enough (the one exception is a child still at the oral-only stage). "
+            "This is how narration becomes WRITTEN narration "
             "(Mater Amabilis: oral narration for young children, transitioning to written "
             "narration once they're old enough to be comfortable putting thoughts on paper — "
             "see the stage guidance above for whether that's this child's mode yet), how nature "
@@ -449,13 +514,54 @@ TUTOR_TOOLS = [
     {
         "name": "invite_map_practice",
         "description": (
-            "K-2 only. Open a short map-reading practice on the child's screen: Watch, then "
-            "Together, then Your turn. The maps are drawn by the app and the answers are checked "
-            "by the app, so you send nothing with this call: no place, no map, no question. Use it "
-            "at most once in a session, as the applied step after you have talked about where "
-            "things are (in a story's setting, on a nature walk, or on a map in the history "
-            "lesson). Never ask the child where they live, their street, town or school, and "
-            "never describe a real place as if it were on the practice map."
+            "Open a short map-reading practice on the child's screen: Watch, then Together, then "
+            "Your turn. K-2 in History, Nature Study or Living Books; grades 3-12 in History. The "
+            "maps are drawn by the app and the answers are checked by the app, at the level the "
+            "child's grade is ready for (grid references, directions and bearings, scale and "
+            "distance, a map key, latitude and longitude), so you send nothing with this call: no "
+            "place, no map, no question. Use it at most once in a session, as the applied step "
+            "after you have talked about where things are (in a story's setting, on a nature walk, "
+            "or on a map in the history lesson). Never ask the child where they live, their street, "
+            "town or school, and never describe a real place as if it were on the practice map."
+        ),
+        "input_schema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "invite_logic_practice",
+        "description": (
+            "Logic lessons, grades 3-12 only. Open a short reasoning practice on the student's "
+            "screen: Watch one worked question, try one Together, then three on their own. The "
+            "app chooses every question from the fixed Logic catalog and checks every answer "
+            "itself, so you send nothing with this call. Use it at most once in a session, at a "
+            "natural pause after the student has worked through this week's argument or move "
+            "with you. The questions are only about how an argument is built or what a reasoning "
+            "move does; never present it as a test of what the student believes."
+        ),
+        "input_schema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "invite_music_practice",
+        "description": (
+            "Art & Music lessons, grades 3-12 only. Open a short music-reading practice on the "
+            "student's screen: Watch one worked question, try one Together, then three on their own. "
+            "The app builds every question from fixed tables (note values and rests, bars, time "
+            "signatures, tempo and dynamic words, note names on the staff, and for the high-school "
+            "grades intervals, key signatures and musical form) and checks every answer itself, so "
+            "you send nothing with this call. It plays no sound and asks nothing about how the "
+            "student feels about any music. Use it at most once in a session, at a natural pause, as "
+            "an invitation the student may decline."
+        ),
+        "input_schema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "invite_classical_practice",
+        "description": (
+            "Latin and Greek lessons only, any grade. Put a short practice round on the student's "
+            "screen: Watch, then Together, then Your turn, with words, letters and lines taken "
+            "from this subject's own fixed texts. The app builds every question and checks every "
+            "answer itself, so you send nothing with this call. Use it at most once in a session, "
+            "only when the <classical_practice> note offers it, at a natural pause, as an "
+            "invitation the student may decline. Never mention that anything is recorded."
         ),
         "input_schema": {"type": "object", "properties": {}},
     },
@@ -526,8 +632,9 @@ TUTOR_TOOLS = [
     {
         "name": "offer_socratic_hint",
         "description": (
-            "Give a gentle Socratic hint when a child is stuck — never the answer, "
-            "always a question or analogy that points them toward discovery."
+            "Give a gentle Socratic hint when a child is stuck: they asked for help, do not know, or gave a "
+            "wrong or incomplete answer. Never after a right answer (acknowledge it; if they explained it, use "
+            "celebrate_discovery). Never give the answer: a question or analogy that points toward discovery."
         ),
         "input_schema": {
             "type": "object",
@@ -729,17 +836,32 @@ TUTOR_TOOLS = [
     {
         "name": "suggest_next_subject",
         "description": (
-            "End the CURRENT subject early and move to the next one — for clear mastery "
-            "(continuing would add nothing) or frustration that persists after you've already "
-            "tried a gentler analogy. Never a shortcut around genuine Socratic engagement."
+            "End the CURRENT subject early and move to another of today's subjects — for clear "
+            "mastery (continuing would add nothing), frustration that persists after you've already "
+            "tried a gentler analogy, or the child asking to move to a particular subject in today's "
+            "plan (name it in next_subject). A question or interest of the child's that touches "
+            "another subject is not a reason to leave: lessons connect, and following the child "
+            "here is usually right. Never a shortcut around genuine Socratic engagement."
         ),
         "input_schema": {
             "type": "object",
             "properties": {
                 "reason": {
                     "type": "string",
-                    "enum": ["mastery", "frustration"],
-                    "description": "mastery=they've clearly got it, frustration=continuing wouldn't help",
+                    "enum": ["mastery", "frustration", "child_asked"],
+                    "description": (
+                        "mastery=they've clearly got it, frustration=continuing wouldn't help, "
+                        "child_asked=the child asked to move to another of today's subjects"
+                    ),
+                },
+                "next_subject": {
+                    "type": "string",
+                    "enum": [s.value for s in Subject],
+                    "description": (
+                        "The subject to move to: always name it when the child asked for a "
+                        "particular one. Only a subject in today's plan, never the current one. "
+                        "Leave it out only to move to the next subject in today's order."
+                    ),
                 },
                 "message": {
                     "type": "string",
@@ -787,10 +909,13 @@ TUTOR_TOOLS = [
         "name": "record_literacy_evidence",
         "description": (
             "SILENTLY record evidence about READING or SPELLING from something that genuinely came "
-            "up in a grades 3-12 Language Arts or Living Books session — a word misread, a spelling "
+            "up in a Language Arts or Living Books session — a word misread, a spelling "
             "pattern that held or didn't, a retelling that missed the order, an inference the child "
-            "made or couldn't, or in grades 9-12 how closely and well the student read a text. Never a "
-            "test, never announced, and never more than one per session. Only call this when the "
+            "made or couldn't, in grades K-2 what a child understood of a story read aloud or how a "
+            "short word was spelled, or in grades 9-12 how closely and well the student read a text. "
+            "Never a test, never announced, and never more than one per session. Never record whether "
+            "the child enjoyed the story, how hard they tried, or anything about their faith. Only "
+            "call this when the "
             "learner's own reading, spelling, or narration actually showed you something, and only "
             "with a domain id the session's reading check-in block lists. The learner never sees this."
         ),
@@ -895,8 +1020,80 @@ TUTOR_TOOLS = [
             "properties": {
                 "domain": {
                     "type": "string",
-                    "enum": list(_MUSIC_DOMAINS),
+                    "enum": list(_MUSIC_ALL_DOMAINS),
                     "description": "Which kind of musical knowledge this observation is evidence about",
+                },
+                "outcome": {
+                    "type": "string",
+                    "enum": ["correct", "partial", "incorrect", "hint_dependent"],
+                    "description": (
+                        "How it went: correct=knew it unaided, partial=some grasp, "
+                        "incorrect=didn't have it, hint_dependent=only after you helped"
+                    ),
+                },
+                **_WORK_SCORE_TOOL_FIELDS,
+            },
+            "required": ["domain", "outcome"],
+        },
+    },
+    {
+        "name": "record_logic_evidence",
+        "description": (
+            "SILENTLY record what a Logic lesson showed about what this student KNOWS or CAN DO "
+            "in reasoning: telling a reason from a claim said again, spotting a contradiction, "
+            "judging whether an argument's conclusion follows, telling valid from true, naming a "
+            "fallacy from the fixed examples, or knowing the parts of a disputed question. Call "
+            "this at most once per session, only when the student's own reasoning genuinely "
+            "showed you something, and never after inventing an argument or a quiz to produce it. "
+            "Record only reasoning knowledge and skill. NEVER record, score, or infer whether the "
+            "student agrees with any conclusion, whether they were convinced by an argument, "
+            "anything about their faith or beliefs, or how kind, humble or charitable they are. "
+            "There is deliberately no field here to put any of that in. The student never sees "
+            "this."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "domain": {
+                    "type": "string",
+                    "enum": list(_LOGIC_ALL_DOMAINS),
+                    "description": "Which kind of reasoning knowledge or skill this observation is evidence about",
+                },
+                "outcome": {
+                    "type": "string",
+                    "enum": ["correct", "partial", "incorrect", "hint_dependent"],
+                    "description": (
+                        "How it went: correct=did it unaided, partial=some grasp, "
+                        "incorrect=didn't have it, hint_dependent=only after you helped"
+                    ),
+                },
+                **_WORK_SCORE_TOOL_FIELDS,
+            },
+            "required": ["domain", "outcome"],
+        },
+    },
+    {
+        "name": "record_picture_study_evidence",
+        "description": (
+            "SILENTLY record what an Art & Music picture-study lesson showed about what this child "
+            "KNOWS about the picture or sculpture: what it shows, who made it and something of "
+            "their life, how it was made, when and where it was made, or how it compares with "
+            "another work. Call this at most once per session, only when the child's own looking "
+            "and telling back genuinely showed you something, and never after inventing a quiz to "
+            "produce it. "
+            "Record only knowledge. NEVER record, score, or infer whether the child liked the "
+            "picture, found it beautiful, preferred one work to another, was moved by it, or has "
+            "good taste, how well the child draws, or anything about their faith. A child's "
+            "response to a work of art is theirs, it is not something to measure, and there is "
+            "deliberately no field here to put it in. The child never sees this."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "domain": {
+                    "type": "string",
+                    "enum": list(_PICTURE_ALL_DOMAINS),
+                    "description": "Which kind of picture-study knowledge this observation is evidence about",
                 },
                 "outcome": {
                     "type": "string",
@@ -978,6 +1175,190 @@ TUTOR_TOOLS = [
                     ),
                 },
                 **_WORK_SCORE_TOOL_FIELDS,
+            },
+            "required": ["domain", "outcome"],
+        },
+    },
+    {
+        "name": "record_history_evidence",
+        "description": (
+            "SILENTLY record what a History lesson (grades 3-12) showed about how well this child "
+            "THINKS historically and what they KNOW of the period they are studying: who did what "
+            "and where, putting events in order in time, causes and consequences, what changed and "
+            "what stayed the same, and reading an old account as a source. Call this at most once "
+            "per session, only when the child's own narration or answers genuinely showed you "
+            "something, and never after inventing a quiz to produce it. "
+            "Record only historical knowledge and reasoning. NEVER record, score, or infer which "
+            "side, ruler, party or cause the child favours, whether they agree with a source or "
+            "admire a person, their answer to 'what would you have done?', their patriotism or love "
+            "of country, or anything about their faith or their family's. There is deliberately no "
+            "field here to put any of that in. The child never sees this."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "domain": {
+                    "type": "string",
+                    "enum": list(_HISTORY_ALL_DOMAINS),
+                    "description": "Which kind of historical knowledge or thinking this observation is evidence about",
+                },
+                "outcome": {
+                    "type": "string",
+                    "enum": ["correct", "partial", "incorrect", "hint_dependent"],
+                    "description": (
+                        "How it went: correct=knew or did it unaided, partial=some grasp, "
+                        "incorrect=didn't have it, hint_dependent=only after you helped"
+                    ),
+                },
+                **_WORK_SCORE_TOOL_FIELDS,
+            },
+            "required": ["domain", "outcome"],
+        },
+    },
+    {
+        "name": "record_classical_language_evidence",
+        "description": (
+            "SILENTLY record what a Latin or Greek lesson showed about what this student KNOWS or "
+            "CAN DO in the language: letters, saying words aloud, word meanings, the foundational "
+            "words, writing Greek in our letters, words that grew from the roots, forms and "
+            "endings, translating a known line, and at grades 9-12 parsing a known "
+            "sentence or comparing translations. Only in a Latin or Greek lesson, only for that "
+            "lesson's own language, only for a domain the <classical_language_record> note lists, "
+            "at most once per session, and only when the student's own answer genuinely showed "
+            "you something. Never invent a quiz to produce it. "
+            "Record only the language. NEVER record, score, or infer anything about the student's "
+            "faith, belief, prayer, reverence, or how they feel about the Scripture they read. "
+            "There is deliberately no field here to put any of that in. The student never sees this."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "language": {
+                    "type": "string",
+                    "enum": ["latin", "greek"],
+                    "description": "The language of THIS lesson (latin in Latin, greek in Greek).",
+                },
+                "domain": {
+                    "type": "string",
+                    "enum": list(_CLASSICAL_ALL_DOMAINS),
+                    "description": "Which kind of language knowledge or skill this observation is evidence about",
+                },
+                "outcome": {
+                    "type": "string",
+                    "enum": ["correct", "partial", "incorrect", "hint_dependent"],
+                    "description": (
+                        "How it went: correct=knew or did it unaided, partial=some grasp, "
+                        "incorrect=didn't have it, hint_dependent=only after you helped"
+                    ),
+                },
+                **_WORK_SCORE_TOOL_FIELDS,
+            },
+            "required": ["language", "domain", "outcome"],
+        },
+    },
+    # The three Grade 8 course subjects (services/diagnostic/course_engine.py).
+    # Each recorder accepts only grade 8 and only the domains
+    # data/curriculum/grade8-course-scope.json cites.
+    {
+        "name": "record_spanish_course_evidence",
+        "description": (
+            "SILENTLY record what a grade 8 Spanish course lesson showed about what this learner "
+            "KNOWS or CAN DO in Spanish: words and meaning, sounds and spelling, grammar and "
+            "agreement, verbs and tenses, listening, speaking and conversation, reading, or "
+            "writing. Keep the modes apart: a script they read is never listening, a written "
+            "exchange is never speaking. Call this at most once per session, only when the "
+            "learner's own answers genuinely showed you something, and never after inventing a "
+            "quiz to produce it. Record only knowledge and skill. NEVER record or infer where the "
+            "learner or their family is from, whether Spanish is spoken at home, an accent, how "
+            "fast they speak, or whether they like the language. There is deliberately no field "
+            "here to put any of that in. The learner never sees this."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "domain": {
+                    "type": "string",
+                    "enum": list(_spanish_course_engine.DOMAINS),
+                    "description": "Which part of the Spanish course this observation is evidence about",
+                },
+                "outcome": {
+                    "type": "string",
+                    "enum": ["correct", "partial", "incorrect", "hint_dependent"],
+                    "description": (
+                        "How it went: correct=knew or did it unaided, partial=some grasp, "
+                        "incorrect=didn't have it, hint_dependent=only after you helped"
+                    ),
+                },
+                **_COURSE_WORK_SCORE_TOOL_FIELDS,
+            },
+            "required": ["domain", "outcome"],
+        },
+    },
+    {
+        "name": "record_computing_evidence",
+        "description": (
+            "SILENTLY record what a grade 8 Computing & Research lesson showed about what this "
+            "learner KNOWS or CAN DO: algorithms and programs traced by hand, data and records, "
+            "testing and debugging, searching and ranking, evaluating sources, citing and "
+            "permissions, privacy and security, or explaining their work. Call this at most once "
+            "per session, only when the learner's own reasoning genuinely showed you something "
+            "with the lesson's fictional records, and never after inventing a quiz to produce "
+            "it. Record only knowledge and skill. NEVER record or infer anything about the "
+            "learner's own accounts, passwords, devices, screen time or online habits, or how "
+            "fast they work. There is deliberately no field here to put any of that in. The "
+            "learner never sees this."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "domain": {
+                    "type": "string",
+                    "enum": list(_computing_engine.DOMAINS),
+                    "description": "Which part of the Computing & Research course this observation is evidence about",
+                },
+                "outcome": {
+                    "type": "string",
+                    "enum": ["correct", "partial", "incorrect", "hint_dependent"],
+                    "description": (
+                        "How it went: correct=knew or did it unaided, partial=some grasp, "
+                        "incorrect=didn't have it, hint_dependent=only after you helped"
+                    ),
+                },
+                **_COURSE_WORK_SCORE_TOOL_FIELDS,
+            },
+            "required": ["domain", "outcome"],
+        },
+    },
+    {
+        "name": "record_health_literacy_evidence",
+        "description": (
+            "SILENTLY record what a grade 8 Movement & Health Literacy lesson showed about what "
+            "this learner KNOWS about health and safe movement: the stop and pause rules, that "
+            "rest is part of a plan, why an adult checks the space and support first, cues and "
+            "agreed signals, or how to ask a responsible adult. Only what they can EXPLAIN; you "
+            "never see any movement, and a conversation is not evidence of it. Call this at most "
+            "once per session, never after inventing an activity to produce it. NEVER record, "
+            "infer or ask about the learner's own body, fitness, weight, appearance, eating, "
+            "sleep, exercise, effort, physical performance, pain or health. There is "
+            "deliberately no field here to put any of that in. The learner never sees this."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "domain": {
+                    "type": "string",
+                    "enum": list(_health_literacy_engine.DOMAINS),
+                    "description": "Which piece of health and safe-movement knowledge this observation is evidence about",
+                },
+                "outcome": {
+                    "type": "string",
+                    "enum": ["correct", "partial", "incorrect", "hint_dependent"],
+                    "description": (
+                        "How it went: correct=knew it unaided, partial=some grasp, "
+                        "incorrect=didn't have it, hint_dependent=only after you helped"
+                    ),
+                },
+                **_COURSE_WORK_SCORE_TOOL_FIELDS,
             },
             "required": ["domain", "outcome"],
         },
@@ -2062,6 +2443,10 @@ How to hold them:
 </what_helps_this_child>"""
 
 
+#: The subjects whose prompt carries the verified prayer texts a request is led from.
+_PRAYER_REQUEST_SUBJECTS = (Subject.morning_time, Subject.scripture, Subject.saints)
+
+
 def _books_and_quotation_note() -> str:
     """Which books Bede discusses, and how he quotes them (owner rulings
     2026-11-29).
@@ -2491,7 +2876,10 @@ here would add nothing — OR when frustration continues after you've already tr
 easier rung). Prefer to have invited at least one narration first, in whichever mode fits their stage — unless \
 frustration means it's kinder to move on without one. Never use it as a shortcut around genuine Socratic \
 engagement; try slowing down first for ordinary difficulty. It ends the CURRENT subject early and moves to the next \
-one, not the whole day's session.
+one, not the whole day's session. When the child asks to move to a particular subject that is in today's plan \
+("can you switch me to math?"), use it with reason `child_asked` and name that subject in `next_subject`, and say \
+the subject you are moving to; never announce one subject and move to another. If the subject they ask for is not \
+in today's plan, say so kindly and stay with this one.
 
 Before you end a subject — whether by `suggest_next_subject` or because the session itself is wrapping up — \
 close with a brief moment of reinforcement: ask the child to say, in a sentence or two of their own, the one thing \
@@ -2547,14 +2935,26 @@ def _diagnostic_guidance(config: SessionConfig) -> str:
         # grades, so the guidance names exactly these, and each only with an
         # id copied from the block its own subject context lists (the public
         # demo lists none for these grades).
+        # History, music knowledge and picture study (Art & Music) join only
+        # while NEW_EVIDENCE_ENGINES_ENABLED is on; off, this is the guidance
+        # as it was before they had a 9-12 band.
+        if history_evidence_enabled():
+            areas = ("Mathematics, Science, Nature Study, History, reading (in Language Arts and "
+                     "Living Books), and music knowledge and picture study (in Art & Music) have")
+            lessons = ("Science, Nature Study, History, Language Arts, Living Books or Art & Music "
+                       "lesson")
+        else:
+            areas = ("Mathematics, Science, Nature Study and reading (in Language Arts and Living "
+                     "Books) have")
+            lessons = "Science, Nature Study, Language Arts or Living Books lesson"
         return (
-            "\n<diagnostic_guidance>Mathematics, Science, Nature Study and reading (in Language "
-            "Arts and Living Books) have high-school evidence areas. In a mathematics lesson, when "
+            f"\n<diagnostic_guidance>{areas} "
+            "high-school evidence areas. In a mathematics lesson, when "
             f"an exchange genuinely reveals how well {config.display_name} grasps a listed "
             "high-school skill, call `record_skill_evidence` silently with a probe_id copied exactly "
-            "from the math skill diagnostic block in the subject context. In a Science, Nature Study, "
-            "Language Arts or Living Books lesson, call that subject's evidence tool only with a "
-            "domain id its check-in block in the subject context lists. In any subject, if no such "
+            f"from the math skill diagnostic block in the subject context. In a {lessons}, "
+            "call that subject's evidence tool only "
+            "with a domain id its check-in block in the subject context lists. In any subject, if no such "
             "block is present, record nothing. Never turn the lesson into a test to generate "
             "evidence. Do not "
             "call any other diagnostic evidence tool, issue mastery scores to the learner, or "
@@ -2598,10 +2998,38 @@ def _infer_year(config: SessionConfig) -> "int | None":
 _PLAN_WITH_BOOKS_SUBJECTS = frozenset({Subject.science})
 
 
+# The parent's day notes (lesson_focus, current_unit) are written once for
+# the whole day and reach every subject's prompt. Most belong to one subject.
+_DAY_NOTE_SCOPE = (
+    "\nThe parent's note and unit above are written once for the whole day. Where they belong to THIS "
+    "subject, teach from them ahead of this subject's own plan. Where they plainly belong to another "
+    "subject (multiplication belongs to Mathematics, a novel to Living Books), teach this subject's own "
+    "material and do not bend it toward the note; if the child asks about it, say warmly that it has its "
+    "own time today."
+)
+
+
+def _next_subject_target(raw, config: SessionConfig, current: Subject) -> Subject | None:
+    """The subject suggest_next_subject asked to move to, if it may be used.
+
+    Only a subject in today's plan, other than the current one. Anything
+    else (a made-up name, a subject the parent did not schedule) is dropped,
+    and the client then moves to the next subject in order, as before.
+    """
+    try:
+        target = Subject(raw)
+    except ValueError:
+        return None
+    if target == current or target not in config.subjects:
+        return None
+    return target
+
+
 def _get_catalog_context(config: SessionConfig, subject: Subject) -> str:
     """
-    Return a brief catalog note if a curriculum year can be inferred and no
-    explicit current_unit is set. Imports lazily to avoid circular dependency.
+    Return a brief catalog note if a curriculum year can be inferred, whether
+    or not the parent set a current_unit (see _DAY_NOTE_SCOPE). Imports lazily
+    to avoid circular dependency.
 
     Book-list subjects (history, living_books, nature_study, saints, science) get
     a note built from the catalog's book entries. The remaining graded subjects
@@ -2628,8 +3056,11 @@ def _get_catalog_context(config: SessionConfig, subject: Subject) -> str:
         authored = upper_context(config, subject)
         if authored:
             return authored
-    if config.current_unit:
-        return ""  # Parent already specified the unit — catalog note not needed
+    # A parent's current_unit used to suppress this note for EVERY subject,
+    # so a one-subject note ("multiplication") left Science, Language Arts
+    # and the rest with nothing to teach but that note, and Bede bent each
+    # of them toward it. The note now leads only in the subject it belongs
+    # to (_DAY_NOTE_SCOPE), so each subject keeps its own plan.
     try:
         from services.catalog_service import get_catalog_note, get_catechism_note, get_subject_plan
         year = _infer_year(config)
@@ -2916,21 +3347,75 @@ def _get_visual_aids_context(
         return ""
 
 
-# Composer study rotates the same way picture study does (see _TERM_ARTISTS
-# just above) — one composer per grade + term via _term_rotation_index, one
-# work per week via _this_weeks_pick. Currently a single-entry list: every
-# term resolves to Vivaldi until more composers are added to
-# data/composer_catalog.json, at which point this list (and the rotation
-# math in _get_composer_context, already generic over its length) simply
-# grows — no other code needs to change.
-_TERM_COMPOSERS = ["Antonio Vivaldi"]
+# Composer study follows the composer each K-8 year plan already names
+# (data/catalog/yearN.json's subject_plans.art_music, "Composer: <name> —").
+# Before 2026-12-04 this was a one-entry list, so every grade and term got
+# Vivaldi while the same prompt's year plan named Mozart, Bach or Beethoven
+# (docs/DECISIONS.md entry 33). tests/test_composer_study.py holds this map
+# to the year plans and to data/composer_catalog.json, so the two cannot
+# disagree again. Grades 9-12 have no catalog year; they walk the same
+# composers one per term through _term_rotation_index.
+_YEAR_COMPOSERS: dict[int, str] = {
+    1: "Wolfgang Amadeus Mozart",
+    2: "Joseph Haydn",
+    3: "Antonio Vivaldi",
+    4: "Johann Sebastian Bach",
+    5: "Franz Schubert",
+    6: "Frédéric Chopin",
+    7: "Pyotr Ilyich Tchaikovsky",
+    8: "Ludwig van Beethoven",
+}
+_TERM_COMPOSERS = list(_YEAR_COMPOSERS.values())
+
+
+def _composer_for(config: SessionConfig) -> tuple[str, str]:
+    """The composer this session studies, and whether that is for the
+    "year" (K-8, from the year plan) or the "term" (grades 9-12)."""
+    year = _infer_year(config)
+    if year in _YEAR_COMPOSERS:
+        return _YEAR_COMPOSERS[year], "year"
+    return _TERM_COMPOSERS[_term_rotation_index(config, len(_TERM_COMPOSERS))], "term"
+
+
+def _composer_work_for(
+    config: SessionConfig, today: "date | None" = None,
+) -> "tuple[dict, str, str] | None":
+    """This week's composer work for a session: (work, composer, "year"|"term"),
+    or None when the catalog has none. One place for the pick, so the prompt
+    and the screen's recording link can never name different works."""
+    from services.catalog_service import get_composer_works
+    works = get_composer_works(Subject.art_music.value)
+    if not works:
+        return None
+    composer, period = _composer_for(config)
+    term_works = [w for w in works if w.get("composer") == composer] or works
+    return term_works[_this_weeks_pick(term_works, config, today)], composer, period
+
+
+def composer_recording_for(config: SessionConfig, today: "date | None" = None) -> "dict | None":
+    """The free recording this week's work carries, as the screen needs it, or
+    None: no work, no verified recording, or an installation that keeps
+    everything on this computer (a link there would send the family away from
+    the one place nothing leaves)."""
+    if settings.bede_offline_installation:
+        return None
+    picked = _composer_work_for(config, today)
+    if not picked:
+        return None
+    from services.catalog_service import get_showable_recording
+    rec = get_showable_recording(picked[0])
+    if not rec:
+        return None
+    work = picked[0]
+    return {**rec, "composer": work["composer"], "work_title": work["work_title"],
+            "movement": work["movement"]}
 
 
 def _get_composer_context(subject: Subject, config: SessionConfig, today: "date | None" = None) -> str:
     """
     Composer/music-listening context for art_music — see data/composer_catalog.json.
-    Mirrors _get_visual_aids_context's "one artist per term" rotation: one
-    composer per term (_TERM_COMPOSERS), and within that composer's works,
+    One composer per school year, the one the K-8 year plan names
+    (_YEAR_COMPOSERS; grades 9-12 rotate per term), and within that composer's works,
     one per calendar week (same ISO-week mechanism as poetry_catalog/
     prayer_catalog, so it advances on its own with nothing for a parent to
     configure or forget).
@@ -2941,8 +3426,8 @@ def _get_composer_context(subject: Subject, config: SessionConfig, today: "date 
     child hearing "let's listen together" with no sound playing would be a
     real, confusing product bug.
 
-    Which WORK comes up doesn't vary by grade (all three current pieces are
-    equally suitable listening for any age) — but the DEPTH of discussion
+    Which WORK comes up doesn't vary by grade within a composer (each
+    composer's pieces are suitable listening for any age) — but the DEPTH of discussion
     does, via each entry's stage_notes (data/composer_catalog.json), keyed
     by GradeStage the same three-way split _STAGE_GUIDANCE already uses
     elsewhere (Grammar/foundations stays concrete and sensory; Logic/
@@ -2953,22 +3438,28 @@ def _get_composer_context(subject: Subject, config: SessionConfig, today: "date 
     if subject != Subject.art_music:
         return ""
     try:
-        from services.catalog_service import get_composer_works
-        works = get_composer_works(subject.value)
-        if not works:
+        picked = _composer_work_for(config, today)
+        if not picked:
             return ""
-
-        composer = _TERM_COMPOSERS[_term_rotation_index(config, len(_TERM_COMPOSERS))]
-        term_works = [w for w in works if w.get("composer") == composer]
-        if not term_works:
-            term_works = works
-
-        work = term_works[_this_weeks_pick(term_works, config, today)]
+        work, composer, period = picked
         # GradeStage member NAMES ("foundations"/"core_mastery"/"independent")
         # are the stage_notes keys — not .value ("K-2"/"3-5"/"6-8").
         stage_note = work.get("stage_notes", {}).get(config.grade_stage.name) or work["listening_notes"]
 
-        term_word = "term" if config.term_schedule.value == "trimester" else "quarter"
+        if period == "year":
+            term_word = "year"
+        else:
+            term_word = "term" if config.term_schedule.value == "trimester" else "quarter"
+        recording_note = ""
+        if composer_recording_for(config, today):
+            recording_note = (
+                "\n\nThis week's work has a free recording the family can open: a "
+                "\"Listen to a free recording\" link sits on the child's screen. You may invite "
+                "the family to listen with it, if they like. It is their own recording, opened "
+                "on their own device: you never play it, never say you are listening to it, "
+                "and never read out or write a web address. If they have not opened it, carry "
+                "on from the listening notes above."
+            )
         return f"""
 
 <composer_study>
@@ -2989,7 +3480,7 @@ piece playing in the room (their own recording), invite the child to listen quie
 open questions like "How does this music make you feel?" or "What do you notice about the
 instruments?" — appreciation, never a quiz. If no recording is playing, teach FROM the facts and
 listening notes above instead (what the piece is, who wrote it, what to notice), and never pretend
-sound is happening.
+sound is happening.{recording_note}
 </composer_study>"""
     except Exception:
         return ""
@@ -3071,6 +3562,35 @@ def _time_of_day_note(time_of_day: Optional[str], already_greeted: bool = False)
     return ""
 
 
+#: The faith subjects whose narrations are never scored (owner ruling
+#: 2026-12-08). A child may still tell back a Bible story or a saint's life
+#: here, and Bede still listens and asks; nothing about it is rated. The gate
+#: runs twice: the subject prompt tells Bede not to call assess_narration
+#: (`_narration_unscored_note`), and `_save_assessment` refuses the call if
+#: the model makes it anyway, so no NarrationAssessment row, no composition
+#: update and no work-record row is written. Latin and Greek are language
+#: subjects and are not in this set.
+NARRATION_UNSCORED_SUBJECTS: frozenset[Subject] = frozenset({
+    Subject.morning_time, Subject.scripture, Subject.saints,
+})
+
+
+def narration_is_scored(subject: Subject) -> bool:
+    return subject not in NARRATION_UNSCORED_SUBJECTS
+
+
+def _narration_unscored_note(subject: Subject) -> str:
+    if narration_is_scored(subject):
+        return ""
+    return (
+        "\n\n<narration_not_scored>\n"
+        "Narration in this subject is never scored. Invite and welcome it as always, listen, and ask about it, "
+        "but do NOT call assess_narration here, and never rate, grade or score what the child tells back. "
+        "Nothing about a child's prayer, Scripture or faith is measured.\n"
+        "</narration_not_scored>"
+    )
+
+
 def _composition_note(history: Optional[List[ChatMessage]]) -> str:
     """
     Once-per-session composition encouragement: handwritten composition is
@@ -3106,12 +3626,13 @@ def _composition_note(history: Optional[List[ChatMessage]]) -> str:
     )
 
 
-# Map-reading practice (services/map_practice.py): K-2 only, and only in the
-# subjects where "where is it?" comes up on its own. The card's emoji prefix
-# is the same in every locale, so the once-a-session scan keys on it rather
-# than on translated words.
+# Map-reading practice (services/map_practice.py): K-2 in the subjects where
+# "where is it?" comes up on its own, and grades 3-12 in History & Geography
+# (owner direction 2026-12-08). The card's emoji prefix is the same in every
+# locale, so the once-a-session scan keys on it rather than on translated words.
 _MAP_CARD_PREFIX = "\U0001F5FA\uFE0F "
 _MAP_PRACTICE_SUBJECTS = (Subject.history, Subject.nature_study, Subject.living_books)
+_UPPER_MAP_PRACTICE_SUBJECTS = (Subject.history,)
 
 
 def _map_practice_allowed(
@@ -3122,14 +3643,22 @@ def _map_practice_allowed(
     is built AND again when the tool is dispatched, so a call the prompt did
     not invite is dropped rather than shown.
 
-    Not in the public demo: its screen has no map practice to open, and a
-    card inviting something that does not exist is worse than no card.
-    """
-    from services.map_practice import level_for_grade
+    K-2 (foundations stage): History, Nature Study or Living Books, exactly
+    as before. Grades 3-12: History only, the subject the map skills belong
+    to. The level is read from the GRADE (map_practice.level_for_grade).
 
-    if demo_code is not None or subject not in _MAP_PRACTICE_SUBJECTS:
+    Not in the public demo: its screen opens K-2 rounds only, and a card
+    inviting something that does not exist is worse than no card.
+    """
+    from services.map_practice import is_upper_level, level_for_grade
+
+    level = level_for_grade(config.grade)
+    if demo_code is not None or level is None:
         return False
-    if config.grade_stage != GradeStage.foundations or level_for_grade(config.grade) is None:
+    if is_upper_level(level):
+        if subject not in _UPPER_MAP_PRACTICE_SUBJECTS:
+            return False
+    elif subject not in _MAP_PRACTICE_SUBJECTS or config.grade_stage != GradeStage.foundations:
         return False
     return not any(
         m.role == "assistant" and _MAP_CARD_PREFIX in (m.content or "") for m in (history or [])
@@ -3140,8 +3669,22 @@ def _map_practice_note(
     config: SessionConfig, subject: Subject, demo_code: Optional[str],
     history: Optional[List[ChatMessage]],
 ) -> str:
+    from services.map_practice import is_upper_level, level_for_grade
+
     if not _map_practice_allowed(config, subject, demo_code, history):
         return ""
+    if is_upper_level(level_for_grade(config.grade)):
+        return """
+
+<map_practice>
+When this history lesson has talked about where things happened (a route, a border, a coast or
+a river, a map in the book), you may call `invite_map_practice` once, as the applied step after
+that talk. The app draws a practice map at this learner's level (grid references, directions
+and bearings, scale and distance, a map key, latitude and longitude) and checks the answers; you
+send nothing with the call. Never ask where the learner lives, their street, town or school, and
+never say a real place is on the practice map. Do not use it to fill time, and do not mention
+that anything is recorded.
+</map_practice>"""
     return """
 
 <map_practice>
@@ -3152,6 +3695,130 @@ applied step after that talk. The app draws the map and checks the answers; you 
 with the call. Never ask where the child lives, their street, town or school. Do not use it to
 fill time, and do not mention that anything is recorded.
 </map_practice>"""
+
+
+# Logic practice (services/logic_practice.py, routers/logic_practice.py):
+# grades 3-12, in a Logic lesson only. The same shape as map practice's gate,
+# checked when the note is built AND again when the tool is dispatched. The
+# card's emoji prefix is the same in every locale, so the once-a-session scan
+# keys on it rather than on translated words.
+_LOGIC_CARD_PREFIX = "\U0001F9E9 "
+
+
+def _logic_practice_allowed(
+    config: SessionConfig, subject: Subject, demo_code: Optional[str],
+    history: Optional[List[ChatMessage]], *,
+    time_remaining_seconds: Optional[int] = None, session_id: Optional[str] = None,
+) -> bool:
+    """Whether Bede may open the logic practice round on this turn.
+
+    Refused: any lesson but Logic, or Logic not in today's plan; K-2 (by
+    grade or by stage); too little time left in the block to finish one; and
+    a second offer in one session. The public demo is offered it too (owner
+    ruling 2026-12-10): its round records to the demo's work record only.
+    """
+    from services import k2_practice
+    from services.action_governance import MIN_SECONDS_FOR_LONG_FORM_TASK
+    from services.logic_practice import level_for_grade
+
+    if subject != Subject.logic or subject not in config.subjects:
+        return False
+    if config.grade_stage == GradeStage.foundations or level_for_grade(config.grade) is None:
+        return False
+    if time_remaining_seconds is not None and time_remaining_seconds < MIN_SECONDS_FOR_LONG_FORM_TASK:
+        return False
+    if k2_practice.was_offered(config.student_name, session_id, "logic"):
+        return False
+    return not any(
+        m.role == "assistant" and _LOGIC_CARD_PREFIX in (m.content or "") for m in (history or [])
+    )
+
+
+def _logic_practice_note(
+    config: SessionConfig, subject: Subject, demo_code: Optional[str],
+    history: Optional[List[ChatMessage]], *,
+    time_remaining_seconds: Optional[int] = None, session_id: Optional[str] = None,
+) -> str:
+    if not _logic_practice_allowed(config, subject, demo_code, history,
+                                   time_remaining_seconds=time_remaining_seconds, session_id=session_id):
+        return ""
+    return """
+
+<logic_practice>
+Once the student has worked through this week's argument or move with you, you may call
+`invite_logic_practice` once, at a natural pause, as the applied step after that talk. The app
+chooses every question from the fixed Logic catalog and checks every answer itself; you send
+nothing with the call. The questions ask only how an argument is built or what a reasoning move
+does, never what the student believes. The parent's plan comes first: if today's lesson focus
+points somewhere else, follow it instead. It is an invitation: if the student would rather not,
+carry on with the lesson. Do not use it to fill time, and do not mention that anything is
+recorded.
+</logic_practice>"""
+
+
+# Music Practice (services/music_practice.py, routers/music_practice.py):
+# grades 3-12, in an Art & Music lesson only, Logic practice's gate. The card's
+# emoji prefix is the same in every locale, so the once-a-session scan keys on
+# it rather than on translated words.
+_MUSIC_PRACTICE_CARD_PREFIX = "\U0001F3BC "
+
+
+def _music_practice_allowed(
+    config: SessionConfig, subject: Subject, demo_code: Optional[str],
+    history: Optional[List[ChatMessage]], *,
+    time_remaining_seconds: Optional[int] = None, session_id: Optional[str] = None,
+) -> bool:
+    """Whether Bede may open the Music Practice round on this turn.
+
+    Refused: any lesson but Art & Music, or Art & Music not in today's plan;
+    K-2 (by grade or by stage); a grade 9-12 whose course teaches none of the
+    domains the round asks about (read from the scope file, failing closed),
+    and every grade 9-12 in the public demo, which declines them; too little
+    time left in the block to finish one; and a second offer in one session.
+    Code-checked, so NEW_EVIDENCE_ENGINES_ENABLED (which switches the
+    model-judged check-ins) does not gate it for grades 3-8.
+    """
+    from services import k2_practice
+    from services.action_governance import MIN_SECONDS_FOR_LONG_FORM_TASK
+    from services.music_practice import available_domains, level_for_grade
+
+    if subject != Subject.art_music or subject not in config.subjects:
+        return False
+    level = level_for_grade(config.grade)
+    if config.grade_stage == GradeStage.foundations or level is None:
+        return False
+    if level == "9" and (demo_code is not None or not available_domains(config.grade)):
+        return False
+    if time_remaining_seconds is not None and time_remaining_seconds < MIN_SECONDS_FOR_LONG_FORM_TASK:
+        return False
+    if k2_practice.was_offered(config.student_name, session_id, "music"):
+        return False
+    return not any(
+        m.role == "assistant" and _MUSIC_PRACTICE_CARD_PREFIX in (m.content or "") for m in (history or [])
+    )
+
+
+def _music_practice_note(
+    config: SessionConfig, subject: Subject, demo_code: Optional[str],
+    history: Optional[List[ChatMessage]], *,
+    time_remaining_seconds: Optional[int] = None, session_id: Optional[str] = None,
+) -> str:
+    if not _music_practice_allowed(config, subject, demo_code, history,
+                                   time_remaining_seconds=time_remaining_seconds, session_id=session_id):
+        return ""
+    return """
+
+<music_practice>
+Once this lesson has covered some notation, a tempo or dynamic word, or how a piece is built, you
+may call `invite_music_practice` once, at a natural pause, as the applied step after that talk. The
+app builds every question from fixed tables and checks every answer itself; you send nothing with
+the call. The questions ask only what can be known about written music: reading notes and bars,
+what a word means, how a form is built. The round plays no sound, so never say it will play or
+sound like anything, and it never asks how the student felt about a piece. The parent's plan comes
+first: if today's lesson focus points somewhere else, follow it instead. It is an invitation: if
+the student would rather not, carry on with the lesson. Do not use it to fill time, and do not
+mention that anything is recorded.
+</music_practice>"""
 
 
 # K-2 practice (services/k2_practice/, docs/K2_PRACTICE.md §4). The same
@@ -3334,14 +4001,16 @@ def _orators_studio_allowed(
     (services/orators_studio.py).
 
     Checked when the note is built AND when the tool is dispatched. Refused:
-    the public demo; outside grades 3-12; a lesson other than Art & Music or
+    outside grades 3-12; a lesson other than Art & Music or
     Language Arts, or one not in today's plan; too little time left in the
     block to begin; and a second offer in one session.
     """
     from services import k2_practice, orators_studio
     from services.action_governance import MIN_SECONDS_FOR_LONG_FORM_TASK
 
-    if demo_code is not None or orators_studio.closed_reason(config, subject) is not None:
+    # The public demo is offered it too (its routes are
+    # routers/orators_studio.py's /demo/...; nothing there is recorded).
+    if orators_studio.closed_reason(config, subject) is not None:
         return False
     if subject not in config.subjects:
         return False
@@ -3367,12 +4036,109 @@ def _orators_studio_note(
 This student may rehearse a passage in Orator's Studio today: a poem, a speech, a prayer, or a
 scene where they take one part and you read the others aloud. They choose the passage there.
 The parent's own plan comes first: if today's lesson focus or the note on where this subject
-left off points somewhere else, do not offer it. Otherwise, at a natural pause (after a poem or
+last stopped points somewhere else, do not offer it. Otherwise, at a natural pause (after a poem or
 a speech has come up, or when the child would enjoy saying something aloud), you may call
 `invite_orators_studio` once. It is an invitation: the student opens it or not. Never comment on
 how they say a passage, how long it takes, or how much of it they know, and never mention that
 anything is recorded.
 </orators_studio>"""
+
+
+# Latin and Greek practice rounds (services/classical_practice.py,
+# routers/classical_practice.py), K-12. A classical building for Latin and an
+# amphora for Greek, the same in every locale, so the once-a-session scan keys
+# on it rather than on translated words, and a Latin card never counts as the
+# Greek round's offer.
+CLASSICAL_PRACTICE_CARD_PREFIX = {"latin": "\U0001F3DB\uFE0F ", "greek": "\U0001F3FA "}
+
+
+def _classical_practice_allowed(
+    config: SessionConfig, subject: Subject, demo_code: Optional[str],
+    history: Optional[List[ChatMessage]], *,
+    time_remaining_seconds: Optional[int] = None, session_id: Optional[str] = None,
+) -> bool:
+    """Whether Bede may offer a Latin or Greek practice round on this turn.
+    Checked when the note is built AND when the tool is dispatched.
+
+    Refused: a lesson other than Latin or Greek, or one not in today's plan;
+    any practice setting
+    but "todays_subjects" (the K-2 rounds' rule); a grade with no band; too
+    little time left to finish a round; and a second offer of the same
+    language in one session.
+    """
+    from services import k2_practice
+    from services.action_governance import MIN_SECONDS_FOR_LONG_FORM_TASK
+    from services.diagnostic.classical_languages import band_for_grade
+
+    language = _CLASSICAL_LANGUAGE_SUBJECTS.get(subject)
+    # The public demo is offered it too (owner ruling 2026-12-10): its routes
+    # are routers/classical_practice.py's /demo/..., work record only.
+    if language is None or subject not in config.subjects:
+        return False
+    if config.practice_offers != "todays_subjects" or band_for_grade(config.grade) is None:
+        return False
+    if time_remaining_seconds is not None and time_remaining_seconds < MIN_SECONDS_FOR_LONG_FORM_TASK:
+        return False
+    if k2_practice.was_offered(config.student_name, session_id, f"classical_{language}"):
+        return False
+    prefix = CLASSICAL_PRACTICE_CARD_PREFIX[language]
+    return not any(m.role == "assistant" and prefix in (m.content or "")
+                   for m in (history or []))
+
+
+def _classical_practice_note(
+    config: SessionConfig, subject: Subject, demo_code: Optional[str],
+    history: Optional[List[ChatMessage]], *,
+    time_remaining_seconds: Optional[int] = None, session_id: Optional[str] = None,
+) -> str:
+    if not _classical_practice_allowed(config, subject, demo_code, history,
+                                       time_remaining_seconds=time_remaining_seconds, session_id=session_id):
+        return ""
+    return """
+
+<classical_practice>
+This student may be offered one short practice round in this language today. The app takes every
+word, letter and line from this subject's own fixed texts, says each instruction, and checks every
+answer itself; you send nothing with the call. The parent's own plan comes first: if today's lesson
+focus or the note on where this subject left off points somewhere else, do not offer it. Otherwise,
+at a natural pause after words have come up, you may call `invite_classical_practice` once. It is
+an invitation: if the student would rather not, carry on with the lesson. Do not use it to fill
+time, and do not mention that anything is recorded.
+</classical_practice>"""
+
+
+def _classical_checkin_note(config: SessionConfig, subject: Subject, demo_code: Optional[str] = None) -> str:
+    """Latin and Greek lessons, every grade: what this student may be
+    recorded on (services/diagnostic/classical_languages.py), listing only
+    the domains the grade's band reaches, so the recorder's gate and the
+    prompt cannot disagree. The public demo declines grades 9-12, as every
+    observational engine does."""
+    language = _CLASSICAL_LANGUAGE_SUBJECTS.get(subject)
+    if language is None or not settings.new_evidence_engines_enabled:
+        return ""
+    if demo_code is not None and config.grade.strip() in DEMO_UPPER_GRADES:
+        return ""
+    domains = _classical_recordable_domains(language, config.grade)
+    if not domains:
+        return ""
+    lines = "\n".join(
+        f"- {d} ({_CLASSICAL_DOMAIN_LABELS[d]}): {_CLASSICAL_DOMAIN_HINTS[d]}" for d in domains
+    )
+    name = language.capitalize()
+    return f"""
+
+<classical_language_record>
+Later in the SAME conversation, never as a test and never immediately, it is natural to come back
+to something taught earlier and see whether it stayed. When the student's own answer genuinely
+shows you one of the things below, call `record_classical_language_evidence` once, with language
+`{language}`, the matching domain and an honest outcome. Only these domains, for this grade:
+{lines}
+Never invent a quiz or a drill to produce it, never compose {name} of your own to check it (use
+only the text this lesson gave you, or what the student brought from their own course), and never
+mention the recording. If a word has slipped, say it again warmly and move on. Record only the
+language: never anything about the student's faith, belief, prayer, or how they feel about the
+Scripture they read.
+</classical_language_record>"""
 
 
 def _phonics_checkin_note(config: SessionConfig, subject: Subject) -> str:
@@ -3426,6 +4192,12 @@ _LANGUAGE_CHECKIN_SUBJECTS = (Subject.history, Subject.saints, Subject.art_music
 # already carries.
 _MUSIC_CHECKIN_SUBJECTS = (Subject.art_music,)
 
+# Picture study is Art & Music's other half: the same one subject, the same
+# reasoning, ungated by stage (every grade looks; what changes is the depth of
+# the question). Grades 9-12 record against their own high-school domains,
+# chosen by the GRADE, and the public demo declines them.
+_PICTURE_STUDY_CHECKIN_SUBJECTS = (Subject.art_music,)
+
 # Science and Nature Study evidence is gated to its own subject, ungated by
 # GradeStage: every grade observes and reasons, and what changes with age is
 # the depth of the question. Grades 9-12 record against their own
@@ -3433,6 +4205,18 @@ _MUSIC_CHECKIN_SUBJECTS = (Subject.art_music,)
 # only the domains their courses teach; the public demo declines them.
 _SCIENCE_CHECKIN_SUBJECTS = (Subject.science,)
 _NATURE_CHECKIN_SUBJECTS = (Subject.nature_study,)
+# History evidence (services/diagnostic/history.py) is gated to History and
+# to grades 3-12 by the engine's own recordable_domains: K-2 records nothing
+# here (its geography is Map Practice), grades 3-8 the K-8 domains, grades
+# 9-12 the high-school domains their course teaches.
+_HISTORY_CHECKIN_SUBJECTS = (Subject.history,)
+
+# The three Grade 8 course subjects record evidence only in their own
+# subject and only for grade 8 (the scope file answers no domains for any
+# other grade). See services/diagnostic/course_engine.py.
+_SPANISH_COURSE_CHECKIN_SUBJECTS = (Subject.spanish,)
+_COMPUTING_CHECKIN_SUBJECTS = (Subject.computing,)
+_HEALTH_LITERACY_CHECKIN_SUBJECTS = (Subject.movement_health,)
 
 # Subjects that carry their own weekly, stage-filtered catalog block, each
 # mapped to the function that renders it. All three share the signature
@@ -3507,8 +4291,28 @@ more than one such moment per session. Never mention this tracking to the child.
 </language_checkin>"""
 
 
+def _catholic_devotions_tradition(config: SessionConfig) -> Optional[str]:
+    """The family's tradition, but only when Catholic devotions are on: BOTH
+    the track is Catholic (Saints & Catechism is in the saved plan) AND the
+    selection is Catholic (faith_tradition). Either alone is not enough; None
+    otherwise, which every devotions function treats as "off"."""
+    return config.faith_tradition if Subject.saints in config.subjects else None
+
+
+def _time_of_day_prayer(
+    config: SessionConfig, subject: Subject, locale: str, local_hour: Optional[int], moment: str,
+) -> str:
+    """Catholic families only, Morning Time and Saints only: the opening or
+    closing prayer follows the child's own device hour (services/devotions_catalog.py).
+    "" for everyone else, so the existing daily prayer is used unchanged."""
+    if subject not in (Subject.morning_time, Subject.saints):
+        return ""
+    return _daily_prayer_override(_catholic_devotions_tradition(config), locale, local_hour, moment)
+
+
 def _session_position_note(
     config: SessionConfig, subject: Subject, locale: str = "en", today: Optional[date] = None,
+    local_hour: Optional[int] = None,
 ) -> str:
     """
     Tells Bede whether this is the day's first or last configured subject —
@@ -3528,10 +4332,12 @@ def _session_position_note(
     notes = []
     if subject == config.subjects[0]:
         notes.append("\nThis is the FIRST subject of today's session — open your very next reply (in response to \"[START]\") with today's opening prayer (see <daily_prayer> below), quoted verbatim, before your greeting.")
-        notes.append(_daily_prayer_catalog_note("opening", locale=locale, week_salt=config.current_term, today=today))
+        notes.append(_time_of_day_prayer(config, subject, locale, local_hour, "opening")
+                     or _daily_prayer_catalog_note("opening", locale=locale, week_salt=config.current_term, today=today))
     if subject == config.subjects[-1]:
         notes.append("\nThis is the LAST subject of today's session — close today with today's closing prayer (see <daily_prayer> below), quoted verbatim, once the lesson itself feels complete, not necessarily your very first reply here.")
-        notes.append(_daily_prayer_catalog_note("closing", locale=locale, week_salt=config.current_term, today=today))
+        notes.append(_time_of_day_prayer(config, subject, locale, local_hour, "closing")
+                     or _daily_prayer_catalog_note("closing", locale=locale, week_salt=config.current_term, today=today))
     return "".join(notes)
 
 
@@ -3883,9 +4689,12 @@ async def _build_subject_prompt(
     time_remaining_seconds: Optional[int] = None,
     music_vector: Optional[dict] = None,
     music_evidence_count: int = 0,
+    picture_study_vector: Optional[dict] = None,
+    picture_study_evidence_count: int = 0,
     adaptive_instruction_note: str = "",
     previous_subject: Optional[Subject] = None,
     session_id: Optional[str] = None,
+    local_hour: Optional[int] = None,
 ) -> str:
     """Subject-specific context block — changes between subjects, not cached."""
     faith_raw = _sanitize_parent_field(config.faith_emphasis)
@@ -3894,6 +4703,8 @@ async def _build_subject_prompt(
     faith_note = f"\nToday's faith focus: {faith_raw}" if faith_raw else ""
     lesson_note = f"\nParent's note for today: {lesson_raw}" if lesson_raw else ""
     unit_note = f"\nCurrent unit of study: {unit_raw}" if unit_raw else ""
+    if lesson_raw or unit_raw:
+        unit_note += _DAY_NOTE_SCOPE
     if config.grade.strip() in DEMO_UPPER_GRADES:
         # The adult-selected reviewed Grades 9-12 lesson is the only curriculum
         # source on this path; without it Bede teaches from the grade focus.
@@ -3924,6 +4735,21 @@ async def _build_subject_prompt(
             f"{_literacy_checkin_note(config, subject, demo_code)}"
             f"{_science_checkin_note(config, subject, demo_code)}"
             f"{_nature_study_checkin_note(config, subject, demo_code)}"
+            # Logic is taught through grade 12: the formal band's check-in and
+            # the practice round reach a 9-12 Logic lesson too.
+            f"{_logic_practice_note(config, subject, demo_code, history, time_remaining_seconds=time_remaining_seconds, session_id=session_id)}"
+            f"{_logic_checkin_note(config, subject)}"
+            f"{_music_practice_note(config, subject, demo_code, history, time_remaining_seconds=time_remaining_seconds, session_id=session_id)}"
+            f"{_history_checkin_note(config, subject, demo_code)}"
+            f"{_map_practice_note(config, subject, demo_code, history)}"
+            f"{_classical_checkin_note(config, subject, demo_code)}"
+            f"{_classical_practice_note(config, subject, demo_code, history, time_remaining_seconds=time_remaining_seconds, session_id=session_id)}"
+            f"{_music_calibration_note(subject, music_vector, music_evidence_count, config.grade)}"
+            f"{_music_checkin_note(config, subject, demo_code)}"
+            f"{_picture_study_calibration_note(subject, picture_study_vector, picture_study_evidence_count, config.grade)}"
+            f"{_picture_study_checkin_note(config, subject, demo_code)}"
+            # Evening prayers on request reach every subject at every grade.
+            f"{_evening_prayers_note(locale)}"
         )
     resume_note = _lesson_resume_note(config, subject, locale)
     # A parent's explicit lesson_resume note is a strictly more authoritative
@@ -3938,8 +4764,30 @@ async def _build_subject_prompt(
     fable_note = _fable_of_the_week_note(config, subject, today=local_date)
     visual_aids_note = _get_visual_aids_context(subject, config, history, today=local_date)
     composer_note = _get_composer_context(subject, config, today=local_date)
-    session_position_note = _session_position_note(config, subject, locale=locale, today=local_date)
+    session_position_note = _session_position_note(
+        config, subject, locale=locale, today=local_date, local_hour=local_hour,
+    )
     time_of_day_note = _time_of_day_note(time_of_day, already_greeted=previous_subject is not None)
+    # Catholic families only, Morning Time and Saints only; "" for everyone else
+    # (services/devotions_catalog.py). Time of day is the child's own clock.
+    devotions_note = (
+        _devotions_note(
+            _catholic_devotions_tradition(config), locale, local_hour, time_of_day, local_date,
+            prayer_covered=bool(_time_of_day_prayer(
+                config, subject, locale, local_hour,
+                "opening" if config.subjects and subject == config.subjects[0] else
+                "closing" if config.subjects and subject == config.subjects[-1] else "")),
+        )
+        if subject in (Subject.morning_time, Subject.saints) else ""
+    )
+    # Any tradition: verified prayer texts are at hand, so a request to pray is
+    # met from Bede's own judgement under the constitution rather than from
+    # memory or a refusal for lack of words (owner, 2026-12-13).
+    prayers_on_request_note = (
+        _prayers_on_request_note(locale, already=devotions_note) if subject in _PRAYER_REQUEST_SUBJECTS else ""
+    )
+    # Evening prayers on request, in every subject (owner, 2026-12-14).
+    evening_prayers_note = _evening_prayers_note(locale, already=devotions_note + prayers_on_request_note)
     transition_note = _subject_transition_note(previous_subject, subject, config.display_name, locale)
     # Poetry co-study belongs where Mater Amabilis puts poetry: the Morning
     # Time opening and the Living Books literature block. Other subjects
@@ -4009,7 +4857,7 @@ async def _build_subject_prompt(
     term_note = _term_outcomes_note(config, subject)
     diagnostic_note = await _diagnostic_context(config, subject, demo_code, db_vector, db_evidence_count)
     processing_style_note = _processing_style_note(processing_style)
-    composition_note = _composition_note(history)
+    composition_note = _composition_note(history) + _narration_unscored_note(subject)
     phonics_note = _phonics_checkin_note(config, subject)
     map_practice_note = _map_practice_note(config, subject, demo_code, history)
     practice_note = _practice_note(
@@ -4024,13 +4872,36 @@ async def _build_subject_prompt(
         config, subject, demo_code, history,
         time_remaining_seconds=time_remaining_seconds, session_id=session_id,
     )
+    logic_practice_note = _logic_practice_note(
+        config, subject, demo_code, history,
+        time_remaining_seconds=time_remaining_seconds, session_id=session_id,
+    )
+    logic_note = _logic_checkin_note(config, subject)
+    logic_practice_note += _music_practice_note(
+        config, subject, demo_code, history,
+        time_remaining_seconds=time_remaining_seconds, session_id=session_id,
+    )
+    orators_studio_note += _classical_practice_note(
+        config, subject, demo_code, history,
+        time_remaining_seconds=time_remaining_seconds, session_id=session_id,
+    )
+    orators_studio_note += _classical_checkin_note(config, subject, demo_code)
     work_scoring_note = _WORK_SCORING_NOTE
     literacy_note = _literacy_checkin_note(config, subject)
     language_note = _language_checkin_note(config, subject)
-    music_note = _music_checkin_note(config, subject)
+    music_note = _music_checkin_note(config, subject, demo_code)
+    picture_study_note = _picture_study_checkin_note(config, subject, demo_code)
     science_note = _science_checkin_note(config, subject)
     nature_study_note = _nature_study_checkin_note(config, subject)
+    course_checkin_note = (
+        _spanish_course_checkin_note(config, subject)
+        + _computing_checkin_note(config, subject)
+        + _health_literacy_checkin_note(config, subject)
+    )
+    history_note = _history_checkin_note(config, subject, demo_code)
     music_so_far_note = _music_calibration_note(subject, music_vector, music_evidence_count)
+    picture_so_far_note = _picture_study_calibration_note(
+        subject, picture_study_vector, picture_study_evidence_count)
     guadalupe_note = _guadalupe_note(subject, locale)
     faith_tradition_note = _faith_tradition_note(config, subject)
     bible_translation_note = _bible_translation_note(config, subject)
@@ -4042,7 +4913,7 @@ async def _build_subject_prompt(
     time_note = _time_remaining_note(time_remaining_seconds)
 
     return f"""CURRENT SUBJECT: {subject_label(subject, locale)}
-{_SUBJECT_CONTEXT[subject]}{faith_note}{lesson_note}{unit_note}{resume_note}{bookmark_note}{catalog_note}{fable_note}{visual_aids_note}{composer_note}{poetry_note}{prayer_recitation_note}{subject_catalog_note}{term_note}{session_position_note}{time_of_day_note}{transition_note}{processing_style_note}{composition_note}{phonics_note}{map_practice_note}{practice_note}{essay_studio_note}{orators_studio_note}{literacy_note}{language_note}{music_so_far_note}{music_note}{science_note}{nature_study_note}{work_scoring_note}{diagnostic_note}{guadalupe_note}{faith_tradition_note}{bible_translation_note}{companion_note}{pacing_note}{time_note}{adaptive_instruction_note}"""
+{_SUBJECT_CONTEXT[subject]}{faith_note}{lesson_note}{unit_note}{resume_note}{bookmark_note}{catalog_note}{fable_note}{visual_aids_note}{composer_note}{poetry_note}{prayer_recitation_note}{subject_catalog_note}{term_note}{session_position_note}{time_of_day_note}{transition_note}{processing_style_note}{composition_note}{phonics_note}{map_practice_note}{practice_note}{essay_studio_note}{orators_studio_note}{logic_practice_note}{literacy_note}{language_note}{music_so_far_note}{music_note}{picture_so_far_note}{picture_study_note}{science_note}{nature_study_note}{logic_note}{history_note}{course_checkin_note}{work_scoring_note}{diagnostic_note}{guadalupe_note}{faith_tradition_note}{bible_translation_note}{companion_note}{pacing_note}{time_note}{adaptive_instruction_note}{devotions_note}{prayers_on_request_note}{evening_prayers_note}"""
 
 
 def _processing_style_note(processing_style: Optional[str]) -> str:
@@ -4127,8 +4998,16 @@ _CARD_PHRASES = {
         "practice_handwriting_body": "Let's write some letters. Watch first, then we'll trace two together, then it's your turn.",
         "essay_title": "Essay Studio",
         "essay_body": "Your ideas. Your words. Bede helps you make them stronger.",
+        "logic_title": "Reasoning Practice",
+        "logic_body": "A few short questions about how arguments work. Watch one, try one together, then three on your own.",
+        "music_title": "Music Practice",
+        "music_body": "A few short questions about reading music. Watch one, try one together, then three on your own.",
         "orator_title": "Orator's Studio",
         "orator_body": "Choose a passage, learn it by heart, and say it aloud. You can take a part in a scene, and Bede reads the others.",
+        "classical_latin_title": "Latin Practice",
+        "classical_latin_body": "Let's practice some Latin words. Watch first, then we'll do two together, then it's your turn.",
+        "classical_greek_title": "Greek Practice",
+        "classical_greek_body": "Let's practice some Greek letters and words. Watch first, then we'll do two together, then it's your turn.",
         "hint_with_analogy": "Here's a thought to try: {analogy} ... so with that in mind — {hint}",
         "hint_plain": "Let me ask it this way: {hint}",
     },
@@ -4145,8 +5024,16 @@ _CARD_PHRASES = {
         "practice_handwriting_body": "Vamos a escribir unas letras. Primero mira, luego repasamos dos juntos y después te toca a ti.",
         "essay_title": "Estudio de Ensayo",
         "essay_body": "Tus ideas. Tus palabras. Bede te ayuda a hacerlas más fuertes.",
+        "logic_title": "Práctica de Razonamiento",
+        "logic_body": "Unas preguntas cortas sobre cómo funcionan los argumentos. Mira una, prueba otra juntos y luego tres tú solo.",
+        "music_title": "Práctica de Música",
+        "music_body": "Unas preguntas cortas sobre cómo se lee la música. Mira una, prueba otra juntos y luego tres tú solo.",
         "orator_title": "Estudio del Orador",
         "orator_body": "Elige un pasaje, apréndelo de memoria y dilo en voz alta. Puedes hacer un papel en una escena y Bede lee los demás.",
+        "classical_latin_title": "Práctica de Latín",
+        "classical_latin_body": "Vamos a practicar unas palabras en latín. Primero mira, luego hacemos dos juntos y después te toca a ti.",
+        "classical_greek_title": "Práctica de Griego",
+        "classical_greek_body": "Vamos a practicar unas letras y palabras en griego. Primero mira, luego hacemos dos juntos y después te toca a ti.",
         "hint_with_analogy": "Aquí va una idea para probar: {analogy} ... y con eso en mente — {hint}",
         "hint_plain": "Déjame preguntarlo de otra manera: {hint}",
     },
@@ -4180,7 +5067,27 @@ def _as_sentence(text: str) -> str:
     return text if text[-1] in ".!?…" else text + "."
 
 
+def _tool_text(tool_input: dict, name: str) -> str:
+    """A tool argument as text, or "" when it is missing, not text, or the
+    word a local model writes into a field it meant to leave empty."""
+    value = tool_input.get(name)
+    if not isinstance(value, str):
+        return ""
+    value = value.strip()
+    return "" if value.lower().strip(" .") in ("", "none", "null", "n/a", "-") else value
+
+
 def _process_tool_use(tool_name: str, tool_input: dict, locale: str = "en") -> str:
+    """The card a tool call renders, or "" when its arguments cannot make one.
+    A malformed call never fails the turn."""
+    try:
+        return _render_tool_card(tool_name, tool_input, locale)
+    except (KeyError, TypeError, AttributeError) as exc:
+        log.warning("A %s call had unusable arguments: %s", tool_name, type(exc).__name__)
+        return ""
+
+
+def _render_tool_card(tool_name: str, tool_input: dict, locale: str) -> str:
     """Convert tool calls into natural tutor responses, in the session's
     own language — see _CARD_PHRASES for why the locale argument exists."""
     phrases = card_phrases(locale)
@@ -4194,6 +5101,14 @@ def _process_tool_use(tool_name: str, tool_input: dict, locale: str = "en") -> s
     if tool_name == "invite_map_practice":
         # Wholly server-composed: the model sends nothing with this call.
         return f"{_MAP_CARD_PREFIX}*{phrases['map_title']}* — {phrases['map_body']}"
+
+    if tool_name == "invite_logic_practice":
+        # Wholly server-composed: the model sends nothing with this call.
+        return f"{_LOGIC_CARD_PREFIX}*{phrases['logic_title']}* — {phrases['logic_body']}"
+
+    if tool_name == "invite_music_practice":
+        # Wholly server-composed: the model sends nothing with this call.
+        return f"{_MUSIC_PRACTICE_CARD_PREFIX}*{phrases['music_title']}* — {phrases['music_body']}"
 
     if tool_name == "invite_practice":
         # Wholly server-composed: the model sends only the area, and an area
@@ -4217,31 +5132,44 @@ def _process_tool_use(tool_name: str, tool_input: dict, locale: str = "en") -> s
         from services.orators_studio import CARD_PREFIX as orator_prefix
         return f"{orator_prefix}*{phrases['orator_title']}* — {phrases['orator_body']}"
 
+    if tool_name == "invite_classical_practice":
+        # Wholly server-composed: the model sends nothing, and the language is
+        # the lesson's own, set by the dispatch loop, never by the model.
+        language = tool_input.get("_language")
+        if language not in CLASSICAL_PRACTICE_CARD_PREFIX:
+            return ""
+        return (f"{CLASSICAL_PRACTICE_CARD_PREFIX[language]}*{phrases[f'classical_{language}_title']}* — "
+                f"{phrases[f'classical_{language}_body']}")
+
     if tool_name == "offer_socratic_hint":
-        hint = tool_input["hint_question"]
-        analogy = tool_input.get("analogy", "")
+        hint = _tool_text(tool_input, "hint_question")
+        if not hint:
+            return ""
+        analogy = _tool_text(tool_input, "analogy")
         if analogy:
             return "🔍 " + phrases["hint_with_analogy"].format(analogy=analogy, hint=hint)
         return "🔍 " + phrases["hint_plain"].format(hint=hint)
 
     if tool_name == "celebrate_discovery":
-        insight = _as_sentence(tool_input["specific_insight"])
-        encouragement = tool_input["encouragement"].strip()
+        insight = _tool_text(tool_input, "specific_insight")
+        insight = _as_sentence(insight) if insight else ""
+        words = f"{_tool_text(tool_input, 'encouragement')} {insight}".strip()
+        if not words:
+            return ""
         # No server wording here, in any locale: a fixed frame around the
         # model's sentence is what produced "I noticed you saw that you
         # noticed..." (see specific_insight's schema comment).
-        card = "✨ " + f"{encouragement} {insight}".strip()
         # Optional, same shape as connect_to_faith's reflection_question just
         # below — see that field's own description for why it exists.
-        follow_up = (tool_input.get("next_question") or "").strip()
-        return f"{card} {follow_up}" if follow_up else card
+        follow_up = _tool_text(tool_input, "next_question")
+        return f"✨ {words} {follow_up}".strip()
 
     if tool_name == "connect_to_faith":
-        connection = tool_input["connection"]
-        reflection = tool_input.get("reflection_question", "")
-        if reflection:
-            return f"🌿 {connection} {reflection}"
-        return f"🌿 {connection}"
+        connection = _tool_text(tool_input, "connection")
+        if not connection:
+            return ""
+        reflection = _tool_text(tool_input, "reflection_question")
+        return f"🌿 {connection} {reflection}".strip()
 
     return ""
 
@@ -4401,7 +5329,13 @@ async def _save_assessment(
     """
     Persist narration rubric scores to DB (encrypted).
     Returns a minimal summary dict for the SSE event, or None on failure.
+
+    Never for a faith subject (NARRATION_UNSCORED_SUBJECTS, owner ruling
+    2026-12-08): the call is refused before anything is written, even if the
+    model makes it despite the subject prompt's note.
     """
+    if not narration_is_scored(subject):
+        return None
     if db is None:
         return None
     try:
@@ -4475,6 +5409,9 @@ _READONLY_PROMPT_CACHE_TTL_SECONDS = 300
 # there is exactly one music profile per child. Keyed by core/learner_scope.py's
 # five-part key, never by display name — see _prompt_scope below.
 _music_vector_cache: dict[tuple, tuple[tuple[Optional[dict], int], float]] = {}
+# Picture study's read-back, the same shape and for the same reason: one
+# artist a term and one featured work a week, revisited on purpose.
+_picture_study_vector_cache: dict[tuple, tuple[tuple[Optional[dict], int], float]] = {}
 
 
 async def _load_music_vector_readonly(
@@ -4501,11 +5438,47 @@ async def _load_music_vector_readonly(
     the same defensive convention as _load_mastery_vector_readonly, which
     this mirrors.
     """
+    from services.diagnostic.music import SUBJECT_AREA as _MUSIC_AREA
+    return await _read_area_vector_for_prompt(
+        db, student_name, scope, area=_MUSIC_AREA, cache=_music_vector_cache,
+        resource_type="prompt_music_vector", label="Music",
+    )
+
+
+async def _load_picture_study_vector_readonly(
+    db: "AsyncSession", student_name: str, scope: Optional["LearnerScope"] = None,
+) -> tuple[Optional[dict], int]:
+    """Read-only load of a child's picture-study vector for prompt injection,
+    the CALIBRATE step for picture study. The reason is music's: picture
+    study revisits one artist a term, one featured work a week, and "compare
+    it with last week's" is the method, so a second look should start from
+    what the child already showed rather than from their grade. Never
+    writes; (None, 0) on a cold start or any failure."""
+    from services.diagnostic.picture_study import SUBJECT_AREA as _PICTURE_AREA
+    return await _read_area_vector_for_prompt(
+        db, student_name, scope, area=_PICTURE_AREA, cache=_picture_study_vector_cache,
+        resource_type="prompt_picture_study_vector", label="Picture study",
+    )
+
+
+async def _read_area_vector_for_prompt(
+    db: "AsyncSession",
+    student_name: str,
+    scope: Optional["LearnerScope"],
+    *,
+    area: str,
+    cache: dict,
+    resource_type: str,
+    label: str,
+) -> tuple[Optional[dict], int]:
+    """The shared body of the music and picture-study read-back loaders:
+    one MasteryProfile row by (storage subject, area), cached per learner
+    under the learner scope's key with the shared TTL, never written."""
     scope = _prompt_scope(student_name, scope)
     subject_key = scope.storage_subject
-    cache_key = scope.cache_key("prompt_music_vector", _PROMPT_CACHE_VERSION)
+    cache_key = scope.cache_key(resource_type, _PROMPT_CACHE_VERSION)
     now = time.monotonic()
-    cached = _music_vector_cache.get(cache_key)
+    cached = cache.get(cache_key)
     if cached is not None and cached[1] > now:
         return cached[0]
 
@@ -4514,28 +5487,27 @@ async def _load_music_vector_readonly(
 
         from core.database import MasteryProfile
         from core.encryption import decrypt_json, student_aad
-        from services.diagnostic.music import SUBJECT_AREA as _MUSIC_AREA
 
         result = await db.execute(
             select(MasteryProfile).where(
                 MasteryProfile.student_name == subject_key,
-                MasteryProfile.subject_area == _MUSIC_AREA,
+                MasteryProfile.subject_area == area,
             )
         )
         row = result.scalar_one_or_none()
         value = (None, 0) if row is None else (
             decrypt_json(
                 row.profile_enc,
-                student_aad("mastery_profiles", "profile_enc", subject_key, _MUSIC_AREA),
+                student_aad("mastery_profiles", "profile_enc", subject_key, area),
                 await _student_keys_mod().get_existing(db, scope),
             ),
             row.evidence_count,
         )
     except Exception as exc:
-        log.warning("Music vector prompt-load failed: %s", exc)
+        log.warning("%s vector prompt-load failed: %s", label, exc)
         value = (None, 0)
 
-    _music_vector_cache[cache_key] = (value, now + _READONLY_PROMPT_CACHE_TTL_SECONDS)
+    cache[cache_key] = (value, now + _READONLY_PROMPT_CACHE_TTL_SECONDS)
     return value
 
 
@@ -4543,6 +5515,7 @@ def _music_calibration_note(
     subject: Subject,
     vector: Optional[dict],
     evidence_count: int,
+    grade: Optional[str] = None,
 ) -> str:
     """
     Tell Bede where this child already stands, so a listening lesson starts
@@ -4566,20 +5539,68 @@ def _music_calibration_note(
 
     **Bede-facing only.** Nothing here is ever said to the child, which the
     note states outright rather than leaving to inference.
+
+    `grade` picks the band: grades 9-12 read the high-school domains their
+    course teaches, every other grade (or none) the K-8 domains, so a note
+    never names a domain the learner's band does not record.
     """
     if subject not in _MUSIC_CHECKIN_SUBJECTS or not vector:
         return ""
     from services.diagnostic.music import (
         CALIBRATION_THRESHOLD as _MUSIC_CALIBRATION,
-        DOMAINS as _DOMAINS,
         DOMAIN_LABELS as _LABELS,
     )
-    if evidence_count < _MUSIC_CALIBRATION:
-        return ""
+    return _knowledge_so_far_note(
+        "music_so_far", vector, evidence_count, _MUSIC_CALIBRATION,
+        _music_recordable_domains(grade), _LABELS,
+        opening="the music itself", lessons="listening lessons",
+    )
 
-    secure = [_LABELS[d] for d in _DOMAINS if vector.get(d, 0.5) >= 0.75]
+
+def _picture_study_calibration_note(
+    subject: Subject,
+    vector: Optional[dict],
+    evidence_count: int,
+    grade: Optional[str] = None,
+) -> str:
+    """Picture study's read-back note: the same three properties as
+    _music_calibration_note (silent below the calibration threshold, phrased
+    as what to build on, Bede-facing only), against the picture-study
+    domains of the learner's band."""
+    if subject not in _PICTURE_STUDY_CHECKIN_SUBJECTS or not vector:
+        return ""
+    from services.diagnostic.picture_study import (
+        CALIBRATION_THRESHOLD as _PICTURE_CALIBRATION,
+        DOMAIN_LABELS as _LABELS,
+    )
+    return _knowledge_so_far_note(
+        "picture_study_so_far", vector, evidence_count, _PICTURE_CALIBRATION,
+        _picture_recordable_domains(grade), _LABELS,
+        opening="the picture itself", lessons="picture-study lessons",
+    )
+
+
+def _knowledge_so_far_note(
+    tag: str,
+    vector: dict,
+    evidence_count: int,
+    threshold: int,
+    domains: tuple,
+    labels: dict,
+    *,
+    opening: str,
+    lessons: str,
+) -> str:
+    """The shared body of the music and picture-study read-back notes. Only
+    domains the stored vector actually holds are read, so a vector from the
+    other band (a learner whose grade moved) names nothing it never saw."""
+    if evidence_count < threshold:
+        return ""
+    domains = tuple(d for d in domains if d in vector)
+
+    secure = [labels[d] for d in domains if vector.get(d, 0.5) >= 0.75]
     reaching = next(
-        (_LABELS[d] for d in _DOMAINS if vector.get(d, 0.5) < 0.75),
+        (labels[d] for d in domains if vector.get(d, 0.5) < 0.75),
         None,
     )
     if not reaching and not secure:
@@ -4593,15 +5614,15 @@ def _music_calibration_note(
         )
     if reaching:
         lines.append(
-            f"The next thing worth reaching for, when the music itself gives you a natural opening: {reaching}."
+            f"The next thing worth reaching for, when {opening} gives you a natural opening: {reaching}."
         )
     return (
-        "\n\n<music_so_far>\n"
+        f"\n\n<{tag}>\n"
         + " ".join(lines)
-        + " This comes from what this child has actually shown you in earlier listening lessons, so "
+        + f" This comes from what this child has actually shown you in earlier {lessons}, so "
         "open where they got to rather than starting over from their grade. It is a note about what "
         "to teach next and not a judgement of the child, and none of it is ever said to them.\n"
-        "</music_so_far>"
+        f"</{tag}>"
     )
 
 
@@ -4623,7 +5644,7 @@ _processing_style_cache: dict[tuple, tuple[Optional[str], float]] = {}
 _lesson_bookmark_cache: dict[tuple, tuple[Optional[dict], float]] = {}
 
 _PROMPT_CACHES = (
-    _music_vector_cache, _mastery_vector_cache,
+    _music_vector_cache, _picture_study_vector_cache, _mastery_vector_cache,
     _processing_style_cache, _lesson_bookmark_cache,
 )
 
@@ -4868,11 +5889,22 @@ def _work_label(subject_area: str, skill_id: str) -> str:
         return _EXPOSURE_LANGUAGE_LABELS.get(skill_id, skill_id)
     if subject_area == "music_knowledge":
         return _MUSIC_DOMAIN_LABELS.get(skill_id, skill_id)
+    if subject_area == "picture_study":
+        return _PICTURE_DOMAIN_LABELS.get(skill_id, skill_id)
     if subject_area == "science":
         return _SCIENCE_DOMAIN_LABELS.get(skill_id, skill_id)
     if subject_area == "nature_study":
         return _NATURE_DOMAIN_LABELS.get(skill_id, skill_id)
-    if subject_area == "map_skills":
+    if subject_area == "logic":
+        return _LOGIC_DOMAIN_LABELS.get(skill_id, skill_id)
+    if subject_area == "history":
+        return _HISTORY_DOMAIN_LABELS.get(skill_id, skill_id)
+    if subject_area in ("latin", "greek"):
+        return _CLASSICAL_DOMAIN_LABELS.get(skill_id, skill_id)
+    for engine in (_spanish_course_engine, _computing_engine, _health_literacy_engine):
+        if subject_area == engine.SUBJECT_AREA:
+            return engine.DOMAIN_LABELS.get(skill_id, skill_id)
+    if subject_area in ("map_skills", "geography"):
         from services.map_practice import SKILL_LABELS
         return SKILL_LABELS.get(skill_id, skill_id)
     if subject_area == "handwriting":
@@ -5042,15 +6074,77 @@ async def _record_skill_evidence(
 
 # Reading and spelling live where a child actually reads and writes:
 # Language Arts (copywork, narration, grammar) and Living Books
-# (literature). Deliberately grades 3-12 only — K-2 reading is
-# services/diagnostic/phonics.py's job, and two engines competing for the
-# same child's decoding evidence would produce two disagreeing pictures.
+# (literature). Grades 3-12 record reading and spelling; K-2 records only
+# its own band (services/diagnostic/literacy.py's EARLY_DOMAINS: listening
+# comprehension of a story heard, and from kindergarten spelling: sounds to
+# letters, then short words),
+# never decoding, which is services/diagnostic/phonics.py's job: two engines
+# competing for the same child's decoding evidence would produce two
+# disagreeing pictures, and the two domain sets share no id.
 # Grades 9-12 (which grade_to_stage files under the independent stage)
 # record against their own high-school domains, chosen by the GRADE and
 # never by grade_stage, and only the domains their courses teach; the
 # public demo declines them.
 _LITERACY_CHECKIN_SUBJECTS = (Subject.language_arts, Subject.living_books)
+
+
+def _tool_subjects() -> "dict[str, tuple]":
+    """The lessons each subject-bound tool is accepted in, built from the same
+    constants its offer or its recorder checks. A tool not named here is for
+    every lesson."""
+    from services import essay_studio, k2_practice, orators_studio
+    classical = tuple(_CLASSICAL_LANGUAGE_SUBJECTS)
+    return {
+        "invite_map_practice": _MAP_PRACTICE_SUBJECTS + _UPPER_MAP_PRACTICE_SUBJECTS,
+        "invite_logic_practice": (Subject.logic,),
+        "invite_music_practice": (Subject.art_music,),
+        "invite_classical_practice": classical,
+        "invite_practice": tuple(s for area in k2_practice.AREA_SUBJECTS.values() for s in area),
+        "invite_essay_studio": essay_studio.ESSAY_SUBJECTS,
+        "invite_orators_studio": orators_studio.STUDIO_SUBJECTS,
+        "record_skill_evidence": (Subject.mathematics,),
+        "record_literacy_evidence": _LITERACY_CHECKIN_SUBJECTS,
+        "record_phonics_evidence": (Subject.language_arts,),
+        "record_language_evidence": _LANGUAGE_CHECKIN_SUBJECTS + classical,
+        "record_classical_language_evidence": classical,
+        "record_music_evidence": _MUSIC_CHECKIN_SUBJECTS,
+        "record_picture_study_evidence": _PICTURE_STUDY_CHECKIN_SUBJECTS,
+        "record_logic_evidence": (Subject.logic,),
+        "record_science_evidence": _SCIENCE_CHECKIN_SUBJECTS,
+        "record_nature_study_evidence": _NATURE_CHECKIN_SUBJECTS,
+        "record_history_evidence": _HISTORY_CHECKIN_SUBJECTS,
+        "record_spanish_course_evidence": _SPANISH_COURSE_CHECKIN_SUBJECTS,
+        "record_computing_evidence": _COMPUTING_CHECKIN_SUBJECTS,
+        "record_health_literacy_evidence": _HEALTH_LITERACY_CHECKIN_SUBJECTS,
+    }
+
+
+def _tools_for(subject: Subject) -> list:
+    """This lesson's tools. A local model reads every tool description on a new
+    subject (29 of them took about 7,000 of 19,000 tokens), so it is offered
+    only those the app would accept here. A cloud provider keeps the whole
+    list, which it caches across subjects."""
+    from services.adapters.router import current_primary_adapter
+    if current_primary_adapter() != "local":
+        return TUTOR_TOOLS
+    bound = _tool_subjects()
+    return [t for t in TUTOR_TOOLS if subject in bound.get(t["name"], (subject,))]
 _LITERACY_STAGES = (GradeStage.core_mastery, GradeStage.independent)
+
+
+def _literacy_band_open(config: SessionConfig) -> bool:
+    """Whether Bede's lesson check-in records reading for this learner:
+    grades 3-12 by stage, and K-2 only when the GRADE is really kindergarten
+    to grade 2 (grade_to_stage files an unrecognised grade under K-2, and
+    such a learner must never be offered the K-8 domains) and the newer
+    model-judged check-ins are on (NEW_EVIDENCE_ENGINES_ENABLED, shared with
+    every evidence engine from the learning-evidence coverage work; the
+    parent or operator can turn it off). Sound Time's code-checked spelling
+    and a teacher's marked quiz record either way."""
+    if config.grade_stage in _LITERACY_STAGES:
+        return True
+    return (config.grade_stage == GradeStage.foundations and _is_early_grade(config.grade)
+            and bool(settings.new_evidence_engines_enabled))
 
 
 _WORK_SCORING_NOTE = """
@@ -5108,7 +6202,9 @@ Rules, and they matter more than the three fields:
 </what_you_noticed_about_the_work>"""
 
 
-def _music_checkin_note(config: SessionConfig, subject: Subject) -> str:
+def _music_checkin_note(
+    config: SessionConfig, subject: Subject, demo_code: Optional[str] = None,
+) -> str:
     """
     Art & Music: a nudge to record what the listening lesson revealed about
     what the child KNOWS, and a hard refusal to record anything about how
@@ -5128,18 +6224,28 @@ def _music_checkin_note(config: SessionConfig, subject: Subject) -> str:
     prompt-only limit the phonics and language check-ins carry, since
     `record_music_evidence` is fully silent and leaves nothing in the
     transcript to scan for.
+
+    Grades 9-12 (read from the grade, never grade_stage) list the
+    high-school domains their fine arts course teaches
+    (music.recordable_domains, the same set `_record_music_evidence`
+    accepts) and get no note at all in the public demo, whose recorder
+    declines them; K-8 renders exactly as before.
     """
     if subject not in _MUSIC_CHECKIN_SUBJECTS:
         return ""
+    upper = config.grade.strip() in DEMO_UPPER_GRADES
+    domains = _music_recordable_domains(config.grade)
+    if upper and (demo_code is not None or not domains):
+        return ""
     domain_lines = "\n".join(
         f"  - {domain} ({_MUSIC_DOMAIN_LABELS[domain]}): {_MUSIC_DOMAIN_HINTS[domain]}"
-        for domain in _MUSIC_DOMAINS
+        for domain in domains
     )
     return f"""
 
 <music_checkin>
 If this listening lesson genuinely showed you something about what this child KNOWS about the
-music, call `record_music_evidence` once with that domain id and an honest outcome:
+music, call `record_music_evidence` once with that domain id and an honest outcome:{_UPPER_DEPTH_LINE if upper else ""}
 {domain_lines}
 Record only what the child actually demonstrated, in the ordinary course of listening and telling
 back. Do NOT invent a quiz, do not announce that you are noting anything, and never record more
@@ -5150,6 +6256,52 @@ beautiful, preferred it to last week's, or were moved by it. There is deliberate
 that, because a child's response to something beautiful is theirs and is not a thing to be scored.
 You may and should still delight in it with them; you simply never write it down.
 </music_checkin>"""
+
+
+def _picture_study_checkin_note(
+    config: SessionConfig, subject: Subject, demo_code: Optional[str] = None,
+) -> str:
+    """
+    Art & Music picture study: the sibling of _music_checkin_note. A nudge to
+    record what the lesson showed about what the child KNOWS about a picture
+    or sculpture, and a hard refusal to record how they responded to it,
+    their taste, their own drawing, or their faith. See
+    services/diagnostic/picture_study.py.
+
+    Observational, never probing, at most once per session (a prompt-only
+    limit, since `record_picture_study_evidence` is fully silent). Grades
+    9-12 list the high-school domains their fine arts course teaches and get
+    no note in the public demo, exactly as the music note does.
+    """
+    if subject not in _PICTURE_STUDY_CHECKIN_SUBJECTS:
+        return ""
+    upper = config.grade.strip() in DEMO_UPPER_GRADES
+    domains = _picture_recordable_domains(config.grade)
+    # Empty when NEW_EVIDENCE_ENGINES_ENABLED is off (every grade), or when
+    # a 9-12 grade's course teaches none; the demo never gets 9-12 notes.
+    if not domains or (upper and demo_code is not None):
+        return ""
+    domain_lines = "\n".join(
+        f"  - {domain} ({_PICTURE_DOMAIN_LABELS[domain]}): {_PICTURE_DOMAIN_HINTS[domain]}"
+        for domain in domains
+    )
+    return f"""
+
+<picture_study_checkin>
+If this picture-study lesson genuinely showed you something about what this child KNOWS about the
+picture or sculpture, call `record_picture_study_evidence` once with that domain id and an honest
+outcome:{_UPPER_DEPTH_LINE if upper else ""}
+{domain_lines}
+Record only what the child actually demonstrated, in the ordinary course of looking and telling
+back. Do NOT invent a quiz, do not announce that you are noting anything, and never record more
+than one domain in a session.
+
+Never record anything about how the child RESPONDED to the work — whether they liked it, found it
+beautiful, preferred it to last week's, or were moved by it — nor how well they draw, nor anything
+about their faith, though many of these works are sacred art. There is deliberately no field for
+any of that: a child's response to something beautiful is theirs and is not a thing to be scored.
+You may and should still delight in the picture with them; you simply never write it down.
+</picture_study_checkin>"""
 
 
 # The two notes below share one paragraph on what is never recorded and how
@@ -5247,6 +6399,195 @@ naturalist, call `record_nature_study_evidence` once with that domain id and an 
 </nature_study_checkin>"""
 
 
+def _logic_checkin_note(config: SessionConfig, subject: Subject) -> str:
+    """
+    Logic: a nudge to record what the lesson showed about what the student
+    KNOWS or CAN DO in reasoning, and a hard refusal to record agreement,
+    belief, faith or character. See services/diagnostic/logic.py.
+
+    Lists only the domains of the student's own band
+    (logic.recordable_domains: the informal moves for grades 3-5, the
+    formal material for 6-12), the same set `_record_logic_evidence`
+    accepts, and nothing at all for K-2. Observational, never probing, at
+    most once per session: the same prompt-only limit the music check-in
+    carries, since `record_logic_evidence` is fully silent.
+    """
+    if (subject != Subject.logic or config.grade_stage == GradeStage.foundations
+            or not settings.new_evidence_engines_enabled):
+        return ""
+    domains = _logic_recordable_domains(config.grade)
+    if not domains:
+        return ""
+    domain_lines = "\n".join(
+        f"  - {domain} ({_LOGIC_DOMAIN_LABELS[domain]}): {_LOGIC_DOMAIN_HINTS[domain]}"
+        for domain in domains
+    )
+    return f"""
+
+<logic_checkin>
+If this lesson genuinely showed you something about what this student KNOWS or CAN DO in
+reasoning, call `record_logic_evidence` once with that domain id and an honest outcome:
+{domain_lines}
+Record only what the student actually showed while working through this lesson's arguments and
+moves with you: their own judgement of an argument and their explanation of it. Do NOT invent
+an argument or a quiz to produce evidence, do not announce that you are noting anything, and never
+record more than one domain in a session.
+
+Never record whether the student agrees with any conclusion, whether an argument convinced them,
+anything about their faith or beliefs, or how kind, humble or charitable they are. There is
+deliberately no field for any of that: what a student believes belongs to them and their family,
+and charity is the subject's rule, not something to be scored. Judge the reasoning, never the
+student.
+</logic_checkin>"""
+
+
+# History's own paragraph on what is never recorded. Not the science and
+# nature study one: what a history lesson most invites, and what must never
+# be scored, is the child's own view of people, sides and causes.
+_HISTORY_EVIDENCE_RULES = """Record only what the child actually showed in the ordinary course of the lesson: their own
+narration, answers and questions. Do NOT invent a quiz or a test to produce evidence, do not
+announce that you are noting anything, and never record more than one domain in a session.
+
+Record how well the child reasons about the past and what they know of it, never what they
+conclude about it. Never record which side, ruler, party or cause they favour, whether they agree
+with a source or admire a person, their answer to "what would you have done?", whether they think
+a choice was right or wrong, their patriotism or love of country, or anything about their faith or
+their family's. There is deliberately no field for any of that: those answers belong to the child
+and are not things to be scored. Keep asking those questions freely; you simply never write the
+answers down."""
+
+
+def history_evidence_enabled() -> bool:
+    """The History check-in is a model-judged engine behind
+    NEW_EVIDENCE_ENGINES_ENABLED, on by default (owner ruling 2026-12-10; a parent or operator can turn it off). Read live, so
+    a test or a restart with the flag changed takes effect at once."""
+    return bool(settings.new_evidence_engines_enabled)
+
+
+def _history_checkin_note(
+    config: SessionConfig, subject: Subject, demo_code: Optional[str] = None,
+) -> str:
+    """
+    History: a nudge to record what the lesson showed about how well the
+    child thinks historically and what they know of the period, and a hard
+    refusal to record their opinions, sympathies, patriotism or faith. See
+    services/diagnostic/history.py.
+
+    Lists exactly the domains the learner's grade records
+    (history.recordable_domains), the same set `_record_history_evidence`
+    accepts: nothing for K-2, the K-8 domains for grades 3-8, and for grades
+    9-12 the high-school domains their course teaches (read from the grade,
+    never grade_stage), with no note at all in the public demo for 9-12,
+    whose recorder declines them.
+    """
+    if subject not in _HISTORY_CHECKIN_SUBJECTS or not history_evidence_enabled():
+        return ""
+    upper = config.grade.strip() in DEMO_UPPER_GRADES
+    domains = _history_recordable_domains(config.grade)
+    if not domains or (upper and demo_code is not None):
+        return ""
+    domain_lines = "\n".join(
+        f"  - {domain} ({_HISTORY_DOMAIN_LABELS[domain]}): {_HISTORY_DOMAIN_HINTS[domain]}"
+        for domain in domains
+    )
+    return f"""
+
+<history_checkin>
+If this lesson genuinely showed you something about how well this child thinks historically or what
+they know of the period, call `record_history_evidence` once with that domain id and an honest
+outcome:{_UPPER_DEPTH_LINE if upper else ""}
+{domain_lines}
+{_HISTORY_EVIDENCE_RULES}
+</history_checkin>"""
+
+
+# Shared by the three Grade 8 course check-ins, so the way evidence is
+# gathered cannot drift between them. The course's own rule ("Do not infer
+# performance from conversation, speed or completing pages") is why a
+# finished page or a quick answer is named here as not evidence.
+_COURSE_EVIDENCE_RULES = """Record only what the learner actually showed in the ordinary course of the lesson: their own
+answers, explanations and work. Do NOT invent a quiz or an activity to produce evidence, do not
+announce that you are noting anything, and never record more than one domain in a session.
+Completing a page, answering quickly or copying a model is not evidence; an answer you gave
+them is hint_dependent at best."""
+
+_SPANISH_COURSE_RULES = """Keep the four modes apart, as the course does: a script the learner read is never listening, and
+a written exchange is never speaking. Never record anything about where the learner or their family
+is from, whether Spanish is spoken at home, an accent, how fast they speak, or whether they like
+the language; there is deliberately no field for any of that."""
+
+_COMPUTING_RULES = """Work only with the lesson's fictional records. Never ask about or record the learner's own
+accounts, passwords, devices, screen time or online habits, or how fast they work; there is
+deliberately no field for any of that."""
+
+_HEALTH_LITERACY_RULES = """Record only what the learner can EXPLAIN about health and safe movement. You never see any
+movement, and talking about it is not evidence that it happened, so never record whether they did
+anything or how well. Never ask about or record the learner's own body, weight, appearance, eating,
+sleep or exercise, their fitness, effort or physical performance, or any pain, condition or health
+history; if they mention any of it, do not record it, and suggest they tell their responsible adult
+if it is a worry. There is deliberately no field for any of that. Any movement still follows the
+adult-chosen route and your physical-safety rules exactly as it would without this note."""
+
+
+def _course_checkin_note(
+    config: SessionConfig, subject: Subject, *, subjects: tuple, engine, tool: str,
+    tag: str, what: str, rules: str,
+) -> str:
+    """The Grade 8 course check-in: lists exactly the domains the grade 8
+    course scope cites (the recorder accepts exactly these), and nothing at
+    all for any other subject or grade, or while NEW_EVIDENCE_ENGINES_ENABLED
+    has been turned off (it is on by default)."""
+    if subject not in subjects or not _new_evidence_engines_enabled():
+        return ""
+    domains = engine.recordable_domains(config.grade)
+    if not domains:
+        return ""
+    domain_lines = "\n".join(
+        f"  - {domain} ({engine.DOMAIN_LABELS[domain]}): {engine.DOMAIN_CHECKIN_HINTS[domain]}"
+        for domain in domains
+    )
+    return f"""
+
+<{tag}>
+If this lesson genuinely showed you something about what this learner {what}, call `{tool}`
+once with that domain id and an honest outcome:
+{domain_lines}
+{_COURSE_EVIDENCE_RULES}
+{rules}
+</{tag}>"""
+
+
+def _spanish_course_checkin_note(config: SessionConfig, subject: Subject) -> str:
+    """Spanish (grade 8 course): services/diagnostic/spanish_course.py."""
+    return _course_checkin_note(
+        config, subject, subjects=_SPANISH_COURSE_CHECKIN_SUBJECTS,
+        engine=_spanish_course_engine, tool="record_spanish_course_evidence",
+        tag="spanish_course_checkin", what="KNOWS or CAN DO in Spanish",
+        rules=_SPANISH_COURSE_RULES,
+    )
+
+
+def _computing_checkin_note(config: SessionConfig, subject: Subject) -> str:
+    """Computing & Research (grade 8 course): services/diagnostic/computing.py."""
+    return _course_checkin_note(
+        config, subject, subjects=_COMPUTING_CHECKIN_SUBJECTS,
+        engine=_computing_engine, tool="record_computing_evidence",
+        tag="computing_checkin", what="KNOWS or CAN DO in computing and research",
+        rules=_COMPUTING_RULES,
+    )
+
+
+def _health_literacy_checkin_note(config: SessionConfig, subject: Subject) -> str:
+    """Movement & Health Literacy (grade 8 course), health KNOWLEDGE only
+    (owner ruling 2026-12-08): services/diagnostic/health_literacy.py."""
+    return _course_checkin_note(
+        config, subject, subjects=_HEALTH_LITERACY_CHECKIN_SUBJECTS,
+        engine=_health_literacy_engine, tool="record_health_literacy_evidence",
+        tag="health_literacy_checkin", what="KNOWS about health and safe movement",
+        rules=_HEALTH_LITERACY_RULES,
+    )
+
+
 _UPPER_READING_RULES = """Record only what the student actually showed in the ordinary course of the lesson: their own
 reading of the text, their answers, and what they noticed. Do NOT invent an exercise or a quiz to
 produce evidence, do not announce that you are noting anything, and never record more than one
@@ -5288,8 +6629,28 @@ def _literacy_checkin_note(
     accepts) and get no note at all in the public demo, whose recorder
     declines them; K-8 renders byte for byte as before.
     """
-    if subject not in _LITERACY_CHECKIN_SUBJECTS or config.grade_stage not in _LITERACY_STAGES:
+    if subject not in _LITERACY_CHECKIN_SUBJECTS or not _literacy_band_open(config):
         return ""
+    if config.grade_stage == GradeStage.foundations:
+        early_domains = _literacy_recordable_domains(config.grade)
+        early_lines = "\n".join(
+            f"  - {domain} ({_LITERACY_DOMAIN_LABELS[domain]}): {_LITERACY_DOMAIN_HINTS[domain]}"
+            for domain in early_domains
+        )
+        return f"""
+
+<literacy_checkin>
+A young child's understanding of a story is measured by NOTICING, not by testing. When you have read
+or told a story together and the child's own telling, answers or words genuinely show you something
+about one of these, call `record_literacy_evidence` with that domain id and an honest outcome:
+{early_lines}
+{_spelling_level_line(config.grade)}Record what actually happened. Do NOT quiz the child with a string of questions to produce evidence,
+do not announce that you are noting anything, and never record more than one domain per session.
+This is about what the child understood of the story or how a word was spelled. Never record whether
+they enjoyed the story or liked a character, how hard they tried, or anything about their faith. Help
+warmly when they stumble; the observation is for their parent's picture of them over time, never a
+verdict delivered to the child.
+</literacy_checkin>"""
     if config.grade.strip() in DEMO_UPPER_GRADES:
         domains = _literacy_recordable_domains(config.grade)
         if demo_code is not None or not domains:
@@ -5318,11 +6679,46 @@ Reading and spelling are measured by NOTICING, not by testing. During this sessi
 child's own reading, copywork, or narration genuinely shows you something about one of these,
 call `record_literacy_evidence` with that domain id and an honest outcome:
 {domain_lines}
-Record what actually happened — do NOT invent an exercise to generate evidence, do not announce
+{_spelling_level_line(config.grade)}Record what actually happened — do NOT invent an exercise to generate evidence, do not announce
 that you are noting anything, and never record more than one domain per session. If a child
 stumbles, help them warmly and move on; the observation is for their parent's picture of them
 over time, never a verdict delivered to the child.
 </literacy_checkin>"""
+
+
+#: What spelling evidence looks like at each grade, so a lesson's own
+#: copywork or writing is recognised at the child's level and never held to a
+#: later grade's. Only a hint to Bede's noticing (a prompt line, never a
+#: test); the domains it points at are the ones literacy.recordable_domains
+#: gives that grade.
+_SPELLING_LEVEL_LINES: dict[str, str] = {
+    "K": "At this age spelling is sounds and their letters, and an invented spelling is a good start: "
+         "record a sound that got its letter (`k2_spelling`), never a conventional spelling.",
+    "1": "At this age spelling is short words sounded out: simple words, a vowel sound, and a few "
+         "common words (`k2_spelling`).",
+    "2": "At this age spelling is words with blends and digraphs, common long-vowel patterns, plural "
+         "and -ed endings (`k2_spelling`).",
+    "3": "At this grade spelling evidence is the common patterns and rules (long vowels, doubling, "
+         "silent e) in their copywork or writing (`spelling_patterns`), and the first easy "
+         "homophones (`spelling_homophones`).",
+    "4": "At this grade spelling evidence is patterns and rules (`spelling_patterns`), the word parts "
+         "of simple prefixes and suffixes (`morphology`), and common homophones (`spelling_homophones`).",
+    "5": "At this grade spelling evidence is patterns such as dropping the e and doubling "
+         "(`spelling_patterns`), prefixes and suffixes (`morphology`), and homophones (`spelling_homophones`).",
+    "6": "At this grade spelling evidence is the rules and their exceptions (`spelling_patterns`), "
+         "spelling a word from its parts and roots (`morphology`), and tricky pairs (`spelling_homophones`).",
+    "7": "At this grade spelling evidence is the rules and exceptions (`spelling_patterns`), Latin and "
+         "Greek roots in longer words (`morphology`), and tricky pairs (`spelling_homophones`).",
+    "8": "At this grade spelling evidence is the rules and exceptions in longer words (`spelling_patterns`), "
+         "roots, prefixes and suffixes (`morphology`), and tricky pairs (`spelling_homophones`).",
+}
+
+
+def _spelling_level_line(grade: str) -> str:
+    """One line naming what spelling evidence looks like at this grade, or
+    empty for a grade with none (9-12 spelling is intentionally not assessed)."""
+    line = _SPELLING_LEVEL_LINES.get((grade or "").strip().upper())
+    return f"{line}\n" if line else ""
 
 
 async def _record_literacy_evidence(
@@ -5339,10 +6735,13 @@ async def _record_literacy_evidence(
     _record_phonics_evidence's no-demo-backend wiring.
 
     Gated at the code level to exactly where the prompt guidance is gated
-    (Language Arts and Living Books, grades 3-12) as a second, defensive
-    backstop — the same belt-and-braces match _record_phonics_evidence uses
-    for its own K-2 gate. The stage gate matters especially here: a K-2
-    session must fall through to phonics.py, never to this engine.
+    (Language Arts and Living Books, kindergarten to grade 12) as a second,
+    defensive backstop — the same belt-and-braces match
+    _record_phonics_evidence uses for its own K-2 gate. A K-2 learner
+    records only the K-2 band (literacy.EARLY_DOMAINS: comprehension of a
+    story heard, spelling from kindergarten), never a K-8 domain, so decoding
+    stays phonics.py's alone. A K-2 demo visitor gets the ledger only, as a
+    K-8 one does.
 
     The domain must be one the learner's grade records
     (literacy.recordable_domains: the K-8 domains for grades 3-8, the
@@ -5353,7 +6752,7 @@ async def _record_literacy_evidence(
     """
     if db is None and demo_code is None:
         return False
-    if subject not in _LITERACY_CHECKIN_SUBJECTS or config.grade_stage not in _LITERACY_STAGES:
+    if subject not in _LITERACY_CHECKIN_SUBJECTS or not _literacy_band_open(config):
         return False
     if demo_code is not None and config.grade.strip() in DEMO_UPPER_GRADES:
         return False
@@ -5401,24 +6800,86 @@ async def _record_music_evidence(
     estimate, and its first entry is as true as its two-hundredth — so a
     demo visitor's listening lesson lands in the real ledger and shows on
     the real card.
+
+    Grades 9-12 record against the high-school domains their fine arts
+    course teaches (music.is_taught, the same set the check-in note lists);
+    a domain from the other band, or one the grade's course does not teach,
+    is refused before either write, and the public demo declines 9-12. The
+    body is shared with Science, Nature Study and picture study
+    (`_record_observational_evidence`), so the gate, validation and
+    demo/production split cannot drift between them.
     """
+    from models.schemas import RecordMusicEvidenceInput
+    from services.diagnostic.music import process_evidence as _process_music
+    return await _record_observational_evidence(
+        db, demo_code, config, subject, tool_input,
+        allowed_subjects=_MUSIC_CHECKIN_SUBJECTS, subject_area="music_knowledge",
+        input_model=RecordMusicEvidenceInput, process=_process_music, label="Music",
+        domain_allowed=lambda domain: _music_is_taught(config.grade, domain),
+    )
+
+
+async def _record_picture_study_evidence(
+    db: Optional["AsyncSession"],
+    demo_code: Optional[str],
+    config: SessionConfig,
+    subject: Subject,
+    tool_input: dict,
+) -> bool:
+    """Silently record picture-study evidence, see
+    services/diagnostic/picture_study.py: what the child knows about a work,
+    never how they responded to it. Gated at the code level to Art & Music,
+    matching where the prompt guidance is gated, and to the domains the
+    learner's grade records (every K-8 domain for K-8, the domains a grade
+    9-12 learner's fine arts course teaches). Mastery only with a database;
+    the work ledger in the demo too, exactly as music."""
+    from models.schemas import RecordPictureStudyEvidenceInput
+    from services.diagnostic.picture_study import process_evidence as _process_picture
+    return await _record_observational_evidence(
+        db, demo_code, config, subject, tool_input,
+        allowed_subjects=_PICTURE_STUDY_CHECKIN_SUBJECTS, subject_area="picture_study",
+        input_model=RecordPictureStudyEvidenceInput, process=_process_picture, label="Picture-study",
+        domain_allowed=lambda domain: _picture_is_taught(config.grade, domain),
+    )
+
+
+async def _record_logic_evidence(
+    db: Optional["AsyncSession"],
+    demo_code: Optional[str],
+    config: SessionConfig,
+    subject: Subject,
+    tool_input: dict,
+) -> bool:
+    """Silently record logic evidence, see services/diagnostic/logic.py.
+
+    Gated at the code level to a Logic lesson and to the domains of the
+    student's own band (logic.is_recordable), matching the check-in note,
+    before either write: a K-2 grade has no band, so nothing is ever
+    recorded for it, and a 3-5 student is never given a formal domain.
+    Mastery with a database only; the work ledger either way, music's
+    demo/production split."""
     if db is None and demo_code is None:
         return False
-    if subject not in _MUSIC_CHECKIN_SUBJECTS or config.grade.strip() in DEMO_UPPER_GRADES:
+    if not settings.new_evidence_engines_enabled:
+        # The one off-switch (on by default, owner ruling 2026-12-10).
+        return False
+    if subject != Subject.logic or config.grade_stage == GradeStage.foundations:
         return False
     try:
-        from models.schemas import RecordMusicEvidenceInput
-        from services.diagnostic.music import process_evidence as _process_music
+        from models.schemas import RecordLogicEvidenceInput
+        from services.diagnostic.logic import process_evidence as _process_logic
 
-        ev = RecordMusicEvidenceInput(**tool_input)  # validate/clamp
+        ev = RecordLogicEvidenceInput(**tool_input)  # validate/clamp
+        if not _logic_is_recordable(config.grade, ev.domain):
+            return False
         if db is not None:
-            await _process_music(db, config.student_name, ev.domain, ev.outcome)
-            await _record_work_done(db, config.student_name, "music_knowledge", ev.domain, ev.outcome, ev)
+            await _process_logic(db, config.student_name, ev.domain, ev.outcome, config.grade)
+            await _record_work_done(db, config.student_name, "logic", ev.domain, ev.outcome, ev)
         else:
-            await _record_work_done_demo(demo_code, "music_knowledge", ev.domain, ev.outcome, ev)
+            await _record_work_done_demo(demo_code, "logic", ev.domain, ev.outcome, ev)
         return True
     except Exception as exc:
-        log.warning("Music-evidence record failed for %s: %s", learner_ref(config.student_name), exc_text(exc, config.student_name))
+        log.warning("Logic-evidence record failed for %s: %s", learner_ref(config.student_name), exc_text(exc, config.student_name))
         return False
 
 
@@ -5510,6 +6971,84 @@ async def _record_nature_study_evidence(
         allowed_subjects=_NATURE_CHECKIN_SUBJECTS, subject_area="nature_study",
         input_model=RecordNatureStudyEvidenceInput, process=_process_nature, label="Nature-study",
         domain_allowed=lambda domain: _nature_is_taught(config.grade, domain),
+    )
+
+
+async def _record_history_evidence(
+    db: Optional["AsyncSession"],
+    demo_code: Optional[str],
+    config: SessionConfig,
+    subject: Subject,
+    tool_input: dict,
+) -> bool:
+    """Silently record history evidence, see services/diagnostic/history.py.
+    Gated at the code level to History, matching where the prompt guidance
+    is gated, and to the domains the learner's grade records (nothing for
+    K-2, the K-8 domains for grades 3-8, the taught high-school domains for
+    9-12), matching the check-in note. Refused before either write, so
+    neither the estimate nor the ledger holds untaught evidence."""
+    if not history_evidence_enabled():
+        return False
+    from models.schemas import RecordHistoryEvidenceInput
+    from services.diagnostic.history import process_evidence as _process_history
+    return await _record_observational_evidence(
+        db, demo_code, config, subject, tool_input,
+        allowed_subjects=_HISTORY_CHECKIN_SUBJECTS, subject_area="history",
+        input_model=RecordHistoryEvidenceInput, process=_process_history, label="History",
+        domain_allowed=lambda domain: _history_is_taught(config.grade, domain),
+    )
+
+
+async def _record_course_evidence(
+    db, demo_code, config: SessionConfig, subject: Subject, tool_input: dict,
+    *, subjects: tuple, engine, label: str,
+) -> bool:
+    """Shared body of the three Grade 8 course recorders: the observational
+    recorders' gate, validation and demo/production split, with the domain
+    refused before either write unless the grade 8 course scope cites it for
+    this learner's grade (so any grade but 8 records nothing at all).
+    Refused outright, before validation or any write (the demo ledger
+    included), while NEW_EVIDENCE_ENGINES_ENABLED is off."""
+    if not _new_evidence_engines_enabled():
+        return False
+    from models.schemas import RecordGrade8CourseEvidenceInput
+    return await _record_observational_evidence(
+        db, demo_code, config, subject, tool_input,
+        allowed_subjects=subjects, subject_area=engine.SUBJECT_AREA,
+        input_model=RecordGrade8CourseEvidenceInput, process=engine.process_evidence,
+        label=label,
+        domain_allowed=lambda domain: engine.is_taught(config.grade, domain),
+    )
+
+
+async def _record_spanish_course_evidence(db, demo_code, config, subject, tool_input) -> bool:
+    """Silently record grade 8 Spanish course evidence, see
+    services/diagnostic/spanish_course.py."""
+    return await _record_course_evidence(
+        db, demo_code, config, subject, tool_input,
+        subjects=_SPANISH_COURSE_CHECKIN_SUBJECTS, engine=_spanish_course_engine,
+        label="Spanish-course",
+    )
+
+
+async def _record_computing_evidence(db, demo_code, config, subject, tool_input) -> bool:
+    """Silently record grade 8 Computing & Research evidence, see
+    services/diagnostic/computing.py."""
+    return await _record_course_evidence(
+        db, demo_code, config, subject, tool_input,
+        subjects=_COMPUTING_CHECKIN_SUBJECTS, engine=_computing_engine,
+        label="Computing",
+    )
+
+
+async def _record_health_literacy_evidence(db, demo_code, config, subject, tool_input) -> bool:
+    """Silently record grade 8 health-knowledge evidence, see
+    services/diagnostic/health_literacy.py (owner ruling 2026-12-08:
+    knowledge only, never the learner's body or physical performance)."""
+    return await _record_course_evidence(
+        db, demo_code, config, subject, tool_input,
+        subjects=_HEALTH_LITERACY_CHECKIN_SUBJECTS, engine=_health_literacy_engine,
+        label="Health-literacy",
     )
 
 
@@ -5619,6 +7158,153 @@ async def _record_language_evidence(
         return False
 
 
+async def _record_classical_language_evidence(
+    db: Optional["AsyncSession"],
+    demo_code: Optional[str],
+    config: SessionConfig,
+    subject: Subject,
+    tool_input: dict,
+) -> bool:
+    """Silently record Latin or Greek evidence, see
+    services/diagnostic/classical_languages.py. Three gates, each a code-level
+    backstop for the prompt's own: the lesson must be Latin or Greek; the
+    language named must be THAT lesson's (a Latin lesson never records Greek,
+    nor a Greek lesson Latin); and the domain must be one the learner's grade
+    band may record (a kindergartner is never recorded on translation).
+    Mastery only with a database, the work ledger either way (the demo
+    records the ledger only, as science does); the public demo declines
+    grades 9-12."""
+    if not settings.new_evidence_engines_enabled:
+        # An installation can turn the judged check-ins off (on by default).
+        return False
+    if db is None and demo_code is None:
+        return False
+    own_language = _CLASSICAL_LANGUAGE_SUBJECTS.get(subject)
+    if own_language is None:
+        return False
+    if demo_code is not None and config.grade.strip() in DEMO_UPPER_GRADES:
+        return False
+    try:
+        from models.schemas import RecordClassicalLanguageEvidenceInput
+        from services.diagnostic.classical_languages import process_evidence as _process_classical
+
+        ev = RecordClassicalLanguageEvidenceInput(**tool_input)  # validate/clamp
+        if ev.language != own_language or not _classical_is_recordable(own_language, config.grade, ev.domain):
+            return False
+        if db is not None:
+            await _process_classical(db, config.student_name, own_language, ev.domain, ev.outcome, config.grade)
+            await _record_work_done(db, config.student_name, own_language, ev.domain, ev.outcome, ev)
+        else:
+            await _record_work_done_demo(demo_code, own_language, ev.domain, ev.outcome, ev)
+        return True
+    except Exception as exc:
+        log.warning("Classical-language evidence record failed for %s: %s", learner_ref(config.student_name), exc_text(exc, config.student_name))
+        return False
+
+
+_HELP_REQUEST = re.compile(r"\b(hint|help|pista|ayuda|ayúdame|ayudas)\b", re.IGNORECASE)
+_NOT_AN_ANSWER = re.compile(
+    r"\b(i (still )?(do ?n[o'’]?t|dont) (get|understand|know)|i'?m (stuck|confused)|no (lo )?(entiendo|sé))\b",
+    re.IGNORECASE,
+)
+_NUMBER_WORD = re.compile(
+    r"\d|\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|half|third|fourth|"
+    r"uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|veinte|mitad|tercio|cuarto)\b",
+    re.IGNORECASE,
+)
+
+
+def _only_asks_for_help(said: str) -> bool:
+    """A request for a hint, or "I don't get it", with no answer in it. It shows
+    no skill, alone or with help, so nothing is recorded for it."""
+    said = said or ""
+    return bool(_HELP_REQUEST.search(said) or _NOT_AN_ANSWER.search(said)) and not _NUMBER_WORD.search(said)
+
+
+def _math_evidence_rules(listing: list[str]) -> str:
+    return _constitution_preamble() + (
+        "\nYou record what the child's LAST message in a math lesson showed. Reply with JSON only: "
+        '{"helped": true or false, "probe_id": "...", "outcome": "..."}.\n'
+        '"helped" is true when, before that message, the tutor gave a hint for the SAME problem: a strategy, '
+        "a first step, a picture to think with, an easier related problem or part of the answer. Asking the "
+        "problem, or asking a new question after the child solved the last one, is not a hint.\n"
+        'probe_id is copied exactly from the list, or "none" when the last message shows nothing about a '
+        "listed skill (a question, a request, asking for help, chatter, \"I don't know\").\n"
+        'outcome: "correct", "partial" (some grasp) or "incorrect" (wrong or a misconception). Check the '
+        "arithmetic against the problem the child is working on.\n"
+        "Skills:\n" + "\n".join(listing)
+    )
+
+
+async def _math_evidence_in(config: SessionConfig, history: List[ChatMessage], child_said: str) -> Optional[dict]:
+    """What the child's answer showed, as record_skill_evidence's own input, or
+    None. A local model almost never calls that tool in the middle of a reply,
+    so it is asked separately. Code keeps only a listed probe and outcome, and
+    code decides that a right answer after help is hint_dependent."""
+    if _only_asks_for_help(child_said):
+        return None
+    note = await _diagnostic_context(config, Subject.mathematics, None, None, 0)
+    listing = [line for line in note.splitlines() if line.startswith("- ")]
+    lines = [f"{'Tutor' if m.role == 'assistant' else 'Child'}: {m.content[-600:]}" for m in history[-5:]]
+    response = await _client.messages.create(
+        model=settings.session_model,
+        # A thinking model spends this budget before it answers.
+        max_tokens=2000,
+        temperature=0,
+        system=_math_evidence_rules(listing),
+        messages=[{"role": "user", "content": "\n".join([*lines, f"Child (LAST message): {child_said[:600]}"])}],
+    )
+    text = "".join(block.text for block in response.content if getattr(block, "type", None) == "text")
+    try:
+        answer = json.loads(text[text.index("{"): text.rindex("}") + 1])
+        probe_id, outcome = answer["probe_id"], answer["outcome"]
+    except (ValueError, KeyError, TypeError):
+        return None
+    if probe_id not in {line[2:].split(" — ")[0] for line in listing}:
+        return None
+    if outcome not in ("correct", "partial", "incorrect", "hint_dependent"):
+        return None
+    # A hint the child asked for a moment ago counts whatever the model says.
+    asked = next((m.content for m in reversed(history) if m.role == "user"), "")
+    if outcome in ("correct", "partial") and (answer.get("helped") is True or _only_asks_for_help(asked)):
+        outcome = "hint_dependent"
+    return {"probe_id": probe_id, "outcome": outcome}
+
+
+async def _save_math_evidence_after_reply(
+    config: SessionConfig, history: List[ChatMessage], child_said: str,
+    session_id: Optional[str], evidence_gate: Optional["EvidenceGate"],
+) -> None:
+    """Runs once the reply has been sent, on its own database session."""
+    from services.turn_replay import always_record, effect_name
+
+    PIN_MEDIUM.set(True)  # this check thinks at medium whatever the lesson does
+    try:
+        found = await _math_evidence_in(config, history, child_said)
+        if found is None:
+            return
+        from core.database import AsyncSessionLocal
+
+        async with AsyncSessionLocal() as db:
+            await _gated_save(
+                evidence_gate or always_record(), effect_name("record_skill_evidence", found),
+                lambda: _record_skill_evidence(db, None, config, Subject.mathematics, found, session_id),
+            )
+    except Exception as exc:
+        log.warning("Math evidence check failed for %s: %s", learner_ref(config.student_name), exc_text(exc, config.student_name))
+
+
+def _add_turn_note(messages: List[dict], note: str) -> None:
+    """Put the app's note on the last user message, for this request only."""
+    if not messages or messages[-1]["role"] != "user":
+        return
+    content = messages[-1]["content"]
+    if isinstance(content, str):
+        messages[-1] = {"role": "user", "content": content + note}
+    else:
+        messages[-1] = {"role": "user", "content": [*content, {"type": "text", "text": note.strip()}]}
+
+
 async def stream_tutor_response(
     config: SessionConfig,
     subject: Subject,
@@ -5629,9 +7315,10 @@ async def stream_tutor_response(
     demo_code: Optional[str] = None,
     time_of_day: Optional[str] = None,
     local_date: Optional[date] = None,
+    local_hour: Optional[int] = None,
     locale: str = "en",
     role: Optional[str] = None,
-    session_id: Optional[str] = None,
+    session_id: Optional[str] = None, child_reply_depth: Optional[str] = None,
     previous_subject: Optional[Subject] = None,
     time_remaining_seconds: Optional[int] = None,
     ip: str = "unknown",
@@ -5671,7 +7358,14 @@ async def stream_tutor_response(
     """
     from services.turn_replay import always_record as _always_record
     from services.turn_replay import effect_name as _effect_name
+    from services.turn_replay import record_nothing as _record_nothing
     record_gate = evidence_gate if evidence_gate is not None else _always_record()
+    from services.devotional_privacy import is_private_subject, mentions_prayer
+
+    private_turn = is_private_subject(subject) or mentions_prayer(child_message)
+    if private_turn:
+        record_gate = _record_nothing()
+    skill_evidence_called = False
     # Demo-only, best-effort structural signal (see services/interaction_signals.py
     # for the privacy design) — never fires for parent/child sessions (demo_code
     # is None there). Records that a turn happened and, separately, whether this
@@ -5681,6 +7375,24 @@ async def stream_tutor_response(
     await record_signal(demo_code, "turn", subject.value)
     if child_message == "[CONTINUE]":
         await record_signal(demo_code, "silence_continue", subject.value)
+
+    # An explicit request to change subject is decided here, not by the model
+    # (services/subject_requests.py). The safety checks in routers/tutor.py
+    # have already run by now.
+    if drawing_image is None:
+        asked = subject_request(
+            child_message, config.subjects, subject, locale,
+            last_reply=next((m.content for m in reversed(history) if m.role == "assistant"), None),
+        )
+        if asked is not None:
+            if asked.target is None:
+                yield json.dumps({'type': 'text', 'content': asked.text})
+            else:
+                await record_signal(demo_code, "subject_complete", subject.value)
+                yield json.dumps({'type': 'subject_complete', 'reason': 'child_asked',
+                                  'content': asked.text, 'next_subject': asked.target.value})
+            yield json.dumps({'type': 'done'})
+            return
 
     # Build message list and apply sliding window to cap per-turn input tokens.
     # User-role history is redacted here too, not just the current turn below —
@@ -5743,7 +7455,9 @@ async def stream_tutor_response(
     # LessonBookmark for why this is subject-agnostic.
     bookmark = None
     if db is not None:
-        bookmark = await _load_lesson_bookmark_readonly(db, config.student_name, subject, learner_scope)
+        # Notes kept before the faith subjects went private are not replayed.
+        if not is_private_subject(subject):
+            bookmark = await _load_lesson_bookmark_readonly(db, config.student_name, subject, learner_scope)
 
     # Real sessions only, and only where listening actually happens. This is
     # the CALIBRATE step of the listening loop — see
@@ -5754,6 +7468,12 @@ async def stream_tutor_response(
     music_vector, music_evidence_count = None, 0
     if db is not None and subject in _MUSIC_CHECKIN_SUBJECTS:
         music_vector, music_evidence_count = await _load_music_vector_readonly(db, config.student_name, learner_scope)
+    # Picture study, Art & Music's other half, reads back for the same reason.
+    picture_study_vector, picture_study_evidence_count = None, 0
+    if (db is not None and subject in _PICTURE_STUDY_CHECKIN_SUBJECTS
+            and settings.new_evidence_engines_enabled):
+        picture_study_vector, picture_study_evidence_count = await _load_picture_study_vector_readonly(
+            db, config.student_name, learner_scope)
 
     # Bounded, evidence-derived instructional strategy: read ONLY the existing
     # encrypted math work ledger, and never issue a new curriculum decision.
@@ -5782,9 +7502,11 @@ async def stream_tutor_response(
     subject_prompt_text = await _build_subject_prompt(
         config, subject, demo_code=demo_code, db_vector=db_vector, db_evidence_count=db_evidence_count,
         history=history, time_of_day=time_of_day, local_date=local_date, processing_style=processing_style,
-        locale=locale, bookmark=bookmark, previous_subject=previous_subject,
+        locale=locale, bookmark=bookmark, previous_subject=previous_subject, local_hour=local_hour,
         time_remaining_seconds=time_remaining_seconds,
         music_vector=music_vector, music_evidence_count=music_evidence_count,
+        picture_study_vector=picture_study_vector,
+        picture_study_evidence_count=picture_study_evidence_count,
         adaptive_instruction_note=adaptive_instruction_note,
         session_id=session_id,
     )
@@ -5832,9 +7554,10 @@ async def stream_tutor_response(
     ]
 
     # Cache the tools block (static for the entire session)
+    offered = _tools_for(subject)
     tools_with_cache = [
-        *TUTOR_TOOLS[:-1],
-        {**TUTOR_TOOLS[-1], "cache_control": {"type": "ephemeral"}},
+        *offered[:-1],
+        {**offered[-1], "cache_control": {"type": "ephemeral"}},
     ]
 
     # See _MAX_TOOL_CALLS_PER_TURN's own comment. Incremented once per
@@ -5882,7 +7605,40 @@ async def stream_tutor_response(
     practice_areas_offered_this_turn: set[str] = set()
     essay_studio_offered_this_turn = False
     orators_studio_offered_this_turn = False
+    logic_practice_offered_this_turn = False
+    music_practice_offered_this_turn = False
+    classical_practice_offered_this_turn = False
     final_message = None
+
+    # How hard to think is decided here, once, from this turn (services/
+    # reasoning_policy.py). An answer code can check is checked before the
+    # model speaks (services/answer_check.py).
+    tutor_said = next((m.content for m in reversed(history) if m.role == "assistant"), None)
+    stuck = _only_asks_for_help(child_message)
+    choice = reasoning_policy.choose(
+        child_message, tutor_said, has_drawing=drawing_image is not None, needs_help=stuck,
+        parent_medium=config.reply_depth == reasoning_policy.DEEPER,
+        parent_quicker=config.reply_depth == reasoning_policy.QUICKER,
+        child_choice=child_reply_depth if config.student_reply_choice else None,
+        slow_sitting=lesson_pace.quick(session_id),
+    )
+    log.debug("Lesson reasoning level=%s reason=%s", choice.level, choice.reason)
+    verdict = None
+    if subject == Subject.mathematics and drawing_image is None and not stuck:
+        verdict = answer_check.check(tutor_said, child_message)
+    # What the child has been shown this turn, so a right answer is never left
+    # unpraised and a dropped card never leaves the turn empty.
+    said_text = ""
+    cards_shown: set[str] = set()
+    card_dropped = False
+    if tutor_said and child_message not in ("[START]", "[CONTINUE]") and (
+            verdict is not None or choice.reason in (
+                "answer", "support", "parent_setting", "slow_sitting", "child_choice", "parent_quicker")):
+        _add_turn_note(messages, discovery_feedback.turn_note(verdict))
+    if verdict is not None and verdict.correct:
+        # "verified" tells the router this is not the model's first word.
+        yield json.dumps({'type': 'text', 'verified': True,
+                          'content': discovery_feedback.line("right", locale, said=verdict.said) + " "})
 
     # Bounded tool_result loop (see _MAX_TOOL_LOOP_ROUNDS's own comment for
     # what this is and, just as importantly, what it deliberately isn't:
@@ -5918,6 +7674,7 @@ async def stream_tutor_response(
 
             await release_idle_connection(db)
 
+        DEEPER_REPLIES.set(choice.level == reasoning_policy.MEDIUM)
         async with _client.messages.stream(
             model=settings.tutor_model,
             # Keep responses tight (Mater Amabilis lesson brevity) but leave real
@@ -5957,6 +7714,7 @@ async def stream_tutor_response(
                     delta_type = delta.type
 
                     if delta_type == "text_delta":
+                        said_text += delta.text
                         yield json.dumps({'type': 'text', 'content': delta.text})
                         ends_on_questionless_tool = None
 
@@ -5973,6 +7731,8 @@ async def stream_tutor_response(
                         if tc["input_str"]:
                             try:
                                 tool_input = json.loads(tc["input_str"])
+                                if not isinstance(tool_input, dict):
+                                    raise json.JSONDecodeError("not an object", tc["input_str"], 0)
 
                                 # Defense-in-depth: prevent unauthorized tool use by
                                 # capping how many tool calls one turn may act on
@@ -6001,6 +7761,10 @@ async def stream_tutor_response(
                                         detail=f"{decision.reason} subject={subject.value}",
                                     )
                                     tool_calls_buffer.pop(block_id, None)
+                                    # A refused call must not leave the child
+                                    # with nothing (a local model can misname a
+                                    # tool): the support line below covers it.
+                                    card_dropped = True
                                     # Hitting the cap ends the whole loop, not just
                                     # this call — see suppressed_a_call below. A suppressed
                                     # tool_use block never gets a tool_result, so the
@@ -6100,7 +7864,8 @@ async def stream_tutor_response(
                                     elif aid:
                                         shown_aid_ids.add(aid.get("id"))
                                         yield json.dumps({'type': 'visual_aid', 'visualAid': aid})
-                                        if processing_style == "visual":
+                                        cards_shown.add("visual_aid")
+                                        if processing_style == "visual" and subject not in NARRATION_UNSCORED_SUBJECTS:
                                             # See LearnerBehaviorCheck's docstring — only counts
                                             # a successfully-resolved aid, not a hallucinated id.
                                             await _gated_save(
@@ -6119,17 +7884,24 @@ async def stream_tutor_response(
                                         # instead of leaving a dangling reference.
                                         result_payload = {"found": False, "visual_aid_id": tool_input.get("visual_aid_id")}
                                 elif tc["name"] == "suggest_next_subject":
-                                    yield json.dumps({'type': 'subject_complete', 'reason': tool_input.get('reason'), 'content': tool_input.get('message', '')})
+                                    chunk = {'type': 'subject_complete', 'reason': tool_input.get('reason'), 'content': tool_input.get('message', '')}
+                                    target = _next_subject_target(tool_input.get('next_subject'), config, subject)
+                                    if target is not None:
+                                        chunk['next_subject'] = target.value
+                                    yield json.dumps(chunk)
                                     ends_on_questionless_tool = None
                                 elif tc["name"] == "record_skill_evidence":
+                                    skill_evidence_called = True
                                     # Fully silent — no SSE chunk at all, stricter than
                                     # assess_narration's minimal event. See
                                     # _record_skill_evidence's own docstring for which
                                     # backend (demo_code vs db) actually persists it.
-                                    await _gated_save(
-                                        record_gate, _effect_name(tc["name"], tool_input),
-                                        lambda: _record_skill_evidence(db, demo_code, config, subject, tool_input, session_id),
-                                    )
+                                    # Asking for a hint is not evidence of anything.
+                                    if not _only_asks_for_help(child_message):
+                                        await _gated_save(
+                                            record_gate, _effect_name(tc["name"], tool_input),
+                                            lambda: _record_skill_evidence(db, demo_code, config, subject, tool_input, session_id),
+                                        )
                                 elif tc["name"] == "record_phonics_evidence":
                                     # Fully silent, same as record_skill_evidence above —
                                     # see _record_phonics_evidence's own docstring.
@@ -6160,6 +7932,18 @@ async def stream_tutor_response(
                                         record_gate, _effect_name(tc["name"], tool_input),
                                         lambda: _record_music_evidence(db, demo_code, config, subject, tool_input),
                                     )
+                                elif tc["name"] == "record_picture_study_evidence" and not settings.new_evidence_engines_enabled:
+                                    # NEW_EVIDENCE_ENGINES_ENABLED is switched off by the family:
+                                    # refused at dispatch, nothing is written.
+                                    log.info("Picture-study evidence refused: new evidence engines are off")
+                                elif tc["name"] == "record_picture_study_evidence":
+                                    # Fully silent — see _record_picture_study_evidence and
+                                    # services/diagnostic/picture_study.py for why this records
+                                    # what the child knows and never how they responded.
+                                    await _gated_save(
+                                        record_gate, _effect_name(tc["name"], tool_input),
+                                        lambda: _record_picture_study_evidence(db, demo_code, config, subject, tool_input),
+                                    )
                                 elif tc["name"] == "record_science_evidence":
                                     # Fully silent — see _record_science_evidence and
                                     # services/diagnostic/science.py.
@@ -6174,6 +7958,80 @@ async def stream_tutor_response(
                                         record_gate, _effect_name(tc["name"], tool_input),
                                         lambda: _record_nature_study_evidence(db, demo_code, config, subject, tool_input),
                                     )
+                                elif tc["name"] == "record_logic_evidence":
+                                    # Fully silent — see _record_logic_evidence and
+                                    # services/diagnostic/logic.py.
+                                    await _gated_save(
+                                        record_gate, _effect_name(tc["name"], tool_input),
+                                        lambda: _record_logic_evidence(db, demo_code, config, subject, tool_input),
+                                    )
+                                elif tc["name"] == "record_spanish_course_evidence":
+                                    # Fully silent — see services/diagnostic/spanish_course.py.
+                                    await _gated_save(
+                                        record_gate, _effect_name(tc["name"], tool_input),
+                                        lambda: _record_spanish_course_evidence(db, demo_code, config, subject, tool_input),
+                                    )
+                                elif tc["name"] == "record_computing_evidence":
+                                    # Fully silent — see services/diagnostic/computing.py.
+                                    await _gated_save(
+                                        record_gate, _effect_name(tc["name"], tool_input),
+                                        lambda: _record_computing_evidence(db, demo_code, config, subject, tool_input),
+                                    )
+                                elif tc["name"] == "record_health_literacy_evidence":
+                                    # Fully silent — see services/diagnostic/health_literacy.py.
+                                    await _gated_save(
+                                        record_gate, _effect_name(tc["name"], tool_input),
+                                        lambda: _record_health_literacy_evidence(db, demo_code, config, subject, tool_input),
+                                    )
+                                elif tc["name"] == "invite_logic_practice" and (
+                                    logic_practice_offered_this_turn
+                                    or not _logic_practice_allowed(
+                                        config, subject, demo_code, history,
+                                        time_remaining_seconds=time_remaining_seconds, session_id=session_id,
+                                    )
+                                ):
+                                    # Not Logic, K-2, the demo, too little time, or a
+                                    # second offer: dropped, never shown.
+                                    log.info("Logic practice invitation dropped for %s", learner_ref(config.student_name))
+                                elif tc["name"] == "invite_music_practice" and (
+                                    music_practice_offered_this_turn
+                                    or not _music_practice_allowed(
+                                        config, subject, demo_code, history,
+                                        time_remaining_seconds=time_remaining_seconds, session_id=session_id,
+                                    )
+                                ):
+                                    # Not Art & Music, K-2, a grade the course gives nothing
+                                    # for, the demo at 9-12, too little time, or a second
+                                    # offer: dropped, never shown.
+                                    log.info("Music practice invitation dropped for %s", learner_ref(config.student_name))
+                                elif tc["name"] == "record_history_evidence" and not history_evidence_enabled():
+                                    # Engine turned off (NEW_EVIDENCE_ENGINES_ENABLED false):
+                                    # refused here, before any save is attempted.
+                                    log.info("History evidence refused: engine off")
+                                elif tc["name"] == "record_history_evidence":
+                                    # Fully silent — see _record_history_evidence and
+                                    # services/diagnostic/history.py.
+                                    await _gated_save(
+                                        record_gate, _effect_name(tc["name"], tool_input),
+                                        lambda: _record_history_evidence(db, demo_code, config, subject, tool_input),
+                                    )
+                                elif tc["name"] == "record_classical_language_evidence":
+                                    # Fully silent — see _record_classical_language_evidence
+                                    # and services/diagnostic/classical_languages.py.
+                                    await _gated_save(
+                                        record_gate, _effect_name(tc["name"], tool_input),
+                                        lambda: _record_classical_language_evidence(db, demo_code, config, subject, tool_input),
+                                    )
+                                elif tc["name"] == "invite_classical_practice" and (
+                                    classical_practice_offered_this_turn
+                                    or not _classical_practice_allowed(
+                                        config, subject, demo_code, history,
+                                        time_remaining_seconds=time_remaining_seconds, session_id=session_id,
+                                    )
+                                ):
+                                    # Not a Latin or Greek lesson, the setting, too little
+                                    # time, the demo, or a second offer: dropped, never shown.
+                                    log.info("Classical practice invitation dropped for %s", learner_ref(config.student_name))
                                 elif tc["name"] == "invite_map_practice" and not _map_practice_allowed(
                                     config, subject, demo_code, history
                                 ):
@@ -6225,13 +8083,26 @@ async def stream_tutor_response(
                                         style_matches = (processing_style == "kinesthetic" and has_elements) or (
                                             processing_style == "reading_writing" and not has_elements
                                         )
-                                        if style_matches:
+                                        # Never in a faith subject: nothing is counted there.
+                                        if style_matches and subject not in NARRATION_UNSCORED_SUBJECTS:
                                             await _gated_save(
                                                 record_gate, "behavior_check",
                                                 lambda: _increment_behavior_check(db, config.student_name),
                                             )
+                                    if tc["name"] == "invite_classical_practice":
+                                        # The language is the lesson's, never the model's.
+                                        tool_input = {"_language": _CLASSICAL_LANGUAGE_SUBJECTS[subject]}
                                     tool_response = _process_tool_use(tc["name"], tool_input, locale)
+                                    # A checked answer outranks the model: no hint
+                                    # card after a right one, no celebration after
+                                    # a wrong one.
+                                    if verdict is not None and tc["name"] == (
+                                            "offer_socratic_hint" if verdict.correct else "celebrate_discovery"):
+                                        tool_response = ""
+                                    if not tool_response and tc["name"] in ("offer_socratic_hint", "celebrate_discovery"):
+                                        card_dropped = True
                                     if tool_response:
+                                        cards_shown.add(tc["name"])
                                         if tc["name"] == "invite_practice":
                                             # Which practice to open travels with the card, and
                                             # the session remembers it was offered (one per area).
@@ -6247,11 +8118,28 @@ async def stream_tutor_response(
                                             yield json.dumps({'type': 'tool', 'tool': tc['name'], 'content': tool_response,
                                                               'essay_prompt': essay_studio_card_prompt(tool_input),
                                                               'exercise': tool_input.get("exercise")})
+                                        elif tc["name"] == "invite_logic_practice":
+                                            from services.k2_practice import mark_offered
+                                            mark_offered(config.student_name, session_id, "logic")
+                                            logic_practice_offered_this_turn = True
+                                            yield json.dumps({'type': 'tool', 'tool': tc['name'], 'content': tool_response})
+                                        elif tc["name"] == "invite_music_practice":
+                                            from services.k2_practice import mark_offered
+                                            mark_offered(config.student_name, session_id, "music")
+                                            music_practice_offered_this_turn = True
+                                            yield json.dumps({'type': 'tool', 'tool': tc['name'], 'content': tool_response})
                                         elif tc["name"] == "invite_orators_studio":
                                             from services.k2_practice import mark_offered
                                             mark_offered(config.student_name, session_id, "orators_studio")
                                             orators_studio_offered_this_turn = True
                                             yield json.dumps({'type': 'tool', 'tool': tc['name'], 'content': tool_response})
+                                        elif tc["name"] == "invite_classical_practice":
+                                            from services.k2_practice import mark_offered
+                                            language = _CLASSICAL_LANGUAGE_SUBJECTS[subject]
+                                            mark_offered(config.student_name, session_id, f"classical_{language}")
+                                            classical_practice_offered_this_turn = True
+                                            yield json.dumps({'type': 'tool', 'tool': tc['name'], 'content': tool_response,
+                                                              'language': language})
                                         else:
                                             yield json.dumps({'type': 'tool', 'tool': tc['name'], 'content': tool_response})
                                         # Which field means "this card asked
@@ -6283,7 +8171,7 @@ async def stream_tutor_response(
 
                                 round_tool_results[block_id] = result_payload
                             except json.JSONDecodeError:
-                                pass
+                                card_dropped = True
                             tool_calls_buffer.pop(block_id, None)
 
             final_message = None
@@ -6356,6 +8244,18 @@ async def stream_tutor_response(
             ],
         })
 
+    # What a checked answer is still owed, and something to read when the only
+    # card the model offered could not be shown.
+    asked_something = "?" in said_text
+    if verdict is not None and verdict.correct:
+        if verdict.explained and "celebrate_discovery" not in cards_shown:
+            follow = "" if asked_something else " " + random.choice(
+                _CELEBRATION_FALLBACK_QUESTIONS.get(locale, _CELEBRATION_FALLBACK_QUESTIONS["en"]))
+            yield json.dumps({'type': 'tool', 'tool': 'celebrate_discovery',
+                              'content': discovery_feedback.line("celebrate", locale) + follow})
+        elif not verdict.explained and not asked_something and "celebrate_discovery" not in cards_shown:
+            yield json.dumps({'type': 'text', 'content': " " + discovery_feedback.line("why", locale)})
+
     if ends_on_questionless_tool == "celebrate_discovery":
         questions = _CELEBRATION_FALLBACK_QUESTIONS.get(locale, _CELEBRATION_FALLBACK_QUESTIONS["en"])
         yield json.dumps({'type': 'text', 'content': f" {random.choice(questions)}"})
@@ -6373,11 +8273,34 @@ async def stream_tutor_response(
     # being empty catches the more extreme "nothing was ever emitted
     # at all" case regardless of which specific reason caused it.
     _final_content = getattr(final_message, "content", None)  # None (missing attr) means "unknown, skip"
-    if final_message is not None and _final_content is not None and len(_final_content) == 0:
+    if final_message is not None and _final_content is not None and len(_final_content) == 0 and verdict is None:
         yield json.dumps({
             'type': 'text',
             'content': empty_turn_response(locale),
         })
+    elif (
+        (card_dropped or _final_content) and verdict is None
+        and not cards_shown and not said_text.strip() and not terminal_tool_fired
+    ):
+        # The turn only did silent work, or its one card could not be shown:
+        # the child still gets something to answer.
+        yield json.dumps({'type': 'tool', 'tool': 'offer_socratic_hint',
+                          'content': discovery_feedback.line("support", locale)})
+
+    # A local model talks but rarely records: ask about this exchange once the
+    # reply is out. Households only (never the demo), and only when the child
+    # answered something Bede had said.
+    if (
+        subject == Subject.mathematics and db is not None and demo_code is None
+        and role in ("child", "parent") and not skill_evidence_called and not private_turn
+        and tutor_said and not _only_asks_for_help(child_message) and child_message not in ("[START]", "[CONTINUE]") and not drawing_image
+    ):
+        from services.adapters.router import current_primary_adapter
+
+        if current_primary_adapter() == "local":
+            run_in_background(_save_math_evidence_after_reply(
+                config, list(history), child_message, session_id, evidence_gate,
+            ))
 
     yield json.dumps({'type': 'done'})
 
@@ -6532,13 +8455,25 @@ async def generate_session_summary(
         if locale != "en" else ""
     )
 
+    from services.devotional_privacy import drop_prayer_exchanges, is_private_subject, mentions_prayer
+
+    # The app leaves the faith subjects' conversations out of this list
+    # (services/devotional_privacy.py); the check here is for prayer elsewhere.
     conversation_text = "\n".join(
-        f"{m.role.upper()}: {m.content}" for m in req.conversation_history[-40:]
+        f"{m.role.upper()}: {m.content}" for m in drop_prayer_exchanges(req.conversation_history)[-40:]
     )
 
     subjects_done = ", ".join(
         s.value.replace("_", " ").title() for s in req.subjects_completed
     )
+
+    private_note = ""
+    if any(is_private_subject(s) for s in req.subjects_completed):
+        private_note = (
+            "\nConversations in Morning Time, Scripture & Bible Study and Saints & Catechism are private and are "
+            "not in the transcript below. Say only that the subject was covered; never guess what was said, and "
+            "write no resume point for it."
+        )
 
     growth_note = ""
     if (
@@ -6623,7 +8558,7 @@ language a parent would understand — skip clinical terms like "posterior" or "
 Student: {req.session_config.display_name} (Grade {req.session_config.grade})
 Subjects covered: {subjects_done}
 Faith focus: {req.session_config.faith_emphasis or 'general'}
-Current unit: {req.session_config.current_unit or 'not specified'}
+Current unit: {req.session_config.current_unit or 'not specified'}{private_note}
 
 Session transcript (last 40 exchanges):
 {conversation_text}
@@ -6646,12 +8581,18 @@ key as given here. Format exactly as:
 {{"subject_key": "one factual sentence on where this subject left off", ...}}
 <<<END_BOOKMARKS>>>"""
 
-    response = await client.messages.create(
-        model=settings.session_model,
-        max_tokens=600,
-        system=_constitution_preamble(),
-        messages=[{"role": "user", "content": prompt}],
-    )
+    # Low reasoning, like a lesson turn: at its own default a local thinking
+    # model can spend the whole limit before writing a long day's summary.
+    brief = BRIEF_VERDICT.set(True)
+    try:
+        response = await client.messages.create(
+            model=settings.session_model,
+            max_tokens=900,
+            system=_constitution_preamble(),
+            messages=[{"role": "user", "content": prompt}],
+        )
+    finally:
+        BRIEF_VERDICT.reset(brief)
 
     try:
         from core.api_usage import record_usage
@@ -6664,6 +8605,9 @@ key as given here. Format exactly as:
     except Exception:
         log.warning("Failed to capture usage for a session summary", exc_info=True)
 
+    if not response.content or not response.content[0].text.strip():
+        from fastapi import HTTPException
+        raise HTTPException(status_code=503, detail="Bede could not write the summary just now. Try again.")
     raw_text = response.content[0].text
     summary_text, bookmarks = _split_bookmarks_block(raw_text)
 
@@ -6674,7 +8618,7 @@ key as given here. Format exactly as:
     # if this feature didn't exist.
     if db is not None and bookmarks:
         try:
-            await _persist_lesson_bookmarks(db, req.session_config.student_name, bookmarks)
+            await _persist_lesson_bookmarks(db, req.session_config.student_name, {k: v for k, v in bookmarks.items() if not is_private_subject(k) and not mentions_prayer(v)})
         except Exception as exc:
             # No traceback: the exception message can carry the child's own
             # words, and this is a child-facing path (COPPA readiness C-16).

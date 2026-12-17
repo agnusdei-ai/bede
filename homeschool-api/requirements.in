@@ -28,24 +28,11 @@ soundfile>=0.12.0
 # entirely, since it doesn't share openai-whisper's PyTorch runtime. See
 # services/transcription.py and docs/VOICE_SETUP.md.
 faster-whisper>=1.0.0
-# Speaker-embedding voice verification (services/voice_auth.py). Not listed
-# here, but resemblyzer has a hard `torch` dependency — see Dockerfile's
-# own comment for why that's installed from PyTorch's CPU-only wheel index
-# BEFORE this file, rather than letting it resolve from the default index
-# (which serves the much larger CUDA-bundled build this CPU-only,
-# GPU-less container would otherwise silently end up with). CI (test.yml,
-# via requirements.lock.txt) doesn't do that CPU-index-first trick — it
-# never has — so the lockfile below hash-pins the SAME default-index
-# (CUDA-bundled) torch build CI's own fresh installs have always resolved
-# transitively; this closes the reproducibility gap without changing what
-# CI actually installs. PyTorch's CPU-only index is unreachable from the
-# sandbox that authored this lockfile (confirmed: a direct request to
-# download.pytorch.org gets a 403 from the egress proxy — see this
-# repo's own note on the same limitation in Dockerfile), so generating a
-# CPU-pinned lockfile entry would need to happen from an environment that
-# can actually reach that index; tracked as a possible follow-up, not
-# done here.
-resemblyzer>=0.1.1
+# Speaker-embedding voice verification (services/voice_auth.py) needs no extra
+# package: services/speaker_encoder.py runs the pretrained GE2E encoder in NumPy
+# from third_party/resemblyzer/ge2e_weights.npz (numpy + librosa above). It
+# replaced the `resemblyzer` package, whose hard `torch` dependency was about
+# 800 MB of the API image and whose `webrtcvad` dependency needed a C compiler.
 # Parent MFA: FIDO2/WebAuthn security keys (YubiKey, etc.) + TOTP authenticator apps
 webauthn>=2.0.0
 pyotp>=2.9.0
@@ -76,12 +63,6 @@ pillow-heif>=1.8.1
 # (has an optional C extension, safe either way in the read-only/cap_drop
 # container).
 cbor2>=5.6.0
-# Explicit dependency for torch/ctranslate2. Security advisory
-# GHSA-xmj3-9gf7-h52w requires setuptools >=84.1.0. Legacy webrtcvad
-# uses pkg_resources solely to report its version; our MIT-licensed,
-# source-reviewed in-tree webrtcvad.py preserves its public VAD API while
-# reading the installed *webrtcvad* distribution version through
-# importlib.metadata. This avoids two overlapping VAD distributions and
-# retains Resemblyzer's declared dependency without relaxing voice auth.
-# See issue #726 and tests/test_webrtcvad_compat.py.
+# Explicit dependency for ctranslate2 (faster-whisper's engine). Security
+# advisory GHSA-xmj3-9gf7-h52w requires setuptools >=84.1.0.
 setuptools>=84.1.0

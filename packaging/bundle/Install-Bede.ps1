@@ -1,6 +1,10 @@
 #Requires -Version 5.1
 # Source-free Bede Windows Standard operator launcher, installed by BedeRelease.iss.
 # Not a trusted distribution or a declaration of Pilot GO.
+param(
+    [ValidateSet('homeschool','campus')][string]$Context = 'homeschool',
+    [string]$CampusId = ''
+)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $packageRoot = $PSScriptRoot
@@ -71,21 +75,19 @@ if ($dockerArch -cne 'amd64') { Stop-Install 'Container engine architecture does
 Invoke-BedeDocker @('compose','version')
 
 # Separate protected installation data and database volumes per context.
-$choice = Read-Host 'Installation: [1] Homeschool (default) or [2] approved Campus'
+# BedeControl.ps1 asks which in a dialog and passes the answer in.
 $env:BEDE_INSTALL_CONTEXT = 'homeschool'
 $env:BEDE_CAMPUS_ID = ''
 $env:COMPOSE_PROJECT_NAME = 'bede_homeschool_local'
-if ($choice -eq '2') {
-    $campus = Read-Host 'Approved campus ID'
+if ($Context -eq 'campus') {
+    $campus = $CampusId
     if ($campus -cnotmatch '^[a-z0-9][a-z0-9_-]{2,63}$') { Stop-Install 'Invalid campus ID' }
     $env:BEDE_INSTALL_CONTEXT = 'campus'
     $env:BEDE_CAMPUS_ID = $campus
     $env:COMPOSE_PROJECT_NAME = 'bede_campus_' + $campus.Replace('-','_')
     $runtimeDir = Join-Path (Join-Path (Join-Path $env:LOCALAPPDATA 'Bede\Campus') $campus) 'bede-operator'
-} elseif ($choice -eq '' -or $choice -eq '1') {
-    $runtimeDir = Join-Path $env:LOCALAPPDATA 'Bede\Homeschool\local\bede-operator'
 } else {
-    Stop-Install 'Unknown installation context'
+    $runtimeDir = Join-Path $env:LOCALAPPDATA 'Bede\Homeschool\local\bede-operator'
 }
 New-Item -ItemType Directory -Force -Path $runtimeDir | Out-Null
 $priorShaPath = Join-Path $runtimeDir 'RELEASE'
@@ -161,3 +163,9 @@ while ((Get-Date) -lt $deadline) {
 if (-not $verified) { Stop-Install 'Bede did not become healthy with verified HTTPS' }
 Write-Host ('Bede '+$sourceSha.Substring(0,12)+' is ready at https://localhost')
 Start-Process 'https://localhost'
+# Offers the first sign-in page when nobody has set sign-in up yet.
+$control = Join-Path $packageRoot 'BedeControl.ps1'
+if (Test-Path -LiteralPath $control -PathType Leaf) {
+    Start-Process powershell.exe -ArgumentList ('-NoLogo -NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass ' +
+        '-File "' + $control + '" -Action SignInHelp -FirstTime -BedeFolder "' + $runtimeDir + '"')
+}

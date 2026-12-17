@@ -161,7 +161,6 @@
     "focusPlaceholder": "p. ej. fracciones, capítulo 4, el ciclo del agua",
     "source": "Pega un examen para tomarlo como base (opcional)",
     "pages": "O agrega fotos o un PDF",
-    "pagesChosen": "{{count}} archivo(s) agregado(s)",
     "cloud": "Acepto enviar esto a {{provider}} para preparar el examen.",
     "noReader": "Ahora mismo no hay un modelo de IA disponible para preparar exámenes.",
     "draft": "Preparar examen",
@@ -264,7 +263,7 @@
     "feedbackTooltip": "Cuéntanos qué funciona y qué no",
     "finishDemoTooltip": "Finaliza la demo y, si quieres, recibe las notas de Bede por correo electrónico",
     "more": "Más",
-    "finishDemo": "Terminar la demostración"
+    "finishDemo": "Salir"
   },
   "continuingMastery": {
     "followingOwnLesson": "Siguiendo tu propia lección: {{unit}}",
@@ -666,6 +665,30 @@
     "date": "Fecha",
     "failed": "No se pudo imprimir. Inténtalo de nuevo."
   },
+  "logicPractice": {
+    "title": "Práctica de Razonamiento",
+    "open": "Empezar la Práctica de Razonamiento",
+    "loading": "Preparando las preguntas…",
+    "loadTrouble": "No se pudo cargar la práctica.",
+    "tryAgain": "Intentar de nuevo",
+    "finished": "¡Terminaste la Práctica de Razonamiento!",
+    "backToBede": "Volver con Bede",
+    "another": "Otra ronda",
+    "letsTry": "Probemos una",
+    "next": "Siguiente",
+    "hearAgain": "Escuchar otra vez",
+    "pickAnAnswer": "Elige una respuesta",
+    "thisOne": "Esta",
+    "right": "¡Sí, esa es!",
+    "again": "Miremos otra vez. Inténtalo una vez más.",
+    "shown": "Aquí está, y aquí está el porqué.",
+    "checkTrouble": "No se pudo revisar esa respuesta. Inténtalo de nuevo.",
+    "lead": {
+      "watch": "Mira cómo Bede resuelve una.",
+      "together": "Ahora hagamos una juntos.",
+      "your_turn": "Tu turno."
+    }
+  },
   "routine": {
     "steps": "Pasos de la práctica",
     "step": {
@@ -820,6 +843,45 @@
       "first_sound_choice": "{{word}} empieza con el sonido {{sound}}. Ese sonido se escribe {{letter}}.",
       "read_word_choice": "Escucha: {{sounds}}. Junta los sonidos: ¡{{word}}!",
       "sight_word_choice": "Esta palabra es {{word}}. La conocemos de vista."
+    },
+    "spellWords": "Deletrear palabras"
+  },
+  "musicPractice": {
+    "title": "Práctica de Música",
+    "open": "Empezar la Práctica de Música",
+    "loading": "Preparando las preguntas…",
+    "loadTrouble": "No se pudo cargar la práctica.",
+    "tryAgain": "Intentar de nuevo",
+    "finished": "¡Terminaste la Práctica de Música!",
+    "backToBede": "Volver con Bede",
+    "another": "Otra ronda",
+    "letsTry": "Probemos una",
+    "next": "Siguiente",
+    "hearAgain": "Escuchar otra vez",
+    "pickAnAnswer": "Elige una respuesta",
+    "thisOne": "Esta",
+    "right": "¡Sí, esa es!",
+    "again": "Miremos otra vez. Inténtalo una vez más.",
+    "shown": "Aquí está, y aquí está el porqué.",
+    "checkTrouble": "No se pudo revisar esa respuesta. Inténtalo de nuevo.",
+    "lead": {
+      "watch": "Mira cómo Bede resuelve una.",
+      "together": "Ahora hagamos una juntos.",
+      "your_turn": "Tu turno."
+    },
+    "clef": {
+      "treble": "Clave de sol",
+      "bass": "Clave de fa"
+    },
+    "figure": {
+      "rhythm_one": "Una línea de música con {{count}} símbolo",
+      "rhythm_other": "Una línea de música con {{count}} símbolos",
+      "rhythmBar_one": "Un compás de {{time}} con {{count}} símbolo",
+      "rhythmBar_other": "Un compás de {{time}} con {{count}} símbolos",
+      "rhythmGap": "y un espacio vacío al final",
+      "staff": "Una nota en el pentagrama de {{clef}}",
+      "keyboard": "Un teclado con una tecla marcada",
+      "sections": "Secciones en orden: {{letters}}"
     }
   },
   "mapPractice": {
@@ -854,11 +916,17 @@
     "keyLabel": "Clave",
     "sideViewLabel": "Las mismas cosas vistas de lado",
     "square": "Cuadro {{label}}",
+    "scaleBar": "Escala: 1 cuadro = {{amount}} {{unit}}",
+    "scaleRatio": "Escala 1:{{ratio}}. Cada cuadro mide {{cm}} cm en el mapa.",
     "compass": {
       "n": "N",
       "s": "S",
       "e": "E",
-      "w": "O"
+      "w": "O",
+      "ne": "NE",
+      "se": "SE",
+      "sw": "SO",
+      "nw": "NO"
     },
     "ground": {
       "water": "agua"
@@ -873,7 +941,11 @@
       "east": "este",
       "west": "oeste",
       "land": "tierra",
-      "water": "agua"
+      "water": "agua",
+      "northeast": "noreste",
+      "southeast": "sureste",
+      "southwest": "suroeste",
+      "northwest": "noroeste"
     },
     "symbol": {
       "house": "casa",
@@ -925,7 +997,23 @@
       "square_tap": "Toca el cuadro {{square}}.",
       "square_choice": "¿En qué cuadro está {{thingThe}}?",
       "ground_tap": "Toca un cuadro que sea {{ground}}.",
-      "ground_choice": "¿El cuadro {{square}} es tierra o agua?"
+      "ground_choice": "¿El cuadro {{square}} es tierra o agua?",
+      "square_contents_choice": "¿Qué hay en el cuadro {{square}}?",
+      "direction8_tap": "Toca lo que está al {{direction}} {{referenceOf}}.",
+      "direction8_choice": "¿Hacia qué dirección queda {{thingThe}} desde {{referenceThe}}?",
+      "scale_distance_choice": "Usa la escala. ¿Qué distancia hay en línea recta desde {{thingThe}} hasta {{referenceThe}}?",
+      "key_count_choice": "Usa la clave. Cuenta los símbolos {{thingOf}}. ¿Cuántos hay en este mapa?",
+      "grid_ref_tap": "Toca el cuadro con la referencia {{ref}}. Los dos primeros números van de lado a lado y los dos últimos hacia arriba.",
+      "grid_ref_choice": "¿Cuál es la referencia de cuatro cifras del cuadro con {{thingThe}}?",
+      "bearing_tap": "Toca lo que está con un rumbo de {{bearing}} desde {{referenceThe}}.",
+      "bearing_choice": "¿Cuál es el rumbo de {{thingThe}} desde {{referenceThe}}?",
+      "route_distance_choice": "Usa la escala. ¿Qué distancia hay desde {{startThe}} hasta {{thingThe}} siguiendo el camino?",
+      "latlong_tap": "Toca el lugar en {{lat}}, {{lon}}.",
+      "latlong_choice": "¿Cuáles son la latitud y la longitud {{thingOf}}?",
+      "back_bearing_tap": "¿Desde qué cosa queda {{referenceThe}} con un rumbo de {{bearing}}? Tócala.",
+      "back_bearing_choice": "Desde {{referenceThe}}, {{thingThe}} queda con un rumbo de {{bearing}}. ¿Cuál es el rumbo desde {{thingThe}} de vuelta a {{referenceThe}}?",
+      "ratio_distance_choice": "Usa la escala. ¿Qué distancia real hay entre {{thingThe}} y {{referenceThe}}?",
+      "latitude_difference_choice": "¿Cuántos grados de latitud separan {{thingThe}} y {{referenceThe}}?"
     },
     "open": "Abrir el mapa"
   },
@@ -951,6 +1039,7 @@
   },
   "essayStudio": {
     "title": "Estudio de Ensayo",
+    "entryTooltip": "Estudio de Ensayo: escribe tu propio ensayo, con Bede ayudándote al lado",
     "shortTitle": "Ensayo",
     "promise": "Tus ideas. Tus palabras. Bede te ayuda a hacerlas más fuertes.",
     "entryNotReady": "Un padre o una madre marca en la Configuración que un escritor de 3.º a 5.º grado está listo para escribir. Hasta entonces, Bede se queda en contar lo que leíste.",
@@ -1161,7 +1250,10 @@
         "rhetoric": "Grados 9 a 12"
       }
     },
-    "tellBackFirst": "Primero cuenta con tus palabras la fábula que leíste. Luego puedes escribir la tuya."
+    "tellBackFirst": "Primero cuenta con tus palabras la fábula que leíste. Luego puedes escribir la tuya.",
+    "artAlt": "Un dibujo a lápiz de un niño en un escritorio, dibujando con un lápiz",
+    "artMotto": "Nulla dies sine linea",
+    "artMottoMeaning": "Ningún día sin una línea. (Un viejo dicho del pintor Apeles, según lo cuenta Plinio.)"
   },
   "faithTraditionOptions": {
     "Catholic": "Católica",
@@ -1174,7 +1266,8 @@
     "thisLesson": "Esta lección",
     "lookAndSound": "Apariencia y sonido",
     "grownUps": "Para adultos",
-    "close": "Cerrar"
+    "close": "Cerrar",
+    "locuto": "Vista previa de Locuto"
   },
   "voiceSpeed": {
     "label": "Velocidad de Bede",
@@ -1184,5 +1277,285 @@
     "slowHint": "Bede habla más despacio",
     "normalHint": "Bede habla a su ritmo de siempre",
     "fasterHint": "Bede habla un poco más rápido"
+  },
+  "oratorsStudio": {
+    "title": "Estudio del Orador",
+    "entryTooltip": "Estudio del Orador: practica decir un pasaje en voz alta de memoria",
+    "promise": "Elige un pasaje, apréndelo de memoria y dilo en voz alta. En una escena haces un papel y Bede lee los demás.",
+    "open": "Abrir el Estudio del Orador",
+    "entryClose": "Cerrar",
+    "entryOpensInGrade3": "El Estudio del Orador se abre en tercer grado.",
+    "entryNeedsSubject": "El Estudio del Orador se abre cuando Arte y Música o Lengua y Literatura está en el plan.",
+    "entryUnavailable": "El Estudio del Orador no se pudo abrir ahora. Inténtalo de nuevo en un momento.",
+    "loading": "Buscando los pasajes…",
+    "loadFailed": "Los pasajes no se pudieron abrir ahora. Inténtalo de nuevo en un momento.",
+    "choose": "Elige un pasaje",
+    "suggested": "Elegido para Arte y Música",
+    "kind": {
+      "shakespeare": "Shakespeare",
+      "scene": "Una escena: haces un papel",
+      "poem": "Un poema",
+      "prayer": "Una oración",
+      "scripture": "Escritura",
+      "parent": "De casa",
+      "own": "Tu propio pasaje"
+    },
+    "choosePart": "¿Qué papel vas a hacer?",
+    "choosePartHint": "Bede lee los demás papeles.",
+    "yourPart": "Tu papel: {{part}}",
+    "you": "tú",
+    "everyone": "Todos",
+    "back": "Volver a los pasajes",
+    "time": "Tiempo",
+    "pause": "Pausar el tiempo",
+    "resume": "Seguir contando el tiempo",
+    "aidLabel": "Cuánto del texto mostrar",
+    "aid": {
+      "full": "Todas las palabras",
+      "first_letters": "Primeras letras",
+      "blanks": "Espacios",
+      "hidden": "Oculto"
+    },
+    "hiddenLine": "Una línea oculta",
+    "showLine": "Mostrar una línea",
+    "bedeReads": "Bede lee este papel. Escucha y luego sigue.",
+    "readOnScreen": "Lee este papel y luego sigue.",
+    "hearAgain": "Escucharlo otra vez",
+    "hear": "Escuchar a Bede leerlo",
+    "sayIt": "Decirlo en voz alta",
+    "done": "Ya terminé",
+    "listeningBack": "Escribiendo tus palabras…",
+    "attemptLabel": "Tus palabras. Bede las escribe aquí mientras hablas, o puedes escribirlas tú.",
+    "notKept": "Tus palabras solo se usan para la revisión de abajo y no se guardan.",
+    "compare": "Revisar mis palabras",
+    "legend": "Las palabras marcadas son para mirarlas otra vez: una palabra que faltó, una que salió distinta o una de más.",
+    "heardNote": "Bede no siempre oye bien, así que una palabra marcada puede ser una que dijiste perfectamente.",
+    "heardInstead": "Bede oyó: {{word}}",
+    "added": "de más",
+    "missed": "faltó",
+    "heardNothing": "Bede no oyó ninguna palabra esta vez. Puedes decirlo otra vez o escribirlo.",
+    "checkFailed": "Bede no pudo revisar las palabras ahora. Puedes seguir ensayando.",
+    "notChecked": "Las oraciones y la Escritura son para rezar y meditar, así que Bede no revisa las palabras. Dilo con Bede todas las veces que quieras.",
+    "micUnavailable": "El micrófono no está disponible aquí, así que escribe tus palabras.",
+    "noSpeech": "Bede no lo entendió. Inténtalo otra vez o escribe tus palabras.",
+    "micNetwork": "Bede no pudo oírlo ahora. Inténtalo otra vez o escribe tus palabras.",
+    "next": "Siguiente",
+    "finish": "Terminar",
+    "startOver": "Empezar otra vez desde el principio",
+    "finishedTitle": "Terminaste de ensayar «{{title}}».",
+    "again": "Ensayarlo otra vez",
+    "another": "Elegir otro pasaje",
+    "backToBede": "Volver con Bede",
+    "historyTitle": "Estudio del Orador",
+    "historyIntro": "Pasajes ensayados en voz alta. Las oraciones y la Escritura nunca se registran.",
+    "historyEmpty": "Todavía no ha ensayado nada.",
+    "historyFailed": "Esta lista no se pudo cargar ahora.",
+    "setupTitle": "Pasajes para el Estudio del Orador",
+    "setupHint": "Pega un poema, un discurso o una escena para que este estudiante lo aprenda de memoria. En una escena, empieza cada parlamento con el nombre del personaje y dos puntos, por ejemplo \"ANA: ¿Estamos todos?\". Solo lo ve este estudiante y nunca entra en la conversación de la lección. Cuando Bede lee otro papel en voz alta, esas palabras van a la voz de Bede, como sus propias respuestas.",
+    "setupTitleLabel": "Título",
+    "setupTextLabel": "El pasaje",
+    "setupFaith": "Es una oración o un pasaje de la Escritura (Bede no revisará las palabras ni lo registrará)",
+    "setupAdd": "Añadir un pasaje",
+    "setupRemove": "Quitar este pasaje",
+    "setupLimit": "Hasta seis pasajes.",
+    "checkedOpening": "Este pasaje es largo, así que Bede revisó la primera parte.",
+    "howTitle": "Cómo funciona",
+    "how1": "Elige un pasaje. En una escena, escoge el papel que vas a decir.",
+    "how2": "Practica con las palabras en pantalla y luego oculta más a medida que las recuerdes.",
+    "how3": "Dilo en voz alta, o escríbelo, y revisa tus palabras.",
+    "aidTip": "Empieza con todas las palabras. Cuando una línea se te quede, prueba Primeras letras, luego Espacios y luego Oculto.",
+    "group": {
+      "suggested": "Sugerido para ti",
+      "shakespeare": "Discursos de Shakespeare",
+      "scene": "Escenas: haces un papel",
+      "poem": "Poemas",
+      "parent": "De casa",
+      "prayer": "Oraciones",
+      "scripture": "Escritura"
+    },
+    "ownOpen": "Usar tu propio pasaje",
+    "ownLabel": "Escribe o pega tu pasaje",
+    "ownHint": "O agrega una foto (JPEG o PNG), un PDF o un archivo de texto, y Bede copia aquí sus palabras para que las revises. Tu pasaje solo se usa mientras practicas. No se guarda.",
+    "ownUse": "Practicar este pasaje",
+    "ownFile": "Agregar un archivo",
+    "ownFileKind": "Bede puede leer una foto (JPEG o PNG), un PDF o un archivo de texto.",
+    "ownFileTooBig": "Ese archivo es demasiado grande. Prueba con una foto o un archivo más pequeño.",
+    "ownReading": "Leyendo tu archivo…",
+    "ownReadDone": "Estas son las palabras que encontró Bede. Revísalas, corrige lo que haga falta y luego practica.",
+    "ownFileFailed": "Bede no pudo leer ese archivo. Prueba con una foto más clara, un PDF o un archivo de texto, o escribe el pasaje.",
+    "ownFailed": "Bede no pudo abrir ese pasaje ahora. Inténtalo de nuevo.",
+    "typeInstead": "Escribirlo",
+    "ownFaith": "Es una oración o un pasaje de la Escritura (se muestra completo y no se revisa)",
+    "artAlt": "Un dibujo de la cabeza de William Shakespeare, a partir del grabado del Primer Folio de 1623",
+    "artName": "William Shakespeare",
+    "artQuote": "“Speak the speech, I pray you … trippingly on the tongue.”",
+    "artQuoteSource": "Hamlet, acto 3, escena 2 (“Di el parlamento con soltura”)",
+    "artDates": "1564–1616"
+  },
+  "uploadFiles": {
+    "count": "{{count}} de {{max}} páginas agregadas",
+    "remove": "Quitar {{name}}",
+    "clear": "Quitar todas las páginas",
+    "tooMany": "Puedes agregar hasta {{max}} páginas a la vez. Bede conservó las primeras {{max}}."
+  },
+  "classicalPractice": {
+    "title": {
+      "latin": "Práctica de Latín",
+      "greek": "Práctica de Griego"
+    },
+    "loading": "Preparando las palabras…",
+    "loadTrouble": "Bede no pudo preparar esta ronda. Inténtalo de nuevo en un momento.",
+    "tryAgain": "Intentar de nuevo",
+    "backToBede": "Volver con Bede",
+    "another": "Otra más",
+    "finished": "¡Terminado! Buen trabajo.",
+    "right": "¡Eso es!",
+    "again": "Casi. Míralo otra vez.",
+    "shown": "Aquí está la respuesta. Mírala.",
+    "checkTrouble": "Bede no pudo revisarlo ahora. Toca tu respuesta otra vez.",
+    "letsTry": "Vamos a intentarlo",
+    "next": "Siguiente",
+    "hearAgain": "Escuchar otra vez",
+    "pickAnAnswer": "Elige una respuesta",
+    "thisOne": "Esta",
+    "sayIt": "Con nuestras letras: {{translit}}",
+    "lead": {
+      "watch": "Primero mira.",
+      "together": "Ahora hagamos una juntos.",
+      "your_turn": "Te toca a ti."
+    },
+    "prompt": {
+      "letter_name": "¿Cómo se llama esta letra griega?",
+      "letter_sound": "Esta letra es {{name}}. ¿Qué sonido hace?",
+      "meaning_latin": "¿Qué significa {{word}}?",
+      "meaning_greek": "¿Qué significa esta palabra griega, {{word}}?",
+      "transliteration_greek": "¿Cómo se escribe esta palabra griega con nuestras letras?",
+      "line_latin": "¿Qué traducción corresponde a esta línea de {{ref}}?",
+      "line_greek": "¿Qué traducción corresponde a esta línea de {{ref}}?"
+    },
+    "watch": {
+      "letter_name": "Esta letra se llama {{answer}}.",
+      "letter_sound": "Esta letra es {{name}}. Suena como {{answer}}.",
+      "meaning_latin": "{{word}} significa {{answer}}.",
+      "meaning_greek": "Esta palabra griega, {{word}}, significa {{answer}}.",
+      "transliteration_greek": "Con nuestras letras, esta palabra griega se escribe {{answer}}.",
+      "line_latin": "Esta línea de {{ref}} significa: {{answer}}",
+      "line_greek": "Esta línea de {{ref}} significa: {{answer}}"
+    },
+    "open": "Empezar la práctica"
+  },
+  "composerRecording": {
+    "link": "Escuchar una grabación gratuita",
+    "label": "Escuchar una grabación gratuita de {{work}} en {{host}} (se abre en una pestaña nueva)",
+    "by": " de {{performer}}",
+    "note": "Grabación gratuita{{by}}, en {{host}} ({{licence}}). Se abre en una pestaña nueva y sale de Bede."
+  },
+  "locutoPreview": {
+    "title": "Vista previa de Locuto",
+    "badge": "Vista previa",
+    "close": "Cerrar vista previa de Locuto",
+    "intro": "Locuto es el mensajero privado de su familia y su cooperativa. Así podría ayudarle Bede a escribir a otras personas, con usted a cargo de cada palabra.",
+    "notLive": "Esta es una vista previa con guion. Esta demostración no está conectada a Locuto y no envía nada. Bede solo propone un borrador; usted lo lee, lo cambia y lo envía.",
+    "journeysLabel": "Recorridos",
+    "stepOf": "Paso {{n}} de {{total}}",
+    "loopsBack": "luego vuelve a empezar",
+    "back": "Atrás",
+    "next": "Siguiente",
+    "again": "Empezar de nuevo",
+    "journeys": {
+      "coopUpdate": {
+        "title": "Informar a la maestra de la cooperativa",
+        "goal": "Mantenga al día a la maestra sin reescribir lo que Bede ya vio.",
+        "steps": [
+          {
+            "title": "Usted elige qué puede ver Bede",
+            "body": "En Locuto selecciona los pocos mensajes con los que quiere ayuda y escribe una instrucción breve. Bede solo ve lo seleccionado.",
+            "sample": "Instrucción: \"Dile a la Sra. Reyes cómo le fue a Lucy con la poesía esta semana.\""
+          },
+          {
+            "title": "Bede propone un borrador",
+            "body": "Bede escribe un solo mensaje sugerido y nada más: sin puntajes, sin alternativas, sin notas ocultas.",
+            "sample": "\"Hola, Sra. Reyes: esta semana Lucy dijo de memoria cuatro versos del poema y describió la imagen del cordero con sus propias palabras. ¡Gracias por el ánimo!\""
+          },
+          {
+            "title": "Usted revisa y edita",
+            "body": "El borrador aparece en su cuadro de mensaje, marcado como propuesto. Cámbielo o descártelo. Aún no sale de su dispositivo.",
+            "sample": "Marcado como \"Propuesto por Bede\" en su cuadro de mensaje."
+          },
+          {
+            "title": "Usted lo envía desde Locuto",
+            "body": "Enviar es un botón que solo usted puede pulsar, dentro de Locuto, con cifrado de extremo a extremo. Bede no puede enviar.",
+            "sample": "Su mensaje, enviado por usted."
+          },
+          {
+            "title": "La próxima vez, un paso más fácil",
+            "body": "La próxima semana elige otros mensajes y el ritmo se repite: elegir, redactar, revisar, enviar.",
+            "sample": "Abre la conversación otra vez."
+          }
+        ]
+      },
+      "familyReply": {
+        "title": "Responder a otra familia",
+        "goal": "Responda con amabilidad cuando le falte tiempo.",
+        "steps": [
+          {
+            "title": "Seleccione el mensaje",
+            "body": "Selecciona la pregunta de la familia y escribe: \"Di que sí al sábado y pregunta qué llevar.\"",
+            "sample": "Su mensaje: \"¿Pueden los niños reunirse el sábado para estudiar la naturaleza?\""
+          },
+          {
+            "title": "Bede propone una respuesta",
+            "body": "Un borrador breve y cálido, dentro de su límite de palabras.",
+            "sample": "\"¡Sí, el sábado nos viene bien! ¿Qué llevamos?\""
+          },
+          {
+            "title": "Usted decide",
+            "body": "Edite, envíe o descarte. Si Bede no está disponible, Locuto lo dice con claridad y usted lo escribe.",
+            "sample": "Editar, enviar o descartar: usted elige."
+          },
+          {
+            "title": "Usted lo envía",
+            "body": "Solo usted envía. Bede nunca responde por su cuenta.",
+            "sample": "Su respuesta, enviada por usted."
+          },
+          {
+            "title": "De vuelta a la bandeja",
+            "body": "El ciclo comienza otra vez con el siguiente mensaje.",
+            "sample": "Siguiente mensaje, mismos pasos."
+          }
+        ]
+      },
+      "celebrate": {
+        "title": "Compartir un logro con los abuelos",
+        "goal": "Convierta una buena mañana en un mensaje que valga la pena enviar.",
+        "steps": [
+          {
+            "title": "Bede anota un momento",
+            "body": "Tras el Tiempo de la Mañana, su resumen dice lo que su hijo realmente hizo.",
+            "sample": "Resumen: \"Dijo de memoria la primera estrofa; describió el cordero.\""
+          },
+          {
+            "title": "Usted pide una nota",
+            "body": "En Locuto selecciona un mensaje de la abuela y escribe: \"Dale las gracias y cuéntale del poema.\"",
+            "sample": "Instrucción: \"Dale las gracias y cuéntale del poema.\""
+          },
+          {
+            "title": "Bede propone un borrador",
+            "body": "Un párrafo amable que cuenta lo ocurrido, sin puntuar ni comparar.",
+            "sample": "\"¡Gracias por el libro! Esta mañana Lucy dijo su primer poema de memoria.\""
+          },
+          {
+            "title": "Usted revisa y luego envía",
+            "body": "Conserva lo que sea cierto y envía desde Locuto.",
+            "sample": "Conserva lo verdadero y lo envía."
+          },
+          {
+            "title": "El ciclo continúa",
+            "body": "Mañana habrá otro momento para compartir, y usted decide cada vez.",
+            "sample": "Otra mañana, otra decisión."
+          }
+        ]
+      }
+    }
   }
 }

@@ -22,7 +22,8 @@ import { RATE_LIMITS, clientIp, rateLimitedResponse } from "../ratelimit";
 import { configuredEntitlements, storefrontUrl } from "../config";
 import { maskEmail, record as recordBillingEvent } from "../audit/billing_events";
 import { mintPaidLicenseKey, upsertCustomer } from "../license/issue";
-import { createResendClient, licenseDeliveryEmail, trialDeliveryEmail } from "../email/resend";
+import { licenseDeliveryEmail } from "../email/resend";
+import { deliverWithLedger, templateFor } from "../delivery";
 import { trialExpiresDate, plausibleEmail } from "./trial";
 
 /** The operator list row — what a support query needs at a glance. */
@@ -34,6 +35,8 @@ export interface OperatorLicenseRow {
   seats: number;
   max_activations: number;
   activations_used: number;
+  /** 'pending' | 'sent' | 'failed', or null for a license that predates the ledger. */
+  delivery_status: string | null;
   valid_until: string | null;
   created_at: string;
 }
@@ -95,6 +98,9 @@ export async function handleOperator(
   if (req.method === "GET" && path === "/operator/licenses") {
     return listLicenses(env, url);
   }
+  if (req.method === "GET" && path === "/operator/deliveries") {
+    return listDeliveries(env, url);
+  }
   if (req.method === "POST" && path === "/operator/comp") {
     return compLicense(req, env);
   }
@@ -118,13 +124,36 @@ async function listLicenses(env: Env, url: URL): Promise<Response> {
     .prepare(
       `select l.id, c.email, l.tier, l.status, l.seats, l.max_activations,
               l.valid_until, l.created_at,
-              (select count(*) from activations a where a.license_id = l.id) as activations_used
+              (select count(*) from activations a where a.license_id = l.id) as activations_used,
+              (select d.status from license_deliveries d where d.license_id = l.id) as delivery_status
        from licenses l join customers c on c.id = l.customer_id
        order by l.created_at desc limit ? offset ?`,
     )
     .bind(limit, offset)
     .all<OperatorLicenseRow>();
   return Response.json({ licenses: result.results ?? [], limit, offset });
+}
+
+/** Keys that have not reached the customer. Default is everything not yet
+ * sent; `?status=failed` narrows it. The emails are masked: this is a work
+ * queue, not a customer export. */
+async function listDeliveries(env: Env, url: URL): Promise<Response> {
+  const wanted = url.searchParams.get("status");
+  const status = wanted === "failed" || wanted === "pending" || wanted === "sent" ? wanted : null;
+  const result = await env.DB
+    .prepare(
+      `select d.license_id, c.email, l.tier, d.status, d.attempts, d.last_attempt_at,
+              d.next_attempt_at, d.sent_at, d.provider_message_id, d.last_error
+       from license_deliveries d
+         join licenses l on l.id = d.license_id
+         join customers c on c.id = l.customer_id
+       where (? is null and d.status <> 'sent') or d.status = ?
+       order by d.last_attempt_at desc limit 200`,
+    )
+    .bind(status, status)
+    .all<Record<string, unknown> & { email: string }>();
+  const deliveries = (result.results ?? []).map((row) => ({ ...row, email: maskEmail(row.email) }));
+  return Response.json({ deliveries });
 }
 
 async function revokeLicense(env: Env, licenseId: string): Promise<Response> {
@@ -162,31 +191,44 @@ async function revokeLicense(env: Env, licenseId: string): Promise<Response> {
 async function resendLicense(env: Env, licenseId: string): Promise<Response> {
   const row = await env.DB
     .prepare(
-      "select l.license_key, l.tier, c.email from licenses l join customers c on c.id = l.customer_id where l.id = ?",
+      `select l.license_key, l.tier, c.email, d.plan_name as plan_name
+       from licenses l join customers c on c.id = l.customer_id
+         left join license_deliveries d on d.license_id = l.id
+       where l.id = ?`,
     )
     .bind(licenseId)
-    .first<{ license_key: string; tier: string; email: string }>();
+    .first<{ license_key: string; tier: string; email: string; plan_name: string | null }>();
   if (!row) {
     return Response.json({ error: "not_found" }, { status: 404 });
   }
 
-  const template =
-    row.tier === "trial"
-      ? trialDeliveryEmail({
-          storefrontUrl: storefrontUrl(env),
-          expiresDate: trialExpiresDate(row.license_key) ?? "unknown",
-          licenseKey: row.license_key,
-        })
-      : licenseDeliveryEmail({ planName: OPERATOR_PLAN_NAME, licenseKey: row.license_key });
-
-  try {
-    const client = createResendClient(env.RESEND_API_KEY, env.RESEND_FROM_ADDRESS);
-    await client.send({ to: row.email, subject: template.subject, html: template.html });
-  } catch (err) {
-    console.error(
-      `[license-server] resend for ${licenseId} failed: ${err instanceof Error ? err.message : String(err)}`,
-    );
-    return Response.json({ error: "email_failed" }, { status: 502 });
+  // An explicit operator resend is allowed even for a key already marked sent
+  // ("the email never arrived" is exactly when it is used), so reset the ledger
+  // row to failed first: the claim in deliverWithLedger then wins, and the
+  // attempt count and outcome are recorded like any other.
+  await env.DB
+    .prepare(
+      `insert into license_deliveries (license_id, status, plan_name, attempts, first_attempt_at, last_attempt_at)
+       values (?, 'failed', ?, 0, ?, ?)
+       on conflict(license_id) do update set status = 'failed'
+       where license_deliveries.status = 'sent'`,
+    )
+    .bind(licenseId, row.plan_name ?? (row.tier === "trial" ? null : OPERATOR_PLAN_NAME), new Date().toISOString(), new Date().toISOString())
+    .run();
+  const template = templateFor(env, {
+    tier: row.tier,
+    license_key: row.license_key,
+    plan_name: row.plan_name ?? OPERATOR_PLAN_NAME,
+  });
+  const outcome = await deliverWithLedger(env, {
+    licenseId,
+    planName: row.tier === "trial" ? null : (row.plan_name ?? OPERATOR_PLAN_NAME),
+    to: row.email,
+    subject: template.subject,
+    html: template.html,
+  });
+  if (outcome.status !== "sent") {
+    return Response.json({ error: "email_failed", delivery: outcome.status }, { status: 502 });
   }
   return Response.json({ id: licenseId, resent: true });
 }
@@ -252,14 +294,15 @@ async function compLicense(req: Request, env: Env): Promise<Response> {
   });
 
   const template = licenseDeliveryEmail({ planName: OPERATOR_PLAN_NAME, licenseKey });
-  try {
-    const client = createResendClient(env.RESEND_API_KEY, env.RESEND_FROM_ADDRESS);
-    await client.send({ to: email, subject: template.subject, html: template.html });
-  } catch (err) {
-    // The row exists — the operator can resend by id. Surface the id.
-    console.error(
-      `[license-server] comp ${licenseId} email failed: ${err instanceof Error ? err.message : String(err)}`,
-    );
+  const outcome = await deliverWithLedger(env, {
+    licenseId,
+    planName: OPERATOR_PLAN_NAME,
+    to: email,
+    subject: template.subject,
+    html: template.html,
+  });
+  if (outcome.status !== "sent") {
+    // The row exists and the ledger retries it; surface the id.
     return Response.json({ id: licenseId, error: "email_failed" }, { status: 502 });
   }
   return Response.json({ id: licenseId, email, valid_until: validUntil, status: "issued" });

@@ -2,9 +2,80 @@
 # Bede Standard native Linux launcher, source-free and SHA-pinned.
 # The .deb/.rpm installs trusted static files only; never writes learner data
 # or invokes Docker until the operator launches the desktop application.
+#
+# Meant for a parent, student or teacher who does not know Linux: every
+# question and answer is a window, in English or Spanish. A terminal is used
+# only where there is no desktop (a school server set up by IT).
+#   (nothing)        open Bede, setting it up first if needed
+#   --help-sign-in   the "Help me sign in" entry in the app menu
+#   --backup         the "Back up Bede" entry
+#   --restore        the "Restore Bede" entry
 set -euo pipefail
 umask 077
-fail() { printf 'Bede installation incomplete: %s\n' "$*" >&2; exit 1; }
+
+case "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" in
+  es*)
+    t_where="¿Dónde va a usar Bede?"; t_home="En casa"; t_school="En una escuela"
+    t_code="Escriba el código que le dio su escuela."; t_bad_code="Ese código no es válido. Revíselo e inténtelo de nuevo."
+    t_cancel="No se cambió nada."
+    t_missing="Falta una parte que Bede necesita (Docker). Abra la aplicación de Software de esta computadora, instale Docker y vuelva a abrir Bede."
+    t_allow="Bede necesita permiso de una persona adulta para funcionar en esta computadora. La computadora le pedirá su contraseña. Esto da a esta cuenta control total del equipo.\n\n¿Permitir?"
+    t_restart="Reinicie la computadora y vuelva a abrir Bede."
+    t_engine="No se pudo iniciar la parte en la que funciona Bede. Reinicie la computadora e inténtelo de nuevo."
+    t_check="Revisando esta computadora..."; t_prepare="Preparando Bede. La primera vez puede tardar..."
+    t_questions="Conteste las preguntas en su navegador..."; t_start="Iniciando Bede..."; t_secure="Revisando la conexión segura..."
+    t_ready="Bede está listo."; t_failed="Bede no terminó. Quien le ayude puede ver los detalles aquí:"
+    t_adult="Esto permite a la persona adulta a cargo de Bede elegir un PIN y un acceso nuevos.\n\n¿Es usted?"
+    t_link="Abriendo la página de acceso en su navegador. Funciona una sola vez, durante 30 minutos."
+    t_set="El acceso ya está configurado."
+    t_not_installed="Bede todavía no está configurado en esta computadora. Ábralo primero." ;;
+  *)
+    t_where="Where will you use Bede?"; t_home="At home"; t_school="At a school"
+    t_code="Type the code your school gave you."; t_bad_code="That code is not right. Check it and try again."
+    t_cancel="Nothing was changed."
+    t_missing="A part Bede needs (Docker) is missing. Open this computer's Software app, install Docker, then open Bede again."
+    t_allow="Bede needs a grown-up's permission to run on this computer. The computer will ask for their password. This gives this account full control of the computer.\n\nAllow it?"
+    t_restart="Restart your computer, then open Bede again."
+    t_engine="The part Bede runs on did not start. Restart your computer and try again."
+    t_check="Checking this computer..."; t_prepare="Getting Bede ready. The first time can take a while..."
+    t_questions="Answer the questions in your web browser..."; t_start="Starting Bede..."; t_secure="Checking the secure connection..."
+    t_ready="Bede is ready."; t_failed="Bede did not finish. A helper can read the details here:"
+    t_adult="This lets the grown-up in charge of Bede choose a new PIN and sign-in.\n\nIs that you?"
+    t_link="Opening the sign-in page in your browser. It works once, for 30 minutes."
+    t_set="Sign-in is already set up."
+    t_not_installed="Bede is not set up on this computer yet. Open Bede first." ;;
+esac
+
+window=false
+if command -v zenity >/dev/null 2>&1 && [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then window=true; fi
+
+say() {
+  if $window; then zenity --info --title=Bede --width=420 --no-markup --text="$(printf '%b' "$1")" >/dev/null 2>&1 || true
+  else printf '%b\n' "$1"
+  fi
+}
+fail() {
+  if $window; then zenity --error --title=Bede --width=420 --no-markup --text="$(printf '%b' "$1")" >/dev/null 2>&1 || true; fi
+  printf 'Bede installation incomplete: %b\n' "$1" >&2
+  exit 1
+}
+ask_yes() {
+  if $window; then zenity --question --title=Bede --width=420 --no-markup --default-cancel --text="$(printf '%b' "$1")" >/dev/null 2>&1
+  else
+    local answer
+    printf '%b [y/N] ' "$1"; read -r answer || answer=""
+    [[ "$answer" =~ ^([yY]|[sS]) ]]
+  fi
+}
+
+help_sign_in=false
+snapshot=""
+case "${1:-}" in
+  --help-sign-in) help_sign_in=true ;;
+  --backup) snapshot=backup ;;
+  --restore) snapshot=restore ;;
+esac
+
 source_dir="/opt/bede/standard"
 [[ -r "$source_dir/RELEASE" && -r "$source_dir/ARCH" && -r "$source_dir/start.sh" && -r "$source_dir/IMAGE_DIGESTS" ]] ||
   fail "The native Bede package is incomplete. Reinstall from a verified package."
@@ -18,43 +89,55 @@ case "$(uname -m)" in
 esac
 [[ "$arch" == "$actual" ]] || fail "Package architecture does not match this Linux computer"
 [[ "$(id -u)" -ne 0 ]] || fail "Run the desktop application as a regular user, not root"
-command -v docker >/dev/null 2>&1 || fail "Install an approved container engine with Compose, then relaunch Bede Installer."
-docker info >/dev/null 2>&1 || fail "Start your container engine and reopen Bede Installer."
-docker compose version >/dev/null 2>&1 || fail "Docker Compose is required."
 
+# ── Which Bede: this computer's own, or one already set up ──────────────────
+data_home="${XDG_DATA_HOME:-$HOME/.local/share}"
 context="${BEDE_INSTALL_CONTEXT:-}"
+campus="${BEDE_CAMPUS_ID:-}"
 if [[ -z "$context" ]]; then
-  if command -v zenity >/dev/null 2>&1 && [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then
-    context="$(zenity --list --title='Bede Installer' \
-      --text='Choose where to install Bede' --column='Mode' campus homeschool 2>/dev/null || true)"
-    [[ -n "$context" ]] || fail "Setup cancelled"
+  # Never ask again about an installation this account already has.
+  if [[ -f "$data_home/Bede/Homeschool/local/bede-operator/.env" ]]; then
+    context=homeschool
   else
-    printf 'Choose Bede installation: [1] Homeschool (default) or [2] Campus: '
-    read -r answer
-    case "$answer" in ""|1) context=homeschool ;; 2) context=campus ;; *) fail "Invalid choice" ;; esac
+    for existing in "$data_home"/Bede/Campus/*/bede-operator/.env; do
+      [[ -f "$existing" ]] || continue
+      context=campus
+      campus="$(basename "$(dirname "$(dirname "$existing")")")"
+      break
+    done
   fi
+fi
+if [[ -z "$context" ]]; then
+  { $help_sign_in || [[ -n "$snapshot" ]]; } && { say "$t_not_installed"; exit 0; }
+  if $window; then
+    choice="$(zenity --list --radiolist --title=Bede --width=420 --height=260 --text="$t_where" \
+      --column='' --column='' --hide-header TRUE "$t_home" FALSE "$t_school" 2>/dev/null || true)"
+  else
+    printf '%s [1] %s [2] %s: ' "$t_where" "$t_home" "$t_school"
+    read -r answer || answer=""
+    case "$answer" in ""|1) choice="$t_home" ;; 2) choice="$t_school" ;; *) choice="" ;; esac
+  fi
+  case "$choice" in
+    "$t_home") context=homeschool ;;
+    "$t_school") context=campus ;;
+    *) say "$t_cancel"; exit 0 ;;
+  esac
 fi
 case "$context" in
   campus)
-    campus="${BEDE_CAMPUS_ID:-}"
     if [[ -z "$campus" ]]; then
-      if command -v zenity >/dev/null 2>&1 && [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then
-        campus="$(zenity --entry --title='Bede campus' --text='Enter your approved campus ID' 2>/dev/null || true)"
-      else
-        printf 'Enter approved campus ID: '
-        read -r campus
+      if $window; then campus="$(zenity --entry --title=Bede --width=420 --text="$t_code" 2>/dev/null || true)"
+      else printf '%s ' "$t_code"; read -r campus || campus=""
       fi
     fi
-    [[ "$campus" =~ ^[a-z0-9][a-z0-9_-]{2,63}$ ]] || fail "Invalid campus ID"
+    [[ "$campus" =~ ^[a-z0-9][a-z0-9_-]{2,63}$ ]] || fail "$t_bad_code"
     export BEDE_INSTALL_CONTEXT=campus BEDE_CAMPUS_ID="$campus"
     export COMPOSE_PROJECT_NAME="bede_campus_${campus//-/_}"
-    data_home="${XDG_DATA_HOME:-$HOME/.local/share}"
     target="$data_home/Bede/Campus/$campus/bede-operator"
     ;;
   homeschool)
     export BEDE_INSTALL_CONTEXT=homeschool BEDE_CAMPUS_ID=""
     export COMPOSE_PROJECT_NAME="bede_homeschool_local"
-    data_home="${XDG_DATA_HOME:-$HOME/.local/share}"
     target="$data_home/Bede/Homeschool/local/bede-operator"
     ;;
   *) fail "Unsupported installation context" ;;
@@ -66,6 +149,57 @@ if [[ -e "$target/RELEASE" ]]; then
 elif [[ -e "$target/.env" ]]; then
   fail "Existing Bede configuration has no release identity. Refusing to overwrite."
 fi
+
+# ── What Bede runs on ───────────────────────────────────────────────────────
+command -v docker >/dev/null 2>&1 || fail "$t_missing"
+if ! docker info >/dev/null 2>&1; then
+  command -v pkexec >/dev/null 2>&1 || fail "$t_engine"
+  ask_yes "$t_allow" || { say "$t_cancel"; exit 0; }
+  # pkexec shows the desktop's own password window.
+  pkexec systemctl enable --now docker >/dev/null 2>&1 || fail "$t_engine"
+  if ! docker info >/dev/null 2>&1; then
+    id -nG | grep -qw docker && fail "$t_engine"
+    pkexec usermod -aG docker "$(id -un)" >/dev/null 2>&1 || fail "$t_engine"
+    say "$t_restart"
+    exit 0
+  fi
+fi
+docker compose version >/dev/null 2>&1 || fail "$t_missing"
+
+help_link() {
+  local first="${1:-}" out url
+  [[ -f .env ]] || { say "$t_not_installed"; return 0; }
+  local command=(docker compose --env-file .env -f compose.yaml exec -T api python -m scripts.adult_enrol_link)
+  [[ "$first" == first ]] && command+=(--if-needed)
+  if ! out="$("${command[@]}" 2>/dev/null)"; then
+    bash ./start.sh >/dev/null 2>&1 || fail "$t_engine"
+    out="$("${command[@]}" 2>/dev/null)" || fail "$t_engine"
+  fi
+  url="$(printf '%s\n' "$out" | grep -Eo 'https?://[^ ]+/adult-enroll#[^ ]+' | tail -1 || true)"
+  if [[ -z "$url" ]]; then
+    [[ "$first" == first ]] || say "$t_set"
+    return 0
+  fi
+  if command -v xdg-open >/dev/null 2>&1; then
+    printf '%s\n' "$t_link"
+    xdg-open "$url" >/dev/null 2>&1 || say "$url"
+  else say "$url"
+  fi
+}
+
+if [[ -n "$snapshot" ]]; then
+  [[ -f "$target/.env" ]] || { say "$t_not_installed"; exit 0; }
+  exec bash "$source_dir/snapshot.sh" "$snapshot" "$target"
+fi
+
+if $help_sign_in; then
+  [[ -d "$target" ]] || { say "$t_not_installed"; exit 0; }
+  cd "$target"
+  ask_yes "$t_adult" || { say "$t_cancel"; exit 0; }
+  help_link
+  exit 0
+fi
+
 mkdir -p "$target"
 chmod 700 "$target"
 # Copies source-free payload including hidden .env.example, not prior learner
@@ -75,5 +209,67 @@ chmod 700 "$target"
 cp -R "$source_dir/." "$target/"
 chmod 700 "$target"
 cd "$target"
-printf 'Launching Bede %s on Linux %s using %s mode.\n' "${sha:0:12}" "$arch" "$context"
-exec bash ./start.sh
+first_run=false
+[[ -s .env ]] || first_run=true
+log="$target/bede-window.log"
+
+# start.sh prints BEDE_PROGRESS|<step>|<state>|<text>; the window shows each
+# step in the family's own language. Everything it prints goes to the log.
+progress_text() {
+  local line
+  while IFS= read -r line; do
+    printf '%s\n' "$line" >> "$log"
+    case "$line" in
+      "BEDE_PROGRESS|Checking this Mac|working"*) echo "# $t_check" ;;
+      "BEDE_PROGRESS|Preparing Bede|working"*) echo "# $t_prepare" ;;
+      "BEDE_PROGRESS|Completing setup|working"*) echo "# $t_questions" ;;
+      "BEDE_PROGRESS|Starting Bede|working"*) echo "# $t_start" ;;
+      "BEDE_PROGRESS|Confirming secure access|working"*) echo "# $t_secure" ;;
+    esac
+  done
+}
+
+# Say so when there is no recent backup.
+backup_reminder() {
+  $window && [[ -f "$source_dir/snapshot.sh" ]] || return 0
+  local last=""
+  [[ ! -f snapshot-status ]] || last="$(sed -n 's/^last_ok=\([0-9-]*\).*/\1/p' snapshot-status)"
+  [[ -z "$last" || "$last" < "$(date -d '7 days ago' +%Y-%m-%d 2>/dev/null)" ]] || return 0
+  zenity --notification --text="$(bash "$source_dir/snapshot.sh" status "$target" 2>/dev/null)" >/dev/null 2>&1 || true
+}
+
+# Opening Bede day to day starts what is already on this computer. It must not
+# need the internet, which the first-time setup (start.sh) does.
+if ! $first_run && [[ -s bede-root-ca.crt ]]; then
+  files=(-f compose.yaml)
+  grep -qx 'BEDE_LAN_ENABLED=true' .env && files+=(-f compose.lan.yaml)
+  if docker compose --env-file .env "${files[@]}" up -d --no-build --pull never >> "$log" 2>&1; then
+    for _ in $(seq 1 30); do
+      curl -fsS --max-time 2 --cacert bede-root-ca.crt https://localhost/api/health >/dev/null 2>&1 && break
+      sleep 2
+    done
+    if command -v xdg-open >/dev/null 2>&1 && $window; then xdg-open https://localhost >/dev/null 2>&1 || true; fi
+    backup_reminder
+    printf '%s\n' "$t_ready"
+    exit 0
+  fi
+fi
+
+: > "$log"
+status=0
+if $window; then
+  set +e
+  bash ./start.sh 2>&1 | progress_text | zenity --progress --pulsate --auto-close --no-cancel \
+    --title=Bede --width=420 --text="$t_check" >/dev/null 2>&1
+  status=${PIPESTATUS[0]}
+  set -e
+else
+  bash ./start.sh || status=$?
+fi
+[[ "$status" -eq 0 ]] || fail "$t_failed\n$log"
+
+if $first_run; then
+  help_link first
+fi
+if command -v xdg-open >/dev/null 2>&1 && $window; then xdg-open https://localhost >/dev/null 2>&1 || true; fi
+printf '%s\n' "$t_ready"

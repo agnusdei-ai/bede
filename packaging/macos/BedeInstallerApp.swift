@@ -215,6 +215,57 @@ final class InstallerController: ObservableObject {
         FileManager.default.fileExists(atPath: installationDirectory.appendingPathComponent("bede-operator/RELEASE").path)
     }
 
+    @Published var snapshotting = false
+    @Published var backupStatus = ""
+
+    /// What the backup script last recorded. Reads files only; a status that
+    /// cannot be read is left blank rather than shown as good.
+    func refreshBackupStatus() {
+        guard installed && validContext,
+              let script = bundleDirectory?.appendingPathComponent("snapshot.sh"),
+              FileManager.default.fileExists(atPath: script.path) else { backupStatus = ""; return }
+        let task = Process()
+        task.executableURL = URL(fileURLWithPath: "/bin/bash")
+        task.arguments = [script.path, "status", installationDirectory.appendingPathComponent("bede-operator").path]
+        task.environment = Self.commandEnvironment()
+        let output = Pipe()
+        task.standardOutput = output
+        task.standardError = FileHandle.nullDevice
+        do { try task.run() } catch { backupStatus = ""; return }
+        let data = output.fileHandleForReading.readDataToEndOfFile()
+        task.waitUntilExit()
+        backupStatus = task.terminationStatus == 0
+            ? String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines) : ""
+    }
+
+    /// One-click full snapshot or restore. The sealed script asks its own
+    /// questions in dialogs; nothing is typed into a terminal.
+    func snapshot(_ action: String) {
+        guard !running && !removing && !snapshotting && installed && validContext,
+              let script = bundleDirectory?.appendingPathComponent("snapshot.sh"),
+              FileManager.default.fileExists(atPath: script.path) else {
+            message = "Backup tools are missing from this installer. Please use an updated Bede installer."
+            return
+        }
+        let task = Process()
+        task.executableURL = URL(fileURLWithPath: "/bin/bash")
+        task.arguments = [script.path, action, installationDirectory.appendingPathComponent("bede-operator").path]
+        task.environment = Self.commandEnvironment()
+        task.standardOutput = FileHandle.nullDevice
+        task.standardError = FileHandle.nullDevice
+        task.terminationHandler = { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.snapshotting = false
+                self?.refreshBackupStatus()
+            }
+        }
+        snapshotting = true
+        do { try task.run() } catch {
+            snapshotting = false
+            message = "Could not start the backup tools."
+        }
+    }
+
     func removeInstallation() {
         guard architecture == .containerized else {
             removalError = "Native campus removal is not available until the native runtime is qualified."
@@ -497,7 +548,13 @@ struct InstallerView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var confirmRemoval = false
     @State private var confirmHousekeeping = false
-    private let green = Color(red: 0.29, green: 0.38, blue: 0.32)
+    // The window is always light cream, so every colour in it is set here and
+    // none is left to the system's adaptive text colours: in macOS Dark Mode
+    // those turn near-white and were unreadable on the cream (1.07:1).
+    // Contrast on cream: green 10.7:1, softGreen 6.6:1; gold on green 5.7:1.
+    private let green = Color(red: 0.12, green: 0.24, blue: 0.17)      // #1F3D2B
+    private let softGreen = Color(red: 0.25, green: 0.36, blue: 0.29)  // #3F5C4A
+    private let gold = Color(red: 0.83, green: 0.69, blue: 0.22)       // #D4AF37
     private let cream = Color(red: 0.97, green: 0.95, blue: 0.92)
 
     @ViewBuilder private var headerSection: some View {
@@ -513,11 +570,14 @@ struct InstallerView: View {
             }
             VStack(alignment: .leading, spacing: 4) {
                 Text("Welcome to Bede").font(.system(size: 29, weight: .semibold, design: .serif))
-                Text("Prepare Bede for your pilot on this Mac.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(gold)
+                Text(installer.context == .campus ? "Prepare Bede for your pilot on this Mac." : "Prepare Bede for your family on this Mac.")
+                    .foregroundStyle(cream)
             }
+            Spacer()
         }
-        Divider()
+        .padding(16)
+        .background(green, in: RoundedRectangle(cornerRadius: 14))
     }
 
     private var contextSection: some View {
@@ -535,14 +595,14 @@ struct InstallerView: View {
             }.pickerStyle(.segmented).disabled(installer.running || installer.completed)
             if installer.architecture == .native {
                 Text("Native installation requires signed and verified native API, inference and teacher components.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(softGreen)
             }
             if installer.context == .campus {
                 TextField("Campus ID", text: $installer.campusID)
                     .textFieldStyle(.roundedBorder)
                     .disabled(installer.running || installer.completed)
                 Text("Use the campus ID printed with your pilot license.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(softGreen)
             }
         }
     }
@@ -558,11 +618,11 @@ struct InstallerView: View {
                     } else if installer.running && installer.current == stage {
                         ProgressView().controlSize(.small)
                     } else {
-                        Image(systemName: "circle").foregroundStyle(.secondary)
+                        Image(systemName: "circle").foregroundStyle(softGreen)
                     }
                     Text(stage.rawValue)
                         .foregroundStyle(installer.finished.contains(stage) || installer.current == stage
-                            ? .primary : .secondary)
+                            ? green : softGreen)
                     Spacer()
                 }
                 .accessibilityElement(children: .combine)
@@ -590,7 +650,7 @@ struct InstallerView: View {
                         ProgressView().controlSize(.small)
                         Text("Downloading verified images — transfer percentage unavailable")
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(softGreen)
                     }
                 }
             }
@@ -600,8 +660,15 @@ struct InstallerView: View {
         }
 
         Text(installer.message)
-            .foregroundStyle(installer.completed ? green : .secondary)
+            .foregroundStyle(installer.completed ? green : softGreen)
             .frame(maxWidth: .infinity, alignment: .leading)
+
+        if !installer.backupStatus.isEmpty {
+            Text(installer.backupStatus)
+                .font(.callout)
+                .foregroundStyle(softGreen)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
 
         if let error = installer.removalError {
             VStack(alignment: .leading, spacing: 4) {
@@ -623,7 +690,7 @@ struct InstallerView: View {
                 }
             }
             .font(.callout)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(softGreen)
         }
     }
 
@@ -631,6 +698,12 @@ struct InstallerView: View {
     // narrow for one row (a small display, larger text), the same buttons
     // take two rows instead of shrinking their labels.
     @ViewBuilder private var toolButtons: some View {
+        if installer.installed && !installer.running && !installer.removing {
+            Button("Back up Bede") { installer.snapshot("backup") }
+                .disabled(installer.snapshotting)
+            Button("Restore from a backup…") { installer.snapshot("restore") }
+                .disabled(installer.snapshotting)
+        }
         Button(installer.details ? "Hide Mac details" : "Mac details") {
             installer.details.toggle()
         }
@@ -653,9 +726,10 @@ struct InstallerView: View {
     @ViewBuilder private var mainButtons: some View {
         if installer.installed && !installer.running && !installer.removing {
             Button("Remove Bede", role: .destructive) { confirmRemoval = true }
+                .disabled(installer.snapshotting)
         }
         if installer.removing {
-            Text("Removing…").foregroundStyle(.secondary)
+            Text("Removing…").foregroundStyle(softGreen)
         } else if installer.running {
             Button("Stop setup") { installer.stop() }
         } else if installer.completed {
@@ -714,12 +788,20 @@ struct InstallerView: View {
             actionsSection
         }
         .padding(28)
+        .foregroundStyle(green)
         .background(cream)
+        .preferredColorScheme(.light)
         .frame(minWidth: 520, idealWidth: 620, maxWidth: .infinity,
                minHeight: 440, idealHeight: 700, maxHeight: .infinity)
-        .onAppear { installer.reconcileInstallationState() }
+        .onAppear {
+            installer.reconcileInstallationState()
+            installer.refreshBackupStatus()
+        }
         .onChange(of: scenePhase) { _, newPhase in
-            if newPhase == .active { installer.reconcileInstallationState() }
+            if newPhase == .active {
+                installer.reconcileInstallationState()
+                installer.refreshBackupStatus()
+            }
         }
         .alert("Previous Bede installers found", isPresented: $confirmHousekeeping) {
             Button("Keep copies", role: .cancel) { }
@@ -731,7 +813,7 @@ struct InstallerView: View {
             Button("Cancel", role: .cancel) { }
             Button("Remove Bede and its data", role: .destructive) { installer.removeInstallation() }
         } message: {
-            Text("This permanently removes the selected Bede installation, its local learning records, containers, and certificates associated with this installation. Other Docker apps and your separately stored installer and license are preserved.")
+            Text("This permanently removes the selected Bede installation, its local learning records, containers, and certificates associated with this installation. Other Docker apps and your separately stored installer and license are preserved. To keep the records, cancel and choose Back up Bede first.")
         }
     }
 }

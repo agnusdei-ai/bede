@@ -119,3 +119,32 @@ Edit `site/assets/site.css`, then move the matching anchor in **both**
 `site/assets/site.css` specifically so that a site-only edit still runs it —
 without that path, the one change most likely to break the agreement would
 skip the test written to catch it.
+
+## Studio art (Orator's Studio and Essay Studio)
+
+Both studios open with a pencil drawing in a classical frame
+(`components/StudioArt.tsx`, byte-identical in `demo/src/StudioArt.tsx`). The
+files sit in each app's `public/` folder and are served by Bede itself; no
+page fetches them from anywhere else.
+
+- **`shakespeare-pencil.webp`** (Orator's Studio): William Shakespeare's head
+  in warm graphite, made for Bede from **Martin Droeshout's engraving** on the
+  title page of the First Folio (1623), the best-attested likeness, made for
+  the book his fellow actors published seven years after his death. The
+  engraving is long in the public domain; the photograph of it was supplied by
+  the owner on 2026-12-03. It replaced an earlier rendering of the Chandos
+  portrait the same day, whose cracked varnish made a noisy pencil copy. The
+  rendering was made by grayscale conversion, light smoothing, a darkness ramp
+  that keeps the engraver's own line work, and an oval vignette, in warm
+  graphite on a transparent ground, 480 by 541 pixels. Beneath it: Hamlet's
+  "Speak the speech, I pray you …
+  trippingly on the tongue" (Act 3, Scene 2), quoted word for word.
+- **`essay-studio-art.svg`** (Essay Studio): a child in a simple tunic at a
+  slanted writing desk, drawing with a pencil, with a faint Ionic column and a
+  laurel sprig, drawn by hand for Bede as SVG line work with a graphite-grain
+  filter. Beneath it the motto *Nulla dies sine linea*, "No day without a
+  line", the proverb drawn from Pliny's account of the painter Apelles
+  (*Natural History* 35.84).
+
+`demo/src/oratorsParity.test.ts` holds the component and both files equal
+across the two apps and checks the component fetches nothing from outside.

@@ -287,10 +287,6 @@ not a ladder of tiers. Priced per family with no per-child multiplier:
 | Co-op Membership | from $149/family/month | Ten-family minimum |
 | Network Partnership | custom | Schools and organizations |
 
-**Amended by entry 67 (2026-12-16):** monthly is now $233, so annual saves $647.
-The tables in this entry keep the original figures as the record of what was
-decided then.
-
 Every membership carries the same five things — Bede Tutor, Locuto messaging,
 the Family Portal, parent tools and oversight, and verified access. Bede
 Classical Core is included; publisher curriculum editions are sold separately.
@@ -4267,29 +4263,25 @@ The API image was the bulk of the download (about 2.3 GB compressed). PyTorch an
 * Not done, and why: the five Bede images were not merged into one (the bytes are the same), and optional parts such as voice were not made on-demand (that changes what the product does, not just how it ships). `deploy/demo/Dockerfile` follows the product image (a test requires it to), so the hosted demo drops torch too.
 * Found on the way, fixed in the same change: with the container as production runs it (read-only, no home directory), librosa's numba cache had no writable location, so computing a voice spectrogram raised `cannot cache function ... no locator available` and voice sign-in failed closed in the shipped `c829cc09` image. `NUMBA_CACHE_DIR=/tmp/numba` (the container's tmpfs) is now set in the Dockerfile.
 
-## 67. `[PRODUCT]` Monthly costs 30% more per month than annual
+## 67. `[PRODUCT]` The family page shows both prices; paying yearly is the discount
 
 **Status:** closed
 
 **Decided (2026-12-16, owner).** "The family page needs to show both monthly
-and annual. The monthly is 30% higher per month and the savings reflected for
-annual plans." Asked which price stays fixed, the owner kept the annual price.
+and annual." The prices stay entry 10's: **$199/month, or $2,149/year**, so
+paying yearly saves $239 ($199 x 12 = $2,388), about 10%.
 
-| Plan | Price | Per month |
-| --- | --- | --- |
-| Annual | $2,149/year | $179.08 |
-| Monthly | $233/month | $233, 30.1% above $179.08 |
-
-- Paying yearly saves $647 a year ($233 x 12 = $2,796), about 23%.
-- Amends entry 10's $199/month and its $239 saving. The per-child figures
-  become $233, $116.50, $77.67 and $58.25 for one to four children.
+- The same day the owner first asked for monthly at 30% above the annual price
+  per month ($233). Then: "have it stay at $199/month, not $233/month. The
+  annual is $2500. This needs to reflect a discount." Twelve months at $199
+  are $2,388, so a $2,500 year would have cost more than paying monthly. Asked
+  to choose, the owner kept $199/month and $2,149/year. Nothing changed in the
+  pricing sheet, its PDF or the Stripe annual price.
 - The family page on licensing.agnusdei.ai shows both prices whether or not
   checkout is open. While it is not open, the page says so and offers only the
   free trial. Only the annual plan has a checkout; a monthly checkout is a
   separate change.
-- `license-server/src/routes/storefront.ts` computes the monthly price and the
-  saving from the annual price and the 30% premium.
-  `license-server/test/routes/storefront.test.ts` checks them against
-  `docs/marketing/membership-pricing.html`.
-- `docs/marketing/membership-pricing.pdf` still shows $199 until it is
-  regenerated from the HTML.
+- `license-server/src/routes/storefront.ts` holds the two prices and computes
+  the saving. `license-server/test/routes/storefront.test.ts` checks them
+  against `docs/marketing/membership-pricing.html` and fails if the yearly
+  price stops being cheaper than twelve months.

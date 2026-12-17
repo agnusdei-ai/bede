@@ -16,7 +16,6 @@ import {
   ANNUAL_PRICE_USD,
   ANNUAL_SAVING_USD,
   FOOTER,
-  MONTHLY_PREMIUM,
   MONTHLY_PRICE_USD,
   PRINTED_PRICES,
   dollars,
@@ -142,14 +141,12 @@ describe("GET / — the storefront page", () => {
     }
   });
 
-  it("prices monthly 30% above the annual price per month, and shows the yearly saving (entry 67)", () => {
+  it("makes paying yearly the discount: $2,149 a year against $199 a month (entries 10 and 67)", () => {
     expect(ANNUAL_PRICE_USD).toBe(2149);
-    expect(MONTHLY_PREMIUM).toBe(0.3);
-    const perMonthOfAnnual = ANNUAL_PRICE_USD / 12;
-    expect(Math.abs(MONTHLY_PRICE_USD / perMonthOfAnnual - 1.3)).toBeLessThan(0.005);
-    expect(MONTHLY_PRICE_USD).toBe(233);
+    expect(MONTHLY_PRICE_USD).toBe(199);
     expect(ANNUAL_SAVING_USD).toBe(MONTHLY_PRICE_USD * 12 - ANNUAL_PRICE_USD);
-    expect(ANNUAL_SAVING_USD).toBe(647);
+    expect(ANNUAL_SAVING_USD).toBe(239);
+    expect(ANNUAL_SAVING_USD).toBeGreaterThan(0);
     expect(PRINTED_PRICES).toEqual({
       annual: dollars(ANNUAL_PRICE_USD),
       monthly: dollars(MONTHLY_PRICE_USD),
@@ -157,9 +154,9 @@ describe("GET / — the storefront page", () => {
     });
     const page = storefrontPage({ checkoutAvailable: false });
     expect(page).toContain("$2,149<span class=\"per\">/year</span>");
-    expect(page).toContain("$233<span class=\"per\">/month</span>");
-    expect(page).toContain("Save $647 a year");
-    expect(page).toContain("$2,796 over a year");
+    expect(page).toContain("$199<span class=\"per\">/month</span>");
+    expect(page).toContain("Save $239 a year");
+    expect(page).toContain("$2,388 over a year");
   });
 
   /**

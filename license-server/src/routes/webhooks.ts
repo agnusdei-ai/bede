@@ -149,7 +149,8 @@ export async function handleStripeWebhook(req: Request, env: Env): Promise<Respo
         issued = result.issued;
         const outcome = await deliverLicenseEmail(env, event.customer_email, issued, entitlement.planName);
         if (outcome.status === "sent") {
-          logger.info(`license ${issued.id} delivered to ${event.customer_email}`);
+          // The license id only: the customer's address stays out of the logs.
+          logger.info(`license ${issued.id} delivered`);
         } else {
           logger.error(
             `license ${issued.id} issued but its email did not go out; the delivery ledger retries it`,

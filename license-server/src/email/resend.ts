@@ -279,7 +279,9 @@ export function createResendClient(apiKey: string, fromAddress: string): ResendC
           Authorization: `Bearer ${apiKey}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ from: fromAddress, to, subject, html }),
+        // Replies go to SUPPORT_EMAIL (bede@agnusdei.ai), the address every
+        // email gives for questions (owner direction 2026-12-16).
+        body: JSON.stringify({ from: fromAddress, reply_to: SUPPORT_EMAIL, to, subject, html }),
       });
       if (!response.ok) {
         // Never swallow: read the body for the operator's log, then throw.

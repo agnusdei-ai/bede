@@ -270,6 +270,18 @@ class Settings(BaseSettings):
     # A second model on the same local server that can see pictures, for a main
     # model that cannot. Empty: pictures go to the main model, as before.
     local_llm_picture_model: str = ""
+    # How hard gpt-oss reasons on the local safety verdict (the child-message
+    # classifier): "low" as before, or "none" / "medium". gpt-oss spends its
+    # reasoning on the GPU before the ~30-token verdict, so this is most of
+    # the check's cost (load evidence 2026-12-17).
+    local_verdict_reasoning: str = "low"
+    # Forces the reasoning level of every local lesson turn. Empty: the
+    # per-turn choice in services/reasoning_policy.py, as before.
+    local_lesson_reasoning: str = ""
+    # Most lesson replies a local model server generates at once. 0 = no
+    # limit, as before. One under the server's slots (OLLAMA_NUM_PARALLEL)
+    # leaves a slot free so a safety check never waits behind lessons.
+    local_lesson_concurrency: int = Field(default=0, ge=0, le=64)
 
     # ── OpenAI chat adapter (secondary; distinct from OpenAI TTS above) ────────
     # Reuses OPENAI_API_KEY (defined below for TTS) as the credential, plus this

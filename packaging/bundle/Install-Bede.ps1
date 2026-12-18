@@ -161,7 +161,34 @@ while ((Get-Date) -lt $deadline) {
     Start-Sleep -Seconds 2
 }
 if (-not $verified) { Stop-Install 'Bede did not become healthy with verified HTTPS' }
-Write-Host ('Bede '+$sourceSha.Substring(0,12)+' is ready at https://localhost')
+# "Ready" means a lesson could start: the API can reach its AI model
+# (GET /api/health's "ready" and "model", services/model_readiness.py), not
+# only that the containers answer. The API checks at once and retries every
+# few seconds, so wait briefly while it is still making its first check.
+$modelState = 'unknown'; $modelReason = ''
+$modelDeadline = (Get-Date).AddSeconds(45)
+while ((Get-Date) -lt $modelDeadline) {
+    $raw = & curl.exe -fsS --max-time 5 --cacert $certPath https://localhost/api/health 2>$null
+    if ($LASTEXITCODE -eq 0 -and $raw) {
+        try {
+            $health = ($raw -join '') | ConvertFrom-Json
+            if ($health.model) { $modelState = [string]$health.model.state; $modelReason = [string]$health.model.reason }
+        } catch { $modelState = 'unknown' }
+    }
+    if ($modelState -ne 'checking' -and $modelState -ne 'unknown') { break }
+    Start-Sleep -Seconds 2
+}
+if ($modelState -eq 'ready' -or $modelState -eq 'not_checked') {
+    Write-Host ('Bede '+$sourceSha.Substring(0,12)+' is ready at https://localhost')
+} elseif ($modelState -eq 'fallback') {
+    Write-Warning ('Bede '+$sourceSha.Substring(0,12)+' is ready at https://localhost, but the AI model on this computer is not answering, so lessons are using the backup provider you set up. Make sure Ollama is open.')
+} elseif ($modelReason -eq 'model_missing' -or $modelReason -eq 'model_not_chosen') {
+    Write-Warning ('Bede '+$sourceSha.Substring(0,12)+' is running at https://localhost, but the AI model it was set up with is not on the model server, so lessons will not start until it is.')
+} elseif ($modelState -eq 'not_ready') {
+    Write-Warning ('Bede '+$sourceSha.Substring(0,12)+' is running at https://localhost, but it cannot reach its AI model, so lessons will not start yet. Make sure Ollama is open; Bede will keep trying on its own.')
+} else {
+    Write-Warning ('Bede '+$sourceSha.Substring(0,12)+' is running at https://localhost, but it could not yet confirm it can reach its AI model.')
+}
 Start-Process 'https://localhost'
 # Offers the first sign-in page when nobody has set sign-in up yet.
 $control = Join-Path $packageRoot 'BedeControl.ps1'

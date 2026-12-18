@@ -49,7 +49,9 @@ diagnose_exit() {
 command -v docker >/dev/null 2>&1; then echo yes; else echo no; fi)"
     printf 'compose_available=%s\n' "$(if command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; then echo yes; else echo no; fi)"
     printf 'docker_running=%s\n' "$(if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then echo yes; else echo no; fi)"
-    printf 'result=%s\n' "$(if [[ "$status" = 0 ]]; then echo ready_for_operator_verification; else echo setup_incomplete; fi)"
+    printf 'model_state=%s\n' "${BEDE_MODEL_STATE:-not_checked_yet}"
+    printf 'model_reason=%s\n' "${BEDE_MODEL_REASON:-none}"
+    printf 'result=%s\n' "$(if [[ "$status" != 0 ]]; then echo setup_incomplete; elif [[ "${BEDE_MODEL_STATE:-}" = ready || "${BEDE_MODEL_STATE:-}" = not_checked ]]; then echo ready_for_operator_verification; else echo services_started_model_not_ready; fi)"
   } > "$support_log"
   chmod 600 "$support_log"
   if [[ "$status" -ne 0 ]]; then
@@ -199,5 +201,20 @@ for attempt in $(seq 1 45); do
 done
 [[ "$ok" = 1 ]] || fail "Verified HTTPS health check failed. Inspect Bede container logs."
 progress "Confirming secure access" done "Secure connection confirmed"
+phase="model-readiness"
+progress "Checking Bede's AI" working "Checking that Bede can reach its AI model"
+# shellcheck source=model-readiness.sh
+source ./model-readiness.sh
+model_status=0
+bede_model_readiness bede-root-ca.crt 45 || model_status=$?
+model_line="$(bede_model_message en)"
 phase="completed"
-echo "Bede is healthy at https://localhost. On any teacher Mac, confirm private DNS and CA trust before using the configured HTTPS name for passkeys."
+if [[ "$model_status" = 0 ]]; then
+  progress "Checking Bede's AI" done "$model_line"
+  echo "Bede is healthy at https://localhost. On any teacher Mac, confirm private DNS and CA trust before using the configured HTTPS name for passkeys."
+else
+  # Not an install failure: the services are up and Bede keeps retrying the
+  # model by itself, so the script still exits 0. It just never says ready.
+  progress "Checking Bede's AI" failed "$model_line"
+  echo "Bede is running at https://localhost, but it is not ready for lessons: $model_line"
+fi

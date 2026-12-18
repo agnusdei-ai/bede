@@ -10,6 +10,7 @@ enum SetupStage: String, CaseIterable, Identifiable {
     case settings = "Completing setup"
     case services = "Starting Bede"
     case health = "Confirming secure access"
+    case model = "Checking Bede's AI"
 
     var id: String { rawValue }
 }
@@ -142,6 +143,9 @@ final class InstallerController: ObservableObject {
     @Published var oldInstallers: [URL] = []
     @Published var completed = false
     @Published var browserTrustReady = false
+    // Whether a lesson could reach Bede's model (GET /api/health's "ready").
+    // nil until asked. Running containers alone never make Bede "ready".
+    @Published var modelReady: Bool? = nil
     @Published var stopped = false
     @Published var message = "Bede will guide you through the installation."
     @Published var details = false
@@ -380,6 +384,7 @@ final class InstallerController: ObservableObject {
         stopped = false
         completed = false
         browserTrustReady = false
+        modelReady = nil
         finished = []
         current = .requirements
         guard prepared else {
@@ -457,7 +462,8 @@ final class InstallerController: ObservableObject {
                     self.message = "Setup was stopped. You can return when you are ready."
                     self.completed = false
                 } else if code == 0 {
-                    self.finished = Set(SetupStage.allCases)
+                    // The model step is checked only if it actually passed.
+                    self.finished = Set(SetupStage.allCases.filter { $0 != .model || self.modelReady == true })
                     self.completed = true
                     self.browserTrustReady = false
                     self.message = "Bede services started. Checking macOS HTTPS trust before opening the browser."
@@ -490,6 +496,8 @@ final class InstallerController: ObservableObject {
             guard fields.count == 4, let stage = SetupStage(rawValue: String(fields[1])) else { continue }
             if fields[2] == "done" { finished.insert(stage) }
             if fields[2] == "working" { current = stage }
+            if stage == .model && fields[2] == "done" { modelReady = true }
+            if stage == .model && fields[2] == "failed" { modelReady = false }
             message = String(fields[3])
         }
     }
@@ -502,14 +510,28 @@ final class InstallerController: ObservableObject {
         let session = URLSession(configuration: .ephemeral)
         var request = URLRequest(url: URL(string: "https://localhost/api/health")!)
         request.timeoutInterval = 7
-        session.dataTask(with: request) { [weak self] _, response, error in
+        session.dataTask(with: request) { [weak self] data, response, error in
             let trusted = error == nil && (response as? HTTPURLResponse)?.statusCode == 200
+            // The same answer carries whether a lesson could reach the model.
+            // Trust and model are separate: a model that is not answering is
+            // never reported as a certificate problem, or the reverse.
+            var lessonsReady: Bool? = nil
+            if trusted, let data,
+               let body = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+                lessonsReady = body["ready"] as? Bool
+            }
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 self.browserTrustReady = trusted
-                self.message = trusted
-                    ? "Secure access is verified by macOS. You can open Bede."
-                    : "Bede services are installed, but macOS has not trusted the Bede HTTPS certificate. Review the certificate in Keychain Access, approve it explicitly, then check again."
+                if trusted { self.modelReady = lessonsReady ?? false }
+                if self.modelReady == true { self.finished.insert(.model) } else { self.finished.remove(.model) }
+                if !trusted {
+                    self.message = "Bede services are installed, but macOS has not trusted the Bede HTTPS certificate. Review the certificate in Keychain Access, approve it explicitly, then check again."
+                } else if self.modelReady == true {
+                    self.message = "Secure access is verified by macOS. You can open Bede."
+                } else {
+                    self.message = "Bede is running, but it cannot reach its AI model, so lessons will not start yet. Make sure Ollama is open. Bede keeps trying on its own; choose Check again to see whether it is ready."
+                }
             }
             session.invalidateAndCancel()
         }.resume()
@@ -608,7 +630,9 @@ struct InstallerView: View {
     }
 
     @ViewBuilder private var stagesSection: some View {
-        Text(installer.completed && installer.browserTrustReady ? "Bede is ready" : "Installation")
+        Text(installer.completed && installer.browserTrustReady
+             ? (installer.modelReady == true ? "Bede is ready" : "Bede is running, but not ready for lessons")
+             : "Installation")
             .font(.title3.weight(.semibold))
         VStack(alignment: .leading, spacing: 13) {
             ForEach(SetupStage.allCases) { stage in
@@ -733,12 +757,21 @@ struct InstallerView: View {
         } else if installer.running {
             Button("Stop setup") { installer.stop() }
         } else if installer.completed {
-            if installer.browserTrustReady {
+            if installer.browserTrustReady && installer.modelReady == true {
                 Button("Open Bede") {
                     NSWorkspace.shared.open(URL(string: "https://localhost")!)
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(green)
+            } else if installer.browserTrustReady {
+                // Bede still opens (a parent may need it to choose another
+                // model), but checking again is the main action.
+                Button("Open Bede") {
+                    NSWorkspace.shared.open(URL(string: "https://localhost")!)
+                }
+                Button("Check again") { installer.verifyBrowserTrust() }
+                    .buttonStyle(.borderedProminent)
+                    .tint(green)
             } else {
                 Button("Review certificate") { installer.revealCertificate() }
                 Button("Check secure access") { installer.verifyBrowserTrust() }

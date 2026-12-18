@@ -516,9 +516,11 @@ final class InstallerController: ObservableObject {
             // Trust and model are separate: a model that is not answering is
             // never reported as a certificate problem, or the reverse.
             var lessonsReady: Bool? = nil
+            var modelReason: String? = nil
             if trusted, let data,
                let body = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
                 lessonsReady = body["ready"] as? Bool
+                modelReason = (body["model"] as? [String: Any])?["reason"] as? String
             }
             Task { @MainActor [weak self] in
                 guard let self else { return }
@@ -529,6 +531,8 @@ final class InstallerController: ObservableObject {
                     self.message = "Bede services are installed, but macOS has not trusted the Bede HTTPS certificate. Review the certificate in Keychain Access, approve it explicitly, then check again."
                 } else if self.modelReady == true {
                     self.message = "Secure access is verified by macOS. You can open Bede."
+                } else if modelReason == "model_missing" || modelReason == "model_not_chosen" {
+                    self.message = "Bede is running, but the AI model it was set up with is not on the model server, so lessons will not start until it is. Choose Check again once it is installed."
                 } else {
                     self.message = "Bede is running, but it cannot reach its AI model, so lessons will not start yet. Make sure Ollama is open. Bede keeps trying on its own; choose Check again to see whether it is ready."
                 }

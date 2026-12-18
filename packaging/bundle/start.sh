@@ -51,7 +51,7 @@ command -v docker >/dev/null 2>&1; then echo yes; else echo no; fi)"
     printf 'docker_running=%s\n' "$(if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then echo yes; else echo no; fi)"
     printf 'model_state=%s\n' "${BEDE_MODEL_STATE:-not_checked_yet}"
     printf 'model_reason=%s\n' "${BEDE_MODEL_REASON:-none}"
-    printf 'result=%s\n' "$(if [[ "$status" != 0 ]]; then echo setup_incomplete; elif [[ "${BEDE_MODEL_STATE:-}" = ready || "${BEDE_MODEL_STATE:-}" = not_checked ]]; then echo ready_for_operator_verification; else echo services_started_model_not_ready; fi)"
+    printf 'result=%s\n' "$(if [[ "$status" != 0 ]]; then echo setup_incomplete; elif [[ "${BEDE_MODEL_STATE:-}" = ready || "${BEDE_MODEL_STATE:-}" = not_checked ]]; then echo ready_for_operator_verification; elif [[ "${BEDE_MODEL_STATE:-}" = fallback ]]; then echo ready_on_backup_provider; else echo services_started_model_not_ready; fi)"
   } > "$support_log"
   chmod 600 "$support_log"
   if [[ "$status" -ne 0 ]]; then

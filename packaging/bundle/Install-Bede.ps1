@@ -168,7 +168,11 @@ if (-not $verified) { Stop-Install 'Bede did not become healthy with verified HT
 $modelState = 'unknown'; $modelReason = ''
 $modelDeadline = (Get-Date).AddSeconds(45)
 while ((Get-Date) -lt $modelDeadline) {
-    $raw = & curl.exe -fsS --max-time 5 --cacert $certPath https://localhost/api/health 2>$null
+    # -s without -S: curl writes nothing to stderr while the API restarts,
+    # and try/catch keeps a stderr line from becoming a terminating error
+    # under $ErrorActionPreference = 'Stop' in Windows PowerShell 5.1.
+    $raw = $null
+    try { $raw = & curl.exe -fs --max-time 5 --cacert $certPath https://localhost/api/health 2>$null } catch { $raw = $null }
     if ($LASTEXITCODE -eq 0 -and $raw) {
         try {
             $health = ($raw -join '') | ConvertFrom-Json
@@ -180,6 +184,8 @@ while ((Get-Date) -lt $modelDeadline) {
 }
 if ($modelState -eq 'ready' -or $modelState -eq 'not_checked') {
     Write-Host ('Bede '+$sourceSha.Substring(0,12)+' is ready at https://localhost')
+} elseif ($modelState -eq 'fallback' -and ($modelReason -eq 'model_missing' -or $modelReason -eq 'model_not_chosen')) {
+    Write-Warning ('Bede '+$sourceSha.Substring(0,12)+' is ready at https://localhost, but the AI model it was set up with is not on this computer''s model server, so lessons are using the backup provider you set up.')
 } elseif ($modelState -eq 'fallback') {
     Write-Warning ('Bede '+$sourceSha.Substring(0,12)+' is ready at https://localhost, but the AI model on this computer is not answering, so lessons are using the backup provider you set up. Make sure Ollama is open.')
 } elseif ($modelReason -eq 'model_missing' -or $modelReason -eq 'model_not_chosen') {

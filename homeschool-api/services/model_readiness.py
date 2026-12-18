@@ -129,8 +129,8 @@ async def _probe(settings: Any) -> tuple:
         if close is not None:
             try:
                 await close()
-            except Exception:  # noqa: BLE001 - closing must not change the answer
-                pass
+            except Exception as exc:  # noqa: BLE001 - closing must not change the answer
+                log.debug("model readiness: closing the check client failed (%s)", type(exc).__name__)
     if reason == READY:
         return READY, None
     from core import provider_state

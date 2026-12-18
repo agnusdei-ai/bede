@@ -45,6 +45,8 @@ bede_model_message() {
   if [[ "$lang" = es ]]; then
     case "$BEDE_MODEL_STATE:$BEDE_MODEL_REASON" in
       ready:*|not_checked:*) echo "Bede puede comunicarse con su modelo de IA." ;;
+      fallback:model_missing|fallback:model_not_chosen)
+        echo "El modelo de IA que eligió no está en el servidor de modelos de esta computadora; las lecciones usan el proveedor de respaldo que se configuró." ;;
       fallback:*) echo "El modelo de IA de esta computadora no responde; las lecciones usan el proveedor de respaldo que se configuró. Asegúrese de que Ollama esté abierto." ;;
       not_ready:model_missing|not_ready:model_not_chosen)
         echo "Bede está funcionando, pero el modelo de IA que eligió no está instalado en el servidor de modelos. Las lecciones no empezarán hasta que lo esté." ;;
@@ -54,6 +56,8 @@ bede_model_message() {
   else
     case "$BEDE_MODEL_STATE:$BEDE_MODEL_REASON" in
       ready:*|not_checked:*) echo "Bede can reach its AI model." ;;
+      fallback:model_missing|fallback:model_not_chosen)
+        echo "The AI model Bede was set up with is not on this computer's model server, so lessons are using the backup provider you set up." ;;
       fallback:*) echo "The AI model on this computer is not answering, so lessons are using the backup provider you set up. Make sure Ollama is open." ;;
       not_ready:model_missing|not_ready:model_not_chosen)
         echo "Bede is running, but the AI model it was set up with is not on the model server, so lessons will not start until it is." ;;

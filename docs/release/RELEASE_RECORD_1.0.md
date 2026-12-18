@@ -25,22 +25,58 @@ here. It is never written as "the tip of `main`".
 
 | Item | Value |
 |---|---|
-| Application candidate | `179f04d711ed5f495a417a371faf4c4de70cb7ab` (`main` after #1087 and #1088). **Proposed by the owner on 2026-12-16; not accepted** |
-| Tag target | `bede-operator-v1.0.0` at the accepted application candidate, once acceptance passes. Not pushed |
-| CI on it | Read 2026-12-16 after every run had finished: 27 check runs succeeded, 3 skipped, 1 failed, `Workers Builds: bede` (its log is in the Cloudflare dashboard; cause not yet read). The owner has not accepted this result |
-| Installer build of it | PENDING. A manual dispatch builds `main` as it is when the run starts, so it is dispatched only while `main` is at the candidate, and the run's `source_sha` is then checked against it. A push to `main` that touches the build's paths also starts a build on its own |
+| Proposed acceptance candidate | `712e5db2c670c12bfbc6c5de99857433d8b9081c`, the squash merge of [#1099](https://github.com/agnusdei-ai/bede/pull/1099) (model readiness), merged 2026-12-18 with the owner's confirmation at the reviewed head `3d9106a7d7576a9f7e5461dd630cd29f00ff0565`; same file tree (`857428e0995c836d90bb667dd9328c932eb32b82`). **A private acceptance candidate: not accepted, not the final candidate while a required shipping fix remains outside it** |
+| Release coordinator | One session chooses, builds and publishes the candidate (owner, 2026-12-18). Other sessions work in isolated branches and report commits and evidence to it |
+| CI on #1099's head | PASS: 58 of 58 check runs succeeded on `3d9106a7` |
+| CI on the candidate | PENDING: running at the time of writing |
+| Independent review of #1099 | PASS: nothing blocking. Its two should-fix items (a readiness wait that could stop a successful install under Windows PowerShell 5.1, and "make sure Ollama is open" said when the model is not installed) were fixed in `3d9106a7`. Open nits: "ready" means the model is listed, not that its context-sized copy can be made; "fallback" assumes the backup provider works; a model that keeps dropping could trip the backend-failure email; no test boots the real app startup to start the check |
+| Installer build of it | PENDING the owner's approval. The merge's push started run [50296443123](https://github.com/agnusdei-ai/bede/actions/runs/50296443123) on `712e5db2` by itself (pushes build every target). Whether that run is the candidate's acceptance build, or a manual dispatch is used instead, is the owner's choice |
+| Tag target | `bede-operator-v1.0.0` at the accepted candidate, once acceptance passes. Not pushed |
 | Public demo API | Not a release gate |
 
-**Application candidate and documentation commit.** This correction, and any later records-only change,
-lands after the application candidate and carries no application change. Before the tag is cut,
-`git diff --stat <application candidate> <documentation commit>` must list only files under `docs/`; the
-tag stays on the application candidate.
+### Candidate history
 
-**Another build of the same application files exists.** Run 49870181384, started by the push of #1087,
-built `6e7e4baa0629ba9ed45bb9f41cc2b7e7d7c5c170`, the commit before #1088. It differs from the candidate
-only in wording in three files (decision 66, the speaker-encoder test and its sample-embeddings file). It
-is a different commit with its own artifact and image identities, so it is not the candidate's build and
-is not substituted for it.
+None of these candidates has release acceptance. Each keeps only its own evidence; nothing is inherited
+by a later commit.
+
+| Candidate | Commit | Status |
+|---|---|---|
+| `62a205b1` | #1078's merge, 2026-12-14 | Superseded by #1082: a household install with its own model could not teach. Build run 49215850079 is its own record only |
+| `179f04d7` | `main` after #1088, 2026-12-16 | Proposed by the owner, not accepted. Its CI had one failure (`Workers Builds: bede`, unread). No installer build or acceptance ran on it. Superseded by the merges below |
+| `712e5db2` | #1099's merge, 2026-12-18 | Proposed acceptance candidate (this section) |
+
+### What `712e5db2` carries since `179f04d7`
+
+`git log 179f04d7..712e5db2` is seven merges. Five reach the installers or images:
+
+| Merge | Commit | Ships in | Change |
+|---|---|---|---|
+| #1089 | `5aedf6cf` | the repository only | Records: the candidate named by full SHA |
+| #1090 | `3832ea53` | API, setup wizard, Mac installer, licence server | Activation from the welcome email; onboarding links point at real addresses |
+| #1091 | `cbcba1b6` | UI image, licence server | Vite advisory patched; G3 lockfile test fixed |
+| #1094 | `86f07d79` | licence server, docs | Licensing pages, one per path, both prices |
+| #1097 | `46e9b146` | licence server | Refuses cross-site posts that send email; security headers |
+| #1098 | `d56405fd` | API | Six children in a lesson at once (`lesson_seats.py`); switches for the local-model speed experiments |
+| #1099 | `712e5db2` | API, UI, every installer and launcher | Model readiness: Bede reports whether it can reach its model |
+
+### Open pull requests the owner has not yet ruled on for 1.0
+
+Until each is ruled required or deferred to 1.0.x, `712e5db2` is not the final candidate:
+[#1073](https://github.com/agnusdei-ai/bede/pull/1073) (a second model round never repeats the reply),
+[#1092](https://github.com/agnusdei-ai/bede/pull/1092) (self-service licence path),
+[#1093](https://github.com/agnusdei-ai/bede/pull/1093) (site trial link, `site/`, needs sign-off),
+[#1095](https://github.com/agnusdei-ai/bede/pull/1095) (branded licence emails).
+
+**Application candidate and documentation commit.** Records changes land after the candidate and carry
+no application change. Before the tag is cut, `git diff --stat <candidate> <documentation commit>` must
+list only files under `docs/`, plus the acceptance tooling that never ships in an installer or image:
+`scripts/mac/verify-candidate-build.sh`, its test `homeschool-api/tests/test_verify_candidate_build.py`
+and that test's entry in `.github/workflows/test.yml`'s change filter (added 2026-12-18). The tag stays on
+the candidate.
+
+**Builds of earlier commits are not the candidate's build.** Run 49870181384 built `6e7e4baa` (the commit
+before #1088). It and every other earlier build keep their own artifact and image identities and are not
+substituted for the candidate's.
 
 **Earlier evidence keeps its own identities.** None of it is moved onto the candidate. The installer built
 from `c829cc09571a8f607df8603558ca9a9aa3525cfc` (run 49710164548) is evidence for that artifact only, and
@@ -89,7 +125,8 @@ move the tag.
 
 | Check | Result |
 |---|---|
-| Artifact identity: arm64 zip SHA-256, DMG `shasum -c`, `source_sha` | PENDING |
+| Artifact identity: `scripts/mac/verify-candidate-build.sh artifact` (run, zip SHA-256 against GitHub's digest, DMG `shasum -c`, `source_sha`) | PENDING |
+| Installed identity: `verify-candidate-build.sh installed` (installed `RELEASE`, `IMAGE_DIGESTS`, running image digests) | PENDING |
 | Run 1, four cases, on the Mac mini above with `gpt-oss:20b` (time to first word reported, not a pass condition) | PENDING |
 | Run 2, physical Mac acceptance (`SUMMARY.md`, `SHA256SUMS`) | PENDING |
 | Scenarios 1-10 (scenario 8, a spoken turn each way, stays PENDING if Run 2 is text-first with `--voice none`) | PENDING |
@@ -98,9 +135,13 @@ move the tag.
 
 ### Remaining work, in order
 
-1. Not needed: #1081 is not merged to create a release commit; its content is already in `main` (section 1).
-2. PENDING: the owner reviews the candidate's CI (one failure, section 1) and approves the exact build workflow and its external effects; the installer build is then dispatched on the application candidate.
-3. PENDING: the owner runs the acceptance checks above on the Mac with those installers.
+1. PENDING: the owner rules each open pull request above required for 1.0 or deferred to 1.0.x. A
+   required one goes in through review, and a newer candidate is designated before packaged acceptance.
+2. PENDING: the owner approves the exact build (the push-started run 50296443123, or a dispatch) and its
+   external effects (it pushes the candidate's container images to the registry).
+3. PENDING: on the Mac, `scripts/mac/verify-candidate-build.sh artifact` passes for the candidate and
+   that run, then the acceptance checks above, then `verify-candidate-build.sh installed` passes.
+   Source-test, CI-build and physical-install results are recorded separately.
 4. `bede-operator-v1.0.0` is pushed at that exact commit; the tag build is verified (last section);
    the GitHub release "Bede 1.0" is published.
 

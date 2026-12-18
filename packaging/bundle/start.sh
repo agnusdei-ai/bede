@@ -64,9 +64,18 @@ command -v docker >/dev/null 2>&1; then echo yes; else echo no; fi)"
 }
 trap 'diagnose_exit "$?"' EXIT
 fail() { printf 'Bede installation incomplete: %s\n' "$*" >&2; exit 1; }
-command -v docker >/dev/null || fail "Docker Desktop / Engine is required"
+# The selected Docker engine must answer. This is Bede's explicit startup
+# path, so on a Mac it may open the existing Docker Desktop app and wait a
+# bounded time (docker-ready.sh); it never changes Docker's settings.
+if [[ -f docker-ready.sh ]]; then
+  # shellcheck source=docker-ready.sh
+  source ./docker-ready.sh
+  bede_ensure_docker || fail "$BEDE_DOCKER_PROBLEM"
+else
+  command -v docker >/dev/null || fail "Docker Desktop / Engine is required"
+  docker info >/dev/null 2>&1 || fail "Start Docker, then reopen Bede Setup"
+fi
 docker compose version >/dev/null 2>&1 || fail "Docker Compose is unavailable"
-docker info >/dev/null 2>&1 || fail "Start Docker, then reopen Bede Setup"
 [[ -f images.tar || -f IMAGE_DIGESTS ]] || fail "Missing image archive or pinned registry digest manifest."
 [[ -f ARCH ]] || fail "The package CPU architecture manifest is missing."
 phase="architecture-check"

@@ -972,3 +972,46 @@ class OpenAICompatibleClient:
             return True
         except Exception:
             return False
+
+    async def model_readiness(self, timeout_seconds: float = 5.0) -> str:
+        """Whether a lesson could reach a model right now: ``"ready"``, or one
+        reason code from ``services/model_readiness.REASONS``.
+
+        Answering /models is not enough: a running server that no longer
+        serves the configured model fails every lesson all the same. So this
+        reads the served list and checks the model Bede will send (or one of
+        LOCAL_LLM_FALLBACK_MODELS) is in it. It only reads that list: it never
+        runs, creates, pulls or deletes a model, and never touches
+        ollama_context's derived copies beyond recognising them by name.
+        The reason codes carry no host, model name or exception text, since
+        GET /health shows them to anyone who can reach Bede."""
+        import openai as _openai_sdk
+        from services.adapters.ollama_context import without_derived
+
+        try:
+            listing = await asyncio.wait_for(self._openai.models.list(), timeout=timeout_seconds)
+        except asyncio.TimeoutError:
+            return "model_server_timeout"
+        except _openai_sdk.APIStatusError:
+            return "model_server_error"
+        except Exception:
+            return "model_server_unreachable"
+        names = {m.id for m in getattr(listing, "data", None) or () if getattr(m, "id", None)}
+        served = names | without_derived(names)
+
+        def is_served(model: str) -> bool:
+            return model in served or f"{model}:latest" in served
+
+        wanted = [m for m in (self._model, *self._fallbacks) if m]
+        if not wanted and self._discover_model:
+            known = _DISCOVERED_MODELS.get(self._base_url)
+            if known:
+                wanted = [known]
+            else:
+                bases = without_derived(names)
+                if len(bases) == 1:
+                    return "ready"
+                return "model_missing" if not bases else "model_not_chosen"
+        if not wanted:
+            return "model_not_chosen"
+        return "ready" if any(is_served(m) for m in wanted) else "model_missing"

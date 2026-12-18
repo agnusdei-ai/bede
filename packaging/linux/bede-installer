@@ -15,6 +15,7 @@ umask 077
 
 case "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" in
   es*)
+    lang=es
     t_where="¿Dónde va a usar Bede?"; t_home="En casa"; t_school="En una escuela"
     t_code="Escriba el código que le dio su escuela."; t_bad_code="Ese código no es válido. Revíselo e inténtelo de nuevo."
     t_cancel="No se cambió nada."
@@ -23,13 +24,14 @@ case "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" in
     t_restart="Reinicie la computadora y vuelva a abrir Bede."
     t_engine="No se pudo iniciar la parte en la que funciona Bede. Reinicie la computadora e inténtelo de nuevo."
     t_check="Revisando esta computadora..."; t_prepare="Preparando Bede. La primera vez puede tardar..."
-    t_questions="Conteste las preguntas en su navegador..."; t_start="Iniciando Bede..."; t_secure="Revisando la conexión segura..."
+    t_questions="Conteste las preguntas en su navegador..."; t_start="Iniciando Bede..."; t_secure="Revisando la conexión segura..."; t_model="Revisando que Bede alcance su modelo de IA..."
     t_ready="Bede está listo."; t_failed="Bede no terminó. Quien le ayude puede ver los detalles aquí:"
     t_adult="Esto permite a la persona adulta a cargo de Bede elegir un PIN y un acceso nuevos.\n\n¿Es usted?"
     t_link="Abriendo la página de acceso en su navegador. Funciona una sola vez, durante 30 minutos."
     t_set="El acceso ya está configurado."
     t_not_installed="Bede todavía no está configurado en esta computadora. Ábralo primero." ;;
   *)
+    lang=en
     t_where="Where will you use Bede?"; t_home="At home"; t_school="At a school"
     t_code="Type the code your school gave you."; t_bad_code="That code is not right. Check it and try again."
     t_cancel="Nothing was changed."
@@ -38,7 +40,7 @@ case "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" in
     t_restart="Restart your computer, then open Bede again."
     t_engine="The part Bede runs on did not start. Restart your computer and try again."
     t_check="Checking this computer..."; t_prepare="Getting Bede ready. The first time can take a while..."
-    t_questions="Answer the questions in your web browser..."; t_start="Starting Bede..."; t_secure="Checking the secure connection..."
+    t_questions="Answer the questions in your web browser..."; t_start="Starting Bede..."; t_secure="Checking the secure connection..."; t_model="Checking that Bede can reach its AI model..."
     t_ready="Bede is ready."; t_failed="Bede did not finish. A helper can read the details here:"
     t_adult="This lets the grown-up in charge of Bede choose a new PIN and sign-in.\n\nIs that you?"
     t_link="Opening the sign-in page in your browser. It works once, for 30 minutes."
@@ -225,6 +227,7 @@ progress_text() {
       "BEDE_PROGRESS|Completing setup|working"*) echo "# $t_questions" ;;
       "BEDE_PROGRESS|Starting Bede|working"*) echo "# $t_start" ;;
       "BEDE_PROGRESS|Confirming secure access|working"*) echo "# $t_secure" ;;
+      "BEDE_PROGRESS|Checking Bede's AI|working"*) echo "# $t_model" ;;
     esac
   done
 }
@@ -236,6 +239,23 @@ backup_reminder() {
   [[ ! -f snapshot-status ]] || last="$(sed -n 's/^last_ok=\([0-9-]*\).*/\1/p' snapshot-status)"
   [[ -z "$last" || "$last" < "$(date -d '7 days ago' +%Y-%m-%d 2>/dev/null)" ]] || return 0
   zenity --notification --text="$(bash "$source_dir/snapshot.sh" status "$target" 2>/dev/null)" >/dev/null 2>&1 || true
+}
+
+# "Bede is ready" only when a lesson could start: the API answers AND can
+# reach its model (model-readiness.sh, shared with start.sh). Otherwise say
+# why in the family's language. Bede keeps retrying the model by itself, so
+# this is a notice, not a failure.
+say_ready_or_why() {
+  local why
+  # shellcheck source=../bundle/model-readiness.sh
+  if [[ -r ./model-readiness.sh ]] && source ./model-readiness.sh && ! bede_model_readiness bede-root-ca.crt 45; then
+    why="$(bede_model_message "$lang")"
+    printf 'model_state=%s model_reason=%s\n' "$BEDE_MODEL_STATE" "${BEDE_MODEL_REASON:-none}" >> "$log"
+    if $window; then zenity --warning --title=Bede --width=420 --text="$why" >/dev/null 2>&1 || true; fi
+    printf '%s\n' "$why"
+    return 0
+  fi
+  printf '%s\n' "$t_ready"
 }
 
 # Opening Bede day to day starts what is already on this computer. It must not
@@ -250,7 +270,7 @@ if ! $first_run && [[ -s bede-root-ca.crt ]]; then
     done
     if command -v xdg-open >/dev/null 2>&1 && $window; then xdg-open https://localhost >/dev/null 2>&1 || true; fi
     backup_reminder
-    printf '%s\n' "$t_ready"
+    say_ready_or_why
     exit 0
   fi
 fi
@@ -272,4 +292,4 @@ if $first_run; then
   help_link first
 fi
 if command -v xdg-open >/dev/null 2>&1 && $window; then xdg-open https://localhost >/dev/null 2>&1 || true; fi
-printf '%s\n' "$t_ready"
+say_ready_or_why

@@ -4296,3 +4296,41 @@ $66.33 and $49.75, since they come from the monthly price.
   price stops being cheaper than twelve months.
 - `docs/marketing/membership-pricing.pdf` still shows $2,149/year until it is
   regenerated from the HTML.
+
+## 68. `[PRODUCT]` Post-quantum posture: no PQXDH or KEM exchange in Bede
+
+**Status:** closed
+
+**Decided (2026-12-19, owner).** Asked whether Bede can be PQXDH compliant or
+post-quantum, the owner accepted this answer: do not add PQXDH or any KEM
+exchange to Bede. PQXDH is a key agreement for end-to-end messaging, and Bede
+does not do end-to-end messaging.
+
+- **Data at rest.** Bede relies on symmetric encryption, AES-256-GCM. Grover's
+  algorithm leaves AES-256 at roughly 128-bit effective strength, and Shor's
+  algorithm does not apply. `docs/THREAT_MODEL.md` ("Post-quantum cryptanalysis
+  of Bede's own data-at-rest encryption") and `docs/DATA_CLASSIFICATION.md`
+  ("Quantum tolerance") carry the reasoning.
+- **Locuto IPC link.** A local Unix-domain socket (`services/locuto_ipc/`),
+  checked by peer credentials at the OS level. It has no key exchange, so there
+  is nothing to make post-quantum.
+- **LAN HTTPS.** Caddy terminates TLS with its internal CA (`tls internal` in
+  the `Caddyfile`), and the `Caddyfile` sets no key-exchange group. On
+  2026-12-19 the image that `caddy:2-alpine` resolved to (Caddy 2.11.9, built
+  with Go 1.27.3) was run with the unmodified `Caddyfile`. A default Go client
+  negotiated TLS 1.3 with `X25519MLKEM768`, and a client limited to X25519 and
+  P-256 connected with `X25519`. So the key exchange is hybrid when the client
+  offers it and classical otherwise. That result belongs to the image. The tag
+  floats, no digest pins it, and no test asserts a minimum Caddy version, so a
+  future pull could change it. Only the amd64 image was tested. A digest pin is
+  a separate task.
+- **Demo and API traffic.** It rides the hosting provider's TLS, which Bede does
+  not control.
+- **Message-layer work.** It belongs to Locuto. Its `SECURITY.md` ("Post-quantum
+  boundary at RC1") lists what is still open there.
+
+The two classical asymmetric uses named in `docs/THREAT_MODEL.md` (license
+signing and Caddy's local CA) stay as that document scopes them.
+
+**Depends on this.** Any copy that describes Bede as post-quantum, or as
+PQXDH-compliant, is wrong against this entry.

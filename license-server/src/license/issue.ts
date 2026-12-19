@@ -446,10 +446,23 @@ export async function revokeLicenseForEvent(input: {
   // Why, recorded with it: a later renewal reactivates only a dunning
   // revocation (see extendTo).
   const revokedBy = event.type === "payment_failed" ? "provider_dunning" : "provider_cancelled";
+  const before = await db
+    .prepare("select id, status, revoked_by from licenses where payment_provider = ? and external_subscription_id = ?")
+    .bind(event.provider, event.external_subscription_id)
+    .first<{ id: string; status: string; revoked_by: string | null }>();
+  // A cancellation landing on a licence already revoked for a failed payment
+  // RE-LABELS it: the subscription is over, so a late paid invoice (paid by
+  // hand from Stripe's dunning email, or a delayed redelivery) must not bring
+  // it back. Left as 'provider_dunning', extendTo would reactivate it. A
+  // failed payment never overwrites any other reason.
   const result = await db
     .prepare(
-      `update licenses set status = 'revoked', revoked_by = ?
-       where payment_provider = ? and external_subscription_id = ? and status != 'revoked'`,
+      revokedBy === "provider_cancelled"
+        ? `update licenses set status = 'revoked', revoked_by = ?
+           where payment_provider = ? and external_subscription_id = ?
+             and (status != 'revoked' or revoked_by = '${OVERRIDABLE_REVOCATION}')`
+        : `update licenses set status = 'revoked', revoked_by = ?
+           where payment_provider = ? and external_subscription_id = ? and status != 'revoked'`,
     )
     .bind(revokedBy, event.provider, event.external_subscription_id)
     .run();
@@ -459,12 +472,18 @@ export async function revokeLicenseForEvent(input: {
     );
     return { revoked: false, reason: "no_active_license" };
   }
+  const relabelled = before?.status === "revoked";
   logger.info(
-    `revoke event ${event.external_event_id}: revoked subscription ${event.external_subscription_id}`,
+    `revoke event ${event.external_event_id}: ${relabelled ? "re-labelled the dunning revocation of" : "revoked"} subscription ${event.external_subscription_id}`,
   );
-  const row = await db
-    .prepare("select id from licenses where payment_provider = ? and external_subscription_id = ?")
-    .bind(event.provider, event.external_subscription_id)
-    .first<{ id: string }>();
-  return { revoked: true, reason: "revoked", licenseId: row?.id };
+  return { revoked: true, reason: relabelled ? "relabelled" : "revoked", licenseId: before?.id };
 }
+
+/**
+ * The one revocation reason a later, stronger revocation may overwrite on an
+ * already-revoked row. A dunning revocation is the only kind a paid renewal
+ * reverses (extendTo), so an operator revoke, a cancellation or a policy
+ * revoke landing on top of one must replace the reason, or the next payment
+ * silently undoes it.
+ */
+export const OVERRIDABLE_REVOCATION = "provider_dunning";

@@ -29,7 +29,7 @@ import type { SlidingWindowLimiter } from "../ratelimit";
 import { RATE_LIMITS, clientIp, rateLimitedResponse } from "../ratelimit";
 import { annualPriceId, configuredEntitlements, storefrontUrl } from "../config";
 import { maskEmail, record as recordBillingEvent } from "../audit/billing_events";
-import { mintPaidLicenseKey, upsertCustomer } from "../license/issue";
+import { OVERRIDABLE_REVOCATION, mintPaidLicenseKey, upsertCustomer } from "../license/issue";
 import { licenseDeliveryEmail } from "../email/resend";
 import { deliverWithLedger, templateFor } from "../delivery";
 import { trialExpiresDate, plausibleEmail } from "./trial";
@@ -240,22 +240,27 @@ async function listDeliveries(env: Env, url: URL): Promise<Response> {
 
 async function revokeLicense(env: Env, licenseId: string): Promise<Response> {
   const row = await env.DB
-    .prepare("select id, status from licenses where id = ?")
+    .prepare("select id, status, revoked_by from licenses where id = ?")
     .bind(licenseId)
-    .first<{ id: string; status: string }>();
+    .first<{ id: string; status: string; revoked_by: string | null }>();
   if (!row) {
     return Response.json({ error: "not_found" }, { status: 404 });
   }
-  if (row.status !== "revoked") {
-    await env.DB
-      // 'operator' is an administrative revocation: a later paid renewal
-      // keeps it revoked, and only POST .../reinstate lifts it.
-      .prepare("update licenses set status = 'revoked', revoked_by = 'operator' where id = ?")
-      .bind(licenseId)
-      .run();
-    // Only the real transition is recorded. A re-revoke changes nothing, and
-    // a ledger row for a no-op would read to an auditor as a second
-    // revocation that never happened.
+  // 'operator' is an administrative revocation: a later paid renewal keeps it
+  // revoked, and only POST .../reinstate lifts it. A row already revoked for a
+  // failed payment is re-labelled too: left as 'provider_dunning', the family
+  // paying the open invoice would reactivate it with no operator action.
+  const result = await env.DB
+    .prepare(
+      `update licenses set status = 'revoked', revoked_by = 'operator'
+       where id = ? and (status != 'revoked' or revoked_by = '${OVERRIDABLE_REVOCATION}')`,
+    )
+    .bind(licenseId)
+    .run();
+  if ((result.meta?.changes ?? 0) === 1) {
+    // Only a real change is recorded. A re-revoke changes nothing, and a
+    // ledger row for a no-op would read to an auditor as a second revocation
+    // that never happened.
     await recordBillingEvent(env.DB, {
       action: "license_revoked",
       // The authority here is an operator token, not a customer. That
@@ -263,7 +268,10 @@ async function revokeLicense(env: Env, licenseId: string): Promise<Response> {
       actorKind: "operator",
       licenseId,
       outcome: "confirmed",
-      providerDetail: "operator API revoke",
+      providerDetail:
+        row.status === "revoked"
+          ? `operator API revoke (replaced ${row.revoked_by ?? "unknown"})`
+          : "operator API revoke",
     });
   }
   // Idempotent on re-revoke — the end state, not the transition, is the answer.

@@ -260,7 +260,12 @@ async function dispatch(
           licenseId: revoked.licenseId ?? null,
           subscriptionId: event.external_subscription_id,
           outcome: "confirmed",
-          providerDetail: event.type === "payment_failed" ? "payment failed past dunning" : "subscription ended",
+          providerDetail:
+            event.type === "payment_failed"
+              ? "payment failed past dunning"
+              : revoked.reason === "relabelled"
+                ? "subscription ended after a failed payment; reason replaced"
+                : "subscription ended",
         });
       }
       return Response.json({ received: true, handled: true });

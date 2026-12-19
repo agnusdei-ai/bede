@@ -22,6 +22,7 @@ import { sendOperatorAlert } from "../alerts";
 import { newOperationId } from "../fulfilment";
 import { REFUND_AND_DISPUTE_POLICY, type HoldAction } from "./refund_policy";
 import { stripeClient } from "./subscription";
+import { OVERRIDABLE_REVOCATION } from "../license/issue";
 
 export interface HoldDeps {
   /** The customer a charge belongs to (a dispute names only its charge).
@@ -99,10 +100,10 @@ export async function applyHold(
 
   const licences = await env.DB
     .prepare(
-      "select id, status from licenses where payment_provider = 'stripe' and external_customer_id = ?",
+      "select id, status, revoked_by from licenses where payment_provider = 'stripe' and external_customer_id = ?",
     )
     .bind(customerId)
-    .all<{ id: string; status: string }>();
+    .all<{ id: string; status: string; revoked_by: string | null }>();
   let held = 0;
   let revoked = 0;
   for (const licence of licences.results ?? []) {
@@ -122,11 +123,17 @@ export async function applyHold(
       providerDetail: reason,
       operationId,
     });
-    if (action === "revoke" && licence.status !== "revoked") {
-      await env.DB
-        .prepare("update licenses set status = 'revoked', revoked_by = ? where id = ?")
+    if (action === "revoke") {
+      // On top of a dunning revocation the reason is replaced, so a later
+      // paid invoice cannot reactivate a refunded or disputed licence.
+      const changed = await env.DB
+        .prepare(
+          `update licenses set status = 'revoked', revoked_by = ?
+           where id = ? and (status != 'revoked' or revoked_by = '${OVERRIDABLE_REVOCATION}')`,
+        )
         .bind(reason, licence.id)
         .run();
+      if ((changed.meta?.changes ?? 0) === 0) continue;
       revoked += 1;
       await recordBillingEvent(env.DB, {
         action: "license_revoked",

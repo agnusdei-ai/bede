@@ -6,6 +6,10 @@ session starting child sessions, CI waking it, state persisting between runs)
 has **not** been demonstrated yet. Until it has, nothing here should be
 described as running. The first live cycle is the WebKit task below.
 
+Work other than repairs (named scopes with acceptance criteria, owned files
+and human decisions) is tracked by the scope coordinator, which hands CI
+failures to this loop by task id: see `SCOPE_COORDINATOR.md`.
+
 The loop repairs a release candidate before it ships, then qualifies it. It
 never merges, publishes, deploys or approves. Those stay with the owner.
 

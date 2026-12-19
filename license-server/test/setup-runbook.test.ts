@@ -40,10 +40,22 @@ describe("the setup runbook matches the Worker's own D1 binding", () => {
   const migrationsDir = binding.migrations_dir;
 
   it("names the database wrangler actually binds, in every d1 command", () => {
-    const commands = [...RUNBOOK.matchAll(/wrangler d1 (?:create|execute|migrations apply) ([A-Za-z0-9._-]+)/g)];
+    // Production's database, or the staging block's own (env.staging), and
+    // the staging one only in a command that targets --env staging.
+    const raw = readFileSync(join(ROOT, "wrangler.jsonc"), "utf8")
+      .split("\n")
+      .map((line) => line.replace(/(^|\s)\/\/.*$/, ""))
+      .join("\n");
+    const staging = (JSON.parse(raw) as { env?: { staging?: { d1_databases: { database_name: string }[] } } }).env
+      ?.staging?.d1_databases[0]?.database_name;
+    const commands = [...RUNBOOK.matchAll(/wrangler d1 (?:create|execute|migrations apply) ([A-Za-z0-9._-]+)([^\n]*)/g)];
     expect(commands.length).toBeGreaterThan(0);
     for (const match of commands) {
-      expect(match[1]).toBe(binding.database_name);
+      if (match[1] === staging && match[0].includes("migrations apply")) {
+        expect(match[2]).toContain("--env staging");
+        continue;
+      }
+      expect([binding.database_name, staging]).toContain(match[1]);
     }
     expect(binding.database_name.length).toBeGreaterThan(0);
   });
@@ -177,5 +189,36 @@ describe("the setup runbook matches the Worker's own D1 binding", () => {
     expect(resend).toContain('"Your license key:"');
     expect(RUNBOOK).toContain('"Your license key:"');
     expect(RUNBOOK).not.toMatch(/(containing|carrying) the `LICENSE_KEY=` string/);
+  });
+});
+
+describe("the runbook keeps each environment's price in wrangler.jsonc", () => {
+  /** `wrangler deploy` replaces the Worker's vars with the file's, so a
+   * runbook that offers the Cloudflare dashboard as a place for the price
+   * sends the operator to a value the next deploy wipes, closing checkout. */
+  it("never offers the Cloudflare dashboard as a place to set a var, and names the staging deploy", () => {
+    const readme = readFileSync(join(ROOT, "README.md"), "utf8");
+    for (const doc of [RUNBOOK, readme]) {
+      expect(doc).not.toMatch(/or in the Cloudflare dashboard/i);
+      expect(doc).not.toMatch(/`?vars`?,? or (in )?the Cloudflare dashboard/i);
+      // Any sentence naming the Cloudflare dashboard must be saying NOT to
+      // use it for a value the next deploy would wipe.
+      for (const sentence of doc.replace(/\s+/g, " ").split(/(?<=[.!?])\s/)) {
+        if (/Cloudflare dashboard/i.test(sentence)) {
+          expect(sentence, sentence).toMatch(/\b(never|not)\b|wiped|overwrit/i);
+        }
+      }
+    }
+    expect(RUNBOOK).toContain("npx wrangler deploy --env staging");
+    expect(RUNBOOK).toContain("wrangler d1 migrations apply bede-licenses-staging --remote --env staging");
+    expect(RUNBOOK).toMatch(/Never\s+set them in the Cloudflare dashboard/);
+  });
+
+  it("subscribes the webhook to every event the adapter handles, and pins the API version", async () => {
+    const adapter = readFileSync(join(ROOT, "src", "adapters", "stripe.ts"), "utf8");
+    const handled = [...adapter.matchAll(/^\s*"([a-z_.]+)",\s*$/gm)].map((m) => m[1]!).filter((t) => t.includes("."));
+    expect(handled.length).toBeGreaterThanOrEqual(6);
+    for (const type of handled) expect(RUNBOOK).toContain(`\`${type}\``);
+    expect(RUNBOOK).toContain("2025-03-31.basil");
   });
 });

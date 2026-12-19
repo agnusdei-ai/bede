@@ -1,0 +1,83 @@
+/**
+ * wrangler.jsonc's two environments. `wrangler deploy` with no --env deploys
+ * the top-level block (production); `--env staging` deploys env.staging.
+ * vars, routes, d1_databases and ratelimits are not inherited by an
+ * environment, so staging must declare its own, and any value it shares with
+ * production by accident would point a public test page at production data.
+ */
+
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+interface Block {
+  name?: string;
+  workers_dev?: boolean;
+  routes?: { pattern: string; custom_domain?: boolean }[];
+  vars?: Record<string, string>;
+  triggers?: { crons: string[] };
+  ratelimits?: { name: string; namespace_id: string }[];
+  d1_databases?: { binding: string; database_name: string; database_id: string; migrations_dir?: string }[];
+  env?: Record<string, Block>;
+}
+
+const config: Block = JSON.parse(
+  readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8")
+    .split("\n")
+    .map((line) => line.replace(/(^|\s)\/\/.*$/, ""))
+    .join("\n"),
+);
+const staging = config.env?.["staging"];
+
+describe("wrangler environments", () => {
+  it("staging exists with its own name, no route, and a workers.dev address", () => {
+    expect(staging).toBeDefined();
+    expect(staging!.name).toBe("bede-license-server-staging");
+    expect(staging!.name).not.toBe(config.name);
+    expect(staging).not.toHaveProperty("routes");
+    expect(staging!.workers_dev).toBe(true);
+  });
+
+  it("staging has its own database", () => {
+    const prod = config.d1_databases![0]!;
+    const stg = staging!.d1_databases![0]!;
+    expect(stg.binding).toBe("DB");
+    expect(stg.database_id).not.toBe(prod.database_id);
+    expect(stg.database_name).not.toBe(prod.database_name);
+    expect(stg.migrations_dir).toBe(prod.migrations_dir);
+  });
+
+  it("production keeps exactly today's bindings, and staging has its own rate-limit counters", () => {
+    expect(config.name).toBe("bede-license-server");
+    expect(config.d1_databases![0]).toMatchObject({ database_name: "bede-licenses", database_id: "ae4cbe77-52cf-4c03-8d32-82310b7e8109" });
+    expect(config.routes).toEqual([{ pattern: "licensing.agnusdei.ai", custom_domain: true }]);
+    expect(config.ratelimits![0]!.namespace_id).toBe("20261217");
+    expect(staging!.ratelimits![0]!.name).toBe("EMAIL_SEND_LIMITER");
+    expect(staging!.ratelimits![0]!.namespace_id).not.toBe("20261217");
+    expect(config.triggers).toEqual({ crons: ["0 14 * * *", "*/15 * * * *"] });
+  });
+
+  it("both blocks declare every var in the file, so a deploy never wipes one", () => {
+    for (const block of [config, staging!]) {
+      for (const name of ["PUBLIC_BASE_URL", "STRIPE_PRICE_ID_ANNUAL", "OPERATOR_ALERT_EMAIL", "EMAIL_RECIPIENT_ALLOWLIST"]) {
+        expect(block.vars, name).toHaveProperty(name);
+      }
+    }
+    expect(staging!.vars!["PUBLIC_BASE_URL"]).not.toBe(config.vars!["PUBLIC_BASE_URL"]);
+  });
+
+  it("staging writes only to its allowlist, and nothing commits a personal address", () => {
+    expect(staging!.vars!["EMAIL_RECIPIENT_ALLOWLIST"]!.trim().length).toBeGreaterThan(0);
+    for (const block of [config, staging!]) {
+      for (const value of Object.values(block.vars ?? {})) {
+        for (const address of value.match(/[^\s,@]+@[^\s,]+/g) ?? []) {
+          expect(address, address).toMatch(/@(example\.invalid|agnusdei\.ai)$/);
+        }
+      }
+    }
+  });
+
+  it("the test-clock route can never be switched on in production", () => {
+    expect(config.vars).not.toHaveProperty("STRIPE_TEST_CLOCK_CHECKOUT");
+    expect(staging!.vars!["STRIPE_TEST_CLOCK_CHECKOUT"]).toBe("enabled");
+  });
+});

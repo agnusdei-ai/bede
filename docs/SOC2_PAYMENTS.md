@@ -63,18 +63,18 @@ sample would be drawn from.
 
 | # | Scenario | Control | Evidence | Status |
 | --- | --- | --- | --- | --- |
-| 1 | New purchase | Signature verified before any write; price must be a configured entitlement or nothing is issued | `webhook_events` claim; ledger `license_issued` | Built; no price configured |
-| 2 | Renewal | Term taken from the renewal's own price, never a constant; `valid_until` only moves forward | Ledger `license_renewed` + provider detail | Built |
+| 1 | New purchase | Signature verified before any write; price must be a configured entitlement; a failure after the claim releases it so the provider retries, and the purchase is recorded on a fulfilment row either way | `webhook_events` claim; `fulfilments` row (`claimed` → `issued` → `delivered`, or `failed` with a closed error code); ledger `license_issued` (actor `provider_webhook`) with the same `operation_id` as the delivery row | Built; no price configured |
+| 2 | Renewal | Term taken from the renewal's own price, never a constant; `valid_until` only moves forward; a renewal reactivates only a dunning revocation | Ledger `license_renewed` (actor `provider_webhook`); a `renew` fulfilment row per paid invoice | Built |
 | 3 | Failed renewal, retries pending | Dunning does not revoke while the provider will retry | Ledger `license_revoked` absent until dunning exhausted | Built; **grace policy undecided** |
-| 4 | Dunning exhausted | Revocation on the provider's own "no further attempt" signal | Ledger `license_revoked` | Built |
+| 4 | Dunning exhausted | Revocation on the provider's own "no further attempt" signal, recorded as `revoked_by = provider_dunning` | Ledger `license_revoked` (actor `provider_webhook`) | Built |
 | 5 | Cancellation of renewal | Write, then read back; three tiers; period-end not immediate | Ledger `renewal_cancelled` with `actor_kind`; `cancellation_requests` | Built |
 | 6 | Cancellation the provider did not confirm | Recorded as `pending`, never reported as success | Ledger `renewal_cancelled`/`pending` + request id | Built |
 | 7 | Cancellation by someone who cannot authenticate | Tier 3 records the request; touches no provider | Ledger `cancellation_requested`, actor `customer_unauthenticated` | Built |
 | 8 | Trial issuance | One active trial per customer, enforced by a partial unique index | Ledger `trial_issued`; `licenses` row | Built |
 | 9 | Trial conversion | Select → disclose → notice → 24h → card + authorization → convert | `trial_reminders.sent_at`; consent record | **Gate built; collection not** |
 | 10 | Trial cancellation before first charge | Same three tiers; `cancel_at_period_end` on a trialing subscription prevents the charge | Ledger `renewal_cancelled` on a trialing subscription | Routes built; screen **refuses** until the trial-access policy is recorded — a conversion-launch blocker |
-| 11 | Refund | Separate action from cancellation; never inferred from one | Provider refund record | **Policy undecided**; no promise can be made (§3) |
-| 12 | Chargeback or dispute | Not implemented; a dispute today is an operator action | Operator ledger rows | **Not built** |
+| 11 | Refund | Separate action from cancellation; never inferred from one. A refund places a **hold**, never an automatic revocation (owner decision pending; one line in `src/billing/refund_policy.ts`) | Ledger `refund_received` + `license_hold_placed`; `licenses.hold_reason`; operator alert | Hold built; **refund terms and revocation policy undecided**; no promise can be made (§3) |
+| 12 | Chargeback or dispute | `charge.dispute.created` places the same hold; a dispute whose charge cannot be read is recorded as unmatched | Ledger `dispute_opened` (`pending`/`customer_unresolved` when unmatched) + `license_hold_placed`; operator alert | Hold built; **revocation policy undecided** |
 | 13 | Duplicate webhook delivery | `unique(payment_provider, external_event_id)` makes the claim the idempotency lock | `webhook_events` row count vs. provider delivery count | Built |
 | 14 | Out-of-order delivery | `valid_until` moves forward only; revocation is terminal | Ledger sequence by `occurred_at` | Built |
 | 15 | Fee change | Notice 7–30 days before, with cancellation information | Notice send records | **Not built** |
@@ -82,12 +82,17 @@ sample would be drawn from.
 | 17 | Plan or cadence change | Not implemented. Proration is not inferred from any existing policy | — | **Not built** |
 | 18 | Seat change | Seats are signed into the payload; a change is a re-issue | Ledger `license_issued` | Built (re-issue only) |
 | 19 | Operator comp or manual issue | Token-authenticated; 503 when the token is unconfigured | Ledger `license_issued`, actor `operator` | Built |
-| 20 | Operator revoke | Same | Ledger `license_revoked`, actor `operator` | Built |
+| 20 | Operator revoke | Same; recorded as `revoked_by = operator`, which a later paid renewal does not undo; only an operator reinstate lifts it | Ledger `license_revoked`, actor `operator`; `license_reinstated`, actor `operator` | Built |
 | 21 | Key re-delivery | Re-sends the STORED key; never re-mints | Operator API logs | Built |
 | 22 | Provider outage | Honest 503 before the customer commits; tier 3 still works | Ledger gap + tier-3 rows | Built |
 | 23 | Currency | Read from the provider's own price; never assumed | Disclosure record | Built |
 | 24 | Tax | Not implemented; no tax is calculated or collected by this service | — | **Not built** |
 | 25 | Abandoned checkout | No subscription, so nothing issued | Absence of a `webhook_events` row | Built |
+| 26 | Paid but no licence | The webhook releases its claim on a failure; the 15-minute cron retries fulfilments stuck past 30 minutes; the hourly check lists Stripe's paid invoices and issues any with no licence, never a second one per subscription | `fulfilments` by `state` and `error_code`; `reconciliation_runs`; operator alerts (counts and operation ids only) | Built |
+| 27 | Renewal paid for a revoked licence | The licence stays revoked; the paid term is recorded; the operator is emailed to refund or reinstate | Ledger `license_renewed` with outcome `refused` | Built |
+| 28 | Reconciliation cannot reach Stripe | A 401 or 403 is recorded as `unavailable`, never as a clean run, and alerted once a day | `reconciliation_runs` with outcome `unavailable`, detail `stripe_permission_denied`; `/v1/health` `info.last_stripe_reconciliation` | Built |
+| 29 | Test-mode email from a public staging page | Staging writes only to `EMAIL_RECIPIENT_ALLOWLIST`; a refused send is recorded as `refused`, never as sent | `license_deliveries.status = refused` | Built |
+| 30 | Webhook in an old API version | Refused with a 400 naming the version before anything is written | Provider's delivery log; Worker error log | Built |
 
 ## 3. Three promises nobody has decided to make
 
@@ -141,6 +146,7 @@ unimplementable rather than unmade, and nothing else would notice.
 | The two Stripe `price_id`s | Scenarios 1, 9, 17 |
 | Grace period for a failed renewal | Scenario 3 |
 | Refund terms | Scenario 11, and the `immediate_refund` authorisation |
+| Automatic revocation on a refund or dispute | Scenarios 11 and 12 (today a hold; turning it on is one line) |
 | Community eligibility after paid access ends | The `community_downgrade` authorisation |
 | Billing-boundary remediation | Scenario 6's operator procedure |
 | Where consent records live, and for how long | Scenario 9 |
@@ -153,6 +159,10 @@ Beyond `docs/PAYMENTS_AND_CANCELLATION.md` §9's functional list:
 2. A ledger export for the period, by `action` and by `actor_kind`.
 3. Reconciliation of `webhook_events` row count against the provider's own
    delivery count for the period — the test for scenario 13.
+3a. Every `fulfilments` row in the period that did not reach `delivered`, with
+   its `error_code` and how it was resolved, and the `reconciliation_runs` rows
+   for the period (scenarios 26 and 28). A period with no `unavailable` run and
+   no failed row is the one to check was really exercised (the caution below).
 4. Every `pending` ledger row in the period, with how each was resolved.
    An unresolved one is the finding; a resolved one is the control working.
 5. The operator-token custody record, and who held it.

@@ -291,6 +291,28 @@ The policy to implement, each row a distinct answer:
 | Revoked (refund, fraud) | No | **Yes** | Immediately |
 | Trial expired | No | **Yes** | At signed expiry |
 
+**What is built today, and the kinds of revocation it records.** Each
+revocation now records why (`licenses.revoked_by`): `provider_dunning` (Stripe
+stopped retrying a failed payment), `provider_cancelled` (the subscription
+ended), `operator`, `refund` or `dispute`. A later paid renewal reactivates
+only `provider_dunning`. Every other kind, and a licence revoked before the
+column existed, stays revoked until an operator reinstates it
+(`POST /operator/licenses/<id>/reinstate`); the payment is recorded and the
+operator is emailed to refund or reinstate. Before this, every paid invoice
+set the licence back to active, which silently undid an operator's revoke and
+charged the family again.
+
+**Refunds and disputes are a hold, pending the owner's decision.** A
+`charge.refunded` or `charge.dispute.created` event is recorded on the billing
+ledger, flags the customer's licences for the operator
+(`licenses.hold_reason`, `GET /operator/licenses?hold=1`) and emails the
+operator. It does not revoke and does not change what the family's install
+sees, and a later renewal does not clear it. The "Revoked (refund, fraud)" row
+above is therefore not automatic yet: turning it on is one line,
+`REFUND_AND_DISPUTE_POLICY` in `license-server/src/billing/refund_policy.ts`,
+and a revocation made that way is recorded as `refund` or `dispute`, so a
+renewal cannot undo it either.
+
 Billing and account-management routes stay reachable in every row. That is
 already how the licence gate behaves — it admits `/auth/`, `/mfa/`,
 `/admin/license` and `/health` — and it is what lets a lapsed family fix a

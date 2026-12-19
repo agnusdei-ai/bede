@@ -16,16 +16,29 @@
   // in the US — a reminder that lands overnight is read late or not at all.
   // The job is idempotent per licence, so the exact minute does not matter and
   // a missed day is absorbed by the 7-day reminder window.
-  // NOT a secret: the deployment's own public origin, which emails sent
+  // `vars` are NOT secrets, and each environment block declares its own.
+  //
+  // Each environment's price id lives HERE, never in the Cloudflare
+  // dashboard: `wrangler deploy` replaces the Worker's vars with this file's,
+  // so a value set in the dashboard is wiped by the next deploy (checkout
+  // closes, and a payment in flight is recorded as failed/unmapped_price until
+  // the price is back; the reconciliation then issues it).
+  //
+  // PUBLIC_BASE_URL: the deployment's own public origin, which emails sent
   // from the cron need because they have no inbound request to read an
   // origin from. It is the trial page the setup screen links to.
-  //
-  // STRIPE_PRICE_ID_ANNUAL — also not a secret: the Stripe price id
-  // (`price_...`) of the annual Family Membership, set per deployment (here or
-  // in the Cloudflare dashboard): a test-mode price for a staging Worker, the
-  // live one for production. Empty maps to nothing — checkout answers 503 and
-  // a webhook issues no license — until it is set.
-  "vars": { "PUBLIC_BASE_URL": "https://licensing.agnusdei.ai", "STRIPE_PRICE_ID_ANNUAL": "" },
+  // STRIPE_PRICE_ID_ANNUAL: the LIVE price_ id here, committed when
+  // production sells. Empty maps to nothing: checkout answers 503 and a
+  // webhook issues no license.
+  // OPERATOR_ALERT_EMAIL: where operator alerts go. Required (by /v1/health)
+  // once a price is set.
+  // EMAIL_RECIPIENT_ALLOWLIST: empty means no restriction (production).
+  "vars": {
+    "PUBLIC_BASE_URL": "https://licensing.agnusdei.ai",
+    "STRIPE_PRICE_ID_ANNUAL": "",
+    "OPERATOR_ALERT_EMAIL": "",
+    "EMAIL_RECIPIENT_ALLOWLIST": ""
+  },
   // The public address families open. A Worker custom domain: Cloudflare
   // adds its DNS record and certificate on deploy, nothing else in the zone.
   "routes": [{ "pattern": "licensing.agnusdei.ai", "custom_domain": true }],
@@ -52,5 +65,49 @@
       "database_id": "ae4cbe77-52cf-4c03-8d32-82310b7e8109",
       "migrations_dir": "migrations"
     }
-  ]
+  ],
+  // `wrangler deploy` with no --env deploys the top-level block above: that
+  // is the production deploy. `wrangler deploy --env staging` deploys this
+  // one. vars, routes, d1_databases and ratelimits are not inherited, so the
+  // staging block declares every one it needs, and declares no "routes": it
+  // is reached only on its workers.dev address. The placeholder database id
+  // makes a staging deploy fail until the operator creates the staging
+  // database (docs/LICENSE_SERVER_SETUP.md, "Staging").
+  "env": {
+    "staging": {
+      "name": "bede-license-server-staging",
+      "workers_dev": true,
+      "vars": {
+        "PUBLIC_BASE_URL": "https://bede-license-server-staging.REPLACE-WITH-ACCOUNT-SUBDOMAIN.workers.dev",
+        // A TEST-mode price_ id. Stripe refuses a test price with a live key
+        // and the reverse; /v1/health's stripe_key_mode shows which key is set.
+        "STRIPE_PRICE_ID_ANNUAL": "",
+        // Replace with the owner's real address in the local copy before
+        // deploying; never commit a personal address. Left as is, staging
+        // can email nobody, operator alerts included.
+        "OPERATOR_ALERT_EMAIL": "owner@example.invalid",
+        "EMAIL_RECIPIENT_ALLOWLIST": "owner@example.invalid",
+        // Turns on POST /operator/test-clock-checkout. Never set at the top
+        // level; the route also refuses a live Stripe key.
+        "STRIPE_TEST_CLOCK_CHECKOUT": "enabled"
+      },
+      // Staging carries the crons so reminders, delivery retries and the
+      // reconciliation can be exercised; the allowlist means they can only
+      // ever write to the owner.
+      "triggers": { "crons": ["0 14 * * *", "*/15 * * * *"] },
+      // Its own counters: a different namespace id from production's.
+      "ratelimits": [
+        { "name": "EMAIL_SEND_LIMITER", "namespace_id": "20261218", "simple": { "limit": 5, "period": 60 } }
+      ],
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "bede-licenses-staging",
+          // `wrangler d1 create bede-licenses-staging` prints the id.
+          "database_id": "REPLACE-WITH-STAGING-D1-ID",
+          "migrations_dir": "migrations"
+        }
+      ]
+    }
+  }
 }

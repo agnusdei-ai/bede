@@ -4296,3 +4296,35 @@ $66.33 and $49.75, since they come from the monthly price.
   price stops being cheaper than twelve months.
 - `docs/marketing/membership-pricing.pdf` still shows $2,149/year until it is
   regenerated from the HTML.
+
+## 68. `[PRODUCT]` Post-quantum posture: no PQXDH or KEM exchange in Bede
+
+**Status:** closed
+
+**Decided (2026-12-19, owner).** Asked whether Bede can be PQXDH compliant or
+post-quantum, the owner accepted this answer: do not add PQXDH or any KEM
+exchange to Bede. PQXDH is a key agreement for end-to-end messaging, and Bede
+does not do end-to-end messaging.
+
+- **Data at rest.** Bede relies on symmetric encryption, AES-256-GCM. Grover's
+  algorithm leaves AES-256 at roughly 128-bit effective strength, and Shor's
+  algorithm does not apply. `docs/THREAT_MODEL.md` ("Post-quantum cryptanalysis
+  of Bede's own data-at-rest encryption") and `docs/DATA_CLASSIFICATION.md`
+  ("Quantum tolerance") carry the reasoning.
+- **Locuto IPC link.** A local Unix-domain socket (`services/locuto_ipc/`),
+  checked by peer credentials at the OS level. It has no key exchange, so there
+  is nothing to make post-quantum.
+- **LAN HTTPS.** Caddy terminates TLS with its internal CA (`tls internal` in
+  the `Caddyfile`). The `Caddyfile` configures no hybrid post-quantum group, so
+  Bede makes no post-quantum claim for this path. Enabling or confirming a
+  hybrid TLS group is a separate task.
+- **Demo and API traffic.** It rides the hosting provider's TLS, which Bede does
+  not control.
+- **Message-layer work.** It belongs to Locuto. Its `SECURITY.md` ("Post-quantum
+  boundary at RC1") lists what is still open there.
+
+The two classical asymmetric uses named in `docs/THREAT_MODEL.md` (license
+signing and Caddy's local CA) stay as that document scopes them.
+
+**Depends on this.** Any copy that describes Bede as post-quantum, or as
+PQXDH-compliant, is wrong against this entry.

@@ -11,9 +11,12 @@ once, about one turn in six was lost this way, and more with more children.
 
 This module is the queue instead of the server's own. Every request Bede sends
 to its local model server waits here for one of `settings.local_model_slots`
-turns (match the server's parallel setting; 0 turns the queue off). Requests
-without tools (safety checks, verdicts) are served before lesson replies, and
-in arrival order within each kind. A safety check then waits at most for the
+turns (match the server's parallel setting; 0 turns the queue off). Safety
+checks (marked with `as_check()`) are served first, then lesson replies (a
+request with tools), then background work (any other request: what a math
+answer showed, session summaries, profiles), in arrival order within each kind.
+A background call that went ahead of lessons held the only turn for up to 38 s
+in the same measurement. A safety check then waits at most for the
 reply already being generated, and `held()` lets it start its own timer only
 once it has its turn (moderation.classify_child_message).
 
@@ -26,12 +29,17 @@ import asyncio
 import contextvars
 import heapq
 import itertools
-from contextlib import asynccontextmanager
-from typing import AsyncIterator, List, Optional, Tuple
+from contextlib import asynccontextmanager, contextmanager
+from typing import AsyncIterator, Iterator, List, Optional, Tuple
 
 # Lower is served first.
-CHECK = 0   # a request without tools: safety check, verdict, picture check
-LESSON = 1  # a lesson reply (a request with tools)
+CHECK = 0       # a safety check: a child's message or picture (as_check())
+LESSON = 1      # a lesson reply (a request with tools)
+BACKGROUND = 2  # anything else: work no child is waiting on
+
+# Set by the safety checks themselves; a request's kind is never guessed as
+# CHECK, so background work cannot jump ahead of children's lessons.
+_KIND: contextvars.ContextVar[Optional[int]] = contextvars.ContextVar("local_model_kind", default=None)
 
 # Set while this task holds a turn, so a nested call (the adapter inside a
 # safety check that already waited here) does not wait a second time.
@@ -107,6 +115,25 @@ async def turn(priority: int, wait_seconds: Optional[float] = None, when: bool =
 
 def held() -> bool:
     return _HOLDING.get()
+
+
+@contextmanager
+def as_check() -> Iterator[None]:
+    """Mark the model calls in this block as a safety check."""
+    token = _KIND.set(CHECK)
+    try:
+        yield
+    finally:
+        _KIND.reset(token)
+
+
+def priority_for(request: dict) -> int:
+    """A request's place in the queue: a marked safety check, else a lesson
+    reply if it offers tools, else background work."""
+    kind = _KIND.get()
+    if kind is not None:
+        return kind
+    return LESSON if request.get("tools") else BACKGROUND
 
 
 def local_model_is_primary() -> bool:

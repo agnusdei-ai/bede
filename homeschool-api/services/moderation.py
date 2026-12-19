@@ -233,7 +233,7 @@ async def classify_child_message(text: str, student_name: Optional[str] = None) 
         brief = BRIEF_VERDICT.set(True)
         limit = _timeout_seconds()
         try:
-            with exempt("moderation"):
+            with exempt("moderation"), local_model_slots.as_check():
                 # On the household's own model server the check first waits
                 # its turn, ahead of lesson replies, for at most one reply's
                 # worth of time; its own limit starts once the model is free.

@@ -388,8 +388,9 @@ def _lesson_gate(request: Dict[str, Any]) -> Optional[asyncio.Semaphore]:
 
 
 def _slot_priority(request: Dict[str, Any]) -> int:
-    """Safety checks and verdicts (no tools) before lesson replies."""
-    return local_model_slots.LESSON if request.get("tools") else local_model_slots.CHECK
+    """Safety checks, then lesson replies, then background work
+    (services/local_model_slots.py)."""
+    return local_model_slots.priority_for(request)
 
 
 def _build_request(model: str, kwargs: Dict[str, Any]) -> Dict[str, Any]:

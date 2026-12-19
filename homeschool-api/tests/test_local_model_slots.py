@@ -121,9 +121,68 @@ def test_zero_turns_the_queue_off(monkeypatch):
     assert peak == 3
 
 
-def test_requests_are_ranked_by_whether_they_carry_tools():
+def test_requests_are_ranked_by_purpose_not_by_missing_tools():
     assert adapter._slot_priority({"tools": TOOLS}) == slots.LESSON
-    assert adapter._slot_priority({"messages": []}) == slots.CHECK
+    # A call without tools is background work unless it says it is a check:
+    # the math-evidence call once held the only turn for 38 s ahead of lessons.
+    assert adapter._slot_priority({"messages": []}) == slots.BACKGROUND
+    with slots.as_check():
+        assert adapter._slot_priority({"messages": []}) == slots.CHECK
+    assert adapter._slot_priority({"messages": []}) == slots.BACKGROUND
+
+
+def test_checks_then_lessons_then_background():
+    order = []
+
+    async def one(name, priority, start, hold=0.02):
+        await asyncio.sleep(start)
+        async with slots.turn(priority):
+            order.append(name)
+            await asyncio.sleep(hold)
+
+    async def main():
+        await asyncio.gather(
+            one("lesson A (running)", slots.LESSON, 0, hold=0.05),
+            one("background", slots.BACKGROUND, 0.01),
+            one("lesson B", slots.LESSON, 0.015),
+            one("check", slots.CHECK, 0.02),
+        )
+
+    asyncio.run(main())
+    assert order == ["lesson A (running)", "check", "lesson B", "background"]
+
+
+def test_the_safety_checks_mark_themselves():
+    import inspect
+    from services import content_screen
+    assert "local_model_slots.as_check()" in inspect.getsource(moderation.classify_child_message)
+    assert "local_model_slots.as_check()" in inspect.getsource(content_screen.screen_images)
+
+
+def test_the_math_evidence_call_is_a_brief_verdict(monkeypatch):
+    """Low reasoning for a local thinking model (BRIEF_VERDICT), like the
+    safety verdict: at the default it once spent 2,133 tokens on one answer."""
+    import services.ai_service as ai_service
+    from services.adapters.openai_compatible_adapter import BRIEF_VERDICT
+    seen = []
+
+    class Client:
+        def __init__(self):
+            self.messages = self
+
+        async def create(self, **_):
+            seen.append(BRIEF_VERDICT.get())
+            return type("R", (), {"content": [type("T", (), {"type": "text", "text": "{}"})()]})()
+
+    async def note(*_a, **_k):
+        return "- p1: adds two-digit numbers"
+
+    monkeypatch.setattr(ai_service, "_client", Client())
+    monkeypatch.setattr(ai_service, "_diagnostic_context", note)
+    monkeypatch.setattr(ai_service, "_only_asks_for_help", lambda _t: False)
+    asyncio.run(ai_service._math_evidence_in(None, [], "It is 42."))
+    assert seen == [True]
+    assert BRIEF_VERDICT.get() is False
 
 
 class _Reply:

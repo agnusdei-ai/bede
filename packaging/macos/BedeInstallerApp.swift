@@ -452,8 +452,10 @@ final class InstallerController: ObservableObject {
         let consume: (FileHandle) -> Void = { [weak self] handle in
             let data = handle.availableData
             guard !data.isEmpty else { return }
-            Task { @MainActor [weak self] in
-                self?.consumeOutput(data)
+            // The main queue runs these in order, so the termination block
+            // below always sees every line read before it.
+            DispatchQueue.main.async { [weak self] in
+                MainActor.assumeIsolated { self?.consumeOutput(data) }
             }
         }
         stdout.fileHandleForReading.readabilityHandler = consume
@@ -466,9 +468,13 @@ final class InstallerController: ObservableObject {
         task.terminationHandler = { [weak self] ended in
             stdout.fileHandleForReading.readabilityHandler = nil
             stderr.fileHandleForReading.readabilityHandler = nil
+            // The script's last line (often the failed stage's next step) can
+            // still be in the pipe: read it before deciding what to show.
+            let rest = stdout.fileHandleForReading.readDataToEndOfFile()
             let code = ended.terminationStatus
-            Task { @MainActor [weak self] in
+            DispatchQueue.main.async { [weak self] in MainActor.assumeIsolated {
                 guard let self else { return }
+                if !rest.isEmpty { self.consumeOutput(rest) }
                 self.process = nil
                 self.running = false
                 if self.stopped || code == 130 {
@@ -485,7 +491,7 @@ final class InstallerController: ObservableObject {
                     self.completed = false
                     self.message = self.stageFailure ?? "Setup stopped before Bede was ready. Open the support report for details."
                 }
-            }
+            } }
         }
         do {
             try task.run()

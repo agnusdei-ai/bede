@@ -32,6 +32,11 @@ See [production setup](docs/PRODUCTION_SETUP.md) for operating guidance.
 Developer commands such as `make setup` or direct Compose invocation are
 **advanced support paths only**, not the default customer experience.
 
+For iPhone/iPad native development installation with a free Apple Account, see
+[the Mac-to-iPhone guide](docs/release/IPHONE_PERSONAL_INSTALL.md). The native
+candidate remains on HOLD pending backend/passkey integration and device tests;
+it is not a downloadable, working iPhone release.
+
 ## Where to go next
 
 | I want to... | Read |

@@ -7248,14 +7248,21 @@ async def _math_evidence_in(config: SessionConfig, history: List[ChatMessage], c
     note = await _diagnostic_context(config, Subject.mathematics, None, None, 0)
     listing = [line for line in note.splitlines() if line.startswith("- ")]
     lines = [f"{'Tutor' if m.role == 'assistant' else 'Child'}: {m.content[-600:]}" for m in history[-5:]]
-    response = await _client.messages.create(
-        model=settings.session_model,
-        # A thinking model spends this budget before it answers.
-        max_tokens=2000,
-        temperature=0,
-        system=_math_evidence_rules(listing),
-        messages=[{"role": "user", "content": "\n".join([*lines, f"Child (LAST message): {child_said[:600]}"])}],
-    )
+    # A verdict like the safety check's, so a local thinking model reasons at
+    # its low level: at the default it once spent 2,133 tokens (38 s of the
+    # household's only model turn) on one answer.
+    brief = BRIEF_VERDICT.set(True)
+    try:
+        response = await _client.messages.create(
+            model=settings.session_model,
+            # A thinking model spends this budget before it answers.
+            max_tokens=2000,
+            temperature=0,
+            system=_math_evidence_rules(listing),
+            messages=[{"role": "user", "content": "\n".join([*lines, f"Child (LAST message): {child_said[:600]}"])}],
+        )
+    finally:
+        BRIEF_VERDICT.reset(brief)
     text = "".join(block.text for block in response.content if getattr(block, "type", None) == "text")
     try:
         answer = json.loads(text[text.index("{"): text.rindex("}") + 1])

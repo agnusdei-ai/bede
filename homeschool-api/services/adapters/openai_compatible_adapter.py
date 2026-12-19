@@ -45,6 +45,7 @@ import logging
 from contextvars import ContextVar
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
+from services import local_model_slots
 from .base import (
     AdapterMessage,
     AdapterUsage,
@@ -386,6 +387,12 @@ def _lesson_gate(request: Dict[str, Any]) -> Optional[asyncio.Semaphore]:
     return gate
 
 
+def _slot_priority(request: Dict[str, Any]) -> int:
+    """Safety checks, then lesson replies, then background work
+    (services/local_model_slots.py)."""
+    return local_model_slots.priority_for(request)
+
+
 def _build_request(model: str, kwargs: Dict[str, Any]) -> Dict[str, Any]:
     req: Dict[str, Any] = {
         "model": model,
@@ -493,6 +500,7 @@ class _StreamContext:
         self._raw = None
         self._final: Optional[AdapterMessage] = None
         self._gate: Optional[asyncio.Semaphore] = None
+        self._turn: Any = None
 
     async def __aenter__(self) -> "_StreamContext":
         gate = _lesson_gate(self._request)
@@ -500,10 +508,20 @@ class _StreamContext:
             await gate.acquire()
             self._gate = gate
         try:
+            if getattr(self._client, "_model_slots", False):
+                turn = local_model_slots.turn(_slot_priority(self._request))
+                await turn.__aenter__()
+                self._turn = turn
             return await self._enter()
         except BaseException:
+            await self._end_turn()
             self._release()
             raise
+
+    async def _end_turn(self) -> None:
+        turn, self._turn = self._turn, None
+        if turn is not None:
+            await turn.__aexit__(None, None, None)
 
     def _release(self) -> None:
         if self._gate is not None:
@@ -621,7 +639,10 @@ class _StreamContext:
                     # close that keeps failing is a leak worth being able to see.
                     log.debug("Closing the model stream failed: %s", type(exc).__name__)
         finally:
-            self._release()
+            try:
+                await self._end_turn()
+            finally:
+                self._release()
 
     async def __aiter__(self):
         text_parts: List[str] = []
@@ -669,6 +690,14 @@ class _StreamContext:
                         slot["name"] = fn.name
                     if getattr(fn, "arguments", None):
                         slot["args"] += fn.arguments
+
+        # The model has finished: give its turn back now, not when the caller
+        # closes the stream. The caller handles the replayed tool calls below
+        # (saves, assessments, pictures) while still inside its `async with`,
+        # and holding the turn through that left the model idle while other
+        # children waited (measured on the Mac mini, 2026-12-19: busy 74% of
+        # the time with four children queued).
+        await self._end_turn()
 
         # Replay accumulated tool calls as clean Anthropic event triples.
         content_blocks: List[Any] = []
@@ -754,13 +783,22 @@ class _Messages:
 
     async def create(self, **kwargs: Any) -> AdapterMessage:
         request = _build_request(self._client._model, kwargs)
+        if getattr(self._client, "_model_slots", False):
+            async with local_model_slots.turn(_slot_priority(request)):
+                resp = await self._send(request)
+        else:
+            resp = await self._send(request)
+        return self._message(resp, request)
+
+    async def _send(self, request: Dict[str, Any]) -> Any:
         request["model"] = await self._client._resolved_model()
         if await self._client._with_pictures(request):
-            resp = await self._client._openai.chat.completions.create(**request)
-        elif self._client._fallbacks:
-            resp = await self._create_with_fallback(request)
-        else:
-            resp = await self._client._openai.chat.completions.create(**request)
+            return await self._client._openai.chat.completions.create(**request)
+        if self._client._fallbacks:
+            return await self._create_with_fallback(request)
+        return await self._client._openai.chat.completions.create(**request)
+
+    def _message(self, resp: Any, request: Dict[str, Any]) -> AdapterMessage:
         choice = resp.choices[0]
         msg = choice.message
 
@@ -806,7 +844,11 @@ class OpenAICompatibleClient:
         self, *, base_url: str = "", api_key: str = "", model: str = "",
         strict_local_transport: bool = False, discover_model: bool = False,
         fallback_models: Sequence[str] = (), picture_model: str = "",
+        model_slots: bool = False,
     ) -> None:
+        # The household's own model server: every call waits its turn in
+        # services/local_model_slots.py, safety checks first.
+        self._model_slots = model_slots
         # Enforce at the adapter construction boundary too, not just the
         # router. A direct caller must not bypass school-pilot egress policy
         # by omitting strict_local_transport or selecting an experiment URL.

@@ -1,4 +1,4 @@
-"""Six children at once (services/lesson_seats.py).
+"""Four children at once by default (services/lesson_seats.py).
 
 Only a child takes a seat, a child is identified by what their sign-in
 proved, and the whole safety pipeline runs before a child is asked to wait.
@@ -25,16 +25,21 @@ def _child(i):
     return {"role": "child", "learner": f"Child{i}"}
 
 
-def test_six_by_default():
-    assert settings.max_children_at_once == 6
+# Four at once by default: measured on the Mac mini (2026-12-19), about 80% of turns
+# answered at two to four children and 28% at six (docs/release/RELEASE_RECORD_1.0.md).
+CAP = 4
 
 
-def test_six_distinct_children_are_admitted_and_the_seventh_waits():
-    keys = [lesson_seats.seat_key(_child(i), f"Child{i}") for i in range(7)]
-    assert all(lesson_seats.take(k) for k in keys[:6])
-    assert lesson_seats.take(keys[6]) is False
-    assert all(lesson_seats.take(k) for k in keys[:6])   # the six carry on
-    assert lesson_seats.in_use() == 6
+def test_four_by_default():
+    assert settings.max_children_at_once == CAP
+
+
+def test_four_distinct_children_are_admitted_and_the_fifth_waits():
+    keys = [lesson_seats.seat_key(_child(i), f"Child{i}") for i in range(CAP + 1)]
+    assert all(lesson_seats.take(k) for k in keys[:CAP])
+    assert lesson_seats.take(keys[CAP]) is False
+    assert all(lesson_seats.take(k) for k in keys[:CAP])   # the four carry on
+    assert lesson_seats.in_use() == CAP
 
 
 @pytest.mark.parametrize("role", ["parent", "educator", "demo_code", "parent_pending", None])
@@ -94,8 +99,8 @@ def test_concurrent_admission_never_exceeds_the_limit():
         t.start()
     for t in threads:
         t.join()
-    assert len(admitted) == 6
-    assert lesson_seats.in_use() == 6
+    assert len(admitted) == CAP
+    assert lesson_seats.in_use() == CAP
 
 
 def test_zero_means_no_limit(monkeypatch):
@@ -167,37 +172,37 @@ async def _none():
     return None
 
 
-def _fill_six(monkeypatch):
-    for i in range(6):
+def _fill_seats(monkeypatch):
+    for i in range(CAP):
         calls, _ = asyncio.run(_turn(monkeypatch, _child(i), f"Child{i}"))
         assert calls == ["check", "lesson"]
 
 
-def test_the_route_asks_the_seventh_child_to_wait_after_the_safety_check(monkeypatch):
-    _fill_six(monkeypatch)
-    calls, text = asyncio.run(_turn(monkeypatch, _child(6), "Child6"))
+def test_the_route_asks_the_fifth_child_to_wait_after_the_safety_check(monkeypatch):
+    _fill_seats(monkeypatch)
+    calls, text = asyncio.run(_turn(monkeypatch, _child(CAP), f"Child{CAP}"))
     assert calls == ["check"] and text == lesson_seats.wait_message("en")
     calls, _ = asyncio.run(_turn(monkeypatch, _child(0), "Child0"))
     assert calls == ["check", "lesson"]
 
 
 def test_a_parent_beside_a_child_at_capacity_is_never_refused(monkeypatch):
-    _fill_six(monkeypatch)
+    _fill_seats(monkeypatch)
     calls, text = asyncio.run(_turn(monkeypatch, {"role": "parent"}, "Child0"))
     assert calls == ["check", "lesson"]
-    assert lesson_seats.in_use() == 6
+    assert lesson_seats.in_use() == CAP
 
 
 def test_a_crisis_at_capacity_still_reaches_the_safeguarding_path(monkeypatch):
-    _fill_six(monkeypatch)
+    _fill_seats(monkeypatch)
     # The fixed phrases, before anything else.
-    calls, text = asyncio.run(_turn(monkeypatch, _child(6), "Child6", "I want to hurt myself"))
+    calls, text = asyncio.run(_turn(monkeypatch, _child(CAP), f"Child{CAP}", "I want to hurt myself"))
     assert "lesson" not in calls and "alert" in calls and text == safeguarding_response("en")
     # Indirect distress only the classifier catches: still checked, never asked to wait.
-    calls, text = asyncio.run(_turn(monkeypatch, _child(7), "Child7", "nobody would miss me",
+    calls, text = asyncio.run(_turn(monkeypatch, _child(CAP + 1), f"Child{CAP + 1}", "nobody would miss me",
                                     verdict=SELF_HARM))
     assert calls == ["check", "alert"] and text == safeguarding_response("en")
-    assert lesson_seats.in_use() == 6
+    assert lesson_seats.in_use() == CAP
 
 
 def test_with_the_cap_off_no_child_is_refused(monkeypatch):
@@ -225,4 +230,4 @@ def test_the_environment_variable_reaches_the_setting(monkeypatch):
     monkeypatch.setenv("MAX_CHILDREN_AT_ONCE", "0")
     assert Settings().max_children_at_once == 0
     monkeypatch.delenv("MAX_CHILDREN_AT_ONCE")
-    assert Settings().max_children_at_once == 6
+    assert Settings().max_children_at_once == CAP

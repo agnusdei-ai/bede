@@ -201,8 +201,34 @@ def test_an_engine_that_never_answers_docker_info_does_not_hang_setup(tmp_path):
         assert subprocess.run(["/bin/kill", "-0", pid], capture_output=True).returncode != 0, pid
 
 
+def test_a_hanging_docker_info_cannot_stretch_the_promised_wait(tmp_path):
+    # Real seconds count, not just polls: 12 s promised, each answer hangs.
+    world = _world(tmp_path, up=False)
+    state, bin_dir, _ = world
+    _stub(bin_dir, "docker", f"""\
+        if [[ "$1" == info ]]; then exec /bin/sleep 300; fi
+        if [[ "$1 $2" == "context show" ]]; then echo desktop-linux; exit 0; fi
+        echo "unexpected docker $*" >> {state}/unexpected; exit 1
+        """)
+    import time
+    started = time.monotonic()
+    rc, problem, _, _, _ = _run(tmp_path, world, {"BEDE_DOCKER_INFO_SECONDS": "3",
+                                                  "BEDE_DOCKER_WAIT_SECONDS": "6",
+                                                  "BEDE_DOCKER_POLL_SECONDS": "1"})
+    took = time.monotonic() - started
+    # First answer up to 3 s (+1 s grace), then the 6 s wait by the clock.
+    # Counting polls only, it would be six more 3 s answers (over 30 s).
+    assert rc == 4 and took < 16, took
+
+
 def test_the_mac_app_shows_the_reported_next_step_instead_of_the_generic_one():
     swift = SWIFT.read_text()
+    # The last line in the pipe is read, in order, before the outcome is chosen.
+    # The setup run's handler: the one that reads the script's progress pipe.
+    term = swift.split('task.arguments = ["./start.sh"]', 1)[1].split("task.terminationHandler", 1)[1].split("do {", 1)[0]
+    assert "readDataToEndOfFile()" in term and "self.consumeOutput(rest)" in term
+    assert term.index("self.consumeOutput(rest)") < term.index("self.stageFailure ??")
+    assert "Task { @MainActor" not in term and "DispatchQueue.main.async" in term
     assert 'if stage != .model && fields[2] == "failed" { stageFailure = String(fields[3]) }' in swift
     assert 'self.message = self.stageFailure ?? "Setup stopped before Bede was ready.' in swift
     assert "stageFailure = nil" in swift.split("guard !running && !checkingMac", 1)[1].split("current = .requirements", 1)[0]

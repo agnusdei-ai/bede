@@ -340,6 +340,8 @@
     "coreLicense": "Family Membership",
     "checkingStatus": "Checking system status…",
     "addAnotherStudent": "Add Another Student",
+    "childrenAtOnce_one": "Only {{count}} child can be in a lesson at a time on this computer. Anyone else is asked to wait a moment.",
+    "childrenAtOnce_other": "Up to {{count}} children can be in a lesson at the same time on this computer. Anyone else is asked to wait a moment.",
     "hitlConsent": "I understand that Bede is an AI assistant that <strong>supports, not replaces</strong>, my role as primary educator. I remain responsible for my child's curriculum, wellbeing, and learning outcomes. I have reviewed today's plan and it reflects my intentions.",
     "saveFailed": "Failed to save — check your connection.",
     "changedElsewhere": "The plan for {{names}} was changed somewhere else after you opened this page (on another device or tab, or by a setting changed during a lesson). Nothing was saved, and your changes are still on this page. Reload to see the latest plan before saving. Reloading replaces what you changed here.",

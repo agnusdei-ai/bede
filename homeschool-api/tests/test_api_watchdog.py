@@ -43,6 +43,16 @@ def _free_port() -> int:
         return s.getsockname()[1]
 
 
+RUNS: list = []
+
+
+@pytest.fixture(autouse=True)
+def _no_process_outlives_its_test():
+    yield
+    while RUNS:
+        RUNS.pop().kill_all()
+
+
 class Run:
     def __init__(self, tmp_path, grace=None, budget=None, window=None, **fake):
         self.port = _free_port()
@@ -60,13 +70,27 @@ class Run:
                    **{k.upper(): str(v) for k, v in fake.items()})
         self.proc = subprocess.Popen(
             [sys.executable, "-I", str(WATCHDOG), "--", sys.executable, "-I", str(FAKE)],
-            env=env, stderr=subprocess.PIPE, text=True)
+            env=env, stderr=subprocess.PIPE, text=True,
+            start_new_session=True)  # own process group: the fake API is in it too
+        RUNS.append(self)
+
+    def kill_all(self) -> None:
+        """SIGKILL the watchdog AND its API child (a plain kill() of the
+        watchdog would leave the fake API running, orphaned)."""
+        try:
+            os.killpg(self.proc.pid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):
+            pass  # macOS answers EPERM for a group holding only exited processes
+        try:
+            self.proc.wait(5)
+        except subprocess.TimeoutExpired:
+            pass
 
     def wait(self, timeout: float) -> tuple[int, str]:
         try:
             _, err = self.proc.communicate(timeout=timeout)
         except subprocess.TimeoutExpired:
-            self.proc.kill()
+            self.kill_all()
             _, err = self.proc.communicate()
             pytest.fail(f"watchdog still running after {timeout}s:\n{err}")
         return self.proc.returncode, err
@@ -96,7 +120,7 @@ class Run:
         while self.err.count(text) < count:
             if time.monotonic() > deadline or self.proc.poll() is not None:
                 if self.proc.poll() is None:
-                    self.proc.kill()
+                    self.kill_all()
                 pytest.fail(f"{text!r} seen {self.err.count(text)}/{count} times:\n{self.err}")
             time.sleep(0.05)
 
@@ -107,7 +131,7 @@ class Run:
         try:
             code = self.proc.wait(timeout)
         except subprocess.TimeoutExpired:
-            self.proc.kill()
+            self.kill_all()
             pytest.fail(f"watchdog still running {timeout}s after SIGTERM:\n{self.err}")
         self.thread.join(5)
         return code, self.err
@@ -227,7 +251,10 @@ def test_an_api_that_ignores_sigterm_is_killed_after_the_bounded_wait(tmp_path):
     run.until("API killed")
     assert time.monotonic() - started < 10
     run.until("restarting API")
-    run.finish()
+    # The restarted fake ignores SIGTERM too, so a graceful stop could never
+    # finish: on a normal stop the watchdog only forwards the signal, and
+    # Docker's stop_grace_period is what ends such an API. End it directly.
+    run.kill_all()
     assert "still running 1s after SIGTERM; sending SIGKILL" in run.err, run.err
 
 
@@ -236,6 +263,37 @@ def test_refused_connections_after_the_grace_period_count_as_failures(tmp_path):
     run.until("reason=refused")
     run.until("restarting API")
     run.finish()
+
+
+def test_a_stop_during_a_restart_reaches_the_new_api_and_never_the_old_pid(monkeypatch):
+    # Reproduces a race seen in this suite: SIGTERM arriving while the next
+    # API was starting was sent to the previous, already reaped pid, and the
+    # new API never stopped.
+    w = wd.Watchdog([sys.executable, "-I", "-c", "import time; time.sleep(30)"], wd.Settings())
+    old = subprocess.Popen([sys.executable, "-I", "-c", "pass"])
+    old.wait()
+    w.child, w.child_exit = old, 0
+    sent = []
+    real_kill, real_popen = os.kill, subprocess.Popen
+
+    def record(pid, sig):
+        sent.append((pid, sig))
+        real_kill(pid, sig)
+
+    def popen_with_a_stop_arriving(argv):
+        w._forward(signal.SIGTERM, None)  # the stop lands mid-start
+        return real_popen(argv)
+
+    monkeypatch.setattr(wd.os, "kill", record)
+    monkeypatch.setattr(wd.subprocess, "Popen", popen_with_a_stop_arriving)
+    assert w._spawn()
+    try:
+        assert all(pid != old.pid for pid, _ in sent), sent
+        assert (w.child.pid, signal.SIGTERM) in sent, sent
+        assert w.child.wait(5) == -signal.SIGTERM
+    finally:
+        if w.child.poll() is None:
+            w.child.kill()
 
 
 # --- the API's own exit and normal shutdown ----------------------------------

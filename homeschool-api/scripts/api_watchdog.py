@@ -179,11 +179,13 @@ class Watchdog:
         self.child: subprocess.Popen | None = None
         self.child_exit: int | None = None
         self.stopping = False
+        self.signalled = False
 
     def _forward(self, signum, _frame) -> None:
         self.stopping = True
         if self.child is not None and self.child_exit is None:
             log(f"forwarding signal {signum} to API pid {self.child.pid}")
+            self.signalled = True
             try:
                 os.kill(self.child.pid, signum)
             except ProcessLookupError:
@@ -227,15 +229,24 @@ class Watchdog:
             log("API killed")
 
     def _spawn(self) -> bool:
+        # Forget the previous (already reaped) child BEFORE starting the next,
+        # so a stop signal arriving meanwhile is never sent to its stale pid.
+        self.child = None
         self.child_exit = None
+        self.signalled = False
         try:
-            self.child = subprocess.Popen(self.argv)
+            child = subprocess.Popen(self.argv)
         except OSError as exc:
-            self.child = None
             log(f"could not start the API ({type(exc).__name__})")
             return False
-        log(f"started API pid {self.child.pid}; grace {self.s.grace:g}s, every {self.s.interval:g}s, "
+        self.child = child
+        log(f"started API pid {child.pid}; grace {self.s.grace:g}s, every {self.s.interval:g}s, "
             f"timeout {self.s.timeout:g}s, stop after {self.s.threshold} consecutive failures")
+        if self.stopping and not self.signalled:
+            # A stop arrived while it was starting: pass it on now.
+            log(f"stop arrived during start; forwarding signal {signal.SIGTERM.value} to API pid {child.pid}")
+            self.signalled = True
+            os.kill(child.pid, signal.SIGTERM)
         return True
 
     def _wait_exhausted(self) -> int:

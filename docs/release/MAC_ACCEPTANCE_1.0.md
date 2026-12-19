@@ -1,19 +1,22 @@
 # Bede 1.0 Mac acceptance handoff
 
-**Candidate under test:** `712e5db2c670c12bfbc6c5de99857433d8b9081c`, the merge of #1099, a private
-acceptance candidate proposed on 2026-12-18 and not accepted. Both runs are PENDING until performed;
-neither is waived. Record the results in `RELEASE_RECORD_1.0.md`, keeping source-test, CI-build and
-physical-install results apart.
+**Candidate under test:** not yet designated. The recommended next fixed candidate is `main` after #1106
+and #1092 merge, built by one dispatch on that exact commit (release record, "Recommended next candidate").
+`fadc1a6b` (dispatch run 50441856622) is built but recommended superseded before testing. Set `SHA` and
+`RUN` below only once the candidate and its run are designated and every job of the run has passed. Every
+check is PENDING until performed on its own build; none is waived. Record the results in `RELEASE_RECORD_1.0.md`,
+keeping source-test, CI-build and physical-install results apart.
 
-The earlier candidates `62a205b1` and `179f04d7` are superseded (see the release record's candidate
-history). Do not install their artifacts, and do not run a `bede-1.0-mac-acceptance.sh` sent earlier:
-it targets `62a205b1`. Its replacement is `scripts/mac/verify-candidate-build.sh`, below.
+The tested baseline `877a102e` and the earlier proposed candidate `712e5db2` keep their own evidence and
+status in the release record. Do not install their artifacts as the candidate. The earlier candidates
+`62a205b1` and `179f04d7` are superseded. Do not run a `bede-1.0-mac-acceptance.sh` sent earlier: it
+targets `62a205b1`. Its replacement is `scripts/mac/verify-candidate-build.sh`, below.
 
 Set the commit once in the terminal you use below:
 
 ```
-SHA=712e5db2c670c12bfbc6c5de99857433d8b9081c
-RUN=50296443123
+SHA=<the designated candidate's full commit>
+RUN=<its build run>
 git -C ~/Code/bede fetch origin && git -C ~/Code/bede checkout --detach "$SHA"
 test "$(git -C ~/Code/bede rev-parse HEAD)" = "$SHA" && echo ok   # must print ok
 ```

@@ -93,3 +93,13 @@ def test_a_short_commit_is_refused():
     r = subprocess.run(["bash", str(SCRIPT), "artifact", "--candidate", HEAD[:12], "--run", "1"],
                        capture_output=True, text=True)
     assert r.returncode == 2
+
+
+def test_a_failed_download_is_recorded_as_not_run_and_never_passes(tmp_path):
+    bin_, _ = _setup(tmp_path)
+    gh = bin_ / "gh"
+    gh.write_text(gh.read_text().replace("*/actions/artifacts/77/zip) cat", "*/actions/artifacts/77/zip) echo blocked >&2; exit 1; cat"))
+    r = _run(tmp_path, bin_)
+    assert r.returncode == 1
+    record = (tmp_path / "out" / "identity-artifact.txt").read_text()
+    assert "zip-download\tNOT RUN" in record and "zip-sha256" not in record

@@ -28,11 +28,54 @@ here. It is never written as "the tip of `main`".
 | Proposed acceptance candidate | `712e5db2c670c12bfbc6c5de99857433d8b9081c`, the squash merge of [#1099](https://github.com/agnusdei-ai/bede/pull/1099) (model readiness), merged 2026-12-18 with the owner's confirmation at the reviewed head `3d9106a7d7576a9f7e5461dd630cd29f00ff0565`; same file tree (`857428e0995c836d90bb667dd9328c932eb32b82`). **A private acceptance candidate: not accepted, not the final candidate while a required shipping fix remains outside it** |
 | Release coordinator | One session chooses, builds and publishes the candidate (owner, 2026-12-18). Other sessions work in isolated branches and report commits and evidence to it |
 | CI on #1099's head | PASS: 58 of 58 check runs succeeded on `3d9106a7` |
-| CI on the candidate | PENDING: running at the time of writing |
+| CI on the candidate | PASS: 74 check runs succeeded, 23 skipped, none failed (read 2026-12-19 00:45 UTC, every run finished) |
 | Independent review of #1099 | PASS: nothing blocking. Its two should-fix items (a readiness wait that could stop a successful install under Windows PowerShell 5.1, and "make sure Ollama is open" said when the model is not installed) were fixed in `3d9106a7`. Open nits: "ready" means the model is listed, not that its context-sized copy can be made; "fallback" assumes the backup provider works; a model that keeps dropping could trip the backend-failure email; no test boots the real app startup to start the check |
-| Installer build of it | PENDING the owner's approval. The merge's push started run [50296443123](https://github.com/agnusdei-ai/bede/actions/runs/50296443123) on `712e5db2` by itself (pushes build every target). Whether that run is the candidate's acceptance build, or a manual dispatch is used instead, is the owner's choice |
+| Acceptance build | Run [50296443123](https://github.com/agnusdei-ai/bede/actions/runs/50296443123), started by the merge's push (pushes build every target), all 11 jobs succeeded. **Designated by the owner on 2026-12-19 00:44 UTC (2026-12-18 18:44 UTC−6) as the private acceptance build, subject to the identity checker.** This selects what is tested; it accepts and publishes nothing |
+| Lifecycle recovery | The reported watchdog revision is **outside** this candidate: no commit since `62a205b1` touches a watchdog, lifecycle or supervisor change, and no open pull request carries one. Acceptance on this build makes no claim about the revised watchdog contract; a shipping fix there needs a new candidate and the affected retests |
+| Licence server | Production deployment of `bede-license-server` from `712e5db2` (its `license-server/` is identical to #1097's merge `46e9b146`): **approved by the owner 2026-12-19 00:34 UTC (2026-12-18 18:34 UTC−6), not executed.** Blocker: the release-coordinator session has no deploy tool, no Cloudflare credential and no network route to Cloudflare, and the owner is not running commands by hand. The live Worker (last modified 2026-12-17 01:41 UTC) predates #1094 and #1097. Cross-site refusal, plain-text refusal and health checks after deployment: PENDING |
 | Tag target | `bede-operator-v1.0.0` at the accepted candidate, once acceptance passes. Not pushed |
 | Public demo API | Not a release gate |
+
+### Artifacts of run 50296443123
+
+Zip SHA-256 as GitHub records each artifact (retained until 2027-01-17).
+
+| Artifact | ID | Bytes | Zip SHA-256 |
+|---|---|---|---|
+| `bede-linux-native-standard-amd64-712e5db2c670c12bfbc6c5de99857433d8b9081c` | 17226799728 | 476,999 | `2c65b36313731c2eb856eb1273f92a6f43a01800e778e8c6bedde36c1ba15c65` |
+| `bede-linux-native-standard-arm64-712e5db2c670c12bfbc6c5de99857433d8b9081c` | 17227571184 | 477,009 | `db8ebb56fb2c4a8c8720ff7a6f1a9123d2518f3eceb44dae329a74e7e5c28c2f` |
+| `bede-mac-engineering-unnotarized-amd64-712e5db2c670c12bfbc6c5de99857433d8b9081c` | 17226599424 | 1,361,451 | `0f90058d6159fdb838a33f9d4818e967113fe103aead78509bd36b259628ed95` |
+| `bede-mac-engineering-unnotarized-arm64-712e5db2c670c12bfbc6c5de99857433d8b9081c` | 17227420809 | 1,355,482 | `c86e90836d6984350da338a2e8316655032ed03d4e376e8de8328516512bf4a9` |
+| `bede-offline-linux-amd64-712e5db2c670c12bfbc6c5de99857433d8b9081c` | 17227531840 | 926,949,522 | `fb23a6f753c868ed71afdfca06fdd689a70bb281a206ffe5060eb977cf8efec2` |
+| `bede-offline-linux-arm64-712e5db2c670c12bfbc6c5de99857433d8b9081c` | 17226102868 | 890,374,799 | `2bffddc333bf87b24ab309eb6044739aae32131773e510158b46257d9aaaf091` |
+| `bede-standard-linux-amd64-712e5db2c670c12bfbc6c5de99857433d8b9081c` | 17226539310 | 53,480 | `c47d641bff08656ef7f5eabe69ab89b04023e0f5969e00b39fc37ea0a7e1f4fb` |
+| `bede-standard-linux-arm64-712e5db2c670c12bfbc6c5de99857433d8b9081c` | 17227475177 | 53,347 | `8780b4f971866dbb9d05423d405c5fa0ac6e7f401eee648fd834e6b81bd3ab08` |
+| `bede-valor-prepilot-walkthrough-712e5db2c670c12bfbc6c5de99857433d8b9081c` | 17224729289 | 8,743 | `c00126714565259a91b04d4f78e305db1aabcad740669e0ffb38af8db1ff48b7` |
+| `bede-windows-engineering-unsigned-amd64-712e5db2c670c12bfbc6c5de99857433d8b9081c` | 17225743691 | 2,150,798 | `56cdee3d8cb8d34769b89af8200e3f37c8e449c8b840e2ac7e1125d0d9bd7bb4` |
+
+### Container images of run 50296443123
+
+Tag `ghcr.io/agnusdei-ai/bede-<image>:sha-712e5db2c670c12bfbc6c5de99857433d8b9081c-<arch>`; manifest digests
+as `docker push` reported them in the package jobs.
+
+| Image | amd64 | arm64 |
+|---|---|---|
+| bede-api | `sha256:860e1d5877b8a09f7d0dfb2390c4fb6766e4c65a70074ba9792fc90cff03c947` | `sha256:7969a9148c1be7a91ed132a67e148f7fc3cfb6630aad1ee4917c2113bd854635` |
+| bede-ui | `sha256:34ff2f73203c78fd47b72bbdadc2bc351c1af1587380581b04d383314ea3e17d` | `sha256:06a3993068656b7654f1d56dfed784f36b84caf42b48565a00e02f1bd4f02580` |
+| bede-trust | `sha256:508356a28bcc7039c1fef539761cd8a326c91ede29ae8ad7263ed6dfaef6f9dd` | `sha256:25c87050df6ea8712397a6c2edff04de039acfe83d5a0ae9516286241fe51358` |
+| bede-voice | `sha256:91cec0db5cc83e30c6d902bbec11b5aed20405265735629768bf24439a896eef` | `sha256:102b2ee3b1248462d8e29efd18cd3319e7bba56c5304d37b7321eec1fe68fd73` |
+| bede-wizard | `sha256:98365db184be2d90c1f94ec900b364461a407a61dea960600b817d02a67af8bb` | `sha256:cd007c8053881beaa91a1cbd2dced0759fdc8a6805946b1e499293a28270e5e9` |
+
+### Identity check of the acceptance build (`verify-candidate-build.sh artifact`)
+
+Run from the release-coordinator session (Linux, CI-side, not the Mac) on 2026-12-19 00:45 UTC.
+
+| Check | Result |
+|---|---|
+| checkout at `712e5db2` | PASS |
+| run 50296443123 built `712e5db2` | PASS (event `push`) |
+| every job of the run passed | PASS |
+| zip download, zip SHA-256 against GitHub's digest, DMG `shasum -c`, `source_sha` | NOT RUN: the session cannot reach GitHub's artifact storage. These run on the Mac before installing |
 
 ### Candidate history
 
@@ -125,7 +168,7 @@ move the tag.
 
 | Check | Result |
 |---|---|
-| Artifact identity: `scripts/mac/verify-candidate-build.sh artifact` (run, zip SHA-256 against GitHub's digest, DMG `shasum -c`, `source_sha`) | PENDING |
+| Artifact identity: `scripts/mac/verify-candidate-build.sh artifact` (run, zip SHA-256 against GitHub's digest, DMG `shasum -c`, `source_sha`) | Partly: run commit and result PASS (CI-side); zip, DMG and provenance PENDING on the Mac |
 | Installed identity: `verify-candidate-build.sh installed` (installed `RELEASE`, `IMAGE_DIGESTS`, running image digests) | PENDING |
 | Run 1, four cases, on the Mac mini above with `gpt-oss:20b` (time to first word reported, not a pass condition) | PENDING |
 | Run 2, physical Mac acceptance (`SUMMARY.md`, `SHA256SUMS`) | PENDING |

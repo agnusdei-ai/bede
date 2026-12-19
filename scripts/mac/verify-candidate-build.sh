@@ -89,7 +89,11 @@ if [ "$MODE" = artifact ]; then
   if [ "$art_id" = none ]; then check artifact FAIL "no artifact named $name in run $RUN"; finish; fi
   if [ "$art_expired" = true ]; then check artifact FAIL "artifact $art_id has expired"; finish; fi
   zip="$DIR/$name.zip"
-  gh api "repos/$REPO/actions/artifacts/$art_id/zip" > "$zip"
+  if ! gh api "repos/$REPO/actions/artifacts/$art_id/zip" > "$zip" 2>"$DIR/download-error.txt"; then
+    rm -f "$zip"
+    check zip-download "NOT RUN" "artifact $art_id could not be downloaded ($(head -c 160 "$DIR/download-error.txt" | tr '\n' ' '))"
+    finish
+  fi
   got="sha256:$(sha256 "$zip")"
   if [ "$got" = "$art_digest" ]; then check zip-sha256 PASS "${got#sha256:} (artifact $art_id)"
   else check zip-sha256 FAIL "downloaded $got, GitHub recorded $art_digest"; finish; fi

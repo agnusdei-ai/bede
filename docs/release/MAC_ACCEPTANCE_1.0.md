@@ -13,7 +13,7 @@ Set the commit once in the terminal you use below:
 
 ```
 SHA=712e5db2c670c12bfbc6c5de99857433d8b9081c
-RUN=<the build run the owner approved>
+RUN=50296443123
 git -C ~/Code/bede fetch origin && git -C ~/Code/bede checkout --detach "$SHA"
 test "$(git -C ~/Code/bede rev-parse HEAD)" = "$SHA" && echo ok   # must print ok
 ```

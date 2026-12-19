@@ -274,6 +274,65 @@ def test_refused_connections_after_the_cold_start_bound_count_as_failures(tmp_pa
     assert err.count("started API pid") == 2, err
 
 
+def test_an_api_that_never_listens_is_not_restarted_forever_whatever_the_budget(tmp_path):
+    # A budget of 5 would allow five more starts. Two starts in a row that
+    # never answered stop recovery on their own, before the budget is used.
+    run = Run(tmp_path, grace=0.5, cold_start=1.5, budget=5, fake_mode="never_listen")
+    run.until("not listening yet after 0.5s; waiting up to 1.5s")
+    run.until(wd.EXHAUSTED)
+    code, err = run.finish()
+    assert code == wd.EXIT_HUNG, err
+    assert err.count("started API pid") == 2, err
+    assert "started 2 times in a row and never answered" in err, err
+
+
+class _VirtualChild:
+    def __init__(self, pid):
+        self.pid, self.returncode = pid, None
+
+
+def test_with_the_default_settings_a_never_listening_api_reaches_exhaustion(monkeypatch):
+    # The shipped settings, on a virtual clock: each cold-start cycle is
+    # about 650 s, so two of them never fit in the 900 s window and the
+    # rolling budget alone restarted such an API every ~11 minutes forever.
+    now = [0.0]
+    pids = iter(range(1000, 2000))
+    killed: set[int] = set()
+    w = wd.Watchdog(["api"], wd.Settings(), clock=lambda: now[0],
+                    sleep=lambda dt: now.__setitem__(0, now[0] + dt))
+
+    def sleep(dt):
+        now[0] += dt
+        assert now[0] < 6 * 3600, "no exhaustion in six hours"
+    w.sleep = sleep
+
+    def collect():
+        if w.child is not None and w.child.pid in killed and w.child_exit is None:
+            w.child_exit = 143
+        return w.child_exit
+    monkeypatch.setattr(w, "_collect", collect)
+    monkeypatch.setattr(w, "_wait_exhausted", lambda: "exhausted")
+    monkeypatch.setattr(wd.subprocess, "Popen", lambda argv: _VirtualChild(next(pids)))
+    monkeypatch.setattr(wd.os, "kill", lambda pid, sig: killed.add(pid))
+    monkeypatch.setattr(wd, "probe", lambda url, timeout: wd.REFUSED)
+    monkeypatch.setattr(wd, "log", lambda msg: None)
+    monkeypatch.setattr(wd.signal, "signal", lambda *a: None)
+    assert w.run() == "exhausted"
+    assert len(killed) == 2  # one restart, then recovery stops
+    assert now[0] < 2 * 700, now[0]
+
+
+def test_a_start_that_answered_resets_the_never_answered_count():
+    r = wd.Recovery(wd.RecoveryBudget(limit=10, window=900))
+    assert r.allow(answered_once=False, now=0) is None
+    assert r.allow(answered_once=True, now=1) is None
+    assert r.allow(answered_once=False, now=2) is None
+    assert r.allow(answered_once=False, now=3) == "never_answered"
+    b = wd.Recovery(wd.RecoveryBudget(limit=1, window=900))
+    assert b.allow(answered_once=True, now=0) is None
+    assert b.allow(answered_once=True, now=1) == "budget"
+
+
 def test_a_slow_cold_start_that_answers_late_is_not_killed(tmp_path):
     # Not listening for 4 s, far past a 0.5 s grace (and three probes after
     # it), but inside the cold-start bound: a starved Mac starting slowly.

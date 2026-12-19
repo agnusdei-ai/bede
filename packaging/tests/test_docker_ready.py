@@ -269,16 +269,67 @@ def test_the_promised_wait_is_kept_when_a_pause_runs_past_the_deadline(tmp_path)
                                                   "BEDE_DOCKER_POLL_SECONDS": "5"})
     took = time.monotonic() - started
     assert rc == 4 and "did not finish starting within 4 seconds" in problem
-    # The stated bound: the promised wait plus about 2 s.
-    assert took < 4 + 2.5, took
+    # The stated bound: the promised wait plus about 3 s (the last answer,
+    # after the last pause, has 1 s and its stop gets 1 s more).
+    assert took < 4 + 3.5, took
+
+
+def _timed_world(tmp_path, ready_after):
+    # Real pauses; Docker Desktop "comes up" ready_after seconds after it is
+    # opened, wherever the helper is in its loop at that moment.
+    world = _world(tmp_path, up=False)
+    state, bin_dir, _ = world
+    _stub(bin_dir, "sleep", f"""\
+        n=$(( $(cat {state}/polls 2>/dev/null || echo 0) + 1 )); echo $n > {state}/polls
+        exec /bin/sleep "$1"
+        """)
+    _stub(bin_dir, "open", f"""\
+        echo "$*" >> {state}/opened
+        ( /bin/sleep {ready_after}; touch {state}/up ) >/dev/null 2>&1 &
+        exit 0
+        """)
+    return world
+
+
+def test_docker_that_comes_up_during_the_last_pause_is_seen(tmp_path):
+    # 6 s wait, 3 s polls, Docker ready 4.5 s after opening: inside the last
+    # pause, which ends with no time left. The wait must still ask once more.
+    import time
+    started = time.monotonic()
+    rc, problem, opened, _, _ = _run(tmp_path, _timed_world(tmp_path, 4.5),
+                                     {"BEDE_DOCKER_WAIT_SECONDS": "6",
+                                      "BEDE_DOCKER_POLL_SECONDS": "3"})
+    took = time.monotonic() - started
+    assert rc == 0 and problem == "" and len(opened) == 1, problem
+    assert took < 6 + 3.5, took
+
+
+def test_a_poll_longer_than_the_wait_still_asks_once(tmp_path):
+    # 3 s wait, 10 s poll: the one pause is cut to 3 s and uses all of it.
+    # Docker answers at once after opening, so the one question must be asked.
+    rc, problem, opened, polls, _ = _run(tmp_path, _timed_world(tmp_path, 0),
+                                         {"BEDE_DOCKER_WAIT_SECONDS": "3",
+                                          "BEDE_DOCKER_POLL_SECONDS": "10"})
+    assert (rc, problem, len(opened), polls) == (0, "", 1, 1), problem
+
+
+@pytest.mark.parametrize("name", ["BEDE_DOCKER_WAIT_SECONDS", "BEDE_DOCKER_POLL_SECONDS",
+                                  "BEDE_DOCKER_INFO_SECONDS"])
+def test_a_setting_with_a_leading_zero_is_read_as_a_number(tmp_path, name):
+    # "08" passed the number check and then broke bash arithmetic (bad octal),
+    # aborting start.sh before it could report anything.
+    rc, problem, _, _, out = _run(tmp_path, _world(tmp_path, up_after_polls=1), {name: "08"})
+    assert rc == 0 and problem == "", out
 
 
 def test_no_pause_or_answer_is_given_more_time_than_is_left():
     src = HELPER.read_text()
     loop = src.split("local waited=0", 1)[1].split("BEDE_DOCKER_PROBLEM=", 1)[0]
     assert 'sleep $(( poll < left ? poll : left ))' in loop
-    assert loop.count("(( left > 0 )) || break") == 2
+    assert loop.count("(( left > 0 )) || break") == 1
     assert 'bede_docker_usable "$left"' in loop
+    # After the last pause Docker is still asked once, with the shortest cap.
+    assert "bede_docker_usable 1 && return 0" in loop
 
 
 def test_the_mac_app_shows_the_reported_next_step_instead_of_the_generic_one():
@@ -311,7 +362,14 @@ def test_the_mac_app_never_waits_for_the_scripts_helpers_to_close_its_output():
     # main from inside that queue, so the outcome is queued after them.
     assert reader.count("queue.sync {") == 2
     assert "guard !finished else { return }" in reader
-    assert reader.index("finished = true") < reader.index("handle.readabilityHandler = nil")
+    # finish clears the handler before taking the queue, never inside it:
+    # FileHandle may hold its own lock while the handler waits on the queue.
+    finish = reader.split("func finish(", 1)[1]
+    assert finish.index("handle.readabilityHandler = nil") < finish.index("queue.sync {")
+    assert finish.index("queue.sync {") < finish.index("finished = true")
+    # No read that can block is ever made while holding the queue.
+    assert "availableData" not in reader
+    assert reader.count("Self.readBuffered(handle.fileDescriptor)") == 2
     assert "output.readAvailable(handle, then: deliver)" in setup
     assert "stdout.fileHandleForReading.readabilityHandler = nil" not in setup
 

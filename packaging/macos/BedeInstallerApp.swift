@@ -10,22 +10,28 @@ final class SetupOutput: @unchecked Sendable {
     private let queue = DispatchQueue(label: "ai.agnusdei.bede.setup-output")
     private var finished = false
 
-    /// From the readability handler: data is waiting, so this does not block.
+    /// From the readability handler. The read is the same non-blocking one
+    /// as finish's, so even an event with nothing left to read never holds
+    /// the queue (and with it finish) on a blocking read.
     func readAvailable(_ handle: FileHandle, then deliver: (Data) -> Void) {
         queue.sync {
             guard !finished else { return }
-            let data = handle.availableData
+            let data = Self.readBuffered(handle.fileDescriptor)
             if !data.isEmpty { deliver(data) }
         }
     }
 
     /// Once, after the script has exited: stop the handler and take what is
-    /// already buffered without waiting for EOF.
+    /// already buffered without waiting for EOF. The handler is cleared
+    /// BEFORE taking the queue, never inside it: FileHandle may hold its own
+    /// lock while it runs the handler, and that handler waits on this queue,
+    /// so calling into FileHandle from inside the queue could deadlock. A
+    /// handler call already under way then finds `finished` and reads nothing.
     func finish(_ handle: FileHandle, then deliver: (Data) -> Void) {
+        handle.readabilityHandler = nil
         queue.sync {
             guard !finished else { return }
             finished = true
-            handle.readabilityHandler = nil
             let rest = Self.readBuffered(handle.fileDescriptor)
             if !rest.isEmpty { deliver(rest) }
         }

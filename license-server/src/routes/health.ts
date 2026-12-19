@@ -22,7 +22,7 @@
  */
 
 import type { Env } from "../types";
-import { importPrivateKeyPem } from "../license/sign";
+import { importPrivateKeyPem, isProductionSigningKey } from "../license/sign";
 import { annualPriceId } from "../config";
 import { isReservedRecipient, parseAllowlist } from "../email/resend";
 import { alertAddress } from "../alerts";
@@ -110,7 +110,10 @@ export async function handleHealth(env: Env): Promise<Response> {
     checks.signing_key =
       typeof env.ED25519_PRIVATE_KEY === "string" &&
       env.ED25519_PRIVATE_KEY.length > 0 &&
-      (await importPrivateKeyPem(env.ED25519_PRIVATE_KEY)) !== null;
+      (await importPrivateKeyPem(env.ED25519_PRIVATE_KEY)) !== null &&
+      // A staging Worker holding production's key would mint keys that
+      // unlock real installs: refused here and when signing.
+      !(env.BEDE_ENVIRONMENT === "staging" && (await isProductionSigningKey(env.ED25519_PRIVATE_KEY)));
   } catch {
     checks.signing_key = false;
   }

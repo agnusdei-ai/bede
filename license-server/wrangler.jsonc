@@ -29,11 +29,14 @@
   // OPERATOR_ALERT_EMAIL: where operator alerts go. Required (by /v1/health)
   // once a price is set.
   // EMAIL_RECIPIENT_ALLOWLIST: empty means no restriction (production).
+  // BEDE_ENVIRONMENT: "production" here, "staging" in env.staging. Staging
+  // refuses production's signing key and purges its data after 14 days.
   "vars": {
     "PUBLIC_BASE_URL": "https://licensing.agnusdei.ai",
     "STRIPE_PRICE_ID_ANNUAL": "",
     "OPERATOR_ALERT_EMAIL": "",
-    "EMAIL_RECIPIENT_ALLOWLIST": ""
+    "EMAIL_RECIPIENT_ALLOWLIST": "",
+    "BEDE_ENVIRONMENT": "production"
   },
   // The public address families open. A Worker custom domain: Cloudflare
   // adds its DNS record and certificate on deploy, nothing else in the zone.
@@ -96,7 +99,10 @@
         "EMAIL_RECIPIENT_ALLOWLIST": "owner@example.invalid",
         // Turns on POST /operator/test-clock-checkout. Never set at the top
         // level; the route also refuses a live Stripe key.
-        "STRIPE_TEST_CLOCK_CHECKOUT": "enabled"
+        "STRIPE_TEST_CLOCK_CHECKOUT": "enabled",
+        // Refuses production's signing key (/v1/health's signing_key fails
+        // and nothing is signed) and turns on the daily 14-day purge.
+        "BEDE_ENVIRONMENT": "staging"
       },
       // Staging carries the crons so reminders, delivery retries and the
       // reconciliation can be exercised; the allowlist means they can only

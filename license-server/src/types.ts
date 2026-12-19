@@ -73,6 +73,14 @@ export interface Env {
    */
   readonly STRIPE_TEST_CLOCK_CHECKOUT?: string;
 
+  /**
+   * "staging" on the staging Worker (wrangler.jsonc's env.staging vars),
+   * unset in production. On staging, signing refuses production's private key
+   * (src/license/sign.ts) and the daily cron purges data older than
+   * STAGING_RETENTION_DAYS (src/staging_purge.ts). Not a secret.
+   */
+  readonly BEDE_ENVIRONMENT?: string;
+
   /** Bearer token for the operator API. Optional at runtime: when the
    * secret has not been put, the whole operator API answers 503 — disabled,
    * never open. */

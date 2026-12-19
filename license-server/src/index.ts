@@ -58,6 +58,7 @@ import { retryUndelivered } from "./delivery";
 import { reconcile } from "./reconcile";
 import { handleHealth } from "./routes/health";
 import { serve } from "./http_guards";
+import { purgeStagingData } from "./staging_purge";
 
 /** The once-a-day cron in wrangler.jsonc (trial-ending reminders). */
 const DAILY_CRON = "0 14 * * *";
@@ -107,6 +108,12 @@ export default {
       console.log(
         `trial reminders ${today}: considered=${run.considered} sent=${run.sent} failed=${run.failed}`,
       );
+      // Staging only (BEDE_ENVIRONMENT=staging): its data is disposable.
+      // Production never runs this (src/staging_purge.ts).
+      const purged = await purgeStagingData(env, nowIso);
+      if (purged.ran) {
+        console.log(`staging purge ${today}: customers=${purged.customers} licenses=${purged.licenses}`);
+      }
     }
   },
 

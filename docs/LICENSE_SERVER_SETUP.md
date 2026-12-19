@@ -306,7 +306,11 @@ fail until they are replaced. Set it up once:
    `ED25519_PRIVATE_KEY`. A key staging mints then does not unlock any real
    install, so a test purchase, a test-clock checkout or a comp on staging
    hands out nothing usable, and the production signing key stays in one
-   Worker. The cost: section 6's "paste the key into a family instance" step
+   Worker. This is enforced: staging's `BEDE_ENVIRONMENT` is `staging`, and
+   with it the Worker derives the public half of `ED25519_PRIVATE_KEY` and,
+   if it is production's (the `PUBLIC_KEY_PEM` in
+   `homeschool-api/core/licensing.py`), signs nothing and fails
+   `/v1/health`'s `signing_key` check. The cost: section 6's "paste the key into a family instance" step
    is replaced on staging by checking the signature against the staging
    public half (section 6, step 5).
 
@@ -431,6 +435,23 @@ issued exactly as it would be otherwise.
 **`STRIPE_TEST_CLOCK_CHECKOUT`**: `enabled` only in the staging block (section
 3a). It is never set at the top level, and a test asserts that.
 
+**`BEDE_ENVIRONMENT`**: `production` at the top level, `staging` in the
+staging block; a test asserts both. On `staging` (that exact word, nothing
+else) the Worker refuses to sign with production's private key, and the daily
+14:00 cron deletes every customer and licence older than 14 days, with the
+rows that hang off them (deliveries, activations, fulfilments, cancellation
+requests, reminders). **Staging data is disposable**: anyone who finds the
+staging page can leave an address there by asking for a trial, and nothing on
+staging is a real customer. The append-only billing ledger is not purged; it
+holds masked addresses only. Production never runs the purge.
+
+**Addresses that can receive nothing are never sent to.** Whatever the
+allowlist says, the mail client refuses a recipient on a reserved domain
+(`.invalid`, `.example`, `.test`, `.localhost`, `example.com`, `example.net`,
+`example.org`) before any request is made, and records a licence email to one
+as `refused` with `recipient_reserved_domain`. So staging's committed
+`owner@example.invalid` is never posted to Resend.
+
 ### After any schema change
 
 A new migration file means running `wrangler d1 migrations apply` again
@@ -552,7 +573,8 @@ requires `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and
 block, which never fails the check, says which kind of Stripe key is set
 (`test`, `live`, `unknown` for a value with neither prefix, or `unset`; from
 the prefix only), whether email is restricted to an allowlist, whether a
-committed `.invalid` placeholder address is still in place, and how the last
+committed placeholder on a reserved domain (`.invalid`, `example.com` and the
+like) is still in place, and how the last
 reconciliation against Stripe went (`partial` means Stripe had more paid
 invoices than one run reads). The endpoint is public, so anyone can read this
 block; that is accepted, because it never contains a value.
@@ -566,10 +588,24 @@ retries. The 15-minute cron retries any row stuck short of `issued` for more
 than 30 minutes, and once an hour it asks Stripe for invoices on the Bede
 price paid in the last 48 hours (listed over the last 35 days of creation, so
 a renewal paid late in dunning is found) and checks each has a licence. It
-never issues a second licence for one subscription, never retries a purchase
-whose subscription Stripe says is no longer live (that row stays for the
-alert, and is a refund to check, not a licence to send), and ignores invoices
-for other products on the same Stripe account. Anything still stuck is emailed to `OPERATOR_ALERT_EMAIL`
+never issues a second licence for one subscription, and before it retries a
+purchase it asks Stripe whether the subscription is still live: one that is
+not (cancelled, often refunded) is marked `subscription_not_live` and never
+retried again (that row stays for the alert, and is a refund to check, not a
+licence to send), and a check that cannot run (no key, Stripe refused or
+failed) is recorded as `subscription_check_unavailable`, issues nothing and is
+tried again next tick. A cancellation that arrives while a purchase is still
+waiting for its retry marks it `subscription_not_live` too, and a late
+redelivery of the checkout event does not re-open it. A checkout on a price
+that is not ours (another product on the same Stripe account, or a payment
+with no subscription) stores nothing at all: no row, no address. Our own
+storefront marks its sessions (`bede_checkout` metadata), so a purchase made
+while the price was missing from a deploy is still recovered; its row keeps no
+address until the price maps, when the address is read back from Stripe.
+Invoices for other products are ignored the same way. A final failed payment
+for an invoice that was in fact paid (its renewal already applied, or a period
+the licence already covers) does not revoke, and is recorded in the billing
+ledger as a refused revocation. Anything still stuck is emailed to `OPERATOR_ALERT_EMAIL`
 with counts and operation ids (one stranded family is enough to alert), at
 most once a day per purchase; look them up with
 `GET /operator/fulfilments?state=stuck`.

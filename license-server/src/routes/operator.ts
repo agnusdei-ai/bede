@@ -361,6 +361,7 @@ async function compLicense(req: Request, env: Env): Promise<Response> {
     licenseId,
     customerEmail: email,
     entitlement,
+    environment: env.BEDE_ENVIRONMENT,
   });
   const validUntil = new Date(Date.now() + entitlement.termDays * 86_400_000).toISOString();
   const customerId = await upsertCustomer(env.DB, email, nowIso);

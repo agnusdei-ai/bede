@@ -94,6 +94,8 @@ export async function mintTrialLicenseKey(input: {
    * it; tests time-travel with it (an issuedDate 40 days back bakes a
    * 10-days-ago expiry into the signature). */
   issuedDate?: string;
+  /** BEDE_ENVIRONMENT: staging refuses production's key. */
+  environment?: string;
 }): Promise<string> {
   const issued = input.issuedDate ?? utcDate(0);
   return signLicenseKey(
@@ -106,6 +108,7 @@ export async function mintTrialLicenseKey(input: {
       issued,
       expires: plusDaysIso(issued, TRIAL_DAYS),
     }),
+    input.environment,
   );
 }
 
@@ -121,6 +124,8 @@ export async function mintPaidLicenseKey(input: {
   licenseId: string;
   customerEmail: string;
   entitlement: EntitlementConfig;
+  /** BEDE_ENVIRONMENT: staging refuses production's key. */
+  environment?: string;
 }): Promise<string> {
   const issued = utcDate(0);
   return signLicenseKey(
@@ -136,6 +141,7 @@ export async function mintPaidLicenseKey(input: {
       // unreachable server for 5 years) hits today's expiry behavior.
       expires: plusYearsIso(issued, NOMINAL_PAID_EXPIRY_YEARS),
     }),
+    input.environment,
   );
 }
 
@@ -192,6 +198,8 @@ export async function issueLicenseForEvent(input: {
   entitlement: EntitlementConfig;
   privateKeyPem: string;
   logger: Logger;
+  /** BEDE_ENVIRONMENT: staging refuses production's key. */
+  environment?: string;
 }): Promise<{ issued: IssuedLicense | null; reason: string; existingId?: string }> {
   const { db, event, entitlement, privateKeyPem, logger } = input;
 
@@ -224,6 +232,7 @@ export async function issueLicenseForEvent(input: {
     licenseId,
     customerEmail: event.customer_email,
     entitlement,
+    environment: input.environment,
   });
   const customerId = await upsertCustomer(db, event.customer_email, nowIso);
 

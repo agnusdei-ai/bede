@@ -166,6 +166,7 @@ async function trialCore(req: Request, env: Env): Promise<Response> {
     privateKeyPem: env.ED25519_PRIVATE_KEY,
     licenseId,
     customerEmail: email,
+    environment: env.BEDE_ENVIRONMENT,
   });
   const customerId = await upsertCustomer(db, email, nowIso);
   // ON CONFLICT DO NOTHING + migration 0002's partial unique index: a

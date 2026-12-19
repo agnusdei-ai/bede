@@ -95,6 +95,7 @@ export async function fulfilIssue(env: Env, operationId: string, logger: Logger)
     entitlement,
     privateKeyPem: env.ED25519_PRIVATE_KEY,
     logger,
+    environment: env.BEDE_ENVIRONMENT,
   });
 
   if (result.issued) {

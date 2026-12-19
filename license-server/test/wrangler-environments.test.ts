@@ -70,7 +70,13 @@ describe("wrangler environments", () => {
   it("both blocks declare every var either block uses (bar the staging-only switch), so a deploy never wipes one", () => {
     const names = new Set([...Object.keys(config.vars ?? {}), ...Object.keys(staging!.vars ?? {})]);
     names.delete("STRIPE_TEST_CLOCK_CHECKOUT");
-    expect([...names].sort()).toEqual(["EMAIL_RECIPIENT_ALLOWLIST", "OPERATOR_ALERT_EMAIL", "PUBLIC_BASE_URL", "STRIPE_PRICE_ID_ANNUAL"]);
+    expect([...names].sort()).toEqual([
+      "BEDE_ENVIRONMENT",
+      "EMAIL_RECIPIENT_ALLOWLIST",
+      "OPERATOR_ALERT_EMAIL",
+      "PUBLIC_BASE_URL",
+      "STRIPE_PRICE_ID_ANNUAL",
+    ]);
     for (const block of [config, staging!]) {
       for (const name of names) {
         expect(block.vars, name).toHaveProperty(name);
@@ -88,6 +94,13 @@ describe("wrangler environments", () => {
         }
       }
     }
+  });
+
+  it("staging says it is staging, and production never does", () => {
+    // Staging refuses production's signing key and purges its data; a
+    // production block saying "staging" would purge real customers.
+    expect(staging!.vars!["BEDE_ENVIRONMENT"]).toBe("staging");
+    expect(config.vars!["BEDE_ENVIRONMENT"]).toBe("production");
   });
 
   it("the test-clock route can never be switched on in production", () => {

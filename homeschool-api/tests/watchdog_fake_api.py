@@ -7,7 +7,9 @@ FAKE_START_DELAY seconds before listening (a slow start)
 FAKE_HANG_AFTER  answers before it stops answering (mode hang)
 FAKE_EXIT_AFTER  seconds before exiting with code 3 (mode exit)
 FAKE_IGNORE_TERM 1 = ignore SIGTERM (forces the watchdog's SIGKILL)
-FAKE_LOG         file: one line per request answered, "term" on SIGTERM
+FAKE_ANSWER_STATUS  HTTP status of each answer before a hang (mode hang; 200)
+FAKE_LOG         file: "listening" per process, one line per request
+                 answered, "term" on SIGTERM
 """
 import json
 import os
@@ -50,7 +52,9 @@ class Handler(BaseHTTPRequestHandler):
             while True:  # never answer: the event loop is stuck
                 time.sleep(3600)
         answered += 1
-        if MODE == "status503":
+        if MODE == "hang":
+            status, body = int(os.environ.get("FAKE_ANSWER_STATUS", "200")), {"status": "ok"}
+        elif MODE == "status503":
             status, body = 503, {"status": "error", "database": "unreachable"}
         elif MODE == "model_down":
             status, body = 200, {"status": "ok", "model": {"state": "not_ready"}, "ready": False}
@@ -71,4 +75,6 @@ time.sleep(float(os.environ.get("FAKE_START_DELAY", "0")))
 if MODE == "never_listen":
     while True:
         time.sleep(3600)
-HTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
+server = HTTPServer(("127.0.0.1", PORT), Handler)
+note("listening")
+server.serve_forever()

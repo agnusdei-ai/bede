@@ -6,8 +6,7 @@ unhealthy; it never restarts one that is still running. And a check inside
 the API cannot see the API's own event loop hang, because it runs on that
 loop. This program starts uvicorn as its child, asks the child's /health on
 localhost from outside, and if the child stops answering at all it ends the
-child and exits non-zero, so the container exits and Docker's existing
-`restart: unless-stopped` starts it again.
+child and starts it again itself, inside the same container.
 
 What counts as alive: ANY HTTP response. /health answers 503 when the
 database is unreachable (main.py bounds that check at 3 s) and 200 whatever
@@ -16,9 +15,20 @@ here. Only "no answer within the time limit", a refused connection after the
 startup grace period, or a broken connection counts, and only when it
 happens THRESHOLD times in a row.
 
-What this does NOT do: limit how many times Docker restarts the container.
-Every counter here starts again with the container. Docker's restart policy
-(`unless-stopped`) backs off between restarts but has no ceiling.
+Recovery budget: at most RESTART_BUDGET automatic restarts in any rolling
+BUDGET_WINDOW (2 in 15 minutes). An answer does NOT clear the history;
+attempts only age out with time. On the next confirmed hang inside the
+window the child is ended, `recovery_budget_exhausted` is logged, and this
+supervisor stays up with no API and no further attempts: the container
+stays running (its HEALTHCHECK reports it unhealthy) until someone restarts
+Bede deliberately.
+
+What the budget does NOT cover: it is held in memory, so a container or
+supervisor restart starts it again. It bounds hang recovery done by this
+watchdog, not every possible crash loop. An API that exits on its own still
+ends this process with the API's code, and Docker's existing
+`restart: unless-stopped` (backoff, no ceiling) decides what happens next,
+exactly as before this watchdog existed.
 
 Standard library only; logs reason codes and numbers, never request or
 response content. Settings (environment, seconds unless noted):
@@ -28,6 +38,10 @@ response content. Settings (environment, seconds unless noted):
   BEDE_WATCHDOG_TIMEOUT_SECONDS      10   per request (above /health's 3 s DB bound)
   BEDE_WATCHDOG_THRESHOLD            3    consecutive failures (count)
   BEDE_WATCHDOG_TERM_GRACE_SECONDS   20   after SIGTERM, before SIGKILL
+  BEDE_WATCHDOG_RESTART_BUDGET       2    automatic restarts (count) ...
+  BEDE_WATCHDOG_BUDGET_WINDOW_SECONDS 900 ... in this rolling window
+docker-compose.yml's api `stop_grace_period` must stay above TERM_GRACE, so a
+`docker compose stop` that arrives mid-recovery lets this finish its own stop.
 """
 from __future__ import annotations
 
@@ -38,12 +52,14 @@ import socket
 import subprocess
 import sys
 import time
+from collections import deque
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
 ANSWERED, REFUSED, TIMEOUT, BROKEN = "answered", "refused", "timeout", "broken"
 OK, WAIT, RESTART = "ok", "wait", "restart"
-EXIT_HUNG = 70
+EXIT_HUNG = 70          # stopped while the recovery budget was exhausted
+EXHAUSTED = "recovery_budget_exhausted"
 EXIT_USAGE = 64
 TICK = 0.2
 
@@ -68,6 +84,8 @@ class Settings:
     timeout: float = 10.0
     threshold: int = 3
     term_grace: float = 20.0
+    restart_budget: int = 2
+    budget_window: float = 900.0
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -78,6 +96,8 @@ class Settings:
             timeout=_number("BEDE_WATCHDOG_TIMEOUT_SECONDS", cls.timeout),
             threshold=max(1, int(_number("BEDE_WATCHDOG_THRESHOLD", cls.threshold))),
             term_grace=_number("BEDE_WATCHDOG_TERM_GRACE_SECONDS", cls.term_grace),
+            restart_budget=max(1, int(_number("BEDE_WATCHDOG_RESTART_BUDGET", cls.restart_budget))),
+            budget_window=_number("BEDE_WATCHDOG_BUDGET_WINDOW_SECONDS", cls.budget_window),
         )
 
 
@@ -119,6 +139,31 @@ class Monitor:
             return WAIT
         self.failures += 1
         return RESTART if self.failures >= self.threshold else WAIT
+
+
+class RecoveryBudget:
+    """At most `limit` attempts in any rolling `window` seconds. Attempts
+    age out by time only; nothing else clears them."""
+
+    def __init__(self, limit: int, window: float):
+        self.limit, self.window = limit, window
+        self.attempts: deque[float] = deque()
+
+    def _age_out(self, now: float) -> None:
+        while self.attempts and now - self.attempts[0] >= self.window:
+            self.attempts.popleft()
+
+    def take(self, now: float) -> bool:
+        """Record one attempt if the window allows it."""
+        self._age_out(now)
+        if len(self.attempts) >= self.limit:
+            return False
+        self.attempts.append(now)
+        return True
+
+    def used(self, now: float) -> int:
+        self._age_out(now)
+        return len(self.attempts)
 
 
 def exit_code_of(status: int) -> int:
@@ -167,47 +212,80 @@ class Watchdog:
             self.sleep(TICK)
         return self._collect() is not None
 
-    def _stop_hung_child(self, reason: str, failures: int) -> int:
+    def _stop_hung_child(self, reason: str, failures: int) -> None:
+        """SIGTERM the owned child, wait term_grace, SIGKILL if needed, reap."""
         pid = self.child.pid
         log(f"API pid {pid} not answering (reason={reason}, consecutive={failures}); sending SIGTERM")
         os.kill(pid, signal.SIGTERM)
         if self._wait_for_child(self.s.term_grace):
-            log(f"API stopped after SIGTERM (exit {self.child_exit}); exiting {EXIT_HUNG} so Docker restarts the container")
+            log(f"API stopped after SIGTERM (exit {self.child_exit})")
         else:
             log(f"API still running {self.s.term_grace:g}s after SIGTERM; sending SIGKILL")
             os.kill(pid, signal.SIGKILL)
             while self._collect() is None:
                 self.sleep(TICK)
-            log(f"API killed; exiting {EXIT_HUNG} so Docker restarts the container")
+            log("API killed")
+
+    def _spawn(self) -> bool:
+        self.child_exit = None
+        try:
+            self.child = subprocess.Popen(self.argv)
+        except OSError as exc:
+            self.child = None
+            log(f"could not start the API ({type(exc).__name__})")
+            return False
+        log(f"started API pid {self.child.pid}; grace {self.s.grace:g}s, every {self.s.interval:g}s, "
+            f"timeout {self.s.timeout:g}s, stop after {self.s.threshold} consecutive failures")
+        return True
+
+    def _wait_exhausted(self) -> int:
+        """No API and no further attempts; stay up until asked to stop."""
+        while not self.stopping:
+            self._collect()  # orphans only; there is no API child
+            self.sleep(TICK)
+        log(f"stop requested while {EXHAUSTED}; exiting {EXIT_HUNG}")
         return EXIT_HUNG
 
     def run(self) -> int:
         for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
             signal.signal(sig, self._forward)
-        try:
-            self.child = subprocess.Popen(self.argv)
-        except OSError as exc:
-            log(f"could not start the API ({type(exc).__name__})")
+        budget = RecoveryBudget(self.s.restart_budget, self.s.budget_window)
+        if not self._spawn():
             return 127
-        log(f"started API pid {self.child.pid}; grace {self.s.grace:g}s, every {self.s.interval:g}s, "
-            f"timeout {self.s.timeout:g}s, stop after {self.s.threshold} consecutive failures")
-        monitor = Monitor(self.s.grace, self.s.threshold, self.clock())
-        next_probe = self.clock() + min(self.s.interval, self.s.grace)
         while True:
-            code = self._collect()
-            if code is not None:
-                how = "on request" if self.stopping else "on its own"
-                log(f"API exited {how} (exit {code})")
-                return code
-            if not self.stopping and self.clock() >= next_probe:
-                result = probe(self.s.url, self.s.timeout)
-                action = monitor.observe(result, self.clock())
-                if action == RESTART and not self.stopping and self._collect() is None:
-                    return self._stop_hung_child(monitor.last, monitor.failures)
-                if action == WAIT and monitor.failures:
-                    log(f"API did not answer (reason={result}, consecutive={monitor.failures}/{self.s.threshold})")
-                next_probe = self.clock() + self.s.interval
-            self.sleep(TICK)
+            monitor = Monitor(self.s.grace, self.s.threshold, self.clock())
+            next_probe = self.clock() + min(self.s.interval, self.s.grace)
+            hung = False
+            while not hung:
+                code = self._collect()
+                if code is not None:
+                    how = "on request" if self.stopping else "on its own"
+                    log(f"API exited {how} (exit {code})")
+                    return code
+                if not self.stopping and self.clock() >= next_probe:
+                    result = probe(self.s.url, self.s.timeout)
+                    action = monitor.observe(result, self.clock())
+                    if action == RESTART and not self.stopping and self._collect() is None:
+                        self._stop_hung_child(monitor.last, monitor.failures)
+                        hung = True
+                        continue
+                    if action == WAIT and monitor.failures:
+                        log(f"API did not answer (reason={result}, consecutive={monitor.failures}/{self.s.threshold})")
+                    next_probe = self.clock() + self.s.interval
+                self.sleep(TICK)
+            if self.stopping:
+                log(f"stop requested during recovery; API exit {self.child_exit}")
+                return self.child_exit
+            window = f"{self.s.budget_window:g}s"
+            if not budget.take(self.clock()):
+                log(f"{EXHAUSTED}: {self.s.restart_budget} automatic restarts already used in the last "
+                    f"{window}; not restarting the API. Restart Bede to recover.")
+                self.child = None
+                return self._wait_exhausted()
+            log(f"restarting API (automatic restart {budget.used(self.clock())} of "
+                f"{self.s.restart_budget} in {window})")
+            if not self._spawn():
+                return 127
 
 
 def main(argv: list[str]) -> int:

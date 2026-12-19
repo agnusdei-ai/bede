@@ -97,7 +97,8 @@ ENV NUMBA_CACHE_DIR=/tmp/numba
 # unhealthy and never restarts one that is still running; the watchdog asks
 # /health from outside uvicorn and, when the API stops answering at all (any
 # HTTP status, a dependency 503 included, counts as an answer), stops it and
-# exits 70 so `restart: unless-stopped` starts the container again. Only this
-# CMD is wrapped: migrate, backup and locuto-ipc override it.
+# starts it again itself, at most twice in a rolling 15 minutes; after that it
+# stays up without an API until Bede is restarted. Only this CMD is wrapped:
+# migrate, backup and locuto-ipc override it.
 # tests/test_api_watchdog.py and tests/test_single_worker.py pin it.
 CMD ["python3", "-I", "/app/scripts/api_watchdog.py", "--", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--proxy-headers", "--forwarded-allow-ips=*", "--timeout-graceful-shutdown", "120"]

@@ -2,9 +2,10 @@
 
 Every behavior test runs the REAL watchdog as its own process, over a fake
 API (tests/watchdog_fake_api.py) listening on a free localhost port, with
-short timings. Nothing here starts Docker or a container: the step after
-the watchdog's exit (Docker's `restart: unless-stopped` starting the
-container again) is NOT RUN here and is checked only as configuration.
+short timings. Nothing here starts Docker or a container. The recovery
+budget is enforced by the watchdog itself (it restarts its own child), so it
+is tested here at that layer; a container-level restart test is NOT RUN, and
+compose settings are checked only as configuration.
 """
 import json
 import os
@@ -13,6 +14,7 @@ import signal
 import socket
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -42,10 +44,16 @@ def _free_port() -> int:
 
 
 class Run:
-    def __init__(self, tmp_path, grace=None, **fake):
+    def __init__(self, tmp_path, grace=None, budget=None, window=None, **fake):
         self.port = _free_port()
         self.log = tmp_path / "fake.log"
-        timings = dict(FAST, **({"BEDE_WATCHDOG_GRACE_SECONDS": str(grace)} if grace else {}))
+        timings = dict(FAST)
+        if grace:
+            timings["BEDE_WATCHDOG_GRACE_SECONDS"] = str(grace)
+        if budget:
+            timings["BEDE_WATCHDOG_RESTART_BUDGET"] = str(budget)
+        if window:
+            timings["BEDE_WATCHDOG_BUDGET_WINDOW_SECONDS"] = str(window)
         env = dict(os.environ, **timings,
                    BEDE_WATCHDOG_URL=f"http://127.0.0.1:{self.port}/health",
                    FAKE_PORT=str(self.port), FAKE_LOG=str(self.log),
@@ -69,12 +77,54 @@ class Run:
         self.proc.send_signal(signal.SIGTERM)
         return self.wait(10)
 
+    def _reader(self) -> None:
+        for line in self.proc.stderr:
+            self.chunks.append(line)
+
+    @property
+    def err(self) -> str:
+        return "".join(self.chunks)
+
+    def until(self, text: str, count: int = 1, timeout: float = 30) -> None:
+        """Wait until `text` has appeared `count` times in the watchdog's
+        stderr (read by a thread, so a quiet watchdog cannot block the test)."""
+        if not hasattr(self, "chunks"):
+            self.chunks: list[str] = []
+            self.thread = threading.Thread(target=self._reader, daemon=True)
+            self.thread.start()
+        deadline = time.monotonic() + timeout
+        while self.err.count(text) < count:
+            if time.monotonic() > deadline or self.proc.poll() is not None:
+                if self.proc.poll() is None:
+                    self.proc.kill()
+                pytest.fail(f"{text!r} seen {self.err.count(text)}/{count} times:\n{self.err}")
+            time.sleep(0.05)
+
+    def finish(self, timeout: float = 10) -> tuple[int, str]:
+        """SIGTERM a running watchdog; return its code and all stderr."""
+        assert self.proc.poll() is None, self.err
+        self.proc.send_signal(signal.SIGTERM)
+        try:
+            code = self.proc.wait(timeout)
+        except subprocess.TimeoutExpired:
+            self.proc.kill()
+            pytest.fail(f"watchdog still running {timeout}s after SIGTERM:\n{self.err}")
+        self.thread.join(5)
+        return code, self.err
+
+    def wait_for_log(self, line: str, count: int, timeout: float = 10) -> None:
+        deadline = time.monotonic() + timeout
+        while self.lines().count(line) < count:
+            assert time.monotonic() < deadline, self.lines()
+            time.sleep(0.05)
+
     def lines(self) -> list[str]:
         return self.log.read_text().splitlines() if self.log.exists() else []
 
 
 def _no_restart(code: int, err: str, run: Run):
     assert "not answering" not in err, err
+    assert "restarting API" not in err and wd.EXHAUSTED not in err, err
     assert code == 0, err  # the fake exits 0 on the forwarded SIGTERM
     assert "term" in run.lines(), "SIGTERM was not forwarded to the API"
 
@@ -112,33 +162,80 @@ def test_the_model_being_unavailable_never_causes_a_restart(tmp_path):
     _no_restart(code, err, run)
 
 
-# --- a real hang ---------------------------------------------------------------
+# --- a real hang: bounded recovery inside the supervisor ----------------------
 
-def test_a_synthetic_hang_stops_the_api_and_exits_for_docker_to_restart(tmp_path):
-    run = Run(tmp_path, fake_mode="hang", fake_hang_after=2)
-    code, err = run.wait(timeout=15)
-    assert code == wd.EXIT_HUNG, err
+HANG = dict(grace=0.5, fake_mode="hang", fake_hang_after=1)
+
+
+def test_a_synthetic_hang_ends_the_api_and_restarts_it_inside_the_supervisor(tmp_path):
+    run = Run(tmp_path, **HANG)
+    run.until("restarting API (automatic restart 1 of 2 in 900s)")
+    run.until("started API pid", count=2)
+    run.wait_for_log("answered 200", 2)  # the restarted API answers
+    code, err = run.finish()
     assert "reason=timeout" in err and "consecutive=3" in err, err
     assert "sending SIGTERM" in err and "stopped after SIGTERM" in err, err
     assert "SIGKILL" not in err, err
-    assert "hung" in run.lines() and "term" in run.lines()
+    assert run.lines().count("listening") == 2, run.lines()
+
+
+def test_two_recoveries_then_the_budget_is_exhausted_and_nothing_more_restarts(tmp_path):
+    # Each child answers once (healthy), then hangs. The answers in between
+    # do not clear the history: the third hang inside the window is refused.
+    run = Run(tmp_path, **HANG)
+    run.until("restarting API (automatic restart 2 of 2 in 900s)")
+    run.until(wd.EXHAUSTED)
+    assert run.err.count("started API pid") == 3, run.err
+    assert run.lines().count("answered 200") == 3, run.lines()
+    listening = run.lines().count("listening")
+    assert listening == 3
+    time.sleep(3)  # no automatic recovery after exhaustion
+    assert run.proc.poll() is None, "the supervisor must stay up"
+    assert run.lines().count("listening") == listening, run.lines()
+    # Normal shutdown while exhausted: prompt, and the documented code.
+    started = time.monotonic()
+    code, err = run.finish()
+    assert code == wd.EXIT_HUNG, err
+    assert f"stop requested while {wd.EXHAUSTED}" in err, err
+    assert time.monotonic() - started < 3
+    assert err.count("started API pid") == 3, err
+
+
+def test_attempts_that_age_out_never_reach_exhaustion(tmp_path):
+    # A 2 s window is shorter than one hang cycle, so each earlier attempt has
+    # aged out before the next hang is confirmed.
+    run = Run(tmp_path, window=2, **HANG)
+    run.until("restarting API (automatic restart 1 of 2 in 2s)", count=3)
+    code, err = run.finish()
+    assert wd.EXHAUSTED not in err, err
+    assert "automatic restart 2 of 2" not in err, err
+
+
+def test_dependency_503s_before_a_hang_consume_no_budget(tmp_path):
+    # Budget of one: many 503 answers first, and the hang that follows still
+    # gets its one restart rather than finding the budget used.
+    run = Run(tmp_path, budget=1, **dict(HANG, fake_hang_after=6, fake_answer_status=503))
+    run.until("restarting API (automatic restart 1 of 1 in 900s)")
+    code, err = run.finish()
+    assert run.lines().count("answered 503") >= 6, run.lines()
+    assert err.count("not answering") == 1, err
 
 
 def test_an_api_that_ignores_sigterm_is_killed_after_the_bounded_wait(tmp_path):
-    run = Run(tmp_path, fake_mode="hang", fake_hang_after=1, fake_ignore_term=1)
+    run = Run(tmp_path, grace=0.5, fake_mode="hang", fake_hang_after=1, fake_ignore_term=1)
     started = time.monotonic()
-    code, err = run.wait(timeout=15)
-    assert code == wd.EXIT_HUNG, err
-    assert "still running 1s after SIGTERM; sending SIGKILL" in err, err
-    assert "API killed" in err, err
+    run.until("API killed")
     assert time.monotonic() - started < 10
+    run.until("restarting API")
+    run.finish()
+    assert "still running 1s after SIGTERM; sending SIGKILL" in run.err, run.err
 
 
 def test_refused_connections_after_the_grace_period_count_as_failures(tmp_path):
     run = Run(tmp_path, fake_mode="never_listen")
-    code, err = run.wait(timeout=15)
-    assert code == wd.EXIT_HUNG, err
-    assert "reason=refused" in err, err
+    run.until("reason=refused")
+    run.until("restarting API")
+    run.finish()
 
 
 # --- the API's own exit and normal shutdown ----------------------------------
@@ -210,14 +307,47 @@ def test_the_image_runs_uvicorn_under_the_watchdog_and_nothing_else_is_wrapped()
     assert "ENTRYPOINT" not in (API / "Dockerfile").read_text()
 
 
-def test_recovery_after_a_hang_is_dockers_restart_policy_which_has_no_ceiling():
-    # The watchdog keeps no state across container restarts, so it cannot
-    # cap them. The layer that restarts is compose's `restart:` for api;
-    # `unless-stopped` backs off between restarts and never stops trying.
-    # If this policy changes, the bounded-recovery decision changes with it.
+def test_the_recovery_budget_is_two_restarts_in_a_rolling_fifteen_minutes():
+    s = wd.Settings()
+    assert (s.restart_budget, s.budget_window) == (2, 900.0)
+
+
+def test_a_healthy_answer_never_clears_the_budget():
+    b = wd.RecoveryBudget(limit=2, window=900)
+    m = wd.Monitor(grace=0, threshold=1, started=0)
+    assert b.take(10) and b.take(20)
+    assert m.observe(wd.ANSWERED, 30) == wd.OK  # healthy in between
+    assert b.used(30) == 2
+    assert not b.take(40)
+
+
+def test_attempts_age_out_by_time_and_only_by_time():
+    b = wd.RecoveryBudget(limit=2, window=900)
+    assert b.take(0) and b.take(100)
+    assert not b.take(899)       # both still inside the window
+    assert b.take(900)           # the first has aged out
+    assert not b.take(950)
+    assert b.used(1000) == 1     # 100 aged out at 1000; only 900 remains
+
+
+
+def _api_block() -> str:
     compose = (REPO / "docker-compose.yml").read_text()
-    api = compose[compose.index("\n  api:\n"):compose.index("\n  voice:\n")]
-    assert "restart: unless-stopped" in api
+    return compose[compose.index("\n  api:\n"):compose.index("\n  voice:\n")]
+
+
+def test_container_shutdown_allows_longer_than_the_watchdogs_graceful_stop():
+    m = re.search(r"\n    stop_grace_period: (\d+)s\n", _api_block())
+    assert m, "api needs an explicit stop_grace_period (Docker's default is 10 s)"
+    assert int(m.group(1)) > wd.Settings().term_grace + 1
+
+
+def test_the_budget_lives_in_the_watchdog_and_dockers_policy_is_unchanged():
+    # Child exits that are not a hang still end the container, and Docker's
+    # `unless-stopped` (backoff, no ceiling) still governs those, unchanged.
+    # The budget is in memory: a container restart starts it again.
+    assert "restart: unless-stopped" in _api_block()
+    assert "on-failure" not in _api_block()
     src = WATCHDOG.read_text()
     assert not re.search(r"(?<![A-Za-z_.])open\(", src), "the watchdog must not keep persistent state"
-    assert wd.EXIT_HUNG != 0
+    assert "docker.sock" not in src and "docker.sock" not in _api_block()

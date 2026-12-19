@@ -63,7 +63,7 @@ def test_the_library_a_scene_and_the_comparison(client):
     r = client.post("/orators-studio/demo/compare", headers=h, json={"passage_id": "scene.witches", "turn": 0, "text": line})
     assert r.status_code == 200
     result = r.json()
-    assert set(result) <= {"lines", "heard_nothing", "checked_all"}
+    assert set(result) <= {"lines", "heard_nothing", "checked_all", "pause_help"}
     assert all(w["status"] == "said" for ln in result["lines"] for w in ln)
     # No score, count or percentage, as for a family.
     assert "score" not in str(result) and "%" not in str(result)

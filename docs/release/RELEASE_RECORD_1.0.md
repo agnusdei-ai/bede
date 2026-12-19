@@ -19,7 +19,7 @@ Owner, 2026-12-19: preserve `877a102e` as the tested baseline.
 |---|---|---|
 | `712e5db2c670c12bfbc6c5de99857433d8b9081c` | Proposed private acceptance candidate (2026-12-18), build run 50296443123 | **Superseded for testing; not accepted.** Its build's checks on the Mac were never run (no download was made). The Run 1 results below were measured from a source checkout at this commit, not from its build |
 | `877a102ec2918a6411376f319eea69e1aacf13a6` | **Tested baseline** (owner, 2026-12-19): #1102's merge, build run 50425249121 | **Physical evidence collected; not accepted.** It has FAIL results and NOT RUN checks (below) |
-| `fadc1a6b9650bee55618cd98886e224e7f673d83` | Proposed next candidate (2026-12-19): `main` after #1073 | **Built, not tested; recommended to be superseded before testing.** Build run 50441856622 was dispatched with the owner's approval (2026-12-19 04:11 UTC) and was in progress when recorded. It carries none of the confirmed capacity fix (#1106), so its packaged checks would be repeated on the next commit. Every check stays PENDING; none is run on this build unless the owner asks |
+| `fadc1a6b9650bee55618cd98886e224e7f673d83` | Proposed next candidate (2026-12-19): `main` after #1073 | **Build FAILED; not tested; recommended superseded.** Build run 50441856622 (dispatched with the owner's approval, 2026-12-19 04:11 UTC) finished in failure: the Mac app, Windows and both Linux installer jobs failed at their download step, so it produced no installer (cause below). Its backend tests passed. It carries none of the confirmed capacity fix (#1106), so its packaged checks would be repeated on the next commit. Every check stays PENDING; none is run on this build unless the owner asks |
 | next candidate, not yet a commit | **Recommended next fixed candidate:** `main` after #1106 and #1092 merge (below) | **PENDING.** Needs the owner's merges, then one build (a dispatch, because of the trigger gap below) |
 
 ### Run 1 on a source checkout of `712e5db2` (2026-12-19 01:24 UTC)
@@ -126,6 +126,14 @@ confirmed (2026-12-19 04:11 UTC). Until it finishes and passes, and its artifact
 check, every check above is PENDING. The trigger gap means
 an API-only change can reach `main` with no installer or image of its own.
 
+**Run 50441856622 FAILED (2026-12-19 04:22 UTC).** The Linux packages built, but the Mac app, Windows and
+both Linux installer jobs stopped at their download step: `Artifact not found for name:
+bede-standard-linux-arm64-fadc1a6b…`. The dispatch's default targets (`mac-arm64 windows-amd64
+linux-arm64`) leave out `bundles`, and only the `bundles` target uploads the bundle each installer job
+downloads, so a dispatch with the default targets cannot produce an installer. This is a defect of the
+build workflow, not of Bede. It needs no workflow change to work around: the next dispatch names `bundles`
+with its targets (for the Mac mini, `bundles mac-arm64`). `fadc1a6b` is not rebuilt.
+
 **Correction, 2026-12-16.** This record said the release commit would be the merge commit of
 [#1081](https://github.com/agnusdei-ai/bede/pull/1081). That is no longer required, and the pull request
 is not to be merged to create one. Its content is already in `main`: a trial merge of #1081's head
@@ -204,7 +212,7 @@ by a later commit.
 | `179f04d7` | `main` after #1088, 2026-12-16 | Proposed by the owner, not accepted. Its CI had one failure (`Workers Builds: bede`, unread). No installer build or acceptance ran on it. Superseded by the merges below |
 | `712e5db2` | #1099's merge, 2026-12-18 | Proposed acceptance candidate; superseded for testing 2026-12-19. Run 1 from its source only; its build never checked on the Mac |
 | `877a102e` | #1102's merge, 2026-12-19 | Tested baseline (owner, 2026-12-19). Physical evidence above, with FAIL and NOT RUN results; not accepted |
-| `fadc1a6b` | `main` after #1073, 2026-12-19 | Proposed; built (run 50441856622), not tested; recommended superseded by `main` after #1106 and #1092 |
+| `fadc1a6b` | `main` after #1073, 2026-12-19 | Proposed; build run 50441856622 FAILED (no installer: dispatch targets lacked `bundles`); not tested; recommended superseded by `main` after #1106 and #1092 |
 
 ### What `712e5db2` carries since `179f04d7`
 
@@ -316,9 +324,9 @@ The scope is in its rerun table above. Results for `712e5db2` and `877a102e` are
 
 ### Remaining work, in order
 
-0. Approved and started: run 50441856622 builds `fadc1a6b` (dispatch, owner, 2026-12-19 04:11 UTC).
-   Recommended: do not test it; #1106 and #1092 are required, so the next candidate is `main` after both
-   merge, built by one dispatch, with the rerun scope above.
+0. Run 50441856622 (`fadc1a6b`, owner-approved dispatch) FAILED: no installer, because the default
+   targets lack `bundles`. Recommended: do not rebuild or test it; #1106 and #1092 are required, so the next candidate is `main` after both
+   merge, built by one dispatch with targets `bundles mac-arm64`, with the rerun scope above.
 1. PENDING: the owner rules each open pull request above required for 1.0 or deferred to 1.0.x. A
    required one goes in through review, and a newer candidate is designated before packaged acceptance.
 2. PENDING: the owner approves the exact build (the push-started run 50296443123, or a dispatch) and its

@@ -2,7 +2,7 @@
 
 **Candidate under test:** not yet designated. The recommended next fixed candidate is `main` after #1106
 and #1092 merge, built by one dispatch on that exact commit (release record, "Recommended next candidate").
-`fadc1a6b` (dispatch run 50441856622) is built but recommended superseded before testing. Set `SHA` and
+`fadc1a6b`'s dispatch run 50441856622 failed (no installer) and is not used. Set `SHA` and
 `RUN` below only once the candidate and its run are designated and every job of the run has passed. Every
 check is PENDING until performed on its own build; none is waived. Record the results in `RELEASE_RECORD_1.0.md`,
 keeping source-test, CI-build and physical-install results apart.

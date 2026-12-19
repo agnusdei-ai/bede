@@ -92,4 +92,13 @@ ENV ORT_DISABLE_TELEMETRY=1
 # ("cannot cache function ... no locator available"). /tmp is the one writable
 # tmpfs in docker-compose.yml.
 ENV NUMBA_CACHE_DIR=/tmp/numba
-CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--proxy-headers", "--forwarded-allow-ips=*", "--timeout-graceful-shutdown", "120"]
+# The API runs under an out-of-process liveness watchdog
+# (scripts/api_watchdog.py). HEALTHCHECK above only marks the container
+# unhealthy and never restarts one that is still running; the watchdog asks
+# /health from outside uvicorn and, when the API stops answering at all (any
+# HTTP status, a dependency 503 included, counts as an answer), stops it and
+# starts it again itself, at most twice in a rolling 15 minutes; after that it
+# stays up without an API until Bede is restarted. Only this CMD is wrapped:
+# migrate, backup and locuto-ipc override it.
+# tests/test_api_watchdog.py and tests/test_single_worker.py pin it.
+CMD ["python3", "-I", "/app/scripts/api_watchdog.py", "--", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--proxy-headers", "--forwarded-allow-ips=*", "--timeout-graceful-shutdown", "120"]

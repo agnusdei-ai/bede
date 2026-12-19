@@ -1,0 +1,111 @@
+# Sourced by start.sh (Bede's explicit startup path) and nothing else: a
+# status check must never launch an application.
+#
+# bede_ensure_docker makes sure the Docker engine the user has SELECTED is
+# usable, launching the existing Docker Desktop application if that is the
+# engine and it is not running yet. It installs nothing, keeps nothing
+# running of its own, and never changes the Docker context, Docker's sign-in
+# setting (start at login), permissions or any container. On success it
+# returns 0; otherwise it sets BEDE_DOCKER_PROBLEM to one plain sentence for
+# the person installing and returns non-zero:
+#   2 Docker is not installed   3 Docker Desktop could not be opened
+#   4 the engine did not become usable in time   5 an engine Bede does not
+#     open itself (another context, DOCKER_HOST, not a Mac) is not answering
+#
+# Settings (tests use them; families never need to):
+#   BEDE_DOCKER_APP           default /Applications/Docker.app
+#   BEDE_DOCKER_WAIT_SECONDS  default 120
+#   BEDE_DOCKER_POLL_SECONDS  default 3
+#   BEDE_DOCKER_INFO_SECONDS  default 15 (one `docker info` answer; a
+#                             half-started engine can accept the connection
+#                             and never reply)
+# docker, open, uname and sleep are found on PATH, so tests stand in for them.
+
+bede_docker_usable() {
+  local out pid rc tenths=0 limit="${BEDE_DOCKER_INFO_SECONDS:-15}"
+  [[ "$limit" =~ ^[0-9]+$ && "$limit" -gt 0 ]] || limit=15
+  command -v docker >/dev/null 2>&1 || return 1
+  out="$(mktemp "${TMPDIR:-/tmp}/bede-docker-info.XXXXXX")" || return 1
+  docker info --format '{{.ServerVersion}}' >"$out" 2>/dev/null &
+  pid=$!
+  # macOS has no `timeout`: wait for the answer, and stop asking at the limit.
+  # /bin/sleep, not sleep, so this deadline never counts as a startup poll.
+  while kill -0 "$pid" 2>/dev/null; do
+    if (( tenths >= limit * 10 )); then
+      kill "$pid" 2>/dev/null
+      wait "$pid" 2>/dev/null
+      rm -f "$out"
+      return 1
+    fi
+    /bin/sleep 0.1
+    tenths=$(( tenths + 1 ))
+  done
+  wait "$pid"; rc=$?
+  [[ "$rc" -eq 0 && -s "$out" ]]; rc=$?
+  rm -f "$out"
+  return "$rc"
+}
+
+bede_docker_note() {
+  if declare -F progress >/dev/null 2>&1; then
+    progress "Checking this Mac" working "$1"
+  fi
+}
+
+bede_ensure_docker() {
+  BEDE_DOCKER_PROBLEM=""
+  local app="${BEDE_DOCKER_APP:-/Applications/Docker.app}"
+  local wait="${BEDE_DOCKER_WAIT_SECONDS:-120}" poll="${BEDE_DOCKER_POLL_SECONDS:-3}"
+  [[ "$wait" =~ ^[0-9]+$ ]] || wait=120
+  [[ "$poll" =~ ^[0-9]+$ && "$poll" -gt 0 ]] || poll=3
+
+  bede_docker_usable && return 0
+
+  local context=""
+  if command -v docker >/dev/null 2>&1; then
+    context="$(docker context show 2>/dev/null || true)"
+  fi
+
+  if [[ "$(uname -s)" != "Darwin" ]]; then
+    if command -v docker >/dev/null 2>&1; then
+      BEDE_DOCKER_PROBLEM="Docker is installed but not running. Start Docker, then run Bede Setup again."
+      return 5
+    fi
+    BEDE_DOCKER_PROBLEM="Docker Engine is required. Install Docker, start it, then run Bede Setup again."
+    return 2
+  fi
+
+  if [[ ! -d "$app" ]]; then
+    if command -v docker >/dev/null 2>&1; then
+      BEDE_DOCKER_PROBLEM="Docker is not answering (engine: ${context:-unknown}). Start your Docker engine, then choose Install again."
+      return 5
+    fi
+    BEDE_DOCKER_PROBLEM="Docker Desktop is not installed. Install Docker Desktop for Mac from docker.com, open it once, then choose Install again."
+    return 2
+  fi
+
+  # Only Docker Desktop's own engine is opened. Another engine the user chose
+  # (a different context, or DOCKER_HOST) is theirs to start; opening Docker
+  # Desktop would not make it answer.
+  if [[ -n "${DOCKER_HOST:-}" ]] || [[ -n "$context" && "$context" != "desktop-linux" && "$context" != "default" ]]; then
+    BEDE_DOCKER_PROBLEM="Docker is set to use the '${context:-DOCKER_HOST}' engine, which is not answering. Start that engine, then choose Install again."
+    return 5
+  fi
+
+  bede_docker_note "Opening Docker Desktop"
+  if ! open -g -a "$app" >/dev/null 2>&1; then
+    BEDE_DOCKER_PROBLEM="Docker Desktop could not be opened. Open Docker Desktop yourself, wait until it says it is running, then choose Install again."
+    return 3
+  fi
+
+  bede_docker_note "Waiting for Docker Desktop to start (up to ${wait} seconds)"
+  local waited=0
+  while (( waited < wait )); do
+    sleep "$poll"
+    waited=$(( waited + poll ))
+    hash -r 2>/dev/null || true  # Docker Desktop may install its command on first start
+    bede_docker_usable && return 0
+  done
+  BEDE_DOCKER_PROBLEM="Docker Desktop did not finish starting within ${wait} seconds. Open Docker Desktop, wait until it says it is running (it may be asking you to sign in or accept its terms), then choose Install again."
+  return 4
+}

@@ -64,9 +64,19 @@ command -v docker >/dev/null 2>&1; then echo yes; else echo no; fi)"
 }
 trap 'diagnose_exit "$?"' EXIT
 fail() { printf 'Bede installation incomplete: %s\n' "$*" >&2; exit 1; }
-command -v docker >/dev/null || fail "Docker Desktop / Engine is required"
+# The selected Docker engine must answer. This is Bede's explicit startup
+# path, so on a Mac it may open the existing Docker Desktop app and wait a
+# bounded time (docker-ready.sh); it never changes Docker's settings.
+if [[ -f docker-ready.sh ]]; then
+  # shellcheck source=docker-ready.sh
+  source ./docker-ready.sh
+  # The Mac app shows only BEDE_PROGRESS lines, so the next step travels as one.
+  bede_ensure_docker || { progress "Checking this Mac" failed "$BEDE_DOCKER_PROBLEM"; fail "$BEDE_DOCKER_PROBLEM"; }
+else
+  command -v docker >/dev/null || fail "Docker Desktop / Engine is required"
+  docker info >/dev/null 2>&1 || fail "Start Docker, then reopen Bede Setup"
+fi
 docker compose version >/dev/null 2>&1 || fail "Docker Compose is unavailable"
-docker info >/dev/null 2>&1 || fail "Start Docker, then reopen Bede Setup"
 [[ -f images.tar || -f IMAGE_DIGESTS ]] || fail "Missing image archive or pinned registry digest manifest."
 [[ -f ARCH ]] || fail "The package CPU architecture manifest is missing."
 phase="architecture-check"
@@ -178,6 +188,19 @@ docker compose --env-file .env "${compose_files[@]}" config --quiet || fail "Inv
 progress "Starting Bede" working "Starting local services"
 phase="container-start"
 docker compose --env-file .env "${compose_files[@]}" up -d --no-build --pull never || fail "Bede containers did not start"
+# `up -d` leaves a running container alone, so an API whose watchdog has used
+# its recovery budget (running, unhealthy, no API) is restarted here: choosing
+# Install again is how a family restarts Bede.
+bede_restart_unhealthy_api() {
+  local id health
+  id="$(docker compose --env-file .env "${compose_files[@]}" ps -q api 2>/dev/null || true)"
+  [[ -n "$id" ]] || return 0
+  health="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{end}}' "$id" 2>/dev/null || true)"
+  [[ "$health" == "unhealthy" ]] || return 0
+  progress "Starting Bede" working "Restarting the part of Bede that stopped answering"
+  docker compose --env-file .env "${compose_files[@]}" restart api
+}
+bede_restart_unhealthy_api || fail "Bede could not restart its service that stopped answering"
 progress "Starting Bede" done "Services started"
 phase="https-health"
 progress "Confirming secure access" working "Checking the secure local connection"

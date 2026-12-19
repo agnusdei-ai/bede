@@ -71,12 +71,18 @@ async function failedIssueRow(env: Env, code: "unmapped_price" | "database_error
   return begun.operationId;
 }
 
-function stubDeps(invoices: PaidInvoice[], status: string | null = "active"): ReconcileDeps & { calls: number } {
+function stubDeps(
+  invoices: PaidInvoice[],
+  status: string | null = "active",
+  truncated = false,
+): ReconcileDeps & { calls: number; createdSince: number[] } {
   const deps = {
     calls: 0,
-    async listPaidInvoices() {
+    createdSince: [] as number[],
+    async listPaidInvoices(createdSinceUnix: number) {
       deps.calls += 1;
-      return invoices;
+      deps.createdSince.push(createdSinceUnix);
+      return { invoices, truncated };
     },
     async retrieveSubscriptionStatus() {
       return status;
@@ -119,6 +125,15 @@ describe("the local pass", () => {
     const row = await env.DB.prepare("select state from fulfilments where operation_id = ?").bind(op).first<{ state: string }>();
     expect(row!.state).toBe("delivered");
     expect(licenceEmails()).toHaveLength(1);
+  });
+
+  it("an unmapped price is still issued after more retries than the cap, once the price is back", async () => {
+    const env = makeEnv({ STRIPE_PRICE_ID_ANNUAL: "" });
+    const op = await failedIssueRow(env);
+    await env.DB.prepare("update fulfilments set attempts = 40 where operation_id = ?").bind(op).run();
+    const configured = { ...env, STRIPE_PRICE_ID_ANNUAL: PRICE } as Env;
+    await reconcileLocal(configured, later(), QUIET);
+    expect(await count(env.DB, "select count(*) as n from licenses")).toBe(1);
   });
 
   it("two overlapping passes retry once and issue one licence", async () => {
@@ -182,14 +197,54 @@ describe("the Stripe pass", () => {
     expect(await count(env.DB, "select count(*) as n from licenses")).toBe(0);
   });
 
-  it("issues nothing for a subscription no longer live, and leaves a row the alert names", async () => {
+  it("issues nothing for a subscription no longer live, leaves a row the alert names, and the local pass does not issue it later", async () => {
     const env = makeEnv();
     const run = await reconcileStripe(env, new Date().toISOString(), stubDeps([{ ...FIRST_INVOICE, paidAt: nowUnix() - 3600 }], "canceled"), QUIET);
     expect(run.stranded).toBe(1);
     expect(await count(env.DB, "select count(*) as n from licenses")).toBe(0);
     const row = await env.DB.prepare("select state, error_code from fulfilments").bind().first<{ state: string; error_code: string }>();
     expect(row).toEqual({ state: "failed", error_code: "subscription_not_live" });
+    // The next ticks of the local pass must not undo the Stripe pass's
+    // judgement and email a licence for a cancelled, refunded subscription.
+    await reconcileLocal(env, later(), QUIET);
+    await reconcileLocal(env, later(FULFILMENT_WINDOW_MINUTES * 4), QUIET);
+    expect(await count(env.DB, "select count(*) as n from licenses")).toBe(0);
+    expect(licenceEmails()).toHaveLength(0);
     expect(await alertIfNeeded(env, later(), "ok")).toBe("sent");
+  });
+
+  it("a list longer than one run reads is recorded as partial and alerted, never as ok", async () => {
+    const env = makeEnv();
+    const run = await reconcileStripe(env, new Date().toISOString(), stubDeps([], "active", true), QUIET);
+    expect(run.outcome).toBe("partial");
+    const recorded = await env.DB.prepare("select outcome, detail_code from reconciliation_runs where scope = 'stripe'").bind().first();
+    expect(recorded).toEqual({ outcome: "partial", detail_code: "stripe_list_truncated" });
+    expect(await alertIfNeeded(env, new Date().toISOString(), "partial")).toBe("sent");
+    expect(alertEmails()[0]![0].html).toContain("did not finish");
+  });
+
+  it("lists invoices created far enough back to find a renewal paid after weeks of dunning", async () => {
+    const env = makeEnv();
+    const deps = stubDeps([]);
+    await reconcileStripe(env, new Date().toISOString(), deps, QUIET);
+    expect(deps.createdSince[0]).toBeLessThanOrEqual(nowUnix() - 30 * 86_400);
+  });
+
+  it("ignores a paid invoice on another product's price: no row, no stored email, no alert", async () => {
+    const env = makeEnv();
+    const other: PaidInvoice = {
+      ...FIRST_INVOICE,
+      id: "in_other",
+      subscriptionId: "sub_other",
+      customerEmail: "someone-else@example.com",
+      priceId: "price_other_product",
+      paidAt: nowUnix() - 3600,
+    };
+    const cycle: PaidInvoice = { ...other, id: "in_other_cycle", billingReason: "subscription_cycle" };
+    const run = await reconcileStripe(env, new Date().toISOString(), stubDeps([other, cycle]), QUIET);
+    expect(run).toMatchObject({ outcome: "ok", checked: 0, stranded: 0 });
+    expect(await count(env.DB, "select count(*) as n from fulfilments")).toBe(0);
+    expect(await alertIfNeeded(env, later(), "ok")).toBe("nothing_to_report");
   });
 
   it("a 403 from Stripe is recorded as unavailable and alerted, never as a clean run", async () => {

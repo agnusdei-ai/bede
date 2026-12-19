@@ -37,9 +37,9 @@ export interface HealthReport {
     operator_alert_email?: boolean;
   };
   info: {
-    stripe_key_mode: "test" | "live" | "unset";
+    stripe_key_mode: "test" | "live" | "unknown" | "unset";
     email_allowlist: "none" | "restricted";
-    last_stripe_reconciliation: "ok" | "unavailable" | "not_configured" | "error" | "never";
+    last_stripe_reconciliation: "ok" | "partial" | "unavailable" | "not_configured" | "error" | "never";
   };
 }
 
@@ -47,10 +47,14 @@ function present(value: string | undefined): boolean {
   return typeof value === "string" && value.trim().length > 0;
 }
 
-export function stripeKeyMode(key: string | undefined): "test" | "live" | "unset" {
+/** Read from the prefix only. Anything that is neither a test nor a live
+ * prefix (a mistyped or pasted-wrong value) is 'unknown', never 'live'. */
+export function stripeKeyMode(key: string | undefined): "test" | "live" | "unknown" | "unset" {
   const value = (key ?? "").trim();
   if (value.length === 0) return "unset";
-  return value.startsWith("sk_test_") || value.startsWith("rk_test_") ? "test" : "live";
+  if (value.startsWith("sk_test_") || value.startsWith("rk_test_")) return "test";
+  if (value.startsWith("sk_live_") || value.startsWith("rk_live_")) return "live";
+  return "unknown";
 }
 
 export async function handleHealth(env: Env): Promise<Response> {
@@ -111,7 +115,7 @@ export async function handleHealth(env: Env): Promise<Response> {
     const run = await env.DB
       .prepare("select outcome from reconciliation_runs where scope = 'stripe' order by ran_at desc limit 1")
       .first<{ outcome: string }>();
-    if (run && ["ok", "unavailable", "not_configured", "error"].includes(run.outcome)) {
+    if (run && ["ok", "partial", "unavailable", "not_configured", "error"].includes(run.outcome)) {
       lastStripe = run.outcome as HealthReport["info"]["last_stripe_reconciliation"];
     }
   } catch {

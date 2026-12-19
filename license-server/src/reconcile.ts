@@ -7,16 +7,19 @@
  *   LOCAL, every tick (15 minutes). Fulfilment rows stuck short of `issued`
  *   for longer than FULFILMENT_WINDOW_MINUTES are retried through the same
  *   path the webhook uses (src/fulfil_issue.ts). An unmapped price is retried
- *   too, which is how a purchase made while the price was missing recovers
+ *   too (with no cap on attempts), which is how a purchase made while the price was missing recovers
  *   once STRIPE_PRICE_ID_ANNUAL is set and deployed.
  *
  *   STRIPE, hourly (the tick in the first quarter of each hour). Asks Stripe
- *   for invoices paid in the last STRIPE_LOOKBACK_HOURS and checks each
+ *   for invoices paid in the last STRIPE_LOOKBACK_HOURS (listed by creation
+ *   over STRIPE_CREATED_LOOKBACK_DAYS, since a renewal can be paid weeks after
+ *   it was created) on a configured Bede price, and checks each
  *   subscription has a licence. This catches the case the local pass cannot:
  *   a purchase that left no row at all (the webhook never arrived, or the
  *   database was down when it did). It needs Invoices read and Subscriptions
- *   read on the Stripe key; a 401 or 403 is recorded as 'unavailable' and
- *   alerted, never reported as a clean run.
+ *   read on the Stripe key; a 401 or 403 is recorded as 'unavailable', and a
+ *   list longer than one run reads as 'partial'. Both are alerted, never
+ *   reported as a clean run.
  *
  * Never a second licence for one subscription: every issuance goes through
  * issueLicenseForEvent, and the partial unique index on
@@ -46,10 +49,31 @@ import { sendOperatorAlert, type AlertOutcome } from "./alerts";
 import { stripeClient } from "./billing/subscription";
 
 export const FULFILMENT_WINDOW_MINUTES = 30;
+/** Paid within this many hours. Filtered on the invoice's PAID time. */
 export const STRIPE_LOOKBACK_HOURS = 48;
+/** How far back to list invoices by CREATION time. Stripe lists by creation,
+ * and a renewal invoice can sit in dunning for weeks before it is paid (the
+ * dunning-recovery case, where the licence was revoked and the reactivating
+ * webhook is the one that got lost), so the creation window must cover the
+ * retry schedule, not just the paid window. */
+export const STRIPE_CREATED_LOOKBACK_DAYS = 35;
+/** Retries per row. An `unmapped_price` row is not capped: it cannot succeed
+ * until the price is configured, and once it is, the purchase must still be
+ * issued however long that took. Each retry is a database read, no Stripe
+ * call. */
 export const MAX_RETRY_ATTEMPTS = 20;
 export const REALERT_HOURS = 24;
-const MAX_INVOICE_PAGES = 3;
+const MAX_INVOICE_PAGES = 10;
+
+/**
+ * Error codes the local pass never retries. `subscription_not_live` is the
+ * Stripe pass's own judgement that the subscription was cancelled (often
+ * refunded) after its first payment: retrying it would issue and email a
+ * working licence for a subscription nobody is paying for. The row stays so
+ * the alert names it.
+ */
+export const TERMINAL_ERROR_CODES = ["subscription_not_live"] as const;
+const TERMINAL_SQL = TERMINAL_ERROR_CODES.map((code) => `'${code}'`).join(", ");
 
 /** A paid invoice, as much of it as reconciliation reads. */
 export interface PaidInvoice {
@@ -65,22 +89,31 @@ export interface PaidInvoice {
   readonly periodEnd: string | null;
 }
 
+export interface PaidInvoicePage {
+  readonly invoices: PaidInvoice[];
+  /** Stripe had more invoices than were read. The run is then 'partial',
+   * never 'ok': a check that did not finish is not an all-clear. */
+  readonly truncated: boolean;
+}
+
 export interface ReconcileDeps {
-  listPaidInvoices(sinceUnix: number): Promise<PaidInvoice[]>;
+  /** Paid invoices CREATED at or after `createdSinceUnix`. */
+  listPaidInvoices(createdSinceUnix: number): Promise<PaidInvoicePage>;
   /** The subscription's status, or null when Stripe has no such subscription. */
   retrieveSubscriptionStatus(subscriptionId: string): Promise<string | null>;
 }
 
 export function stripeReconcileDeps(env: Pick<Env, "STRIPE_SECRET_KEY">): ReconcileDeps {
   return {
-    async listPaidInvoices(sinceUnix) {
+    async listPaidInvoices(createdSinceUnix) {
       const stripe = stripeClient(env);
       const out: PaidInvoice[] = [];
       let startingAfter: string | undefined;
+      let truncated = false;
       for (let page = 0; page < MAX_INVOICE_PAGES; page++) {
         const list = await stripe.invoices.list({
           status: "paid",
-          created: { gte: sinceUnix },
+          created: { gte: createdSinceUnix },
           limit: 100,
           ...(startingAfter ? { starting_after: startingAfter } : {}),
         });
@@ -108,9 +141,13 @@ export function stripeReconcileDeps(env: Pick<Env, "STRIPE_SECRET_KEY">): Reconc
           });
         }
         if (!list.has_more || list.data.length === 0) break;
+        if (page === MAX_INVOICE_PAGES - 1) {
+          truncated = true;
+          break;
+        }
         startingAfter = list.data[list.data.length - 1]!.id;
       }
-      return out;
+      return { invoices: out, truncated };
     },
     async retrieveSubscriptionStatus(subscriptionId) {
       try {
@@ -187,7 +224,9 @@ export async function reconcileLocal(
   const due = await env.DB
     .prepare(
       `select * from fulfilments
-       where state in ('claimed', 'failed') and updated_at < ? and attempts < ?
+       where state in ('claimed', 'failed') and updated_at < ?
+         and coalesce(error_code, '') not in (${TERMINAL_SQL})
+         and (attempts < ? or error_code = 'unmapped_price')
        order by updated_at limit 25`,
     )
     .bind(staleBefore, MAX_RETRY_ATTEMPTS)
@@ -217,7 +256,7 @@ export async function reconcileLocal(
   return { checked, retried, stuck: stuck?.n ?? 0 };
 }
 
-export type StripeRunOutcome = "ok" | "unavailable" | "not_configured" | "error";
+export type StripeRunOutcome = "ok" | "partial" | "unavailable" | "not_configured" | "error";
 
 /** Check Stripe's paid invoices against our licences and record the run. */
 export async function reconcileStripe(
@@ -232,21 +271,32 @@ export async function reconcileStripe(
   }
   const provider = deps ?? stripeReconcileDeps(env);
   const windowEnd = Math.floor(Date.parse(minutesBefore(nowIso, FULFILMENT_WINDOW_MINUTES)) / 1000);
-  const since = Math.floor(Date.parse(nowIso) / 1000) - STRIPE_LOOKBACK_HOURS * 3600;
+  const nowUnix = Math.floor(Date.parse(nowIso) / 1000);
+  const paidSince = nowUnix - STRIPE_LOOKBACK_HOURS * 3600;
+  const createdSince = nowUnix - STRIPE_CREATED_LOOKBACK_DAYS * 86_400;
+  const prices = configuredEntitlements(env);
   let checked = 0;
   let stranded = 0;
   let retried = 0;
+  let truncated = false;
   try {
-    const invoices = await provider.listPaidInvoices(since);
-    for (const inv of invoices) {
-      if (!inv.subscriptionId || inv.paidAt === null || inv.paidAt > windowEnd) continue;
-      checked += 1;
+    const page = await provider.listPaidInvoices(createdSince);
+    truncated = page.truncated;
+    for (const inv of page.invoices) {
+      if (!inv.subscriptionId || inv.paidAt === null || inv.paidAt > windowEnd || inv.paidAt < paidSince) continue;
+      // Not one of ours: another product on the same Stripe account. Opening a
+      // row would store that customer's email here and raise a standing false
+      // alarm. A renewal on an older Bede price still counts when we hold its
+      // licence (below).
+      const bedePrice = entitlementForPriceId(prices, inv.priceId) !== null;
       const licence = await env.DB
         .prepare(
           "select id, valid_until from licenses where payment_provider = 'stripe' and external_subscription_id = ?",
         )
         .bind(inv.subscriptionId)
         .first<{ id: string; valid_until: string | null }>();
+      if (!bedePrice && !licence) continue;
+      checked += 1;
 
       if (inv.billingReason === "subscription_create") {
         if (licence) continue;
@@ -336,8 +386,18 @@ export async function reconcileStripe(
     logger.error(`Stripe reconciliation ${outcome}: the check did not complete`);
     return { outcome, checked, stranded, retried };
   }
-  await recordRun(env.DB, { ranAt: nowIso, scope: "stripe", outcome: "ok", checked, stranded, retried });
-  return { outcome: "ok", checked, stranded, retried };
+  const outcome: StripeRunOutcome = truncated ? "partial" : "ok";
+  await recordRun(env.DB, {
+    ranAt: nowIso,
+    scope: "stripe",
+    outcome,
+    detail: truncated ? "stripe_list_truncated" : null,
+    checked,
+    stranded,
+    retried,
+  });
+  if (truncated) logger.error("Stripe reconciliation partial: more paid invoices than one run reads");
+  return { outcome, checked, stranded, retried };
 }
 
 /**
@@ -370,11 +430,11 @@ export async function alertIfNeeded(
   const refused = rows.length - money.length;
 
   let stripeUnavailable = false;
-  if (stripeOutcome === "unavailable" || stripeOutcome === "error") {
+  if (stripeOutcome === "unavailable" || stripeOutcome === "error" || stripeOutcome === "partial") {
     const earlier = await env.DB
       .prepare(
         `select count(*) as n from reconciliation_runs
-         where scope = 'stripe' and outcome in ('unavailable', 'error') and ran_at >= ? and ran_at <= ?`,
+         where scope = 'stripe' and outcome in ('unavailable', 'error', 'partial') and ran_at >= ? and ran_at <= ?`,
       )
       .bind(realertBefore, nowIso)
       .first<{ n: number }>();
@@ -398,7 +458,9 @@ export async function alertIfNeeded(
   if (refused > 0) lines.push(`${refused} not delivered because this deployment only writes to its allowlist.`);
   if (stripeUnavailable) {
     lines.push(
-      "The hourly check against Stripe could not run (Stripe refused the request, or it failed). Payments that left no record here cannot be found until it runs again.",
+      stripeOutcome === "partial"
+        ? "The hourly check against Stripe did not finish: Stripe had more paid invoices than one run reads. Payments that left no record here may not have been checked."
+        : "The hourly check against Stripe could not run (Stripe refused the request, or it failed). Payments that left no record here cannot be found until it runs again.",
     );
   }
   const ids = money.slice(0, 50).map((row) => row.operation_id);

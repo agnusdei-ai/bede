@@ -218,7 +218,8 @@ export async function claimForRetry(
   const result = await db
     .prepare(
       `update fulfilments set state = 'claimed', attempts = attempts + 1, updated_at = ?
-       where operation_id = ? and state in ('claimed', 'failed') and updated_at < ?`,
+       where operation_id = ? and state in ('claimed', 'failed') and updated_at < ?
+         and coalesce(error_code, '') <> 'subscription_not_live'`,
     )
     .bind(nowIso, operationId, staleBeforeIso)
     .run();

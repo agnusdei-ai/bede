@@ -80,6 +80,10 @@ describe("GET /v1/health", () => {
     expect(stripeKeyMode("sk_test_1")).toBe("test");
     expect(stripeKeyMode("rk_test_1")).toBe("test");
     expect(stripeKeyMode("sk_live_1")).toBe("live");
+    expect(stripeKeyMode("rk_live_1")).toBe("live");
+    // A mistyped or wrong value is never reported as live.
+    expect(stripeKeyMode("pk_live_1")).toBe("unknown");
+    expect(stripeKeyMode("whsec_1")).toBe("unknown");
     expect(stripeKeyMode("")).toBe("unset");
   });
 });

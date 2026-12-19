@@ -81,19 +81,27 @@ export default {
    */
   async scheduled(event: ScheduledController, env: Env): Promise<void> {
     const nowIso = new Date().toISOString();
-    // Every tick re-tries license emails that did not go out (src/delivery.ts),
-    // so a provider outage is recovered in minutes, not at tomorrow's run.
-    const retried = await retryUndelivered(env, nowIso);
-    console.log(
-      `license deliveries ${nowIso}: considered=${retried.considered} sent=${retried.sent} failed=${retried.failed}`,
-    );
-    // Every tick retries paid purchases stuck short of a licence; the tick in
-    // the first quarter of each hour also checks Stripe's paid invoices
-    // (src/reconcile.ts). It never throws into this handler.
-    const minute = new Date(event.scheduledTime ?? Date.now()).getUTCMinutes();
-    await reconcile(env, nowIso, { includeStripe: minute < 15 });
+    // Both crons fire together at 14:00 UTC. The daily one sends reminders
+    // only; everything else belongs to the 15-minute one, so the delivery
+    // retry, the reconciliation and its operator alert never run twice at
+    // once. (A trigger with no cron name, such as a manual test run, does
+    // everything.)
+    const daily = event.cron === DAILY_CRON;
+    if (!daily) {
+      // Every tick re-tries license emails that did not go out
+      // (src/delivery.ts), so a provider outage is recovered in minutes.
+      const retried = await retryUndelivered(env, nowIso);
+      console.log(
+        `license deliveries ${nowIso}: considered=${retried.considered} sent=${retried.sent} failed=${retried.failed}`,
+      );
+      // Every tick retries paid purchases stuck short of a licence; the tick
+      // in the first quarter of each hour also checks Stripe's paid invoices
+      // (src/reconcile.ts). It never throws into this handler.
+      const minute = new Date(event.scheduledTime ?? Date.now()).getUTCMinutes();
+      await reconcile(env, nowIso, { includeStripe: minute < 15 });
+    }
     // The trial-ending reminders stay on their once-a-day cadence.
-    if (event.cron === undefined || event.cron === DAILY_CRON) {
+    if (event.cron === undefined || daily) {
       const today = nowIso.slice(0, 10);
       const run = await sendDueTrialReminders(env, today);
       console.log(

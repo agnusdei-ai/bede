@@ -57,6 +57,18 @@ describe("the scheduled handler runs the reconciliation", () => {
     });
   });
 
+  it("the daily 14:00 cron sends reminders only, so the reconciliation and its alert do not run twice with the 15-minute tick", async () => {
+    const env = makeEnv();
+    await stuck(env);
+    const daily = { cron: "0 14 * * *", scheduledTime: Date.UTC(2026, 11, 19, 14, 0), noRetry() {} } as unknown as ScheduledController;
+    await worker.scheduled(daily, env);
+    expect(await env.DB.prepare("select count(*) as n from reconciliation_runs").bind().first()).toEqual({ n: 0 });
+    expect(await env.DB.prepare("select count(*) as n from licenses").bind().first()).toEqual({ n: 0 });
+    // The 15-minute tick at the same minute does the reconciliation, once.
+    await worker.scheduled(tick(0), env);
+    expect(await env.DB.prepare("select count(*) as n from reconciliation_runs where scope = 'stripe'").bind().first()).toEqual({ n: 1 });
+  });
+
   it("adds the Stripe pass on the tick in the first quarter of the hour", async () => {
     const env = makeEnv();
     await worker.scheduled(tick(0), env);

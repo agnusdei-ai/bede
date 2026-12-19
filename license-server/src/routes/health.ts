@@ -14,7 +14,11 @@
  *
  * `info` is reported and never fails the check: which kind of Stripe key is
  * set (test or live, read from its prefix only), whether email is restricted
- * to an allowlist, and how the last Stripe reconciliation went.
+ * to an allowlist, whether an address is still a committed placeholder, and
+ * how the last Stripe reconciliation went. This endpoint is public, so `info`
+ * tells anyone whether a deployment runs a test or live key and is
+ * restricted to an allowlist. That is accepted: no value is ever returned,
+ * and the operator needs it without a token right after a deploy.
  */
 
 import type { Env } from "../types";
@@ -39,6 +43,11 @@ export interface HealthReport {
   info: {
     stripe_key_mode: "test" | "live" | "unknown" | "unset";
     email_allowlist: "none" | "restricted";
+    /** The operator alert address or the allowlist still holds a committed
+     * placeholder (an address ending in .invalid, which can receive
+     * nothing). Expected on a fresh staging checkout; replace it with a role
+     * address on @agnusdei.ai and commit that. */
+    placeholder_address: boolean;
     last_stripe_reconciliation: "ok" | "partial" | "unavailable" | "not_configured" | "error" | "never";
   };
 }
@@ -55,6 +64,11 @@ export function stripeKeyMode(key: string | undefined): "test" | "live" | "unkno
   if (value.startsWith("sk_test_") || value.startsWith("rk_test_")) return "test";
   if (value.startsWith("sk_live_") || value.startsWith("rk_live_")) return "live";
   return "unknown";
+}
+
+function hasPlaceholderAddress(env: Env): boolean {
+  const values = [env.OPERATOR_ALERT_EMAIL ?? "", env.EMAIL_RECIPIENT_ALLOWLIST ?? ""];
+  return values.some((value) => value.split(",").some((part) => /\.invalid\s*$/i.test(part.trim())));
 }
 
 export async function handleHealth(env: Env): Promise<Response> {
@@ -129,6 +143,7 @@ export async function handleHealth(env: Env): Promise<Response> {
     info: {
       stripe_key_mode: stripeKeyMode(env.STRIPE_SECRET_KEY),
       email_allowlist: parseAllowlist(env.EMAIL_RECIPIENT_ALLOWLIST) === null ? "none" : "restricted",
+      placeholder_address: hasPlaceholderAddress(env),
       last_stripe_reconciliation: lastStripe,
     },
   };

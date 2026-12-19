@@ -1,9 +1,12 @@
 /**
  * wrangler.jsonc's two environments. `wrangler deploy` with no --env deploys
  * the top-level block (production); `--env staging` deploys env.staging.
- * vars, routes, d1_databases and ratelimits are not inherited by an
- * environment, so staging must declare its own, and any value it shares with
- * production by accident would point a public test page at production data.
+ * vars, d1_databases and ratelimits are NOT inherited by an environment, so
+ * staging declares its own. routes, triggers and workers_dev ARE inherited
+ * (wrangler 4's validateRoutes: inheritance is skipped only when the
+ * environment sets the key), so staging must set each of them explicitly: an
+ * omitted "routes" would attach licensing.agnusdei.ai to the staging Worker
+ * and take it away from production on the first staging deploy.
  */
 
 import { readFileSync } from "node:fs";
@@ -29,12 +32,20 @@ const config: Block = JSON.parse(
 const staging = config.env?.["staging"];
 
 describe("wrangler environments", () => {
-  it("staging exists with its own name, no route, and a workers.dev address", () => {
+  it("staging exists with its own name, an explicitly empty routes list, and a workers.dev address", () => {
     expect(staging).toBeDefined();
     expect(staging!.name).toBe("bede-license-server-staging");
     expect(staging!.name).not.toBe(config.name);
-    expect(staging).not.toHaveProperty("routes");
+    // Explicitly empty, never absent: an absent key inherits production's
+    // custom domain.
+    expect(staging!.routes).toEqual([]);
     expect(staging!.workers_dev).toBe(true);
+  });
+
+  it("staging sets every key an environment would otherwise inherit from production", () => {
+    for (const key of ["routes", "triggers", "workers_dev"] as const) {
+      expect(staging, key).toHaveProperty(key);
+    }
   });
 
   it("staging has its own database", () => {
@@ -56,9 +67,12 @@ describe("wrangler environments", () => {
     expect(config.triggers).toEqual({ crons: ["0 14 * * *", "*/15 * * * *"] });
   });
 
-  it("both blocks declare every var in the file, so a deploy never wipes one", () => {
+  it("both blocks declare every var either block uses (bar the staging-only switch), so a deploy never wipes one", () => {
+    const names = new Set([...Object.keys(config.vars ?? {}), ...Object.keys(staging!.vars ?? {})]);
+    names.delete("STRIPE_TEST_CLOCK_CHECKOUT");
+    expect([...names].sort()).toEqual(["EMAIL_RECIPIENT_ALLOWLIST", "OPERATOR_ALERT_EMAIL", "PUBLIC_BASE_URL", "STRIPE_PRICE_ID_ANNUAL"]);
     for (const block of [config, staging!]) {
-      for (const name of ["PUBLIC_BASE_URL", "STRIPE_PRICE_ID_ANNUAL", "OPERATOR_ALERT_EMAIL", "EMAIL_RECIPIENT_ALLOWLIST"]) {
+      for (const name of names) {
         expect(block.vars, name).toHaveProperty(name);
       }
     }

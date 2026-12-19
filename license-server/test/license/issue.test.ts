@@ -102,6 +102,16 @@ describe("issueLicenseForEvent", () => {
     expect(String(payload.expires)).toMatch(/^2031-/);
   });
 
+  it("never writes the customer's email address to the log", async () => {
+    const lines: string[] = [];
+    const capture = { info: (m: string) => lines.push(m), error: (m: string) => lines.push(m) };
+    const db = createTestD1();
+    await issueLicenseForEvent({ db, event: createdEvent(), entitlement: ENTITLEMENT, privateKeyPem: VECTOR.private_key_pem, logger: capture });
+    await issueLicenseForEvent({ db, event: createdEvent({ external_event_id: "evt_again" }), entitlement: ENTITLEMENT, privateKeyPem: VECTOR.private_key_pem, logger: capture });
+    expect(lines.length).toBeGreaterThan(0);
+    for (const line of lines) expect(line).not.toContain("@");
+  });
+
   it("falls back to one configured term when the event carries no period end", () => {
     const before = Date.now();
     const ts = Date.parse(firstValidUntil(createdEvent(), ENTITLEMENT));

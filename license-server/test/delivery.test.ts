@@ -277,7 +277,7 @@ describe("GET /v1/health", () => {
         email_key: true,
         email_sender: true,
       },
-      info: { stripe_key_mode: "unset", email_allowlist: "none", last_stripe_reconciliation: "never" },
+      info: { stripe_key_mode: "unset", email_allowlist: "none", placeholder_address: false, last_stripe_reconciliation: "never" },
     });
   });
 

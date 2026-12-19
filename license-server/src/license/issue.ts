@@ -286,7 +286,7 @@ export async function issueLicenseForEvent(input: {
   }
 
   logger.info(
-    `event ${event.external_event_id}: issued license ${licenseId} (tier ${entitlement.tier}, seats ${entitlement.seats}) for ${event.customer_email}`,
+    `event ${event.external_event_id}: issued license ${licenseId} (tier ${entitlement.tier}, seats ${entitlement.seats}) for subscription ${event.external_subscription_id}`,
   );
   return { issued, reason: "issued" };
 }

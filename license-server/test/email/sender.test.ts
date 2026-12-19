@@ -30,6 +30,18 @@ describe("the email sender", () => {
       to: "family@example.test",
       subject: "Your key",
       html: "<p>Hi</p>",
+      text: "Hi",
     });
+  });
+
+  it("sends the caller's own plain-text copy when it gives one", async () => {
+    const fetchSpy = vi.fn(async () => new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", fetchSpy);
+
+    const client = createResendClient("re_test_key", "Bede <bede@agnusdei.ai>");
+    await client.send({ to: "family@example.test", subject: "Your key", html: "<p>Hi</p>", text: "Hello" });
+
+    const [, init] = fetchSpy.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(init.body as string).text).toBe("Hello");
   });
 });

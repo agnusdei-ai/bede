@@ -9,6 +9,7 @@
 
 import { TRIAL_DAYS } from "../license/issue";
 import { DOWNLOAD_URL, SUPPORT_EMAIL } from "../onboarding";
+import { emailButton, emailKeyBlock, emailLayout, htmlToText } from "./layout";
 
 const RESEND_URL = "https://api.resend.com/emails";
 
@@ -16,7 +17,7 @@ export interface ResendClient {
   /** Resolves when the provider ACCEPTED the message; rejects otherwise.
    * The provider's own message id is returned when it gave one, so a
    * delivery can later be matched to the provider's dashboard and logs. */
-  send(input: { to: string; subject: string; html: string }): Promise<void | { id?: string }>;
+  send(input: { to: string; subject: string; html: string; text?: string }): Promise<void | { id?: string }>;
 }
 
 /** Escape for interpolation into HTML email bodies — customer emails are
@@ -38,13 +39,22 @@ function activationSteps(licenseKey: string, keyLabel: string): string[] {
   const download = escapeHtml(DOWNLOAD_URL);
   const support = escapeHtml(SUPPORT_EMAIL);
   return [
-    "<p>Download Bede using the link below, install it, and enter this license key when asked.</p>",
-    `<p><a href="${download}">${download}</a></p>`,
-    `<p>${keyLabel}</p>`,
-    `<p style=\"font-family: ui-monospace, monospace; font-size: 13px; word-break: break-all;\">${escapeHtml(licenseKey)}</p>`,
-    "<p>After activation, follow the setup steps to begin your first activity.</p>",
-    `<p>Need help? <a href="mailto:${support}">${support}</a></p>`,
+    "<p>To get started, download Bede, install it, and paste this key when Bede asks for it.</p>",
+    emailButton(download, "Download Bede"),
+    emailKeyBlock(keyLabel, escapeHtml(licenseKey)),
+    "<p>Once the key is in, Bede walks you through setup and your first lesson.</p>",
+    `<p>Questions? Write to us at <a href="mailto:${support}">${support}</a>.</p>`,
   ];
+}
+
+/** Every template's body, put in the shared layout (logo, colors, footer).
+ * `preheader` is the line an inbox shows beside the subject. */
+function branded(lines: string[], preheader: string): string {
+  return emailLayout({
+    body: lines.filter((line) => line.length > 0).join("\n"),
+    preheader: escapeHtml(preheader),
+    supportEmail: escapeHtml(SUPPORT_EMAIL),
+  });
 }
 
 export function licenseDeliveryEmail(input: {
@@ -53,13 +63,16 @@ export function licenseDeliveryEmail(input: {
 }): { subject: string; html: string } {
   return {
     subject: `Your Bede license: ${input.planName}`,
-    html: [
-      "<p>Welcome to Bede!</p>",
-      `<p>Your ${escapeHtml(input.planName)} is active.</p>`,
-      ...activationSteps(input.licenseKey, "Your license key:"),
-      "<p>Keep this email — it is your only copy of the key. If you lose it, write to us and we can re-send it.</p>",
-      "<p>— The Bede team</p>",
-    ].join("\n"),
+    html: branded(
+      [
+        "<p>Thank you for choosing Bede.</p>",
+        `<p>Your ${escapeHtml(input.planName)} is active.</p>`,
+        ...activationSteps(input.licenseKey, "Your license key"),
+        "<p>Keep this email, since it holds your key. If you lose it, write to us and we will send it again.</p>",
+        "<p>The Bede team</p>",
+      ],
+      `Your ${input.planName} is active. Your key and download link are inside.`,
+    ),
   };
 }
 
@@ -95,8 +108,8 @@ export function trialDeliveryEmail(input: {
     // force when it was minted, and a literal here would mislabel any key
     // signed under a different one.
     subject: `Your Bede ${TRIAL_DAYS}-day free trial`,
-    html: [
-      "<p>Welcome to Bede!</p>",
+    html: branded([
+      "<p>Thank you for trying Bede.</p>",
       // No card was taken, and that is stated as the fact it is. What is NOT
       // stated is the old blanket "nothing will auto-charge": register entry
       // 39 §2 forbids retaining it, because the trial now converts to a
@@ -104,8 +117,8 @@ export function trialDeliveryEmail(input: {
       // the charge. Saying "no card was taken" is true and narrow; saying
       // "nothing will ever auto-charge" is a promise about a flow that now
       // exists.
-      `<p>Your <strong>${TRIAL_DAYS}-day free trial</strong> is active through <strong>${escapeHtml(input.expiresDate)}</strong>. No card was required to start it, and none is on file. When the trial ends, lessons stop until a license is applied.</p>`,
-      ...activationSteps(input.licenseKey, "Your trial license key:"),
+      `<p>Your ${TRIAL_DAYS}-day free trial runs through <strong>${escapeHtml(input.expiresDate)}</strong>. We did not ask for a card, and none is on file. When the trial ends, lessons stop until you add a license.</p>`,
+      ...activationSteps(input.licenseKey, "Your trial license key"),
       // Same rule as the trial-ending notice below: no price, no cadence, no
       // recurrence claim. This one asserted "$2,149/year" on DAY ZERO, before
       // the family had chosen a plan or a billing frequency, in the first
@@ -114,10 +127,10 @@ export function trialDeliveryEmail(input: {
       // else, because a partial set read early is the version a family
       // remembers.
       checkoutOpen
-        ? `<p>Nothing is decided during the trial, and no card is on file. If you would like to continue afterwards, the plans and their full terms are at <a href="${escapeHtml(input.storefrontUrl)}">${escapeHtml(input.storefrontUrl)}</a>.</p>`
-        : `<p>Nothing is decided during the trial, and no card is on file. Paid membership is not open yet. Questions? <a href="mailto:${escapeHtml(SUPPORT_EMAIL)}">${escapeHtml(SUPPORT_EMAIL)}</a></p>`,
-      "<p>— The Bede team</p>",
-    ].join("\n"),
+        ? `<p>To stay with Bede once the trial ends, the plans and their full terms are at <a href="${escapeHtml(input.storefrontUrl)}">${escapeHtml(input.storefrontUrl)}</a>.</p>`
+        : "<p>Paid membership is not open yet.</p>",
+      "<p>The Bede team</p>",
+    ], `Your free trial runs through ${input.expiresDate}. Your key and download link are inside.`),
   };
 }
 
@@ -168,15 +181,15 @@ export function trialEndingEmail(input: {
         : `in ${input.daysLeft} days`;
   return {
     subject: `Your Bede trial ends ${when}`,
-    html: [
-      `<p>Your Bede ${input.termDays}-day free trial ends <strong>${escapeHtml(input.expiresDate)}</strong> (${escapeHtml(when)}).</p>`,
-      "<p><strong>What happens then.</strong> Lessons stop. Bede will not tutor without a current license key — a parent can still sign in and apply one, and nothing on your machine is deleted. Your instance runs in your house, so your family's work stays where it is.</p>",
+    html: branded([
+      `<p>Your Bede ${input.termDays}-day free trial ends on <strong>${escapeHtml(input.expiresDate)}</strong> (${escapeHtml(when)}).</p>`,
+      "<p>After that, lessons stop until you add a license. You can still sign in, and nothing on your computer is deleted. Your family's work stays in your home.</p>",
       // Narrow and true: no card is on file. Deliberately NOT the old
       // blanket "nothing will auto-charge", which decision 36 §2 forbids
       // retaining now that the trial converts.
       checkoutOpen
-        ? "<p><strong>No card is on file.</strong> None was taken when the trial started. Continuing means subscribing — you would be asked for a card and to authorize a recurring charge, and that authorization is yours to give.</p>"
-        : "<p><strong>No card is on file.</strong> None was taken when the trial started.</p>",
+        ? "<p>No card is on file. If you subscribe, you will enter a card and agree to the recurring charge yourself.</p>"
+        : "<p>No card is on file.</p>",
       // DELIBERATELY NAMES NO PRICE, CADENCE OR RECURRENCE. This line used
       // to read "$2,149 USD per year ... recurring yearly until cancelled",
       // which was three separate problems in one sentence. It stated
@@ -192,11 +205,11 @@ export function trialEndingEmail(input: {
       // those things. So this points at where the plans are shown and makes
       // one promise only — the promise that nothing is decided here.
       checkoutOpen
-        ? `<p>If you would like to continue, the plans are at <a href="${escapeHtml(storefrontUrl)}">${escapeHtml(storefrontUrl)}</a>. You choose the plan and how often you pay, and the full terms — the amount, the currency, how often it recurs, when the first charge lands and how to cancel — are shown there before you are ever asked for a card.</p>`
-        : `<p>Paid membership is not open yet. If you would like to keep using Bede, write to <a href="mailto:${escapeHtml(SUPPORT_EMAIL)}">${escapeHtml(SUPPORT_EMAIL)}</a>.</p>`,
-      "<p>If Bede is not right for your family, you need do nothing at all.</p>",
-      "<p>&mdash; The Bede team</p>",
-    ].join("\n"),
+        ? `<p>To keep using Bede, choose a plan at <a href="${escapeHtml(storefrontUrl)}">${escapeHtml(storefrontUrl)}</a>. You pick the plan and how often you pay, and you see the price, the first charge date and how to cancel before you enter a card.</p>`
+        : `<p>Paid membership is not open yet. If you want to keep using Bede, write to us at <a href="mailto:${escapeHtml(SUPPORT_EMAIL)}">${escapeHtml(SUPPORT_EMAIL)}</a>.</p>`,
+      "<p>If Bede is not right for your family, you don't need to do anything.</p>",
+      "<p>The Bede team</p>",
+    ], `Your Bede trial ends ${input.expiresDate} (${when}).`),
   };
 }
 
@@ -252,20 +265,20 @@ export function cancellationConfirmedEmail(input: {
     const until = input.trialAccessUntilIso;
     return {
       subject: "Your Bede trial will not convert to a paid subscription",
-      html: [
+      html: branded([
         "<p>Your Bede trial will not convert to a paid subscription.</p>",
         `<p>You can continue using your trial until <strong>${escapeHtml(formatInstantUtc(until))}</strong> (${escapeHtml(until)}).</p>`,
         "<p>Cancelling does not restart or extend the trial.</p>",
         `<p><strong>Cancellation confirmed:</strong> ${escapeHtml(input.confirmedAtIso)}</p>`,
         `<p><strong>Reference:</strong> ${escapeHtml(input.reference)}</p>`,
         `<p>Your account: <a href="${escapeHtml(input.storefrontUrl)}">${escapeHtml(input.storefrontUrl)}</a></p>`,
-        "<p>&mdash; The Bede team</p>",
-      ].join("\n"),
+        "<p>The Bede team</p>",
+      ], "Your trial will not convert to a paid subscription."),
     };
   }
   return {
     subject: "Your Bede renewal is cancelled",
-    html: [
+    html: branded([
       "<p>Your subscription will not renew.</p>",
       `<p><strong>Cancellation confirmed:</strong> ${escapeHtml(input.confirmedAtIso)}</p>`,
       input.paidAccessEndsAtIso === null
@@ -278,16 +291,14 @@ export function cancellationConfirmedEmail(input: {
       // The disclaimer, not a promise. Present so nobody assumes the inverse.
       "<p>Cancelling renewal does not automatically refund your current payment.</p>",
       `<p>Your account: <a href="${escapeHtml(input.storefrontUrl)}">${escapeHtml(input.storefrontUrl)}</a></p>`,
-      "<p>&mdash; The Bede team</p>",
-    ]
-      .filter((line) => line.length > 0)
-      .join("\n"),
+      "<p>The Bede team</p>",
+    ], "Your subscription will not renew."),
   };
 }
 
 export function createResendClient(apiKey: string, fromAddress: string): ResendClient {
   return {
-    async send({ to, subject, html }: { to: string; subject: string; html: string }): Promise<{ id?: string }> {
+    async send({ to, subject, html, text }: { to: string; subject: string; html: string; text?: string }): Promise<{ id?: string }> {
       const response = await fetch(RESEND_URL, {
         method: "POST",
         headers: {
@@ -295,8 +306,17 @@ export function createResendClient(apiKey: string, fromAddress: string): ResendC
           "Content-Type": "application/json",
         },
         // Replies go to SUPPORT_EMAIL (bede@agnusdei.ai), the address every
-        // email gives for questions (owner direction 2026-12-16).
-        body: JSON.stringify({ from: fromAddress, reply_to: SUPPORT_EMAIL, to, subject, html }),
+        // email gives for questions (owner direction 2026-12-16). Every email
+        // also carries a plain-text copy of the same words, for a client that
+        // shows text only (owner report 2026-12-16).
+        body: JSON.stringify({
+          from: fromAddress,
+          reply_to: SUPPORT_EMAIL,
+          to,
+          subject,
+          html,
+          text: text ?? htmlToText(html),
+        }),
       });
       if (!response.ok) {
         // Never swallow: read the body for the operator's log, then throw.

@@ -8,6 +8,7 @@ children's lesson replies and ran out of its 20 s, so the child's message was
 not checked and not answered, about one turn in six with two children at once.
 """
 import asyncio
+from pathlib import Path
 
 import pytest
 
@@ -152,11 +153,20 @@ def test_checks_then_lessons_then_background():
     assert order == ["lesson A (running)", "check", "lesson B", "background"]
 
 
+def _function_source(module_path: str, name: str) -> str:
+    """The function's source as written in its file. Read from the file, not
+    the module attribute: other tests replace screen_images with a stub."""
+    import ast
+    path = Path(__file__).resolve().parent.parent / module_path
+    text = path.read_text()
+    node = next(n for n in ast.walk(ast.parse(text))
+                if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == name)
+    return ast.get_source_segment(text, node)
+
+
 def test_the_safety_checks_mark_themselves():
-    import inspect
-    from services import content_screen
-    assert "local_model_slots.as_check()" in inspect.getsource(moderation.classify_child_message)
-    assert "local_model_slots.as_check()" in inspect.getsource(content_screen.screen_images)
+    assert "local_model_slots.as_check()" in _function_source("services/moderation.py", "classify_child_message")
+    assert "local_model_slots.as_check()" in _function_source("services/content_screen.py", "screen_images")
 
 
 def test_the_math_evidence_call_is_a_brief_verdict(monkeypatch):

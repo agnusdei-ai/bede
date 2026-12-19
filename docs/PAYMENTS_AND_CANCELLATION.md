@@ -295,8 +295,11 @@ The policy to implement, each row a distinct answer:
 revocation now records why (`licenses.revoked_by`): `provider_dunning` (Stripe
 stopped retrying a failed payment), `provider_cancelled` (the subscription
 ended), `operator`, `refund` or `dispute`. A later paid renewal reactivates
-only `provider_dunning`. Every other kind, and a licence revoked before the
-column existed, stays revoked until an operator reinstates it
+only `provider_dunning`, and a cancellation, an operator revoke or a refund or
+dispute revoke that lands on a licence already revoked for a failed payment
+replaces that reason, so paying the open invoice cannot undo it. Every other
+kind, and a licence revoked before the column existed, stays revoked until an
+operator reinstates it
 (`POST /operator/licenses/<id>/reinstate`); the payment is recorded and the
 operator is emailed to refund or reinstate. Before this, every paid invoice
 set the licence back to active, which silently undid an operator's revoke and

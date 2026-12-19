@@ -260,9 +260,18 @@ with no `--env` (or `--env=""`) deploys the top-level block, which is
 production: the `licensing.agnusdei.ai` route, the `bede-licenses` database and
 rate-limit namespace `20261217`, exactly as before. `npx wrangler deploy --env
 staging` deploys `env.staging`: its own Worker name
-(`bede-license-server-staging`), its own database (`bede-licenses-staging`), no
-route (it is reached only on its `workers.dev` address), its own rate-limit
-namespace (`20261218`) and its own `vars`. Staging also runs the crons, so
+(`bede-license-server-staging`), its own database (`bede-licenses-staging`), an
+explicitly empty `routes` list (it is reached only on its `workers.dev`
+address), its own rate-limit namespace (`20261218`) and its own `vars`.
+
+**Why `"routes": []` must stay.** A wrangler environment does not inherit
+`vars`, `d1_databases` or `ratelimits`, but it DOES inherit `routes`,
+`triggers` and `workers_dev` when it leaves them out. A staging block with no
+`routes` key would inherit production's custom domain, and the first staging
+deploy would move `licensing.agnusdei.ai` to the staging Worker: families
+would reach the staging database and the test-mode checkout. `npx wrangler
+deploy --dry-run --env staging` prints a warning if that ever comes back;
+`license-server/test/wrangler-environments.test.ts` fails on it. Staging also runs the crons, so
 reminders, delivery retries and reconciliation can be tried; its
 `EMAIL_RECIPIENT_ALLOWLIST` means they can only ever write to the owner.
 
@@ -281,10 +290,27 @@ fail until they are replaced. Set it up once:
 2. In the staging block's `vars`: put your account's `workers.dev`
    subdomain into `PUBLIC_BASE_URL`, and a **test-mode** `price_...` into
    `STRIPE_PRICE_ID_ANNUAL`. Replace `owner@example.invalid` in
-   `OPERATOR_ALERT_EMAIL` and `EMAIL_RECIPIENT_ALLOWLIST` with your own
-   address **in your local copy only**; never commit a personal address. Left
-   as the placeholder, staging can email nobody, operator alerts included.
-3. Put the staging secrets, test-mode values only (each command also takes
+   `OPERATOR_ALERT_EMAIL` and `EMAIL_RECIPIENT_ALLOWLIST` with a **role
+   address on `@agnusdei.ai`** (a shared operations mailbox, not a person's
+   own address) and **commit it**. A value kept only in your local copy is
+   put back to the placeholder by the next deploy from any other checkout,
+   which is the same "a deploy replaces vars" problem this file exists to
+   avoid. Never commit a personal address (the environments test allows only
+   `@agnusdei.ai` and `.invalid`). Left as the placeholder, staging can email
+   nobody, operator alerts included, and `/v1/health` reports
+   `info.placeholder_address: true`.
+3. **Staging signs with its own keypair, never the production key.** Run
+   `python homeschool-api/scripts/generate_license_keypair.py`, keep the
+   printed public half (for example as `staging-public.pem` outside the
+   repository), and use the private half for staging's
+   `ED25519_PRIVATE_KEY`. A key staging mints then does not unlock any real
+   install, so a test purchase, a test-clock checkout or a comp on staging
+   hands out nothing usable, and the production signing key stays in one
+   Worker. The cost: section 6's "paste the key into a family instance" step
+   is replaced on staging by checking the signature against the staging
+   public half (section 6, step 5).
+
+   Put the staging secrets, test-mode values only (each command also takes
    `--env staging`):
 
    ```bash
@@ -301,7 +327,8 @@ fail until they are replaced. Set it up once:
    `https://bede-license-server-staging.<subdomain>.workers.dev/v1/webhooks/stripe`
    with the events and API version from section 1.
 5. Open `/v1/health` on the staging address: it should answer 200 with
-   `info.stripe_key_mode` `test` and `info.email_allowlist` `restricted`.
+   `info.stripe_key_mode` `test`, `info.email_allowlist` `restricted` and
+   `info.placeholder_address` `false`.
 
 **Renewals and declined renewals, with a test clock.** A Stripe test clock
 attaches only to a customer created on it, and the storefront's checkout
@@ -359,7 +386,9 @@ set them in the Cloudflare dashboard**: `wrangler deploy` replaces the
 Worker's variables with the file's, so a value set in the dashboard is wiped
 by the next deploy. A wiped price closes checkout, and a payment already in
 flight is recorded as `failed` with `unmapped_price`; once the price is back in
-the file and deployed, the 15-minute reconciliation issues it.
+the file and deployed, the 15-minute reconciliation issues it, however long
+the price was missing (an `unmapped_price` row is not subject to the retry
+cap).
 
 **`STRIPE_PRICE_ID_ANNUAL`** is the Stripe price ID (`price_...`) of the
 annual Family Membership from section 1: a test-mode price in `env.staging`,
@@ -521,8 +550,12 @@ with the failing check named otherwise. Once a price is configured it also
 requires `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and
 `OPERATOR_ALERT_EMAIL` (presence only). It never returns a value. Its `info`
 block, which never fails the check, says which kind of Stripe key is set
-(`test`, `live` or `unset`, from the prefix only), whether email is restricted
-to an allowlist, and how the last reconciliation against Stripe went.
+(`test`, `live`, `unknown` for a value with neither prefix, or `unset`; from
+the prefix only), whether email is restricted to an allowlist, whether a
+committed `.invalid` placeholder address is still in place, and how the last
+reconciliation against Stripe went (`partial` means Stripe had more paid
+invoices than one run reads). The endpoint is public, so anyone can read this
+block; that is accepted, because it never contains a value.
 
 **Knowing a payment became a licence.** Every paid purchase and renewal gets a
 row in `fulfilments`, with an opaque operation id that is also written on its
@@ -530,9 +563,13 @@ delivery row and its billing-ledger rows. It moves `claimed`, `issued`,
 `delivered`, or `failed` with a fixed error code. If issuing fails inside the
 webhook, the Worker releases its claim on the event and answers 500, so Stripe
 retries. The 15-minute cron retries any row stuck short of `issued` for more
-than 30 minutes, and once an hour it asks Stripe for invoices paid in the last
-48 hours and checks each has a licence. It never issues a second licence for
-one subscription. Anything still stuck is emailed to `OPERATOR_ALERT_EMAIL`
+than 30 minutes, and once an hour it asks Stripe for invoices on the Bede
+price paid in the last 48 hours (listed over the last 35 days of creation, so
+a renewal paid late in dunning is found) and checks each has a licence. It
+never issues a second licence for one subscription, never retries a purchase
+whose subscription Stripe says is no longer live (that row stays for the
+alert, and is a refund to check, not a licence to send), and ignores invoices
+for other products on the same Stripe account. Anything still stuck is emailed to `OPERATOR_ALERT_EMAIL`
 with counts and operation ids (one stranded family is enough to alert), at
 most once a day per purchase; look them up with
 `GET /operator/fulfilments?state=stuck`.
@@ -570,13 +607,38 @@ family runs with no operator in the loop — the whole point of the service.
    the signature, maps the configured price ID to `{tier: core, seats: 6}`,
    signs the license in the exact wire format
    `core/licensing.py` verifies, stores the row, and emails the key.
-3. Confirm in D1: `npx wrangler d1 execute bede-licenses --remote --command "SELECT id, tier, seats, status, valid_until FROM licenses;"` —
-   one row, `active`, `valid_until` one year out.
+3. Confirm in D1 —
+   one row, `active`, `valid_until` one year out. On staging (where this
+   check is meant to run first):
+
+   ```bash
+   npx wrangler d1 execute bede-licenses-staging --remote --env staging \
+     --command "SELECT id, tier, seats, status, valid_until FROM licenses;"
+   ```
+
+   On production:
+
+   ```bash
+   npx wrangler d1 execute bede-licenses --remote \
+     --command "SELECT id, tier, seats, status, valid_until FROM licenses;"
+   ```
 4. Confirm the email arrived, showing the license key on its own line under
    "Your license key:" (no `LICENSE_KEY=` prefix).
-5. Paste the key into a running family instance's License card (or
-   `.env`). It verifies and the gate lifts — the same act as every
+5. **Production:** paste the key into a running family instance's License
+   card (or `.env`). It verifies and the gate lifts — the same act as every
    hand-issued sale before this service existed.
+   **Staging:** its keys are signed with the staging keypair (section 3a), so
+   a real install rejects them, on purpose. Check the signature with the
+   unmodified verifier pointed at the staging public half instead:
+
+   ```bash
+   cd homeschool-api
+   python - <<'PY'
+   import core.licensing as lic
+   lic.PUBLIC_KEY_PEM = open("/path/to/staging-public.pem").read()
+   print(lic.verify_license("<paste the key from the email>"))
+   PY
+   ```
 
 **The trial path:**
 

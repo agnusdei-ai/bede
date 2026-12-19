@@ -60,9 +60,9 @@ describe("GET /v1/health", () => {
 
   it("flags a committed .invalid placeholder address, and not a real one", async () => {
     const flagged = await handleHealth(env({ OPERATOR_ALERT_EMAIL: "ops@agnusdei.ai", EMAIL_RECIPIENT_ALLOWLIST: "ops@agnusdei.ai, owner@example.invalid" }));
-    expect((await flagged.json()).info.placeholder_address).toBe(true);
+    expect(((await flagged.json()) as { info: { placeholder_address: boolean } }).info.placeholder_address).toBe(true);
     const real = await handleHealth(env({ OPERATOR_ALERT_EMAIL: "ops@agnusdei.ai", EMAIL_RECIPIENT_ALLOWLIST: "ops@agnusdei.ai" }));
-    expect((await real.json()).info.placeholder_address).toBe(false);
+    expect(((await real.json()) as { info: { placeholder_address: boolean } }).info.placeholder_address).toBe(false);
   });
 
   it("a database without migration 0008 fails schema_0008", async () => {

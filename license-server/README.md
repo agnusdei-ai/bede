@@ -54,8 +54,12 @@ of selling something it cannot fulfil:
   replaces the vars with the file's, so a dashboard value is wiped.
 - `wrangler.jsonc` → `env.staging` carries placeholders (`database_id`
   `REPLACE-WITH-STAGING-D1-ID`, the `workers.dev` subdomain, and
-  `owner@example.invalid` as the only address staging may email), so
-  `wrangler deploy --env staging` fails until they are filled in.
+  `owner@example.invalid` as the only address staging may email; replace it
+  with a role address on `@agnusdei.ai` and commit that, since a value kept
+  only locally is put back by the next deploy from any other checkout), so
+  `wrangler deploy --env staging` fails until they are filled in. Staging
+  must keep `"routes": []`: an environment inherits `routes` when it omits
+  the key, and staging would take over `licensing.agnusdei.ai`.
   `wrangler deploy` with no `--env` is the production deploy.
 
 Both steps, the six Workers secrets, the staging Worker and the end-to-end

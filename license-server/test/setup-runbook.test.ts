@@ -25,7 +25,7 @@ const RUNBOOK = readFileSync(join(ROOT, "..", "docs", "LICENSE_SERVER_SETUP.md")
 /** wrangler.jsonc is JSONC: strip whole-line and trailing `//` comments.
  * Deliberately not a general JSONC parser — this file is ours, and the one
  * thing read back is a string value, so the narrow strip is honest. */
-function wranglerConfig(): { vars?: Record<string, string>; d1_databases: { binding: string; database_name: string; database_id: string; migrations_dir?: string }[] } {
+function wranglerConfig(): { vars?: Record<string, string>; env?: Record<string, { vars?: Record<string, string> }>; d1_databases: { binding: string; database_name: string; database_id: string; migrations_dir?: string }[] } {
   const raw = readFileSync(join(ROOT, "wrangler.jsonc"), "utf8");
   const stripped = raw
     .split("\n")
@@ -170,7 +170,16 @@ describe("the setup runbook matches the Worker's own D1 binding", () => {
    * Every `vars` key is read from wrangler.jsonc, so a new one fails this
    * until the runbook names it. */
   it("names every non-secret var, and never says to edit source for the price", () => {
-    const vars = Object.keys(wranglerConfig().vars ?? {});
+    // Every environment's vars, not only the top level's: a staging-only var
+    // (STRIPE_TEST_CLOCK_CHECKOUT) must be documented too.
+    const config = wranglerConfig();
+    const vars = [
+      ...new Set([
+        ...Object.keys(config.vars ?? {}),
+        ...Object.values(config.env ?? {}).flatMap((block) => Object.keys(block.vars ?? {})),
+      ]),
+    ];
+    expect(vars).toContain("STRIPE_TEST_CLOCK_CHECKOUT");
     expect(vars).toContain("STRIPE_PRICE_ID_ANNUAL");
     for (const name of vars) expect(RUNBOOK).toContain(`\`${name}\``);
     const readme = readFileSync(join(ROOT, "README.md"), "utf8");

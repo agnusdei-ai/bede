@@ -26,19 +26,19 @@ describe("operator alerts", () => {
     const fetchSpy = vi.fn(async () => new Response(JSON.stringify({ id: "e1" }), { status: 200 }));
     vi.stubGlobal("fetch", fetchSpy);
     const outcome = await sendOperatorAlert(
-      { DB: createTestD1(), ...MAIL, OPERATOR_ALERT_EMAIL: "ops@example.invalid" } as Env,
+      { DB: createTestD1(), ...MAIL, OPERATOR_ALERT_EMAIL: "ops@agnusdei.ai" } as Env,
       { subject: "S", lines: ["one", "two"] },
     );
     expect(outcome).toBe("sent");
     expect(fetchSpy).toHaveBeenCalledTimes(1);
     const [, init] = fetchSpy.mock.calls[0] as unknown as [string, RequestInit];
-    expect(JSON.parse(init.body as string).to).toBe("ops@example.invalid");
+    expect(JSON.parse(init.body as string).to).toBe("ops@agnusdei.ai");
   });
 
   it("a failing send never throws into the reconciliation that asked for it", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("down", { status: 500 })));
     const errors = vi.spyOn(console, "error").mockImplementation(() => {});
-    const env = { DB: createTestD1(), ...MAIL, OPERATOR_ALERT_EMAIL: "ops@example.invalid" } as Env;
+    const env = { DB: createTestD1(), ...MAIL, OPERATOR_ALERT_EMAIL: "ops@agnusdei.ai" } as Env;
     const begun = await beginFulfilment(env.DB, {
       kind: "issue",
       source: "webhook",

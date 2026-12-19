@@ -174,15 +174,15 @@ export async function deliverWithLedger(
       // Refused before anything left the Worker. Never retried, never
       // counted as sent, and the licence row is untouched.
       console.error(
-        `[license-server] delivery of license ${input.licenseId} refused by recipient allowlist; not sent`,
+        `[license-server] delivery of license ${input.licenseId} refused (${err.code}); not sent`,
       );
       await env.DB
         .prepare(
           `update license_deliveries set status = 'refused', next_attempt_at = null,
-             last_error = 'recipient_not_allowlisted'
+             last_error = ?
            where license_id = ?`,
         )
-        .bind(input.licenseId)
+        .bind(err.code, input.licenseId)
         .run();
       return { status: "refused", attempts: row.attempts };
     }

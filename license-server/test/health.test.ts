@@ -61,6 +61,9 @@ describe("GET /v1/health", () => {
   it("flags a committed .invalid placeholder address, and not a real one", async () => {
     const flagged = await handleHealth(env({ OPERATOR_ALERT_EMAIL: "ops@agnusdei.ai", EMAIL_RECIPIENT_ALLOWLIST: "ops@agnusdei.ai, owner@example.invalid" }));
     expect(((await flagged.json()) as { info: { placeholder_address: boolean } }).info.placeholder_address).toBe(true);
+    // Every reserved domain the mail client refuses counts, not only .invalid.
+    const exampleCom = await handleHealth(env({ OPERATOR_ALERT_EMAIL: "ops@example.com" }));
+    expect(((await exampleCom.json()) as { info: { placeholder_address: boolean } }).info.placeholder_address).toBe(true);
     const real = await handleHealth(env({ OPERATOR_ALERT_EMAIL: "ops@agnusdei.ai", EMAIL_RECIPIENT_ALLOWLIST: "ops@agnusdei.ai" }));
     expect(((await real.json()) as { info: { placeholder_address: boolean } }).info.placeholder_address).toBe(false);
   });

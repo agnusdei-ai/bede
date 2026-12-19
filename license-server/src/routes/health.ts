@@ -24,7 +24,7 @@
 import type { Env } from "../types";
 import { importPrivateKeyPem } from "../license/sign";
 import { annualPriceId } from "../config";
-import { parseAllowlist } from "../email/resend";
+import { isReservedRecipient, parseAllowlist } from "../email/resend";
 import { alertAddress } from "../alerts";
 
 export interface HealthReport {
@@ -44,8 +44,9 @@ export interface HealthReport {
     stripe_key_mode: "test" | "live" | "unknown" | "unset";
     email_allowlist: "none" | "restricted";
     /** The operator alert address or the allowlist still holds a committed
-     * placeholder (an address ending in .invalid, which can receive
-     * nothing). Expected on a fresh staging checkout; replace it with a role
+     * placeholder (an address on a reserved domain such as .invalid or
+     * example.com, which can receive nothing; the mail client refuses to send
+     * to one). Expected on a fresh staging checkout; replace it with a role
      * address on @agnusdei.ai and commit that. */
     placeholder_address: boolean;
     last_stripe_reconciliation: "ok" | "partial" | "unavailable" | "not_configured" | "error" | "never";
@@ -68,7 +69,7 @@ export function stripeKeyMode(key: string | undefined): "test" | "live" | "unkno
 
 function hasPlaceholderAddress(env: Env): boolean {
   const values = [env.OPERATOR_ALERT_EMAIL ?? "", env.EMAIL_RECIPIENT_ALLOWLIST ?? ""];
-  return values.some((value) => value.split(",").some((part) => /\.invalid\s*$/i.test(part.trim())));
+  return values.some((value) => value.split(",").some((part) => part.trim().length > 0 && isReservedRecipient(part.trim())));
 }
 
 export async function handleHealth(env: Env): Promise<Response> {

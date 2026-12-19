@@ -12,6 +12,7 @@ import type { Env } from "../../src/types";
 import {
   RecipientNotAllowedError,
   createResendClient,
+  isReservedRecipient,
   parseAllowlist,
   recipientAllowed,
 } from "../../src/email/resend";
@@ -21,10 +22,40 @@ import { createTestD1 } from "../helpers/d1sqlite";
 
 const MAIL = { RESEND_API_KEY: "re_test", RESEND_FROM_ADDRESS: "Bede <bede@agnusdei.ai>" };
 
+describe("reserved domains", () => {
+  it("a placeholder on a reserved domain is refused before any request, even when it is on the allowlist", async () => {
+    const fetchSpy = vi.fn(async () => new Response(JSON.stringify({ id: "x" }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchSpy);
+    const client = createResendClient({ ...MAIL, EMAIL_RECIPIENT_ALLOWLIST: "owner@example.invalid" });
+    for (const to of ["owner@example.invalid", "a@example.com", "a@mail.example.org", "a@x.test", "a@site.example"]) {
+      const err = await client.send({ to, subject: "s", html: "h" }).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(RecipientNotAllowedError);
+      expect((err as RecipientNotAllowedError).code).toBe("recipient_reserved_domain");
+    }
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(isReservedRecipient("owner@agnusdei.ai")).toBe(false);
+    expect(isReservedRecipient("owner@notexample.com")).toBe(false);
+  });
+
+  it("a licence email to a reserved domain is recorded as refused with that reason", async () => {
+    const env = { DB: createTestD1(), ...MAIL } as Env;
+    await env.DB.prepare("insert into customers (id, email, created_at) values ('c1', 'owner@example.invalid', '2026-10-01')").bind().run();
+    await env.DB.prepare(
+      `insert into licenses (id, customer_id, tier, seats, max_activations, status, valid_until,
+         payment_provider, license_key, created_at)
+       values ('lic_1', 'c1', 'trial', 6, 2, 'active', null, 'none', 'key-1', '2026-10-01')`,
+    ).bind().run();
+    const outcome = await deliverWithLedger(env, { licenseId: "lic_1", planName: null, to: "owner@example.invalid", subject: "s", html: "h" });
+    expect(outcome.status).toBe("refused");
+    const row = await env.DB.prepare("select status, last_error from license_deliveries").bind().first();
+    expect(row).toEqual({ status: "refused", last_error: "recipient_reserved_domain" });
+  });
+});
+
 describe("the recipient allowlist", () => {
   it("refuses a stranger before anything is sent", async () => {
-    const client = createResendClient({ ...MAIL, EMAIL_RECIPIENT_ALLOWLIST: "owner@example.invalid" });
-    await expect(client.send({ to: "stranger@example.com", subject: "s", html: "h" })).rejects.toBeInstanceOf(
+    const client = createResendClient({ ...MAIL, EMAIL_RECIPIENT_ALLOWLIST: "owner@agnusdei.ai" });
+    await expect(client.send({ to: "stranger@not-listed.agnusdei.ai", subject: "s", html: "h" })).rejects.toBeInstanceOf(
       RecipientNotAllowedError,
     );
     // no-network.ts asserts fetch was never called.
@@ -33,8 +64,8 @@ describe("the recipient allowlist", () => {
   it("allows a listed address in any case and with padding", async () => {
     const fetchSpy = vi.fn(async () => new Response(JSON.stringify({ id: "email_1" }), { status: 200 }));
     vi.stubGlobal("fetch", fetchSpy);
-    const client = createResendClient({ ...MAIL, EMAIL_RECIPIENT_ALLOWLIST: " other@example.invalid , Owner@Example.Invalid " });
-    await client.send({ to: "  OWNER@example.invalid", subject: "s", html: "h" });
+    const client = createResendClient({ ...MAIL, EMAIL_RECIPIENT_ALLOWLIST: " other@agnusdei.ai , Owner@AgnusDei.AI " });
+    await client.send({ to: "  OWNER@agnusdei.ai", subject: "s", html: "h" });
     expect(fetchSpy).toHaveBeenCalledTimes(1);
   });
 
@@ -48,14 +79,14 @@ describe("the recipient allowlist", () => {
   });
 
   it("a refused licence email is recorded as refused, never as sent, and is not retried", async () => {
-    const env = { DB: createTestD1(), ...MAIL, EMAIL_RECIPIENT_ALLOWLIST: "owner@example.invalid" } as Env;
-    await env.DB.prepare("insert into customers (id, email, created_at) values ('c1', 'stranger@example.com', '2026-10-01')").bind().run();
+    const env = { DB: createTestD1(), ...MAIL, EMAIL_RECIPIENT_ALLOWLIST: "owner@agnusdei.ai" } as Env;
+    await env.DB.prepare("insert into customers (id, email, created_at) values ('c1', 'stranger@not-listed.agnusdei.ai', '2026-10-01')").bind().run();
     await env.DB.prepare(
       `insert into licenses (id, customer_id, tier, seats, max_activations, status, valid_until,
          payment_provider, license_key, created_at)
        values ('lic_1', 'c1', 'trial', 6, 2, 'active', null, 'none', 'key-1', '2026-10-01')`,
     ).bind().run();
-    const outcome = await deliverWithLedger(env, { licenseId: "lic_1", planName: null, to: "stranger@example.com", subject: "s", html: "h" });
+    const outcome = await deliverWithLedger(env, { licenseId: "lic_1", planName: null, to: "stranger@not-listed.agnusdei.ai", subject: "s", html: "h" });
     expect(outcome.status).toBe("refused");
     const row = await env.DB.prepare("select status, sent_at, next_attempt_at, last_error from license_deliveries").bind().first();
     expect(row).toEqual({ status: "refused", sent_at: null, next_attempt_at: null, last_error: "recipient_not_allowlisted" });
@@ -66,9 +97,9 @@ describe("the recipient allowlist", () => {
   });
 
   it("a trial reminder to a stranger is not recorded as sent", async () => {
-    const env = { DB: createTestD1(), ...MAIL, EMAIL_RECIPIENT_ALLOWLIST: "owner@example.invalid" } as Env;
+    const env = { DB: createTestD1(), ...MAIL, EMAIL_RECIPIENT_ALLOWLIST: "owner@agnusdei.ai" } as Env;
     const payload = Buffer.from(JSON.stringify({ tier: "trial", issued: "2026-10-09", expires: "2026-10-15", seats: 6 })).toString("base64url");
-    await env.DB.prepare("insert into customers (id, email, created_at) values ('c1', 'stranger@example.com', '2026-10-09')").bind().run();
+    await env.DB.prepare("insert into customers (id, email, created_at) values ('c1', 'stranger@not-listed.agnusdei.ai', '2026-10-09')").bind().run();
     await env.DB.prepare(
       `insert into licenses (id, customer_id, tier, seats, max_activations, status, valid_until,
          payment_provider, license_key, created_at)

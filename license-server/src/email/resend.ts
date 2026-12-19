@@ -293,10 +293,32 @@ export type MailConfig = Pick<Env, "RESEND_API_KEY" | "RESEND_FROM_ADDRESS" | "E
 /** Thrown when a send is refused because the recipient is not on
  * EMAIL_RECIPIENT_ALLOWLIST. The message carries no address. */
 export class RecipientNotAllowedError extends Error {
-  constructor() {
-    super("recipient is not on EMAIL_RECIPIENT_ALLOWLIST; nothing was sent");
+  constructor(
+    /** Why: not on the allowlist, or a reserved domain that can receive
+     * nothing (RFC 2606/6761), such as a committed placeholder. */
+    readonly code: "recipient_not_allowlisted" | "recipient_reserved_domain" = "recipient_not_allowlisted",
+  ) {
+    super(
+      code === "recipient_reserved_domain"
+        ? "recipient is on a reserved domain that can receive nothing; nothing was sent"
+        : "recipient is not on EMAIL_RECIPIENT_ALLOWLIST; nothing was sent",
+    );
     this.name = "RecipientNotAllowedError";
   }
+}
+
+/** Domains reserved by RFC 2606 and RFC 6761: mail to them goes nowhere.
+ * A committed placeholder such as owner@example.invalid must never be POSTed
+ * to the mail provider, even when it is on the allowlist. */
+const RESERVED_TLDS = [".invalid", ".example", ".test", ".localhost"];
+const RESERVED_DOMAINS = ["example.com", "example.net", "example.org"];
+
+export function isReservedRecipient(address: string): boolean {
+  const at = address.trim().toLowerCase().lastIndexOf("@");
+  if (at < 0) return false;
+  const domain = address.trim().toLowerCase().slice(at + 1).replace(/\.$/, "");
+  if (RESERVED_TLDS.some((tld) => domain.endsWith(tld) || domain === tld.slice(1))) return true;
+  return RESERVED_DOMAINS.some((d) => domain === d || domain.endsWith(`.${d}`));
 }
 
 /** The allowlist as exact, lowercased addresses. `null` means no
@@ -329,6 +351,7 @@ export function createResendClient(mail: MailConfig): ResendClient {
   const fromAddress = mail.RESEND_FROM_ADDRESS;
   return {
     async send({ to, subject, html }: { to: string; subject: string; html: string }): Promise<{ id?: string }> {
+      if (isReservedRecipient(to)) throw new RecipientNotAllowedError("recipient_reserved_domain");
       if (!recipientAllowed(mail, to)) throw new RecipientNotAllowedError();
       const response = await fetch(RESEND_URL, {
         method: "POST",

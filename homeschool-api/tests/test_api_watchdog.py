@@ -191,7 +191,7 @@ def test_the_model_being_unavailable_never_causes_a_restart(tmp_path):
 HANG = dict(grace=0.5, fake_mode="hang", fake_hang_after=1)
 
 
-def test_a_synthetic_hang_ends_the_api_and_restarts_it_inside_the_supervisor(tmp_path):
+def test_a_test_hang_ends_the_api_and_restarts_it_inside_the_supervisor(tmp_path):
     run = Run(tmp_path, **HANG)
     run.until("restarting API (automatic restart 1 of 2 in 900s)")
     run.until("started API pid", count=2)

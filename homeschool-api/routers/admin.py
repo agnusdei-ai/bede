@@ -340,6 +340,11 @@ async def set_ai_provider_secondary(
     return _ai_provider_status_payload()
 
 
+def _model_readiness_detail() -> dict:
+    from services import model_readiness
+    return model_readiness.current().detail()
+
+
 @router.get("/status")
 async def system_status(
     db: AsyncSession = Depends(get_db),
@@ -366,6 +371,10 @@ async def system_status(
         },
         "usage": usage,
         "license": license_status,
+        # Whether a lesson could reach the model right now
+        # (services/model_readiness.py): state, reason code, since, last
+        # check, consecutive failures. Codes only, never a host or model name.
+        "model": _model_readiness_detail(),
         # Surfaced rather than left implicit: a step-up that is configured
         # off looks identical to one that is on until someone tries a
         # privileged action. An operator should be able to see which they

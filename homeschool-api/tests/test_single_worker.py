@@ -18,7 +18,9 @@ DOCKERFILE = Path(__file__).resolve().parents[1] / "Dockerfile"
 def _cmd() -> list[str]:
     lines = [l for l in DOCKERFILE.read_text().splitlines() if l.startswith("CMD ")]
     assert len(lines) == 1, lines
-    return json.loads(lines[0][4:])
+    cmd = json.loads(lines[0][4:])
+    # The API runs under scripts/api_watchdog.py; uvicorn's own flags follow "--".
+    return cmd[cmd.index("--") + 1:] if "--" in cmd else cmd
 
 
 def test_the_api_runs_exactly_one_worker_process():

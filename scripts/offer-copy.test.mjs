@@ -38,7 +38,7 @@ test("FAQ explains email pricing for every plan and preserves cancellation polic
   const html = read("faq");
   assert.match(html, /household memberships, co-ops, school evaluations, and campus plans/);
   assert.match(html, /href="\/inquire\/"/);
-  assert.match(html, /cancel their learning plan at the end of a full month/);
+  assert.match(html, /cancel their learning plan at any time, and you never need to give a reason/);
 });
 
 function htmlFiles(dir) {

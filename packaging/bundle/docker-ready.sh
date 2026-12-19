@@ -22,8 +22,10 @@
 # docker, open, uname and sleep are found on PATH, so tests stand in for them.
 
 bede_docker_usable() {
-  local out pid rc tenths=0 limit="${BEDE_DOCKER_INFO_SECONDS:-15}"
+  # $1, when given, caps this one answer below BEDE_DOCKER_INFO_SECONDS.
+  local out pid rc=0 tenths=0 limit="${BEDE_DOCKER_INFO_SECONDS:-15}"
   [[ "$limit" =~ ^[0-9]+$ && "$limit" -gt 0 ]] || limit=15
+  if [[ "${1:-}" =~ ^[0-9]+$ ]] && (( $1 < limit )); then limit=$(( $1 > 0 ? $1 : 1 )); fi
   command -v docker >/dev/null 2>&1 || return 1
   out="$(mktemp "${TMPDIR:-/tmp}/bede-docker-info.XXXXXX")" || return 1
   docker info --format '{{.ServerVersion}}' >"$out" 2>/dev/null &
@@ -32,16 +34,18 @@ bede_docker_usable() {
   # /bin/sleep, not sleep, so this deadline never counts as a startup poll.
   while kill -0 "$pid" 2>/dev/null; do
     if (( tenths >= limit * 10 )); then
-      kill "$pid" 2>/dev/null
-      wait "$pid" 2>/dev/null
+      kill "$pid" 2>/dev/null || true
+      /bin/sleep 1
+      kill -0 "$pid" 2>/dev/null && { kill -9 "$pid" 2>/dev/null || true; }
+      wait "$pid" 2>/dev/null || true
       rm -f "$out"
       return 1
     fi
     /bin/sleep 0.1
     tenths=$(( tenths + 1 ))
   done
-  wait "$pid"; rc=$?
-  [[ "$rc" -eq 0 && -s "$out" ]]; rc=$?
+  wait "$pid" || rc=$?
+  if [[ "$rc" -eq 0 && -s "$out" ]]; then rc=0; else rc=1; fi
   rm -f "$out"
   return "$rc"
 }
@@ -99,12 +103,14 @@ bede_ensure_docker() {
   fi
 
   bede_docker_note "Waiting for Docker Desktop to start (up to ${wait} seconds)"
-  local waited=0
-  while (( waited < wait )); do
+  # Both the polls and the real clock count, so a `docker info` that hangs
+  # until its own limit cannot stretch the promised wait.
+  local waited=0 deadline=$(( SECONDS + wait ))
+  while (( waited < wait && SECONDS < deadline )); do
     sleep "$poll"
     waited=$(( waited + poll ))
     hash -r 2>/dev/null || true  # Docker Desktop may install its command on first start
-    bede_docker_usable && return 0
+    bede_docker_usable $(( deadline - SECONDS )) && return 0
   done
   BEDE_DOCKER_PROBLEM="Docker Desktop did not finish starting within ${wait} seconds. Open Docker Desktop, wait until it says it is running (it may be asking you to sign in or accept its terms), then choose Install again."
   return 4

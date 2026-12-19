@@ -14,7 +14,9 @@
  * worth asserting instead of trusting.
  */
 import { describe, expect, it } from "vitest";
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, existsSync, readdirSync } from "node:fs";
+import { CUSTOMER_RETRY_MIN_MINUTES } from "../src/delivery";
+import { PRINTED_PRICES } from "../src/routes/storefront";
 import { join } from "node:path";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -114,5 +116,37 @@ describe("the setup runbook matches the Worker's own D1 binding", () => {
     const alternatives = quoted.replace(/^\^\(|\)$/g, "").split("|");
     expect(alternatives).toContain("docs/LICENSE_SERVER_SETUP\\.md");
     expect(workflow).toContain("- 'docs/LICENSE_SERVER_SETUP.md'");
+  });
+
+  /** The schema step once said "the four tables" while migrations ran to
+   * 0007, so an operator reading it would stop after 0001 and deploy a Worker
+   * whose health check and every key delivery fail on a missing table. Every
+   * migration file is named in the runbook, read from the directory, so a
+   * new migration fails this until the runbook names it. */
+  it("names every migration file the binding will apply", () => {
+    const files = readdirSync(join(ROOT, migrationsDir ?? "")).filter((f) => f.endsWith(".sql"));
+    expect(files.length).toBeGreaterThan(1);
+    for (const file of files) expect(RUNBOOK).toContain(`\`${file}\``);
+    expect(RUNBOOK).not.toMatch(/the four tables/i);
+  });
+
+  /** A superseded price in the runbook is the one an operator compares the
+   * live page against. Every "$N,NNN" figure it states is the page's own
+   * printed annual price. */
+  it("states no annual price but the one the storefront prints", () => {
+    const figures = [...RUNBOOK.matchAll(/\$\d,\d{3}/g)].map((m) => m[0]);
+    expect(figures.length).toBeGreaterThan(0);
+    for (const figure of figures) expect(figure).toBe(PRINTED_PRICES.annual);
+  });
+
+  /** A repeat trial request is answered, not refused: no new key, status
+   * `already_active`, and an undelivered key is re-tried after
+   * CUSTOMER_RETRY_MIN_MINUTES. The runbook once said "refused", which
+   * contradicted its own delivery section. */
+  it("describes a repeat trial request as the route answers it", () => {
+    expect(RUNBOOK).not.toMatch(/second request for the same\s+email is refused/);
+    expect(RUNBOOK).toContain("`already_active`");
+    const words: Record<number, string> = { 1: "one", 2: "two", 3: "three", 5: "five" };
+    expect(RUNBOOK).toContain(`${words[CUSTOMER_RETRY_MIN_MINUTES]} minutes`);
   });
 });

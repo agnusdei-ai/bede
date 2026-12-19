@@ -287,6 +287,10 @@ not a ladder of tiers. Priced per family with no per-child multiplier:
 | Co-op Membership | from $149/family/month | Ten-family minimum |
 | Network Partnership | custom | Schools and organizations |
 
+**Amended by entry 67 (2026-12-16):** the annual price is now $1,999, so paying
+yearly saves $389. Monthly stays $199. The tables in this entry keep the
+original figures as the record of what was decided then.
+
 Every membership carries the same five things — Bede Tutor, Locuto messaging,
 the Family Portal, parent tools and oversight, and verified access. Bede
 Classical Core is included; publisher curriculum editions are sold separately.
@@ -4262,3 +4266,71 @@ The API image was the bulk of the download (about 2.3 GB compressed). PyTorch an
 * Removed: `torch` and the NVIDIA CUDA stack, `resemblyzer`, `webrtcvad` and the in-tree `webrtcvad.py` shim (the shim existed only for it), `gcc` and `python3-dev` in the image. The two lock files were pruned of exactly those packages and what only they required; every other pin and hash is unchanged.
 * Not done, and why: the five Bede images were not merged into one (the bytes are the same), and optional parts such as voice were not made on-demand (that changes what the product does, not just how it ships). `deploy/demo/Dockerfile` follows the product image (a test requires it to), so the hosted demo drops torch too.
 * Found on the way, fixed in the same change: with the container as production runs it (read-only, no home directory), librosa's numba cache had no writable location, so computing a voice spectrogram raised `cannot cache function ... no locator available` and voice sign-in failed closed in the shipped `c829cc09` image. `NUMBA_CACHE_DIR=/tmp/numba` (the container's tmpfs) is now set in the Dockerfile.
+
+## 67. `[PRODUCT]` Annual is $1,999; the family page shows both prices
+
+**Status:** closed
+
+**Decided (2026-12-16, owner).** "The family page needs to show both monthly
+and annual." The Family Membership is **$199/month, or $1,999/year**, so paying
+yearly saves $389 ($199 x 12 = $2,388), about 16%. This amends entry 10's
+$2,149/year and its $239 saving. The per-child figures stay $199, $99.50,
+$66.33 and $49.75, since they come from the monthly price.
+
+- How it was reached, the same day: first monthly at 30% above the annual
+  price per month ($233), then "have it stay at $199/month, not $233/month. The
+  annual is $2500. This needs to reflect a discount." Twelve months at $199 are
+  $2,388, so a $2,500 year would have cost more than paying monthly. After a
+  brief return to $2,149, the owner set "annual is $1999" and confirmed it
+  means $1,999 a year with monthly at $199.
+- The family page on licensing.agnusdei.ai shows both prices whether or not
+  checkout is open. While it is not open, the page says so and offers only the
+  free trial. Only the annual plan has a checkout; a monthly checkout is a
+  separate change.
+- The Stripe annual price, when it is created, is $1,999 USD per year
+  (`docs/LICENSE_SERVER_SETUP.md` section 1). None exists yet; checkout answers
+  503.
+- `license-server/src/routes/storefront.ts` holds the two prices and computes
+  the saving. `license-server/test/routes/storefront.test.ts` checks them
+  against `docs/marketing/membership-pricing.html` and fails if the yearly
+  price stops being cheaper than twelve months.
+- `docs/marketing/membership-pricing.pdf` still shows $2,149/year until it is
+  regenerated from the HTML.
+
+## 68. `[PRODUCT]` Post-quantum posture: no PQXDH or KEM exchange in Bede
+
+**Status:** closed
+
+**Decided (2026-12-19, owner).** Asked whether Bede can be PQXDH compliant or
+post-quantum, the owner accepted this answer: do not add PQXDH or any KEM
+exchange to Bede. PQXDH is a key agreement for end-to-end messaging, and Bede
+does not do end-to-end messaging.
+
+- **Data at rest.** Bede relies on symmetric encryption, AES-256-GCM. Grover's
+  algorithm leaves AES-256 at roughly 128-bit effective strength, and Shor's
+  algorithm does not apply. `docs/THREAT_MODEL.md` ("Post-quantum cryptanalysis
+  of Bede's own data-at-rest encryption") and `docs/DATA_CLASSIFICATION.md`
+  ("Quantum tolerance") carry the reasoning.
+- **Locuto IPC link.** A local Unix-domain socket (`services/locuto_ipc/`),
+  checked by peer credentials at the OS level. It has no key exchange, so there
+  is nothing to make post-quantum.
+- **LAN HTTPS.** Caddy terminates TLS with its internal CA (`tls internal` in
+  the `Caddyfile`), and the `Caddyfile` sets no key-exchange group. On
+  2026-12-19 the image that `caddy:2-alpine` resolved to (Caddy 2.11.9, built
+  with Go 1.27.3) was run with the unmodified `Caddyfile`. A default Go client
+  negotiated TLS 1.3 with `X25519MLKEM768`, and a client limited to X25519 and
+  P-256 connected with `X25519`. So the key exchange is hybrid when the client
+  offers it and classical otherwise. That result belongs to the image. The tag
+  floats, no digest pins it, and no test asserts a minimum Caddy version, so a
+  future pull could change it. Only the amd64 image was tested. A digest pin is
+  a separate task.
+- **Demo and API traffic.** It rides the hosting provider's TLS, which Bede does
+  not control.
+- **Message-layer work.** It belongs to Locuto. Its `SECURITY.md` ("Post-quantum
+  boundary at RC1") lists what is still open there.
+
+The two classical asymmetric uses named in `docs/THREAT_MODEL.md` (license
+signing and Caddy's local CA) stay as that document scopes them.
+
+**Depends on this.** Any copy that describes Bede as post-quantum, or as
+PQXDH-compliant, is wrong against this entry.

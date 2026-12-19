@@ -7,7 +7,7 @@ here, or the two drift and the register stops being the source of truth.
 
 | File | What it says |
 | --- | --- |
-| `membership-pricing.pdf` | The $199/month or $2,149/year Family Membership, the co-op and network tiers, and the per-child table |
+| `membership-pricing.pdf` | The $199/month or $1,999/year Family Membership (**stale until regenerated**: it still shows $2,149/year; see DECISIONS.md entry 67), the co-op and network tiers, and the per-child table |
 | `one-environment.pdf` | What a membership carries, and the four values |
 
 **The `.html` file is the source; the `.pdf` is generated.** Edit the HTML,

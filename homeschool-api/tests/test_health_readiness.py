@@ -76,7 +76,11 @@ def test_health_reports_ok_when_the_database_answers():
         res = client.get("/health")
 
     assert res.status_code == 200
-    assert res.json() == {"status": "ok", "database": "ok"}
+    body = res.json()
+    assert (body["status"], body["database"]) == ("ok", "ok")
+    # The model's half of readiness is reported beside it, never in the
+    # status code (tests/test_model_readiness.py).
+    assert set(body) == {"status", "database", "model", "ready"}
 
 
 def test_health_returns_503_when_the_database_is_unreachable():
@@ -94,7 +98,9 @@ def test_health_returns_503_when_the_database_is_unreachable():
         res = client.get("/health")
 
     assert res.status_code == 503
-    assert res.json() == {"status": "degraded", "database": "unreachable"}
+    body = res.json()
+    assert (body["status"], body["database"]) == ("degraded", "unreachable")
+    assert body["ready"] is False
 
 
 def test_health_returns_503_rather_than_hanging_when_the_database_hangs():
@@ -117,7 +123,9 @@ def test_health_returns_503_rather_than_hanging_when_the_database_hangs():
         res = client.get("/health")
 
     assert res.status_code == 503
-    assert res.json() == {"status": "degraded", "database": "unreachable"}
+    body = res.json()
+    assert (body["status"], body["database"]) == ("degraded", "unreachable")
+    assert body["ready"] is False
 
 
 def test_health_leaks_nothing_about_the_failure_to_an_anonymous_caller():

@@ -4,7 +4,8 @@
  * The full launch surface (spec "Two paths share one server"):
  *
  *   Purchase path (no operator steps):
- *     GET  /                        storefront — Annual Family card + trial card
+ *     GET  /                        families and co-ops: the trial (+ membership card when checkout is open)
+ *     GET  /schools                 private and charter schools: inquiry only, no self-service license
  *     GET  /checkout/family-annual  Stripe Checkout Session → 303 to Stripe
  *     POST /v1/trial                self-serve, no-card trial key
  *     POST /v1/webhooks/stripe      verified events → issue/renew/revoke
@@ -44,13 +45,14 @@ import {
   handleCancelRequest,
   handleCancelState,
 } from "./routes/cancel";
-import { handleStorefront, handleFamilyAnnualCheckout, pageHeaders as cancelPageHeaders } from "./routes/storefront";
+import { handleStorefront, handleSchools, handleFamilyAnnualCheckout, pageHeaders as cancelPageHeaders } from "./routes/storefront";
 import { handleTrial } from "./routes/trial";
 import { handleActivate, handleValidate } from "./routes/runtime";
 import { handleOperator } from "./routes/operator";
 import { sendDueTrialReminders } from "./reminders";
 import { retryUndelivered } from "./delivery";
 import { handleHealth } from "./routes/health";
+import { serve } from "./http_guards";
 
 /** The once-a-day cron in wrangler.jsonc (trial-ending reminders). */
 const DAILY_CRON = "0 14 * * *";
@@ -91,6 +93,13 @@ export default {
   },
 
   async fetch(request: Request, env: Env): Promise<Response> {
+    // Guards and headers wrap every route (src/http_guards.ts).
+    return serve(request, env, route);
+  },
+} satisfies ExportedHandler<Env>;
+
+async function route(request: Request, env: Env): Promise<Response> {
+  {
     const url = new URL(request.url);
     const path = url.pathname;
     const method = request.method;
@@ -98,6 +107,10 @@ export default {
     switch (path) {
       case "/":
         if (method === "GET" || method === "HEAD") return handleStorefront(request, env);
+        return methodNotAllowed("GET, HEAD");
+      case "/schools":
+      case "/schools/":
+        if (method === "GET" || method === "HEAD") return handleSchools();
         return methodNotAllowed("GET, HEAD");
       case "/checkout/family-annual":
         if (method === "GET") return handleFamilyAnnualCheckout(request, env, globalLimiter);
@@ -162,5 +175,5 @@ export default {
         }
         return Response.json({ error: "not found" }, { status: 404 });
     }
-  },
-} satisfies ExportedHandler<Env>;
+  }
+}

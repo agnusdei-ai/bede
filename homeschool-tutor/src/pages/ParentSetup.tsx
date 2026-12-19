@@ -417,6 +417,21 @@ export default function ParentSetup() {
       .catch(() => {})
   }, [token])
 
+  // While the model is not answering (or the first check is still running),
+  // ask again every 30 s so the strip turns green on its own once Ollama is
+  // back, with no reload. One timer at a time; none once the model is ready.
+  // A failed ask re-arms the timer too (recheckTick), so a blip during an
+  // outage cannot stop the rechecks for good.
+  const [recheckTick, setRecheckTick] = useState(0)
+  useEffect(() => {
+    const state = systemStatus?.model?.state
+    if (!token || (state !== 'not_ready' && state !== 'fallback' && state !== 'checking')) return
+    const id = window.setTimeout(() => {
+      fetchSystemStatus(token).then(setSystemStatus).catch(() => setRecheckTick((n) => n + 1))
+    }, 30_000)
+    return () => window.clearTimeout(id)
+  }, [token, systemStatus, recheckTick])
+
   const isEnrolled = (name: string) =>
     enrolledProfiles.some((p) => p.toLowerCase() === name.toLowerCase())
 
@@ -626,6 +641,8 @@ export default function ParentSetup() {
         <div className={`rounded-xl border px-4 py-3 mb-6 flex items-center gap-4 flex-wrap text-xs ${
           statusError
             ? 'border-red-200 bg-red-50 text-red-700'
+            : systemStatus && (systemStatus.model?.state === 'not_ready' || systemStatus.model?.state === 'fallback')
+            ? 'border-amber-300 bg-amber-50 text-amber-900'
             : systemStatus
             ? 'border-green-200 bg-green-50 text-green-800'
             : 'border-gray-200 bg-gray-50 text-gray-500'
@@ -635,6 +652,25 @@ export default function ParentSetup() {
           ) : systemStatus ? (
             <>
               <span className="flex items-center gap-1.5 font-medium"><Database size={13} /> {t('parentSetup.dbConnected')}</span>
+              {systemStatus.model?.state === 'not_ready' && (
+                <span role="status" className="flex items-center gap-1.5 font-semibold basis-full">
+                  <AlertTriangle size={13} />
+                  {systemStatus.model.reason === 'model_missing' || systemStatus.model.reason === 'model_not_chosen'
+                    ? t('parentSetup.modelMissing')
+                    : t('parentSetup.modelNotAnswering')}
+                </span>
+              )}
+              {systemStatus.model?.state === 'fallback' && (
+                <span role="status" className="flex items-center gap-1.5 font-semibold basis-full">
+                  <AlertTriangle size={13} /> {t('parentSetup.modelFallback')}
+                </span>
+              )}
+              {systemStatus.model?.state === 'checking' && (
+                <span className="flex items-center gap-1.5"><Loader2 size={13} className="animate-spin" /> {t('parentSetup.modelChecking')}</span>
+              )}
+              {systemStatus.model?.state === 'ready' && (
+                <span className="flex items-center gap-1.5"><CheckCircle size={13} /> {t('parentSetup.modelReady')}</span>
+              )}
               <span className="flex items-center gap-1.5"><Shield size={13} /> {systemStatus.encryption}</span>
               <span className="flex items-center gap-1.5">
                 <Users size={13} />
@@ -722,6 +758,11 @@ export default function ParentSetup() {
           >
             <Plus size={16} /> {t('parentSetup.addAnotherStudent')}
           </button>
+        )}
+        {!!systemStatus?.children_at_once && (
+          <p className="mt-2 text-xs text-navy-600" data-testid="children-at-once">
+            {t('parentSetup.childrenAtOnce', { count: systemStatus.children_at_once })}
+          </p>
         )}
 
         {/* Parent HITL consent acknowledgment */}

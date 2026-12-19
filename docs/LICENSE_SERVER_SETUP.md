@@ -12,7 +12,7 @@ installing, pasting the key, what the License card shows — is
 [`PRODUCTION_SETUP.md`](PRODUCTION_SETUP.md). Why the service exists and the
 architecture decisions behind it: [`LICENSE_SERVER_DESIGN.md`](LICENSE_SERVER_DESIGN.md).
 What is for sale at launch: [`DECISIONS.md`](DECISIONS.md) entry 35 — the
-annual Family Membership ($2,149/year, up to six children) and a free 30-day
+annual Family Membership ($1,999/year, up to six children) and a free 30-day
 no-card trial, self-serve; monthly, Co-op, and Network keep selling through
 the manual runbook in [`SELLING_BEDE.md`](SELLING_BEDE.md).
 
@@ -82,7 +82,7 @@ live-mode keys.
 
 1. **Product + price.** In the Stripe dashboard, create one product —
    "Bede Annual Family Membership" — with one recurring price:
-   **$2,149 USD per year**. Monthly, Co-op, and Network are **not** Stripe
+   **$1,999 USD per year** (DECISIONS.md entry 67). Monthly, Co-op, and Network are **not** Stripe
    prices at launch; they keep selling through the manual runbook
    ([`SELLING_BEDE.md`](SELLING_BEDE.md)). Copy the price ID
    (`price_...`) — the Worker's configuration maps exactly one price ID to
@@ -95,7 +95,7 @@ live-mode keys.
    `contract_version` agreed with `agnusdei-ai/locuto`), every row must state
    its own `cadence`. The annual checkout resolves its row **by cadence, not
    by list position** — it used to take `configuredEntitlements()[0]`, which
-   agreed with the page's "$2,149/year" only while one row existed, so a
+   agreed with the page's annual price only while one row existed, so a
    monthly row listed first would have charged the monthly price under annual
    copy. Two rows claiming `cadence: "annual"` is refused rather than
    resolved: `GET /checkout/family-annual` answers 503 until exactly one is
@@ -178,17 +178,27 @@ following the same in-repo small-service precedent as
    (the D1 binding's `database_id` field, which ships as an all-zeros
    placeholder).
 
-2. **Apply the schema.** The four tables — `customers`, `licenses`,
-   `activations`, `webhook_events` — are defined in
-   `license-server/migrations/0001_init.sql`, and the binding declares
+2. **Apply the schema.** The schema is the numbered files in
+   `license-server/migrations/`, applied in order. The binding declares
    `migrations_dir`, so wrangler applies them by migration rather than by
-   file path:
+   file path, and records each one in its own `d1_migrations` table:
+
+   | File | Adds |
+   |---|---|
+   | `0001_init.sql` | `customers`, `licenses`, `activations`, `webhook_events` |
+   | `0002_trial_unique.sql` | the one-active-trial-per-customer index |
+   | `0003_trial_reminders.sql` | `trial_reminders` |
+   | `0004_cancellation.sql` | `cancel_tokens`, `cancellation_requests` |
+   | `0005_billing_events.sql` | `billing_events` |
+   | `0006_cancellation_email.sql` | a column on `cancellation_requests` |
+   | `0007_license_deliveries.sql` | `license_deliveries`, the delivery ledger `GET /v1/health` checks |
 
    ```bash
    npx wrangler d1 migrations apply bede-licenses --remote
    ```
 
-   Every statement is `create table if not exists`, so re-running is safe.
+   Re-running is safe: wrangler skips every migration its ledger already
+   records.
    A schema change is a **new** numbered file in `migrations/` — `0001` is
    immutable once applied, which is the one way this differs from the family
    instance's `CREATE TABLE IF NOT EXISTS`-at-boot discipline
@@ -227,12 +237,12 @@ specific.
 
 ### After any schema change
 
-`migrations/0004_cancellation.sql` adds the two tables the cancellation routes
-need (`cancel_tokens`, `cancellation_requests`), so a deployment that applied
-only 0001-0003 must run `wrangler d1 migrations apply` again before those
-routes will work. Until it does, `POST /v1/cancel/*` fails on the missing
-table rather than silently doing nothing — which is the right direction, but
-it is a step worth not skipping.
+A new migration file means running `wrangler d1 migrations apply` again
+before deploying the code that needs it; it applies only the files not yet
+recorded. Until it does, the routes that need the new table fail on it rather
+than silently doing nothing (for example `POST /v1/cancel/*` without 0004, or
+the health check and every key delivery without 0007) — which is the right
+direction, but it is a step worth not skipping.
 
 Each command prompts for the value interactively (or reads it from stdin
 — see the caveat on process histories in
@@ -245,7 +255,7 @@ interactive prompts avoid shell history entirely).
 | `STRIPE_SECRET_KEY` | `sk_test_...` first, then `sk_live_...` | Stripe dashboard → Developers → API keys |
 | `STRIPE_WEBHOOK_SECRET` | `whsec_...` | The webhook endpoint created in section 1 (test and live endpoints have different secrets) |
 | `RESEND_API_KEY` | `re_...` | Resend dashboard → API keys |
-| `RESEND_FROM_ADDRESS` | A verified sender on that domain, e.g. `Bede <sales@agnusdei.ai>` | The domain verified in section 2. **Not optional**: every delivery path passes this straight to Resend's `from`, so leaving it unset makes a paid purchase issue a license row and send no email — the sale succeeds and the customer gets nothing |
+| `RESEND_FROM_ADDRESS` | A verified sender on that domain: `Bede <bede@agnusdei.ai>` (replies go to `bede@agnusdei.ai`, set in code as `SUPPORT_EMAIL`) | The domain verified in section 2. **Not optional**: every delivery path passes this straight to Resend's `from`, so leaving it unset makes a paid purchase issue a license row and send no email — the sale succeeds and the customer gets nothing |
 | `OPERATOR_TOKEN` | A long random string you generate, e.g. `openssl rand -hex 32` | You invent it now; it authenticates the operator API in section 7 |
 
 Handling rules, same as every credential in this repo: **never committed,
@@ -269,12 +279,38 @@ npx wrangler deploy
 
 Wrangler prints the Worker's URL (`https://<your-worker-subdomain>.workers.dev`).
 Opening it in a browser renders the storefront page: the Annual Family card
-and the trial card, carrying the published figures verbatim — $2,149/year,
+and the trial card, carrying the published figures verbatim — $1,999/year,
 up to six children; 30-day trial, no card to start — and one path into checkout, no
 processor choice. If the page shows figures that do not match
 `demo/public/launch.html` and [`DECISIONS.md`](DECISIONS.md) entry 10, stop
 and fix the page before selling anything: the storefront never invents
 prices the marketing pages do not already state.
+
+### Check the edge guards after a deploy
+
+`wrangler deploy` prints `env.EMAIL_SEND_LIMITER (5 requests/60s) Rate Limit`
+among the bindings; no namespace is created by hand (the `namespace_id` in
+`wrangler.jsonc` is an account-wide number, so give no other Worker in the
+account the same one). Then, against the deployed URL:
+
+```bash
+BASE=https://licensing.agnusdei.ai
+# A cross-site trial request is refused before it can email anyone: 403.
+curl -s -o /dev/null -w '%{http_code}\n' -X POST "$BASE/v1/trial" \
+  -H 'content-type: application/json' -H 'sec-fetch-site: cross-site' \
+  -d '{"email":"nobody@example.com"}'
+# A plain-text body is refused: 415.
+curl -s -o /dev/null -w '%{http_code}\n' -X POST "$BASE/v1/trial" \
+  -H 'content-type: text/plain' -d '{"email":"nobody@example.com"}'
+# Every response carries the security headers.
+curl -sI "$BASE/v1/health" | grep -iE 'strict-transport|x-content-type|x-frame|referrer-policy|content-security'
+```
+
+Neither refused request reaches the trial route, so neither sends an email
+or writes a row. Then open the storefront and a cancel page in a browser and
+submit each form once with a test address you own, to confirm the browser's
+own requests still go through (`src/http_guards.ts` explains why the cancel
+pages' `Origin: null` is let through).
 
 ## 5a. The trial reminder runs itself
 
@@ -356,8 +392,10 @@ family runs with no operator in the loop — the whole point of the service.
 1. On the storefront, enter an email on the trial card — no card, no
    checkout, same page.
 2. A `trial` license signed with a 30-day baked-in expiry arrives by email
-   immediately. One active trial per email; a second request for the same
-   email is refused.
+   immediately. One active trial per email: a second request for the same
+   email issues no new key and answers `already_active`. If the first key's
+   email has not gone out, that request re-tries the same key instead, at
+   most once every two minutes (section 5b).
 3. Paste into a family instance as above.
 
 Deliver the family the key and a pointer to

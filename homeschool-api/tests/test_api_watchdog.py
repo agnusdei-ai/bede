@@ -54,7 +54,7 @@ def _no_process_outlives_its_test():
 
 
 class Run:
-    def __init__(self, tmp_path, grace=None, budget=None, window=None, **fake):
+    def __init__(self, tmp_path, grace=None, budget=None, window=None, cold_start=None, **fake):
         self.port = _free_port()
         self.log = tmp_path / "fake.log"
         timings = dict(FAST)
@@ -64,6 +64,8 @@ class Run:
             timings["BEDE_WATCHDOG_RESTART_BUDGET"] = str(budget)
         if window:
             timings["BEDE_WATCHDOG_BUDGET_WINDOW_SECONDS"] = str(window)
+        if cold_start:
+            timings["BEDE_WATCHDOG_COLD_START_SECONDS"] = str(cold_start)
         env = dict(os.environ, **timings,
                    BEDE_WATCHDOG_URL=f"http://127.0.0.1:{self.port}/health",
                    FAKE_PORT=str(self.port), FAKE_LOG=str(self.log),
@@ -258,11 +260,34 @@ def test_an_api_that_ignores_sigterm_is_killed_after_the_bounded_wait(tmp_path):
     assert "still running 1s after SIGTERM; sending SIGKILL" in run.err, run.err
 
 
-def test_refused_connections_after_the_grace_period_count_as_failures(tmp_path):
-    run = Run(tmp_path, fake_mode="never_listen")
+def test_refused_connections_after_the_cold_start_bound_count_as_failures(tmp_path):
+    # An API that never opens its port is still acted on, and bounded: after
+    # the cold-start bound plus THRESHOLD probes, then the usual budget.
+    run = Run(tmp_path, grace=0.5, cold_start=2, budget=1, fake_mode="never_listen")
+    started = time.monotonic()
     run.until("reason=refused")
-    run.until("restarting API")
-    run.finish()
+    run.until("restarting API (automatic restart 1 of 1 in 900s)")
+    assert time.monotonic() - started < 2 + 3 * 0.3 + 4, run.err
+    run.until(wd.EXHAUSTED)  # the second never-listening start: no more restarts
+    code, err = run.finish()
+    assert code == wd.EXIT_HUNG, err
+    assert err.count("started API pid") == 2, err
+
+
+def test_a_slow_cold_start_that_answers_late_is_not_killed(tmp_path):
+    # Not listening for 4 s, far past a 0.5 s grace (and three probes after
+    # it), but inside the cold-start bound: a starved Mac starting slowly.
+    run = Run(tmp_path, grace=0.5, cold_start=30, fake_mode="ok", fake_start_delay=4)
+    code, err = run.stop(after=6)
+    _no_restart(code, err, run)
+    assert "API did not answer" not in err, err
+    assert any(l.startswith("answered") for l in run.lines()), run.lines()
+
+
+def test_the_default_cold_start_bound_is_longer_than_the_grace_and_bounded():
+    s = wd.Settings()
+    assert s.grace < s.cold_start <= 900.0
+    assert wd.Monitor(grace=120, threshold=3, started=0, cold_start=10).cold_start == 120
 
 
 def test_a_stop_during_a_restart_reaches_the_new_api_and_never_the_old_pid(monkeypatch):
@@ -361,6 +386,25 @@ def test_an_answer_resets_the_consecutive_count():
     assert m.observe(wd.TIMEOUT, 3) == wd.WAIT
     assert m.observe(wd.ANSWERED, 4) == wd.OK
     assert [m.observe(wd.TIMEOUT, t) for t in (5, 6, 7)] == [wd.WAIT, wd.WAIT, wd.RESTART]
+
+
+def test_refusals_before_the_first_answer_wait_for_the_cold_start_bound():
+    m = wd.Monitor(grace=10, threshold=3, started=0, cold_start=100)
+    assert [m.observe(wd.REFUSED, t) for t in (11, 50, 99)] == [wd.WAIT] * 3
+    assert m.failures == 0
+    assert [m.observe(wd.REFUSED, t) for t in (100, 101, 102)] == [wd.WAIT, wd.WAIT, wd.RESTART]
+
+
+def test_a_timeout_before_the_first_answer_still_counts_after_the_grace():
+    # Listening but not replying is not "still starting".
+    m = wd.Monitor(grace=10, threshold=3, started=0, cold_start=100)
+    assert [m.observe(wd.TIMEOUT, t) for t in (11, 12, 13)] == [wd.WAIT, wd.WAIT, wd.RESTART]
+
+
+def test_after_the_first_answer_refusals_count_without_any_cold_start_allowance():
+    m = wd.Monitor(grace=10, threshold=3, started=0, cold_start=100)
+    m.observe(wd.ANSWERED, 5)
+    assert [m.observe(wd.REFUSED, t) for t in (6, 7, 8)] == [wd.WAIT, wd.WAIT, wd.RESTART]
 
 
 def test_after_the_first_answer_the_grace_period_no_longer_applies():

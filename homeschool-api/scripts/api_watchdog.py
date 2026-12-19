@@ -15,6 +15,19 @@ here. Only "no answer within the time limit", a refused connection after the
 startup grace period, or a broken connection counts, and only when it
 happens THRESHOLD times in a row.
 
+A slow cold start is not a hang. Before the API has answered once, a REFUSED
+connection means nothing is listening yet: uvicorn runs the app's startup
+(database, encryption, voice model warm-up) before it opens its port, and on
+a starved Mac that can take longer than GRACE. Refusals before the first
+answer therefore count only once COLD_START has passed (600 s by default),
+so a start that is merely slow is never ended and never spends the restart
+budget. Anything else before the first answer (a timeout or a broken
+connection: something is listening and not replying) counts after GRACE, as
+before. The rule stays bounded: an API that never opens its port is ended
+after COLD_START plus THRESHOLD probes, and that restart counts against the
+same budget as any other, so it can never restart-loop. Once the API has
+answered, neither grace applies.
+
 Recovery budget: at most RESTART_BUDGET automatic restarts in any rolling
 BUDGET_WINDOW (2 in 15 minutes). An answer does NOT clear the history;
 attempts only age out with time. On the next confirmed hang inside the
@@ -34,6 +47,10 @@ Standard library only; logs reason codes and numbers, never request or
 response content. Settings (environment, seconds unless noted):
   BEDE_WATCHDOG_URL                  default http://127.0.0.1:8000/health
   BEDE_WATCHDOG_GRACE_SECONDS        120  startup grace before failures count
+  BEDE_WATCHDOG_COLD_START_SECONDS   600  before the first answer, how long a
+                                          refused connection (not listening
+                                          yet) is a slow start, not a failure;
+                                          never less than GRACE
   BEDE_WATCHDOG_INTERVAL_SECONDS     15
   BEDE_WATCHDOG_TIMEOUT_SECONDS      10   per request (above /health's 3 s DB bound)
   BEDE_WATCHDOG_THRESHOLD            3    consecutive failures (count)
@@ -88,6 +105,7 @@ def _number(name: str, default: float) -> float:
 class Settings:
     url: str = "http://127.0.0.1:8000/health"
     grace: float = 120.0
+    cold_start: float = 600.0
     interval: float = 15.0
     timeout: float = 10.0
     threshold: int = 3
@@ -100,6 +118,7 @@ class Settings:
         return cls(
             url=os.environ.get("BEDE_WATCHDOG_URL", cls.url),
             grace=_number("BEDE_WATCHDOG_GRACE_SECONDS", cls.grace),
+            cold_start=_number("BEDE_WATCHDOG_COLD_START_SECONDS", cls.cold_start),
             interval=_number("BEDE_WATCHDOG_INTERVAL_SECONDS", cls.interval),
             timeout=_number("BEDE_WATCHDOG_TIMEOUT_SECONDS", cls.timeout),
             threshold=max(1, int(_number("BEDE_WATCHDOG_THRESHOLD", cls.threshold))),
@@ -129,10 +148,13 @@ def probe(url: str, timeout: float) -> str:
 
 class Monitor:
     """Decides from probe results. Failures before the first answer are
-    ignored until the grace period has passed (a slow start is not a hang)."""
+    ignored until the grace period has passed, and refused connections before
+    the first answer (nothing listening yet) until cold_start has passed: a
+    slow start is not a hang. cold_start is never shorter than grace."""
 
-    def __init__(self, grace: float, threshold: int, started: float):
+    def __init__(self, grace: float, threshold: int, started: float, cold_start: float | None = None):
         self.grace, self.threshold, self.started = grace, threshold, started
+        self.cold_start = max(grace, cold_start if cold_start is not None else grace)
         self.answered_once = False
         self.failures = 0
         self.last = ""
@@ -143,8 +165,15 @@ class Monitor:
             self.failures = 0
             return OK
         self.last = result
-        if not self.answered_once and now - self.started < self.grace:
-            return WAIT
+        if not self.answered_once:
+            starting_for = now - self.started
+            if starting_for < self.grace:
+                return WAIT
+            if result == REFUSED and starting_for < self.cold_start:
+                # Not listening yet: still starting. It also breaks any run of
+                # timeouts, so only consecutive failures ever count.
+                self.failures = 0
+                return WAIT
         self.failures += 1
         return RESTART if self.failures >= self.threshold else WAIT
 
@@ -251,7 +280,8 @@ class Watchdog:
             log(f"could not start the API ({type(exc).__name__})")
             return False
         self.child = child
-        log(f"started API pid {child.pid}; grace {self.s.grace:g}s, every {self.s.interval:g}s, "
+        log(f"started API pid {child.pid}; grace {self.s.grace:g}s (not listening yet: "
+            f"{max(self.s.grace, self.s.cold_start):g}s), every {self.s.interval:g}s, "
             f"timeout {self.s.timeout:g}s, stop after {self.s.threshold} consecutive failures")
         if self.stopping and not self.signalled:
             # A stop arrived while it was starting: pass it on now.
@@ -275,7 +305,7 @@ class Watchdog:
         if not self._spawn():
             return 127
         while True:
-            monitor = Monitor(self.s.grace, self.s.threshold, self.clock())
+            monitor = Monitor(self.s.grace, self.s.threshold, self.clock(), self.s.cold_start)
             next_probe = self.clock() + min(self.s.interval, self.s.grace)
             hung = False
             while not hung:

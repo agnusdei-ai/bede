@@ -2,15 +2,17 @@
 
 One Mac runs the model for the whole household, and every child at once adds
 to one GPU's queue: on 2026-12-17 lessons stalled for most turns at six, ten
-and twelve children. Six is the owner's cap; this module only keeps a seventh
-child from making it worse. A child takes a seat with their first turn and
-keeps it while they keep talking; a seat left quiet for SEAT_HOLD_SECONDS is
+and twelve children, and on 2026-12-19 two to four children at once had about
+80% of turns answered against 28% at six (core/config.py, max_children_at_once,
+4 by default). This module
+keeps the next child from making it worse. A child takes a seat with their
+first turn and keeps it while they keep talking; a seat left quiet for SEAT_HOLD_SECONDS is
 free again. When every seat is taken, a new child is asked to wait a moment
 instead of joining a lesson that would stall for everyone.
 
-Six admitted children is not six simultaneous model generations: a seat is
-held between turns too, and whether six children at once perform acceptably
-is a separate, open measurement.
+Admitted children are not simultaneous model generations: a seat is held
+between turns too. Four is the most that was measured, not a promise of more;
+a household licence still covers up to six learners, who take turns.
 
 Only a child takes a seat (seat_key): a parent working beside a child, an
 educator, and a public-demo visitor never do. A child is identified by their

@@ -41,6 +41,7 @@ import logging
 from typing import Optional
 
 from core.config import settings
+from services import local_model_slots
 
 log = logging.getLogger(__name__)
 
@@ -54,6 +55,11 @@ _MAX_TOKENS = 600
 # a 48 GB Mac). Giving up at the cloud limit refuses an ordinary message. This
 # is the longest the setting allows; the check still fails closed past it.
 _LOCAL_TIMEOUT_SECONDS = 20.0
+# Longest a check waits for the local model server to finish the reply it is
+# already generating (local_model_slots.py), before its own limit starts. A
+# lesson reply that takes longer is cut off at the same 45 s by the tutor's
+# stall limit (core/sse_utils.py).
+_TURN_WAIT_SECONDS = 45.0
 
 
 def _timeout_seconds() -> float:
@@ -228,16 +234,21 @@ async def classify_child_message(text: str, student_name: Optional[str] = None) 
         limit = _timeout_seconds()
         try:
             with exempt("moderation"):
-                response = await asyncio.wait_for(
-                    _client.messages.create(
-                        model=settings.session_model,
-                        max_tokens=_MAX_TOKENS,
-                        temperature=0,
-                        system=_SYSTEM_PROMPT,
-                        messages=[{"role": "user", "content": f"<message_to_classify>{text}</message_to_classify>"}],
-                    ),
-                    timeout=limit,
-                )
+                # On the household's own model server the check first waits
+                # its turn, ahead of lesson replies, for at most one reply's
+                # worth of time; its own limit starts once the model is free.
+                async with local_model_slots.turn(local_model_slots.CHECK, wait_seconds=_TURN_WAIT_SECONDS,
+                                                  when=local_model_slots.local_model_is_primary()):
+                    response = await asyncio.wait_for(
+                        _client.messages.create(
+                            model=settings.session_model,
+                            max_tokens=_MAX_TOKENS,
+                            temperature=0,
+                            system=_SYSTEM_PROMPT,
+                            messages=[{"role": "user", "content": f"<message_to_classify>{text}</message_to_classify>"}],
+                        ),
+                        timeout=limit,
+                    )
         finally:
             BRIEF_VERDICT.reset(brief)
     except asyncio.TimeoutError:

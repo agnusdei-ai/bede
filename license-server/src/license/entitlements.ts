@@ -65,8 +65,10 @@ export interface EntitlementConfig {
 /** The launch catalog: annual Family Membership, $1,999/yr (DECISIONS.md entry 67), ≤6 children —
  * the spec's launch-catalog lock (2026-10-09), consistent with the published
  * figures on demo/public/launch.html. The price id is deploy configuration —
- * set it in src/config.ts at deploy time; the empty default maps to nothing
- * and every issuance fails LOUDLY until configured. */
+ * `config.ts` fills it from the `STRIPE_PRICE_ID_ANNUAL` var (wrangler.jsonc
+ * `vars` or the Cloudflare dashboard, per deployment: a test-mode price for a
+ * staging Worker, the live one for production). The empty default here maps
+ * to nothing and every issuance fails LOUDLY until configured. */
 export const ANNUAL_FAMILY_ENTITLEMENT: EntitlementConfig = {
   priceId: "",
   cadence: "annual",

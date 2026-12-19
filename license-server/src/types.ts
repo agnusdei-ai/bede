@@ -36,6 +36,15 @@ export interface Env {
    */
   readonly PUBLIC_BASE_URL?: string;
 
+  /**
+   * The Stripe price id (`price_...`) of the annual Family Membership. NOT a
+   * secret — a `vars` entry in wrangler.jsonc (or set in the Cloudflare
+   * dashboard) per deployment: a test-mode price for a staging Worker, the
+   * live one for production. Empty or unset maps to NOTHING: the checkout
+   * answers 503 and a webhook issues no license (see `config.ts`).
+   */
+  readonly STRIPE_PRICE_ID_ANNUAL?: string;
+
   /** Bearer token for the operator API. Optional at runtime: when the
    * secret has not been put, the whole operator API answers 503 — disabled,
    * never open. */

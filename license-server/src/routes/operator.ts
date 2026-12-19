@@ -256,7 +256,7 @@ async function compLicense(req: Request, env: Env): Promise<Response> {
 
   // The entitlement SHAPE (tier/seats/term) — the comp never touches
   // Stripe, so a configured price id is irrelevant here.
-  const entitlement = configuredEntitlements()[0];
+  const entitlement = configuredEntitlements(env)[0];
   if (!entitlement) {
     return Response.json({ error: "entitlement_unconfigured" }, { status: 503 });
   }

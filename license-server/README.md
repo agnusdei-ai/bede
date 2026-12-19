@@ -27,9 +27,9 @@ src/routes/runtime.ts     POST /v1/activate, POST /v1/validate — the family he
 src/routes/webhooks.ts    POST /v1/webhooks/stripe — verify, claim, dispatch
 src/routes/operator.ts    /operator/* — Bearer OPERATOR_TOKEN; list / comp / revoke / resend
 src/adapters/             PaymentAdapter protocol (base.ts) + Stripe adapter
-src/config.ts             deploy-time price-id mapping (ships EMPTY — see Scope)
+src/config.ts             price-id mapping, read from STRIPE_PRICE_ID_ANNUAL (empty — see Scope)
 src/license/              encode (canonical JSON) / sign (Ed25519) / issue / entitlements
-src/email/resend.ts       Resend HTTP delivery of the LICENSE_KEY= email
+src/email/resend.ts       Resend HTTP delivery of the license-key email
 scripts/generate-cross-language-vector.mjs   regenerates test/vectors/* from one source
 ```
 
@@ -46,10 +46,11 @@ and payment failures past dunning revoke.
 placeholders on purpose**, so a half-configured deploy fails loudly instead
 of selling something it cannot fulfil:
 
-- `src/config.ts` → `ANNUAL_FAMILY_ENTITLEMENT.priceId` is `""`. It maps to
+- `wrangler.jsonc` → `vars.STRIPE_PRICE_ID_ANNUAL` is `""`. It maps to
   nothing, so `GET /checkout/family-annual` answers 503 and a webhook for an
-  unmapped price issues no license and logs an error. Paste the real Stripe
-  price id at deploy.
+  unmapped price issues no license and logs an error. Set it per deployment
+  in `wrangler.jsonc` `vars` (or the Cloudflare dashboard): a test-mode price
+  id for a staging Worker, the live one for production.
 - `wrangler.jsonc` → `database_id` is all zeros. `wrangler d1 create
   bede-licenses` prints the real one.
 
@@ -71,10 +72,13 @@ so unique constraints and `ON CONFLICT` clauses have real semantics.
 
 ## Configuration
 
-`src/config.ts` carries the deploy-time mapping (`priceId` → annual Family →
-signed tier `core`, 6 seats, 2 activations). Its `priceId` ships as an empty
-placeholder that maps to NOTHING by design — paste the real Stripe price ID at
-deploy; until then a purchase issues loudly-nothing. Secrets
+`src/config.ts` builds the mapping (`priceId` → annual Family → signed tier
+`core`, 6 seats, 2 activations) from the `STRIPE_PRICE_ID_ANNUAL` var. It ships
+empty, which maps to NOTHING by design — set it per deployment in
+`wrangler.jsonc` `vars` or the Cloudflare dashboard (a test-mode price id for a
+staging Worker, the live one for production); until then a purchase issues
+loudly-nothing. A value that does not start with `price_` is treated as unset,
+with a logged error. Secrets
 (`ED25519_PRIVATE_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`,
 `RESEND_API_KEY`, `OPERATOR_TOKEN`) are Workers secrets — `wrangler secret
 put`, never the repo; see the setup runbook.

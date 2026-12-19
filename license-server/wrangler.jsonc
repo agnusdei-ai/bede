@@ -19,7 +19,13 @@
   // NOT a secret: the deployment's own public origin, which emails sent
   // from the cron need because they have no inbound request to read an
   // origin from. It is the trial page the setup screen links to.
-  "vars": { "PUBLIC_BASE_URL": "https://licensing.agnusdei.ai" },
+  //
+  // STRIPE_PRICE_ID_ANNUAL — also not a secret: the Stripe price id
+  // (`price_...`) of the annual Family Membership, set per deployment (here or
+  // in the Cloudflare dashboard): a test-mode price for a staging Worker, the
+  // live one for production. Empty maps to nothing — checkout answers 503 and
+  // a webhook issues no license — until it is set.
+  "vars": { "PUBLIC_BASE_URL": "https://licensing.agnusdei.ai", "STRIPE_PRICE_ID_ANNUAL": "" },
   // The public address families open. A Worker custom domain: Cloudflare
   // adds its DNS record and certificate on deploy, nothing else in the zone.
   "routes": [{ "pattern": "licensing.agnusdei.ai", "custom_domain": true }],

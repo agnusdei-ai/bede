@@ -5,8 +5,8 @@
  * license; renewal extends; revocation and dunning behavior. The Resend
  * client is intercepted (vi.hoisted) so deliveries are counted, and the
  * entitlement config is mocked to a configured price id (the real
- * src/config.ts is the deploy-time knob — the empty default maps to
- * nothing by design).
+ * src/config.ts reads STRIPE_PRICE_ID_ANNUAL, whose empty default maps to
+ * nothing by design; test/license/price-from-env.test.ts runs it unmocked).
  */
 
 import { createHmac } from "node:crypto";

@@ -1,20 +1,46 @@
 /**
  * Runtime configuration — the deploy-time values that are NOT secrets (the
  * secrets live in `Env` via `wrangler secret put`). A price id is not
- * sensitive, but it IS deploy-specific: it is set here, not in a test
- * fixture, so a fresh checkout configuration has exactly one place to
- * change.
+ * sensitive, but it IS deploy-specific: a staging Worker sells against a
+ * Stripe test-mode price and production against the live one, so it is a
+ * per-deployment `vars` value (`STRIPE_PRICE_ID_ANNUAL` in wrangler.jsonc or
+ * the Cloudflare dashboard), never a constant in source that one build would
+ * have to share between both.
  */
 import type { Env } from "./types";
 import type { EntitlementConfig } from "./license/entitlements";
 import { ANNUAL_FAMILY_ENTITLEMENT, resolveAnnualEntitlement } from "./license/entitlements";
 
-export function configuredEntitlements(): EntitlementConfig[] {
-  // Deploy-time: paste the real Stripe price id of the $1,999/yr annual
-  // Family product here (docs/LICENSE_SERVER_SETUP.md walks it). The empty
-  // priceId below maps to NOTHING by design — issuance fails loudly until
-  // this is configured.
-  return [ANNUAL_FAMILY_ENTITLEMENT];
+/** The Stripe price id of the annual Family Membership, read from
+ * `STRIPE_PRICE_ID_ANNUAL` and trimmed. Empty when unset.
+ *
+ * **A value that is not shaped like a Stripe price id is refused**, treated as
+ * unconfigured with a logged error. Stripe price ids start with `price_`; a
+ * product id (`prod_...`) or a pasted amount is the likely mistake, and taken
+ * as configured it would turn the Subscribe button on for a checkout Stripe
+ * then rejects, at the moment a family is paying. Unconfigured is honest: the
+ * checkout answers 503 and a webhook issues nothing, exactly as before. */
+export function annualPriceId(env: Pick<Env, "STRIPE_PRICE_ID_ANNUAL">): string {
+  const value = (env.STRIPE_PRICE_ID_ANNUAL ?? "").trim();
+  if (value.length === 0) return "";
+  if (!value.startsWith("price_")) {
+    console.error(
+      "STRIPE_PRICE_ID_ANNUAL is set but is not a Stripe price id (it must start with price_); treating the annual price as unconfigured",
+    );
+    return "";
+  }
+  return value;
+}
+
+export function configuredEntitlements(
+  env: Pick<Env, "STRIPE_PRICE_ID_ANNUAL">,
+): EntitlementConfig[] {
+  // Deploy-time: set STRIPE_PRICE_ID_ANNUAL (wrangler.jsonc `vars`, or the
+  // Cloudflare dashboard) to the Stripe price id of the annual Family product
+  // — a test-mode price for a staging Worker, the live one for production
+  // (docs/LICENSE_SERVER_SETUP.md walks it). Unset or empty maps to NOTHING by
+  // design: issuance fails loudly until this is configured.
+  return [{ ...ANNUAL_FAMILY_ENTITLEMENT, priceId: annualPriceId(env) }];
 }
 
 /** The Family-annual entitlement the storefront and checkout route sell —
@@ -33,8 +59,10 @@ export function configuredEntitlements(): EntitlementConfig[] {
  * said which one this route sells, so it answers null (503, "not configured")
  * instead of picking. A checkout that charges the wrong price is worse than a
  * checkout that is honestly unavailable. */
-export function familyAnnualEntitlement(): EntitlementConfig | null {
-  return resolveAnnualEntitlement(configuredEntitlements());
+export function familyAnnualEntitlement(
+  env: Pick<Env, "STRIPE_PRICE_ID_ANNUAL">,
+): EntitlementConfig | null {
+  return resolveAnnualEntitlement(configuredEntitlements(env));
 }
 
 /**

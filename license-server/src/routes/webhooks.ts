@@ -127,7 +127,7 @@ export async function handleStripeWebhook(req: Request, env: Env): Promise<Respo
     case "subscription_created": {
       // Mapping first: an unmapped/unconfigured price issues NOTHING (a
       // misconfigured price costs a sale, never mints a wrong entitlement).
-      const entitlement = configuredEntitlements()
+      const entitlement = configuredEntitlements(env)
         .map((config) => entitlementForEvent(event, config))
         .find((resolved) => resolved !== null);
       if (!entitlement) {
@@ -165,7 +165,7 @@ export async function handleStripeWebhook(req: Request, env: Env): Promise<Respo
       // twelve months off one month's payment. When the price cannot be
       // resolved, the SHORTEST configured term is the safe direction — the
       // next renewal corrects an under-grant, nothing corrects an over-grant.
-      const rows = configuredEntitlements();
+      const rows = configuredEntitlements(env);
       const paidAgainst = entitlementForPriceId(rows, event.price_id);
       if (paidAgainst === null) {
         logger.error(

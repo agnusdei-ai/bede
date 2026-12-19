@@ -25,7 +25,7 @@ const RUNBOOK = readFileSync(join(ROOT, "..", "docs", "LICENSE_SERVER_SETUP.md")
 /** wrangler.jsonc is JSONC: strip whole-line and trailing `//` comments.
  * Deliberately not a general JSONC parser — this file is ours, and the one
  * thing read back is a string value, so the narrow strip is honest. */
-function wranglerConfig(): { d1_databases: { binding: string; database_name: string; database_id: string; migrations_dir?: string }[] } {
+function wranglerConfig(): { vars?: Record<string, string>; d1_databases: { binding: string; database_name: string; database_id: string; migrations_dir?: string }[] } {
   const raw = readFileSync(join(ROOT, "wrangler.jsonc"), "utf8");
   const stripped = raw
     .split("\n")
@@ -148,5 +148,34 @@ describe("the setup runbook matches the Worker's own D1 binding", () => {
     expect(RUNBOOK).toContain("`already_active`");
     const words: Record<number, string> = { 1: "one", 2: "two", 3: "three", 5: "five" };
     expect(RUNBOOK).toContain(`${words[CUSTOMER_RETRY_MIN_MINUTES]} minutes`);
+  });
+
+  /** The annual price id moved from a constant in src/config.ts to the
+   * `STRIPE_PRICE_ID_ANNUAL` var, so one build serves a staging Worker (a
+   * test-mode price) and production (the live one). A runbook still saying
+   * "paste it into src/config.ts" sends the operator to edit source for a
+   * per-deployment value, and leaves the var unset, so checkout stays 503.
+   * Every `vars` key is read from wrangler.jsonc, so a new one fails this
+   * until the runbook names it. */
+  it("names every non-secret var, and never says to edit source for the price", () => {
+    const vars = Object.keys(wranglerConfig().vars ?? {});
+    expect(vars).toContain("STRIPE_PRICE_ID_ANNUAL");
+    for (const name of vars) expect(RUNBOOK).toContain(`\`${name}\``);
+    const readme = readFileSync(join(ROOT, "README.md"), "utf8");
+    for (const doc of [RUNBOOK, readme]) {
+      expect(doc).toContain("STRIPE_PRICE_ID_ANNUAL");
+      expect(doc).not.toMatch(/paste[^.]*price/i);
+      expect(doc).not.toMatch(/(into|in|edit) `?src\/config\.ts/i);
+    }
+  });
+
+  /** The key email shows the key on its own line under the label the code
+   * writes; it no longer carries a `LICENSE_KEY=` string, which the runbook
+   * told the operator to look for in the verification step. */
+  it("describes the key email as src/email/resend.ts writes it", () => {
+    const resend = readFileSync(join(ROOT, "src", "email", "resend.ts"), "utf8");
+    expect(resend).toContain('"Your license key:"');
+    expect(RUNBOOK).toContain('"Your license key:"');
+    expect(RUNBOOK).not.toMatch(/(containing|carrying) the `LICENSE_KEY=` string/);
   });
 });

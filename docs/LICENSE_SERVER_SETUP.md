@@ -85,7 +85,8 @@ live-mode keys.
    **$1,999 USD per year** (DECISIONS.md entry 67). Monthly, Co-op, and Network are **not** Stripe
    prices at launch; they keep selling through the manual runbook
    ([`SELLING_BEDE.md`](SELLING_BEDE.md)). Copy the price ID
-   (`price_...`) — the Worker's configuration maps exactly one price ID to
+   (`price_...`) and set it as `STRIPE_PRICE_ID_ANNUAL` (section 4, "Two
+   values that are NOT secrets"). The Worker's configuration maps exactly one price ID to
    the entitlement `{tier: "core", seats: 6}` (with `max_activations` 2).
    That mapping is configuration, never user input — the explicit-mapping
    rule of [`DECISIONS.md`](DECISIONS.md) entry 28. A price ID the Worker
@@ -148,8 +149,9 @@ already uses, called from the Worker via `fetch`.
 2. Create an API key — that is `RESEND_API_KEY` in section 4.
 
 The Worker keeps two delivery templates — one for purchases, one for
-trials — both carrying the `LICENSE_KEY=` string and a pointer to the
-parent setup docs. The family's own AI-email features
+trials — both showing the license key on its own line, under "Your
+license key:" (no `LICENSE_KEY=` prefix; the app still accepts a key pasted
+with it), with the download link and the support address. The family's own AI-email features
 (`RESEND_API_KEY` in the family's `.env`) are a different key on a
 different account; nothing is shared between a family's Resend usage and
 the operator's delivery key.
@@ -222,9 +224,21 @@ npx wrangler secret put RESEND_FROM_ADDRESS
 npx wrangler secret put OPERATOR_TOKEN
 ```
 
-### One value that is NOT a secret: `PUBLIC_BASE_URL`
+### Two values that are NOT secrets: `STRIPE_PRICE_ID_ANNUAL` and `PUBLIC_BASE_URL`
 
-Set it in `wrangler.jsonc`'s `vars` to this Worker's own public origin, e.g.
+**`STRIPE_PRICE_ID_ANNUAL`** is the Stripe price ID (`price_...`) of the
+annual Family Membership from section 1. Set it per deployment in
+`wrangler.jsonc`'s `vars`, or in the Cloudflare dashboard (the Worker's
+Settings, Variables and Secrets): a test-mode price for a staging Worker, the
+live one for production. Do not edit the source for it.
+
+Until it is set, it maps to nothing: `GET /checkout/family-annual` answers 503,
+the storefront shows no Subscribe button, and a payment webhook issues no
+license and logs an error. A value that does not start with `price_` (a
+product ID, an amount) is treated the same way, with a logged error, rather
+than sending families to a checkout Stripe would reject.
+
+**`PUBLIC_BASE_URL`**: set it in `wrangler.jsonc`'s `vars` to this Worker's own public origin, e.g.
 `https://licensing.agnusdei.ai`. It is a plain configuration value, not a
 credential, and it exists because email sent from the daily cron has no
 inbound request whose origin it could borrow. The trial emails use it to link
@@ -382,7 +396,8 @@ family runs with no operator in the loop — the whole point of the service.
    `core/licensing.py` verifies, stores the row, and emails the key.
 3. Confirm in D1: `npx wrangler d1 execute bede-licenses --remote --command "SELECT id, tier, seats, status, valid_until FROM licenses;"` —
    one row, `active`, `valid_until` one year out.
-4. Confirm the email arrived, containing the `LICENSE_KEY=` string.
+4. Confirm the email arrived, showing the license key on its own line under
+   "Your license key:" (no `LICENSE_KEY=` prefix).
 5. Paste the key into a running family instance's License card (or
    `.env`). It verifies and the gate lifts — the same act as every
    hand-issued sale before this service existed.

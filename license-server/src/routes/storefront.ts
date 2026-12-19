@@ -88,8 +88,8 @@ export function pageHeaders(): Record<string, string> {
  * Family-annual price and a Stripe key. A trial-only deployment answers false,
  * and the page then offers only what works (the trial), never a Subscribe
  * button that ends in "not configured". */
-export function checkoutAvailable(env: Pick<Env, "STRIPE_SECRET_KEY">): boolean {
-  return familyAnnualEntitlement() !== null && (env.STRIPE_SECRET_KEY ?? "").trim().length > 0;
+export function checkoutAvailable(env: Pick<Env, "STRIPE_SECRET_KEY" | "STRIPE_PRICE_ID_ANNUAL">): boolean {
+  return familyAnnualEntitlement(env) !== null && (env.STRIPE_SECRET_KEY ?? "").trim().length > 0;
 }
 
 export type LicensingPath = "families" | "schools" | "none";
@@ -422,7 +422,7 @@ function refusalPage(reason: CheckoutRefusal, status: number, extra: Record<stri
   return new Response(checkoutUnavailablePage(reason), { status, headers: { ...pageHeaders(), ...extra } });
 }
 
-export function handleStorefront(req: Request, env: Pick<Env, "STRIPE_SECRET_KEY">): Response {
+export function handleStorefront(req: Request, env: Pick<Env, "STRIPE_SECRET_KEY" | "STRIPE_PRICE_ID_ANNUAL">): Response {
   return new Response(storefrontPage({ checkoutAvailable: checkoutAvailable(env) }), { status: 200, headers: pageHeaders() });
 }
 
@@ -443,7 +443,7 @@ export async function handleFamilyAnnualCheckout(
     return refusalPage("busy", refused.status, retry ? { "retry-after": retry } : {});
   }
 
-  const entitlement = familyAnnualEntitlement();
+  const entitlement = familyAnnualEntitlement(env);
   if (entitlement === null) {
     // Not configured yet — say so plainly; a configured checkout is the
     // runbook's step 1. Never call Stripe with an empty price id.

@@ -71,7 +71,7 @@ record holds no licence, credential or child content.
 | Scripted update to `148e93bc` (#1103's head), then rollback to `877a102e` | PASS: `start.sh` 12 s each way, healthy, expected images; every table's row count and the learner, licence and device-binding digests identical after each; `.env` unchanged. The first attempt's data comparison was invalid (a harness quoting defect) and was rerun |
 | Update through the Mac app | **FAIL**: the app stops on a different installed `RELEASE` ("This Mac has another Bede pilot build. Review the installation before upgrading."), so there is no supported update path (DECISIONS row 31). Judged from the code, not run in the app window |
 | Six learners at once, three trials | **FAIL**: the tutor answered 15 of 54 turns (28%); 34 stalled past the 45 s stall limit and 5 hit the safety-check timeout. Ollama serves one request at a time: queue wait median 18.1 / 9.7 / 18.0 s, p90 and max 45 s; generation median 1 s. No hang, crash or restart; every failed turn showed a recoverable message, and no unchecked message reached the tutor. The API log behind these counts was lost when the update test recreated the container; the per-turn client timings remain |
-| Two, three and four learners at once (diagnostic, same script, no tuning, 3 trials each) | **Measured, no pass bound set.** Turns answered: 2 learners 15 of 18 (83%), 3 learners 21 of 27 (78%), 4 learners 29 of 36 (81%). Safety-check timeouts 2 / 3 / 5; 45 s stalls 1 / 3 / 2. Losses start at two learners and are mostly the safety check: with one model slot it queues behind other children's lesson replies and its 20 s timer runs out before the model starts on it (10 such timeouts in the API log). Confirmed defect, fixed in #1106. Evidence: `workload-diag/` |
+| Two, three and four learners at once (diagnostic, same script, no tuning, 3 trials each) | **Measured, no pass bound set.** Turns answered: 2 learners 15 of 18 (83%), 3 learners 21 of 27 (78%), 4 learners 29 of 36 (81%). Safety-check timeouts 2 / 3 / 5; 45 s stalls 1 / 3 / 2. Losses start at two learners and are mostly the safety check: with one model slot it queues behind other children's lesson replies and its 20 s timer runs out before the model starts on it (10 such timeouts in the API log). Confirmed defect, fixed in #1106; measured on this install before merging (below). Evidence: `workload-diag/` |
 | Trial backup | PASS: restored into a throwaway database, and the counts matched |
 
 NOT RUN on `877a102e`, each kept as NOT RUN:
@@ -235,10 +235,32 @@ Until each is ruled required or deferred to 1.0.x, no candidate is the final can
 
 | PR | What it does | Observed failure it addresses | Recommendation |
 |---|---|---|---|
-| [#1106](https://github.com/agnusdei-ai/bede/pull/1106) | Local model: safety checks served first; the check's limit starts once it has the model; four children at once by default | Two to six learners at once (safety-check starvation) | **Required for 1.0.** In the next candidate. Ships in the API image |
+| [#1106](https://github.com/agnusdei-ai/bede/pull/1106) | Local model: safety checks served first, then lessons, then background work; the check's limit starts once it has the model; four children at once by default, and Setup says so | Two to six learners at once (safety-check starvation) | **Required for 1.0.** In the next candidate. Ships in the API image |
 | [#1092](https://github.com/agnusdei-ai/bede/pull/1092) | Setup screen's "Need a license?" goes to the trial page that emails a key, not the inquiry form; licence server address `licensing.agnusdei.ai` | 1.0 requires a self-service licence path; the setup screen sent families to a form that emails the owner (manual issuance). The fresh self-service licence is NOT RUN on `877a102e` | **Required for 1.0.** In the next candidate (it changes the setup wizard). Its licence-server half takes effect only when the owner deploys the licence server, a separate decision |
 | [#1095](https://github.com/agnusdei-ai/bede/pull/1095) | One layout and a plain-text copy for every licence email; plainer wording. Built on #1092's commits | None observed; the trial email arrived as unstyled HTML. A plain-text copy helps the self-service email arrive | **Include with #1092's licence-server deploy**, merged after #1092. Its only shipped change outside the licence server is #1092's wizard line, so it does not move the candidate |
 | [#1093](https://github.com/agnusdei-ai/bede/pull/1093) | Website: family offer and buttons go to the trial page | The site sent families to the inquiry form | **For the 1.0 launch, not the candidate.** Merge only after `licensing.agnusdei.ai` is live (the site deploys from `main`) |
+
+### #1106 measured before merging (877a102e install, 2026-12-18 and 19)
+
+#1106's changed API files were mounted read-only over the `877a102e` API image (no build; removed
+afterwards, and the installed identity re-checked: PASS). Same scripts as the diagnostic above, no tuning;
+a turn of 45 s or more counts as missed. Ollama `gpt-oss:20b` on the Mac mini.
+
+| Run | Setup | 2 learners | 3 learners | 4 learners | Six at once |
+|---|---|---|---|---|---|
+| `877a102e` (above) | no queue, one model slot | 83% | 78% | 81% | 28% |
+| A, `35c2b8d5` | one slot, limit 4 | 100% | 100% | 94% | 4 taught, 2 asked to wait, no failures |
+| B, `35c2b8d5` | two slots, limit 6 | 89% | 93% | 86% | 43% (26 stalls) |
+| C, `35c2b8d5` | one slot, `ministral-3:14b`, limit 6 | 1 of 6 in one trial | NOT RUN | NOT RUN | NOT RUN |
+| V3, `6d7826d3` | one slot, limit 6 | 89% | 100% | 92% | about 35% (35 stalls) |
+
+Safety-check timeouts: 10 on `877a102e`, none in any #1106 run. An earlier version of #1106 (`b8b73527`)
+held the model's turn while tool calls were replayed and answered 64% at four learners; its run was stopped
+and kept as aborted. Two B trials run with the earlier limit of 4 are kept apart and excluded. C was stopped
+on the owner's instruction (the wrong model for this Mac: it read prompts about five times slower than
+`gpt-oss:20b`). V3's change (background work after lessons, and low reasoning for the math-evidence check)
+showed no measurable gain; it is kept because it is correct. The limit for 1.0: **four children in a lesson
+at once**, one model slot. Evidence: `~/Bede-Acceptance/1106-v2/`, `~/Bede-Acceptance/1106-v3/SUMMARY.md`.
 
 ### Recommended next candidate and its rerun scope
 
@@ -249,7 +271,8 @@ Rerun on the new build:
 - artifact and installed identity;
 - the scripted update `877a102e` → candidate with the data comparison, then rollback to `877a102e`;
 - core smoke: health, sign-in, one lesson in grade 4 and one in grades 9–12, one voice line;
-- the changed paths: two and four learners at once with the same script (#1106), fault 2 with its
+- the changed paths: two and four learners at once with the same script (#1106), Setup's line saying how
+  many children can be in a lesson at once, checked as rendered (#1106), fault 2 with its
   false-restart watch and fault 5 (#1073), Run 1's four cases with the criterion above (#1073);
 - the setup screen's licence link goes to the trial page (#1092), checked in the setup wizard's source and
   its page. The fresh licence email stays NOT RUN until the licence server is deployed.

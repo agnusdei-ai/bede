@@ -352,3 +352,49 @@ describe("revokeLicenseForEvent", () => {
     expect((await revokeLicenseForEvent({ db, event: cancelEvent, logger: QUIET })).revoked).toBe(false);
   });
 });
+
+describe("a renewal and the reason a licence was revoked", () => {
+  async function revokedWith(revokedBy: string | null): Promise<D1Database> {
+    const db = createTestD1();
+    await issueLicenseForEvent({
+      db,
+      event: createdEvent({ term_end: "2027-10-10T00:00:00.000Z" }),
+      entitlement: ENTITLEMENT,
+      privateKeyPem: VECTOR.private_key_pem,
+      logger: QUIET,
+    });
+    await db.prepare("update licenses set status = 'revoked', revoked_by = ?").bind(revokedBy).run();
+    return db;
+  }
+  const renew = (db: D1Database) =>
+    extendLicenseForRenewal({
+      db,
+      event: { ...createdEvent(), type: "subscription_renewed", external_event_id: "evt_r", term_end: "2028-10-09T00:00:00.000Z" },
+      logger: QUIET,
+      fallbackTermDays: 365,
+    });
+
+  it("reactivates only a revocation for a failed payment", async () => {
+    const db = await revokedWith("provider_dunning");
+    expect(await renew(db)).toMatchObject({ updated: true, reactivated: true, stillRevoked: false });
+    expect(await oneRow(db, "status")).toBe("active");
+    expect(await oneRow(db, "revoked_by")).toBeNull();
+  });
+
+  for (const kind of ["operator", "refund", "dispute", "provider_cancelled", null]) {
+    it(`keeps a licence revoked by ${kind ?? "a legacy row (revoked_by null)"} revoked, while recording the paid term`, async () => {
+      const db = await revokedWith(kind);
+      expect(await renew(db)).toMatchObject({ updated: true, reactivated: false, stillRevoked: true });
+      expect(await oneRow(db, "status")).toBe("revoked");
+      expect(await oneRow(db, "revoked_by")).toBe(kind);
+      expect(await oneRow(db, "valid_until")).toBe("2028-10-09T00:00:00.000Z");
+    });
+  }
+
+  it("records why on a provider revocation", async () => {
+    const db = createTestD1();
+    await issueLicenseForEvent({ db, event: createdEvent(), entitlement: ENTITLEMENT, privateKeyPem: VECTOR.private_key_pem, logger: QUIET });
+    await revokeLicenseForEvent({ db, event: { ...createdEvent(), type: "payment_failed", past_dunning: true }, logger: QUIET });
+    expect(await oneRow(db, "revoked_by")).toBe("provider_dunning");
+  });
+});

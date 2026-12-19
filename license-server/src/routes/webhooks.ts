@@ -11,9 +11,16 @@
  *      claim the idempotency lock: Stripe delivers at-least-once, and the
  *      second delivery of the same event must find the claim already taken
  *      and answer 200 WITHOUT issuing, extending, or revoking twice.
- *   3. DISPATCH (issue / extend / revoke) — canonical decisions on the
- *      verified event; D1 failures after the claim propagate (Stripe
- *      retries; the claim makes the retry a safe no-op).
+ *      A verified event in a payload older than API version 2025-03-31.basil
+ *      answers 400 before the claim, naming the version.
+ *   3. FULFILMENT ROW (src/fulfilment.ts) — a paid purchase or renewal opens
+ *      its row, with an opaque operation id.
+ *   4. DISPATCH (issue / extend / revoke / hold). A failure RELEASES the
+ *      claim (so Stripe's retry is processed, not deduplicated) and marks the
+ *      fulfilment failed with a closed error code (so the scheduled
+ *      reconciliation retries and alerts even if Stripe gives up), and
+ *      answers 500. Before this, a failure after the claim left a paid family
+ *      with nothing and no record of it.
  *
  * Verified-but-uninteresting event types return null from the adapter and
  * are acknowledged (200) without a claim or dispatch — they never failed,
@@ -21,23 +28,27 @@
  */
 
 import type { Env } from "../types";
-import { AdapterVerificationError, stripeAdapter } from "../adapters/stripe";
+import { AdapterVerificationError, StripeApiVersionError, stripeAdapter } from "../adapters/stripe";
 import type { PaymentEvent } from "../adapters/base";
 import { configuredEntitlements } from "../config";
+import { entitlementForPriceId, shortestConfiguredTermDays } from "../license/entitlements";
 import {
-  entitlementForEvent,
-  entitlementForPriceId,
-  shortestConfiguredTermDays,
-} from "../license/entitlements";
-import {
-  issueLicenseForEvent,
   extendLicenseForRenewal,
   revokeLicenseForEvent,
-  type IssuedLicense,
   type Logger,
+  type RenewalResult,
 } from "../license/issue";
-import { licenseDeliveryEmail } from "../email/resend";
-import { deliverWithLedger, type DeliveryOutcome } from "../delivery";
+import { deliverLicenseEmail, fulfilIssue } from "../fulfil_issue";
+import {
+  beginFulfilment,
+  classifyIssueError,
+  markFailed,
+  markIssued,
+  newOperationId,
+} from "../fulfilment";
+import { record as recordBillingEvent } from "../audit/billing_events";
+import { sendOperatorAlert } from "../alerts";
+import { applyHold } from "../billing/holds";
 
 function consoleLogger(): Logger {
   return {
@@ -66,31 +77,20 @@ export async function claimEvent(
   return result.meta.changes === 1;
 }
 
-/** Deliver the issued key through the delivery ledger (src/delivery.ts).
- * Separated from issuance so tests can observe the seam. A provider failure
- * is recorded and retried by the scheduled handler — it is NOT thrown: the
- * event is already claimed, so a thrown error would only make Stripe retry a
- * delivery that is now a no-op, and the customer would hold nothing. */
-export async function deliverLicenseEmail(
-  env: Env,
-  customerEmail: string,
-  issued: IssuedLicense,
-  planName: string,
-): Promise<DeliveryOutcome> {
-  const email = licenseDeliveryEmail({
-    // The matched row's own name. Hardcoding "Annual Family Membership" here
-    // would tell a monthly subscriber they had bought an annual plan.
-    planName,
-    licenseKey: issued.licenseKey,
-  });
-  return await deliverWithLedger(env, {
-    licenseId: issued.id,
-    planName,
-    to: customerEmail,
-    subject: email.subject,
-    html: email.html,
-  });
+/** Release a claim whose dispatch failed, so Stripe's retry is processed
+ * rather than deduplicated. webhook_events is a work table, not the
+ * append-only ledger, so deleting from it is allowed. If the release itself
+ * fails (the database is down), the fulfilment row, or failing that Stripe's
+ * own list of paid invoices, is what the reconciliation uses to find the
+ * purchase. */
+export async function releaseClaim(db: D1Database, event: PaymentEvent): Promise<void> {
+  await db
+    .prepare("delete from webhook_events where payment_provider = ? and external_event_id = ?")
+    .bind(event.provider, event.external_event_id)
+    .run();
 }
+
+export { deliverLicenseEmail };
 
 export async function handleStripeWebhook(req: Request, env: Env): Promise<Response> {
   const logger = consoleLogger();
@@ -103,6 +103,15 @@ export async function handleStripeWebhook(req: Request, env: Env): Promise<Respo
     if (err instanceof AdapterVerificationError) {
       logger.error(`webhook rejected: ${err.message}`);
       return Response.json({ error: "signature verification failed" }, { status: 400 });
+    }
+    if (err instanceof StripeApiVersionError) {
+      // Signed by Stripe, but in a payload shape this Worker cannot read.
+      // 400 so Stripe keeps retrying and its dashboard shows the failure.
+      logger.error(`webhook rejected: ${err.message}`);
+      return Response.json(
+        { error: "unsupported_api_version", api_version: err.apiVersion },
+        { status: 400 },
+      );
     }
     throw err; // not a verification failure — a real bug; let it surface
   }
@@ -121,43 +130,81 @@ export async function handleStripeWebhook(req: Request, env: Env): Promise<Respo
     return Response.json({ received: true, handled: true, deduplicated: true });
   }
 
-  // 3. DISPATCH — exactly one decision per canonical event type.
-  let issued: IssuedLicense | null = null;
+  // 3. DISPATCH. Any failure releases the claim (so Stripe retries) and is
+  // recorded on the fulfilment row (so the reconciliation can retry and alert
+  // even if Stripe gives up). Before this, a throw here left the claim
+  // standing: Stripe's retry was deduplicated and a paid family got nothing.
+  let operationId: string | null = null;
+  try {
+    return await dispatch(env, event, logger, (id) => {
+      operationId = id;
+    });
+  } catch (err) {
+    const code = classifyIssueError(err);
+    try {
+      await releaseClaim(env.DB, event);
+    } catch {
+      logger.error(`event ${event.external_event_id}: could not release the claim; reconciliation will find it`);
+    }
+    if (operationId !== null) {
+      try {
+        await markFailed(env.DB, operationId, code, new Date().toISOString());
+      } catch {
+        // The database is down; the reconciliation's Stripe check covers it.
+      }
+    }
+    logger.error(
+      `event ${event.external_event_id} (${event.type}) failed: ${code}; claim released, Stripe will retry`,
+    );
+    return Response.json({ error: "processing_failed" }, { status: 500 });
+  }
+}
+
+async function dispatch(
+  env: Env,
+  event: PaymentEvent,
+  logger: Logger,
+  setOperation: (id: string) => void,
+): Promise<Response> {
+  const nowIso = new Date().toISOString();
   switch (event.type) {
     case "subscription_created": {
-      // Mapping first: an unmapped/unconfigured price issues NOTHING (a
-      // misconfigured price costs a sale, never mints a wrong entitlement).
-      const entitlement = configuredEntitlements(env)
-        .map((config) => entitlementForEvent(event, config))
-        .find((resolved) => resolved !== null);
-      if (!entitlement) {
-        logger.error(
-          `event ${event.external_event_id}: price_id ${
-            event.price_id ?? "(missing)"
-          } is not a configured price — no license issued`,
-        );
+      const begun = await beginFulfilment(env.DB, {
+        kind: "issue",
+        source: "webhook",
+        provider: event.provider,
+        externalEventId: event.external_event_id,
+        externalSubscriptionId: event.external_subscription_id,
+        externalCustomerId: event.external_customer_id,
+        priceId: event.price_id ?? null,
+        termEnd: event.term_end ?? null,
+        customerEmail: event.customer_email,
+        nowIso,
+      });
+      setOperation(begun.operationId);
+      if (begun.state === "delivered") {
+        return Response.json({ received: true, handled: true, issued: false, already_fulfilled: true });
+      }
+      // An `issued` row still goes through fulfilIssue: it finds the licence
+      // and sends the email if delivery never started (a licence inserted
+      // just before a failure).
+      const outcome = await fulfilIssue(env, begun.operationId, logger);
+      if (outcome.state === "failed") {
+        // Retrying the event cannot help (an unmapped price, a session with no
+        // subscription): 200 to Stripe. The row stays failed, is counted and
+        // alerted by the reconciliation, and is retried there once fixed.
         return Response.json({ received: true, handled: true, issued: false });
       }
-      const result = await issueLicenseForEvent({
-        db: env.DB,
-        event,
-        entitlement,
-        privateKeyPem: env.ED25519_PRIVATE_KEY,
-        logger,
-      });
-      if (result.issued) {
-        issued = result.issued;
-        const outcome = await deliverLicenseEmail(env, event.customer_email, issued, entitlement.planName);
-        if (outcome.status === "sent") {
-          // The license id only: the customer's address stays out of the logs.
-          logger.info(`license ${issued.id} delivered`);
-        } else {
-          logger.error(
-            `license ${issued.id} issued but its email did not go out; the delivery ledger retries it`,
-          );
-        }
+      if (outcome.created) {
+        if (outcome.delivery === "sent") logger.info(`license ${outcome.licenseId} delivered`);
+        else logger.error(`license ${outcome.licenseId} issued but its email did not go out (${outcome.delivery})`);
+        return Response.json({
+          received: true,
+          handled: true,
+          issued: { id: outcome.licenseId, delivered_to: event.customer_email },
+        });
       }
-      break;
+      return Response.json({ received: true, handled: true, issued: false, already_fulfilled: true });
     }
     case "subscription_renewed": {
       // The term a renewal buys comes from the price it was paid against, not
@@ -174,23 +221,96 @@ export async function handleStripeWebhook(req: Request, env: Env): Promise<Respo
           } is not a configured price — falling back to the shortest configured term`,
         );
       }
-      await extendLicenseForRenewal({
+      // The first invoice of a new subscription is covered by the issue row
+      // (and usually arrives before the checkout event, so it would read as an
+      // unknown subscription); only a later invoice gets a renew row.
+      let renewOp: string | null = null;
+      if (event.billing_reason !== "subscription_create" && event.external_invoice_id) {
+        const begun = await beginFulfilment(env.DB, {
+          kind: "renew",
+          source: "webhook",
+          provider: event.provider,
+          externalEventId: event.external_event_id,
+          externalSubscriptionId: event.external_subscription_id,
+          externalInvoiceId: event.external_invoice_id,
+          externalCustomerId: event.external_customer_id,
+          priceId: event.price_id ?? null,
+          termEnd: event.term_end ?? null,
+          nowIso,
+        });
+        renewOp = begun.operationId;
+        setOperation(renewOp);
+      }
+      const renewed = await extendLicenseForRenewal({
         db: env.DB,
         event,
         logger,
         fallbackTermDays: paidAgainst?.termDays ?? shortestConfiguredTermDays(rows),
       });
-      break;
+      await recordRenewal(env, event, renewed, renewOp);
+      return Response.json({ received: true, handled: true });
     }
     case "subscription_cancelled":
-    case "payment_failed":
-      await revokeLicenseForEvent({ db: env.DB, event, logger });
-      break;
+    case "payment_failed": {
+      const revoked = await revokeLicenseForEvent({ db: env.DB, event, logger });
+      if (revoked.revoked) {
+        await recordBillingEvent(env.DB, {
+          action: "license_revoked",
+          actorKind: "provider_webhook",
+          licenseId: revoked.licenseId ?? null,
+          subscriptionId: event.external_subscription_id,
+          outcome: "confirmed",
+          providerDetail: event.type === "payment_failed" ? "payment failed past dunning" : "subscription ended",
+        });
+      }
+      return Response.json({ received: true, handled: true });
+    }
+    case "charge_refunded":
+    case "charge_disputed": {
+      const held = await applyHold(env, event);
+      return Response.json({ received: true, handled: true, held: held.held });
+    }
   }
+}
 
-  return Response.json({
-    received: true,
-    handled: true,
-    issued: issued !== null ? { id: issued.id, delivered_to: event.customer_email } : undefined,
+/** Ledger and fulfilment bookkeeping for a renewal, including the case this
+ * change exists for: a paid renewal against an administratively revoked
+ * licence. The licence stays revoked, the money is real, so the operator is
+ * told and decides whether to refund or reinstate. */
+export async function recordRenewal(
+  env: Env,
+  event: PaymentEvent,
+  renewed: RenewalResult,
+  renewOp: string | null,
+  actorKind: "provider_webhook" | "system_cron" = "provider_webhook",
+): Promise<void> {
+  const nowIso = new Date().toISOString();
+  if (!renewed.updated || !renewed.licenseId) {
+    if (renewOp !== null) await markFailed(env.DB, renewOp, "unknown_subscription", nowIso);
+    return;
+  }
+  if (renewOp !== null) await markIssued(env.DB, renewOp, renewed.licenseId, nowIso);
+  await recordBillingEvent(env.DB, {
+    action: "license_renewed",
+    actorKind,
+    licenseId: renewed.licenseId,
+    subscriptionId: event.external_subscription_id,
+    outcome: renewed.stillRevoked ? "refused" : "confirmed",
+    providerDetail: renewed.stillRevoked
+      ? "paid while revoked; status kept"
+      : renewed.reactivated
+        ? "paid after a failed payment; reactivated"
+        : "term extended",
+    operationId: renewOp,
   });
+  if (renewed.stillRevoked) {
+    const op = renewOp ?? newOperationId();
+    await sendOperatorAlert(env, {
+      subject: "Bede licence server: a renewal was paid for a revoked licence",
+      lines: [
+        "A renewal was paid for 1 licence that is revoked. The licence stays revoked and its paid term was recorded.",
+        `Operation ${op}. Refund the payment in Stripe, or reinstate the licence with POST /operator/licenses/<id>/reinstate.`,
+      ],
+    });
+  }
 }

@@ -7,6 +7,14 @@
  *   POST /operator/licenses/:id/resend     re-deliver the key email
  *   POST /operator/comp                    {"email"} — mint + email a
  *                                          complimentary annual license
+ *   GET  /operator/licenses?hold=1         only licences on a refund/dispute hold
+ *   POST /operator/licenses/:id/reinstate  lift an administrative revocation
+ *                                          (the only way out of one)
+ *   POST /operator/licenses/:id/release-hold  clear a refund or dispute hold
+ *   GET  /operator/fulfilments?state=stuck|failed|all  paid purchases
+ *   POST /operator/test-clock-checkout     {"customer_id"} — staging only:
+ *                                          a Checkout Session on a Stripe
+ *                                          test-clock customer
  *
  * Auth: `Authorization: Bearer <OPERATOR_TOKEN>` on every route. The check
  * hashes both sides (SHA-256) before comparing — never `===` on secrets —
@@ -19,12 +27,13 @@
 import type { Env } from "../types";
 import type { SlidingWindowLimiter } from "../ratelimit";
 import { RATE_LIMITS, clientIp, rateLimitedResponse } from "../ratelimit";
-import { configuredEntitlements, storefrontUrl } from "../config";
+import { annualPriceId, configuredEntitlements, storefrontUrl } from "../config";
 import { maskEmail, record as recordBillingEvent } from "../audit/billing_events";
 import { mintPaidLicenseKey, upsertCustomer } from "../license/issue";
 import { licenseDeliveryEmail } from "../email/resend";
 import { deliverWithLedger, templateFor } from "../delivery";
 import { trialExpiresDate, plausibleEmail } from "./trial";
+import { stripeClient } from "../billing/subscription";
 
 /** The operator list row — what a support query needs at a glance. */
 export interface OperatorLicenseRow {
@@ -39,6 +48,61 @@ export interface OperatorLicenseRow {
   delivery_status: string | null;
   valid_until: string | null;
   created_at: string;
+  /** Why it was revoked; null when active or revoked before this was kept. */
+  revoked_by: string | null;
+  /** 'refund' | 'dispute' while on hold, else null. */
+  hold_reason: string | null;
+  hold_since: string | null;
+}
+
+/** The Stripe calls the test-clock route makes, injectable so tests never
+ * touch the network. */
+export interface OperatorStripeDeps {
+  retrieveCustomer(customerId: string): Promise<{
+    livemode: boolean;
+    testClock: string | null;
+    email: string | null;
+    deleted: boolean;
+  } | null>;
+  createCheckoutSession(input: {
+    customer: string;
+    priceId: string;
+    successUrl: string;
+    cancelUrl: string;
+  }): Promise<{ url: string | null }>;
+}
+
+function stripeOperatorDeps(env: Env): OperatorStripeDeps {
+  return {
+    async retrieveCustomer(customerId) {
+      const customer = await stripeClient(env).customers.retrieve(customerId).catch(() => null);
+      if (customer === null) return null;
+      if ("deleted" in customer && customer.deleted) {
+        return { livemode: false, testClock: null, email: null, deleted: true };
+      }
+      const c = customer as { livemode: boolean; test_clock?: string | { id: string } | null; email?: string | null };
+      const clock = c.test_clock;
+      return {
+        livemode: c.livemode,
+        testClock: typeof clock === "string" ? clock : clock?.id ?? null,
+        email: c.email ?? null,
+        deleted: false,
+      };
+    },
+    async createCheckoutSession({ customer, priceId, successUrl, cancelUrl }) {
+      const session = await stripeClient(env).checkout.sessions.create({
+        mode: "subscription",
+        customer,
+        line_items: [{ price: priceId, quantity: 1 }],
+        // The webhook's entitlement mapping reads this, exactly as for the
+        // storefront's checkout.
+        metadata: { price_id: priceId, origin: "test_clock" },
+        success_url: successUrl,
+        cancel_url: cancelUrl,
+      });
+      return { url: session.url ?? null };
+    },
+  };
 }
 
 const OPERATOR_PLAN_NAME = "Annual Family Membership"; // the published name, verbatim
@@ -78,6 +142,7 @@ export async function handleOperator(
   req: Request,
   env: Env,
   limiter: SlidingWindowLimiter,
+  deps?: OperatorStripeDeps,
 ): Promise<Response> {
   const ip = clientIp(req);
   if (!limiter.check(ip, RATE_LIMITS.operator)) {
@@ -104,6 +169,20 @@ export async function handleOperator(
   if (req.method === "POST" && path === "/operator/comp") {
     return compLicense(req, env);
   }
+  if (req.method === "GET" && path === "/operator/fulfilments") {
+    return listFulfilments(env, url);
+  }
+  if (req.method === "POST" && path === "/operator/test-clock-checkout") {
+    return testClockCheckout(req, env, url, deps);
+  }
+  const reinstateMatch = /^\/operator\/licenses\/([^/]+)\/reinstate$/.exec(path);
+  if (req.method === "POST" && reinstateMatch) {
+    return reinstateLicense(env, decodeURIComponent(reinstateMatch[1]!));
+  }
+  const releaseMatch = /^\/operator\/licenses\/([^/]+)\/release-hold$/.exec(path);
+  if (req.method === "POST" && releaseMatch) {
+    return releaseHold(env, decodeURIComponent(releaseMatch[1]!));
+  }
 
   const revokeMatch = /^\/operator\/licenses\/([^/]+)\/revoke$/.exec(path);
   if (req.method === "POST" && revokeMatch) {
@@ -120,16 +199,18 @@ export async function handleOperator(
 async function listLicenses(env: Env, url: URL): Promise<Response> {
   const limit = Math.min(Math.max(Number(url.searchParams.get("limit") ?? 50) || 50, 1), 200);
   const offset = Math.max(Number(url.searchParams.get("offset") ?? 0) || 0, 0);
+  const holdOnly = url.searchParams.get("hold") === "1" ? 1 : 0;
   const result = await env.DB
     .prepare(
       `select l.id, c.email, l.tier, l.status, l.seats, l.max_activations,
-              l.valid_until, l.created_at,
+              l.valid_until, l.created_at, l.revoked_by, l.hold_reason, l.hold_since,
               (select count(*) from activations a where a.license_id = l.id) as activations_used,
               (select d.status from license_deliveries d where d.license_id = l.id) as delivery_status
        from licenses l join customers c on c.id = l.customer_id
+       where (? = 0 or l.hold_reason is not null)
        order by l.created_at desc limit ? offset ?`,
     )
-    .bind(limit, offset)
+    .bind(holdOnly, limit, offset)
     .all<OperatorLicenseRow>();
   return Response.json({ licenses: result.results ?? [], limit, offset });
 }
@@ -139,7 +220,8 @@ async function listLicenses(env: Env, url: URL): Promise<Response> {
  * queue, not a customer export. */
 async function listDeliveries(env: Env, url: URL): Promise<Response> {
   const wanted = url.searchParams.get("status");
-  const status = wanted === "failed" || wanted === "pending" || wanted === "sent" ? wanted : null;
+  const status =
+    wanted === "failed" || wanted === "pending" || wanted === "sent" || wanted === "refused" ? wanted : null;
   const result = await env.DB
     .prepare(
       `select d.license_id, c.email, l.tier, d.status, d.attempts, d.last_attempt_at,
@@ -166,7 +248,9 @@ async function revokeLicense(env: Env, licenseId: string): Promise<Response> {
   }
   if (row.status !== "revoked") {
     await env.DB
-      .prepare("update licenses set status = 'revoked' where id = ?")
+      // 'operator' is an administrative revocation: a later paid renewal
+      // keeps it revoked, and only POST .../reinstate lifts it.
+      .prepare("update licenses set status = 'revoked', revoked_by = 'operator' where id = ?")
       .bind(licenseId)
       .run();
     // Only the real transition is recorded. A re-revoke changes nothing, and
@@ -211,7 +295,7 @@ async function resendLicense(env: Env, licenseId: string): Promise<Response> {
       `insert into license_deliveries (license_id, status, plan_name, attempts, first_attempt_at, last_attempt_at)
        values (?, 'failed', ?, 0, ?, ?)
        on conflict(license_id) do update set status = 'failed'
-       where license_deliveries.status = 'sent'`,
+       where license_deliveries.status in ('sent', 'refused')`,
     )
     .bind(licenseId, row.plan_name ?? (row.tier === "trial" ? null : OPERATOR_PLAN_NAME), new Date().toISOString(), new Date().toISOString())
     .run();
@@ -306,4 +390,133 @@ async function compLicense(req: Request, env: Env): Promise<Response> {
     return Response.json({ id: licenseId, error: "email_failed" }, { status: 502 });
   }
   return Response.json({ id: licenseId, email, valid_until: validUntil, status: "issued" });
+}
+
+/** Lift an administrative revocation. The only way out of one: a paid
+ * renewal no longer reactivates a licence an operator, a refund or a dispute
+ * revoked. */
+async function reinstateLicense(env: Env, licenseId: string): Promise<Response> {
+  const row = await env.DB
+    .prepare("select id, status, revoked_by from licenses where id = ?")
+    .bind(licenseId)
+    .first<{ id: string; status: string; revoked_by: string | null }>();
+  if (!row) return Response.json({ error: "not_found" }, { status: 404 });
+  if (row.status !== "revoked") return Response.json({ error: "not_revoked" }, { status: 409 });
+  await env.DB
+    .prepare("update licenses set status = 'active', revoked_by = null where id = ? and status = 'revoked'")
+    .bind(licenseId)
+    .run();
+  await recordBillingEvent(env.DB, {
+    action: "license_reinstated",
+    actorKind: "operator",
+    licenseId,
+    outcome: "confirmed",
+    providerDetail: `operator API reinstate (was revoked by ${row.revoked_by ?? "unknown"})`,
+  });
+  return Response.json({ id: licenseId, status: "active" });
+}
+
+/** Clear a refund or dispute hold. The licence's status is not changed. */
+async function releaseHold(env: Env, licenseId: string): Promise<Response> {
+  const row = await env.DB
+    .prepare("select id, hold_reason, hold_operation_id from licenses where id = ?")
+    .bind(licenseId)
+    .first<{ id: string; hold_reason: string | null; hold_operation_id: string | null }>();
+  if (!row) return Response.json({ error: "not_found" }, { status: 404 });
+  if (row.hold_reason === null) return Response.json({ error: "not_on_hold" }, { status: 409 });
+  await env.DB
+    .prepare("update licenses set hold_reason = null, hold_since = null, hold_operation_id = null where id = ?")
+    .bind(licenseId)
+    .run();
+  await recordBillingEvent(env.DB, {
+    action: "license_hold_released",
+    actorKind: "operator",
+    licenseId,
+    outcome: "confirmed",
+    providerDetail: `operator API release of a ${row.hold_reason} hold`,
+    operationId: row.hold_operation_id,
+  });
+  return Response.json({ id: licenseId, hold_reason: null });
+}
+
+/** Paid purchases and their fulfilment state. No customer email: the
+ * operation id is what an alert names, and this is where it is looked up. */
+async function listFulfilments(env: Env, url: URL): Promise<Response> {
+  const wanted = url.searchParams.get("state") ?? "stuck";
+  const where =
+    wanted === "failed"
+      ? "state = 'failed'"
+      : wanted === "all"
+        ? "1 = 1"
+        : "state in ('claimed', 'failed') or (state = 'issued' and kind = 'issue')";
+  const result = await env.DB
+    .prepare(
+      `select operation_id, kind, source, state, error_code, attempts, license_id,
+              created_at, updated_at, issued_at, delivered_at
+       from fulfilments where ${where}
+       order by created_at desc limit 200`,
+    )
+    .bind()
+    .all<Record<string, unknown>>();
+  return Response.json({ fulfilments: result.results ?? [] });
+}
+
+/**
+ * Staging only: start a checkout for a customer created on a Stripe test
+ * clock, so a renewal and a declined renewal can be exercised by advancing
+ * the clock. The storefront's checkout cannot do this, because a test clock
+ * attaches only to a customer created on it and that checkout passes no
+ * customer.
+ *
+ * Guarded three ways, in order: the STRIPE_TEST_CLOCK_CHECKOUT flag (set only
+ * in wrangler.jsonc's staging block; without it the route answers 404 as if
+ * absent), a test-mode Stripe key (a live key is refused before any Stripe
+ * call), and a customer that is in test mode and on a test clock.
+ */
+async function testClockCheckout(
+  req: Request,
+  env: Env,
+  url: URL,
+  deps: OperatorStripeDeps | undefined,
+): Promise<Response> {
+  if (env.STRIPE_TEST_CLOCK_CHECKOUT !== "enabled") {
+    return Response.json({ error: "not found" }, { status: 404 });
+  }
+  const key = (env.STRIPE_SECRET_KEY ?? "").trim();
+  if (!key.startsWith("sk_test_") && !key.startsWith("rk_test_")) {
+    return Response.json({ error: "live_key_refused" }, { status: 403 });
+  }
+  const priceId = annualPriceId(env);
+  if (priceId.length === 0) return Response.json({ error: "checkout_not_configured" }, { status: 503 });
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    return Response.json({ error: "invalid_request" }, { status: 400 });
+  }
+  const customerId =
+    body !== null && typeof body === "object" ? (body as Record<string, unknown>)["customer_id"] : undefined;
+  if (typeof customerId !== "string" || !/^cus_[A-Za-z0-9]+$/.test(customerId)) {
+    return Response.json({ error: "invalid_request" }, { status: 400 });
+  }
+  const stripe = deps ?? stripeOperatorDeps(env);
+  const customer = await stripe.retrieveCustomer(customerId);
+  if (customer === null || customer.deleted) return Response.json({ error: "customer_not_found" }, { status: 422 });
+  if (customer.livemode) return Response.json({ error: "customer_not_test_mode" }, { status: 422 });
+  if (customer.testClock === null) return Response.json({ error: "customer_not_on_test_clock" }, { status: 422 });
+  if (!customer.email) return Response.json({ error: "customer_has_no_email" }, { status: 422 });
+  const origin = url.origin;
+  try {
+    const session = await stripe.createCheckoutSession({
+      customer: customerId,
+      priceId,
+      successUrl: `${origin}/?welcome=1`,
+      cancelUrl: `${origin}/`,
+    });
+    if (!session.url) return Response.json({ error: "checkout_session_failed" }, { status: 502 });
+    return Response.json({ url: session.url });
+  } catch (err) {
+    console.error(`[license-server] test-clock checkout failed: ${err instanceof Error ? err.name : "error"}`);
+    return Response.json({ error: "checkout_session_failed" }, { status: 502 });
+  }
 }

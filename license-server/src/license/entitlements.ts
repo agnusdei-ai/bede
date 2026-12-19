@@ -66,8 +66,8 @@ export interface EntitlementConfig {
  * the spec's launch-catalog lock (2026-10-09), consistent with the published
  * figures on demo/public/launch.html. The price id is deploy configuration —
  * `config.ts` fills it from the `STRIPE_PRICE_ID_ANNUAL` var (wrangler.jsonc
- * `vars` or the Cloudflare dashboard, per deployment: a test-mode price for a
- * staging Worker, the live one for production). The empty default here maps
+ * `vars`, one per environment block: a test-mode price in `env.staging`, the
+ * live one at the top level). The empty default here maps
  * to nothing and every issuance fails LOUDLY until configured. */
 export const ANNUAL_FAMILY_ENTITLEMENT: EntitlementConfig = {
   priceId: "",

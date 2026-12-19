@@ -269,7 +269,15 @@ describe("GET /v1/health", () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
       ok: true,
-      checks: { database: true, delivery_ledger: true, signing_key: true, email_key: true, email_sender: true },
+      checks: {
+        database: true,
+        delivery_ledger: true,
+        schema_0008: true,
+        signing_key: true,
+        email_key: true,
+        email_sender: true,
+      },
+      info: { stripe_key_mode: "unset", email_allowlist: "none", last_stripe_reconciliation: "never" },
     });
   });
 

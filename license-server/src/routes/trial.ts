@@ -218,7 +218,7 @@ async function deliverTrialKey(
   licenseId: string,
   email: string,
   licenseKey: string,
-): Promise<"sent" | "failed" | "busy"> {
+): Promise<"sent" | "failed" | "busy" | "refused"> {
   const template = trialDeliveryEmail({
     expiresDate: trialExpiresDate(licenseKey) ?? "unknown",
     licenseKey,

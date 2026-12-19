@@ -1,0 +1,365 @@
+/**
+ * Commerce correctness on the webhook path, over real SQLite:
+ *
+ *   A. a failure after the claim no longer loses a paid licence;
+ *   B. a renewal does not undo an administrative revocation;
+ *   C. refunds and disputes place a hold (never an automatic revocation);
+ *   F. one opaque operation id traces payment -> licence -> delivery;
+ *   I. a payload older than API version 2025-03-31.basil is refused loudly;
+ *   J. customer.subscription.updated (cancel_at_period_end) is not a revocation.
+ *
+ * Each case below was checked to fail when its change is reverted (see the PR).
+ */
+
+import { createHmac } from "node:crypto";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { handleStripeWebhook } from "../../src/routes/webhooks";
+import type { Env } from "../../src/types";
+import { createTestD1 } from "../helpers/d1sqlite";
+import { VECTOR } from "../vectors/cross-language";
+
+const { sendSpy } = vi.hoisted(() => ({
+  sendSpy: vi.fn<(input: { to: string; subject: string; html: string }) => Promise<void>>(),
+}));
+
+vi.mock("../../src/email/resend", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../src/email/resend")>();
+  return { ...actual, createResendClient: vi.fn(() => ({ send: sendSpy })) };
+});
+
+vi.mock("../../src/config", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../src/config")>();
+  return {
+    ...actual,
+    configuredEntitlements: () => [
+      {
+        priceId: "price_test_family",
+        tier: "core" as const,
+        seats: 6,
+        maxActivations: 2,
+        cadence: "annual" as const,
+        termDays: 365,
+        planName: "Bede Annual Family Membership",
+      },
+    ],
+  };
+});
+
+const SECRET = "whsec_test_secret_abcdef0123456789";
+const ALERTS = "operator@example.invalid";
+
+function stripeEvent(
+  id: string,
+  type: string,
+  dataObject: Record<string, unknown>,
+  apiVersion: string | null = "2025-10-29.acacia",
+): string {
+  return JSON.stringify({
+    id,
+    object: "event",
+    api_version: apiVersion,
+    created: Math.floor(Date.now() / 1000),
+    data: { object: dataObject },
+    type,
+  });
+}
+
+function signedRequest(payload: string): Request {
+  const t = Math.floor(Date.now() / 1000);
+  const v1 = createHmac("sha256", SECRET).update(`${t}.${payload}`).digest("hex");
+  return new Request("https://license.example.com/v1/webhooks/stripe", {
+    method: "POST",
+    headers: { "content-type": "application/json", "stripe-signature": `t=${t},v1=${v1}` },
+    body: payload,
+  });
+}
+
+const SESSION = {
+  object: "checkout.session",
+  id: "cs_test_1",
+  customer: "cus_test_1",
+  customer_details: { email: "family@example.com" },
+  subscription: "sub_test_1",
+  metadata: { price_id: "price_test_family" },
+};
+
+const CYCLE_INVOICE = {
+  object: "invoice",
+  id: "in_cycle_1",
+  billing_reason: "subscription_cycle",
+  customer: "cus_test_1",
+  customer_email: "family@example.com",
+  parent: { type: "subscription_details", subscription_details: { subscription: "sub_test_1" } },
+  lines: {
+    data: [{ period: { start: 1795000000, end: 1831507200 }, pricing: { price_details: { price: "price_test_family" } } }],
+  },
+  next_payment_attempt: null,
+};
+
+function makeEnv(overrides: Partial<Env> = {}): Env {
+  return {
+    DB: createTestD1(),
+    STRIPE_WEBHOOK_SECRET: SECRET,
+    ED25519_PRIVATE_KEY: VECTOR.private_key_pem,
+    RESEND_API_KEY: "re_test_key",
+    RESEND_FROM_ADDRESS: "Bede <licenses@bede.example>",
+    OPERATOR_ALERT_EMAIL: ALERTS,
+    ...overrides,
+  } as Env;
+}
+
+/** A D1 that throws a non-UNIQUE error for the first statements matching
+ * `pattern`, then behaves. */
+function flakyDb(db: D1Database, pattern: RegExp, times = 1): D1Database {
+  let left = times;
+  return {
+    prepare(sql: string) {
+      if (pattern.test(sql) && left > 0) {
+        left -= 1;
+        const boom = () => {
+          throw new Error("D1_ERROR: database is locked");
+        };
+        return { bind: () => ({ run: boom, first: boom, all: boom }), run: boom, first: boom, all: boom };
+      }
+      return db.prepare(sql);
+    },
+  } as unknown as D1Database;
+}
+
+async function count(db: D1Database, sql: string, ...params: unknown[]): Promise<number> {
+  const row = await db.prepare(sql).bind(...params).first<{ n: number }>();
+  return row?.n ?? -1;
+}
+
+const licenceEmails = () => sendSpy.mock.calls.filter(([input]) => input.to === "family@example.com");
+const alertEmails = () => sendSpy.mock.calls.filter(([input]) => input.to === ALERTS);
+
+beforeEach(() => {
+  sendSpy.mockReset();
+  sendSpy.mockResolvedValue(undefined);
+});
+
+describe("A. a failure after the claim no longer loses a paid licence", () => {
+  it("a signing key that fails releases the claim, and Stripe's retry issues exactly one licence", async () => {
+    const env = makeEnv({ ED25519_PRIVATE_KEY: "-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----" });
+    const payload = stripeEvent("evt_bad_key", "checkout.session.completed", SESSION);
+    const first = await handleStripeWebhook(signedRequest(payload), env);
+    expect(first.status).toBe(500);
+    expect(await count(env.DB, "select count(*) as n from webhook_events")).toBe(0);
+    const row = await env.DB.prepare("select state, error_code from fulfilments").bind().first<{ state: string; error_code: string }>();
+    expect(row).toEqual({ state: "failed", error_code: "signing_key_invalid" });
+
+    const fixed = { ...env, ED25519_PRIVATE_KEY: VECTOR.private_key_pem } as Env;
+    const retry = await handleStripeWebhook(signedRequest(payload), fixed);
+    expect(retry.status).toBe(200);
+    expect(await count(env.DB, "select count(*) as n from licenses")).toBe(1);
+    expect(licenceEmails()).toHaveLength(1);
+    const after = await env.DB.prepare("select state, attempts from fulfilments").bind().first<{ state: string; attempts: number }>();
+    expect(after).toEqual({ state: "delivered", attempts: 2 });
+  });
+
+  it("a database error on the licence insert releases the claim and records database_error", async () => {
+    const base = makeEnv();
+    const env = { ...base, DB: flakyDb(base.DB, /^\s*insert into licenses/i) } as Env;
+    const res = await handleStripeWebhook(signedRequest(stripeEvent("evt_db", "checkout.session.completed", SESSION)), env);
+    expect(res.status).toBe(500);
+    expect(await count(base.DB, "select count(*) as n from webhook_events")).toBe(0);
+    expect(await count(base.DB, "select count(*) as n from licenses")).toBe(0);
+    const row = await base.DB.prepare("select state, error_code from fulfilments").bind().first<{ state: string; error_code: string }>();
+    expect(row).toEqual({ state: "failed", error_code: "database_error" });
+  });
+
+  it("a licence inserted whose delivery never started is delivered once by the retry", async () => {
+    const base = makeEnv();
+    const env = { ...base, DB: flakyDb(base.DB, /insert into license_deliveries/i) } as Env;
+    const payload = stripeEvent("evt_half", "checkout.session.completed", SESSION);
+    expect((await handleStripeWebhook(signedRequest(payload), env)).status).toBe(500);
+    expect(await count(base.DB, "select count(*) as n from licenses")).toBe(1);
+    expect(await count(base.DB, "select count(*) as n from license_deliveries")).toBe(0);
+    expect(licenceEmails()).toHaveLength(0);
+
+    const retry = await handleStripeWebhook(signedRequest(payload), env);
+    expect(retry.status).toBe(200);
+    expect(await count(base.DB, "select count(*) as n from licenses")).toBe(1);
+    expect(await count(base.DB, "select count(*) as n from license_deliveries where status = 'sent'")).toBe(1);
+    expect(licenceEmails()).toHaveLength(1);
+  });
+
+  it("an unmapped price leaves a failed fulfilment row instead of nothing", async () => {
+    const env = makeEnv();
+    const res = await handleStripeWebhook(
+      signedRequest(stripeEvent("evt_unmapped", "checkout.session.completed", { ...SESSION, metadata: { price_id: "price_other" } })),
+      env,
+    );
+    expect(res.status).toBe(200);
+    const row = await env.DB.prepare("select state, error_code from fulfilments").bind().first<{ state: string; error_code: string }>();
+    expect(row).toEqual({ state: "failed", error_code: "unmapped_price" });
+    expect(await count(env.DB, "select count(*) as n from licenses")).toBe(0);
+  });
+
+  it("concurrent deliveries of one purchase issue one licence, one row and one email", async () => {
+    const env = makeEnv();
+    const a = stripeEvent("evt_race_a", "checkout.session.completed", SESSION);
+    const b = stripeEvent("evt_race_b", "checkout.session.completed", SESSION);
+    const results = await Promise.all([
+      handleStripeWebhook(signedRequest(a), env),
+      handleStripeWebhook(signedRequest(a), env),
+      handleStripeWebhook(signedRequest(b), env),
+    ]);
+    for (const res of results) expect(res.status).toBe(200);
+    expect(await count(env.DB, "select count(*) as n from licenses")).toBe(1);
+    expect(await count(env.DB, "select count(*) as n from fulfilments")).toBe(1);
+    expect(licenceEmails()).toHaveLength(1);
+  });
+
+  it("the issued licence is on the ledger with the provider as the actor and the operation id", async () => {
+    const env = makeEnv();
+    await handleStripeWebhook(signedRequest(stripeEvent("evt_ledger", "checkout.session.completed", SESSION)), env);
+    const op = await env.DB.prepare("select operation_id from fulfilments").bind().first<{ operation_id: string }>();
+    const ledger = await env.DB
+      .prepare("select action, actor_kind, operation_id from billing_events where action = 'license_issued'")
+      .bind()
+      .first<{ action: string; actor_kind: string; operation_id: string }>();
+    expect(ledger).toEqual({ action: "license_issued", actor_kind: "provider_webhook", operation_id: op!.operation_id });
+    const delivery = await env.DB.prepare("select operation_id from license_deliveries").bind().first<{ operation_id: string }>();
+    expect(delivery!.operation_id).toBe(op!.operation_id);
+  });
+});
+
+async function purchased(env: Env): Promise<void> {
+  await handleStripeWebhook(signedRequest(stripeEvent("evt_buy", "checkout.session.completed", SESSION)), env);
+  sendSpy.mockClear();
+}
+
+async function licence(env: Env): Promise<{ status: string; revoked_by: string | null; valid_until: string; hold_reason: string | null }> {
+  return (await env.DB
+    .prepare("select status, revoked_by, valid_until, hold_reason from licenses")
+    .bind()
+    .first<{ status: string; revoked_by: string | null; valid_until: string; hold_reason: string | null }>())!;
+}
+
+describe("B. a renewal does not undo a revocation", () => {
+  it("an operator revoke stays revoked through a paid renewal, which is recorded and alerted", async () => {
+    const env = makeEnv();
+    await purchased(env);
+    await env.DB.prepare("update licenses set status = 'revoked', revoked_by = 'operator'").bind().run();
+    const res = await handleStripeWebhook(signedRequest(stripeEvent("evt_cycle", "invoice.paid", CYCLE_INVOICE)), env);
+    expect(res.status).toBe(200);
+    const row = await licence(env);
+    expect(row.status).toBe("revoked");
+    expect(row.revoked_by).toBe("operator");
+    expect(row.valid_until).toBe(new Date(1831507200 * 1000).toISOString());
+    const ledger = await env.DB
+      .prepare("select outcome, provider_detail from billing_events where action = 'license_renewed'")
+      .bind()
+      .first<{ outcome: string; provider_detail: string }>();
+    expect(ledger).toEqual({ outcome: "refused", provider_detail: "paid while revoked; status kept" });
+    expect(alertEmails()).toHaveLength(1);
+    expect(alertEmails()[0]![0].html).not.toContain("family@example.com");
+  });
+
+  it("a revocation for a failed payment is lifted by the next paid invoice", async () => {
+    const env = makeEnv();
+    await purchased(env);
+    await handleStripeWebhook(signedRequest(stripeEvent("evt_fail", "invoice.payment_failed", CYCLE_INVOICE)), env);
+    expect(await licence(env)).toMatchObject({ status: "revoked", revoked_by: "provider_dunning" });
+    await handleStripeWebhook(signedRequest(stripeEvent("evt_paid", "invoice.paid", { ...CYCLE_INVOICE, id: "in_cycle_2" })), env);
+    expect(await licence(env)).toMatchObject({ status: "active", revoked_by: null });
+    expect(alertEmails()).toHaveLength(0);
+  });
+
+  it("a cancelled subscription stays revoked through a late paid invoice", async () => {
+    const env = makeEnv();
+    await purchased(env);
+    await handleStripeWebhook(
+      signedRequest(stripeEvent("evt_del", "customer.subscription.deleted", { object: "subscription", id: "sub_test_1", customer: "cus_test_1", metadata: {} })),
+      env,
+    );
+    expect(await licence(env)).toMatchObject({ status: "revoked", revoked_by: "provider_cancelled" });
+    await handleStripeWebhook(signedRequest(stripeEvent("evt_late", "invoice.paid", CYCLE_INVOICE)), env);
+    expect((await licence(env)).status).toBe("revoked");
+  });
+});
+
+const REFUND = { object: "charge", id: "ch_1", customer: "cus_test_1", refunded: true };
+
+describe("C. refunds and disputes hold the licence, and never revoke it automatically", () => {
+  it("a refund holds the licence, records it, alerts the operator and leaves it active", async () => {
+    const env = makeEnv();
+    await purchased(env);
+    const res = await handleStripeWebhook(signedRequest(stripeEvent("evt_refund", "charge.refunded", REFUND)), env);
+    expect(res.status).toBe(200);
+    const row = await licence(env);
+    expect(row.status).toBe("active");
+    expect(row.hold_reason).toBe("refund");
+    const actions = await env.DB
+      .prepare("select action, actor_kind, operation_id from billing_events where action in ('refund_received', 'license_hold_placed') order by action")
+      .bind()
+      .all<{ action: string; actor_kind: string; operation_id: string }>();
+    const rows = actions.results ?? [];
+    expect(rows.map((r) => r.action)).toEqual(["license_hold_placed", "refund_received"]);
+    expect(new Set(rows.map((r) => r.actor_kind))).toEqual(new Set(["provider_webhook"]));
+    expect(rows[0]!.operation_id).toBe(rows[1]!.operation_id);
+    expect(alertEmails()).toHaveLength(1);
+    const alert = alertEmails()[0]![0];
+    expect(alert.html).not.toMatch(/family@example\.com|cus_test_1|ch_1/);
+  });
+
+  it("a later renewal does not clear the hold", async () => {
+    const env = makeEnv();
+    await purchased(env);
+    await handleStripeWebhook(signedRequest(stripeEvent("evt_refund2", "charge.refunded", REFUND)), env);
+    await handleStripeWebhook(signedRequest(stripeEvent("evt_cycle2", "invoice.paid", CYCLE_INVOICE)), env);
+    expect((await licence(env)).hold_reason).toBe("refund");
+  });
+});
+
+describe("I. a payload older than API version 2025-03-31.basil is refused loudly", () => {
+  it("answers 400 naming the version and writes nothing", async () => {
+    const env = makeEnv();
+    await purchased(env);
+    const before = await count(env.DB, "select count(*) as n from webhook_events");
+    const res = await handleStripeWebhook(
+      signedRequest(stripeEvent("evt_old", "invoice.paid", { ...CYCLE_INVOICE, parent: undefined, subscription: "sub_test_1" }, "2024-06-20")),
+      env,
+    );
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "unsupported_api_version", api_version: "2024-06-20" });
+    expect(await count(env.DB, "select count(*) as n from webhook_events")).toBe(before);
+  });
+
+  it("with no version, a legacy invoice shape is refused too", async () => {
+    const env = makeEnv();
+    const legacy: Record<string, unknown> = { ...CYCLE_INVOICE, subscription: "sub_test_1" };
+    delete legacy["parent"];
+    const res = await handleStripeWebhook(signedRequest(stripeEvent("evt_legacy", "invoice.paid", legacy, null)), env);
+    expect(res.status).toBe(400);
+    expect(await count(env.DB, "select count(*) as n from webhook_events")).toBe(0);
+  });
+
+  it("the pinned version and later ones are accepted", async () => {
+    for (const version of ["2025-03-31.basil", "2025-10-29.acacia"]) {
+      const env = makeEnv();
+      const res = await handleStripeWebhook(
+        signedRequest(stripeEvent(`evt_ok_${version}`, "checkout.session.completed", SESSION, version)),
+        env,
+      );
+      expect(res.status).toBe(200);
+      expect(await count(env.DB, "select count(*) as n from licenses")).toBe(1);
+    }
+  });
+});
+
+describe("J. cancel at period end is not a revocation", () => {
+  it("customer.subscription.updated with cancel_at_period_end leaves the licence active", async () => {
+    const env = makeEnv();
+    await purchased(env);
+    const res = await handleStripeWebhook(
+      signedRequest(stripeEvent("evt_upd", "customer.subscription.updated", { object: "subscription", id: "sub_test_1", cancel_at_period_end: true })),
+      env,
+    );
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { handled: boolean }).handled).toBe(false);
+    expect((await licence(env)).status).toBe("active");
+  });
+});

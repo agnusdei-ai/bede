@@ -9,7 +9,7 @@
 
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { AdapterVerificationError, stripeAdapter } from "../../src/adapters/stripe";
+import { AdapterVerificationError, StripeApiVersionError, stripeAdapter } from "../../src/adapters/stripe";
 
 const SECRET = "whsec_test_secret_abcdef0123456789";
 
@@ -188,5 +188,53 @@ describe("event normalization", () => {
       ENV,
     );
     expect(event).toBeNull();
+  });
+});
+
+describe("refunds, disputes and the API version guard", () => {
+  async function parse(payload: string) {
+    return stripeAdapter.verifyAndParse(
+      new Request("https://x/v1/webhooks/stripe", {
+        method: "POST",
+        headers: { "stripe-signature": stripeSignatureHeader(payload, SECRET) },
+        body: payload,
+      }),
+      { STRIPE_WEBHOOK_SECRET: SECRET } as never,
+    );
+  }
+
+  it("normalizes charge.refunded with its customer and whether it was in full", async () => {
+    const event = await parse(stripeEvent("evt_r", "charge.refunded", { object: "charge", id: "ch_1", customer: "cus_1", refunded: false }));
+    expect(event).toMatchObject({ type: "charge_refunded", external_customer_id: "cus_1", external_charge_id: "ch_1", refund_full: false });
+  });
+
+  it("normalizes charge.dispute.created with its charge (a dispute names no customer)", async () => {
+    const event = await parse(stripeEvent("evt_d", "charge.dispute.created", { object: "dispute", id: "dp_1", charge: "ch_9" }));
+    expect(event).toMatchObject({ type: "charge_disputed", external_customer_id: "", external_charge_id: "ch_9", external_dispute_id: "dp_1" });
+  });
+
+  it("refuses a verified invoice event in an API version older than 2025-03-31", async () => {
+    const payload = JSON.stringify({
+      id: "evt_old",
+      object: "event",
+      api_version: "2024-06-20",
+      created: Math.floor(Date.now() / 1000),
+      data: { object: { object: "invoice", subscription: "sub_1" } },
+      type: "invoice.paid",
+    });
+    await expect(parse(payload)).rejects.toBeInstanceOf(StripeApiVersionError);
+  });
+
+  it("carries the invoice id and billing reason on invoice.paid", async () => {
+    const event = await parse(
+      stripeEvent("evt_i", "invoice.paid", {
+        object: "invoice",
+        id: "in_1",
+        billing_reason: "subscription_cycle",
+        parent: { type: "subscription_details", subscription_details: { subscription: "sub_1" } },
+        lines: { data: [] },
+      }),
+    );
+    expect(event).toMatchObject({ external_invoice_id: "in_1", billing_reason: "subscription_cycle", external_subscription_id: "sub_1" });
   });
 });

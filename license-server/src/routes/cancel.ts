@@ -427,7 +427,7 @@ export async function handleCancelConfirm(
     });
     const client = deps.sendConfirmation
       ? { send: deps.sendConfirmation }
-      : createResendClient(env.RESEND_API_KEY, env.RESEND_FROM_ADDRESS);
+      : createResendClient(env);
     await client.send({ to: ref.email, subject, html });
     confirmationEmailSent = true;
     await env.DB.prepare(

@@ -38,7 +38,52 @@ const HANDLED_EVENT_TYPES = new Set<string>([
   "customer.subscription.deleted",
   // A payment attempt failed — revoke only once dunning is exhausted.
   "invoice.payment_failed",
+  // Money went back to the customer, or the customer disputed a charge. Both
+  // place a HOLD (recorded, alerted, visible to the operator), never an
+  // automatic revocation: the owner has not decided on that yet.
+  "charge.refunded",
+  "charge.dispute.created",
 ]);
+
+/** The oldest Stripe API version whose webhook payloads this adapter reads
+ * correctly. From 2025-03-31.basil an invoice names its subscription under
+ * `parent.subscription_details`; older payloads put it at the top level, and
+ * reading one of those here would issue nothing and say nothing. The webhook
+ * endpoint must be pinned to this version or later. */
+export const MIN_STRIPE_API_VERSION = "2025-03-31";
+
+/** A verified event in a payload shape older than MIN_STRIPE_API_VERSION. */
+export class StripeApiVersionError extends Error {
+  constructor(readonly apiVersion: string) {
+    super(
+      `Stripe event API version ${apiVersion} is older than ${MIN_STRIPE_API_VERSION}; pin the webhook endpoint to 2025-03-31.basil or later`,
+    );
+    this.name = "StripeApiVersionError";
+  }
+}
+
+/**
+ * Refuse a payload this adapter cannot read. Runs only AFTER the signature
+ * is verified, so the version it names is Stripe's, not an attacker's.
+ *
+ * With a version string, its date prefix decides. Without one, the shape
+ * decides, and only for the one combination that is unambiguous: an invoice
+ * carrying the legacy top-level `subscription` field and no `parent`.
+ */
+export function assertSupportedApiVersion(event: Stripe.Event): void {
+  const version = (event as { api_version?: unknown }).api_version;
+  if (typeof version === "string" && version.length > 0) {
+    const date = version.slice(0, 10);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(date) && date < MIN_STRIPE_API_VERSION) {
+      throw new StripeApiVersionError(version);
+    }
+    return;
+  }
+  if (event.type.startsWith("invoice.")) {
+    const obj = event.data.object as unknown as Record<string, unknown>;
+    if ("subscription" in obj && !("parent" in obj)) throw new StripeApiVersionError("unknown");
+  }
+}
 
 export function isHandledStripeEventType(type: string): boolean {
   return HANDLED_EVENT_TYPES.has(type);
@@ -108,6 +153,38 @@ function normalizeEvent(event: Stripe.Event): PaymentEvent {
         term_end: null,
       };
     }
+    case "charge.refunded": {
+      const charge = event.data.object as Stripe.Charge;
+      return {
+        external_event_id: event.id,
+        type: "charge_refunded",
+        customer_email: "",
+        external_customer_id:
+          typeof charge.customer === "string" ? charge.customer : charge.customer?.id ?? "",
+        external_subscription_id: "",
+        tier: "core",
+        seats: 6,
+        provider: "stripe",
+        external_charge_id: charge.id,
+        refund_full: charge.refunded === true,
+      };
+    }
+    case "charge.dispute.created": {
+      const dispute = event.data.object as Stripe.Dispute;
+      return {
+        external_event_id: event.id,
+        type: "charge_disputed",
+        customer_email: "",
+        // A dispute carries no customer; the hold looks it up from the charge.
+        external_customer_id: "",
+        external_subscription_id: "",
+        tier: "core",
+        seats: 6,
+        provider: "stripe",
+        external_charge_id: typeof dispute.charge === "string" ? dispute.charge : dispute.charge?.id ?? "",
+        external_dispute_id: dispute.id,
+      };
+    }
     case "invoice.paid": {
       const invoice = event.data.object as Stripe.Invoice;
       // Subscription invoices carry the term this payment covers in their
@@ -133,6 +210,8 @@ function normalizeEvent(event: Stripe.Event): PaymentEvent {
         provider: "stripe",
         price_id: priceIdFromInvoice(invoice),
         term_end: periodEnds.length > 0 ? periodEnds[periodEnds.length - 1] : null,
+        external_invoice_id: typeof invoice.id === "string" ? invoice.id : null,
+        billing_reason: invoice.billing_reason ?? null,
       };
     }
     case "customer.subscription.deleted": {
@@ -175,6 +254,7 @@ function normalizeEvent(event: Stripe.Event): PaymentEvent {
         price_id: null,
         term_end: null,
         past_dunning: pastDunning,
+        external_invoice_id: typeof invoice.id === "string" ? invoice.id : null,
       };
     }
     default:
@@ -218,6 +298,10 @@ export const stripeAdapter: PaymentAdapter = {
     if (!isHandledStripeEventType(event.type)) {
       return null; // verified, but no decision for this event type — ack only
     }
+    // Verified, so the version is Stripe's own. An older payload shape fails
+    // loudly (the webhook answers 400 and Stripe keeps retrying, visible in
+    // its dashboard) instead of parsing into an empty subscription id.
+    assertSupportedApiVersion(event);
     return normalizeEvent(event);
   },
 };

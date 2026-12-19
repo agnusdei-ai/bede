@@ -1,0 +1,249 @@
+/**
+ * The scheduled reconciliation (src/reconcile.ts) over real SQLite, with the
+ * Stripe calls replaced by a stub satisfying ReconcileDeps. The real config
+ * module is used: the price comes from STRIPE_PRICE_ID_ANNUAL, exactly as in
+ * production.
+ */
+
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Env } from "../src/types";
+import { createTestD1 } from "./helpers/d1sqlite";
+import { VECTOR } from "./vectors/cross-language";
+import { beginFulfilment, markFailed } from "../src/fulfilment";
+import {
+  FULFILMENT_WINDOW_MINUTES,
+  alertIfNeeded,
+  reconcileLocal,
+  reconcileStripe,
+  type PaidInvoice,
+  type ReconcileDeps,
+} from "../src/reconcile";
+import { issueLicenseForEvent } from "../src/license/issue";
+import { ANNUAL_FAMILY_ENTITLEMENT } from "../src/license/entitlements";
+
+const { sendSpy } = vi.hoisted(() => ({
+  sendSpy: vi.fn<(input: { to: string; subject: string; html: string }) => Promise<void>>(),
+}));
+vi.mock("../src/email/resend", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../src/email/resend")>();
+  return { ...actual, createResendClient: vi.fn(() => ({ send: sendSpy })) };
+});
+
+const PRICE = "price_test_family";
+const ALERTS = "operator@example.invalid";
+const QUIET = { info: () => {}, error: () => {} };
+
+function makeEnv(overrides: Partial<Env> = {}): Env {
+  return {
+    DB: createTestD1(),
+    ED25519_PRIVATE_KEY: VECTOR.private_key_pem,
+    RESEND_API_KEY: "re_test",
+    RESEND_FROM_ADDRESS: "Bede <licenses@bede.example>",
+    STRIPE_SECRET_KEY: "sk_test_reconcile",
+    STRIPE_WEBHOOK_SECRET: "whsec_x",
+    STRIPE_PRICE_ID_ANNUAL: PRICE,
+    OPERATOR_ALERT_EMAIL: ALERTS,
+    ...overrides,
+  } as Env;
+}
+
+/** Thirty-one minutes from now: past the fulfilment window. */
+const later = (minutes = FULFILMENT_WINDOW_MINUTES + 1) => new Date(Date.now() + minutes * 60_000).toISOString();
+const nowUnix = () => Math.floor(Date.now() / 1000);
+
+async function count(db: D1Database, sql: string): Promise<number> {
+  return (await db.prepare(sql).bind().first<{ n: number }>())?.n ?? -1;
+}
+
+async function failedIssueRow(env: Env, code: "unmapped_price" | "database_error" = "unmapped_price"): Promise<string> {
+  const begun = await beginFulfilment(env.DB, {
+    kind: "issue",
+    source: "webhook",
+    provider: "stripe",
+    externalEventId: "evt_1",
+    externalSubscriptionId: "sub_1",
+    externalCustomerId: "cus_1",
+    priceId: PRICE,
+    customerEmail: "family@example.com",
+    nowIso: new Date().toISOString(),
+  });
+  await markFailed(env.DB, begun.operationId, code, new Date().toISOString());
+  return begun.operationId;
+}
+
+function stubDeps(invoices: PaidInvoice[], status: string | null = "active"): ReconcileDeps & { calls: number } {
+  const deps = {
+    calls: 0,
+    async listPaidInvoices() {
+      deps.calls += 1;
+      return invoices;
+    },
+    async retrieveSubscriptionStatus() {
+      return status;
+    },
+  };
+  return deps;
+}
+
+const FIRST_INVOICE: PaidInvoice = {
+  id: "in_first",
+  subscriptionId: "sub_1",
+  billingReason: "subscription_create",
+  paidAt: 0,
+  customerId: "cus_1",
+  customerEmail: "family@example.com",
+  priceId: PRICE,
+  periodEnd: null,
+};
+
+const licenceEmails = () => sendSpy.mock.calls.filter(([i]) => i.to === "family@example.com");
+const alertEmails = () => sendSpy.mock.calls.filter(([i]) => i.to === ALERTS);
+
+beforeEach(() => {
+  sendSpy.mockReset();
+  sendSpy.mockResolvedValue(undefined);
+});
+
+describe("the local pass", () => {
+  it("issues a purchase that failed for an unmapped price once the price is set", async () => {
+    const env = makeEnv({ STRIPE_PRICE_ID_ANNUAL: "" });
+    const op = await failedIssueRow(env);
+    // Still unset: the retry fails again and issues nothing.
+    await reconcileLocal(env, later(), QUIET);
+    expect(await count(env.DB, "select count(*) as n from licenses")).toBe(0);
+
+    const configured = { ...env, STRIPE_PRICE_ID_ANNUAL: PRICE } as Env;
+    const run = await reconcileLocal(configured, later(FULFILMENT_WINDOW_MINUTES * 3), QUIET);
+    expect(run.retried).toBe(1);
+    expect(await count(env.DB, "select count(*) as n from licenses")).toBe(1);
+    const row = await env.DB.prepare("select state from fulfilments where operation_id = ?").bind(op).first<{ state: string }>();
+    expect(row!.state).toBe("delivered");
+    expect(licenceEmails()).toHaveLength(1);
+  });
+
+  it("two overlapping passes retry once and issue one licence", async () => {
+    const env = makeEnv();
+    await failedIssueRow(env, "database_error");
+    const at = later();
+    await Promise.all([reconcileLocal(env, at, QUIET), reconcileLocal(env, at, QUIET)]);
+    expect(await count(env.DB, "select count(*) as n from licenses")).toBe(1);
+    expect(await count(env.DB, "select attempts as n from fulfilments")).toBe(2);
+    expect(licenceEmails()).toHaveLength(1);
+  });
+
+  it("leaves a row alone inside the fulfilment window", async () => {
+    const env = makeEnv();
+    await failedIssueRow(env, "database_error");
+    await reconcileLocal(env, new Date().toISOString(), QUIET);
+    expect(await count(env.DB, "select count(*) as n from licenses")).toBe(0);
+  });
+});
+
+describe("the Stripe pass", () => {
+  it("issues a paid subscription that left no record, once, and the webhook later issues nothing more", async () => {
+    const env = makeEnv();
+    const deps = stubDeps([{ ...FIRST_INVOICE, paidAt: nowUnix() - 3600 }]);
+    const first = await reconcileStripe(env, new Date().toISOString(), deps, QUIET);
+    expect(first).toMatchObject({ outcome: "ok", retried: 1 });
+    expect(await count(env.DB, "select count(*) as n from licenses")).toBe(1);
+    const second = await reconcileStripe(env, new Date().toISOString(), deps, QUIET);
+    expect(second.retried).toBe(0);
+    // The webhook arriving afterwards cannot mint a second licence.
+    const late = await issueLicenseForEvent({
+      db: env.DB,
+      event: {
+        external_event_id: "evt_late",
+        type: "subscription_created",
+        customer_email: "family@example.com",
+        external_customer_id: "cus_1",
+        external_subscription_id: "sub_1",
+        tier: "core",
+        seats: 6,
+        provider: "stripe",
+        price_id: PRICE,
+      },
+      entitlement: { ...ANNUAL_FAMILY_ENTITLEMENT, priceId: PRICE },
+      privateKeyPem: VECTOR.private_key_pem,
+      logger: QUIET,
+    });
+    expect(late.reason).toBe("already_issued");
+    expect(await count(env.DB, "select count(*) as n from licenses")).toBe(1);
+    const ledger = await env.DB
+      .prepare("select actor_kind from billing_events where action = 'license_issued'")
+      .bind()
+      .first<{ actor_kind: string }>();
+    expect(ledger!.actor_kind).toBe("system_cron");
+  });
+
+  it("does not touch an invoice paid inside the fulfilment window (the webhook is still on its way)", async () => {
+    const env = makeEnv();
+    const run = await reconcileStripe(env, new Date().toISOString(), stubDeps([{ ...FIRST_INVOICE, paidAt: nowUnix() - 60 }]), QUIET);
+    expect(run.checked).toBe(0);
+    expect(await count(env.DB, "select count(*) as n from licenses")).toBe(0);
+  });
+
+  it("issues nothing for a subscription no longer live, and leaves a row the alert names", async () => {
+    const env = makeEnv();
+    const run = await reconcileStripe(env, new Date().toISOString(), stubDeps([{ ...FIRST_INVOICE, paidAt: nowUnix() - 3600 }], "canceled"), QUIET);
+    expect(run.stranded).toBe(1);
+    expect(await count(env.DB, "select count(*) as n from licenses")).toBe(0);
+    const row = await env.DB.prepare("select state, error_code from fulfilments").bind().first<{ state: string; error_code: string }>();
+    expect(row).toEqual({ state: "failed", error_code: "subscription_not_live" });
+    expect(await alertIfNeeded(env, later(), "ok")).toBe("sent");
+  });
+
+  it("a 403 from Stripe is recorded as unavailable and alerted, never as a clean run", async () => {
+    const env = makeEnv();
+    const deps: ReconcileDeps = {
+      async listPaidInvoices() {
+        throw Object.assign(new Error("permission"), { statusCode: 403 });
+      },
+      async retrieveSubscriptionStatus() {
+        return "active";
+      },
+    };
+    const run = await reconcileStripe(env, new Date().toISOString(), deps, QUIET);
+    expect(run.outcome).toBe("unavailable");
+    const recorded = await env.DB.prepare("select outcome, detail_code from reconciliation_runs where scope = 'stripe'").bind().first<{ outcome: string; detail_code: string }>();
+    expect(recorded).toEqual({ outcome: "unavailable", detail_code: "stripe_permission_denied" });
+    expect(await alertIfNeeded(env, new Date().toISOString(), "unavailable")).toBe("sent");
+    expect(alertEmails()).toHaveLength(1);
+  });
+
+  it("without a configured price or key, records not_configured and asks Stripe nothing", async () => {
+    const env = makeEnv({ STRIPE_PRICE_ID_ANNUAL: "" });
+    const deps = stubDeps([]);
+    expect((await reconcileStripe(env, new Date().toISOString(), deps, QUIET)).outcome).toBe("not_configured");
+    expect(deps.calls).toBe(0);
+  });
+
+  it("extends a licence whose renewal webhook never arrived", async () => {
+    const env = makeEnv();
+    await reconcileStripe(env, new Date().toISOString(), stubDeps([{ ...FIRST_INVOICE, paidAt: nowUnix() - 3600 }]), QUIET);
+    const end = "2031-01-01T00:00:00.000Z";
+    const cycle: PaidInvoice = { ...FIRST_INVOICE, id: "in_cycle", billingReason: "subscription_cycle", paidAt: nowUnix() - 3600, periodEnd: end };
+    const run = await reconcileStripe(env, new Date().toISOString(), stubDeps([cycle]), QUIET);
+    expect(run.retried).toBe(1);
+    expect((await env.DB.prepare("select valid_until from licenses").bind().first<{ valid_until: string }>())!.valid_until).toBe(end);
+  });
+});
+
+describe("the operator alert", () => {
+  it("one stuck purchase alerts with a count of 1 and its id, carries no customer data, and is not repeated within a day", async () => {
+    const env = makeEnv({ STRIPE_PRICE_ID_ANNUAL: "" });
+    const op = await failedIssueRow(env);
+    expect(await alertIfNeeded(env, later(), null)).toBe("sent");
+    const alert = alertEmails()[0]![0];
+    expect(alert.subject).toBe("Bede licence server: 1 paid purchase(s) need attention");
+    expect(alert.html).toContain(op);
+    expect(alert.html).toContain("1 failed: unmapped_price.");
+    expect(alert.html).not.toMatch(/@|cus_|sub_|price_/);
+    expect(await alertIfNeeded(env, later(60), null)).toBe("nothing_to_report");
+    expect(alertEmails()).toHaveLength(1);
+  });
+
+  it("nothing stuck means no alert", async () => {
+    expect(await alertIfNeeded(makeEnv(), later(), "ok")).toBe("nothing_to_report");
+    expect(sendSpy).not.toHaveBeenCalled();
+  });
+});

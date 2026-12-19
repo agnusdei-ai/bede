@@ -18,7 +18,7 @@ describe("the email sender", () => {
     const fetchSpy = vi.fn(async () => new Response(JSON.stringify({ id: "email_1" }), { status: 200 }));
     vi.stubGlobal("fetch", fetchSpy);
 
-    const client = createResendClient("re_test_key", "Bede <bede@agnusdei.ai>");
+    const client = createResendClient({ RESEND_API_KEY: "re_test_key", RESEND_FROM_ADDRESS: "Bede <bede@agnusdei.ai>" });
     const result = await client.send({ to: "family@example.test", subject: "Your key", html: "<p>Hi</p>" });
 
     expect(result).toEqual({ id: "email_1" });

@@ -3,8 +3,9 @@
  * secrets live in `Env` via `wrangler secret put`). A price id is not
  * sensitive, but it IS deploy-specific: a staging Worker sells against a
  * Stripe test-mode price and production against the live one, so it is a
- * per-deployment `vars` value (`STRIPE_PRICE_ID_ANNUAL` in wrangler.jsonc or
- * the Cloudflare dashboard), never a constant in source that one build would
+ * per-environment `vars` value (`STRIPE_PRICE_ID_ANNUAL` in each wrangler.jsonc
+ * environment block, never the Cloudflare dashboard, which the next deploy
+ * overwrites), never a constant in source that one build would
  * have to share between both.
  */
 import type { Env } from "./types";
@@ -35,8 +36,8 @@ export function annualPriceId(env: Pick<Env, "STRIPE_PRICE_ID_ANNUAL">): string 
 export function configuredEntitlements(
   env: Pick<Env, "STRIPE_PRICE_ID_ANNUAL">,
 ): EntitlementConfig[] {
-  // Deploy-time: set STRIPE_PRICE_ID_ANNUAL (wrangler.jsonc `vars`, or the
-  // Cloudflare dashboard) to the Stripe price id of the annual Family product
+  // Deploy-time: set STRIPE_PRICE_ID_ANNUAL (in each wrangler.jsonc
+  // environment block, not the Cloudflare dashboard) to the Stripe price id of the annual Family product
   // — a test-mode price for a staging Worker, the live one for production
   // (docs/LICENSE_SERVER_SETUP.md walks it). Unset or empty maps to NOTHING by
   // design: issuance fails loudly until this is configured.

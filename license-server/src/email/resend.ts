@@ -7,6 +7,7 @@
  * re-delivers the stored key), never silently swallowed.
  */
 
+import type { Env } from "../types";
 import { TRIAL_DAYS } from "../license/issue";
 import { DOWNLOAD_URL, SUPPORT_EMAIL } from "../onboarding";
 
@@ -285,9 +286,50 @@ export function cancellationConfirmedEmail(input: {
   };
 }
 
-export function createResendClient(apiKey: string, fromAddress: string): ResendClient {
+/** The mail settings every send reads. `env` satisfies it, and every caller
+ * passes `env`, so the allowlist cannot be forgotten at a call site. */
+export type MailConfig = Pick<Env, "RESEND_API_KEY" | "RESEND_FROM_ADDRESS" | "EMAIL_RECIPIENT_ALLOWLIST">;
+
+/** Thrown when a send is refused because the recipient is not on
+ * EMAIL_RECIPIENT_ALLOWLIST. The message carries no address. */
+export class RecipientNotAllowedError extends Error {
+  constructor() {
+    super("recipient is not on EMAIL_RECIPIENT_ALLOWLIST; nothing was sent");
+    this.name = "RecipientNotAllowedError";
+  }
+}
+
+/** The allowlist as exact, lowercased addresses. `null` means no
+ * restriction (empty or unset). A value that is set but holds no usable
+ * address answers an empty list, which refuses everything: a staging Worker
+ * with a broken allowlist must write to nobody, never to everybody. */
+export function parseAllowlist(raw: string | undefined): string[] | null {
+  const text = (raw ?? "").trim();
+  if (text.length === 0) return null;
+  return text
+    .split(",")
+    .map((part) => part.trim().toLowerCase())
+    .filter((part) => /^[^\s@]+@[^\s@]+$/.test(part));
+}
+
+/** Whether this deployment may write to `to`. */
+export function recipientAllowed(mail: Pick<Env, "EMAIL_RECIPIENT_ALLOWLIST">, to: string): boolean {
+  const allowed = parseAllowlist(mail.EMAIL_RECIPIENT_ALLOWLIST);
+  if (allowed === null) return true;
+  return allowed.includes(to.trim().toLowerCase());
+}
+
+/**
+ * The one place an email leaves this Worker. The recipient allowlist is
+ * checked here, before the request is built, so a refused send never reaches
+ * the mail provider whichever route, cron or alert asked for it.
+ */
+export function createResendClient(mail: MailConfig): ResendClient {
+  const apiKey = mail.RESEND_API_KEY;
+  const fromAddress = mail.RESEND_FROM_ADDRESS;
   return {
     async send({ to, subject, html }: { to: string; subject: string; html: string }): Promise<{ id?: string }> {
+      if (!recipientAllowed(mail, to)) throw new RecipientNotAllowedError();
       const response = await fetch(RESEND_URL, {
         method: "POST",
         headers: {

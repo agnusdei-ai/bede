@@ -192,7 +192,7 @@ export async function issueLicenseForEvent(input: {
   entitlement: EntitlementConfig;
   privateKeyPem: string;
   logger: Logger;
-}): Promise<{ issued: IssuedLicense | null; reason: string }> {
+}): Promise<{ issued: IssuedLicense | null; reason: string; existingId?: string }> {
   const { db, event, entitlement, privateKeyPem, logger } = input;
 
   if (event.external_subscription_id.length === 0) {
@@ -214,7 +214,7 @@ export async function issueLicenseForEvent(input: {
     logger.info(
       `event ${event.external_event_id}: license ${existing.id} already exists for subscription ${event.external_subscription_id} — idempotent no-op`,
     );
-    return { issued: null, reason: "already_issued" };
+    return { issued: null, reason: "already_issued", existingId: existing.id };
   }
 
   const licenseId = crypto.randomUUID();
@@ -274,7 +274,13 @@ export async function issueLicenseForEvent(input: {
       logger.info(
         `event ${event.external_event_id}: license insert lost a race for subscription ${event.external_subscription_id} — already issued`,
       );
-      return { issued: null, reason: "already_issued" };
+      const winner = await db
+        .prepare(
+          "select id from licenses where payment_provider = ? and external_subscription_id = ?",
+        )
+        .bind(event.provider, event.external_subscription_id)
+        .first<{ id: string }>();
+      return { issued: null, reason: "already_issued", existingId: winner?.id };
     }
     throw err; // anything else is real — surface it
   }
@@ -290,10 +296,16 @@ export async function issueLicenseForEvent(input: {
  * server-tracked truth — the family's instance picks this up on its daily
  * heartbeat (later staged task); nobody re-pastes a key.
  *
- * Also re-activates the row: the money recovered, so does the service. (A
- * manual operator revoke is expected to accompany the cancellation IN
- * Stripe; a row that keeps paying stays active. Flagged for review in the
- * PR — it is the one policy call this module makes alone.)
+ * **It reactivates a revoked row only when the revocation was for a failed
+ * payment** (`revoked_by = 'provider_dunning'`): the money recovered, so does
+ * the service. Any other revocation (an operator's, a refund's, a dispute's,
+ * a cancelled subscription's, or a legacy row revoked before `revoked_by`
+ * existed) stays revoked: removing an administrative revocation takes an
+ * explicit operator reinstate (POST /operator/licenses/:id/reinstate). This
+ * used to set `status = 'active'` on every paid invoice, which silently undid
+ * an operator's revoke and charged the family again. `valid_until` still
+ * moves, because the payment is real; the caller records the refusal and
+ * alerts the operator so they can refund or reinstate.
  *
  * **`fallbackTermDays` is a parameter rather than a constant, and it used to
  * be `365`.** The fallback fires only when a renewal event carries no
@@ -313,7 +325,7 @@ export async function extendLicenseForRenewal(input: {
   /** Term to use when the event carries no `term_end`. See the note above on
    * why this is supplied rather than assumed. */
   fallbackTermDays: number;
-}): Promise<{ updated: boolean; reason: string }> {
+}): Promise<RenewalResult> {
   const { db, event, logger, fallbackTermDays } = input;
 
   if (!event.term_end) {
@@ -321,10 +333,10 @@ export async function extendLicenseForRenewal(input: {
     // now and the existing valid_until — renewal never shortens access.
     const row = await db
       .prepare(
-        "select valid_until from licenses where payment_provider = ? and external_subscription_id = ?",
+        "select id, valid_until from licenses where payment_provider = ? and external_subscription_id = ?",
       )
       .bind(event.provider, event.external_subscription_id)
-      .first<{ valid_until: string | null }>();
+      .first<{ id: string; valid_until: string | null }>();
     if (!row) {
       logger.error(
         `renewal event ${event.external_event_id}: no license row for subscription ${event.external_subscription_id} — ignoring`,
@@ -333,11 +345,11 @@ export async function extendLicenseForRenewal(input: {
     }
     const base = row.valid_until && row.valid_until > new Date().toISOString() ? row.valid_until : new Date().toISOString();
     const extended = new Date(Date.parse(base) + fallbackTermDays * 86_400_000).toISOString();
-    await extendTo(db, event.external_subscription_id, event.provider, extended);
+    const status = await extendTo(db, event.external_subscription_id, event.provider, extended);
     logger.info(
       `renewal event ${event.external_event_id}: no term_end in event — extended to ${extended} (${fallbackTermDays}d from latest)`,
     );
-    return { updated: true, reason: "extended_fallback" };
+    return { updated: true, reason: "extended_fallback", licenseId: row.id, ...status };
   }
 
   const existing = await db
@@ -353,27 +365,58 @@ export async function extendLicenseForRenewal(input: {
     return { updated: false, reason: "unknown_subscription" };
   }
 
-  await extendTo(db, event.external_subscription_id, event.provider, event.term_end);
+  const status = await extendTo(db, event.external_subscription_id, event.provider, event.term_end);
   logger.info(
     `renewal event ${event.external_event_id}: extended subscription ${event.external_subscription_id} to ${event.term_end}`,
   );
-  return { updated: true, reason: "extended" };
+  return { updated: true, reason: "extended", licenseId: existing.id, ...status };
 }
 
+export interface RenewalResult {
+  updated: boolean;
+  reason: string;
+  licenseId?: string;
+  /** A licence revoked for a failed payment came back to active. */
+  reactivated?: boolean;
+  /** The licence is still revoked after this paid renewal: it was revoked
+   * administratively, so the money arrived for a licence that does not work.
+   * The caller alerts the operator. */
+  stillRevoked?: boolean;
+}
+
+/**
+ * Move valid_until forward and, only for a dunning revocation, reactivate.
+ * SQLite evaluates every SET right-hand side against the row as it was
+ * before the update, so `revoked_by` is cleared on exactly the rows whose
+ * status flips back.
+ */
 async function extendTo(
   db: D1Database,
   externalSubscriptionId: string,
   provider: "stripe",
   validUntil: string,
-): Promise<void> {
+): Promise<{ reactivated: boolean; stillRevoked: boolean }> {
+  const before = await db
+    .prepare(
+      "select status, revoked_by from licenses where payment_provider = ? and external_subscription_id = ?",
+    )
+    .bind(provider, externalSubscriptionId)
+    .first<{ status: string; revoked_by: string | null }>();
   await db
     .prepare(
       `update licenses
-       set valid_until = max(valid_until, ?), status = 'active'
+       set valid_until = max(valid_until, ?),
+           status = case when status = 'revoked' and revoked_by = 'provider_dunning'
+                         then 'active' else status end,
+           revoked_by = case when status = 'revoked' and revoked_by = 'provider_dunning'
+                             then null else revoked_by end
        where payment_provider = ? and external_subscription_id = ?`,
     )
     .bind(validUntil, provider, externalSubscriptionId)
     .run();
+  const wasRevoked = before?.status === "revoked";
+  const dunning = before?.revoked_by === "provider_dunning";
+  return { reactivated: wasRevoked && dunning, stillRevoked: wasRevoked && !dunning };
 }
 
 /**
@@ -388,7 +431,7 @@ export async function revokeLicenseForEvent(input: {
   db: D1Database;
   event: PaymentEvent;
   logger: Logger;
-}): Promise<{ revoked: boolean; reason: string }> {
+}): Promise<{ revoked: boolean; reason: string; licenseId?: string }> {
   const { db, event, logger } = input;
 
   if (event.type === "payment_failed" && event.past_dunning !== true) {
@@ -400,12 +443,15 @@ export async function revokeLicenseForEvent(input: {
     return { revoked: false, reason: "dunning_in_progress" };
   }
 
+  // Why, recorded with it: a later renewal reactivates only a dunning
+  // revocation (see extendTo).
+  const revokedBy = event.type === "payment_failed" ? "provider_dunning" : "provider_cancelled";
   const result = await db
     .prepare(
-      `update licenses set status = 'revoked'
+      `update licenses set status = 'revoked', revoked_by = ?
        where payment_provider = ? and external_subscription_id = ? and status != 'revoked'`,
     )
-    .bind(event.provider, event.external_subscription_id)
+    .bind(revokedBy, event.provider, event.external_subscription_id)
     .run();
   if (result.meta.changes === 0) {
     logger.info(
@@ -416,5 +462,9 @@ export async function revokeLicenseForEvent(input: {
   logger.info(
     `revoke event ${event.external_event_id}: revoked subscription ${event.external_subscription_id}`,
   );
-  return { revoked: true, reason: "revoked" };
+  const row = await db
+    .prepare("select id from licenses where payment_provider = ? and external_subscription_id = ?")
+    .bind(event.provider, event.external_subscription_id)
+    .first<{ id: string }>();
+  return { revoked: true, reason: "revoked", licenseId: row?.id };
 }

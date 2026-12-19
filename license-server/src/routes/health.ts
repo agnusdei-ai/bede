@@ -4,26 +4,60 @@
  * value: no key, token or address is ever returned. 200 when every check
  * passes, 503 otherwise, so a deploy script or an uptime monitor can use the
  * status code alone.
+ *
+ * Always required: the database, the delivery ledger, migration 0008 (the
+ * fulfilment ledger and the licence columns trial delivery and operator
+ * revoke now write), the signing key and the mail settings. Required only once
+ * a price is configured (the deployment sells): the Stripe secret key, the
+ * webhook secret and the operator alert address. A trial-only deployment with
+ * no Stripe secrets stays healthy.
+ *
+ * `info` is reported and never fails the check: which kind of Stripe key is
+ * set (test or live, read from its prefix only), whether email is restricted
+ * to an allowlist, and how the last Stripe reconciliation went.
  */
 
 import type { Env } from "../types";
 import { importPrivateKeyPem } from "../license/sign";
+import { annualPriceId } from "../config";
+import { parseAllowlist } from "../email/resend";
+import { alertAddress } from "../alerts";
 
 export interface HealthReport {
   ok: boolean;
   checks: {
     database: boolean;
     delivery_ledger: boolean;
+    schema_0008: boolean;
     signing_key: boolean;
     email_key: boolean;
     email_sender: boolean;
+    stripe_secret_key?: boolean;
+    stripe_webhook_secret?: boolean;
+    operator_alert_email?: boolean;
   };
+  info: {
+    stripe_key_mode: "test" | "live" | "unset";
+    email_allowlist: "none" | "restricted";
+    last_stripe_reconciliation: "ok" | "unavailable" | "not_configured" | "error" | "never";
+  };
+}
+
+function present(value: string | undefined): boolean {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
+export function stripeKeyMode(key: string | undefined): "test" | "live" | "unset" {
+  const value = (key ?? "").trim();
+  if (value.length === 0) return "unset";
+  return value.startsWith("sk_test_") || value.startsWith("rk_test_") ? "test" : "live";
 }
 
 export async function handleHealth(env: Env): Promise<Response> {
   const checks: HealthReport["checks"] = {
     database: false,
     delivery_ledger: false,
+    schema_0008: false,
     signing_key: false,
     email_key: false,
     email_sender: false,
@@ -36,14 +70,22 @@ export async function handleHealth(env: Env): Promise<Response> {
     checks.database = false;
   }
   try {
-    // The newest migration: a deploy that skipped it would lose every
-    // delivery record silently, so it is checked by name.
     const row = await env.DB
       .prepare("select count(*) as n from license_deliveries")
       .first<{ n: number }>();
     checks.delivery_ledger = row !== null;
   } catch {
     checks.delivery_ledger = false;
+  }
+  try {
+    // The newest migration, checked by what it adds: a deploy that skipped it
+    // would fail every trial delivery and every operator revoke.
+    const row = await env.DB.prepare("select count(*) as n from fulfilments").first<{ n: number }>();
+    await env.DB.prepare("select hold_reason, revoked_by from licenses limit 0").all();
+    await env.DB.prepare("select operation_id from license_deliveries limit 0").all();
+    checks.schema_0008 = row !== null;
+  } catch {
+    checks.schema_0008 = false;
   }
   try {
     checks.signing_key =
@@ -56,7 +98,35 @@ export async function handleHealth(env: Env): Promise<Response> {
   checks.email_key = typeof env.RESEND_API_KEY === "string" && env.RESEND_API_KEY.length > 0;
   checks.email_sender = typeof env.RESEND_FROM_ADDRESS === "string" && /@/.test(env.RESEND_FROM_ADDRESS);
 
+  if (annualPriceId(env).length > 0) {
+    // Presence only. A selling deployment without these takes payments it
+    // cannot verify, or strands purchases with nobody told.
+    checks.stripe_secret_key = present(env.STRIPE_SECRET_KEY);
+    checks.stripe_webhook_secret = present(env.STRIPE_WEBHOOK_SECRET);
+    checks.operator_alert_email = alertAddress(env) !== null;
+  }
+
+  let lastStripe: HealthReport["info"]["last_stripe_reconciliation"] = "never";
+  try {
+    const run = await env.DB
+      .prepare("select outcome from reconciliation_runs where scope = 'stripe' order by ran_at desc limit 1")
+      .first<{ outcome: string }>();
+    if (run && ["ok", "unavailable", "not_configured", "error"].includes(run.outcome)) {
+      lastStripe = run.outcome as HealthReport["info"]["last_stripe_reconciliation"];
+    }
+  } catch {
+    lastStripe = "never";
+  }
+
   const ok = Object.values(checks).every(Boolean);
-  const body: HealthReport = { ok, checks };
+  const body: HealthReport = {
+    ok,
+    checks,
+    info: {
+      stripe_key_mode: stripeKeyMode(env.STRIPE_SECRET_KEY),
+      email_allowlist: parseAllowlist(env.EMAIL_RECIPIENT_ALLOWLIST) === null ? "none" : "restricted",
+      last_stripe_reconciliation: lastStripe,
+    },
+  };
   return Response.json(body, { status: ok ? 200 : 503, headers: { "cache-control": "no-store" } });
 }

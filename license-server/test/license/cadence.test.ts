@@ -220,8 +220,10 @@ describe("the term a renewal buys", () => {
   });
 
   it("the delivery email names the matched row's plan, not a hardcoded one", () => {
+    // Issuance and its email moved from routes/webhooks.ts to fulfil_issue.ts
+    // so the webhook and the scheduled reconciliation share one path.
     const raw = readFileSync(
-      new URL("../../src/routes/webhooks.ts", import.meta.url),
+      new URL("../../src/fulfil_issue.ts", import.meta.url),
       "utf8",
     );
     const code = raw.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");

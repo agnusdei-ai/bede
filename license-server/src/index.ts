@@ -19,6 +19,10 @@
  *     POST /operator/comp
  *     POST /operator/licenses/:id/revoke
  *     POST /operator/licenses/:id/resend
+ *     POST /operator/licenses/:id/reinstate     lift an administrative revocation
+ *     POST /operator/licenses/:id/release-hold  clear a refund or dispute hold
+ *     GET  /operator/fulfilments                paid purchases and their state
+ *     POST /operator/test-clock-checkout        staging only, test keys only
  *
  * Rate limiting: every public surface gets its own per-IP sliding-window
  * bucket (core/middleware.py's pattern) EXCEPT the Stripe webhook — its
@@ -51,6 +55,7 @@ import { handleActivate, handleValidate } from "./routes/runtime";
 import { handleOperator } from "./routes/operator";
 import { sendDueTrialReminders } from "./reminders";
 import { retryUndelivered } from "./delivery";
+import { reconcile } from "./reconcile";
 import { handleHealth } from "./routes/health";
 import { serve } from "./http_guards";
 
@@ -82,6 +87,11 @@ export default {
     console.log(
       `license deliveries ${nowIso}: considered=${retried.considered} sent=${retried.sent} failed=${retried.failed}`,
     );
+    // Every tick retries paid purchases stuck short of a licence; the tick in
+    // the first quarter of each hour also checks Stripe's paid invoices
+    // (src/reconcile.ts). It never throws into this handler.
+    const minute = new Date(event.scheduledTime ?? Date.now()).getUTCMinutes();
+    await reconcile(env, nowIso, { includeStripe: minute < 15 });
     // The trial-ending reminders stay on their once-a-day cadence.
     if (event.cron === undefined || event.cron === DAILY_CRON) {
       const today = nowIso.slice(0, 10);

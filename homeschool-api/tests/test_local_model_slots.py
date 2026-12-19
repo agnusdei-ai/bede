@@ -220,3 +220,38 @@ def test_a_cloud_safety_check_never_waits_in_the_local_queue(monkeypatch):
 
     result = asyncio.run(asyncio.wait_for(main(), 2))
     assert result["status"] == moderation.CLASSIFIED
+
+
+def test_the_turn_is_given_back_when_the_model_finishes_not_when_the_caller_closes():
+    """The caller acts on the replayed tool calls inside its `async with`;
+    the model must be free for the next child by then."""
+    from types import SimpleNamespace as NS
+
+    def chunk(text=None, tool=None, finish=None):
+        tcs = [NS(index=0, id="c1", function=NS(name=tool, arguments="{}"))] if tool else None
+        return NS(usage=None, choices=[NS(finish_reason=finish, delta=NS(content=text, tool_calls=tcs))])
+
+    class Ctx(adapter._StreamContext):
+        async def _enter(self):
+            return self
+
+        async def _chunks(self, text_parts):
+            for c in (chunk("Good thinking."), chunk(tool="offer_socratic_hint", finish="tool_calls")):
+                yield c
+
+        async def __aexit__(self, *exc):
+            await self._end_turn()
+            self._release()
+
+    busy_at_tool = []
+
+    async def main():
+        ctx = Ctx(client=NS(_model_slots=True), request={"tools": TOOLS})
+        async with ctx:
+            async for event in ctx:
+                if event.type == "content_block_stop":
+                    busy_at_tool.append(slots._queue._busy)
+
+    asyncio.run(asyncio.wait_for(main(), 2))
+    assert busy_at_tool == [0]
+    assert slots._queue._busy == 0

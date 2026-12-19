@@ -690,6 +690,14 @@ class _StreamContext:
                     if getattr(fn, "arguments", None):
                         slot["args"] += fn.arguments
 
+        # The model has finished: give its turn back now, not when the caller
+        # closes the stream. The caller handles the replayed tool calls below
+        # (saves, assessments, pictures) while still inside its `async with`,
+        # and holding the turn through that left the model idle while other
+        # children waited (measured on the Mac mini, 2026-12-19: busy 74% of
+        # the time with four children queued).
+        await self._end_turn()
+
         # Replay accumulated tool calls as clean Anthropic event triples.
         content_blocks: List[Any] = []
         if text_parts:

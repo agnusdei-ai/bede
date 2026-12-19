@@ -97,6 +97,12 @@ struct MacCheck {
     let memoryGiB: Int
     let diskGiB: Int
     let dockerReady: Bool
+    // Docker Desktop is installed but its engine is not answering. This
+    // status check never opens it; choosing Install does (start.sh's
+    // docker-ready.sh), which is Bede's explicit startup path.
+    let dockerInstalled: Bool
+    var engineCanStart: Bool { dockerReady || dockerInstalled }
+    static let dockerDesktopApp = "/Applications/Docker.app"
 
     static func inspect() -> MacCheck {
         var memory: Int64 = 0
@@ -128,7 +134,8 @@ struct MacCheck {
             architecture: cpu,
             memoryGiB: result == 0 ? Int(memory / 1_073_741_824) : 0,
             diskGiB: Int(freeSpace / 1_073_741_824),
-            dockerReady: working
+            dockerReady: working,
+            dockerInstalled: FileManager.default.fileExists(atPath: dockerDesktopApp)
         )
     }
 }
@@ -155,11 +162,14 @@ final class InstallerController: ObservableObject {
     @Published var architecture: DeploymentArchitecture = .containerized
     @Published var context: InstallContext = .campus
     @Published var campusID = "bede-mac-pilot-2026"
-    @Published var check = MacCheck(architecture: "Checking", memoryGiB: 0, diskGiB: 0, dockerReady: false)
+    @Published var check = MacCheck(architecture: "Checking", memoryGiB: 0, diskGiB: 0, dockerReady: false, dockerInstalled: false)
     @Published var checkingMac = false
 
     private var process: Process?
     private var pending = ""
+    // A stage the script reported as failed carries its own next step (for
+    // example what to do about Docker); it replaces the generic sentence.
+    private var stageFailure: String? = nil
 
     nonisolated static func commandEnvironment() -> [String: String] {
         var env = ProcessInfo.processInfo.environment
@@ -201,7 +211,7 @@ final class InstallerController: ObservableObject {
 
     var prepared: Bool {
         let resourcesReady = check.diskGiB >= 30 && check.memoryGiB >= 16 && validContext
-        return resourcesReady && (architecture == .containerized ? check.dockerReady : nativeRuntimeReady)
+        return resourcesReady && (architecture == .containerized ? check.engineCanStart : nativeRuntimeReady)
     }
 
     private var installationDirectory: URL {
@@ -360,7 +370,9 @@ final class InstallerController: ObservableObject {
                 } else if self.completed && !inspected.dockerReady {
                     self.completed = false
                     self.finished = []
-                    self.message = "Bede is installed, but Docker is not running. Start Docker and check again."
+                    self.message = inspected.dockerInstalled
+                        ? "Bede is installed, but Docker is not running. Choose Install Bede to open Docker Desktop and start Bede."
+                        : "Bede is installed, but Docker is not running. Start Docker and check again."
                 }
             }
         }
@@ -385,13 +397,14 @@ final class InstallerController: ObservableObject {
         completed = false
         browserTrustReady = false
         modelReady = nil
+        stageFailure = nil
         finished = []
         current = .requirements
         guard prepared else {
             if !validContext { message = "Enter the campus ID shown in your pilot license."; return }
-            message = check.dockerReady
+            message = check.engineCanStart
                 ? "This Mac needs at least 16 GB of memory and 30 GB of free space."
-                : "Start your container engine, then choose Check again."
+                : "Install Docker Desktop, or start your container engine, then choose Check again."
             return
         }
         guard let sealed = bundleDirectory else {
@@ -470,7 +483,7 @@ final class InstallerController: ObservableObject {
                     self.verifyBrowserTrust()
                 } else {
                     self.completed = false
-                    self.message = "Setup stopped before Bede was ready. Open the support report for details."
+                    self.message = self.stageFailure ?? "Setup stopped before Bede was ready. Open the support report for details."
                 }
             }
         }
@@ -498,6 +511,7 @@ final class InstallerController: ObservableObject {
             if fields[2] == "working" { current = stage }
             if stage == .model && fields[2] == "done" { modelReady = true }
             if stage == .model && fields[2] == "failed" { modelReady = false }
+            if stage != .model && fields[2] == "failed" { stageFailure = String(fields[3]) }
             message = String(fields[3])
         }
     }
@@ -712,7 +726,7 @@ struct InstallerView: View {
                 Text("Memory: \(installer.check.memoryGiB) GB")
                 Text("Free space: \(installer.check.diskGiB) GB")
                 if installer.architecture == .containerized {
-                    Text("Container engine: \(installer.check.dockerReady ? "Ready" : "Not running")")
+                    Text("Container engine: \(installer.check.dockerReady ? "Ready" : installer.check.dockerInstalled ? "Docker Desktop will be opened when you install" : "Not running")")
                 } else {
                     Text("Native runtime: \(installer.nativeRuntimeReady ? "Verified" : "Not yet qualified")")
                 }

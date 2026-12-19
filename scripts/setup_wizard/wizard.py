@@ -91,12 +91,12 @@ SUGGESTED_CHILD_PIN = suggest_pin()
 
 DEPLOYMENT_CONTEXT = os.environ.get("BEDE_INSTALL_CONTEXT", "homeschool").strip()
 APPROVED_CAMPUS_ID = os.environ.get("BEDE_CAMPUS_ID", "").strip()
-# Where a family without a license key gets one: the website's onboarding
-# request page, the starting point the homeschool page already links to.
+# Where a family without a license key gets one: the license server's trial
+# page, which emails a key automatically (no one has to issue it by hand).
 # test_wizard.py fails if it is ever emptied or pointed at a test host.
-CUSTOMER_ONBOARDING_URL = "https://agnusdei.ai/inquire/?audience=homeschool"
+CUSTOMER_ONBOARDING_URL = "https://licensing.agnusdei.ai/"
 # What a family reads: the same address without the scheme or the query.
-CUSTOMER_ONBOARDING_LABEL = "agnusdei.ai/inquire"
+CUSTOMER_ONBOARDING_LABEL = "licensing.agnusdei.ai"
 LICENSE_KEY_PREFIX = "LICENSE_KEY="
 
 

@@ -68,6 +68,10 @@ export interface PaymentEvent {
   readonly external_charge_id?: string | null;
   /** charge_refunded: true when the whole charge was refunded. */
   readonly refund_full?: boolean;
+  /** subscription_created: the session carries our storefront's own marker
+   * (BEDE_CHECKOUT_METADATA), so it is a Bede purchase even when its price
+   * does not map right now. */
+  readonly bede_checkout?: boolean;
   /** charge_disputed: the dispute id. */
   readonly external_dispute_id?: string | null;
 }

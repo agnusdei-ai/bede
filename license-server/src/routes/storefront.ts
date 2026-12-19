@@ -35,6 +35,7 @@ import { RATE_LIMITS, clientIp, rateLimitedResponse } from "../ratelimit";
 import { familyAnnualEntitlement } from "../config";
 import { SUPPORT_EMAIL } from "../onboarding";
 import { TRIAL_DAYS } from "../license/issue";
+import { BEDE_CHECKOUT_METADATA } from "../adapters/stripe";
 
 /** agnusdei.ai, where both paths start and whose theme these pages share. */
 export const SITE = "https://agnusdei.ai";
@@ -470,7 +471,9 @@ export async function handleFamilyAnnualCheckout(
       // The webhook's entitlement mapping reads this metadata
       // (priceIdFromMetadata) — the session MUST carry the configured
       // price id or issuance refuses (never a guessed entitlement).
-      metadata: { price_id: entitlement.priceId },
+      // bede_checkout marks the session as ours, so a purchase made while the
+      // price id is missing from a deploy is still recovered.
+      metadata: { price_id: entitlement.priceId, [BEDE_CHECKOUT_METADATA.key]: BEDE_CHECKOUT_METADATA.value },
       success_url: `${origin}/?welcome=1`,
       cancel_url: `${origin}/`,
       // One path: whatever this session's single price is, is what they

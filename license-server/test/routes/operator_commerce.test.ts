@@ -149,6 +149,6 @@ describe("POST /operator/test-clock-checkout", () => {
   it("the real session builder puts the price id in metadata for the webhook", async () => {
     const { readFileSync } = await import("node:fs");
     const code = readFileSync(new URL("../../src/routes/operator.ts", import.meta.url), "utf8");
-    expect(code).toMatch(/metadata:\s*\{\s*price_id:\s*priceId,\s*origin:\s*"test_clock"\s*\}/);
+    expect(code).toMatch(/metadata:\s*\{\s*price_id:\s*priceId,\s*origin:\s*"test_clock",\s*\[BEDE_CHECKOUT_METADATA\.key\]:\s*BEDE_CHECKOUT_METADATA\.value\s*\}/);
   });
 });

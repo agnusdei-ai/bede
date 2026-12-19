@@ -42,11 +42,13 @@ import {
   claimForRetry,
   classifyIssueError,
   markFailed,
+  TERMINAL_ERROR_CODES,
   type FulfilmentRow,
 } from "./fulfilment";
 import { recordRenewal } from "./routes/webhooks";
 import { sendOperatorAlert, type AlertOutcome } from "./alerts";
 import { stripeClient } from "./billing/subscription";
+import { record as recordBillingEvent } from "./audit/billing_events";
 
 export const FULFILMENT_WINDOW_MINUTES = 30;
 /** Paid within this many hours. Filtered on the invoice's PAID time. */
@@ -65,14 +67,7 @@ export const MAX_RETRY_ATTEMPTS = 20;
 export const REALERT_HOURS = 24;
 const MAX_INVOICE_PAGES = 10;
 
-/**
- * Error codes the local pass never retries. `subscription_not_live` is the
- * Stripe pass's own judgement that the subscription was cancelled (often
- * refunded) after its first payment: retrying it would issue and email a
- * working licence for a subscription nobody is paying for. The row stays so
- * the alert names it.
- */
-export const TERMINAL_ERROR_CODES = ["subscription_not_live"] as const;
+export { TERMINAL_ERROR_CODES };
 const TERMINAL_SQL = TERMINAL_ERROR_CODES.map((code) => `'${code}'`).join(", ");
 
 /** A paid invoice, as much of it as reconciliation reads. */
@@ -101,6 +96,18 @@ export interface ReconcileDeps {
   listPaidInvoices(createdSinceUnix: number): Promise<PaidInvoicePage>;
   /** The subscription's status, or null when Stripe has no such subscription. */
   retrieveSubscriptionStatus(subscriptionId: string): Promise<string | null>;
+  /** The subscription customer's email, for an issue row stored without one
+   * (a Bede checkout whose price did not map at the time). Null when Stripe
+   * has none. Optional: without it such a row cannot be issued and is
+   * recorded as `subscription_check_unavailable`. */
+  retrieveCustomerEmail?(subscriptionId: string): Promise<string | null>;
+}
+
+/** Stripe statuses a licence may be issued for. Anything else (canceled,
+ * unpaid, incomplete_expired, paused, or no such subscription) is not live. */
+export const LIVE_SUBSCRIPTION_STATUSES = ["active", "trialing", "past_due"] as const;
+export function isLiveStatus(status: string | null): boolean {
+  return status !== null && (LIVE_SUBSCRIPTION_STATUSES as readonly string[]).includes(status);
 }
 
 export function stripeReconcileDeps(env: Pick<Env, "STRIPE_SECRET_KEY">): ReconcileDeps {
@@ -157,6 +164,13 @@ export function stripeReconcileDeps(env: Pick<Env, "STRIPE_SECRET_KEY">): Reconc
         if ((err as { statusCode?: number }).statusCode === 404) return null;
         throw err;
       }
+    },
+    async retrieveCustomerEmail(subscriptionId) {
+      const sub = await stripeClient(env).subscriptions.retrieve(subscriptionId, { expand: ["customer"] });
+      const customer = sub.customer;
+      if (typeof customer === "string" || customer === null) return null;
+      if ("deleted" in customer && customer.deleted) return null;
+      return (customer as { email?: string | null }).email ?? null;
     },
   };
 }
@@ -215,12 +229,80 @@ async function retryRenew(env: Env, row: FulfilmentRow, logger: Logger): Promise
   return renewed.updated;
 }
 
-/** Retry stuck rows and record the local run. */
+/**
+ * Before an issue row is retried, confirm with Stripe that its subscription is
+ * still live, and fill in a missing email. Returns 'go' to issue, otherwise
+ * the row has been marked and nothing is issued:
+ *   - 'not_live': the subscription ended (cancelled, refunded and cancelled,
+ *     or gone). Terminal, recorded in the billing ledger.
+ *   - 'unavailable': the check could not run (no Stripe key, a provider
+ *     error, no way to read the address). Retried next tick, never issued.
+ * A row whose price still does not map skips the check: fulfilIssue will
+ * mark it unmapped without a Stripe call.
+ */
+async function confirmIssueRetry(
+  env: Env,
+  row: FulfilmentRow,
+  deps: ReconcileDeps | null,
+): Promise<"go" | "not_live" | "unavailable"> {
+  if (entitlementForPriceId(configuredEntitlements(env), row.price_id) === null) return "go";
+  const nowIso = () => new Date().toISOString();
+  if (deps === null) {
+    await markFailed(env.DB, row.operation_id, "subscription_check_unavailable", nowIso());
+    return "unavailable";
+  }
+  let status: string | null;
+  try {
+    status = await deps.retrieveSubscriptionStatus(row.external_subscription_id);
+  } catch {
+    await markFailed(env.DB, row.operation_id, "subscription_check_unavailable", nowIso());
+    return "unavailable";
+  }
+  if (!isLiveStatus(status)) {
+    await markFailed(env.DB, row.operation_id, "subscription_not_live", nowIso());
+    await recordBillingEvent(env.DB, {
+      action: "license_issued",
+      actorKind: "system_cron",
+      subscriptionId: row.external_subscription_id,
+      outcome: "refused",
+      providerDetail: "subscription no longer live; not issued",
+      operationId: row.operation_id,
+    });
+    return "not_live";
+  }
+  if (!row.customer_email) {
+    let email: string | null = null;
+    try {
+      email = deps.retrieveCustomerEmail ? await deps.retrieveCustomerEmail(row.external_subscription_id) : null;
+    } catch {
+      email = null;
+    }
+    if (!email) {
+      await markFailed(env.DB, row.operation_id, "subscription_check_unavailable", nowIso());
+      return "unavailable";
+    }
+    await env.DB
+      .prepare("update fulfilments set customer_email = ? where operation_id = ?")
+      .bind(email, row.operation_id)
+      .run();
+  }
+  return "go";
+}
+
+/** The default Stripe dependency for the local pass: none without a key. */
+function defaultDeps(env: Env): ReconcileDeps | null {
+  return env.STRIPE_SECRET_KEY ? stripeReconcileDeps(env) : null;
+}
+
+/** Retry stuck rows and record the local run. An issue row is retried only
+ * after Stripe confirms its subscription is still live (confirmIssueRetry). */
 export async function reconcileLocal(
   env: Env,
   nowIso: string,
   logger: Logger = quietLogger(),
-): Promise<{ checked: number; retried: number; stuck: number }> {
+  deps: ReconcileDeps | null | undefined = undefined,
+): Promise<{ checked: number; retried: number; stuck: number; unavailable: number }> {
+  const provider = deps === undefined ? defaultDeps(env) : deps;
   const staleBefore = minutesBefore(nowIso, FULFILMENT_WINDOW_MINUTES);
   const due = await env.DB
     .prepare(
@@ -233,10 +315,14 @@ export async function reconcileLocal(
     .bind(staleBefore, MAX_RETRY_ATTEMPTS)
     .all<FulfilmentRow>();
   let retried = 0;
+  let unavailable = 0;
   for (const row of due.results ?? []) {
     if (!(await claimForRetry(env.DB, row.operation_id, staleBefore, nowIso))) continue;
     try {
       if (row.kind === "issue") {
+        const check = await confirmIssueRetry(env, row, provider);
+        if (check === "unavailable") unavailable += 1;
+        if (check !== "go") continue;
         const outcome = await fulfilIssue(env, row.operation_id, logger);
         if (outcome.state === "issued") retried += 1;
       } else if (await retryRenew(env, row, logger)) {
@@ -253,8 +339,16 @@ export async function reconcileLocal(
     .bind(staleBefore)
     .first<{ n: number }>();
   const checked = (due.results ?? []).length;
-  await recordRun(env.DB, { ranAt: nowIso, scope: "local", outcome: "ok", checked, stranded: stuck?.n ?? 0, retried });
-  return { checked, retried, stuck: stuck?.n ?? 0 };
+  await recordRun(env.DB, {
+    ranAt: nowIso,
+    scope: "local",
+    outcome: unavailable > 0 ? "unavailable" : "ok",
+    detail: unavailable > 0 ? "subscription_check_unavailable" : null,
+    checked,
+    stranded: stuck?.n ?? 0,
+    retried,
+  });
+  return { checked, retried, stuck: stuck?.n ?? 0, unavailable };
 }
 
 export type StripeRunOutcome = "ok" | "partial" | "unavailable" | "not_configured" | "error";
@@ -318,7 +412,7 @@ export async function reconcileStripe(
           customerEmail: inv.customerEmail,
           nowIso,
         });
-        if (status === "active" || status === "trialing" || status === "past_due") {
+        if (isLiveStatus(status)) {
           try {
             const outcome = await fulfilIssue(env, begun.operationId, logger);
             if (outcome.state === "issued") retried += 1;
@@ -491,7 +585,7 @@ export async function reconcile(
   options: { includeStripe: boolean; deps?: ReconcileDeps | null },
 ): Promise<void> {
   try {
-    await reconcileLocal(env, nowIso);
+    await reconcileLocal(env, nowIso, quietLogger(), options.deps ?? undefined);
     let stripeOutcome: StripeRunOutcome | null = null;
     if (options.includeStripe) stripeOutcome = (await reconcileStripe(env, nowIso, options.deps ?? null)).outcome;
     await alertIfNeeded(env, nowIso, stripeOutcome);

@@ -420,7 +420,10 @@ async function extendTo(
     )
     .bind(provider, externalSubscriptionId)
     .first<{ status: string; revoked_by: string | null }>();
-  await db
+  // RETURNING reads the row as THIS update left it, so a revoke that lands
+  // between the read above and the update (an operator re-labelling a
+  // dunning revocation) is reported as still revoked, never as reactivated.
+  const after = await db
     .prepare(
       `update licenses
        set valid_until = max(valid_until, ?),
@@ -428,13 +431,13 @@ async function extendTo(
                          then 'active' else status end,
            revoked_by = case when status = 'revoked' and revoked_by = 'provider_dunning'
                              then null else revoked_by end
-       where payment_provider = ? and external_subscription_id = ?`,
+       where payment_provider = ? and external_subscription_id = ?
+       returning status`,
     )
     .bind(validUntil, provider, externalSubscriptionId)
-    .run();
-  const wasRevoked = before?.status === "revoked";
-  const dunning = before?.revoked_by === "provider_dunning";
-  return { reactivated: wasRevoked && dunning, stillRevoked: wasRevoked && !dunning };
+    .first<{ status: string }>();
+  const nowRevoked = after?.status === "revoked";
+  return { reactivated: before?.status === "revoked" && after?.status === "active", stillRevoked: nowRevoked };
 }
 
 /**
@@ -465,9 +468,24 @@ export async function revokeLicenseForEvent(input: {
   // revocation (see extendTo).
   const revokedBy = event.type === "payment_failed" ? "provider_dunning" : "provider_cancelled";
   const before = await db
-    .prepare("select id, status, revoked_by from licenses where payment_provider = ? and external_subscription_id = ?")
+    .prepare("select id, status, revoked_by, valid_until from licenses where payment_provider = ? and external_subscription_id = ?")
     .bind(event.provider, event.external_subscription_id)
-    .first<{ id: string; status: string; revoked_by: string | null }>();
+    .first<{ id: string; status: string; revoked_by: string | null; valid_until: string | null }>();
+  if (!before) {
+    logger.info(
+      `revoke event ${event.external_event_id}: no license row for subscription ${event.external_subscription_id} — nothing to revoke`,
+    );
+    return { revoked: false, reason: "no_license" };
+  }
+  if (event.type === "payment_failed" && (await invoiceAlreadyPaid(db, event, before.valid_until))) {
+    // A final failure delivered after the paid invoice that settled it (or
+    // for a period the licence already covers). Revoking here would cut off
+    // a family who paid, until the next paid invoice, up to a year away.
+    logger.info(
+      `payment_failed event ${event.external_event_id}: invoice already paid — not revoking`,
+    );
+    return { revoked: false, reason: "invoice_already_paid", licenseId: before.id };
+  }
   // A cancellation landing on a licence already revoked for a failed payment
   // RE-LABELS it: the subscription is over, so a late paid invoice (paid by
   // hand from Stripe's dunning email, or a delayed redelivery) must not bring
@@ -495,6 +513,28 @@ export async function revokeLicenseForEvent(input: {
     `revoke event ${event.external_event_id}: ${relabelled ? "re-labelled the dunning revocation of" : "revoked"} subscription ${event.external_subscription_id}`,
   );
   return { revoked: true, reason: relabelled ? "relabelled" : "revoked", licenseId: before?.id };
+}
+
+/** Whether a final payment failure concerns an invoice that has in fact been
+ * paid: its renewal was applied (the renew fulfilment for that invoice id is
+ * issued), or the licence is already valid through the period it bills. */
+async function invoiceAlreadyPaid(
+  db: D1Database,
+  event: PaymentEvent,
+  validUntil: string | null,
+): Promise<boolean> {
+  if (event.external_invoice_id) {
+    const renewed = await db
+      .prepare(
+        `select 1 as n from fulfilments
+         where payment_provider = ? and kind = 'renew' and external_invoice_id = ?
+           and state in ('issued', 'delivered')`,
+      )
+      .bind(event.provider, event.external_invoice_id)
+      .first<{ n: number }>();
+    if (renewed) return true;
+  }
+  return Boolean(event.term_end && validUntil && validUntil >= event.term_end);
 }
 
 /**

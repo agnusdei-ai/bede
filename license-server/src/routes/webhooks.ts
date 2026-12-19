@@ -44,6 +44,7 @@ import {
   classifyIssueError,
   markFailed,
   markIssued,
+  markSubscriptionNotLive,
   newOperationId,
 } from "../fulfilment";
 import { record as recordBillingEvent } from "../audit/billing_events";
@@ -169,6 +170,28 @@ async function dispatch(
   const nowIso = new Date().toISOString();
   switch (event.type) {
     case "subscription_created": {
+      // Not a subscription at all (a one-off payment on the same account):
+      // nothing to issue, and never a row keyed on an empty subscription id,
+      // which every such checkout would otherwise share.
+      if (event.external_subscription_id.length === 0) {
+        logger.info(`event ${event.external_event_id}: checkout with no subscription — not a Bede purchase`);
+        return Response.json({ received: true, handled: true, issued: false });
+      }
+      // Whose checkout is this? A price we sell, a subscription we already
+      // hold a licence for, or a session our own storefront marked. Anything
+      // else is another product on the same Stripe account: store nothing
+      // (no row, no email), as the Stripe reconciliation does.
+      const mapped = entitlementForPriceId(configuredEntitlements(env), event.price_id) !== null;
+      const held = mapped
+        ? null
+        : await env.DB
+            .prepare("select id from licenses where payment_provider = ? and external_subscription_id = ?")
+            .bind(event.provider, event.external_subscription_id)
+            .first<{ id: string }>();
+      if (!mapped && !held && event.bede_checkout !== true) {
+        logger.info(`event ${event.external_event_id}: checkout on a price that is not ours — ignored`);
+        return Response.json({ received: true, handled: true, issued: false });
+      }
       const begun = await beginFulfilment(env.DB, {
         kind: "issue",
         source: "webhook",
@@ -178,10 +201,18 @@ async function dispatch(
         externalCustomerId: event.external_customer_id,
         priceId: event.price_id ?? null,
         termEnd: event.term_end ?? null,
-        customerEmail: event.customer_email,
+        // An unmapped Bede checkout (the price was wiped by a deploy) keeps
+        // no address until the price maps again; the reconciliation reads it
+        // back from Stripe then.
+        customerEmail: mapped || held ? event.customer_email : null,
         nowIso,
       });
       setOperation(begun.operationId);
+      if (begun.state === "failed") {
+        // A terminal row (the subscription ended before its licence was
+        // issued): a late redelivery of the checkout must not issue it.
+        return Response.json({ received: true, handled: true, issued: false, not_live: true });
+      }
       if (begun.state === "delivered") {
         return Response.json({ received: true, handled: true, issued: false, already_fulfilled: true });
       }
@@ -221,6 +252,14 @@ async function dispatch(
           } is not a configured price — falling back to the shortest configured term`,
         );
       }
+      // The first invoice's term is the one the issue already granted
+      // (firstValidUntil). With a period end in the invoice, extending to it
+      // is harmless (valid_until only moves forward); without one, the
+      // fallback would add a SECOND term on top of the first, so skip it.
+      if (event.billing_reason === "subscription_create" && !event.term_end) {
+        logger.info(`renewal event ${event.external_event_id}: first invoice with no period end — covered by the issue`);
+        return Response.json({ received: true, handled: true, covered_by_issue: true });
+      }
       // The first invoice of a new subscription is covered by the issue row
       // (and usually arrives before the checkout event, so it would read as an
       // unknown subscription); only a later invoice gets a renew row.
@@ -259,6 +298,30 @@ async function dispatch(
     case "subscription_cancelled":
     case "payment_failed": {
       const revoked = await revokeLicenseForEvent({ db: env.DB, event, logger });
+      if (revoked.reason === "invoice_already_paid") {
+        await recordBillingEvent(env.DB, {
+          action: "license_revoked",
+          actorKind: "provider_webhook",
+          licenseId: revoked.licenseId ?? null,
+          subscriptionId: event.external_subscription_id,
+          outcome: "refused",
+          providerDetail: "final payment failure for an invoice already paid; not revoked",
+        });
+      }
+      if (event.type === "subscription_cancelled" && revoked.reason === "no_license") {
+        // The subscription ended before its licence was issued (a failed
+        // first attempt still waiting for a retry). Make the purchase
+        // terminal so no retry or late redelivery issues it.
+        if (await markSubscriptionNotLive(env.DB, event.provider, event.external_subscription_id, nowIso)) {
+          await recordBillingEvent(env.DB, {
+            action: "license_issued",
+            actorKind: "provider_webhook",
+            subscriptionId: event.external_subscription_id,
+            outcome: "refused",
+            providerDetail: "subscription ended before its licence was issued; not issued",
+          });
+        }
+      }
       if (revoked.revoked) {
         await recordBillingEvent(env.DB, {
           action: "license_revoked",

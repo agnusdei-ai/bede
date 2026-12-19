@@ -34,6 +34,7 @@ import { licenseDeliveryEmail } from "../email/resend";
 import { deliverWithLedger, templateFor } from "../delivery";
 import { trialExpiresDate, plausibleEmail } from "./trial";
 import { stripeClient } from "../billing/subscription";
+import { BEDE_CHECKOUT_METADATA } from "../adapters/stripe";
 
 /** The operator list row — what a support query needs at a glance. */
 export interface OperatorLicenseRow {
@@ -96,7 +97,7 @@ function stripeOperatorDeps(env: Env): OperatorStripeDeps {
         line_items: [{ price: priceId, quantity: 1 }],
         // The webhook's entitlement mapping reads this, exactly as for the
         // storefront's checkout.
-        metadata: { price_id: priceId, origin: "test_clock" },
+        metadata: { price_id: priceId, origin: "test_clock", [BEDE_CHECKOUT_METADATA.key]: BEDE_CHECKOUT_METADATA.value },
         success_url: successUrl,
         cancel_url: cancelUrl,
       });

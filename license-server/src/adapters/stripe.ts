@@ -127,6 +127,16 @@ function priceIdFromInvoice(invoice: Stripe.Invoice): string | null {
   return null;
 }
 
+/** The metadata our own storefront puts on every checkout session, so a
+ * checkout whose price stopped mapping (a deploy wiped the price id) is still
+ * recognised as a Bede purchase and recovered, while another product's
+ * checkout on the same Stripe account is ignored. */
+export const BEDE_CHECKOUT_METADATA = { key: "bede_checkout", value: "family" } as const;
+
+function isBedeCheckout(metadata: Stripe.Metadata | null | undefined): boolean {
+  return metadata?.[BEDE_CHECKOUT_METADATA.key] === BEDE_CHECKOUT_METADATA.value;
+}
+
 function normalizeEvent(event: Stripe.Event): PaymentEvent {
   switch (event.type) {
     case "checkout.session.completed": {
@@ -151,6 +161,7 @@ function normalizeEvent(event: Stripe.Event): PaymentEvent {
         provider: "stripe",
         price_id: priceIdFromMetadata(session.metadata),
         term_end: null,
+        bede_checkout: isBedeCheckout(session.metadata),
       };
     }
     case "charge.refunded": {
@@ -252,7 +263,15 @@ function normalizeEvent(event: Stripe.Event): PaymentEvent {
         seats: 6,
         provider: "stripe",
         price_id: null,
-        term_end: null,
+        // The period this invoice would pay for. A licence already valid
+        // through it means the invoice was paid after all (src/license/issue.ts).
+        term_end: (() => {
+          const ends = (invoice.lines?.data ?? [])
+            .map((line) => isoFromUnix(line.period?.end))
+            .filter((iso): iso is string => iso !== null)
+            .sort();
+          return ends.length > 0 ? ends[ends.length - 1]! : null;
+        })(),
         past_dunning: pastDunning,
         external_invoice_id: typeof invoice.id === "string" ? invoice.id : null,
       };

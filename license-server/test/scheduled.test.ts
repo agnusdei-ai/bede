@@ -47,11 +47,17 @@ const tick = (minute: number) =>
 beforeEach(() => sendSpy.mockClear());
 
 describe("the scheduled handler runs the reconciliation", () => {
-  it("retries a stuck purchase on an ordinary tick, without asking Stripe", async () => {
+  it("retries a stuck purchase on an ordinary tick, without the hourly Stripe pass", async () => {
     const env = makeEnv();
     await stuck(env);
     await worker.scheduled(tick(30), env);
-    expect(await env.DB.prepare("select count(*) as n from licenses").bind().first()).toEqual({ n: 1 });
+    // The retry ran: with no Stripe key it cannot confirm the subscription is
+    // still live, so it issues nothing and records why (src/reconcile.ts).
+    expect(await env.DB.prepare("select count(*) as n from licenses").bind().first()).toEqual({ n: 0 });
+    expect(await env.DB.prepare("select attempts, error_code from fulfilments").bind().first()).toEqual({
+      attempts: 2,
+      error_code: "subscription_check_unavailable",
+    });
     expect(await env.DB.prepare("select scope from reconciliation_runs order by scope").bind().all()).toEqual({
       results: [{ scope: "local" }],
     });

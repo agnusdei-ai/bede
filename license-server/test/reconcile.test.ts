@@ -87,9 +87,25 @@ function stubDeps(
     async retrieveSubscriptionStatus() {
       return status;
     },
+    async retrieveCustomerEmail() {
+      return "family@example.com";
+    },
   };
   return deps;
 }
+
+/** A Stripe that says every subscription is live. */
+const LIVE: ReconcileDeps = {
+  async listPaidInvoices() {
+    return { invoices: [], truncated: false };
+  },
+  async retrieveSubscriptionStatus() {
+    return "active";
+  },
+  async retrieveCustomerEmail() {
+    return "family@example.com";
+  },
+};
 
 const FIRST_INVOICE: PaidInvoice = {
   id: "in_first",
@@ -115,11 +131,11 @@ describe("the local pass", () => {
     const env = makeEnv({ STRIPE_PRICE_ID_ANNUAL: "" });
     const op = await failedIssueRow(env);
     // Still unset: the retry fails again and issues nothing.
-    await reconcileLocal(env, later(), QUIET);
+    await reconcileLocal(env, later(), QUIET, LIVE);
     expect(await count(env.DB, "select count(*) as n from licenses")).toBe(0);
 
     const configured = { ...env, STRIPE_PRICE_ID_ANNUAL: PRICE } as Env;
-    const run = await reconcileLocal(configured, later(FULFILMENT_WINDOW_MINUTES * 3), QUIET);
+    const run = await reconcileLocal(configured, later(FULFILMENT_WINDOW_MINUTES * 3), QUIET, LIVE);
     expect(run.retried).toBe(1);
     expect(await count(env.DB, "select count(*) as n from licenses")).toBe(1);
     const row = await env.DB.prepare("select state from fulfilments where operation_id = ?").bind(op).first<{ state: string }>();
@@ -132,7 +148,7 @@ describe("the local pass", () => {
     const op = await failedIssueRow(env);
     await env.DB.prepare("update fulfilments set attempts = 40 where operation_id = ?").bind(op).run();
     const configured = { ...env, STRIPE_PRICE_ID_ANNUAL: PRICE } as Env;
-    await reconcileLocal(configured, later(), QUIET);
+    await reconcileLocal(configured, later(), QUIET, LIVE);
     expect(await count(env.DB, "select count(*) as n from licenses")).toBe(1);
   });
 
@@ -140,9 +156,63 @@ describe("the local pass", () => {
     const env = makeEnv();
     await failedIssueRow(env, "database_error");
     const at = later();
-    await Promise.all([reconcileLocal(env, at, QUIET), reconcileLocal(env, at, QUIET)]);
+    await Promise.all([reconcileLocal(env, at, QUIET, LIVE), reconcileLocal(env, at, QUIET, LIVE)]);
     expect(await count(env.DB, "select count(*) as n from licenses")).toBe(1);
     expect(await count(env.DB, "select attempts as n from fulfilments")).toBe(2);
+    expect(licenceEmails()).toHaveLength(1);
+  });
+
+  it("never issues a retried purchase whose subscription has since been cancelled", async () => {
+    const env = makeEnv();
+    const op = await failedIssueRow(env, "database_error");
+    const run = await reconcileLocal(env, later(), QUIET, stubDeps([], "canceled"));
+    expect(run.retried).toBe(0);
+    expect(await count(env.DB, "select count(*) as n from licenses")).toBe(0);
+    expect(licenceEmails()).toHaveLength(0);
+    const row = await env.DB.prepare("select state, error_code from fulfilments where operation_id = ?").bind(op).first();
+    expect(row).toEqual({ state: "failed", error_code: "subscription_not_live" });
+    // Terminal: a later tick with a live answer does not bring it back.
+    await reconcileLocal(env, later(FULFILMENT_WINDOW_MINUTES * 4), QUIET, LIVE);
+    expect(await count(env.DB, "select count(*) as n from licenses")).toBe(0);
+    const ledger = await env.DB
+      .prepare("select outcome, actor_kind from billing_events where action = 'license_issued'")
+      .bind()
+      .first();
+    expect(ledger).toEqual({ outcome: "refused", actor_kind: "system_cron" });
+  });
+
+  it("issues nothing when Stripe cannot be asked, and says so", async () => {
+    const env = makeEnv();
+    const op = await failedIssueRow(env, "database_error");
+    const broken: ReconcileDeps = {
+      ...LIVE,
+      async retrieveSubscriptionStatus() {
+        throw Object.assign(new Error("down"), { statusCode: 500 });
+      },
+    };
+    const run = await reconcileLocal(env, later(), QUIET, broken);
+    expect(run.unavailable).toBe(1);
+    expect(await count(env.DB, "select count(*) as n from licenses")).toBe(0);
+    const row = await env.DB.prepare("select state, error_code from fulfilments where operation_id = ?").bind(op).first();
+    expect(row).toEqual({ state: "failed", error_code: "subscription_check_unavailable" });
+    const recorded = await env.DB.prepare("select outcome, detail_code from reconciliation_runs where scope = 'local'").bind().first();
+    expect(recorded).toEqual({ outcome: "unavailable", detail_code: "subscription_check_unavailable" });
+    // No key at all is the same answer, not a silent issue.
+    const noKey = makeEnv({ STRIPE_SECRET_KEY: "" });
+    await failedIssueRow(noKey, "database_error");
+    expect((await reconcileLocal(noKey, later(), QUIET)).unavailable).toBe(1);
+    expect(await count(noKey.DB, "select count(*) as n from licenses")).toBe(0);
+    // Once Stripe answers, the purchase is issued.
+    await reconcileLocal(env, later(FULFILMENT_WINDOW_MINUTES * 4), QUIET, LIVE);
+    expect(await count(env.DB, "select count(*) as n from licenses")).toBe(1);
+  });
+
+  it("fills in the address of a row stored without one, from Stripe, before issuing", async () => {
+    const env = makeEnv();
+    const op = await failedIssueRow(env, "unmapped_price");
+    await env.DB.prepare("update fulfilments set customer_email = null where operation_id = ?").bind(op).run();
+    await reconcileLocal(env, later(), QUIET, LIVE);
+    expect(await count(env.DB, "select count(*) as n from licenses")).toBe(1);
     expect(licenceEmails()).toHaveLength(1);
   });
 
@@ -206,8 +276,8 @@ describe("the Stripe pass", () => {
     expect(row).toEqual({ state: "failed", error_code: "subscription_not_live" });
     // The next ticks of the local pass must not undo the Stripe pass's
     // judgement and email a licence for a cancelled, refunded subscription.
-    await reconcileLocal(env, later(), QUIET);
-    await reconcileLocal(env, later(FULFILMENT_WINDOW_MINUTES * 4), QUIET);
+    await reconcileLocal(env, later(), QUIET, LIVE);
+    await reconcileLocal(env, later(FULFILMENT_WINDOW_MINUTES * 4), QUIET, LIVE);
     expect(await count(env.DB, "select count(*) as n from licenses")).toBe(0);
     expect(licenceEmails()).toHaveLength(0);
     expect(await alertIfNeeded(env, later(), "ok")).toBe("sent");

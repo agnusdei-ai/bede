@@ -318,7 +318,8 @@ describe("GET /checkout/family-annual", () => {
     ];
     expect(params.mode).toBe("subscription");
     expect(params.line_items).toEqual([{ price: "price_test_family", quantity: 1 }]);
-    expect(params.metadata).toEqual({ price_id: "price_test_family" });
+    // bede_checkout marks the session as ours (src/adapters/stripe.ts).
+    expect(params.metadata).toEqual({ price_id: "price_test_family", bede_checkout: "family" });
     expect(params.success_url).toBe("https://license.example.com/?welcome=1");
     expect(params.cancel_url).toBe("https://license.example.com/");
     expect(Stripe.createFetchHttpClient).toBeTruthy(); // Workers' fetch client is the lock

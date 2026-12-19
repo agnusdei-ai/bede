@@ -33,7 +33,21 @@ export type FulfilmentErrorCode =
   | "database_error"
   | "unknown_subscription"
   | "subscription_not_live"
+  /** The subscription's live status (or the customer's address) could not
+   * be read from Stripe before a retry, so nothing was issued. Retried. */
+  | "subscription_check_unavailable"
   | "unexpected";
+
+/**
+ * Error codes nothing ever retries: not the local pass, not a late Stripe
+ * redelivery of the checkout event (beginFulfilment will not re-open one).
+ * `subscription_not_live` means the subscription ended (often refunded and
+ * cancelled) before its licence was issued: retrying it would issue and email
+ * a working licence for a subscription nobody is paying for. The row stays
+ * so the alert names it.
+ */
+export const TERMINAL_ERROR_CODES = ["subscription_not_live"] as const;
+const TERMINAL_SQL = TERMINAL_ERROR_CODES.map((code) => `'${code}'`).join(", ");
 
 export type FulfilmentKind = "issue" | "renew";
 export type FulfilmentState = "claimed" | "issued" | "delivered" | "failed";
@@ -119,7 +133,8 @@ export async function beginFulfilment(
          state = 'claimed',
          price_id = coalesce(excluded.price_id, fulfilments.price_id),
          customer_email = coalesce(excluded.customer_email, fulfilments.customer_email)
-       where fulfilments.state in ('claimed', 'failed')`,
+       where fulfilments.state in ('claimed', 'failed')
+         and coalesce(fulfilments.error_code, '') not in (${TERMINAL_SQL})`,
     )
     .bind(
       newOperationId(),
@@ -206,6 +221,30 @@ export async function markFailed(
     .run();
 }
 
+/**
+ * The subscription ended before its licence was issued: make its issue row
+ * terminal, so neither the local pass nor a late redelivery of the checkout
+ * event issues it. Only a row short of `issued` is touched. Returns whether a
+ * row changed.
+ */
+export async function markSubscriptionNotLive(
+  db: D1Database,
+  provider: string,
+  externalSubscriptionId: string,
+  nowIso: string,
+): Promise<boolean> {
+  if (externalSubscriptionId.length === 0) return false;
+  const result = await db
+    .prepare(
+      `update fulfilments set state = 'failed', error_code = 'subscription_not_live', updated_at = ?
+       where payment_provider = ? and kind = 'issue' and external_subscription_id = ?
+         and state in ('claimed', 'failed')`,
+    )
+    .bind(nowIso, provider, externalSubscriptionId)
+    .run();
+  return Number(result.meta?.changes ?? 0) > 0;
+}
+
 /** Take a stuck row for a retry. Wins only when the row is still short of
  * issued and nobody touched it since `staleBeforeIso`, so two overlapping
  * cron ticks cannot both retry the same purchase. */
@@ -219,7 +258,7 @@ export async function claimForRetry(
     .prepare(
       `update fulfilments set state = 'claimed', attempts = attempts + 1, updated_at = ?
        where operation_id = ? and state in ('claimed', 'failed') and updated_at < ?
-         and coalesce(error_code, '') <> 'subscription_not_live'`,
+         and coalesce(error_code, '') not in (${TERMINAL_SQL})`,
     )
     .bind(nowIso, operationId, staleBeforeIso)
     .run();

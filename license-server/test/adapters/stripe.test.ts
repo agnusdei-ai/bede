@@ -130,6 +130,7 @@ describe("event normalization", () => {
       provider: "stripe",
       price_id: "price_test_family",
       term_end: null,
+      bede_checkout: false,
     } satisfies Record<string, unknown>);
   });
 

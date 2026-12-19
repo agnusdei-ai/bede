@@ -240,12 +240,18 @@ async function dispatch(
         });
         renewOp = begun.operationId;
         setOperation(renewOp);
+        if (begun.state === "issued" || begun.state === "delivered") {
+          // This invoice's renewal was already applied (a redelivery after a
+          // released claim). Applying it again could add a second term.
+          return Response.json({ received: true, handled: true, already_renewed: true });
+        }
       }
       const renewed = await extendLicenseForRenewal({
         db: env.DB,
         event,
         logger,
         fallbackTermDays: paidAgainst?.termDays ?? shortestConfiguredTermDays(rows),
+        operationId: renewOp,
       });
       await recordRenewal(env, event, renewed, renewOp);
       return Response.json({ received: true, handled: true });

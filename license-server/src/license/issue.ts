@@ -325,8 +325,13 @@ export async function extendLicenseForRenewal(input: {
   /** Term to use when the event carries no `term_end`. See the note above on
    * why this is supplied rather than assumed. */
   fallbackTermDays: number;
+  /** The renewal's fulfilment row. With it, a fallback end date is computed
+   * once and pinned on the row, so a retry of the same invoice (a released
+   * webhook claim, a reconciliation retry) reuses it instead of adding a
+   * second term on top of the first: one payment, one term. */
+  operationId?: string | null;
 }): Promise<RenewalResult> {
-  const { db, event, logger, fallbackTermDays } = input;
+  const { db, event, logger, fallbackTermDays, operationId } = input;
 
   if (!event.term_end) {
     // No period end in the event: fall back to one term from the LATER of
@@ -344,7 +349,20 @@ export async function extendLicenseForRenewal(input: {
       return { updated: false, reason: "unknown_subscription" };
     }
     const base = row.valid_until && row.valid_until > new Date().toISOString() ? row.valid_until : new Date().toISOString();
-    const extended = new Date(Date.parse(base) + fallbackTermDays * 86_400_000).toISOString();
+    let extended = new Date(Date.parse(base) + fallbackTermDays * 86_400_000).toISOString();
+    if (operationId) {
+      // First writer wins; every retry of this invoice reads the same date,
+      // and extendTo's max() makes applying it again a no-op.
+      await db
+        .prepare("update fulfilments set term_end = coalesce(term_end, ?) where operation_id = ?")
+        .bind(extended, operationId)
+        .run();
+      const pinned = await db
+        .prepare("select term_end from fulfilments where operation_id = ?")
+        .bind(operationId)
+        .first<{ term_end: string | null }>();
+      if (pinned?.term_end) extended = pinned.term_end;
+    }
     const status = await extendTo(db, event.external_subscription_id, event.provider, extended);
     logger.info(
       `renewal event ${event.external_event_id}: no term_end in event — extended to ${extended} (${fallbackTermDays}d from latest)`,

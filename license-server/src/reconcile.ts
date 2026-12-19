@@ -209,6 +209,7 @@ async function retryRenew(env: Env, row: FulfilmentRow, logger: Logger): Promise
     event,
     logger,
     fallbackTermDays: entitlementForPriceId(rows, row.price_id)?.termDays ?? shortestConfiguredTermDays(rows),
+    operationId: row.operation_id,
   });
   await recordRenewal(env, event, renewed, row.operation_id, "system_cron");
   return renewed.updated;

@@ -52,7 +52,7 @@ function stripeEvent(
   id: string,
   type: string,
   dataObject: Record<string, unknown>,
-  apiVersion: string | null = "2025-10-29.acacia",
+  apiVersion: string | null = "2025-09-30.clover",
 ): string {
   return JSON.stringify({
     id,
@@ -268,6 +268,25 @@ describe("B. a renewal does not undo a revocation", () => {
     expect(alertEmails()).toHaveLength(0);
   });
 
+  it("an operator revoke on top of a dunning revocation survives the family paying the open invoice", async () => {
+    const env = makeEnv({ OPERATOR_TOKEN: "tok" });
+    await purchased(env);
+    await handleStripeWebhook(signedRequest(stripeEvent("evt_fail", "invoice.payment_failed", CYCLE_INVOICE)), env);
+    const { handleOperator } = await import("../../src/routes/operator");
+    const { createSlidingWindowLimiter } = await import("../../src/ratelimit");
+    const id = (await env.DB.prepare("select id from licenses").bind().first<{ id: string }>())!.id;
+    await handleOperator(
+      new Request(`https://x.example/operator/licenses/${id}/revoke`, {
+        method: "POST",
+        headers: { authorization: "Bearer tok", "cf-connecting-ip": "203.0.113.2" },
+      }),
+      env,
+      createSlidingWindowLimiter(),
+    );
+    await handleStripeWebhook(signedRequest(stripeEvent("evt_paid", "invoice.paid", { ...CYCLE_INVOICE, id: "in_cycle_2" })), env);
+    expect(await licence(env)).toMatchObject({ status: "revoked", revoked_by: "operator" });
+  });
+
   it("a cancelled subscription stays revoked through a late paid invoice", async () => {
     const env = makeEnv();
     await purchased(env);
@@ -282,6 +301,29 @@ describe("B. a renewal does not undo a revocation", () => {
 });
 
 const REFUND = { object: "charge", id: "ch_1", customer: "cus_test_1", refunded: true };
+
+describe("A. a renewal retried after a partial failure adds one term, not two", () => {
+  it("no term_end in the invoice: a failure after the extension, then Stripe's retry, extends once", async () => {
+    const base = makeEnv();
+    await purchased(base);
+    const start = (await licence(base)).valid_until;
+    // No line periods, so the fallback term applies.
+    const noPeriod = { ...CYCLE_INVOICE, lines: { data: [{ pricing: { price_details: { price: "price_test_family" } } }] } };
+    const payload = stripeEvent("evt_cycle_np", "invoice.paid", noPeriod);
+    // The extension lands, then the bookkeeping after it fails once.
+    const env = { ...base, DB: flakyDb(base.DB, /set state = 'issued'/i) } as Env;
+    const first = await handleStripeWebhook(signedRequest(payload), env);
+    expect(first.status).toBe(500);
+    const retry = await handleStripeWebhook(signedRequest(payload), base);
+    expect(retry.status).toBe(200);
+    const end = (await licence(base)).valid_until;
+    const days = (Date.parse(end) - Date.parse(start)) / 86_400_000;
+    expect(Math.round(days)).toBe(365);
+    // A third delivery of the same invoice changes nothing.
+    await handleStripeWebhook(signedRequest(stripeEvent("evt_cycle_np_again", "invoice.paid", noPeriod)), base);
+    expect((await licence(base)).valid_until).toBe(end);
+  });
+});
 
 describe("C. refunds and disputes hold the licence, and never revoke it automatically", () => {
   it("a refund holds the licence, records it, alerts the operator and leaves it active", async () => {
@@ -328,6 +370,17 @@ describe("I. a payload older than API version 2025-03-31.basil is refused loudly
     expect(await count(env.DB, "select count(*) as n from webhook_events")).toBe(before);
   });
 
+  it("the last version before basil (2025-02-24.acacia) is refused", async () => {
+    const env = makeEnv();
+    const res = await handleStripeWebhook(
+      signedRequest(stripeEvent("evt_acacia", "checkout.session.completed", SESSION, "2025-02-24.acacia")),
+      env,
+    );
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "unsupported_api_version", api_version: "2025-02-24.acacia" });
+    expect(await count(env.DB, "select count(*) as n from licenses")).toBe(0);
+  });
+
   it("with no version, a legacy invoice shape is refused too", async () => {
     const env = makeEnv();
     const legacy: Record<string, unknown> = { ...CYCLE_INVOICE, subscription: "sub_test_1" };
@@ -338,7 +391,7 @@ describe("I. a payload older than API version 2025-03-31.basil is refused loudly
   });
 
   it("the pinned version and later ones are accepted", async () => {
-    for (const version of ["2025-03-31.basil", "2025-10-29.acacia"]) {
+    for (const version of ["2025-03-31.basil", "2025-09-30.clover"]) {
       const env = makeEnv();
       const res = await handleStripeWebhook(
         signedRequest(stripeEvent(`evt_ok_${version}`, "checkout.session.completed", SESSION, version)),

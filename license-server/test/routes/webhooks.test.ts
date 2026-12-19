@@ -49,7 +49,7 @@ function stripeEvent(id: string, type: string, dataObject: Record<string, unknow
   return JSON.stringify({
     id,
     object: "event",
-    api_version: "2025-10-29.acacia",
+    api_version: "2025-09-30.clover",
     created: Math.floor(Date.now() / 1000),
     data: { object: dataObject },
     type,

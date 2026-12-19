@@ -71,7 +71,7 @@ function signedSessionEvent(id: string, priceId: string): Request {
   const payload = JSON.stringify({
     id,
     object: "event",
-    api_version: "2025-10-29.acacia",
+    api_version: "2025-09-30.clover",
     created: Math.floor(Date.now() / 1000),
     type: "checkout.session.completed",
     data: {

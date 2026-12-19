@@ -167,6 +167,9 @@ final class InstallerController: ObservableObject {
 
     private var process: Process?
     private var pending = ""
+    // A stage the script reported as failed carries its own next step (for
+    // example what to do about Docker); it replaces the generic sentence.
+    private var stageFailure: String? = nil
 
     nonisolated static func commandEnvironment() -> [String: String] {
         var env = ProcessInfo.processInfo.environment
@@ -394,6 +397,7 @@ final class InstallerController: ObservableObject {
         completed = false
         browserTrustReady = false
         modelReady = nil
+        stageFailure = nil
         finished = []
         current = .requirements
         guard prepared else {
@@ -479,7 +483,7 @@ final class InstallerController: ObservableObject {
                     self.verifyBrowserTrust()
                 } else {
                     self.completed = false
-                    self.message = "Setup stopped before Bede was ready. Open the support report for details."
+                    self.message = self.stageFailure ?? "Setup stopped before Bede was ready. Open the support report for details."
                 }
             }
         }
@@ -507,6 +511,7 @@ final class InstallerController: ObservableObject {
             if fields[2] == "working" { current = stage }
             if stage == .model && fields[2] == "done" { modelReady = true }
             if stage == .model && fields[2] == "failed" { modelReady = false }
+            if stage != .model && fields[2] == "failed" { stageFailure = String(fields[3]) }
             message = String(fields[3])
         }
     }

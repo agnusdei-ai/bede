@@ -296,6 +296,32 @@ def test_a_stop_during_a_restart_reaches_the_new_api_and_never_the_old_pid(monke
             w.child.kill()
 
 
+def test_a_stop_is_forwarded_even_if_logging_it_fails(monkeypatch):
+    # The signal handler kills first and logs second, so a logging failure
+    # inside a handler (a full or broken log pipe) cannot swallow the stop.
+    w = wd.Watchdog([sys.executable, "-I", "-c", "import time; time.sleep(30)"], wd.Settings())
+    w.child = subprocess.Popen([sys.executable, "-I", "-c", "import time; time.sleep(30)"])
+    try:
+        def broken_log(_msg):
+            raise RuntimeError("reentrant call")
+        monkeypatch.setattr(wd, "log", broken_log)
+        with pytest.raises(RuntimeError):
+            w._forward(signal.SIGTERM, None)
+        assert w.child.wait(5) == -signal.SIGTERM
+    finally:
+        if w.child.poll() is None:
+            w.child.kill()
+
+
+def test_logging_never_goes_through_buffered_stderr():
+    # print()/sys.stderr in a signal handler can raise "reentrant call".
+    import ast
+    tree = ast.parse(Path(wd.__file__).read_text())
+    log_fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "log")
+    src = ast.unparse(log_fn)
+    assert "os.write(2" in src and "print(" not in src and "sys.stderr" not in src
+
+
 # --- the API's own exit and normal shutdown ----------------------------------
 
 def test_the_api_exiting_on_its_own_ends_the_watchdog_with_its_code(tmp_path):
@@ -310,7 +336,7 @@ def test_a_normal_stop_is_forwarded_and_the_api_is_reaped(tmp_path):
     run = Run(tmp_path, fake_mode="ok")
     code, err = run.stop(after=1)
     _no_restart(code, err, run)
-    assert "forwarding signal 15" in err and "exited on request (exit 0)" in err, err
+    assert "forwarded signal 15" in err and "exited on request (exit 0)" in err, err
 
 
 def test_logs_carry_reason_codes_and_never_response_content(tmp_path):

@@ -156,7 +156,8 @@ def test_the_helper_never_touches_docker_settings_context_or_containers():
 def test_only_the_explicit_startup_path_sources_the_helper():
     start = START.read_text()
     assert "source ./docker-ready.sh" in start
-    assert 'bede_ensure_docker || fail "$BEDE_DOCKER_PROBLEM"' in start
+    assert ('bede_ensure_docker || { progress "Checking this Mac" failed "$BEDE_DOCKER_PROBLEM"; '
+            'fail "$BEDE_DOCKER_PROBLEM"; }') in start
     assert start.index("bede_ensure_docker") < start.index("|| fail \"Docker Compose is unavailable\"")
     builder = (BUNDLE.parent / "build_operator_bundle.py").read_text()
     assert '"docker-ready.sh", out / "docker-ready.sh"' in builder
@@ -178,3 +179,58 @@ def test_the_mac_app_lets_install_reach_start_sh_when_docker_desktop_is_installe
 def test_start_sh_and_the_helper_are_valid_bash():
     for path in (START, HELPER):
         subprocess.run(["/bin/bash", "-n", str(path)], check=True)
+
+
+def test_an_engine_that_never_answers_docker_info_does_not_hang_setup(tmp_path):
+    # A half-started Docker Desktop can accept the connection and never reply.
+    world = _world(tmp_path, up=False)
+    state, bin_dir, _ = world
+    _stub(bin_dir, "docker", f"""\
+        if [[ "$1" == info ]]; then echo $$ >> {state}/info_pids; exec /bin/sleep 300; fi
+        if [[ "$1 $2" == "context show" ]]; then echo desktop-linux; exit 0; fi
+        echo "unexpected docker $*" >> {state}/unexpected; exit 1
+        """)
+    import time
+    started = time.monotonic()
+    rc, problem, opened, polls, _ = _run(tmp_path, world, {"BEDE_DOCKER_INFO_SECONDS": "1"})
+    took = time.monotonic() - started
+    assert rc == 4 and "did not finish starting" in problem
+    assert polls == 4 and took < 20, took
+    # Every hung `docker info` was stopped, none left running.
+    for pid in (state / "info_pids").read_text().split():
+        assert subprocess.run(["/bin/kill", "-0", pid], capture_output=True).returncode != 0, pid
+
+
+def test_the_mac_app_shows_the_reported_next_step_instead_of_the_generic_one():
+    swift = SWIFT.read_text()
+    assert 'if stage != .model && fields[2] == "failed" { stageFailure = String(fields[3]) }' in swift
+    assert 'self.message = self.stageFailure ?? "Setup stopped before Bede was ready.' in swift
+    assert "stageFailure = nil" in swift.split("guard !running && !checkingMac", 1)[1].split("current = .requirements", 1)[0]
+
+
+def _restart_function():
+    start = START.read_text()
+    body = start.split("bede_restart_unhealthy_api() {", 1)[1].split("\n}\n", 1)[0]
+    assert start.index('up -d --no-build --pull never') < start.index("bede_restart_unhealthy_api ||")
+    return "bede_restart_unhealthy_api() {" + body + "\n}\n"
+
+
+@pytest.mark.parametrize("health,restarted", [("unhealthy", True), ("healthy", False),
+                                              ("starting", False), ("", False)])
+def test_choosing_install_again_restarts_only_an_unhealthy_api(tmp_path, health, restarted):
+    bin_dir = tmp_path / "bin"; bin_dir.mkdir()
+    calls = tmp_path / "calls"
+    _stub(bin_dir, "docker", f"""\
+        echo "$*" >> {calls}
+        if [[ "$1" == compose && "$*" == *" ps -q api"* ]]; then echo abc123; exit 0; fi
+        if [[ "$1" == inspect ]]; then echo "{health}"; exit 0; fi
+        exit 0
+        """)
+    script = ('progress() { echo "PROGRESS|$*"; }; compose_files=(-f docker-compose.yml); '
+              + _restart_function() + "bede_restart_unhealthy_api; echo rc=$?")
+    out = subprocess.run(["/bin/bash", "-c", script], env={"PATH": f"{bin_dir}:/usr/bin:/bin"},
+                         capture_output=True, text=True, timeout=10)
+    assert "rc=0" in out.stdout
+    log = calls.read_text()
+    assert ("restart api" in log) is restarted, log
+    assert "rm" not in log.split() and " down" not in log and "stop" not in log

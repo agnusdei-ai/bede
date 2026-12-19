@@ -65,7 +65,15 @@ TICK = 0.2
 
 
 def log(msg: str) -> None:
-    print(f"bede-watchdog: {msg}", file=sys.stderr, flush=True)
+    # os.write, not print: this also runs inside signal handlers, and a
+    # buffered stderr write interrupted by a signal raises "reentrant call"
+    # if the handler prints too.
+    data = f"bede-watchdog: {msg}\n".encode("utf-8", "replace")
+    try:
+        while data:
+            data = data[os.write(2, data):]
+    except OSError:
+        pass
 
 
 def _number(name: str, default: float) -> float:
@@ -143,7 +151,9 @@ class Monitor:
 
 class RecoveryBudget:
     """At most `limit` attempts in any rolling `window` seconds. Attempts
-    age out by time only; nothing else clears them."""
+    age out by time only; nothing else clears them. The window is half-open:
+    an attempt exactly `window` seconds old no longer counts, so attempts at
+    0 s and 100 s allow another at 900 s."""
 
     def __init__(self, limit: int, window: float):
         self.limit, self.window = limit, window
@@ -184,12 +194,13 @@ class Watchdog:
     def _forward(self, signum, _frame) -> None:
         self.stopping = True
         if self.child is not None and self.child_exit is None:
-            log(f"forwarding signal {signum} to API pid {self.child.pid}")
+            pid = self.child.pid
             self.signalled = True
             try:
-                os.kill(self.child.pid, signum)
+                os.kill(pid, signum)  # first: nothing below may stop the stop
             except ProcessLookupError:
                 pass
+            log(f"forwarded signal {signum} to API pid {pid}")
 
     def _collect(self) -> int | None:
         """Reap every exited child without blocking: the API child (its code
@@ -290,7 +301,8 @@ class Watchdog:
             window = f"{self.s.budget_window:g}s"
             if not budget.take(self.clock()):
                 log(f"{EXHAUSTED}: {self.s.restart_budget} automatic restarts already used in the last "
-                    f"{window}; not restarting the API. Restart Bede to recover.")
+                    f"{window}; not restarting the API. Restart Bede to recover (choose Install "
+                    "again in Bede Setup, or restart Docker).")
                 self.child = None
                 return self._wait_exhausted()
             log(f"restarting API (automatic restart {budget.used(self.clock())} of "

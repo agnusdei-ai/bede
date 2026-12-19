@@ -16,13 +16,34 @@
 #   BEDE_DOCKER_APP           default /Applications/Docker.app
 #   BEDE_DOCKER_WAIT_SECONDS  default 120
 #   BEDE_DOCKER_POLL_SECONDS  default 3
+#   BEDE_DOCKER_INFO_SECONDS  default 15 (one `docker info` answer; a
+#                             half-started engine can accept the connection
+#                             and never reply)
 # docker, open, uname and sleep are found on PATH, so tests stand in for them.
 
 bede_docker_usable() {
-  local version
+  local out pid rc tenths=0 limit="${BEDE_DOCKER_INFO_SECONDS:-15}"
+  [[ "$limit" =~ ^[0-9]+$ && "$limit" -gt 0 ]] || limit=15
   command -v docker >/dev/null 2>&1 || return 1
-  version="$(docker info --format '{{.ServerVersion}}' 2>/dev/null)" || return 1
-  [[ -n "$version" ]]
+  out="$(mktemp "${TMPDIR:-/tmp}/bede-docker-info.XXXXXX")" || return 1
+  docker info --format '{{.ServerVersion}}' >"$out" 2>/dev/null &
+  pid=$!
+  # macOS has no `timeout`: wait for the answer, and stop asking at the limit.
+  # /bin/sleep, not sleep, so this deadline never counts as a startup poll.
+  while kill -0 "$pid" 2>/dev/null; do
+    if (( tenths >= limit * 10 )); then
+      kill "$pid" 2>/dev/null
+      wait "$pid" 2>/dev/null
+      rm -f "$out"
+      return 1
+    fi
+    /bin/sleep 0.1
+    tenths=$(( tenths + 1 ))
+  done
+  wait "$pid"; rc=$?
+  [[ "$rc" -eq 0 && -s "$out" ]]; rc=$?
+  rm -f "$out"
+  return "$rc"
 }
 
 bede_docker_note() {

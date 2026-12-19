@@ -4315,9 +4315,15 @@ does not do end-to-end messaging.
   checked by peer credentials at the OS level. It has no key exchange, so there
   is nothing to make post-quantum.
 - **LAN HTTPS.** Caddy terminates TLS with its internal CA (`tls internal` in
-  the `Caddyfile`). The `Caddyfile` configures no hybrid post-quantum group, so
-  Bede makes no post-quantum claim for this path. Enabling or confirming a
-  hybrid TLS group is a separate task.
+  the `Caddyfile`), and the `Caddyfile` sets no key-exchange group. On
+  2026-12-19 the image that `caddy:2-alpine` resolved to (Caddy 2.11.9, built
+  with Go 1.27.3) was run with the unmodified `Caddyfile`. A default Go client
+  negotiated TLS 1.3 with `X25519MLKEM768`, and a client limited to X25519 and
+  P-256 connected with `X25519`. So the key exchange is hybrid when the client
+  offers it and classical otherwise. That result belongs to the image. The tag
+  floats, no digest pins it, and no test asserts a minimum Caddy version, so a
+  future pull could change it. Only the amd64 image was tested. A digest pin is
+  a separate task.
 - **Demo and API traffic.** It rides the hosting provider's TLS, which Bede does
   not control.
 - **Message-layer work.** It belongs to Locuto. Its `SECURITY.md` ("Post-quantum

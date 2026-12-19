@@ -22,7 +22,8 @@ import { entitlementForPriceId } from "./license/entitlements";
 import { issueLicenseForEvent, type IssuedLicense, type Logger } from "./license/issue";
 import { licenseDeliveryEmail } from "./email/resend";
 import { deliverWithLedger, getDelivery, type DeliveryOutcome } from "./delivery";
-import { getFulfilment, markFailed, markIssued, type FulfilmentErrorCode } from "./fulfilment";
+import { getFulfilment, isTerminalErrorCode, markFailed, markIssued, type FulfilmentErrorCode } from "./fulfilment";
+import { holdIfCustomerFlagged } from "./billing/holds";
 import { record as recordBillingEvent, maskEmail } from "./audit/billing_events";
 
 /** Deliver an issued key through the delivery ledger (src/delivery.ts). A
@@ -52,13 +53,19 @@ export async function deliverLicenseEmail(
 }
 
 export type FulfilOutcome =
-  | { state: "issued"; licenseId: string; created: boolean; delivery: DeliveryOutcome["status"] | "already_started" }
+  | { state: "issued"; licenseId: string; created: boolean; delivery: DeliveryOutcome["status"] | "already_started" | "withheld" }
   | { state: "failed"; code: FulfilmentErrorCode };
 
 export async function fulfilIssue(env: Env, operationId: string, logger: Logger): Promise<FulfilOutcome> {
   const row = await getFulfilment(env.DB, operationId);
   if (row === null) throw new Error(`fulfilment ${operationId} not found`);
   const nowIso = () => new Date().toISOString();
+
+  // The subscription ended before this purchase was issued (a cancellation,
+  // or a tombstone it left): never issue it.
+  if (row.state === "failed" && isTerminalErrorCode(row.error_code)) {
+    return { state: "failed", code: "subscription_not_live" };
+  }
 
   const entitlement = entitlementForPriceId(configuredEntitlements(env), row.price_id);
   if (entitlement === null) {
@@ -99,7 +106,10 @@ export async function fulfilIssue(env: Env, operationId: string, logger: Logger)
   });
 
   if (result.issued) {
-    await markIssued(env.DB, operationId, result.issued.id, nowIso());
+    if (!(await markIssued(env.DB, operationId, result.issued.id, nowIso()))) {
+      const ended = await endedWhileIssuing(env, operationId, result.issued.id, row.external_subscription_id, row.source);
+      if (ended) return ended;
+    }
     await recordBillingEvent(env.DB, {
       action: "license_issued",
       actorKind: row.source === "reconciliation" ? "system_cron" : "provider_webhook",
@@ -110,6 +120,17 @@ export async function fulfilIssue(env: Env, operationId: string, logger: Logger)
       providerDetail: row.source === "reconciliation" ? "issued by reconciliation" : "issued from webhook",
       operationId,
     });
+    // A refund or dispute recorded for this customer before the licence
+    // existed holds it now (src/billing/holds.ts). A hold is not a revocation.
+    const hold = await holdIfCustomerFlagged(
+      env,
+      result.issued.id,
+      row.external_customer_id,
+      row.source === "reconciliation" ? "system_cron" : "provider_webhook",
+    );
+    if (hold.revoked) {
+      return { state: "issued", licenseId: result.issued.id, created: true, delivery: "withheld" };
+    }
     const delivery = await deliverLicenseEmail(
       env,
       row.customer_email,
@@ -121,7 +142,10 @@ export async function fulfilIssue(env: Env, operationId: string, logger: Logger)
   }
 
   if (result.reason === "already_issued" && result.existingId) {
-    await markIssued(env.DB, operationId, result.existingId, nowIso());
+    if (!(await markIssued(env.DB, operationId, result.existingId, nowIso()))) {
+      const ended = await endedWhileIssuing(env, operationId, result.existingId, row.external_subscription_id, row.source);
+      if (ended) return ended;
+    }
     if ((await getDelivery(env.DB, result.existingId)) === null) {
       // The licence exists but its email was never even attempted.
       const stored = await env.DB
@@ -146,4 +170,48 @@ export async function fulfilIssue(env: Env, operationId: string, logger: Logger)
     result.reason === "missing_subscription_id" ? "missing_subscription_id" : "unexpected";
   await markFailed(env.DB, operationId, code, nowIso());
   return { state: "failed", code };
+}
+
+/**
+ * markIssued refused the row. If a cancellation made it terminal while this
+ * licence was being issued, the subscription is over: revoke the licence
+ * (only if it is still active; never over a stronger revocation) and send
+ * nothing. Returns the outcome, or null when the row is not terminal (another
+ * attempt marked it issued first, and the normal path continues).
+ */
+async function endedWhileIssuing(
+  env: Env,
+  operationId: string,
+  licenseId: string,
+  subscriptionId: string,
+  source: "webhook" | "reconciliation",
+): Promise<FulfilOutcome | null> {
+  const now = await getFulfilment(env.DB, operationId);
+  if (now === null || !(now.state === "failed" && isTerminalErrorCode(now.error_code))) return null;
+  const revoked = await env.DB
+    .prepare("update licenses set status = 'revoked', revoked_by = 'provider_cancelled' where id = ? and status = 'active'")
+    .bind(licenseId)
+    .run();
+  const actorKind = source === "reconciliation" ? "system_cron" : "provider_webhook";
+  await recordBillingEvent(env.DB, {
+    action: "license_issued",
+    actorKind,
+    licenseId,
+    subscriptionId,
+    outcome: "refused",
+    providerDetail: "subscription ended while its licence was being issued; not delivered",
+    operationId,
+  });
+  if (Number(revoked.meta?.changes ?? 0) > 0) {
+    await recordBillingEvent(env.DB, {
+      action: "license_revoked",
+      actorKind,
+      licenseId,
+      subscriptionId,
+      outcome: "confirmed",
+      providerDetail: "subscription ended while its licence was being issued",
+      operationId,
+    });
+  }
+  return { state: "failed", code: "subscription_not_live" };
 }

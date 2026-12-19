@@ -83,10 +83,14 @@ databases, so no test purchase ever lands in the production database.
 
 **The mode must match.** A test-mode price only works with a test-mode key
 (`sk_test_` or `rk_test_`), and a live price only with a live key. Bede cannot
-check this offline: a mismatch shows up only when Stripe refuses the checkout
-at the moment a family is paying. After every deploy, open `GET /v1/health` and
-check that `info.stripe_key_mode` says `test` on staging and `live` on
-production.
+check the price's mode offline: a mismatch shows up only when Stripe refuses
+the checkout at the moment a family is paying. It does check the key against
+`BEDE_ENVIRONMENT`: `GET /v1/health` answers 503 with
+`stripe_key_mode_matches: false` when production holds a test key or staging a
+live one, and the webhook refuses (400 `stripe_mode_mismatch`) any event in
+the other mode, so a test-card checkout cannot mint a production licence.
+After every deploy, open `GET /v1/health` and check it answers 200 and that
+`info.stripe_key_mode` says `test` on staging and `live` on production.
 
 1. **Product + price.** In the Stripe dashboard, create one product —
    "Bede Annual Family Membership" — with one recurring price:
@@ -239,6 +243,7 @@ following the same in-repo small-service precedent as
    | `0006_cancellation_email.sql` | a column on `cancellation_requests` |
    | `0007_license_deliveries.sql` | `license_deliveries`, the delivery ledger `GET /v1/health` checks |
    | `0008_fulfilment_and_holds.sql` | `fulfilments`, `reconciliation_runs`; `revoked_by` and the hold columns on `licenses`; `operation_id` on `billing_events` and `license_deliveries` |
+   | `0009_customer_billing_flags.sql` | `customer_billing_flags`: refunds and disputes remembered per Stripe customer, so a licence issued later is held |
 
    ```bash
    npx wrangler d1 migrations apply bede-licenses --remote
@@ -332,7 +337,9 @@ fail until they are replaced. Set it up once:
    with the events and API version from section 1.
 5. Open `/v1/health` on the staging address: it should answer 200 with
    `info.stripe_key_mode` `test`, `info.email_allowlist` `restricted` and
-   `info.placeholder_address` `false`.
+   `info.placeholder_address` `false`. On staging an unset or empty
+   `EMAIL_RECIPIENT_ALLOWLIST` fails the check (`email_allowlist_restricted`)
+   and the mail client sends nothing at all, rather than to anyone.
 
 **Renewals and declined renewals, with a test clock.** A Stripe test clock
 attaches only to a customer created on it, and the storefront's checkout
@@ -490,8 +497,8 @@ so no test purchase appears in the production database.
 ## 5. Deploy
 
 Apply migrations first (section 3), then deploy. The order matters: the code
-reads migration 0008's columns, so deploying it before the migration fails
-trial delivery and turns `/v1/health` red.
+reads migration 0008's columns and 0009's table, so deploying it before the
+migrations fails trial delivery and refund handling and turns `/v1/health` red.
 
 ```bash
 cd license-server
@@ -562,14 +569,21 @@ A deployment that only offers the free trial needs three secrets, not six:
 `ED25519_PRIVATE_KEY`, `RESEND_API_KEY` and `RESEND_FROM_ADDRESS`. The Stripe
 secrets are read only by checkout and the payment webhook, and the operator API
 answers 503 until `OPERATOR_TOKEN` is set. Apply every migration (through
-`0008_fulfilment_and_holds.sql`) before the first request.
+`0009_customer_billing_flags.sql`) before the first request.
 
 **Check the deployment is complete.** `GET /v1/health` answers 200 only when
-the database, the delivery ledger (migration 0007), migration 0008, the
-signing key, the email key and the sender are all present and usable, and 503
-with the failing check named otherwise. Once a price is configured it also
+the database, the delivery ledger (migration 0007), migrations 0008 and 0009,
+the signing key, the email key and the sender are all present and usable, and
+503 with the failing check named otherwise. Once a price is configured it also
 requires `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and
-`OPERATOR_ALERT_EMAIL` (presence only). It never returns a value. Its `info`
+`OPERATOR_ALERT_EMAIL` (presence only). With `BEDE_ENVIRONMENT` set it also
+requires the Stripe key's mode to match it (`stripe_key_mode_matches`:
+production a live key, staging a test key, read from the prefix only), and on
+staging a recipient allowlist (`email_allowlist_restricted`; staging's mail
+client also refuses every send without one). The webhook enforces the same
+mode on every event: production refuses a test-mode event (`livemode: false`
+or missing) and staging a live-mode one, with 400 `stripe_mode_mismatch` and
+nothing written, so a test-card checkout can never mint a production licence. It never returns a value. Its `info`
 block, which never fails the check, says which kind of Stripe key is set
 (`test`, `live`, `unknown` for a value with neither prefix, or `unset`; from
 the prefix only), whether email is restricted to an allowlist, whether a
@@ -595,8 +609,19 @@ retried again (that row stays for the alert, and is a refund to check, not a
 licence to send), and a check that cannot run (no key, Stripe refused or
 failed) is recorded as `subscription_check_unavailable`, issues nothing and is
 tried again next tick. A cancellation that arrives while a purchase is still
-waiting for its retry marks it `subscription_not_live` too, and a late
-redelivery of the checkout event does not re-open it. A checkout on a price
+waiting for its retry, or is being issued at that moment, marks it
+`subscription_not_live` too: a licence inserted during that moment is revoked
+and never emailed, and a late redelivery of the checkout event does not
+re-open it. A cancellation that arrives before the checkout at all (Stripe
+delivering out of order after an outage, or a first checkout delivery that
+failed before its row was written) leaves a tombstone row
+(`ended_before_checkout`, never alerted on its own, since it is often another
+product's subscription); a checkout or paid first invoice that arrives later
+for it issues nothing and turns the row into `subscription_not_live`, which
+the alert names. A refund or dispute is remembered against the Stripe
+customer (`customer_billing_flags`), so a licence issued for that customer
+later (a stranded purchase recovered by the reconciliation) is held and the
+operator is told; it is a hold, not a revocation. A checkout on a price
 that is not ours (another product on the same Stripe account, or a payment
 with no subscription) stores nothing at all: no row, no address. Our own
 storefront marks its sessions (`bede_checkout` metadata), so a purchase made

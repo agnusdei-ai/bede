@@ -85,6 +85,41 @@ export function assertSupportedApiVersion(event: Stripe.Event): void {
   }
 }
 
+/** Read from the prefix only. Anything that is neither a test nor a live
+ * prefix (a mistyped or pasted-wrong value) is 'unknown', never 'live'. */
+export function stripeKeyMode(key: string | undefined): "test" | "live" | "unknown" | "unset" {
+  const value = (key ?? "").trim();
+  if (value.length === 0) return "unset";
+  if (value.startsWith("sk_test_") || value.startsWith("rk_test_")) return "test";
+  if (value.startsWith("sk_live_") || value.startsWith("rk_live_")) return "live";
+  return "unknown";
+}
+
+/**
+ * Which Stripe mode this deployment must be in: production takes only live
+ * events and keys, staging only test ones. With no BEDE_ENVIRONMENT (local
+ * development, tests) the secret key's own mode decides, and with no
+ * recognisable key nothing is enforced. Without this, a production Worker
+ * given a test key and a test webhook secret minted real production licences
+ * for 4242 test-card checkouts, and a staging Worker could act on live money.
+ */
+export function expectedStripeLivemode(env: Pick<Env, "BEDE_ENVIRONMENT" | "STRIPE_SECRET_KEY">): boolean | null {
+  if (env.BEDE_ENVIRONMENT === "production") return true;
+  if (env.BEDE_ENVIRONMENT === "staging") return false;
+  const mode = stripeKeyMode(env.STRIPE_SECRET_KEY);
+  return mode === "live" ? true : mode === "test" ? false : null;
+}
+
+/** A verified event in the other Stripe mode from this deployment's. */
+export class StripeModeMismatchError extends Error {
+  constructor(readonly expectedLive: boolean, readonly eventLive: boolean | null) {
+    super(
+      `Stripe event is ${eventLive === null ? "in no stated" : eventLive ? "live" : "test"} mode; this deployment takes only ${expectedLive ? "live" : "test"}-mode events`,
+    );
+    this.name = "StripeModeMismatchError";
+  }
+}
+
 export function isHandledStripeEventType(type: string): boolean {
   return HANDLED_EVENT_TYPES.has(type);
 }
@@ -321,6 +356,13 @@ export const stripeAdapter: PaymentAdapter = {
     // loudly (the webhook answers 400 and Stripe keeps retrying, visible in
     // its dashboard) instead of parsing into an empty subscription id.
     assertSupportedApiVersion(event);
+    // Verified, so the mode is Stripe's own. Checked before any write.
+    const expectedLive = expectedStripeLivemode(env);
+    if (expectedLive !== null) {
+      const livemode = (event as { livemode?: unknown }).livemode;
+      const eventLive = typeof livemode === "boolean" ? livemode : null;
+      if (eventLive !== expectedLive) throw new StripeModeMismatchError(expectedLive, eventLive);
+    }
     return normalizeEvent(event);
   },
 };

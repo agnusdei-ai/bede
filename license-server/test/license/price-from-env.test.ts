@@ -72,6 +72,7 @@ function signedSessionEvent(id: string, priceId: string): Request {
     id,
     object: "event",
     api_version: "2025-09-30.clover",
+    livemode: false,
     created: Math.floor(Date.now() / 1000),
     type: "checkout.session.completed",
     data: {

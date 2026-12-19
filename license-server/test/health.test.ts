@@ -101,4 +101,55 @@ describe("GET /v1/health", () => {
     expect(stripeKeyMode("whsec_1")).toBe("unknown");
     expect(stripeKeyMode("")).toBe("unset");
   });
+
+  const selling = {
+    STRIPE_PRICE_ID_ANNUAL: "price_x",
+    STRIPE_WEBHOOK_SECRET: "whsec_x",
+    OPERATOR_ALERT_EMAIL: "ops@agnusdei.ai",
+  };
+
+  it("production with a test-mode Stripe key fails (a 4242 card would mint a real licence)", async () => {
+    const res = await handleHealth(env({ ...selling, BEDE_ENVIRONMENT: "production", STRIPE_SECRET_KEY: "sk_test_x" }));
+    expect(res.status).toBe(503);
+    expect(((await res.json()) as { checks: Record<string, boolean> }).checks.stripe_key_mode_matches).toBe(false);
+  });
+
+  it("staging with a live-mode Stripe key fails", async () => {
+    const res = await handleHealth(
+      env({ ...selling, BEDE_ENVIRONMENT: "staging", STRIPE_SECRET_KEY: "sk_live_x", EMAIL_RECIPIENT_ALLOWLIST: "ops@agnusdei.ai" }),
+    );
+    expect(res.status).toBe(503);
+    expect(((await res.json()) as { checks: Record<string, boolean> }).checks.stripe_key_mode_matches).toBe(false);
+  });
+
+  it("each environment with its own mode passes", async () => {
+    const prod = await handleHealth(env({ ...selling, BEDE_ENVIRONMENT: "production", STRIPE_SECRET_KEY: "rk_live_x" }));
+    expect(prod.status).toBe(200);
+    const staging = await handleHealth(
+      env({ ...selling, BEDE_ENVIRONMENT: "staging", STRIPE_SECRET_KEY: "sk_test_x", EMAIL_RECIPIENT_ALLOWLIST: "ops@agnusdei.ai" }),
+    );
+    expect(staging.status).toBe(200);
+  });
+
+  it("production with an unrecognisable key value fails rather than passing as live", async () => {
+    const res = await handleHealth(env({ ...selling, BEDE_ENVIRONMENT: "production", STRIPE_SECRET_KEY: "pk_live_x" }));
+    expect(res.status).toBe(503);
+  });
+
+  it("staging with no recipient allowlist fails", async () => {
+    for (const allowlist of [undefined, "", "   "]) {
+      const res = await handleHealth(env({ BEDE_ENVIRONMENT: "staging", EMAIL_RECIPIENT_ALLOWLIST: allowlist }));
+      expect(res.status).toBe(503);
+      const body = (await res.json()) as { checks: Record<string, boolean> };
+      expect(body.checks.email_allowlist_restricted).toBe(false);
+    }
+    const ok = await handleHealth(env({ BEDE_ENVIRONMENT: "staging", EMAIL_RECIPIENT_ALLOWLIST: "ops@agnusdei.ai" }));
+    expect(ok.status).toBe(200);
+  });
+
+  it("production needs no allowlist", async () => {
+    const res = await handleHealth(env({ BEDE_ENVIRONMENT: "production" }));
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { checks: Record<string, boolean> }).checks).not.toHaveProperty("email_allowlist_restricted");
+  });
 });

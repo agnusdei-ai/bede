@@ -26,6 +26,7 @@ import { importPrivateKeyPem, isProductionSigningKey } from "../license/sign";
 import { annualPriceId } from "../config";
 import { isReservedRecipient, parseAllowlist } from "../email/resend";
 import { alertAddress } from "../alerts";
+import { expectedStripeLivemode, stripeKeyMode } from "../adapters/stripe";
 
 export interface HealthReport {
   ok: boolean;
@@ -33,12 +34,18 @@ export interface HealthReport {
     database: boolean;
     delivery_ledger: boolean;
     schema_0008: boolean;
+    schema_0009: boolean;
     signing_key: boolean;
     email_key: boolean;
     email_sender: boolean;
     stripe_secret_key?: boolean;
     stripe_webhook_secret?: boolean;
     operator_alert_email?: boolean;
+    /** Present when BEDE_ENVIRONMENT is production or staging and a Stripe
+     * key is set: production must hold a live key, staging a test one. */
+    stripe_key_mode_matches?: boolean;
+    /** Present on staging only: its recipient allowlist must be set. */
+    email_allowlist_restricted?: boolean;
   };
   info: {
     stripe_key_mode: "test" | "live" | "unknown" | "unset";
@@ -57,15 +64,7 @@ function present(value: string | undefined): boolean {
   return typeof value === "string" && value.trim().length > 0;
 }
 
-/** Read from the prefix only. Anything that is neither a test nor a live
- * prefix (a mistyped or pasted-wrong value) is 'unknown', never 'live'. */
-export function stripeKeyMode(key: string | undefined): "test" | "live" | "unknown" | "unset" {
-  const value = (key ?? "").trim();
-  if (value.length === 0) return "unset";
-  if (value.startsWith("sk_test_") || value.startsWith("rk_test_")) return "test";
-  if (value.startsWith("sk_live_") || value.startsWith("rk_live_")) return "live";
-  return "unknown";
-}
+export { stripeKeyMode };
 
 function hasPlaceholderAddress(env: Env): boolean {
   const values = [env.OPERATOR_ALERT_EMAIL ?? "", env.EMAIL_RECIPIENT_ALLOWLIST ?? ""];
@@ -77,6 +76,7 @@ export async function handleHealth(env: Env): Promise<Response> {
     database: false,
     delivery_ledger: false,
     schema_0008: false,
+    schema_0009: false,
     signing_key: false,
     email_key: false,
     email_sender: false,
@@ -107,6 +107,14 @@ export async function handleHealth(env: Env): Promise<Response> {
     checks.schema_0008 = false;
   }
   try {
+    // Refunds and disputes remembered per customer, so a licence issued later
+    // is held (src/billing/holds.ts). Without it every refund webhook fails.
+    const row = await env.DB.prepare("select count(*) as n from customer_billing_flags").first<{ n: number }>();
+    checks.schema_0009 = row !== null;
+  } catch {
+    checks.schema_0009 = false;
+  }
+  try {
     checks.signing_key =
       typeof env.ED25519_PRIVATE_KEY === "string" &&
       env.ED25519_PRIVATE_KEY.length > 0 &&
@@ -126,6 +134,24 @@ export async function handleHealth(env: Env): Promise<Response> {
     checks.stripe_secret_key = present(env.STRIPE_SECRET_KEY);
     checks.stripe_webhook_secret = present(env.STRIPE_WEBHOOK_SECRET);
     checks.operator_alert_email = alertAddress(env) !== null;
+  }
+
+  // Stripe mode must match the deployment, the same way the signing key does:
+  // a production Worker with a test key minted real licences for test-card
+  // checkouts, and a staging Worker with a live key acts on real money. The
+  // webhook refuses an event in the wrong mode too (src/adapters/stripe.ts).
+  const keyMode = stripeKeyMode(env.STRIPE_SECRET_KEY);
+  const expectedLive = env.BEDE_ENVIRONMENT === "production" || env.BEDE_ENVIRONMENT === "staging"
+    ? expectedStripeLivemode(env)
+    : null;
+  if (expectedLive !== null && keyMode !== "unset") {
+    checks.stripe_key_mode_matches = keyMode === (expectedLive ? "live" : "test");
+  }
+  // On staging the allowlist is the one thing between a public workers.dev
+  // page (and its crons) and a stranger's inbox. The mail client also refuses
+  // to send from staging without one (src/email/resend.ts).
+  if (env.BEDE_ENVIRONMENT === "staging") {
+    checks.email_allowlist_restricted = parseAllowlist(env.EMAIL_RECIPIENT_ALLOWLIST) !== null;
   }
 
   let lastStripe: HealthReport["info"]["last_stripe_reconciliation"] = "never";

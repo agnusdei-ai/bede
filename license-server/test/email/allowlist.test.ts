@@ -134,3 +134,19 @@ describe("the recipient allowlist", () => {
     }
   });
 });
+
+describe("staging without an allowlist", () => {
+  it("refuses every send instead of writing to anyone", async () => {
+    const fetchSpy = vi.fn(async () => new Response(JSON.stringify({ id: "x" }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchSpy);
+    for (const allowlist of [undefined, ""]) {
+      const client = createResendClient({ ...MAIL, EMAIL_RECIPIENT_ALLOWLIST: allowlist, BEDE_ENVIRONMENT: "staging" });
+      const err = await client.send({ to: "stranger@agnusdei.ai", subject: "s", html: "h" }).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(RecipientNotAllowedError);
+    }
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(recipientAllowed({ EMAIL_RECIPIENT_ALLOWLIST: "", BEDE_ENVIRONMENT: "production" }, "a@agnusdei.ai")).toBe(true);
+    expect(recipientAllowed({ EMAIL_RECIPIENT_ALLOWLIST: "" }, "a@agnusdei.ai")).toBe(true);
+    vi.unstubAllGlobals();
+  });
+});

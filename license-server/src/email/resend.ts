@@ -288,7 +288,8 @@ export function cancellationConfirmedEmail(input: {
 
 /** The mail settings every send reads. `env` satisfies it, and every caller
  * passes `env`, so the allowlist cannot be forgotten at a call site. */
-export type MailConfig = Pick<Env, "RESEND_API_KEY" | "RESEND_FROM_ADDRESS" | "EMAIL_RECIPIENT_ALLOWLIST">;
+export type MailConfig = Pick<Env, "RESEND_API_KEY" | "RESEND_FROM_ADDRESS" | "EMAIL_RECIPIENT_ALLOWLIST"> &
+  Partial<Pick<Env, "BEDE_ENVIRONMENT">>;
 
 /** Thrown when a send is refused because the recipient is not on
  * EMAIL_RECIPIENT_ALLOWLIST. The message carries no address. */
@@ -334,10 +335,16 @@ export function parseAllowlist(raw: string | undefined): string[] | null {
     .filter((part) => /^[^\s@]+@[^\s@]+$/.test(part));
 }
 
-/** Whether this deployment may write to `to`. */
-export function recipientAllowed(mail: Pick<Env, "EMAIL_RECIPIENT_ALLOWLIST">, to: string): boolean {
+/** Whether this deployment may write to `to`. On staging an unset or empty
+ * allowlist refuses everything rather than allowing everything: there the
+ * allowlist is all that keeps a public test page and its crons from emailing
+ * strangers from the production sending domain. */
+export function recipientAllowed(
+  mail: Pick<Env, "EMAIL_RECIPIENT_ALLOWLIST"> & Partial<Pick<Env, "BEDE_ENVIRONMENT">>,
+  to: string,
+): boolean {
   const allowed = parseAllowlist(mail.EMAIL_RECIPIENT_ALLOWLIST);
-  if (allowed === null) return true;
+  if (allowed === null) return mail.BEDE_ENVIRONMENT !== "staging";
   return allowed.includes(to.trim().toLowerCase());
 }
 

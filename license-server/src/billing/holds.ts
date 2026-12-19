@@ -90,6 +90,16 @@ export async function applyHold(
     return { operationId, held: 0, revoked: 0, unresolved: true };
   }
 
+  // Remembered against the customer, so a licence issued LATER (a purchase
+  // stranded by a lost webhook, recovered by the reconciliation) is held too.
+  await env.DB
+    .prepare(
+      `insert into customer_billing_flags (id, payment_provider, external_customer_id, reason, external_charge_id, operation_id, created_at)
+       values (?, 'stripe', ?, ?, ?, ?, ?)`,
+    )
+    .bind(crypto.randomUUID(), customerId, reason, event.external_charge_id ?? null, operationId, nowIso)
+    .run();
+
   await recordBillingEvent(env.DB, {
     action: ledgerAction,
     actorKind: "provider_webhook",
@@ -150,8 +160,92 @@ export async function applyHold(
     subject: `Bede licence server: a ${word} was recorded`,
     lines: [
       `A ${word} was recorded on ${held} licence(s)${revoked > 0 ? `, and ${revoked} was revoked by policy` : ", which stay active until you decide"}.`,
+      ...(held === 0
+        ? [`Any licence issued later for this customer (a purchase still being recovered) will be held too, and you will be told.`]
+        : []),
       `Operation ${operationId}. Review with GET /operator/licenses?hold=1, and release a hold with POST /operator/licenses/<id>/release-hold.`,
     ],
   });
   return { operationId, held, revoked, unresolved: false };
+}
+
+/**
+ * A licence was just issued. If its Stripe customer has a refund or dispute
+ * on record (customer_billing_flags, written by applyHold), hold it the same
+ * way applyHold would have, record it and tell the operator. Without this, a
+ * refund for a purchase whose licence did not exist yet held nothing, and the
+ * reconciliation then issued a working, unheld licence to the refunded family.
+ *
+ * Follows the same policy as applyHold: a hold today, a revocation only once
+ * the owner changes REFUND_AND_DISPUTE_POLICY. Never throws into issuance: a
+ * failure is logged by type and the licence stays as issued.
+ */
+export async function holdIfCustomerFlagged(
+  env: Env,
+  licenseId: string,
+  customerId: string | null,
+  actorKind: "provider_webhook" | "system_cron",
+  policy: Readonly<Record<"refund" | "dispute", HoldAction>> = REFUND_AND_DISPUTE_POLICY,
+): Promise<{ held: boolean; revoked: boolean }> {
+  if (!customerId) return { held: false, revoked: false };
+  try {
+    const flag = await env.DB
+      .prepare(
+        `select reason, operation_id from customer_billing_flags
+         where payment_provider = 'stripe' and external_customer_id = ?
+         order by case reason when 'dispute' then 0 else 1 end, created_at desc limit 1`,
+      )
+      .bind(customerId)
+      .first<{ reason: "refund" | "dispute"; operation_id: string }>();
+    if (!flag) return { held: false, revoked: false };
+    const nowIso = new Date().toISOString();
+    const placed = await env.DB
+      .prepare(
+        `update licenses set hold_reason = ?, hold_since = coalesce(hold_since, ?), hold_operation_id = ?
+         where id = ? and hold_reason is null`,
+      )
+      .bind(flag.reason, nowIso, flag.operation_id, licenseId)
+      .run();
+    if (Number(placed.meta?.changes ?? 0) === 0) return { held: false, revoked: false };
+    await recordBillingEvent(env.DB, {
+      action: "license_hold_placed",
+      actorKind,
+      licenseId,
+      outcome: "confirmed",
+      providerDetail: `${flag.reason} recorded before the licence was issued`,
+      operationId: flag.operation_id,
+    });
+    let revoked = false;
+    if (policy[flag.reason] === "revoke") {
+      const changed = await env.DB
+        .prepare(`update licenses set status = 'revoked', revoked_by = ? where id = ? and status = 'active'`)
+        .bind(flag.reason, licenseId)
+        .run();
+      revoked = Number(changed.meta?.changes ?? 0) > 0;
+      if (revoked) {
+        await recordBillingEvent(env.DB, {
+          action: "license_revoked",
+          actorKind,
+          licenseId,
+          outcome: "confirmed",
+          providerDetail: `revoked on ${flag.reason} by policy`,
+          operationId: flag.operation_id,
+        });
+      }
+    }
+    const word = flag.reason === "refund" ? "refund" : "dispute";
+    await sendOperatorAlert(env, {
+      subject: `Bede licence server: a licence issued after a ${word} was held`,
+      lines: [
+        `1 licence was issued for a customer with a ${word} on record, and was held${revoked ? " and revoked by policy" : ". It stays active until you decide"}.`,
+        `Operation ${flag.operation_id}. Review with GET /operator/licenses?hold=1, and release a hold with POST /operator/licenses/<id>/release-hold.`,
+      ],
+    });
+    return { held: true, revoked };
+  } catch (err) {
+    console.error(
+      `[license-server] could not check for a recorded refund or dispute (${err instanceof Error ? err.name : "error"})`,
+    );
+    return { held: false, revoked: false };
+  }
 }

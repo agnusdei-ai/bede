@@ -28,7 +28,7 @@
  */
 
 import type { Env } from "../types";
-import { AdapterVerificationError, StripeApiVersionError, stripeAdapter } from "../adapters/stripe";
+import { AdapterVerificationError, StripeApiVersionError, StripeModeMismatchError, stripeAdapter } from "../adapters/stripe";
 import type { PaymentEvent } from "../adapters/base";
 import { configuredEntitlements } from "../config";
 import { entitlementForPriceId, shortestConfiguredTermDays } from "../license/entitlements";
@@ -44,7 +44,8 @@ import {
   classifyIssueError,
   markFailed,
   markIssued,
-  markSubscriptionNotLive,
+  markSubscriptionEnded,
+  markTombstonePaid,
   newOperationId,
 } from "../fulfilment";
 import { record as recordBillingEvent } from "../audit/billing_events";
@@ -113,6 +114,14 @@ export async function handleStripeWebhook(req: Request, env: Env): Promise<Respo
         { error: "unsupported_api_version", api_version: err.apiVersion },
         { status: 400 },
       );
+    }
+    if (err instanceof StripeModeMismatchError) {
+      // Signed by Stripe, but in the other mode from this deployment (a
+      // test-mode endpoint pointed at production, or the reverse). Never
+      // acted on: a test card must not mint a production licence. 400 so the
+      // failure shows in Stripe's dashboard.
+      logger.error(`webhook rejected: ${err.message}`);
+      return Response.json({ error: "stripe_mode_mismatch" }, { status: 400 });
     }
     throw err; // not a verification failure — a real bug; let it surface
   }
@@ -211,6 +220,19 @@ async function dispatch(
       if (begun.state === "failed") {
         // A terminal row (the subscription ended before its licence was
         // issued): a late redelivery of the checkout must not issue it.
+        if (begun.errorCode === "ended_before_checkout" && (await markTombstonePaid(env.DB, begun.operationId, nowIso))) {
+          // The cancellation arrived first. This checkout was paid for a
+          // subscription that is over: refuse it on the ledger, and the
+          // reconciliation's alert names the row.
+          await recordBillingEvent(env.DB, {
+            action: "license_issued",
+            actorKind: "provider_webhook",
+            subscriptionId: event.external_subscription_id,
+            outcome: "refused",
+            providerDetail: "checkout arrived after its subscription ended; not issued",
+            operationId: begun.operationId,
+          });
+        }
         return Response.json({ received: true, handled: true, issued: false, not_live: true });
       }
       if (begun.state === "delivered") {
@@ -297,6 +319,21 @@ async function dispatch(
     }
     case "subscription_cancelled":
     case "payment_failed": {
+      // A cancellation first makes every not-yet-issued purchase for this
+      // subscription terminal, or leaves a tombstone when none exists yet
+      // (Stripe can deliver the deletion before the checkout). Only then the
+      // revoke: a licence being inserted concurrently is either revoked by it
+      // or refused by markIssued on the terminal row (src/fulfil_issue.ts).
+      let ended: "made_terminal" | "tombstoned" | "none" = "none";
+      if (event.type === "subscription_cancelled") {
+        ended = await markSubscriptionEnded(env.DB, {
+          provider: event.provider,
+          externalSubscriptionId: event.external_subscription_id,
+          externalEventId: event.external_event_id,
+          externalCustomerId: event.external_customer_id || null,
+          nowIso,
+        });
+      }
       const revoked = await revokeLicenseForEvent({ db: env.DB, event, logger });
       if (revoked.reason === "invoice_already_paid") {
         await recordBillingEvent(env.DB, {
@@ -308,19 +345,16 @@ async function dispatch(
           providerDetail: "final payment failure for an invoice already paid; not revoked",
         });
       }
-      if (event.type === "subscription_cancelled" && revoked.reason === "no_license") {
+      if (ended === "made_terminal") {
         // The subscription ended before its licence was issued (a failed
-        // first attempt still waiting for a retry). Make the purchase
-        // terminal so no retry or late redelivery issues it.
-        if (await markSubscriptionNotLive(env.DB, event.provider, event.external_subscription_id, nowIso)) {
-          await recordBillingEvent(env.DB, {
-            action: "license_issued",
-            actorKind: "provider_webhook",
-            subscriptionId: event.external_subscription_id,
-            outcome: "refused",
-            providerDetail: "subscription ended before its licence was issued; not issued",
-          });
-        }
+        // first attempt still waiting for a retry, or one in flight).
+        await recordBillingEvent(env.DB, {
+          action: "license_issued",
+          actorKind: "provider_webhook",
+          subscriptionId: event.external_subscription_id,
+          outcome: "refused",
+          providerDetail: "subscription ended before its licence was issued; not issued",
+        });
       }
       if (revoked.revoked) {
         await recordBillingEvent(env.DB, {

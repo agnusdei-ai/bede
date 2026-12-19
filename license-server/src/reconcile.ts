@@ -42,6 +42,7 @@ import {
   claimForRetry,
   classifyIssueError,
   markFailed,
+  markTombstonePaid,
   TERMINAL_ERROR_CODES,
   type FulfilmentRow,
 } from "./fulfilment";
@@ -334,7 +335,8 @@ export async function reconcileLocal(
   }
   const stuck = await env.DB
     .prepare(
-      `select count(*) as n from fulfilments where state in ('claimed', 'failed') and created_at < ?`,
+      `select count(*) as n from fulfilments where state in ('claimed', 'failed') and created_at < ?
+         and coalesce(error_code, '') != 'ended_before_checkout'`,
     )
     .bind(staleBefore)
     .first<{ n: number }>();
@@ -396,10 +398,18 @@ export async function reconcileStripe(
       if (inv.billingReason === "subscription_create") {
         if (licence) continue;
         const existing = await env.DB
-          .prepare("select operation_id from fulfilments where payment_provider = 'stripe' and kind = 'issue' and external_subscription_id = ?")
+          .prepare("select operation_id, error_code from fulfilments where payment_provider = 'stripe' and kind = 'issue' and external_subscription_id = ?")
           .bind(inv.subscriptionId)
-          .first<{ operation_id: string }>();
-        if (existing) continue; // the local pass owns it, and counts it
+          .first<{ operation_id: string; error_code: string | null }>();
+        if (existing) {
+          // A tombstone (the subscription ended before any checkout was
+          // seen) with a paid first invoice behind it: a family paid for a
+          // subscription that is over. Never issued; the alert now names it.
+          if (existing.error_code === "ended_before_checkout" && (await markTombstonePaid(env.DB, existing.operation_id, nowIso))) {
+            stranded += 1;
+          }
+          continue; // otherwise the local pass owns it, and counts it
+        }
         const status = await provider.retrieveSubscriptionStatus(inv.subscriptionId);
         const begun = await beginFulfilment(env.DB, {
           kind: "issue",
@@ -513,7 +523,10 @@ export async function alertIfNeeded(
       `select f.operation_id, f.state, f.error_code,
               (select d.status from license_deliveries d where d.license_id = f.license_id) as delivery_status
        from fulfilments f
-       where ((f.state in ('claimed', 'failed') and f.created_at < ?)
+       where ((f.state in ('claimed', 'failed') and f.created_at < ?
+               -- A tombstone left by a cancellation with no purchase seen
+               -- (often another product's subscription): nothing to report.
+               and coalesce(f.error_code, '') != 'ended_before_checkout')
            or (f.state = 'issued' and f.kind = 'issue' and f.issued_at < ?))
          and (f.alerted_at is null or f.alerted_at < ?)
        order by f.created_at limit 200`,

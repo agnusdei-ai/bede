@@ -340,6 +340,8 @@
     "coreLicense": "Membresía Familiar",
     "checkingStatus": "Verificando el estado del sistema…",
     "addAnotherStudent": "Agregar otro estudiante",
+    "childrenAtOnce_one": "Solo {{count}} niño puede estar en una lección a la vez en esta computadora. A los demás se les pide esperar un momento.",
+    "childrenAtOnce_other": "Hasta {{count}} niños pueden estar en una lección al mismo tiempo en esta computadora. A los demás se les pide esperar un momento.",
     "hitlConsent": "Entiendo que Bede es un asistente de IA que <strong>apoya, no reemplaza</strong>, mi papel como educador principal. Sigo siendo responsable del currículo, el bienestar y los resultados de aprendizaje de mi hijo. He revisado el plan de hoy y refleja mis intenciones.",
     "saveFailed": "No se pudo guardar — verifica tu conexión.",
     "changedElsewhere": "El plan de {{names}} se cambió en otro lugar después de que abriste esta página (en otro dispositivo o pestaña, o por un ajuste cambiado durante una lección). No se guardó nada y tus cambios siguen en esta página. Vuelve a cargar para ver el plan más reciente antes de guardar. Al volver a cargar se reemplaza lo que cambiaste aquí.",

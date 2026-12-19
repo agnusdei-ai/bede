@@ -53,3 +53,14 @@ async def test_student_usage_endpoint_only_reflects_that_students_own_calls(db_s
     emma_summary = await student_usage("Emma", db=db_session, _={"role": "parent"})
     assert emma_summary.total_input_tokens == 1000
     assert emma_summary.estimated_cost_usd > 0
+
+
+async def test_system_status_says_how_many_children_can_be_in_a_lesson_at_once(db_session, monkeypatch):
+    """Setup shows this beside the children (pages/ParentSetup.tsx)."""
+    from core.config import settings
+    monkeypatch.setattr(settings, "max_children_at_once", 4)
+    status = await system_status(db=db_session, _={"role": "parent"})
+    assert status["children_at_once"] == 4
+    monkeypatch.setattr(settings, "max_children_at_once", 0)
+    status = await system_status(db=db_session, _={"role": "parent"})
+    assert status["children_at_once"] is None

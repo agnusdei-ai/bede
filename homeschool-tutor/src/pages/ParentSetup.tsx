@@ -759,6 +759,11 @@ export default function ParentSetup() {
             <Plus size={16} /> {t('parentSetup.addAnotherStudent')}
           </button>
         )}
+        {!!systemStatus?.children_at_once && (
+          <p className="mt-2 text-xs text-navy-600" data-testid="children-at-once">
+            {t('parentSetup.childrenAtOnce', { count: systemStatus.children_at_once })}
+          </p>
+        )}
 
         {/* Parent HITL consent acknowledgment */}
         <label className="mt-6 flex items-start gap-3 min-h-[44px] cursor-pointer group">

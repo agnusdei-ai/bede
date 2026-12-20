@@ -14,6 +14,7 @@ export interface FakeSubscription {
   metadata: Record<string, string>;
   customer: { id: string; object: "customer"; email: string | null };
   items: { data: Array<{ current_period_end: number }> };
+  latest_invoice: { id: string; object: "invoice"; status: string; amount_due: number } | null;
 }
 
 export function fakeSubscription(input: {
@@ -23,13 +24,23 @@ export function fakeSubscription(input: {
   customerId?: string;
   email?: string | null;
   periodEnd?: number;
+  /** The latest invoice's state: paid (default), open (money not yet in), or
+   * free (nothing was due). */
+  invoice?: "paid" | "open" | "free";
 }): FakeSubscription {
+  const invoice = input.invoice ?? "paid";
   return {
     id: input.id,
     status: input.status ?? "active",
     metadata: input.plan === null ? {} : { bede_plan: input.plan ?? "family_annual" },
     customer: { id: input.customerId ?? `cus_${input.id}`, object: "customer", email: input.email === undefined ? "family@example.com" : input.email },
     items: { data: [{ current_period_end: input.periodEnd ?? 1_900_000_000 }] },
+    latest_invoice: {
+      id: `in_${input.id}`,
+      object: "invoice",
+      status: invoice === "open" ? "open" : invoice === "free" ? "draft" : "paid",
+      amount_due: invoice === "open" ? 199_900 : 0,
+    },
   };
 }
 

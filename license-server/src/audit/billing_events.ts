@@ -53,7 +53,10 @@ export type BillingAction =
   | "license_hold_placed"
   | "license_hold_released"
   /** An operator lifted an administrative revocation. */
-  | "license_reinstated";
+  | "license_reinstated"
+  /** The hourly reconciliation could not sync or check a subscription, so
+   * what the customer is entitled to could not be confirmed. */
+  | "subscription_check_failed";
 
 /** On whose authority. Closed for the reason in the module note. */
 export type ActorKind =

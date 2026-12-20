@@ -56,6 +56,7 @@ describe("GET /v1/health", () => {
       placeholder_address: true,
       last_stripe_reconciliation: "never",
       stripe_price_mismatches: [],
+      portal_configuration: "unset",
     });
   });
 
@@ -157,6 +158,7 @@ describe("GET /v1/health", () => {
 describe("the live Stripe price of every open checkout", () => {
   const open = {
     STRIPE_CHECKOUT_LOOKUP_KEYS: "bede_family_annual",
+    STRIPE_PORTAL_CONFIGURATION: "bpc_x",
     STRIPE_SECRET_KEY: "sk_test_x",
     STRIPE_WEBHOOK_SECRET: "whsec_x",
     OPERATOR_ALERT_EMAIL: "ops@agnusdei.ai",
@@ -207,3 +209,33 @@ describe("the live Stripe price of every open checkout", () => {
     expect(((await res.json()) as { checks: Record<string, boolean> }).checks).not.toHaveProperty("stripe_prices");
   });
 });
+
+describe("the Customer Portal configuration", () => {
+  const open = {
+    STRIPE_CHECKOUT_LOOKUP_KEYS: "bede_family_annual",
+    STRIPE_SECRET_KEY: "sk_test_x",
+    STRIPE_WEBHOOK_SECRET: "whsec_x",
+    OPERATOR_ALERT_EMAIL: "ops@agnusdei.ai",
+  };
+  const prices = async () => [{ lookup_key: "bede_family_annual", unit_amount: 199_900, currency: "usd", interval: "year", interval_count: 1 }];
+  const body = async (res: Response) => (await res.json()) as { checks: Record<string, boolean>; info: Record<string, unknown> };
+
+  it("fails portal_configuration while checkout is open and no bpc_ id is set", async () => {
+    for (const value of [undefined, "", "price_wrong"]) {
+      const res = await handleHealth(env({ ...open, STRIPE_PORTAL_CONFIGURATION: value }), { prices });
+      expect(res.status).toBe(503);
+      expect((await body(res)).checks.portal_configuration).toBe(false);
+    }
+    const ok = await handleHealth(env({ ...open, STRIPE_PORTAL_CONFIGURATION: "bpc_123" }), { prices });
+    expect(ok.status).toBe(200);
+  });
+
+  it("is info only while checkout is closed", async () => {
+    const res = await handleHealth(env({ STRIPE_SECRET_KEY: "sk_test_x", STRIPE_WEBHOOK_SECRET: "w", OPERATOR_ALERT_EMAIL: "ops@agnusdei.ai" }));
+    expect(res.status).toBe(200);
+    const b = await body(res);
+    expect(b.checks).not.toHaveProperty("portal_configuration");
+    expect(b.info.portal_configuration).toBe("unset");
+  });
+});
+

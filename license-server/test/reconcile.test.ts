@@ -119,10 +119,11 @@ describe("the hourly sync", () => {
     expect(alert![0].html).not.toContain("sub_noemail");
     expect(alert![0].html).not.toMatch(/by hand/i);
     const ledger = await env.DB
-      .prepare("select subscription_id, outcome from billing_events where operation_id = ?")
+      .prepare("select action, subscription_id, outcome from billing_events where operation_id = ?")
       .bind(run!.failed[0])
-      .first<{ subscription_id: string; outcome: string }>();
-    expect(ledger).toEqual({ subscription_id: "sub_noemail", outcome: "failed" });
+      .first<{ action: string; subscription_id: string; outcome: string }>();
+    // Not "license_issued": nothing was issued. The action says what failed.
+    expect(ledger).toEqual({ action: "subscription_check_failed", subscription_id: "sub_noemail", outcome: "failed" });
   });
 
   it("alerts once a day while a problem lasts", async () => {

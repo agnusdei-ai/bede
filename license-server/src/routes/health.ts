@@ -7,7 +7,8 @@
  *
  * Always required: the database, the delivery ledger, migration 0008 (the
  * reconciliation ledger and the licence columns trial delivery and operator
- * revoke write), the signing key and the mail settings. Required once the
+ * revoke write), migration 0010 (ended_subscriptions, key_resends), the
+ * signing key and the mail settings. Required once the
  * deployment has a Stripe key or opens a checkout: the Stripe secret key, the
  * webhook secret and the operator alert address. Required for each checkout
  * the deployment opens: a live Stripe price with that plan's lookup key whose
@@ -37,6 +38,8 @@ export interface HealthReport {
     delivery_ledger: boolean;
     schema_0008: boolean;
     schema_0009: boolean;
+    /** Migration 0010: ended_subscriptions and key_resends. */
+    schema_0010: boolean;
     signing_key: boolean;
     email_key: boolean;
     email_sender: boolean;
@@ -50,6 +53,8 @@ export interface HealthReport {
     email_allowlist_restricted?: boolean;
     /** Every open checkout's live Stripe price matches src/pricing.json. */
     stripe_prices?: boolean;
+    /** While checkout is open, STRIPE_PORTAL_CONFIGURATION names a bpc_ id. */
+    portal_configuration?: boolean;
   };
   info: {
     stripe_key_mode: "test" | "live" | "unknown" | "unset";
@@ -63,6 +68,8 @@ export interface HealthReport {
     last_stripe_reconciliation: "ok" | "partial" | "unavailable" | "not_configured" | "error" | "never";
     /** Lookup keys whose live price is missing or differs from pricing.json. */
     stripe_price_mismatches: string[];
+    /** STRIPE_PORTAL_CONFIGURATION, never its value. */
+    portal_configuration: "set" | "unset" | "invalid";
   };
 }
 
@@ -135,6 +142,7 @@ export async function handleHealth(env: Env, deps: HealthDeps = {}): Promise<Res
     delivery_ledger: false,
     schema_0008: false,
     schema_0009: false,
+    schema_0010: false,
     signing_key: false,
     email_key: false,
     email_sender: false,
@@ -157,7 +165,7 @@ export async function handleHealth(env: Env, deps: HealthDeps = {}): Promise<Res
   try {
     // The newest migration, checked by what it adds: a deploy that skipped it
     // would fail every trial delivery and every operator revoke.
-    const row = await env.DB.prepare("select count(*) as n from reconciliation_runs").first<{ n: number }>();
+    const row = await env.DB.prepare("select count(*) as n from fulfilments").first<{ n: number }>();
     await env.DB.prepare("select hold_reason, revoked_by from licenses limit 0").all();
     await env.DB.prepare("select operation_id from license_deliveries limit 0").all();
     checks.schema_0008 = row !== null;
@@ -171,6 +179,15 @@ export async function handleHealth(env: Env, deps: HealthDeps = {}): Promise<Res
     checks.schema_0009 = row !== null;
   } catch {
     checks.schema_0009 = false;
+  }
+  try {
+    // Without it a cancellation cannot be remembered and a resend cannot be
+    // limited: every sync and every resend request fails.
+    await env.DB.prepare("select count(*) as n from ended_subscriptions").first();
+    await env.DB.prepare("select count(*) as n from key_resends").first();
+    checks.schema_0010 = true;
+  } catch {
+    checks.schema_0010 = false;
   }
   try {
     checks.signing_key =
@@ -225,6 +242,15 @@ export async function handleHealth(env: Env, deps: HealthDeps = {}): Promise<Res
     }
   }
 
+  const portalValue = (env.STRIPE_PORTAL_CONFIGURATION ?? "").trim();
+  const portal: HealthReport["info"]["portal_configuration"] =
+    portalValue.length === 0 ? "unset" : portalValue.startsWith("bpc_") ? "set" : "invalid";
+  if (openPlans.length > 0) {
+    // A family who buys must be able to manage it in the portal configured
+    // for cancel at period end and no proration refunds.
+    checks.portal_configuration = portal === "set";
+  }
+
   let lastStripe: HealthReport["info"]["last_stripe_reconciliation"] = "never";
   try {
     const run = await env.DB
@@ -247,6 +273,7 @@ export async function handleHealth(env: Env, deps: HealthDeps = {}): Promise<Res
       placeholder_address: hasPlaceholderAddress(env),
       last_stripe_reconciliation: lastStripe,
       stripe_price_mismatches: mismatches,
+      portal_configuration: portal,
     },
   };
   return Response.json(body, { status: ok ? 200 : 503, headers: { "cache-control": "no-store" } });

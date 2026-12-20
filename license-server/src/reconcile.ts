@@ -160,7 +160,7 @@ export async function reconcileStripe(env: Env, nowIso: string, deps: ReconcileD
       // The ledger row ties the opaque operation id an alert names to the
       // subscription (GET /operator/operations/:id).
       await recordBillingEvent(env.DB, {
-        action: "license_issued",
+        action: "subscription_check_failed",
         actorKind: "system_cron",
         subscriptionId: id,
         outcome: "failed",

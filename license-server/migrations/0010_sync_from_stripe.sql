@@ -1,11 +1,6 @@
 -- Licence state now follows each Stripe subscription's current state
--- (src/sync.ts) rather than a per-event fulfilment record, so the
--- fulfilments table is no longer written or read. reconciliation_runs,
--- webhook_events, license_deliveries and billing_events stay.
-drop index if exists fulfilments_issue_once;
-drop index if exists fulfilments_renew_once;
-drop index if exists fulfilments_state;
-drop table if exists fulfilments;
+-- (src/sync.ts). The fulfilments table from 0008 is kept, with its rows, as a
+-- record of purchases fulfilled before this change; nothing writes or reads it.
 
 -- A Bede subscription Stripe reported canceled or incomplete_expired. Both
 -- are terminal in Stripe, so a later read that says otherwise is stale and no

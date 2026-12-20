@@ -275,6 +275,7 @@ describe("GET /v1/health", () => {
         delivery_ledger: true,
         schema_0008: true,
         schema_0009: true,
+        schema_0010: true,
         signing_key: true,
         email_key: true,
         email_sender: true,
@@ -285,6 +286,7 @@ describe("GET /v1/health", () => {
         placeholder_address: false,
         last_stripe_reconciliation: "never",
         stripe_price_mismatches: [],
+        portal_configuration: "unset",
       },
     });
   });

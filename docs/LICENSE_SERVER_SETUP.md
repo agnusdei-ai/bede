@@ -159,10 +159,10 @@ After every deploy, open `GET /v1/health` and check it answers 200 and that
 
    | Subscription status | Licence |
    |---|---|
-   | `active`, `trialing` | Active, `valid_until` = the current period end. The first such sync issues the licence and emails the key |
+   | `active`, `trialing` | Active, `valid_until` = the current period end. The first such sync issues the licence and emails the key, **but only once the money has arrived**: the subscription's latest invoice is `paid`, or nothing was due. Until then (a bank debit still processing) the sync answers `awaiting_payment` and issues nothing; the next webhook or the hourly run issues it once the invoice is paid |
    | `past_due` | Unchanged while Stripe retries the payment |
    | `canceled`, `incomplete_expired` | Revoked for good (`provider_cancelled`). Both are terminal in Stripe, so the subscription is recorded in `ended_subscriptions` and a later read that says otherwise never issues or reactivates |
-   | `unpaid` | Revoked for the failed payment (`provider_dunning`); paying the invoice brings it back |
+   | `unpaid` | Revoked for the failed payment (`provider_dunning`); it comes back only when Stripe reads `active` and the latest invoice is paid |
    | `incomplete` | Nothing issued |
 
    `valid_until` only moves forward, so a stale read never shortens access.
@@ -298,7 +298,7 @@ following the same in-repo small-service precedent as
    | `0007_license_deliveries.sql` | `license_deliveries`, the delivery ledger `GET /v1/health` checks |
    | `0008_fulfilment_and_holds.sql` | `fulfilments`, `reconciliation_runs`; `revoked_by` and the hold columns on `licenses`; `operation_id` on `billing_events` and `license_deliveries` |
    | `0009_customer_billing_flags.sql` | `customer_billing_flags`: refunds and disputes remembered per Stripe customer, so a licence issued later is held |
-   | `0010_sync_from_stripe.sql` | removes `fulfilments` (the licence now follows the subscription's state in Stripe); adds `ended_subscriptions` (subscriptions Stripe reported cancelled, never issued again) and `key_resends` (the family resend cooldown) |
+   | `0010_sync_from_stripe.sql` | `ended_subscriptions` (subscriptions Stripe reported cancelled, never issued again) and `key_resends` (the family resend cooldown). The `fulfilments` table from 0008 is kept with its rows, unused: the licence now follows the subscription's state in Stripe |
 
    ```bash
    npx wrangler d1 migrations apply bede-licenses --remote
@@ -629,14 +629,18 @@ answers 503 until `OPERATOR_TOKEN` is set. Apply every migration (through
 `0010_sync_from_stripe.sql`) before the first request.
 
 **Check the deployment is complete.** `GET /v1/health` answers 200 only when
-the database, the delivery ledger (migration 0007), migrations 0008 and 0009,
+the database, the delivery ledger (migration 0007), migrations 0008, 0009 and
+0010 (`schema_0010`: `ended_subscriptions` and `key_resends`),
 the signing key, the email key and the sender are all present and usable, and
 503 with the failing check named otherwise. Once a Stripe key is set or a
 checkout is open it also requires `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`
 and `OPERATOR_ALERT_EMAIL` (presence only), and for each lookup key in
 `STRIPE_CHECKOUT_LOOKUP_KEYS` a live Stripe price whose amount, currency and
 cadence match `src/pricing.json` (`stripe_prices`; a mismatch is named in
-`info.stripe_price_mismatches`). With `BEDE_ENVIRONMENT` set it also
+`info.stripe_price_mismatches`), and a `bpc_` id in
+`STRIPE_PORTAL_CONFIGURATION` (`portal_configuration`). With checkout closed
+the portal setting is reported in `info.portal_configuration` (`set`,
+`unset` or `invalid`) and does not fail the check. With `BEDE_ENVIRONMENT` set it also
 requires the Stripe key's mode to match it (`stripe_key_mode_matches`:
 production a live key, staging a test key, read from the prefix only), and on
 staging a recipient allowlist (`email_allowlist_restricted`; staging's mail
@@ -678,11 +682,20 @@ what to do. A subscription that could not be synced (no email on the Stripe
 customer, for example) is written to the billing ledger with an operation id;
 `GET /operator/operations/<id>` shows which subscription it is, and after the
 cause is fixed `POST /operator/subscriptions/<subscription id>/sync` or the
-next hourly run syncs it.
+next hourly run syncs it. These rows carry the action
+`subscription_check_failed`.
 
 Two syncs of one new subscription cannot make two licences: the insert relies
 on the unique index on `(payment_provider, external_subscription_id)`, and only
-the sync whose insert lands emails the key.
+the sync whose insert lands emails the key. A cancellation synced at the same
+time cannot leave a licence active either: the cancelling sync records the
+subscription in `ended_subscriptions` first and then revokes by subscription id;
+the insert happens only while no such row exists; and the issuing sync checks
+again after its insert, revoking the licence and sending nothing if the
+subscription has ended meanwhile. A licence whose sync stopped after the
+insert and before its email began is emailed by the next sync, once; a send
+that failed is retried by the 15-minute delivery cron. Neither mints a second
+licence.
 
 A refund or dispute is remembered against the Stripe customer
 (`customer_billing_flags`), so a licence issued for that customer later is held

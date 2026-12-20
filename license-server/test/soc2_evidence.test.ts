@@ -181,8 +181,10 @@ describe("the vocabularies stay closed", () => {
       "license_hold_placed",
       "license_hold_released",
       "license_reinstated",
+      // A subscription the reconciliation could not confirm.
+      "subscription_check_failed",
     ];
-    expect(actions).toHaveLength(12);
+    expect(actions).toHaveLength(13);
   });
 });
 

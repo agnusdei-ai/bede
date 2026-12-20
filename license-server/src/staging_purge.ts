@@ -44,10 +44,6 @@ export async function purgeStagingData(env: Env, nowIso: string): Promise<PurgeR
     .prepare(`delete from cancellation_requests where received_at < ? or license_id in (${old})`)
     .bind(cutoff, cutoff)
     .run();
-  await db
-    .prepare(`delete from fulfilments where created_at < ? or license_id in (${old})`)
-    .bind(cutoff, cutoff)
-    .run();
   const licenses = await db.prepare("delete from licenses where created_at < ?").bind(cutoff).run();
   const customers = await db
     .prepare("delete from customers where created_at < ? and id not in (select customer_id from licenses)")

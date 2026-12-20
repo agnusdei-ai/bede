@@ -115,97 +115,49 @@ describe("signature verification", () => {
 });
 
 describe("event normalization", () => {
-  it("normalizes checkout.session.completed with the checkout metadata price id", async () => {
-    const event = await stripeAdapter.verifyAndParse(
-      signedRequest(stripeEvent("evt_created", "checkout.session.completed", SESSION_DATA)),
-      ENV,
-    );
-    expect(event).toEqual({
-      external_event_id: "evt_created",
-      type: "subscription_created",
-      customer_email: "family@example.com",
-      external_customer_id: "cus_test_123",
-      external_subscription_id: "sub_test_123",
-      tier: "core",
-      seats: 6,
-      provider: "stripe",
-      price_id: "price_test_family",
-      term_end: null,
-      bede_checkout: false,
-      payment_pending: false,
-    } satisfies Record<string, unknown>);
+  async function parse(type: string, data: Record<string, unknown>) {
+    return stripeAdapter.verifyAndParse(signedRequest(stripeEvent(`evt_${type}`, type, data)), ENV);
+  }
+
+  it("a checkout, either kind, names its subscription and nothing else about it", async () => {
+    for (const type of ["checkout.session.completed", "checkout.session.async_payment_succeeded"]) {
+      expect(await parse(type, SESSION_DATA)).toEqual({
+        external_event_id: `evt_${type}`,
+        type: "subscription_changed",
+        provider: "stripe",
+        external_customer_id: "cus_test_123",
+        external_subscription_id: "sub_test_123",
+      });
+    }
   });
 
-  it.each([
-    ["paid", false],
-    ["no_payment_required", false],
-    ["unpaid", true],
-  ])("a checkout with payment_status %s is payment_pending=%s", async (status, pending) => {
-    const event = await stripeAdapter.verifyAndParse(
-      signedRequest(stripeEvent("evt_s", "checkout.session.completed", { ...SESSION_DATA, payment_status: status })),
-      ENV,
-    );
-    expect(event?.payment_pending).toBe(pending);
+  it("a paid or failed invoice names the subscription it belongs to", async () => {
+    for (const type of ["invoice.paid", "invoice.payment_failed"]) {
+      expect(await parse(type, INVOICE_DATA)).toMatchObject({
+        type: "subscription_changed",
+        external_subscription_id: "sub_test_123",
+        external_customer_id: "cus_test_123",
+      });
+    }
   });
 
-  it("async_payment_succeeded is a paid checkout", async () => {
-    const event = await stripeAdapter.verifyAndParse(
-      signedRequest(stripeEvent("evt_async", "checkout.session.async_payment_succeeded", SESSION_DATA)),
-      ENV,
-    );
-    expect(event).toMatchObject({ type: "subscription_created", payment_pending: false });
+  it("the subscription's own created, updated and deleted events name it", async () => {
+    for (const type of ["customer.subscription.created", "customer.subscription.updated", "customer.subscription.deleted"]) {
+      expect(await parse(type, { object: "subscription", id: "sub_9", customer: { id: "cus_9" } })).toMatchObject({
+        type: "subscription_changed",
+        external_subscription_id: "sub_9",
+        external_customer_id: "cus_9",
+      });
+    }
   });
 
-  it("normalizes invoice.paid as a renewal with the paid term end and price id", async () => {
-    const event = await stripeAdapter.verifyAndParse(
-      signedRequest(stripeEvent("evt_paid", "invoice.paid", INVOICE_DATA)),
-      ENV,
-    );
-    expect(event!.type).toBe("subscription_renewed");
-    expect(event!.external_subscription_id).toBe("sub_test_123");
-    expect(event!.price_id).toBe("price_test_family");
-    expect(event!.term_end).toBe(new Date(1798761600 * 1000).toISOString());
-  });
-
-  it("normalizes customer.subscription.deleted as a cancellation", async () => {
-    const payload = stripeEvent("evt_deleted", "customer.subscription.deleted", {
-      object: "subscription",
-      id: "sub_test_123",
-      customer: "cus_test_123",
-      // The delivery-email lookup convention: the operator's checkout
-      // integration stamps the purchaser email into subscription metadata.
-      metadata: { customer_email: "family@example.com" },
-      latest_invoice: {
-        object: "invoice",
-        customer_email: "family@example.com",
-        parent: { type: "subscription_details", subscription_details: { subscription: "sub_test_123" } },
-      },
+  it("a checkout with no subscription names none, so nothing is synced", async () => {
+    expect(await parse("checkout.session.completed", { ...SESSION_DATA, subscription: null })).toMatchObject({
+      external_subscription_id: "",
     });
-    const event = await stripeAdapter.verifyAndParse(signedRequest(payload), ENV);
-    expect(event!.type).toBe("subscription_cancelled");
-    expect(event!.external_subscription_id).toBe("sub_test_123");
-    expect(event!.customer_email).toBe("family@example.com");
   });
 
-  it("marks a payment failure WITHOUT a next attempt as past dunning", async () => {
-    const event = await stripeAdapter.verifyAndParse(
-      signedRequest(stripeEvent("evt_pf_1", "invoice.payment_failed", INVOICE_DATA)),
-      ENV,
-    );
-    expect(event!.type).toBe("payment_failed");
-    expect(event!.past_dunning).toBe(true);
-  });
-
-  it("keeps a payment failure WITH a next attempt inside the dunning window", async () => {
-    const payload = stripeEvent("evt_pf_2", "invoice.payment_failed", {
-      ...INVOICE_DATA,
-      next_payment_attempt: Math.floor(Date.now() / 1000) + 86400,
-    });
-    const event = await stripeAdapter.verifyAndParse(signedRequest(payload), ENV);
-    expect(event!.past_dunning).toBe(false);
-  });
-
-  it("returns null for verified events that carry no launch decision", async () => {
+  it("returns null for verified events that carry no decision", async () => {
     const event = await stripeAdapter.verifyAndParse(
       signedRequest(stripeEvent("evt_other", "charge.succeeded", { object: "charge", id: "ch_1" })),
       ENV,
@@ -248,16 +200,4 @@ describe("refunds, disputes and the API version guard", () => {
     await expect(parse(payload)).rejects.toBeInstanceOf(StripeApiVersionError);
   });
 
-  it("carries the invoice id and billing reason on invoice.paid", async () => {
-    const event = await parse(
-      stripeEvent("evt_i", "invoice.paid", {
-        object: "invoice",
-        id: "in_1",
-        billing_reason: "subscription_cycle",
-        parent: { type: "subscription_details", subscription_details: { subscription: "sub_1" } },
-        lines: { data: [] },
-      }),
-    );
-    expect(event).toMatchObject({ external_invoice_id: "in_1", billing_reason: "subscription_cycle", external_subscription_id: "sub_1" });
-  });
 });

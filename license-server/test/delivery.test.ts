@@ -7,7 +7,6 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { handleTrial } from "../src/routes/trial";
-import { deliverLicenseEmail } from "../src/routes/webhooks";
 import { handleHealth } from "../src/routes/health";
 import { handleOperator } from "../src/routes/operator";
 import { deliverWithLedger, getDelivery, retryUndelivered, MAX_DELIVERY_ATTEMPTS } from "../src/delivery";
@@ -146,12 +145,13 @@ describe("purchase delivery", () => {
          values ('l1', 'c1', 'core', 6, 2, 'active', 'stripe', 'KEY.SIG', 'now')`,
       )
       .run();
-    const outcome = await deliverLicenseEmail(
-      env,
-      "buyer@example.com",
-      { id: "l1", licenseKey: "KEY.SIG" } as never,
-      "Monthly Family Membership",
-    );
+    const outcome = await deliverWithLedger(env, {
+      licenseId: "l1",
+      planName: "Monthly Family Membership",
+      to: "buyer@example.com",
+      subject: "Your Bede license key",
+      html: "<p>Monthly Family Membership</p>",
+    });
     expect(outcome.status).toBe("failed");
     expect(await getDelivery(env.DB, "l1")).toMatchObject({ status: "failed", plan_name: "Monthly Family Membership" });
 
@@ -279,7 +279,13 @@ describe("GET /v1/health", () => {
         email_key: true,
         email_sender: true,
       },
-      info: { stripe_key_mode: "unset", email_allowlist: "none", placeholder_address: false, last_stripe_reconciliation: "never" },
+      info: {
+        stripe_key_mode: "unset",
+        email_allowlist: "none",
+        placeholder_address: false,
+        last_stripe_reconciliation: "never",
+        stripe_price_mismatches: [],
+      },
     });
   });
 

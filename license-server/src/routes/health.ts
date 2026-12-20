@@ -6,11 +6,13 @@
  * status code alone.
  *
  * Always required: the database, the delivery ledger, migration 0008 (the
- * fulfilment ledger and the licence columns trial delivery and operator
- * revoke now write), the signing key and the mail settings. Required only once
- * a price is configured (the deployment sells): the Stripe secret key, the
- * webhook secret and the operator alert address. A trial-only deployment with
- * no Stripe secrets stays healthy.
+ * reconciliation ledger and the licence columns trial delivery and operator
+ * revoke write), the signing key and the mail settings. Required once the
+ * deployment has a Stripe key or opens a checkout: the Stripe secret key, the
+ * webhook secret and the operator alert address. Required for each checkout
+ * the deployment opens: a live Stripe price with that plan's lookup key whose
+ * amount, currency and cadence match src/pricing.json. A trial-only
+ * deployment with no Stripe secrets stays healthy.
  *
  * `info` is reported and never fails the check: which kind of Stripe key is
  * set (test or live, read from its prefix only), whether email is restricted
@@ -23,10 +25,10 @@
 
 import type { Env } from "../types";
 import { importPrivateKeyPem, isProductionSigningKey } from "../license/sign";
-import { annualPriceId } from "../config";
+import { openCheckoutPlans, stripeInterval, type Plan } from "../pricing";
 import { isReservedRecipient, parseAllowlist } from "../email/resend";
 import { alertAddress } from "../alerts";
-import { expectedStripeLivemode, stripeKeyMode } from "../adapters/stripe";
+import { expectedStripeLivemode, stripeClient, stripeKeyAllowed, stripeKeyMode } from "../stripe_client";
 
 export interface HealthReport {
   ok: boolean;
@@ -46,6 +48,8 @@ export interface HealthReport {
     stripe_key_mode_matches?: boolean;
     /** Present on staging only: its recipient allowlist must be set. */
     email_allowlist_restricted?: boolean;
+    /** Every open checkout's live Stripe price matches src/pricing.json. */
+    stripe_prices?: boolean;
   };
   info: {
     stripe_key_mode: "test" | "live" | "unknown" | "unset";
@@ -57,6 +61,8 @@ export interface HealthReport {
      * address on @agnusdei.ai and commit that. */
     placeholder_address: boolean;
     last_stripe_reconciliation: "ok" | "partial" | "unavailable" | "not_configured" | "error" | "never";
+    /** Lookup keys whose live price is missing or differs from pricing.json. */
+    stripe_price_mismatches: string[];
   };
 }
 
@@ -71,7 +77,59 @@ function hasPlaceholderAddress(env: Env): boolean {
   return values.some((value) => value.split(",").some((part) => part.trim().length > 0 && isReservedRecipient(part.trim())));
 }
 
-export async function handleHealth(env: Env): Promise<Response> {
+/** A live Stripe price, as the health check compares it. */
+export interface LivePrice {
+  readonly lookup_key: string;
+  readonly unit_amount: number | null;
+  readonly currency: string;
+  readonly interval: string | null;
+  readonly interval_count: number | null;
+}
+
+export interface HealthDeps {
+  readonly prices?: (lookupKeys: string[]) => Promise<LivePrice[]>;
+}
+
+async function livePrices(env: Env, lookupKeys: string[]): Promise<LivePrice[]> {
+  const list = await stripeClient(env).prices.list({ lookup_keys: lookupKeys, active: true, limit: 100 });
+  return list.data.map((price) => ({
+    lookup_key: price.lookup_key ?? "",
+    unit_amount: price.unit_amount ?? null,
+    currency: price.currency,
+    interval: price.recurring?.interval ?? null,
+    interval_count: price.recurring?.interval_count ?? null,
+  }));
+}
+
+/** The lookup keys of open plans whose live price is missing, or differs from
+ * pricing.json in amount, currency or cadence. A Stripe error counts every
+ * plan as unconfirmed. */
+export async function priceMismatches(
+  plans: readonly Plan[],
+  fetch: (lookupKeys: string[]) => Promise<LivePrice[]>,
+): Promise<string[]> {
+  const keys = plans.map((plan) => plan.lookup_key).filter((key): key is string => key !== null);
+  let live: LivePrice[];
+  try {
+    live = await fetch(keys);
+  } catch {
+    return keys;
+  }
+  return plans
+    .filter((plan) => {
+      const price = live.find((p) => p.lookup_key === plan.lookup_key);
+      return (
+        price === undefined ||
+        price.unit_amount !== plan.amount_cents ||
+        price.currency.toLowerCase() !== plan.currency.toLowerCase() ||
+        price.interval !== stripeInterval(plan.cadence) ||
+        price.interval_count !== 1
+      );
+    })
+    .map((plan) => plan.lookup_key ?? plan.id);
+}
+
+export async function handleHealth(env: Env, deps: HealthDeps = {}): Promise<Response> {
   const checks: HealthReport["checks"] = {
     database: false,
     delivery_ledger: false,
@@ -99,7 +157,7 @@ export async function handleHealth(env: Env): Promise<Response> {
   try {
     // The newest migration, checked by what it adds: a deploy that skipped it
     // would fail every trial delivery and every operator revoke.
-    const row = await env.DB.prepare("select count(*) as n from fulfilments").first<{ n: number }>();
+    const row = await env.DB.prepare("select count(*) as n from reconciliation_runs").first<{ n: number }>();
     await env.DB.prepare("select hold_reason, revoked_by from licenses limit 0").all();
     await env.DB.prepare("select operation_id from license_deliveries limit 0").all();
     checks.schema_0008 = row !== null;
@@ -128,7 +186,8 @@ export async function handleHealth(env: Env): Promise<Response> {
   checks.email_key = typeof env.RESEND_API_KEY === "string" && env.RESEND_API_KEY.length > 0;
   checks.email_sender = typeof env.RESEND_FROM_ADDRESS === "string" && /@/.test(env.RESEND_FROM_ADDRESS);
 
-  if (annualPriceId(env).length > 0) {
+  const openPlans = openCheckoutPlans(env);
+  if (openPlans.length > 0 || stripeKeyMode(env.STRIPE_SECRET_KEY) !== "unset") {
     // Presence only. A selling deployment without these takes payments it
     // cannot verify, or strands purchases with nobody told.
     checks.stripe_secret_key = present(env.STRIPE_SECRET_KEY);
@@ -154,6 +213,18 @@ export async function handleHealth(env: Env): Promise<Response> {
     checks.email_allowlist_restricted = parseAllowlist(env.EMAIL_RECIPIENT_ALLOWLIST) !== null;
   }
 
+  let mismatches: string[] = [];
+  if (openPlans.length > 0) {
+    if (stripeKeyAllowed(env)) {
+      mismatches = await priceMismatches(openPlans, deps.prices ?? ((keys) => livePrices(env, keys)));
+      checks.stripe_prices = mismatches.length === 0;
+    } else {
+      // No usable key: the prices cannot be confirmed, and checkout is shut.
+      checks.stripe_prices = false;
+      mismatches = openPlans.map((plan) => plan.lookup_key ?? plan.id);
+    }
+  }
+
   let lastStripe: HealthReport["info"]["last_stripe_reconciliation"] = "never";
   try {
     const run = await env.DB
@@ -175,6 +246,7 @@ export async function handleHealth(env: Env): Promise<Response> {
       email_allowlist: parseAllowlist(env.EMAIL_RECIPIENT_ALLOWLIST) === null ? "none" : "restricted",
       placeholder_address: hasPlaceholderAddress(env),
       last_stripe_reconciliation: lastStripe,
+      stripe_price_mismatches: mismatches,
     },
   };
   return Response.json(body, { status: ok ? 200 : 503, headers: { "cache-control": "no-store" } });

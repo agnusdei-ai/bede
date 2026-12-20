@@ -4,6 +4,7 @@ The retired chooser fixture records prices, trial length, seats, and checkout
 routes. Keep checking those against the licensing implementation. The live
 marketing pages now use email inquiries and do not publish plan pricing.
 """
+import json
 import re
 from pathlib import Path
 
@@ -21,7 +22,20 @@ LS = ROOT / "license-server/src"
 ROUTER = (LS / "index.ts").read_text()
 STOREFRONT = (LS / "routes/storefront.ts").read_text()
 ISSUE = (LS / "license/issue.ts").read_text()
-ENTITLEMENTS = (LS / "license/entitlements.ts").read_text()
+PRICING = json.loads((LS / "pricing.json").read_text())
+
+
+def _plan(plan_id: str) -> dict:
+    return next(p for p in PRICING["plans"] if p["id"] == plan_id)
+
+
+def _dollars(cents: int) -> str:
+    return f"${cents // 100:,}" if cents % 100 == 0 else f"${cents / 100:,.2f}"
+
+
+ANNUAL = _dollars(_plan("family_annual")["amount_cents"])
+MONTHLY = _dollars(_plan("family_monthly")["amount_cents"])
+SAVING = _dollars(_plan("family_monthly")["amount_cents"] * 12 - _plan("family_annual")["amount_cents"])
 
 
 def _section() -> str:
@@ -69,8 +83,11 @@ def test_the_trial_length_is_the_signed_one():
 
 @pytest.mark.parametrize("figure", ["$1,999", "$199", "$389"])
 def test_legacy_prices_remain_consistent_with_the_storefront(figure):
+    """The storefront prints license-server/src/pricing.json, which it
+    imports; the chooser fixture must show the same figures."""
     assert figure in OFFER, f"{figure} is missing from the chooser"
-    assert figure in STOREFRONT, f"{figure} is missing from the licensing storefront"
+    assert figure in {ANNUAL, MONTHLY, SAVING}, f"{figure} is not a price in license-server/src/pricing.json"
+    assert 'from "../pricing"' in STOREFRONT, "the storefront no longer reads its prices from pricing.json"
     assert figure not in LAUNCH, f"{figure} must not be published on the marketing page"
 
 def test_legacy_coop_price_is_not_a_public_marketing_offer():
@@ -86,11 +103,11 @@ def test_no_other_dollar_figure_appears():
 
 
 def test_the_annual_price_is_the_storefronts():
-    assert "$1,999" in STOREFRONT and 'data-annual="1999"' in OFFER
+    assert ANNUAL == "$1,999" and f'data-annual="{_plan("family_annual")["amount_cents"] // 100}"' in OFFER
 
 
 def test_six_children_matches_the_seats_signed_into_the_licence():
-    seats = int(re.search(r"ANNUAL_FAMILY_ENTITLEMENT[^}]*seats: (\d+)", ENTITLEMENTS, re.S).group(1))
+    seats = _plan("family_annual")["children"]
     words = dict(enumerate("zero one two three four five six seven eight nine ten eleven twelve".split()))
     assert seats in words, f"the licence signs {seats} seats; spell it out here and on the page"
     assert f"Up to {words[seats]} children" in OFFER, f"the licence signs {seats} seats; the chooser says otherwise"
@@ -149,5 +166,6 @@ def test_the_change_filter_names_every_source_this_reads():
     alternatives = line.split("'")[1].strip("^()").split("|")
     for needed in (r"site/index\.html", r"site/assets/offer\.js", r"site/privacy/index\.html", r"demo/public/launch\.html",
                    r"license-server/src/index\.ts", r"license-server/src/routes/storefront\.ts",
-                   r"license-server/src/license/issue\.ts", r"license-server/src/license/entitlements\.ts"):
+                   r"license-server/src/license/issue\.ts", r"license-server/src/license/entitlements\.ts",
+                   r"license-server/src/pricing\.json"):
         assert needed in alternatives, f"{needed} is not in test.yml's change filter"

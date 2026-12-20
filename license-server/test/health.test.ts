@@ -1,12 +1,13 @@
 /**
- * /v1/health additions: migration 0008, and once a price is configured, the
- * Stripe secrets and the operator alert address (presence only).
+ * /v1/health additions: migration 0008; once a Stripe key is set, the Stripe
+ * secrets and the operator alert address (presence only); and for every open
+ * checkout, a live Stripe price that matches src/pricing.json.
  */
 
 import { describe, expect, it } from "vitest";
 import Database from "better-sqlite3";
 import type { Env } from "../src/types";
-import { handleHealth, stripeKeyMode } from "../src/routes/health";
+import { handleHealth, stripeKeyMode, type LivePrice } from "../src/routes/health";
 import { createTestD1 } from "./helpers/d1sqlite";
 import { VECTOR } from "./vectors/cross-language";
 
@@ -21,26 +22,25 @@ function env(overrides: Partial<Env> = {}): Env {
 }
 
 describe("GET /v1/health", () => {
-  it("a trial-only deployment (no price, no Stripe secrets, no alert address) is healthy", async () => {
+  it("a trial-only deployment (no checkout, no Stripe secrets, no alert address) is healthy", async () => {
     const res = await handleHealth(env());
     expect(res.status).toBe(200);
     const body = (await res.json()) as { checks: Record<string, boolean> };
     expect(body.checks).not.toHaveProperty("stripe_webhook_secret");
   });
 
-  it("with a price set, a missing webhook secret fails the check", async () => {
+  it("with a Stripe key set, a missing webhook secret fails the check", async () => {
     const res = await handleHealth(
-      env({ STRIPE_PRICE_ID_ANNUAL: "price_x", STRIPE_SECRET_KEY: "sk_test_SENTINEL", OPERATOR_ALERT_EMAIL: "ops@example.invalid" }),
+      env({ STRIPE_SECRET_KEY: "sk_test_SENTINEL", OPERATOR_ALERT_EMAIL: "ops@example.invalid" }),
     );
     expect(res.status).toBe(503);
     const body = (await res.json()) as { checks: Record<string, boolean> };
     expect(body.checks).toMatchObject({ stripe_secret_key: true, stripe_webhook_secret: false, operator_alert_email: true });
   });
 
-  it("with a price set, everything present passes", async () => {
+  it("with a Stripe key set, everything present passes", async () => {
     const res = await handleHealth(
       env({
-        STRIPE_PRICE_ID_ANNUAL: "price_x",
         STRIPE_SECRET_KEY: "rk_test_SENTINEL",
         STRIPE_WEBHOOK_SECRET: "whsec_SENTINEL",
         OPERATOR_ALERT_EMAIL: "ops@example.invalid",
@@ -49,12 +49,13 @@ describe("GET /v1/health", () => {
     );
     expect(res.status).toBe(200);
     const text = await res.text();
-    for (const secret of ["SENTINEL", "ops@example.invalid", "price_x"]) expect(text).not.toContain(secret);
+    for (const secret of ["SENTINEL", "ops@example.invalid"]) expect(text).not.toContain(secret);
     expect(JSON.parse(text).info).toEqual({
       stripe_key_mode: "test",
       email_allowlist: "restricted",
       placeholder_address: true,
       last_stripe_reconciliation: "never",
+      stripe_price_mismatches: [],
     });
   });
 
@@ -103,7 +104,6 @@ describe("GET /v1/health", () => {
   });
 
   const selling = {
-    STRIPE_PRICE_ID_ANNUAL: "price_x",
     STRIPE_WEBHOOK_SECRET: "whsec_x",
     OPERATOR_ALERT_EMAIL: "ops@agnusdei.ai",
   };
@@ -151,5 +151,59 @@ describe("GET /v1/health", () => {
     const res = await handleHealth(env({ BEDE_ENVIRONMENT: "production" }));
     expect(res.status).toBe(200);
     expect(((await res.json()) as { checks: Record<string, boolean> }).checks).not.toHaveProperty("email_allowlist_restricted");
+  });
+});
+
+describe("the live Stripe price of every open checkout", () => {
+  const open = {
+    STRIPE_CHECKOUT_LOOKUP_KEYS: "bede_family_annual",
+    STRIPE_SECRET_KEY: "sk_test_x",
+    STRIPE_WEBHOOK_SECRET: "whsec_x",
+    OPERATOR_ALERT_EMAIL: "ops@agnusdei.ai",
+  };
+  const annual: LivePrice = { lookup_key: "bede_family_annual", unit_amount: 199_900, currency: "usd", interval: "year", interval_count: 1 };
+  const report = async (prices: LivePrice[] | Error) => {
+    const res = await handleHealth(env(open), {
+      prices: async () => {
+        if (prices instanceof Error) throw prices;
+        return prices;
+      },
+    });
+    return { status: res.status, body: (await res.json()) as { checks: Record<string, boolean>; info: { stripe_price_mismatches: string[] } } };
+  };
+
+  it("passes when the live price matches pricing.json", async () => {
+    const { status, body } = await report([annual]);
+    expect(status).toBe(200);
+    expect(body.checks.stripe_prices).toBe(true);
+  });
+
+  for (const [what, price] of [
+    ["amount", { ...annual, unit_amount: 214_900 }],
+    ["currency", { ...annual, currency: "eur" }],
+    ["cadence", { ...annual, interval: "month" }],
+    ["interval count", { ...annual, interval_count: 3 }],
+  ] as const) {
+    it(`fails when the live price's ${what} differs, naming the lookup key`, async () => {
+      const { status, body } = await report([price]);
+      expect(status).toBe(503);
+      expect(body.checks.stripe_prices).toBe(false);
+      expect(body.info.stripe_price_mismatches).toEqual(["bede_family_annual"]);
+    });
+  }
+
+  it("fails when Stripe has no price with that lookup key, or cannot be asked", async () => {
+    expect((await report([])).status).toBe(503);
+    expect((await report(new Error("down"))).status).toBe(503);
+  });
+
+  it("asks nothing and checks nothing while no checkout is open", async () => {
+    const res = await handleHealth(env({ STRIPE_SECRET_KEY: "sk_test_x", STRIPE_WEBHOOK_SECRET: "w", OPERATOR_ALERT_EMAIL: "ops@agnusdei.ai" }), {
+      prices: async () => {
+        throw new Error("should not be asked");
+      },
+    });
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { checks: Record<string, boolean> }).checks).not.toHaveProperty("stripe_prices");
   });
 });

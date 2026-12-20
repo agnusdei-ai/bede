@@ -8,7 +8,6 @@ import { describe, expect, it, vi } from "vitest";
 import type { Env } from "../src/types";
 import { sendOperatorAlert } from "../src/alerts";
 import { alertIfNeeded } from "../src/reconcile";
-import { beginFulfilment, markFailed } from "../src/fulfilment";
 import { createTestD1 } from "./helpers/d1sqlite";
 
 const MAIL = { RESEND_API_KEY: "re_test", RESEND_FROM_ADDRESS: "Bede <bede@agnusdei.ai>" };
@@ -39,17 +38,10 @@ describe("operator alerts", () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("down", { status: 500 })));
     const errors = vi.spyOn(console, "error").mockImplementation(() => {});
     const env = { DB: createTestD1(), ...MAIL, OPERATOR_ALERT_EMAIL: "ops@agnusdei.ai" } as Env;
-    const begun = await beginFulfilment(env.DB, {
-      kind: "issue",
-      source: "webhook",
-      provider: "stripe",
-      externalSubscriptionId: "sub_1",
-      nowIso: "2026-01-01T00:00:00.000Z",
-    });
-    await markFailed(env.DB, begun.operationId, "database_error", "2026-01-01T00:00:00.000Z");
-    await expect(alertIfNeeded(env, new Date().toISOString(), null)).resolves.toBe("failed");
-    // Not marked as alerted, so the next tick tries again.
-    expect(await env.DB.prepare("select alerted_at from fulfilments").bind().first()).toEqual({ alerted_at: null });
+    const run = { outcome: "error" as const, detail: "stripe_request_failed" as const, checked: 0, changed: 0, failed: [] };
+    await expect(alertIfNeeded(env, new Date().toISOString(), run)).resolves.toBe("failed");
+    // Not recorded as sent, so the next run tries again.
+    expect(await env.DB.prepare("select count(*) as n from reconciliation_runs where scope = 'stripe_alert'").first()).toEqual({ n: 0 });
     errors.mockRestore();
   });
 });

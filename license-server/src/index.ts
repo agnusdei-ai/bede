@@ -8,7 +8,9 @@
  *     GET  /schools                 private and charter schools: inquiry only, no self-service license
  *     GET  /checkout/family-annual  Stripe Checkout Session → 303 to Stripe
  *     POST /v1/trial                self-serve, no-card trial key
- *     POST /v1/webhooks/stripe      verified events → issue/renew/revoke
+ *     POST /v1/webhooks/stripe      verified events → sync the subscription
+ *     POST /v1/billing/portal       Stripe Customer Portal, by licence key
+ *     POST /v1/key/resend           email the key again, to the address on file
  *
  *   Runtime path (the family instance's daily heartbeat):
  *     POST /v1/activate             bind an install to a license (cap 2)
@@ -21,7 +23,7 @@
  *     POST /operator/licenses/:id/resend
  *     POST /operator/licenses/:id/reinstate     lift an administrative revocation
  *     POST /operator/licenses/:id/release-hold  clear a refund or dispute hold
- *     GET  /operator/fulfilments                paid purchases and their state
+ *     POST /operator/subscriptions/:id/sync     set the licence from Stripe
  *     POST /operator/test-clock-checkout        staging only, test keys only
  *
  * Rate limiting: every public surface gets its own per-IP sliding-window
@@ -50,6 +52,7 @@ import {
   handleCancelState,
 } from "./routes/cancel";
 import { handleStorefront, handleSchools, handleFamilyAnnualCheckout, pageHeaders as cancelPageHeaders } from "./routes/storefront";
+import { handleBillingPortal, handleKeyResend } from "./routes/billing";
 import { handleTrial } from "./routes/trial";
 import { handleActivate, handleValidate } from "./routes/runtime";
 import { handleOperator } from "./routes/operator";
@@ -95,9 +98,9 @@ export default {
       console.log(
         `license deliveries ${nowIso}: considered=${retried.considered} sent=${retried.sent} failed=${retried.failed}`,
       );
-      // Every tick retries paid purchases stuck short of a licence; the tick
-      // in the first quarter of each hour also checks Stripe's paid invoices
-      // (src/reconcile.ts). It never throws into this handler.
+      // The tick in the first quarter of each hour syncs every Bede
+      // subscription from Stripe (src/reconcile.ts). It never throws into
+      // this handler.
       const minute = new Date(event.scheduledTime ?? Date.now()).getUTCMinutes();
       await reconcile(env, nowIso, { includeStripe: minute < 15 });
     }
@@ -151,6 +154,14 @@ async function route(request: Request, env: Env): Promise<Response> {
         return methodNotAllowed("POST");
       case "/v1/validate":
         if (method === "POST") return handleValidate(request, env, globalLimiter);
+        return methodNotAllowed("POST");
+      // A family's own billing routes (src/routes/billing.ts). POST: the
+      // licence key or address travels in the body, never in a URL.
+      case "/v1/billing/portal":
+        if (method === "POST") return handleBillingPortal(request, env, globalLimiter);
+        return methodNotAllowed("POST");
+      case "/v1/key/resend":
+        if (method === "POST") return handleKeyResend(request, env, globalLimiter);
         return methodNotAllowed("POST");
       // The cancellation SCREENS. Pages are GET and credentials travel by
       // POST: a licence key or one-time token in a query string is written

@@ -1,23 +1,20 @@
 /**
- * Storefront + checkout tests — the one rendered surface and its one
- * payment path. The page must reproduce the pricing reference verbatim
- * (the storefront never invents prices), carry exactly ONE subscribe CTA
- * to /checkout/family-annual (never a processor picker), and handle the
- * ?welcome=1 banner. The checkout route is tested against a mocked Stripe
- * SDK class: unconfigured price → 503 (never call Stripe with an empty
- * price), configured → 303 to the hosted session, Stripe failure → 502,
- * per-IP limits trip.
+ * Storefront + checkout tests: the one rendered surface and its payment path.
+ * The page prints the figures in src/pricing.json, which must match the
+ * pricing reference (docs/marketing/membership-pricing.html); it carries
+ * exactly ONE subscribe CTA to /checkout/family-annual; and checkout finds the
+ * Stripe price by lookup key and tags the subscription with its plan. The
+ * checkout runs against the Stripe stand-in (test/helpers/stripe_fake.ts).
  */
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
-  ANNUAL_PRICE_USD,
-  ANNUAL_SAVING_USD,
+  ANNUAL_PRICE_CENTS,
+  ANNUAL_SAVING_CENTS,
   FOOTER,
-  MONTHLY_PRICE_USD,
-  PRINTED_PRICES,
+  MONTHLY_PRICE_CENTS,
   dollars,
   NAV,
   SITE,
@@ -32,45 +29,12 @@ import {
   storefrontPage,
 } from "../../src/routes/storefront";
 import { createSlidingWindowLimiter } from "../../src/ratelimit";
-import { familyAnnualEntitlement } from "../../src/config";
 import { TRIAL_DAYS } from "../../src/license/issue";
 import type { Env } from "../../src/types";
+import { StripeFake } from "../helpers/stripe_fake";
 
-const { createSessionSpy } = vi.hoisted(() => ({ createSessionSpy: vi.fn<() => Promise<{ url: string | null }>>() }));
-
-vi.mock("../../src/config", () => ({
-  familyAnnualEntitlement: vi.fn<typeof familyAnnualEntitlement>(),
-}));
-
-// The Stripe SDK is mocked at the module boundary: the checkout route's
-// contract is "create a subscription-mode session and 303 to its URL" —
-// the SDK's HTTP behavior is Stripe's problem, the call SHAPE is ours.
-vi.mock("stripe", () => {
-  class FakeStripe {
-    static createFetchHttpClient = () => ({});
-    checkout = { sessions: { create: createSessionSpy } };
-    constructor(
-      public key: string,
-      public options: Record<string, unknown>,
-    ) {}
-  }
-  return { default: FakeStripe };
-});
-
-import Stripe from "stripe";
-
-const CONFIGURED = {
-  priceId: "price_test_family",
-  tier: "core" as const,
-  seats: 6,
-  maxActivations: 2,
-  cadence: "annual" as const,
-  termDays: 365,
-  planName: "Bede Annual Family Membership",
-};
-
-function makeEnv(): Env {
-  return { STRIPE_SECRET_KEY: "sk_test_x" } as Env;
+function makeEnv(overrides: Partial<Env> = {}): Env {
+  return { STRIPE_SECRET_KEY: "sk_test_x", STRIPE_CHECKOUT_LOOKUP_KEYS: "bede_family_annual", ...overrides } as Env;
 }
 
 function checkoutRequest(): Request {
@@ -80,9 +44,12 @@ function checkoutRequest(): Request {
   });
 }
 
+let stripe: StripeFake;
 beforeEach(() => {
-  createSessionSpy.mockReset();
-  vi.mocked(familyAnnualEntitlement).mockReturnValue(CONFIGURED);
+  stripe = new StripeFake().install();
+  stripe.prices = [
+    { id: "price_live_annual", lookup_key: "bede_family_annual", unit_amount: 199_900, currency: "usd", recurring: { interval: "year", interval_count: 1 } },
+  ];
 });
 
 describe("GET / — the storefront page", () => {
@@ -143,16 +110,11 @@ describe("GET / — the storefront page", () => {
   });
 
   it("makes paying yearly the discount: $1,999 a year against $199 a month (entry 67)", () => {
-    expect(ANNUAL_PRICE_USD).toBe(1999);
-    expect(MONTHLY_PRICE_USD).toBe(199);
-    expect(ANNUAL_SAVING_USD).toBe(MONTHLY_PRICE_USD * 12 - ANNUAL_PRICE_USD);
-    expect(ANNUAL_SAVING_USD).toBe(389);
-    expect(ANNUAL_SAVING_USD).toBeGreaterThan(0);
-    expect(PRINTED_PRICES).toEqual({
-      annual: dollars(ANNUAL_PRICE_USD),
-      monthly: dollars(MONTHLY_PRICE_USD),
-      saving: dollars(ANNUAL_SAVING_USD),
-    });
+    expect(ANNUAL_PRICE_CENTS).toBe(199_900);
+    expect(MONTHLY_PRICE_CENTS).toBe(19_900);
+    expect(ANNUAL_SAVING_CENTS).toBe(MONTHLY_PRICE_CENTS * 12 - ANNUAL_PRICE_CENTS);
+    expect(dollars(ANNUAL_SAVING_CENTS)).toBe("$389");
+    expect(ANNUAL_SAVING_CENTS).toBeGreaterThan(0);
     const page = storefrontPage({ checkoutAvailable: false });
     expect(page).toContain("$1,999<span class=\"per\">/year</span>");
     expect(page).toContain("$199<span class=\"per\">/month</span>");
@@ -190,13 +152,13 @@ describe("GET / — the storefront page", () => {
     expect(page).toContain('id="trial-form"');
   });
 
-  it("shows Subscribe only with both a configured price and a Stripe key", async () => {
-    const page = (key: string) =>
-      handleStorefront(new Request("https://license.example.com/"), { STRIPE_SECRET_KEY: key }).text();
-    expect(await page("sk_test_sample")).toContain('id="subscribe"');
-    expect(await page("")).not.toContain('id="subscribe"'); // a trial-only deployment
-    vi.mocked(familyAnnualEntitlement).mockReturnValue(null);
-    expect(await page("sk_test_sample")).not.toContain('id="subscribe"');
+  it("shows Subscribe only with the plan opened by lookup key and a Stripe key", async () => {
+    const page = (env: Partial<Env>) => handleStorefront(new Request("https://license.example.com/"), makeEnv(env)).text();
+    expect(await page({})).toContain('id="subscribe"');
+    expect(await page({ STRIPE_SECRET_KEY: "" })).not.toContain('id="subscribe"'); // a trial-only deployment
+    expect(await page({ STRIPE_CHECKOUT_LOOKUP_KEYS: "" })).not.toContain('id="subscribe"'); // production as it ships
+    // A lookup key pricing.json does not sell by checkout opens nothing.
+    expect(await page({ STRIPE_CHECKOUT_LOOKUP_KEYS: "bede_family_monthly" })).not.toContain('id="subscribe"');
   });
 
   it("tells a family to download and install Bede, never to run a command", () => {
@@ -250,45 +212,48 @@ describe("GET / — the storefront page", () => {
 });
 
 describe("GET /checkout/family-annual", () => {
-  it("answers 503 checkout_not_configured while no price id is configured — never a Stripe call with an empty price", async () => {
-    vi.mocked(familyAnnualEntitlement).mockReturnValue(null);
-    const env = makeEnv();
-    const response = await handleFamilyAnnualCheckout(checkoutRequest(), env, createSlidingWindowLimiter());
+  it("answers 503 checkout_not_configured while no lookup key is open, and never calls Stripe", async () => {
+    const response = await handleFamilyAnnualCheckout(checkoutRequest(), makeEnv({ STRIPE_CHECKOUT_LOOKUP_KEYS: "" }), createSlidingWindowLimiter());
     expect(response.status).toBe(503);
     expect(await response.json()).toEqual({ error: "checkout_not_configured" });
-    expect(createSessionSpy).not.toHaveBeenCalled();
+    expect(stripe.calls).toEqual([]);
   });
 
   it("refuses checkout, and never calls Stripe, when the key is in the other mode from the deployment", async () => {
     for (const env of [
-      { STRIPE_SECRET_KEY: "sk_test_x", BEDE_ENVIRONMENT: "production" },
-      { STRIPE_SECRET_KEY: "sk_live_x", BEDE_ENVIRONMENT: "staging" },
-    ] as Env[]) {
+      makeEnv({ STRIPE_SECRET_KEY: "sk_test_x", BEDE_ENVIRONMENT: "production" }),
+      makeEnv({ STRIPE_SECRET_KEY: "sk_live_x", BEDE_ENVIRONMENT: "staging" }),
+    ]) {
       const response = await handleFamilyAnnualCheckout(checkoutRequest(), env, createSlidingWindowLimiter());
       expect(response.status).toBe(503);
       expect(await response.json()).toEqual({ error: "checkout_not_configured" });
       expect(checkoutAvailable(env)).toBe(false);
     }
-    expect(createSessionSpy).not.toHaveBeenCalled();
-    expect(checkoutAvailable({ STRIPE_SECRET_KEY: "sk_live_x", BEDE_ENVIRONMENT: "production" } as Env)).toBe(true);
+    expect(stripe.calls).toEqual([]);
+    expect(checkoutAvailable(makeEnv({ STRIPE_SECRET_KEY: "sk_live_x", BEDE_ENVIRONMENT: "production" }))).toBe(true);
   });
 
-  it("answers a BROWSER with a page, not JSON, while unconfigured — the agnusdei.ai chooser links here", async () => {
-    vi.mocked(familyAnnualEntitlement).mockReturnValue(null);
+  it("answers 503 when Stripe has no active price with the plan's lookup key, and creates no session", async () => {
+    stripe.prices = [];
+    const response = await handleFamilyAnnualCheckout(checkoutRequest(), makeEnv(), createSlidingWindowLimiter());
+    expect(response.status).toBe(503);
+    expect(stripe.sessions).toEqual([]);
+  });
+
+  it("answers a BROWSER with a page, not JSON, while unconfigured", async () => {
     const req = new Request("https://license.example.com/checkout/family-annual", { headers: { accept: "text/html,application/xhtml+xml" } });
-    const response = await handleFamilyAnnualCheckout(req, makeEnv(), createSlidingWindowLimiter());
+    const response = await handleFamilyAnnualCheckout(req, makeEnv({ STRIPE_CHECKOUT_LOOKUP_KEYS: "" }), createSlidingWindowLimiter());
     expect(response.status).toBe(503);
     expect(response.headers.get("content-type")).toContain("text/html");
     expect(response.headers.get("content-security-policy")).toContain("default-src 'none'");
     const body = await response.text();
     expect(body).toContain("Nothing was charged");
     expect(body).toContain('href="/#trial-form"');
-    expect(createSessionSpy).not.toHaveBeenCalled();
   });
 
   it("answers a BROWSER with a page when Stripe fails or the visitor is rate-limited, never raw JSON", async () => {
     const html = { accept: "text/html", "cf-connecting-ip": "203.0.113.12" };
-    createSessionSpy.mockRejectedValue(new Error("stripe down"));
+    stripe.prices = null as never; // prices.list throws
     const failed = await handleFamilyAnnualCheckout(
       new Request("https://license.example.com/checkout/family-annual", { headers: html }), makeEnv(), createSlidingWindowLimiter());
     expect(failed.status).toBe(502);
@@ -307,63 +272,37 @@ describe("GET /checkout/family-annual", () => {
   });
 
   it("keeps answering JSON to a non-browser caller on a Stripe failure", async () => {
-    createSessionSpy.mockRejectedValue(new Error("stripe down"));
+    stripe.prices = null as never;
     const response = await handleFamilyAnnualCheckout(checkoutRequest(), makeEnv(), createSlidingWindowLimiter());
     expect(response.status).toBe(502);
     expect(await response.json()).toEqual({ error: "checkout_session_failed" });
   });
 
-  it("creates a subscription-mode Checkout Session for the ONE configured price and 303s to it", async () => {
-    const env = makeEnv();
-    createSessionSpy.mockResolvedValue({ url: "https://checkout.stripe.com/c/pay/test_session" });
-
-    const response = await handleFamilyAnnualCheckout(checkoutRequest(), env, createSlidingWindowLimiter());
+  it("creates a subscription-mode session on the price found by lookup key, tags the subscription with its plan, and 303s to it", async () => {
+    const response = await handleFamilyAnnualCheckout(checkoutRequest(), makeEnv(), createSlidingWindowLimiter());
     expect(response.status).toBe(303);
-    expect(response.headers.get("location")).toBe("https://checkout.stripe.com/c/pay/test_session");
-
-    expect(createSessionSpy).toHaveBeenCalledTimes(1);
-    const [params] = createSessionSpy.mock.calls[0] as unknown as [
-      {
-        mode: string;
-        line_items: { price: string; quantity: number }[];
-        metadata: { price_id: string };
-        success_url: string;
-        cancel_url: string;
-      },
-    ];
-    expect(params.mode).toBe("subscription");
-    expect(params.line_items).toEqual([{ price: "price_test_family", quantity: 1 }]);
-    // bede_checkout marks the session as ours (src/adapters/stripe.ts).
-    expect(params.metadata).toEqual({ price_id: "price_test_family", bede_checkout: "family" });
-    expect(params.success_url).toBe("https://license.example.com/?welcome=1");
-    expect(params.cancel_url).toBe("https://license.example.com/");
-    expect(Stripe.createFetchHttpClient).toBeTruthy(); // Workers' fetch client is the lock
-  });
-
-  it("answers 502 when Stripe fails — the browser learns nothing attackable", async () => {
-    const env = makeEnv();
-    createSessionSpy.mockRejectedValue(new Error("stripe is down"));
-    const response = await handleFamilyAnnualCheckout(checkoutRequest(), env, createSlidingWindowLimiter());
-    expect(response.status).toBe(502);
-    expect(await response.json()).toEqual({ error: "checkout_session_failed" });
+    expect(response.headers.get("location")).toBe("https://checkout.stripe.com/c/pay/cs_test_fake");
+    expect(stripe.calls).toContain("prices.list bede_family_annual");
+    expect(stripe.sessions).toHaveLength(1);
+    expect(stripe.sessions[0]).toMatchObject({
+      mode: "subscription",
+      line_items: [{ price: "price_live_annual", quantity: 1 }],
+      subscription_data: { metadata: { bede_plan: "family_annual" } },
+      success_url: "https://license.example.com/?welcome=1",
+      cancel_url: "https://license.example.com/",
+    });
   });
 
   it("trips its per-IP limit (10/hour) without creating sessions", async () => {
-    const env = makeEnv();
-    createSessionSpy.mockResolvedValue({ url: "https://checkout.stripe.com/c/pay/test_session" });
     let now = 1_700_000_000_000;
     const limiter = createSlidingWindowLimiter(() => now);
-
     for (let i = 0; i < 10; i++) {
-      const ok = await handleFamilyAnnualCheckout(checkoutRequest(), env, limiter);
-      expect(ok.status).toBe(303);
+      expect((await handleFamilyAnnualCheckout(checkoutRequest(), makeEnv(), limiter)).status).toBe(303);
     }
-    const blocked = await handleFamilyAnnualCheckout(checkoutRequest(), env, limiter);
-    expect(blocked.status).toBe(429);
-    expect(createSessionSpy).toHaveBeenCalledTimes(10); // the 11th never reached Stripe
+    expect((await handleFamilyAnnualCheckout(checkoutRequest(), makeEnv(), limiter)).status).toBe(429);
+    expect(stripe.sessions).toHaveLength(10);
     now += 3_600_000 + 1;
-    const freed = await handleFamilyAnnualCheckout(checkoutRequest(), env, limiter);
-    expect(freed.status).toBe(303);
+    expect((await handleFamilyAnnualCheckout(checkoutRequest(), makeEnv(), limiter)).status).toBe(303);
   });
 });
 

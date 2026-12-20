@@ -14,89 +14,59 @@
  * issued on purpose.
  */
 
-import Stripe from "stripe";
+import type Stripe from "stripe";
 import type { Env } from "../types";
 import type { PaymentEvent } from "../adapters/base";
-import { record as recordBillingEvent } from "../audit/billing_events";
+import { newOperationId, record as recordBillingEvent } from "../audit/billing_events";
 import { sendOperatorAlert } from "../alerts";
-import { newOperationId } from "../fulfilment";
 import { REFUND_AND_DISPUTE_POLICY, type HoldAction } from "./refund_policy";
-import { stripeClient } from "./subscription";
+import { stripeClient } from "../stripe_client";
 import { OVERRIDABLE_REVOCATION } from "../license/issue";
-import { configuredEntitlements } from "../config";
-import { BEDE_CHECKOUT_METADATA } from "../adapters/stripe";
+import { PLAN_METADATA_KEY } from "../pricing";
 
 export interface HoldDeps {
   /** The customer a charge belongs to (a dispute names only its charge).
    * Needs Charges read on the Stripe key. Throws on a provider error; answers
    * null when the charge has no customer. */
   retrieveChargeCustomer(chargeId: string): Promise<string | null>;
-  /** Whether this Stripe customer has, or had, a subscription to one of the
-   * given Bede prices, or completed a checkout our storefront created (the
-   * bede_checkout marker). The price list may be empty (a deploy without the
-   * price id): the marker still answers, since a purchase made while the price
-   * was set can be recovered later. Asked only when Bede holds no trace of the
-   * customer (no licence, no fulfilment row). Throws when it cannot tell (a
-   * provider error, too many to read, or no key configured); the caller then
-   * records conservatively. */
-  customerHasBedeSubscription(customerId: string, priceIds: readonly string[]): Promise<boolean>;
+  /** Whether this Stripe customer has, or had, a subscription tagged with a
+   * Bede plan (metadata.bede_plan). Asked only when Bede holds no licence for
+   * the customer. Throws when it cannot tell (a provider error, too many to
+   * read, or no key configured); the caller then records conservatively. */
+  customerHasBedeSubscription(customerId: string): Promise<boolean>;
 }
 
-export function stripeHoldDeps(env: Pick<Env, "STRIPE_SECRET_KEY">): HoldDeps {
+export function stripeHoldDeps(env: Pick<Env, "STRIPE_SECRET_KEY" | "BEDE_ENVIRONMENT">): HoldDeps {
   return {
     async retrieveChargeCustomer(chargeId) {
       const charge: Stripe.Charge = await stripeClient(env).charges.retrieve(chargeId);
       return typeof charge.customer === "string" ? charge.customer : charge.customer?.id ?? null;
     },
-    async customerHasBedeSubscription(customerId, priceIds) {
-      if (!env.STRIPE_SECRET_KEY) throw new Error("stripe_unconfigured");
-      const stripe = stripeClient(env);
-      if (priceIds.length > 0) {
-        const wanted = new Set(priceIds);
-        const list = await stripe.subscriptions.list({ customer: customerId, status: "all", limit: 100 });
-        if (list.data.some((sub) => sub.items.data.some((item) => wanted.has(item.price.id)))) return true;
-        if (list.has_more) throw new Error("too_many_subscriptions");
-      }
-      const sessions = await stripe.checkout.sessions.list({ customer: customerId, limit: 100 });
-      if (sessions.data.some((s) => s.metadata?.[BEDE_CHECKOUT_METADATA.key] === BEDE_CHECKOUT_METADATA.value)) {
-        return true;
-      }
-      if (sessions.has_more) throw new Error("too_many_checkouts");
+    async customerHasBedeSubscription(customerId) {
+      const list = await stripeClient(env).subscriptions.list({ customer: customerId, status: "all", limit: 100 });
+      if (list.data.some((sub) => typeof sub.metadata?.[PLAN_METADATA_KEY] === "string")) return true;
+      if (list.has_more) throw new Error("too_many_subscriptions");
       return false;
     },
   };
 }
 
-/** Is this customer one of Bede's? A licence or a purchase fulfilment row says yes
- * without asking Stripe. Otherwise Stripe is asked whether the customer holds
- * a subscription to a configured Bede price or a checkout our storefront
- * made. With no price configured Stripe is still asked (the checkout marker):
- * a purchase made while the price was set can be recovered once it is set
- * again, so an empty price is not "nothing was sold". "unknown" when Stripe
- * cannot answer (a provider error, no key). */
+/** Is this customer one of Bede's? A licence says yes without asking Stripe.
+ * Otherwise Stripe is asked whether the customer has a subscription tagged
+ * with a Bede plan (metadata.bede_plan). "unknown" when Stripe cannot answer
+ * (a provider error, no key). */
 async function customerIsBede(
   env: Env,
   customerId: string,
   deps: HoldDeps,
 ): Promise<"bede" | "not_bede" | "unknown"> {
   const trace = await env.DB
-    .prepare(
-      `select 1 as n from licenses where payment_provider = 'stripe' and external_customer_id = ?
-       union all
-       select 1 as n from fulfilments where payment_provider = 'stripe' and external_customer_id = ?
-         -- A tombstone is written for ANY ended subscription on the account,
-         -- another product's included, so it is not a sign of a Bede customer.
-         and coalesce(error_code, '') != 'ended_before_checkout'
-       limit 1`,
-    )
-    .bind(customerId, customerId)
+    .prepare("select 1 as n from licenses where payment_provider = 'stripe' and external_customer_id = ? limit 1")
+    .bind(customerId)
     .first<{ n: number }>();
   if (trace) return "bede";
-  const priceIds = configuredEntitlements(env)
-    .map((row) => row.priceId)
-    .filter((id) => id.length > 0);
   try {
-    return (await deps.customerHasBedeSubscription(customerId, priceIds)) ? "bede" : "not_bede";
+    return (await deps.customerHasBedeSubscription(customerId)) ? "bede" : "not_bede";
   } catch (err) {
     console.error(
       `[license-server] could not check whether a customer is a Bede subscriber (${err instanceof Error ? err.name : "error"})`,

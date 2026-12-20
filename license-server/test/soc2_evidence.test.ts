@@ -203,15 +203,17 @@ describe("the payment provider's changes are recorded with the provider as the a
   /** Before this, a licence the webhook issued, renewed or revoked left no
    * ledger row at all: the most common billing changes were the ones the
    * evidence did not cover. */
-  it("the webhook and the shared issuance path record issue, renew and revoke", () => {
+  it("the one sync step records issue, renew and revoke, with the caller as the actor", () => {
+    const sync = codeOf(fileURLToPath(new URL("../src/sync.ts", import.meta.url)));
     const webhook = codeOf(fileURLToPath(new URL("../src/routes/webhooks.ts", import.meta.url)));
-    const issue = codeOf(fileURLToPath(new URL("../src/fulfil_issue.ts", import.meta.url)));
-    expect(webhook).toMatch(/action:\s*"license_renewed"/);
-    expect(webhook).toMatch(/action:\s*"license_revoked"/);
-    expect(webhook).toMatch(/actorKind:\s*"provider_webhook"/);
-    expect(issue).toMatch(/action:\s*"license_issued"/);
-    // Issued by a webhook or by the reconciliation: two authorities, named.
-    expect(issue).toMatch(/"system_cron"\s*:\s*"provider_webhook"/);
+    const reconcile = codeOf(fileURLToPath(new URL("../src/reconcile.ts", import.meta.url)));
+    expect(sync).toMatch(/action:\s*"license_issued"/);
+    expect(sync).toMatch(/action:\s*"license_renewed"/);
+    expect(sync).toMatch(/action:\s*"license_revoked"/);
+    // The actor is carried from the caller, never hardcoded in the sync.
+    expect(sync).toMatch(/actorKind:\s*options\.actor/);
+    expect(webhook).toMatch(/actor:\s*"provider_webhook"/);
+    expect(reconcile).toMatch(/actor:\s*"system_cron"/);
   });
 
   it("refunds and disputes record their own action and the holds they place", () => {

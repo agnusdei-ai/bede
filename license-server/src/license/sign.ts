@@ -67,8 +67,7 @@ MCowBQYDK2VwAyEAef0DjgUiPeg/2VsMLua/zi9uuIm1tQmE4htIvj/f0vQ=
 export const PRODUCTION_SIGNING: { publicKeyPem: string } = { publicKeyPem: PRODUCTION_PUBLIC_KEY_PEM };
 
 /** Thrown when a staging Worker is asked to sign with production's key. The
- * message names the private key, so fulfilment classifies it as
- * signing_key_invalid. */
+ * message names the private key. */
 export class ProductionKeyInStagingError extends Error {
   constructor() {
     super("the staging private key is production's signing key; refusing to sign");

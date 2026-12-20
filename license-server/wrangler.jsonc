@@ -14,26 +14,28 @@
   "compatibility_date": "2026-07-01",
   // `vars` are NOT secrets, and each environment block declares its own.
   //
-  // Each environment's price id lives HERE, never in the Cloudflare
+  // Prices are not here: every price lives in src/pricing.json. Which plans a
+  // deployment opens for checkout lives HERE, never in the Cloudflare
   // dashboard: `wrangler deploy` replaces the Worker's vars with this file's,
-  // so a value set in the dashboard is wiped by the next deploy (checkout
-  // closes, and a payment in flight is recorded as failed/unmapped_price until
-  // the price is back; the reconciliation then issues it).
+  // so a value set in the dashboard is wiped by the next deploy. Closing
+  // checkout never affects a family already subscribed: their licence follows
+  // their subscription's state in Stripe (src/sync.ts).
   //
   // PUBLIC_BASE_URL: the deployment's own public origin, which emails sent
   // from the cron need because they have no inbound request to read an
   // origin from. It is the trial page the setup screen links to.
-  // STRIPE_PRICE_ID_ANNUAL: the LIVE price_ id here, committed when
-  // production sells. Empty maps to nothing: checkout answers 503 and a
-  // webhook issues no license.
+  // STRIPE_CHECKOUT_LOOKUP_KEYS: the Stripe price lookup keys this deployment
+  // sells by checkout, comma separated, each a plan in src/pricing.json (for
+  // example "bede_family_annual"). Empty: no checkout, and the storefront
+  // offers only the trial.
   // OPERATOR_ALERT_EMAIL: where operator alerts go. Required (by /v1/health)
-  // once a price is set.
+  // once a Stripe key is set.
   // EMAIL_RECIPIENT_ALLOWLIST: empty means no restriction (production).
   // BEDE_ENVIRONMENT: "production" here, "staging" in env.staging. Staging
   // refuses production's signing key and purges its data after 14 days.
   "vars": {
     "PUBLIC_BASE_URL": "https://licensing.agnusdei.ai",
-    "STRIPE_PRICE_ID_ANNUAL": "",
+    "STRIPE_CHECKOUT_LOOKUP_KEYS": "",
     "OPERATOR_ALERT_EMAIL": "",
     "EMAIL_RECIPIENT_ALLOWLIST": "",
     "BEDE_ENVIRONMENT": "production"
@@ -45,8 +47,8 @@
   // reminders (src/reminders.ts) and nothing else. It is idempotent per
   // licence, and a missed day is caught up on the next run, because a notice
   // is due "on or after" its day. The 15-minute run re-tries license emails
-  // that did not go out (src/delivery.ts) and runs the reconciliation
-  // (src/reconcile.ts), including the hourly Stripe check.
+  // that did not go out (src/delivery.ts), and once an hour syncs every Bede
+  // subscription from Stripe (src/reconcile.ts).
   "triggers": { "crons": ["0 14 * * *", "*/15 * * * *"] },
   // A per-address limit on the routes that send email (src/http_guards.ts),
   // shared by every isolate in a Cloudflare location, unlike src/ratelimit.ts's
@@ -87,9 +89,9 @@
       "routes": [],
       "vars": {
         "PUBLIC_BASE_URL": "https://bede-license-server-staging.REPLACE-WITH-ACCOUNT-SUBDOMAIN.workers.dev",
-        // A TEST-mode price_ id. Stripe refuses a test price with a live key
-        // and the reverse; /v1/health's stripe_key_mode shows which key is set.
-        "STRIPE_PRICE_ID_ANNUAL": "",
+        // Lookup keys of TEST-mode prices. /v1/health checks each against
+        // src/pricing.json, and its stripe_key_mode shows which key is set.
+        "STRIPE_CHECKOUT_LOOKUP_KEYS": "",
         // Replace with a role address on @agnusdei.ai (for example a shared
         // operations mailbox) and COMMIT it, so a deploy from any checkout
         // keeps it. Never commit a personal address. Left as the placeholder,

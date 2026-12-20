@@ -11,7 +11,11 @@
  *   POST /operator/licenses/:id/reinstate  lift an administrative revocation
  *                                          (the only way out of one)
  *   POST /operator/licenses/:id/release-hold  clear a refund or dispute hold
- *   GET  /operator/fulfilments?state=stuck|failed|all  paid purchases
+ *   GET  /operator/operations/:id          the ledger rows of one operation
+ *                                          (what an alert's operation id names)
+ *   POST /operator/subscriptions/:id/sync  set the licence from the Stripe
+ *                                          subscription's current state; safe
+ *                                          to repeat
  *   POST /operator/test-clock-checkout     {"customer_id"} — staging only:
  *                                          a Checkout Session on a Stripe
  *                                          test-clock customer
@@ -27,14 +31,17 @@
 import type { Env } from "../types";
 import type { SlidingWindowLimiter } from "../ratelimit";
 import { RATE_LIMITS, clientIp, rateLimitedResponse } from "../ratelimit";
-import { annualPriceId, configuredEntitlements, storefrontUrl } from "../config";
+import { storefrontUrl } from "../config";
+import { ANNUAL_TERM_DAYS, annualFamilyEntitlement } from "../license/entitlements";
+import { PLAN_METADATA_KEY, type Plan } from "../pricing";
+import { openCheckout, priceIdForPlan } from "./storefront";
+import { syncSubscription, type SyncResult } from "../sync";
 import { maskEmail, record as recordBillingEvent } from "../audit/billing_events";
 import { OVERRIDABLE_REVOCATION, mintPaidLicenseKey, upsertCustomer } from "../license/issue";
 import { licenseDeliveryEmail } from "../email/resend";
-import { deliverWithLedger, templateFor } from "../delivery";
+import { deliverWithLedger, resendStoredKey } from "../delivery";
 import { trialExpiresDate, plausibleEmail } from "./trial";
-import { stripeClient } from "../billing/subscription";
-import { BEDE_CHECKOUT_METADATA } from "../adapters/stripe";
+import { StripeKeyModeError, StripeUnconfiguredError, stripeClient } from "../stripe_client";
 import { isStaging } from "../staging_purge";
 
 /** The operator list row — what a support query needs at a glance. */
@@ -60,6 +67,8 @@ export interface OperatorLicenseRow {
 /** The Stripe calls the test-clock route makes, injectable so tests never
  * touch the network. */
 export interface OperatorStripeDeps {
+  /** Test seam for POST /operator/subscriptions/:id/sync. */
+  sync?: (env: Env, subscriptionId: string) => Promise<SyncResult>;
   retrieveCustomer(customerId: string): Promise<{
     livemode: boolean;
     testClock: string | null;
@@ -68,13 +77,13 @@ export interface OperatorStripeDeps {
   } | null>;
   createCheckoutSession(input: {
     customer: string;
-    priceId: string;
+    plan: Plan;
     successUrl: string;
     cancelUrl: string;
   }): Promise<{ url: string | null }>;
 }
 
-function stripeOperatorDeps(env: Env): OperatorStripeDeps {
+export function stripeOperatorDeps(env: Env): OperatorStripeDeps {
   return {
     async retrieveCustomer(customerId) {
       const customer = await stripeClient(env).customers.retrieve(customerId).catch(() => null);
@@ -91,14 +100,17 @@ function stripeOperatorDeps(env: Env): OperatorStripeDeps {
         deleted: false,
       };
     },
-    async createCheckoutSession({ customer, priceId, successUrl, cancelUrl }) {
+    async createCheckoutSession({ customer, plan, successUrl, cancelUrl }) {
+      const priceId = await priceIdForPlan(env, plan);
+      if (priceId === null) return { url: null };
       const session = await stripeClient(env).checkout.sessions.create({
         mode: "subscription",
         customer,
         line_items: [{ price: priceId, quantity: 1 }],
-        // The webhook's entitlement mapping reads this, exactly as for the
+        // The licence is issued from this tag, exactly as for the
         // storefront's checkout.
-        metadata: { price_id: priceId, origin: "test_clock", [BEDE_CHECKOUT_METADATA.key]: BEDE_CHECKOUT_METADATA.value },
+        subscription_data: { metadata: { [PLAN_METADATA_KEY]: plan.id, origin: "test_clock" } },
+        metadata: { [PLAN_METADATA_KEY]: plan.id, origin: "test_clock" },
         success_url: successUrl,
         cancel_url: cancelUrl,
       });
@@ -171,8 +183,13 @@ export async function handleOperator(
   if (req.method === "POST" && path === "/operator/comp") {
     return compLicense(req, env);
   }
-  if (req.method === "GET" && path === "/operator/fulfilments") {
-    return listFulfilments(env, url);
+  const opMatch = /^\/operator\/operations\/(op_[A-Za-z0-9-]+)$/.exec(path);
+  if (req.method === "GET" && opMatch) {
+    return listOperation(env, opMatch[1]!);
+  }
+  const syncMatch = /^\/operator\/subscriptions\/([^/]+)\/sync$/.exec(path);
+  if (req.method === "POST" && syncMatch) {
+    return resyncSubscription(env, decodeURIComponent(syncMatch[1]!), deps?.sync);
   }
   if (req.method === "POST" && path === "/operator/test-clock-checkout") {
     return testClockCheckout(req, env, url, deps);
@@ -283,52 +300,14 @@ async function revokeLicense(env: Env, licenseId: string): Promise<Response> {
 /** Re-deliver the stored key for the row's tier — the rescue path for
  * "the email never arrived" and for comps minted before an email failure. */
 async function resendLicense(env: Env, licenseId: string): Promise<Response> {
-  const row = await env.DB
-    .prepare(
-      `select l.license_key, l.tier, c.email, d.plan_name as plan_name
-       from licenses l join customers c on c.id = l.customer_id
-         left join license_deliveries d on d.license_id = l.id
-       where l.id = ?`,
-    )
-    .bind(licenseId)
-    .first<{ license_key: string; tier: string; email: string; plan_name: string | null }>();
-  if (!row) {
-    return Response.json({ error: "not_found" }, { status: 404 });
-  }
-
-  // An explicit operator resend is allowed even for a key already marked sent
-  // ("the email never arrived" is exactly when it is used), so reset the ledger
-  // row to failed first: the claim in deliverWithLedger then wins, and the
-  // attempt count and outcome are recorded like any other.
-  await env.DB
-    .prepare(
-      `insert into license_deliveries (license_id, status, plan_name, attempts, first_attempt_at, last_attempt_at)
-       values (?, 'failed', ?, 0, ?, ?)
-       on conflict(license_id) do update set status = 'failed'
-       where license_deliveries.status in ('sent', 'refused')`,
-    )
-    .bind(licenseId, row.plan_name ?? (row.tier === "trial" ? null : OPERATOR_PLAN_NAME), new Date().toISOString(), new Date().toISOString())
-    .run();
-  const template = templateFor(env, {
-    tier: row.tier,
-    license_key: row.license_key,
-    plan_name: row.plan_name ?? OPERATOR_PLAN_NAME,
-  });
-  const outcome = await deliverWithLedger(env, {
-    licenseId,
-    planName: row.tier === "trial" ? null : (row.plan_name ?? OPERATOR_PLAN_NAME),
-    to: row.email,
-    subject: template.subject,
-    html: template.html,
-  });
+  const outcome = await resendStoredKey(env, licenseId);
+  if (outcome === null) return Response.json({ error: "not_found" }, { status: 404 });
   if (outcome.status !== "sent") {
     return Response.json({ error: "email_failed", delivery: outcome.status }, { status: 502 });
   }
   return Response.json({ id: licenseId, resent: true });
 }
 
-/** Comp a complimentary annual license: mint (same wire format as a paid
- * one), record with payment_provider 'none', email it. No Stripe anywhere. */
 async function compLicense(req: Request, env: Env): Promise<Response> {
   let parsed: unknown;
   try {
@@ -348,12 +327,18 @@ async function compLicense(req: Request, env: Env): Promise<Response> {
     return Response.json({ error: "invalid_request" }, { status: 400 });
   }
 
-  // The entitlement SHAPE (tier/seats/term) — the comp never touches
-  // Stripe, so a configured price id is irrelevant here.
-  const entitlement = configuredEntitlements(env)[0];
-  if (!entitlement) {
-    return Response.json({ error: "entitlement_unconfigured" }, { status: 503 });
-  }
+  // A family already paying for Bede does not also get a free licence.
+  const paid = await env.DB
+    .prepare(
+      `select 1 as n from licenses l join customers c on c.id = l.customer_id
+       where c.email = ? and l.payment_provider = 'stripe' and l.status = 'active' limit 1`,
+    )
+    .bind(email)
+    .first<{ n: number }>();
+  if (paid) return Response.json({ error: "has_paid_subscription" }, { status: 409 });
+
+  // The entitlement shape (tier, seats) of the annual Family plan.
+  const entitlement = annualFamilyEntitlement();
 
   const licenseId = crypto.randomUUID();
   const nowIso = new Date().toISOString();
@@ -364,7 +349,7 @@ async function compLicense(req: Request, env: Env): Promise<Response> {
     entitlement,
     environment: env.BEDE_ENVIRONMENT,
   });
-  const validUntil = new Date(Date.now() + entitlement.termDays * 86_400_000).toISOString();
+  const validUntil = new Date(Date.now() + ANNUAL_TERM_DAYS * 86_400_000).toISOString();
   const customerId = await upsertCustomer(env.DB, email, nowIso);
   await env.DB
     .prepare(
@@ -450,26 +435,44 @@ async function releaseHold(env: Env, licenseId: string): Promise<Response> {
   return Response.json({ id: licenseId, hold_reason: null });
 }
 
-/** Paid purchases and their fulfilment state. No customer email: the
- * operation id is what an alert names, and this is where it is looked up. */
-async function listFulfilments(env: Env, url: URL): Promise<Response> {
-  const wanted = url.searchParams.get("state") ?? "stuck";
-  const where =
-    wanted === "failed"
-      ? "state = 'failed'"
-      : wanted === "all"
-        ? "1 = 1"
-        : "state in ('claimed', 'failed') or (state = 'issued' and kind = 'issue')";
+/** The ledger rows an operation wrote: what an alert's operation id names. */
+async function listOperation(env: Env, operationId: string): Promise<Response> {
   const result = await env.DB
     .prepare(
-      `select operation_id, kind, source, state, error_code, attempts, license_id,
-              created_at, updated_at, issued_at, delivered_at
-       from fulfilments where ${where}
-       order by created_at desc limit 200`,
+      `select occurred_at, action, actor_kind, actor_detail, license_id, subscription_id, outcome, provider_detail
+       from billing_events where operation_id = ? order by occurred_at limit 100`,
     )
-    .bind()
+    .bind(operationId)
     .all<Record<string, unknown>>();
-  return Response.json({ fulfilments: result.results ?? [] });
+  return Response.json({ operation_id: operationId, events: result.results ?? [] });
+}
+
+/** Set a licence from its Stripe subscription's current state. The same
+ * step webhooks and the hourly reconciliation take, so repeating it changes
+ * nothing once the licence matches. */
+async function resyncSubscription(
+  env: Env,
+  subscriptionId: string,
+  sync?: (env: Env, subscriptionId: string) => Promise<SyncResult>,
+): Promise<Response> {
+  if (!/^sub_[A-Za-z0-9]+$/.test(subscriptionId)) {
+    return Response.json({ error: "invalid_subscription_id" }, { status: 400 });
+  }
+  try {
+    const result = await (sync ?? ((e, id) => syncSubscription(e, id, { actor: "operator" })))(env, subscriptionId);
+    if (result.outcome === "not_found") return Response.json({ error: "subscription_not_found" }, { status: 404 });
+    return Response.json({
+      subscription_id: subscriptionId,
+      outcome: result.outcome,
+      license_id: result.licenseId ?? null,
+      operation_id: result.operationId,
+    });
+  } catch (err) {
+    if (err instanceof StripeUnconfiguredError) return Response.json({ error: "stripe_unconfigured" }, { status: 503 });
+    if (err instanceof StripeKeyModeError) return Response.json({ error: "stripe_mode_mismatch" }, { status: 503 });
+    console.error(`[license-server] operator sync of ${subscriptionId} failed: ${err instanceof Error ? err.name : "error"}`);
+    return Response.json({ error: "sync_failed" }, { status: 502 });
+  }
 }
 
 /**
@@ -498,8 +501,8 @@ async function testClockCheckout(
   if (!key.startsWith("sk_test_") && !key.startsWith("rk_test_")) {
     return Response.json({ error: "live_key_refused" }, { status: 403 });
   }
-  const priceId = annualPriceId(env);
-  if (priceId.length === 0) return Response.json({ error: "checkout_not_configured" }, { status: 503 });
+  const plan = openCheckout(env, "family_annual");
+  if (plan === null) return Response.json({ error: "checkout_not_configured" }, { status: 503 });
   let body: unknown;
   try {
     body = await req.json();
@@ -521,7 +524,7 @@ async function testClockCheckout(
   try {
     const session = await stripe.createCheckoutSession({
       customer: customerId,
-      priceId,
+      plan,
       successUrl: `${origin}/?welcome=1`,
       cancelUrl: `${origin}/`,
     });

@@ -2708,6 +2708,10 @@ app, which checks ollama.com hourly, to the plain server with cloud features
 off. Part of the #1011 candidate only; nothing here ships until that pull
 request is approved.
 
+**Amendment (2026-12-20): releases carry two signatures (owner ruling).**
+Ed25519 and ML-DSA-65, both required, from the first key onward. Done before
+the owner's key exists, so no family computer or release has to be migrated.
+
 **Amendment 2026-12-10: the comparison round's Ministral 3 pin was moved
 (owner instruction, after a dependency match).** Run 47940674655 (2026-12-07)
 stopped at `ministral-3:3b-instruct-2512-q4_K_M` with `ARTIFACT_MISMATCH` after

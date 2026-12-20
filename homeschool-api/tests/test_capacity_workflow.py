@@ -307,7 +307,10 @@ def test_the_ten_session_point_is_stated_in_the_config():
     assert th["max_5xx"] == 0 and th["max_dropped_turns"] == 0 and th["max_duplicated_turns"] == 0
     assert th["allow_oom_or_restart"] is False
     # The reference line is a copy of the Family Membership's seat count;
-    # checked against the licence server's own entitlement, not retyped.
+    # checked against the licence server's own price list, not retyped, and
+    # against the entitlement taking its seats from that list.
+    pricing = json.loads((ROOT / "license-server" / "src" / "pricing.json").read_text(encoding="utf-8"))
+    annual = next(p for p in pricing["plans"] if p["id"] == "family_annual")
+    assert cfg["reference"]["family_membership_seats"] == annual["children"]
     ent = (ROOT / "license-server" / "src" / "license" / "entitlements.ts").read_text(encoding="utf-8")
-    block = ent[ent.index("export const ANNUAL_FAMILY_ENTITLEMENT"):]
-    assert cfg["reference"]["family_membership_seats"] == int(re.search(r"seats: (\d+)", block).group(1))
+    assert re.search(r"seats:\s*plan\.children\b", ent)

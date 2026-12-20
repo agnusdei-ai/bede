@@ -11,19 +11,26 @@
  *                              The first such sync issues the licence and
  *                              emails the key.
  *   past_due                -> unchanged while Stripe retries the payment.
- *   canceled, unpaid,
- *   incomplete_expired      -> revoked by the provider; never issued.
+ *   canceled,
+ *   incomplete_expired      -> revoked by the provider, for good: both are
+ *                              terminal in Stripe, so the subscription is
+ *                              remembered as ended and a later stale read
+ *                              never issues or reactivates.
+ *   unpaid                  -> revoked for the failed payment; paying it
+ *                              reactivates the licence.
  *   incomplete, paused, ... -> nothing issued, nothing changed.
  *
- * A subscription without Bede's plan tag (`metadata.bede_plan`) belongs to
- * another product on the same Stripe account: nothing is stored. The
+ * A subscription without Bede's plan tag (`metadata.bede_plan`), and with no
+ * licence here, belongs to another product on the same Stripe account:
+ * nothing is stored. A licence Bede already holds is acted on whatever the tag
+ * says. valid_until only ever moves forward. The
  * entitlement comes from that tag, never from the price, so a family who
  * bought on an older price is still issued.
  *
  * Two syncs of one new subscription cannot make two licences: the insert
  * relies on the unique index on (payment_provider, external_subscription_id)
- * and only the sync whose insert lands sends the email. A revocation by the
- * operator, or for a refund or dispute, is never lifted by a sync.
+ * and only the sync whose insert lands sends the email. Only a revocation for
+ * a failed payment is ever lifted by a sync.
  */
 
 import type Stripe from "stripe";
@@ -67,7 +74,9 @@ export type SyncOutcome =
   | "kept_revoked"
   | "unchanged"
   /** Live, but nothing to issue to: no customer email, or no period end. */
-  | "incomplete_data";
+  | "incomplete_data"
+  /** Reads live, but Stripe reported it cancelled earlier: a stale read. */
+  | "ended";
 
 export interface SyncResult {
   readonly outcome: SyncOutcome;
@@ -86,9 +95,14 @@ export interface SyncOptions {
 export const LIVE_STATUSES: ReadonlySet<string> = new Set(["active", "trialing"]);
 export const ENDED_STATUSES: ReadonlySet<string> = new Set(["canceled", "unpaid", "incomplete_expired"]);
 
-/** Revocations a sync may lift. Everything else (operator, refund, dispute)
- * stays until an operator decides. */
-const PROVIDER_REVOCATIONS: ReadonlySet<string> = new Set(["provider_cancelled", "provider_dunning"]);
+/** Statuses Stripe never leaves. A licence revoked for one is never lifted
+ * by a sync, and a subscription seen in one is never issued. */
+export const TERMINAL_STATUSES: ReadonlySet<string> = new Set(["canceled", "incomplete_expired"]);
+
+/** The one revocation a sync may lift: a failed payment, when Stripe says the
+ * subscription is active again. Everything else (operator, refund, dispute,
+ * cancellation) stays until an operator decides. */
+const REACTIVATABLE: ReadonlySet<string> = new Set(["provider_dunning"]);
 
 export { newOperationId };
 
@@ -146,27 +160,47 @@ export async function syncSubscription(env: Env, subscriptionId: string, options
   const logger = options.logger ?? quietLogger();
   const state = options.state !== undefined ? options.state : await retrieve(env, subscriptionId);
   if (state === null) return { outcome: "not_found", operationId };
-  if (state.plan === null) return { outcome: "not_bede", operationId };
-  const entitlement = entitlementForPlanId(state.plan);
-  if (entitlement === null) {
-    logger.error(`subscription ${state.id}: plan ${state.plan} issues no licence; nothing stored`);
-    return { outcome: "unknown_plan", operationId };
-  }
 
+  // A licence Bede already holds is acted on whatever the subscription's tag
+  // says now: a tag removed or changed in the dashboard must not leave a
+  // cancelled subscription's licence active.
   const licence = await env.DB
     .prepare(
       "select id, status, revoked_by, valid_until from licenses where payment_provider = 'stripe' and external_subscription_id = ?",
     )
     .bind(state.id)
     .first<LicenceRow>();
+  const entitlement = entitlementForPlanId(state.plan);
+  if (licence === null) {
+    if (state.plan === null) return { outcome: "not_bede", operationId };
+    if (entitlement === null) {
+      logger.error(`subscription ${state.id}: plan ${state.plan} issues no licence; nothing stored`);
+      return { outcome: "unknown_plan", operationId };
+    }
+  }
   const subject = { subscriptionId: state.id, operationId };
 
   if (ENDED_STATUSES.has(state.status)) {
-    if (licence === null || licence.status !== "active") return { outcome: "unchanged", operationId, licenseId: licence?.id };
-    const revokedBy = state.status === "unpaid" ? "provider_dunning" : "provider_cancelled";
+    if (TERMINAL_STATUSES.has(state.status)) {
+      // Terminal in Stripe: remembered, so a later stale read cannot issue.
+      await env.DB
+        .prepare(
+          `insert into ended_subscriptions (payment_provider, external_subscription_id, status, ended_at)
+           values ('stripe', ?, ?, ?) on conflict do nothing`,
+        )
+        .bind(state.id, state.status, new Date().toISOString())
+        .run();
+    }
+    if (licence === null) return { outcome: "unchanged", operationId };
+    const revokedBy = TERMINAL_STATUSES.has(state.status) ? "provider_cancelled" : "provider_dunning";
+    // An active licence is revoked. A dunning revocation whose subscription
+    // has now ended for good is relabelled, so it can never be reactivated.
     const changed = await env.DB
-      .prepare("update licenses set status = 'revoked', revoked_by = ? where id = ? and status = 'active'")
-      .bind(revokedBy, licence.id)
+      .prepare(
+        `update licenses set status = 'revoked', revoked_by = ?
+         where id = ? and (status = 'active' or (? = 'provider_cancelled' and revoked_by = 'provider_dunning'))`,
+      )
+      .bind(revokedBy, licence.id, revokedBy)
       .run();
     if (Number(changed.meta?.changes ?? 0) === 0) return { outcome: "unchanged", operationId, licenseId: licence.id };
     await recordBillingEvent(env.DB, {
@@ -174,10 +208,10 @@ export async function syncSubscription(env: Env, subscriptionId: string, options
       actorKind: options.actor,
       licenseId: licence.id,
       outcome: "confirmed",
-      providerDetail: `subscription ${state.status}`,
+      providerDetail: licence.status === "active" ? `subscription ${state.status}` : `subscription ${state.status}; reason replaced`,
       ...subject,
     });
-    return { outcome: "revoked", operationId, licenseId: licence.id };
+    return { outcome: licence.status === "active" ? "revoked" : "unchanged", operationId, licenseId: licence.id };
   }
 
   if (!LIVE_STATUSES.has(state.status)) {
@@ -193,12 +227,24 @@ export async function syncSubscription(env: Env, subscriptionId: string, options
   const validUntil = new Date(state.currentPeriodEnd * 1000).toISOString();
 
   if (licence === null) {
-    return await issue(env, state, entitlement, validUntil, options.actor, operationId, logger);
+    const ended = await env.DB
+      .prepare("select status from ended_subscriptions where payment_provider = 'stripe' and external_subscription_id = ?")
+      .bind(state.id)
+      .first<{ status: string }>();
+    if (ended) {
+      logger.error(`subscription ${state.id}: reads live but was ${ended.status}; a stale read, nothing issued`);
+      return { outcome: "ended", operationId };
+    }
+    return await issue(env, state, entitlement!, validUntil, options.actor, operationId, logger);
   }
 
   if (licence.status === "active") {
-    if (licence.valid_until === validUntil) return { outcome: "unchanged", operationId, licenseId: licence.id };
-    await env.DB.prepare("update licenses set valid_until = ? where id = ?").bind(validUntil, licence.id).run();
+    // valid_until only moves forward: a stale read never shortens access.
+    const moved = await env.DB
+      .prepare("update licenses set valid_until = ? where id = ? and (valid_until is null or valid_until < ?)")
+      .bind(validUntil, licence.id, validUntil)
+      .run();
+    if (Number(moved.meta?.changes ?? 0) === 0) return { outcome: "unchanged", operationId, licenseId: licence.id };
     await recordBillingEvent(env.DB, {
       action: "license_renewed",
       actorKind: options.actor,
@@ -210,12 +256,14 @@ export async function syncSubscription(env: Env, subscriptionId: string, options
     return { outcome: "updated", operationId, licenseId: licence.id };
   }
 
-  if (licence.revoked_by !== null && PROVIDER_REVOCATIONS.has(licence.revoked_by)) {
+  if (licence.revoked_by !== null && REACTIVATABLE.has(licence.revoked_by)) {
     const changed = await env.DB
       .prepare(
-        "update licenses set status = 'active', revoked_by = null, valid_until = ? where id = ? and status = 'revoked' and revoked_by = ?",
+        `update licenses set status = 'active', revoked_by = null,
+           valid_until = case when valid_until is null or valid_until < ? then ? else valid_until end
+         where id = ? and status = 'revoked' and revoked_by = ?`,
       )
-      .bind(validUntil, licence.id, licence.revoked_by)
+      .bind(validUntil, validUntil, licence.id, licence.revoked_by)
       .run();
     if (Number(changed.meta?.changes ?? 0) === 0) return { outcome: "unchanged", operationId, licenseId: licence.id };
     await recordBillingEvent(env.DB, {
@@ -223,16 +271,21 @@ export async function syncSubscription(env: Env, subscriptionId: string, options
       actorKind: options.actor,
       licenseId: licence.id,
       outcome: "confirmed",
-      providerDetail: "subscription active again; reactivated",
+      providerDetail: "subscription active again after a failed payment; reactivated",
       ...subject,
     });
     return { outcome: "reactivated", operationId, licenseId: licence.id };
   }
 
-  // Revoked by the operator, or for a refund or dispute: it stays revoked.
-  // The paid term is recorded, and the operator is told once per new term.
-  if (licence.valid_until === validUntil) return { outcome: "kept_revoked", operationId, licenseId: licence.id };
-  await env.DB.prepare("update licenses set valid_until = ? where id = ?").bind(validUntil, licence.id).run();
+  // Revoked by the operator, for a refund or dispute, or because the
+  // subscription was cancelled: it stays revoked. A newer paid term on a
+  // non-cancelled licence is recorded, and the operator is told once.
+  if (licence.revoked_by === "provider_cancelled") return { outcome: "kept_revoked", operationId, licenseId: licence.id };
+  const moved = await env.DB
+    .prepare("update licenses set valid_until = ? where id = ? and (valid_until is null or valid_until < ?)")
+    .bind(validUntil, licence.id, validUntil)
+    .run();
+  if (Number(moved.meta?.changes ?? 0) === 0) return { outcome: "kept_revoked", operationId, licenseId: licence.id };
   await recordBillingEvent(env.DB, {
     action: "license_renewed",
     actorKind: options.actor,

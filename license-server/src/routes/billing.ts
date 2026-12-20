@@ -7,8 +7,9 @@
  *        exactly as the cancellation routes do for a key that matches nothing,
  *        so the route cannot be used to find out which keys exist.
  *   POST /v1/key/resend      {"email"}  email each active licence key on that
- *        address to that address, and only to it. The answer is the same
- *        whether or not the address matched anything.
+ *        address to that address, and only to it, at most once per licence
+ *        every KEY_RESEND_COOLDOWN_MINUTES. The answer is the same, and comes
+ *        before any lookup, whether or not the address matched anything.
  */
 
 import type { Env } from "../types";
@@ -49,8 +50,25 @@ export interface PortalDeps {
   readonly createSession?: (env: Env, customerId: string, returnUrl: string) => Promise<{ url: string | null }>;
 }
 
+/** The Customer Portal configuration to open (`bpc_...`), from
+ * STRIPE_PORTAL_CONFIGURATION; null uses the account's default portal. */
+export function portalConfiguration(env: Pick<Env, "STRIPE_PORTAL_CONFIGURATION">): string | null {
+  const value = (env.STRIPE_PORTAL_CONFIGURATION ?? "").trim();
+  if (value.length === 0) return null;
+  if (!value.startsWith("bpc_")) {
+    console.error("STRIPE_PORTAL_CONFIGURATION is not a portal configuration id (it must start with bpc_); the default portal is used");
+    return null;
+  }
+  return value;
+}
+
 async function createPortalSession(env: Env, customerId: string, returnUrl: string): Promise<{ url: string | null }> {
-  const session = await stripeClient(env).billingPortal.sessions.create({ customer: customerId, return_url: returnUrl });
+  const configuration = portalConfiguration(env);
+  const session = await stripeClient(env).billingPortal.sessions.create({
+    customer: customerId,
+    return_url: returnUrl,
+    ...(configuration === null ? {} : { configuration }),
+  });
   return { url: session.url ?? null };
 }
 
@@ -89,7 +107,56 @@ export async function handleBillingPortal(
   }
 }
 
-export async function handleKeyResend(req: Request, env: Env, limiter: SlidingWindowLimiter): Promise<Response> {
+/** One family resend per licence in this window, stored in D1. */
+export const KEY_RESEND_COOLDOWN_MINUTES = 15;
+
+/** Claim the licence's resend slot: true when the last family resend was
+ * longer ago than the cooldown (or never). One atomic statement, so two
+ * requests at once cannot both send. */
+async function claimResend(db: D1Database, licenseId: string, nowIso: string): Promise<boolean> {
+  const before = new Date(Date.parse(nowIso) - KEY_RESEND_COOLDOWN_MINUTES * 60_000).toISOString();
+  const claimed = await db
+    .prepare(
+      `insert into key_resends (license_id, last_sent_at) values (?, ?)
+       on conflict(license_id) do update set last_sent_at = excluded.last_sent_at
+       where key_resends.last_sent_at < ?`,
+    )
+    .bind(licenseId, nowIso, before)
+    .run();
+  return Number(claimed.meta?.changes ?? 0) > 0;
+}
+
+async function resendForAddress(env: Env, email: string): Promise<void> {
+  try {
+    const rows = await env.DB
+      .prepare(
+        `select l.id from licenses l join customers c on c.id = l.customer_id
+         where lower(c.email) = ? and l.status = 'active' order by l.created_at desc limit 5`,
+      )
+      .bind(email.toLowerCase())
+      .all<{ id: string }>();
+    const nowIso = new Date().toISOString();
+    for (const row of rows.results ?? []) {
+      if (!(await claimResend(env.DB, row.id, nowIso))) continue;
+      // Sent to the address on file, never to anything the caller typed.
+      await resendStoredKey(env, row.id);
+    }
+  } catch (err) {
+    console.error(`[license-server] key resend failed (${err instanceof Error ? err.name : "error"})`);
+  }
+}
+
+/** The background-work half of the Workers ExecutionContext. */
+export interface BackgroundContext {
+  waitUntil(promise: Promise<unknown>): void;
+}
+
+export async function handleKeyResend(
+  req: Request,
+  env: Env,
+  limiter: SlidingWindowLimiter,
+  ctx?: BackgroundContext,
+): Promise<Response> {
   const ip = clientIp(req);
   if (!limiter.check(ip, RATE_LIMITS.cancel)) return rateLimitedResponse(limiter, ip, RATE_LIMITS.cancel);
   const body = await parseJson(req);
@@ -97,17 +164,11 @@ export async function handleKeyResend(req: Request, env: Env, limiter: SlidingWi
   const email = str(body, "email");
   if (email === null) return Response.json({ error: "email_required" }, { status: 400 });
 
-  const rows = await env.DB
-    .prepare(
-      `select l.id from licenses l join customers c on c.id = l.customer_id
-       where lower(c.email) = ? and l.status = 'active' order by l.created_at desc limit 5`,
-    )
-    .bind(email.toLowerCase())
-    .all<{ id: string }>();
-  for (const row of rows.results ?? []) {
-    // Sent to the address on file, never to anything the caller typed.
-    await resendStoredKey(env, row.id);
-  }
+  // The lookup and the email run after the answer, so how long the answer
+  // takes says nothing about whether the address matched.
+  const work = resendForAddress(env, email);
+  if (ctx) ctx.waitUntil(work);
+  else await work;
   return Response.json(
     { ok: true, message: "If that address has a licence, its key is on its way to that address." },
     { status: 202 },

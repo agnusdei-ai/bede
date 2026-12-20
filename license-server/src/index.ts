@@ -120,13 +120,13 @@ export default {
     }
   },
 
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
     // Guards and headers wrap every route (src/http_guards.ts).
-    return serve(request, env, route);
+    return serve(request, env, (req, e) => route(req, e, ctx));
   },
 } satisfies ExportedHandler<Env>;
 
-async function route(request: Request, env: Env): Promise<Response> {
+async function route(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
   {
     const url = new URL(request.url);
     const path = url.pathname;
@@ -161,7 +161,7 @@ async function route(request: Request, env: Env): Promise<Response> {
         if (method === "POST") return handleBillingPortal(request, env, globalLimiter);
         return methodNotAllowed("POST");
       case "/v1/key/resend":
-        if (method === "POST") return handleKeyResend(request, env, globalLimiter);
+        if (method === "POST") return handleKeyResend(request, env, globalLimiter, ctx);
         return methodNotAllowed("POST");
       // The cancellation SCREENS. Pages are GET and credentials travel by
       // POST: a licence key or one-time token in a query string is written

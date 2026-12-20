@@ -51,6 +51,9 @@ export class StripeFake {
   failSearchOnPage: number | null = null;
   pageSize = 100;
   keysSeen: string[] = [];
+  /** What search returns for an id instead of the current object: search is
+   * eventually consistent, retrieve is not. */
+  readonly staleSearch = new Map<string, FakeSubscription>();
 
   put(sub: FakeSubscription): void {
     this.subscriptions.set(sub.id, sub);
@@ -71,7 +74,9 @@ export class StripeFake {
           if (this.failSearchOnPage === index) throw Object.assign(new Error("boom"), { statusCode: 500 });
           const plans = [...params.query.matchAll(/"bede_plan"\]:"([^"]+)"/g)].map((m) => m[1]);
           const all = [...this.subscriptions.values()].filter((s) => plans.includes(s.metadata["bede_plan"] ?? ""));
-          const page = all.slice(index * this.pageSize, (index + 1) * this.pageSize);
+          const page = all
+            .slice(index * this.pageSize, (index + 1) * this.pageSize)
+            .map((sub) => this.staleSearch.get(sub.id) ?? sub);
           const hasMore = (index + 1) * this.pageSize < all.length;
           return { data: structuredClone(page), has_more: hasMore, next_page: hasMore ? String(index + 1) : null };
         },

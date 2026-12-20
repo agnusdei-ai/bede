@@ -35,6 +35,7 @@ import { SUPPORT_EMAIL } from "../onboarding";
 import { TRIAL_DAYS } from "../license/issue";
 import { annualSavingCents, dollars, familyPlan, openCheckoutPlans, PLAN_METADATA_KEY, type Plan } from "../pricing";
 import { stripeClient, stripeKeyAllowed } from "../stripe_client";
+import { priceMismatches } from "./health";
 
 /** agnusdei.ai, where both paths start and whose theme these pages share. */
 export const SITE = "https://agnusdei.ai";
@@ -435,11 +436,27 @@ export function handleSchools(): Response {
   return new Response(schoolsPage(), { status: 200, headers: pageHeaders() });
 }
 
-/** The Stripe price checkout sells for a plan, found by its lookup key. */
+/** The Stripe price checkout sells for a plan, found by its lookup key, or
+ * null when there is none or it differs from pricing.json in amount,
+ * currency or cadence: a family is never charged a price the storefront does
+ * not show. A Stripe error propagates. */
 export async function priceIdForPlan(env: Env, plan: Plan): Promise<string | null> {
   if (plan.lookup_key === null) return null;
   const prices = await stripeClient(env).prices.list({ lookup_keys: [plan.lookup_key], active: true, limit: 1 });
-  return prices.data[0]?.id ?? null;
+  const price = prices.data[0];
+  if (!price) return null;
+  const live = {
+    lookup_key: price.lookup_key ?? "",
+    unit_amount: price.unit_amount ?? null,
+    currency: price.currency,
+    interval: price.recurring?.interval ?? null,
+    interval_count: price.recurring?.interval_count ?? null,
+  };
+  if ((await priceMismatches([plan], async () => [live])).length > 0) {
+    console.error(`[license-server] checkout: the Stripe price for ${plan.lookup_key} differs from pricing.json; refused`);
+    return null;
+  }
+  return price.id;
 }
 
 export async function handleFamilyAnnualCheckout(
@@ -476,7 +493,7 @@ export async function handleCheckout(
   try {
     const priceId = await priceIdForPlan(env, plan);
     if (priceId === null) {
-      console.error(`[license-server] checkout: Stripe has no active price with lookup key ${plan.lookup_key}`);
+      console.error(`[license-server] checkout: no usable Stripe price with lookup key ${plan.lookup_key}`);
       if (wantsHtml(req)) return refusalPage("unconfigured", 503, { "retry-after": "3600" });
       return Response.json({ error: "checkout_not_configured" }, { status: 503, headers: { "retry-after": "3600" } });
     }

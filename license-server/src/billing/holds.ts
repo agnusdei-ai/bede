@@ -21,7 +21,7 @@ import { newOperationId, record as recordBillingEvent } from "../audit/billing_e
 import { sendOperatorAlert } from "../alerts";
 import { REFUND_AND_DISPUTE_POLICY, type HoldAction } from "./refund_policy";
 import { stripeClient } from "../stripe_client";
-import { OVERRIDABLE_REVOCATION } from "../license/issue";
+import { OVERRIDABLE_REVOCATIONS_SQL } from "../license/issue";
 import { PLAN_METADATA_KEY } from "../pricing";
 
 export interface HoldDeps {
@@ -197,7 +197,7 @@ export async function applyHold(
       const changed = await env.DB
         .prepare(
           `update licenses set status = 'revoked', revoked_by = ?
-           where id = ? and (status != 'revoked' or revoked_by = '${OVERRIDABLE_REVOCATION}')`,
+           where id = ? and (status != 'revoked' or revoked_by in (${OVERRIDABLE_REVOCATIONS_SQL}))`,
         )
         .bind(reason, licence.id)
         .run();

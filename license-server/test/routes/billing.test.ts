@@ -62,6 +62,21 @@ describe("POST /v1/billing/portal", () => {
     expect(stripe.portals).toEqual([{ customer: "cus_1", return_url: "https://licensing.example" }]);
   });
 
+  it("uses the portal configuration named by STRIPE_PORTAL_CONFIGURATION", async () => {
+    const env = makeEnv({ STRIPE_PORTAL_CONFIGURATION: "bpc_test_123" });
+    await seed(env);
+    await handleBillingPortal(post("/v1/billing/portal", { license_key: "KEY-ONE" }), env, createSlidingWindowLimiter());
+    expect(stripe.portals[0]).toEqual({ customer: "cus_1", return_url: "https://licensing.example", configuration: "bpc_test_123" });
+  });
+
+  it("ignores a value that is not a portal configuration id", async () => {
+    const env = makeEnv({ STRIPE_PORTAL_CONFIGURATION: "price_wrong" });
+    await seed(env);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await handleBillingPortal(post("/v1/billing/portal", { license_key: "KEY-ONE" }), env, createSlidingWindowLimiter());
+    expect(stripe.portals[0]).not.toHaveProperty("configuration");
+  });
+
   it("an unknown key answers exactly as the cancellation routes do for one, and calls Stripe for nothing", async () => {
     const env = makeEnv();
     await seed(env);
@@ -120,6 +135,57 @@ describe("POST /v1/key/resend", () => {
     await env.DB.prepare("update licenses set status = 'revoked'").run();
     await handleKeyResend(post("/v1/key/resend", { email: "family@example.com" }), env, createSlidingWindowLimiter());
     expect(sendSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe("resend timing and cooldown", () => {
+  function ctx() {
+    const pending: Promise<unknown>[] = [];
+    return { pending, waitUntil: (p: Promise<unknown>) => void pending.push(p) };
+  }
+
+  it("answers before any lookup or email, and does the work in the background", async () => {
+    const env = makeEnv();
+    await seed(env);
+    const c = ctx();
+    const res = await handleKeyResend(post("/v1/key/resend", { email: "family@example.com" }), env, createSlidingWindowLimiter(), c);
+    expect(res.status).toBe(202);
+    expect(sendSpy).not.toHaveBeenCalled();
+    expect(c.pending).toHaveLength(1);
+    await Promise.all(c.pending);
+    expect(sendSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("an unknown address also schedules the same background work, so the timing does not tell", async () => {
+    const env = makeEnv();
+    const c = ctx();
+    await handleKeyResend(post("/v1/key/resend", { email: "stranger@example.com" }), env, createSlidingWindowLimiter(), c);
+    expect(c.pending).toHaveLength(1);
+    await Promise.all(c.pending);
+    expect(sendSpy).not.toHaveBeenCalled();
+  });
+
+  it("sends one key email per licence per 15 minutes, however often it is asked", async () => {
+    const env = makeEnv();
+    await seed(env);
+    for (let i = 0; i < 3; i++) {
+      await handleKeyResend(post("/v1/key/resend", { email: "family@example.com" }), env, createSlidingWindowLimiter());
+    }
+    expect(sendSpy).toHaveBeenCalledTimes(1);
+    await env.DB.prepare("update key_resends set last_sent_at = ?").bind(new Date(Date.now() - 16 * 60_000).toISOString()).run();
+    await handleKeyResend(post("/v1/key/resend", { email: "family@example.com" }), env, createSlidingWindowLimiter());
+    expect(sendSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it("the Worker passes its execution context, so the email goes out in the background", async () => {
+    const env = makeEnv();
+    await seed(env);
+    const c = ctx();
+    const res = await worker.fetch(post("/v1/key/resend", { email: "family@example.com" }), env, c as never);
+    expect(res.status).toBe(202);
+    expect(c.pending).toHaveLength(1);
+    await Promise.all(c.pending);
+    expect(sendSpy).toHaveBeenCalledTimes(1);
   });
 });
 

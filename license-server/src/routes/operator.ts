@@ -37,7 +37,7 @@ import { PLAN_METADATA_KEY, type Plan } from "../pricing";
 import { openCheckout, priceIdForPlan } from "./storefront";
 import { syncSubscription, type SyncResult } from "../sync";
 import { maskEmail, record as recordBillingEvent } from "../audit/billing_events";
-import { OVERRIDABLE_REVOCATION, mintPaidLicenseKey, upsertCustomer } from "../license/issue";
+import { OVERRIDABLE_REVOCATIONS_SQL, mintPaidLicenseKey, upsertCustomer } from "../license/issue";
 import { licenseDeliveryEmail } from "../email/resend";
 import { deliverWithLedger, resendStoredKey } from "../delivery";
 import { trialExpiresDate, plausibleEmail } from "./trial";
@@ -272,7 +272,7 @@ async function revokeLicense(env: Env, licenseId: string): Promise<Response> {
   const result = await env.DB
     .prepare(
       `update licenses set status = 'revoked', revoked_by = 'operator'
-       where id = ? and (status != 'revoked' or revoked_by = '${OVERRIDABLE_REVOCATION}')`,
+       where id = ? and (status != 'revoked' or revoked_by in (${OVERRIDABLE_REVOCATIONS_SQL}))`,
     )
     .bind(licenseId)
     .run();

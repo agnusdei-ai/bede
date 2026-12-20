@@ -173,10 +173,12 @@ export async function upsertCustomer(
 }
 
 /**
- * The one revocation reason a later, stronger revocation may overwrite on an
- * already-revoked row. A dunning revocation is one kind a sync reverses when the
- * subscription is active again (src/sync.ts), so an operator revoke, a cancellation or a policy
- * revoke landing on top of one must replace the reason, or the next payment
- * silently undoes it.
+ * The revocation reasons a later, stronger revocation (an operator's, or a
+ * refund or dispute policy revoke) may overwrite on an already-revoked row.
+ * Left as a provider reason, the next sync could treat the licence as the
+ * provider's to manage; an administrative revocation must replace it.
  */
-export const OVERRIDABLE_REVOCATION = "provider_dunning";
+export const OVERRIDABLE_REVOCATIONS = ["provider_dunning", "provider_cancelled"] as const;
+
+/** SQL list of OVERRIDABLE_REVOCATIONS, for `revoked_by in (...)`. */
+export const OVERRIDABLE_REVOCATIONS_SQL = OVERRIDABLE_REVOCATIONS.map((r) => `'${r}'`).join(", ");

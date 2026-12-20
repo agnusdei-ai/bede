@@ -110,7 +110,8 @@ After every deploy, open `GET /v1/health` and check it answers 200 and that
    in Stripe, move the lookup key to it ("transfer lookup key" in the
    dashboard), and change the amount in pricing.json in the same release.
    `GET /v1/health` fails while the live price for an open lookup key differs
-   from pricing.json in amount, currency or cadence, and names the lookup key.
+   from pricing.json in amount, currency or cadence, and names the lookup key,
+   and checkout refuses (503) to open a session on such a price.
 
    **What a licence carries comes from the plan, never from the price.**
    Checkout writes the plan id into the subscription's metadata as
@@ -160,13 +161,16 @@ After every deploy, open `GET /v1/health` and check it answers 200 and that
    |---|---|
    | `active`, `trialing` | Active, `valid_until` = the current period end. The first such sync issues the licence and emails the key |
    | `past_due` | Unchanged while Stripe retries the payment |
-   | `canceled`, `unpaid`, `incomplete_expired` | Revoked by the provider. Never issued |
+   | `canceled`, `incomplete_expired` | Revoked for good (`provider_cancelled`). Both are terminal in Stripe, so the subscription is recorded in `ended_subscriptions` and a later read that says otherwise never issues or reactivates |
+   | `unpaid` | Revoked for the failed payment (`provider_dunning`); paying the invoice brings it back |
    | `incomplete` | Nothing issued |
 
-   A licence revoked because its subscription went `unpaid` comes back when
-   the family pays and Stripe says `active` again. A licence the operator
-   revoked, or one revoked for a refund or a dispute, stays revoked: the paid
-   term is recorded and the operator is emailed.
+   `valid_until` only moves forward, so a stale read never shortens access.
+   A licence the operator revoked, or one revoked for a refund or a dispute,
+   stays revoked: the paid term is recorded and the operator is emailed. An
+   operator or policy revoke replaces a provider reason, so no later sync
+   undoes it. A webhook for a subscription that already has a licence acts on
+   that licence even if its `bede_plan` tag was removed.
 
    **Refunds and disputes never revoke automatically, for now.** Turning
    automatic revocation on is one line, `REFUND_AND_DISPUTE_POLICY` in
@@ -205,10 +209,24 @@ After every deploy, open `GET /v1/health` and check it answers 200 and that
    `unpaid` (your choice in those settings), and the next sync revokes the
    licence.
 
-   **Customer portal.** Turn on the Stripe Customer Portal (Settings →
-   Billing → Customer portal) and allow updating the payment method,
-   viewing invoices and cancelling. `POST /v1/billing/portal` with a family's
-   licence key opens a portal session for that subscription.
+   **Customer portal.** `POST /v1/billing/portal` with a family's licence key
+   opens a Stripe Customer Portal session for that subscription. Create a
+   portal configuration (Settings → Billing → Customer portal, or the
+   `billing_portal/configurations` API) with exactly these settings:
+
+   - **Cancellation: on, at the end of the billing period.** Never
+     immediately: the family keeps what they paid for, and the subscription
+     stays `active` until the period ends.
+   - **Proration and refunds on cancellation: off.** No proration credit, no
+     refund from the portal; a refund is the operator's decision.
+   - **Plan switching (subscription update): off.** A family changes plan by
+     cancelling and buying again, so a licence's plan never changes under it.
+   - **Payment method update and invoice history: on.**
+
+   Put its id (`bpc_...`) into `STRIPE_PORTAL_CONFIGURATION` (section 4). The
+   portal session is created with that configuration; left empty, Stripe's
+   default portal for the account opens, which must then carry the same
+   settings.
 4. **Signing secret.** Each webhook endpoint has a signing secret
    (`whsec_...`) — click "Reveal" on the endpoint you just created. That
    is `STRIPE_WEBHOOK_SECRET` in section 4. The Worker refuses any delivery
@@ -280,7 +298,7 @@ following the same in-repo small-service precedent as
    | `0007_license_deliveries.sql` | `license_deliveries`, the delivery ledger `GET /v1/health` checks |
    | `0008_fulfilment_and_holds.sql` | `fulfilments`, `reconciliation_runs`; `revoked_by` and the hold columns on `licenses`; `operation_id` on `billing_events` and `license_deliveries` |
    | `0009_customer_billing_flags.sql` | `customer_billing_flags`: refunds and disputes remembered per Stripe customer, so a licence issued later is held |
-   | `0010_sync_from_stripe.sql` | removes `fulfilments`: the licence now follows the subscription's state in Stripe |
+   | `0010_sync_from_stripe.sql` | removes `fulfilments` (the licence now follows the subscription's state in Stripe); adds `ended_subscriptions` (subscriptions Stripe reported cancelled, never issued again) and `key_resends` (the family resend cooldown) |
 
    ```bash
    npx wrangler d1 migrations apply bede-licenses --remote
@@ -446,6 +464,11 @@ by its lookup key. Production ships it empty, so `GET /checkout/family-annual`
 answers 503, the storefront shows no Subscribe button and offers the trial.
 Once a lookup key is listed, `GET /v1/health` checks that the live Stripe
 price with that key matches `src/pricing.json`.
+
+**`STRIPE_PORTAL_CONFIGURATION`** is the Customer Portal configuration id
+(`bpc_...`) from section 1, a test-mode one in `env.staging` and the live one
+at the top level. A value that does not start with `bpc_` is ignored with a
+logged error, and the account's default portal opens.
 
 **`PUBLIC_BASE_URL`**: set it in `wrangler.jsonc`'s `vars` to this Worker's own public origin, e.g.
 `https://licensing.agnusdei.ai`. It is a plain configuration value, not a
@@ -642,8 +665,11 @@ webhook, the Worker releases its claim on the event and answers 500, so Stripe
 retries.
 
 Once an hour the reconciliation lists every subscription tagged with a Bede
-plan (Stripe's subscription search on `metadata["bede_plan"]`, every page) and
-syncs each. That is how a purchase whose webhook never arrived is issued, and a
+plan (Stripe's subscription search on `metadata["bede_plan"]`, every page).
+Search is eventually consistent, so it is used only to find ids: each
+subscription is read with `subscriptions.retrieve` before anything is
+written. Then every active Stripe-linked licence the search did not return is
+retrieved and synced too, and the run is `partial` if any cannot be checked. That is how a purchase whose webhook never arrived is issued, and a
 cancellation whose webhook never arrived is applied. Another product's
 subscriptions on the same Stripe account are never read. Each run is recorded
 (`ok`, `partial`, `unavailable`, `error`, `not_configured`) and anything but
@@ -803,8 +829,10 @@ never open. It exists so support never means querying D1 by hand:
 A family can do two of these themselves, with no operator:
 
 - **Send my key again** — `POST /v1/key/resend` with `{"email": ...}` emails
-  each active key on that address to that address and nowhere else. The
-  answer is the same whether or not the address matched.
+  each active key on that address to that address and nowhere else, at most
+  once per licence every 15 minutes. It answers at once and does the lookup in
+  the background, so neither the answer nor its timing says whether the
+  address matched.
 - **Manage billing** — `POST /v1/billing/portal` with `{"license_key": ...}`
   answers a Stripe Customer Portal link for that subscription (update a card,
   see invoices, cancel). A key that matches no subscription answers exactly

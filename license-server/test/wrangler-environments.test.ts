@@ -76,6 +76,7 @@ describe("wrangler environments", () => {
       "OPERATOR_ALERT_EMAIL",
       "PUBLIC_BASE_URL",
       "STRIPE_CHECKOUT_LOOKUP_KEYS",
+      "STRIPE_PORTAL_CONFIGURATION",
     ]);
     for (const block of [config, staging!]) {
       for (const name of names) {

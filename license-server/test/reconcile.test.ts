@@ -103,7 +103,7 @@ describe("the hourly sync", () => {
 
   it("stops at its page limit and says so", async () => {
     const env = makeEnv();
-    const deps = { listPage: vi.fn(async () => ({ subscriptions: [], next: "more" })) };
+    const deps = { listPage: vi.fn(async () => ({ ids: [], next: "more" })) };
     const run = await reconcileStripe(env, NOW, deps);
     expect(run).toMatchObject({ outcome: "partial", detail: "stripe_list_truncated" });
     expect(deps.listPage).toHaveBeenCalledTimes(MAX_PAGES);
@@ -167,3 +167,36 @@ describe("when Stripe cannot be asked", () => {
     expect(stripe.calls).toEqual([]);
   });
 });
+
+describe("reconciliation reads the truth, not the search index", () => {
+  it("writes from a retrieve, never from a stale search row", async () => {
+    const env = makeEnv();
+    stripe.put(fakeSubscription({ id: "sub_1", status: "canceled" }));
+    stripe.staleSearch.set("sub_1", fakeSubscription({ id: "sub_1", status: "active" }));
+    await reconcileStripe(env, NOW);
+    expect((await env.DB.prepare("select count(*) as n from licenses").first<{ n: number }>())!.n).toBe(0);
+    expect(stripe.calls).toContain("subscriptions.retrieve sub_1");
+  });
+
+  it("re-syncs an active licence the search did not return, and revokes it when Stripe says cancelled", async () => {
+    const env = makeEnv();
+    stripe.put(fakeSubscription({ id: "sub_1" }));
+    await reconcileStripe(env, NOW);
+    // The tag was removed in the dashboard and the subscription cancelled.
+    stripe.put(fakeSubscription({ id: "sub_1", status: "canceled", plan: null }));
+    const run = await reconcileStripe(env, NOW);
+    expect(run.outcome).toBe("ok");
+    expect((await env.DB.prepare("select status from licenses").first<{ status: string }>())!.status).toBe("revoked");
+  });
+
+  it("is partial when an active licence's subscription cannot be checked", async () => {
+    const env = makeEnv();
+    stripe.put(fakeSubscription({ id: "sub_1" }));
+    await reconcileStripe(env, NOW);
+    stripe.subscriptions.delete("sub_1");
+    const run = await reconcileStripe(env, NOW);
+    expect(run).toMatchObject({ outcome: "partial", detail: "sync_failed" });
+    expect(run.failed).toHaveLength(1);
+  });
+});
+

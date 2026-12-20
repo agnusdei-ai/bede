@@ -240,6 +240,19 @@ describe("GET /checkout/family-annual", () => {
     expect(stripe.sessions).toEqual([]);
   });
 
+  for (const [what, change] of [
+    ["amount", { unit_amount: 214_900 }],
+    ["currency", { currency: "eur" }],
+    ["interval", { recurring: { interval: "month", interval_count: 1 } }],
+  ] as const) {
+    it(`refuses (503) a price whose ${what} differs from pricing.json, and creates no session`, async () => {
+      stripe.prices = [{ ...stripe.prices[0]!, ...change }];
+      const response = await handleFamilyAnnualCheckout(checkoutRequest(), makeEnv(), createSlidingWindowLimiter());
+      expect(response.status).toBe(503);
+      expect(stripe.sessions).toEqual([]);
+    });
+  }
+
   it("answers a BROWSER with a page, not JSON, while unconfigured", async () => {
     const req = new Request("https://license.example.com/checkout/family-annual", { headers: { accept: "text/html,application/xhtml+xml" } });
     const response = await handleFamilyAnnualCheckout(req, makeEnv({ STRIPE_CHECKOUT_LOOKUP_KEYS: "" }), createSlidingWindowLimiter());

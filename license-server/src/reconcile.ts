@@ -27,7 +27,7 @@
 import type Stripe from "stripe";
 import type { Env } from "./types";
 import { licensablePlans, PLAN_METADATA_KEY } from "./pricing";
-import { stateFromStripe, syncSubscription, type SubscriptionState, type SyncOutcome } from "./sync";
+import { syncSubscription, type SyncOutcome } from "./sync";
 import { sendOperatorAlert, type AlertOutcome } from "./alerts";
 import { newOperationId, record as recordBillingEvent } from "./audit/billing_events";
 import {
@@ -51,7 +51,9 @@ export type StripeRunDetail =
   | "sync_failed";
 
 export interface SubscriptionPage {
-  readonly subscriptions: readonly SubscriptionState[];
+  /** Subscription ids only: search is eventually consistent, so each is
+   * read with subscriptions.retrieve before anything is written. */
+  readonly ids: readonly string[];
   /** Pass back for the next page; null on the last. */
   readonly next: string | null;
 }
@@ -76,12 +78,11 @@ export function stripeReconcileDeps(env: Env): ReconcileDeps {
       const params: Stripe.SubscriptionSearchParams = {
         query: bedeSubscriptionQuery(),
         limit: 100,
-        expand: ["data.customer"],
       };
       if (page !== null) params.page = page;
       const result = await stripeClient(env).subscriptions.search(params);
       return {
-        subscriptions: result.data.map(stateFromStripe),
+        ids: result.data.map((sub) => sub.id),
         next: result.has_more && result.next_page ? result.next_page : null,
       };
     },
@@ -133,6 +134,44 @@ export async function reconcileStripe(env: Env, nowIso: string, deps: ReconcileD
     }
   }
 
+  const seen = new Set<string>();
+  /** Sync one subscription by retrieve; true when it changed a licence. A
+   * failure is recorded with an operation id and counted. */
+  const syncOne = async (id: string, mustExist = false): Promise<boolean> => {
+    checked += 1;
+    let failure: string | null = null;
+    let operationId = newOperationId();
+    let didChange = false;
+    try {
+      const synced = await syncSubscription(env, id, { actor: "system_cron" });
+      didChange = CHANGED.has(synced.outcome);
+      if (synced.outcome === "incomplete_data") {
+        failure = "live subscription with no customer email or period end";
+        operationId = synced.operationId;
+      } else if (mustExist && synced.outcome === "not_found") {
+        failure = "active licence whose subscription Stripe does not have";
+        operationId = synced.operationId;
+      }
+    } catch (err) {
+      console.error(`[license-server] sync of ${id} failed (${err instanceof Error ? err.name : "error"})`);
+      failure = `sync failed: ${err instanceof Error ? err.name : "error"}`;
+    }
+    if (failure !== null) {
+      // The ledger row ties the opaque operation id an alert names to the
+      // subscription (GET /operator/operations/:id).
+      await recordBillingEvent(env.DB, {
+        action: "license_issued",
+        actorKind: "system_cron",
+        subscriptionId: id,
+        outcome: "failed",
+        providerDetail: failure,
+        operationId,
+      });
+      failed.push(operationId);
+    }
+    return didChange;
+  };
+
   if (source !== null) {
     let page: string | null = null;
     for (let pages = 0; ; pages++) {
@@ -155,37 +194,26 @@ export async function reconcileStripe(env: Env, nowIso: string, deps: ReconcileD
         console.error(`[license-server] Stripe reconciliation: listing failed (${err instanceof Error ? err.name : "error"})`);
         break;
       }
-      for (const state of result.subscriptions) {
-        checked += 1;
-        let failure: string | null = null;
-        let operationId = newOperationId();
-        try {
-          const synced = await syncSubscription(env, state.id, { actor: "system_cron", state });
-          if (CHANGED.has(synced.outcome)) changed += 1;
-          if (synced.outcome === "incomplete_data") {
-            failure = "live subscription with no customer email or period end";
-            operationId = synced.operationId;
-          }
-        } catch (err) {
-          console.error(`[license-server] sync of ${state.id} failed (${err instanceof Error ? err.name : "error"})`);
-          failure = `sync failed: ${err instanceof Error ? err.name : "error"}`;
-        }
-        if (failure !== null) {
-          // The ledger row ties the opaque operation id an alert names to
-          // the subscription (GET /operator/operations/:id).
-          await recordBillingEvent(env.DB, {
-            action: "license_issued",
-            actorKind: "system_cron",
-            subscriptionId: state.id,
-            outcome: "failed",
-            providerDetail: failure,
-            operationId,
-          });
-          failed.push(operationId);
-        }
+      for (const id of result.ids) {
+        seen.add(id);
+        if (await syncOne(id)) changed += 1;
       }
       if (result.next === null) break;
       page = result.next;
+    }
+  }
+
+  // The other direction: every active Stripe-linked licence the search did
+  // not return (a tag removed in the dashboard, or a search index behind) is
+  // checked by retrieve too. Only after a complete listing, and only with a
+  // usable key.
+  if (source !== null && (outcome === "ok" || outcome === "partial")) {
+    const active = await env.DB
+      .prepare("select external_subscription_id as id from licenses where payment_provider = 'stripe' and status = 'active' and external_subscription_id is not null")
+      .all<{ id: string }>();
+    for (const { id } of active.results ?? []) {
+      if (seen.has(id)) continue;
+      if (await syncOne(id, true)) changed += 1;
     }
   }
 

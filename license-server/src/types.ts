@@ -47,6 +47,14 @@ export interface Env {
   readonly STRIPE_CHECKOUT_LOOKUP_KEYS?: string;
 
   /**
+   * The Stripe Customer Portal configuration (`bpc_...`) that
+   * POST /v1/billing/portal opens: cancel at period end, no proration
+   * refunds, plan switching off (docs/LICENSE_SERVER_SETUP.md). NOT a secret:
+   * a `vars` entry per environment. Empty uses the account's default portal.
+   */
+  readonly STRIPE_PORTAL_CONFIGURATION?: string;
+
+  /**
    * Where operator alerts go (src/alerts.ts): an hourly Stripe check that
    * could not run or a subscription that could not be synced, a refund or
    * dispute hold, and a subscription paid for a revoked licence. NOT a secret: a `vars`

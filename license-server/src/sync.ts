@@ -38,7 +38,7 @@ import type { Env } from "./types";
 import { PLAN_METADATA_KEY } from "./pricing";
 import { entitlementForPlanId } from "./license/entitlements";
 import { mintPaidLicenseKey, upsertCustomer, type Logger } from "./license/issue";
-import { deliverWithLedger, getDelivery, resendStoredKey, type DeliveryOutcome } from "./delivery";
+import { deliverUnsentKey, deliverWithLedger, getDelivery, type DeliveryOutcome } from "./delivery";
 import { licenseDeliveryEmail } from "./email/resend";
 import { holdIfCustomerFlagged } from "./billing/holds";
 import { maskEmail, newOperationId, record as recordBillingEvent, type ActorKind } from "./audit/billing_events";
@@ -262,8 +262,17 @@ export async function syncSubscription(env: Env, subscriptionId: string, options
 
   if (licence.status === "active") {
     // A licence inserted by a sync that stopped before its email began is
-    // delivered now, once: the delivery ledger is what the cron retries.
-    if ((await getDelivery(env.DB, licence.id)) === null) await resendStoredKey(env, licence.id);
+    // finished now: the hold that sync may not have reached, then the email,
+    // once. The delivery ledger is what the cron retries.
+    if ((await getDelivery(env.DB, licence.id)) === null) {
+      await holdIfCustomerFlagged(
+        env,
+        licence.id,
+        state.customerId,
+        options.actor === "provider_webhook" ? "provider_webhook" : "system_cron",
+      );
+      await deliverUnsentKey(env, licence.id, operationId);
+    }
     // valid_until only moves forward: a stale read never shortens access.
     const moved = await env.DB
       .prepare("update licenses set valid_until = ? where id = ? and (valid_until is null or valid_until < ?)")

@@ -275,6 +275,37 @@ export function templateFor(
 const DEFAULT_PAID_PLAN_NAME = "Annual Family Membership";
 
 /**
+ * Send an active licence's stored key if no attempt has been made. Unlike
+ * resendStoredKey it never resets the ledger row, so when another sync is
+ * sending, or has sent, the claim in deliverWithLedger loses and nothing goes
+ * out. Null when the licence is no longer active.
+ */
+export async function deliverUnsentKey(
+  env: Env,
+  licenseId: string,
+  operationId: string,
+): Promise<DeliveryOutcome | null> {
+  const row = await env.DB
+    .prepare(
+      `select l.license_key, l.tier, c.email
+       from licenses l join customers c on c.id = l.customer_id
+       where l.id = ? and l.status = 'active'`,
+    )
+    .bind(licenseId)
+    .first<{ license_key: string; tier: string; email: string }>();
+  if (!row) return null;
+  const template = templateFor(env, { ...row, plan_name: DEFAULT_PAID_PLAN_NAME });
+  return await deliverWithLedger(env, {
+    licenseId,
+    planName: DEFAULT_PAID_PLAN_NAME,
+    to: row.email,
+    subject: template.subject,
+    html: template.html,
+    operationId,
+  });
+}
+
+/**
  * Send a licence's stored key again to the address on file. Used by the
  * operator's resend and by a family's own "send my key again" request. An
  * explicit resend is allowed even for a key already marked sent ("the email

@@ -61,9 +61,25 @@ def _world(tmp_path, *, docker=True, app=True, up=False, up_after_polls=None,
     return state, bin_dir, app_dir
 
 
+# The only outside commands the helper and the stand-ins use. PATH holds the
+# stand-ins and these, never /usr/bin itself, so a real `docker` installed on
+# the machine running the tests can never answer (or be missing) for a case.
+TOOLS = ("mktemp", "rm", "cat", "touch", "chmod")
+
+
+def _toolbox(tmp_path) -> Path:
+    box = tmp_path / "tools"
+    if not box.exists():
+        box.mkdir()
+        for name in TOOLS:
+            real = next(Path(d) / name for d in ("/usr/bin", "/bin") if (Path(d) / name).exists())
+            (box / name).symlink_to(real)
+    return box
+
+
 def _run(tmp_path, world, extra_env=None):
     state, bin_dir, app_dir = world
-    env = {"PATH": f"{bin_dir}:/usr/bin:/bin", "HOME": str(tmp_path),
+    env = {"PATH": f"{bin_dir}:{_toolbox(tmp_path)}", "HOME": str(tmp_path),
            "BEDE_DOCKER_APP": str(app_dir), "BEDE_DOCKER_WAIT_SECONDS": "12",
            "BEDE_DOCKER_POLL_SECONDS": "3", **(extra_env or {})}
     script = f'progress() {{ echo "PROGRESS|$*"; }}; source "{HELPER}"; ' \
@@ -101,7 +117,12 @@ def test_startup_that_never_finishes_times_out_with_a_next_step(tmp_path):
 
 
 def test_docker_absent_says_to_install_docker_desktop_and_opens_nothing(tmp_path):
-    rc, problem, opened, polls, _ = _run(tmp_path, _world(tmp_path, docker=False, app=False))
+    world = _world(tmp_path, docker=False, app=False)
+    path = f"{world[1]}:{_toolbox(tmp_path)}"
+    seen = subprocess.run(["/bin/bash", "-c", "command -v docker"], env={"PATH": path},
+                          capture_output=True, text=True)
+    assert seen.returncode != 0, f"the case must not see a real docker: {seen.stdout}"
+    rc, problem, opened, polls, _ = _run(tmp_path, world)
     assert rc == 2 and opened == [] and polls == 0
     assert "Docker Desktop is not installed" in problem
 
@@ -221,17 +242,136 @@ def test_a_hanging_docker_info_cannot_stretch_the_promised_wait(tmp_path):
     assert rc == 4 and took < 16, took
 
 
+def test_the_promised_wait_is_kept_when_a_pause_runs_past_the_deadline(tmp_path):
+    # A pause can end with no time left (here a 5 s poll against a 4 s wait).
+    # The old loop then passed a negative cap, which the answer ignored, and a
+    # hung `docker info` got its full 15 s (+1 s) after the deadline.
+    world = _world(tmp_path, up=False)
+    state, bin_dir, _ = world
+    _stub(bin_dir, "sleep", f"""\
+        n=$(( $(cat {state}/polls 2>/dev/null || echo 0) + 1 )); echo $n > {state}/polls
+        exec /bin/sleep "$1"
+        """)
+    _stub(bin_dir, "docker", f"""\
+        if [[ "$1" == info ]]; then
+          # The check before Docker Desktop is opened fails at once; every
+          # later answer hangs, as a half-started engine's can.
+          [[ -f {state}/asked ]] || {{ touch {state}/asked; exit 1; }}
+          exec /bin/sleep 300
+        fi
+        if [[ "$1 $2" == "context show" ]]; then echo desktop-linux; exit 0; fi
+        echo "unexpected docker $*" >> {state}/unexpected; exit 1
+        """)
+    import time
+    started = time.monotonic()
+    rc, problem, _, _, _ = _run(tmp_path, world, {"BEDE_DOCKER_INFO_SECONDS": "15",
+                                                  "BEDE_DOCKER_WAIT_SECONDS": "4",
+                                                  "BEDE_DOCKER_POLL_SECONDS": "5"})
+    took = time.monotonic() - started
+    assert rc == 4 and "did not finish starting within 4 seconds" in problem
+    # The stated bound: the promised wait plus about 3 s (the last answer,
+    # after the last pause, has 1 s and its stop gets 1 s more).
+    assert took < 4 + 3.5, took
+
+
+def _timed_world(tmp_path, ready_after):
+    # Real pauses; Docker Desktop "comes up" ready_after seconds after it is
+    # opened, wherever the helper is in its loop at that moment.
+    world = _world(tmp_path, up=False)
+    state, bin_dir, _ = world
+    _stub(bin_dir, "sleep", f"""\
+        n=$(( $(cat {state}/polls 2>/dev/null || echo 0) + 1 )); echo $n > {state}/polls
+        exec /bin/sleep "$1"
+        """)
+    _stub(bin_dir, "open", f"""\
+        echo "$*" >> {state}/opened
+        ( /bin/sleep {ready_after}; touch {state}/up ) >/dev/null 2>&1 &
+        exit 0
+        """)
+    return world
+
+
+def test_docker_that_comes_up_during_the_last_pause_is_seen(tmp_path):
+    # 6 s wait, 3 s polls, Docker ready 4.5 s after opening: inside the last
+    # pause, which ends with no time left. The wait must still ask once more.
+    import time
+    started = time.monotonic()
+    rc, problem, opened, _, _ = _run(tmp_path, _timed_world(tmp_path, 4.5),
+                                     {"BEDE_DOCKER_WAIT_SECONDS": "6",
+                                      "BEDE_DOCKER_POLL_SECONDS": "3"})
+    took = time.monotonic() - started
+    assert rc == 0 and problem == "" and len(opened) == 1, problem
+    assert took < 6 + 3.5, took
+
+
+def test_a_poll_longer_than_the_wait_still_asks_once(tmp_path):
+    # 3 s wait, 10 s poll: the one pause is cut to 3 s and uses all of it.
+    # Docker answers at once after opening, so the one question must be asked.
+    rc, problem, opened, polls, _ = _run(tmp_path, _timed_world(tmp_path, 0),
+                                         {"BEDE_DOCKER_WAIT_SECONDS": "3",
+                                          "BEDE_DOCKER_POLL_SECONDS": "10"})
+    assert (rc, problem, len(opened), polls) == (0, "", 1, 1), problem
+
+
+@pytest.mark.parametrize("name", ["BEDE_DOCKER_WAIT_SECONDS", "BEDE_DOCKER_POLL_SECONDS",
+                                  "BEDE_DOCKER_INFO_SECONDS"])
+def test_a_setting_with_a_leading_zero_is_read_as_a_number(tmp_path, name):
+    # "08" passed the number check and then broke bash arithmetic (bad octal),
+    # aborting start.sh before it could report anything.
+    rc, problem, _, _, out = _run(tmp_path, _world(tmp_path, up_after_polls=1), {name: "08"})
+    assert rc == 0 and problem == "", out
+
+
+def test_no_pause_or_answer_is_given_more_time_than_is_left():
+    src = HELPER.read_text()
+    loop = src.split("local waited=0", 1)[1].split("BEDE_DOCKER_PROBLEM=", 1)[0]
+    assert 'sleep $(( poll < left ? poll : left ))' in loop
+    assert loop.count("(( left > 0 )) || break") == 1
+    assert 'bede_docker_usable "$left"' in loop
+    # After the last pause Docker is still asked once, with the shortest cap.
+    assert "bede_docker_usable 1 && return 0" in loop
+
+
 def test_the_mac_app_shows_the_reported_next_step_instead_of_the_generic_one():
     swift = SWIFT.read_text()
     # The last line in the pipe is read, in order, before the outcome is chosen.
     # The setup run's handler: the one that reads the script's progress pipe.
     term = swift.split('task.arguments = ["./start.sh"]', 1)[1].split("task.terminationHandler", 1)[1].split("do {", 1)[0]
-    assert "readDataToEndOfFile()" in term and "self.consumeOutput(rest)" in term
-    assert term.index("self.consumeOutput(rest)") < term.index("self.stageFailure ??")
+    assert "output.finish(stdout.fileHandleForReading, then: deliver)" in term
+    assert term.index("output.finish(") < term.index("DispatchQueue.main.async") < term.index("self.stageFailure ??")
     assert "Task { @MainActor" not in term and "DispatchQueue.main.async" in term
     assert 'if stage != .model && fields[2] == "failed" { stageFailure = String(fields[3]) }' in swift
     assert 'self.message = self.stageFailure ?? "Setup stopped before Bede was ready.' in swift
     assert "stageFailure = nil" in swift.split("guard !running && !checkingMac", 1)[1].split("current = .requirements", 1)[0]
+
+
+def test_the_mac_app_never_waits_for_the_scripts_helpers_to_close_its_output():
+    # readDataToEndOfFile() returns only once EVERY holder of the pipe's write
+    # end has closed it, so a helper start.sh left running (the browser
+    # opener) would hold the app on "running" after the script had ended.
+    swift = SWIFT.read_text()
+    setup = swift.split('task.arguments = ["./start.sh"]', 1)[1].split("    private func consumeOutput", 1)[0]
+    assert "readDataToEndOfFile" not in setup and ".readToEnd()" not in setup
+    reader = swift.split("final class SetupOutput", 1)[1].split("\n}\n", 1)[0]
+    assert "readDataToEndOfFile" not in reader and ".readToEnd()" not in reader
+    # The final read is non-blocking: what is buffered, then EAGAIN.
+    assert "fcntl(fd, F_SETFL, flags | O_NONBLOCK)" in reader
+    assert "else { return Data() }" in reader  # never read a descriptor left blocking
+    # One serial path: the handler's reads and the final read share a queue,
+    # the handler stops reading once finished, and each hands its lines to
+    # main from inside that queue, so the outcome is queued after them.
+    assert reader.count("queue.sync {") == 2
+    assert "guard !finished else { return }" in reader
+    # finish clears the handler before taking the queue, never inside it:
+    # FileHandle may hold its own lock while the handler waits on the queue.
+    finish = reader.split("func finish(", 1)[1]
+    assert finish.index("handle.readabilityHandler = nil") < finish.index("queue.sync {")
+    assert finish.index("queue.sync {") < finish.index("finished = true")
+    # No read that can block is ever made while holding the queue.
+    assert "availableData" not in reader
+    assert reader.count("Self.readBuffered(handle.fileDescriptor)") == 2
+    assert "output.readAvailable(handle, then: deliver)" in setup
+    assert "stdout.fileHandleForReading.readabilityHandler = nil" not in setup
 
 
 def _restart_function():

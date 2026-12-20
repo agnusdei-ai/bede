@@ -14,7 +14,10 @@
 #
 # Settings (tests use them; families never need to):
 #   BEDE_DOCKER_APP           default /Applications/Docker.app
-#   BEDE_DOCKER_WAIT_SECONDS  default 120
+#   BEDE_DOCKER_WAIT_SECONDS  default 120: the wait after Docker Desktop is
+#                             opened, kept to within about 3 s even when a
+#                             `docker info` hangs (the check made before
+#                             opening it has only BEDE_DOCKER_INFO_SECONDS)
 #   BEDE_DOCKER_POLL_SECONDS  default 3
 #   BEDE_DOCKER_INFO_SECONDS  default 15 (one `docker info` answer; a
 #                             half-started engine can accept the connection
@@ -24,7 +27,10 @@
 bede_docker_usable() {
   # $1, when given, caps this one answer below BEDE_DOCKER_INFO_SECONDS.
   local out pid rc=0 tenths=0 limit="${BEDE_DOCKER_INFO_SECONDS:-15}"
+  [[ "$limit" =~ ^[0-9]+$ ]] && limit=$(( 10#$limit ))  # "08" is eight, not bad octal
   [[ "$limit" =~ ^[0-9]+$ && "$limit" -gt 0 ]] || limit=15
+  # The caller never passes 0 or less (it stops asking once no time is left);
+  # a 0 is still treated as the shortest answer, never as "no limit".
   if [[ "${1:-}" =~ ^[0-9]+$ ]] && (( $1 < limit )); then limit=$(( $1 > 0 ? $1 : 1 )); fi
   command -v docker >/dev/null 2>&1 || return 1
   out="$(mktemp "${TMPDIR:-/tmp}/bede-docker-info.XXXXXX")" || return 1
@@ -60,7 +66,8 @@ bede_ensure_docker() {
   BEDE_DOCKER_PROBLEM=""
   local app="${BEDE_DOCKER_APP:-/Applications/Docker.app}"
   local wait="${BEDE_DOCKER_WAIT_SECONDS:-120}" poll="${BEDE_DOCKER_POLL_SECONDS:-3}"
-  [[ "$wait" =~ ^[0-9]+$ ]] || wait=120
+  [[ "$wait" =~ ^[0-9]+$ ]] && wait=$(( 10#$wait )) || wait=120  # "08" is eight
+  [[ "$poll" =~ ^[0-9]+$ ]] && poll=$(( 10#$poll ))
   [[ "$poll" =~ ^[0-9]+$ && "$poll" -gt 0 ]] || poll=3
 
   bede_docker_usable && return 0
@@ -104,13 +111,28 @@ bede_ensure_docker() {
 
   bede_docker_note "Waiting for Docker Desktop to start (up to ${wait} seconds)"
   # Both the polls and the real clock count, so a `docker info` that hangs
-  # until its own limit cannot stretch the promised wait.
-  local waited=0 deadline=$(( SECONDS + wait ))
-  while (( waited < wait && SECONDS < deadline )); do
-    sleep "$poll"
+  # until its own limit cannot stretch the promised wait. No pause may run
+  # past the deadline: each is cut to the time left. After every pause Docker
+  # is asked once, the answer capped at the time left; when the pause used up
+  # the last of it, that one last answer gets the shortest cap (1 s), so
+  # Docker that came up during the final pause is still seen, and the wait
+  # then ends. The wait therefore ends at most about 3 s after
+  # BEDE_DOCKER_WAIT_SECONDS (bash's SECONDS counts whole seconds, the last
+  # answer has 1 s, and a stopped `docker info` gets 1 s to exit).
+  local waited=0 left deadline=$(( SECONDS + wait ))
+  while (( waited < wait )); do
+    left=$(( deadline - SECONDS ))
+    (( left > 0 )) || break
+    sleep $(( poll < left ? poll : left ))
     waited=$(( waited + poll ))
     hash -r 2>/dev/null || true  # Docker Desktop may install its command on first start
-    bede_docker_usable $(( deadline - SECONDS )) && return 0
+    left=$(( deadline - SECONDS ))
+    if (( left > 0 )); then
+      bede_docker_usable "$left" && return 0
+    else
+      bede_docker_usable 1 && return 0  # the last answer, after the last pause
+      break
+    fi
   done
   BEDE_DOCKER_PROBLEM="Docker Desktop did not finish starting within ${wait} seconds. Open Docker Desktop, wait until it says it is running (it may be asking you to sign in or accept its terms), then choose Install again."
   return 4

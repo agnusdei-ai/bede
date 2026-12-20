@@ -12,6 +12,7 @@ import { VECTOR } from "./vectors/cross-language";
 import { beginFulfilment, markFailed } from "../src/fulfilment";
 import {
   FULFILMENT_WINDOW_MINUTES,
+  MAX_STRIPE_WORK_PER_RUN,
   alertIfNeeded,
   reconcileLocal,
   reconcileStripe,
@@ -423,5 +424,133 @@ describe("a Stripe check that stays broken", () => {
     // And the next run's window is anchored on that completed run again.
     const quiet = stubDeps([{ ...paidDuringOutage, id: "in_old", subscriptionId: "sub_old" }]);
     expect((await reconcileStripe(env, at(200), quiet, QUIET)).checked).toBe(0);
+  });
+});
+
+describe("a Stripe pass with no price configured", () => {
+  it("still extends a paid renewal for a licence Bede holds, records partial, and alerts", async () => {
+    const env = makeEnv();
+    await reconcileStripe(env, new Date().toISOString(), stubDeps([{ ...FIRST_INVOICE, paidAt: nowUnix() - 3600 }]), QUIET);
+    expect(await count(env.DB, "select count(*) as n from licenses")).toBe(1);
+    // A deploy wipes the price; the renewal webhook is lost.
+    const wiped = { ...env, STRIPE_PRICE_ID_ANNUAL: "" } as Env;
+    const end = "2031-01-01T00:00:00.000Z";
+    const cycle: PaidInvoice = { ...FIRST_INVOICE, id: "in_cycle", billingReason: "subscription_cycle", paidAt: nowUnix() - 3600, periodEnd: end };
+    const run = await reconcileStripe(wiped, new Date().toISOString(), stubDeps([cycle]), QUIET);
+    expect(run).toMatchObject({ outcome: "partial", detail: "price_not_configured", retried: 1 });
+    expect((await env.DB.prepare("select valid_until from licenses").bind().first<{ valid_until: string }>())!.valid_until).toBe(end);
+    const recorded = await env.DB
+      .prepare("select outcome, detail_code from reconciliation_runs where scope = 'stripe' order by ran_at desc, rowid desc")
+      .bind()
+      .first();
+    expect(recorded).toEqual({ outcome: "partial", detail_code: "price_not_configured" });
+    expect(await alertIfNeeded(wiped, new Date().toISOString(), run.outcome, run.detail)).toBe("sent");
+    const alert = alertEmails()[0]![0];
+    expect(alert.subject).toBe("Bede licence server: the Stripe check did not cover every payment");
+    expect(alert.html).toContain("STRIPE_PRICE_ID_ANNUAL is not set");
+  });
+
+  it("never opens a row for a new purchase it cannot recognise without the price", async () => {
+    const env = makeEnv();
+    await reconcileStripe(env, new Date().toISOString(), stubDeps([{ ...FIRST_INVOICE, paidAt: nowUnix() - 3600 }]), QUIET);
+    const wiped = { ...env, STRIPE_PRICE_ID_ANNUAL: "" } as Env;
+    const fresh: PaidInvoice = { ...FIRST_INVOICE, id: "in_new", subscriptionId: "sub_new", paidAt: nowUnix() - 3600 };
+    const run = await reconcileStripe(wiped, new Date().toISOString(), stubDeps([fresh]), QUIET);
+    expect(run.outcome).toBe("partial");
+    expect(await count(env.DB, "select count(*) as n from fulfilments where external_subscription_id = 'sub_new'")).toBe(0);
+  });
+});
+
+/** Counts prepared statements, to show how much database work a run costs. */
+function countingDb(db: D1Database): { db: D1Database; prepared: () => number } {
+  let n = 0;
+  return {
+    db: new Proxy(db, {
+      get(target, prop) {
+        if (prop === "prepare") return (sql: string) => ((n += 1), target.prepare(sql));
+        return Reflect.get(target, prop);
+      },
+    }),
+    prepared: () => n,
+  };
+}
+
+describe("a Stripe pass on a busy shared account", () => {
+  it("filters another product's invoices in memory: no query per invoice", async () => {
+    const env = makeEnv();
+    const others: PaidInvoice[] = Array.from({ length: 500 }, (_, i) => ({
+      ...FIRST_INVOICE,
+      id: `in_other_${i}`,
+      subscriptionId: `sub_other_${i}`,
+      billingReason: i % 2 ? "subscription_cycle" : "subscription_create",
+      priceId: "price_other_product",
+      paidAt: nowUnix() - 3600,
+    }));
+    const counted = countingDb(env.DB);
+    const run = await reconcileStripe({ ...env, DB: counted.db } as Env, new Date().toISOString(), stubDeps(others), QUIET);
+    expect(run).toMatchObject({ outcome: "ok", checked: 0 });
+    expect(counted.prepared()).toBeLessThan(10);
+  });
+
+  it("caps the work per run, records partial, and finishes on the next run", async () => {
+    const env = makeEnv();
+    const ours: PaidInvoice[] = Array.from({ length: MAX_STRIPE_WORK_PER_RUN + 5 }, (_, i) => ({
+      ...FIRST_INVOICE,
+      id: `in_${i}`,
+      subscriptionId: `sub_${i}`,
+      customerId: `cus_${i}`,
+      paidAt: nowUnix() - 3600,
+    }));
+    const first = await reconcileStripe(env, new Date().toISOString(), stubDeps(ours), QUIET);
+    expect(first).toMatchObject({ outcome: "partial", detail: "stripe_work_capped", retried: MAX_STRIPE_WORK_PER_RUN });
+    expect(await alertIfNeeded(env, new Date().toISOString(), first.outcome, first.detail)).toBe("sent");
+    expect(alertEmails()[0]![0].html).toContain(`stopped after ${MAX_STRIPE_WORK_PER_RUN} payments`);
+    // Settled invoices are skipped, so the next run reaches the rest.
+    const second = await reconcileStripe(env, new Date().toISOString(), stubDeps(ours), QUIET);
+    expect(second).toMatchObject({ outcome: "ok", retried: 5 });
+    expect(await count(env.DB, "select count(*) as n from licenses")).toBe(MAX_STRIPE_WORK_PER_RUN + 5);
+  });
+});
+
+describe("a Stripe check that comes back after more than the creation window", () => {
+  const DAY = 86_400_000;
+  const T0 = Date.now() + 400 * DAY;
+  const at = (days: number) => new Date(T0 + days * DAY).toISOString();
+
+  it("records partial and alerts the span it never checked, then runs clean", async () => {
+    const env = makeEnv();
+    await reconcileStripe(env, at(0), stubDeps([]), QUIET); // last completed run
+    const back = await reconcileStripe(env, at(40), stubDeps([]), QUIET);
+    expect(back).toMatchObject({ outcome: "partial", detail: "stripe_window_exceeded" });
+    expect(await alertIfNeeded(env, at(40), back.outcome, back.detail)).toBe("sent");
+    const alert = alertEmails()[0]![0];
+    expect(alert.subject).toBe("Bede licence server: the Stripe check did not cover every payment");
+    expect(alert.html).toContain(`between ${at(-2).slice(0, 10)} and ${at(5).slice(0, 10)}`);
+    // That run listed everything it could: the next one anchors on it.
+    const next = await reconcileStripe(env, at(40.05), stubDeps([]), QUIET);
+    expect(next.outcome).toBe("ok");
+    expect(await alertIfNeeded(env, at(40.05), next.outcome, next.detail)).toBe("nothing_to_report");
+  });
+
+  it("keeps alerting the gap after clean runs until an alert naming it is sent", async () => {
+    const env = makeEnv();
+    await reconcileStripe(env, at(0), stubDeps([]), QUIET);
+    const back = await reconcileStripe(env, at(40), stubDeps([]), QUIET);
+    sendSpy.mockRejectedValueOnce(new Error("resend down"));
+    expect(await alertIfNeeded(env, at(40), back.outcome, back.detail)).toBe("failed");
+    const next = await reconcileStripe(env, at(40.05), stubDeps([]), QUIET);
+    expect(next.outcome).toBe("ok");
+    expect(await alertIfNeeded(env, at(40.05), next.outcome, next.detail)).toBe("sent");
+    expect(alertEmails()[1]![0].html).toContain("were never checked here");
+  });
+});
+
+describe("an alert about the Stripe check alone", () => {
+  it("is titled by what happened, not '0 paid purchase(s)'", async () => {
+    const env = makeEnv();
+    expect(await alertIfNeeded(env, new Date().toISOString(), "unavailable", "stripe_permission_denied")).toBe("sent");
+    const alert = alertEmails()[0]![0];
+    expect(alert.subject).toBe("Bede licence server: the Stripe check could not run");
+    expect(alert.html).not.toContain("0 paid purchase");
   });
 });

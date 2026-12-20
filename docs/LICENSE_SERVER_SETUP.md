@@ -357,8 +357,8 @@ fail until they are replaced. Set it up once:
 attaches only to a customer created on it, and the storefront's checkout
 passes no customer, so staging has one extra operator route,
 `POST /operator/test-clock-checkout`. It answers 404 unless
-`STRIPE_TEST_CLOCK_CHECKOUT` is `enabled` (set only in the staging block), and
-403 for a live key.
+`STRIPE_TEST_CLOCK_CHECKOUT` is `enabled` (set only in the staging block) and
+`BEDE_ENVIRONMENT` is `staging`, and 403 for a live key.
 
 1. In the Stripe dashboard (test mode), Billing, Test clocks: create a clock,
    and on it create a customer with your allowlisted address.
@@ -601,8 +601,10 @@ block, which never fails the check, says which kind of Stripe key is set
 the prefix only), whether email is restricted to an allowlist, whether a
 committed placeholder on a reserved domain (`.invalid`, `example.com` and the
 like) is still in place, and how the last
-reconciliation against Stripe went (`partial` means Stripe had more paid
-invoices than one run reads). The endpoint is public, so anyone can read this
+reconciliation against Stripe went (`partial` means the check did not cover
+everything: Stripe had more paid invoices than one run reads, more needed work
+than one run handles, the check had been failing for longer than it can look
+back, or no price is set; the alert says which). The endpoint is public, so anyone can read this
 block; that is accepted, because it never contains a value.
 
 **Knowing a payment became a licence.** Every paid purchase and renewal gets a
@@ -615,7 +617,16 @@ than 30 minutes, and once an hour it asks Stripe for invoices on the Bede
 price paid since 48 hours before its last completed check (so a payment made
 while the check was failing is still found once it works again; listed over
 the last 35 days of creation, so a renewal paid late in dunning is found) and
-checks each has a licence. It
+checks each has a licence. Invoices for other products on the same Stripe
+account are dropped before any database read, and at most 25 invoices that
+need work are handled per run; the rest are handled on the next runs, and the
+run is alerted as `partial` meanwhile. If the check had been failing for longer
+than those 35 days, the first run that completes is `partial` and the alert
+names the span it could never check, so compare Stripe's paid invoices for
+those dates by hand. If `STRIPE_PRICE_ID_ANNUAL` is empty (a deploy wiped it)
+while Bede holds licences, the check still extends paid renewals for those
+subscriptions, and alerts that new purchases cannot be found until the price
+is set and deployed. It
 never issues a second licence for one subscription, and before it retries a
 purchase it asks Stripe whether the subscription is still live: one that is
 not (cancelled, often refunded) is marked `subscription_not_live` and never

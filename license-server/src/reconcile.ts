@@ -18,9 +18,17 @@
  *   subscription has a licence. This catches the case the local pass cannot:
  *   a purchase that left no row at all (the webhook never arrived, or the
  *   database was down when it did). It needs Invoices read and Subscriptions
- *   read on the Stripe key; a 401 or 403 is recorded as 'unavailable', and a
- *   list longer than one run reads as 'partial'. Both are alerted, never
- *   reported as a clean run.
+ *   read on the Stripe key; a 401 or 403 is recorded as 'unavailable'. A run
+ *   that did not cover everything is 'partial', with the reason as its
+ *   detail: a list longer than one run reads (`stripe_list_truncated`), more
+ *   invoices needing work than MAX_STRIPE_WORK_PER_RUN (`stripe_work_capped`;
+ *   settled invoices are skipped in memory, so the next run carries on), an
+ *   outage longer than the creation window (`stripe_window_exceeded`, naming
+ *   the span never checked), or no price configured
+ *   (`price_not_configured`: renewals for subscriptions Bede holds are still
+ *   checked and extended, new purchases cannot be recognised). Each is
+ *   alerted, never reported as a clean run. Another product's invoices on a
+ *   shared account are dropped in memory before any query.
  *
  * Never a second licence for one subscription: every issuance goes through
  * issueLicenseForEvent, and the partial unique index on
@@ -356,83 +364,198 @@ export async function reconcileLocal(
 
 export type StripeRunOutcome = "ok" | "partial" | "unavailable" | "not_configured" | "error";
 
-/**
- * Where the paid window starts. Measured from the last run that COMPLETED
- * ('ok'), not from now: after an outage longer than STRIPE_LOOKBACK_HOURS, a
- * window anchored on now would skip every invoice paid during the outage and
- * then record a clean run over a purchase it never looked at. With no
- * completed run yet, the whole creation window is read. Never earlier than
- * the creation window, since Stripe is only asked for invoices created inside
- * it (an outage longer than that keeps alerting daily, so it is not silent).
- */
-async function paidWindowStart(db: D1Database, nowUnix: number, createdSince: number): Promise<number> {
-  const lastOk = await db
-    .prepare("select max(ran_at) as ran_at from reconciliation_runs where scope = 'stripe' and outcome = 'ok'")
-    .first<{ ran_at: string | null }>();
-  const recent = nowUnix - STRIPE_LOOKBACK_HOURS * 3600;
-  if (!lastOk?.ran_at) return createdSince;
-  const fromLastOk = Math.floor(Date.parse(lastOk.ran_at) / 1000) - STRIPE_LOOKBACK_HOURS * 3600;
-  return Math.max(createdSince, Math.min(recent, fromLastOk));
-}
+/** Why a Stripe run was not a clean 'ok'. A closed set: recorded as
+ * reconciliation_runs.detail_code and chosen between in the alert text. */
+export type StripeRunDetail =
+  | "stripe_permission_denied"
+  | "stripe_request_failed"
+  | "stripe_list_truncated"
+  | "stripe_work_capped"
+  | "stripe_window_exceeded"
+  | "price_not_configured";
+
+/** Invoices that need a database write or a Stripe call, handled per run. The
+ * rest of the work runs on later runs: what is settled is skipped in memory,
+ * so each run makes progress. Kept well under a Worker's subrequest limit,
+ * since one invoice can cost a Stripe call, several D1 statements and an
+ * email. */
+export const MAX_STRIPE_WORK_PER_RUN = 25;
 
 /** reconciliation_runs scope marking that the "Stripe check could not run"
  * alert was actually SENT (not just due). */
 const STRIPE_ALERT_SCOPE = "stripe_alert";
 
-/** Check Stripe's paid invoices against our licences and record the run. */
+/** A run whose paid window is a completed starting point for the next one: a
+ * clean run, or one that finished its whole listing but could not reach back
+ * far enough (that gap is alerted separately, below). */
+const ANCHOR_SQL = `scope = 'stripe' and (outcome = 'ok' or (outcome = 'partial' and detail_code = 'stripe_window_exceeded'))`;
+
+/**
+ * Where the paid window starts. Measured from the last run that COMPLETED, not
+ * from now: after an outage longer than STRIPE_LOOKBACK_HOURS, a window
+ * anchored on now would skip every invoice paid during the outage and then
+ * record a clean run over a purchase it never looked at. With no completed run
+ * yet, the whole creation window is read.
+ *
+ * Never earlier than the creation window, since Stripe is only asked for
+ * invoices created inside it. When the completed run is so old that the paid
+ * window would have to start before that (an outage longer than
+ * STRIPE_CREATED_LOOKBACK_DAYS), `gapFromUnix` says where the span nobody
+ * checked begins: the run is then recorded 'partial' with
+ * `stripe_window_exceeded` and alerted, never 'ok', even though everything it
+ * could list was checked.
+ */
+async function paidWindowStart(
+  db: D1Database,
+  nowUnix: number,
+  createdSince: number,
+): Promise<{ paidSince: number; gapFromUnix: number | null }> {
+  const last = await db
+    .prepare(`select max(ran_at) as ran_at from reconciliation_runs where ${ANCHOR_SQL}`)
+    .first<{ ran_at: string | null }>();
+  const recent = nowUnix - STRIPE_LOOKBACK_HOURS * 3600;
+  if (!last?.ran_at) return { paidSince: createdSince, gapFromUnix: null };
+  const fromLast = Math.floor(Date.parse(last.ran_at) / 1000) - STRIPE_LOOKBACK_HOURS * 3600;
+  if (fromLast < createdSince) return { paidSince: createdSince, gapFromUnix: fromLast };
+  return { paidSince: Math.min(recent, fromLast), gapFromUnix: null };
+}
+
+interface HeldRecords {
+  /** Stripe subscription id to its licence. */
+  readonly licences: Map<string, { id: string; valid_until: string | null }>;
+  /** Stripe subscription id to its issue fulfilment row. */
+  readonly issueRows: Map<string, { operation_id: string; error_code: string | null }>;
+  /** Stripe invoice id to its renew fulfilment row. */
+  readonly renewRows: Map<string, { state: string; error_code: string | null }>;
+}
+
+/** What Bede already holds for Stripe, in three statements, so deciding which
+ * invoices are ours and which still need work costs no query per invoice. */
+async function loadHeld(db: D1Database): Promise<HeldRecords> {
+  const licences = await db
+    .prepare(
+      "select id, valid_until, external_subscription_id as sub from licenses where payment_provider = 'stripe' and external_subscription_id is not null",
+    )
+    .all<{ id: string; valid_until: string | null; sub: string }>();
+  const issues = await db
+    .prepare(
+      "select operation_id, error_code, external_subscription_id as sub from fulfilments where payment_provider = 'stripe' and kind = 'issue'",
+    )
+    .all<{ operation_id: string; error_code: string | null; sub: string }>();
+  const renews = await db
+    .prepare(
+      "select state, error_code, external_invoice_id as inv from fulfilments where payment_provider = 'stripe' and kind = 'renew' and external_invoice_id is not null",
+    )
+    .all<{ state: string; error_code: string | null; inv: string }>();
+  return {
+    licences: new Map((licences.results ?? []).map((r) => [r.sub, { id: r.id, valid_until: r.valid_until }])),
+    issueRows: new Map((issues.results ?? []).map((r) => [r.sub, { operation_id: r.operation_id, error_code: r.error_code }])),
+    renewRows: new Map((renews.results ?? []).map((r) => [r.inv, { state: r.state, error_code: r.error_code }])),
+  };
+}
+
+/** Whether an invoice of ours still needs a write or a Stripe call. Settled
+ * invoices are skipped without touching the database. */
+function needsWork(inv: PaidInvoice, held: HeldRecords): boolean {
+  const sub = inv.subscriptionId!;
+  const licence = held.licences.get(sub);
+  if (inv.billingReason === "subscription_create") {
+    if (licence) return false;
+    const existing = held.issueRows.get(sub);
+    // An existing row is the local pass's to retry; only a cancellation
+    // tombstone behind a paid first invoice needs marking here.
+    if (existing) return existing.error_code === "ended_before_checkout";
+    return true;
+  }
+  if (inv.billingReason === "subscription_cycle") {
+    const row = held.renewRows.get(inv.id);
+    if (row && (row.state === "issued" || row.state === "delivered")) return false;
+    // Already marked as a renewal with no licence: nothing changes until one
+    // exists, and the alert already names it.
+    if (!licence && row?.state === "failed" && row.error_code === "unknown_subscription") return false;
+    return true;
+  }
+  return false;
+}
+
+/** True when Bede holds anything for Stripe: then a run with no price
+ * configured still has renewals to check. A cancellation tombstone with no
+ * purchase behind it (often another product's subscription) does not count. */
+async function holdsStripeRecords(db: D1Database): Promise<boolean> {
+  const row = await db
+    .prepare(
+      `select (select count(*) from licenses where payment_provider = 'stripe')
+            + (select count(*) from fulfilments where payment_provider = 'stripe'
+                 and coalesce(error_code, '') != 'ended_before_checkout') as n`,
+    )
+    .first<{ n: number }>();
+  return (row?.n ?? 0) > 0;
+}
+
+/**
+ * Check Stripe's paid invoices against our licences and record the run.
+ *
+ * With no annual price configured (a deploy that wiped STRIPE_PRICE_ID_ANNUAL)
+ * but a key set and licences or fulfilments held, the run still checks
+ * renewals for subscriptions Bede already holds, so a lost invoice.paid
+ * webhook still extends a paid licence. It cannot recognise a new purchase
+ * without the price, so the run is recorded 'partial' with
+ * `price_not_configured` and alerted, never 'not_configured' and never 'ok'.
+ */
 export async function reconcileStripe(
   env: Env,
   nowIso: string,
   deps: ReconcileDeps | null = null,
   logger: Logger = quietLogger(),
-): Promise<{ outcome: StripeRunOutcome; checked: number; stranded: number; retried: number }> {
-  if (annualPriceId(env).length === 0 || !env.STRIPE_SECRET_KEY) {
+): Promise<{ outcome: StripeRunOutcome; detail: StripeRunDetail | null; checked: number; stranded: number; retried: number }> {
+  const priceConfigured = annualPriceId(env).length > 0;
+  if (!env.STRIPE_SECRET_KEY || (!priceConfigured && !(await holdsStripeRecords(env.DB)))) {
     await recordRun(env.DB, { ranAt: nowIso, scope: "stripe", outcome: "not_configured", checked: 0, stranded: 0, retried: 0 });
-    return { outcome: "not_configured", checked: 0, stranded: 0, retried: 0 };
+    return { outcome: "not_configured", detail: null, checked: 0, stranded: 0, retried: 0 };
   }
   const provider = deps ?? stripeReconcileDeps(env);
   const windowEnd = Math.floor(Date.parse(minutesBefore(nowIso, FULFILMENT_WINDOW_MINUTES)) / 1000);
   const nowUnix = Math.floor(Date.parse(nowIso) / 1000);
   const createdSince = nowUnix - STRIPE_CREATED_LOOKBACK_DAYS * 86_400;
-  const paidSince = await paidWindowStart(env.DB, nowUnix, createdSince);
+  const { paidSince, gapFromUnix } = await paidWindowStart(env.DB, nowUnix, createdSince);
   const prices = configuredEntitlements(env);
   let checked = 0;
   let stranded = 0;
   let retried = 0;
   let truncated = false;
+  let capped = false;
+  let work = 0;
   try {
     const page = await provider.listPaidInvoices(createdSince);
     truncated = page.truncated;
+    const held = await loadHeld(env.DB);
     for (const inv of page.invoices) {
       if (!inv.subscriptionId || inv.paidAt === null || inv.paidAt > windowEnd || inv.paidAt < paidSince) continue;
-      // Not one of ours: another product on the same Stripe account. Opening a
-      // row would store that customer's email here and raise a standing false
-      // alarm. A renewal on an older Bede price still counts when we hold its
-      // licence (below).
+      // Not one of ours: another product on the same Stripe account. Decided
+      // in memory, before any query, so a busy shared account costs nothing
+      // per invoice. Opening a row would store that customer's email here and
+      // raise a standing false alarm. A renewal on an older Bede price still
+      // counts when we hold its licence.
       const bedePrice = entitlementForPriceId(prices, inv.priceId) !== null;
-      const licence = await env.DB
-        .prepare(
-          "select id, valid_until from licenses where payment_provider = 'stripe' and external_subscription_id = ?",
-        )
-        .bind(inv.subscriptionId)
-        .first<{ id: string; valid_until: string | null }>();
+      const licence = held.licences.get(inv.subscriptionId) ?? null;
       if (!bedePrice && !licence) continue;
       checked += 1;
+      if (!needsWork(inv, held)) continue;
+      if (work >= MAX_STRIPE_WORK_PER_RUN) {
+        capped = true;
+        continue;
+      }
+      work += 1;
 
       if (inv.billingReason === "subscription_create") {
-        if (licence) continue;
-        const existing = await env.DB
-          .prepare("select operation_id, error_code from fulfilments where payment_provider = 'stripe' and kind = 'issue' and external_subscription_id = ?")
-          .bind(inv.subscriptionId)
-          .first<{ operation_id: string; error_code: string | null }>();
+        const existing = held.issueRows.get(inv.subscriptionId);
         if (existing) {
           // A tombstone (the subscription ended before any checkout was
           // seen) with a paid first invoice behind it: a family paid for a
           // subscription that is over. Never issued; the alert now names it.
-          if (existing.error_code === "ended_before_checkout" && (await markTombstonePaid(env.DB, existing.operation_id, nowIso))) {
-            stranded += 1;
-          }
-          continue; // otherwise the local pass owns it, and counts it
+          if (await markTombstonePaid(env.DB, existing.operation_id, nowIso)) stranded += 1;
+          held.issueRows.set(inv.subscriptionId, { ...existing, error_code: "subscription_not_live" });
+          continue;
         }
         const status = await provider.retrieveSubscriptionStatus(inv.subscriptionId);
         const begun = await beginFulfilment(env.DB, {
@@ -446,11 +569,18 @@ export async function reconcileStripe(
           customerEmail: inv.customerEmail,
           nowIso,
         });
+        held.issueRows.set(inv.subscriptionId, { operation_id: begun.operationId, error_code: begun.errorCode });
         if (isLiveStatus(status)) {
           try {
             const outcome = await fulfilIssue(env, begun.operationId, logger);
-            if (outcome.state === "issued") retried += 1;
-            else stranded += 1;
+            if (outcome.state === "issued") {
+              retried += 1;
+              const issued = await env.DB
+                .prepare("select id, valid_until from licenses where payment_provider = 'stripe' and external_subscription_id = ?")
+                .bind(inv.subscriptionId)
+                .first<{ id: string; valid_until: string | null }>();
+              if (issued) held.licences.set(inv.subscriptionId, issued);
+            } else stranded += 1;
           } catch (err) {
             await markFailed(env.DB, begun.operationId, classifyIssueError(err), new Date().toISOString());
             stranded += 1;
@@ -488,7 +618,10 @@ export async function reconcileStripe(
             .prepare("select * from fulfilments where operation_id = ?")
             .bind(begun.operationId)
             .first<FulfilmentRow>();
-          if (row && (await retryRenew(env, row, logger))) retried += 1;
+          if (row && (await retryRenew(env, row, logger))) {
+            retried += 1;
+            held.licences.set(inv.subscriptionId, { id: licence.id, valid_until: inv.periodEnd });
+          }
         } else {
           // Already extended (the webhook did it before the row existed).
           await env.DB
@@ -503,43 +636,64 @@ export async function reconcileStripe(
   } catch (err) {
     const status = (err as { statusCode?: number }).statusCode;
     const outcome: StripeRunOutcome = status === 401 || status === 403 ? "unavailable" : "error";
-    await recordRun(env.DB, {
-      ranAt: nowIso,
-      scope: "stripe",
-      outcome,
-      detail: outcome === "unavailable" ? "stripe_permission_denied" : "stripe_request_failed",
-      checked,
-      stranded,
-      retried,
-    });
+    const detail: StripeRunDetail = outcome === "unavailable" ? "stripe_permission_denied" : "stripe_request_failed";
+    await recordRun(env.DB, { ranAt: nowIso, scope: "stripe", outcome, detail, checked, stranded, retried });
     logger.error(`Stripe reconciliation ${outcome}: the check did not complete`);
-    return { outcome, checked, stranded, retried };
+    return { outcome, detail, checked, stranded, retried };
   }
-  const outcome: StripeRunOutcome = truncated ? "partial" : "ok";
-  await recordRun(env.DB, {
-    ranAt: nowIso,
-    scope: "stripe",
-    outcome,
-    detail: truncated ? "stripe_list_truncated" : null,
-    checked,
-    stranded,
-    retried,
-  });
-  if (truncated) logger.error("Stripe reconciliation partial: more paid invoices than one run reads");
-  return { outcome, checked, stranded, retried };
+  // One detail per run, the most actionable first. A run that could not read
+  // its whole list, or stopped at the work cap, is not a starting point for
+  // the next; one that only could not reach back far enough is.
+  const detail: StripeRunDetail | null = !priceConfigured
+    ? "price_not_configured"
+    : truncated
+      ? "stripe_list_truncated"
+      : capped
+        ? "stripe_work_capped"
+        : gapFromUnix !== null
+          ? "stripe_window_exceeded"
+          : null;
+  const outcome: StripeRunOutcome = detail === null ? "ok" : "partial";
+  await recordRun(env.DB, { ranAt: nowIso, scope: "stripe", outcome, detail, checked, stranded, retried });
+  if (detail !== null) logger.error(`Stripe reconciliation partial: ${detail}`);
+  return { outcome, detail, checked, stranded, retried };
 }
+
+/** The alert sentence for a Stripe run that could not run or did not cover
+ * everything. */
+function stripeProblemLine(outcome: StripeRunOutcome | null, detail: StripeRunDetail | null | undefined): string | null {
+  if (outcome === "unavailable" || outcome === "error") {
+    return "The hourly check against Stripe could not run (Stripe refused the request, or it failed). Payments that left no record here cannot be found until it runs again.";
+  }
+  if (outcome !== "partial") return null;
+  switch (detail) {
+    case "price_not_configured":
+      return "STRIPE_PRICE_ID_ANNUAL is not set. The hourly check against Stripe extended renewals for subscriptions Bede already holds, but it cannot find a new purchase that left no record here until the price is set and deployed.";
+    case "stripe_work_capped":
+      return `The hourly check against Stripe stopped after ${MAX_STRIPE_WORK_PER_RUN} payments that needed work, the most one run handles. The rest are handled on the next runs.`;
+    case "stripe_window_exceeded":
+      return null; // named, with its span, by the gap line
+    default:
+      return "The hourly check against Stripe did not finish: Stripe had more paid invoices than one run reads. Payments that left no record here may not have been checked.";
+  }
+}
+
+const isoDate = (unixSeconds: number) => new Date(unixSeconds * 1000).toISOString().slice(0, 10);
 
 /**
  * Build and send the operator alert for this tick, if anything needs a
  * person. Absolute counts: a single stranded family alerts. Each row is named
- * at most once every REALERT_HOURS; a Stripe check that could not run is
- * alerted once every REALERT_HOURS for as long as it keeps failing (a failed
- * send is retried on the next run).
+ * at most once every REALERT_HOURS; a Stripe check that could not run, or did
+ * not cover everything, is alerted once every REALERT_HOURS for as long as it
+ * lasts (a failed send is retried on the next run). A span the check could
+ * never reach (stripe_window_exceeded) is alerted until an alert naming it is
+ * sent, even though the runs after it are clean.
  */
 export async function alertIfNeeded(
   env: Env,
   nowIso: string,
   stripeOutcome: StripeRunOutcome | null,
+  stripeDetail: StripeRunDetail | null = null,
 ): Promise<AlertOutcome | "nothing_to_report"> {
   const staleBefore = minutesBefore(nowIso, FULFILMENT_WINDOW_MINUTES);
   const realertBefore = minutesBefore(nowIso, REALERT_HOURS * 60);
@@ -562,23 +716,41 @@ export async function alertIfNeeded(
   const money = rows.filter((row) => !(row.state === "issued" && row.delivery_status === "refused"));
   const refused = rows.length - money.length;
 
-  let stripeUnavailable = false;
-  if (stripeOutcome === "unavailable" || stripeOutcome === "error" || stripeOutcome === "partial") {
-    // Due unless this alert was SENT in the last REALERT_HOURS. Keyed on a
-    // successful send, not on earlier failed runs: counting failed runs told
-    // the operator once per unbroken outage, and never if that first send
-    // failed. Now an outage that lasts days is re-alerted daily, and a failed
-    // send is retried on the next run.
-    const sent = await env.DB
-      .prepare(
-        `select count(*) as n from reconciliation_runs
-         where scope = ? and outcome = 'sent' and ran_at > ? and ran_at <= ?`,
-      )
-      .bind(STRIPE_ALERT_SCOPE, realertBefore, nowIso)
-      .first<{ n: number }>();
-    stripeUnavailable = (sent?.n ?? 0) === 0;
+  // Keyed on a SUCCESSFUL send, not on earlier failed runs: counting failed
+  // runs told the operator once per unbroken outage, and never if that first
+  // send failed. Now an outage that lasts days is re-alerted daily, and a
+  // failed send is retried on the next run.
+  const lastSent = await env.DB
+    .prepare(`select max(ran_at) as ran_at from reconciliation_runs where scope = ? and outcome = 'sent' and ran_at <= ?`)
+    .bind(STRIPE_ALERT_SCOPE, nowIso)
+    .first<{ ran_at: string | null }>();
+  const sentRecently = lastSent?.ran_at != null && lastSent.ran_at > realertBefore;
+  const problem = stripeProblemLine(stripeOutcome, stripeDetail);
+  const problemDue = problem !== null && !sentRecently;
+  // A window nobody checked, recorded after the last sent alert.
+  const gap = await env.DB
+    .prepare(
+      `select max(ran_at) as ran_at from reconciliation_runs
+       where scope = 'stripe' and detail_code = 'stripe_window_exceeded' and ran_at <= ? and ran_at > ?`,
+    )
+    .bind(nowIso, lastSent?.ran_at ?? "")
+    .first<{ ran_at: string | null }>();
+  let gapLine: string | null = null;
+  if (gap?.ran_at) {
+    const gapRunUnix = Math.floor(Date.parse(gap.ran_at) / 1000);
+    const before = await env.DB
+      .prepare(`select max(ran_at) as ran_at from reconciliation_runs where ${ANCHOR_SQL} and ran_at < ?`)
+      .bind(gap.ran_at)
+      .first<{ ran_at: string | null }>();
+    const until = isoDate(gapRunUnix - STRIPE_CREATED_LOOKBACK_DAYS * 86_400);
+    const from = before?.ran_at ? isoDate(Math.floor(Date.parse(before.ran_at) / 1000) - STRIPE_LOOKBACK_HOURS * 3600) : null;
+    gapLine =
+      `The hourly check against Stripe had not completed for longer than the ${STRIPE_CREATED_LOOKBACK_DAYS} days it can look back, so payments on invoices created ` +
+      (from ? `between ${from} and ${until}` : `before ${until}`) +
+      " were never checked here. Compare Stripe's paid invoices for that span with GET /operator/fulfilments.";
   }
-  if (money.length === 0 && !stripeUnavailable) return "nothing_to_report";
+  const stripeLines = [problemDue ? problem : null, gapLine].filter((line): line is string => line !== null);
+  if (money.length === 0 && stripeLines.length === 0) return "nothing_to_report";
 
   const claimed = money.filter((row) => row.state === "claimed").length;
   const failedByCode = new Map<string, number>();
@@ -587,29 +759,33 @@ export async function alertIfNeeded(
     failedByCode.set(code, (failedByCode.get(code) ?? 0) + 1);
   }
   const undelivered = money.filter((row) => row.state === "issued").length;
+  // Titled by what happened: with no purchase needing attention, the Stripe
+  // check is the news, never "0 paid purchase(s) need attention".
+  const stripeHeadline =
+    stripeOutcome === "unavailable" || stripeOutcome === "error"
+      ? "the Stripe check could not run"
+      : "the Stripe check did not cover every payment";
   const lines: string[] = [];
-  lines.push(`${money.length} paid purchase(s) need attention.`);
+  if (money.length > 0) lines.push(`${money.length} paid purchase(s) need attention.`);
+  else lines.push(`Nothing is stuck here, but ${stripeHeadline}.`);
   if (claimed > 0) lines.push(`${claimed} started but not finished after ${FULFILMENT_WINDOW_MINUTES} minutes.`);
   for (const [code, n] of [...failedByCode.entries()].sort()) lines.push(`${n} failed: ${code}.`);
   if (undelivered > 0) lines.push(`${undelivered} issued but the email has not gone out.`);
   if (refused > 0) lines.push(`${refused} not delivered because this deployment only writes to its allowlist.`);
-  if (stripeUnavailable) {
-    lines.push(
-      stripeOutcome === "partial"
-        ? "The hourly check against Stripe did not finish: Stripe had more paid invoices than one run reads. Payments that left no record here may not have been checked."
-        : "The hourly check against Stripe could not run (Stripe refused the request, or it failed). Payments that left no record here cannot be found until it runs again.",
-    );
-  }
+  lines.push(...stripeLines);
   const ids = money.slice(0, 50).map((row) => row.operation_id);
   if (ids.length > 0) lines.push(`Operations: ${ids.join(", ")}.`);
   lines.push("Look them up with GET /operator/fulfilments?state=stuck.");
 
   const outcome = await sendOperatorAlert(env, {
-    subject: `Bede licence server: ${money.length} paid purchase(s) need attention`,
+    subject:
+      money.length > 0
+        ? `Bede licence server: ${money.length} paid purchase(s) need attention`
+        : `Bede licence server: ${stripeHeadline}`,
     lines,
   });
   if (outcome === "sent") {
-    if (stripeUnavailable) {
+    if (stripeLines.length > 0) {
       await recordRun(env.DB, { ranAt: nowIso, scope: STRIPE_ALERT_SCOPE, outcome: "sent", checked: 0, stranded: 0, retried: 0 });
     }
     for (const row of money) {
@@ -632,8 +808,13 @@ export async function reconcile(
   try {
     await reconcileLocal(env, nowIso, quietLogger(), options.deps ?? undefined);
     let stripeOutcome: StripeRunOutcome | null = null;
-    if (options.includeStripe) stripeOutcome = (await reconcileStripe(env, nowIso, options.deps ?? null)).outcome;
-    await alertIfNeeded(env, nowIso, stripeOutcome);
+    let stripeDetail: StripeRunDetail | null = null;
+    if (options.includeStripe) {
+      const run = await reconcileStripe(env, nowIso, options.deps ?? null);
+      stripeOutcome = run.outcome;
+      stripeDetail = run.detail;
+    }
+    await alertIfNeeded(env, nowIso, stripeOutcome, stripeDetail);
   } catch (err) {
     console.error(`[license-server] reconciliation failed: ${err instanceof Error ? err.name : "error"}`);
   }

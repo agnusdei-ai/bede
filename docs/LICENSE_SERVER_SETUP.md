@@ -160,6 +160,7 @@ After every deploy, open `GET /v1/health` and check it answers 200 and that
    |---|---|---|
    | `checkout.sessions.create` | `GET /checkout/family-annual`, and the staging-only test-clock route | Checkout Sessions: write |
    | `subscriptions.list` | Refunds and disputes for a customer Bede has no record of (is this one of Bede's subscribers, or another product's customer?) | Subscriptions: read |
+   | `checkout.sessions.list` | The same question, by the storefront's `bede_checkout` marker on the customer's checkouts (asked even while no price is configured) | Checkout Sessions: read |
    | `subscriptions.retrieve` | Cancellation (reading the state back), reconciliation (is the subscription still live) | Subscriptions: read |
    | `subscriptions.update` | Cancellation (`cancel_at_period_end`) | Subscriptions: write |
    | `invoices.list` | Cancellation (open invoices), reconciliation (recently paid invoices) | Invoices: read |
@@ -171,11 +172,15 @@ After every deploy, open `GET /v1/health` and check it answers 200 and that
    Stripe records `unavailable` and emails the operator once a day for as
    long as it keeps failing (a send that fails is retried on the next run),
    never "all clear". Without Charges read, a dispute is recorded as unmatched and
-   emailed, and no licence is held. Without Subscriptions read, a refund or
-   dispute for a customer Bede has no record of is recorded and alerted
-   anyway, since Bede cannot tell whether it is one of its own. While no
-   price is configured nothing can have been sold, so a refund or dispute for
-   a customer with no Bede licence or purchase row is ignored.
+   emailed, and no licence is held. Without Subscriptions or Checkout Sessions read, a refund
+   or dispute for a customer Bede has no record of is recorded and alerted
+   anyway, since Bede cannot tell whether it is one of its own. An empty
+   price does not mean nothing was sold: a purchase made while the price was
+   set, whose webhook was lost, is recovered once the price is set again. So
+   while no price is configured Stripe is still asked, by the `bede_checkout`
+   marker on the customer's checkouts; a customer with none is another
+   product's and is ignored, and one with a Bede checkout is recorded, so the
+   licence the recovery issues later is held.
 
    Configure the retry schedule in the Stripe dashboard's subscription
    settings; revocation happens when Stripe finally cancels an unpaid

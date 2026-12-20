@@ -24,6 +24,7 @@ import { REFUND_AND_DISPUTE_POLICY, type HoldAction } from "./refund_policy";
 import { stripeClient } from "./subscription";
 import { OVERRIDABLE_REVOCATION } from "../license/issue";
 import { configuredEntitlements } from "../config";
+import { BEDE_CHECKOUT_METADATA } from "../adapters/stripe";
 
 export interface HoldDeps {
   /** The customer a charge belongs to (a dispute names only its charge).
@@ -31,9 +32,13 @@ export interface HoldDeps {
    * null when the charge has no customer. */
   retrieveChargeCustomer(chargeId: string): Promise<string | null>;
   /** Whether this Stripe customer has, or had, a subscription to one of the
-   * given Bede prices. Asked only when Bede holds no trace of the customer
-   * (no licence, no fulfilment row). Throws when it cannot tell (a provider
-   * error, or no key configured); the caller then records conservatively. */
+   * given Bede prices, or completed a checkout our storefront created (the
+   * bede_checkout marker). The price list may be empty (a deploy without the
+   * price id): the marker still answers, since a purchase made while the price
+   * was set can be recovered later. Asked only when Bede holds no trace of the
+   * customer (no licence, no fulfilment row). Throws when it cannot tell (a
+   * provider error, too many to read, or no key configured); the caller then
+   * records conservatively. */
   customerHasBedeSubscription(customerId: string, priceIds: readonly string[]): Promise<boolean>;
 }
 
@@ -45,19 +50,30 @@ export function stripeHoldDeps(env: Pick<Env, "STRIPE_SECRET_KEY">): HoldDeps {
     },
     async customerHasBedeSubscription(customerId, priceIds) {
       if (!env.STRIPE_SECRET_KEY) throw new Error("stripe_unconfigured");
-      const wanted = new Set(priceIds);
-      const list = await stripeClient(env).subscriptions.list({ customer: customerId, status: "all", limit: 100 });
-      if (list.has_more) throw new Error("too_many_subscriptions");
-      return list.data.some((sub) => sub.items.data.some((item) => wanted.has(item.price.id)));
+      const stripe = stripeClient(env);
+      if (priceIds.length > 0) {
+        const wanted = new Set(priceIds);
+        const list = await stripe.subscriptions.list({ customer: customerId, status: "all", limit: 100 });
+        if (list.data.some((sub) => sub.items.data.some((item) => wanted.has(item.price.id)))) return true;
+        if (list.has_more) throw new Error("too_many_subscriptions");
+      }
+      const sessions = await stripe.checkout.sessions.list({ customer: customerId, limit: 100 });
+      if (sessions.data.some((s) => s.metadata?.[BEDE_CHECKOUT_METADATA.key] === BEDE_CHECKOUT_METADATA.value)) {
+        return true;
+      }
+      if (sessions.has_more) throw new Error("too_many_checkouts");
+      return false;
     },
   };
 }
 
 /** Is this customer one of Bede's? A licence or a purchase fulfilment row says yes
  * without asking Stripe. Otherwise Stripe is asked whether the customer holds
- * a subscription to a configured Bede price. With no price configured there is
- * nothing it could have bought, so "not_bede". "unknown" only when Stripe
- * cannot answer (a provider error). */
+ * a subscription to a configured Bede price or a checkout our storefront
+ * made. With no price configured Stripe is still asked (the checkout marker):
+ * a purchase made while the price was set can be recovered once it is set
+ * again, so an empty price is not "nothing was sold". "unknown" when Stripe
+ * cannot answer (a provider error, no key). */
 async function customerIsBede(
   env: Env,
   customerId: string,
@@ -79,11 +95,6 @@ async function customerIsBede(
   const priceIds = configuredEntitlements(env)
     .map((row) => row.priceId)
     .filter((id) => id.length > 0);
-  // No price configured: nothing can have been sold through checkout, so a
-  // customer with no licence and no purchase row here is not Bede's. ("Could
-  // not ask Stripe" stays conservative below; "nothing to ask about" is not
-  // that case.)
-  if (priceIds.length === 0) return "not_bede";
   try {
     return (await deps.customerHasBedeSubscription(customerId, priceIds)) ? "bede" : "not_bede";
   } catch (err) {

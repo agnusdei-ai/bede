@@ -257,13 +257,18 @@ describe("a refund or dispute on another product sharing the Stripe account", ()
     expect((await counts(env)).flags).toBe(0);
   });
 
-  it("with no price configured, a customer Bede has no record of is not Bede's: no flag, no ledger row, no alert", async () => {
+  it("with no price configured, Stripe is still asked (with no prices), and a customer it says is not Bede's is ignored", async () => {
     const env = makeEnv(); // no STRIPE_PRICE_ID_ANNUAL, as production and staging ship
     await seed(env);
+    const asked = vi.fn(async (_c: string, prices: readonly string[]) => {
+      expect(prices).toEqual([]);
+      return false;
+    });
     const result = await applyHold(env, { ...refund, external_customer_id: "cus_bakery" }, REFUND_AND_DISPUTE_POLICY, {
       retrieveChargeCustomer: async () => null,
-      customerHasBedeSubscription: NEVER_ASKED,
+      customerHasBedeSubscription: asked,
     });
+    expect(asked).toHaveBeenCalledTimes(1);
     expect(result).toMatchObject({ held: 0, unresolved: false, notBede: true });
     expect(await counts(env)).toEqual({ flags: 0, ledger: 0 });
     expect(sendSpy).not.toHaveBeenCalled();

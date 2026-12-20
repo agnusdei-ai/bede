@@ -32,6 +32,10 @@ const HANDLED_EVENT_TYPES = new Set<string>([
   // A completed subscription-mode Checkout Session — the storefront's ONE
   // creation path (a later staged task renders its button).
   "checkout.session.completed",
+  // A checkout paid by a delayed method (bank debit) whose money has now
+  // cleared. checkout.session.completed arrived earlier with payment_status
+  // 'unpaid' and issued nothing; this is where that purchase is issued.
+  "checkout.session.async_payment_succeeded",
   // A renewal invoice was paid — the term extends.
   "invoice.paid",
   // The subscription reached its scheduled end — access stops.
@@ -172,9 +176,13 @@ function isBedeCheckout(metadata: Stripe.Metadata | null | undefined): boolean {
   return metadata?.[BEDE_CHECKOUT_METADATA.key] === BEDE_CHECKOUT_METADATA.value;
 }
 
+/** Checkout payment states a licence may be issued on. */
+export const PAID_CHECKOUT_STATUSES: ReadonlySet<string> = new Set(["paid", "no_payment_required"]);
+
 function normalizeEvent(event: Stripe.Event): PaymentEvent {
   switch (event.type) {
-    case "checkout.session.completed": {
+    case "checkout.session.completed":
+    case "checkout.session.async_payment_succeeded": {
       const session = event.data.object as Stripe.Checkout.Session;
       const email = session.customer_details?.email ?? "";
       if (!email) {
@@ -197,6 +205,13 @@ function normalizeEvent(event: Stripe.Event): PaymentEvent {
         price_id: priceIdFromMetadata(session.metadata),
         term_end: null,
         bede_checkout: isBedeCheckout(session.metadata),
+        // Only money that has arrived issues a licence. 'paid' is a card (or
+        // cleared) payment; 'no_payment_required' means nothing was owed (a
+        // 100%-off price or coupon the operator set up in Stripe, since the
+        // storefront offers no promotion codes). Anything else, 'unpaid' from
+        // a delayed method in particular, waits for async_payment_succeeded
+        // or the first paid invoice, which the reconciliation also reads.
+        payment_pending: !PAID_CHECKOUT_STATUSES.has(session.payment_status),
       };
     }
     case "charge.refunded": {

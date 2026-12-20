@@ -79,6 +79,7 @@ const SESSION = {
   id: "cs_test_1",
   customer: "cus_test_1",
   customer_details: { email: "family@example.com" },
+  payment_status: "paid",
   subscription: "sub_test_1",
   metadata: { price_id: "price_test_family" },
 };
@@ -228,6 +229,7 @@ describe("A. a failure after the claim no longer loses a paid licence", () => {
             ...SESSION,
             subscription: null,
             customer_details: { email },
+            payment_status: "paid",
             metadata: { price_id: "price_test_family", bede_checkout: "family" },
           }),
         ),

@@ -50,7 +50,7 @@ import {
 } from "../fulfilment";
 import { record as recordBillingEvent } from "../audit/billing_events";
 import { sendOperatorAlert } from "../alerts";
-import { applyHold } from "../billing/holds";
+import { applyHold, type HoldDeps } from "../billing/holds";
 
 function consoleLogger(): Logger {
   return {
@@ -94,7 +94,12 @@ export async function releaseClaim(db: D1Database, event: PaymentEvent): Promise
 
 export { deliverLicenseEmail };
 
-export async function handleStripeWebhook(req: Request, env: Env): Promise<Response> {
+/** Test seams only. Production passes nothing and Stripe is asked directly. */
+export interface WebhookDeps {
+  readonly hold?: HoldDeps;
+}
+
+export async function handleStripeWebhook(req: Request, env: Env, deps: WebhookDeps = {}): Promise<Response> {
   const logger = consoleLogger();
 
   // 1. VERIFY — the only door in. 400 + zero writes on any failure.
@@ -148,7 +153,7 @@ export async function handleStripeWebhook(req: Request, env: Env): Promise<Respo
   try {
     return await dispatch(env, event, logger, (id) => {
       operationId = id;
-    });
+    }, deps);
   } catch (err) {
     const code = classifyIssueError(err);
     try {
@@ -175,6 +180,7 @@ async function dispatch(
   event: PaymentEvent,
   logger: Logger,
   setOperation: (id: string) => void,
+  deps: WebhookDeps = {},
 ): Promise<Response> {
   const nowIso = new Date().toISOString();
   switch (event.type) {
@@ -185,6 +191,14 @@ async function dispatch(
       if (event.external_subscription_id.length === 0) {
         logger.info(`event ${event.external_event_id}: checkout with no subscription — not a Bede purchase`);
         return Response.json({ received: true, handled: true, issued: false });
+      }
+      // Money not yet arrived (a bank debit still clearing): issue nothing.
+      // checkout.session.async_payment_succeeded, or the first paid invoice
+      // through the reconciliation, issues it once the payment clears; a
+      // failed debit never produces a licence at all.
+      if (event.payment_pending === true) {
+        logger.info(`event ${event.external_event_id}: checkout payment not yet received — nothing issued`);
+        return Response.json({ received: true, handled: true, issued: false, awaiting_payment: true });
       }
       // Whose checkout is this? A price we sell, a subscription we already
       // hold a licence for, or a session our own storefront marked. Anything
@@ -375,8 +389,13 @@ async function dispatch(
     }
     case "charge_refunded":
     case "charge_disputed": {
-      const held = await applyHold(env, event);
-      return Response.json({ received: true, handled: true, held: held.held });
+      const held = await applyHold(env, event, undefined, deps.hold);
+      return Response.json({
+        received: true,
+        handled: true,
+        held: held.held,
+        ...(held.notBede ? { not_bede: true } : {}),
+      });
     }
   }
 }

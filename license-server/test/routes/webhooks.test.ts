@@ -79,6 +79,7 @@ const SESSION_DATA = {
   id: "cs_test_123",
   customer: "cus_test_123",
   customer_details: { email: "family@example.com" },
+  payment_status: "paid",
   customer_email: "family@example.com",
   subscription: "sub_test_123",
   metadata: { price_id: "price_test_family" },

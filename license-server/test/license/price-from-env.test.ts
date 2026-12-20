@@ -81,6 +81,7 @@ function signedSessionEvent(id: string, priceId: string): Request {
         id: `cs_${id}`,
         customer: "cus_test_123",
         customer_details: { email: "family@example.com" },
+        payment_status: "paid",
         customer_email: "family@example.com",
         subscription: "sub_test_123",
         metadata: { price_id: priceId },

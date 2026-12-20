@@ -23,12 +23,18 @@ import { newOperationId } from "../fulfilment";
 import { REFUND_AND_DISPUTE_POLICY, type HoldAction } from "./refund_policy";
 import { stripeClient } from "./subscription";
 import { OVERRIDABLE_REVOCATION } from "../license/issue";
+import { configuredEntitlements } from "../config";
 
 export interface HoldDeps {
   /** The customer a charge belongs to (a dispute names only its charge).
    * Needs Charges read on the Stripe key. Throws on a provider error; answers
    * null when the charge has no customer. */
   retrieveChargeCustomer(chargeId: string): Promise<string | null>;
+  /** Whether this Stripe customer has, or had, a subscription to one of the
+   * given Bede prices. Asked only when Bede holds no trace of the customer
+   * (no licence, no fulfilment row). Throws when it cannot tell (a provider
+   * error, or no key configured); the caller then records conservatively. */
+  customerHasBedeSubscription(customerId: string, priceIds: readonly string[]): Promise<boolean>;
 }
 
 export function stripeHoldDeps(env: Pick<Env, "STRIPE_SECRET_KEY">): HoldDeps {
@@ -37,7 +43,50 @@ export function stripeHoldDeps(env: Pick<Env, "STRIPE_SECRET_KEY">): HoldDeps {
       const charge: Stripe.Charge = await stripeClient(env).charges.retrieve(chargeId);
       return typeof charge.customer === "string" ? charge.customer : charge.customer?.id ?? null;
     },
+    async customerHasBedeSubscription(customerId, priceIds) {
+      if (!env.STRIPE_SECRET_KEY) throw new Error("stripe_unconfigured");
+      const wanted = new Set(priceIds);
+      const list = await stripeClient(env).subscriptions.list({ customer: customerId, status: "all", limit: 100 });
+      if (list.has_more) throw new Error("too_many_subscriptions");
+      return list.data.some((sub) => sub.items.data.some((item) => wanted.has(item.price.id)));
+    },
   };
+}
+
+/** Is this customer one of Bede's? A licence or a purchase fulfilment row says yes
+ * without asking Stripe. Otherwise Stripe is asked whether the customer holds
+ * a subscription to a configured Bede price. "unknown" when that cannot be
+ * answered (no price configured, a provider error). */
+async function customerIsBede(
+  env: Env,
+  customerId: string,
+  deps: HoldDeps,
+): Promise<"bede" | "not_bede" | "unknown"> {
+  const trace = await env.DB
+    .prepare(
+      `select 1 as n from licenses where payment_provider = 'stripe' and external_customer_id = ?
+       union all
+       select 1 as n from fulfilments where payment_provider = 'stripe' and external_customer_id = ?
+         -- A tombstone is written for ANY ended subscription on the account,
+         -- another product's included, so it is not a sign of a Bede customer.
+         and coalesce(error_code, '') != 'ended_before_checkout'
+       limit 1`,
+    )
+    .bind(customerId, customerId)
+    .first<{ n: number }>();
+  if (trace) return "bede";
+  const priceIds = configuredEntitlements(env)
+    .map((row) => row.priceId)
+    .filter((id) => id.length > 0);
+  if (priceIds.length === 0) return "unknown";
+  try {
+    return (await deps.customerHasBedeSubscription(customerId, priceIds)) ? "bede" : "not_bede";
+  } catch (err) {
+    console.error(
+      `[license-server] could not check whether a customer is a Bede subscriber (${err instanceof Error ? err.name : "error"})`,
+    );
+    return "unknown";
+  }
 }
 
 export interface HoldResult {
@@ -45,6 +94,9 @@ export interface HoldResult {
   held: number;
   revoked: number;
   unresolved: boolean;
+  /** The refund or dispute belongs to another product on the same Stripe
+   * account: nothing was stored or sent. */
+  notBede?: boolean;
 }
 
 export async function applyHold(
@@ -60,16 +112,36 @@ export async function applyHold(
   const ledgerAction = reason === "refund" ? "refund_received" : "dispute_opened";
   const word = reason === "refund" ? "refund" : "dispute";
 
+  const holdDeps = deps ?? stripeHoldDeps(env);
   let customerId: string | null = event.external_customer_id.length > 0 ? event.external_customer_id : null;
+  let lookupFailed = false;
   if (customerId === null && event.external_charge_id) {
     try {
-      customerId = await (deps ?? stripeHoldDeps(env)).retrieveChargeCustomer(event.external_charge_id);
+      customerId = await holdDeps.retrieveChargeCustomer(event.external_charge_id);
     } catch (err) {
       console.error(
         `[license-server] ${word} ${operationId}: could not look up the charge's customer (${err instanceof Error ? err.name : "error"})`,
       );
       customerId = null;
+      lookupFailed = true;
     }
+  }
+
+  const notOurs = { operationId, held: 0, revoked: 0, unresolved: false, notBede: true } as const;
+  if (customerId === null && !lookupFailed) {
+    // The charge has no customer. Every Bede purchase is a subscription, and
+    // a subscription always has a customer, so this is another product's
+    // charge on the same Stripe account: store nothing, alert nobody.
+    console.log(`[license-server] ${word} ${operationId}: charge has no customer; not a Bede purchase, ignored`);
+    return notOurs;
+  }
+
+  if (customerId !== null && (await customerIsBede(env, customerId, holdDeps)) === "not_bede") {
+    // Another product's customer: no flag, no ledger row, no alert. Keeping a
+    // flag would hold a Bede licence this customer buys later for a refund
+    // on something else.
+    console.log(`[license-server] ${word} ${operationId}: customer has no Bede subscription; ignored`);
+    return notOurs;
   }
 
   if (customerId === null) {

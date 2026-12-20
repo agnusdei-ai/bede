@@ -136,7 +136,8 @@ After every deploy, open `GET /v1/health` and check it answers 200 and that
 
    | Stripe event | What the server does with it |
    |---|---|
-   | `checkout.session.completed` | A paid checkout finished — issue the license, store the row, email the key |
+   | `checkout.session.completed` | A checkout finished. If it is paid (`payment_status` `paid`, or `no_payment_required` when nothing was owed), issue the license, store the row, email the key. If the money has not arrived yet (`unpaid`, from a delayed method such as a bank debit), issue nothing |
+   | `checkout.session.async_payment_succeeded` | A delayed payment cleared — issue the license exactly as for a paid checkout. A delayed payment that fails never produces a licence. Subscribe to it even if only cards are switched on: it costs nothing, and a payment method switched on later in the dashboard is then handled |
    | `invoice.paid` | A renewal payment succeeded — extend the license's `valid_until` by one term. A licence revoked for a failed payment comes back; one an operator, a refund or a dispute revoked stays revoked, the payment is recorded and the operator is emailed |
    | `invoice.payment_failed` | A renewal payment failed — Stripe's own retry schedule (Smart Retries) takes over; the licence is revoked only once Stripe stops retrying |
    | `customer.subscription.deleted` | Stripe gave up dunning, or the family cancelled — revoke the license |
@@ -158,6 +159,7 @@ After every deploy, open `GET /v1/health` and check it answers 200 and that
    | Call | Used by | Permission |
    |---|---|---|
    | `checkout.sessions.create` | `GET /checkout/family-annual`, and the staging-only test-clock route | Checkout Sessions: write |
+   | `subscriptions.list` | Refunds and disputes for a customer Bede has no record of (is this one of Bede's subscribers, or another product's customer?) | Subscriptions: read |
    | `subscriptions.retrieve` | Cancellation (reading the state back), reconciliation (is the subscription still live) | Subscriptions: read |
    | `subscriptions.update` | Cancellation (`cancel_at_period_end`) | Subscriptions: write |
    | `invoices.list` | Cancellation (open invoices), reconciliation (recently paid invoices) | Invoices: read |
@@ -168,7 +170,9 @@ After every deploy, open `GET /v1/health` and check it answers 200 and that
    Without Invoices or Subscriptions read, the hourly reconciliation against
    Stripe records `unavailable` and emails the operator once a day, never
    "all clear". Without Charges read, a dispute is recorded as unmatched and
-   emailed, and no licence is held.
+   emailed, and no licence is held. Without Subscriptions read, a refund or
+   dispute for a customer Bede has no record of is recorded and alerted
+   anyway, since Bede cannot tell whether it is one of its own.
 
    Configure the retry schedule in the Stripe dashboard's subscription
    settings; revocation happens when Stripe finally cancels an unpaid
@@ -621,7 +625,14 @@ for it issues nothing and turns the row into `subscription_not_live`, which
 the alert names. A refund or dispute is remembered against the Stripe
 customer (`customer_billing_flags`), so a licence issued for that customer
 later (a stranded purchase recovered by the reconciliation) is held and the
-operator is told; it is a hold, not a revocation. A checkout on a price
+operator is told; it is a hold, not a revocation. A refund or dispute on
+another product's charge is ignored: when Bede holds no licence and no
+purchase for the customer, it asks Stripe whether the customer has a
+subscription to a Bede price, and when the answer is no (or the charge has no
+customer at all, which a Bede subscription never does) nothing is stored, no
+ledger row is written and no one is emailed, so a later Bede purchase by that
+customer is not held for it. When Stripe cannot answer, it is recorded and
+alerted as before. A checkout on a price
 that is not ours (another product on the same Stripe account, or a payment
 with no subscription) stores nothing at all: no row, no address. Our own
 storefront marks its sessions (`bede_checkout` metadata), so a purchase made

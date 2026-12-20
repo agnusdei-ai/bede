@@ -50,6 +50,7 @@ const SESSION_DATA = {
   // The adapter reads the collected email from customer_details — where
   // Stripe puts it on real sessions.
   customer_details: { email: "family@example.com" },
+  payment_status: "paid",
   customer_email: "family@example.com",
   subscription: "sub_test_123",
   metadata: { price_id: "price_test_family" },
@@ -131,7 +132,28 @@ describe("event normalization", () => {
       price_id: "price_test_family",
       term_end: null,
       bede_checkout: false,
+      payment_pending: false,
     } satisfies Record<string, unknown>);
+  });
+
+  it.each([
+    ["paid", false],
+    ["no_payment_required", false],
+    ["unpaid", true],
+  ])("a checkout with payment_status %s is payment_pending=%s", async (status, pending) => {
+    const event = await stripeAdapter.verifyAndParse(
+      signedRequest(stripeEvent("evt_s", "checkout.session.completed", { ...SESSION_DATA, payment_status: status })),
+      ENV,
+    );
+    expect(event?.payment_pending).toBe(pending);
+  });
+
+  it("async_payment_succeeded is a paid checkout", async () => {
+    const event = await stripeAdapter.verifyAndParse(
+      signedRequest(stripeEvent("evt_async", "checkout.session.async_payment_succeeded", SESSION_DATA)),
+      ENV,
+    );
+    expect(event).toMatchObject({ type: "subscription_created", payment_pending: false });
   });
 
   it("normalizes invoice.paid as a renewal with the paid term end and price id", async () => {

@@ -17,6 +17,7 @@
 import { createHmac } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { handleStripeWebhook } from "../../src/routes/webhooks";
+import type { HoldDeps } from "../../src/billing/holds";
 import type { Env } from "../../src/types";
 import { createTestD1 } from "../helpers/d1sqlite";
 import { VECTOR } from "../vectors/cross-language";
@@ -64,6 +65,7 @@ const SESSION = {
   id: "cs_test_1",
   customer: "cus_test_1",
   customer_details: { email: "family@example.com" },
+  payment_status: "paid",
   subscription: "sub_test_1",
   metadata: { price_id: PRICE },
 };
@@ -255,6 +257,14 @@ describe("O. a cancellation during issuance cannot be undone by it", () => {
 });
 
 describe("P. a refund recorded before the licence existed holds it when issued", () => {
+  // Stripe says the refunded customer holds a Bede subscription (the purchase
+  // whose checkout webhook was lost).
+  const bede: { hold: HoldDeps } = {
+    hold: { retrieveChargeCustomer: async () => null, customerHasBedeSubscription: async () => true },
+  };
+  const notBede: { hold: HoldDeps } = {
+    hold: { retrieveChargeCustomer: async () => null, customerHasBedeSubscription: async () => false },
+  };
   function deps(): ReconcileDeps {
     return {
       async listPaidInvoices() {
@@ -285,7 +295,7 @@ describe("P. a refund recorded before the licence existed holds it when issued",
 
   it("refund with no licence, then the hourly reconciliation issues: the licence is held and the operator told", async () => {
     const env = makeEnv({ STRIPE_SECRET_KEY: "sk_test_reconcile" });
-    const refund = await handleStripeWebhook(signedRequest(stripeEvent("evt_refund", "charge.refunded", REFUND, false)), env);
+    const refund = await handleStripeWebhook(signedRequest(stripeEvent("evt_refund", "charge.refunded", REFUND, false)), env, bede);
     expect(((await refund.json()) as { held: number }).held).toBe(0);
     sendSpy.mockClear();
     const run = await reconcileStripe(env, new Date().toISOString(), deps(), QUIET);
@@ -307,7 +317,7 @@ describe("P. a refund recorded before the licence existed holds it when issued",
 
   it("a refund recorded before the checkout holds the licence the webhook then issues", async () => {
     const env = makeEnv();
-    await handleStripeWebhook(signedRequest(stripeEvent("evt_refund", "charge.refunded", REFUND)), env);
+    await handleStripeWebhook(signedRequest(stripeEvent("evt_refund", "charge.refunded", REFUND)), env, bede);
     await handleStripeWebhook(signedRequest(stripeEvent("evt_buy", "checkout.session.completed", SESSION)), env);
     const lic = await env.DB.prepare("select status, hold_reason from licenses").bind().first();
     expect(lic).toEqual({ status: "active", hold_reason: "refund" });
@@ -315,7 +325,7 @@ describe("P. a refund recorded before the licence existed holds it when issued",
 
   it("another customer's refund does not hold this family's licence", async () => {
     const env = makeEnv();
-    await handleStripeWebhook(signedRequest(stripeEvent("evt_refund", "charge.refunded", { ...REFUND, customer: "cus_other" })), env);
+    await handleStripeWebhook(signedRequest(stripeEvent("evt_refund", "charge.refunded", { ...REFUND, customer: "cus_other" })), env, notBede);
     await handleStripeWebhook(signedRequest(stripeEvent("evt_buy", "checkout.session.completed", SESSION)), env);
     const lic = await env.DB.prepare("select hold_reason from licenses").bind().first();
     expect(lic).toEqual({ hold_reason: null });
@@ -361,5 +371,40 @@ describe("Q. a webhook event in the wrong Stripe mode is refused", () => {
     const env = makeEnv({ STRIPE_SECRET_KEY: "sk_test_x" });
     const res = await handleStripeWebhook(signedRequest(stripeEvent("evt_live2", "checkout.session.completed", SESSION, true)), env);
     expect(res.status).toBe(400);
+  });
+});
+
+describe("R. a checkout whose money has not arrived issues nothing", () => {
+  const UNPAID = { ...SESSION, payment_status: "unpaid" };
+
+  it("payment_status unpaid (a bank debit still clearing): no licence, no email", async () => {
+    const env = makeEnv();
+    const res = await handleStripeWebhook(signedRequest(stripeEvent("evt_unpaid", "checkout.session.completed", UNPAID)), env);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ issued: false, awaiting_payment: true });
+    expect(await count(env.DB, "select count(*) as n from licenses")).toBe(0);
+    expect(await count(env.DB, "select count(*) as n from fulfilments")).toBe(0);
+    expect(sendSpy).not.toHaveBeenCalled();
+  });
+
+  it("the payment then clears: async_payment_succeeded issues one licence and one email", async () => {
+    const env = makeEnv();
+    await handleStripeWebhook(signedRequest(stripeEvent("evt_unpaid", "checkout.session.completed", UNPAID)), env);
+    const res = await handleStripeWebhook(
+      signedRequest(stripeEvent("evt_cleared", "checkout.session.async_payment_succeeded", SESSION)),
+      env,
+    );
+    expect(((await res.json()) as { issued: unknown }).issued).toMatchObject({ delivered_to: "family@example.com" });
+    expect(await count(env.DB, "select count(*) as n from licenses where status = 'active'")).toBe(1);
+    expect(sendSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("nothing owed (no_payment_required) is issued", async () => {
+    const env = makeEnv();
+    await handleStripeWebhook(
+      signedRequest(stripeEvent("evt_free", "checkout.session.completed", { ...SESSION, payment_status: "no_payment_required" })),
+      env,
+    );
+    expect(await count(env.DB, "select count(*) as n from licenses")).toBe(1);
   });
 });

@@ -72,6 +72,10 @@ export interface PaymentEvent {
    * (BEDE_CHECKOUT_METADATA), so it is a Bede purchase even when its price
    * does not map right now. */
   readonly bede_checkout?: boolean;
+  /** subscription_created: the checkout's money has not arrived (Stripe's
+   * payment_status is not 'paid' or 'no_payment_required', for a delayed
+   * method such as a bank debit). Nothing is issued until it has. */
+  readonly payment_pending?: boolean;
   /** charge_disputed: the dispute id. */
   readonly external_dispute_id?: string | null;
 }

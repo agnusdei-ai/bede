@@ -22,6 +22,10 @@ vi.mock("../../src/email/resend", async (importOriginal) => {
 });
 
 const ALERTS = "operator@example.invalid";
+/** A customer Bede already knows is never looked up in Stripe. */
+const NEVER_ASKED = async (): Promise<boolean> => {
+  throw new Error("customerHasBedeSubscription should not be asked");
+};
 const QUIET = { info: () => {}, error: () => {} };
 
 function makeEnv(): Env {
@@ -98,7 +102,7 @@ describe("refunds and disputes", () => {
   it("a dispute finds the customer from the charge and places a dispute hold", async () => {
     const env = makeEnv();
     await seed(env);
-    const deps: HoldDeps = { retrieveChargeCustomer: vi.fn(async () => "cus_1") };
+    const deps: HoldDeps = { retrieveChargeCustomer: vi.fn(async () => "cus_1"), customerHasBedeSubscription: NEVER_ASKED };
     await applyHold(env, dispute, REFUND_AND_DISPUTE_POLICY, deps);
     expect(deps.retrieveChargeCustomer).toHaveBeenCalledWith("ch_1");
     expect((await row(env)).hold_reason).toBe("dispute");
@@ -111,6 +115,7 @@ describe("refunds and disputes", () => {
       retrieveChargeCustomer: async () => {
         throw Object.assign(new Error("forbidden"), { statusCode: 403 });
       },
+      customerHasBedeSubscription: NEVER_ASKED,
     };
     const result = await applyHold(env, dispute, REFUND_AND_DISPUTE_POLICY, deps);
     expect(result.unresolved).toBe(true);
@@ -164,5 +169,104 @@ describe("refunds and disputes", () => {
     const empty = (await (await handleOperator(req("/operator/licenses?hold=1"), env, limiter)).json()) as { licenses: unknown[] };
     expect(empty.licenses).toHaveLength(0);
     expect((await handleOperator(req("/operator/licenses/lic_1/release-hold", "POST"), env, limiter)).status).toBe(409);
+  });
+});
+
+describe("a refund or dispute on another product sharing the Stripe account", () => {
+  async function counts(env: Env) {
+    const n = async (sql: string) => (await env.DB.prepare(sql).bind().first<{ n: number }>())!.n;
+    return {
+      flags: await n("select count(*) as n from customer_billing_flags"),
+      ledger: await n("select count(*) as n from billing_events"),
+    };
+  }
+  function envWithPrice(): Env {
+    return { ...makeEnv(), STRIPE_PRICE_ID_ANNUAL: "price_family" } as Env;
+  }
+
+  it("a customer with no Bede licence, purchase or subscription: no flag, no ledger row, no alert", async () => {
+    const env = envWithPrice();
+    await seed(env); // cus_1 is Bede's; cus_bakery is not
+    const asked = vi.fn(async (_c: string, prices: readonly string[]) => {
+      expect(prices).toEqual(["price_family"]);
+      return false;
+    });
+    const result = await applyHold(env, { ...refund, external_customer_id: "cus_bakery" }, REFUND_AND_DISPUTE_POLICY, {
+      retrieveChargeCustomer: async () => null,
+      customerHasBedeSubscription: asked,
+    });
+    expect(asked).toHaveBeenCalledWith("cus_bakery", ["price_family"]);
+    expect(result).toMatchObject({ held: 0, unresolved: false, notBede: true });
+    expect(await counts(env)).toEqual({ flags: 0, ledger: 0 });
+    expect(sendSpy).not.toHaveBeenCalled();
+    expect((await row(env)).hold_reason).toBeNull();
+  });
+
+  it("a later Bede purchase by that customer is not held for the other product's refund", async () => {
+    const env = envWithPrice();
+    await applyHold(env, { ...refund, external_customer_id: "cus_bakery" }, REFUND_AND_DISPUTE_POLICY, {
+      retrieveChargeCustomer: async () => null,
+      customerHasBedeSubscription: async () => false,
+    });
+    const { holdIfCustomerFlagged } = await import("../../src/billing/holds");
+    await env.DB.prepare("insert into customers (id, email, created_at) values ('c2', 'b@example.com', '2026-10-01T00:00:00Z')").bind().run();
+    await env.DB.prepare(
+      `insert into licenses (id, customer_id, tier, seats, max_activations, status, valid_until,
+         payment_provider, external_customer_id, external_subscription_id, license_key, created_at)
+       values ('lic_2', 'c2', 'core', 6, 2, 'active', '2027-01-01T00:00:00.000Z', 'stripe', 'cus_bakery', 'sub_2', 'k2', '2026-10-01T00:00:00Z')`,
+    ).bind().run();
+    expect(await holdIfCustomerFlagged(env, "lic_2", "cus_bakery", "provider_webhook")).toEqual({ held: false, revoked: false });
+  });
+
+  it("a guest charge (no customer at all) is another product's: nothing stored, no alert", async () => {
+    const env = envWithPrice();
+    const result = await applyHold(env, { ...dispute, external_customer_id: "" }, REFUND_AND_DISPUTE_POLICY, {
+      retrieveChargeCustomer: async () => null,
+      customerHasBedeSubscription: NEVER_ASKED,
+    });
+    expect(result).toMatchObject({ unresolved: false, notBede: true });
+    expect(await counts(env)).toEqual({ flags: 0, ledger: 0 });
+    expect(sendSpy).not.toHaveBeenCalled();
+  });
+
+  it("a Bede purchase still being fulfilled is recognised without asking Stripe", async () => {
+    const env = envWithPrice();
+    await env.DB.prepare(
+      `insert into fulfilments (operation_id, payment_provider, kind, source, external_subscription_id, external_customer_id, state, created_at, updated_at)
+       values ('op_x', 'stripe', 'issue', 'webhook', 'sub_9', 'cus_new', 'failed', '2026-10-01T00:00:00Z', '2026-10-01T00:00:00Z')`,
+    ).bind().run();
+    await applyHold(env, { ...refund, external_customer_id: "cus_new" }, REFUND_AND_DISPUTE_POLICY, {
+      retrieveChargeCustomer: async () => null,
+      customerHasBedeSubscription: NEVER_ASKED,
+    });
+    expect((await counts(env)).flags).toBe(1);
+  });
+
+  it("a cancellation tombstone alone is not a sign of a Bede customer (written for any product's ended subscription)", async () => {
+    const env = envWithPrice();
+    await env.DB.prepare(
+      `insert into fulfilments (operation_id, payment_provider, kind, source, external_subscription_id, external_customer_id, state, error_code, attempts, created_at, updated_at)
+       values ('op_t', 'stripe', 'issue', 'webhook', 'sub_bakery', 'cus_bakery', 'failed', 'ended_before_checkout', 0, '2026-10-01T00:00:00Z', '2026-10-01T00:00:00Z')`,
+    ).bind().run();
+    const asked = vi.fn(async () => false);
+    await applyHold(env, { ...refund, external_customer_id: "cus_bakery" }, REFUND_AND_DISPUTE_POLICY, {
+      retrieveChargeCustomer: async () => null,
+      customerHasBedeSubscription: asked,
+    });
+    expect(asked).toHaveBeenCalledTimes(1);
+    expect((await counts(env)).flags).toBe(0);
+  });
+
+  it("when Stripe cannot say, it records conservatively (a missed hold is worse than a spare one)", async () => {
+    const env = envWithPrice();
+    const result = await applyHold(env, { ...refund, external_customer_id: "cus_unknown" }, REFUND_AND_DISPUTE_POLICY, {
+      retrieveChargeCustomer: async () => null,
+      customerHasBedeSubscription: async () => {
+        throw new Error("stripe down");
+      },
+    });
+    expect(result.notBede).toBeUndefined();
+    expect((await counts(env)).flags).toBe(1);
+    expect(sendSpy).toHaveBeenCalledTimes(1);
   });
 });

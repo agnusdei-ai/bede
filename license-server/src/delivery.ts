@@ -21,6 +21,7 @@ import {
   RecipientNotAllowedError,
   createResendClient,
   licenseDeliveryEmail,
+  sendFailureReason,
   trialDeliveryEmail,
 } from "./email/resend";
 import { markDelivered } from "./fulfilment";
@@ -73,12 +74,11 @@ function addMinutes(iso: string, minutes: number): string {
   return new Date(Date.parse(iso) + minutes * 60_000).toISOString();
 }
 
-/** A short, non-secret reason. The provider's message can echo the request, so
- * it is cut short, and it is never given the key (the key is never part of an
- * error this module builds). */
+/** A short, non-secret reason: the HTTP status and the provider's closed
+ * error name, or the error's type. Never a provider message or body, which
+ * can echo the recipient's address, and never the key. */
 function reasonOf(err: unknown): string {
-  const text = err instanceof Error ? err.message : String(err);
-  return text.replace(/\s+/g, " ").slice(0, 300);
+  return sendFailureReason(err);
 }
 
 export async function getDelivery(db: D1Database, licenseId: string): Promise<DeliveryRow | null> {

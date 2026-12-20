@@ -35,6 +35,7 @@ import { deliverWithLedger, templateFor } from "../delivery";
 import { trialExpiresDate, plausibleEmail } from "./trial";
 import { stripeClient } from "../billing/subscription";
 import { BEDE_CHECKOUT_METADATA } from "../adapters/stripe";
+import { isStaging } from "../staging_purge";
 
 /** The operator list row — what a support query needs at a glance. */
 export interface OperatorLicenseRow {
@@ -478,9 +479,10 @@ async function listFulfilments(env: Env, url: URL): Promise<Response> {
  * attaches only to a customer created on it and that checkout passes no
  * customer.
  *
- * Guarded three ways, in order: the STRIPE_TEST_CLOCK_CHECKOUT flag (set only
- * in wrangler.jsonc's staging block; without it the route answers 404 as if
- * absent), a test-mode Stripe key (a live key is refused before any Stripe
+ * Guarded four ways, in order: the STRIPE_TEST_CLOCK_CHECKOUT flag (set only
+ * in wrangler.jsonc's staging block) AND BEDE_ENVIRONMENT = staging (so a
+ * secret of that name put on production enables nothing; without both the
+ * route answers 404 as if absent), a test-mode Stripe key (a live key is refused before any Stripe
  * call), and a customer that is in test mode and on a test clock.
  */
 async function testClockCheckout(
@@ -489,7 +491,7 @@ async function testClockCheckout(
   url: URL,
   deps: OperatorStripeDeps | undefined,
 ): Promise<Response> {
-  if (env.STRIPE_TEST_CLOCK_CHECKOUT !== "enabled") {
+  if (env.STRIPE_TEST_CLOCK_CHECKOUT !== "enabled" || !isStaging(env)) {
     return Response.json({ error: "not found" }, { status: 404 });
   }
   const key = (env.STRIPE_SECRET_KEY ?? "").trim();

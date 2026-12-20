@@ -12,6 +12,7 @@ import { handleHealth } from "../src/routes/health";
 import { handleOperator } from "../src/routes/operator";
 import { deliverWithLedger, getDelivery, retryUndelivered, MAX_DELIVERY_ATTEMPTS } from "../src/delivery";
 import { createSlidingWindowLimiter } from "../src/ratelimit";
+import { ResendDeliveryError } from "../src/email/resend";
 import type { Env } from "../src/types";
 import { createTestD1 } from "./helpers/d1sqlite";
 import { VECTOR } from "./vectors/cross-language";
@@ -79,14 +80,14 @@ describe("trial delivery", () => {
   });
 
   it("keeps the key and says so when the provider refuses, instead of a 500", async () => {
-    sendSpy.mockRejectedValue(new Error("Resend delivery failed (503): upstream down"));
+    sendSpy.mockRejectedValue(new ResendDeliveryError(503, "internal_server_error"));
     const env = makeEnv();
     const { status, body } = await startTrial(env);
     expect(status).toBe(200);
     expect(body.status).toBe("trial_created_email_delayed");
     const row = await getDelivery(env.DB, await onlyLicenseId(env));
     expect(row).toMatchObject({ status: "failed", attempts: 1 });
-    expect(row!.last_error).toContain("503");
+    expect(row!.last_error).toBe("resend_503_internal_server_error");
     expect(row!.next_attempt_at).not.toBeNull();
     // The reason never carries the key itself.
     const stored = await env.DB.prepare("select license_key from licenses").first<{ license_key: string }>();

@@ -91,6 +91,7 @@ function stripeStub(customer: Awaited<ReturnType<OperatorStripeDeps["retrieveCus
 }
 
 const TEST_CLOCK = {
+  BEDE_ENVIRONMENT: "staging",
   STRIPE_TEST_CLOCK_CHECKOUT: "enabled",
   STRIPE_SECRET_KEY: "sk_test_clock",
   STRIPE_PRICE_ID_ANNUAL: "price_test_family",
@@ -104,6 +105,17 @@ describe("POST /operator/test-clock-checkout", () => {
     const res = await handleOperator(req("/operator/test-clock-checkout", "POST", { customer_id: "cus_1" }), env, createSlidingWindowLimiter(), stub);
     expect(res.status).toBe(404);
     expect(stub.retrieve).not.toHaveBeenCalled();
+  });
+
+  it("is absent (404) outside staging, even with the flag and a test key", async () => {
+    for (const environment of [undefined, "production"]) {
+      const env = makeEnv({ ...TEST_CLOCK, BEDE_ENVIRONMENT: environment });
+      const stub = stripeStub(ON_CLOCK);
+      const res = await handleOperator(req("/operator/test-clock-checkout", "POST", { customer_id: "cus_1" }), env, createSlidingWindowLimiter(), stub);
+      expect(res.status).toBe(404);
+      expect(stub.retrieve).not.toHaveBeenCalled();
+      expect(stub.create).not.toHaveBeenCalled();
+    }
   });
 
   it("refuses a live key before any Stripe call", async () => {

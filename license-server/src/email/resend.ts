@@ -293,6 +293,34 @@ export type MailConfig = Pick<Env, "RESEND_API_KEY" | "RESEND_FROM_ADDRESS" | "E
 
 /** Thrown when a send is refused because the recipient is not on
  * EMAIL_RECIPIENT_ALLOWLIST. The message carries no address. */
+/** Resend's error names are short snake_case tokens (validation_error,
+ * rate_limit_exceeded, ...). Anything else is reported as no code at all, so
+ * free text from the provider can never reach a log or a stored row. */
+export function providerErrorCode(name: unknown): string | null {
+  return typeof name === "string" && /^[a-z][a-z0-9_]{0,47}$/.test(name) ? name : null;
+}
+
+/** A send the provider refused. Its message is built from the HTTP status and
+ * a closed, short provider code only: never the response body, which can
+ * carry the recipient's address. */
+export class ResendDeliveryError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string | null,
+  ) {
+    super(`Resend delivery failed (${status}${code ? ` ${code}` : ""})`);
+    this.name = "ResendDeliveryError";
+  }
+}
+
+/** What may be logged or stored about a failed send: a short token, never
+ * the error object or a provider message. */
+export function sendFailureReason(err: unknown): string {
+  if (err instanceof ResendDeliveryError) return `resend_${err.status}${err.code ? `_${err.code}` : ""}`;
+  if (err instanceof RecipientNotAllowedError) return err.code;
+  return err instanceof Error && /^[A-Za-z][A-Za-z0-9_]{0,47}$/.test(err.name) ? err.name : "error";
+}
+
 export class RecipientNotAllowedError extends Error {
   constructor(
     /** Why: not on the allowlist, or a reserved domain that can receive
@@ -371,11 +399,11 @@ export function createResendClient(mail: MailConfig): ResendClient {
         body: JSON.stringify({ from: fromAddress, reply_to: SUPPORT_EMAIL, to, subject, html }),
       });
       if (!response.ok) {
-        // Never swallow: read the body for the operator's log, then throw.
-        const detail = await response.text().catch(() => "");
-        throw new Error(
-          `Resend delivery failed (${response.status}): ${detail.slice(0, 500)}`,
-        );
+        // Never swallow, and never keep the body: the provider can echo the
+        // request (the recipient's address among it) into its error message.
+        // Only the status and Resend's own short error name are kept.
+        const body = (await response.json().catch(() => null)) as { name?: unknown } | null;
+        throw new ResendDeliveryError(response.status, providerErrorCode(body?.name));
       }
       const accepted = (await response.json().catch(() => null)) as { id?: unknown } | null;
       return typeof accepted?.id === "string" ? { id: accepted.id } : {};

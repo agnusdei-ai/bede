@@ -77,7 +77,7 @@
  */
 
 import type { Env } from "./types";
-import { RecipientNotAllowedError, createResendClient, trialEndingEmail } from "./email/resend";
+import { RecipientNotAllowedError, createResendClient, sendFailureReason, trialEndingEmail } from "./email/resend";
 import { trialExpiresDate, trialIssuedDate } from "./routes/trial";
 import { storefrontUrl } from "./config";
 import { checkoutAvailable } from "./routes/storefront";
@@ -251,8 +251,7 @@ export async function sendDueTrialReminders(
         console.error(`trial reminder for license ${row.id} refused by recipient allowlist; not sent`);
       } else {
         console.error(
-          `trial reminder send failed for license ${row.id}; releasing the claim so tomorrow retries`,
-          err,
+          `trial reminder send failed for license ${row.id} (${sendFailureReason(err)}); releasing the claim so tomorrow retries`,
         );
       }
       await env.DB.prepare(`delete from trial_reminders where license_id = ?`)

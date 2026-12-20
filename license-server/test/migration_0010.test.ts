@@ -62,6 +62,11 @@ describe("migration 0010", () => {
     expect(db.prepare("select count(*) as n from license_deliveries").get()).toEqual({ n: 1 });
     expect(db.prepare("select count(*) as n from ended_subscriptions").get()).toEqual({ n: 0 });
     expect(db.prepare("select count(*) as n from key_resends").get()).toEqual({ n: 0 });
+    const indexes = db
+      .prepare("select name from sqlite_master where type = 'index' and tbl_name = 'fulfilments' and name like 'fulfilments_%' order by name")
+      .all()
+      .map((r) => (r as { name: string }).name);
+    expect(indexes).toEqual(["fulfilments_issue_once", "fulfilments_renew_once", "fulfilments_state"]);
   });
 
   it("drops nothing", () => {

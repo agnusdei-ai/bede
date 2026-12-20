@@ -281,6 +281,25 @@ async function dispatch(
       // next renewal corrects an under-grant, nothing corrects an over-grant.
       const rows = configuredEntitlements(env);
       const paidAgainst = entitlementForPriceId(rows, event.price_id);
+      // Whose renewal is this? A price we sell, or a subscription we hold a
+      // licence (or an issue row) for. Anything else is another product on
+      // the same Stripe account: store nothing and raise no alarm, as the
+      // checkout branch and the Stripe reconciliation do.
+      if (paidAgainst === null) {
+        const ours = await env.DB
+          .prepare(
+            `select 1 as n from licenses where payment_provider = ? and external_subscription_id = ?
+             union all
+             select 1 as n from fulfilments where payment_provider = ? and kind = 'issue' and external_subscription_id = ?
+             limit 1`,
+          )
+          .bind(event.provider, event.external_subscription_id, event.provider, event.external_subscription_id)
+          .first<{ n: number }>();
+        if (!ours) {
+          logger.info(`renewal event ${event.external_event_id}: invoice on a price that is not ours — ignored`);
+          return Response.json({ received: true, handled: true, renewed: false });
+        }
+      }
       if (paidAgainst === null) {
         logger.error(
           `renewal event ${event.external_event_id}: price_id ${

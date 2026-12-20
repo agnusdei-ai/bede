@@ -13,6 +13,7 @@
 
 import { createHmac } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { alertIfNeeded } from "../../src/reconcile";
 import { handleStripeWebhook } from "../../src/routes/webhooks";
 import type { Env } from "../../src/types";
 import { createTestD1 } from "../helpers/d1sqlite";
@@ -585,5 +586,46 @@ describe("M. the first invoice of a subscription is covered by the issue", () =>
     const res = await handleStripeWebhook(signedRequest(stripeEvent("evt_first_paid", "invoice.paid", first)), env);
     expect(res.status).toBe(200);
     expect((await licence(env)).valid_until).toBe(start);
+  });
+});
+
+describe("N. another product's renewal on the same Stripe account stores nothing and raises no alarm", () => {
+  const OTHER_RENEWAL = {
+    ...CYCLE_INVOICE,
+    id: "in_other_1",
+    customer: "cus_other",
+    parent: { type: "subscription_details", subscription_details: { subscription: "sub_other" } },
+    lines: {
+      data: [{ period: { start: 1795000000, end: 1831507200 }, pricing: { price_details: { price: "price_other_product" } } }],
+    },
+  };
+
+  it("an invoice.paid on a price we do not sell, for a subscription we hold nothing for, opens no row and sends no alert", async () => {
+    const env = makeEnv();
+    const res = await handleStripeWebhook(signedRequest(stripeEvent("evt_other_renew", "invoice.paid", OTHER_RENEWAL)), env);
+    expect(res.status).toBe(200);
+    expect(await count(env.DB, "select count(*) as n from fulfilments")).toBe(0);
+    expect(await count(env.DB, "select count(*) as n from billing_events")).toBe(0);
+    expect(await alertIfNeeded(env, new Date(Date.now() + 31 * 60_000).toISOString(), null)).toBe("nothing_to_report");
+    expect(alertEmails()).toHaveLength(0);
+  });
+
+  it("a renewal on an unmapped price for a subscription we DO hold still renews", async () => {
+    const env = makeEnv();
+    await purchased(env);
+    const before = (await licence(env)).valid_until;
+    const res = await handleStripeWebhook(
+      signedRequest(
+        stripeEvent("evt_held_renew", "invoice.paid", {
+          ...OTHER_RENEWAL,
+          customer: "cus_test_1",
+          parent: { type: "subscription_details", subscription_details: { subscription: "sub_test_1" } },
+        }),
+      ),
+      env,
+    );
+    expect(res.status).toBe(200);
+    expect((await licence(env)).valid_until).not.toBe(before);
+    expect(await count(env.DB, "select count(*) as n from fulfilments where kind = 'renew' and state = 'issued'")).toBe(1);
   });
 });

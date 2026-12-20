@@ -638,7 +638,10 @@ with no subscription) stores nothing at all: no row, no address. Our own
 storefront marks its sessions (`bede_checkout` metadata), so a purchase made
 while the price was missing from a deploy is still recovered; its row keeps no
 address until the price maps, when the address is read back from Stripe.
-Invoices for other products are ignored the same way. A final failed payment
+Invoices for other products are ignored the same way, both by the hourly
+check and by the `invoice.paid` webhook: a renewal on a price we do not sell,
+for a subscription with no Bede licence or purchase row, opens no row and
+raises no alert. A final failed payment
 for an invoice that was in fact paid (its renewal already applied, or a period
 the licence already covers) does not revoke, and is recorded in the billing
 ledger as a refused revocation. Anything still stuck is emailed to `OPERATOR_ALERT_EMAIL`

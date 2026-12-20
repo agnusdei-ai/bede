@@ -19,6 +19,10 @@
  *     POST /operator/comp
  *     POST /operator/licenses/:id/revoke
  *     POST /operator/licenses/:id/resend
+ *     POST /operator/licenses/:id/reinstate     lift an administrative revocation
+ *     POST /operator/licenses/:id/release-hold  clear a refund or dispute hold
+ *     GET  /operator/fulfilments                paid purchases and their state
+ *     POST /operator/test-clock-checkout        staging only, test keys only
  *
  * Rate limiting: every public surface gets its own per-IP sliding-window
  * bucket (core/middleware.py's pattern) EXCEPT the Stripe webhook — its
@@ -51,8 +55,10 @@ import { handleActivate, handleValidate } from "./routes/runtime";
 import { handleOperator } from "./routes/operator";
 import { sendDueTrialReminders } from "./reminders";
 import { retryUndelivered } from "./delivery";
+import { reconcile } from "./reconcile";
 import { handleHealth } from "./routes/health";
 import { serve } from "./http_guards";
+import { purgeStagingData } from "./staging_purge";
 
 /** The once-a-day cron in wrangler.jsonc (trial-ending reminders). */
 const DAILY_CRON = "0 14 * * *";
@@ -76,19 +82,38 @@ export default {
    */
   async scheduled(event: ScheduledController, env: Env): Promise<void> {
     const nowIso = new Date().toISOString();
-    // Every tick re-tries license emails that did not go out (src/delivery.ts),
-    // so a provider outage is recovered in minutes, not at tomorrow's run.
-    const retried = await retryUndelivered(env, nowIso);
-    console.log(
-      `license deliveries ${nowIso}: considered=${retried.considered} sent=${retried.sent} failed=${retried.failed}`,
-    );
+    // Both crons fire together at 14:00 UTC. The daily one sends reminders
+    // only; everything else belongs to the 15-minute one, so the delivery
+    // retry, the reconciliation and its operator alert never run twice at
+    // once. (A trigger with no cron name, such as a manual test run, does
+    // everything.)
+    const daily = event.cron === DAILY_CRON;
+    if (!daily) {
+      // Every tick re-tries license emails that did not go out
+      // (src/delivery.ts), so a provider outage is recovered in minutes.
+      const retried = await retryUndelivered(env, nowIso);
+      console.log(
+        `license deliveries ${nowIso}: considered=${retried.considered} sent=${retried.sent} failed=${retried.failed}`,
+      );
+      // Every tick retries paid purchases stuck short of a licence; the tick
+      // in the first quarter of each hour also checks Stripe's paid invoices
+      // (src/reconcile.ts). It never throws into this handler.
+      const minute = new Date(event.scheduledTime ?? Date.now()).getUTCMinutes();
+      await reconcile(env, nowIso, { includeStripe: minute < 15 });
+    }
     // The trial-ending reminders stay on their once-a-day cadence.
-    if (event.cron === undefined || event.cron === DAILY_CRON) {
+    if (event.cron === undefined || daily) {
       const today = nowIso.slice(0, 10);
       const run = await sendDueTrialReminders(env, today);
       console.log(
         `trial reminders ${today}: considered=${run.considered} sent=${run.sent} failed=${run.failed}`,
       );
+      // Staging only (BEDE_ENVIRONMENT=staging): its data is disposable.
+      // Production never runs this (src/staging_purge.ts).
+      const purged = await purgeStagingData(env, nowIso);
+      if (purged.ran) {
+        console.log(`staging purge ${today}: customers=${purged.customers} licenses=${purged.licenses}`);
+      }
     }
   },
 

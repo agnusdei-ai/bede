@@ -5,8 +5,8 @@
  * license; renewal extends; revocation and dunning behavior. The Resend
  * client is intercepted (vi.hoisted) so deliveries are counted, and the
  * entitlement config is mocked to a configured price id (the real
- * src/config.ts is the deploy-time knob — the empty default maps to
- * nothing by design).
+ * src/config.ts reads STRIPE_PRICE_ID_ANNUAL, whose empty default maps to
+ * nothing by design; test/license/price-from-env.test.ts runs it unmocked).
  */
 
 import { createHmac } from "node:crypto";
@@ -49,7 +49,7 @@ function stripeEvent(id: string, type: string, dataObject: Record<string, unknow
   return JSON.stringify({
     id,
     object: "event",
-    api_version: "2025-10-29.acacia",
+    api_version: "2025-09-30.clover",
     created: Math.floor(Date.now() / 1000),
     data: { object: dataObject },
     type,
@@ -79,6 +79,7 @@ const SESSION_DATA = {
   id: "cs_test_123",
   customer: "cus_test_123",
   customer_details: { email: "family@example.com" },
+  payment_status: "paid",
   customer_email: "family@example.com",
   subscription: "sub_test_123",
   metadata: { price_id: "price_test_family" },

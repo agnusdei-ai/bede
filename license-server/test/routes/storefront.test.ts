@@ -23,6 +23,7 @@ import {
   SITE,
   SITE_STYLESHEETS,
   TRIAL_MESSAGES,
+  checkoutAvailable,
   checkoutUnavailablePage,
   handleFamilyAnnualCheckout,
   handleSchools,
@@ -258,6 +259,20 @@ describe("GET /checkout/family-annual", () => {
     expect(createSessionSpy).not.toHaveBeenCalled();
   });
 
+  it("refuses checkout, and never calls Stripe, when the key is in the other mode from the deployment", async () => {
+    for (const env of [
+      { STRIPE_SECRET_KEY: "sk_test_x", BEDE_ENVIRONMENT: "production" },
+      { STRIPE_SECRET_KEY: "sk_live_x", BEDE_ENVIRONMENT: "staging" },
+    ] as Env[]) {
+      const response = await handleFamilyAnnualCheckout(checkoutRequest(), env, createSlidingWindowLimiter());
+      expect(response.status).toBe(503);
+      expect(await response.json()).toEqual({ error: "checkout_not_configured" });
+      expect(checkoutAvailable(env)).toBe(false);
+    }
+    expect(createSessionSpy).not.toHaveBeenCalled();
+    expect(checkoutAvailable({ STRIPE_SECRET_KEY: "sk_live_x", BEDE_ENVIRONMENT: "production" } as Env)).toBe(true);
+  });
+
   it("answers a BROWSER with a page, not JSON, while unconfigured — the agnusdei.ai chooser links here", async () => {
     vi.mocked(familyAnnualEntitlement).mockReturnValue(null);
     const req = new Request("https://license.example.com/checkout/family-annual", { headers: { accept: "text/html,application/xhtml+xml" } });
@@ -318,7 +333,8 @@ describe("GET /checkout/family-annual", () => {
     ];
     expect(params.mode).toBe("subscription");
     expect(params.line_items).toEqual([{ price: "price_test_family", quantity: 1 }]);
-    expect(params.metadata).toEqual({ price_id: "price_test_family" });
+    // bede_checkout marks the session as ours (src/adapters/stripe.ts).
+    expect(params.metadata).toEqual({ price_id: "price_test_family", bede_checkout: "family" });
     expect(params.success_url).toBe("https://license.example.com/?welcome=1");
     expect(params.cancel_url).toBe("https://license.example.com/");
     expect(Stripe.createFetchHttpClient).toBeTruthy(); // Workers' fetch client is the lock

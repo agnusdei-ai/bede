@@ -108,8 +108,8 @@ describe("resolveAnnualEntitlement picks by cadence, not position", () => {
     const code = source
       .replace(/\/\*[\s\S]*?\*\//g, "")
       .replace(/^\s*\/\/.*$/gm, "");
-    expect(code).toContain("resolveAnnualEntitlement(configuredEntitlements())");
-    expect(code).not.toMatch(/configuredEntitlements\(\)\s*\[/);
+    expect(code).toContain("resolveAnnualEntitlement(configuredEntitlements(env))");
+    expect(code).not.toMatch(/configuredEntitlements\([^)]*\)\s*\[/);
   });
 
   it("agrees with the route's resolver over the real catalog", () => {
@@ -117,16 +117,18 @@ describe("resolveAnnualEntitlement picks by cadence, not position", () => {
     // spends whatever `familyAnnualEntitlement()` returns, so that function
     // must agree with this resolver over the REAL catalog. Unconfigured
     // today, which is why both are null — and they must move together.
-    expect(familyAnnualEntitlement()).toEqual(
-      resolveAnnualEntitlement(configuredEntitlements()),
-    );
+    for (const env of [{}, { STRIPE_PRICE_ID_ANNUAL: "price_annual_live" }]) {
+      expect(familyAnnualEntitlement(env)).toEqual(
+        resolveAnnualEntitlement(configuredEntitlements(env)),
+      );
+    }
   });
 
   it("leaves the shipped catalog with exactly one annual row and no monthly row", () => {
     // Entry 35's launch catalog, asserted rather than assumed. A monthly row
     // appearing here is entry 26's ruling landing, and it should fail this
     // until someone updates it deliberately.
-    const rows = configuredEntitlements();
+    const rows = configuredEntitlements({ STRIPE_PRICE_ID_ANNUAL: "price_annual_live" });
     expect(rows.filter((r) => r.cadence === "annual")).toHaveLength(1);
     expect(rows.filter((r) => r.cadence === "monthly")).toHaveLength(0);
   });
@@ -218,8 +220,10 @@ describe("the term a renewal buys", () => {
   });
 
   it("the delivery email names the matched row's plan, not a hardcoded one", () => {
+    // Issuance and its email moved from routes/webhooks.ts to fulfil_issue.ts
+    // so the webhook and the scheduled reconciliation share one path.
     const raw = readFileSync(
-      new URL("../../src/routes/webhooks.ts", import.meta.url),
+      new URL("../../src/fulfil_issue.ts", import.meta.url),
       "utf8",
     );
     const code = raw.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");

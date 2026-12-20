@@ -27,9 +27,9 @@ src/routes/runtime.ts     POST /v1/activate, POST /v1/validate — the family he
 src/routes/webhooks.ts    POST /v1/webhooks/stripe — verify, claim, dispatch
 src/routes/operator.ts    /operator/* — Bearer OPERATOR_TOKEN; list / comp / revoke / resend
 src/adapters/             PaymentAdapter protocol (base.ts) + Stripe adapter
-src/config.ts             deploy-time price-id mapping (ships EMPTY — see Scope)
+src/config.ts             price-id mapping, read from STRIPE_PRICE_ID_ANNUAL (empty — see Scope)
 src/license/              encode (canonical JSON) / sign (Ed25519) / issue / entitlements
-src/email/resend.ts       Resend HTTP delivery of the LICENSE_KEY= email
+src/email/resend.ts       Resend HTTP delivery of the license-key email
 scripts/generate-cross-language-vector.mjs   regenerates test/vectors/* from one source
 ```
 
@@ -46,15 +46,24 @@ and payment failures past dunning revoke.
 placeholders on purpose**, so a half-configured deploy fails loudly instead
 of selling something it cannot fulfil:
 
-- `src/config.ts` → `ANNUAL_FAMILY_ENTITLEMENT.priceId` is `""`. It maps to
+- `wrangler.jsonc` → `vars.STRIPE_PRICE_ID_ANNUAL` is `""`. It maps to
   nothing, so `GET /checkout/family-annual` answers 503 and a webhook for an
-  unmapped price issues no license and logs an error. Paste the real Stripe
-  price id at deploy.
-- `wrangler.jsonc` → `database_id` is all zeros. `wrangler d1 create
-  bede-licenses` prints the real one.
+  unmapped price issues no license and logs an error. Set it per environment
+  in `wrangler.jsonc` `vars` (a test-mode price id in `env.staging`, the live
+  one at the top level), never in the Cloudflare dashboard: `wrangler deploy`
+  replaces the vars with the file's, so a dashboard value is wiped.
+- `wrangler.jsonc` → `env.staging` carries placeholders (`database_id`
+  `REPLACE-WITH-STAGING-D1-ID`, the `workers.dev` subdomain, and
+  `owner@example.invalid` as the only address staging may email; replace it
+  with a role address on `@agnusdei.ai` and commit that, since a value kept
+  only locally is put back by the next deploy from any other checkout), so
+  `wrangler deploy --env staging` fails until they are filled in. Staging
+  must keep `"routes": []`: an environment inherits `routes` when it omits
+  the key, and staging would take over `licensing.agnusdei.ai`.
+  `wrangler deploy` with no `--env` is the production deploy.
 
-Both steps, the five Workers secrets and the end-to-end test-mode
-verification are [`docs/LICENSE_SERVER_SETUP.md`](../docs/LICENSE_SERVER_SETUP.md).
+Both steps, the six Workers secrets, the staging Worker and the end-to-end
+test-mode verification are [`docs/LICENSE_SERVER_SETUP.md`](../docs/LICENSE_SERVER_SETUP.md).
 
 ## Development
 
@@ -71,10 +80,14 @@ so unique constraints and `ON CONFLICT` clauses have real semantics.
 
 ## Configuration
 
-`src/config.ts` carries the deploy-time mapping (`priceId` → annual Family →
-signed tier `core`, 6 seats, 2 activations). Its `priceId` ships as an empty
-placeholder that maps to NOTHING by design — paste the real Stripe price ID at
-deploy; until then a purchase issues loudly-nothing. Secrets
+`src/config.ts` builds the mapping (`priceId` → annual Family → signed tier
+`core`, 6 seats, 2 activations) from the `STRIPE_PRICE_ID_ANNUAL` var. It ships
+empty, which maps to NOTHING by design — set it per environment in
+`wrangler.jsonc` `vars` (a test-mode price id in `env.staging`, the live one at
+the top level; never the Cloudflare dashboard, which the next deploy
+overwrites); until then a purchase is recorded as a failed fulfilment and
+retried by the reconciliation once the price is set. A value that does not start with `price_` is treated as unset,
+with a logged error. Secrets
 (`ED25519_PRIVATE_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`,
 `RESEND_API_KEY`, `OPERATOR_TOKEN`) are Workers secrets — `wrangler secret
 put`, never the repo; see the setup runbook.

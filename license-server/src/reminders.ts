@@ -77,7 +77,7 @@
  */
 
 import type { Env } from "./types";
-import { createResendClient, trialEndingEmail } from "./email/resend";
+import { RecipientNotAllowedError, createResendClient, sendFailureReason, trialEndingEmail } from "./email/resend";
 import { trialExpiresDate, trialIssuedDate } from "./routes/trial";
 import { storefrontUrl } from "./config";
 import { checkoutAvailable } from "./routes/storefront";
@@ -223,7 +223,7 @@ export async function sendDueTrialReminders(
     if ((claim.meta?.changes ?? 1) === 0) continue; // someone else has it
 
     try {
-      const client = createResendClient(env.RESEND_API_KEY, env.RESEND_FROM_ADDRESS);
+      const client = createResendClient(env);
       const { subject, html } = trialEndingEmail({
         storefrontUrl: storefrontUrl(env),
         checkoutOpen: checkoutAvailable(env),
@@ -244,10 +244,16 @@ export async function sendDueTrialReminders(
       sent += 1;
     } catch (err) {
       failed += 1;
-      console.error(
-        `trial reminder send failed for license ${row.id}; releasing the claim so tomorrow retries`,
-        err,
-      );
+      if (err instanceof RecipientNotAllowedError) {
+        // A staging Worker that only writes to its allowlist. Nothing was
+        // sent, so nothing is recorded as sent: the claim is released below
+        // exactly as for a failed send.
+        console.error(`trial reminder for license ${row.id} refused by recipient allowlist; not sent`);
+      } else {
+        console.error(
+          `trial reminder send failed for license ${row.id} (${sendFailureReason(err)}); releasing the claim so tomorrow retries`,
+        );
+      }
       await env.DB.prepare(`delete from trial_reminders where license_id = ?`)
         .bind(row.id)
         .run();

@@ -44,7 +44,16 @@ export type BillingAction =
   | "trial_issued"
   | "cancellation_requested"
   | "renewal_cancelled"
-  | "cancellation_link_issued";
+  | "cancellation_link_issued"
+  /** A refund arrived from the provider (a hold follows, never an automatic
+   * revocation while that decision is pending). */
+  | "refund_received"
+  /** A dispute (chargeback) was opened. */
+  | "dispute_opened"
+  | "license_hold_placed"
+  | "license_hold_released"
+  /** An operator lifted an administrative revocation. */
+  | "license_reinstated";
 
 /** On whose authority. Closed for the reason in the module note. */
 export type ActorKind =
@@ -74,6 +83,9 @@ export interface BillingEvent {
   readonly outcome: BillingOutcome;
   readonly providerDetail?: string | null;
   readonly requestId?: string | null;
+  /** The fulfilment or hold operation this row belongs to (src/fulfilment.ts),
+   * so one opaque id traces payment -> licence -> delivery. */
+  readonly operationId?: string | null;
 }
 
 /**
@@ -106,8 +118,8 @@ export async function record(db: D1Database, event: BillingEvent): Promise<boole
       .prepare(
         `insert into billing_events
            (id, occurred_at, action, actor_kind, actor_detail, license_id,
-            subscription_id, outcome, provider_detail, request_id)
-         values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            subscription_id, outcome, provider_detail, request_id, operation_id)
+         values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(
         crypto.randomUUID(),
@@ -120,6 +132,7 @@ export async function record(db: D1Database, event: BillingEvent): Promise<boole
         event.outcome,
         event.providerDetail ?? null,
         event.requestId ?? null,
+        event.operationId ?? null,
       )
       .run();
     return true;

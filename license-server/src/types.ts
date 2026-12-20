@@ -36,6 +36,51 @@ export interface Env {
    */
   readonly PUBLIC_BASE_URL?: string;
 
+  /**
+   * The Stripe price id (`price_...`) of the annual Family Membership. NOT a
+   * secret — a `vars` entry in wrangler.jsonc, one per environment block: a
+   * test-mode price in `env.staging`, the live one at the top level. Never
+   * set it in the Cloudflare dashboard: `wrangler deploy` replaces the
+   * Worker's vars with the file's, so a dashboard value is wiped on the next
+   * deploy. Empty or unset maps to NOTHING: the checkout
+   * answers 503 and a webhook issues no license (see `config.ts`).
+   */
+  readonly STRIPE_PRICE_ID_ANNUAL?: string;
+
+  /**
+   * Where operator alerts go (src/alerts.ts): stuck or failed paid
+   * fulfilments, a refund or dispute hold, a renewal paid against a revoked
+   * licence, and a reconciliation Stripe refused. NOT a secret: a `vars`
+   * entry per environment in wrangler.jsonc. Unset means alerts are logged
+   * with a clear error and not sent, and /v1/health fails once a price is
+   * configured.
+   */
+  readonly OPERATOR_ALERT_EMAIL?: string;
+
+  /**
+   * Comma-separated exact addresses this deployment may email. Empty or
+   * unset means no restriction (production). A staging Worker sets it to the
+   * owner's address so a public test page and its crons can never write to a
+   * stranger from the production sending domain. Enforced in the one place
+   * every email passes (src/email/resend.ts). Not a secret.
+   */
+  readonly EMAIL_RECIPIENT_ALLOWLIST?: string;
+
+  /**
+   * "enabled" turns on POST /operator/test-clock-checkout, the staging-only
+   * route that starts a checkout for a Stripe test-clock customer. Set only in
+   * wrangler.jsonc's staging block; the route also refuses a live Stripe key.
+   */
+  readonly STRIPE_TEST_CLOCK_CHECKOUT?: string;
+
+  /**
+   * "staging" on the staging Worker (wrangler.jsonc's env.staging vars),
+   * unset in production. On staging, signing refuses production's private key
+   * (src/license/sign.ts) and the daily cron purges data older than
+   * STAGING_RETENTION_DAYS (src/staging_purge.ts). Not a secret.
+   */
+  readonly BEDE_ENVIRONMENT?: string;
+
   /** Bearer token for the operator API. Optional at runtime: when the
    * secret has not been put, the whole operator API answers 503 — disabled,
    * never open. */

@@ -174,21 +174,52 @@ describe("the vocabularies stay closed", () => {
       "cancellation_requested",
       "renewal_cancelled",
       "cancellation_link_issued",
+      // Refunds, disputes, holds and the operator's reinstate: each changes,
+      // or puts on hold, what a customer is entitled to for what they paid.
+      "refund_received",
+      "dispute_opened",
+      "license_hold_placed",
+      "license_hold_released",
+      "license_reinstated",
     ];
-    expect(actions).toHaveLength(7);
+    expect(actions).toHaveLength(12);
   });
 });
 
 describe("operator actions are recorded with the operator as the actor", () => {
-  it("revoke and comp both record, and only on a real transition", async () => {
-    const { readFileSync } = await import("node:fs");
+  it("revoke, comp, reinstate and release-hold all record, and only on a real transition", async () => {
     const code = codeOf(fileURLToPath(new URL("../src/routes/operator.ts", import.meta.url)));
-    void readFileSync;
-    expect(code.match(/recordBillingEvent\(/g)?.length).toBe(2);
+    expect(code.match(/recordBillingEvent\(/g)?.length).toBe(4);
     expect(code).toMatch(/action:\s*"license_revoked"/);
     expect(code).toMatch(/action:\s*"license_issued"/);
+    expect(code).toMatch(/action:\s*"license_reinstated"/);
+    expect(code).toMatch(/action:\s*"license_hold_released"/);
     // An operator token is not a customer, and the ledger must say so.
-    expect(code.match(/actorKind:\s*"operator"/g)?.length).toBe(2);
+    expect(code.match(/actorKind:\s*"operator"/g)?.length).toBe(4);
+  });
+});
+
+describe("the payment provider's changes are recorded with the provider as the actor", () => {
+  /** Before this, a licence the webhook issued, renewed or revoked left no
+   * ledger row at all: the most common billing changes were the ones the
+   * evidence did not cover. */
+  it("the webhook and the shared issuance path record issue, renew and revoke", () => {
+    const webhook = codeOf(fileURLToPath(new URL("../src/routes/webhooks.ts", import.meta.url)));
+    const issue = codeOf(fileURLToPath(new URL("../src/fulfil_issue.ts", import.meta.url)));
+    expect(webhook).toMatch(/action:\s*"license_renewed"/);
+    expect(webhook).toMatch(/action:\s*"license_revoked"/);
+    expect(webhook).toMatch(/actorKind:\s*"provider_webhook"/);
+    expect(issue).toMatch(/action:\s*"license_issued"/);
+    // Issued by a webhook or by the reconciliation: two authorities, named.
+    expect(issue).toMatch(/"system_cron"\s*:\s*"provider_webhook"/);
+  });
+
+  it("refunds and disputes record their own action and the holds they place", () => {
+    const holds = codeOf(fileURLToPath(new URL("../src/billing/holds.ts", import.meta.url)));
+    expect(holds).toMatch(/"refund_received"/);
+    expect(holds).toMatch(/"dispute_opened"/);
+    expect(holds).toMatch(/action:\s*"license_hold_placed"/);
+    expect(holds).toMatch(/actorKind:\s*"provider_webhook"/);
   });
 });
 

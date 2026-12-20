@@ -168,11 +168,14 @@ After every deploy, open `GET /v1/health` and check it answers 200 and that
    | `customers.retrieve` | The staging-only test-clock route | Customers: read (test mode only) |
 
    Without Invoices or Subscriptions read, the hourly reconciliation against
-   Stripe records `unavailable` and emails the operator once a day, never
-   "all clear". Without Charges read, a dispute is recorded as unmatched and
+   Stripe records `unavailable` and emails the operator once a day for as
+   long as it keeps failing (a send that fails is retried on the next run),
+   never "all clear". Without Charges read, a dispute is recorded as unmatched and
    emailed, and no licence is held. Without Subscriptions read, a refund or
    dispute for a customer Bede has no record of is recorded and alerted
-   anyway, since Bede cannot tell whether it is one of its own.
+   anyway, since Bede cannot tell whether it is one of its own. While no
+   price is configured nothing can have been sold, so a refund or dispute for
+   a customer with no Bede licence or purchase row is ignored.
 
    Configure the retry schedule in the Stripe dashboard's subscription
    settings; revocation happens when Stripe finally cancels an unpaid
@@ -604,8 +607,10 @@ delivery row and its billing-ledger rows. It moves `claimed`, `issued`,
 webhook, the Worker releases its claim on the event and answers 500, so Stripe
 retries. The 15-minute cron retries any row stuck short of `issued` for more
 than 30 minutes, and once an hour it asks Stripe for invoices on the Bede
-price paid in the last 48 hours (listed over the last 35 days of creation, so
-a renewal paid late in dunning is found) and checks each has a licence. It
+price paid since 48 hours before its last completed check (so a payment made
+while the check was failing is still found once it works again; listed over
+the last 35 days of creation, so a renewal paid late in dunning is found) and
+checks each has a licence. It
 never issues a second licence for one subscription, and before it retries a
 purchase it asks Stripe whether the subscription is still live: one that is
 not (cancelled, often refunded) is marked `subscription_not_live` and never

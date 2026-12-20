@@ -291,6 +291,9 @@ async function dispatch(
             `select 1 as n from licenses where payment_provider = ? and external_subscription_id = ?
              union all
              select 1 as n from fulfilments where payment_provider = ? and kind = 'issue' and external_subscription_id = ?
+               -- A tombstone is written for ANY ended subscription on the
+               -- account, another product's included: not a sign it is ours.
+               and coalesce(error_code, '') != 'ended_before_checkout'
              limit 1`,
           )
           .bind(event.provider, event.external_subscription_id, event.provider, event.external_subscription_id)

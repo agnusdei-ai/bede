@@ -257,6 +257,24 @@ describe("a refund or dispute on another product sharing the Stripe account", ()
     expect((await counts(env)).flags).toBe(0);
   });
 
+  it("with no price configured, a customer Bede has no record of is not Bede's: no flag, no ledger row, no alert", async () => {
+    const env = makeEnv(); // no STRIPE_PRICE_ID_ANNUAL, as production and staging ship
+    await seed(env);
+    const result = await applyHold(env, { ...refund, external_customer_id: "cus_bakery" }, REFUND_AND_DISPUTE_POLICY, {
+      retrieveChargeCustomer: async () => null,
+      customerHasBedeSubscription: NEVER_ASKED,
+    });
+    expect(result).toMatchObject({ held: 0, unresolved: false, notBede: true });
+    expect(await counts(env)).toEqual({ flags: 0, ledger: 0 });
+    expect(sendSpy).not.toHaveBeenCalled();
+    // A customer Bede does hold a licence for is still held, price or not.
+    const ours = await applyHold(env, refund, REFUND_AND_DISPUTE_POLICY, {
+      retrieveChargeCustomer: async () => null,
+      customerHasBedeSubscription: NEVER_ASKED,
+    });
+    expect(ours.held).toBe(1);
+  });
+
   it("when Stripe cannot say, it records conservatively (a missed hold is worse than a spare one)", async () => {
     const env = envWithPrice();
     const result = await applyHold(env, { ...refund, external_customer_id: "cus_unknown" }, REFUND_AND_DISPUTE_POLICY, {

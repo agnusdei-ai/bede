@@ -55,8 +55,9 @@ export function stripeHoldDeps(env: Pick<Env, "STRIPE_SECRET_KEY">): HoldDeps {
 
 /** Is this customer one of Bede's? A licence or a purchase fulfilment row says yes
  * without asking Stripe. Otherwise Stripe is asked whether the customer holds
- * a subscription to a configured Bede price. "unknown" when that cannot be
- * answered (no price configured, a provider error). */
+ * a subscription to a configured Bede price. With no price configured there is
+ * nothing it could have bought, so "not_bede". "unknown" only when Stripe
+ * cannot answer (a provider error). */
 async function customerIsBede(
   env: Env,
   customerId: string,
@@ -78,7 +79,11 @@ async function customerIsBede(
   const priceIds = configuredEntitlements(env)
     .map((row) => row.priceId)
     .filter((id) => id.length > 0);
-  if (priceIds.length === 0) return "unknown";
+  // No price configured: nothing can have been sold through checkout, so a
+  // customer with no licence and no purchase row here is not Bede's. ("Could
+  // not ask Stripe" stays conservative below; "nothing to ask about" is not
+  // that case.)
+  if (priceIds.length === 0) return "not_bede";
   try {
     return (await deps.customerHasBedeSubscription(customerId, priceIds)) ? "bede" : "not_bede";
   } catch (err) {

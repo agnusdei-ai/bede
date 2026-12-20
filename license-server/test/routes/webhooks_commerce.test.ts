@@ -610,6 +610,27 @@ describe("N. another product's renewal on the same Stripe account stores nothing
     expect(alertEmails()).toHaveLength(0);
   });
 
+  it("another product's subscription cancelled first (leaving a tombstone), then its open invoice paid: still no row, no alert", async () => {
+    const env = makeEnv();
+    const deleted = await handleStripeWebhook(
+      signedRequest(
+        stripeEvent("evt_other_del", "customer.subscription.deleted", {
+          object: "subscription",
+          id: "sub_other",
+          customer: "cus_other",
+          metadata: {},
+        }),
+      ),
+      env,
+    );
+    expect(deleted.status).toBe(200);
+    const res = await handleStripeWebhook(signedRequest(stripeEvent("evt_other_late", "invoice.paid", OTHER_RENEWAL)), env);
+    expect(res.status).toBe(200);
+    expect(await count(env.DB, "select count(*) as n from fulfilments where kind = 'renew'")).toBe(0);
+    expect(await alertIfNeeded(env, new Date(Date.now() + 31 * 60_000).toISOString(), null)).toBe("nothing_to_report");
+    expect(alertEmails()).toHaveLength(0);
+  });
+
   it("a renewal on an unmapped price for a subscription we DO hold still renews", async () => {
     const env = makeEnv();
     await purchased(env);

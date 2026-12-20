@@ -6,8 +6,8 @@ export interface Env {
   /** D1 binding — the license server's own database (see migrations/). */
   readonly DB: D1Database;
 
-  /** Stripe secret key — Checkout Session creation (later staged task) and any
-   * re-fetches the webhook path cannot avoid. */
+  /** Stripe secret key: live on production, test on staging. Every call goes
+   * through src/stripe_client.ts, which refuses a key in the other mode. */
   readonly STRIPE_SECRET_KEY: string;
   /** Signing secret of the /v1/webhooks/stripe endpoint configuration. */
   readonly STRIPE_WEBHOOK_SECRET: string;
@@ -37,23 +37,30 @@ export interface Env {
   readonly PUBLIC_BASE_URL?: string;
 
   /**
-   * The Stripe price id (`price_...`) of the annual Family Membership. NOT a
-   * secret — a `vars` entry in wrangler.jsonc, one per environment block: a
-   * test-mode price in `env.staging`, the live one at the top level. Never
-   * set it in the Cloudflare dashboard: `wrangler deploy` replaces the
-   * Worker's vars with the file's, so a dashboard value is wiped on the next
-   * deploy. Empty or unset maps to NOTHING: the checkout
-   * answers 503 and a webhook issues no license (see `config.ts`).
+   * The Stripe price lookup keys this deployment opens for checkout, comma
+   * separated (for example "bede_family_annual"). NOT a secret: a `vars` entry
+   * per environment block in wrangler.jsonc, never the Cloudflare dashboard,
+   * which the next deploy overwrites. Each must be a plan in src/pricing.json
+   * that allows checkout. Empty or unset means no checkout: the storefront
+   * offers only the trial and /checkout answers 503.
    */
-  readonly STRIPE_PRICE_ID_ANNUAL?: string;
+  readonly STRIPE_CHECKOUT_LOOKUP_KEYS?: string;
 
   /**
-   * Where operator alerts go (src/alerts.ts): stuck or failed paid
-   * fulfilments, a refund or dispute hold, a renewal paid against a revoked
-   * licence, and a reconciliation Stripe refused. NOT a secret: a `vars`
+   * The Stripe Customer Portal configuration (`bpc_...`) that
+   * POST /v1/billing/portal opens: cancel at period end, no proration
+   * refunds, plan switching off (docs/LICENSE_SERVER_SETUP.md). NOT a secret:
+   * a `vars` entry per environment. Empty uses the account's default portal.
+   */
+  readonly STRIPE_PORTAL_CONFIGURATION?: string;
+
+  /**
+   * Where operator alerts go (src/alerts.ts): an hourly Stripe check that
+   * could not run or a subscription that could not be synced, a refund or
+   * dispute hold, and a subscription paid for a revoked licence. NOT a secret: a `vars`
    * entry per environment in wrangler.jsonc. Unset means alerts are logged
-   * with a clear error and not sent, and /v1/health fails once a price is
-   * configured.
+   * with a clear error and not sent, and /v1/health fails once a Stripe key
+   * is configured.
    */
   readonly OPERATOR_ALERT_EMAIL?: string;
 

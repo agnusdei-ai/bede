@@ -28,14 +28,14 @@
  * The license key itself never appears in a browser, only in the inbox.
  */
 
-import Stripe from "stripe";
 import type { Env } from "../types";
 import type { SlidingWindowLimiter } from "../ratelimit";
 import { RATE_LIMITS, clientIp, rateLimitedResponse } from "../ratelimit";
-import { familyAnnualEntitlement } from "../config";
 import { SUPPORT_EMAIL } from "../onboarding";
 import { TRIAL_DAYS } from "../license/issue";
-import { BEDE_CHECKOUT_METADATA, stripeModeMatches } from "../adapters/stripe";
+import { annualSavingCents, dollars, familyPlan, openCheckoutPlans, PLAN_METADATA_KEY, type Plan } from "../pricing";
+import { stripeClient, stripeKeyAllowed } from "../stripe_client";
+import { priceMismatches } from "./health";
 
 /** agnusdei.ai, where both paths start and whose theme these pages share. */
 export const SITE = "https://agnusdei.ai";
@@ -52,17 +52,14 @@ export const SITE_STYLESHEETS = [
 /** The trial's household cap, as src/license/issue.ts signs it. */
 export const TRIAL_CHILDREN = "six";
 
-/** Family Membership prices (docs/DECISIONS.md entries 10 and 67): $199 a
- * month or $1,999 a year, so paying yearly is the discount. The saving is
- * computed, never typed, and the test checks all three against
- * docs/marketing/membership-pricing.html. */
-export const ANNUAL_PRICE_USD = 1999;
-export const MONTHLY_PRICE_USD = 199;
-export const ANNUAL_SAVING_USD = MONTHLY_PRICE_USD * 12 - ANNUAL_PRICE_USD;
+/** Family Membership prices, from src/pricing.json (docs/DECISIONS.md entries
+ * 10 and 67). The saving is computed, never typed, and the test checks all
+ * three against docs/marketing/membership-pricing.html. */
+export const ANNUAL_PRICE_CENTS = familyPlan("annual").amount_cents;
+export const MONTHLY_PRICE_CENTS = familyPlan("monthly").amount_cents;
+export const ANNUAL_SAVING_CENTS = annualSavingCents();
 
-export function dollars(amount: number): string {
-  return `$${amount.toLocaleString("en-US")}`;
-}
+export { dollars };
 
 /** Security headers for the rendered pages. Typed as Record<string, string>
  * (a member of the HeadersInit union) because the test typecheck compiles
@@ -85,18 +82,22 @@ export function pageHeaders(): Record<string, string> {
   };
 }
 
-/** Whether this deployment can actually take a payment: a configured
- * Family-annual price and a Stripe key. A trial-only deployment answers false,
- * and the page then offers only what works (the trial), never a Subscribe
- * button that ends in "not configured". */
-export function checkoutAvailable(env: Pick<Env, "STRIPE_SECRET_KEY" | "STRIPE_PRICE_ID_ANNUAL" | "BEDE_ENVIRONMENT">): boolean {
-  return (
-    familyAnnualEntitlement(env) !== null &&
-    (env.STRIPE_SECRET_KEY ?? "").trim().length > 0 &&
-    // A key in the other Stripe mode (a test key on production): the
-    // webhook would refuse every event, so never offer a checkout.
-    stripeModeMatches(env)
-  );
+/** The checkout this deployment opens for a plan, or null. A plan opens when
+ * pricing.json allows checkout, STRIPE_CHECKOUT_LOOKUP_KEYS names its lookup
+ * key, and the Stripe key is in this deployment's mode. Otherwise the page
+ * offers only what works (the trial). */
+export function openCheckout(
+  env: Pick<Env, "STRIPE_SECRET_KEY" | "STRIPE_CHECKOUT_LOOKUP_KEYS" | "BEDE_ENVIRONMENT">,
+  planId: string,
+): Plan | null {
+  if (!stripeKeyAllowed(env)) return null;
+  return openCheckoutPlans(env).find((plan) => plan.id === planId) ?? null;
+}
+
+export function checkoutAvailable(
+  env: Pick<Env, "STRIPE_SECRET_KEY" | "STRIPE_CHECKOUT_LOOKUP_KEYS" | "BEDE_ENVIRONMENT">,
+): boolean {
+  return openCheckout(env, "family_annual") !== null;
 }
 
 export type LicensingPath = "families" | "schools" | "none";
@@ -280,17 +281,12 @@ function trialScript(canPay: boolean): string {
 })();`;
 }
 
-/** The same three figures as they are printed, for homeschool-api's
- * tests/test_site_offer.py, which reads this file's text. The storefront test
- * fails if these stop matching the computed prices. */
-export const PRINTED_PRICES = { annual: "$1,999", monthly: "$199", saving: "$389" } as const;
-
 /** licensing.agnusdei.ai/: families and homeschool co-ops. */
 export function storefrontPage(options: { checkoutAvailable?: boolean } = {}): string {
   const canPay = options.checkoutAvailable ?? true;
-  const annual = dollars(ANNUAL_PRICE_USD);
-  const monthly = dollars(MONTHLY_PRICE_USD);
-  const saving = dollars(ANNUAL_SAVING_USD);
+  const annual = dollars(ANNUAL_PRICE_CENTS);
+  const monthly = dollars(MONTHLY_PRICE_CENTS);
+  const saving = dollars(ANNUAL_SAVING_CENTS);
   const membership = `
   <section class="lic-card" aria-labelledby="family-heading">
     <h2 id="family-heading">Family Membership</h2>
@@ -304,7 +300,7 @@ export function storefrontPage(options: { checkoutAvailable?: boolean } = {}): s
       <div class="lic-price">
         <p class="eyebrow">Monthly</p>
         <p class="amount">${monthly}<span class="per">/month</span></p>
-        <p class="per">${dollars(MONTHLY_PRICE_USD * 12)} over a year</p>
+        <p class="per">${dollars(MONTHLY_PRICE_CENTS * 12)} over a year</p>
       </div>
     </div>
     ${canPay
@@ -429,7 +425,10 @@ function refusalPage(reason: CheckoutRefusal, status: number, extra: Record<stri
   return new Response(checkoutUnavailablePage(reason), { status, headers: { ...pageHeaders(), ...extra } });
 }
 
-export function handleStorefront(req: Request, env: Pick<Env, "STRIPE_SECRET_KEY" | "STRIPE_PRICE_ID_ANNUAL" | "BEDE_ENVIRONMENT">): Response {
+export function handleStorefront(
+  req: Request,
+  env: Pick<Env, "STRIPE_SECRET_KEY" | "STRIPE_CHECKOUT_LOOKUP_KEYS" | "BEDE_ENVIRONMENT">,
+): Response {
   return new Response(storefrontPage({ checkoutAvailable: checkoutAvailable(env) }), { status: 200, headers: pageHeaders() });
 }
 
@@ -437,10 +436,42 @@ export function handleSchools(): Response {
   return new Response(schoolsPage(), { status: 200, headers: pageHeaders() });
 }
 
+/** The Stripe price checkout sells for a plan, found by its lookup key, or
+ * null when there is none or it differs from pricing.json in amount,
+ * currency or cadence: a family is never charged a price the storefront does
+ * not show. A Stripe error propagates. */
+export async function priceIdForPlan(env: Env, plan: Plan): Promise<string | null> {
+  if (plan.lookup_key === null) return null;
+  const prices = await stripeClient(env).prices.list({ lookup_keys: [plan.lookup_key], active: true, limit: 1 });
+  const price = prices.data[0];
+  if (!price) return null;
+  const live = {
+    lookup_key: price.lookup_key ?? "",
+    unit_amount: price.unit_amount ?? null,
+    currency: price.currency,
+    interval: price.recurring?.interval ?? null,
+    interval_count: price.recurring?.interval_count ?? null,
+  };
+  if ((await priceMismatches([plan], async () => [live])).length > 0) {
+    console.error(`[license-server] checkout: the Stripe price for ${plan.lookup_key} differs from pricing.json; refused`);
+    return null;
+  }
+  return price.id;
+}
+
 export async function handleFamilyAnnualCheckout(
   req: Request,
   env: Env,
   limiter: SlidingWindowLimiter,
+): Promise<Response> {
+  return handleCheckout(req, env, limiter, "family_annual");
+}
+
+export async function handleCheckout(
+  req: Request,
+  env: Env,
+  limiter: SlidingWindowLimiter,
+  planId: string,
 ): Promise<Response> {
   const ip = clientIp(req);
   if (!limiter.check(ip, RATE_LIMITS.checkout)) {
@@ -450,52 +481,38 @@ export async function handleFamilyAnnualCheckout(
     return refusalPage("busy", refused.status, retry ? { "retry-after": retry } : {});
   }
 
-  const entitlement = stripeModeMatches(env) ? familyAnnualEntitlement(env) : null;
-  if (entitlement === null) {
-    // Not configured yet — say so plainly; a configured checkout is the
-    // runbook's step 1. Never call Stripe with an empty price id.
-    //
-    // A browser gets a page that says what happened and offers the trial,
-    // rather than a raw JSON error. Anything else keeps the JSON answer.
+  const plan = openCheckout(env, planId);
+  if (plan === null) {
+    // Not open on this deployment: say so plainly and never call Stripe.
     if (wantsHtml(req)) return refusalPage("unconfigured", 503, { "retry-after": "3600" });
-    return Response.json(
-      { error: "checkout_not_configured" },
-      { status: 503, headers: { "retry-after": "3600" } },
-    );
+    return Response.json({ error: "checkout_not_configured" }, { status: 503, headers: { "retry-after": "3600" } });
   }
 
   const origin = new URL(req.url).origin;
-  const stripe = new Stripe(env.STRIPE_SECRET_KEY, {
-    httpClient: Stripe.createFetchHttpClient(), // Workers' fetch — the design §5 lock
-  });
-
   let sessionUrl: string;
   try {
-    const session = await stripe.checkout.sessions.create({
+    const priceId = await priceIdForPlan(env, plan);
+    if (priceId === null) {
+      console.error(`[license-server] checkout: no usable Stripe price with lookup key ${plan.lookup_key}`);
+      if (wantsHtml(req)) return refusalPage("unconfigured", 503, { "retry-after": "3600" });
+      return Response.json({ error: "checkout_not_configured" }, { status: 503, headers: { "retry-after": "3600" } });
+    }
+    const session = await stripeClient(env).checkout.sessions.create({
       mode: "subscription",
-      line_items: [{ price: entitlement.priceId, quantity: 1 }],
-      // The webhook's entitlement mapping reads this metadata
-      // (priceIdFromMetadata) — the session MUST carry the configured
-      // price id or issuance refuses (never a guessed entitlement).
-      // bede_checkout marks the session as ours, so a purchase made while the
-      // price id is missing from a deploy is still recovered.
-      metadata: { price_id: entitlement.priceId, [BEDE_CHECKOUT_METADATA.key]: BEDE_CHECKOUT_METADATA.value },
+      line_items: [{ price: priceId, quantity: 1 }],
+      // The licence is issued from this tag, never from the price, so a
+      // family on an older price is still issued (src/sync.ts).
+      subscription_data: { metadata: { [PLAN_METADATA_KEY]: plan.id } },
+      metadata: { [PLAN_METADATA_KEY]: plan.id },
       success_url: `${origin}/?welcome=1`,
       cancel_url: `${origin}/`,
-      // One path: whatever this session's single price is, is what they
-      // buy. No payment-processor selection exists anywhere.
     });
     if (!session.url) {
-      // Stripe always returns a hosted-checkout URL for this mode; a
-      // missing one is a contract break — surface, don't redirect nowhere.
       if (wantsHtml(req)) return refusalPage("failed", 502);
       return Response.json({ error: "checkout_session_failed" }, { status: 502 });
     }
     sessionUrl = session.url;
   } catch (err) {
-    // Stripe call failed (bad key, network, Stripe outage): log the detail
-    // operator-side, answer generically — the browser learns nothing it
-    // could turn into an attack surface.
     console.error(
       `[license-server] checkout session creation failed: ${err instanceof Error ? err.message : String(err)}`,
     );

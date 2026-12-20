@@ -10,6 +10,8 @@ import type { Env } from "../src/types";
 import { createTestD1 } from "./helpers/d1sqlite";
 import { VECTOR } from "./vectors/cross-language";
 import { STAGING_RETENTION_DAYS, purgeStagingData } from "../src/staging_purge";
+import { syncSubscription } from "../src/sync";
+import { StripeFake, fakeSubscription } from "./helpers/stripe_fake";
 
 vi.mock("../src/email/resend", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../src/email/resend")>();
@@ -76,5 +78,21 @@ describe("the staging purge", () => {
       expect((await purgeStagingData(env, new Date().toISOString())).ran).toBe(false);
       expect(await n(env, "customers")).toBe(2);
     }
+  });
+});
+
+describe("a purged test subscription is not issued again", () => {
+  it("records the purged licence's subscription as ended, so the next sync issues nothing", async () => {
+    const env = { ...(await seeded("staging")), STRIPE_SECRET_KEY: "sk_test_x" } as Env;
+    const old = daysAgo(STAGING_RETENTION_DAYS + 1);
+    await env.DB.prepare(
+      `insert into licenses (id, customer_id, tier, seats, max_activations, status, valid_until,
+         payment_provider, external_subscription_id, license_key, created_at)
+       values ('l_paid', 'c_old', 'core', 6, 2, 'active', null, 'stripe', 'sub_live', 'key_paid', ?)`,
+    ).bind(old).run();
+    await purgeStagingData(env, new Date().toISOString());
+    new StripeFake().install().put(fakeSubscription({ id: "sub_live" }));
+    expect((await syncSubscription(env, "sub_live", { actor: "system_cron" })).outcome).toBe("ended");
+    expect(await env.DB.prepare("select count(*) as n from licenses where external_subscription_id = 'sub_live'").first()).toEqual({ n: 0 });
   });
 });

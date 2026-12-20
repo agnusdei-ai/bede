@@ -1,0 +1,53 @@
+{
+  "_about": "Every Bede price, in one place. The storefront, checkout, the licence issued from a subscription, /v1/health and the tests read this file. Amounts are in cents. A plan's lookup_key is the Stripe price lookup key checkout and /v1/health use; checkout is whether the plan can ever be bought on the storefront (a deployment also has to open it in STRIPE_CHECKOUT_LOOKUP_KEYS). children is the household cap signed into the licence.",
+  "plans": [
+    {
+      "id": "family_monthly",
+      "label": "Family Membership",
+      "audience": "family",
+      "cadence": "monthly",
+      "amount_cents": 19900,
+      "currency": "usd",
+      "unit": "household",
+      "children": 6,
+      "lookup_key": "bede_family_monthly",
+      "checkout": false
+    },
+    {
+      "id": "family_annual",
+      "label": "Family Membership",
+      "audience": "family",
+      "cadence": "annual",
+      "amount_cents": 199900,
+      "currency": "usd",
+      "unit": "household",
+      "children": 6,
+      "lookup_key": "bede_family_annual",
+      "checkout": true
+    },
+    {
+      "id": "school_location",
+      "label": "School location",
+      "audience": "school",
+      "cadence": "monthly",
+      "amount_cents": 350000,
+      "currency": "usd",
+      "unit": "location",
+      "children": null,
+      "lookup_key": null,
+      "checkout": false
+    },
+    {
+      "id": "school_learner",
+      "label": "Individual learner",
+      "audience": "school",
+      "cadence": "monthly",
+      "amount_cents": 2500,
+      "currency": "usd",
+      "unit": "learner",
+      "children": null,
+      "lookup_key": null,
+      "checkout": false
+    }
+  ]
+}

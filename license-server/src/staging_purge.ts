@@ -36,16 +36,23 @@ export async function purgeStagingData(env: Env, nowIso: string): Promise<PurgeR
   const cutoff = new Date(Date.parse(nowIso) - STAGING_RETENTION_DAYS * 86_400_000).toISOString();
   const db = env.DB;
   const old = "select id from licenses where created_at < ?";
+  // A purged paid licence's test subscription may still be live in Stripe.
+  // Recorded as ended, so the next sync does not issue it a new key.
+  await db
+    .prepare(
+      `insert into ended_subscriptions (payment_provider, external_subscription_id, status, ended_at)
+       select payment_provider, external_subscription_id, 'staging_purged', ?
+       from licenses where created_at < ? and payment_provider = 'stripe' and external_subscription_id is not null
+       on conflict do nothing`,
+    )
+    .bind(nowIso, cutoff)
+    .run();
   // Children first, so a foreign key never refuses the licence delete.
-  for (const table of ["activations", "trial_reminders", "cancel_tokens", "license_deliveries"]) {
+  for (const table of ["activations", "trial_reminders", "cancel_tokens", "license_deliveries", "key_resends"]) {
     await db.prepare(`delete from ${table} where license_id in (${old})`).bind(cutoff).run();
   }
   await db
     .prepare(`delete from cancellation_requests where received_at < ? or license_id in (${old})`)
-    .bind(cutoff, cutoff)
-    .run();
-  await db
-    .prepare(`delete from fulfilments where created_at < ? or license_id in (${old})`)
     .bind(cutoff, cutoff)
     .run();
   const licenses = await db.prepare("delete from licenses where created_at < ?").bind(cutoff).run();

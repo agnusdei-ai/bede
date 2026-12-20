@@ -1,7 +1,8 @@
 /**
  * Operator alerts: a short email to OPERATOR_ALERT_EMAIL when a paid purchase
- * needs a person (stuck or failed fulfilment, a refund or dispute hold, a
- * renewal paid against a revoked licence, a reconciliation Stripe refused).
+ * needs a person (an hourly Stripe check that could not run, a subscription
+ * that could not be synced, a refund or dispute hold, a subscription paid for
+ * a revoked licence).
  *
  * **What an alert may carry: counts and opaque operation ids, nothing else.**
  * No customer email, name, licence key, amount or Stripe id. The operator

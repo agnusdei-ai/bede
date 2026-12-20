@@ -16,7 +16,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync, existsSync, readdirSync } from "node:fs";
 import { CUSTOMER_RETRY_MIN_MINUTES } from "../src/delivery";
-import { PRINTED_PRICES } from "../src/routes/storefront";
+import { dollars, familyPlan } from "../src/pricing";
 import { join } from "node:path";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -148,7 +148,7 @@ describe("the setup runbook matches the Worker's own D1 binding", () => {
   it("states no annual price but the one the storefront prints", () => {
     const figures = [...RUNBOOK.matchAll(/\$\d,\d{3}/g)].map((m) => m[0]);
     expect(figures.length).toBeGreaterThan(0);
-    for (const figure of figures) expect(figure).toBe(PRINTED_PRICES.annual);
+    for (const figure of figures) expect(figure).toBe(dollars(familyPlan("annual").amount_cents));
   });
 
   /** A repeat trial request is answered, not refused: no new key, status
@@ -162,13 +162,11 @@ describe("the setup runbook matches the Worker's own D1 binding", () => {
     expect(RUNBOOK).toContain(`${words[CUSTOMER_RETRY_MIN_MINUTES]} minutes`);
   });
 
-  /** The annual price id moved from a constant in src/config.ts to the
-   * `STRIPE_PRICE_ID_ANNUAL` var, so one build serves a staging Worker (a
-   * test-mode price) and production (the live one). A runbook still saying
-   * "paste it into src/config.ts" sends the operator to edit source for a
-   * per-deployment value, and leaves the var unset, so checkout stays 503.
-   * Every `vars` key is read from wrangler.jsonc, so a new one fails this
-   * until the runbook names it. */
+  /** Prices live in src/pricing.json and checkout opens per environment
+   * through the `STRIPE_CHECKOUT_LOOKUP_KEYS` var. A runbook saying "paste
+   * it into src/config.ts" sends the operator to edit source for a
+   * per-deployment value. Every `vars` key is read from wrangler.jsonc, so a
+   * new one fails this until the runbook names it. */
   it("names every non-secret var, and never says to edit source for the price", () => {
     // Every environment's vars, not only the top level's: a staging-only var
     // (STRIPE_TEST_CLOCK_CHECKOUT) must be documented too.
@@ -180,11 +178,11 @@ describe("the setup runbook matches the Worker's own D1 binding", () => {
       ]),
     ];
     expect(vars).toContain("STRIPE_TEST_CLOCK_CHECKOUT");
-    expect(vars).toContain("STRIPE_PRICE_ID_ANNUAL");
+    expect(vars).toContain("STRIPE_CHECKOUT_LOOKUP_KEYS");
     for (const name of vars) expect(RUNBOOK).toContain(`\`${name}\``);
     const readme = readFileSync(join(ROOT, "README.md"), "utf8");
     for (const doc of [RUNBOOK, readme]) {
-      expect(doc).toContain("STRIPE_PRICE_ID_ANNUAL");
+      expect(doc).toContain("STRIPE_CHECKOUT_LOOKUP_KEYS");
       expect(doc).not.toMatch(/paste[^.]*price/i);
       expect(doc).not.toMatch(/(into|in|edit) `?src\/config\.ts/i);
     }

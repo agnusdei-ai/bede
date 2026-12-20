@@ -96,28 +96,31 @@ production cannot issue licences for test-card invoices by that route either.
 After every deploy, open `GET /v1/health` and check it answers 200 and that
 `info.stripe_key_mode` says `test` on staging and `live` on production.
 
-1. **Product + price.** In the Stripe dashboard, create one product —
-   "Bede Annual Family Membership" — with one recurring price:
-   **$1,999 USD per year** (DECISIONS.md entry 67). Monthly, Co-op, and Network are **not** Stripe
-   prices at launch; they keep selling through the manual runbook
-   ([`SELLING_BEDE.md`](SELLING_BEDE.md)). Copy the price ID
-   (`price_...`) and set it as `STRIPE_PRICE_ID_ANNUAL` (section 4, "Two
-   values that are NOT secrets"). The Worker's configuration maps exactly one price ID to
-   the entitlement `{tier: "core", seats: 6}` (with `max_activations` 2).
-   That mapping is configuration, never user input — the explicit-mapping
-   rule of [`DECISIONS.md`](DECISIONS.md) entry 28. A price ID the Worker
-   does not know produces no license and a logged error.
+1. **Product + prices.** Every Bede price lives in one file,
+   `license-server/src/pricing.json`: plan id, label, cadence, amount in
+   cents, currency, children, Stripe lookup key, and whether checkout may sell
+   it. The family plans are **$199 USD per month** and **$1,999 USD per year**
+   (DECISIONS.md entry 67). School plans are sold by inquiry and have no
+   Stripe price. In the Stripe dashboard, create one product, "Bede Family
+   Membership", with a recurring price for each family plan you will sell,
+   and give each price the **lookup key** pricing.json names for it:
+   `bede_family_annual` for the yearly price, `bede_family_monthly` for the
+   monthly one. Nothing about a price id goes into this repository: checkout
+   finds the price by its lookup key. To change a price, create the new price
+   in Stripe, move the lookup key to it ("transfer lookup key" in the
+   dashboard), and change the amount in pricing.json in the same release.
+   `GET /v1/health` fails while the live price for an open lookup key differs
+   from pricing.json in amount, currency or cadence, and names the lookup key,
+   and checkout refuses (503) to open a session on such a price.
 
-   **If you ever add a second row** (entry 26 rules monthly in, pending a
-   `contract_version` agreed with `agnusdei-ai/locuto`), every row must state
-   its own `cadence`. The annual checkout resolves its row **by cadence, not
-   by list position** — it used to take `configuredEntitlements()[0]`, which
-   agreed with the page's annual price only while one row existed, so a
-   monthly row listed first would have charged the monthly price under annual
-   copy. Two rows claiming `cadence: "annual"` is refused rather than
-   resolved: `GET /checkout/family-annual` answers 503 until exactly one is
-   configured, because a checkout that charges the wrong price is worse than
-   one that is honestly unavailable.
+   **What a licence carries comes from the plan, never from the price.**
+   Checkout writes the plan id into the subscription's metadata as
+   `bede_plan`. The licence is issued from that tag, so a family who bought
+   on an older price is still issued and renewed. A subscription with no
+   `bede_plan` tag belongs to another product on the same Stripe account and
+   nothing is stored for it. That mapping is code reviewed with the rest of
+   the Worker, never user input: the explicit-mapping rule of
+   [`DECISIONS.md`](DECISIONS.md) entry 28.
 2. **Optional: Stripe Tax (a dashboard follow-up, not built here).** The seller of record — the operator — is
    responsible for sales tax / VAT on these sales. Stripe Tax can
    calculate and collect it at checkout automatically. Enable it in Stripe
@@ -125,8 +128,7 @@ After every deploy, open `GET /v1/health` and check it answers 200 and that
    calculation; whether and where you are obligated to collect is a legal
    question this runbook does not answer. Stripe Tax is an operator
    choice, not a build step — checkout works with it on or off. The Stripe
-   customer portal (where a family updates a card) is likewise dashboard work
-   still to do; the Worker has its own cancellation routes and needs neither.
+   customer portal is set up in item 3.
 3. **Webhook endpoint.** In the Stripe dashboard (Developers → Webhooks),
    add an endpoint pointing at the deployed Worker:
    `https://<your-worker-subdomain>.workers.dev/v1/webhooks/stripe`
@@ -140,21 +142,39 @@ After every deploy, open `GET /v1/health` and check it answers 200 and that
 
    | Stripe event | What the server does with it |
    |---|---|
-   | `checkout.session.completed` | A checkout finished. If it is paid (`payment_status` `paid`, or `no_payment_required` when nothing was owed), issue the license, store the row, email the key. If the money has not arrived yet (`unpaid`, from a delayed method such as a bank debit), issue nothing |
-   | `checkout.session.async_payment_succeeded` | A delayed payment cleared — issue the license exactly as for a paid checkout. A delayed payment that fails never produces a licence. Subscribe to it even if only cards are switched on: it costs nothing, and a payment method switched on later in the dashboard is then handled |
-   | `invoice.paid` | A renewal payment succeeded — extend the license's `valid_until` by one term. A licence revoked for a failed payment comes back; one an operator, a refund or a dispute revoked stays revoked, the payment is recorded and the operator is emailed |
-   | `invoice.payment_failed` | A renewal payment failed — Stripe's own retry schedule (Smart Retries) takes over; the licence is revoked only once Stripe stops retrying |
-   | `customer.subscription.deleted` | Stripe gave up dunning, or the family cancelled — revoke the license |
-   | `charge.refunded` | Money went back to the customer — the licence is put **on hold** (recorded, flagged for the operator, operator emailed), not revoked |
-   | `charge.dispute.created` | The customer disputed a charge — the same hold |
+   | `checkout.session.completed` | Sync the checkout's subscription |
+   | `checkout.session.async_payment_succeeded` | Sync the subscription once a delayed payment (a bank debit) clears. Subscribe to it even if only cards are switched on |
+   | `invoice.paid` | Sync the invoice's subscription |
+   | `invoice.payment_failed` | Sync the invoice's subscription |
+   | `customer.subscription.created` | Sync the subscription |
+   | `customer.subscription.updated` | Sync the subscription |
+   | `customer.subscription.deleted` | Sync the subscription |
+   | `charge.refunded` | Money went back to the customer: the licence is put **on hold** (recorded, flagged for the operator, operator emailed), not revoked |
+   | `charge.dispute.created` | The customer disputed a charge: the same hold |
 
-   **Refunds and disputes never revoke automatically, for now.** That is an
-   owner decision still pending. Turning automatic revocation on is one line,
-   `REFUND_AND_DISPUTE_POLICY` in `license-server/src/billing/refund_policy.ts`.
-   `customer.subscription.updated` (for example a family choosing to cancel at
-   the end of the period) is not subscribed and is not a revocation: access
-   runs to the end of what was paid, and `customer.subscription.deleted`
-   arrives then.
+   **A sync reads the subscription from Stripe as it is now and sets the
+   licence to match**, so the order events arrive in, a duplicate, or an
+   event that never arrives does not change the result. The hourly
+   reconciliation syncs every Bede subscription the same way.
+
+   | Subscription status | Licence |
+   |---|---|
+   | `active`, `trialing` | Active, `valid_until` = the current period end. The first such sync issues the licence and emails the key, **but only once the money has arrived**: the subscription's latest invoice is `paid`, or nothing was due. Until then (a bank debit still processing) the sync answers `awaiting_payment` and issues nothing; the next webhook or the hourly run issues it once the invoice is paid |
+   | `past_due` | Unchanged while Stripe retries the payment |
+   | `canceled`, `incomplete_expired` | Revoked for good (`provider_cancelled`). Both are terminal in Stripe, so the subscription is recorded in `ended_subscriptions` and a later read that says otherwise never issues or reactivates |
+   | `unpaid` | Revoked for the failed payment (`provider_dunning`); it comes back only when Stripe reads `active` and the latest invoice is paid |
+   | `incomplete` | Nothing issued |
+
+   `valid_until` only moves forward, so a stale read never shortens access.
+   A licence the operator revoked, or one revoked for a refund or a dispute,
+   stays revoked: the paid term is recorded and the operator is emailed. An
+   operator or policy revoke replaces a provider reason, so no later sync
+   undoes it. A webhook for a subscription that already has a licence acts on
+   that licence even if its `bede_plan` tag was removed.
+
+   **Refunds and disputes never revoke automatically, for now.** Turning
+   automatic revocation on is one line, `REFUND_AND_DISPUTE_POLICY` in
+   `license-server/src/billing/refund_policy.ts`.
 
    **Restricted keys.** A restricted key (`rk_...`) is safer than the full
    secret key. These are every Stripe call the Worker makes, and the
@@ -162,33 +182,51 @@ After every deploy, open `GET /v1/health` and check it answers 200 and that
 
    | Call | Used by | Permission |
    |---|---|---|
-   | `checkout.sessions.create` | `GET /checkout/family-annual`, and the staging-only test-clock route | Checkout Sessions: write |
-   | `subscriptions.list` | Refunds and disputes for a customer Bede has no record of (is this one of Bede's subscribers, or another product's customer?) | Subscriptions: read |
-   | `checkout.sessions.list` | The same question, by the storefront's `bede_checkout` marker on the customer's checkouts (asked even while no price is configured) | Checkout Sessions: read |
-   | `subscriptions.retrieve` | Cancellation (reading the state back), reconciliation (is the subscription still live) | Subscriptions: read |
+   | `subscriptions.retrieve` (customer expanded) | Every sync: webhooks, the operator's resync, cancellation | Subscriptions: read, Customers: read |
+   | `subscriptions.search` | The hourly reconciliation (`metadata["bede_plan"]`) | Subscriptions: read |
+   | `subscriptions.list` | Refunds and disputes for a customer Bede has no licence for (is this one of Bede's subscribers?) | Subscriptions: read |
    | `subscriptions.update` | Cancellation (`cancel_at_period_end`) | Subscriptions: write |
-   | `invoices.list` | Cancellation (open invoices), reconciliation (recently paid invoices) | Invoices: read |
+   | `invoices.list` | Cancellation (open invoices) | Invoices: read |
    | price expansion on `subscriptions.retrieve` | Cancellation (the plan shown to the family) | Prices: read |
+   | `prices.list` (by lookup key) | Checkout, and `GET /v1/health`'s price check | Prices: read |
+   | `checkout.sessions.create` | `GET /checkout/family-annual`, and the staging-only test-clock route | Checkout Sessions: write |
+   | `billingPortal.sessions.create` | `POST /v1/billing/portal` | Customer portal: write |
    | `charges.retrieve` | Disputes (a dispute names its charge, not its customer) | Charges: read |
    | `customers.retrieve` | The staging-only test-clock route | Customers: read (test mode only) |
 
-   Without Invoices or Subscriptions read, the hourly reconciliation against
-   Stripe records `unavailable` and emails the operator once a day for as
-   long as it keeps failing (a send that fails is retried on the next run),
-   never "all clear". Without Charges read, a dispute is recorded as unmatched and
-   emailed, and no licence is held. Without Subscriptions or Checkout Sessions read, a refund
-   or dispute for a customer Bede has no record of is recorded and alerted
-   anyway, since Bede cannot tell whether it is one of its own. An empty
-   price does not mean nothing was sold: a purchase made while the price was
-   set, whose webhook was lost, is recovered once the price is set again. So
-   while no price is configured Stripe is still asked, by the `bede_checkout`
-   marker on the customer's checkouts; a customer with none is another
-   product's and is ignored, and one with a Bede checkout is recorded, so the
-   licence the recovery issues later is held.
+   Every call goes through `license-server/src/stripe_client.ts`, which
+   refuses a key in the other mode from `BEDE_ENVIRONMENT` before anything is
+   sent. Without Subscriptions read, the hourly reconciliation records
+   `unavailable` and emails the operator once a day for as long as it keeps
+   failing, never "all clear". Without Charges read, a dispute is recorded as
+   unmatched and emailed, and no licence is held. A refund or dispute for a
+   customer Bede has no licence for, whose subscriptions Bede cannot read, is
+   recorded and alerted anyway, since Bede cannot tell whether it is one of
+   its own.
 
    Configure the retry schedule in the Stripe dashboard's subscription
-   settings; revocation happens when Stripe finally cancels an unpaid
-   subscription, which is when `customer.subscription.deleted` fires.
+   settings. When Stripe gives up, the subscription goes `canceled` or
+   `unpaid` (your choice in those settings), and the next sync revokes the
+   licence.
+
+   **Customer portal.** `POST /v1/billing/portal` with a family's licence key
+   opens a Stripe Customer Portal session for that subscription. Create a
+   portal configuration (Settings → Billing → Customer portal, or the
+   `billing_portal/configurations` API) with exactly these settings:
+
+   - **Cancellation: on, at the end of the billing period.** Never
+     immediately: the family keeps what they paid for, and the subscription
+     stays `active` until the period ends.
+   - **Proration and refunds on cancellation: off.** No proration credit, no
+     refund from the portal; a refund is the operator's decision.
+   - **Plan switching (subscription update): off.** A family changes plan by
+     cancelling and buying again, so a licence's plan never changes under it.
+   - **Payment method update and invoice history: on.**
+
+   Put its id (`bpc_...`) into `STRIPE_PORTAL_CONFIGURATION` (section 4). The
+   portal session is created with that configuration; left empty, Stripe's
+   default portal for the account opens, which must then carry the same
+   settings.
 4. **Signing secret.** Each webhook endpoint has a signing secret
    (`whsec_...`) — click "Reveal" on the endpoint you just created. That
    is `STRIPE_WEBHOOK_SECRET` in section 4. The Worker refuses any delivery
@@ -260,6 +298,7 @@ following the same in-repo small-service precedent as
    | `0007_license_deliveries.sql` | `license_deliveries`, the delivery ledger `GET /v1/health` checks |
    | `0008_fulfilment_and_holds.sql` | `fulfilments`, `reconciliation_runs`; `revoked_by` and the hold columns on `licenses`; `operation_id` on `billing_events` and `license_deliveries` |
    | `0009_customer_billing_flags.sql` | `customer_billing_flags`: refunds and disputes remembered per Stripe customer, so a licence issued later is held |
+   | `0010_sync_from_stripe.sql` | `ended_subscriptions` (subscriptions Stripe reported cancelled, never issued again) and `key_resends` (the family resend cooldown). The `fulfilments` table from 0008 is kept with its rows, unused: the licence now follows the subscription's state in Stripe |
 
    ```bash
    npx wrangler d1 migrations apply bede-licenses --remote
@@ -309,8 +348,9 @@ fail until they are replaced. Set it up once:
    ```
 
 2. In the staging block's `vars`: put your account's `workers.dev`
-   subdomain into `PUBLIC_BASE_URL`, and a **test-mode** `price_...` into
-   `STRIPE_PRICE_ID_ANNUAL`. Replace `owner@example.invalid` in
+   subdomain into `PUBLIC_BASE_URL`, and, once the test-mode prices exist
+   with their lookup keys, `bede_family_annual` into
+   `STRIPE_CHECKOUT_LOOKUP_KEYS`. Replace `owner@example.invalid` in
    `OPERATOR_ALERT_EMAIL` and `EMAIL_RECIPIENT_ALLOWLIST` with a **role
    address on `@agnusdei.ai`** (a shared operations mailbox, not a person's
    own address) and **commit it**. A value kept only in your local copy is
@@ -376,18 +416,19 @@ passes no customer, so staging has one extra operator route,
 
 3. Pay with `4242 4242 4242 4242`. The key email arrives.
 4. **Renewal:** advance the clock past the subscription's current period
-   end. `invoice.paid` arrives and the licence's `valid_until` moves to the new
-   period end (`GET /operator/licenses`).
+   end. The sync after `invoice.paid` moves the licence's `valid_until` to the
+   new period end (`GET /operator/licenses`).
 5. **Declined renewal:** after subscribing, attach card
    `4000 0000 0000 0341` to the customer and make it the default, then advance
-   the clock. `invoice.payment_failed` arrives with a next attempt set: nothing
-   is revoked. Keep advancing through Smart Retries; the final failure revokes
-   the licence (`revoked_by` `provider_dunning`), or the subscription is
-   deleted, depending on your dashboard's settings. Pay the open invoice and
-   the licence comes back.
-6. Cancelling at the end of the period (`customer.subscription.updated` with
-   `cancel_at_period_end`) is not a revocation: the licence stays active until
-   `customer.subscription.deleted`.
+   the clock. The subscription goes `past_due`: nothing is revoked. Keep
+   advancing through Smart Retries; when Stripe gives up the subscription goes
+   `unpaid` (the licence is revoked, `revoked_by` `provider_dunning`) or
+   `canceled` (revoked, `provider_cancelled`), depending on your dashboard's
+   settings. Pay the open invoice of an `unpaid` subscription and the licence
+   comes back.
+6. Cancelling at the end of the period (`cancel_at_period_end`) is not a
+   revocation: the subscription stays `active`, and so does the licence, until
+   the period ends and Stripe cancels it.
 
 ## 4. Secrets — all six, via `wrangler secret put`
 
@@ -411,22 +452,23 @@ These live in `wrangler.jsonc`'s `vars`, once per environment block (the top
 level for production, `env.staging` for staging), and are committed. **Never
 set them in the Cloudflare dashboard**: `wrangler deploy` replaces the
 Worker's variables with the file's, so a value set in the dashboard is wiped
-by the next deploy. A wiped price closes checkout, and a payment already in
-flight is recorded as `failed` with `unmapped_price`; once the price is back in
-the file and deployed, the 15-minute reconciliation issues it, however long
-the price was missing (an `unmapped_price` row is not subject to the retry
-cap).
+by the next deploy. A wiped value closes checkout and changes nothing for a
+family already subscribed: their licence follows their subscription in Stripe.
 
-**`STRIPE_PRICE_ID_ANNUAL`** is the Stripe price ID (`price_...`) of the
-annual Family Membership from section 1: a test-mode price in `env.staging`,
-the live one at the top level, committed when production sells. Do not edit
-the source for it.
+**`STRIPE_CHECKOUT_LOOKUP_KEYS`** lists the Stripe price lookup keys this
+deployment sells by checkout, comma separated, for example
+`bede_family_annual`. Each must be a plan in `src/pricing.json` that allows
+checkout; any other is ignored with a logged error. The prices themselves are
+never set here: they live in `src/pricing.json`, and the Stripe price is found
+by its lookup key. Production ships it empty, so `GET /checkout/family-annual`
+answers 503, the storefront shows no Subscribe button and offers the trial.
+Once a lookup key is listed, `GET /v1/health` checks that the live Stripe
+price with that key matches `src/pricing.json`.
 
-Until it is set, it maps to nothing: `GET /checkout/family-annual` answers 503,
-the storefront shows no Subscribe button, and a payment webhook issues no
-license and logs an error. A value that does not start with `price_` (a
-product ID, an amount) is treated the same way, with a logged error, rather
-than sending families to a checkout Stripe would reject.
+**`STRIPE_PORTAL_CONFIGURATION`** is the Customer Portal configuration id
+(`bpc_...`) from section 1, a test-mode one in `env.staging` and the live one
+at the top level. A value that does not start with `bpc_` is ignored with a
+logged error, and the account's default portal opens.
 
 **`PUBLIC_BASE_URL`**: set it in `wrangler.jsonc`'s `vars` to this Worker's own public origin, e.g.
 `https://licensing.agnusdei.ai`. It is a plain configuration value, not a
@@ -441,11 +483,11 @@ specific.
 
 **`OPERATOR_ALERT_EMAIL`**: where operator alerts go. An alert names counts
 and opaque operation ids only, never a customer's email, name, licence key,
-amount or Stripe id. Alerts are sent when a paid purchase is stuck or failed,
-a key was issued but not delivered, a refund or dispute placed a hold, a
-renewal was paid for a revoked licence, or the hourly check against Stripe
-could not run. Unset, alerts are logged as errors and not sent, and once a
-price is configured `GET /v1/health` answers 503 until it is set. A trial-only
+amount or Stripe id. Alerts are sent when the hourly sync against Stripe could
+not run or could not sync a subscription, a refund or dispute placed a hold,
+or a subscription is paid for a revoked licence. Each alert names what to do
+next. Unset, alerts are logged as errors and not sent, and once a Stripe key
+is set `GET /v1/health` answers 503 until it is set. A trial-only
 deployment does not need it.
 
 **`EMAIL_RECIPIENT_ALLOWLIST`**: comma-separated addresses this deployment may
@@ -462,8 +504,8 @@ issued exactly as it would be otherwise.
 staging block; a test asserts both. On `staging` (that exact word, nothing
 else) the Worker refuses to sign with production's private key, and the daily
 14:00 cron deletes every customer and licence older than 14 days, with the
-rows that hang off them (deliveries, activations, fulfilments, cancellation
-requests, reminders). **Staging data is disposable**: anyone who finds the
+rows that hang off them (deliveries, activations, cancellation requests,
+reminders). **Staging data is disposable**: anyone who finds the
 staging page can leave an address there by asking for a trial, and nothing on
 staging is a real customer. The append-only billing ledger is not purged; it
 holds masked addresses only. Production never runs the purge.
@@ -507,7 +549,7 @@ alongside the offline private-key backup.
 Test mode belongs on the staging Worker (section 3a), whose secrets and
 database are its own; production gets only live values. If you ever did test
 production in test mode, clear those rows before going live
-(`wrangler d1 execute bede-licenses --remote --command "DELETE FROM licenses; DELETE FROM customers; DELETE FROM activations; DELETE FROM webhook_events; DELETE FROM fulfilments;"`),
+(`wrangler d1 execute bede-licenses --remote --command "DELETE FROM licenses; DELETE FROM customers; DELETE FROM activations; DELETE FROM webhook_events;"`),
 so no test purchase appears in the production database.
 
 ## 5. Deploy
@@ -523,13 +565,12 @@ npx wrangler deploy            # production: the top-level block (same as --env=
 ```
 
 Wrangler prints the Worker's URL (`https://<your-worker-subdomain>.workers.dev`).
-Opening it in a browser renders the storefront page: the Annual Family card
-and the trial card, carrying the published figures verbatim — $1,999/year,
-up to six children; 30-day trial, no card to start — and one path into checkout, no
-processor choice. If the page shows figures that do not match
-`demo/public/launch.html` and [`DECISIONS.md`](DECISIONS.md) entry 10, stop
-and fix the page before selling anything: the storefront never invents
-prices the marketing pages do not already state.
+Opening it in a browser renders the storefront page: the Family Membership
+card and the trial card, with the figures from `src/pricing.json` ($1,999/year
+or $199/month, up to six children; 30-day trial, no card to start) and, once
+checkout is open, one path into it, no processor choice. The storefront test
+checks those figures against `docs/marketing/membership-pricing.html` and
+[`DECISIONS.md`](DECISIONS.md) entry 67.
 
 ### Check the edge guards after a deploy
 
@@ -585,14 +626,21 @@ A deployment that only offers the free trial needs three secrets, not six:
 `ED25519_PRIVATE_KEY`, `RESEND_API_KEY` and `RESEND_FROM_ADDRESS`. The Stripe
 secrets are read only by checkout and the payment webhook, and the operator API
 answers 503 until `OPERATOR_TOKEN` is set. Apply every migration (through
-`0009_customer_billing_flags.sql`) before the first request.
+`0010_sync_from_stripe.sql`) before the first request.
 
 **Check the deployment is complete.** `GET /v1/health` answers 200 only when
-the database, the delivery ledger (migration 0007), migrations 0008 and 0009,
+the database, the delivery ledger (migration 0007), migrations 0008, 0009 and
+0010 (`schema_0010`: `ended_subscriptions` and `key_resends`),
 the signing key, the email key and the sender are all present and usable, and
-503 with the failing check named otherwise. Once a price is configured it also
-requires `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and
-`OPERATOR_ALERT_EMAIL` (presence only). With `BEDE_ENVIRONMENT` set it also
+503 with the failing check named otherwise. Once a Stripe key is set or a
+checkout is open it also requires `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`
+and `OPERATOR_ALERT_EMAIL` (presence only), and for each lookup key in
+`STRIPE_CHECKOUT_LOOKUP_KEYS` a live Stripe price whose amount, currency and
+cadence match `src/pricing.json` (`stripe_prices`; a mismatch is named in
+`info.stripe_price_mismatches`), and a `bpc_` id in
+`STRIPE_PORTAL_CONFIGURATION` (`portal_configuration`). With checkout closed
+the portal setting is reported in `info.portal_configuration` (`set`,
+`unset` or `invalid`) and does not fail the check. With `BEDE_ENVIRONMENT` set it also
 requires the Stripe key's mode to match it (`stripe_key_mode_matches`:
 production a live key, staging a test key, read from the prefix only), and on
 staging a recipient allowlist (`email_allowlist_restricted`; staging's mail
@@ -605,81 +653,59 @@ block, which never fails the check, says which kind of Stripe key is set
 the prefix only), whether email is restricted to an allowlist, whether a
 committed placeholder on a reserved domain (`.invalid`, `example.com` and the
 like) is still in place, and how the last
-reconciliation against Stripe went (`partial` means the check did not cover
-everything: Stripe had more paid invoices than one run reads, more needed work
-than one run handles, the check had been failing for longer than it can look
-back, or no price is set; the alert says which). The endpoint is public, so anyone can read this
+hourly sync against Stripe went (`partial` means a page could not be read, the
+list was longer than one run reads, or a subscription could not be synced; the
+alert says which and what to do). The endpoint is public, so anyone can read this
 block; that is accepted, because it never contains a value.
 
-**Knowing a payment became a licence.** Every paid purchase and renewal gets a
-row in `fulfilments`, with an opaque operation id that is also written on its
-delivery row and its billing-ledger rows. It moves `claimed`, `issued`,
-`delivered`, or `failed` with a fixed error code. If issuing fails inside the
+**Knowing a payment became a licence.** A licence follows its Stripe
+subscription. Every webhook about a subscription, the operator's
+`POST /operator/subscriptions/<id>/sync`, and the hourly reconciliation all
+take the same step: read the subscription from Stripe as it is now and set the
+licence to match (section 1's status table). So a lost, late, duplicated or
+out-of-order event does not leave a family with the wrong licence: the next
+event or the next hourly run puts it right. If a sync fails inside the
 webhook, the Worker releases its claim on the event and answers 500, so Stripe
-retries. The 15-minute cron retries any row stuck short of `issued` for more
-than 30 minutes, and once an hour it asks Stripe for invoices on the Bede
-price paid since 48 hours before its last completed check (so a payment made
-while the check was failing is still found once it works again; listed over
-the last 35 days of creation, so a renewal paid late in dunning is found) and
-checks each has a licence. Invoices for other products on the same Stripe
-account are dropped before any database read, and at most 25 invoices that
-need work are handled per run; the rest are handled on the next runs, and the
-run is alerted as `partial` meanwhile. If the check had been failing for longer
-than those 35 days, the first run that completes is `partial` and the alert
-names the span it could never check, so compare Stripe's paid invoices for
-those dates by hand. If `STRIPE_PRICE_ID_ANNUAL` is empty (a deploy wiped it)
-while Bede holds licences, the check still extends paid renewals for those
-subscriptions, and alerts that new purchases cannot be found until the price
-is set and deployed. It
-never issues a second licence for one subscription, and before it retries a
-purchase it asks Stripe whether the subscription is still live: one that is
-not (cancelled, often refunded) is marked `subscription_not_live` and never
-retried again (that row stays for the alert, and is a refund to check, not a
-licence to send), and a check that cannot run (no key, Stripe refused or
-failed) is recorded as `subscription_check_unavailable`, issues nothing and is
-tried again next tick. A purchase waiting for a missing price does not use up
-its retries while it waits. A row that has failed 20 times is not given up on:
-it is retried once a day for as long as it stays short of issued, and the
-alert says how many are on that slower schedule, so retry it by hand sooner if
-you have fixed the cause. A renewal paid for a licence revoked after a failed
-payment brings it back only once Stripe says the subscription is still live;
-if it has been cancelled, the paid term is recorded, the licence stays revoked
-and you are alerted to refund or reinstate it. A cancellation that arrives while a purchase is still
-waiting for its retry, or is being issued at that moment, marks it
-`subscription_not_live` too: a licence inserted during that moment is revoked
-and never emailed, and a late redelivery of the checkout event does not
-re-open it. A cancellation that arrives before the checkout at all (Stripe
-delivering out of order after an outage, or a first checkout delivery that
-failed before its row was written) leaves a tombstone row
-(`ended_before_checkout`, never alerted on its own, since it is often another
-product's subscription); a checkout or paid first invoice that arrives later
-for it issues nothing and turns the row into `subscription_not_live`, which
-the alert names. A refund or dispute is remembered against the Stripe
-customer (`customer_billing_flags`), so a licence issued for that customer
-later (a stranded purchase recovered by the reconciliation) is held and the
-operator is told; it is a hold, not a revocation. A refund or dispute on
-another product's charge is ignored: when Bede holds no licence and no
-purchase for the customer, it asks Stripe whether the customer has a
-subscription to a Bede price, and when the answer is no (or the charge has no
-customer at all, which a Bede subscription never does) nothing is stored, no
-ledger row is written and no one is emailed, so a later Bede purchase by that
-customer is not held for it. When Stripe cannot answer, it is recorded and
-alerted as before. A checkout on a price
-that is not ours (another product on the same Stripe account, or a payment
-with no subscription) stores nothing at all: no row, no address. Our own
-storefront marks its sessions (`bede_checkout` metadata), so a purchase made
-while the price was missing from a deploy is still recovered; its row keeps no
-address until the price maps, when the address is read back from Stripe.
-Invoices for other products are ignored the same way, both by the hourly
-check and by the `invoice.paid` webhook: a renewal on a price we do not sell,
-for a subscription with no Bede licence or purchase row, opens no row and
-raises no alert. A final failed payment
-for an invoice that was in fact paid (its renewal already applied, or a period
-the licence already covers) does not revoke, and is recorded in the billing
-ledger as a refused revocation. Anything still stuck is emailed to `OPERATOR_ALERT_EMAIL`
-with counts and operation ids (one stranded family is enough to alert), at
-most once a day per purchase; look them up with
-`GET /operator/fulfilments?state=stuck`.
+retries.
+
+Once an hour the reconciliation lists every subscription tagged with a Bede
+plan (Stripe's subscription search on `metadata["bede_plan"]`, every page).
+Search is eventually consistent, so it is used only to find ids: each
+subscription is read with `subscriptions.retrieve` before anything is
+written. Then every active Stripe-linked licence the search did not return is
+retrieved and synced too, and the run is `partial` if any cannot be checked. That is how a purchase whose webhook never arrived is issued, and a
+cancellation whose webhook never arrived is applied. Another product's
+subscriptions on the same Stripe account are never read. Each run is recorded
+(`ok`, `partial`, `unavailable`, `error`, `not_configured`) and anything but
+`ok` is emailed to `OPERATOR_ALERT_EMAIL` once a day while it lasts, naming
+what to do. A subscription that could not be synced (no email on the Stripe
+customer, for example) is written to the billing ledger with an operation id;
+`GET /operator/operations/<id>` shows which subscription it is, and after the
+cause is fixed `POST /operator/subscriptions/<subscription id>/sync` or the
+next hourly run syncs it. These rows carry the action
+`subscription_check_failed`.
+
+Two syncs of one new subscription cannot make two licences: the insert relies
+on the unique index on `(payment_provider, external_subscription_id)`, and only
+the sync whose insert lands emails the key. A cancellation synced at the same
+time cannot leave a licence active either: the cancelling sync records the
+subscription in `ended_subscriptions` first and then revokes by subscription id;
+the insert happens only while no such row exists; and the issuing sync checks
+again after its insert, revoking the licence and sending nothing if the
+subscription has ended meanwhile. A licence whose sync stopped after the
+insert and before its email began is emailed by the next sync, once; a send
+that failed is retried by the 15-minute delivery cron. Neither mints a second
+licence.
+
+A refund or dispute is remembered against the Stripe customer
+(`customer_billing_flags`), so a licence issued for that customer later is held
+and the operator is told; it is a hold, not a revocation. A refund or dispute on
+another product's charge is ignored: when Bede holds no licence for the
+customer, it asks Stripe whether the customer has a subscription tagged with a
+Bede plan, and when the answer is no (or the charge has no customer at all,
+which a Bede subscription never does) nothing is stored, no ledger row is
+written and no one is emailed. When Stripe cannot answer, it is recorded and
+alerted.
 
 **What happens when an email does not go out.** Every key is sent through the
 delivery ledger (`license_deliveries`), so a provider failure is recorded
@@ -711,9 +737,10 @@ family runs with no operator in the loop — the whole point of the service.
    Stripe's hosted checkout opens (test card `4242 4242 4242 4242`, any
    future expiry, any CVC).
 2. Pay. The `checkout.session.completed` webhook fires; the Worker verifies
-   the signature, maps the configured price ID to `{tier: core, seats: 6}`,
-   signs the license in the exact wire format
-   `core/licensing.py` verifies, stores the row, and emails the key.
+   the signature, reads the subscription back from Stripe, maps its
+   `bede_plan` tag to `{tier: core, seats: 6}`, signs the license in the exact
+   wire format `core/licensing.py` verifies, stores the row, and emails the
+   key.
 3. Confirm in D1 —
    one row, `active`, `valid_until` one year out. On staging (where this
    check is meant to run first):
@@ -763,11 +790,12 @@ Deliver the family the key and a pointer to
 secret in transit the way a password is — it authorizes one household's
 install and carries their own name.
 
-**Renewal and revocation need no family action, ever.** A renewal is
-`invoice.paid` extending the row's `valid_until` (a licence an operator, a
-refund or a dispute revoked stays revoked; see section 7); the family's instance
+**Renewal and revocation need no family action, ever.** A renewal moves the
+subscription's period end, and the sync moves the row's `valid_until` with it
+(a licence an operator, a refund or a dispute revoked stays revoked; see
+section 7); the family's instance
 picks the extension up on its daily heartbeat — nobody re-pastes a key.
-A cancellation or exhausted dunning revokes the row, and the instance
+A cancelled or unpaid subscription revokes the row, and the instance
 reverts to the gated mode a family already knows from an expired license.
 The heartbeat only runs where the family opted in, by setting
 `LICENSE_SERVER_URL` (the setting itself is in
@@ -785,25 +813,44 @@ never open. It exists so support never means querying D1 by hand:
 - **List licenses** — find a customer's row, see its status,
   `valid_until`, and activations used against `max_activations`.
 - **Revoke** — manually (a refund, a chargeback, a leaked key); idempotent,
-  so repeating it is safe. An operator revoke is administrative: a later paid
-  renewal keeps it revoked, records the payment and emails you, so you can
-  refund it or reinstate.
+  so repeating it is safe. An operator revoke is administrative: a sync never
+  undoes it. If the subscription stays paid, the sync records the paid term
+  and emails you, so you can refund it or reinstate.
 - **Reinstate** — `POST /operator/licenses/<id>/reinstate` lifts an
   administrative revocation (operator, refund, dispute, a cancelled
   subscription, or a licence revoked before this was recorded). It is the only
-  way out of one; a renewal reactivates a licence on its own only when it was
-  revoked for a failed payment.
+  way out of one; a sync reactivates a licence on its own only when the
+  provider revoked it and Stripe says the subscription is active again.
 - **Holds** — `GET /operator/licenses?hold=1` lists licences a refund or a
   dispute put on hold; `POST /operator/licenses/<id>/release-hold` clears one.
   A hold does not change what a family's install sees.
-- **Fulfilments** — `GET /operator/fulfilments?state=stuck|failed|all` lists
-  paid purchases by operation id (the id an alert names), with no customer
-  email.
+- **Resync** — `POST /operator/subscriptions/<sub_id>/sync` sets the licence
+  from the subscription's current state in Stripe, the same step webhooks and
+  the hourly run take. Safe to repeat: once the licence matches, it changes
+  nothing.
+- **Operations** — `GET /operator/operations/<op_id>` lists the billing-ledger
+  rows of one operation (the id an alert names): which licence and which
+  subscription it concerned, and what happened.
 - **Comp** — mint a complimentary annual license for an email: the paid
   shape (tier `core`, six seats, full term) with no Stripe identity, and
-  the key delivered to that email like any purchase.
+  the key delivered to that email like any purchase. Refused (409
+  `has_paid_subscription`) when that email already has an active paid Bede
+  licence.
 - **Resend the delivery email** — a family that lost the original email
   gets the same key re-delivered; no re-issue, no new row.
+
+A family can do two of these themselves, with no operator:
+
+- **Send my key again** — `POST /v1/key/resend` with `{"email": ...}` emails
+  each active key on that address to that address and nowhere else, at most
+  once per licence every 15 minutes. It answers at once and does the lookup in
+  the background, so neither the answer nor its timing says whether the
+  address matched.
+- **Manage billing** — `POST /v1/billing/portal` with `{"license_key": ...}`
+  answers a Stripe Customer Portal link for that subscription (update a card,
+  see invoices, cancel). A key that matches no subscription answers exactly
+  as the cancellation routes do. The three cancellation routes stay as they
+  are.
 
 The concrete routes are defined and tested in `license-server/`. Revoking
 takes effect at the customer's next heartbeat (daily, jittered) or their

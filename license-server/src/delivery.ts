@@ -24,7 +24,6 @@ import {
   sendFailureReason,
   trialDeliveryEmail,
 } from "./email/resend";
-import { markDelivered } from "./fulfilment";
 import { storefrontUrl } from "./config";
 import { checkoutAvailable } from "./routes/storefront";
 import { trialExpiresDate } from "./routes/trial";
@@ -135,7 +134,7 @@ export async function deliverWithLedger(
     to: string;
     subject: string;
     html: string;
-    /** The fulfilment's operation id, for a paid key (src/fulfilment.ts). */
+    /** The sync operation that issued a paid key (src/sync.ts). */
     operationId?: string | null;
   },
 ): Promise<DeliveryOutcome> {
@@ -164,10 +163,6 @@ export async function deliverWithLedger(
       )
       .bind(new Date().toISOString(), messageId, input.licenseId)
       .run();
-    // The paid purchase this key belongs to (if any) is now delivered. This
-    // runs on the retry path too, so a key the cron finally sends still
-    // advances its fulfilment.
-    await markDelivered(env.DB, input.licenseId, new Date().toISOString());
     return { status: "sent", attempts: row.attempts };
   } catch (err) {
     if (err instanceof RecipientNotAllowedError) {
@@ -273,5 +268,79 @@ export function templateFor(
   return licenseDeliveryEmail({
     planName: row.plan_name ?? "Annual Family Membership",
     licenseKey: row.license_key,
+  });
+}
+
+/** The plan name a paid key's email uses when its delivery row has none. */
+const DEFAULT_PAID_PLAN_NAME = "Annual Family Membership";
+
+/**
+ * Send an active licence's stored key if no attempt has been made. Unlike
+ * resendStoredKey it never resets the ledger row, so when another sync is
+ * sending, or has sent, the claim in deliverWithLedger loses and nothing goes
+ * out. Null when the licence is no longer active.
+ */
+export async function deliverUnsentKey(
+  env: Env,
+  licenseId: string,
+  operationId: string,
+): Promise<DeliveryOutcome | null> {
+  const row = await env.DB
+    .prepare(
+      `select l.license_key, l.tier, c.email
+       from licenses l join customers c on c.id = l.customer_id
+       where l.id = ? and l.status = 'active'`,
+    )
+    .bind(licenseId)
+    .first<{ license_key: string; tier: string; email: string }>();
+  if (!row) return null;
+  const template = templateFor(env, { ...row, plan_name: DEFAULT_PAID_PLAN_NAME });
+  return await deliverWithLedger(env, {
+    licenseId,
+    planName: DEFAULT_PAID_PLAN_NAME,
+    to: row.email,
+    subject: template.subject,
+    html: template.html,
+    operationId,
+  });
+}
+
+/**
+ * Send a licence's stored key again to the address on file. Used by the
+ * operator's resend and by a family's own "send my key again" request. An
+ * explicit resend is allowed even for a key already marked sent ("the email
+ * never arrived" is exactly when it is used), so the ledger row is reset to
+ * failed first: the claim in deliverWithLedger then wins, and the attempt is
+ * recorded like any other. Null when there is no such licence.
+ */
+export async function resendStoredKey(env: Env, licenseId: string): Promise<DeliveryOutcome | null> {
+  const row = await env.DB
+    .prepare(
+      `select l.license_key, l.tier, c.email, d.plan_name as plan_name
+       from licenses l join customers c on c.id = l.customer_id
+         left join license_deliveries d on d.license_id = l.id
+       where l.id = ?`,
+    )
+    .bind(licenseId)
+    .first<{ license_key: string; tier: string; email: string; plan_name: string | null }>();
+  if (!row) return null;
+  const planName = row.tier === "trial" ? null : (row.plan_name ?? DEFAULT_PAID_PLAN_NAME);
+  const nowIso = new Date().toISOString();
+  await env.DB
+    .prepare(
+      `insert into license_deliveries (license_id, status, plan_name, attempts, first_attempt_at, last_attempt_at)
+       values (?, 'failed', ?, 0, ?, ?)
+       on conflict(license_id) do update set status = 'failed'
+       where license_deliveries.status in ('sent', 'refused')`,
+    )
+    .bind(licenseId, planName, nowIso, nowIso)
+    .run();
+  const template = templateFor(env, { tier: row.tier, license_key: row.license_key, plan_name: planName });
+  return await deliverWithLedger(env, {
+    licenseId,
+    planName,
+    to: row.email,
+    subject: template.subject,
+    html: template.html,
   });
 }

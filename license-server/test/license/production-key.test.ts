@@ -18,15 +18,14 @@ import {
   pemToDer,
 } from "../../src/license/sign";
 import { handleHealth } from "../../src/routes/health";
-import { fulfilIssue } from "../../src/fulfil_issue";
-import { beginFulfilment, classifyIssueError } from "../../src/fulfilment";
+import { syncSubscription } from "../../src/sync";
+import { StripeFake, fakeSubscription } from "../helpers/stripe_fake";
 import type { Env } from "../../src/types";
 import type { LicensePayload } from "../../src/license/encode";
 import { createTestD1 } from "../helpers/d1sqlite";
 import { VECTOR } from "../vectors/cross-language";
 
 const PAYLOAD = JSON.parse(VECTOR.payload_json) as LicensePayload;
-const QUIET = { info: () => {}, error: () => {} };
 
 afterEach(() => {
   PRODUCTION_SIGNING.publicKeyPem = PRODUCTION_PUBLIC_KEY_PEM;
@@ -79,28 +78,20 @@ describe("staging refuses production's key", () => {
     expect((production as { checks: { signing_key: boolean } }).checks.signing_key).toBe(true);
   });
 
-  it("a staging purchase is not issued with it, and the failure classifies as signing_key_invalid", async () => {
+  it("a staging purchase is not issued with it", async () => {
     vectorIsProduction();
     const env = {
       DB: createTestD1(),
       ED25519_PRIVATE_KEY: VECTOR.private_key_pem,
       RESEND_API_KEY: "re_x",
       RESEND_FROM_ADDRESS: "Bede <bede@agnusdei.ai>",
-      STRIPE_PRICE_ID_ANNUAL: "price_test_family",
+      STRIPE_SECRET_KEY: "sk_test_fake",
       BEDE_ENVIRONMENT: "staging",
     } as Env;
-    const begun = await beginFulfilment(env.DB, {
-      kind: "issue",
-      source: "webhook",
-      provider: "stripe",
-      externalSubscriptionId: "sub_1",
-      priceId: "price_test_family",
-      customerEmail: "family@families.agnusdei.ai",
-      nowIso: new Date().toISOString(),
-    });
-    const err = await fulfilIssue(env, begun.operationId, QUIET).catch((e: unknown) => e);
+    const stripe = new StripeFake().install();
+    stripe.put(fakeSubscription({ id: "sub_1", email: "family@families.agnusdei.ai" }));
+    const err = await syncSubscription(env, "sub_1", { actor: "provider_webhook" }).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ProductionKeyInStagingError);
-    expect(classifyIssueError(err)).toBe("signing_key_invalid");
     expect(await env.DB.prepare("select count(*) as n from licenses").bind().first()).toEqual({ n: 0 });
   });
 });

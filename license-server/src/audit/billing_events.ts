@@ -53,7 +53,10 @@ export type BillingAction =
   | "license_hold_placed"
   | "license_hold_released"
   /** An operator lifted an administrative revocation. */
-  | "license_reinstated";
+  | "license_reinstated"
+  /** The hourly reconciliation could not sync or check a subscription, so
+   * what the customer is entitled to could not be confirmed. */
+  | "subscription_check_failed";
 
 /** On whose authority. Closed for the reason in the module note. */
 export type ActorKind =
@@ -83,7 +86,7 @@ export interface BillingEvent {
   readonly outcome: BillingOutcome;
   readonly providerDetail?: string | null;
   readonly requestId?: string | null;
-  /** The fulfilment or hold operation this row belongs to (src/fulfilment.ts),
+  /** The sync or hold operation this row belongs to,
    * so one opaque id traces payment -> licence -> delivery. */
   readonly operationId?: string | null;
 }
@@ -96,6 +99,13 @@ export interface BillingEvent {
  * from. An auditor can correlate a masked value against `customers` when they
  * need to; a leak of the ledger alone yields much less.
  */
+/** An opaque operation id ('op_' + uuid). It carries no customer data, so it
+ * is the one id an operator alert may name; the ledger and the delivery row
+ * carry it too, so one id traces a sync to its licence and its email. */
+export function newOperationId(): string {
+  return `op_${crypto.randomUUID()}`;
+}
+
 export function maskEmail(email: string): string {
   const trimmed = email.trim().toLowerCase();
   const at = trimmed.indexOf("@");

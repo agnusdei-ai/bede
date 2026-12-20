@@ -372,3 +372,56 @@ describe("the operator alert", () => {
     expect(sendSpy).not.toHaveBeenCalled();
   });
 });
+
+describe("a Stripe check that stays broken", () => {
+  const HOUR = 3_600_000;
+  const T0 = Date.now() + 365 * 24 * HOUR; // clear of any real clock edge
+  const at = (hours: number) => new Date(T0 + hours * HOUR).toISOString();
+  const refusing: ReconcileDeps = {
+    async listPaidInvoices() {
+      throw Object.assign(new Error("permission"), { statusCode: 403 });
+    },
+    async retrieveSubscriptionStatus() {
+      return "active";
+    },
+  };
+
+  it("is re-alerted every REALERT_HOURS for as long as it fails, not once per outage", async () => {
+    const env = makeEnv();
+    for (let h = 0; h < 72; h++) {
+      const run = await reconcileStripe(env, at(h), refusing, QUIET);
+      await alertIfNeeded(env, at(h), run.outcome);
+    }
+    expect(alertEmails()).toHaveLength(3); // hours 0, 24 and 48
+  });
+
+  it("a failed first alert is retried on the next run instead of being lost", async () => {
+    const env = makeEnv();
+    sendSpy.mockRejectedValueOnce(new Error("resend down"));
+    for (let h = 0; h < 3; h++) {
+      const run = await reconcileStripe(env, at(h), refusing, QUIET);
+      await alertIfNeeded(env, at(h), run.outcome);
+    }
+    // Attempted at hour 0 (failed), sent at hour 1, quiet at hour 2.
+    expect(alertEmails()).toHaveLength(2);
+    expect(await count(env.DB, "select count(*) as n from reconciliation_runs where scope = 'stripe_alert'")).toBe(1);
+  });
+
+  it("a purchase paid during an outage longer than the lookback is still found when Stripe answers again", async () => {
+    const env = makeEnv();
+    // The last completed run, just before the outage.
+    await reconcileStripe(env, at(-1), stubDeps([]), QUIET);
+    const paidDuringOutage: PaidInvoice = { ...FIRST_INVOICE, paidAt: Math.floor((T0 + 1 * HOUR) / 1000) };
+    for (let h = 0; h < 60; h++) {
+      const run = await reconcileStripe(env, at(h), refusing, QUIET);
+      await alertIfNeeded(env, at(h), run.outcome);
+    }
+    const back = await reconcileStripe(env, at(60), stubDeps([paidDuringOutage]), QUIET);
+    expect(back.outcome).toBe("ok");
+    expect(back.checked).toBe(1);
+    expect(await count(env.DB, "select count(*) as n from licenses")).toBe(1);
+    // And the next run's window is anchored on that completed run again.
+    const quiet = stubDeps([{ ...paidDuringOutage, id: "in_old", subscriptionId: "sub_old" }]);
+    expect((await reconcileStripe(env, at(200), quiet, QUIET)).checked).toBe(0);
+  });
+});

@@ -11,7 +11,8 @@
  *   once STRIPE_PRICE_ID_ANNUAL is set and deployed.
  *
  *   STRIPE, hourly (the tick in the first quarter of each hour). Asks Stripe
- *   for invoices paid in the last STRIPE_LOOKBACK_HOURS (listed by creation
+ *   for invoices paid since STRIPE_LOOKBACK_HOURS before the last completed
+ *   run, so an outage cannot skip a payment (listed by creation
  *   over STRIPE_CREATED_LOOKBACK_DAYS, since a renewal can be paid weeks after
  *   it was created) on a configured Bede price, and checks each
  *   subscription has a licence. This catches the case the local pass cannot:
@@ -189,7 +190,7 @@ function quietLogger(): Logger {
 
 async function recordRun(
   db: D1Database,
-  run: { ranAt: string; scope: "local" | "stripe"; outcome: string; detail?: string | null; checked: number; stranded: number; retried: number },
+  run: { ranAt: string; scope: "local" | "stripe" | typeof STRIPE_ALERT_SCOPE; outcome: string; detail?: string | null; checked: number; stranded: number; retried: number },
 ): Promise<void> {
   await db
     .prepare(
@@ -355,6 +356,29 @@ export async function reconcileLocal(
 
 export type StripeRunOutcome = "ok" | "partial" | "unavailable" | "not_configured" | "error";
 
+/**
+ * Where the paid window starts. Measured from the last run that COMPLETED
+ * ('ok'), not from now: after an outage longer than STRIPE_LOOKBACK_HOURS, a
+ * window anchored on now would skip every invoice paid during the outage and
+ * then record a clean run over a purchase it never looked at. With no
+ * completed run yet, the whole creation window is read. Never earlier than
+ * the creation window, since Stripe is only asked for invoices created inside
+ * it (an outage longer than that keeps alerting daily, so it is not silent).
+ */
+async function paidWindowStart(db: D1Database, nowUnix: number, createdSince: number): Promise<number> {
+  const lastOk = await db
+    .prepare("select max(ran_at) as ran_at from reconciliation_runs where scope = 'stripe' and outcome = 'ok'")
+    .first<{ ran_at: string | null }>();
+  const recent = nowUnix - STRIPE_LOOKBACK_HOURS * 3600;
+  if (!lastOk?.ran_at) return createdSince;
+  const fromLastOk = Math.floor(Date.parse(lastOk.ran_at) / 1000) - STRIPE_LOOKBACK_HOURS * 3600;
+  return Math.max(createdSince, Math.min(recent, fromLastOk));
+}
+
+/** reconciliation_runs scope marking that the "Stripe check could not run"
+ * alert was actually SENT (not just due). */
+const STRIPE_ALERT_SCOPE = "stripe_alert";
+
 /** Check Stripe's paid invoices against our licences and record the run. */
 export async function reconcileStripe(
   env: Env,
@@ -369,8 +393,8 @@ export async function reconcileStripe(
   const provider = deps ?? stripeReconcileDeps(env);
   const windowEnd = Math.floor(Date.parse(minutesBefore(nowIso, FULFILMENT_WINDOW_MINUTES)) / 1000);
   const nowUnix = Math.floor(Date.parse(nowIso) / 1000);
-  const paidSince = nowUnix - STRIPE_LOOKBACK_HOURS * 3600;
   const createdSince = nowUnix - STRIPE_CREATED_LOOKBACK_DAYS * 86_400;
+  const paidSince = await paidWindowStart(env.DB, nowUnix, createdSince);
   const prices = configuredEntitlements(env);
   let checked = 0;
   let stranded = 0;
@@ -509,7 +533,8 @@ export async function reconcileStripe(
  * Build and send the operator alert for this tick, if anything needs a
  * person. Absolute counts: a single stranded family alerts. Each row is named
  * at most once every REALERT_HOURS; a Stripe check that could not run is
- * alerted at most once a day too.
+ * alerted once every REALERT_HOURS for as long as it keeps failing (a failed
+ * send is retried on the next run).
  */
 export async function alertIfNeeded(
   env: Env,
@@ -539,15 +564,19 @@ export async function alertIfNeeded(
 
   let stripeUnavailable = false;
   if (stripeOutcome === "unavailable" || stripeOutcome === "error" || stripeOutcome === "partial") {
-    const earlier = await env.DB
+    // Due unless this alert was SENT in the last REALERT_HOURS. Keyed on a
+    // successful send, not on earlier failed runs: counting failed runs told
+    // the operator once per unbroken outage, and never if that first send
+    // failed. Now an outage that lasts days is re-alerted daily, and a failed
+    // send is retried on the next run.
+    const sent = await env.DB
       .prepare(
         `select count(*) as n from reconciliation_runs
-         where scope = 'stripe' and outcome in ('unavailable', 'error', 'partial') and ran_at >= ? and ran_at <= ?`,
+         where scope = ? and outcome = 'sent' and ran_at > ? and ran_at <= ?`,
       )
-      .bind(realertBefore, nowIso)
+      .bind(STRIPE_ALERT_SCOPE, realertBefore, nowIso)
       .first<{ n: number }>();
-    // This run is already recorded, so 1 means it is the first in a day.
-    stripeUnavailable = (earlier?.n ?? 0) <= 1;
+    stripeUnavailable = (sent?.n ?? 0) === 0;
   }
   if (money.length === 0 && !stripeUnavailable) return "nothing_to_report";
 
@@ -580,6 +609,9 @@ export async function alertIfNeeded(
     lines,
   });
   if (outcome === "sent") {
+    if (stripeUnavailable) {
+      await recordRun(env.DB, { ranAt: nowIso, scope: STRIPE_ALERT_SCOPE, outcome: "sent", checked: 0, stranded: 0, retried: 0 });
+    }
     for (const row of money) {
       await env.DB
         .prepare("update fulfilments set alerted_at = ? where operation_id = ?")

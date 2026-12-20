@@ -339,8 +339,15 @@ export async function extendLicenseForRenewal(input: {
    * webhook claim, a reconciliation retry) reuses it instead of adding a
    * second term on top of the first: one payment, one term. */
   operationId?: string | null;
+  /** False keeps a licence revoked for a failed payment revoked (the term is
+   * still recorded, and the result says `stillRevoked`). Reconciliation passes
+   * false when Stripe says the subscription is no longer live: paying an old
+   * open invoice after the subscription was cancelled must not reactivate
+   * it. Defaults to true, the webhook's behaviour. */
+  allowReactivation?: boolean;
 }): Promise<RenewalResult> {
   const { db, event, logger, fallbackTermDays, operationId } = input;
+  const allowReactivation = input.allowReactivation ?? true;
 
   if (!event.term_end) {
     // No period end in the event: fall back to one term from the LATER of
@@ -372,7 +379,7 @@ export async function extendLicenseForRenewal(input: {
         .first<{ term_end: string | null }>();
       if (pinned?.term_end) extended = pinned.term_end;
     }
-    const status = await extendTo(db, event.external_subscription_id, event.provider, extended);
+    const status = await extendTo(db, event.external_subscription_id, event.provider, extended, allowReactivation);
     logger.info(
       `renewal event ${event.external_event_id}: no term_end in event — extended to ${extended} (${fallbackTermDays}d from latest)`,
     );
@@ -392,7 +399,7 @@ export async function extendLicenseForRenewal(input: {
     return { updated: false, reason: "unknown_subscription" };
   }
 
-  const status = await extendTo(db, event.external_subscription_id, event.provider, event.term_end);
+  const status = await extendTo(db, event.external_subscription_id, event.provider, event.term_end, allowReactivation);
   logger.info(
     `renewal event ${event.external_event_id}: extended subscription ${event.external_subscription_id} to ${event.term_end}`,
   );
@@ -422,6 +429,7 @@ async function extendTo(
   externalSubscriptionId: string,
   provider: "stripe",
   validUntil: string,
+  allowReactivation = true,
 ): Promise<{ reactivated: boolean; stillRevoked: boolean }> {
   const before = await db
     .prepare(
@@ -436,14 +444,14 @@ async function extendTo(
     .prepare(
       `update licenses
        set valid_until = max(valid_until, ?),
-           status = case when status = 'revoked' and revoked_by = 'provider_dunning'
+           status = case when ? = 1 and status = 'revoked' and revoked_by = 'provider_dunning'
                          then 'active' else status end,
-           revoked_by = case when status = 'revoked' and revoked_by = 'provider_dunning'
+           revoked_by = case when ? = 1 and status = 'revoked' and revoked_by = 'provider_dunning'
                              then null else revoked_by end
        where payment_provider = ? and external_subscription_id = ?
        returning status`,
     )
-    .bind(validUntil, provider, externalSubscriptionId)
+    .bind(validUntil, allowReactivation ? 1 : 0, allowReactivation ? 1 : 0, provider, externalSubscriptionId)
     .first<{ status: string }>();
   const nowRevoked = after?.status === "revoked";
   return { reactivated: before?.status === "revoked" && after?.status === "active", stillRevoked: nowRevoked };

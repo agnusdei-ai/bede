@@ -23,6 +23,7 @@ import {
   SITE,
   SITE_STYLESHEETS,
   TRIAL_MESSAGES,
+  checkoutAvailable,
   checkoutUnavailablePage,
   handleFamilyAnnualCheckout,
   handleSchools,
@@ -256,6 +257,20 @@ describe("GET /checkout/family-annual", () => {
     expect(response.status).toBe(503);
     expect(await response.json()).toEqual({ error: "checkout_not_configured" });
     expect(createSessionSpy).not.toHaveBeenCalled();
+  });
+
+  it("refuses checkout, and never calls Stripe, when the key is in the other mode from the deployment", async () => {
+    for (const env of [
+      { STRIPE_SECRET_KEY: "sk_test_x", BEDE_ENVIRONMENT: "production" },
+      { STRIPE_SECRET_KEY: "sk_live_x", BEDE_ENVIRONMENT: "staging" },
+    ] as Env[]) {
+      const response = await handleFamilyAnnualCheckout(checkoutRequest(), env, createSlidingWindowLimiter());
+      expect(response.status).toBe(503);
+      expect(await response.json()).toEqual({ error: "checkout_not_configured" });
+      expect(checkoutAvailable(env)).toBe(false);
+    }
+    expect(createSessionSpy).not.toHaveBeenCalled();
+    expect(checkoutAvailable({ STRIPE_SECRET_KEY: "sk_live_x", BEDE_ENVIRONMENT: "production" } as Env)).toBe(true);
   });
 
   it("answers a BROWSER with a page, not JSON, while unconfigured — the agnusdei.ai chooser links here", async () => {

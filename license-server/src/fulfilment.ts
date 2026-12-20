@@ -324,7 +324,10 @@ export async function markTombstonePaid(db: D1Database, operationId: string, now
 
 /** Take a stuck row for a retry. Wins only when the row is still short of
  * issued and nobody touched it since `staleBeforeIso`, so two overlapping
- * cron ticks cannot both retry the same purchase. */
+ * cron ticks cannot both retry the same purchase. A tick on an
+ * `unmapped_price` row is not counted as an attempt: it is waiting for the
+ * price to be configured, not trying and failing, and counting those ticks
+ * used up the row's whole retry budget before its first real attempt. */
 export async function claimForRetry(
   db: D1Database,
   operationId: string,
@@ -333,7 +336,9 @@ export async function claimForRetry(
 ): Promise<boolean> {
   const result = await db
     .prepare(
-      `update fulfilments set state = 'claimed', attempts = attempts + 1, updated_at = ?
+      `update fulfilments set state = 'claimed',
+         attempts = attempts + case when error_code = 'unmapped_price' then 0 else 1 end,
+         updated_at = ?
        where operation_id = ? and state in ('claimed', 'failed') and updated_at < ?
          and coalesce(error_code, '') not in (${TERMINAL_SQL})`,
     )

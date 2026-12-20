@@ -554,3 +554,156 @@ describe("an alert about the Stripe check alone", () => {
     expect(alert.html).not.toContain("0 paid purchase");
   });
 });
+
+/** Unix seconds of an ISO time. */
+const unixOf = (iso: string) => Math.floor(Date.parse(iso) / 1000);
+
+describe("a purchase whose retries ran out is never abandoned", () => {
+  const brokenStatus: ReconcileDeps = {
+    ...LIVE,
+    async retrieveSubscriptionStatus() {
+      throw Object.assign(new Error("reset"), { statusCode: 500 });
+    },
+  };
+
+  it("waiting for a missing price uses up no retries, so one failed Stripe call after the price returns is retried", async () => {
+    const env = makeEnv({ STRIPE_PRICE_ID_ANNUAL: "" });
+    const op = await failedIssueRow(env);
+    await env.DB.prepare("update fulfilments set customer_email = null where operation_id = ?").bind(op).run();
+    // About five hours of ticks with the price missing.
+    for (let k = 1; k <= 24; k++) await reconcileLocal(env, later(31 * k), QUIET, LIVE);
+    const waiting = await env.DB.prepare("select attempts, error_code from fulfilments where operation_id = ?").bind(op).first<{ attempts: number; error_code: string }>();
+    expect(waiting!.error_code).toBe("unmapped_price");
+    expect(waiting!.attempts).toBeLessThan(5);
+
+    // The price comes back, and the first retry's Stripe call fails once.
+    const configured = { ...env, STRIPE_PRICE_ID_ANNUAL: PRICE } as Env;
+    await reconcileLocal(configured, later(31 * 25), QUIET, brokenStatus);
+    const failed = await env.DB.prepare("select state, error_code from fulfilments where operation_id = ?").bind(op).first();
+    expect(failed).toEqual({ state: "failed", error_code: "subscription_check_unavailable" });
+
+    // The hourly Stripe pass sees the paid first invoice with no licence: not a clean all-clear.
+    const stripeAt = later(31 * 25 + 10);
+    const stripe = await reconcileStripe(configured, stripeAt, stubDeps([{ ...FIRST_INVOICE, paidAt: unixOf(stripeAt) - 3600 }]), QUIET);
+    expect(stripe.stranded).toBe(1);
+
+    // The next healthy tick issues it.
+    await reconcileLocal(configured, later(31 * 27), QUIET, LIVE);
+    expect(await count(env.DB, "select count(*) as n from licenses")).toBe(1);
+    expect(licenceEmails()).toHaveLength(1);
+  });
+
+  it("a row past the retry cap is retried once a day, and the alert says so", async () => {
+    const env = makeEnv();
+    const op = await failedIssueRow(env, "database_error");
+    await env.DB
+      .prepare("update fulfilments set attempts = 26, error_code = 'subscription_check_unavailable' where operation_id = ?")
+      .bind(op)
+      .run();
+    // Inside the day: left alone.
+    await reconcileLocal(env, later(), QUIET, LIVE);
+    expect(await count(env.DB, "select count(*) as n from licenses")).toBe(0);
+    expect(await alertIfNeeded(env, later(), null)).toBe("sent");
+    expect(alertEmails()[0]![0].html).toContain("1 past 20 retries; still retried, once every 24 hours.");
+    // A day later: retried and issued.
+    await reconcileLocal(env, later(25 * 60), QUIET, LIVE);
+    expect(await count(env.DB, "select count(*) as n from licenses")).toBe(1);
+  });
+});
+
+describe("a renewal paid after a dunning revocation", () => {
+  const END = "2031-01-01T00:00:00.000Z";
+
+  async function revokedForDunning(env: Env): Promise<void> {
+    await reconcileStripe(env, new Date().toISOString(), stubDeps([{ ...FIRST_INVOICE, paidAt: nowUnix() - 3600 }]), QUIET);
+    await env.DB.prepare("update licenses set status = 'revoked', revoked_by = 'provider_dunning'").bind().run();
+    sendSpy.mockClear();
+  }
+  const cycle = (): PaidInvoice => ({ ...FIRST_INVOICE, id: "in_cycle", billingReason: "subscription_cycle", paidAt: nowUnix() - 3600, periodEnd: END });
+  const licence = (env: Env) =>
+    env.DB.prepare("select status, revoked_by, valid_until from licenses").bind().first<{ status: string; revoked_by: string | null; valid_until: string }>();
+
+  it("is not reactivated by the Stripe pass when the subscription is no longer live", async () => {
+    const env = makeEnv();
+    await revokedForDunning(env);
+    await reconcileStripe(env, new Date().toISOString(), stubDeps([cycle()], "canceled"), QUIET);
+    const row = await licence(env);
+    expect(row!.status).toBe("revoked");
+    expect(row!.valid_until).toBe(END);
+    expect(alertEmails().some(([m]) => m.subject.includes("revoked licence"))).toBe(true);
+  });
+
+  it("is reactivated when Stripe says the subscription is live", async () => {
+    const env = makeEnv();
+    await revokedForDunning(env);
+    await reconcileStripe(env, new Date().toISOString(), stubDeps([cycle()], "active"), QUIET);
+    expect((await licence(env))!.status).toBe("active");
+  });
+
+  it("is left for a retry, unchanged, when Stripe cannot be asked", async () => {
+    const env = makeEnv();
+    await revokedForDunning(env);
+    const deps = stubDeps([cycle()]);
+    deps.retrieveSubscriptionStatus = async () => {
+      throw Object.assign(new Error("down"), { statusCode: 500 });
+    };
+    await reconcileStripe(env, new Date().toISOString(), deps, QUIET);
+    expect((await licence(env))!.status).toBe("revoked");
+    const renew = await env.DB.prepare("select state, error_code from fulfilments where kind = 'renew'").bind().first();
+    expect(renew).toEqual({ state: "failed", error_code: "subscription_check_unavailable" });
+  });
+
+  it("is not reactivated by the local retry either", async () => {
+    const env = makeEnv();
+    await revokedForDunning(env);
+    const begun = await beginFulfilment(env.DB, {
+      kind: "renew",
+      source: "webhook",
+      provider: "stripe",
+      externalSubscriptionId: "sub_1",
+      externalInvoiceId: "in_cycle",
+      priceId: PRICE,
+      termEnd: END,
+      nowIso: new Date().toISOString(),
+    });
+    await markFailed(env.DB, begun.operationId, "database_error", new Date().toISOString());
+    await reconcileLocal(env, later(), QUIET, stubDeps([], "canceled"));
+    expect((await licence(env))!.status).toBe("revoked");
+  });
+});
+
+describe("a Stripe key in the other mode from the deployment", () => {
+  it("production with a test key lists nothing and issues nothing", async () => {
+    const env = makeEnv({ BEDE_ENVIRONMENT: "production", STRIPE_SECRET_KEY: "sk_test_x" } as Partial<Env>);
+    const deps = stubDeps([{ ...FIRST_INVOICE, paidAt: nowUnix() - 3600 }]);
+    const run = await reconcileStripe(env, new Date().toISOString(), deps, QUIET);
+    expect(run).toMatchObject({ outcome: "unavailable", detail: "stripe_mode_mismatch", retried: 0 });
+    expect(deps.calls).toBe(0);
+    expect(await count(env.DB, "select count(*) as n from licenses")).toBe(0);
+    expect(licenceEmails()).toHaveLength(0);
+    expect(await alertIfNeeded(env, new Date().toISOString(), run.outcome, run.detail)).toBe("sent");
+    expect(alertEmails()[0]![0].html).toContain("other Stripe mode");
+  });
+
+  it("staging with a live key lists nothing and stores no customer address", async () => {
+    const env = makeEnv({ BEDE_ENVIRONMENT: "staging", STRIPE_SECRET_KEY: "sk_live_x" } as Partial<Env>);
+    const deps = stubDeps([{ ...FIRST_INVOICE, paidAt: nowUnix() - 3600 }]);
+    expect((await reconcileStripe(env, new Date().toISOString(), deps, QUIET)).detail).toBe("stripe_mode_mismatch");
+    expect(deps.calls).toBe(0);
+    expect(await count(env.DB, "select count(*) as n from fulfilments")).toBe(0);
+  });
+
+  it("the local pass does not use the mismatched key either", async () => {
+    const env = makeEnv({ BEDE_ENVIRONMENT: "production", STRIPE_SECRET_KEY: "sk_test_x" } as Partial<Env>);
+    await failedIssueRow(env, "database_error");
+    const run = await reconcileLocal(env, later(), QUIET);
+    expect(run.unavailable).toBe(1);
+    expect(await count(env.DB, "select count(*) as n from licenses")).toBe(0);
+  });
+
+  it("a matching key runs as before", async () => {
+    const env = makeEnv({ BEDE_ENVIRONMENT: "staging", STRIPE_SECRET_KEY: "sk_test_x" } as Partial<Env>);
+    const run = await reconcileStripe(env, new Date().toISOString(), stubDeps([]), QUIET);
+    expect(run.outcome).toBe("ok");
+  });
+});

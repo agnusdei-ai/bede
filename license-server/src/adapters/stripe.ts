@@ -114,6 +114,25 @@ export function expectedStripeLivemode(env: Pick<Env, "BEDE_ENVIRONMENT" | "STRI
   return mode === "live" ? true : mode === "test" ? false : null;
 }
 
+/**
+ * Whether the Stripe key is in this deployment's mode. The webhook refuses an
+ * event in the wrong mode (verifyAndParse, below), but reconciliation and the
+ * checkout use the key alone: a production Worker given a test key would list
+ * the test account's paid invoices and issue production licences for
+ * test-card checkouts, and a staging Worker given a live key would pull real
+ * customers' invoices and store their addresses. With a mismatch neither
+ * reconciliation pass calls Stripe and the checkout is not offered. With no
+ * BEDE_ENVIRONMENT the key decides its own mode, so this is always true
+ * (local development, tests).
+ */
+export function stripeModeMatches(env: Pick<Env, "BEDE_ENVIRONMENT" | "STRIPE_SECRET_KEY">): boolean {
+  const expectedLive = expectedStripeLivemode(env);
+  if (expectedLive === null) return true;
+  const mode = stripeKeyMode(env.STRIPE_SECRET_KEY);
+  if (mode === "unset") return true;
+  return mode === (expectedLive ? "live" : "test");
+}
+
 /** A verified event in the other Stripe mode from this deployment's. */
 export class StripeModeMismatchError extends Error {
   constructor(readonly expectedLive: boolean, readonly eventLive: boolean | null) {

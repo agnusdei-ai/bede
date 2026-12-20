@@ -89,6 +89,10 @@ the checkout at the moment a family is paying. It does check the key against
 `stripe_key_mode_matches: false` when production holds a test key or staging a
 live one, and the webhook refuses (400 `stripe_mode_mismatch`) any event in
 the other mode, so a test-card checkout cannot mint a production licence.
+With a key in the wrong mode the storefront offers no checkout and the
+reconciliation does not call Stripe at all (its hourly run is recorded
+`unavailable` with `stripe_mode_mismatch` and alerted), so a test key on
+production cannot issue licences for test-card invoices by that route either.
 After every deploy, open `GET /v1/health` and check it answers 200 and that
 `info.stripe_key_mode` says `test` on staging and `live` on production.
 
@@ -633,7 +637,14 @@ not (cancelled, often refunded) is marked `subscription_not_live` and never
 retried again (that row stays for the alert, and is a refund to check, not a
 licence to send), and a check that cannot run (no key, Stripe refused or
 failed) is recorded as `subscription_check_unavailable`, issues nothing and is
-tried again next tick. A cancellation that arrives while a purchase is still
+tried again next tick. A purchase waiting for a missing price does not use up
+its retries while it waits. A row that has failed 20 times is not given up on:
+it is retried once a day for as long as it stays short of issued, and the
+alert says how many are on that slower schedule, so retry it by hand sooner if
+you have fixed the cause. A renewal paid for a licence revoked after a failed
+payment brings it back only once Stripe says the subscription is still live;
+if it has been cancelled, the paid term is recorded, the licence stays revoked
+and you are alerted to refund or reinstate it. A cancellation that arrives while a purchase is still
 waiting for its retry, or is being issued at that moment, marks it
 `subscription_not_live` too: a licence inserted during that moment is revoked
 and never emailed, and a late redelivery of the checkout event does not

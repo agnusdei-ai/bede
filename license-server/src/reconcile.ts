@@ -8,7 +8,8 @@
  *   for longer than FULFILMENT_WINDOW_MINUTES are retried through the same
  *   path the webhook uses (src/fulfil_issue.ts). An unmapped price is retried
  *   too (with no cap on attempts), which is how a purchase made while the price was missing recovers
- *   once STRIPE_PRICE_ID_ANNUAL is set and deployed.
+ *   once STRIPE_PRICE_ID_ANNUAL is set and deployed. A row past
+ *   MAX_RETRY_ATTEMPTS is retried once a day, never abandoned.
  *
  *   STRIPE, hourly (the tick in the first quarter of each hour). Asks Stripe
  *   for invoices paid since STRIPE_LOOKBACK_HOURS before the last completed
@@ -27,7 +28,9 @@
  *   the span never checked), or no price configured
  *   (`price_not_configured`: renewals for subscriptions Bede holds are still
  *   checked and extended, new purchases cannot be recognised). Each is
- *   alerted, never reported as a clean run. Another product's invoices on a
+ *   alerted, never reported as a clean run. A key in the other Stripe mode
+ *   from BEDE_ENVIRONMENT is 'unavailable' (`stripe_mode_mismatch`) and
+ *   nothing is listed. Another product's invoices on a
  *   shared account are dropped in memory before any query.
  *
  * Never a second licence for one subscription: every issuance goes through
@@ -59,6 +62,9 @@ import { recordRenewal } from "./routes/webhooks";
 import { sendOperatorAlert, type AlertOutcome } from "./alerts";
 import { stripeClient } from "./billing/subscription";
 import { record as recordBillingEvent } from "./audit/billing_events";
+import { stripeModeMatches } from "./adapters/stripe";
+
+export { stripeModeMatches };
 
 export const FULFILMENT_WINDOW_MINUTES = 30;
 /** Paid within this many hours. Filtered on the invoice's PAID time. */
@@ -69,11 +75,16 @@ export const STRIPE_LOOKBACK_HOURS = 48;
  * webhook is the one that got lost), so the creation window must cover the
  * retry schedule, not just the paid window. */
 export const STRIPE_CREATED_LOOKBACK_DAYS = 35;
-/** Retries per row. An `unmapped_price` row is not capped: it cannot succeed
- * until the price is configured, and once it is, the purchase must still be
- * issued however long that took. Each retry is a database read, no Stripe
- * call. */
+/** Retries per row, every tick (15 minutes). An `unmapped_price` row is not
+ * capped, and its waiting ticks are not counted (claimForRetry): it cannot
+ * succeed until the price is configured, and once it is, the purchase must
+ * still be issued however long that took. */
 export const MAX_RETRY_ATTEMPTS = 20;
+/** A row past MAX_RETRY_ATTEMPTS is not abandoned: it is retried once every
+ * this many hours for as long as it stays short of issued. A paid family is
+ * never left without a licence because one Stripe call failed at the wrong
+ * moment; the cap only slows the retries down. */
+export const EXHAUSTED_RETRY_HOURS = 24;
 export const REALERT_HOURS = 24;
 const MAX_INVOICE_PAGES = 10;
 
@@ -225,15 +236,41 @@ function eventForRenewRow(row: FulfilmentRow): PaymentEvent {
   };
 }
 
-async function retryRenew(env: Env, row: FulfilmentRow, logger: Logger): Promise<boolean> {
+/**
+ * Apply a renewal the webhook did not. A licence revoked for a failed payment
+ * is reactivated only after Stripe says the subscription is still live: if
+ * the cancellation webhook was lost too, the subscription is over and paying
+ * the old open invoice must not bring the licence back (the term is still
+ * recorded, the licence stays revoked, and the operator is told). When Stripe
+ * cannot be asked, nothing is applied and the row is retried
+ * (`subscription_check_unavailable`).
+ */
+async function retryRenew(env: Env, row: FulfilmentRow, logger: Logger, deps: ReconcileDeps | null): Promise<boolean> {
   const rows = configuredEntitlements(env);
   const event = eventForRenewRow(row);
+  const licence = await env.DB
+    .prepare("select status, revoked_by from licenses where payment_provider = 'stripe' and external_subscription_id = ?")
+    .bind(row.external_subscription_id)
+    .first<{ status: string; revoked_by: string | null }>();
+  let allowReactivation = true;
+  if (licence?.status === "revoked" && licence.revoked_by === "provider_dunning") {
+    let status: string | null;
+    try {
+      if (deps === null) throw new Error("no Stripe");
+      status = await deps.retrieveSubscriptionStatus(row.external_subscription_id);
+    } catch {
+      await markFailed(env.DB, row.operation_id, "subscription_check_unavailable", new Date().toISOString());
+      return false;
+    }
+    allowReactivation = isLiveStatus(status);
+  }
   const renewed = await extendLicenseForRenewal({
     db: env.DB,
     event,
     logger,
     fallbackTermDays: entitlementForPriceId(rows, row.price_id)?.termDays ?? shortestConfiguredTermDays(rows),
     operationId: row.operation_id,
+    allowReactivation,
   });
   await recordRenewal(env, event, renewed, row.operation_id, "system_cron");
   return renewed.updated;
@@ -301,7 +338,7 @@ async function confirmIssueRetry(
 
 /** The default Stripe dependency for the local pass: none without a key. */
 function defaultDeps(env: Env): ReconcileDeps | null {
-  return env.STRIPE_SECRET_KEY ? stripeReconcileDeps(env) : null;
+  return env.STRIPE_SECRET_KEY && stripeModeMatches(env) ? stripeReconcileDeps(env) : null;
 }
 
 /** Retry stuck rows and record the local run. An issue row is retried only
@@ -319,10 +356,10 @@ export async function reconcileLocal(
       `select * from fulfilments
        where state in ('claimed', 'failed') and updated_at < ?
          and coalesce(error_code, '') not in (${TERMINAL_SQL})
-         and (attempts < ? or error_code = 'unmapped_price')
+         and (attempts < ? or error_code = 'unmapped_price' or updated_at < ?)
        order by updated_at limit 25`,
     )
-    .bind(staleBefore, MAX_RETRY_ATTEMPTS)
+    .bind(staleBefore, MAX_RETRY_ATTEMPTS, minutesBefore(nowIso, EXHAUSTED_RETRY_HOURS * 60))
     .all<FulfilmentRow>();
   let retried = 0;
   let unavailable = 0;
@@ -335,7 +372,7 @@ export async function reconcileLocal(
         if (check !== "go") continue;
         const outcome = await fulfilIssue(env, row.operation_id, logger);
         if (outcome.state === "issued") retried += 1;
-      } else if (await retryRenew(env, row, logger)) {
+      } else if (await retryRenew(env, row, logger, provider)) {
         retried += 1;
       }
     } catch (err) {
@@ -372,7 +409,8 @@ export type StripeRunDetail =
   | "stripe_list_truncated"
   | "stripe_work_capped"
   | "stripe_window_exceeded"
-  | "price_not_configured";
+  | "price_not_configured"
+  | "stripe_mode_mismatch";
 
 /** Invoices that need a database write or a Stripe call, handled per run. The
  * rest of the work runs on later runs: what is settled is skipped in memory,
@@ -424,7 +462,7 @@ interface HeldRecords {
   /** Stripe subscription id to its licence. */
   readonly licences: Map<string, { id: string; valid_until: string | null }>;
   /** Stripe subscription id to its issue fulfilment row. */
-  readonly issueRows: Map<string, { operation_id: string; error_code: string | null }>;
+  readonly issueRows: Map<string, { operation_id: string; state?: string; error_code: string | null }>;
   /** Stripe invoice id to its renew fulfilment row. */
   readonly renewRows: Map<string, { state: string; error_code: string | null }>;
 }
@@ -439,9 +477,9 @@ async function loadHeld(db: D1Database): Promise<HeldRecords> {
     .all<{ id: string; valid_until: string | null; sub: string }>();
   const issues = await db
     .prepare(
-      "select operation_id, error_code, external_subscription_id as sub from fulfilments where payment_provider = 'stripe' and kind = 'issue'",
+      "select operation_id, state, error_code, external_subscription_id as sub from fulfilments where payment_provider = 'stripe' and kind = 'issue'",
     )
-    .all<{ operation_id: string; error_code: string | null; sub: string }>();
+    .all<{ operation_id: string; state: string; error_code: string | null; sub: string }>();
   const renews = await db
     .prepare(
       "select state, error_code, external_invoice_id as inv from fulfilments where payment_provider = 'stripe' and kind = 'renew' and external_invoice_id is not null",
@@ -449,7 +487,7 @@ async function loadHeld(db: D1Database): Promise<HeldRecords> {
     .all<{ state: string; error_code: string | null; inv: string }>();
   return {
     licences: new Map((licences.results ?? []).map((r) => [r.sub, { id: r.id, valid_until: r.valid_until }])),
-    issueRows: new Map((issues.results ?? []).map((r) => [r.sub, { operation_id: r.operation_id, error_code: r.error_code }])),
+    issueRows: new Map((issues.results ?? []).map((r) => [r.sub, { operation_id: r.operation_id, state: r.state, error_code: r.error_code }])),
     renewRows: new Map((renews.results ?? []).map((r) => [r.inv, { state: r.state, error_code: r.error_code }])),
   };
 }
@@ -513,6 +551,12 @@ export async function reconcileStripe(
     await recordRun(env.DB, { ranAt: nowIso, scope: "stripe", outcome: "not_configured", checked: 0, stranded: 0, retried: 0 });
     return { outcome: "not_configured", detail: null, checked: 0, stranded: 0, retried: 0 };
   }
+  if (!stripeModeMatches(env)) {
+    // A key in the other mode from this deployment: never list its invoices.
+    await recordRun(env.DB, { ranAt: nowIso, scope: "stripe", outcome: "unavailable", detail: "stripe_mode_mismatch", checked: 0, stranded: 0, retried: 0 });
+    logger.error("Stripe reconciliation unavailable: stripe_mode_mismatch");
+    return { outcome: "unavailable", detail: "stripe_mode_mismatch", checked: 0, stranded: 0, retried: 0 };
+  }
   const provider = deps ?? stripeReconcileDeps(env);
   const windowEnd = Math.floor(Date.parse(minutesBefore(nowIso, FULFILMENT_WINDOW_MINUTES)) / 1000);
   const nowUnix = Math.floor(Date.parse(nowIso) / 1000);
@@ -540,7 +584,14 @@ export async function reconcileStripe(
       const licence = held.licences.get(inv.subscriptionId) ?? null;
       if (!bedePrice && !licence) continue;
       checked += 1;
-      if (!needsWork(inv, held)) continue;
+      if (!needsWork(inv, held)) {
+        // A paid first invoice whose purchase is still short of a licence is
+        // stranded, even though the local pass owns the retry: a run that saw
+        // it must never read as a clean all-clear with stranded 0.
+        const pending = inv.billingReason === "subscription_create" && !licence ? held.issueRows.get(inv.subscriptionId) : undefined;
+        if (pending && (pending.state === "claimed" || pending.state === "failed")) stranded += 1;
+        continue;
+      }
       if (work >= MAX_STRIPE_WORK_PER_RUN) {
         capped = true;
         continue;
@@ -618,7 +669,7 @@ export async function reconcileStripe(
             .prepare("select * from fulfilments where operation_id = ?")
             .bind(begun.operationId)
             .first<FulfilmentRow>();
-          if (row && (await retryRenew(env, row, logger))) {
+          if (row && (await retryRenew(env, row, logger, provider))) {
             retried += 1;
             held.licences.set(inv.subscriptionId, { id: licence.id, valid_until: inv.periodEnd });
           }
@@ -662,6 +713,9 @@ export async function reconcileStripe(
 /** The alert sentence for a Stripe run that could not run or did not cover
  * everything. */
 function stripeProblemLine(outcome: StripeRunOutcome | null, detail: StripeRunDetail | null | undefined): string | null {
+  if (outcome === "unavailable" && detail === "stripe_mode_mismatch") {
+    return "The hourly check against Stripe did not run: STRIPE_SECRET_KEY is in the other Stripe mode from this deployment (a test key on production, or a live key on staging). Set the right key and deploy.";
+  }
   if (outcome === "unavailable" || outcome === "error") {
     return "The hourly check against Stripe could not run (Stripe refused the request, or it failed). Payments that left no record here cannot be found until it runs again.";
   }
@@ -699,7 +753,7 @@ export async function alertIfNeeded(
   const realertBefore = minutesBefore(nowIso, REALERT_HOURS * 60);
   const attention = await env.DB
     .prepare(
-      `select f.operation_id, f.state, f.error_code,
+      `select f.operation_id, f.state, f.error_code, f.attempts,
               (select d.status from license_deliveries d where d.license_id = f.license_id) as delivery_status
        from fulfilments f
        where ((f.state in ('claimed', 'failed') and f.created_at < ?
@@ -711,7 +765,7 @@ export async function alertIfNeeded(
        order by f.created_at limit 200`,
     )
     .bind(staleBefore, staleBefore, realertBefore)
-    .all<{ operation_id: string; state: string; error_code: string | null; delivery_status: string | null }>();
+    .all<{ operation_id: string; state: string; error_code: string | null; attempts: number; delivery_status: string | null }>();
   const rows = attention.results ?? [];
   const money = rows.filter((row) => !(row.state === "issued" && row.delivery_status === "refused"));
   const refused = rows.length - money.length;
@@ -759,6 +813,15 @@ export async function alertIfNeeded(
     failedByCode.set(code, (failedByCode.get(code) ?? 0) + 1);
   }
   const undelivered = money.filter((row) => row.state === "issued").length;
+  // Past the retry cap: still retried, but only once a day, so a person can
+  // usually get the family their licence sooner.
+  const slowed = money.filter(
+    (row) =>
+      row.state === "failed" &&
+      row.attempts >= MAX_RETRY_ATTEMPTS &&
+      row.error_code !== "unmapped_price" &&
+      !(TERMINAL_ERROR_CODES as readonly string[]).includes(row.error_code ?? ""),
+  ).length;
   // Titled by what happened: with no purchase needing attention, the Stripe
   // check is the news, never "0 paid purchase(s) need attention".
   const stripeHeadline =
@@ -770,6 +833,9 @@ export async function alertIfNeeded(
   else lines.push(`Nothing is stuck here, but ${stripeHeadline}.`);
   if (claimed > 0) lines.push(`${claimed} started but not finished after ${FULFILMENT_WINDOW_MINUTES} minutes.`);
   for (const [code, n] of [...failedByCode.entries()].sort()) lines.push(`${n} failed: ${code}.`);
+  if (slowed > 0) {
+    lines.push(`${slowed} past ${MAX_RETRY_ATTEMPTS} retries; still retried, once every ${EXHAUSTED_RETRY_HOURS} hours.`);
+  }
   if (undelivered > 0) lines.push(`${undelivered} issued but the email has not gone out.`);
   if (refused > 0) lines.push(`${refused} not delivered because this deployment only writes to its allowlist.`);
   lines.push(...stripeLines);

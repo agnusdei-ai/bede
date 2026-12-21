@@ -25,7 +25,7 @@ STUB_NONSTREAM_DELAY_S, STUB_MODERATION_DELAY_S, STUB_FIRST_TOKEN_DELAY_S and ST
 ("low-high" seconds) and, inside its docker network, STUB_BIND. Unset, every
 value is the one above, so the journeys behave exactly as before.
 """
-import json, os, random, sys, threading, time
+import json, os, random, socketserver, sys, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -260,5 +260,19 @@ def _moderation(self, t0, body, imgs):
 H._moderation = _moderation
 
 
+class _Server(ThreadingHTTPServer):
+    """Listen as soon as the port is bound.
+
+    HTTPServer.server_bind calls socket.getfqdn(host), a reverse name lookup, after bind and
+    before listen. On GitHub's macos-15 runner that took about 35 s, during which the port was
+    bound but accepted nothing, so a caller that waits a few seconds for the stub reported it
+    "never came up". Nothing here reads server_name, so the lookup is skipped.
+    """
+
+    def server_bind(self):
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+
 if __name__ == "__main__":
-    ThreadingHTTPServer((os.environ.get("STUB_BIND", "127.0.0.1"), int(sys.argv[1])), H).serve_forever()
+    _Server((os.environ.get("STUB_BIND", "127.0.0.1"), int(sys.argv[1])), H).serve_forever()

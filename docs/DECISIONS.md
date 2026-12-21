@@ -4389,9 +4389,9 @@ entry 67's flat $1,999/year:
 - **No monthly offer.** The monthly plan in entry 67 is withdrawn and is not
   shown anywhere.
 - **Approved restrictions on the founding price:** a successful deposit before
-  January 15, 2027, with onboarding from January 22, 2027. Still to settle
-  before checkout opens: how the first 100 are counted and who qualifies, how
-  the limit and deadline are enforced, and the deadline's time zone.
+  January 15, 2027, Central time (America/Chicago), with onboarding from
+  January 22, 2027. Still to settle before checkout opens: how the first 100
+  are counted and who qualifies, and how the limit and deadline are enforced.
 - **Tax at checkout is in 1.0, under a named freeze exception to entry 50.**
   The owner granted it on 2026-12-21, and pull requests in this set say
   `Freeze exception: checkout tax`. Checkout is to calculate tax from the

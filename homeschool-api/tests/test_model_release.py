@@ -12,6 +12,7 @@ Ollama check is in docs/LOCAL_MODEL_UPDATES.md.
 """
 from __future__ import annotations
 
+import base64
 import http.server
 import importlib.util
 import json
@@ -20,7 +21,6 @@ from datetime import date
 from pathlib import Path
 
 import pytest
-from Crypto.PublicKey import ECC
 
 from services import model_release as mr
 
@@ -37,8 +37,8 @@ def _load(name, rel):
 update = _load("bede_model_update", "scripts/model_update.py")
 signer = _load("bede_sign_release", "scripts/model_release/sign_release.py")
 
-KEY = ECC.generate(curve="ed25519")
-PUB = KEY.public_key().export_key(format="PEM")
+KEY = signer.new_key()
+PUB = signer.public_pem(KEY)
 TODAY = date(2026, 12, 6)
 
 
@@ -75,7 +75,7 @@ def test_no_key_set_up_refuses_everything(tmp_path):
 
 def test_another_key_is_refused(tmp_path):
     folder = make_release(tmp_path / "r")
-    other = ECC.generate(curve="ed25519").public_key().export_key(format="PEM")
+    other = signer.public_pem(signer.new_key())
     with pytest.raises(mr.ReleaseRefused, match="not signed"):
         update.load(folder, other)
 
@@ -86,6 +86,65 @@ def test_a_changed_manifest_is_refused(tmp_path):
     (folder / mr.MANIFEST).write_bytes(raw)
     with pytest.raises(mr.ReleaseRefused, match="not signed"):
         update.load(folder, PUB)
+
+
+@pytest.mark.parametrize("forged_half", ["ed25519", "ml-dsa-65"])
+def test_breaking_one_algorithm_is_not_enough(tmp_path, forged_half):
+    """One genuine signature beside one from another key: refused both ways."""
+    folder = make_release(tmp_path / "r")
+    other = signer.new_key()
+    mixed = (other[0], KEY[1]) if forged_half == "ed25519" else (KEY[0], other[1])
+    (folder / mr.SIGNATURE).write_bytes(signer.sign((folder / mr.MANIFEST).read_bytes(), mixed))
+    with pytest.raises(mr.ReleaseRefused, match="not signed"):
+        update.load(folder, PUB)
+
+
+@pytest.mark.parametrize("cut", [slice(0, 64), slice(64, None), slice(0, -1), slice(0, 0)])
+def test_a_missing_or_short_signature_is_refused(tmp_path, cut):
+    folder = make_release(tmp_path / "r")
+    sig = base64.b64decode((folder / mr.SIGNATURE).read_bytes())
+    assert len(sig) == 64 + 3309
+    (folder / mr.SIGNATURE).write_bytes(base64.b64encode(sig[cut]))
+    with pytest.raises(mr.ReleaseRefused, match="not signed"):
+        update.load(folder, PUB)
+
+
+def test_a_signature_made_for_something_else_is_refused(tmp_path):
+    folder = make_release(tmp_path / "r")
+    raw = (folder / mr.MANIFEST).read_bytes()
+    (folder / mr.SIGNATURE).write_bytes(base64.b64encode(KEY[0].sign(raw) + KEY[1].sign(raw)))
+    with pytest.raises(mr.ReleaseRefused, match="not signed"):
+        update.load(folder, PUB)
+
+
+def test_a_half_pasted_or_reordered_public_key_refuses_everything(tmp_path):
+    folder = make_release(tmp_path / "r")
+    classical, post_quantum = (b.decode() + "\n" for b in mr.split_pem(PUB))
+    for pem in (classical, post_quantum, post_quantum + classical, classical + classical, PUB + classical, "junk"):
+        with pytest.raises(mr.ReleaseRefused, match="incomplete or unusable"):
+            update.load(folder, pem)
+
+
+def test_the_signing_tool_end_to_end(tmp_path, capsys):
+    """--new-key, then sign with that file, then verify with what it printed."""
+    folder, key_file, template = tmp_path / "r", tmp_path / "key.pem", tmp_path / "t.txt"
+    folder.mkdir()
+    (folder / "model.gguf").write_bytes(b"GGUF")
+    template.write_text("{{ .Prompt }}")
+    assert signer.main(["--new-key", str(key_file)]) == 0
+    printed = capsys.readouterr().out
+    assert key_file.stat().st_mode & 0o777 == 0o600
+    assert "PRIVATE" not in printed
+    with pytest.raises(SystemExit):
+        signer.main(["--new-key", str(key_file)])
+    assert signer.main(["--key", str(key_file), "--folder", str(folder), "--name", "bede-tutor-small",
+                        "--version", "1", "--ollama-model", "bede/tutor-small:1", "--template", str(template)]) == 0
+    assert update.load(folder, printed).version == 1
+
+
+def test_the_signing_tool_refuses_a_key_file_with_only_one_key():
+    with pytest.raises(ValueError, match="Ed25519 key then an ML-DSA-65 key"):
+        signer.load_key(mr.split_pem(signer.private_pem(KEY))[0].decode())
 
 
 def test_a_changed_model_file_is_refused(tmp_path):

@@ -4372,7 +4372,7 @@ stay wrong against this entry.
 
 **Decided (2026-12-21, owner).** The 1.0 Family annual offer is **$1,999 for
 the first year, then $2,599 a year** (259900 cents), replacing entry 67's flat
-$1,999/year. Families may also start with a **$999.00 deposit**. Prices are
+$1,999/year. Families may also start with a **$999.00 deposit**, with the remaining **$1,000** credited toward the first year. Prices are
 shown and stored before tax. This amends entry 67; the monthly figure there is
 unchanged and monthly checkout stays closed.
 
@@ -4383,11 +4383,14 @@ unchanged and monthly checkout stays closed.
   collection is required but not set up, never treats a zero result as exempt,
   and is checked in Stripe test mode on staging across all 51 jurisdictions
   before production checkout opens.
+- **The balance is due seven days before the confirmed onboarding date.**
+  That is the due date only. It does not authorize charging a saved payment
+  method automatically.
 - **Settled separately, before checkout opens:**
-  - the product's tax classification and where Bede registers, with a tax
-    professional;
-  - how the deposit and the rest of the first year are charged, credited,
-    taxed and refunded;
+  - the product's tax classification (recorded here with its evidence and any
+    open question) and where Bede must collect and register;
+  - how the balance is requested or charged, how the deposit and its tax are
+    credited, and refund and rescheduling;
   - the refund, cancellation, rescheduling and renewal terms, the time zone of
     any deadline, and when a membership starts.
 - **Not changed.** Quarterly billing stays after 1.0, and family only. The 1.0

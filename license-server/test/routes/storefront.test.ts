@@ -7,7 +7,7 @@
  * checkout runs against the Stripe stand-in (test/helpers/stripe_fake.ts).
  */
 
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
@@ -35,7 +35,7 @@ import {
 } from "../../src/routes/storefront";
 import { createSlidingWindowLimiter } from "../../src/ratelimit";
 import { TRIAL_DAYS } from "../../src/license/issue";
-import { familyPlan } from "../../src/pricing";
+import { assumeOfferRestrictionsEnforcedForTests, familyPlan } from "../../src/pricing";
 import type { Env } from "../../src/types";
 import { SAMPLE_TAX_CODE, StripeFake, annualFakePrice } from "../helpers/stripe_fake";
 
@@ -61,9 +61,13 @@ function checkoutRequest(fields: Record<string, string> = SAMPLE_ADDRESS, header
 
 let stripe: StripeFake;
 beforeEach(() => {
+  // The purchase flow is exercised as if enforcement existed; the tests
+  // that it does not exist yet turn this off.
+  assumeOfferRestrictionsEnforcedForTests(true);
   stripe = new StripeFake().install();
   stripe.prices = [annualFakePrice()];
 });
+afterEach(() => assumeOfferRestrictionsEnforcedForTests(false));
 
 describe("GET / — the storefront page", () => {
   /**

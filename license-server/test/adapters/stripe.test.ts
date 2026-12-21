@@ -119,22 +119,15 @@ describe("event normalization", () => {
     return stripeAdapter.verifyAndParse(signedRequest(stripeEvent(`evt_${type}`, type, data)), ENV);
   }
 
-  it("a checkout, either kind, names its subscription, and carries only the tax charged beside the tax recorded", async () => {
+  it("a checkout, either kind, names its subscription and nothing else about it", async () => {
     for (const type of ["checkout.session.completed", "checkout.session.async_payment_succeeded"]) {
-      const parsed = await parse(type, SESSION_DATA);
-      const { tax_check, ...rest } = parsed as typeof parsed & { tax_check?: Record<string, unknown> };
-      expect(rest).toEqual({
+      expect(await parse(type, SESSION_DATA)).toEqual({
         external_event_id: `evt_${type}`,
         type: "subscription_changed",
         provider: "stripe",
         external_customer_id: "cus_test_123",
         external_subscription_id: "sub_test_123",
       });
-      expect(Object.keys(tax_check ?? {}).sort()).toEqual(
-        ["chargedCents", "chargedState", "customerId", "recordedCents", "recordedDestination", "source", "subscriptionId"],
-      );
-      // No email, name or address beyond the state.
-      expect(JSON.stringify(tax_check)).not.toMatch(/@/);
     }
   });
 

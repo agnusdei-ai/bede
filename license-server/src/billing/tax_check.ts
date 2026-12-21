@@ -4,9 +4,10 @@
  * first sale? (docs/DECISIONS.md entry 69; review of #1119.)
  *
  * Checkout records what it showed in the session's and the subscription's
- * metadata (`bede_tax_cents`, `bede_tax_destination`). When the session
- * completes, and when the first invoice is paid, the tax Stripe actually
- * charged and the state it used are compared with that record. A mismatch
+ * metadata (`bede_tax_cents`, `bede_tax_destination`). When the first invoice
+ * is paid, the tax Stripe actually charged and the state of the invoice's
+ * address (the customer's locked address) are compared with that record,
+ * once, so a real mismatch raises one flag and one alert. A mismatch
  * HOLDS the licence through the existing hold mechanism (a
  * `customer_billing_flags` row, so a licence issued later is held too),
  * records it in the billing ledger and alerts the operator with an opaque
@@ -29,7 +30,7 @@ import { classifyTaxCalculation, type TaxAnswer } from "../tax";
 /** What was charged, read from the session or the first invoice, beside what
  * checkout recorded before payment. */
 export interface ChargedTax {
-  readonly source: "checkout_session" | "first_invoice";
+  readonly source: "first_invoice";
   readonly customerId: string;
   readonly subscriptionId: string;
   /** Tax Stripe charged, in cents; null when Stripe did not say. */
@@ -121,7 +122,8 @@ export interface RenewalInvoice {
   readonly automaticTaxStatus: string | null;
   readonly addressState: string | null;
   readonly addressCountry: string | null;
-  readonly taxes: ReadonlyArray<{ readonly amount: number; readonly inclusive: boolean; readonly reason: string }>;
+  /** state: the jurisdiction Stripe reports for the line, when it does. */
+  readonly taxes: ReadonlyArray<{ readonly amount: number; readonly inclusive: boolean; readonly reason: string; readonly state?: string | null }>;
 }
 
 export type RenewalOutcome = { readonly ok: true; readonly status: string } | { readonly ok: false; readonly reason: string };
@@ -133,7 +135,9 @@ export function classifyRenewal(env: Pick<Env, "TAX_COLLECTION_REQUIRED_STATES" 
   const answer: TaxAnswer = {
     taxExclusive: inv.taxes.filter((t) => !t.inclusive).reduce((n, t) => n + t.amount, 0),
     taxInclusive: inv.taxes.filter((t) => t.inclusive).reduce((n, t) => n + t.amount, 0),
-    breakdown: inv.taxes.map((t) => ({ inclusive: t.inclusive, reason: t.reason, state: state || null })),
+    // Stripe's own state for a line wins; a line with none falls back to the
+    // invoice's address. A reported state that differs blocks.
+    breakdown: inv.taxes.map((t) => ({ inclusive: t.inclusive, reason: t.reason, state: (t.state ?? state) || null })),
     addressState: state || null,
   };
   const decision = classifyTaxCalculation(env, { state, country: inv.addressCountry ?? "" }, inv.subtotalCents, answer);

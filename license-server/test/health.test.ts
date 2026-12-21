@@ -4,12 +4,16 @@
  * checkout, a live Stripe price that matches src/pricing.json.
  */
 
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { assumeOfferRestrictionsEnforcedForTests } from "../src/pricing";
 import Database from "better-sqlite3";
 import type { Env } from "../src/types";
 import { handleHealth, stripeKeyMode, type LiveCoupon, type LivePrice } from "../src/routes/health";
 import { createTestD1 } from "./helpers/d1sqlite";
 import { VECTOR } from "./vectors/cross-language";
+
+beforeEach(() => assumeOfferRestrictionsEnforcedForTests(true));
+afterEach(() => assumeOfferRestrictionsEnforcedForTests(false));
 
 const TAX_CODE = "txcd_10000000";
 const ANNUAL: LivePrice = {
@@ -328,6 +332,13 @@ describe("tax setup while checkout is open (mock Stripe answers)", () => {
       expect(status).toBe(503);
       expect(body.checks.introductory_price).toBe(false);
     }
+  });
+
+  it("fails while an approved offer restriction is unenforced", async () => {
+    assumeOfferRestrictionsEnforcedForTests(false);
+    const { status, body } = await run({});
+    expect(status).toBe(503);
+    expect(body.checks.offer_restrictions_enforced).toBe(false);
   });
 
   it("reports recorded tax obligations by count and the deposit setting, without failing on them", async () => {

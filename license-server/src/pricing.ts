@@ -101,6 +101,22 @@ checkPriceList(PLANS);
  * Opening the path is a code change made after those decisions. */
 export const DEPOSIT_PURCHASE_OPEN = false;
 
+/** Approved offer restrictions that the code does not enforce yet. While a
+ * plan has any, checkout refuses it and /v1/health fails: an approved limit
+ * nothing enforces would sell past it. */
+export function unenforcedRestrictions(plan: Plan): string[] {
+  if (restrictionsAssumedEnforced) return [];
+  const r = plan.offer_restrictions;
+  return r && r.approved && !r.enforced ? ["first_qualifying_families", "deposit_before"] : [];
+}
+
+let restrictionsAssumedEnforced = false;
+/** Test seam: lets tests exercise the purchase flow as if enforcement
+ * existed. Never called outside tests. */
+export function assumeOfferRestrictionsEnforcedForTests(value: boolean): void {
+  restrictionsAssumedEnforced = value;
+}
+
 /** What the first year costs: first_year_cents where set, else amount_cents. */
 export function firstYearCents(plan: Plan): number {
   return plan.first_year_cents ?? plan.amount_cents;

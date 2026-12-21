@@ -29,7 +29,7 @@
 import type { Env } from "../types";
 import { importPrivateKeyPem, isProductionSigningKey } from "../license/sign";
 import type Stripe from "stripe";
-import { introductoryDiscountCents, openCheckoutPlans, stripeInterval, type Plan } from "../pricing";
+import { introductoryDiscountCents, openCheckoutPlans, stripeInterval, unenforcedRestrictions, type Plan } from "../pricing";
 import { obligationCounts, productTaxCode, productTaxCodeSetting, type TaxCodeSetting } from "../tax";
 import { isReservedRecipient, parseAllowlist } from "../email/resend";
 import { alertAddress } from "../alerts";
@@ -65,6 +65,8 @@ export interface HealthReport {
     stripe_tax_active?: boolean;
     /** While checkout is open, each plan's introductory coupon matches pricing.json. */
     introductory_price?: boolean;
+    /** While checkout is open, no approved offer restriction is unenforced. */
+    offer_restrictions_enforced?: boolean;
   };
   info: {
     stripe_key_mode: "test" | "live" | "unknown" | "unset";
@@ -374,6 +376,7 @@ export async function handleHealth(env: Env, deps: HealthDeps = {}): Promise<Res
     }
     // No tax code, no sale: the classification is the owner's to record.
     checks.product_tax_code = productTaxCodeSetting(env) === "set";
+    checks.offer_restrictions_enforced = openPlans.every((plan) => unenforcedRestrictions(plan).length === 0);
   }
 
   const portalValue = (env.STRIPE_PORTAL_CONFIGURATION ?? "").trim();

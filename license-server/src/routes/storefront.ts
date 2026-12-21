@@ -47,6 +47,7 @@ import {
   introductoryDiscountCents,
   openCheckoutPlans,
   PLAN_METADATA_KEY,
+  unenforcedRestrictions,
   type Plan,
 } from "../pricing";
 import { stripeClient, stripeKeyAllowed } from "../stripe_client";
@@ -539,6 +540,7 @@ const TAX_REFUSAL: Record<string, { status: number; title: string; body: string 
   calculation_failed: { status: 502, title: "We could not work out the tax", body: "Something went wrong working out the tax. Please try again in a few minutes." },
   jurisdiction_missing: { status: 409, title: "We could not confirm the tax", body: "The tax for that address could not be confirmed, so we stopped." },
   jurisdiction_mismatch: { status: 409, title: "Please check your address", body: "The ZIP code and the state do not match, so we stopped." },
+  offer_restrictions_not_enforced: { status: 503, title: "Online checkout is not open yet", body: "The first-year offer cannot be bought online yet." },
   introductory_already_used: { status: 409, title: "The first-year price is used", body: "The first-year price is once per household, and this email already has a membership." },
 };
 
@@ -625,7 +627,8 @@ function field(form: FormData, name: string, max = 200): string {
 
 /** The address and email from the form, or the reason they cannot be used. */
 export function parseAddressForm(form: FormData): { email: string; address: BillingAddress } | { error: string } {
-  const email = field(form, "email", 320);
+  // Lowercased once, so the reuse check and the Stripe customer agree.
+  const email = field(form, "email", 320).toLowerCase();
   const state = field(form, "state").toUpperCase();
   const address: BillingAddress = {
     line1: field(form, "line1"),
@@ -662,6 +665,9 @@ export async function handleCheckout(
     if (wantsHtml(req)) return refusalPage("unconfigured", 503, { "retry-after": "3600" });
     return Response.json({ error: "checkout_not_configured" }, { status: 503, headers: { "retry-after": "3600" } });
   }
+  // Approved restrictions (the first 100 families, the deposit deadline)
+  // are not enforced yet, so nothing is sold until they are.
+  if (unenforcedRestrictions(plan).length > 0) return taxRefusal(req, "offer_restrictions_not_enforced");
   // The classification is the owner's to record. Without it nothing is sold.
   const taxCode = productTaxCode(env);
   if (taxCode === null) return taxRefusal(req, "tax_not_configured");

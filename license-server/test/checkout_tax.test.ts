@@ -18,12 +18,12 @@
 import { createHmac } from "node:crypto";
 import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { handleFamilyAnnualCheckout, handleFamilyDepositCheckout } from "../src/routes/storefront";
 import { handleStripeWebhook } from "../src/routes/webhooks";
 import { createSlidingWindowLimiter } from "../src/ratelimit";
 import { answerFromCalculation, classifyTaxCalculation as classifyRaw, obligationFor, US_JURISDICTIONS, type BlockReason, type TaxStatus } from "../src/tax";
-import { DEPOSIT_PURCHASE_OPEN, familyPlan, firstYearCents } from "../src/pricing";
+import { DEPOSIT_PURCHASE_OPEN, assumeOfferRestrictionsEnforcedForTests, familyPlan, firstYearCents, unenforcedRestrictions } from "../src/pricing";
 import { entitlementForPlanId } from "../src/license/entitlements";
 import type { Env } from "../src/types";
 import { createTestD1 } from "./helpers/d1sqlite";
@@ -46,10 +46,14 @@ const classifyTaxCalculation = (
 
 let stripe: StripeFake;
 beforeEach(() => {
+  // The purchase flow is exercised as if enforcement existed; the tests
+  // that it does not exist yet turn this off.
+  assumeOfferRestrictionsEnforcedForTests(true);
   sendSpy.mockClear();
   stripe = new StripeFake().install();
   stripe.prices = [annualFakePrice()];
 });
+afterEach(() => assumeOfferRestrictionsEnforcedForTests(false));
 
 function checkoutEnv(overrides: Partial<Env> = {}): Env {
   return {
@@ -390,76 +394,96 @@ describe("the staging matrix script (NOT RUN against staging)", () => {
   });
 });
 
-describe("the tax charged is compared with the tax shown (mock webhook events)", () => {
+describe("the tax charged is compared with the tax shown, once, on the first paid invoice (mock webhook events)", () => {
   const withAlerts = (): Env => ({ ...webhookEnv(), OPERATOR_ALERT_EMAIL: "ops@agnusdei.ai" }) as Env;
   const shown = { bede_plan: "family_annual", bede_tax_cents: "9995", bede_tax_destination: "US-TX" };
-  const completed = (id: string, sub: string, charged: number | null, state: string | null, metadata: Record<string, string> = shown) =>
+  const firstInvoice = (id: string, sub: string, charged: number | null, state: string | null, metadata: Record<string, string> = shown) =>
+    event(id, "invoice.paid", {
+      object: "invoice",
+      id: `in_${id}`,
+      customer: `cus_${sub}`,
+      billing_reason: "subscription_create",
+      customer_address: state === null ? null : { country: "US", state, postal_code: "78701", city: null, line1: null, line2: null },
+      total_taxes: charged === null ? null : [{ amount: charged, tax_behavior: "exclusive", tax_rate_details: { tax_rate: "txr_1" }, taxability_reason: "standard_rated", taxable_amount: 199_900, type: "tax_rate_details" }],
+      parent: { type: "subscription_details", subscription_details: { subscription: sub, metadata } },
+      lines: { data: [] },
+    });
+  // As Checkout may send it with billing_address_collection "auto": no state.
+  const completedWithoutState = (id: string, sub: string) =>
     sessionCompleted(id, sub, {
       customer: `cus_${sub}`,
-      metadata,
-      total_details: { amount_discount: 60_000, amount_shipping: 0, amount_tax: charged },
-      customer_details: { email: "family@example.com", address: { country: "US", state, postal_code: "78701", city: null, line1: null, line2: null } },
+      metadata: shown,
+      total_details: { amount_discount: 60_000, amount_shipping: 0, amount_tax: 9_995 },
+      customer_details: { email: "family@example.com", address: { country: "US", state: null, postal_code: "78701", city: null, line1: null, line2: null } },
     });
   async function licence(env: Env) {
     return env.DB.prepare("select status, hold_reason from licenses").first<{ status: string; hold_reason: string | null }>();
   }
+  const alerts = () => sendSpy.mock.calls.map((c) => c[0] as { to: string }).filter((m) => m.to === "ops@agnusdei.ai");
 
-  it("a match leaves the licence unheld", async () => {
+  it("a completed session with no state on it holds nothing: the session is not compared", async () => {
+    const env = withAlerts();
+    stripe.put(fakeSubscription({ id: "sub_s" }));
+    const res = await handleStripeWebhook(signed(completedWithoutState("evt_s", "sub_s")), env);
+    expect(await res.json()).not.toHaveProperty("tax_check");
+    expect(await licence(env)).toMatchObject({ status: "active", hold_reason: null });
+    expect(alerts()).toHaveLength(0);
+  });
+
+  it("a match on the first invoice leaves the licence unheld", async () => {
     const env = withAlerts();
     stripe.put(fakeSubscription({ id: "sub_m" }));
-    const res = await handleStripeWebhook(signed(completed("evt_m", "sub_m", 9_995, "TX")), env);
-    expect(await res.json()).toMatchObject({ outcome: "issued", tax_check: "match" });
+    await handleStripeWebhook(signed(completedWithoutState("evt_ms", "sub_m")), env);
+    const res = await handleStripeWebhook(signed(firstInvoice("evt_m", "sub_m", 9_995, "TX")), env);
+    expect(await res.json()).toMatchObject({ tax_check: "match" });
     expect(await licence(env)).toMatchObject({ status: "active", hold_reason: null });
+    expect(alerts()).toHaveLength(0);
   });
 
   for (const [what, charged, state] of [["amount", 12_000, "TX"], ["state", 9_995, "CA"], ["missing amount", null, "TX"], ["missing state", 9_995, null]] as const) {
-    it(`a mismatched ${what} holds the licence, records it and alerts with an opaque id only`, async () => {
+    it(`a mismatched ${what} holds the licence, records it once and alerts once with an opaque id only`, async () => {
       const env = withAlerts();
       stripe.put(fakeSubscription({ id: "sub_x" }));
-      const res = await handleStripeWebhook(signed(completed("evt_x", "sub_x", charged, state)), env);
-      expect(await res.json()).toMatchObject({ outcome: "issued", tax_check: "mismatch" });
+      await handleStripeWebhook(signed(completedWithoutState("evt_xs", "sub_x")), env);
+      const res = await handleStripeWebhook(signed(firstInvoice("evt_x", "sub_x", charged, state)), env);
+      expect(await res.json()).toMatchObject({ tax_check: "mismatch" });
       expect(await licence(env)).toMatchObject({ status: "active", hold_reason: "tax_mismatch" });
       const rows = await ledger(env);
-      expect(rows.some((r) => r.action === "checkout_tax_mismatch")).toBe(true);
+      expect(rows.filter((r) => r.action === "checkout_tax_mismatch")).toHaveLength(1);
       expect(rows.some((r) => r.action === "license_hold_placed")).toBe(true);
-      const alert = sendSpy.mock.calls.map((c) => c[0] as { to: string; subject?: string; html?: string; text?: string }).find((m) => m.to === "ops@agnusdei.ai");
-      expect(alert).toBeDefined();
-      const body = JSON.stringify(alert);
+      const sent = alerts();
+      expect(sent).toHaveLength(1);
+      const body = JSON.stringify(sent[0]);
       expect(body).toMatch(/op_[0-9a-f-]{36}/);
       for (const secret of ["family@example.com", "cus_sub_x", "sub_x", "9995", "12000"]) expect(body).not.toContain(secret);
     });
   }
 
-  it("a mismatch on the first paid invoice holds the licence too", async () => {
-    const env = withAlerts();
-    stripe.put(fakeSubscription({ id: "sub_i" }));
-    const invoice = event("evt_inv", "invoice.paid", {
-      object: "invoice",
-      id: "in_first",
-      customer: "cus_sub_i",
-      billing_reason: "subscription_create",
-      customer_address: { country: "US", state: "TX", postal_code: "78701", city: null, line1: null, line2: null },
-      total_taxes: [{ amount: 15_000, tax_behavior: "exclusive", tax_rate_details: { tax_rate: "txr_1" }, taxability_reason: "standard_rated", taxable_amount: 199_900, type: "tax_rate_details" }],
-      parent: { type: "subscription_details", subscription_details: { subscription: "sub_i", metadata: shown } },
-      lines: { data: [] },
-    });
-    const res = await handleStripeWebhook(signed(invoice), env);
-    expect(await res.json()).toMatchObject({ tax_check: "mismatch" });
-    expect(await licence(env)).toMatchObject({ hold_reason: "tax_mismatch" });
-  });
-
   it("a subscription with no recorded tax (bought before this change) is not judged", async () => {
     const env = withAlerts();
     stripe.put(fakeSubscription({ id: "sub_old2" }));
-    const res = await handleStripeWebhook(signed(completed("evt_o", "sub_old2", 0, "TX", { bede_plan: "family_annual" })), env);
+    const res = await handleStripeWebhook(signed(firstInvoice("evt_o", "sub_old2", 0, "TX", { bede_plan: "family_annual" })), env);
     expect(await res.json()).toMatchObject({ tax_check: "not_recorded" });
     expect(await licence(env)).toMatchObject({ hold_reason: null });
   });
 });
 
+describe("approved offer restrictions that nothing enforces keep checkout shut", () => {
+  it("the first 100 families and the deposit deadline are approved and unenforced, so checkout refuses before any Stripe call", async () => {
+    assumeOfferRestrictionsEnforcedForTests(false);
+    expect(unenforcedRestrictions(familyPlan("annual"))).toEqual(["first_qualifying_families", "deposit_before"]);
+    for (const req of [post("TX"), new Request("https://license.example.com/checkout/family-annual")]) {
+      const response = await handleFamilyAnnualCheckout(req, checkoutEnv(), createSlidingWindowLimiter());
+      expect(response.status).toBe(503);
+      expect(await response.json()).toEqual({ error: "offer_restrictions_not_enforced" });
+    }
+    expect(stripe.calls).toEqual([]);
+  });
+});
+
 describe("renewal invoices are checked with the same rules (mock invoice.created events)", () => {
   const withAlerts = (extra: Partial<Env> = {}): Env => ({ ...webhookEnv(), OPERATOR_ALERT_EMAIL: "ops@agnusdei.ai", ...extra }) as Env;
-  const drafted = (id: string, input: { taxes: ReadonlyArray<{ amount: number; reason: string }>; state?: string; status?: string; plan?: boolean; reason?: string }) =>
+  const drafted = (id: string, input: { taxes: ReadonlyArray<{ amount: number; reason: string; state?: string }>; state?: string; status?: string; plan?: boolean; recorded?: boolean; reason?: string }) =>
     event(id, "invoice.created", {
       object: "invoice",
       id: `in_${id}`,
@@ -468,8 +492,14 @@ describe("renewal invoices are checked with the same rules (mock invoice.created
       subtotal: 259_900,
       automatic_tax: { enabled: true, status: input.status ?? "complete", liability: null, disabled_reason: null, provider: "stripe" },
       customer_address: { country: "US", state: input.state ?? "TX", postal_code: "78701", city: null, line1: null, line2: null },
-      total_taxes: input.taxes.map((t) => ({ amount: t.amount, tax_behavior: "exclusive", tax_rate_details: { tax_rate: "txr_1" }, taxability_reason: t.reason, taxable_amount: 259_900, type: "tax_rate_details" })),
-      parent: { type: "subscription_details", subscription_details: { subscription: "sub_r", metadata: input.plan === false ? {} : { bede_plan: "family_annual" } } },
+      total_taxes: input.taxes.map((t) => ({ amount: t.amount, tax_behavior: "exclusive", tax_rate_details: { tax_rate: "txr_1", ...(t.state ? { state: t.state } : {}) }, taxability_reason: t.reason, taxable_amount: 259_900, type: "tax_rate_details" })),
+      parent: {
+        type: "subscription_details",
+        subscription_details: {
+          subscription: "sub_r",
+          metadata: input.plan === false ? {} : input.recorded === false ? { bede_plan: "family_annual" } : { bede_plan: "family_annual", bede_tax_destination: "US-TX", bede_tax_cents: "9995" },
+        },
+      },
       lines: { data: [] },
     });
 
@@ -503,6 +533,19 @@ describe("renewal invoices are checked with the same rules (mock invoice.created
     const env = withAlerts({ TAX_NO_OBLIGATION_STATES: "TX" });
     const res = await handleStripeWebhook(signed(drafted("evt_rz", { taxes: [{ amount: 0, reason: "not_collecting" }] })), env);
     expect(await res.json()).toMatchObject({ renewal_tax: "ok" });
+  });
+
+  it("a renewal for a subscription sold before tax at checkout (no bede_tax_* record) is not judged", async () => {
+    const env = withAlerts();
+    expect(await (await handleStripeWebhook(signed(drafted("evt_pre", { taxes: [], recorded: false })), env)).json()).toMatchObject({ handled: false });
+    expect(await ledger(env)).toEqual([]);
+    expect(sendSpy).not.toHaveBeenCalled();
+  });
+
+  it("a line Stripe reports in another state than the address is flagged as a jurisdiction mismatch", async () => {
+    const env = withAlerts();
+    const res = await handleStripeWebhook(signed(drafted("evt_js", { taxes: [{ amount: 13_000, reason: "standard_rated", state: "OK" }] })), env);
+    expect(await res.json()).toMatchObject({ renewal_tax: "jurisdiction_mismatch" });
   });
 
   it("a non-Bede invoice, or a first invoice, is acknowledged and not judged", async () => {
@@ -555,10 +598,39 @@ describe("the introductory first year is once per household", () => {
     expect((await handleFamilyAnnualCheckout(post("TX"), checkoutEnv(), createSlidingWindowLimiter())).status).toBe(200);
   });
 
+  it("the email is lowercased before the reuse check and the Stripe customer", async () => {
+    stripe.existingCustomers = [{ id: "cus_prior2", email: "family@example.com" }];
+    stripe.put(fakeSubscription({ id: "sub_prior2", customerId: "cus_prior2" }));
+    const req = new Request("https://license.example.com/checkout/family-annual", {
+      method: "POST",
+      body: new URLSearchParams({ email: "Family@Example.COM", line1: "1 Sample Street", city: "Sample City", state: "TX", postal_code: "78701" }),
+    });
+    expect(await (await handleFamilyAnnualCheckout(req, checkoutEnv(), createSlidingWindowLimiter())).json()).toEqual({ error: "introductory_already_used" });
+    stripe.existingCustomers = [];
+    const ok = new Request("https://license.example.com/checkout/family-annual", {
+      method: "POST",
+      body: new URLSearchParams({ email: "New@Example.COM", line1: "1 Sample Street", city: "Sample City", state: "TX", postal_code: "78701" }),
+    });
+    expect((await handleFamilyAnnualCheckout(ok, checkoutEnv(), createSlidingWindowLimiter())).status).toBe(200);
+    expect(stripe.customers[0]).toMatchObject({ email: "new@example.com" });
+  });
+
   it("the customer is created only after the tax decision passes", async () => {
     stripe.taxAnswer = (p) => fakeCalculation({ amount: p.line_items[0]!.amount, tax: 0, state: "NY", reasons: ["not_collecting"] });
     await handleFamilyAnnualCheckout(post("NY"), checkoutEnv(), createSlidingWindowLimiter());
     expect(stripe.calls).toContain("tax.calculations.create NY");
     expect(stripe.customers).toEqual([]);
+  });
+});
+
+describe("the restriction test seam", () => {
+  it("is called nowhere in src but where it is defined", () => {
+    const SRC = join(import.meta.dirname, "..", "src");
+    const files = (dir: string): string[] =>
+      readdirSync(dir).flatMap((n) => (statSync(join(dir, n)).isDirectory() ? files(join(dir, n)) : n.endsWith(".ts") ? [join(dir, n)] : []));
+    for (const path of files(SRC)) {
+      const uses = (readFileSync(path, "utf8").match(/assumeOfferRestrictionsEnforcedForTests/g) ?? []).length;
+      expect(uses, path).toBe(path.endsWith("pricing.ts") ? 1 : 0);
+    }
   });
 });

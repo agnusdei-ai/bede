@@ -128,8 +128,18 @@ function invoiceSubscriptionMetadata(invoice: Stripe.Invoice): Record<string, st
   return invoice.parent?.type === "subscription_details" ? invoice.parent.subscription_details?.metadata ?? {} : {};
 }
 
-function invoiceTaxes(invoice: Stripe.Invoice): Array<{ amount: number; inclusive: boolean; reason: string }> {
-  return (invoice.total_taxes ?? []).map((t) => ({ amount: t.amount, inclusive: t.tax_behavior === "inclusive", reason: String(t.taxability_reason ?? "") }));
+function invoiceTaxes(invoice: Stripe.Invoice): Array<{ amount: number; inclusive: boolean; reason: string; state: string | null }> {
+  return (invoice.total_taxes ?? []).map((t) => {
+    // The pinned SDK types give a line only its tax rate id; a state is read
+    // when Stripe reports one, and otherwise the invoice's address is used.
+    const details = t.tax_rate_details as unknown as { state?: unknown } | null;
+    return {
+      amount: t.amount,
+      inclusive: t.tax_behavior === "inclusive",
+      reason: String(t.taxability_reason ?? ""),
+      state: typeof details?.state === "string" && details.state.length > 0 ? details.state : null,
+    };
+  });
 }
 
 function normalizeEvent(event: Stripe.Event): PaymentEvent {
@@ -137,21 +147,9 @@ function normalizeEvent(event: Stripe.Event): PaymentEvent {
     case "checkout.session.completed":
     case "checkout.session.async_payment_succeeded": {
       const session = event.data.object as Stripe.Checkout.Session;
-      const subscriptionId = subscriptionIdOf(session.subscription) ?? "";
-      const customerId = customerIdOf(session.customer);
-      const metadata = session.metadata ?? {};
-      return {
-        ...changed(event, subscriptionId, customerId),
-        tax_check: {
-          source: "checkout_session",
-          customerId,
-          subscriptionId,
-          chargedCents: session.total_details?.amount_tax ?? null,
-          chargedState: session.customer_details?.address?.state ?? null,
-          recordedCents: metadata["bede_tax_cents"] ?? null,
-          recordedDestination: metadata["bede_tax_destination"] ?? null,
-        },
-      };
+      // The tax charged is compared once, on the first paid invoice: with
+      // billing_address_collection "auto" the session may carry no state.
+      return changed(event, subscriptionIdOf(session.subscription) ?? "", customerIdOf(session.customer));
     }
     case "invoice.paid":
     case "invoice.payment_failed": {
@@ -177,8 +175,13 @@ function normalizeEvent(event: Stripe.Event): PaymentEvent {
     case "invoice.created": {
       const invoice = event.data.object as Stripe.Invoice;
       const subscriptionId = invoiceSubscriptionId(invoice);
+      const metadata = invoiceSubscriptionMetadata(invoice);
+      // Only a subscription sold with tax at checkout (its bede_tax_* record)
+      // is judged; one sold before keeps its own terms.
       const isBedeRenewal =
-        invoice.billing_reason === "subscription_cycle" && typeof invoiceSubscriptionMetadata(invoice)["bede_plan"] === "string";
+        invoice.billing_reason === "subscription_cycle" &&
+        typeof metadata["bede_plan"] === "string" &&
+        typeof metadata["bede_tax_destination"] === "string";
       return {
         external_event_id: event.id,
         type: "renewal_invoice_drafted",

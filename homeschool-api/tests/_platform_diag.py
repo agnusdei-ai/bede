@@ -135,6 +135,43 @@ def _child_listener_reachable() -> dict:
     return out
 
 
+def _timed(label, fn):
+    t0 = time.monotonic()
+    try:
+        value = repr(fn())[:120]
+    except Exception as e:  # noqa: BLE001
+        value = f"{type(e).__name__}: {e}"
+    return {label: {"seconds": round(time.monotonic() - t0, 3), "value": value}}
+
+
+def _name_lookup_costs() -> dict:
+    """Measure what HTTPServer.server_bind does between bind and listen."""
+    import http.server
+    import socketserver
+    out = {}
+    out.update(_timed("gethostname", socket.gethostname))
+    out.update(_timed("gethostbyaddr_127.0.0.1", lambda: socket.gethostbyaddr("127.0.0.1")))
+    out.update(_timed("getfqdn_127.0.0.1", lambda: socket.getfqdn("127.0.0.1")))
+    out.update(_timed("getfqdn_127.0.0.1_second_call", lambda: socket.getfqdn("127.0.0.1")))
+
+    def stock():
+        s = http.server.HTTPServer(("127.0.0.1", 0), http.server.BaseHTTPRequestHandler)
+        s.server_close()
+
+    class NoLookup(http.server.HTTPServer):
+        def server_bind(self):
+            socketserver.TCPServer.server_bind(self)
+            self.server_name, self.server_port = self.server_address[:2]
+
+    def nolookup():
+        s = NoLookup(("127.0.0.1", 0), http.server.BaseHTTPRequestHandler)
+        s.server_close()
+
+    out.update(_timed("construct_stock_HTTPServer", stock))
+    out.update(_timed("construct_HTTPServer_without_lookup", nolookup))
+    return out
+
+
 def ensure_controls() -> None:
     global _CONTROLS_DONE
     if _CONTROLS_DONE:
@@ -156,6 +193,7 @@ def ensure_controls() -> None:
     spawn.update(_spawn_cost("child_python_import_http_server_s",
                              "from http.server import HTTPServer, BaseHTTPRequestHandler"))
     rec("control-child-start-cost", **spawn)
+    rec("control-name-lookup-costs", **_name_lookup_costs())
     rec("control-in-process-loopback", **_in_process_loopback())
     rec("control-child-listener-reachable-from-parent", **_child_listener_reachable())
 

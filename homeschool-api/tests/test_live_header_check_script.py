@@ -65,10 +65,21 @@ def _free_port() -> int:
         return s.getsockname()[1]
 
 
-def _serve(mode: str, port: int) -> subprocess.Popen:
-    """A server in one of the three shapes the script must distinguish."""
-    code = textwrap.dedent(f"""
+def _serve(mode: str, port: int, prelude: str = "", attempts: int = 100) -> subprocess.Popen:
+    """A server in one of the three shapes the script must distinguish.
+
+    `prelude` runs in the server process before anything else (a test uses it to make the
+    name lookup slow); `attempts` is how many 0.25 s readiness checks to allow.
+    """
+    code = prelude + textwrap.dedent(f"""
+        import socketserver
         from http.server import BaseHTTPRequestHandler, HTTPServer
+        class Server(HTTPServer):
+            # HTTPServer.server_bind does a reverse name lookup (socket.getfqdn) between bind
+            # and listen; on the macos-15 runner it took ~35 s and the port accepted nothing.
+            def server_bind(self):
+                socketserver.TCPServer.server_bind(self)
+                self.server_name, self.server_port = self.server_address[:2]
         HDRS = {_declared_headers()!r}
         class H(BaseHTTPRequestHandler):
             def do_HEAD(self):
@@ -83,12 +94,12 @@ def _serve(mode: str, port: int) -> subprocess.Popen:
                 self.end_headers()
             do_GET = do_HEAD
             def log_message(self, *a): pass
-        HTTPServer(("127.0.0.1", {port}), H).serve_forever()
+        Server(("127.0.0.1", {port}), H).serve_forever()
     """)
     h = diag.launch(f"header-server:{mode}", [sys.executable, "-c", code], port=port)
     proc = h["proc"]
-    # Same wait as before: 100 attempts, 0.2 s connect timeout, 0.05 s between.
-    if diag.wait_ready(h, attempts=100, sleep_s=0.05, connect_timeout=0.2):
+    # Same wait as before: `attempts` attempts, 0.2 s connect timeout, 0.05 s between.
+    if diag.wait_ready(h, attempts=attempts, sleep_s=0.05, connect_timeout=0.2):
         return proc
     diag.explain_failure(h)
     proc.kill()
@@ -174,3 +185,7 @@ def test_the_script_is_in_cis_change_filter():
         "scripts/check_live_site_headers.sh is not named in test.yml's change "
         "filter, so editing it skips this suite."
     )
+
+
+# DIAGNOSTIC BRANCH ONLY: the workflow runs a fixed list of files, so run the new regression tests from here.
+from tests.test_test_servers_listen_without_a_name_lookup import *  # noqa: E402,F401,F403

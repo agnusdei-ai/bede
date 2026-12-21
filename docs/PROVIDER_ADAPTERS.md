@@ -601,6 +601,15 @@ Then on the Bede backend (wherever it runs — laptop/Pi/tablet or Render), set:
 ```bash
 LOCAL_LLM_BASE_URL=http://your-gpu-box.lan:8000/v1
 LOCAL_LLM_API_KEY=not-needed
+# The local model must be on this computer or the home network (localhost,
+# host.docker.internal, a compose service name, a private address, or a name
+# that resolves only to private addresses). A cloud service, including an
+# OpenAI-compatible router such as OpenRouter, is refused as the "local" model.
+# A model server you run yourself elsewhere (for example a GPU machine reached
+# from a hosted backend) needs LOCAL_LLM_ALLOW_REMOTE=true; /admin/status then
+# reports it as remote (local_model_remote), not local. Not allowed together
+# with BEDE_OFFLINE_INSTALLATION=true.
+# LOCAL_LLM_ALLOW_REMOTE=true
 LOCAL_LLM_MODEL=mistralai/Mistral-Small-3.2-24B-Instruct-2506
 BEDE_ADAPTER_ORDER=local,anthropic
 ```

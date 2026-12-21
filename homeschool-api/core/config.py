@@ -255,6 +255,13 @@ class Settings(BaseSettings):
     # points at it over the network. Empty LOCAL_LLM_BASE_URL = the local
     # adapter is treated as unconfigured/skipped.
     local_llm_base_url: str = ""
+    # LOCAL_LLM_BASE_URL must be this computer or the home network, in every
+    # mode (core/offline_boundary.local_model_url_problem), because the local
+    # adapter is reported to the parent as local. true allows a model server
+    # the family or school runs elsewhere, such as a GPU machine reached from
+    # a hosted backend; /admin/status then reports it as remote. Refused
+    # with BEDE_OFFLINE_INSTALLATION=true, which allows only the home network.
+    local_llm_allow_remote: bool = False
     # vLLM's OpenAI server has no built-in auth; the SDK still requires a
     # non-empty key, so this placeholder is fine for a private/tunnelled server.
     local_llm_api_key: str = "not-needed"
@@ -1173,6 +1180,7 @@ class Settings(BaseSettings):
             "MCP_EXTERNAL_ENABLED": self.mcp_external_enabled,
             "LICENSE_SERVER_URL": self.license_server_url,
             "LOCAL_LLM_BASE_URL": self.local_llm_base_url,
+            "LOCAL_LLM_ALLOW_REMOTE": self.local_llm_allow_remote,
             "DATABASE_URL": self.database_url,
             "LOCAL_TTS_URL": self.local_tts_url,
             "UVICORN_LOOP": self.uvicorn_loop,

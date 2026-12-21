@@ -134,6 +134,12 @@ def _build(name: str, settings: Any) -> Any:
         ))
     if name == "local":
         require_qualified_local_endpoint(settings.local_llm_base_url)
+        if not getattr(settings, "local_llm_allow_remote", False):
+            import socket
+            from core.offline_boundary import local_model_url_problem
+            problem = local_model_url_problem(settings.local_llm_base_url, socket.getaddrinfo)
+            if problem:
+                raise PermissionError(problem)
         return gate_messages(OpenAICompatibleClient(
             base_url=settings.local_llm_base_url,
             api_key=settings.local_llm_api_key,

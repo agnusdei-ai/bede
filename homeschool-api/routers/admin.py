@@ -5,6 +5,7 @@ All responses are read-only, size-capped, and filtered by ExfiltrationGuard.
 No data export or download path exists.
 """
 
+import socket
 import time
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -15,6 +16,7 @@ from pydantic import BaseModel, Field
 from core.audit import AuditEvent, audit_from_request, log_event, read_audit_log
 from core.api_usage import get_loop_stats, get_usage_summary
 from core.config import settings
+from core.offline_boundary import is_remote_model_url
 from core.database import DeviceRecord, LicenseConfig, get_db
 from core import device_registry, elevation, identity, license_heartbeat
 from core.deps import require_elevated_parent, require_parent
@@ -180,6 +182,10 @@ def _ai_provider_status_payload() -> dict:
                                settings.local_llm_fallback_model_list)
             if settings.local_llm_fallback_model_list else None
         ),
+        # True when the "local" model is a server outside this computer and
+        # home network, allowed only by LOCAL_LLM_ALLOW_REMOTE=true.
+        "local_model_remote": bool(settings.local_llm_base_url) and getattr(settings, "local_llm_allow_remote", False)
+            and is_remote_model_url(settings.local_llm_base_url, socket.getaddrinfo),
         "known": list(adapter_router.KNOWN_ADAPTERS),
         "configured": configured,
         "env_order": env_order,

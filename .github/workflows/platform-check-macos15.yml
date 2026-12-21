@@ -1,0 +1,53 @@
+name: Platform check, macOS 15 (temporary, not for merge)
+# One pass, no reruns. Runs the five test files that failed on the macOS 26 acceptance Mac,
+# once on unchanged main and once on this branch, and records the platform facts.
+on:
+  push:
+    branches: [claude/platform-check-macos15]
+permissions:
+  contents: read
+jobs:
+  macos-15:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+          path: main
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7
+        with:
+          python-version: '3.12'
+      - name: Install locked dependencies
+        working-directory: homeschool-api
+        run: pip install --require-hashes -r requirements-dev.lock.txt
+      - name: Platform facts
+        if: always()
+        run: |
+          sw_vers; uname -mr; /bin/bash --version | head -1; which -a bash
+          sysctl -n machdep.cpu.brand_string hw.model; echo "RAM GB: $(( $(sysctl -n hw.memsize) / 1073741824 ))"
+          python --version; which node || echo "node: none"; ls /proc/meminfo 2>&1 | head -1
+          python - <<'PY'
+          import os, socket, tempfile
+          for a in ("127.0.0.1", "127.0.0.2", "127.0.0.31"):
+              s = socket.socket()
+              try: s.bind((a, 0)); print("bind", a, "ok")
+              except OSError as e: print("bind", a, "FAIL errno", e.errno)
+              finally: s.close()
+          d = tempfile.mkdtemp(dir="/tmp")
+          for n in (100, 103, 104, 107, 108):
+              p = os.path.join(d, "x" * (n - len(d) - 6) + ".sock"); s = socket.socket(socket.AF_UNIX)
+              try: s.bind(p); r = "ok"; os.unlink(p)
+              except OSError as e: r = "FAIL"
+              finally: s.close()
+              print("unix socket path", len(p), r)
+          PY
+      - name: Unchanged main, the five files
+        if: always()
+        working-directory: main/homeschool-api
+        run: python -m pytest -q -p no:cacheprovider -rfEs tests/test_live_header_check_script.py tests/test_site_headers.py tests/test_locuto_ipc.py tests/test_capacity_workflow.py tests/test_local_model_default.py
+      - name: This branch, the same five files
+        if: always()
+        working-directory: homeschool-api
+        run: python -m pytest -q -p no:cacheprovider -rfEs tests/test_live_header_check_script.py tests/test_site_headers.py tests/test_locuto_ipc.py tests/test_capacity_workflow.py tests/test_local_model_default.py

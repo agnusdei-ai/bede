@@ -4366,33 +4366,44 @@ License signing is unchanged and stays as this entry scopes it.
 decision. Bede is still not "post-quantum" or "PQXDH-compliant": those words
 stay wrong against this entry.
 
-## 69. `[COMMERCIAL]` The 1.0 Family offer: an introductory first year, a regular year, a deposit, and tax at checkout
+## 69. `[COMMERCIAL]` The 1.0 Family offer: a founding price for the first 100 families, a regular price, a deposit, and tax at checkout
 
 **Status:** closed
 
-**Decided (2026-12-21, owner).** The 1.0 Family annual offer is **$1,999 for
-the first year, then $2,599 a year** (259900 cents), replacing entry 67's flat
-$1,999/year. Families may also start with a **$999.00 deposit**, with the remaining **$1,000** credited toward the first year. Prices are
-shown and stored before tax. This amends entry 67; the monthly figure there is
-unchanged and monthly checkout stays closed.
+**Decided (2026-12-21, owner).** The 1.0 Family Membership is a yearly
+subscription for one household (up to six children, as today), replacing
+entry 67's flat $1,999/year:
 
-- **Tax at checkout is in 1.0, under a named freeze exception.** Entry 50's
-  freeze would hold it; the owner granted the exception on 2026-12-21. Pull
-  requests in this set say `Freeze exception: checkout tax`. The work
-  calculates tax from the buyer's address (Stripe Tax), refuses a sale where
-  collection is required but not set up, never treats a zero result as exempt,
-  and is checked in Stripe test mode on staging across all 51 jurisdictions
+- **Founding families: $1,999 a year, kept while they renew.** The first 100
+  families who apply and onboard pay $1,999 a year for as long as their
+  membership renews without a break. The founding price includes up to one
+  year of support.
+- **Every family after the first 100: $2,599 a year** (259900 cents), from the
+  first year on.
+- **A $999.00 deposit** may start a founding membership, with the remaining
+  **$1,000** credited toward the first year. The balance is due seven days
+  before the confirmed onboarding date. That is the due date only. It does not
+  authorize charging a saved payment method automatically.
+- Prices are shown and stored before tax. Existing subscriptions are not
+  re-priced.
+- **No monthly offer.** The monthly plan in entry 67 is withdrawn and is not
+  shown anywhere.
+- **Approved restrictions on the founding price:** a successful deposit before
+  January 15, 2027, with onboarding from January 22, 2027. Still to settle
+  before checkout opens: how the first 100 are counted and who qualifies, how
+  the limit and deadline are enforced, and the deadline's time zone.
+- **Tax at checkout is in 1.0, under a named freeze exception to entry 50.**
+  The owner granted it on 2026-12-21, and pull requests in this set say
+  `Freeze exception: checkout tax`. Checkout is to calculate tax from the
+  buyer's address and refuse a sale whose tax cannot be established, and it is
+  to be checked in Stripe test mode on staging across all 51 jurisdictions
   before production checkout opens.
-- **The balance is due seven days before the confirmed onboarding date.**
-  That is the due date only. It does not authorize charging a saved payment
-  method automatically.
-- **Settled separately, before checkout opens:**
-  - the product's tax classification (recorded here with its evidence and any
-    open question) and where Bede must collect and register;
-  - how the balance is requested or charged, how the deposit and its tax are
-    credited, and refund and rescheduling;
-  - the refund, cancellation, rescheduling and renewal terms, the time zone of
-    any deadline, and when a membership starts.
-- **Not changed.** Quarterly billing stays after 1.0, and family only. The 1.0
-  software candidate (`d1cdcb97`) is unaffected; this is licence-server and
-  checkout work.
+- **The tax classification is the owner's decision**, recorded with its
+  evidence; no professional sign-off is required.
+- **Settled separately, before checkout opens:** how the balance is requested,
+  how the deposit and its tax are credited, the refund, cancellation,
+  rescheduling and renewal terms, when a membership starts, and who has
+  already had the founding price (trials and complimentary licences).
+- **Not changed.** Quarterly billing stays after 1.0. The 1.0 software
+  candidate (`d1cdcb97`) is unaffected; this is licence-server and checkout
+  work.

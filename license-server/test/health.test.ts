@@ -7,9 +7,26 @@
 import { describe, expect, it } from "vitest";
 import Database from "better-sqlite3";
 import type { Env } from "../src/types";
-import { handleHealth, stripeKeyMode, type LivePrice } from "../src/routes/health";
+import { handleHealth, stripeKeyMode, type LiveCoupon, type LivePrice } from "../src/routes/health";
 import { createTestD1 } from "./helpers/d1sqlite";
 import { VECTOR } from "./vectors/cross-language";
+
+const TAX_CODE = "txcd_10000000";
+const ANNUAL: LivePrice = {
+  lookup_key: "bede_family_annual",
+  unit_amount: 259_900,
+  currency: "usd",
+  interval: "year",
+  interval_count: 1,
+  tax_behavior: "exclusive",
+  tax_code: TAX_CODE,
+};
+/** Mock Stripe answers: the introductory coupon as pricing.json implies
+ * it, and Stripe Tax's settings active. */
+const TAX_DEPS: { coupon: (id: string) => Promise<LiveCoupon | null>; taxSettingsStatus: () => Promise<string> } = {
+  coupon: async () => ({ amount_off: 60_000, currency: "usd", duration: "once", valid: true }),
+  taxSettingsStatus: async () => "active",
+};
 
 function env(overrides: Partial<Env> = {}): Env {
   return {
@@ -57,6 +74,9 @@ describe("GET /v1/health", () => {
       last_stripe_reconciliation: "never",
       stripe_price_mismatches: [],
       portal_configuration: "unset",
+      product_tax_code: "unset",
+      tax_obligations: { required: 0, none: 0, unresolved: 51 },
+      deposit_checkout: "off",
     });
   });
 
@@ -162,10 +182,12 @@ describe("the live Stripe price of every open checkout", () => {
     STRIPE_SECRET_KEY: "sk_test_x",
     STRIPE_WEBHOOK_SECRET: "whsec_x",
     OPERATOR_ALERT_EMAIL: "ops@agnusdei.ai",
+    STRIPE_PRODUCT_TAX_CODE: TAX_CODE,
   };
-  const annual: LivePrice = { lookup_key: "bede_family_annual", unit_amount: 199_900, currency: "usd", interval: "year", interval_count: 1 };
+  const annual: LivePrice = ANNUAL;
   const report = async (prices: LivePrice[] | Error) => {
     const res = await handleHealth(env(open), {
+      ...TAX_DEPS,
       prices: async () => {
         if (prices instanceof Error) throw prices;
         return prices;
@@ -185,6 +207,9 @@ describe("the live Stripe price of every open checkout", () => {
     ["currency", { ...annual, currency: "eur" }],
     ["cadence", { ...annual, interval: "month" }],
     ["interval count", { ...annual, interval_count: 3 }],
+    ["tax behaviour (tax-inclusive)", { ...annual, tax_behavior: "inclusive" }],
+    ["tax behaviour (unspecified)", { ...annual, tax_behavior: "unspecified" }],
+    ["product tax code", { ...annual, tax_code: "txcd_99999999" }],
   ] as const) {
     it(`fails when the live price's ${what} differs, naming the lookup key`, async () => {
       const { status, body } = await report([price]);
@@ -216,17 +241,18 @@ describe("the Customer Portal configuration", () => {
     STRIPE_SECRET_KEY: "sk_test_x",
     STRIPE_WEBHOOK_SECRET: "whsec_x",
     OPERATOR_ALERT_EMAIL: "ops@agnusdei.ai",
+    STRIPE_PRODUCT_TAX_CODE: TAX_CODE,
   };
-  const prices = async () => [{ lookup_key: "bede_family_annual", unit_amount: 199_900, currency: "usd", interval: "year", interval_count: 1 }];
+  const prices = async () => [ANNUAL];
   const body = async (res: Response) => (await res.json()) as { checks: Record<string, boolean>; info: Record<string, unknown> };
 
   it("fails portal_configuration while checkout is open and no bpc_ id is set", async () => {
     for (const value of [undefined, "", "price_wrong"]) {
-      const res = await handleHealth(env({ ...open, STRIPE_PORTAL_CONFIGURATION: value }), { prices });
+      const res = await handleHealth(env({ ...open, STRIPE_PORTAL_CONFIGURATION: value }), { ...TAX_DEPS, prices });
       expect(res.status).toBe(503);
       expect((await body(res)).checks.portal_configuration).toBe(false);
     }
-    const ok = await handleHealth(env({ ...open, STRIPE_PORTAL_CONFIGURATION: "bpc_123" }), { prices });
+    const ok = await handleHealth(env({ ...open, STRIPE_PORTAL_CONFIGURATION: "bpc_123" }), { ...TAX_DEPS, prices });
     expect(ok.status).toBe(200);
   });
 
@@ -239,3 +265,60 @@ describe("the Customer Portal configuration", () => {
   });
 });
 
+
+describe("tax setup while checkout is open (mock Stripe answers)", () => {
+  const open = {
+    STRIPE_CHECKOUT_LOOKUP_KEYS: "bede_family_annual",
+    STRIPE_PORTAL_CONFIGURATION: "bpc_x",
+    STRIPE_SECRET_KEY: "sk_test_x",
+    STRIPE_WEBHOOK_SECRET: "whsec_x",
+    OPERATOR_ALERT_EMAIL: "ops@agnusdei.ai",
+    STRIPE_PRODUCT_TAX_CODE: TAX_CODE,
+  };
+  const prices = async () => [ANNUAL];
+  const run = async (overrides: Partial<Env>, deps: Partial<typeof TAX_DEPS> = {}) => {
+    const res = await handleHealth(env({ ...open, ...overrides }), { ...TAX_DEPS, prices, ...deps });
+    return { status: res.status, body: (await res.json()) as { checks: Record<string, boolean>; info: Record<string, unknown> } };
+  };
+
+  it("passes with a tax code, active Stripe Tax and the introductory coupon as pricing.json implies it", async () => {
+    const { status, body } = await run({});
+    expect(status).toBe(200);
+    expect(body.checks).toMatchObject({ product_tax_code: true, stripe_tax_active: true, introductory_price: true });
+    expect(body.info.product_tax_code).toBe("set");
+  });
+
+  it("fails while the product tax code is unset or malformed, and never echoes it", async () => {
+    for (const code of [undefined, "", "txcd_1"]) {
+      const { status, body } = await run({ STRIPE_PRODUCT_TAX_CODE: code });
+      expect(status).toBe(503);
+      expect(body.checks.product_tax_code).toBe(false);
+    }
+  });
+
+  it("fails while Stripe Tax is not active or cannot be asked", async () => {
+    expect((await run({}, { taxSettingsStatus: async () => "pending" })).body.checks.stripe_tax_active).toBe(false);
+    expect((await run({}, { taxSettingsStatus: async () => { throw new Error("down"); } })).status).toBe(503);
+  });
+
+  it("fails when the introductory coupon is missing, the wrong amount, not once, or invalid", async () => {
+    for (const coupon of [
+      async () => null,
+      async () => ({ amount_off: 50_000, currency: "usd", duration: "once", valid: true }),
+      async () => ({ amount_off: 60_000, currency: "usd", duration: "forever", valid: true }),
+      async () => ({ amount_off: 60_000, currency: "usd", duration: "once", valid: false }),
+      async () => ({ amount_off: 60_000, currency: "eur", duration: "once", valid: true }),
+    ]) {
+      const { status, body } = await run({}, { coupon });
+      expect(status).toBe(503);
+      expect(body.checks.introductory_price).toBe(false);
+    }
+  });
+
+  it("reports recorded tax obligations by count and the deposit setting, without failing on them", async () => {
+    const { status, body } = await run({ TAX_COLLECTION_REQUIRED_STATES: "TX, ny", TAX_NO_OBLIGATION_STATES: "OR", FAMILY_DEPOSIT_CHECKOUT: "enabled" });
+    expect(status).toBe(200);
+    expect(body.info.tax_obligations).toEqual({ required: 2, none: 1, unresolved: 48 });
+    expect(body.info.deposit_checkout).toBe("requested");
+  });
+});

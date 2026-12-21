@@ -13,6 +13,9 @@ import { join } from "node:path";
 import {
   ANNUAL_PRICE_CENTS,
   ANNUAL_SAVING_CENTS,
+  BALANCE_CENTS,
+  DEPOSIT_CENTS,
+  FIRST_YEAR_CENTS,
   FOOTER,
   MONTHLY_PRICE_CENTS,
   dollars,
@@ -21,8 +24,10 @@ import {
   SITE_STYLESHEETS,
   TRIAL_MESSAGES,
   checkoutAvailable,
+  addressFormPage,
   checkoutUnavailablePage,
   handleFamilyAnnualCheckout,
+  totalPage,
   handleSchools,
   handleStorefront,
   schoolsPage,
@@ -30,26 +35,34 @@ import {
 } from "../../src/routes/storefront";
 import { createSlidingWindowLimiter } from "../../src/ratelimit";
 import { TRIAL_DAYS } from "../../src/license/issue";
+import { familyPlan } from "../../src/pricing";
 import type { Env } from "../../src/types";
-import { StripeFake } from "../helpers/stripe_fake";
+import { SAMPLE_TAX_CODE, StripeFake, annualFakePrice } from "../helpers/stripe_fake";
 
 function makeEnv(overrides: Partial<Env> = {}): Env {
-  return { STRIPE_SECRET_KEY: "sk_test_x", STRIPE_CHECKOUT_LOOKUP_KEYS: "bede_family_annual", ...overrides } as Env;
+  return {
+    STRIPE_SECRET_KEY: "sk_test_x",
+    STRIPE_CHECKOUT_LOOKUP_KEYS: "bede_family_annual",
+    STRIPE_PRODUCT_TAX_CODE: SAMPLE_TAX_CODE,
+    ...overrides,
+  } as Env;
 }
 
-function checkoutRequest(): Request {
+/** A sample billing address, as the checkout form posts it. */
+const SAMPLE_ADDRESS = { email: "family@example.com", line1: "1 Sample Street", city: "Sample City", state: "TX", postal_code: "78701" };
+
+function checkoutRequest(fields: Record<string, string> = SAMPLE_ADDRESS, headers: Record<string, string> = {}): Request {
   return new Request("https://license.example.com/checkout/family-annual", {
-    method: "GET",
-    headers: { "cf-connecting-ip": "203.0.113.11" },
+    method: "POST",
+    headers: { "cf-connecting-ip": "203.0.113.11", ...headers },
+    body: new URLSearchParams(fields),
   });
 }
 
 let stripe: StripeFake;
 beforeEach(() => {
   stripe = new StripeFake().install();
-  stripe.prices = [
-    { id: "price_live_annual", lookup_key: "bede_family_annual", unit_amount: 199_900, currency: "usd", recurring: { interval: "year", interval_count: 1 } },
-  ];
+  stripe.prices = [annualFakePrice()];
 });
 
 describe("GET / — the storefront page", () => {
@@ -109,17 +122,32 @@ describe("GET / — the storefront page", () => {
     }
   });
 
-  it("makes paying yearly the discount: $1,999 a year against $199 a month (entry 67)", () => {
-    expect(ANNUAL_PRICE_CENTS).toBe(199_900);
+  it("shows $1,999 the first year, then $2,599 a year, before tax, against $199 a month (entry 69)", () => {
+    expect(FIRST_YEAR_CENTS).toBe(199_900);
+    expect(ANNUAL_PRICE_CENTS).toBe(259_900);
     expect(MONTHLY_PRICE_CENTS).toBe(19_900);
-    expect(ANNUAL_SAVING_CENTS).toBe(MONTHLY_PRICE_CENTS * 12 - ANNUAL_PRICE_CENTS);
+    expect(ANNUAL_SAVING_CENTS).toBe(MONTHLY_PRICE_CENTS * 12 - FIRST_YEAR_CENTS);
     expect(dollars(ANNUAL_SAVING_CENTS)).toBe("$389");
     expect(ANNUAL_SAVING_CENTS).toBeGreaterThan(0);
-    const page = storefrontPage({ checkoutAvailable: false });
-    expect(page).toContain("$1,999<span class=\"per\">/year</span>");
-    expect(page).toContain("$199<span class=\"per\">/month</span>");
-    expect(page).toContain("Save $389 a year");
-    expect(page).toContain("$2,388 over a year");
+    for (const canPay of [true, false]) {
+      const page = storefrontPage({ checkoutAvailable: canPay });
+      expect(page).toContain("$1,999<span class=\"per\"> first year</span>");
+      expect(page).toContain("Then $2,599<span class=\"per\">/year</span>");
+      expect(page).toContain("$199<span class=\"per\">/month</span>");
+      expect(page).toContain("Save $389 in the first year");
+      expect(page).not.toContain("Save $389 a year");
+      expect(page).toContain("$2,388 over a year");
+      expect(page).toContain("Prices are before tax");
+    }
+  });
+
+  it("names the deposit and its balance in plain words only where a deposit can be paid, which is nowhere yet", () => {
+    expect(DEPOSIT_CENTS).toBe(99_900);
+    expect(BALANCE_CENTS).toBe(100_000);
+    expect(storefrontPage()).not.toContain('id="deposit-option"');
+    expect(storefrontPage({ checkoutAvailable: true })).not.toContain("deposit");
+    const opened = storefrontPage({ checkoutAvailable: true, depositAvailable: true });
+    expect(opened).toContain("You can start with a $999 deposit. The $1,000 balance is due seven days before your onboarding date.");
   });
 
   /**
@@ -211,7 +239,7 @@ describe("GET / — the storefront page", () => {
   });
 });
 
-describe("GET /checkout/family-annual", () => {
+describe("/checkout/family-annual", () => {
   it("answers 503 checkout_not_configured while no lookup key is open, and never calls Stripe", async () => {
     const response = await handleFamilyAnnualCheckout(checkoutRequest(), makeEnv({ STRIPE_CHECKOUT_LOOKUP_KEYS: "" }), createSlidingWindowLimiter());
     expect(response.status).toBe(503);
@@ -233,6 +261,44 @@ describe("GET /checkout/family-annual", () => {
     expect(checkoutAvailable(makeEnv({ STRIPE_SECRET_KEY: "sk_live_x", BEDE_ENVIRONMENT: "production" }))).toBe(true);
   });
 
+  it("refuses while the product tax code is unset or malformed, and never calls Stripe", async () => {
+    for (const code of [undefined, "", "  ", "txcd_123", "10000000"]) {
+      for (const method of ["GET", "POST"]) {
+        const req = method === "GET" ? new Request("https://license.example.com/checkout/family-annual") : checkoutRequest();
+        const response = await handleFamilyAnnualCheckout(req, makeEnv({ STRIPE_PRODUCT_TAX_CODE: code }), createSlidingWindowLimiter());
+        expect(response.status, `${method} ${code}`).toBe(503);
+        expect(await response.json()).toEqual({ error: "tax_not_configured" });
+      }
+    }
+    expect(stripe.calls).toEqual([]);
+  });
+
+  it("GET shows the billing-address form, which posts back here and states that prices are before tax", async () => {
+    const response = await handleFamilyAnnualCheckout(new Request("https://license.example.com/checkout/family-annual"), makeEnv(), createSlidingWindowLimiter());
+    expect(response.status).toBe(200);
+    const page = await response.text();
+    expect(page).toContain('<form class="lic-card" id="address-form" method="post" action="/checkout/family-annual">');
+    for (const name of ["email", "line1", "city", "state", "postal_code"]) expect(page).toContain(`name="${name}"`);
+    for (const state of ["AL", "DC", "WY"]) expect(page).toContain(`<option value="${state}">`);
+    expect(page).toContain("Prices are before tax");
+    expect(stripe.calls).toEqual([]);
+  });
+
+  it("refuses an address it cannot use (400) before any Stripe call", async () => {
+    for (const fields of [
+      { ...SAMPLE_ADDRESS, email: "nope" },
+      { ...SAMPLE_ADDRESS, state: "ZZ" },
+      { ...SAMPLE_ADDRESS, state: "PR" },
+      { ...SAMPLE_ADDRESS, postal_code: "123" },
+      { ...SAMPLE_ADDRESS, line1: "" },
+    ]) {
+      const response = await handleFamilyAnnualCheckout(checkoutRequest(fields), makeEnv(), createSlidingWindowLimiter());
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({ error: "address_invalid" });
+    }
+    expect(stripe.calls).toEqual([]);
+  });
+
   it("answers 503 when Stripe has no active price with the plan's lookup key, and creates no session", async () => {
     stripe.prices = [];
     const response = await handleFamilyAnnualCheckout(checkoutRequest(), makeEnv(), createSlidingWindowLimiter());
@@ -241,12 +307,29 @@ describe("GET /checkout/family-annual", () => {
   });
 
   for (const [what, change] of [
-    ["amount", { unit_amount: 214_900 }],
+    ["amount", { unit_amount: 199_900 }],
     ["currency", { currency: "eur" }],
     ["interval", { recurring: { interval: "month", interval_count: 1 } }],
+    ["tax behaviour", { tax_behavior: "inclusive" }],
+    ["product tax code", { tax_code: "txcd_99999999" }],
   ] as const) {
     it(`refuses (503) a price whose ${what} differs from pricing.json, and creates no session`, async () => {
-      stripe.prices = [{ ...stripe.prices[0]!, ...change }];
+      stripe.prices = [annualFakePrice(change)];
+      const response = await handleFamilyAnnualCheckout(checkoutRequest(), makeEnv(), createSlidingWindowLimiter());
+      expect(response.status).toBe(503);
+      expect(stripe.sessions).toEqual([]);
+      expect(stripe.taxCalculations).toEqual([]);
+    });
+  }
+
+  for (const [what, coupons] of [
+    ["missing", []],
+    ["the wrong amount", [{ id: "bede_family_first_year", amount_off: 50_000, currency: "usd", duration: "once", valid: true }]],
+    ["repeating", [{ id: "bede_family_first_year", amount_off: 60_000, currency: "usd", duration: "forever", valid: true }]],
+    ["no longer valid", [{ id: "bede_family_first_year", amount_off: 60_000, currency: "usd", duration: "once", valid: false }]],
+  ] as const) {
+    it(`refuses (503) when the introductory coupon is ${what}, and creates no session`, async () => {
+      stripe.coupons = [...coupons];
       const response = await handleFamilyAnnualCheckout(checkoutRequest(), makeEnv(), createSlidingWindowLimiter());
       expect(response.status).toBe(503);
       expect(stripe.sessions).toEqual([]);
@@ -267,8 +350,7 @@ describe("GET /checkout/family-annual", () => {
   it("answers a BROWSER with a page when Stripe fails or the visitor is rate-limited, never raw JSON", async () => {
     const html = { accept: "text/html", "cf-connecting-ip": "203.0.113.12" };
     stripe.prices = null as never; // prices.list throws
-    const failed = await handleFamilyAnnualCheckout(
-      new Request("https://license.example.com/checkout/family-annual", { headers: html }), makeEnv(), createSlidingWindowLimiter());
+    const failed = await handleFamilyAnnualCheckout(checkoutRequest(SAMPLE_ADDRESS, html), makeEnv(), createSlidingWindowLimiter());
     expect(failed.status).toBe(502);
     expect(failed.headers.get("content-type")).toContain("text/html");
     expect(await failed.text()).toContain("Checkout could not be started");
@@ -276,8 +358,7 @@ describe("GET /checkout/family-annual", () => {
     const limiter = createSlidingWindowLimiter();
     let last: Response | undefined;
     for (let i = 0; i < 12; i++) {
-      last = await handleFamilyAnnualCheckout(
-        new Request("https://license.example.com/checkout/family-annual", { headers: { ...html, "cf-connecting-ip": "203.0.113.13" } }), makeEnv(), limiter);
+      last = await handleFamilyAnnualCheckout(checkoutRequest(SAMPLE_ADDRESS, { ...html, "cf-connecting-ip": "203.0.113.13" }), makeEnv(), limiter);
     }
     expect(last!.status).toBe(429);
     expect(last!.headers.get("content-type")).toContain("text/html");
@@ -291,31 +372,60 @@ describe("GET /checkout/family-annual", () => {
     expect(await response.json()).toEqual({ error: "checkout_session_failed" });
   });
 
-  it("creates a subscription-mode session on the price found by lookup key, tags the subscription with its plan, and 303s to it", async () => {
+  it("works out tax at the address, then creates a taxed subscription session on the regular price with the first-year coupon, tagged with its plan", async () => {
     const response = await handleFamilyAnnualCheckout(checkoutRequest(), makeEnv(), createSlidingWindowLimiter());
-    expect(response.status).toBe(303);
-    expect(response.headers.get("location")).toBe("https://checkout.stripe.com/c/pay/cs_test_fake");
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      session_url: "https://checkout.stripe.com/c/pay/cs_test_fake",
+      subtotal_cents: 199_900,
+      tax_cents: 9_995,
+      total_cents: 209_895,
+      tax_status: "taxed",
+      destination: "US-TX",
+    });
     expect(stripe.calls).toContain("prices.list bede_family_annual");
+    expect(stripe.taxCalculations[0]).toMatchObject({
+      currency: "usd",
+      line_items: [{ amount: 199_900, tax_code: SAMPLE_TAX_CODE, tax_behavior: "exclusive" }],
+      customer_details: { address: { state: "TX", country: "US", postal_code: "78701" }, address_source: "billing" },
+    });
+    expect(stripe.customers[0]).toMatchObject({ email: "family@example.com", address: { state: "TX", country: "US" } });
     expect(stripe.sessions).toHaveLength(1);
     expect(stripe.sessions[0]).toMatchObject({
       mode: "subscription",
+      customer: "cus_new_1",
+      customer_update: { address: "never" },
+      billing_address_collection: "required",
+      automatic_tax: { enabled: true },
       line_items: [{ price: "price_live_annual", quantity: 1 }],
-      subscription_data: { metadata: { bede_plan: "family_annual" } },
+      discounts: [{ coupon: "bede_family_first_year" }],
+      subscription_data: { metadata: { bede_plan: "family_annual", bede_tax_status: "taxed", bede_tax_destination: "US-TX" } },
       success_url: "https://license.example.com/?welcome=1",
       cancel_url: "https://license.example.com/",
     });
+  });
+
+  it("shows a browser the tax line and the total, with a link to Stripe, before anything is paid", async () => {
+    const response = await handleFamilyAnnualCheckout(checkoutRequest(SAMPLE_ADDRESS, { accept: "text/html" }), makeEnv(), createSlidingWindowLimiter());
+    expect(response.status).toBe(200);
+    const page = await response.text();
+    expect(page).toContain('<span id="subtotal">$1,999</span>');
+    expect(page).toContain('Tax (TX): <span id="tax-line">$99.95</span>');
+    expect(page).toContain('Total today: <span id="total">$2,098.95</span>');
+    expect(page).toContain("renews at $2,599 a year plus any tax due then");
+    expect(page).toContain('href="https://checkout.stripe.com/c/pay/cs_test_fake"');
   });
 
   it("trips its per-IP limit (10/hour) without creating sessions", async () => {
     let now = 1_700_000_000_000;
     const limiter = createSlidingWindowLimiter(() => now);
     for (let i = 0; i < 10; i++) {
-      expect((await handleFamilyAnnualCheckout(checkoutRequest(), makeEnv(), limiter)).status).toBe(303);
+      expect((await handleFamilyAnnualCheckout(checkoutRequest(), makeEnv(), limiter)).status).toBe(200);
     }
     expect((await handleFamilyAnnualCheckout(checkoutRequest(), makeEnv(), limiter)).status).toBe(429);
     expect(stripe.sessions).toHaveLength(10);
     now += 3_600_000 + 1;
-    expect((await handleFamilyAnnualCheckout(checkoutRequest(), makeEnv(), limiter)).status).toBe(303);
+    expect((await handleFamilyAnnualCheckout(checkoutRequest(), makeEnv(), limiter)).status).toBe(200);
   });
 });
 
@@ -341,7 +451,15 @@ const PAGES: readonly (readonly [string, string])[] = [
   ["checkout not open", checkoutUnavailablePage("unconfigured")],
   ["checkout busy", checkoutUnavailablePage("busy")],
   ["checkout failed", checkoutUnavailablePage("failed")],
+  ["families, deposit shown", storefrontPage({ checkoutAvailable: true, depositAvailable: true })],
+  ["billing address form", addressFormPage(familyPlanForCopy())],
+  ["total, taxed", totalPage(familyPlanForCopy(), { status: "taxed", destination: "US-TX", taxCents: 12_345, totalCents: 212_245, reasons: ["standard_rated"], obligation: "required", blockReason: null }, "https://checkout.stripe.com/x")],
+  ["total, established zero", totalPage(familyPlanForCopy(), { status: "established_zero", destination: "US-OR", taxCents: 0, totalCents: 199_900, reasons: ["not_subject_to_tax"], obligation: "unresolved", blockReason: null }, "https://checkout.stripe.com/x")],
 ];
+
+function familyPlanForCopy() {
+  return familyPlan("annual");
+}
 
 describe("copy rules (owner direction 2026-12-16: plain, not AI-verbose)", () => {
   const FILLER = [

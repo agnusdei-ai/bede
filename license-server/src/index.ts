@@ -6,7 +6,9 @@
  *   Purchase path (no operator steps):
  *     GET  /                        families and co-ops: the trial (+ membership card when checkout is open)
  *     GET  /schools                 private and charter schools: inquiry only, no self-service license
- *     GET  /checkout/family-annual  Stripe Checkout Session → 303 to Stripe
+ *     GET  /checkout/family-annual  the billing-address form
+ *     POST /checkout/family-annual  tax at that address, then the total and a link to Stripe Checkout
+ *     GET|POST /checkout/family-deposit  closed (503) until the deposit's mechanics are decided
  *     POST /v1/trial                self-serve, no-card trial key
  *     POST /v1/webhooks/stripe      verified events → sync the subscription
  *     POST /v1/billing/portal       Stripe Customer Portal, by licence key
@@ -51,7 +53,7 @@ import {
   handleCancelRequest,
   handleCancelState,
 } from "./routes/cancel";
-import { handleStorefront, handleSchools, handleFamilyAnnualCheckout, pageHeaders as cancelPageHeaders } from "./routes/storefront";
+import { handleStorefront, handleSchools, handleFamilyAnnualCheckout, handleFamilyDepositCheckout, pageHeaders as cancelPageHeaders } from "./routes/storefront";
 import { handleBillingPortal, handleKeyResend } from "./routes/billing";
 import { handleTrial } from "./routes/trial";
 import { handleActivate, handleValidate } from "./routes/runtime";
@@ -141,8 +143,11 @@ async function route(request: Request, env: Env, ctx?: ExecutionContext): Promis
         if (method === "GET" || method === "HEAD") return handleSchools();
         return methodNotAllowed("GET, HEAD");
       case "/checkout/family-annual":
-        if (method === "GET") return handleFamilyAnnualCheckout(request, env, globalLimiter);
-        return methodNotAllowed("GET");
+        if (method === "GET" || method === "POST") return handleFamilyAnnualCheckout(request, env, globalLimiter);
+        return methodNotAllowed("GET, POST");
+      case "/checkout/family-deposit":
+        if (method === "GET" || method === "POST") return handleFamilyDepositCheckout(request, env);
+        return methodNotAllowed("GET, POST");
       case "/v1/health":
         if (method === "GET") return handleHealth(env);
         return methodNotAllowed("GET");

@@ -8,7 +8,19 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { PLANS, annualSavingCents, dollars, familyPlan, licensablePlans, openCheckoutPlans, planById } from "../src/pricing";
+import {
+  DEPOSIT_PURCHASE_OPEN,
+  PLANS,
+  annualSavingCents,
+  checkPriceList,
+  dollars,
+  familyPlan,
+  firstYearCents,
+  introductoryDiscountCents,
+  licensablePlans,
+  openCheckoutPlans,
+  planById,
+} from "../src/pricing";
 import { entitlementForPlanId } from "../src/license/entitlements";
 
 const ROOT = join(import.meta.dirname, "..", "..");
@@ -17,15 +29,46 @@ const REFERENCE = readFileSync(join(ROOT, "docs", "marketing", "membership-prici
 const SELLING = readFileSync(join(ROOT, "docs", "SELLING_BEDE.md"), "utf8");
 
 describe("src/pricing.json", () => {
-  it("Family is $199 a month and $1,999 a year, so paying yearly saves $389 (entry 67)", () => {
+  it("Family is $199 a month; annual is $1,999 the first year, then $2,599 a year, before tax (entry 69)", () => {
     expect(familyPlan("monthly")).toMatchObject({ amount_cents: 19_900, currency: "usd", children: 6, lookup_key: "bede_family_monthly" });
-    expect(familyPlan("annual")).toMatchObject({ amount_cents: 199_900, currency: "usd", children: 6, lookup_key: "bede_family_annual" });
+    expect(familyPlan("annual")).toMatchObject({
+      amount_cents: 259_900,
+      first_year_cents: 199_900,
+      introductory_coupon_id: "bede_family_first_year",
+      currency: "usd",
+      children: 6,
+      lookup_key: "bede_family_annual",
+    });
+    expect(firstYearCents(familyPlan("annual"))).toBe(199_900);
+    expect(introductoryDiscountCents(familyPlan("annual"))).toBe(60_000);
+    // The saving is the first year's against twelve months; the regular year
+    // is not a saving and nothing says it is.
     expect(dollars(annualSavingCents())).toBe("$389");
+  });
+
+  it("the deposit is $999 and the balance is the first year less the deposit ($1,000)", () => {
+    const deposit = familyPlan("annual").deposit!;
+    expect(deposit).toMatchObject({ amount_cents: 99_900, balance_cents: 100_000, currency: "usd", lookup_key: "bede_family_deposit" });
+    expect(deposit.amount_cents + deposit.balance_cents).toBe(firstYearCents(familyPlan("annual")));
+    expect(deposit.balance_due).toBe("seven days before the confirmed onboarding date");
+    expect(DEPOSIT_PURCHASE_OPEN).toBe(false);
+  });
+
+  it("refuses at load a price list whose deposit and balance do not add up to the first year", () => {
+    const annual = familyPlan("annual");
+    expect(() => checkPriceList([annual])).not.toThrow();
+    expect(() => checkPriceList([{ ...annual, deposit: { ...annual.deposit!, balance_cents: 100_100 } }])).toThrow(/deposit plus balance/);
+    expect(() => checkPriceList([{ ...annual, deposit: { ...annual.deposit!, amount_cents: 99_800 } }])).toThrow(/deposit plus balance/);
+    expect(() => checkPriceList([{ ...annual, first_year_cents: 300_000 }])).toThrow(/first year costs more/);
+    expect(() => checkPriceList([{ ...annual, introductory_coupon_id: undefined }])).toThrow(/no introductory coupon/);
+    expect(() => checkPriceList([{ ...annual, first_year_cents: undefined }])).toThrow(/no first-year price/);
+    expect(() => checkPriceList([{ ...annual, deposit: { ...annual.deposit!, amount_cents: 99_900.5 } }])).toThrow(/whole positive cents/);
   });
 
   it("agrees with the pricing reference's figures", () => {
     const text = REFERENCE.replace(/<[^>]+>/g, "");
     expect(text).toContain(`${dollars(familyPlan("monthly").amount_cents)}/month`);
+    expect(text).toContain(`${dollars(firstYearCents(familyPlan("annual")))} the first year`);
     expect(text).toContain(`${dollars(familyPlan("annual").amount_cents)}/year`);
     expect(text).toContain(`save ${dollars(annualSavingCents())}`);
   });
@@ -75,6 +118,11 @@ describe("which checkouts a deployment opens", () => {
     const wrangler = readFileSync(join(import.meta.dirname, "..", "wrangler.jsonc"), "utf8");
     const values = [...wrangler.matchAll(/"STRIPE_CHECKOUT_LOOKUP_KEYS":\s*"([^"]*)"/g)].map((m) => m[1]);
     expect(values).toEqual(["", ""]);
+    // And no tax code, recorded obligation or deposit switch ships set.
+    for (const name of ["STRIPE_PRODUCT_TAX_CODE", "TAX_COLLECTION_REQUIRED_STATES", "TAX_NO_OBLIGATION_STATES", "FAMILY_DEPOSIT_CHECKOUT"]) {
+      const set = [...wrangler.matchAll(new RegExp(`"${name}":\\s*"([^"]*)"`, "g"))].map((m) => m[1]);
+      expect(set, name).toEqual(["", ""]);
+    }
   });
 });
 
@@ -90,7 +138,7 @@ describe("no code carries a price of its own", () => {
     for (const path of files(SRC)) {
       const code = readFileSync(path, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
       expect(code, path).not.toMatch(/\$\d[\d,]*/);
-      expect(code, path).not.toMatch(/\b(19_?900|199_?900|214_?900|350_?000)\b/);
+      expect(code, path).not.toMatch(/\b(19_?900|199_?900|214_?900|259_?900|99_?900|350_?000)\b/);
     }
   });
 });

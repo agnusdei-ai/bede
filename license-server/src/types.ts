@@ -55,6 +55,28 @@ export interface Env {
   readonly STRIPE_PORTAL_CONFIGURATION?: string;
 
   /**
+   * The Stripe product tax code (txcd_ and eight digits) for the Family
+   * Membership. NOT a secret: a `vars` entry. Unset until the owner records
+   * the product's classification (docs/LICENSE_SERVER_SETUP.md, "Tax at
+   * checkout"); while it is unset checkout refuses and /v1/health fails.
+   */
+  readonly STRIPE_PRODUCT_TAX_CODE?: string;
+
+  /** Comma-separated state codes where the owner has recorded that Bede must
+   * collect tax. A zero there because Stripe is not collecting blocks the sale
+   * (registration missing). Not a secret. */
+  readonly TAX_COLLECTION_REQUIRED_STATES?: string;
+
+  /** Comma-separated state codes where the owner has recorded that Bede has no
+   * collection obligation. Only there may "not collecting" settle a zero. A
+   * state in neither list is unresolved, and its sale blocks. Not a secret. */
+  readonly TAX_NO_OBLIGATION_STATES?: string;
+
+  /** "enabled" asks for the deposit checkout. It stays closed regardless
+   * while DEPOSIT_PURCHASE_OPEN is false (src/pricing.ts). Not a secret. */
+  readonly FAMILY_DEPOSIT_CHECKOUT?: string;
+
+  /**
    * Where operator alerts go (src/alerts.ts): an hourly Stripe check that
    * could not run or a subscription that could not be synced, a refund or
    * dispute hold, and a subscription paid for a revoked licence. NOT a secret: a `vars`

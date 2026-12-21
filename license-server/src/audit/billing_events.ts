@@ -56,7 +56,10 @@ export type BillingAction =
   | "license_reinstated"
   /** The hourly reconciliation could not sync or check a subscription, so
    * what the customer is entitled to could not be confirmed. */
-  | "subscription_check_failed";
+  | "subscription_check_failed"
+  /** Checkout worked out tax at a billing address: taxed, an established
+   * zero with its reasons, or a sale that blocked and why. */
+  | "checkout_tax_decided";
 
 /** On whose authority. Closed for the reason in the module note. */
 export type ActorKind =

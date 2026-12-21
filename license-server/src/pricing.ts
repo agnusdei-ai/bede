@@ -32,9 +32,107 @@ export interface Plan {
   readonly lookup_key: string | null;
   /** Whether the storefront can ever sell this plan by checkout. */
   readonly checkout: boolean;
+  /** What the first year costs, when it differs from amount_cents (the
+   * regular price the Stripe price carries). Family annual only. */
+  readonly first_year_cents?: number;
+  /** The Stripe coupon (by id) that takes the first year from amount_cents
+   * down to first_year_cents, once. */
+  readonly introductory_coupon_id?: string;
+  /** The optional deposit. Its purchase path stays closed (see
+   * DEPOSIT_PURCHASE_OPEN). */
+  readonly deposit?: Deposit;
+  /** Approved restrictions on the introductory offer (entry 69). Recorded,
+   * not enforced: how they are counted and enforced, and the deadline's
+   * time zone, are open. */
+  readonly offer_restrictions?: OfferRestrictions;
+}
+
+export interface OfferRestrictions {
+  readonly first_qualifying_families: number;
+  /** A successful deposit before this date (time zone open). */
+  readonly deposit_before: string;
+  readonly onboarding_begins: string;
+  readonly approved: boolean;
+  readonly enforced: boolean;
+  /** Who has already had the first year (trials, complimentary licences) is
+   * not decided; false keeps checkout closed. */
+  readonly eligibility_rules_decided: boolean;
+  readonly open: readonly string[];
+}
+
+export interface Deposit {
+  readonly amount_cents: number;
+  /** first_year_cents minus amount_cents, checked when the file loads. */
+  readonly balance_cents: number;
+  readonly currency: string;
+  /** A one-time Stripe price, before tax. */
+  readonly lookup_key: string;
+  /** Recorded owner decision, in words. Not a schedule: nothing charges on it. */
+  readonly balance_due: string;
+}
+
+/** The first-year price, the regular price, the deposit and the balance must
+ * agree. Throws at load, so a file that disagrees cannot be deployed. */
+export function checkPriceList(plans: readonly Plan[]): void {
+  for (const plan of plans) {
+    for (const [name, value] of [["amount_cents", plan.amount_cents], ["first_year_cents", plan.first_year_cents], ["deposit", plan.deposit?.amount_cents], ["balance", plan.deposit?.balance_cents]] as const) {
+      if (value !== undefined && !(Number.isInteger(value) && value > 0)) throw new Error(`pricing.json: ${plan.id} ${name} must be whole positive cents`);
+    }
+    const firstYear = plan.first_year_cents;
+    if (firstYear !== undefined) {
+      if (firstYear > plan.amount_cents) throw new Error(`pricing.json: ${plan.id} first year costs more than the regular price`);
+      if (firstYear < plan.amount_cents && !plan.introductory_coupon_id) throw new Error(`pricing.json: ${plan.id} has a first-year price but no introductory coupon`);
+    }
+    if (plan.deposit) {
+      if (firstYear === undefined) throw new Error(`pricing.json: ${plan.id} has a deposit but no first-year price`);
+      if (plan.deposit.amount_cents + plan.deposit.balance_cents !== firstYear) {
+        throw new Error(`pricing.json: ${plan.id} deposit plus balance must equal the first-year price`);
+      }
+      if (plan.deposit.currency !== plan.currency) throw new Error(`pricing.json: ${plan.id} deposit currency differs`);
+    }
+  }
 }
 
 export const PLANS: readonly Plan[] = Object.freeze((data as { plans: Plan[] }).plans.map((p) => Object.freeze({ ...p })));
+checkPriceList(PLANS);
+
+/** The deposit purchase path is closed. How the balance is requested or
+ * charged, how the deposit and its tax are credited, and refund and
+ * rescheduling are not decided (docs/LICENSE_SERVER_SETUP.md, "Deposit").
+ * The balance's due date is recorded, and it is never a permission to charge
+ * a saved payment method: nothing here charges off-session or on a schedule.
+ * Opening the path is a code change made after those decisions. */
+export const DEPOSIT_PURCHASE_OPEN = false;
+
+/** Approved offer restrictions that the code does not enforce yet. While a
+ * plan has any, checkout refuses it and /v1/health fails: an approved limit
+ * nothing enforces would sell past it. */
+export function unenforcedRestrictions(plan: Plan): string[] {
+  if (restrictionsAssumedEnforced) return [];
+  const r = plan.offer_restrictions;
+  if (!r) return [];
+  return [
+    ...(r.approved && !r.enforced ? ["first_qualifying_families", "deposit_before"] : []),
+    ...(r.eligibility_rules_decided ? [] : ["first_year_eligibility"]),
+  ];
+}
+
+let restrictionsAssumedEnforced = false;
+/** Test seam: lets tests exercise the purchase flow as if enforcement
+ * existed. Never called outside tests. */
+export function assumeOfferRestrictionsEnforcedForTests(value: boolean): void {
+  restrictionsAssumedEnforced = value;
+}
+
+/** What the first year costs: first_year_cents where set, else amount_cents. */
+export function firstYearCents(plan: Plan): number {
+  return plan.first_year_cents ?? plan.amount_cents;
+}
+
+/** The introductory coupon's amount off: regular minus first year. */
+export function introductoryDiscountCents(plan: Plan): number {
+  return plan.amount_cents - firstYearCents(plan);
+}
 
 /** The metadata key checkout writes the plan id under. */
 export const PLAN_METADATA_KEY = "bede_plan";
@@ -73,9 +171,10 @@ export function dollars(cents: number): string {
   })}`;
 }
 
-/** What a year costs on the monthly plan, less the annual price. */
+/** What a year costs on the monthly plan, less the annual plan's FIRST year
+ * (entry 69: the regular year at amount_cents is not a saving). */
 export function annualSavingCents(): number {
-  return familyPlan("monthly").amount_cents * 12 - familyPlan("annual").amount_cents;
+  return familyPlan("monthly").amount_cents * 12 - firstYearCents(familyPlan("annual"));
 }
 
 /** The lookup keys this deployment opens for checkout: STRIPE_CHECKOUT_LOOKUP_KEYS

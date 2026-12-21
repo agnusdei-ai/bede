@@ -73,10 +73,14 @@ describe("wrangler environments", () => {
     expect([...names].sort()).toEqual([
       "BEDE_ENVIRONMENT",
       "EMAIL_RECIPIENT_ALLOWLIST",
+      "FAMILY_DEPOSIT_CHECKOUT",
       "OPERATOR_ALERT_EMAIL",
       "PUBLIC_BASE_URL",
       "STRIPE_CHECKOUT_LOOKUP_KEYS",
       "STRIPE_PORTAL_CONFIGURATION",
+      "STRIPE_PRODUCT_TAX_CODE",
+      "TAX_COLLECTION_REQUIRED_STATES",
+      "TAX_NO_OBLIGATION_STATES",
     ]);
     for (const block of [config, staging!]) {
       for (const name of names) {

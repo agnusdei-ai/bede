@@ -1,5 +1,5 @@
 {
-  "_about": "Every Bede price, in one place. The storefront, checkout, the licence issued from a subscription, /v1/health and the tests read this file. Amounts are in cents. A plan's lookup_key is the Stripe price lookup key checkout and /v1/health use; checkout is whether the plan can ever be bought on the storefront (a deployment also has to open it in STRIPE_CHECKOUT_LOOKUP_KEYS). children is the household cap signed into the licence.",
+  "_about": "Every Bede price, in one place. The storefront, checkout, the licence issued from a subscription, /v1/health and the tests read this file. Amounts are in cents and before tax (docs/DECISIONS.md entry 69). A plan's lookup_key is the Stripe price lookup key checkout and /v1/health use; checkout is whether the plan can ever be bought on the storefront (a deployment also has to open it in STRIPE_CHECKOUT_LOOKUP_KEYS). children is the household cap signed into the licence. family_annual's amount_cents is the regular yearly price the Stripe price carries; first_year_cents is what the first year costs, applied at checkout by the Stripe coupon introductory_coupon_id, whose amount off is the difference. deposit is the optional deposit: balance_cents must equal first_year_cents minus deposit amount_cents, and the deposit purchase path stays closed until its mechanics are decided.",
   "plans": [
     {
       "id": "family_monthly",
@@ -18,12 +18,36 @@
       "label": "Family Membership",
       "audience": "family",
       "cadence": "annual",
-      "amount_cents": 199900,
+      "amount_cents": 259900,
       "currency": "usd",
       "unit": "household",
       "children": 6,
       "lookup_key": "bede_family_annual",
-      "checkout": true
+      "checkout": true,
+      "first_year_cents": 199900,
+      "introductory_coupon_id": "bede_family_first_year",
+      "deposit": {
+        "amount_cents": 99900,
+        "balance_cents": 100000,
+        "currency": "usd",
+        "lookup_key": "bede_family_deposit",
+        "balance_due": "seven days before the confirmed onboarding date"
+      },
+      "offer_restrictions": {
+        "first_qualifying_families": 100,
+        "deposit_before": "2027-01-15",
+        "onboarding_begins": "2027-01-22",
+        "approved": true,
+        "enforced": false,
+        "open": [
+          "how families are counted and what qualifies a family",
+          "how the limit and the deadline are enforced",
+          "the time zone of the deadline",
+          "whether a free trial uses up the introductory first year (owner recommendation: it should not, if the household otherwise qualifies)",
+          "whether a complimentary licence uses up the introductory first year (it must not count automatically; a short evaluation licence and a complimentary full-year membership are different cases)"
+        ],
+        "eligibility_rules_decided": false
+      }
     },
     {
       "id": "school_location",

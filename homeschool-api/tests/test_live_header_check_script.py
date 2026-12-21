@@ -29,6 +29,8 @@ from pathlib import Path
 
 import pytest
 
+from tests import _platform_diag as diag
+
 _ROOT = Path(__file__).resolve().parents[2]
 _SCRIPT = _ROOT / "scripts" / "check_live_site_headers.sh"
 _HEADERS = _ROOT / "site" / "_headers"
@@ -83,16 +85,12 @@ def _serve(mode: str, port: int) -> subprocess.Popen:
             def log_message(self, *a): pass
         HTTPServer(("127.0.0.1", {port}), H).serve_forever()
     """)
-    proc = subprocess.Popen([sys.executable, "-c", code],
-                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    # Poll with a real delay. Without one this spins through every attempt in
-    # microseconds and gives up before the interpreter has even started.
-    for _ in range(100):
-        try:
-            with socket.create_connection(("127.0.0.1", port), timeout=0.2):
-                return proc
-        except OSError:
-            time.sleep(0.05)
+    h = diag.launch(f"header-server:{mode}", [sys.executable, "-c", code], port=port)
+    proc = h["proc"]
+    # Same wait as before: 100 attempts, 0.2 s connect timeout, 0.05 s between.
+    if diag.wait_ready(h, attempts=100, sleep_s=0.05, connect_timeout=0.2):
+        return proc
+    diag.explain_failure(h)
     proc.kill()
     pytest.fail(f"the {mode} test server never came up")
 
@@ -101,14 +99,21 @@ def _run(mode: str):
     port = _free_port()
     proc = _serve(mode, port)
     try:
-        return subprocess.run(
+        t0 = time.monotonic()
+        out = subprocess.run(
             ["bash", str(_SCRIPT)],
             cwd=_ROOT, capture_output=True, text=True, timeout=120,
             env={"PATH": "/usr/bin:/bin:/usr/local/bin",
                  "SITE_HOSTS": f"http://127.0.0.1:{port}",
                  "SITE_PATHS": "/", "ATTEMPTS": "2", "SLEEP_SECONDS": "0"},
         )
+        diag.rec("header-script-run", mode=mode, returncode=out.returncode,
+                 seconds=round(time.monotonic() - t0, 3),
+                 reached_header_parse="Expecting" in out.stdout,
+                 stdout_head=out.stdout[:500], stderr_head=out.stderr[:500])
+        return out
     finally:
+        diag.finish(proc)
         proc.kill()
 
 

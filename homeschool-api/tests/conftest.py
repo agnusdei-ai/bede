@@ -299,3 +299,24 @@ def _child_messages_pass_moderation_unless_a_test_asks_otherwise(request, monkey
 
     monkeypatch.setattr(safety_gate_module, "classify_child_message", clean)
     yield
+
+
+def pytest_terminal_summary(terminalreporter, exitstatus, config):
+    """DIAGNOSTIC ONLY (throwaway branch): print what tests._platform_diag recorded, pass or fail."""
+    import json
+    import subprocess
+    from tests import _platform_diag as diag
+    if not diag.RECORDS:
+        return
+    def git(*a):
+        try:
+            return subprocess.run(["git", *a], capture_output=True, text=True, timeout=10).stdout.strip()
+        except Exception as e:  # noqa: BLE001
+            return f"<{e}>"
+    terminalreporter.section("platform diagnostics (throwaway branch, not for merge)")
+    terminalreporter.write_line("DIAG candidate d1cdcb97d29587f6c60307c15c5a0ec3642510c6 (the fixed acceptance candidate; not this branch)")
+    terminalreporter.write_line("DIAG GITHUB_SHA=%s ref=%s run=%s" % (os.environ.get("GITHUB_SHA"), os.environ.get("GITHUB_REF_NAME"), os.environ.get("GITHUB_RUN_ID")))
+    for line in git("log", "-4", "--format=DIAG HEAD-chain %H %s").splitlines():
+        terminalreporter.write_line(line)
+    for r in diag.RECORDS:
+        terminalreporter.write_line("DIAG " + json.dumps(r, default=str))

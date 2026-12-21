@@ -286,21 +286,20 @@ def test_the_stack_env_boots_licensed_and_passes_production_validation(tmp_path,
 
 def test_the_stub_delays_are_settable_and_default_to_the_journeys_values(tmp_path):
     """The capacity run fixes the stub's delays; the journeys keep theirs."""
+    from tests import _platform_diag as diag
     src = (JOURNEYS / "model_stub.py").read_text(encoding="utf-8")
     for name, default in (("STUB_NONSTREAM_DELAY_S", "0.5-3.0"), ("STUB_FIRST_TOKEN_DELAY_S", "0.4-1.2"),
                           ("STUB_CHUNK_DELAY_S", "0.05-0.2")):
         assert f'_range("{name}", "{default}")' in src
     port = _free_port()
     env = dict(os.environ, STUB_NONSTREAM_DELAY_S="0.0-0.0")
-    proc = subprocess.Popen([sys.executable, str(JOURNEYS / "model_stub.py"), str(port), str(tmp_path)], env=env,
-                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    h = diag.launch("stub", [sys.executable, str(JOURNEYS / "model_stub.py"), str(port), str(tmp_path)],
+                    env=env, port=port)
+    proc = h["proc"]
     try:
-        for _ in range(50):
-            try:
-                socket.create_connection(("127.0.0.1", port), timeout=0.2).close()
-                break
-            except OSError:
-                time.sleep(0.1)
+        # Same wait as before: 50 attempts, 0.2 s connect timeout, 0.1 s between.
+        if not diag.wait_ready(h, attempts=50, sleep_s=0.1, connect_timeout=0.2):
+            diag.explain_failure(h)
         # An ordinary completion, not the moderation check: moderation has its own
         # delay (STUB_MODERATION_DELAY_S, default 0.05-0.5 s), and this test once
         # asked the moderation question and so measured the wrong delay.
@@ -308,15 +307,29 @@ def test_the_stub_delays_are_settable_and_default_to_the_journeys_values(tmp_pat
         # seen), so take the quickest of several: the default delay is at least
         # 0.5 s on EVERY answer, so one fast answer proves it was overridden.
         fastest = None
-        for _ in range(5):
+        for n in range(5):
             t0 = time.monotonic()
-            r = httpx.post(f"http://127.0.0.1:{port}/v1/chat/completions", timeout=10,
-                           json={"messages": [{"role": "system", "content": "You are a tutor."}, {"role": "user", "content": "hi"}]})
+            try:
+                r = httpx.post(f"http://127.0.0.1:{port}/v1/chat/completions", timeout=10,
+                               json={"messages": [{"role": "system", "content": "You are a tutor."}, {"role": "user", "content": "hi"}]})
+            except Exception as e:
+                diag.rec("stub-request", n=n, outcome=type(e).__name__,
+                         seconds=round(time.monotonic() - t0, 3), client_timeout_s=10,
+                         configured_delay=env["STUB_NONSTREAM_DELAY_S"],
+                         server_log_lines=diag.count_lines(tmp_path / "stub.jsonl"),
+                         process_exit_status=proc.poll())
+                raise
+            diag.rec("stub-request", n=n, outcome=f"HTTP {r.status_code}",
+                     seconds=round(time.monotonic() - t0, 3), client_timeout_s=10,
+                     configured_delay=env["STUB_NONSTREAM_DELAY_S"],
+                     server_log_lines=diag.count_lines(tmp_path / "stub.jsonl"),
+                     process_exit_status=proc.poll())
             assert r.status_code == 200
             took = time.monotonic() - t0
             fastest = took if fastest is None else min(fastest, took)
         assert fastest < 0.4  # the default would wait at least 0.5 s
     finally:
+        diag.finish(proc)
         proc.terminate()
         proc.wait(timeout=5)
 

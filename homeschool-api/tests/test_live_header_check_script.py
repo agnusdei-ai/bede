@@ -70,7 +70,14 @@ def _serve(mode: str, port: int, prelude: str = "", attempts: int = 100) -> subp
     name lookup slow); `attempts` is how many 0.25 s readiness checks to allow.
     """
     code = prelude + textwrap.dedent(f"""
+        import socketserver
         from http.server import BaseHTTPRequestHandler, HTTPServer
+        class Server(HTTPServer):
+            # HTTPServer.server_bind does a reverse name lookup (socket.getfqdn) between bind
+            # and listen; on the macos-15 runner it took ~35 s and the port accepted nothing.
+            def server_bind(self):
+                socketserver.TCPServer.server_bind(self)
+                self.server_name, self.server_port = self.server_address[:2]
         HDRS = {_declared_headers()!r}
         class H(BaseHTTPRequestHandler):
             def do_HEAD(self):
@@ -85,7 +92,7 @@ def _serve(mode: str, port: int, prelude: str = "", attempts: int = 100) -> subp
                 self.end_headers()
             do_GET = do_HEAD
             def log_message(self, *a): pass
-        HTTPServer(("127.0.0.1", {port}), H).serve_forever()
+        Server(("127.0.0.1", {port}), H).serve_forever()
     """)
     proc = subprocess.Popen([sys.executable, "-c", code],
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

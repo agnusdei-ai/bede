@@ -22,7 +22,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { handleFamilyAnnualCheckout, handleFamilyDepositCheckout } from "../src/routes/storefront";
 import { handleStripeWebhook } from "../src/routes/webhooks";
 import { createSlidingWindowLimiter } from "../src/ratelimit";
-import { classifyTaxCalculation, obligationFor, US_JURISDICTIONS, type BlockReason, type TaxStatus } from "../src/tax";
+import { answerFromCalculation, classifyTaxCalculation as classifyRaw, obligationFor, US_JURISDICTIONS, type BlockReason, type TaxStatus } from "../src/tax";
 import { DEPOSIT_PURCHASE_OPEN, familyPlan, firstYearCents } from "../src/pricing";
 import { entitlementForPlanId } from "../src/license/entitlements";
 import type { Env } from "../src/types";
@@ -37,6 +37,12 @@ vi.mock("../src/email/resend", async (importOriginal) => {
 });
 
 const FIRST_YEAR = firstYearCents(familyPlan("annual"));
+const classifyTaxCalculation = (
+  env: Parameters<typeof classifyRaw>[0],
+  address: Parameters<typeof classifyRaw>[1],
+  amount: number,
+  calc: ReturnType<typeof fakeCalculation>,
+) => classifyRaw(env, address, amount, answerFromCalculation(calc));
 
 let stripe: StripeFake;
 beforeEach(() => {
@@ -161,7 +167,7 @@ describe("all 50 states and D.C. through the real checkout and tax path (mock St
 
 describe("a zero is never taken as 'nothing owed' on its own", () => {
   const env = { TAX_NO_OBLIGATION_STATES: "OR", TAX_COLLECTION_REQUIRED_STATES: "TX" };
-  const decide = (state: string, tax: number, reasons: string[], extra: { inclusive?: boolean } = {}) =>
+  const decide = (state: string, tax: number, reasons: string[], extra: { inclusive?: boolean; taxedState?: string | null } = {}) =>
     classifyTaxCalculation(env, { state, country: "US" }, FIRST_YEAR, fakeCalculation({ amount: FIRST_YEAR, tax, state, reasons, ...extra }));
 
   it("(a) proceeds: a reason that settles it, or not collecting where the obligation is recorded as none", () => {
@@ -187,12 +193,25 @@ describe("a zero is never taken as 'nothing owed' on its own", () => {
   });
 
   it("blocks a zero with no reason, or with a reason it does not recognise", () => {
-    expect(decide("NY", 0, [])).toMatchObject({ status: "blocked", blockReason: "zero_unexplained" });
+    // No breakdown at all: no reason and no jurisdiction, so it blocks.
+    expect(decide("NY", 0, [])).toMatchObject({ status: "blocked", blockReason: "jurisdiction_missing" });
     expect(decide("NY", 0, ["something_new"])).toMatchObject({ status: "blocked", blockReason: "reason_unrecognised" });
     expect(decide("NY", 0, ["customer_exempt"])).toMatchObject({ status: "blocked", blockReason: "reason_unrecognised" });
     expect(decide("NY", 0, ["reverse_charge"])).toMatchObject({ status: "blocked", blockReason: "reason_unrecognised" });
     // A taxed reason with a zero is not an explanation of the zero.
     expect(decide("NY", 0, ["standard_rated"])).toMatchObject({ status: "blocked", blockReason: "zero_unexplained" });
+  });
+
+  it("judges the state Stripe taxed, never the state typed: a mismatch or a missing state blocks", () => {
+    // The form says OR (recorded as no obligation); the ZIP is in CA
+    // (unresolved); Stripe is not collecting in CA. That must block.
+    expect(decide("OR", 0, ["not_collecting"], { taxedState: "CA" })).toMatchObject({ status: "blocked", blockReason: "jurisdiction_mismatch", destination: "US-CA" });
+    expect(decide("OR", 0, ["not_subject_to_tax"], { taxedState: "CA" }).blockReason).toBe("jurisdiction_mismatch");
+    expect(decide("TX", 500, ["standard_rated"], { taxedState: "OK" }).blockReason).toBe("jurisdiction_mismatch");
+    expect(decide("OR", 0, ["not_collecting"], { taxedState: null })).toMatchObject({ status: "blocked", blockReason: "jurisdiction_missing" });
+    expect(decide("NY", 0, [], { taxedState: null }).status).toBe("blocked");
+    // Agreeing states still decide as before.
+    expect(decide("OR", 0, ["not_collecting"], { taxedState: "OR" }).status).toBe("established_zero");
   });
 
   it("blocks tax with no recognised taxed reason, a tax-inclusive answer, and anywhere outside the 50 states and D.C.", () => {
@@ -368,5 +387,178 @@ describe("the staging matrix script (NOT RUN against staging)", () => {
     expect(script).toContain('"STRIPE_TEST_KEY must be a Stripe TEST key"');
     expect(script).toContain("/checkout/family-annual");
     expect(script).toContain("Status: NOT RUN");
+  });
+});
+
+describe("the tax charged is compared with the tax shown (mock webhook events)", () => {
+  const withAlerts = (): Env => ({ ...webhookEnv(), OPERATOR_ALERT_EMAIL: "ops@agnusdei.ai" }) as Env;
+  const shown = { bede_plan: "family_annual", bede_tax_cents: "9995", bede_tax_destination: "US-TX" };
+  const completed = (id: string, sub: string, charged: number | null, state: string | null, metadata: Record<string, string> = shown) =>
+    sessionCompleted(id, sub, {
+      customer: `cus_${sub}`,
+      metadata,
+      total_details: { amount_discount: 60_000, amount_shipping: 0, amount_tax: charged },
+      customer_details: { email: "family@example.com", address: { country: "US", state, postal_code: "78701", city: null, line1: null, line2: null } },
+    });
+  async function licence(env: Env) {
+    return env.DB.prepare("select status, hold_reason from licenses").first<{ status: string; hold_reason: string | null }>();
+  }
+
+  it("a match leaves the licence unheld", async () => {
+    const env = withAlerts();
+    stripe.put(fakeSubscription({ id: "sub_m" }));
+    const res = await handleStripeWebhook(signed(completed("evt_m", "sub_m", 9_995, "TX")), env);
+    expect(await res.json()).toMatchObject({ outcome: "issued", tax_check: "match" });
+    expect(await licence(env)).toMatchObject({ status: "active", hold_reason: null });
+  });
+
+  for (const [what, charged, state] of [["amount", 12_000, "TX"], ["state", 9_995, "CA"], ["missing amount", null, "TX"], ["missing state", 9_995, null]] as const) {
+    it(`a mismatched ${what} holds the licence, records it and alerts with an opaque id only`, async () => {
+      const env = withAlerts();
+      stripe.put(fakeSubscription({ id: "sub_x" }));
+      const res = await handleStripeWebhook(signed(completed("evt_x", "sub_x", charged, state)), env);
+      expect(await res.json()).toMatchObject({ outcome: "issued", tax_check: "mismatch" });
+      expect(await licence(env)).toMatchObject({ status: "active", hold_reason: "tax_mismatch" });
+      const rows = await ledger(env);
+      expect(rows.some((r) => r.action === "checkout_tax_mismatch")).toBe(true);
+      expect(rows.some((r) => r.action === "license_hold_placed")).toBe(true);
+      const alert = sendSpy.mock.calls.map((c) => c[0] as { to: string; subject?: string; html?: string; text?: string }).find((m) => m.to === "ops@agnusdei.ai");
+      expect(alert).toBeDefined();
+      const body = JSON.stringify(alert);
+      expect(body).toMatch(/op_[0-9a-f-]{36}/);
+      for (const secret of ["family@example.com", "cus_sub_x", "sub_x", "9995", "12000"]) expect(body).not.toContain(secret);
+    });
+  }
+
+  it("a mismatch on the first paid invoice holds the licence too", async () => {
+    const env = withAlerts();
+    stripe.put(fakeSubscription({ id: "sub_i" }));
+    const invoice = event("evt_inv", "invoice.paid", {
+      object: "invoice",
+      id: "in_first",
+      customer: "cus_sub_i",
+      billing_reason: "subscription_create",
+      customer_address: { country: "US", state: "TX", postal_code: "78701", city: null, line1: null, line2: null },
+      total_taxes: [{ amount: 15_000, tax_behavior: "exclusive", tax_rate_details: { tax_rate: "txr_1" }, taxability_reason: "standard_rated", taxable_amount: 199_900, type: "tax_rate_details" }],
+      parent: { type: "subscription_details", subscription_details: { subscription: "sub_i", metadata: shown } },
+      lines: { data: [] },
+    });
+    const res = await handleStripeWebhook(signed(invoice), env);
+    expect(await res.json()).toMatchObject({ tax_check: "mismatch" });
+    expect(await licence(env)).toMatchObject({ hold_reason: "tax_mismatch" });
+  });
+
+  it("a subscription with no recorded tax (bought before this change) is not judged", async () => {
+    const env = withAlerts();
+    stripe.put(fakeSubscription({ id: "sub_old2" }));
+    const res = await handleStripeWebhook(signed(completed("evt_o", "sub_old2", 0, "TX", { bede_plan: "family_annual" })), env);
+    expect(await res.json()).toMatchObject({ tax_check: "not_recorded" });
+    expect(await licence(env)).toMatchObject({ hold_reason: null });
+  });
+});
+
+describe("renewal invoices are checked with the same rules (mock invoice.created events)", () => {
+  const withAlerts = (extra: Partial<Env> = {}): Env => ({ ...webhookEnv(), OPERATOR_ALERT_EMAIL: "ops@agnusdei.ai", ...extra }) as Env;
+  const drafted = (id: string, input: { taxes: ReadonlyArray<{ amount: number; reason: string }>; state?: string; status?: string; plan?: boolean; reason?: string }) =>
+    event(id, "invoice.created", {
+      object: "invoice",
+      id: `in_${id}`,
+      customer: "cus_r",
+      billing_reason: input.reason ?? "subscription_cycle",
+      subtotal: 259_900,
+      automatic_tax: { enabled: true, status: input.status ?? "complete", liability: null, disabled_reason: null, provider: "stripe" },
+      customer_address: { country: "US", state: input.state ?? "TX", postal_code: "78701", city: null, line1: null, line2: null },
+      total_taxes: input.taxes.map((t) => ({ amount: t.amount, tax_behavior: "exclusive", tax_rate_details: { tax_rate: "txr_1" }, taxability_reason: t.reason, taxable_amount: 259_900, type: "tax_rate_details" })),
+      parent: { type: "subscription_details", subscription_details: { subscription: "sub_r", metadata: input.plan === false ? {} : { bede_plan: "family_annual" } } },
+      lines: { data: [] },
+    });
+
+  it("a taxed renewal passes, records nothing and alerts nobody", async () => {
+    const env = withAlerts();
+    const res = await handleStripeWebhook(signed(drafted("evt_r1", { taxes: [{ amount: 13_000, reason: "standard_rated" }] })), env);
+    expect(await res.json()).toMatchObject({ renewal_tax: "ok" });
+    expect(await ledger(env)).toEqual([]);
+    expect(sendSpy).not.toHaveBeenCalled();
+  });
+
+  for (const [what, input, reason] of [
+    ["a zero with no tax lines", { taxes: [] }, "jurisdiction_missing"],
+    ["not collecting in an unresolved state", { taxes: [{ amount: 0, reason: "not_collecting" }] }, "obligation_unresolved"],
+    ["automatic tax that did not complete", { taxes: [{ amount: 13_000, reason: "standard_rated" }], status: "requires_location_inputs" }, "automatic_tax_requires_location_inputs"],
+    ["an unrecognised reason", { taxes: [{ amount: 0, reason: "something_new" }] }, "reason_unrecognised"],
+  ] as const) {
+    it(`${what} is recorded and the operator is alerted; nothing is changed`, async () => {
+      const env = withAlerts();
+      const res = await handleStripeWebhook(signed(drafted(`evt_${reason}`, input)), env);
+      expect(await res.json()).toMatchObject({ renewal_tax: reason });
+      const rows = await ledger(env);
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({ action: "renewal_tax_flagged", outcome: "refused" });
+      expect(sendSpy).toHaveBeenCalledTimes(1);
+      expect(stripe.calls).toEqual([]);
+    });
+  }
+
+  it("an established zero passes (not collecting where the obligation is recorded as none)", async () => {
+    const env = withAlerts({ TAX_NO_OBLIGATION_STATES: "TX" });
+    const res = await handleStripeWebhook(signed(drafted("evt_rz", { taxes: [{ amount: 0, reason: "not_collecting" }] })), env);
+    expect(await res.json()).toMatchObject({ renewal_tax: "ok" });
+  });
+
+  it("a non-Bede invoice, or a first invoice, is acknowledged and not judged", async () => {
+    const env = withAlerts();
+    expect(await (await handleStripeWebhook(signed(drafted("evt_n1", { taxes: [], plan: false })), env)).json()).toMatchObject({ handled: false });
+    expect(await (await handleStripeWebhook(signed(drafted("evt_n2", { taxes: [], reason: "subscription_create" })), env)).json()).toMatchObject({ handled: false });
+    expect(await ledger(env)).toEqual([]);
+  });
+});
+
+describe("the introductory first year is once per household", () => {
+  async function seedLicence(env: Env, email: string, tier: "core" | "trial") {
+    await env.DB.prepare("insert into customers (id, email, created_at) values (?, ?, ?)").bind("cust_1", email, "2026-01-01T00:00:00Z").run();
+    await env.DB
+      .prepare(
+        "insert into licenses (id, customer_id, tier, seats, max_activations, status, valid_until, payment_provider, license_key, created_at) values (?, 'cust_1', ?, 6, 2, 'active', null, ?, 'k', ?)",
+      )
+      .bind("lic_1", tier, tier === "trial" ? "none" : "stripe", "2026-01-01T00:00:00Z")
+      .run();
+  }
+
+  it("refuses when this email already has a paid or complimentary licence, before any tax calculation or customer", async () => {
+    const env = checkoutEnv();
+    await seedLicence(env, "family@example.com", "core");
+    const response = await handleFamilyAnnualCheckout(post("TX"), env, createSlidingWindowLimiter());
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ error: "introductory_already_used" });
+    expect(stripe.taxCalculations).toEqual([]);
+    expect(stripe.customers).toEqual([]);
+    expect(stripe.sessions).toEqual([]);
+  });
+
+  it("a trial licence does not use up the first year", async () => {
+    const env = checkoutEnv();
+    await seedLicence(env, "family@example.com", "trial");
+    expect((await handleFamilyAnnualCheckout(post("TX"), env, createSlidingWindowLimiter())).status).toBe(200);
+  });
+
+  it("refuses when a Stripe customer with this email has any subscription, in any status", async () => {
+    stripe.existingCustomers = [{ id: "cus_prior", email: "family@example.com" }];
+    stripe.put(fakeSubscription({ id: "sub_prior", customerId: "cus_prior", status: "canceled" }));
+    const response = await handleFamilyAnnualCheckout(post("TX"), checkoutEnv(), createSlidingWindowLimiter());
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ error: "introductory_already_used" });
+    expect(stripe.sessions).toEqual([]);
+  });
+
+  it("a Stripe customer with no subscriptions does not use it up", async () => {
+    stripe.existingCustomers = [{ id: "cus_abandoned", email: "family@example.com" }];
+    expect((await handleFamilyAnnualCheckout(post("TX"), checkoutEnv(), createSlidingWindowLimiter())).status).toBe(200);
+  });
+
+  it("the customer is created only after the tax decision passes", async () => {
+    stripe.taxAnswer = (p) => fakeCalculation({ amount: p.line_items[0]!.amount, tax: 0, state: "NY", reasons: ["not_collecting"] });
+    await handleFamilyAnnualCheckout(post("NY"), checkoutEnv(), createSlidingWindowLimiter());
+    expect(stripe.calls).toContain("tax.calculations.create NY");
+    expect(stripe.customers).toEqual([]);
   });
 });

@@ -32,6 +32,18 @@
         "currency": "usd",
         "lookup_key": "bede_family_deposit",
         "balance_due": "seven days before the confirmed onboarding date"
+      },
+      "offer_restrictions": {
+        "first_qualifying_families": 100,
+        "deposit_before": "2027-01-15",
+        "onboarding_begins": "2027-01-22",
+        "approved": true,
+        "enforced": false,
+        "open": [
+          "how families are counted and what qualifies a family",
+          "how the limit and the deadline are enforced",
+          "the time zone of the deadline"
+        ]
       }
     },
     {

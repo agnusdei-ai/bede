@@ -41,6 +41,20 @@ export interface Plan {
   /** The optional deposit. Its purchase path stays closed (see
    * DEPOSIT_PURCHASE_OPEN). */
   readonly deposit?: Deposit;
+  /** Approved restrictions on the introductory offer (entry 69). Recorded,
+   * not enforced: how they are counted and enforced, and the deadline's
+   * time zone, are open. */
+  readonly offer_restrictions?: OfferRestrictions;
+}
+
+export interface OfferRestrictions {
+  readonly first_qualifying_families: number;
+  /** A successful deposit before this date (time zone open). */
+  readonly deposit_before: string;
+  readonly onboarding_begins: string;
+  readonly approved: boolean;
+  readonly enforced: boolean;
+  readonly open: readonly string[];
 }
 
 export interface Deposit {

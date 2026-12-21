@@ -114,6 +114,8 @@ export interface LivePrice {
   readonly tax_behavior?: string | null;
   /** The price's product tax code, when the product was expanded. */
   readonly tax_code?: string | null;
+  /** The price's product id. */
+  readonly product_id?: string | null;
 }
 
 /** A live Stripe coupon, as the introductory-price check compares it. */
@@ -122,6 +124,25 @@ export interface LiveCoupon {
   readonly currency: string | null;
   readonly duration: string;
   readonly valid: boolean;
+  /** applies_to.products: the coupon must name exactly the annual product. */
+  readonly applies_to_products: readonly string[] | null;
+  /** Neither is trusted: a coupon carrying either is refused (the
+   * first-100 limit and any deadline are open owner decisions). */
+  readonly max_redemptions: number | null;
+  readonly redeem_by: number | null;
+}
+
+/** A Stripe coupon as the checks compare it. */
+export function liveCouponOf(c: Stripe.Coupon): LiveCoupon {
+  return {
+    amount_off: c.amount_off ?? null,
+    currency: c.currency ?? null,
+    duration: c.duration,
+    valid: c.valid,
+    applies_to_products: c.applies_to?.products ?? null,
+    max_redemptions: c.max_redemptions ?? null,
+    redeem_by: c.redeem_by ?? null,
+  };
 }
 
 export interface HealthDeps {
@@ -144,6 +165,7 @@ export function livePriceOf(price: Stripe.Price): LivePrice {
     tax_code: product !== null && typeof product === "object" && "tax_code" in product
       ? (typeof product.tax_code === "string" ? product.tax_code : product.tax_code?.id ?? null)
       : null,
+    product_id: typeof product === "string" ? product : product?.id ?? null,
   };
 }
 
@@ -154,8 +176,7 @@ async function livePrices(env: Env, lookupKeys: string[]): Promise<LivePrice[]> 
 
 async function liveCoupon(env: Env, id: string): Promise<LiveCoupon | null> {
   try {
-    const c = await stripeClient(env).coupons.retrieve(id);
-    return { amount_off: c.amount_off ?? null, currency: c.currency ?? null, duration: c.duration, valid: c.valid };
+    return liveCouponOf(await stripeClient(env).coupons.retrieve(id, { expand: ["applies_to"] }));
   } catch (err) {
     if (isStripeNotFound(err)) return null;
     throw err;
@@ -165,7 +186,11 @@ async function liveCoupon(env: Env, id: string): Promise<LiveCoupon | null> {
 /** Whether a plan's introductory coupon takes exactly the difference between
  * the regular price and the first-year price off, once. True for a plan with
  * no introductory price. A Stripe error counts as a mismatch. */
-export async function introductoryCouponMatches(plan: Plan, fetch: (id: string) => Promise<LiveCoupon | null>): Promise<boolean> {
+export async function introductoryCouponMatches(
+  plan: Plan,
+  fetch: (id: string) => Promise<LiveCoupon | null>,
+  productId: string | null,
+): Promise<boolean> {
   const off = introductoryDiscountCents(plan);
   if (off === 0) return true;
   if (!plan.introductory_coupon_id) return false;
@@ -180,7 +205,14 @@ export async function introductoryCouponMatches(plan: Plan, fetch: (id: string) 
     coupon.valid &&
     coupon.duration === "once" &&
     coupon.amount_off === off &&
-    (coupon.currency ?? "").toLowerCase() === plan.currency.toLowerCase()
+    (coupon.currency ?? "").toLowerCase() === plan.currency.toLowerCase() &&
+    // Restricted to the annual product, and to nothing else.
+    productId !== null &&
+    coupon.applies_to_products !== null &&
+    coupon.applies_to_products.length === 1 &&
+    coupon.applies_to_products[0] === productId &&
+    coupon.max_redemptions === null &&
+    coupon.redeem_by === null
   );
 }
 
@@ -313,10 +345,21 @@ export async function handleHealth(env: Env, deps: HealthDeps = {}): Promise<Res
   let mismatches: string[] = [];
   if (openPlans.length > 0) {
     if (stripeKeyAllowed(env)) {
-      mismatches = await priceMismatches(openPlans, deps.prices ?? ((keys) => livePrices(env, keys)), productTaxCode(env));
+      const fetchPrices = deps.prices ?? ((keys: string[]) => livePrices(env, keys));
+      let live: LivePrice[] = [];
+      try {
+        live = await fetchPrices(openPlans.map((p) => p.lookup_key).filter((k): k is string => k !== null));
+      } catch {
+        live = [];
+      }
+      mismatches = await priceMismatches(openPlans, async () => live, productTaxCode(env));
       checks.stripe_prices = mismatches.length === 0;
       const coupon = deps.coupon ?? ((id: string) => liveCoupon(env, id));
-      checks.introductory_price = (await Promise.all(openPlans.map((plan) => introductoryCouponMatches(plan, coupon)))).every(Boolean);
+      checks.introductory_price = (
+        await Promise.all(
+          openPlans.map((plan) => introductoryCouponMatches(plan, coupon, live.find((p) => p.lookup_key === plan.lookup_key)?.product_id ?? null)),
+        )
+      ).every(Boolean);
       try {
         checks.stripe_tax_active = (await (deps.taxSettingsStatus ?? (async () => (await stripeClient(env).tax.settings.retrieve()).status))()) === "active";
       } catch {

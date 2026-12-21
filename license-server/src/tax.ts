@@ -134,7 +134,11 @@ export type BlockReason =
   /** The price came back tax-inclusive; prices here are before tax. */
   | "tax_inclusive"
   /** Stripe could not be asked, or did not answer. */
-  | "calculation_failed";
+  | "calculation_failed"
+  /** Stripe did not say which state it taxed. */
+  | "jurisdiction_missing"
+  /** Stripe taxed a different state from the billing address given. */
+  | "jurisdiction_mismatch";
 
 export interface TaxDecision {
   readonly status: TaxStatus;
@@ -150,33 +154,71 @@ export interface TaxDecision {
 }
 
 /** The fields of a Stripe tax calculation this module reads. */
-export type CalculationAnswer = Pick<Stripe.Tax.Calculation, "amount_total" | "tax_amount_exclusive" | "tax_amount_inclusive" | "tax_breakdown">;
+export type CalculationAnswer = Pick<Stripe.Tax.Calculation, "amount_total" | "tax_amount_exclusive" | "tax_amount_inclusive" | "tax_breakdown" | "customer_details">;
+
+/** Stripe's answer reduced to what the rules read, so a tax calculation and
+ * an invoice (a renewal) are judged by the same rules. */
+export interface TaxAnswer {
+  readonly taxExclusive: number;
+  readonly taxInclusive: number;
+  /** The jurisdiction Stripe says it used: the state on each breakdown entry,
+   * and the state on the address Stripe taxed. Null where Stripe gave none. */
+  readonly breakdown: ReadonlyArray<{ readonly inclusive: boolean; readonly reason: string; readonly state: string | null }>;
+  readonly addressState: string | null;
+}
+
+export function answerFromCalculation(calc: CalculationAnswer): TaxAnswer {
+  return {
+    taxExclusive: calc.tax_amount_exclusive,
+    taxInclusive: calc.tax_amount_inclusive ?? 0,
+    breakdown: (calc.tax_breakdown ?? []).map((entry) => ({
+      inclusive: entry.inclusive === true,
+      reason: String(entry.taxability_reason ?? ""),
+      state: entry.tax_rate_details?.state ?? null,
+    })),
+    addressState: calc.customer_details?.address?.state ?? null,
+  };
+}
 
 function blocked(destination: string, obligation: Obligation, blockReason: BlockReason, reasons: readonly string[], amount: number): TaxDecision {
   return { status: "blocked", destination, taxCents: 0, totalCents: amount, reasons, obligation, blockReason };
 }
 
-/** Decide from Stripe's answer whether a sale may go on. Pure. */
+/**
+ * Decide from Stripe's answer whether a sale may go on. Pure.
+ *
+ * The obligation is looked up for the state STRIPE says it taxed (each
+ * breakdown entry's state, and the state of the address it taxed), never the
+ * state typed into the form: a ZIP code in one state with another state
+ * chosen would otherwise be judged under the wrong state's record. A missing
+ * or different state blocks.
+ */
 export function classifyTaxCalculation(
   env: Pick<Env, "TAX_COLLECTION_REQUIRED_STATES" | "TAX_NO_OBLIGATION_STATES">,
   address: Pick<BillingAddress, "state" | "country">,
   amountCents: number,
-  answer: CalculationAnswer,
+  answer: TaxAnswer,
 ): TaxDecision {
   const destination = `${address.country}-${address.state}`;
+  const reasons = answer.breakdown.map((entry) => entry.reason);
   if (address.country !== "US" || !isJurisdiction(address.state)) {
-    return blocked(destination, "unresolved", "destination_not_configured", [], amountCents);
+    return blocked(destination, "unresolved", "destination_not_configured", reasons, amountCents);
+  }
+  const breakdownStates = answer.breakdown.map((e) => e.state).filter((s): s is string => typeof s === "string" && s.length > 0);
+  if (breakdownStates.length === 0) return blocked(destination, "unresolved", "jurisdiction_missing", reasons, amountCents);
+  const reported = new Set([...breakdownStates, ...(answer.addressState ? [answer.addressState] : [])].map((s) => s.toUpperCase()));
+  if (reported.size !== 1 || !reported.has(address.state)) {
+    const taxed = [...new Set(breakdownStates.map((st) => st.toUpperCase()))].join("+");
+    return blocked(`US-${taxed}`, "unresolved", "jurisdiction_mismatch", reasons, amountCents);
   }
   const obligation = obligationFor(env, address.state);
-  const breakdown = answer.tax_breakdown ?? [];
-  const reasons = breakdown.map((entry) => String(entry.taxability_reason ?? ""));
-  if ((answer.tax_amount_inclusive ?? 0) !== 0 || breakdown.some((entry) => entry.inclusive)) {
+  if (answer.taxInclusive !== 0 || answer.breakdown.some((entry) => entry.inclusive)) {
     return blocked(destination, obligation, "tax_inclusive", reasons, amountCents);
   }
   if (reasons.includes("not_supported")) {
     return blocked(destination, obligation, "calculation_not_supported", reasons, amountCents);
   }
-  const tax = answer.tax_amount_exclusive;
+  const tax = answer.taxExclusive;
   if (!Number.isInteger(tax) || tax < 0) return blocked(destination, obligation, "calculation_failed", reasons, amountCents);
 
   const notCollecting = reasons.includes("not_collecting");
@@ -244,5 +286,5 @@ export async function decideTax(
   if (answer === null || typeof answer !== "object" || typeof answer.tax_amount_exclusive !== "number") {
     return blocked(destination, obligationFor(env, input.address.state), "calculation_failed", [], input.amountCents);
   }
-  return classifyTaxCalculation(env, input.address, input.amountCents, answer);
+  return classifyTaxCalculation(env, input.address, input.amountCents, answerFromCalculation(answer));
 }

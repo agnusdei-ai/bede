@@ -80,6 +80,9 @@ export interface FakeCoupon {
   currency: string | null;
   duration: "once" | "repeating" | "forever";
   valid: boolean;
+  applies_to?: { products: string[] } | null;
+  max_redemptions?: number | null;
+  redeem_by?: number | null;
 }
 
 /** Answers tax.calculations.create for an address: return a calculation, or
@@ -94,7 +97,11 @@ export function fakeCalculation(input: {
   state: string;
   reasons: string[];
   inclusive?: boolean;
+  /** The state Stripe reports it taxed, when it differs from the address
+   * given (a ZIP code in another state). null: Stripe names no state. */
+  taxedState?: string | null;
 }): Stripe.Tax.Calculation {
+  const taxed = input.taxedState === undefined ? input.state : input.taxedState;
   const breakdown: Stripe.Tax.Calculation.TaxBreakdown[] = input.reasons.map((reason, i) => ({
     amount: i === 0 ? input.tax : 0,
     inclusive: input.inclusive ?? false,
@@ -103,7 +110,7 @@ export function fakeCalculation(input: {
       flat_amount: null,
       percentage_decimal: input.tax > 0 && i === 0 ? ((input.tax / input.amount) * 100).toFixed(4) : "0.0",
       rate_type: "percentage",
-      state: input.state,
+      state: taxed,
       tax_type: "sales_tax",
     },
     taxability_reason: reason as Stripe.Tax.Calculation.TaxBreakdown.TaxabilityReason,
@@ -142,7 +149,9 @@ export class StripeFake {
   readonly portals: Array<Record<string, unknown>> = [];
   readonly customers: Array<Record<string, unknown>> = [];
   readonly taxCalculations: TaxCalculationParams[] = [];
-  coupons: FakeCoupon[] = [{ id: "bede_family_first_year", amount_off: 60_000, currency: "usd", duration: "once", valid: true }];
+  coupons: FakeCoupon[] = [{ id: "bede_family_first_year", amount_off: 60_000, currency: "usd", duration: "once", valid: true, applies_to: { products: ["prod_family"] }, max_redemptions: null, redeem_by: null }];
+  /** Customers already on the Stripe account, for customers.list by email. */
+  existingCustomers: Array<{ id: string; email: string }> = [];
   /** Default: taxed at a flat sample 5% with "standard_rated". */
   taxAnswer: TaxAnswerer = (params) => {
     const amount = params.line_items[0]!.amount;
@@ -204,14 +213,20 @@ export class StripeFake {
         },
       },
       coupons: {
-        retrieve: async (id: string) => {
+        retrieve: async (id: string, params?: { expand?: string[] }) => {
           this.calls.push(`coupons.retrieve ${id}`);
           const c = this.coupons.find((x) => x.id === id);
           if (!c) throw Object.assign(new Error("No such coupon"), { statusCode: 404, code: "resource_missing" });
-          return { ...c, object: "coupon" };
+          // applies_to is returned only when expanded, as Stripe does.
+          const expanded = (params?.expand ?? []).includes("applies_to");
+          return { ...c, applies_to: expanded ? c.applies_to ?? null : undefined, max_redemptions: c.max_redemptions ?? null, redeem_by: c.redeem_by ?? null, object: "coupon" };
         },
       },
       customers: {
+        list: async (params: { email?: string }) => {
+          this.calls.push(`customers.list`);
+          return { data: this.existingCustomers.filter((c) => c.email === params.email), has_more: false };
+        },
         create: async (params: Record<string, unknown>) => {
           this.calls.push("customers.create");
           this.customers.push(params);

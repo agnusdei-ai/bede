@@ -20,11 +20,21 @@ const ANNUAL: LivePrice = {
   interval_count: 1,
   tax_behavior: "exclusive",
   tax_code: TAX_CODE,
+  product_id: "prod_family",
+};
+const COUPON: LiveCoupon = {
+  amount_off: 60_000,
+  currency: "usd",
+  duration: "once",
+  valid: true,
+  applies_to_products: ["prod_family"],
+  max_redemptions: null,
+  redeem_by: null,
 };
 /** Mock Stripe answers: the introductory coupon as pricing.json implies
  * it, and Stripe Tax's settings active. */
 const TAX_DEPS: { coupon: (id: string) => Promise<LiveCoupon | null>; taxSettingsStatus: () => Promise<string> } = {
-  coupon: async () => ({ amount_off: 60_000, currency: "usd", duration: "once", valid: true }),
+  coupon: async () => COUPON,
   taxSettingsStatus: async () => "active",
 };
 
@@ -301,13 +311,18 @@ describe("tax setup while checkout is open (mock Stripe answers)", () => {
     expect((await run({}, { taxSettingsStatus: async () => { throw new Error("down"); } })).status).toBe(503);
   });
 
-  it("fails when the introductory coupon is missing, the wrong amount, not once, or invalid", async () => {
+  it("fails when the introductory coupon is missing, the wrong amount, not once, invalid, not restricted to the annual product, or carries a redemption limit or deadline", async () => {
     for (const coupon of [
       async () => null,
-      async () => ({ amount_off: 50_000, currency: "usd", duration: "once", valid: true }),
-      async () => ({ amount_off: 60_000, currency: "usd", duration: "forever", valid: true }),
-      async () => ({ amount_off: 60_000, currency: "usd", duration: "once", valid: false }),
-      async () => ({ amount_off: 60_000, currency: "eur", duration: "once", valid: true }),
+      async () => ({ ...COUPON, amount_off: 50_000 }),
+      async () => ({ ...COUPON, duration: "forever" }),
+      async () => ({ ...COUPON, valid: false }),
+      async () => ({ ...COUPON, currency: "eur" }),
+      async () => ({ ...COUPON, applies_to_products: null }),
+      async () => ({ ...COUPON, applies_to_products: ["prod_family", "prod_other"] }),
+      async () => ({ ...COUPON, applies_to_products: ["prod_other"] }),
+      async () => ({ ...COUPON, max_redemptions: 100 }),
+      async () => ({ ...COUPON, redeem_by: 1_800_000_000 }),
     ]) {
       const { status, body } = await run({}, { coupon });
       expect(status).toBe(503);

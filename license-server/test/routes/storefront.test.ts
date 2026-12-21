@@ -326,10 +326,14 @@ describe("/checkout/family-annual", () => {
     ["missing", []],
     ["the wrong amount", [{ id: "bede_family_first_year", amount_off: 50_000, currency: "usd", duration: "once", valid: true }]],
     ["repeating", [{ id: "bede_family_first_year", amount_off: 60_000, currency: "usd", duration: "forever", valid: true }]],
-    ["no longer valid", [{ id: "bede_family_first_year", amount_off: 60_000, currency: "usd", duration: "once", valid: false }]],
+    ["no longer valid", [{ id: "bede_family_first_year", amount_off: 60_000, currency: "usd", duration: "once", valid: false, applies_to: { products: ["prod_family"] } }]],
+    ["not restricted to a product", [{ id: "bede_family_first_year", amount_off: 60_000, currency: "usd", duration: "once", valid: true, applies_to: null }]],
+    ["restricted to another product", [{ id: "bede_family_first_year", amount_off: 60_000, currency: "usd", duration: "once", valid: true, applies_to: { products: ["prod_other"] } }]],
+    ["limited to 100 redemptions", [{ id: "bede_family_first_year", amount_off: 60_000, currency: "usd", duration: "once", valid: true, applies_to: { products: ["prod_family"] }, max_redemptions: 100 }]],
+    ["given a deadline", [{ id: "bede_family_first_year", amount_off: 60_000, currency: "usd", duration: "once", valid: true, applies_to: { products: ["prod_family"] }, redeem_by: 1_800_000_000 }]],
   ] as const) {
     it(`refuses (503) when the introductory coupon is ${what}, and creates no session`, async () => {
-      stripe.coupons = [...coupons];
+      stripe.coupons = structuredClone(coupons) as unknown as typeof stripe.coupons;
       const response = await handleFamilyAnnualCheckout(checkoutRequest(), makeEnv(), createSlidingWindowLimiter());
       expect(response.status).toBe(503);
       expect(stripe.sessions).toEqual([]);
@@ -395,7 +399,7 @@ describe("/checkout/family-annual", () => {
       mode: "subscription",
       customer: "cus_new_1",
       customer_update: { address: "never" },
-      billing_address_collection: "required",
+      billing_address_collection: "auto",
       automatic_tax: { enabled: true },
       line_items: [{ price: "price_live_annual", quantity: 1 }],
       discounts: [{ coupon: "bede_family_first_year" }],

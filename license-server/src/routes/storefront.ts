@@ -50,7 +50,7 @@ import {
   type Plan,
 } from "../pricing";
 import { stripeClient, stripeKeyAllowed } from "../stripe_client";
-import { introductoryCouponMatches, livePriceOf, priceMismatches } from "./health";
+import { introductoryCouponMatches, liveCouponOf, livePriceOf, priceMismatches } from "./health";
 import { decideTax, isJurisdiction, productTaxCode, US_JURISDICTIONS, type BillingAddress, type TaxDecision } from "../tax";
 import { newOperationId, record as recordBillingEvent } from "../audit/billing_events";
 
@@ -472,6 +472,11 @@ export function handleSchools(): Response {
  * is never charged a price the storefront does not show. A Stripe error
  * propagates. */
 export async function priceIdForPlan(env: Env, plan: Plan): Promise<string | null> {
+  return (await priceForPlan(env, plan))?.id ?? null;
+}
+
+/** priceIdForPlan, with the price's product id (the coupon must name it). */
+export async function priceForPlan(env: Env, plan: Plan): Promise<{ id: string; productId: string | null } | null> {
   if (plan.lookup_key === null) return null;
   const prices = await stripeClient(env).prices.list({ lookup_keys: [plan.lookup_key], active: true, limit: 1, expand: ["data.product"] });
   const price = prices.data[0];
@@ -481,7 +486,33 @@ export async function priceIdForPlan(env: Env, plan: Plan): Promise<string | nul
     console.error(`[license-server] checkout: the Stripe price for ${plan.lookup_key} differs from pricing.json; refused`);
     return null;
   }
-  return price.id;
+  return { id: price.id, productId: live.product_id ?? null };
+}
+
+/** Whether this household has had a first year already: a paid or
+ * complimentary Bede licence here (a trial is not one), or any Stripe
+ * subscription, in any status, on a customer with this email. The
+ * introductory price is once per household (owner review of #1119). A
+ * Stripe error propagates; the caller refuses. */
+export async function introductoryAlreadyUsed(env: Env, email: string): Promise<boolean> {
+  const normalized = email.trim().toLowerCase();
+  if (env.DB) {
+    const row = await env.DB
+      .prepare(
+        `select count(*) as n from licenses l join customers c on c.id = l.customer_id
+         where lower(c.email) = ? and l.tier != 'trial'`,
+      )
+      .bind(normalized)
+      .first<{ n: number }>();
+    if (Number(row?.n ?? 0) > 0) return true;
+  }
+  const stripe = stripeClient(env);
+  const customers = await stripe.customers.list({ email: normalized, limit: 100 });
+  for (const customer of customers.data) {
+    const subs = await stripe.subscriptions.list({ customer: customer.id, status: "all", limit: 1 });
+    if (subs.data.length > 0) return true;
+  }
+  return false;
 }
 
 /** GET  /checkout/family-annual: the billing-address form, when checkout is open.
@@ -506,6 +537,9 @@ const TAX_REFUSAL: Record<string, { status: number; title: string; body: string 
   reason_unrecognised: { status: 409, title: "We could not confirm the tax", body: "The tax for that address could not be confirmed, so we stopped." },
   tax_inclusive: { status: 503, title: "Online checkout is not open yet", body: "Our price setup is not finished." },
   calculation_failed: { status: 502, title: "We could not work out the tax", body: "Something went wrong working out the tax. Please try again in a few minutes." },
+  jurisdiction_missing: { status: 409, title: "We could not confirm the tax", body: "The tax for that address could not be confirmed, so we stopped." },
+  jurisdiction_mismatch: { status: 409, title: "Please check your address", body: "The ZIP code and the state do not match, so we stopped." },
+  introductory_already_used: { status: 409, title: "The first-year price is used", body: "The first-year price is once per household, and this email already has a membership." },
 };
 
 function taxRefusal(req: Request, code: keyof typeof TAX_REFUSAL): Response {
@@ -655,14 +689,18 @@ export async function handleCheckout(
   let sessionUrl: string;
   let sessionId: string | null = null;
   try {
-    const priceId = await priceIdForPlan(env, plan);
-    if (priceId === null || !(await introductoryCouponMatches(plan, async (id) => {
-      const c = await stripeClient(env).coupons.retrieve(id);
-      return { amount_off: c.amount_off ?? null, currency: c.currency ?? null, duration: c.duration, valid: c.valid };
-    }))) {
+    const price = await priceForPlan(env, plan);
+    const priceId = price?.id ?? null;
+    if (price === null || !(await introductoryCouponMatches(plan, async (id) => {
+      return liveCouponOf(await stripeClient(env).coupons.retrieve(id, { expand: ["applies_to"] }));
+    }, price.productId))) {
       console.error(`[license-server] checkout: no usable Stripe price or introductory coupon for ${plan.lookup_key}`);
       if (wantsHtml(req)) return refusalPage("unconfigured", 503, { "retry-after": "3600" });
       return Response.json({ error: "checkout_not_configured" }, { status: 503, headers: { "retry-after": "3600" } });
+    }
+
+    if (introductoryDiscountCents(plan) > 0 && (await introductoryAlreadyUsed(env, parsed.email))) {
+      return taxRefusal(req, "introductory_already_used");
     }
 
     decision = await decideTax(env, { amountCents: amount, currency: plan.currency, taxCode, reference: plan.id, address: parsed.address });
@@ -697,10 +735,15 @@ export async function handleCheckout(
     const session = await stripe.checkout.sessions.create({
       mode: "subscription",
       customer: customer.id,
+      // Tax is meant to be worked out from the customer's saved address,
+      // which Checkout may not change; "auto" asks only for what the card
+      // itself needs. That Stripe Checkout taxes only this address is
+      // UNVERIFIED until the staging run; the webhook compares what was
+      // charged with what was shown (src/billing/tax_check.ts).
       customer_update: { address: "never", name: "auto" },
-      billing_address_collection: "required",
+      billing_address_collection: "auto",
       automatic_tax: { enabled: true },
-      line_items: [{ price: priceId, quantity: 1 }],
+      line_items: [{ price: priceId!, quantity: 1 }],
       ...(discounts ? { discounts } : {}),
       // The licence is issued from this tag, never from the price, so a
       // family on an older price is still issued (src/sync.ts).

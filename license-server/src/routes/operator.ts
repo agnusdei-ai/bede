@@ -33,8 +33,10 @@ import type { SlidingWindowLimiter } from "../ratelimit";
 import { RATE_LIMITS, clientIp, rateLimitedResponse } from "../ratelimit";
 import { storefrontUrl } from "../config";
 import { ANNUAL_TERM_DAYS, annualFamilyEntitlement } from "../license/entitlements";
-import { PLAN_METADATA_KEY, type Plan } from "../pricing";
-import { openCheckout, priceIdForPlan } from "./storefront";
+import { PLAN_METADATA_KEY, introductoryDiscountCents, type Plan } from "../pricing";
+import { openCheckout, priceForPlan } from "./storefront";
+import { introductoryCouponMatches, liveCouponOf } from "./health";
+import { productTaxCode } from "../tax";
 import { syncSubscription, type SyncResult } from "../sync";
 import { maskEmail, record as recordBillingEvent } from "../audit/billing_events";
 import { OVERRIDABLE_REVOCATIONS_SQL, mintPaidLicenseKey, upsertCustomer } from "../license/issue";
@@ -101,12 +103,29 @@ export function stripeOperatorDeps(env: Env): OperatorStripeDeps {
       };
     },
     async createCheckoutSession({ customer, plan, successUrl, cancelUrl }) {
-      const priceId = await priceIdForPlan(env, plan);
-      if (priceId === null) return { url: null };
+      // The same price, tax code and coupon rules as the storefront. This
+      // route still makes no tax decision of its own before payment (the
+      // test-clock customer's address is collected by Checkout), so it is
+      // evidence for renewal and dunning mechanics only, never for the
+      // purchase flow (docs/LICENSE_SERVER_SETUP.md, section 3a).
+      if (productTaxCode(env) === null) return { url: null };
+      const price = await priceForPlan(env, plan);
+      if (price === null) return { url: null };
+      const couponOk = await introductoryCouponMatches(
+        plan,
+        async (id) => liveCouponOf(await stripeClient(env).coupons.retrieve(id, { expand: ["applies_to"] })),
+        price.productId,
+      );
+      if (!couponOk) return { url: null };
+      const discounts = plan.introductory_coupon_id && introductoryDiscountCents(plan) > 0 ? [{ coupon: plan.introductory_coupon_id }] : undefined;
       const session = await stripeClient(env).checkout.sessions.create({
         mode: "subscription",
         customer,
-        line_items: [{ price: priceId, quantity: 1 }],
+        customer_update: { address: "auto" },
+        billing_address_collection: "required",
+        automatic_tax: { enabled: true },
+        line_items: [{ price: price.id, quantity: 1 }],
+        ...(discounts ? { discounts } : {}),
         // The licence is issued from this tag, exactly as for the
         // storefront's checkout.
         subscription_data: { metadata: { [PLAN_METADATA_KEY]: plan.id, origin: "test_clock" } },

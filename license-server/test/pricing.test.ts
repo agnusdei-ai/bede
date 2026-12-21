@@ -54,6 +54,17 @@ describe("src/pricing.json", () => {
     expect(DEPOSIT_PURCHASE_OPEN).toBe(false);
   });
 
+  it("records the approved first-100 limit and the deposit deadline as approved and not yet enforced", () => {
+    expect(familyPlan("annual").offer_restrictions).toEqual({
+      first_qualifying_families: 100,
+      deposit_before: "2027-01-15",
+      onboarding_begins: "2027-01-22",
+      approved: true,
+      enforced: false,
+      open: ["how families are counted and what qualifies a family", "how the limit and the deadline are enforced", "the time zone of the deadline"],
+    });
+  });
+
   it("refuses at load a price list whose deposit and balance do not add up to the first year", () => {
     const annual = familyPlan("annual");
     expect(() => checkPriceList([annual])).not.toThrow();

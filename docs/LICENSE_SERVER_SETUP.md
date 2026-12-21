@@ -159,6 +159,16 @@ After every deploy, open `GET /v1/health` and check it answers 200 and that
    | `customer.subscription.deleted` | Sync the subscription |
    | `charge.refunded` | Money went back to the customer: the licence is put **on hold** (recorded, flagged for the operator, operator emailed), not revoked |
    | `charge.dispute.created` | The customer disputed a charge: the same hold |
+   | `invoice.created` | A renewal invoice was drafted (billing reason `subscription_cycle`): its tax is checked with the checkout rules; one that does not pass is recorded (`renewal_tax_flagged`) and the operator is alerted. Nothing is changed automatically. Any other drafted invoice is acknowledged and ignored |
+
+   `checkout.session.completed` and the first `invoice.paid` (billing reason
+   `subscription_create`) also compare the tax Stripe charged, and the state
+   it used, with the tax the family was shown (`bede_tax_cents`,
+   `bede_tax_destination` in the metadata). A mismatch holds the licence
+   (`hold_reason` `tax_mismatch`, also remembered against the customer so a
+   licence issued later is held), records `checkout_tax_mismatch` and alerts
+   the operator with an operation id only. A subscription with no recorded
+   tax (bought before tax at checkout) is not judged.
 
    **A sync reads the subscription from Stripe as it is now and sets the
    licence to match**, so the order events arrive in, a duplicate, or an
@@ -196,8 +206,14 @@ After every deploy, open `GET /v1/health` and check it answers 200 and that
    | `subscriptions.update` | Cancellation (`cancel_at_period_end`) | Subscriptions: write |
    | `invoices.list` | Cancellation (open invoices) | Invoices: read |
    | price expansion on `subscriptions.retrieve` | Cancellation (the plan shown to the family) | Prices: read |
-   | `prices.list` (by lookup key) | Checkout, and `GET /v1/health`'s price check | Prices: read |
-   | `checkout.sessions.create` | `GET /checkout/family-annual`, and the staging-only test-clock route | Checkout Sessions: write |
+   | `prices.list` (by lookup key, product expanded) | Checkout, the test-clock route, and `GET /v1/health`'s price check | Prices: read, Products: read |
+   | `coupons.retrieve` (applies_to expanded) | Checkout, the test-clock route, and `GET /v1/health`'s coupon check | Coupons: read |
+   | `tax.calculations.create` | `POST /checkout/family-annual` (tax before payment) | Tax calculations and transactions: write |
+   | `tax.settings.retrieve` | `GET /v1/health`'s `stripe_tax_active` | Tax settings: read |
+   | `customers.list` (by email) | `POST /checkout/family-annual` (has this household had a first year?) | Customers: read |
+   | `subscriptions.list` (status all) | The same check | Subscriptions: read |
+   | `customers.create` | `POST /checkout/family-annual`, only after the tax decision passes | Customers: write |
+   | `checkout.sessions.create` | `POST /checkout/family-annual`, and the staging-only test-clock route | Checkout Sessions: write |
    | `billingPortal.sessions.create` | `POST /v1/billing/portal` | Customer portal: write |
    | `charges.retrieve` | Disputes (a dispute names its charge, not its customer) | Charges: read |
    | `customers.retrieve` | The staging-only test-clock route | Customers: read (test mode only) |
@@ -261,12 +277,33 @@ Tax at checkout is in 1.0 under `Freeze exception: checkout tax`
    (`src/tax.ts`) and writes the decision to the billing ledger
    (`checkout_tax_decided`, with destination, Stripe's taxability reasons,
    the recorded obligation and the tax in cents).
-3. If the sale may go on, it creates a Stripe customer with that address and
-   a subscription-mode Checkout Session with automatic tax on, the address
-   locked (`customer_update.address = never`), billing address required and
-   the first-year coupon. The family sees a page with the first-year price,
-   the tax line and the total, and a link to Stripe's payment page.
-   Renewals are taxed by Stripe at renewal.
+3. The first-year price is once per household: an email that already has a
+   paid or complimentary licence here, or a Stripe customer with any
+   subscription in any status, is refused (`introductory_already_used`).
+   A trial licence does not count. That trials do not count is this PR's
+   reading and is for the owner to confirm.
+4. If the sale may go on, it creates the Stripe customer with that address
+   (only now, so a refused sale leaves no customer behind) and a
+   subscription-mode Checkout Session with automatic tax on, the customer's
+   address locked (`customer_update.address = never`), billing address
+   collection `auto` (only what the card needs) and the first-year coupon.
+   The family sees a page with the first-year price, the tax line and the
+   total, and a link to Stripe's payment page.
+5. Renewals are taxed by Stripe at renewal. Each drafted renewal invoice is
+   checked with the same rules (the webhook table above).
+
+**The address lock is UNVERIFIED.** Stripe's documentation says Checkout taxes
+the existing customer's address when `customer_update.address` is `never`,
+and `billing_address_collection: auto` asks only for what the card needs. That
+Stripe Checkout cannot be made to tax another address this way has not been
+checked against Stripe; the mock tests cannot show it. The staging matrix
+compares each session's tax with the Worker's, and the webhook's
+charged-against-shown check holds any licence where they differ.
+
+**The decision uses the state Stripe says it taxed**, from the calculation's
+breakdown and address, not the state chosen in the form. A ZIP code in one
+state with another state chosen blocks (`jurisdiction_mismatch`), and so does
+an answer that names no state (`jurisdiction_missing`).
 
 **A zero is never taken as "nothing owed" on its own.** Only an established
 zero proceeds: Stripe says the sale is not subject to tax, product exempt,
@@ -295,6 +332,21 @@ sale blocks today):
   registration in each state recorded as requiring collection.
   `GET /v1/health`'s `stripe_tax_active` reads the settings status.
 
+**Approved offer restrictions** (owner, recorded with entry 69): the
+first-year price is for the **first 100 qualifying families**, and the
+**booking deadline is a successful deposit before January 15, 2027**, with
+**onboarding beginning January 22, 2027**. `src/pricing.json` records both.
+Still open, and **not yet enforced** by the code:
+
+- how families are counted, and what qualifies a family;
+- how the limit and the deadline are enforced;
+- the time zone of the deadline.
+
+The coupon is refused by checkout and `GET /v1/health` if it carries a
+`max_redemptions` or `redeem_by` of its own, so neither restriction is
+enforced by a Stripe setting nobody chose either. Checkout stays closed, and
+the deposit path stays closed, until enforcement is decided.
+
 **Owner decisions still open** (recorded here, not decided by code):
 
 - **Product tax classification.** What is to be classified: the annual
@@ -309,6 +361,11 @@ sale blocks today):
 - **Collection obligations and registrations** per state, which fill the two
   lists above.
 - **Deposit treatment**, below.
+- **Membership start and licence start.** What the code does today: the
+  licence is issued when the payment has arrived and is valid to Stripe's
+  current period end, so a first year runs from the purchase date. Nothing
+  reads the onboarding date (January 22, 2027) yet. Whether the membership,
+  and the licence, should start at onboarding instead is open.
 
 Checking it: `test/checkout_tax.test.ts` drives the real checkout and tax
 code through all 51 jurisdictions against mock Stripe answers and writes
@@ -346,7 +403,8 @@ Decisions still needed before it opens:
    or another way), and what happens if it is not paid by the due date.
 2. How the deposit and the tax on it are credited against the first year.
 3. Refund and rescheduling treatment for the deposit and the balance.
-4. When the membership, and so the licence, starts.
+4. When the membership, and so the licence, starts (see "Membership start
+   and licence start" above).
 
 ## 2. Resend
 
@@ -506,11 +564,16 @@ fail until they are replaced. Set it up once:
    and the mail client sends nothing at all, rather than to anyone.
 
 **Renewals and declined renewals, with a test clock.** A Stripe test clock
-attaches only to a customer created on it, and the storefront's checkout
-passes no customer, so staging has one extra operator route,
+attaches only to a customer created on the clock, and the storefront's
+checkout creates its own customer, so staging has one extra operator route,
 `POST /operator/test-clock-checkout`. It answers 404 unless
 `STRIPE_TEST_CLOCK_CHECKOUT` is `enabled` (set only in the staging block) and
-`BEDE_ENVIRONMENT` is `staging`, and 403 for a live key.
+`BEDE_ENVIRONMENT` is `staging`, and 403 for a live key. It uses the same
+price, product tax code and first-year coupon checks as the storefront, with
+automatic tax on, but makes no tax decision before payment (Checkout collects
+the test-clock customer's address). **It is evidence for renewal and dunning
+mechanics only, never for the purchase flow**, which only the storefront's
+`POST /checkout/family-annual` and `scripts/tax-matrix-staging.mjs` exercise.
 
 1. In the Stripe dashboard (test mode), Billing, Test clocks: create a clock,
    and on it create a customer with your allowlisted address.
@@ -661,6 +724,16 @@ production in test mode, clear those rows before going live
 so no test purchase appears in the production database.
 
 ## 5. Deploy
+
+**Repository defaults do not prove a deployed environment's settings.**
+`wrangler.jsonc` ships every sales setting empty, but a secret or a var can
+still be set on the deployed Worker. Before any licence-server deploy, inspect
+the target environment's effective configuration: run
+`npx wrangler secret list` (and `--env staging` for staging) for the secrets,
+read the `vars` block wrangler prints on deploy, and after the deploy open
+`GET /v1/health` and `GET /checkout/family-annual`. Confirm that checkout
+still answers 503 and that `info.product_tax_code`, `info.tax_obligations`
+and `info.deposit_checkout` say what you expect.
 
 Apply migrations first (section 3), then deploy. The order matters: the code
 reads migration 0008's columns and 0009's table, so deploying it before the

@@ -291,6 +291,10 @@ not a ladder of tiers. Priced per family with no per-child multiplier:
 yearly saves $389. Monthly stays $199. The tables in this entry keep the
 original figures as the record of what was decided then.
 
+**Amended by entry 69 (2026-12-21):** monthly is withdrawn. The Family
+Membership is $1,999 a year for the first 100 families while they renew, and
+$2,599 a year for every family after them.
+
 Every membership carries the same five things — Bede Tutor, Locuto messaging,
 the Family Portal, parent tools and oversight, and verified access. Bede
 Classical Core is included; publisher curriculum editions are sold separately.
@@ -1335,9 +1339,12 @@ and 27.
 
 ## 26. `[COMMERCIAL]` Whether monthly billing is in the first commercial phase
 
-**Status:** open · needs: a `contract_version` agreed with `agnusdei-ai/locuto`
-carrying a term model that renews on a cadence. The product question below is
-**ruled**; this is the half Bede cannot make alone.
+**Status:** closed
+
+**Decided (2026-12-21, owner, entry 69).** Monthly billing is not offered in
+the first commercial phase. This supersedes the 2026-10-11 ruling below, which
+is kept as the record of what was decided then; the `contract_version` it
+waited on is no longer needed for launch.
 
 **Ruled (2026-10-11, owner directive).** Paid plans are available on a
 **monthly or annual** basis. Monthly is in. Of the two shapes this entry
@@ -4275,7 +4282,11 @@ The API image was the bulk of the download (about 2.3 GB compressed). PyTorch an
 
 **Status:** closed
 
-**Amended by entry 69 (2026-12-21):** the 1.0 Family annual offer is $1,999 for the first year, then $2,599 a year, with a $999.00 deposit option.
+**Amended by entry 69 (2026-12-21):** the Family Membership is yearly only:
+$1,999 a year, kept while they renew, for the first 100 families who apply and
+onboard (support included for up to one year), and $2,599 a year from the
+first year for every family after them, with a $999.00 deposit option. There
+is no monthly offer.
 
 **Decided (2026-12-16, owner).** "The family page needs to show both monthly
 and annual." The Family Membership is **$199/month, or $1,999/year**, so paying
@@ -4376,7 +4387,7 @@ entry 67's flat $1,999/year:
 
 - **Founding families: $1,999 a year, kept while they renew.** The first 100
   families who apply and onboard pay $1,999 a year for as long as their
-  membership renews without a break. The founding price includes up to one
+  membership renews. The founding price includes up to one
   year of support.
 - **Every family after the first 100: $2,599 a year** (259900 cents), from the
   first year on.

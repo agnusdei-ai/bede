@@ -4275,6 +4275,8 @@ The API image was the bulk of the download (about 2.3 GB compressed). PyTorch an
 
 **Status:** closed
 
+**Amended by entry 69 (2026-12-21):** the 1.0 Family annual offer is $1,999 for the first year, then $2,599 a year, with a $999.00 deposit option.
+
 **Decided (2026-12-16, owner).** "The family page needs to show both monthly
 and annual." The Family Membership is **$199/month, or $1,999/year**, so paying
 yearly saves $389 ($199 x 12 = $2,388), about 16%. This amends entry 10's
@@ -4363,3 +4365,31 @@ License signing is unchanged and stays as this entry scopes it.
 `docs/LICENSE_HYBRID_SIGNATURE_DESIGN.md` is a draft for review, not a
 decision. Bede is still not "post-quantum" or "PQXDH-compliant": those words
 stay wrong against this entry.
+
+## 69. `[COMMERCIAL]` The 1.0 Family offer: an introductory first year, a regular year, a deposit, and tax at checkout
+
+**Status:** closed
+
+**Decided (2026-12-21, owner).** The 1.0 Family annual offer is **$1,999 for
+the first year, then $2,599 a year** (259900 cents), replacing entry 67's flat
+$1,999/year. Families may also start with a **$999.00 deposit**. Prices are
+shown and stored before tax. This amends entry 67; the monthly figure there is
+unchanged and monthly checkout stays closed.
+
+- **Tax at checkout is in 1.0, under a named freeze exception.** Entry 50's
+  freeze would hold it; the owner granted the exception on 2026-12-21. Pull
+  requests in this set say `Freeze exception: checkout tax`. The work
+  calculates tax from the buyer's address (Stripe Tax), refuses a sale where
+  collection is required but not set up, never treats a zero result as exempt,
+  and is checked in Stripe test mode on staging across all 51 jurisdictions
+  before production checkout opens.
+- **Settled separately, before checkout opens:**
+  - the product's tax classification and where Bede registers, with a tax
+    professional;
+  - how the deposit and the rest of the first year are charged, credited,
+    taxed and refunded;
+  - the refund, cancellation, rescheduling and renewal terms, the time zone of
+    any deadline, and when a membership starts.
+- **Not changed.** Quarterly billing stays after 1.0, and family only. The 1.0
+  software candidate (`d1cdcb97`) is unaffected; this is licence-server and
+  checkout work.

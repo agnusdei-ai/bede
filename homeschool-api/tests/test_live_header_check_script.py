@@ -63,9 +63,13 @@ def _free_port() -> int:
         return s.getsockname()[1]
 
 
-def _serve(mode: str, port: int) -> subprocess.Popen:
-    """A server in one of the three shapes the script must distinguish."""
-    code = textwrap.dedent(f"""
+def _serve(mode: str, port: int, prelude: str = "", attempts: int = 100) -> subprocess.Popen:
+    """A server in one of the three shapes the script must distinguish.
+
+    `prelude` runs in the server process before anything else (a test uses it to make the
+    name lookup slow); `attempts` is how many 0.25 s readiness checks to allow.
+    """
+    code = prelude + textwrap.dedent(f"""
         from http.server import BaseHTTPRequestHandler, HTTPServer
         HDRS = {_declared_headers()!r}
         class H(BaseHTTPRequestHandler):
@@ -87,7 +91,7 @@ def _serve(mode: str, port: int) -> subprocess.Popen:
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     # Poll with a real delay. Without one this spins through every attempt in
     # microseconds and gives up before the interpreter has even started.
-    for _ in range(100):
+    for _ in range(attempts):
         try:
             with socket.create_connection(("127.0.0.1", port), timeout=0.2):
                 return proc

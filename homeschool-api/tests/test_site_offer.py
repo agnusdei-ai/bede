@@ -21,7 +21,6 @@ OFFER_JS = ROOT / "site/assets/offer.js"
 LS = ROOT / "license-server/src"
 ROUTER = (LS / "index.ts").read_text()
 STOREFRONT = (LS / "routes/storefront.ts").read_text()
-ISSUE = (LS / "license/issue.ts").read_text()
 PRICING = json.loads((LS / "pricing.json").read_text())
 
 
@@ -75,10 +74,10 @@ def test_the_trial_button_lands_on_the_storefronts_trial_form():
 
 
 def test_the_trial_length_is_the_signed_one():
-    days = int(re.search(r"export const TRIAL_DAYS = (\d+);", ISSUE).group(1))
+    days = PRICING["license_terms"]["trial"]["days"]
     assert f"{days} days" in OFFER and f"{days}-day trial" in OFFER
     assert not re.search(r"\b(?!%d\b)\d+[- ]day" % days, re.sub(r"<!--.*?-->", "", OFFER, flags=re.S)), \
-        "the chooser names a trial length other than TRIAL_DAYS"
+        "the chooser names a trial length other than pricing.json's license_terms.trial.days"
 
 
 @pytest.mark.parametrize("figure", ["$1,999", "$199", "$389"])
@@ -152,7 +151,7 @@ def test_no_retired_tier_reappears():
 
 def test_the_privacy_inventory_names_the_same_trial_and_storefront():
     privacy = (LEGACY / "privacy/index.html").read_text()
-    days = int(re.search(r"export const TRIAL_DAYS = (\d+);", ISSUE).group(1))
+    days = PRICING["license_terms"]["trial"]["days"]
     host = next(iter(_storefront_origins(OFFER))).removeprefix("https://")
     row = re.search(r"<td>Membership buttons \(home page\)</td>.*?</tr>", privacy, re.S)
     assert row, "site/privacy/index.html has no row for the membership buttons"

@@ -12,6 +12,7 @@
 
 import type { EntitlementConfig } from "./entitlements";
 import { buildLicensePayload, signLicenseKey } from "./sign";
+import { LICENSE_TERMS } from "../pricing";
 
 /** Log replica — Workers' console is fine for operators, but tests need to
  * observe logging. Injectable so the handler stays a pure-ish function. */
@@ -46,12 +47,14 @@ export function utcDate(offsetDays = 0): string {
   return now.toISOString().slice(0, 10);
 }
 
-/** The nominal signed expiry floor for PAID licenses: +5 years (design §6.3
- * — "long nominal signed expiry"). */
-export const NOMINAL_PAID_EXPIRY_YEARS = 5;
+/** The nominal signed expiry floor for PAID licenses, from pricing.json's
+ * `license_terms.family.signed_expiry_years` (design §6.3 — "long nominal
+ * signed expiry"). */
+export const NOMINAL_PAID_EXPIRY_YEARS = LICENSE_TERMS.family.signed_expiry_years;
 
-/** The trial's baked-in signed expiry: **30 days**. Owner ruling of
- * 2026-10-26, restoring decision 36's original term: 7 days (the owner
+/** The trial's baked-in signed expiry, from pricing.json's
+ * `license_terms.trial.days`: 30 days since the owner ruling of 2026-10-26,
+ * which restored decision 36's original term. 7 days (the owner
  * supersession of 2026-10-12) is too short to verify a learning outcome.
  * Keys already signed for 7 days keep their own term; nothing here changes
  * a signed key. The spec's trial
@@ -68,7 +71,11 @@ export const NOMINAL_PAID_EXPIRY_YEARS = 5;
  * in-app warning light from the minute of issue. Both were fixed then, and
  * both now size themselves from the key's own term, so moving back to 30
  * needed no second fix; see each file. */
-export const TRIAL_DAYS = 30;
+export const TRIAL_DAYS = LICENSE_TERMS.trial.days;
+
+/** The trial's household cap: the trial IS the product, so pricing.json
+ * gives it the same cap as the paid Family plans. */
+export const TRIAL_CHILDREN = LICENSE_TERMS.trial.children;
 
 function plusYearsIso(dateIso: string, years: number): string {
   const parts = dateIso.split("-");
@@ -102,7 +109,7 @@ export async function mintTrialLicenseKey(input: {
       id: input.licenseId,
       licensee: input.customerEmail,
       tier: "trial",
-      seats: 6, // the trial IS the product: same household cap as paid
+      seats: TRIAL_CHILDREN,
       issued,
       expires: plusDaysIso(issued, TRIAL_DAYS),
     }),

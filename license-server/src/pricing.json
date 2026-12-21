@@ -1,5 +1,5 @@
 {
-  "_about": "Every Bede price, in one place. The storefront, checkout, the licence issued from a subscription, /v1/health and the tests read this file. Amounts are in cents. A plan's lookup_key is the Stripe price lookup key checkout and /v1/health use; checkout is whether the plan can ever be bought on the storefront (a deployment also has to open it in STRIPE_CHECKOUT_LOOKUP_KEYS). children is the household cap signed into the licence.",
+  "_about": "Every Bede price, in one place. The storefront, checkout, the license issued from a subscription, /v1/health and the tests read this file. Amounts are in cents. A plan's lookup_key is the Stripe price lookup key checkout and /v1/health use; checkout is whether the plan can ever be bought on the storefront (a deployment also has to open it in STRIPE_CHECKOUT_LOOKUP_KEYS). children is the household cap signed into the license. price_is_from marks a starting price (\"from $149\"), minimum_units the smallest number of units sold, commitment_months a minimum term, learner_scope a campus plan's unlimited learners at its location, hardware_included whether hardware is in the price, enrollment_window when a promotion can be signed, source where the figure was decided. Every web page that states a price or a license term is checked against this file by homeschool-api/tests/test_pricing_single_source.py.",
   "plans": [
     {
       "id": "family_monthly",
@@ -26,8 +26,23 @@
       "checkout": true
     },
     {
+      "id": "coop_family",
+      "label": "Co-op Membership",
+      "audience": "coop",
+      "cadence": "monthly",
+      "amount_cents": 14900,
+      "currency": "usd",
+      "unit": "family",
+      "children": null,
+      "lookup_key": null,
+      "checkout": false,
+      "price_is_from": true,
+      "minimum_units": 10,
+      "source": "docs/DECISIONS.md entry 10"
+    },
+    {
       "id": "school_location",
-      "label": "School location",
+      "label": "Campus location",
       "audience": "school",
       "cadence": "monthly",
       "amount_cents": 350000,
@@ -35,11 +50,32 @@
       "unit": "location",
       "children": null,
       "lookup_key": null,
-      "checkout": false
+      "checkout": false,
+      "learner_scope": "unlimited_at_location",
+      "commitment_months": 12,
+      "hardware_included": false,
+      "source": "docs/CAMPUS_LOCATION_PRICING.md (commercial offer decision, October 2026)"
+    },
+    {
+      "id": "school_location_founding",
+      "label": "Founding campus",
+      "audience": "school",
+      "cadence": "monthly",
+      "amount_cents": 260000,
+      "currency": "usd",
+      "unit": "location",
+      "children": null,
+      "lookup_key": null,
+      "checkout": false,
+      "commitment_months": 12,
+      "source": "docs/VALOR_PRICING.md (founding-school promotion)",
+      "learner_scope": "unlimited_at_location",
+      "hardware_included": false,
+      "enrollment_window": "Fall 2026 to Spring 2027"
     },
     {
       "id": "school_learner",
-      "label": "Individual learner",
+      "label": "Per-student campus",
       "audience": "school",
       "cadence": "monthly",
       "amount_cents": 2500,
@@ -47,7 +83,44 @@
       "unit": "learner",
       "children": null,
       "lookup_key": null,
-      "checkout": false
+      "checkout": false,
+      "minimum_units": 25,
+      "commitment_months": 12,
+      "hardware_included": false,
+      "source": "docs/VALOR_PRICING.md"
+    },
+    {
+      "id": "school_evaluation",
+      "label": "Paid evaluation",
+      "audience": "school",
+      "cadence": "one_time",
+      "amount_cents": 95000,
+      "currency": "usd",
+      "unit": "evaluation",
+      "children": null,
+      "lookup_key": null,
+      "checkout": false,
+      "hardware_included": false,
+      "source": "docs/VALOR_PRICING.md (separately contracted paid evaluation; not the free Valor pilot)"
     }
-  ]
+  ],
+  "license_terms": {
+    "_about": "What a core license carries besides its price. trial.days is the signed expiry of a free trial and trial.children its household cap. family.max_activations is how many installs may bind one family license, family.annual_term_days the paid term a complimentary annual license starts with, and family.signed_expiry_years the long nominal expiry signed into a paid key (renewals extend valid_until on the server, never the signed payload). campus is what a school campus license carries instead of a household cap: the signed tier, unlimited enrolled learners at one signed location, one location per license, the 12-month commitment, and hardware sold separately. Counts and days are positive whole numbers; pricing.ts refuses anything else.",
+    "trial": {
+      "days": 30,
+      "children": 6
+    },
+    "family": {
+      "max_activations": 2,
+      "annual_term_days": 365,
+      "signed_expiry_years": 5
+    },
+    "campus": {
+      "signed_tier": "campus_location",
+      "learner_scope": "unlimited_at_location",
+      "locations_per_license": 1,
+      "commitment_months": 12,
+      "hardware_included": false
+    }
+  }
 }

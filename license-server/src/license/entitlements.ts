@@ -7,7 +7,7 @@
  * list, or one that issues no family licence, maps to nothing.
  */
 
-import { FAMILY_MAX_ACTIVATIONS, planById, type BillingCadence, type Plan } from "../pricing";
+import { FAMILY_MAX_ACTIVATIONS, LICENSE_TERMS, planById, type BillingCadence, type Plan } from "../pricing";
 
 export type { BillingCadence };
 
@@ -25,7 +25,7 @@ export interface EntitlementConfig {
 }
 
 export function entitlementForPlan(plan: Plan | null): EntitlementConfig | null {
-  if (plan === null || plan.audience !== "family" || plan.children === null) return null;
+  if (plan === null || plan.audience !== "family" || plan.children === null || plan.cadence === "one_time") return null;
   return {
     planId: plan.id,
     cadence: plan.cadence,
@@ -47,5 +47,6 @@ export function annualFamilyEntitlement(): EntitlementConfig {
   return found;
 }
 
-/** Days in the annual term, for a complimentary licence's valid_until. */
-export const ANNUAL_TERM_DAYS = 365;
+/** Days in the annual term, for a complimentary license's valid_until:
+ * pricing.json's `license_terms.family.annual_term_days`. */
+export const ANNUAL_TERM_DAYS = LICENSE_TERMS.family.annual_term_days;

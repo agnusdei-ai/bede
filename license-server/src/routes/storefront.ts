@@ -32,8 +32,8 @@ import type { Env } from "../types";
 import type { SlidingWindowLimiter } from "../ratelimit";
 import { RATE_LIMITS, clientIp, rateLimitedResponse } from "../ratelimit";
 import { SUPPORT_EMAIL } from "../onboarding";
-import { TRIAL_DAYS } from "../license/issue";
-import { annualSavingCents, dollars, familyPlan, openCheckoutPlans, PLAN_METADATA_KEY, type Plan } from "../pricing";
+import { TRIAL_CHILDREN as TRIAL_CHILDREN_COUNT, TRIAL_DAYS } from "../license/issue";
+import { annualSavingCents, countWord, dollars, familyPlan, openCheckoutPlans, PLAN_METADATA_KEY, type Plan } from "../pricing";
 import { stripeClient, stripeKeyAllowed } from "../stripe_client";
 import { priceMismatches } from "./health";
 
@@ -49,8 +49,9 @@ export const SITE_STYLESHEETS = [
   "/assets/streamlined.css",
 ] as const;
 
-/** The trial's household cap, as src/license/issue.ts signs it. */
-export const TRIAL_CHILDREN = "six";
+/** The trial's household cap as page copy writes it ("six"): the number
+ * src/license/issue.ts signs, from pricing.json's license_terms.trial. */
+export const TRIAL_CHILDREN = countWord(TRIAL_CHILDREN_COUNT);
 
 /** Family Membership prices, from src/pricing.json (docs/DECISIONS.md entries
  * 10 and 67). The saving is computed, never typed, and the test checks all

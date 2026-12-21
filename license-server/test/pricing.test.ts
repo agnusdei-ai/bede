@@ -8,13 +8,15 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { PLANS, annualSavingCents, dollars, familyPlan, licensablePlans, openCheckoutPlans, planById } from "../src/pricing";
+import { LICENSE_TERMS, PLANS, annualSavingCents, dollars, familyPlan, licensablePlans, openCheckoutPlans, planById, readLicenseTerms } from "../src/pricing";
 import { entitlementForPlanId } from "../src/license/entitlements";
 
 const ROOT = join(import.meta.dirname, "..", "..");
 const SRC = join(import.meta.dirname, "..", "src");
 const REFERENCE = readFileSync(join(ROOT, "docs", "marketing", "membership-pricing.html"), "utf8");
 const SELLING = readFileSync(join(ROOT, "docs", "SELLING_BEDE.md"), "utf8");
+const VALOR = readFileSync(join(ROOT, "docs", "VALOR_PRICING.md"), "utf8");
+const CAMPUS = readFileSync(join(ROOT, "docs", "CAMPUS_LOCATION_PRICING.md"), "utf8");
 
 describe("src/pricing.json", () => {
   it("Family is $199 a month and $1,999 a year, so paying yearly saves $389 (entry 67)", () => {
@@ -34,10 +36,42 @@ describe("src/pricing.json", () => {
     const school = PLANS.filter((p) => p.audience === "school");
     expect(school.map((p) => [p.id, p.amount_cents, p.unit, p.cadence, p.checkout, p.lookup_key])).toEqual([
       ["school_location", 350_000, "location", "monthly", false, null],
+      ["school_location_founding", 260_000, "location", "monthly", false, null],
       ["school_learner", 2_500, "learner", "monthly", false, null],
+      ["school_evaluation", 95_000, "evaluation", "one_time", false, null],
     ]);
     expect(SELLING).toContain("$3,500 per physical school location\nper month");
     expect(SELLING).toContain("$25/learner/month");
+  });
+
+  it("a campus is priced per physical location, not per household (CAMPUS_LOCATION_PRICING.md, VALOR_PRICING.md)", () => {
+    for (const id of ["school_location", "school_location_founding"]) {
+      expect(planById(id), id).toMatchObject({
+        audience: "school",
+        unit: "location",
+        children: null,
+        learner_scope: "unlimited_at_location",
+        commitment_months: 12,
+        hardware_included: false,
+      });
+    }
+    expect(planById("school_learner")).toMatchObject({ unit: "learner", minimum_units: 25, commitment_months: 12 });
+    expect(CAMPUS).toContain("$3,500 USD per month per\nphysical school location");
+    expect(VALOR).toContain("**$2,600 per physical campus per month**");
+    expect(VALOR).toContain("25-seat minimum");
+    expect(VALOR).toContain("**$950 total**");
+    expect(LICENSE_TERMS.campus).toEqual({
+      signed_tier: "campus_location",
+      learner_scope: "unlimited_at_location",
+      locations_per_license: 1,
+      commitment_months: 12,
+      hardware_included: false,
+    });
+  });
+
+  it("the co-op offer is from $149 per family per month, ten families minimum", () => {
+    expect(planById("coop_family")).toMatchObject({ audience: "coop", unit: "family", amount_cents: 14_900, price_is_from: true, minimum_units: 10, checkout: false });
+    expect(REFERENCE.replace(/<[^>]+>/g, "")).toContain(`from ${dollars(14_900)}/family/month`);
   });
 
   it("only the annual family plan can be sold by checkout", () => {
@@ -92,5 +126,32 @@ describe("no code carries a price of its own", () => {
       expect(code, path).not.toMatch(/\$\d[\d,]*/);
       expect(code, path).not.toMatch(/\b(19_?900|199_?900|214_?900|350_?000)\b/);
     }
+  });
+});
+
+describe("license_terms", () => {
+  it("holds the terms a key is signed with", () => {
+    expect(LICENSE_TERMS.trial).toEqual({ days: 30, children: 6 });
+    expect(LICENSE_TERMS.family).toEqual({ max_activations: 2, annual_term_days: 365, signed_expiry_years: 5 });
+    expect(LICENSE_TERMS.trial.children).toBe(familyPlan("annual").children);
+  });
+
+  it("refuses a missing or malformed term rather than signing with it", () => {
+    const good = JSON.parse(readFileSync(join(SRC, "pricing.json"), "utf8"));
+    expect(readLicenseTerms(good)).toEqual(LICENSE_TERMS);
+    for (const [group, name, bad] of [
+      ["trial", "days", 0],
+      ["trial", "children", 6.5],
+      ["family", "max_activations", "2"],
+      ["family", "annual_term_days", undefined],
+    ] as const) {
+      const copy = structuredClone(good);
+      copy.license_terms[group][name] = bad;
+      expect(() => readLicenseTerms(copy), `${group}.${name}`).toThrow(`license_terms.${group}.${name}`);
+    }
+    expect(() => readLicenseTerms({})).toThrow("license_terms.campus");
+    const household = structuredClone(good);
+    household.license_terms.campus.learner_scope = "household";
+    expect(() => readLicenseTerms(household)).toThrow("license_terms.campus");
   });
 });

@@ -21,6 +21,15 @@
   # completed a handshake.
   tls internal {
     on_demand
+    # Post-quantum hybrid key exchange first, classical groups after it.
+    # Hybrid protects recorded traffic against a future quantum attacker;
+    # the classical entries keep older tablets and browsers connecting.
+    # P-256 is last and kept only so legacy devices still connect (owner
+    # ruling 2026-12-20); NSA's December 2026 advisory flags it, so drop it
+    # once no family device needs it.
+    # Caddy refuses to start on a name it does not know, so a Caddy too old
+    # for X25519MLKEM768 fails loudly instead of quietly dropping it.
+    curves x25519mlkem768 secp384r1 x25519 secp256r1
   }
 
   reverse_proxy ui:80 {

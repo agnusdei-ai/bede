@@ -1676,8 +1676,9 @@ adapter has its own model setting in `core/config.py`:
 
   **Model updates are signed releases, Satellite-style** (owner ruling
   2026-12-06, `docs/LOCAL_MODEL_UPDATES.md`): `scripts/model_update.py` installs
-  only a release signed with the owner's offline Ed25519 key
-  (`services/model_release.py`'s `RELEASE_PUBLIC_KEY_PEM`, empty until the
+  only a release carrying both the owner's offline signatures, Ed25519 and
+  ML-DSA-65, neither enough alone (`services/model_release.py`'s
+  `RELEASE_PUBLIC_KEY_PEM`, two PEM blocks, empty until the
   owner makes it, so everything is refused), from a USB folder (no network) or
   anonymously from one owner-run HTTPS server (fixed User-Agent, no ID, no
   redirects), checking every SHA-256, refusing an older or expired release and

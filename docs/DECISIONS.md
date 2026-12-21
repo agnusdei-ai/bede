@@ -2708,6 +2708,10 @@ app, which checks ollama.com hourly, to the plain server with cloud features
 off. Part of the #1011 candidate only; nothing here ships until that pull
 request is approved.
 
+**Amendment (2026-12-20): releases carry two signatures (owner ruling).**
+Ed25519 and ML-DSA-65, both required, from the first key onward. Done before
+the owner's key exists, so no family computer or release has to be migrated.
+
 **Amendment 2026-12-10: the comparison round's Ministral 3 pin was moved
 (owner instruction, after a dependency match).** Run 47940674655 (2026-12-07)
 stopped at `ministral-3:3b-instruct-2512-q4_K_M` with `ARTIFACT_MISMATCH` after
@@ -4334,3 +4338,28 @@ signing and Caddy's local CA) stay as that document scopes them.
 
 **Depends on this.** Any copy that describes Bede as post-quantum, or as
 PQXDH-compliant, is wrong against this entry.
+
+**Amendment (2026-12-20, owner).** Two changes, both inside this entry's
+ruling: Bede still adds no PQXDH and no key exchange of its own.
+
+- **LAN HTTPS names its groups.** The `Caddyfile` now sets
+  `curves x25519mlkem768 secp384r1 x25519 secp256r1`, so the hybrid comes
+  first because the file says so rather than because of a default in the
+  image. P-256 stays last, at the owner's direction, so devices that have not
+  migrated still connect. Checked with live handshakes against the
+  `caddy:2-alpine` image of 2026-12-19 (Caddy 2.11.9), amd64 only: a hybrid
+  client got `X25519MLKEM768`; P-384-only, X25519-only and P-256-only TLS 1.3
+  clients connected; a TLS 1.2 client with P-256 connected; TLS 1.1 was
+  refused. A client that offers both X25519 and P-384 may get X25519.
+  `tests/test_pq_tls_posture.py` pins the order and `scripts/check_pq_tls.sh`
+  checks a running server. Caddy's own local CA is unchanged (P-256), as is
+  the floating image tag.
+- **Model releases carry two signatures.** `services/model_release.py`
+  requires both an Ed25519 and an ML-DSA-65 signature on every release, so
+  neither algorithm alone is enough to forge one. This was done before the
+  owner's release key exists, so no family computer has anything to migrate.
+
+License signing is unchanged and stays as this entry scopes it.
+`docs/LICENSE_HYBRID_SIGNATURE_DESIGN.md` is a draft for review, not a
+decision. Bede is still not "post-quantum" or "PQXDH-compliant": those words
+stay wrong against this entry.

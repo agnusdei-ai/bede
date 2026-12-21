@@ -33,6 +33,7 @@ from __future__ import annotations
 import argparse
 import json
 import platform
+import re
 import subprocess
 import sys
 import time
@@ -250,6 +251,24 @@ def where_it_runs(ol: Ollama, model: str) -> dict:
     return {}
 
 
+def opener(turn_result: dict, learner: str) -> dict:
+    """The 1.0 pass line for a first turn (docs/release/RELEASE_RECORD_1.0.md,
+    assessed 2026-12-19): it shows text, greets the learner by name and ends
+    on a question, with no error. Bede's tools answer something the child has
+    done, so a first turn needs none; tool calls are reported, not required.
+    This check talks to Ollama directly, so Bede's own safety-check message
+    cannot appear here; an error is any failure that stops the turn."""
+    reply = turn_result.get("reply") or ""
+    missing = []
+    if not reply:
+        missing.append("no text")
+    if learner and not re.search(rf"\b{re.escape(learner)}\b", reply):
+        missing.append(f"no greeting by name ({learner})")
+    if not turn_result.get("ends_on_a_question"):
+        missing.append("does not end on a question")
+    return {"passes": not missing, "missing": missing}
+
+
 def check_model(ol: Ollama, model: str, data: dict) -> dict:
     out = {"model": model, "cases": []}
     try:
@@ -264,6 +283,7 @@ def check_model(ol: Ollama, model: str, data: dict) -> dict:
                                               {"role": "user", "content": case["follow_up"]}]
             print(f"  {model}: {case['id']} (follow-up turn)", flush=True)
             second = turn(ol, copy, follow_msgs, case["tools"], case["max_tokens"], opening=False)
+            first["opener"] = opener(first, data.get("learner", ""))
             out["cases"].append({"case": case["id"], "first_turn": first, "follow_up": second,
                                  "prompt_was_cut": (first["prompt_tokens_read"] or 0) < CUT_PROMPT_BELOW,
                                  "where_it_runs": where_it_runs(ol, copy)})
@@ -289,15 +309,15 @@ def machine() -> dict:
 
 
 def markdown(report: dict) -> str:
-    rows = ["| Model | Case | Prompt tokens read | Cut? | Load s | Cold: first answer text s | Prompt tok/s | Reply tok/s | Warm: first answer text s | In GPU | Ends on ? | Tools |",
-            "|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    rows = ["| Model | Case | Prompt tokens read | Cut? | Load s | Cold: first answer text s | Prompt tok/s | Reply tok/s | Warm: first answer text s | In GPU | Ends on ? | Opener | Tools |",
+            "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
 
     def wait(t):
         value = t["seconds_to_first_word"]
         return "NO TEXT" if value is None else value
     for m in report["models"]:
         if m["status"] != "RAN":
-            rows.append(f"| {m['model']} | — | {m['status']}: {m.get('error', '')} |" + " |" * 9)
+            rows.append(f"| {m['model']} | — | {m['status']}: {m.get('error', '')} |" + " |" * 10)
             continue
         for c in m["cases"]:
             f, s = c["first_turn"], c["follow_up"]
@@ -306,6 +326,7 @@ def markdown(report: dict) -> str:
                 f["seconds_loading"], wait(f), f["prompt_tokens_per_second"],
                 f["reply_tokens_per_second"], wait(s),
                 c["where_it_runs"].get("share_in_gpu"), f["ends_on_a_question"],
+                "PASS" if f["opener"]["passes"] else "FAIL: " + "; ".join(f["opener"]["missing"]),
                 ", ".join(f["tool_calls"]) or "—")) + " |")
     head = (f"# Local model check, {report['when']}\n\n"
             f"Machine: {report['machine']}. Ollama {report['ollama']}.\n\n"
@@ -313,7 +334,9 @@ def markdown(report: dict) -> str:
             "'Cut? YES' means the model read fewer tokens than Bede's first turn holds. "
             "'Cold' is the first turn after unloading the model; 'warm' is the follow-up. 'First answer text' "
             "is text the child would see, not thinking or a silent tool call; 'NO TEXT' means the turn showed "
-            f"none. {REFERENCE_SECONDS} s is a reference for reporting, not a pass or fail limit. Speech is "
+            f"none. 'Opener' is the 1.0 pass line for a first turn: text, a greeting by the learner's name and a "
+            "closing question, with no error. 'Tools' is reported, not required. "
+            f"{REFERENCE_SECONDS} s is a reference for reporting, not a pass or fail limit. Speech is "
             "not measured here.\n\n")
     return head + "\n".join(rows) + "\n"
 

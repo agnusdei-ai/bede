@@ -31,6 +31,8 @@ import { classifyTaxCalculation, type TaxAnswer } from "../tax";
  * checkout recorded before payment. */
 export interface ChargedTax {
   readonly source: "first_invoice";
+  /** The invoice compared; a second delivery for it raises nothing new. */
+  readonly invoiceId: string;
   readonly customerId: string;
   readonly subscriptionId: string;
   /** Tax Stripe charged, in cents; null when Stripe did not say. */
@@ -62,15 +64,22 @@ export async function checkChargedTax(env: Env, c: ChargedTax): Promise<ChargedT
   const operationId = newOperationId();
   const nowIso = new Date().toISOString();
   try {
-    if (c.customerId) {
-      await env.DB
-        .prepare(
-          `insert into customer_billing_flags (id, payment_provider, external_customer_id, reason, external_charge_id, operation_id, created_at)
-           values (?, 'stripe', ?, 'tax_mismatch', null, ?, ?)`,
-        )
-        .bind(crypto.randomUUID(), c.customerId, operationId, nowIso)
-        .run();
+    // One flag and one alert per invoice, however often or in whatever
+    // order its events arrive. The invoice id is kept in external_charge_id.
+    if (c.invoiceId) {
+      const seen = await env.DB
+        .prepare("select 1 as n from customer_billing_flags where reason = 'tax_mismatch' and external_charge_id = ? limit 1")
+        .bind(c.invoiceId)
+        .first();
+      if (seen) return outcome;
     }
+    await env.DB
+      .prepare(
+        `insert into customer_billing_flags (id, payment_provider, external_customer_id, reason, external_charge_id, operation_id, created_at)
+         values (?, 'stripe', ?, 'tax_mismatch', ?, ?, ?)`,
+      )
+      .bind(crypto.randomUUID(), c.customerId, c.invoiceId || null, operationId, nowIso)
+      .run();
     await recordBillingEvent(env.DB, {
       action: "checkout_tax_mismatch",
       actorKind: "provider_webhook",

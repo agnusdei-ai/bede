@@ -159,12 +159,17 @@ After every deploy, open `GET /v1/health` and check it answers 200 and that
    | `customer.subscription.deleted` | Sync the subscription |
    | `charge.refunded` | Money went back to the customer: the licence is put **on hold** (recorded, flagged for the operator, operator emailed), not revoked |
    | `charge.dispute.created` | The customer disputed a charge: the same hold |
-   | `invoice.created` | A renewal invoice was drafted (billing reason `subscription_cycle`): its tax is checked with the checkout rules; one that does not pass is recorded (`renewal_tax_flagged`) and the operator is alerted. Nothing is changed automatically. Any other drafted invoice is acknowledged and ignored |
+   | `invoice.created` | A renewal invoice was drafted (billing reason `subscription_cycle`) for a subscription sold with tax at checkout (it carries the `bede_tax_*` record; one sold before is not judged): its tax is checked with the checkout rules, using the state Stripe reports for a line where it reports one and the invoice's address otherwise; one that does not pass is recorded (`renewal_tax_flagged`) and the operator is alerted. Nothing is changed automatically. Any other drafted invoice is acknowledged and ignored |
 
-   `checkout.session.completed` and the first `invoice.paid` (billing reason
-   `subscription_create`) also compare the tax Stripe charged, and the state
-   it used, with the tax the family was shown (`bede_tax_cents`,
-   `bede_tax_destination` in the metadata). A mismatch holds the licence
+   The first `invoice.paid` (billing reason `subscription_create`) also
+   compares the tax Stripe charged, and the state of the invoice's address
+   (the customer's locked address), with the tax the family was shown
+   (`bede_tax_cents`, `bede_tax_destination` in the metadata). It is done
+   once, there, and not on the completed session, which may carry no state
+   when Checkout collects only what the card needs. A missing state counts as
+   a mismatch and holds the licence; it never skips the check. Each invoice
+   raises at most one flag and one alert, however often or in whatever order
+   its events arrive. A mismatch holds the licence
    (`hold_reason` `tax_mismatch`, also remembered against the customer so a
    licence issued later is held), records `checkout_tax_mismatch` and alerts
    the operator with an operation id only. A subscription with no recorded
@@ -277,11 +282,12 @@ Tax at checkout is in 1.0 under `Freeze exception: checkout tax`
    (`src/tax.ts`) and writes the decision to the billing ledger
    (`checkout_tax_decided`, with destination, Stripe's taxability reasons,
    the recorded obligation and the tax in cents).
-3. The first-year price is once per household: an email that already has a
-   paid or complimentary licence here, or a Stripe customer with any
-   subscription in any status, is refused (`introductory_already_used`).
-   A trial licence does not count. That trials do not count is this PR's
-   reading and is for the owner to confirm.
+3. The first-year price is meant once per household. Today the code refuses
+   it (`introductory_already_used`) for an email (compared in lower case)
+   that already has a non-trial licence here, or a Stripe customer with any
+   subscription in any status. Who should count is not decided (see "Who has
+   already had the introductory first year" below), so checkout stays shut
+   until it is.
 4. If the sale may go on, it creates the Stripe customer with that address
    (only now, so a refused sale leaves no customer behind) and a
    subscription-mode Checkout Session with automatic tax on, the customer's
@@ -344,8 +350,15 @@ Still open, and **not yet enforced** by the code:
 
 The coupon is refused by checkout and `GET /v1/health` if it carries a
 `max_redemptions` or `redeem_by` of its own, so neither restriction is
-enforced by a Stripe setting nobody chose either. Checkout stays closed, and
-the deposit path stays closed, until enforcement is decided.
+enforced by a Stripe setting nobody chose either.
+
+**The code keeps checkout closed while enforcement is missing.** While
+`pricing.json` has an approved restriction with `enforced: false`, or
+`eligibility_rules_decided: false` (below), checkout refuses
+(`offer_restrictions_not_enforced`) and `GET /v1/health` fails
+(`offer_restrictions_enforced`), whatever the settings say. This gate stops
+the offer opening; it does not itself enforce the first-100 limit or the
+deadline. The deposit path stays closed too.
 
 **Owner decisions still open** (recorded here, not decided by code):
 
@@ -361,6 +374,22 @@ the deposit path stays closed, until enforcement is decided.
 - **Collection obligations and registrations** per state, which fill the two
   lists above.
 - **Deposit treatment**, below.
+- **Who has already had the introductory first year: not decided.**
+  - Free trial: the owner's recommendation is that a free trial should NOT
+    use up the introductory first year, if the household otherwise
+    qualifies. This is a recommendation, not a recorded decision.
+  - Complimentary licence: it must NOT count automatically. A short
+    evaluation licence and a complimentary full-year membership are
+    different cases; which of them, if either, uses up the first year is
+    for the owner to decide.
+  - Until both are recorded, `pricing.json`'s `eligibility_rules_decided` is
+    false and checkout stays shut through the gate above. The reuse check in
+    the code (a trial is skipped; any other licence, and any Stripe
+    subscription in any status for the same email, counts) is not a policy,
+    and it cannot sell anything while the gate is shut.
+  - Emails are compared in lower case. That closes a bypass based on letter
+    case; it does not prove who a household is (a second email address is
+    still a different customer to the code).
 - **Membership start and licence start.** What the code does today: the
   licence is issued when the payment has arrived and is valid to Stripe's
   current period end, so a first year runs from the purchase date. Nothing
@@ -728,9 +757,12 @@ so no test purchase appears in the production database.
 **Repository defaults do not prove a deployed environment's settings.**
 `wrangler.jsonc` ships every sales setting empty, but a secret or a var can
 still be set on the deployed Worker. Before any licence-server deploy, inspect
-the target environment's effective configuration: run
-`npx wrangler secret list` (and `--env staging` for staging) for the secrets,
-read the `vars` block wrangler prints on deploy, and after the deploy open
+the target environment's effective configuration before deploying: run
+`npx wrangler secret list` (and `--env staging` for staging) for the
+secrets, and `npx wrangler deploy --dry-run` (and `--env staging`) for the
+vars the deploy would set, or read them in the Cloudflare dashboard (Workers,
+the Worker, Settings, Variables and Secrets; read only, never set there).
+After the deploy, open
 `GET /v1/health` and `GET /checkout/family-annual`. Confirm that checkout
 still answers 503 and that `info.product_tax_code`, `info.tax_obligations`
 and `info.deposit_checkout` say what you expect.

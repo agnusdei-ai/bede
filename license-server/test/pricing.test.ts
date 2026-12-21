@@ -61,7 +61,14 @@ describe("src/pricing.json", () => {
       onboarding_begins: "2027-01-22",
       approved: true,
       enforced: false,
-      open: ["how families are counted and what qualifies a family", "how the limit and the deadline are enforced", "the time zone of the deadline"],
+      eligibility_rules_decided: false,
+      open: [
+        "how families are counted and what qualifies a family",
+        "how the limit and the deadline are enforced",
+        "the time zone of the deadline",
+        "whether a free trial uses up the introductory first year (owner recommendation: it should not, if the household otherwise qualifies)",
+        "whether a complimentary licence uses up the introductory first year (it must not count automatically; a short evaluation licence and a complimentary full-year membership are different cases)",
+      ],
     });
   });
 

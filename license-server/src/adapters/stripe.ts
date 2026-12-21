@@ -163,6 +163,7 @@ function normalizeEvent(event: Stripe.Event): PaymentEvent {
         ...base,
         tax_check: {
           source: "first_invoice",
+          invoiceId: invoice.id ?? "",
           customerId,
           subscriptionId,
           chargedCents: invoice.total_taxes === null || invoice.total_taxes === undefined ? null : invoiceTaxes(invoice).reduce((n, t) => n + t.amount, 0),

@@ -459,6 +459,23 @@ describe("the tax charged is compared with the tax shown, once, on the first pai
     });
   }
 
+  it("out of order and duplicated: the invoice before the session, the same invoice twice, and a re-sent invoice event give one flag and one alert", async () => {
+    const env = withAlerts();
+    stripe.put(fakeSubscription({ id: "sub_o" }));
+    const invoice = firstInvoice("evt_inv1", "sub_o", 12_000, "TX");
+    expect(await (await handleStripeWebhook(signed(invoice), env)).json()).toMatchObject({ tax_check: "mismatch" });
+    await handleStripeWebhook(signed(completedWithoutState("evt_sess", "sub_o")), env);
+    expect(await (await handleStripeWebhook(signed(invoice), env)).json()).toMatchObject({ deduplicated: true });
+    // The same invoice under a new event id (in_evt_inv1 is the invoice id).
+    const resent = JSON.parse(invoice) as { id: string };
+    resent.id = "evt_inv1_resent";
+    await handleStripeWebhook(signed(JSON.stringify(resent)), env);
+    expect((await ledger(env)).filter((r) => r.action === "checkout_tax_mismatch")).toHaveLength(1);
+    expect(alerts()).toHaveLength(1);
+    expect(await licence(env)).toMatchObject({ hold_reason: "tax_mismatch" });
+    expect(await count(env, "licenses")).toBe(1);
+  });
+
   it("a subscription with no recorded tax (bought before this change) is not judged", async () => {
     const env = withAlerts();
     stripe.put(fakeSubscription({ id: "sub_old2" }));
@@ -469,9 +486,18 @@ describe("the tax charged is compared with the tax shown, once, on the first pai
 });
 
 describe("approved offer restrictions that nothing enforces keep checkout shut", () => {
+  it("undecided first-year eligibility (trials, complimentary licences) keeps it shut even once the restrictions are enforced", async () => {
+    assumeOfferRestrictionsEnforcedForTests(false);
+    const plan = familyPlan("annual");
+    const enforcedOnly = { ...plan, offer_restrictions: { ...plan.offer_restrictions!, enforced: true } };
+    expect(unenforcedRestrictions(enforcedOnly)).toEqual(["first_year_eligibility"]);
+    const allDecided = { ...plan, offer_restrictions: { ...plan.offer_restrictions!, enforced: true, eligibility_rules_decided: true } };
+    expect(unenforcedRestrictions(allDecided)).toEqual([]);
+  });
+
   it("the first 100 families and the deposit deadline are approved and unenforced, so checkout refuses before any Stripe call", async () => {
     assumeOfferRestrictionsEnforcedForTests(false);
-    expect(unenforcedRestrictions(familyPlan("annual"))).toEqual(["first_qualifying_families", "deposit_before"]);
+    expect(unenforcedRestrictions(familyPlan("annual"))).toEqual(["first_qualifying_families", "deposit_before", "first_year_eligibility"]);
     for (const req of [post("TX"), new Request("https://license.example.com/checkout/family-annual")]) {
       const response = await handleFamilyAnnualCheckout(req, checkoutEnv(), createSlidingWindowLimiter());
       expect(response.status).toBe(503);
@@ -533,6 +559,13 @@ describe("renewal invoices are checked with the same rules (mock invoice.created
     const env = withAlerts({ TAX_NO_OBLIGATION_STATES: "TX" });
     const res = await handleStripeWebhook(signed(drafted("evt_rz", { taxes: [{ amount: 0, reason: "not_collecting" }] })), env);
     expect(await res.json()).toMatchObject({ renewal_tax: "ok" });
+  });
+
+  it("the same failing renewal is judged when the subscription carries the checkout-tax record, and not when it does not", async () => {
+    const env = withAlerts();
+    expect(await (await handleStripeWebhook(signed(drafted("evt_rec", { taxes: [] })), env)).json()).toMatchObject({ renewal_tax: "jurisdiction_missing" });
+    expect(await (await handleStripeWebhook(signed(drafted("evt_norec", { taxes: [], recorded: false })), env)).json()).toMatchObject({ handled: false });
+    expect((await ledger(env)).filter((r) => r.action === "renewal_tax_flagged")).toHaveLength(1);
   });
 
   it("a renewal for a subscription sold before tax at checkout (no bede_tax_* record) is not judged", async () => {

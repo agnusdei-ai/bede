@@ -54,6 +54,9 @@ export interface OfferRestrictions {
   readonly onboarding_begins: string;
   readonly approved: boolean;
   readonly enforced: boolean;
+  /** Who has already had the first year (trials, complimentary licences) is
+   * not decided; false keeps checkout closed. */
+  readonly eligibility_rules_decided: boolean;
   readonly open: readonly string[];
 }
 
@@ -107,7 +110,11 @@ export const DEPOSIT_PURCHASE_OPEN = false;
 export function unenforcedRestrictions(plan: Plan): string[] {
   if (restrictionsAssumedEnforced) return [];
   const r = plan.offer_restrictions;
-  return r && r.approved && !r.enforced ? ["first_qualifying_families", "deposit_before"] : [];
+  if (!r) return [];
+  return [
+    ...(r.approved && !r.enforced ? ["first_qualifying_families", "deposit_before"] : []),
+    ...(r.eligibility_rules_decided ? [] : ["first_year_eligibility"]),
+  ];
 }
 
 let restrictionsAssumedEnforced = false;

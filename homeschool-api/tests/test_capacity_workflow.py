@@ -139,6 +139,27 @@ def _free_port() -> int:
         return s.getsockname()[1]
 
 
+def _extra_loopback_addresses_usable() -> bool:
+    """The capacity run gives each sample device its own 127.0.0.x source
+    address. Linux answers on all of 127.0.0.0/8; macOS answers only on
+    127.0.0.1 unless an alias is added, so binding 127.0.0.2 fails there with
+    EADDRNOTAVAIL (errno 49). Probe the host instead of naming an OS."""
+    with socket.socket() as s:
+        try:
+            s.bind(("127.0.0.2", 0))
+        except OSError:
+            return False
+    return True
+
+
+needs_extra_loopback = pytest.mark.skipif(
+    not _extra_loopback_addresses_usable(),
+    reason="this host cannot use 127.0.0.x addresses other than 127.0.0.1 "
+           "(macOS without loopback aliases); the capacity workflow runs on Linux",
+)
+
+
+@needs_extra_loopback
 def test_the_instrumented_api_serves_the_app_and_records_what_it_saw(tmp_path):
     """Boots instrumented_api.py with the real lifespan on SQLite, sends
     requests from two loopback addresses, and reads its snapshot: both
@@ -181,6 +202,7 @@ def test_the_instrumented_api_serves_the_app_and_records_what_it_saw(tmp_path):
 
 
 # ── the relay really changes the source address ────────────────────────────
+@needs_extra_loopback
 def test_the_relay_gives_each_device_its_own_source_address():
     seen = []
 

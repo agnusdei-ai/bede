@@ -114,7 +114,10 @@
 .classical-human-cycle small { font: 600 .6rem/1.6 Arial, sans-serif; letter-spacing: .06em; color: #42543d; }
 .classical-evidence-note { font: .78rem/1.8 Arial, sans-serif; color: #414b40; border-top: 1px solid #bcc5b5; padding-top: 1.4rem; max-width: 85ch; }
 .classical-stages { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2.6rem; }
-.classical-stages--four { grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
+/* Four cards: four across when the grid is at least 56rem wide, otherwise two
+   across (one on phones, below), never three with the fourth left alone. The
+   clamp gives each column a minimum of a quarter or a half of the row. */
+.classical-stages--four { grid-template-columns: repeat(auto-fit, minmax(clamp(calc(25% - 2rem), calc((56rem - 100%) * 999), calc(50% - 1.4rem)), 1fr)); }
 .classical-stages article { padding: 1rem 0; }
 .classical-stages svg { width: 70px; height: 70px; color: #84612b; margin-bottom: 1.6rem; }
 .classical-stages .stage-label { font: 600 .67rem/1.7 Arial, sans-serif; color: #765325; letter-spacing: .1em; }

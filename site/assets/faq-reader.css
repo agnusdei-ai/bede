@@ -144,7 +144,9 @@ body.bede-theme main .faq :where(.card-grid, .bede-curriculum-reading, .classica
    about 140px wide, so headings broke mid-word and the page scrolled sideways.
    The query reads the FAQ's own width in rem, so it follows the text size;
    wider screens keep the padding they had. */
-body.bede-theme main .faq { container-type: inline-size; }
+@media screen {
+  body.bede-theme main .faq { container-type: inline-size; }
+}
 
 @container (max-width: 34rem) {
   body.bede-theme main .faq .streamlined-detail { padding-inline: min(0.9rem, 3vw); }
@@ -372,14 +374,18 @@ body.bede-theme #faq-reader-status {
     background: #fff !important;
   }
 
-  body.bede-theme main .faq :where(.card-grid, .bede-curriculum-reading, .classical-human-cycle) {
+  /* Two- and four-column grids (the "What it does / will not do" comparison
+     and the grade-stage cards) print as one column too. Side by side, a PDF's
+     text comes out with the columns' lines interleaved, so an answer is no
+     longer readable, or copyable, as one passage. */
+  body.bede-theme main .faq :where(.card-grid, .bede-curriculum-reading, .classical-human-cycle, .compare, .classical-stages) {
     display: block !important;
     width: 100% !important;
     max-width: none !important;
     padding-inline: 0 !important;
   }
 
-  body.bede-theme main .faq :where(.card-grid > *, .bede-curriculum-entry, .classical-human-cycle > li) {
+  body.bede-theme main .faq :where(.card-grid > *, .bede-curriculum-entry, .classical-human-cycle > li, .compare > *, .classical-stages > *) {
     display: block !important;
     width: 100% !important;
     max-width: none !important;

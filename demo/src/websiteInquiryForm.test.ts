@@ -133,3 +133,16 @@ describe('one self-service business inquiry', () => {
     expect((document.getElementById('inquiry-send') as HTMLButtonElement).disabled).toBe(false)
   })
 })
+
+describe('CI runs this suite when the inquiry page or its model changes', () => {
+  // This suite reads three files outside demo/. frontend-tests.yml skips a pull
+  // request that touches nothing its filter names, so each must be in the
+  // grep -qE line and in on.push.paths, not merely mentioned in a comment.
+  const workflow = readFileSync(resolve(root, '.github/workflows/frontend-tests.yml'), 'utf8')
+  const filterLine = workflow.split('\n').find(line => line.includes('grep -qE'))!
+  const alternatives = filterLine.match(/grep -qE '\^\(([^)]+)\)'/)![1].split('|')
+  it.each(['site/inquire/index.html', 'site/assets/inquiry-form.js', 'homeschool-api/models/inquiries.py'])('names %s', path => {
+    expect(alternatives).toContain(path.replace(/\./g, '\\.'))
+    expect(workflow).toContain(`- '${path}'`)
+  })
+})

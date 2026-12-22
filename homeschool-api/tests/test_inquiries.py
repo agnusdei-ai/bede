@@ -151,3 +151,16 @@ def test_upper_school_and_every_band_together_are_accepted(client, monkeypatch, 
     response = client.post("/inquiries", json={**payload("charter_school"), "grades": grades})
     assert response.status_code == 200
     assert send.await_args.args[0].grades == grades
+
+
+def test_a_change_to_only_the_inquiry_page_still_runs_this_suite():
+    """test.yml computes relevant=false for a pull request that touches
+    nothing its change filter names, and skips api-tests. The form-agreement
+    test above reads site/inquire/index.html, so that directory has to be a
+    whole alternative in the filter's own regex. A comment naming it does not
+    count (the vacuous pass test_decision_register.py records)."""
+    workflow = (Path(__file__).resolve().parents[2] / ".github" / "workflows" / "test.yml").read_text(encoding="utf-8")
+    line = next(l for l in workflow.splitlines() if "grep -qE" in l and "^(" in l)
+    pattern = re.search(r"grep -qE '\^\(([^)]+)\)'", line).group(1)
+    assert "site/inquire/" in pattern.split("|")
+    assert re.match("^(" + pattern + ")", "site/inquire/index.html")

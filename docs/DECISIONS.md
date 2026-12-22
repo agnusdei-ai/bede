@@ -4460,6 +4460,11 @@ This amends entry 36 and entry 69.
   early and enter the paid founding reservation. The deposit is credited
   toward the $1,999 annual membership, leaving $1,000 due seven days before
   confirmed onboarding.
+- **An unpaid balance refunds the deposit automatically.** If a household
+  that paid the $999 deposit has not paid the $1,000 balance by its due date,
+  set by the onboarding process, the deposit is refunded in full
+  automatically and its founding place, if it holds one of the first 100, is
+  released for another household. (Owner ruling, 2026-12-21 Central time.)
 - **Founding renewals.** A qualifying household keeps $1,999 a year while it
   renews continuously, through a dedicated recurring founding price (subject
   to engineering verification), not the once-only $600 coupon.
@@ -4501,7 +4506,12 @@ year and entry 10's figures through it.
 - **When a membership starts** for a converting household and for a founding
   household (at the charge, at onboarding, or otherwise).
 - **Cancelling after a deposit only:** what happens to a deposit when a
-  founding household cancels before the balance or before onboarding.
+  household asks to cancel before the balance is due (an unpaid balance at
+  its due date is settled above).
+- **A deposit while the trial continues.** The owner's ruling on an unpaid
+  balance speaks of "a $999 deposit made during the trial", while the approved
+  package says no payment is taken during the trial and the deposit is made by
+  choosing to end the trial early. Which applies is for the owner to confirm.
 - **How a refund is requested** (the channel).
 - **The wording of the disclosures** at card collection, in each reminder and
   at the founding reservation, and how cancellation is offered from each.

@@ -398,7 +398,7 @@ p.lede {
 
 .card-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
   gap: 1rem;
   text-align: left;
 }
@@ -406,7 +406,7 @@ p.lede {
 /* Four-card sections get a wider minimum so they settle into a tidy
    2x2 rather than a 3+1 with one card stranded on its own row. */
 .card-grid.two {
-  grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
 }
 
 .card {
@@ -482,7 +482,7 @@ p.lede {
 
 .compare {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
   border-radius: 0.75rem;
   overflow: hidden;
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
@@ -1173,7 +1173,7 @@ fieldset.field {
    ragged last row a flex wrap leaves. */
 .choices {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(12.5rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12.5rem), 1fr));
   gap: 0.5rem;
 }
 
@@ -1181,7 +1181,7 @@ fieldset.field {
    pairs them up on a phone instead of running fifteen full-width tiles
    down the screen. */
 .choices.compact {
-  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
 }
 
 .choices label {
@@ -1427,7 +1427,7 @@ button.cta {
 .plans {
   border: 0; margin: 0; padding: 0; min-width: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
   gap: 1.1rem;
   text-align: left;
   align-items: start;

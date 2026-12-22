@@ -1,4 +1,4 @@
-.inquiry-main { padding: clamp(2rem, 7vw, 5rem) 1.25rem; }
+.inquiry-main { padding: clamp(2rem, 7vw, 5rem) min(1.25rem, 4vw); container-type: inline-size; }
 .inquiry-intro, .inquiry-help, #inquiry-status { max-width: 43rem; margin: 0 auto 2rem; }
 .bede-theme .inquiry-intro h1 { font-size: clamp(2rem, 7vw, 3.2rem); line-height: 1.15; }
 .bede-theme .inquiry-intro p { line-height: 1.7; }
@@ -18,4 +18,15 @@
 @media (max-width: 560px) {
   .inquiry-grid { grid-template-columns: 1fr; }
   #inquiry-send { width: 100%; }
+}
+/* A phone, or a large text size. The page, the form card, each section and
+   each option box all add padding in rem, which grows with the text size: at
+   390px and 200% text they stacked to about 160px a side and left the option
+   boxes about 141px wide, so their labels broke one letter per line. The
+   query reads the page's own width in rem, so it follows the text size too;
+   wider screens keep the padding they had. */
+@container (max-width: 34rem) {
+  .bede-theme #inquiry-form.survey-flow { padding: min(1.25rem, 4vw); }
+  #inquiry-form section { padding-inline: 0; }
+  .inquiry-options { padding: .5rem min(1rem, 3vw); }
 }

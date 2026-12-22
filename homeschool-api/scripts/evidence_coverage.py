@@ -82,8 +82,16 @@ def _below_upper(grade: str, subject: Optional[Subject] = None) -> bool:
 
 
 def _literacy_grades(grade: str, subject: Optional[Subject] = None) -> bool:
+    """Grades 3-12 by stage, and K-2 by its own band while Bede's
+    model-judged check-ins are on (the same test as
+    ai_service._literacy_band_open)."""
+    from core.config import settings
     from services.diagnostic import literacy
-    return grade_to_stage(grade) in _ai()._LITERACY_STAGES and bool(literacy.recordable_domains(grade))
+    stage = grade_to_stage(grade)
+    band_open = stage in _ai()._LITERACY_STAGES or (
+        stage == GradeStage.foundations and bool(literacy.early_domains(grade))
+        and bool(settings.new_evidence_engines_enabled))
+    return band_open and bool(literacy.recordable_domains(grade))
 
 
 def _science_grades(grade: str, subject: Optional[Subject] = None) -> bool:
@@ -94,6 +102,35 @@ def _science_grades(grade: str, subject: Optional[Subject] = None) -> bool:
 def _nature_grades(grade: str, subject: Optional[Subject] = None) -> bool:
     from services.diagnostic import nature_study
     return bool(nature_study.recordable_domains(grade))
+
+
+def _logic_grades(grade: str, subject: Optional[Subject] = None) -> bool:
+    from services.diagnostic import logic
+    return bool(logic.recordable_domains(grade))
+
+
+def _music_grades(grade: str, subject: Optional[Subject] = None) -> bool:
+    from services.diagnostic import music
+    return bool(music.recordable_domains(grade))
+
+
+def _music_practice_grades(grade: str, subject: Optional[Subject] = None) -> bool:
+    from services import music_practice
+    return bool(music_practice.available_domains(grade))
+
+
+def _picture_grades(grade: str, subject: Optional[Subject] = None) -> bool:
+    from services.diagnostic import picture_study
+    return bool(picture_study.recordable_domains(grade))
+
+
+def _grade8_course_grades(module: str) -> Callable[..., bool]:
+    """The Grade 8 course engines record only where their scope answers
+    domains: grade 8, and nowhere else."""
+    def records_at(grade: str, subject: Optional[Subject] = None) -> bool:
+        import importlib
+        return bool(importlib.import_module(module).recordable_domains(grade))
+    return records_at
 
 
 def _argument_grades(grade: str, subject: Optional[Subject] = None) -> bool:
@@ -112,8 +149,20 @@ def _orator_grades(grade: str, subject: Optional[Subject] = None) -> bool:
 
 
 def _map_grades(grade: str, subject: Optional[Subject] = None) -> bool:
+    """K-2 Map Practice, the work-record-only levels. Grades 3-12 Map
+    Practice is the geography route."""
     from services import map_practice
-    return grade in map_practice.LEVELS
+    return map_practice.level_for_grade(grade) in map_practice.K2_LEVELS
+
+
+def _history_grades(grade: str, subject: Optional[Subject] = None) -> bool:
+    from services.diagnostic import history
+    return bool(history.recordable_domains(grade))
+
+
+def _geography_grades(grade: str, subject: Optional[Subject] = None) -> bool:
+    from services.diagnostic import geography
+    return bool(geography.recordable_domains(grade))
 
 
 def _dibels_grades(grade: str, subject: Optional[Subject] = None) -> bool:
@@ -133,10 +182,13 @@ def _recitation_passages() -> Sequence[str]:
 def _marked_quiz_grades(grade: str, subject: Optional[Subject] = None) -> bool:
     """Math quizzes count at every grade; reading and spelling quizzes only
     where services/practice/evidence.py lets them: grade stages 3-5 and 6-8,
-    and never 9-12."""
+    the K-2 band (literacy.early_domains), and never 9-12."""
+    from services.diagnostic import literacy
     from services.practice import evidence
     if subject == Subject.mathematics:
         return True
+    if grade_to_stage(grade).value == evidence._EARLY_STAGE:
+        return bool(literacy.early_domains(grade))
     return grade_to_stage(grade).value in evidence._LITERACY_STAGES and grade not in DEMO_UPPER_GRADES
 
 
@@ -151,11 +203,25 @@ def _language_subjects() -> Iterable[Subject]:
     return (*ai._LANGUAGE_CHECKIN_SUBJECTS, *ai._CLASSICAL_LANGUAGE_SUBJECTS)
 
 
+def _classical_grades(language: str) -> Callable[..., bool]:
+    def records_at(grade: str, subject: Optional[Subject] = None) -> bool:
+        from services.diagnostic import classical_languages
+        return bool(classical_languages.recordable_domains(language, grade))
+    return records_at
+
+
+def _classical_domains(language: str) -> Callable[[], Sequence[str]]:
+    def get() -> Sequence[str]:
+        from services.diagnostic import classical_languages
+        return tuple(classical_languages.DOMAINS[language])
+    return get
+
+
 def _map_skills() -> Sequence[str]:
     from services import map_practice
     seen: list[str] = []
-    for skills in map_practice.SKILLS.values():
-        seen.extend(s for s in skills if s not in seen)
+    for level in map_practice.K2_LEVELS:
+        seen.extend(s for s in map_practice.SKILLS[level] if s not in seen)
     return tuple(seen)
 
 
@@ -229,7 +295,7 @@ ROUTES: tuple[Route, ...] = (
           lambda: (Subject.language_arts,), _k2,
           _domains("services.diagnostic.phonics", "DOMAINS"),
           recorders=("_record_phonics_evidence",), call_sites=(_SESSION,)),
-    Route("literacy", "Reading and spelling (3-12)", "estimate", ("literacy",),
+    Route("literacy", "Reading and spelling (K-12)", "estimate", ("literacy",),
           _const(_AI, "_LITERACY_CHECKIN_SUBJECTS"), _literacy_grades,
           _domains("services.diagnostic.literacy", "ALL_DOMAINS"),
           recorders=("_record_literacy_evidence",), call_sites=(_SESSION,)),
@@ -251,21 +317,82 @@ ROUTES: tuple[Route, ...] = (
           _const(_AI, "_NATURE_CHECKIN_SUBJECTS"), _nature_grades,
           _domains("services.diagnostic.nature_study", "ALL_DOMAINS"),
           recorders=("_record_nature_study_evidence",), call_sites=(_SESSION,)),
+    # The three Grade 8 course subjects share _record_course_evidence
+    # (services/diagnostic/course_engine.py); it is listed on Spanish's line.
+    Route("spanish_course", "Spanish (grade 8 course)", "estimate", ("spanish_course",),
+          _const(_AI, "_SPANISH_COURSE_CHECKIN_SUBJECTS"),
+          _grade8_course_grades("services.diagnostic.spanish_course"),
+          _domains("services.diagnostic.spanish_course", "DOMAINS"),
+          recorders=("_record_spanish_course_evidence", "_record_course_evidence"),
+          call_sites=(_SESSION,)),
+    Route("computing", "Computing & Research (grade 8 course)", "estimate", ("computing",),
+          _const(_AI, "_COMPUTING_CHECKIN_SUBJECTS"),
+          _grade8_course_grades("services.diagnostic.computing"),
+          _domains("services.diagnostic.computing", "DOMAINS"),
+          recorders=("_record_computing_evidence",), call_sites=(_SESSION,)),
+    Route("health_literacy", "Health knowledge (grade 8 Movement & Health Literacy)", "estimate",
+          ("health_literacy",),
+          _const(_AI, "_HEALTH_LITERACY_CHECKIN_SUBJECTS"),
+          _grade8_course_grades("services.diagnostic.health_literacy"),
+          _domains("services.diagnostic.health_literacy", "DOMAINS"),
+          recorders=("_record_health_literacy_evidence",), call_sites=(_SESSION,)),
     Route("music_knowledge", "Music knowledge", "estimate", ("music_knowledge",),
-          _const(_AI, "_MUSIC_CHECKIN_SUBJECTS"), _below_upper,
-          _domains("services.diagnostic.music", "DOMAINS"),
+          _const(_AI, "_MUSIC_CHECKIN_SUBJECTS"), _music_grades,
+          _domains("services.diagnostic.music", "ALL_DOMAINS"),
           recorders=("_record_music_evidence",), call_sites=(_SESSION,),
           prompt_loader="_load_music_vector_readonly"),
+    Route("picture_study", "Picture study", "estimate", ("picture_study",),
+          _const(_AI, "_PICTURE_STUDY_CHECKIN_SUBJECTS"), _picture_grades,
+          _domains("services.diagnostic.picture_study", "ALL_DOMAINS"),
+          recorders=("_record_picture_study_evidence",), call_sites=(_SESSION,),
+          prompt_loader="_load_picture_study_vector_readonly"),
     Route("language_exposure", "Language exposure", "estimate", ("language_exposure",),
           _language_subjects, _below_upper,
           _domains("services.diagnostic.language_exposure", "LANGUAGES"),
           recorders=("_record_language_evidence",), call_sites=(_SESSION,)),
-    Route("k2_rounds", "K-2 practice rounds (Sound Time, Number Time, Letter Time)", "estimate",
-          ("phonics", "mathematics", "handwriting"), _k2_round_subjects, _k2,
-          feeds=("phonics", "mathematics"), call_sites=("routers/k2_practice.py",)),
+    # Gate: _record_logic_evidence returns early unless a Logic lesson and a
+    # domain of the grade's band (3-5 informal, 6-12 formal; K-2 has none).
+    Route("logic", "Logic", "estimate", ("logic",),
+          lambda: (Subject.logic,), _logic_grades,
+          _domains("services.diagnostic.logic", "ALL_DOMAINS"),
+          recorders=("_record_logic_evidence",), call_sites=(_SESSION,)),
+    Route("logic_practice", "Reasoning Practice (Logic, grades 3-12)", "estimate", ("logic",),
+          lambda: (Subject.logic,), _logic_grades,
+          feeds=("logic",), call_sites=("routers/logic_practice.py",)),
+    # Gate: `_music_practice_allowed` (an Art & Music lesson in today's plan,
+    # grades 3-12, and for 9-12 only the high-school domains the grade's
+    # course teaches). Code-checked; it feeds the music_knowledge estimate.
+    Route("music_practice", "Music Practice (Art & Music, grades 3-12)", "estimate", ("music_knowledge",),
+          _const(_AI, "_MUSIC_CHECKIN_SUBJECTS"), _music_practice_grades,
+          feeds=("music_knowledge",), call_sites=("routers/music_practice.py",)),
+    # The two classical languages: one engine module, one MasteryProfile row
+    # each. The lesson check-in and the Latin/Greek practice round write both.
+    Route("latin", "Latin", "estimate", ("latin",),
+          lambda: (Subject.latin,), _classical_grades("latin"), _classical_domains("latin"),
+          recorders=("_record_classical_language_evidence",),
+          call_sites=(_SESSION, "routers/classical_practice.py")),
+    Route("greek", "Greek", "estimate", ("greek",),
+          lambda: (Subject.greek,), _classical_grades("greek"), _classical_domains("greek"),
+          recorders=("_record_classical_language_evidence",),
+          call_sites=(_SESSION, "routers/classical_practice.py")),
+    # Sound Time's spelling step (kindergarten to grade 2) feeds literacy's k2_spelling.
+    Route("k2_rounds", "K-2 practice rounds (Sound Time and its spelling step, Number Time, Letter Time)",
+          "estimate", ("phonics", "literacy", "mathematics", "handwriting"), _k2_round_subjects, _k2,
+          feeds=("phonics", "literacy", "mathematics"), call_sites=("routers/k2_practice.py",)),
     Route("map_practice", "Map Practice", "ledger", ("map_skills",),
           _const(_AI, "_MAP_PRACTICE_SUBJECTS"), _map_grades, _map_skills,
           call_sites=("routers/map_practice.py",)),
+    # Grades 3-12 Map Practice: code-checked rounds feed the geography
+    # estimate (services/diagnostic/geography.py); no model tool.
+    Route("geography", "Geography (Map Practice, grades 3-12)", "estimate", ("geography",),
+          _const(_AI, "_UPPER_MAP_PRACTICE_SUBJECTS"), _geography_grades,
+          _domains("services.diagnostic.geography", "DOMAINS"),
+          call_sites=("routers/map_practice.py",)),
+    # Gate: _record_history_evidence returns early unless History, grades 3-12.
+    Route("history", "History", "estimate", ("history",),
+          _const(_AI, "_HISTORY_CHECKIN_SUBJECTS"), _history_grades,
+          _domains("services.diagnostic.history", "ALL_DOMAINS"),
+          recorders=("_record_history_evidence",), call_sites=(_SESSION,)),
     # Practice Coach packs are not lesson subjects; math and the reading and
     # spelling packs land in these two.
     Route("marked_quiz", "Marked quizzes (Practice Coach)", "estimate", ("mathematics", "literacy"),
@@ -298,10 +425,6 @@ INTENTIONALLY_NOT_ASSESSED: dict[Subject, str] = {
 #: Subjects with no evidence route of their own yet. Delete a line when a
 #: route covering the subject is added to ROUTES; the test fails if you don't.
 NOT_YET_ASSESSED: dict[Subject, str] = {
-    Subject.logic: "No logic engine yet.",
-    Subject.spanish: "No modern-language engine yet.",
-    Subject.computing: "No computing engine yet.",
-    Subject.movement_health: "No movement and health engine yet.",
 }
 
 
@@ -359,6 +482,43 @@ def estimate_engines() -> list[str]:
     return [r.key for r in ROUTES if r.kind == "estimate" and not r.feeds]
 
 
+#: Spelling is assessed at every grade from kindergarten to 8 and, by owner
+#: decision (2026-12-08), not at all for grades 9-12: the upper courses teach
+#: no spelling, so a parent would be shown a record for material the year
+#: never covers.
+SPELLING_NOT_ASSESSED_REASON = (
+    "Intentionally not assessed: the upper-school courses teach no spelling (owner decision 2026-12-08).")
+
+
+def spelling_coverage() -> dict[str, dict]:
+    """grade -> how spelling is taught and recorded there, computed from the
+    code. `round` is Sound Time's code-checked spelling step (kindergarten to
+    grade 2), `check_in` Bede's lesson check-in (a spelling domain the grade
+    records, in Language Arts or Living Books), `marked_quiz` a teacher's
+    marks on a Practice Coach spelling quiz. A grade 9-12 has no route and
+    says why."""
+    from services.diagnostic import literacy
+    from services.k2_practice import phonics
+
+    spelling_domains = {literacy.EARLY_SPELLING_DOMAIN, "spelling_patterns", "spelling_homophones"}
+    out: dict[str, dict] = {}
+    for grade in VALID_GRADES:
+        if grade in DEMO_UPPER_GRADES:
+            out[grade] = {"routes": [], "status": "intentionally not assessed",
+                          "reason": SPELLING_NOT_ASSESSED_REASON}
+            continue
+        routes = []
+        if phonics.spelling_level_for_grade(grade):
+            routes.append("round")
+        if _literacy_grades(grade) and spelling_domains & set(literacy.recordable_domains(grade)):
+            routes.append("check_in")
+        if _marked_quiz_grades(grade, Subject.language_arts) and \
+                spelling_domains & set(literacy.recordable_domains(grade)):
+            routes.append("marked_quiz")
+        out[grade] = {"routes": routes, "status": "covered" if routes else "NOT COVERED"}
+    return out
+
+
 def grid() -> dict[str, dict[str, list[str]]]:
     """subject value -> band name -> keys of the subject-gated routes that
     record for some grade in that band."""
@@ -398,6 +558,7 @@ def compute() -> dict:
         "engines_reaching_prompt": reaching,
         "engines_reaching_prompt_count": len(reaching),
         "grid": g,
+        "spelling_by_grade": spelling_coverage(),
         "band_subjects_with_route": band_cover,
         "routes": {
             r.key: {
@@ -452,6 +613,10 @@ def render_text(data: dict) -> str:
         lines.append("  " + subject.ljust(width) + " | " + " | ".join(cells))
     lines.append("  " + "with a route".ljust(width) + " | " + " | ".join(
         f"{data['band_subjects_with_route'][b]} of {n}" for b in bands))
+    lines += ["", "Spelling by grade (how it is taught and recorded):"]
+    for grade, row in data["spelling_by_grade"].items():
+        lines.append(f"  {grade}: " + (", ".join(row["routes"]) or row["status"]) +
+                     (f" ({row['reason']})" if row.get("reason") else ""))
     lines.append("")
     lines.append("Narration (composition) is scored in every subject except Morning Time, Scripture and "
                  "Saints & Catechism, and is not in the grid.")

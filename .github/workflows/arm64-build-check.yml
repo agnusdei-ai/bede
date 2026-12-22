@@ -19,15 +19,11 @@ name: arm64 build check
 #
 # PROVES: every wheel this image needs exists for linux/aarch64 or compiles
 # there, and the application's own modules import under that architecture.
-# Three dependencies are the real question (see homeschool-api/Dockerfile):
-#
-#   * torch, installed from download.pytorch.org/whl/cpu — an index chosen to
-#     keep the CUDA build out of a CPU-only container. Whether it serves an
-#     aarch64 wheel at all is the single most likely failure here.
-#   * webrtcvad, which has no prebuilt wheel and compiles from source. It
-#     already failed once on x86, and was not caught until the image was first
-#     built end to end.
-#   * ctranslate2, behind faster-whisper, on the voice path.
+# The architecture-sensitive dependencies are the real question (see
+# homeschool-api/Dockerfile): ctranslate2 and onnxruntime behind faster-whisper,
+# and the audio stack (numpy, scipy, librosa, soundfile) on the voice path.
+# There is no torch and no compiler in this image any more, so every dependency
+# must come as a prebuilt aarch64 wheel; a source build fails here by design.
 #
 # DOES NOT PROVE, and no emulated build can:
 #
@@ -84,9 +80,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-24.04
-    # The x86 build of this image takes minutes. Under QEMU, compiling
-    # webrtcvad and unpacking a ~500MB torch wheel is far slower. Generous,
-    # but bounded — an emulated build that hangs must fail, not run forever.
+    # The x86 build of this image takes minutes. Under QEMU, unpacking the
+    # wheels is far slower. Generous, but bounded — an emulated build that hangs must fail, not run forever.
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -126,8 +121,16 @@ jobs:
           import platform, sys
           print("machine:", platform.machine())
           assert platform.machine() == "aarch64", "not actually running on aarch64"
-          import torch, webrtcvad, ctranslate2, faster_whisper, soundfile, resemblyzer
-          print("torch:", torch.__version__)
+          import ctranslate2, faster_whisper, soundfile, librosa, scipy, onnxruntime
+          print("onnxruntime:", onnxruntime.__version__)
+          import importlib.util
+          assert importlib.util.find_spec("torch") is None, "torch should not be in this image"
+          # The speaker encoder must load its pinned weights and embed audio.
+          import numpy as np
+          from services.speaker_encoder import SpeakerEncoder
+          emb = SpeakerEncoder().embed_utterance(np.zeros(16000 * 2, dtype=np.float32) + 0.01)
+          assert emb.shape == (256,) and np.isfinite(emb).all(), "speaker encoder failed on aarch64"
+          print("speaker encoder: ok")
           print("ctranslate2:", ctranslate2.__version__)
           print("soundfile:", soundfile.__version__)
           print("every architecture-sensitive dependency imported.")

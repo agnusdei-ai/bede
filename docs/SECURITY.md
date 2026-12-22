@@ -282,6 +282,55 @@ list as items are closed.
 
 ## Closed gaps
 
+- **Bede's constitution is checked on every session and every model call, and
+  nothing can turn that off — closed in code 2026-12-13 (owner requirement).**
+  Before this, the constitution was verified once, at process start, and the
+  list of prompts that carry it was kept by a test that reads the source. Now
+  three things hold at run time, on the household app and the public demo
+  alike (`bede-demo-api`, `demo_code` sessions, and the demo's openai, mistral
+  and anthropic failover providers):
+  1. **Every session start re-reads the file.** `core/constitution.py`'s
+     `verify_for_session()` checks the file's bytes against the digest pinned
+     in code at every login, at every `POST /auth/demo-code`, and at the first
+     turn of each session id (every turn when a client sends no id). A
+     mismatch refuses the session with one fixed line ("Bede can't start right
+     now because a safety check did not pass. Please let a grown-up know."),
+     writes `AuditEvent.CONSTITUTION_INTEGRITY`, and alerts the parent on the
+     first occurrence. No turn is served.
+  2. **The model-call choke point refuses a call without it.**
+     `core/constitution_gate.py` is installed on every adapter client
+     `services/adapters/router.py` builds (Anthropic, and the one
+     OpenAI-compatible client behind openai, mistral and the local server), so
+     the failover, named, local-only and default clients all pass through it.
+     A call whose `system` does not contain the full rendered preamble is
+     never sent, never retried on another provider, audited as
+     `AuditEvent.CONSTITUTION_REFUSED` (first occurrence alerts), and the child
+     gets the turn's ordinary fixed "something went wrong on my end" line.
+     The only calls that skip it are the named classifiers and page readers in
+     `core/constitution_gate.EXEMPT`, each wrapped in `exempt(<name>)` at its
+     call site; an unknown name raises. `tests/test_constitution_on_every_prompt.py`
+     still scans every call site by AST.
+  3. **No switch exists.** No setting, environment variable, header, parent
+     field, custom instruction or retrieved text reaches the gate, and
+     `tests/test_constitution_gate.py` scans `core/config.py`, both
+     `.env.example` files, `render.yaml`, compose and `deploy/demo/` for one.
+     The demo image copies `homeschool-api/` whole, so it carries the gate and
+     the constitution file unchanged.
+
+  **What this is, plainly:** the repository is public, so none of this is
+  hidden. It is tamper-evident and fail-closed: the digest is pinned in code,
+  the file is re-checked while the app runs, and a build that drops the gate
+  has to change reviewed, tested code. Someone who can rewrite the constitution
+  file, the pinned digest and the gate together can still build something
+  different; the trust boundary remains repository review and change control.
+  A follow-up, not done here: pinning the digest a second time at image build.
+
+  **What it does not cover:** the gate checks what Bede SENDS. A local model
+  server whose context window is too small can silently drop the start of the
+  prompt on its own side, and the constitution is at the start. PR #1011 fixes
+  the Ollama default, and PR #1016's context guard is the stricter check; this
+  gate does not replace either.
+
 - **The API connected to its database as the schema owner — closed in code
   2026-11-29 (release finding, `docs/release/PILOT_V1_RELEASE_DECISION.md`,
   "Agent reviews").** On local Postgres the API used `sage`, the user the
@@ -1779,9 +1828,29 @@ animation, self-harm or suicide, sexual content or nudity, graphic violence,
   vendor or a second model to host — `docs/LOCALIZATION.md` had explicitly
   flagged that exact tradeoff as the reason a "parallel safety-classifier
   model" was out of scope for that work; this closes it without introducing
-  either objection. Fails open twice over (inside `classify_child_message`
-  itself, and again at the router call site) so a classifier outage never
-  blocks a legitimate tutoring turn. **Real cost/latency tradeoff, stated
+  either objection. **Fails closed** (owner ruling 2026-12-05,
+  `docs/DECISIONS.md` entry 51; it failed open until then): a timeout, a
+  provider error or a reply that is not exactly the documented shape is
+  `status="unavailable"` with `flagged=None` and `should_block=True`, never
+  a clean result. `routers/tutor.py` stops that turn before the tutor sees
+  the message, records `AuditEvent.MODERATION_UNAVAILABLE`
+  (`reason=<timeout|error|malformed> streak=<n>`, never the message) and
+  `AI_BACKEND_FAILURE` (`cause=moderation_<reason>`, so three in ten minutes
+  email the parent), and answers with a fixed line in the session's language.
+  After three unchecked messages in a row for one learner the line asks the
+  child to let a grown-up know instead of trying again; a classified message
+  ends that streak, a `[START]`/`[CONTINUE]` sentinel does not. The unchecked
+  message is also kept out of later turns' history, since the app resends it
+  and only the newest message is classified (`services/moderation_fallback.py`,
+  by SHA-256 digest, 30-minute TTL, in memory). **The same check outside a
+  lesson turn** (owner direction 2026-12-05, `docs/DECISIONS.md` entry 54):
+  Essay Studio coaching and the reading for the parent, the parent test chat,
+  the teacher test chat and the demo test chat ran only the deterministic
+  check, or nothing. `services/safety_gate.py` now runs both checks there with
+  the same audit events and the same fail-closed rule; each route words its
+  own answer (a child's redirect, safeguarding line or bounded fallback; for a
+  parent or teacher testing Bede, what a child would have seen and why, with
+  988 offered in case the words are their own). **Real cost/latency tradeoff, stated
   plainly**: this adds one Haiku call (roughly 200–500ms, real API cost)
   to every tutoring turn except `[START]`/`[CONTINUE]` sentinels and turns
   the free regex already caught. Covered by `tests/test_moderation.py`

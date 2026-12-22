@@ -26,6 +26,91 @@ const PROFILE = F.profile || 'desktop';
 const N = PROFILE === 'mobile' ? F.devices.length : F.browsers.length, LEARNERS = Object.keys(F.learners);
 
 function check(user, name, ok, note = '') { checks.push({ user, check: name, ok: !!ok, note: String(note).slice(0, 300) }); console.log(`${ok ? 'PASS' : 'FAIL'} ${user} ${name} ${String(note).slice(0, 200)}`); }
+// Ask Bede for a note on the draft, once. The draft goes through the lesson's
+// safety check first. In a normal journey the model stub answers that check
+// well inside its 3-second limit (STUB_MODERATION_DELAY_S), so a refusal here
+// is a failure, never something to ask past: the "ask once more" this helper
+// used to do hid exactly the fixture defect it was working around (#1019,
+// job 146108016774). Refusals are tested on purpose, deliberately, by
+// essayCheckFailures below.
+async function askForEssayNote(studio, ask) {
+  await ask.click();
+  const coaching = studio.getByTestId('essay-coaching');
+  const notice = studio.getByText("Bede can't read essays right now", { exact: false });
+  await Promise.race([coaching.waitFor({ timeout: 60000 }), notice.waitFor({ timeout: 60000 })]
+    .map((w) => w.catch(() => {})));
+  if (!(await coaching.isVisible())) {
+    throw new Error(await notice.isVisible() ? 'the safety check refused a normal note' : 'no note and no notice');
+  }
+}
+
+// Plan a controlled moderation failure for drafts containing `marker`
+// (model_stub.py's MODERATION_PLAN); keyed by text, so other journeys running
+// at the same time are untouched.
+function planModerationFailure(marker, mode, remaining) {
+  const f = path.join(CTL, 'moderation-plan.json');
+  let plan = {}; try { plan = JSON.parse(fs.readFileSync(f, 'utf8')); } catch { /* none yet */ }
+  plan[marker] = { mode, remaining }; fs.writeFileSync(f, JSON.stringify(plan));
+}
+const stubEntries = () => { try { return fs.readFileSync(path.join(OUT, 'stub.jsonl'), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch { return []; } };
+
+// The safety check failing on purpose, as the child sees it. A persistent
+// failure must release nothing however often the child asks; a deliberate
+// retry after one failure must be checked again, not let through, and the
+// first failure must stay on the record (the stub's log here; the API's own
+// MODERATION_UNAVAILABLE audit is tests/test_safety_gate_routes.py's).
+async function essayCheckFailures(who, studio, box, ask, base) {
+  const coaching = studio.getByTestId('essay-coaching');
+  const notice = studio.getByText("Bede can't read essays right now", { exact: false });
+  // On a phone the essay and Bede's note are separate panels, so each action
+  // first brings its own panel into view.
+  const showEssay = async () => {
+    if (await box.isVisible()) return;
+    const mine = studio.getByRole('button', { name: 'My essay' });
+    await ((await mine.count()) ? mine : studio.getByRole('button', { name: 'Write it' })).click();
+  };
+  const showNote = async () => { if (!(await ask.isVisible())) await studio.getByRole('button', { name: "Bede's note" }).click(); };
+  const askAndSee = async () => {
+    await showNote();
+    await ask.click();
+    await Promise.race([coaching.waitFor({ timeout: 60000 }), notice.waitFor({ timeout: 60000 })].map((w) => w.catch(() => {})));
+    return { coached: await coaching.isVisible(), refused: await notice.isVisible() };
+  };
+  const saveText = async (t) => {
+    await showEssay();
+    await box.fill(t);
+    await studio.getByTestId('essay-save-status').filter({ hasText: 'Saved' }).waitFor({ timeout: 30000 });
+  };
+  const coachingCalls = () => stubEntries().filter((e) => e.kind === 'essay-coaching').length;
+
+  // 1. Persistent failure: an error every time; two deliberate asks.
+  const PERSIST = 'The rooster crowed twice.';
+  planModerationFailure(PERSIST, 'error', 99);
+  await saveText(base + ' ' + PERSIST);
+  const coachedBefore = coachingCalls();
+  const p1 = await askAndSee(); const p2 = await askAndSee();
+  const persistLog = stubEntries().filter((e) => e.plan_key === PERSIST);
+  check(who, 'essay_persistent_check_failure_releases_nothing',
+    !p1.coached && !p2.coached && p1.refused && p2.refused && coachingCalls() === coachedBefore
+      && persistLog.length >= 2 && persistLog.every((e) => e.kind.startsWith('moderation-error')),
+    `asks=${JSON.stringify([p1, p2])} planned_failures=${persistLog.length} coaching_calls_added=${coachingCalls() - coachedBefore}`);
+  planModerationFailure(PERSIST, 'error', 0);
+
+  // 2. Deliberate retry: the first check times out, the child asks again on
+  // purpose, and the second ask is checked again before any note is written.
+  const RETRY = 'The hen laid one brown egg.';
+  planModerationFailure(RETRY, 'timeout', 1);
+  await saveText(base + ' ' + RETRY);
+  const r1 = await askAndSee();
+  const r2 = await askAndSee();
+  // Every check of this draft, in order: the planned timeout stays on the
+  // record, then a real check (kind "moderation") before the note was written.
+  const kinds = stubEntries().filter((e) => e.plan_key === RETRY).map((e) => e.kind.replace(/-cancelled$/, ''));
+  check(who, 'essay_deliberate_retry_is_checked_again',
+    !r1.coached && r1.refused && r2.coached && JSON.stringify(kinds) === JSON.stringify(['moderation-timeout', 'moderation']),
+    `first=${JSON.stringify(r1)} second=${JSON.stringify(r2)} checks=${JSON.stringify(kinds)}`);
+}
+
 async function step(user, name, fn) {
   const t0 = now(); let ok = true, note = '', v;
   try { v = await fn(); } catch (e) { ok = false; note = String(e).split('\n')[0].slice(0, 240); }
@@ -773,8 +858,7 @@ async function essayChild(br, who, name, grade, ctxOpts) {
     await step(who, 'essay_coaching', async () => {
       const ask = studio.getByRole('button', { name: 'Ask Bede to read it' });
       if (!(await ask.isVisible())) await studio.getByRole('button', { name: "Bede's note" }).click();
-      await ask.click();
-      await studio.getByTestId('essay-coaching').waitFor({ timeout: 60000 });
+      await askForEssayNote(studio, ask);
     });
     check(who, 'essay_coaching_shown', /What happens next/.test(await studio.getByTestId('essay-coaching').innerText().catch(() => '')));
     await step(who, 'essay_finish', async () => {
@@ -989,12 +1073,15 @@ async function essayEnrichment(br, tag, ctxOpts, otherSetupSaves = Promise.resol
     check(who, 'enrichment_words_kept_across_a_reload', resumed === STORY_FIRST, `got ${JSON.stringify(resumed.slice(0, 60))}`);
     await step(who, 'enrichment_ask_for_a_note', async () => {
       if (!(await box.isVisible())) await studio.getByRole('button', { name: 'Write it' }).click();
-      await box.fill(STORY_FIRST + STORY_MORE);
-      await studio.getByTestId('essay-save-status').filter({ hasText: 'Saved' }).waitFor({ timeout: 30000 });
       const ask = studio.getByRole('button', { name: 'Ask Bede to read it' });
       if (!(await ask.isVisible())) await studio.getByRole('button', { name: "Bede's note" }).click();
-      await ask.click();
-      await studio.getByTestId('essay-coaching').waitFor({ timeout: 60000 });
+      // The safety check failing on purpose first: persistent, then a deliberate retry.
+      await essayCheckFailures(who, studio, box, ask, STORY_FIRST + STORY_MORE);
+      if (!(await box.isVisible())) await studio.getByRole('button', { name: 'My essay' }).click();
+      await box.fill(STORY_FIRST + STORY_MORE);
+      await studio.getByTestId('essay-save-status').filter({ hasText: 'Saved' }).waitFor({ timeout: 30000 });
+      if (!(await ask.isVisible())) await studio.getByRole('button', { name: "Bede's note" }).click();
+      await askForEssayNote(studio, ask);
     });
     const note = await studio.getByTestId('essay-coaching').innerText().catch(() => '');
     const afterNote = (await draftOf()).text;
@@ -1057,6 +1144,7 @@ async function essayEnrichment(br, tag, ctxOpts, otherSetupSaves = Promise.resol
 }
 const ENRICHMENT_CHECKS = ['enrichment_not_offered_before_ready', 'enrichment_ready_after_the_parent_ticks', 'enrichment_card_offered',
   'enrichment_model_comes_first', 'enrichment_fable_told_back_first', 'enrichment_words_kept_across_a_reload',
+  'essay_persistent_check_failure_releases_nothing', 'essay_deliberate_retry_is_checked_again',
   'enrichment_note_writes_nothing_into_the_essay', 'enrichment_child_cannot_list_or_read_the_reading', 'enrichment_child_no_horizontal_scroll',
   'enrichment_reading_shows_the_childs_revised_words', 'enrichment_accepted_reading_counts', 'enrichment_shows_where_the_child_is_working',
   'enrichment_archive_then_restore_keeps_the_essay', 'enrichment_parent_no_horizontal_scroll'];

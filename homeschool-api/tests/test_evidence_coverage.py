@@ -73,9 +73,12 @@ def test_every_engine_module_has_a_route(cov):
             area = "mathematics"
         else:
             m = re.search(r'^SUBJECT_AREA\s*=\s*"([^"]+)"', source, re.M)
+            # An engine serving several rows names them all (classical_languages).
+            many = re.search(r'^SUBJECT_AREAS\s*=\s*\(([^)]*)\)', source, re.M)
             area = m.group(1) if m else path.stem
-        if area not in areas:
-            unregistered.append(f"{path.name} (subject_area {area!r})")
+        for one in (re.findall(r'"([^"]+)"', many.group(1)) if many and not m else [area]):
+            if one not in areas:
+                unregistered.append(f"{path.name} (subject_area {one!r})")
     assert not unregistered, f"Engines with no Route: {unregistered}. {HOW_TO_ADD}"
 
 
@@ -170,19 +173,26 @@ def test_subject_denominator_is_the_enum(cov):
 def test_tracked_counts_read_the_engines(cov):
     from services import assessment_interop, essay_studio, map_practice
     from services.diagnostic import (
-        composition, language_exposure, literacy, music, nature_study, phonics, science, skill_map,
+        composition, geography, history, language_exposure, literacy, music, nature_study, phonics,
+        picture_study,
+        science, skill_map,
     )
     tracked = cov.tracked_counts()
     assert tracked["mathematics"] == len(skill_map.all_skill_ids())
     assert tracked["phonics"] == len(phonics.DOMAINS)
-    assert tracked["literacy"] == len(literacy.DOMAINS) + len(literacy.UPPER_DOMAINS)
+    assert tracked["literacy"] == (
+        len(literacy.DOMAINS) + len(literacy.UPPER_DOMAINS) + len(literacy.EARLY_DOMAINS))
     assert tracked["composition"] == len(composition.DOMAINS)
     assert tracked["argument"] == len(essay_studio.ARGUMENT_DOMAINS)
     assert tracked["science"] == len(science.DOMAINS) + len(science.UPPER_DOMAINS)
     assert tracked["nature_study"] == len(nature_study.DOMAINS) + len(nature_study.UPPER_DOMAINS)
-    assert tracked["music_knowledge"] == len(music.DOMAINS)
+    assert tracked["music_knowledge"] == len(music.DOMAINS) + len(music.UPPER_DOMAINS)
+    assert tracked["picture_study"] == len(picture_study.DOMAINS) + len(picture_study.UPPER_DOMAINS)
     assert tracked["language_exposure"] == len(language_exposure.LANGUAGES)
-    assert tracked["map_practice"] == len({s for v in map_practice.SKILLS.values() for s in v})
+    # Map Practice's route is the K-2 work-record levels; grades 3-12 are geography's.
+    assert tracked["map_practice"] == len({s for lv in map_practice.K2_LEVELS for s in map_practice.SKILLS[lv]})
+    assert tracked["geography"] == len(geography.DOMAINS) == len(map_practice.UPPER_SKILLS)
+    assert tracked["history"] == len(history.DOMAINS) + len(history.UPPER_DOMAINS)
     assert tracked["dibels"] == len(assessment_interop.DIBELS_MEASURES)
     assert tracked["k2_rounds"] is None and tracked["marked_quiz"] is None
 
@@ -194,15 +204,33 @@ def test_subject_gates_are_the_real_gates(cov):
     assert set(cov.route_subjects(routes["science"])) == set(ai_service._SCIENCE_CHECKIN_SUBJECTS)
     assert set(cov.route_subjects(routes["nature_study"])) == set(ai_service._NATURE_CHECKIN_SUBJECTS)
     assert set(cov.route_subjects(routes["music_knowledge"])) == set(ai_service._MUSIC_CHECKIN_SUBJECTS)
+    assert set(cov.route_subjects(routes["picture_study"])) == set(ai_service._PICTURE_STUDY_CHECKIN_SUBJECTS)
     assert set(cov.route_subjects(routes["language_exposure"])) == (
         set(ai_service._LANGUAGE_CHECKIN_SUBJECTS) | set(ai_service._CLASSICAL_LANGUAGE_SUBJECTS)
     )
     assert set(cov.route_subjects(routes["map_practice"])) == set(ai_service._MAP_PRACTICE_SUBJECTS)
+    assert set(cov.route_subjects(routes["geography"])) == set(ai_service._UPPER_MAP_PRACTICE_SUBJECTS)
+    assert set(cov.route_subjects(routes["history"])) == set(ai_service._HISTORY_CHECKIN_SUBJECTS)
+    # Grades: Map Practice's work-record route is K-2; geography and history are 3-12.
+    assert cov.route_grades(routes["map_practice"]) == ("K", "1", "2")
+    upper = tuple(g for g in cov.VALID_GRADES if g not in ("K", "1", "2"))
+    assert cov.route_grades(routes["geography"]) == upper
+    assert cov.route_grades(routes["history"]) == upper
     assert set(cov.route_subjects(routes["argument"])) == set(essay_studio.ESSAY_SUBJECTS)
     assert set(cov.route_subjects(routes["orators_studio"])) == set(orators_studio.STUDIO_SUBJECTS)
     assert set(cov.route_subjects(routes["k2_rounds"])) == {
         s for a in k2_practice.ENABLED_AREAS for s in k2_practice.AREA_SUBJECTS[a]
     }
+
+
+def test_latin_and_greek_routes_read_the_classical_engine(cov):
+    from services.diagnostic import classical_languages
+    routes = {r.key: r for r in cov.ROUTES}
+    tracked = cov.tracked_counts()
+    for language, subject in (("latin", Subject.latin), ("greek", Subject.greek)):
+        assert cov.route_subjects(routes[language]) == (subject,)
+        assert tracked[language] == len(classical_languages.DOMAINS[language])
+        assert cov.route_grades(routes[language]) == tuple(VALID_GRADES)
 
 
 def test_narration_is_counted_only_outside_the_faith_subjects(cov):
@@ -227,14 +255,35 @@ def test_the_two_inline_gates_are_still_where_the_registry_says(cov):
     assert "GradeStage.foundations" in phonics_gate
 
 
-def test_grades_follow_the_engines(cov):
+def test_grades_follow_the_engines(cov, monkeypatch):
+    from core.config import settings
     routes = {r.key: r for r in cov.ROUTES}
     k8 = [g for g in VALID_GRADES if g not in ("9", "10", "11", "12")]
     assert cov.route_grades(routes["phonics"]) == ("K", "1", "2")
     assert cov.route_grades(routes["mathematics"]) == tuple(VALID_GRADES)
+    # Picture study and music's 9-12 band sit behind
+    # NEW_EVIDENCE_ENGINES_ENABLED (on by default; a family can switch it
+    # off), and coverage reports what actually records: off, music is K-8 and picture study nothing;
+    # on, both record K-12 (each 9-12 grade's fine arts course teaches at
+    # least one high-school domain).
+    monkeypatch.setattr(settings, "new_evidence_engines_enabled", False)
     assert cov.route_grades(routes["music_knowledge"]) == tuple(k8)
+    assert cov.route_grades(routes["picture_study"]) == ()
+    monkeypatch.setattr(settings, "new_evidence_engines_enabled", True)
+    assert cov.route_grades(routes["music_knowledge"]) == tuple(VALID_GRADES)
+    assert cov.route_grades(routes["picture_study"]) == tuple(VALID_GRADES)
     assert cov.route_grades(routes["language_exposure"]) == tuple(k8)
+    # K-2 has its own band since 2026-12-08 (stories heard, spelling from
+    # grade 1). Bede's judged check-in follows NEW_EVIDENCE_ENGINES_ENABLED;
+    # marked quizzes are a teacher's marks and count either way.
+    monkeypatch.setattr(settings, "new_evidence_engines_enabled", False)
     assert cov.route_grades(routes["literacy"])[0] == "3"
+    assert "literacy" not in cov.grid()["living_books"]["K-2"]
+    assert "marked_quiz" in cov.grid()["language_arts"]["K-2"]
+    monkeypatch.setattr(settings, "new_evidence_engines_enabled", True)
+    assert cov.route_grades(routes["literacy"])[0] == "K"
+    assert "literacy" in cov.grid()["living_books"]["K-2"]
+    assert "literacy" not in cov.grid()["morning_time"]["K-2"]
     assert cov.route_grades(routes["argument"])[0] == "6"
     assert cov.route_grades(routes["dibels"]) == tuple(k8)
 
@@ -252,9 +301,31 @@ def test_grid_reflects_per_subject_grades(cov):
         assert all(not cell for cell in grid[subject.value].values())
 
 
-def test_only_math_and_music_reach_the_prompt_today(cov):
+def test_spelling_is_covered_at_every_grade_k_to_8_and_intentionally_not_at_9_to_12(cov, monkeypatch):
+    from core.config import settings
+    from services.diagnostic import literacy
+    monkeypatch.setattr(settings, "new_evidence_engines_enabled", True)
+    spelling = cov.spelling_coverage()
+    assert list(spelling) == list(VALID_GRADES)
+    for grade in ("K", "1", "2"):
+        # A code-checked round, Bede's judged check-in and marked quizzes.
+        assert spelling[grade]["routes"] == ["round", "check_in", "marked_quiz"], grade
+        assert literacy.EARLY_SPELLING_DOMAIN in literacy.recordable_domains(grade)
+    for grade in ("3", "4", "5", "6", "7", "8"):
+        # Evidence through lessons (and a teacher's marks) only: no round.
+        assert spelling[grade]["routes"] == ["check_in", "marked_quiz"], grade
+        assert {"spelling_patterns", "spelling_homophones"} <= set(literacy.recordable_domains(grade))
+    for grade in ("9", "10", "11", "12"):
+        assert spelling[grade]["routes"] == [] and spelling[grade]["status"] == "intentionally not assessed"
+        assert "teach no spelling" in spelling[grade]["reason"]
+    assert all(row["status"] != "NOT COVERED" for row in spelling.values())
+    text = cov.render_text(cov.compute())
+    assert "Spelling by grade" in text and "K: round, check_in, marked_quiz" in text
+
+
+def test_only_math_music_and_picture_study_reach_the_prompt_today(cov):
     data = cov.compute()
-    assert sorted(data["engines_reaching_prompt"]) == ["mathematics", "music_knowledge"]
+    assert sorted(data["engines_reaching_prompt"]) == ["mathematics", "music_knowledge", "picture_study"]
     assert data["engines_reaching_prompt_count"] <= data["engines_total"]
 
 

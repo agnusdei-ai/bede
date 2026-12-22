@@ -39,10 +39,12 @@ import json
 import logging
 import os
 import re
+import select
+import socket
 import threading
 import wave
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from typing import Callable, Dict, List, Optional, Tuple
+from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 log = logging.getLogger("bede.voice")
 
@@ -51,7 +53,8 @@ MAX_BODY_BYTES = 16 * 1024     # comfortably above 2000 characters of JSON
 LOCALES = ("en", "es")
 SAMPLE_RATE = 24000            # Kokoro's output rate
 
-# A synthesizer takes text and returns WAV bytes. The real ones wrap one
+# A synthesizer takes text (and, from the real ones, optional `names=`: a
+# learner's name and how to say it) and returns WAV bytes. The real ones wrap one
 # shared Kokoro model; tests pass fakes, so this module never needs Kokoro to
 # be tested.
 Synthesizer = Callable[[str], bytes]
@@ -195,6 +198,7 @@ def pieces(text: str, limit: int = PIECE_CHARS) -> list:
 # espeak-ng en-gb phonemes, as kokoro-onnx's Tokenizer returns them.
 READ_PAST = "ɹˈɛd"
 LEAD_METAL = "lˈɛd"
+LEADS_METAL = "lˈɛdz"
 WIND_TURN = "wˈaɪnd"
 WOUND_TURN = "wˈaʊnd"
 CLOSE_SHUT = "klˈəʊz"
@@ -215,6 +219,11 @@ LEARNED_ADJ = "lˈɜːnɪd"
 LEARNED_PAST = "lˈɜːnd"
 AGED_ADJ = "ˈeɪdʒɪd"
 LOURED = "lˈaʊəd"
+LIVE_VERB = "lˈɪv"
+TEAR_VERB = "tˈeə"
+REFUSE_NOUN = "ɹˈɛfjuːs"
+ROW_QUARREL = "ɹˈaʊ"
+CONTENT_ADJ = "kəntˈɛnt"
 
 # Words whose verb is stressed on the second syllable and whose noun (or
 # adjective) is not. espeak reads the verb right after "to" and wrong in most
@@ -234,6 +243,13 @@ VERB_READINGS = {
 # "r" before the next word ("zebra about" -> zˈɛbɹəɹ), which would be left
 # hanging on the reading put in its place.
 PLACEHOLDER = "zigzag"
+# Spanish softens a final g before a vowel ("zigzag apareció" -> siɣsˈaɣ), so
+# that marker would no longer be found; "zigzas" reads the same anywhere.
+PLACEHOLDERS = {"es": "zigzas"}
+
+
+def placeholder_for(lang: str) -> str:
+    return PLACEHOLDERS.get(lang.split("-", 1)[0].lower(), PLACEHOLDER)
 
 _WORD = re.compile(r"[A-Za-z]+(?:'[A-Za-z]+)?")
 
@@ -248,8 +264,55 @@ _PAST_BEFORE = {"had", "has", "have", "i've", "we've", "you've", "they've", "alr
 _PAST_TIME = {"yesterday", "ago"}
 _LAST_WHAT = {"night", "week", "month", "year", "time", "summer", "winter", "spring", "autumn", "fall"}
 
+# "lead" the metal. Said /led/, never /leed/. espeak says /leed/ every time, so
+# every metal "lead" must be settled by a rule; one no rule reaches is heard as
+# "leed" (a pencil's lead, "the lead in a pencil", "a lead sinker").
 _LEAD_METAL_AFTER = {"pipe", "pipes", "paint", "pencil", "pencils", "poisoning", "weight",
-                     "weights", "shot", "soldier", "soldiers"}
+                     "weights", "shot", "soldier", "soldiers", "sinker", "sinkers", "bullet",
+                     "bullets", "apron", "aprons", "glass", "crystal", "acid", "battery",
+                     "batteries", "solder", "plumbing", "poison", "poisoned", "lined",
+                     "lining", "core", "ore", "mine", "mines", "roof", "roofs", "foil", "plate",
+                     "plates", "block", "blocks", "bar", "bars", "ingot", "ingots", "pellet",
+                     "pellets", "free", "based", "contamination", "exposure", "levels",
+                     "balloon", "dust", "sheeting", "paste", "oxide", "smelter", "smelting"}
+# A word right after "lead" that makes it the front or the main one, said /leed/,
+# whatever else the sentence is about ("the lead actor in a pencil ad").
+_LEAD_ROLE_AFTER = {"singer", "singers", "guitar", "guitarist", "vocalist", "vocals", "role",
+                    "roles", "actor", "actress", "character", "story", "stories", "time",
+                    "paragraph", "sentence", "author", "dog", "horse", "car", "vehicle",
+                    "runner", "runners", "pack", "off", "on", "sheet", "sheets", "article",
+                    "editor", "teacher", "scientist", "researcher", "investigator", "in",
+                    "by", "with", "out", "up", "back", "away", "into", "us", "them", "me",
+                    "him", "her", "you", "it"}
+# Words just before "lead" that name the metal ("pencil lead", "pure lead", "used lead").
+_LEAD_METAL_BEFORE = {"of", "from", "no", "some", "pencil", "red", "white", "pure", "soft",
+                      "heavy", "molten", "melted", "toxic", "poisonous", "solid", "with",
+                      "without", "used", "use", "uses", "using", "melt", "melts", "melting",
+                      "contains", "contain", "contained", "containing", "pour", "poured",
+                      "pours", "pouring", "mined", "mining", "smelted", "coated", "lined",
+                      "graphite", "pencil's"}
+# "set in lead", "wrapped in lead": "in" is a metal's only before these.
+_LEAD_IN_AFTER = {"set", "coated", "covered", "wrapped", "lined", "dipped", "sealed", "encased",
+                  "cast", "found", "trace", "traces", "traced"}
+# Words that, near "lead", make the sentence about the metal or the pencil's core.
+_LEAD_THINGS = {"pencil", "pencils", "pipe", "pipes", "paint", "graphite", "poisoning", "poison",
+                "toxic", "periodic", "element", "atomic", "sinker", "sinkers", "bullets",
+                "solder", "gasoline", "plumbing", "plumbers", "leaded", "unleaded", "sharpen",
+                "sharpened", "sharpener", "water", "batteries", "battery", "toys", "pencil's"}
+# "the lead in a pencil", "lead in paint": "in/of/from" then one of these.
+_LEAD_IN_THINGS = {"pencil", "pencils", "pipe", "pipes", "paint", "gasoline", "water", "batteries",
+                   "battery", "bullets", "toys", "solder", "glass", "crystal", "soil", "fuel",
+                   "plumbing", "dust", "blood", "pottery", "ammunition"}
+# A sentence's own start, where "Lead is a metal" can be told from "the lead is two points".
+_LEAD_CLAUSE_START = {"careful", "that", "because", "if", "when", "and", "but", "since", "while",
+                      "though", "so", "remember", "note", "like", "as", "than", "know", "learned",
+                      "knew", "says", "said"}
+_LEAD_METAL_VERB = {"is", "was", "are", "were", "weighs", "melts", "can", "has", "had", "may",
+                    "does", "doesn't", "isn't", "sinks", "makes", "gets", "stays", "turns", "becomes",
+                    "comes", "poisons", "hurts", "harms"}
+_REFUSE_BEFORE = {"garbage", "trash", "rubbish", "waste", "litter", "household"}
+_PEOPLE = {"people", "anyone", "anybody", "everyone", "everybody", "someone", "nobody", "children",
+           "men", "women", "parents", "students", "citizens", "folks", "neighbors", "workers"}
 _METALS = {"gold", "silver", "copper", "iron", "tin", "zinc", "mercury", "metal", "metals",
            "aluminum", "aluminium", "steel", "bronze", "brass", "nickel", "platinum"}
 
@@ -265,7 +328,7 @@ _MODALS = {"will", "would", "can", "could", "may", "might", "must", "shall", "sh
 _WOUND_THINGS = {"clock", "clocks", "watch", "watches", "yarn", "string", "thread", "rope",
                  "bandage", "spring", "toy", "key", "music"}
 _WOUND_PATH = {"up", "around", "round", "through", "down", "along", "back", "its"}
-_DIVE_WHERE = {"into", "under", "in", "off", "down", "deep", "beneath", "through", "below",
+_DIVE_WHERE = {"for", "from", "onto", "toward", "towards", "headfirst", "straight", "into", "under", "in", "off", "down", "deep", "beneath", "through", "below",
                "underwater", "after"}
 _LIVE_WHERE = {"in", "on", "at", "near", "with", "by", "under", "there", "here", "alone", "far",
                "inside", "among", "beside", "underground", "together"}
@@ -278,7 +341,8 @@ _SHIP = {"ship", "ships", "boat", "boats", "vessel", "canoe", "ark"}
 _TINY_THINGS = {"speck", "specks", "detail", "details", "amount", "amounts", "particle",
                 "particles", "creature", "creatures", "grain", "grains", "piece", "pieces",
                 "quantity", "quantities", "hair", "hairs", "insects", "bits", "drop", "drops"}
-_FISHING = {"caught", "catch", "fish", "fished", "fishing", "lake", "river", "pond", "hook", "bait"}
+_FISHING = {"swam", "swim", "swims", "swimming", "dock", "ate", "eat", "ponds", "largemouth",
+            "smallmouth", "striped", "fillet", "dinner", "fins", "caught", "catch", "fish", "fished", "fishing", "lake", "river", "pond", "hook", "bait"}
 _MUSIC = {"play", "plays", "played", "sing", "sings", "sang", "guitar", "band", "voice", "voices",
           "part", "clef", "drum", "notes", "note", "music", "choir", "singer", "line"}
 _PIG = {"piglet", "piglets", "pig", "pigs", "litter", "farrow", "boar", "pigsty", "sty"}
@@ -352,19 +416,68 @@ def _reading(words: List[str], i: int) -> Optional[str]:
             return None
         if prev in _PAST_BEFORE:
             return READ_PAST
+        if prev == "i" and nxt in {"was", "were"}:
+            return READ_PAST  # "The book I read was long."
         everywhere = [x.lower() for x in words]
         if any(x in _PAST_TIME for x in everywhere):
             return READ_PAST
         if any(a == "last" and b in _LAST_WHAT for a, b in zip(everywhere, everywhere[1:])):
             return READ_PAST
         return None
+    if w == "leads":
+        # Only the pencil's: "Pencil leads are thin". A verb or a clue ("the road leads
+        # to town", "this clue leads on") is left to espeak.
+        if lowered & {"pencil", "pencils"} and prev not in _SUBJECTS | _DETERMINERS | {"that", "which", "who"} \
+                and nxt not in _DETERMINERS | _OBJECTS | {"to", "on", "by", "from", "into", "us", "the"}:
+            return LEADS_METAL
+        return None
     if w == "lead":
-        if prev in {"of", "from", "no", "some", "pencil", "red", "white"} or nxt in _LEAD_METAL_AFTER:
+        if nxt in _LEAD_ROLE_AFTER - {"in"}:
+            return None  # a lead singer, a lead role, "lead on", "lead us": /leed/
+        if prev == "not" and before_prev not in _MODALS | _SUBJECTS | {"to"} \
+                and nxt in _LEAD_METAL_VERB | {"in", ""}:
+            return LEAD_METAL  # "Graphite, not lead, is in a pencil."
+        if prev in _MODALS | _SUBJECTS | {"to", "who", "that", "which", "or"}:
+            return None  # "You lead", "will lead", "to lead", "who lead"
+        if prev in _LEAD_METAL_BEFORE and nxt not in _LEAD_ROLE_AFTER - {"in"}:
             return LEAD_METAL
-        if i == 0 and nxt in {"is", "was", "weighs", "melts", "can", "has"}:
+        if nxt in _LEAD_METAL_AFTER:
             return LEAD_METAL
-        if lowered & _METALS and prev not in _MODALS | _SUBJECTS and nxt not in _OBJECTS | _DETERMINERS:
+        if prev == "in" and before_prev in _LEAD_IN_AFTER:
             return LEAD_METAL
+        if nxt in {"in", "of", "from"} and _LEAD_IN_THINGS & set(after[1:3] + after[2:4]):
+            return LEAD_METAL
+        if (i == 0 or prev in _LEAD_CLAUSE_START) and nxt in _LEAD_METAL_VERB:
+            return LEAD_METAL
+        if lowered & (_METALS | _LEAD_THINGS) and prev not in _MODALS | _SUBJECTS \
+                and nxt not in _OBJECTS | _DETERMINERS:
+            return LEAD_METAL
+        return None
+    if w == "tear":
+        if i == 0 and nxt in {"it", "the", "a", "this", "that", "off", "up", "out", "your", "them",
+                              "each", "one", "these", "those", "my", "our"}:
+            return TEAR_VERB  # "Tear it in half." (a tear on a cheek is already right)
+        return None
+    if w == "refuse":
+        if nxt in {"bin", "bins", "truck", "trucks", "collector", "collectors", "dump", "heap", "pile"} \
+                or prev in _REFUSE_BEFORE or (prev == "and" and before_prev in _REFUSE_BEFORE):
+            return REFUSE_NOUN  # garbage; the verb ("I refuse") is already right
+        return None
+    if w == "row":
+        if prev == "a" and before_prev in {"had", "have", "has", "having", "got", "get", "gets",
+                                           "started", "start", "caused", "made"} and nxt not in {"of", "in"}:
+            return ROW_QUARREL
+        if prev in {"loud", "noisy", "terrible", "furious", "blazing", "big"} and before_prev == "a" \
+                and nxt not in {"of", "in"} and not lowered & {"boat", "seeds", "corn", "chairs", "desks", "seats", "trees"}:
+            return ROW_QUARREL  # "a loud row" (a quarrel); a row of seeds is already right
+        return None
+    if w == "content":
+        if prev in {"am", "is", "are", "was", "were", "be", "been", "felt", "feel", "feels", "quite", "very",
+                    "so", "perfectly", "fully", "rather", "really", "feeling"} \
+                or (prev == "and" and before_prev in {"happy", "calm", "safe", "glad", "satisfied",
+                                                      "peaceful", "quiet", "warm"}):
+            if nxt not in {"of", "is", "was", "area", "creator", "creators", "provider", "marketing"}:
+                return CONTENT_ADJ  # "I am content"; the noun ("the content of") is already right
         return None
     if w == "wind":
         if nxt == "up" or after[:2] in (["it", "up"], ["them", "up"]):
@@ -379,7 +492,7 @@ def _reading(words: List[str], i: int) -> Optional[str]:
             return None
         if nxt in _WOUND_PATH:
             return WOUND_TURN
-        if prev in _SUBJECTS and nxt in _DETERMINERS:
+        if prev in _SUBJECTS and (nxt in _DETERMINERS or nxt in {"it", "them", "up", "back"}):
             return WOUND_TURN
         if len(after) >= 2 and after[0] in _DETERMINERS and after[1] in _WOUND_THINGS:
             return WOUND_TURN
@@ -399,6 +512,11 @@ def _reading(words: List[str], i: int) -> Optional[str]:
             return BOW_BEND
         if prev in _DETERMINERS and _SHIP & {x.lower() for x in words[i + 1:i + 5]}:
             return BOW_BEND
+        if prev.endswith("'s") and prev[:-2] in _SHIP:
+            return BOW_BEND  # "the ship's bow" is /bau/, the front of a ship
+        if prev in {"deep", "low", "polite", "graceful", "formal", "final", "slight", "little",
+                    "small", "respectful", "courtly"} and before_prev in _DETERMINERS | {"made", "make"}:
+            return BOW_BEND  # "a deep bow"
         if prev not in _DETERMINERS and prev not in {"violin", "cello", "fiddle", "his", "her"} \
                 and nxt in _BOW_BEND_AFTER:
             return BOW_BEND
@@ -413,10 +531,16 @@ def _reading(words: List[str], i: int) -> Optional[str]:
         if prev not in _DETERMINERS and prev not in {"white", "gray", "grey", "little"} \
                 and nxt in _DIVE_WHERE:
             return DOVE_DIVED
+        if prev in _SUBJECTS:
+            return DOVE_DIVED  # "She dove."
         return None
     if w == "bass":
         if lowered & _FISHING and not lowered & _MUSIC:
             return BASS_FISH
+        return None
+    if w == "live":
+        if prev == "long" and i == 1:
+            return LIVE_VERB  # "Long live the king"
         return None
     if w == "lives":
         if prev == "long" and before_prev in {"so", "as"}:
@@ -474,6 +598,8 @@ def _reading(words: List[str], i: int) -> Optional[str]:
         return None
     if w == "lour'd":
         return LOURED  # "the clouds that lour'd upon our house" (Richard III): lowered
+    if w in {"object", "protest", "rebel", "conflict"} and prev in _PEOPLE and nxt not in {"was", "is"}:
+        return VERB_READINGS[w]  # "Some people object to homework."
     if w in VERB_READINGS and _verb_context(words, i):
         return VERB_READINGS[w]
     return None
@@ -644,15 +770,31 @@ def _is_respelling(token: str) -> bool:
     return any(p.isupper() and len(p) >= 2 for p in parts) and any(p.islower() for p in parts)
 
 
-def respelling_phonemes(respelling: str, phonemize: Callable[[str], str]) -> str:
+def _ends_in_offglide(phonemes: str) -> bool:
+    """Ends in the ɪ or ʊ of a diphthong (eɪ, aɪ, ɔɪ, əʊ, aʊ): the sounds
+    Kokoro runs into a following vowel ("eɪ" + "ə" heard as "ear")."""
+    return phonemes.endswith(("ɪ", "ʊ"))
+
+
+def respelling_phonemes(respelling: str, phonemize: Callable[[str], str],
+                        separate_vowels: bool = False) -> str:
     """'ah-GAH-pay' as phonemes: each syllable as English reads it, the
     capitalized one (or a lone syllable) stressed, and a final "s" kept an
-    "s" (a respelling writes "z" when it means one)."""
+    "s" (a respelling writes "z" when it means one).
+
+    separate_vowels (names only): a syllable that starts with a vowel after
+    one that ends in a diphthong ("mah-TAY-oh") is marked as its own syllable
+    (a secondary stress), so the two are not run together: Kokoro reads the
+    bare "eɪəʊ" of "Mateo" as "tee-yo" with the "oh" swallowed. An unstressed
+    "uh" is the schwa of "sofa" ("sah-FEE-uh"), not the "uh" of "hum"."""
     parts = respelling.split("-")
     out = []
     for part in parts:
         # A respelling's g is hard ("ang-GEL"); a soft one is written "j".
         syllable = re.sub(r"g(?=[eiy])", "gh", part.lower())
+        if separate_vowels and syllable == "uh" and not part.isupper() and len(parts) > 1:
+            out.append("ə")
+            continue
         if syllable[:1] in "aeiou":
             # espeak spells a short vowel-first syllable ("os" -> "oh ess"); read it
             # after a "p" and drop the "p".
@@ -667,6 +809,8 @@ def respelling_phonemes(respelling: str, phonemize: Callable[[str], str]) -> str
         if (part.isupper() and len(part) >= 2) or len(parts) == 1:
             m = _IPA_VOWEL.search(p)
             p = p[:m.start()] + "ˈ" + p[m.start():] if m else "ˈ" + p
+        elif separate_vowels and out and p[:1] and _IPA_VOWEL.match(p[0]) and _ends_in_offglide(out[-1]):
+            p = "ˌ" + p
         out.append(p)
     return "".join(out)
 
@@ -1030,29 +1174,183 @@ GREEK_ENGLISH_TOO = frozenset([
 # endregion classical-words
 
 
+# ── The pronunciation lexicon and learners' names ──────────────────────────
+# Owner report 2026-12-10: "bullied" sounded like "bull-id" and "Mateo" like
+# "Ma-tee-yo". voice-service/lexicon.json holds words espeak-ng reads wrong,
+# found by scripts/voice/pronunciation_audit.py against a reference dictionary
+# and reviewed one by one: each entry is the reading Bede speaks, the reading
+# espeak gave when it was measured, and why. An entry applies to a whole word
+# only (case does not matter, a possessive "'s" is kept), never inside another
+# word, and only to what is spoken; the text on screen is untouched. A word a
+# context rule above settles (read, lead, wind...) keeps that rule.
+#
+# A learner's name can also be said the family's way: the API sends the name
+# and a plain respelling a parent typed ("mah-TAY-oh") with each line
+# (`names` in the request), and that name is said as the respelling. Nothing
+# is kept after the line.
+
+LEXICON_PATH = os.path.join(HERE, "lexicon.json")
+_LEX_WORD = re.compile(r"[^\W\d_]+(?:['’][^\W\d_]+)?", re.UNICODE)
+#: A respelling a parent may type, and a name it applies to: letters, with
+#: syllables split by hyphens and words by spaces (or an apostrophe in a name).
+_NAME_TEXT = re.compile(r"^[^\W\d_]+(?:[- '’][^\W\d_]+)*$", re.UNICODE)
+MAX_NAMES = 4
+MAX_NAME_CHARS = 50
+MAX_SAY_CHARS = 60
+
+
+def read_lexicon(path: str = LEXICON_PATH) -> Dict[str, Dict[str, str]]:
+    """locale ("en", "es") -> lowercased word -> phonemes. Missing or broken:
+    an empty lexicon, never a voice that will not start."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, ValueError):
+        log.warning("the pronunciation lexicon could not be read; espeak's readings are used")
+        return {}
+    out: Dict[str, Dict[str, str]] = {}
+    for locale in LOCALES:
+        entries = data.get(locale) if isinstance(data, dict) else None
+        if not isinstance(entries, dict):
+            continue
+        out[locale] = {word.lower(): entry["phonemes"] for word, entry in entries.items()
+                       if isinstance(entry, dict) and isinstance(entry.get("phonemes"), str)
+                       and entry["phonemes"].strip()}
+    return out
+
+
+LEXICON = read_lexicon()
+
+
+def _with_possessive(phonemes: str) -> str:
+    """The reading of "X's" from the reading of X."""
+    core = phonemes.rstrip("ˈˌː")
+    if core.endswith(("s", "z", "ʃ", "ʒ", "tʃ", "dʒ")):
+        return phonemes + "ɪz"
+    if core.endswith(("p", "t", "k", "f", "θ")):
+        return phonemes + "s"
+    return phonemes + "z"
+
+
+def lexicon_spans(sentence: str, lang: str,
+                  lexicon: Optional[Dict[str, Dict[str, str]]] = None) -> List[Tuple[int, int, str]]:
+    """(start, end, phonemes) for every whole word the lexicon corrects."""
+    table = (LEXICON if lexicon is None else lexicon).get(lang.split("-", 1)[0].lower(), {})
+    if not table:
+        return []
+    out = []
+    for m in _LEX_WORD.finditer(sentence):
+        word = m.group(0).lower().replace("’", "'")
+        if word in table:
+            out.append((m.start(), m.end(), table[word]))
+        elif word.endswith("'s") and word[:-2] in table:
+            out.append((m.start(), m.end(), _with_possessive(table[word[:-2]])))
+    return out
+
+
+def clean_names(value) -> List[Tuple[str, str]]:
+    """(name, respelling) pairs from a request's `names`; anything malformed
+    is left out (the line is still spoken, the name as espeak reads it)."""
+    if not isinstance(value, list):
+        return []
+    out = []
+    for item in value[:MAX_NAMES]:
+        if not isinstance(item, dict):
+            continue
+        name, say = item.get("name"), item.get("say")
+        if not isinstance(name, str) or not isinstance(say, str):
+            continue
+        name, say = " ".join(name.split()), " ".join(say.split())
+        if not (0 < len(name) <= MAX_NAME_CHARS and 0 < len(say) <= MAX_SAY_CHARS):
+            continue
+        if _NAME_TEXT.match(name) and _NAME_TEXT.match(say):
+            out.append((name, say))
+    return out
+
+
+def name_phonemes(say: str, phonemize: Callable[[str], str], lang: str) -> str:
+    """A parent's respelling of a name as phonemes. English: each syllable as
+    English reads it, the capitalized one stressed (respelling_phonemes).
+    Spanish, whose spelling already says how a word sounds: the syllables
+    read in Spanish, the capitalized one stressed, or the whole word read as
+    written when none is capitalized."""
+    words = []
+    for word in say.split():
+        parts = [p for p in re.split(r"[-'’]", word) if p]
+        if lang.startswith("en"):
+            words.append(respelling_phonemes("-".join(parts), phonemize, separate_vowels=True))
+            continue
+        if not any(p.isupper() and len(p) >= 2 for p in parts):
+            words.append(phonemize("".join(parts).lower()).strip(" .,;:"))
+            continue
+        syllables = []
+        for part in parts:
+            p = phonemize(part.lower()).strip(" .,;:").replace("ˈ", "").replace("ˌ", "")
+            if part.isupper() and len(part) >= 2:
+                m = _IPA_VOWEL.search(p)
+                p = p[:m.start()] + "ˈ" + p[m.start():] if m else "ˈ" + p
+            syllables.append(p)
+        words.append("".join(syllables))
+    return " ".join(w for w in words if w)
+
+
+def name_spans(sentence: str, names: Sequence[Tuple[str, str]], phonemize: Callable[[str], str],
+               lang: str) -> List[Tuple[int, int, str]]:
+    """(start, end, phonemes) for every place a learner's name is said."""
+    out: List[Tuple[int, int, str]] = []
+    for name, say in names:
+        words = normalize(name, lang).split()
+        pattern = re.compile(r"(?<![^\W_])" + r"\s+".join(re.escape(w) for w in words)
+                             + r"(?:['’]s)?(?![^\W_])", re.IGNORECASE | re.UNICODE)
+        reading = None
+        for m in pattern.finditer(sentence):
+            if any(a < m.end() and m.start() < b for a, b, _ in out):
+                continue
+            if reading is None:
+                reading = name_phonemes(say, phonemize, lang)
+            if not reading:
+                break
+            said = reading
+            if m.group(0).lower().endswith(("'s", "’s")):
+                said = _with_possessive(reading)
+            out.append((m.start(), m.end(), said))
+    return out
+
+
 def phonemes_with_overrides(sentence: str, phonemize: Callable[[str], str],
-                            lang: str = "en-gb") -> Optional[str]:
+                            lang: str = "en-gb", names: Sequence[Tuple[str, str]] = (),
+                            lexicon: Optional[Dict[str, Dict[str, str]]] = None) -> Optional[str]:
     """The phonemes to give Kokoro for `sentence` when a rule changes one of
     its words, or None to give Kokoro the text unchanged (no rule matched, or
-    the placeholder could not be matched one for one). The English word rules
-    apply to English only; the Latin and Greek ones (classical_spans) to both."""
-    classical = []
-    for start, end, reading in classical_spans(sentence, lang):
-        if isinstance(reading, tuple):
-            reading = respelling_phonemes(reading[1], phonemize)
-        classical.append((start, end, reading))
-    english = overrides(sentence) if lang.startswith("en") else []
-    found = sorted(classical + [f for f in english
-                                if not any(a < f[1] and f[0] < b for a, b, _ in classical)])
-    if not found or PLACEHOLDER in sentence.lower():
+    the placeholder could not be matched one for one). In order, the first to
+    claim a word keeps it: a learner's name said the family's way (`names`),
+    the Latin and Greek (classical_spans, both languages), the English context
+    rules (English only), then the lexicon (lexicon.json, per language)."""
+    found: List[Tuple[int, int, str]] = []
+
+    def claim(spans) -> None:
+        for start, end, reading in spans:
+            if not any(a < end and start < b for a, b, _ in found):
+                found.append((start, end, reading))
+
+    if names:
+        claim(name_spans(sentence, names, phonemize, lang))
+    claim((start, end, respelling_phonemes(r[1], phonemize) if isinstance(r, tuple) else r)
+          for start, end, r in classical_spans(sentence, lang))
+    if lang.startswith("en"):
+        claim(overrides(sentence))
+    claim(lexicon_spans(sentence, lang, lexicon))
+    found.sort()
+    placeholder = placeholder_for(lang)
+    if not found or placeholder in sentence.lower():
         return None
     swapped, at = [], 0
     for start, end, _ in found:
         swapped.append(sentence[at:start])
-        swapped.append(PLACEHOLDER)
+        swapped.append(placeholder)
         at = end
     swapped.append(sentence[at:])
-    marker = phonemize(PLACEHOLDER).strip(" .")
+    marker = phonemize(placeholder).strip(" .")
     phonemes = phonemize("".join(swapped))
     if not marker or phonemes.count(marker) != len(found):
         return None
@@ -1061,18 +1359,19 @@ def phonemes_with_overrides(sentence: str, phonemize: Callable[[str], str],
     return phonemes
 
 
-
-def synthesize_piece(model, piece: str, voice: str, speed: float, lang: str):
-    """One piece through Kokoro: as text, or, when a pronunciation rule
-    settles one of its words, as the phonemes of the whole piece with that
-    word's reading put in. Same model, voice, speed and output either way."""
+def synthesize_piece(model, piece: str, voice: str, speed: float, lang: str,
+                     names: Sequence[Tuple[str, str]] = ()):
+    """One piece through Kokoro: as text, or, when a pronunciation rule,
+    the lexicon or a learner's name settles one of its words, as the phonemes
+    of the whole piece with that word's reading put in. Same model, voice,
+    speed and output either way."""
     if lang.startswith("en"):
-        phonemes = phonemes_with_overrides(piece, lambda s: model.tokenizer.phonemize(s, lang), lang)
+        phonemes = phonemes_with_overrides(piece, lambda s: model.tokenizer.phonemize(s, lang), lang, names)
         if phonemes:
             return model.create(phonemes, voice=voice, speed=speed, lang=lang, is_phonemes=True)
     if lang == "es-419":
         phonemize = lambda s: model.tokenizer.phonemize(s, lang)
-        changed = phonemes_with_overrides(piece, phonemize, lang)
+        changed = phonemes_with_overrides(piece, phonemize, lang, names)
         phonemes = changed or phonemize(piece)
         # espeak's Latin American Spanish doubles the "ll" between vowels
         # ("calle" -> kˈajje) where it reads "llena" as ʝˈena: one sound.
@@ -1302,6 +1601,45 @@ def voice_files(manifest: dict, directory: str) -> Optional[Dict[str, str]]:
     return paths if all(os.path.isfile(p) for p in paths.values()) else None
 
 
+class ClientGone(Exception):
+    """The caller hung up before its line was finished: stop, say nothing."""
+
+
+# The request being served on this thread, so a synthesizer can ask whether
+# its caller is still there without every stand-in voice needing a new
+# argument. Set by the handler around each synthesis.
+_request = threading.local()
+
+def caller_gone() -> bool:
+    """True when this request's client has hung up. Anything the voice
+    cannot tell (no request, no socket) is "still there": a line is never
+    dropped on a guess."""
+    check = getattr(_request, "gone", None)
+    return bool(check and check())
+
+
+def speak_line(text: str, lock, synth, pause, wrap) -> bytes:
+    """One line, one piece at a time, behind the voice's one lock.
+
+    The voice speaks one line at a time (memory, and espeak-ng is
+    process-global), so lines wait in a queue. A caller that gave up
+    (the browser aborted, the API's own timer ran out) must not still be
+    served: that work is wasted, and every later line waits behind it. So the
+    caller is looked at when the lock is won and again before every piece
+    (a long line is several). A line nobody is waiting for is never begun.
+    """
+    with lock:
+        parts = []
+        for piece in pieces(text):
+            if caller_gone():  # looked at again once the lock is ours, and between pieces
+                raise ClientGone()
+            samples = synth(piece)
+            if parts:
+                parts.append(pause())
+            parts.append(samples)
+        return wrap(parts)
+
+
 def kokoro_voices(files: Dict[str, str], manifest: dict) -> Dict[str, Synthesizer]:
     """One Kokoro model, loaded once, speaking every language in the
     manifest with the same voice and speed."""
@@ -1334,18 +1672,21 @@ def kokoro_voices(files: Dict[str, str], manifest: dict) -> Dict[str, Synthesize
     lock = threading.Lock()  # one line at a time: memory, and espeak-ng is process-global
 
     def make(lang: str) -> Synthesizer:
-        def speak(text: str) -> bytes:
+        def speak(text: str, names: Sequence[Tuple[str, str]] = ()) -> bytes:
             import numpy as np
 
-            parts, rate = [], SAMPLE_RATE
-            with lock:
-                for piece in pieces(normalize(text, lang)):
-                    samples, rate = synthesize_piece(model, piece, voice, speed, lang)
-                    if parts:
-                        parts.append(np.zeros(int(PAUSE_SECONDS * rate), dtype=np.float32))
-                    parts.append(np.asarray(samples, dtype=np.float32))
-            # The whole line is levelled at once, after its parts are joined.
-            return to_wav(level(np.concatenate(parts), rate), rate)
+            state = {"rate": SAMPLE_RATE}
+
+            def synth(piece: str):
+                samples, state["rate"] = synthesize_piece(model, piece, voice, speed, lang, names)
+                return np.asarray(samples, dtype=np.float32)
+
+            def wrap(parts):
+                # The whole line is levelled at once, after its parts are joined.
+                return to_wav(level(np.concatenate(parts), state["rate"]), state["rate"])
+
+            return speak_line(normalize(text, lang), lock, synth,
+                              lambda: np.zeros(int(PAUSE_SECONDS * state["rate"]), dtype=np.float32), wrap)
         return speak
 
     return {locale: make(lang) for locale, lang in manifest["languages"].items() if locale in LOCALES}
@@ -1374,13 +1715,30 @@ def make_handler(voices: Dict[str, Synthesizer]) -> type:
         def log_message(self, fmt: str, *args) -> None:  # never the body
             log.info("%s %s", self.command, self.path.split("?", 1)[0])
 
+        def _caller_gone(self) -> bool:
+            """True once the client has closed its end. Each request is its
+            own connection (HTTP/1.0), so after the body is read, anything
+            readable on the socket is either a close or nothing we expect;
+            a close reads as an empty peek."""
+            try:
+                if not select.select([self.connection], [], [], 0)[0]:
+                    return False
+                return self.connection.recv(1, socket.MSG_PEEK) == b""
+            except (OSError, ValueError):
+                return True
+
         def _send(self, status: int, body: bytes, content_type: str) -> None:
-            self.send_response(status)
-            self.send_header("Content-Type", content_type)
-            self.send_header("Content-Length", str(len(body)))
-            self.send_header("Cache-Control", "no-store")
-            self.end_headers()
-            self.wfile.write(body)
+            try:
+                self.send_response(status)
+                self.send_header("Content-Type", content_type)
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(body)
+            except (BrokenPipeError, ConnectionResetError):
+                # The caller left before the answer: nothing to tell it, and
+                # nothing worth a traceback.
+                log.info("the caller hung up before its answer")
 
         def _error(self, status: int, reason: str) -> None:
             self._send(status, json.dumps({"error": reason}).encode(), "application/json")
@@ -1407,6 +1765,7 @@ def make_handler(voices: Dict[str, Synthesizer]) -> type:
                 text = data.get("text") if isinstance(data, dict) else None
                 locale = data.get("locale", "en") if isinstance(data, dict) else None
                 fmt = data.get("format", "wav") if isinstance(data, dict) else None
+                names = clean_names(data.get("names")) if isinstance(data, dict) else []
             except (ValueError, UnicodeDecodeError):
                 self._error(400, "bad_json")
                 return
@@ -1429,11 +1788,22 @@ def make_handler(voices: Dict[str, Synthesizer]) -> type:
                 # Only Greek (or only punctuation): nothing is read aloud.
                 self._error(422, "nothing_to_speak")
                 return
+            _request.gone = self._caller_gone
             try:
-                audio = speak(line)
+                # A learner's name said the family's way, for this line only.
+                audio = speak(line, names=names) if names else speak(line)
+            except ClientGone:
+                # Nobody is waiting: the line was not (or not all) made.
+                log.info("the caller hung up; the line was not finished")
+                return
             except Exception as exc:  # noqa: BLE001 - report the type, never the text
                 log.error("synthesis failed: %s", type(exc).__name__)
                 self._error(500, "synthesis_failed")
+                return
+            finally:
+                _request.gone = None
+            if self._caller_gone():  # left while the last piece was made: nothing to encode or send
+                log.info("the caller hung up; the line was not sent")
                 return
             if fmt == "aac":
                 compressed = to_aac(audio)

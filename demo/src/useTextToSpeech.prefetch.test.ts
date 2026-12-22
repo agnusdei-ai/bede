@@ -8,6 +8,7 @@
  */
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { clearSpeechCache } from './speechCache'
 import { clearDebugEntries, getDebugEntries } from './debugBus'
 import { PREFETCH_AHEAD, splitForSpeech } from './speechPieces'
 import { useTextToSpeech } from './useTextToSpeech'
@@ -89,6 +90,9 @@ describe("the demo's voice keeps two pieces ahead", () => {
     await act(async () => { requests[1].fail() })
     await waitFor(() => expect(plays.length).toBe(2))
     expect(bytesPlayed(1)).toBe(requests[2].text.length)
+    // After a failed piece the voice asks for the rest one at a time; end the line
+    // here so nothing is left asking while the next test runs.
+    act(() => { result.current.stop() })
   })
 
   it('a new line while two pieces sit downloaded: neither plays, nor is its audio opened', async () => {
@@ -126,6 +130,7 @@ describe("the demo's voice keeps two pieces ahead", () => {
     for (const end of ['stop', 'unmount'] as const) {
       requests = []
       plays = []
+      clearSpeechCache() // the first round's piece is kept; this round asks again
       const { result, unmount } = renderHook(() => useTextToSpeech('sample-token'))
       act(() => { void result.current.speak(REPLY) })
       await waitFor(() => expect(requests.length).toBe(1))

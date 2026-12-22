@@ -34,6 +34,14 @@ if ! curl -fsS --max-time 15 --cacert bede-root-ca.crt https://localhost/api/hea
   echo "FAIL: HTTPS health verification"; exit 1
 fi
 echo "PASS: HTTPS health verified against this instance's CA"
+# shellcheck source=model-readiness.sh
+source ./model-readiness.sh
+if bede_model_readiness bede-root-ca.crt 30; then
+  echo "PASS: Bede can reach its AI model (state=$BEDE_MODEL_STATE)"
+else
+  echo "FAIL: Bede cannot reach its AI model (state=$BEDE_MODEL_STATE reason=${BEDE_MODEL_REASON:-none})"
+  model_failed=1
+fi
 if grep -qx 'BEDE_LAN_ENABLED=true' .env; then
   lan_host="$(sed -n 's/^WEBAUTHN_RP_ID=//p' .env | head -n1)"
   if [[ -z "$lan_host" ]]; then echo "FAIL: LAN passkey DNS host missing"; exit 1; fi
@@ -54,3 +62,5 @@ echo "Manual pilot gates are NOT RUN; see $out/manual-acceptance.txt."
 echo "Evidence saved privately in $(pwd)/$out"
 echo "Review and redact any evidence before sharing; never attach .env, secrets, passkeys or invitation URLs."
 read -r -p "Press Return to close... " _ || true
+# A missing model fails verification, but only after the evidence is saved.
+exit "${model_failed:-0}"

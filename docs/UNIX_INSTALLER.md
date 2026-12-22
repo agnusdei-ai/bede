@@ -74,29 +74,17 @@ Same hardware-tiering logic as `Setup-Bede.ps1`, deliberately kept in sync
 `nvidia-smi` first, falling back to system RAM when there's no usable
 NVIDIA GPU.
 
-**Default lineup** (docs/DECISIONS.md entry 43: developers based outside
-China, permissive licences, native tool calling in Ollama):
+**Default lineup** (docs/DECISIONS.md entry 63: one model for each hardware
+size, no model families):
 
 | VRAM (or RAM, no GPU) | Model | Developer, licence | Approximate download |
 |---|---|---|---|
-| ≥20GB VRAM | `mistral-small3.2:24b` | Mistral AI, Apache-2.0 | ~15GB |
+| ≥20GB VRAM | `gpt-oss:20b` | OpenAI, Apache-2.0 plus its gpt-oss usage policy | ~14GB |
 | ≥10GB VRAM | `ministral-3:14b` | Mistral AI, Apache-2.0 | ~9.1GB |
 | ≥5GB VRAM | `granite3.3:8b` | IBM, Apache-2.0 | ~4.9GB |
 | GPU present but <5GB VRAM | `ministral-3:3b` | Mistral AI, Apache-2.0 | ~3.0GB |
 | No usable GPU, ≥16GB RAM | `ministral-3:3b` | Mistral AI, Apache-2.0 | ~3.0GB |
 | No usable GPU, <16GB RAM | `granite3.3:2b` | IBM, Apache-2.0 | ~1.5GB |
-
-**Qwen lineup (optional)**, chosen only when asked for (see "Choosing the
-Qwen models" below). Same tiers as before entry 43:
-
-| VRAM (or RAM, no GPU) | Model | Developer, licence | Approximate download |
-|---|---|---|---|
-| ≥20GB VRAM | `qwen3:32b` | Alibaba (Qwen team), Apache-2.0 | ~20GB |
-| ≥10GB VRAM | `qwen3:14b` | Alibaba (Qwen team), Apache-2.0 | ~9GB |
-| ≥5GB VRAM | `qwen3:8b` | Alibaba (Qwen team), Apache-2.0 | ~5GB |
-| GPU present but <5GB VRAM | `qwen3:4b` | Alibaba (Qwen team), Apache-2.0 | ~2.5GB |
-| No usable GPU, ≥16GB RAM | `qwen3:4b` | Alibaba (Qwen team), Apache-2.0 | ~2.5GB |
-| No usable GPU, <16GB RAM | `qwen3:1.7b` | Alibaba (Qwen team), Apache-2.0 | ~1.4GB |
 
 Download sizes are Ollama's quantised builds as of this writing, not
 pinned: Ollama's library can update a tag's actual weights over time, and
@@ -106,64 +94,51 @@ current Ollama; on an older Ollama the download stops with Ollama's own
 "needs a newer version" message, and the installer tells you to update
 Ollama and run it again.
 
-**Spanish.** Every default model lists Spanish among its languages except
-that Ollama's page for `mistral-small3.2` lists none (Mistral's own card for
-Mistral Small 3.1, the model 3.2 updates, lists Spanish). Nobody has yet run
-these models through Bede's Spanish tutoring prompts on real hardware:
-`homeschool-api/scripts/spanish_local_model_probe.py` is the check for that,
-and entry 43 records its result as not run until someone runs it.
+**Spanish.** Nobody has yet checked every model here through Bede's Spanish
+tutoring prompts: `homeschool-api/scripts/spanish_local_model_probe.py` is the
+check for that. `gpt-oss:20b` has only been sampled in the measurements in
+`docs/release/RELEASE_RECORD_1.0.md`, where it did not pass Run 1.
 
 **An existing installation keeps its model.** Running the installer again
 (to update Bede, or after changing your mind) does not switch a family to the
 new lineup. If `.env` already names a `LOCAL_LLM_MODEL` that Ollama still has,
 the installer keeps it, pulls nothing and deletes nothing. Updating Bede
-(`git pull`, `make update`) never touches the model either. Only an explicit
-model-family choice (below) picks from a lineup again.
-
-**Choosing the Qwen models.** The Qwen lineup stays available. Ask for it in
-any of these ways:
-
-```bash
-bash install.sh --model-family qwen
-BEDE_MODEL_FAMILY=qwen bash install.sh
-curl -fsSL https://raw.githubusercontent.com/agnusdei-ai/bede/main/packaging/unix/install.sh | bash -s -- --model-family qwen
-```
-
-`--model-family default` (or leaving it out) uses the default lineup. Any
-other value stops the installer before it changes anything.
+(`git pull`, `make update`) never touches the model either.
 
 **Choosing your own model.** When you run the installer at a keyboard and have
 not asked for a model, and this computer has no model Bede already uses, it
 asks which open-weight model should run Bede:
 
-1. the recommended model for this computer (Mistral AI or IBM, sized to your
-   hardware), the default if you just press Enter;
-2. Qwen, sized to your hardware;
-3. any other open-weight model you name, for example `llama3.1:8b`,
+1. the recommended model for this computer, the default if you just press Enter;
+2. any other open-weight model you name, for example `llama3.1:8b`,
    `gemma3:12b` or `phi4`.
 
-You can skip the question: `--model-family qwen`, or `--model <name>` /
-`BEDE_MODEL=<name>` for a model you name (it cannot be combined with
-`--model-family`). A name must be one Ollama can pull (letters, digits and
-`. _ : / -`). Bede needs a model that supports tool calling; the installer
-does not check this, and a model that cannot use tools will tutor poorly. With
-no terminal (for example a piped install in automation) nothing is asked and
-the default lineup is used, as before. A model you choose is downloaded once and
-is then kept on later runs like any other.
+You can skip the question with `--model <name>` or `BEDE_MODEL=<name>`. A name
+must be one Ollama can pull (letters, digits and `. _ : / -`). Bede needs a
+model that supports tool calling; the installer does not check this, and a
+model that cannot use tools will tutor poorly. With no terminal (for example a
+piped install in automation) nothing is asked and the recommended model is
+used. A model you choose is downloaded once and is then kept on later runs like
+any other. A named model is an advanced choice that nobody has qualified
+(`docs/CAPACITY.md`; `docs/DECISIONS.md` entry 20).
 
-Options 2 and 3 are advanced choices. The recommended model in option 1 is
-the existing lineup and stays the default; nothing chosen here becomes a
-default or a recommendation until it has been qualified against Bede's capacity
-and learning-quality requirements (`docs/CAPACITY.md`; `docs/DECISIONS.md`
-entries 20 and 43).
+**On an Apple Silicon Mac** the GPU shares the Mac's memory, and `nvidia-smi`
+finds nothing, so until 2026-12-04 every Mac fell to the RAM tiers: a 64 GB
+Mac Studio got the same 3B model as a 16 GB Mac mini. `install.sh` now asks
+the Mac whether it has Apple silicon (`sysctl hw.optional.arm64`, which a
+Rosetta terminal still answers truthfully) and sizes it by its memory
+(`apple_silicon_tier`), using the same model table:
 
-Not covered here: the Windows installer still takes `-ModelFamily default|qwen`
-only, and no model other than the two lineups has been run through Bede's
-tutoring or Spanish prompts (`spanish_local_model_probe.py` is the check).
+| Apple Silicon Mac memory | Tier | Model |
+|---|---|---|
+| 24 GB or more | as a 20 GB+ GPU | `gpt-oss:20b` |
+| 16 to 23 GB (the pilot Mac mini) | as 16 GB RAM | `ministral-3:3b` |
+| less than 16 GB | as small RAM | `granite3.3:2b` |
 
-On Apple Silicon there's no discrete VRAM concept at all — memory is
-unified, so the RAM-based fallback tier is the *correct* path there, not a
-lesser fallback the way it is on a discrete-GPU machine. On a Raspberry Pi
+`gpt-oss:20b` took about 13 GB loaded with its 32K context on a 48 GB Mac
+(`docs/release/evidence/1.0/`, once that record is merged). It has **not** been
+run on a 24 or 32 GB Mac. An
+Intel Mac keeps the RAM tiers. On a Raspberry Pi
 or other low-RAM ARM board, expect the smallest tier (`granite3.3:2b`) and
 correspondingly modest quality — see `docs/PARENT_SETUP.md`'s "Choosing
 your server machine" and `docs/VOICE_SETUP.md`'s low-power-host section for
@@ -200,11 +175,9 @@ Now, on macOS and only while no `.env` exists yet, `start.sh` runs
 `packaging/bundle/record-local-ai.sh`. It asks the Mac's own Ollama
 (`http://127.0.0.1:11434/api/tags`) which models are installed and writes
 the same `local-ai.json` marker described above. It chooses the model
-`install.sh` would pull for this Mac (`ministral-3:3b` at 16 GB or more,
-else `granite3.3:2b`) if it is installed. If not, but the Qwen model for
-this Mac is (`qwen3:4b`, else `qwen3:1.7b`), it records that one, so a Mac
-already running a Qwen model keeps it; `BEDE_MODEL_FAMILY=qwen` makes the
-Qwen model the first choice. Otherwise it uses the one model installed, if
+`install.sh` would pull for this Mac (the Apple Silicon table above, or on an
+Intel Mac `ministral-3:3b` at 16 GB or more, else `granite3.3:2b`) if it is
+installed. Otherwise it uses the one model installed, if
 there is exactly one. With no Ollama, no models, or several and none of them
 a recommended one, it writes nothing and the wizard shows its ordinary
 choices. It never downloads anything. So for a Mac pilot:
@@ -327,7 +300,7 @@ to catch a broken install path.
   `Setup-Bede.ps1` — see "Testing this locally" above for what CI does and
   doesn't cover here. Two pieces are run: its `local-model-tiers` region
   (the model table, hardware tiers and keep-the-existing-model logic) and
-  its refusal of an unknown `--model-family`, both by
+  its refusal of an unknown option, both by
   `homeschool-api/tests/test_local_model_default.py`.
 - **Ollama model tag names** (`granite3.3:8b`, etc.) are current Ollama
   library tags as of this writing — if a tag is renamed or retired,
@@ -346,3 +319,8 @@ one, e.g. a headless Pi or a minimal Arch/tiling-WM setup) and a signed
 there's a purpose-made icon and, for macOS, an Apple Developer Program
 enrollment — see `docs/WINDOWS_INSTALLER.md`'s own "Scope cuts in this
 first version" for the same kind of deliberate-not-forgotten framing.
+
+## The picture model
+
+On an Apple silicon Mac with 48 GB or more that gets `gpt-oss:20b`, the installer also pulls `gemma4:12b`, which reads
+lesson photos and drawings, and records it as `LOCAL_LLM_PICTURE_MODEL`. There is no question to answer.

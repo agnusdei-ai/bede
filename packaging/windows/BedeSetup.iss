@@ -4,7 +4,7 @@
 ; repo-download / wizard-launching logic lives in that script (see its own
 ; header comment and docs/WINDOWS_INSTALLER.md) — deliberately NOT
 ; reimplemented here, the same "don't reimplement the wizard" principle
-; setup-gui.bat/.command/.sh already follow for macOS/Linux.
+; setup-gui.command/.sh already follow for macOS/Linux.
 ;
 ; Inno Setup chosen over WiX/MSI specifically for its default wizard UI
 ; (License -> Destination -> Start Menu Folder -> Additional Tasks ->
@@ -62,15 +62,20 @@ Name: "desktopicon"; Description: "Create a &desktop shortcut"; GroupDescription
 
 [Files]
 Source: "Setup-Bede.ps1"; DestDir: "{app}"; Flags: ignoreversion
+Source: "BedeControl.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "assets\bede.ico"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\Bede Setup"; Filename: "powershell.exe"; Parameters: "-NoLogo -ExecutionPolicy Bypass -File ""{app}\Setup-Bede.ps1"""; WorkingDir: "{app}"; IconFilename: "{app}\bede.ico"
+Name: "{group}\Bede"; Filename: "powershell.exe"; Parameters: "-NoLogo -NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File ""{app}\BedeControl.ps1"""; WorkingDir: "{app}"; IconFilename: "{app}\bede.ico"
+Name: "{group}\Bede Setup"; Filename: "powershell.exe"; Parameters: "-NoLogo -NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File ""{app}\BedeControl.ps1"" -Action Setup"; WorkingDir: "{app}"; IconFilename: "{app}\bede.ico"
+Name: "{group}\Help me sign in to Bede"; Filename: "powershell.exe"; Parameters: "-NoLogo -NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File ""{app}\BedeControl.ps1"" -Action SignInHelp"; WorkingDir: "{app}"; IconFilename: "{app}\bede.ico"
+Name: "{group}\Back up Bede"; Filename: "powershell.exe"; Parameters: "-NoLogo -NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File ""{app}\BedeControl.ps1"" -Action Backup"; WorkingDir: "{app}"; IconFilename: "{app}\bede.ico"
+Name: "{group}\Restore Bede"; Filename: "powershell.exe"; Parameters: "-NoLogo -NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File ""{app}\BedeControl.ps1"" -Action Restore"; WorkingDir: "{app}"; IconFilename: "{app}\bede.ico"
 Name: "{group}\Uninstall Bede Setup"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\Bede Setup"; Filename: "powershell.exe"; Parameters: "-NoLogo -ExecutionPolicy Bypass -File ""{app}\Setup-Bede.ps1"""; WorkingDir: "{app}"; IconFilename: "{app}\bede.ico"; Tasks: desktopicon
+Name: "{autodesktop}\Bede"; Filename: "powershell.exe"; Parameters: "-NoLogo -NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File ""{app}\BedeControl.ps1"""; WorkingDir: "{app}"; IconFilename: "{app}\bede.ico"; Tasks: desktopicon
 
 [Run]
 ; The classic Inno "launch after Finish" checkbox — unchecked by default so
 ; a family who just wants the shortcut for later isn't forced through the
 ; whole Docker Desktop/Ollama flow immediately.
-Filename: "powershell.exe"; Parameters: "-NoLogo -ExecutionPolicy Bypass -File ""{app}\Setup-Bede.ps1"""; WorkingDir: "{app}"; Description: "Launch Bede Setup now"; Flags: postinstall nowait skipifsilent unchecked
+Filename: "powershell.exe"; Parameters: "-NoLogo -NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File ""{app}\BedeControl.ps1"" -Action Setup"; WorkingDir: "{app}"; Description: "Launch Bede Setup now"; Flags: postinstall nowait skipifsilent unchecked

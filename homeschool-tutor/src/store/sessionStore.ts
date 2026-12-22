@@ -4,7 +4,9 @@ import type { SessionConfig, Subject, ChatMessage, VisualAidData } from '../type
 import { SUBJECTS } from '../types'
 import i18n from '../i18n'
 import { displayNameOf } from '../utils/displayName'
+import { clearAllCanvasPages } from '../utils/canvasPersistence'
 import { clearAllDrafts } from '../utils/chatDraft'
+import { clearSpeechCache } from '../utils/speechCache'
 
 interface DisplayMessage {
   id: string
@@ -16,7 +18,15 @@ interface DisplayMessage {
    *  suggested, carried on the tool chunk (never parsed from the card text). */
   essay?: EssayInvitation
   timestamp: Date
+  /** Said in a faith subject: never saved and never sent for a summary. */
+  private?: boolean
 }
+
+/** What a child prays about is not kept (the server's
+ *  services/devotional_privacy.py applies the same rule). */
+export const PRIVATE_SUBJECTS: ReadonlySet<Subject> = new Set<Subject>(['morning_time', 'scripture', 'saints'])
+
+const mark = (subject: Subject) => (PRIVATE_SUBJECTS.has(subject) ? { private: true } : {})
 
 export interface EssayInvitation {
   prompt: string
@@ -35,6 +45,14 @@ export function deriveTimeOfDay(date: Date): TimeOfDay {
   if (hour < 12) return 'morning'
   if (hour < 17) return 'afternoon'
   return 'evening'
+}
+
+// The device clock's hour (0-23), read once at session start beside
+// deriveTimeOfDay. Only a family that named a Catholic tradition has it
+// used, to tell the traditional Angelus hours (about 6, 12 and 18) from the
+// three coarse buckets (the backend's services/devotions_catalog.py).
+export function deriveLocalHour(date: Date): number {
+  return date.getHours()
 }
 
 // The subject the child was on immediately before the current one, sent with
@@ -70,6 +88,11 @@ export function deriveLocalDate(date: Date): string {
   const d = String(date.getDate()).padStart(2, '0')
   return `${y}-${m}-${d}`
 }
+
+/** How long Bede thinks before each reply, as the learner chose it for this
+ *  sitting (models/schemas.py's TutorRequest.reply_depth). Never above medium
+ *  on the server; never persisted, so each sitting starts on Automatic. */
+export type ReplyDepth = 'auto' | 'quicker' | 'deeper'
 
 interface SessionState {
   // Auth
@@ -128,6 +151,8 @@ interface SessionState {
   // greeting and opening/closing prayer match the child's actual local
   // time of day, not just subject order.
   timeOfDay: TimeOfDay | null
+  // The hour behind timeOfDay, derived once with it (see deriveLocalHour).
+  localHour: number | null
   // Derived once alongside timeOfDay (see deriveLocalDate) and sent to
   // the API so the weekly poetry/prayer rotation uses the child's own
   // calendar date, not the server's.
@@ -153,6 +178,10 @@ interface SessionState {
   // header's Essay Studio button or Bede's card; never persisted.
   essayDraftId: string | null
   setEssayDraftId: (id: string | null) => void
+  // The learner's "Answer faster" / "Let Bede choose" / "Think longer" for
+  // this sitting. Reset at sign-in, sign-out and a new session; never persisted.
+  replyDepth: ReplyDepth
+  setReplyDepth: (depth: ReplyDepth) => void
   // Orator's Studio open over the lesson. Set from the header's button or
   // Bede's card; never persisted.
   oratorsStudioOpen: boolean
@@ -244,6 +273,9 @@ export const useSessionStore = create<SessionState>()(
     // A child's unsent words must not wait in the box for whoever signs in
     // next on a shared tablet (utils/chatDraft.ts).
     clearAllDrafts()
+    clearAllCanvasPages()
+    // Lines Bede spoke are kept in memory for the session only (utils/speechCache.ts).
+    clearSpeechCache()
     set({
       token: null,
       role: null,
@@ -261,8 +293,10 @@ export const useSessionStore = create<SessionState>()(
       currentSubjectIndex: 0,
       subjectsCompleted: [],
       timeOfDay: null,
+      localHour: null,
       localDate: null,
       essayDraftId: null,
+      replyDepth: 'auto',
       oratorsStudioOpen: false,
       lessonPaused: false,
     })
@@ -282,12 +316,14 @@ export const useSessionStore = create<SessionState>()(
   voiceActive: false,
   lessonPaused: false,
   essayDraftId: null,
+  replyDepth: 'auto',
   oratorsStudioOpen: false,
   sessionId: null,
   sessionStartedAt: null,
   subjectStartedAt: null,
   subjectsCompleted: [],
   timeOfDay: null,
+  localHour: null,
   localDate: null,
 
   startSession: () => {
@@ -308,6 +344,7 @@ export const useSessionStore = create<SessionState>()(
       sessionStartedAt: now,
       subjectStartedAt: now,
       timeOfDay: deriveTimeOfDay(now),
+      localHour: deriveLocalHour(now),
       localDate: deriveLocalDate(now),
       currentSubjectIndex: 0,
       currentSubject: firstSubject,
@@ -316,6 +353,7 @@ export const useSessionStore = create<SessionState>()(
       subjectStart: 1, // API history starts after the welcome system message
       subjectsCompleted: [],
       essayDraftId: null,
+      replyDepth: 'auto',
       oratorsStudioOpen: false,
       lessonPaused: false,
     })
@@ -326,7 +364,7 @@ export const useSessionStore = create<SessionState>()(
       isStreaming: true,
       displayMessages: [
         ...s.displayMessages,
-        { id: 'streaming-response', role: 'assistant' as const, content: '', timestamp: new Date() },
+        { id: 'streaming-response', role: 'assistant' as const, content: '', timestamp: new Date(), ...mark(s.currentSubject) },
       ],
     })),
 
@@ -334,9 +372,9 @@ export const useSessionStore = create<SessionState>()(
     set((s) => ({
       displayMessages: [
         ...s.displayMessages,
-        { id: nextId(), role: 'user', content, timestamp: new Date() },
+        { id: nextId(), role: 'user', content, timestamp: new Date(), ...mark(s.currentSubject) },
         // Reserve streaming slot immediately so the UI shows the thinking indicator
-        { id: 'streaming-response', role: 'assistant', content: '', timestamp: new Date() },
+        { id: 'streaming-response', role: 'assistant', content: '', timestamp: new Date(), ...mark(s.currentSubject) },
       ],
       isStreaming: true,
     }))
@@ -360,9 +398,9 @@ export const useSessionStore = create<SessionState>()(
         ...s.displayMessages
           .filter((m) => m.id === 'streaming-response' && m.content)
           .map((m) => ({ ...m, id: nextId() })),
-        { id: nextId(), role: 'assistant' as const, content, tool, ...(essay ? { essay } : {}), timestamp: new Date() },
+        { id: nextId(), role: 'assistant' as const, content, tool, ...(essay ? { essay } : {}), timestamp: new Date(), ...mark(s.currentSubject) },
         // Reopen streaming slot for any text that follows the tool call
-        { id: 'streaming-response', role: 'assistant' as const, content: '', timestamp: new Date() },
+        { id: 'streaming-response', role: 'assistant' as const, content: '', timestamp: new Date(), ...mark(s.currentSubject) },
       ],
     }))
   },
@@ -374,8 +412,8 @@ export const useSessionStore = create<SessionState>()(
         ...s.displayMessages
           .filter((m) => m.id === 'streaming-response' && m.content)
           .map((m) => ({ ...m, id: nextId() })),
-        { id: nextId(), role: 'assistant' as const, content: '', visualAid, timestamp: new Date() },
-        { id: 'streaming-response', role: 'assistant' as const, content: '', timestamp: new Date() },
+        { id: nextId(), role: 'assistant' as const, content: '', visualAid, timestamp: new Date(), ...mark(s.currentSubject) },
+        { id: 'streaming-response', role: 'assistant' as const, content: '', timestamp: new Date(), ...mark(s.currentSubject) },
       ],
     }))
   },
@@ -393,6 +431,7 @@ export const useSessionStore = create<SessionState>()(
               role: 'assistant' as const,
               content: fullContent,
               timestamp: new Date(),
+              ...(streamingMsg?.private ? { private: true } : {}),
             },
           ]
         : withoutSlot
@@ -453,6 +492,7 @@ export const useSessionStore = create<SessionState>()(
       setVoiceActive: (v) => set({ voiceActive: v }),
       setLessonPausedFlag: (v) => set({ lessonPaused: v }),
       setEssayDraftId: (id) => set({ essayDraftId: id }),
+      setReplyDepth: (depth) => set({ replyDepth: depth }),
       setOratorsStudioOpen: (open) => set({ oratorsStudioOpen: open }),
     }),
     {

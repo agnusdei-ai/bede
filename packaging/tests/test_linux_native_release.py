@@ -29,7 +29,7 @@ class NativeLinuxReleaseTests(unittest.TestCase):
         for item in ("/opt/bede/standard", "BEDE_INSTALL_CONTEXT",
                      "BEDE_CAMPUS_ID", "XDG_DATA_HOME", "COMPOSE_PROJECT_NAME",
                      "docker compose version", "data belongs to another SHA",
-                     "chmod 700", "exec bash ./start.sh", '"$(id -u)" -ne 0'):
+                     "chmod 700", "bash ./start.sh", '"$(id -u)" -ne 0'):
             self.assertIn(item, source)
         self.assertNotIn("git clone", source)
         self.assertNotIn("git pull", source)

@@ -216,6 +216,23 @@ database: Resend itself keeps each email's content and logs for 30 days, so a
 safeguarding alert's short excerpt about a child stays with Resend for that
 long (see "What each vendor's own terms say" above).
 
+## Free recording links — the family's own navigation, not a request Bede makes
+
+Art & Music shows a plain "Listen to a free recording" link for the week's
+composer work (`ComposerRecordingLink.tsx`, in both apps). It is a link, like
+any a family follows: it opens in a new tab (`rel="noopener noreferrer"`), and
+Bede embeds nothing, plays nothing, autoplays nothing and fetches nothing from
+the host, so no `connect-src`, `img-src` or `frame-src` entry exists or is
+needed. The host (Wikimedia Commons, the Internet Archive, Musopen, IMSLP or
+the Library of Congress; `RECORDING_HOSTS`) sees the visit, as for any page a
+person opens. **Bede sends nothing:** the link's address comes from
+`data/composer_catalog.json`, `GET /tutor/composer-recording` takes only a grade
+and term and reads nothing about the child, and no click is recorded.
+Installations that keep everything on this computer
+(`BEDE_OFFLINE_INSTALLATION`) show no link and the prompt does not mention one;
+the listening guide stands alone. Disclosed in the demo's two Privacy Notices;
+`site/privacy/` waits for the owner's sign-off.
+
 ## Wikimedia — the only call made by the CHILD's browser, not the server
 
 Every other flow on this page is server-to-vendor: the family's own

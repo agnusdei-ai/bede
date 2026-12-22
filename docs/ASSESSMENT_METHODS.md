@@ -50,12 +50,13 @@ watches the child answer during a lesson.
   counts for nothing.
 - **What an adult reviews:** Nothing before it counts. A parent sees the
   result on the Progress page.
-- **Early answers count double, and that is visible:** Until an area has
-  enough check-ins (its calibration threshold, below), each answer moves the
-  estimate further, starting at twice a normal step. So in most areas one
-  correct answer on a fresh skill can already read as secure. The Progress
-  page says the area is "still getting to know your learner" until the
-  threshold is reached.
+- **One check-in sets the estimate:** In these single-score areas a full
+  check-in moves the estimate to what was just observed, so one correct answer
+  reads as secure and one partly right answer as developing. The early boost
+  (until an area reaches its calibration threshold, below) adds weight to
+  lighter evidence such as practice, and never carries an estimate past what
+  was observed. The Progress page says the area is "still getting to know your
+  learner" until the threshold is reached.
 - **Status:** Provisional, not an established standard; not reviewed by an educator.
 
 ## Mathematics
@@ -115,17 +116,22 @@ watches the child answer during a lesson.
   Progress.
 - **Status:** Provisional, not an established standard; not reviewed by an educator.
 
-## Reading and spelling (grades 3-12)
+## Reading and spelling (K-12)
 
 - **Route key:** `literacy`
 - **Recorded as:** `literacy`
-- **What it measures:** Grades 3-8: decoding longer words, spelling
+- **What it measures:** Kindergarten to grade 2: following a story read
+  aloud (who, what and where; retelling it in order; words from the story;
+  connecting it to something else), and spelling from kindergarten (sounds
+  and their letters there, short words from grade 1).
+  Grades 3-8: decoding longer words, spelling
   patterns, word parts, homophones, fluency, vocabulary, understanding what
   was said, inference, how a text is built, and the author's craft. Grades
   9-12: close reading, academic vocabulary, literary analysis, devices,
   analysing an argument in the reading, purpose and context, comparing
   texts, and research. Only the domains that grade's courses teach are
   recorded.
+- **Kindergarten to grade 2 domains:** 5
 - **Grades 3-8 domains:** 10
 - **Grades 9-12 domains:** 8
 - **Scale:** An estimate per domain from 0 to 1, with the shared cut points.
@@ -137,9 +143,15 @@ watches the child answer during a lesson.
 - **Partial credit:** The shared outcomes.
 - **Help and hints:** The shared outcomes.
 - **What makes a result not count:** A domain the child's grade doesn't
-  teach is refused before anything is written. The public demo records
-  nothing for grades 9-12. It measures how well a text was read, never
-  whether the student agrees with it.
+  teach is refused before anything is written: a K-2 child records only the
+  K-2 domains (spelling from kindergarten, and never decoding, which is
+  Reading foundations), and only in Language Arts and Living Books, never in
+  Morning Time, Scripture or Saints. The public demo records nothing for
+  grades 9-12 and only the work record for K-8. It measures how well a text
+  was read or a word was spelled, never whether the child enjoyed it,
+  agreed with it, or how hard they tried. Bede's K-2 check-in records only
+  while `NEW_EVIDENCE_ENGINES_ENABLED` is on (the default); the spelling step
+  and marked quizzes record either way.
 - **What an adult reviews:** Nothing before it counts. A parent sees it on
   Progress.
 - **Status:** Provisional, not an established standard; not reviewed by an educator.
@@ -255,24 +267,244 @@ watches the child answer during a lesson.
   Progress.
 - **Status:** Provisional, not an established standard; not reviewed by an educator.
 
+## Spanish (grade 8 course)
+
+- **Route key:** `spanish_course`
+- **Recorded as:** `spanish_course`
+- **What it measures:** In the grade 8 Spanish course only: words and
+  meaning, sounds and spelling, grammar and agreement, verbs and tenses,
+  listening, speaking and conversation, reading, and writing. The four modes
+  are kept apart, as the course keeps them: a script the learner read is
+  never listening.
+- **Domains tracked:** 8
+- **Scale:** An estimate per domain from 0 to 1, with the shared cut points.
+- **Calibration threshold:** 3 check-ins
+- **One correct answer on a fresh domain reads as:** 1.0
+- **Where these rules come from:** `services/diagnostic/spanish_course.py`
+  and `services/diagnostic/course_engine.py`, with each domain's course weeks
+  cited in `data/curriculum/grade8-course-scope.json`. Product defaults.
+- **Partial credit:** The shared outcomes.
+- **Help and hints:** The shared outcomes. No speed is ever recorded.
+- **What makes a result not count:** Nothing counts while
+  `NEW_EVIDENCE_ENGINES_ENABLED` is turned off (it is on by default). Any grade but 8, or a domain the course
+  doesn't teach, is refused. Where a learner or their family is from, an
+  accent, and how fast they speak are never recorded.
+- **What an adult reviews:** Nothing before it counts. A parent sees it on
+  Progress.
+- **Status:** Provisional, not an established standard; not reviewed by an educator.
+
+## Computing & Research (grade 8 course)
+
+- **Route key:** `computing`
+- **Recorded as:** `computing`
+- **What it measures:** In the grade 8 Computing & Research course only:
+  algorithms and programs traced by hand, data and records, testing and
+  debugging, searching and ranking, evaluating sources, citing and
+  permissions, privacy and security, and explaining the work.
+- **Domains tracked:** 8
+- **Scale:** An estimate per domain from 0 to 1, with the shared cut points.
+- **Calibration threshold:** 3 check-ins
+- **One correct answer on a fresh domain reads as:** 1.0
+- **Where these rules come from:** `services/diagnostic/computing.py` and
+  `services/diagnostic/course_engine.py`, with each domain's course weeks
+  cited in `data/curriculum/grade8-course-scope.json`. Product defaults.
+- **Partial credit:** The shared outcomes.
+- **Help and hints:** The shared outcomes. No speed is ever recorded.
+- **What makes a result not count:** Nothing counts while
+  `NEW_EVIDENCE_ENGINES_ENABLED` is turned off (it is on by default). Any grade but 8, or a domain the course
+  doesn't teach, is refused. Nothing about the learner's own accounts,
+  devices or habits is ever recorded.
+- **What an adult reviews:** Nothing before it counts. A parent sees it on
+  Progress.
+- **Status:** Provisional, not an established standard; not reviewed by an educator.
+
+## Health knowledge (grade 8 Movement & Health Literacy)
+
+- **Route key:** `health_literacy`
+- **Recorded as:** `health_literacy`
+- **What it measures:** Only what the learner can explain about health and
+  safe movement as the grade 8 course teaches it: stop and pause rules, rest
+  as part of a plan, a clear space and usual support, agreed cues and
+  signals, and asking a responsible adult. Bede never sees any movement.
+- **Domains tracked:** 5
+- **Scale:** An estimate per domain from 0 to 1, with the shared cut points.
+- **Calibration threshold:** 3 check-ins
+- **One correct answer on a fresh domain reads as:** 1.0
+- **Where these rules come from:** `services/diagnostic/health_literacy.py`
+  and `services/diagnostic/course_engine.py`, with each domain's course weeks
+  cited in `data/curriculum/grade8-course-scope.json`; owner ruling
+  2026-12-08 limits it to health knowledge. Product defaults.
+- **Partial credit:** The shared outcomes.
+- **Help and hints:** The shared outcomes. No speed or effort is ever
+  recorded.
+- **What makes a result not count:** Nothing counts while
+  `NEW_EVIDENCE_ENGINES_ENABLED` is turned off (it is on by default). Any grade but 8, or a domain the course
+  doesn't teach, is refused. Fitness, the body, weight, appearance, effort,
+  physical performance, and the learner's own eating, sleep or exercise are
+  never asked about or recorded.
+- **What an adult reviews:** Nothing before it counts. A parent sees it on
+  Progress.
+- **Status:** Provisional, not an established standard; not reviewed by an educator.
+
 ## Music knowledge
 
 - **Route key:** `music_knowledge`
 - **Recorded as:** `music_knowledge`
 - **What it measures:** What a child knows about the music they listen to in
-  Art & Music: musical elements, instruments, the composer, form, period,
-  and historical connection. Never whether they liked it.
-- **Domains tracked:** 6
+  Art & Music. Grades K-8: musical elements, instruments, the composer, form,
+  period, and historical connection. Grades 9-12: notation and harmony,
+  listening analysis, form, styles and periods, and music in its time, as
+  each grade's fine arts course teaches them. Never whether they liked it.
+- **Grades K-8 domains:** 6
+- **Grades 9-12 domains:** 5
 - **Scale:** An estimate per domain from 0 to 1, with the shared cut points.
 - **Calibration threshold:** 3 check-ins
 - **One correct answer on a fresh domain reads as:** 1.0
-- **Where these rules come from:** `services/diagnostic/music.py`. Product
-  defaults.
+- **Where these rules come from:** `services/diagnostic/music.py` and
+  `data/curriculum/upper-observational-scope.json`. Product defaults.
 - **Partial credit:** The shared outcomes.
 - **Help and hints:** The shared outcomes.
-- **What makes a result not count:** Grades 9-12 record nothing.
+- **What makes a result not count:** A domain the grade doesn't teach is
+  refused. A child's response to the music, and a student's own composing
+  or songwriting, are never recorded. Grades 9-12 record only while
+  `NEW_EVIDENCE_ENGINES_ENABLED` is on (the default; a family can switch it
+  off), and the public demo records nothing for grades 9-12.
 - **What an adult reviews:** Nothing before it counts. A parent sees it on
   Progress.
+- **Status:** Provisional, not an established standard; not reviewed by an educator.
+
+## Picture study
+
+- **Route key:** `picture_study`
+- **Recorded as:** `picture_study`
+- **What it measures:** What a child knows about the pictures and sculptures
+  they look at in Art & Music. Grades K-8: what the picture shows, the
+  artist and their life, how it was made, when and where, and comparing
+  works. Grades 9-12: visual analysis, media and technique, movements and
+  periods, art in its context, and comparing works, as each grade's fine
+  arts course teaches them. Never whether they liked it.
+- **Grades K-8 domains:** 5
+- **Grades 9-12 domains:** 5
+- **Scale:** An estimate per domain from 0 to 1, with the shared cut points.
+- **Calibration threshold:** 3 check-ins
+- **One correct answer on a fresh domain reads as:** 1.0
+- **Where these rules come from:** `services/diagnostic/picture_study.py`
+  and `data/curriculum/upper-observational-scope.json`. Product defaults.
+- **Partial credit:** The shared outcomes.
+- **Help and hints:** The shared outcomes.
+- **What makes a result not count:** Nothing records, and no Progress row
+  shows, when a family has switched `NEW_EVIDENCE_ENGINES_ENABLED` off (it is
+  on by default). A domain the grade doesn't teach is refused. A child's response,
+  taste, own drawing and faith are never recorded, nor a student's own
+  studio, portfolio or exhibition work. The public demo records nothing for
+  grades 9-12.
+- **What an adult reviews:** Nothing before it counts. A parent sees it on
+  Progress.
+- **Status:** Provisional, not an established standard; not reviewed by an educator.
+
+## Logic
+
+- **Route key:** `logic`
+- **Recorded as:** `logic`
+- **What it measures:** What a student knows and can do in reasoning, in the
+  Logic catalog's own two bands. Grades 3-5: telling a reason from a claim,
+  always or sometimes, after versus because, spotting a contradiction, how to
+  check a claim, stating the other side fairly. Grades 6-12: all-and-some
+  arguments, if-then arguments, valid versus true, the named fallacies, and
+  the parts of a disputed question. Never whether the student agrees with a
+  conclusion, anything about faith or belief, or how charitable they are.
+- **Domains tracked:** 11
+- **Grades 3-5 domains:** 6
+- **Grades 6-12 domains:** 5
+- **Scale:** An estimate per domain from 0 to 1, with the shared cut points.
+  Only the student's own band is held and shown.
+- **Calibration threshold:** 3 check-ins
+- **One correct answer on a fresh domain reads as:** 1.0
+- **Where these rules come from:** `services/diagnostic/logic.py`, domains
+  drawn from `services/logic_catalog.py`. Product defaults.
+- **Partial credit:** The shared outcomes.
+- **Help and hints:** The shared outcomes.
+- **What makes a result not count:** Any lesson but Logic; grades K-2 (no
+  band); a domain outside the student's own band; and everything while
+  `NEW_EVIDENCE_ENGINES_ENABLED` is set to false (it is on by default, owner
+  ruling 2026-12-10). Reasoning Practice records either way.
+- **What an adult reviews:** Nothing before it counts. A parent sees it on
+  Progress for grades 3-12.
+- **Status:** Provisional, not an established standard; not reviewed by an educator.
+
+## Reasoning Practice (Logic, grades 3-12)
+
+- **Route key:** `logic_practice`
+- **What it measures:** Feeds the Logic estimate. Every question is from the
+  Logic catalog, and every answer is worked out in code: whether an argument
+  is valid is computed from its form (a truth table for if-then arguments,
+  every model of the terms for all-and-some arguments), a fallacy answer is
+  the example's own fallacy, and a Summa question's answer is the next part
+  in order. Questions ask only how an argument is built, never what the
+  student believes.
+- **Right on the first try counts as:** 0.5 of a lesson check-in
+- **Right on the second try counts as:** 0.25 of a lesson check-in
+- **Tries before the answer is shown:** 2
+- **Recorded answers per sign-in:** 3
+- **Right first tries needed to reach secure from a fresh domain:** 2
+- **Scale:** The same estimate as Logic. A practice answer moves it by its
+  weight alone, with no early-answer boost.
+- **Where these rules come from:** `routers/logic_practice.py`, which shares
+  the K-2 rounds' answer rules and the owner's 2026-11-16 weights. Product
+  defaults, not research values.
+- **Partial credit:** Right on the second try is the partial credit.
+- **Help and hints:** A second-try answer is recorded as `with_a_hint`.
+- **What makes a result not count:** An answer that was shown, anything after
+  the first recorded round in a sign-in, anything in Watch or Together, and a
+  plan without Logic or a K-2 grade. Practice answers don't count toward the
+  calibration threshold.
+- **What an adult reviews:** Nothing before it counts. A parent sees practice
+  answers counted apart on Progress. In the public demo the same round writes
+  only the demo session's work record, never a mastery estimate.
+- **Status:** Provisional, not an established standard; not reviewed by an educator.
+
+## Music Practice (Art & Music, grades 3-12)
+
+- **Route key:** `music_practice`
+- **What it measures:** Feeds the Music knowledge estimate with what a student
+  can read in written music, never how they felt about any. Every question is
+  built from fixed tables in `services/music_practice.py`, and every answer is
+  worked out in code: beats are added with exact fractions, a note's letter
+  from its place on the staff, an interval from the letters it spans, a key
+  signature from the order of sharps and flats. Grades 3-8 are asked about
+  note and rest lengths, whether a bar adds up, time signatures, tempo and
+  dynamic words and note names, all filed under the existing "musical
+  elements" domain. Grades 9-12 are asked about notation (note names with
+  ledger lines, intervals, key signatures) and form (binary, ternary, rondo,
+  theme and variations, and the order of a sonata-form movement), and only
+  for the high-school domains that grade's fine arts course teaches. Nothing
+  is played, heard, tapped in time or sung, and nothing is timed.
+- **Right on the first try counts as:** 0.5 of a lesson check-in
+- **Right on the second try counts as:** 0.25 of a lesson check-in
+- **Tries before the answer is shown:** 2
+- **Recorded answers per sign-in:** 3
+- **Right first tries needed to reach secure from a fresh domain:** 2
+- **Scale:** The same estimate as Music knowledge. A practice answer moves it
+  by its weight alone, with no early-answer boost.
+- **Where these rules come from:** `routers/music_practice.py`, which shares
+  the K-2 rounds' answer rules and the owner's 2026-11-16 weights. The music
+  tables are standard textbook theory that has not been checked against a
+  published source or reviewed by a music teacher, and the Spanish wording
+  (including the do-re-mi names shown beside letter names) has not been
+  checked by a Spanish-speaking music teacher. Product defaults, not research
+  values.
+- **Partial credit:** Right on the second try is the partial credit.
+- **Help and hints:** A second-try answer is recorded as `with_a_hint`.
+- **What makes a result not count:** An answer that was shown, anything after
+  the first recorded round in a sign-in, anything in Watch or Together, a
+  plan without Art & Music, a K-2 grade, and a grade 9-12 whose course teaches
+  neither notation nor form. The listening domain (`hs_analytical_listening`)
+  is never asked, since listening cannot be tested without sound. Practice
+  answers don't count toward the calibration threshold. The public demo asks
+  grades 3-8 only.
+- **What an adult reviews:** Nothing before it counts. A parent sees practice
+  answers counted apart on Progress. In the public demo the same round writes
+  only the demo session's work record, never a mastery estimate.
 - **Status:** Provisional, not an established standard; not reviewed by an educator.
 
 ## Language exposure
@@ -296,11 +528,93 @@ watches the child answer during a lesson.
   Progress.
 - **Status:** Provisional, not an established standard; not reviewed by an educator.
 
-## K-2 practice rounds (Sound Time, Number Time, Letter Time)
+## Latin
+
+- **Route key:** `latin`
+- **Recorded as:** `latin`
+- **What it measures:** What a child knows and can do in Latin, growing with
+  the grade: saying the words, what they mean and the six foundational words
+  from kindergarten; English words from the roots and noticing endings from
+  grade 3; translating a known line from grade 6; parsing a sentence and
+  comparing translations from grade 9. Never anything about faith.
+- **Domains tracked:** 8
+- **Scale:** An estimate per domain from 0 to 1, with the shared cut points.
+  Only the domains the child's grade reaches are kept.
+- **Calibration threshold:** 3 check-ins
+- **One correct answer on a fresh domain reads as:** 1.0
+- **Practice round, right on the first try counts as:** 0.5 of a lesson check-in
+- **Practice round, right on the second try counts as:** 0.25 of a lesson check-in
+- **Recorded practice answers per sign-in:** 3
+- **Where these rules come from:** `services/diagnostic/classical_languages.py`;
+  the grade a domain starts at follows the Latin catalog's own teaching
+  stages (`services/latin_catalog.py`). The practice round uses the K-2
+  practice rules (`routers/k2_practice.py`, owner rulings of 2026-11-16).
+  Product defaults.
+- **Partial credit:** The shared outcomes; in a practice round, right on the
+  second try.
+- **Help and hints:** The shared outcomes. A second-try practice answer is
+  recorded as `with_a_hint`.
+- **What makes a result not count:** A domain the child's grade has not
+  reached, a lesson that is not Latin, a check-in naming another language,
+  a practice answer that was shown or came after the first recorded round
+  in a sign-in, and anything in Watch or Together. Practice answers don't
+  count toward the calibration threshold. The public demo records the work
+  record only: a lesson check-in nothing for grades 9-12, a practice round
+  at every grade.
+- **What an adult reviews:** Nothing before it counts. A parent sees it on
+  Progress when Latin is in the child's plan, and can turn practice offers
+  off in Parent Setup. Bede's own lesson check-ins are on unless
+  `NEW_EVIDENCE_ENGINES_ENABLED` is set false; the practice round records either way.
+- **Status:** Provisional, not an established standard; not reviewed by an educator.
+
+## Greek
+
+- **Route key:** `greek`
+- **Recorded as:** `greek`
+- **What it measures:** What a child knows and can do in Greek, growing with
+  the grade: the letters, saying the words, what they mean and the six
+  foundational words from kindergarten; writing Greek in our letters and
+  English words from the roots from grade 3; the forms and translating a
+  known line from grade 6; parsing a sentence and comparing translations
+  from grade 9. Never anything about faith.
+- **Domains tracked:** 10
+- **Scale:** An estimate per domain from 0 to 1, with the shared cut points.
+  Only the domains the child's grade reaches are kept.
+- **Calibration threshold:** 3 check-ins
+- **One correct answer on a fresh domain reads as:** 1.0
+- **Practice round, right on the first try counts as:** 0.5 of a lesson check-in
+- **Practice round, right on the second try counts as:** 0.25 of a lesson check-in
+- **Recorded practice answers per sign-in:** 3
+- **Where these rules come from:** `services/diagnostic/classical_languages.py`;
+  the grade a domain starts at follows the Greek catalog's own teaching
+  stages (`services/greek_catalog.py`). The practice round uses the K-2
+  practice rules (`routers/k2_practice.py`, owner rulings of 2026-11-16).
+  Product defaults.
+- **Partial credit:** The shared outcomes; in a practice round, right on the
+  second try.
+- **Help and hints:** The shared outcomes. A second-try practice answer is
+  recorded as `with_a_hint`.
+- **What makes a result not count:** A domain the child's grade has not
+  reached, a lesson that is not Greek, a check-in naming another language,
+  a practice answer that was shown or came after the first recorded round
+  in a sign-in, and anything in Watch or Together. Practice answers don't
+  count toward the calibration threshold. The public demo records the work
+  record only: a lesson check-in nothing for grades 9-12, a practice round
+  at every grade.
+- **What an adult reviews:** Nothing before it counts. A parent sees it on
+  Progress when Greek is in the child's plan, and can turn practice offers
+  off in Parent Setup. Bede's own lesson check-ins are on unless
+  `NEW_EVIDENCE_ENGINES_ENABLED` is set false; the practice round records either way.
+- **Status:** Provisional, not an established standard; not reviewed by an educator.
+
+## K-2 practice rounds (Sound Time and its spelling step, Number Time, Letter Time)
 
 - **Route key:** `k2_rounds`
 - **What it measures:** Sound Time feeds the reading-foundations estimate,
-  Number Time the math estimate. Letter Time writes only to the work record:
+  and its spelling step (kindergarten: pick the letter for a sound or a
+  pictured word's first or last sound, or fill sound boxes; grades 1 and 2: tap
+  letter tiles to spell a word Bede says) feeds the Reading and spelling estimate's spelling domain.
+  Number Time feeds the math estimate. Letter Time writes only to the work record:
   Bede never checks, scores or judges handwriting.
 - **Right on the first try counts as:** 0.5 of a lesson check-in
 - **Right on the second try counts as:** 0.25 of a lesson check-in
@@ -318,7 +632,10 @@ watches the child answer during a lesson.
   framed in.
 - **What makes a result not count:** An answer that was shown, a spoken
   answer that only repeats the question, anything after the first recorded
-  round in a sign-in, and anything in Watch or Together. Practice answers
+  round in a sign-in (the spelling step has its own round), and anything in
+  Watch or Together. A spelling answer is only the tiles tapped, and there is
+  no spelling step without Bede's voice or while the child's practice
+  setting is off. Practice answers
   don't count toward the calibration threshold.
 - **What an adult reviews:** Nothing before it counts. A parent sees practice
   answers counted apart on Progress, and can turn offers off in Parent Setup.
@@ -329,7 +646,8 @@ watches the child answer during a lesson.
 - **Route key:** `map_practice`
 - **What it measures:** Early map reading: position words, a map as a view
   from above, paths, symbols and keys, directions, grid squares, land and
-  water. Work record only; no estimate.
+  water. Work record only; no estimate. Grades 3-12 Map Practice is the
+  Geography route below.
 - **Questions in Your turn:** 3
 - **Questions in Together:** 2
 - **Tries before the answer is shown:** 2
@@ -344,13 +662,81 @@ watches the child answer during a lesson.
   the work record.
 - **Status:** Provisional, not an established standard; not reviewed by an educator.
 
+## Geography (Map Practice, grades 3-12)
+
+- **Route key:** `geography`
+- **Recorded as:** `geography`
+- **What it measures:** Map skills, checked by code on maps code draws:
+  grades 3-5 letter-number grid references, the eight directions, distance
+  with a scale bar, and reading a key; grades 6-8 four-figure grid
+  references, compass bearings, distance along a route, and latitude and
+  longitude in one hemisphere; grades 9-12 back bearings, ratio scales, and
+  latitude and longitude across the equator and prime meridian. A grade
+  records only its own band's skills.
+- **Skills tracked:** 11
+- **Right on the first try counts as:** 0.5
+- **Right on the second try counts as:** 0.25
+- **Tries before the answer is shown:** 2
+- **Recorded answers per sign-in:** 3
+- **Right first tries needed to reach secure from a fresh skill:** 2
+- **Calibration threshold:** 6 recorded answers
+- **Scale:** An estimate per skill from 0 to 1, with the shared cut points,
+  moved by each answer's weight alone (no early-evidence boost).
+- **Where these rules come from:** `services/map_practice.py`,
+  `routers/map_practice.py` and `services/diagnostic/geography.py`. The
+  weights and the round limit are the K-2 practice rounds' (decision 40(b)),
+  product defaults. Unlike the K-2 rounds, each recorded answer counts
+  toward the calibration threshold, since geography has no in-lesson
+  check-in.
+- **Partial credit:** Right on the second try is recorded `with_a_hint` at
+  half the weight.
+- **Help and hints:** Together shows hints and records nothing; Your turn
+  shows none.
+- **What makes a result not count:** A shown answer, a question already
+  settled, a second round in the same sign-in, a skill outside the grade's
+  band, or a K-2 grade (whose Map Practice is work record only).
+- **What an adult reviews:** Nothing before it counts. A parent sees it on
+  Progress.
+- **Status:** Provisional, not an established standard; not reviewed by an educator.
+
+## History
+
+- **Route key:** `history`
+- **Recorded as:** `history`
+- **What it measures:** How well a child thinks historically and what they
+  know of the period they are studying. Grades 3-8: people and places,
+  chronology, cause and consequence, change and continuity, reading an old
+  account as a source. Grades 9-12: the high-school domains each grade's
+  history course teaches. Never a child's opinions, sympathies, patriotism or
+  faith.
+- **Grades K-8 domains:** 5
+- **Grades 9-12 domains:** 7
+- **Scale:** An estimate per domain from 0 to 1, with the shared cut points.
+- **Calibration threshold:** 3 check-ins
+- **One correct answer on a fresh domain reads as:** 1.0
+- **Where these rules come from:** `services/diagnostic/history.py` and
+  `data/curriculum/upper-observational-scope.json`. Product defaults.
+- **Partial credit:** The shared outcomes.
+- **Help and hints:** The shared outcomes.
+- **What makes a result not count:** Nothing is recorded unless
+  `NEW_EVIDENCE_ENGINES_ENABLED` is on (it ships on; turning it off stops recording). Grades K-2 record nothing; a domain the
+  grade doesn't record is refused; the public demo records no grades 9-12
+  history. Which side a child favours, a moral verdict, patriotism and faith
+  are never recorded.
+- **What an adult reviews:** Nothing before it counts. A parent sees it on
+  Progress.
+- **Status:** Provisional, not an established standard; not reviewed by an educator.
+
 ## Marked quizzes (Practice Coach)
 
 - **Route key:** `marked_quiz`
 - **What it measures:** A teacher's own marks on a quiz the parent uploads.
   Math questions feed the math estimate when Bede can tell the skill.
   Reading and spelling questions feed the reading-and-spelling estimate for
-  grades 3-8 only.
+  kindergarten to grade 8: at K-2, a spelling question counts toward
+  spelling short words (kindergarten to grade 2), a word-meaning question toward
+  words from the story, and a who, what or where question toward story
+  details.
 - **Each marked question counts as:** 0.5 of a lesson check-in
 - **Scale:** The same estimates as Mathematics and Reading and spelling.
 - **Where these rules come from:** `services/practice/evidence.py`, owner
@@ -361,8 +747,9 @@ watches the child answer during a lesson.
 - **Help and hints:** Unknown on paper, which is why it counts for half.
 - **What makes a result not count:** An unmarked question, a question the
   parent left out, a word problem or anything whose skill is unclear, a
-  K-2 or grade 9-12 reading or spelling quiz, and a quiz already counted
-  once.
+  grade 9-12 reading or spelling quiz (spelling is intentionally not assessed for
+  grades 9-12), a K-2
+  "why do you think" question, and a quiz already counted once.
 - **What an adult reviews:** The parent confirms Bede's reading of the quiz
   before any of it counts, and settles every question Bede flagged.
 - **Status:** Provisional, not an established standard; not reviewed by an educator.

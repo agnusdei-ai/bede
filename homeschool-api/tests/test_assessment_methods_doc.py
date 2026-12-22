@@ -163,9 +163,11 @@ def test_every_engine_uses_the_shared_outcomes():
     """The doc states one outcome scale; an engine with its own would need
     its own lines."""
     from services.diagnostic import (
-        language_exposure, literacy, music, nature_study, phonics, qmatrix, science,
+        classical_languages, course_engine, language_exposure, literacy, music, nature_study, phonics,
+        qmatrix, science,
     )
-    for module in (phonics, literacy, science, nature_study, music, language_exposure):
+    for module in (phonics, literacy, science, nature_study, music, language_exposure, classical_languages,
+                   course_engine):
         assert module._OUTCOME_SCORES == qmatrix._OUTCOME_SCORES, module.__name__
 
 
@@ -209,6 +211,7 @@ def test_phonics():
 def test_literacy():
     from services.diagnostic import literacy
     _check(ROUTE_SECTIONS["literacy"], {
+        "Kindergarten to grade 2 domains": len(literacy.EARLY_DOMAINS),
         "Grades 3-8 domains": len(literacy.DOMAINS),
         "Grades 9-12 domains": len(literacy.UPPER_DOMAINS),
         "Calibration threshold": literacy.CALIBRATION_THRESHOLD,
@@ -262,6 +265,9 @@ def test_argument():
 
 @pytest.mark.parametrize("key,module_name", [
     ("science", "science"), ("nature_study", "nature_study"),
+    # Music and picture study gained a grades 9-12 band (2026-12-08), so
+    # they are checked here with the K-8 and 9-12 counts.
+    ("music_knowledge", "music"), ("picture_study", "picture_study"),
 ])
 def test_observational_engines(key, module_name):
     import importlib
@@ -274,13 +280,17 @@ def test_observational_engines(key, module_name):
     }, key)
 
 
-def test_music():
-    from services.diagnostic import music
-    _check(ROUTE_SECTIONS["music_knowledge"], {
-        "Domains tracked": len(music.DOMAINS),
-        "Calibration threshold": music.CALIBRATION_THRESHOLD,
-        "One correct answer on a fresh domain reads as": _fresh_correct(music, music.CALIBRATION_THRESHOLD),
-    }, "music_knowledge")
+@pytest.mark.parametrize("key", ["spanish_course", "computing", "health_literacy"])
+def test_grade8_course_engines(key):
+    import importlib
+    from services.diagnostic import course_engine
+    module = importlib.import_module(f"services.diagnostic.{key}")
+    _check(ROUTE_SECTIONS[key], {
+        "Domains tracked": len(module.DOMAINS),
+        "Calibration threshold": module.CALIBRATION_THRESHOLD,
+        "One correct answer on a fresh domain reads as": _fresh_correct(course_engine, module.CALIBRATION_THRESHOLD),
+    }, key)
+    assert module.ENGINE.calibration_threshold == module.CALIBRATION_THRESHOLD
 
 
 def test_language_exposure():
@@ -290,6 +300,21 @@ def test_language_exposure():
         "Calibration threshold": le.CALIBRATION_THRESHOLD,
         "One correct answer on a fresh domain reads as": _fresh_correct(le, le.CALIBRATION_THRESHOLD),
     }, "language_exposure")
+
+
+@pytest.mark.parametrize("language", ["latin", "greek"])
+def test_latin_and_greek(language):
+    from routers import k2_practice
+    from services.diagnostic import classical_languages as cl
+    _check(ROUTE_SECTIONS[language], {
+        "Domains tracked": len(cl.DOMAINS[language]),
+        "Calibration threshold": cl.CALIBRATION_THRESHOLD,
+        "One correct answer on a fresh domain reads as": _fresh_correct(cl, cl.CALIBRATION_THRESHOLD),
+        "Practice round, right on the first try counts as": k2_practice.FIRST_TRY_WEIGHT,
+        "Practice round, right on the second try counts as": k2_practice.SECOND_TRY_WEIGHT,
+        "Recorded practice answers per sign-in": k2_practice.MAX_RECORDED_ANSWERS,
+    }, language)
+    assert ROUTE_SECTIONS[language]["Recorded as"] == f"`{language}`"
 
 
 def test_k2_rounds():
@@ -310,6 +335,57 @@ def test_k2_rounds():
     }, "k2_rounds")
 
 
+def test_logic():
+    from services.diagnostic import logic
+    _check(ROUTE_SECTIONS["logic"], {
+        "Domains tracked": len(logic.ALL_DOMAINS),
+        "Grades 3-5 domains": len(logic.INFORMAL_DOMAINS),
+        "Grades 6-12 domains": len(logic.FORMAL_DOMAINS),
+        "Calibration threshold": logic.CALIBRATION_THRESHOLD,
+        "One correct answer on a fresh domain reads as": _fresh_correct(logic, logic.CALIBRATION_THRESHOLD),
+    }, "logic")
+
+
+def test_logic_practice():
+    from routers import k2_practice, logic_practice
+    from services.diagnostic import logic
+    from services.diagnostic.mastery import _blend, classify_level
+    p, answers = 0.5, 0
+    while classify_level(p) != "secure":
+        p = _blend(p, 1.0, logic_practice.FIRST_TRY_WEIGHT)
+        answers += 1
+    _check(ROUTE_SECTIONS["logic_practice"], {
+        "Right on the first try counts as": logic_practice.FIRST_TRY_WEIGHT,
+        "Right on the second try counts as": logic_practice.SECOND_TRY_WEIGHT,
+        "Tries before the answer is shown": k2_practice.YOUR_TURN_TRIES,
+        "Recorded answers per sign-in": k2_practice.MAX_RECORDED_ANSWERS,
+        "Right first tries needed to reach secure from a fresh domain": answers,
+    }, "logic_practice")
+    assert logic.new_vector("4")[logic.INFORMAL_DOMAINS[0]] == 0.5
+
+
+def test_music_practice():
+    from routers import k2_practice, music_practice
+    from services import music_practice as questions
+    from services.diagnostic import music
+    from services.diagnostic.mastery import _blend, classify_level
+    p, answers = 0.5, 0
+    while classify_level(p) != "secure":
+        p = _blend(p, 1.0, music_practice.FIRST_TRY_WEIGHT)
+        answers += 1
+    _check(ROUTE_SECTIONS["music_practice"], {
+        "Right on the first try counts as": music_practice.FIRST_TRY_WEIGHT,
+        "Right on the second try counts as": music_practice.SECOND_TRY_WEIGHT,
+        "Tries before the answer is shown": k2_practice.YOUR_TURN_TRIES,
+        "Recorded answers per sign-in": k2_practice.MAX_RECORDED_ANSWERS,
+        "Right first tries needed to reach secure from a fresh domain": answers,
+    }, "music_practice")
+    # The questions file only existing ids, and never the listening domain.
+    asked = {d for domains in questions.LEVEL_DOMAINS.values() for d in domains}
+    assert asked <= set(music.ALL_DOMAINS) and "hs_analytical_listening" not in asked
+    assert "hs_analytical_listening" in ROUTE_SECTIONS["music_practice"]["What makes a result not count"]
+
+
 def test_map_practice():
     from routers import map_practice as router
     from services import map_practice
@@ -318,6 +394,36 @@ def test_map_practice():
         "Questions in Together": map_practice.TOGETHER_TASKS,
         "Tries before the answer is shown": router.YOUR_TURN_TRIES,
     }, "map_practice")
+
+
+def test_geography():
+    from routers import k2_practice
+    from routers import map_practice as router
+    from services.diagnostic import geography
+    from services.diagnostic.mastery import _blend, classify_level
+    p, answers = 0.5, 0
+    while classify_level(p) != "secure":
+        p = _blend(p, 1.0, k2_practice.FIRST_TRY_WEIGHT)
+        answers += 1
+    _check(ROUTE_SECTIONS["geography"], {
+        "Skills tracked": len(geography.DOMAINS),
+        "Right on the first try counts as": k2_practice.FIRST_TRY_WEIGHT,
+        "Right on the second try counts as": k2_practice.SECOND_TRY_WEIGHT,
+        "Tries before the answer is shown": router.YOUR_TURN_TRIES,
+        "Recorded answers per sign-in": k2_practice.MAX_RECORDED_ANSWERS,
+        "Right first tries needed to reach secure from a fresh skill": answers,
+        "Calibration threshold": geography.CALIBRATION_THRESHOLD,
+    }, "geography")
+
+
+def test_history():
+    from services.diagnostic import history
+    _check(ROUTE_SECTIONS["history"], {
+        "Grades K-8 domains": len(history.DOMAINS),
+        "Grades 9-12 domains": len(history.UPPER_DOMAINS),
+        "Calibration threshold": history.CALIBRATION_THRESHOLD,
+        "One correct answer on a fresh domain reads as": _fresh_correct(history, history.CALIBRATION_THRESHOLD),
+    }, "history")
 
 
 def test_marked_quiz():

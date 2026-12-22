@@ -1,0 +1,59 @@
+# Business setup after the EIN
+
+Status as of 2026-12-22. Agnus Dei is a Texas LLC with its EIN and CP-575
+confirmation letter in hand. This page lists what comes next, in order, for
+selling Bede to families, charter schools, and 501(c)(3) organizations.
+
+Whiteboard (shared, live): https://claude.ai/artifact/4RpCsDyirTmyNrxLEM4nKP
+
+This is a planning checklist, not tax, legal, or financial advice. Confirm
+sales tax and franchise tax treatment with a CPA.
+
+## 1. Formed (done)
+
+- Texas LLC filed.
+- EIN issued; CP-575 confirmation letter saved.
+- Beneficial ownership (BOI) report: not required. FinCEN's final rule,
+  effective August 14, 2026, permanently exempts U.S.-formed companies.
+
+## 2. Business checking account (do next)
+
+Bring the CP-575, the certificate of formation, and the company agreement.
+
+| Bank | Best when | Watch |
+| --- | --- | --- |
+| Relay (recommended) | Separate accounts, such as a sales tax set-aside | Mobile check-deposit limits |
+| Mercury | Raising outside money or needing deep API integration | No cash deposits |
+| Bluevine | Earning interest on checking (about 1.30% APY, variable) | Rate can change |
+
+Before opening, confirm: free incoming ACH, a mobile check-deposit limit large
+enough for an annual school license payment, invoicing, and a downloadable bank
+verification letter. Then connect Helcim payouts to the account.
+
+## 3. Tax setup
+
+1. Texas sales and use tax permit from the Comptroller. Texas treats SaaS as a
+   taxable data processing service.
+2. Collect a Texas exemption certificate (Form 01-339) from each exempt charter
+   school or 501(c)(3) customer, and keep it on file.
+3. Ask a CPA how to tax hardware sold with a subscription.
+
+## 4. Before selling to schools
+
+- W-9 and bank verification letter for each school's vendor setup.
+- Certificate of insurance: general liability, plus cyber or technology E&O.
+- Student data privacy agreement, usually the Texas Student Privacy Alliance form.
+- Cooperative purchasing contracts: BuyBoard and TIPS. Register on the Texas
+  Centralized Master Bidders List (CMBL).
+
+## Every year
+
+- Texas franchise tax, due May 15. With revenue at or under the no-tax-due
+  threshold ($2.65 million for 2026 reports), no franchise tax report is due,
+  but the Public Information Report is still required each year.
+- Sales tax returns on the schedule the Comptroller assigns with the permit.
+
+## Open questions
+
+- How many LLC members are there? This sets the default IRS tax treatment.
+- Will schools buy Bede hardware outright, lease it, or both?

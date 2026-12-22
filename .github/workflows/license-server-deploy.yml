@@ -2,9 +2,9 @@
 # Cloudflare Worker behind licensing.agnusdei.ai). MANUAL ONLY.
 #
 # This workflow has exactly one trigger, `workflow_dispatch`, and it must keep
-# it that way: a person chooses a commit and presses the button, and the
-# `bede-licensing-production` environment's required reviewer approves before any
-# job that can write to Cloudflare starts. Manual-only is the interim policy.
+# it that way: a person chooses a commit and presses the button. Starting it is
+# the go-ahead: there is no second approval step (owner decision 2026-12-22), so
+# once the checks pass it deploys. Manual-only is the interim policy.
 # Unattended production deploys (on push, on a schedule, or chained from
 # another workflow) need a separate, explicit owner decision first, and are
 # refused by homeschool-api/tests/test_license_deploy_workflow.py until then.
@@ -50,7 +50,7 @@ on:
           - rollback
         default: deploy
       rollback_version_id:
-        description: "For rollback only: the rollback target a deploy run's preflight summary recorded. The reviewer confirms it against that summary."
+        description: "For rollback only: the rollback target a deploy run's preflight summary recorded. Check it against that summary before starting."
         required: false
         type: string
         default: ""
@@ -417,7 +417,7 @@ jobs:
     needs: inputs
     if: inputs.action == 'rollback'
     runs-on: ubuntu-24.04
-    # The reviewer approving this job confirms rollback_version_id against the
+    # Whoever starts a rollback checks rollback_version_id against the
     # rollback target a deploy run's preflight summary recorded.
     environment: bede-licensing-production
     steps:

@@ -8,8 +8,8 @@ it manual and contained is asserted here against what GitHub will read:
 
   * `workflow_dispatch` is the only trigger, with a required commit SHA;
   * every job that holds the Cloudflare token runs in the
-    `bede-licensing-production` environment, whose required reviewer and
-    main-only deployment-branch policy gate it;
+    `bede-licensing-production` environment, whose main-only
+    deployment-branch policy gates it (no approval step, owner 2026-12-22);
   * credentialed jobs check out without persisted credentials and verify HEAD;
   * no `${{ }}` expression is pasted into a `run:` script, inputs included;
   * every Linux job runs on the pinned Ubuntu, and every action is pinned by a
@@ -116,7 +116,7 @@ def _environment_name(job: dict) -> str | None:
 def test_every_credentialed_job_runs_in_the_production_environment(job):
     assert _environment_name(_jobs()[job]) == ENVIRONMENT, (
         f"{job} holds the Cloudflare token and must run in the "
-        f"{ENVIRONMENT} environment, whose required reviewer approves it."
+        f"{ENVIRONMENT} environment, which only main may use."
     )
 
 

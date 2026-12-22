@@ -827,7 +827,7 @@ You give it a full 40-character commit SHA on `main` and choose `deploy` or
    override the var. No value is ever read. It records the version serving now
    as the rollback target, and **fails** if it cannot read one (production is
    serving, so one must exist). It lists the unapplied migrations;
-3. after your approval: `wrangler d1 migrations apply bede-licenses --remote`,
+3. with no further approval: `wrangler d1 migrations apply bede-licenses --remote`,
    then `wrangler deploy`, then a check that the serving version is no longer
    the rollback target, then a smoke check of `https://licensing.agnusdei.ai/`
    (200, "Founding families", "Paid membership is not open yet",
@@ -843,7 +843,7 @@ had 0001-0007 applied when this was written), before the new code serves.
 **Rolling back.** Use the rollback target a deploy run's preflight summary
 recorded. The workflow checks that the version id belongs to this Worker, but
 it cannot check that version's own settings before rolling back, so **the
-reviewer approving the rollback job must confirm the id against that preflight
+person starting the rollback must check the id against that preflight
 summary.** After `wrangler rollback <version id>`, the job checks the live
 site: the page answers, checkout answers 503, and health reports no open
 checkout. If any of those fails, or the health answer cannot be read, the job
@@ -864,9 +864,11 @@ protection on it:
 - **A scoped Cloudflare API token**, limited to the Agnus Dei account, with an
   expiry date, and only these permissions: Account, Workers Scripts, Edit;
   Account, D1, Edit; Zone `agnusdei.ai`, Workers Routes, Edit.
-- **A GitHub environment named `bede-licensing-production`** with the owner as its
-  required reviewer, holding the secret `CLOUDFLARE_LIC_API_TOKEN` (that token) and
-  the variable `CLOUDFLARE_ACCOUNT_ID` (the Agnus Dei account id).
+- **A GitHub environment named `bede-licensing-production`** holding
+  the secret `CLOUDFLARE_LIC_API_TOKEN` (that token) and
+  the variable `CLOUDFLARE_ACCOUNT_ID` (the Agnus Dei account id). It has no
+  required reviewer (owner decision 2026-12-22): starting the workflow is the
+  approval, so anyone with write access to the repository can deploy.
 - **REQUIRED: that environment's "Deployment branches and tags" set to
   "Selected branches", `main` only.** This, not the `refs/heads/main` check in
   the workflow file, is the control that keeps other branches out. A dispatch

@@ -59,14 +59,15 @@ Schools will either buy or lease the hardware (owner, 2026-12-22). A leased
 Mac must come back with no educator or learner data that can be recovered.
 
 1. The school returns the leased Mac.
-2. After Bede is uninstalled, a Bede erase utility runs. It ships with Bede's
-   software, not with the installer, and repackages what macOS already does
-   rather than reinventing it. **Not built yet.**
+2. After Bede is uninstalled, the school runs **Erase This Mac for Lease
+   Return**. It ships with Bede's software, not with the installer, and hands
+   off to what macOS already does rather than reinventing it
+   (`docs/LEASED_MAC_ERASURE.md`).
 3. macOS Erase All Content and Settings (or the MDM `EraseDevice` command)
    destroys the internal disk's encryption keys, so the data cannot be read
    back (cryptographic erase).
-4. The school gets an erasure record: device serial, date and method.
-   **Not built yet.**
+4. The tool saves an erasure record (serial, date, method, checksums) to a
+   USB drive or network folder before the erase starts.
 
 Why not a DoD 5220.22-M overwrite: it was written for spinning disks, and on a
 Mac's SSD repeated overwrites can miss remapped cells. NIST SP 800-88 Rev. 2

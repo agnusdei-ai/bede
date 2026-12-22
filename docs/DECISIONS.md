@@ -1961,6 +1961,13 @@ coaching or guide time, sends **one reminder** inside the final week, and when
 day 30 passes with no payment the product **ceases to tutor entirely**. Nothing
 auto-charges, because there is nothing on file to charge.
 
+**Amended by entry 70 (2026-12-21 Central time):** the owner ruled that the
+trial will take a card at sign-up, last exactly 30 × 24 hours, send two
+reminders, and convert to a paid membership unless the family cancels, with a
+30-day money-back guarantee after the first charge. This supersedes the
+no-card trial, its single reminder and "nothing auto-charges" below. None of
+it is built; until it is, this entry describes the product as it runs.
+
 **Most of this needed no code, which is why it was checked before any was
 written.** A trial licence carries a signed, baked-in 30-day `expires`;
 `core/licensing.py`'s `is_expired` is `expires < date.today()`; `main.py`'s
@@ -4415,6 +4422,144 @@ entry 67's flat $1,999/year:
   how the deposit and its tax are credited, the refund, cancellation,
   rescheduling and renewal terms, when a membership starts, and who has
   already had the founding price (trials and complimentary licences).
+- **Amended by entry 70 (2026-12-21 Central time):** a founding place is
+  reserved by a successful $999 deposit before the deadline, not by applying
+  or by trial sign-up; a household may end its free trial early to make that
+  reservation; a balance unpaid by its due date refunds the deposit in full
+  automatically and releases the founding place; founding renewals use a
+  dedicated recurring $1,999 price; support continues with each paid renewal. Entry 70 also sets the trial,
+  reminders and money-back guarantee. Not built.
 - **Not changed.** Quarterly billing stays after 1.0. The 1.0 software
   candidate (`d1cdcb97`) is unaffected; this is licence-server and checkout
   work.
+
+---
+
+## 70. `[COMMERCIAL]` The trial takes a card and converts, with two reminders and a 30-day money-back guarantee
+
+**Status:** closed
+
+**Decided (2026-12-21 Central time, owner).** The owner first ruled the trial,
+reminders and guarantee at about 18:00 Central, then approved the policy
+package below the same evening. These are owner decisions, not proposals.
+This amends entry 36 and entry 69.
+
+- **The trial.** A household starts the free 30-day trial with a card on
+  file. It lasts exactly 30 × 24 hours from successful activation, and its
+  exact end is displayed in Central time. No
+  payment is taken during the trial. The licence server decides when the
+  entitlement ends; the application's existing documented offline and grace
+  behavior is unchanged.
+- **Conversion.** If the household has not cancelled when the trial ends, it
+  is charged its annual price, plus tax. The standard price is $2,599 a year;
+  a qualifying founding household's price is $1,999 a year, paid through the
+  deposit and balance below. Whatever price an automatic conversion will
+  charge is disclosed before the household authorizes it.
+- **Founding places.** A successful $999 deposit before the approved deadline
+  reserves one of the first 100 qualifying household places. Trial sign-up
+  alone reserves nothing. A household may explicitly choose to end its trial
+  early and enter the paid founding reservation. The deposit is credited
+  toward the $1,999 annual membership, leaving $1,000 due seven days before
+  confirmed onboarding.
+- **An unpaid balance refunds the deposit automatically.** If a household
+  that paid the $999 deposit has not paid the $1,000 balance by its due date,
+  set by the onboarding process, the deposit is refunded in full
+  automatically and its founding place, if it holds one of the first 100, is
+  released for another household. (Owner ruling, 2026-12-21 Central time.)
+- **Founding renewals.** A qualifying household keeps $1,999 a year while it
+  renews continuously, through a dedicated recurring founding price (subject
+  to engineering verification), not the once-only $600 coupon.
+- **Reminders.** One goes seven days before the trial ends. The final one goes
+  at 9am Central on the last eligible business day that still gives at least
+  one business day's notice. Business days are Monday to Friday in Central
+  time (the owner's earlier answer), excluding observed US federal holidays. A reminder is a notice, not a
+  cancellation deadline: the household may cancel at any time until the trial
+  ends.
+- **A failed reminder delays the charge.** Sending is retried, and the full
+  notice interval runs from the successful send. "Sent" means sent
+  successfully, which does not guarantee it reached the inbox.
+- **Two outcomes, kept apart.** Cancelling before the trial ends produces no
+  membership charge (the owner's review instruction of the same evening; how
+  this applies to a household that has paid a deposit is flagged below). Separately, a request within 30 days of the
+  first membership charge refunds the full amount paid toward that membership,
+  including applicable tax and any credited deposit: the 30-day money-back
+  guarantee. Access ends when the refund completes, and a founding place is
+  released, with no automatic right to reclaim it.
+- **Support.** The support included in the membership continues with each
+  paid renewal, with no separate support charge after year one.
+- **Two guarantees.** This money-back guarantee is a different promise from the
+  mastery guarantee in the FAQ and `services/outcomes_evidence.py`. Neither
+  amends the other.
+
+**Superseded.** Entry 36's no-card trial, single reminder and "nothing
+auto-charges"; the notice-then-24-hours-then-card order in
+`license-server/src/conversion.ts` (decision-36 era conversion design); entry
+69's "first 100 families who apply and onboard" (a place is now reserved by
+the deposit) and its "up to one year of support" for renewing founding
+households; and, as policy, the once-only introductory discount #1119
+encoded. This entry does not change #1119's code: the once-only coupon stays
+in place, tracked below as an implementation mismatch, until a separately
+authorized change replaces it. Entry 69
+(merged in #1118) had already made the founding price $1,999 a year kept while
+renewing, a substantive pricing change superseding entry 67's flat $1,999 a
+year and entry 10's figures through it.
+
+**Not specified by the owner, flagged rather than filled in:**
+
+- **The founding deadline's boundary.** The offer stands as entry 69 states
+  it: a successful deposit "before January 15, 2027", Central time. Whether
+  that means before 00:00 Central on January 15 or some other boundary needs
+  an explicit owner decision; this entry does not extend or interpret it.
+- **When a membership starts** for a converting household and for a founding
+  household (at the charge, at onboarding, or otherwise).
+- **Cancelling after a deposit only:** what happens to a deposit when a
+  household asks to cancel before the balance is due (an unpaid balance at
+  its due date is settled above).
+- **A deposit while the trial continues.** The owner's ruling on an unpaid
+  balance speaks of "a $999 deposit made during the trial", while the approved
+  package says no payment is taken during the trial and the deposit is made by
+  choosing to end the trial early. Which applies is for the owner to confirm.
+- **How a refund is requested** (the channel).
+- **What "credited" means for tax** when the deposit counts toward the
+  membership.
+- **The wording of the disclosures** at card collection, in each reminder and
+  at the founding reservation, and how cancellation is offered from each.
+- **Compliance with the automatic renewal laws that apply is unresolved.**
+  This entry claims no compliance and makes no professional sign-off a
+  required step; the owner decides how it is resolved.
+
+**For engineering to recommend and verify:** the dedicated founding price in
+Stripe; atomic counting of founding places with duplicate protection; how the
+deposit and its tax are credited at conversion; reminder delivery tracking,
+retries and operator alerts; refund execution, tax reversal and repeat-safe
+processing; the observed-holiday calendar and its tests; how the family's
+computer follows the licence server's expiry under the existing offline
+behavior.
+
+**What this does not do.** It changes no product behavior and authorizes no
+merge, implementation, deployment, Stripe change or checkout activation. Card
+collection, conversion, the reminder schedule, refunds and the founding
+reservation are each a separate change the owner authorizes, and checkout
+stays shut until the owner opens it. Today's trial takes no card, sends one
+reminder and converts nothing. The 1.0 candidate (`d1cdcb97`) is unaffected.
+
+**Copy and code that now disagree, tracked for correction rather than
+approved:**
+
+- `site/faq/index.html`'s `#guarantee` answer ("can cancel their learning plan
+  at the end of a full month") does not describe this money-back guarantee.
+  It stays as it is until the trial and guarantee are built; changing it is a
+  separate `site/` change with the owner's sign-off, in the same release.
+- The licence server's pricing and its runbook still carry the once-only
+  introductory discount (`license-server/src/pricing.json`,
+  `docs/LICENSE_SERVER_SETUP.md`, the License Server section of `CLAUDE.md`,
+  `docs/marketing/README.md`).
+- `license-server/src/conversion.ts` encodes the superseded
+  notice-then-24-hours-then-card order.
+- The trial emails in `license-server/src/email/resend.ts` say no card is on
+  file.
+- The founding-price check (`introductoryAlreadyUsed` in
+  `license-server/src/routes/storefront.ts`) counts any past Stripe
+  subscription, so a household whose card trial was cancelled would be
+  refused the founding price; under this entry a place is reserved by the
+  deposit instead.
